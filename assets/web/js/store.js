@@ -73,7 +73,7 @@
       { k: 'effort', label: 'Effort (1 easy to 10 nothing left)', kind: 'n', min: 1, max: 10 },
       { k: 'note', label: 'Note', kind: 't' }] },
     mood: { label: 'Check-in', fields: [
-      { k: 'score', label: 'How you feel (1 to 5)', kind: 'n', req: true, min: 1, max: 5 },
+      { k: 'score', label: 'How you feel (1 to 5)', kind: 'n', min: 1, max: 5 },
       { k: 'energy', label: 'Energy (1 to 5)', kind: 'n', min: 1, max: 5 },
       { k: 'stress', label: 'Stress (1 to 5)', kind: 'n', min: 1, max: 5 },
       { k: 'sore', label: 'Soreness (1 none to 5 a lot)', kind: 'n', min: 1, max: 5 },
@@ -452,6 +452,7 @@
   function summary(S, day) {
     var L = forDay(S, day), of = function (t) { return L.filter(function (e) { return e.type === t; }); };
     var food = of('food'), w = lastOf(of('weight')), moods = of('mood'), H = S.habitsApp;
+    var scored = moods.filter(function (e) { return typeof e.score === 'number'; });   // a check-in can be energy and stress only
     var r = {
       day: day,
       kcal: sum(food, 'kcal'), protein: sum(food, 'protein'), carbs: sum(food, 'carbs'), fat: sum(food, 'fat'), fiber: sum(food, 'fiber'),
@@ -466,7 +467,7 @@
       cardio: of('cardio').map(function (e) { return e.activity; }), strength: of('strength').map(function (e) { return e.exercise; }),
       sore: lastOf(moods) && lastOf(moods).sore !== undefined ? lastOf(moods).sore : null, issue: lastOf(moods) && lastOf(moods).issue || null,
       checkedIn: moods.length > 0,
-      mood: moods.length ? Math.round(sum(moods, 'score') / moods.length * 10) / 10 : null,
+      mood: scored.length ? Math.round(sum(scored, 'score') / scored.length * 10) / 10 : null,
       energy: lastOf(moods) && lastOf(moods).energy !== undefined ? lastOf(moods).energy : null,
       stress: lastOf(moods) && lastOf(moods).stress !== undefined ? lastOf(moods).stress : null,
       habitsDone: of('habit').map(function (e) { return e.name || e.item; }),

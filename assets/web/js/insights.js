@@ -27,7 +27,7 @@
     });
     LS.ofType(S, 'caffeine').forEach(function (e) { var m = mins(e.at); if (lastCaff[e.day] === undefined || m > lastCaff[e.day]) lastCaff[e.day] = m; });
     LS.ofType(S, 'alcohol').forEach(function (e) { drinks[e.day] = (drinks[e.day] || 0) + e.drinks; });
-    LS.ofType(S, 'mood').forEach(function (e) { if (e.energy !== undefined) energy[e.day] = e.energy; mood[e.day] = e.score; });
+    LS.ofType(S, 'mood').forEach(function (e) { if (e.energy !== undefined) energy[e.day] = e.energy; if (e.score !== undefined) mood[e.day] = e.score; });
     var mealCut = median(Object.keys(lastMeal).map(function (d) { return lastMeal[d]; }));
     var caffCut = median(Object.keys(lastCaff).map(function (d) { return lastCaff[d]; }));
     function sleepAfter(d) { return read.sleep(addDays(d, 1)); }   // the night after day d ends on d + 1

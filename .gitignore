@@ -6,3 +6,4 @@ dist/
 *.keystore
 pass.txt
 !releases/*.apk
+__pycache__/
