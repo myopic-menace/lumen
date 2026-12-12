@@ -26,13 +26,20 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   barcode scanning for food (optional online lookup), and a Health Connect import of past history
   (sleep, heart rate, HRV, breathing, oxygen, temperature, steps, calories, workouts) with a preview.
   Health Connect only fills gaps: ring and export data always win. Not yet tried on a real phone.
+- **0.7.0:** food search like a food-diary app: your own foods first, then USDA FoodData Central (generic
+  foods, some fast-food items, branded packaged foods) and Open Food Facts. Picking a result fills calories,
+  macros and micros (saturated fat, cholesterol, potassium, calcium, iron, vitamins C and D, under "More
+  nutrients"); change the amount and Lumen scales the numbers you left alone. Barcode scans fill the same
+  fields. Foods you log are saved on the phone and work offline. Search uses USDA's shared demo key unless you
+  add your own free key; restaurant coverage from free sources is limited to what USDA holds.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
   Data model and export layout: `docs/BACKEND.md`.
 - **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a
   barcode. Health Connect read access only (never write), asked when you tap it. Internet only for the GitHub
-  export and the optional barcode lookup, each off until you turn it on in the Data tab. On GrapheneOS you can also switch off
+  export (off until you turn it on) and food search and barcode lookup (on since 0.7, sends only the search words or
+  barcode, can be turned off in the Data tab). On GrapheneOS you can also switch off
   Lumen's Network permission.
 - **What the ring gives Lumen:** bedtime window, the ring's own sleep stages, HRV and heart rate every
   5 minutes, skin temperature, breathing rate and activity levels (MET). Steps need the ring maker's own step model,

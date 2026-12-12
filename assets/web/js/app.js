@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights;
-  var L = window.Lumen = { version: '0.6.0' };
+  var L = window.Lumen = { version: '0.7.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringBusy = false, gh = null;
@@ -320,7 +320,7 @@
       'They are for your own tracking, not medical advice.</p>';
     SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
     h += '</details></div>';
-    h += '<p class="small muted" style="text-align:center;margin:6px 0 0">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'barcode lookup' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
+    h += '<p class="small muted" style="text-align:center;margin:6px 0 0">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
     return h;
   }
 
@@ -391,20 +391,84 @@
   function logForm() {
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
     var h = '<div class="glass card" id="logform"><h2>' + (e ? 'Edit ' : '') + esc(T.label) + '</h2>';
-    if (type === 'food' && !e) h += '<button class="btn ghost" data-act="xscan">' + (pre.barcode ? 'Scan again (barcode ' + esc(pre.barcode) + ')' : 'Scan a barcode') + '</button>';
+    if (type === 'food' && !e) h += foodSearchBox(pre);
+    var more = '';
     T.fields.forEach(function (f) {
       if (f.hide) return;
+      var keep = h; if (f.more) h = '';
       var v = e ? e[f.k] : pre[f.k], id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
       if (f.kind === 'o') h += '<label class="field"><span>' + lab + '</span><select id="' + id + '">' + (f.req ? '' : '<option value=""></option>') + f.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       else if (f.kind === 'x') h += '<label class="field"><span>' + lab + '</span><textarea id="' + id + '" rows="4">' + esc(v || '') + '</textarea></label>';
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
+      if (f.more) { more += h; h = keep; }
     });
+    if (more) h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>More nutrients</summary>' + more + '</details>';
+    if (type === 'food' && (e ? e.db : pre.db)) h += '<p class="small muted">Nutrition from ' + esc(e ? e.db : pre.db) + (logForm.base ? '. Change the amount and Lumen scales the numbers you left alone.' : '') + '</p>';
     h += '<label class="field"><span>Time</span><input id="lf-at" type="time" value="' + esc((e ? e.at : nowAt(logDay)).slice(11)) + '"></label>';
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in the one-tap list.'); }
     h += '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button></div>';
     return h;
   }
+  /* ---------- food search: your foods first, then USDA and Open Food Facts ---------- */
+  var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD'];
+  var fsearch = null;
+  function foodSearchBox(pre) {
+    var f = fsearch || {}, h = '<div class="fsearch"><div class="row"><input id="lf-q" type="search" autocomplete="off" placeholder="Search foods, e.g. Taco Bell bean burrito" value="' + esc(f.q || '') + '">' +
+      '<button class="btn small" data-act="xfsearch">Search</button></div>';
+    h += '<button class="chip" data-act="xscan">' + (pre.barcode ? 'Scan again' : 'Scan a barcode') + '</button>';
+    if (f.busy) h += '<p class="small muted">Searching…</p>';
+    if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + x.unit : '', x.kcal); }).join('');
+    if (f.results && f.results.length) h += '<div class="kicker">Food databases</div>' + f.results.map(function (x, i) { return fsRow('r' + i, x.name, x.serving || (x.qty + ' ' + x.unit), x.kcal, x.db); }).join('');
+    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in below and Lumen remembers it.</p>';
+    (f.notes || []).forEach(function (n) { h += '<p class="small muted">' + esc(n) + '</p>'; });
+    return h + '</div>';
+  }
+  function fsRow(id, name, serving, kcal, db) {
+    return '<button class="fsrow" data-act="xfpick" data-id="' + esc(id) + '"><b>' + esc(name) + '</b><i>' + esc([serving, kcal !== undefined ? kcal + ' kcal' : '', db].filter(Boolean).join(' · ')) + '</i></button>';
+  }
+  function foodSearch(q) {
+    q = String(q || '').trim();
+    if (q.length < 2) { toast('Type at least two letters'); return; }
+    var words = q.toLowerCase().split(/\s+/);
+    var mine = LS.items(S, 'food').filter(function (x) { var n = String(x.name).toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); }).slice(0, 6);
+    fsearch = { q: q, mine: mine, results: [], notes: [], busy: false, done: true };
+    if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
+    if (!hasNative()) { render(); return; }
+    if (!foodNet) { fsearch.notes = ['Online food search is off. You can turn it on in Settings.']; render(); return; }
+    fsearch.busy = true; keepInputs();
+    callAsync('foodSearch', { q: q }).then(function (o) {
+      if (!fsearch || fsearch.q !== q) return;
+      fsearch.busy = false;
+      if (o && o.ok) { fsearch.results = o.results || []; fsearch.notes = o.notes || []; }
+      else fsearch.notes = [(o && o.error) || 'Search failed'];
+      keepInputs();
+    });
+  }
+  function foodPick(id) {
+    var x = null;
+    if (id.charAt(0) === 'm') LS.items(S, 'food').forEach(function (it) { if ('m' + it.id === id) x = it; });
+    else x = fsearch && fsearch.results[+id.slice(1)];
+    if (!x) return;
+    var p = { name: x.name, meal: (logForm.pre || {}).meal, qty: x.qty, unit: x.serving ? 'serving (' + x.serving + ')' : x.unit };
+    NUTR.forEach(function (k) { if (x[k] !== undefined) p[k] = x[k]; });
+    if (x.barcode) p.barcode = x.barcode;
+    if (x.db) p.db = x.db;
+    logForm.pre = p; logForm.base = Object.assign({}, p);
+    fsearch = null;
+  }
+  // Amount changed after a pick: scale every nutrient the person didn't edit.
+  function scaleFood(o, b) {
+    if (!b) return;
+    var q = parseFloat(String(o.qty).replace(',', '.')), bq = +b.qty;
+    if (!(q > 0 && bq > 0) || q === bq) return;
+    NUTR.forEach(function (k) {
+      if (b[k] === undefined || o[k] === '' || parseFloat(o[k]) !== +b[k]) return;
+      var v = b[k] * q / bq;
+      o[k] = String(['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(k) >= 0 ? Math.round(v) : Math.round(v * 10) / 10);
+    });
+  }
+  L._scaleFood = scaleFood;
   function savedFood(name) { var k = String(name).toLowerCase(), f = null; LS.items(S, 'food').forEach(function (x) { if (String(x.name).toLowerCase() === k) f = x; }); return f; }
   function readForm() {
     var e = logEdit ? LS.find(S, logEdit) : null, T = LS.TYPES[e ? e.type : logType], o = {};
@@ -414,7 +478,11 @@
       if (f.kind === 'n' && v !== '' && f.unit && S.units === 'us') { var n = parseFloat(v.replace(',', '.')); if (isFinite(n)) v = LS.fromUS(n, f.unit); }
       o[f.k] = v;
     });
-    if (!e && logType === 'food' && logForm.pre && logForm.pre.barcode) o.barcode = logForm.pre.barcode;
+    if (!e && logType === 'food' && logForm.pre) {
+      if (logForm.pre.barcode) o.barcode = logForm.pre.barcode;
+      if (logForm.pre.db) o.db = logForm.pre.db;
+      scaleFood(o, logForm.base);
+    }
     var t = val('lf-at'); if (!/^\d\d:\d\d$/.test(t)) t = '12:00';
     return { fields: o, at: (e ? e.day : logDay) + 'T' + t };
   }
@@ -422,9 +490,9 @@
     try {
       if (a === 'lprev') { logDay = SC.addDays(logDay, -1); logType = logEdit = null; }
       else if (a === 'lnext') { if (logDay < today()) logDay = SC.addDays(logDay, 1); logType = logEdit = null; }
-      else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; fsearch = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'lfood') { quickFood(id); return true; }
-      else if (a === 'lcancel') { logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'lcancel') { logForm.base = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
       else if (a === 'lmode') { keepSets(); logForm.mode = id; keepInputs(); return true; }
@@ -449,7 +517,7 @@
         var r = isStr ? readStrength() : readForm();
         if (logEdit) { r.fields.at = r.at; LS.update(S, logEdit, r.fields); }
         else LS.add(S, logType, r.fields, { at: r.at });
-        toast('Saved'); logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
+        toast('Saved'); logForm.base = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } }
       else if (a === 'lsupp') {
@@ -1325,12 +1393,16 @@
     haptic();
     var known = null; LS.items(S, 'food').forEach(function (x) { if (x.barcode === code) known = x; });
     logDay = logDay || HB.today(S); logEdit = null; logType = 'food'; tab = 'log'; logForm.sets = null; logForm.mode = null;
-    if (known) { logForm.pre = Object.assign({}, known); delete logForm.pre.id; toast('Found ' + known.name + ' in your foods'); go('log'); return; }
+    logForm.base = null; fsearch = null;
+    if (known) { logForm.pre = Object.assign({}, known); delete logForm.pre.id; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + known.name + ' in your foods'); go('log'); return; }
     logForm.pre = { barcode: code };
     if (!(foodNet && hasNative())) { toast('New barcode. Type it in once and Lumen remembers it.'); go('log'); return; }
     toast('Looking up the barcode…');
     callAsync('foodLookup', { code: code }).then(function (o) {
-      if (o && o.ok && o.found) { ['name', 'qty', 'unit', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(function (k) { if (o[k] !== undefined) logForm.pre[k] = o[k]; }); toast('Found ' + o.name + (o.serving ? ', per serving (' + o.serving + ')' : ', per 100 g') + '. Check the numbers.'); }
+      if (o && o.ok && o.found) {
+        ['name', 'qty', 'unit'].concat(NUTR).forEach(function (k) { if (o[k] !== undefined) logForm.pre[k] = o[k]; });
+        if (o.serving && o.unit === 'serving') logForm.pre.unit = 'serving (' + o.serving + ')';
+        logForm.pre.db = 'Open Food Facts'; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + o.name + (o.serving ? ', per serving (' + o.serving + ')' : ', per 100 g') + '. Check the numbers.'); }
       else toast(o && o.ok ? 'Not in the food database. Type it in once and Lumen remembers it.' : (o && o.error) || 'Lookup failed');
       go('log');
     });
@@ -1338,7 +1410,7 @@
   function foodCard() {
     if (!hasNative()) return '';
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
-    return '<div class="glass card"><h2>Barcode lookup</h2>' + toggle('xfoodnet', foodNet, 'Look up new barcodes online', 'Sends only the barcode number to Open Food Facts, a free food database, the first time you scan a food. Off: you type a new food in once and Lumen remembers its barcode.') + '</div>';
+    return '<div class="glass card"><h2>Food search</h2>' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Food search and new barcodes look in USDA FoodData Central and Open Food Facts, two free databases. Lumen sends only what you typed or the barcode number, with no name or account. Foods you log stay on this phone and work offline. Off: you type a new food in once and Lumen remembers it.') + '<p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; and Open Food Facts contributors (ODbL).</p></div>';
   }
 
   /* ---------- Health Connect ---------- */
@@ -1384,8 +1456,10 @@
     try {
       if (a === 'xscan') { startScan(); return true; }
       if (a === 'xscanno') { stopScan(); render(true); return true; }
+      if (a === 'xfsearch') { foodSearch(val('lf-q')); return true; }
+      if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }
       if (a === 'xfoodnet') {
-        if (!foodNet && !confirm('Look up new barcodes online?\n\nLumen sends only the barcode number to Open Food Facts, and only for a food it doesn\'t know yet.')) return true;
+        if (!foodNet && !confirm('Search food databases online?\n\nLumen sends only your search words or the barcode number to USDA and Open Food Facts.')) return true;
         call('foodSet', { net: !foodNet }); foodNet = !foodNet; render(); return true;
       }
       if (a === 'xhcask') { callAsync('hcAsk').then(function (o) { if (o && o.granted && o.granted.length) hcRead(); else { toast('Nothing allowed. You can allow it in Health Connect permissions.'); render(); } }); return true; }
@@ -1407,6 +1481,9 @@
   /* ---------- events ---------- */
   document.getElementById('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (b) go(b.getAttribute('data-tab'));
+  });
+  $view.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
   });
   $view.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act],[data-ring],[data-range]'); if (!b) return;

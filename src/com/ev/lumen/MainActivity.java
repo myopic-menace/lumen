@@ -650,10 +650,26 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"pending\":true}";
             }
-            case "foodGet": o.put("net", settings().optBoolean("foodNet", false)); return o.toString();
-            case "foodSet": { JSONObject st = settings(); st.put("foodNet", a.getBoolean("net")); saveSettings(st); return "{\"ok\":true}"; }
+            // Online food lookup is on unless the person turned it off (Ev asked for it on, Dec 12).
+            case "foodGet": { JSONObject st = settings(); o.put("net", st.optBoolean("foodNet", true)); o.put("ownKey", st.optString("fdcKey", "").length() > 0); return o.toString(); }
+            case "foodSet": {
+                JSONObject st = settings();
+                if (a.has("net")) st.put("foodNet", a.getBoolean("net"));
+                if (a.has("fdcKey")) { String k = a.getString("fdcKey").trim(); if (!k.matches("[A-Za-z0-9]{0,64}")) throw new IllegalArgumentException("That key doesn't look right."); st.put("fdcKey", k); }
+                saveSettings(st); return "{\"ok\":true}";
+            }
+            case "foodSearch": {
+                if (!settings().optBoolean("foodNet", true)) throw new IllegalStateException("Online food lookup is off.");
+                final String q = a.getString("q"), key = settings().optString("fdcKey", "");
+                final int cb = a.getInt("cb");
+                net.execute(new Runnable() { @Override public void run() {
+                    try { callback(cb, FoodLookup.search(q, key).toString()); }
+                    catch (Exception e) { App.logError(MainActivity.this, "food search: " + e.getMessage()); callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
             case "foodLookup": {
-                if (!settings().optBoolean("foodNet", false)) throw new IllegalStateException("Barcode lookup is off.");
+                if (!settings().optBoolean("foodNet", true)) throw new IllegalStateException("Online food lookup is off.");
                 final String code = a.getString("code");
                 if (!code.matches("\\d{6,14}")) throw new IllegalArgumentException("That doesn't look like a food barcode.");
                 final int cb = a.getInt("cb");

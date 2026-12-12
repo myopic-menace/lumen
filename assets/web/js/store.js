@@ -24,7 +24,15 @@
       { k: 'fiber', label: 'Fiber', kind: 'n', min: 0, max: 500, unit: 'g' },
       { k: 'sugar', label: 'Sugar', kind: 'n', min: 0, max: 2000, unit: 'g' },
       { k: 'sodium', label: 'Sodium', kind: 'n', min: 0, max: 50000, unit: 'mg' },
-      { k: 'barcode', label: 'Barcode', kind: 't', hide: true }] },
+      { k: 'satFat', label: 'Saturated fat', kind: 'n', min: 0, max: 2000, unit: 'g', more: true },
+      { k: 'chol', label: 'Cholesterol', kind: 'n', min: 0, max: 20000, unit: 'mg', more: true },
+      { k: 'potassium', label: 'Potassium', kind: 'n', min: 0, max: 50000, unit: 'mg', more: true },
+      { k: 'calcium', label: 'Calcium', kind: 'n', min: 0, max: 50000, unit: 'mg', more: true },
+      { k: 'iron', label: 'Iron', kind: 'n', min: 0, max: 5000, unit: 'mg', more: true },
+      { k: 'vitC', label: 'Vitamin C', kind: 'n', min: 0, max: 50000, unit: 'mg', more: true },
+      { k: 'vitD', label: 'Vitamin D', kind: 'n', min: 0, max: 5000, unit: 'mcg', more: true },
+      { k: 'barcode', label: 'Barcode', kind: 't', hide: true },
+      { k: 'db', label: 'Nutrition from', kind: 't', hide: true }] },
     supplement: { label: 'Supplement', title: 'name', fields: [
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'dose', label: 'Dose', kind: 'n', min: 0, max: 1e6 },
@@ -116,7 +124,9 @@
     food: [{ k: 'name', kind: 't', req: true }, { k: 'qty', kind: 'n', min: 0, max: 10000 }, { k: 'unit', kind: 't' }, { k: 'kcal', kind: 'n', min: 0, max: 20000 },
       { k: 'protein', kind: 'n', min: 0, max: 2000 }, { k: 'carbs', kind: 'n', min: 0, max: 2000 }, { k: 'fat', kind: 'n', min: 0, max: 2000 },
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
-      { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' }]
+      { k: 'satFat', kind: 'n', min: 0, max: 2000 }, { k: 'chol', kind: 'n', min: 0, max: 20000 }, { k: 'potassium', kind: 'n', min: 0, max: 50000 },
+      { k: 'calcium', kind: 'n', min: 0, max: 50000 }, { k: 'iron', kind: 'n', min: 0, max: 5000 }, { k: 'vitC', kind: 'n', min: 0, max: 50000 }, { k: 'vitD', kind: 'n', min: 0, max: 5000 },
+      { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' }]
   };
 
   // Metric unit -> US unit and factor (US = metric * f).
@@ -470,8 +480,10 @@
       Object.keys(e).forEach(function (k) { if (['id', 'type', 'at', 'day', 'mod', 'src', 'name', 'item', v.k].indexOf(k) < 0) extra[k] = e[k]; });
       return [e.day, time(e), e.type, e.name || e.site || (e.type === 'note' ? e.kind || 'note' : ''), v.v, v.u, Object.keys(extra).length ? JSON.stringify(extra) : '', e.id];
     })));
-    put('lumen-food.csv', 'text/csv', csv(['date', 'time', 'meal', 'food', 'amount', 'unit', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg', 'barcode'],
-      of('food').map(function (e) { return [e.day, time(e), e.meal, e.name, e.qty, e.unit, e.kcal, e.protein, e.carbs, e.fat, e.fiber, e.sugar, e.sodium, e.barcode]; })));
+    put('lumen-food.csv', 'text/csv', csv(['date', 'time', 'meal', 'food', 'amount', 'unit', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg', 'barcode',
+      'sat_fat_g', 'cholesterol_mg', 'potassium_mg', 'calcium_mg', 'iron_mg', 'vitamin_c_mg', 'vitamin_d_mcg', 'nutrition_from'],
+      of('food').map(function (e) { return [e.day, time(e), e.meal, e.name, e.qty, e.unit, e.kcal, e.protein, e.carbs, e.fat, e.fiber, e.sugar, e.sodium, e.barcode,
+        e.satFat, e.chol, e.potassium, e.calcium, e.iron, e.vitC, e.vitD, e.db]; })));
     put('lumen-supplements.csv', 'text/csv', csv(['date', 'time', 'supplement', 'dose', 'unit'],
       of('supplement').map(function (e) { return [e.day, time(e), e.name, e.dose, e.unit]; })));
     put('lumen-body.csv', 'text/csv', csv(['date', 'time', 'what', 'metric', 'metric_unit', 'us', 'us_unit'],

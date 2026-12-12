@@ -3,7 +3,7 @@
      Internet: only for the GitHub export, which stays off until you turn it on in Data.
      On GrapheneOS you can also switch off Lumen's Network permission in system settings.
      Notifications, exact alarms and boot: only for the habit, to-do and quiz reminders you set.
-     Camera: only while you scan a food barcode. Internet for a barcode lookup is a separate switch.
+     Camera: only while you scan a food barcode. Internet for food search and barcode lookup is a separate switch.
      Health Connect: read only, to bring in history other apps saved there. Lumen never writes to it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ev.lumen">

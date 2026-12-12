@@ -74,7 +74,7 @@ Each person sets their own floor in the setup quiz. Floor items that are missed 
 **Delivery** (each one can be turned on or off)
 
 - **Notification:** the next step, with Done and Skip buttons.
-- **Home screen widget:** the next step and today's gear.
+- **Home screen widget:** the next step and today's gear. Asked for on December 12: the widget shows the one "do this next" action, with a tap to do it.
 - **In app:** the next step on Today, with the full plan one tap away.
 
 ## 6. Quizzes
@@ -150,9 +150,14 @@ You said you don't know your fitness baseline and want Lumen to find it, "so tha
 ## 8. Logging
 
 - **Meals:**
-  - Search, recent meals and barcode scanning, with macros.
+  - Search like a food-diary app: your own foods first, then USDA FoodData Central and Open Food Facts. Calories, macros and micros fill in, and changing the amount scales them (built in 0.7, December 12).
+  - Restaurant menus: free sources hold only some older fast-food items. Current chain menus would need a Nutritionix or FatSecret key, which is the owner's call.
+  - Recent meals and barcode scanning.
   - Water and caffeine with time of day.
-  - Barcode look-ups use Open Food Facts only when internet is on. Otherwise a manual entry or an offline list.
+  - Look-ups send only the search words or barcode. Foods once logged stay on the phone and work offline.
+- **Voice logging (asked for December 12):** say "two eggs and toast" and Lumen fills in the entries, with on-device speech recognition where the phone has it. You check the entries before they save.
+- **One-tap repeats (asked for December 12):** meals you eat often come back as one tap, a whole meal at once and not only single foods.
+- **Health Connect workouts and steps (asked for December 12):** workouts and steps that other apps write to Health Connect log themselves each day, so they don't need typing in.
 - **Supplements and medications:** a list you set up yourself, with tap-to-mark. It keeps a record only and never suggests doses.
 - **Habits and chores:** recurring habits with streaks, and chores with due dates.
 - **Journal:** gratitude, the evening note, mood, and who you spent time with.
@@ -179,12 +184,12 @@ New screens:
 9. **Quiz:** the morning, evening and check-in flow.
 10. **Setup:** the first-run quiz.
 11. **Reports:** week, month and year against the period before.
-12. **Settings:** delivery toggles, floor, goals, internet, exports, links and the ring.
+12. **Settings:** delivery toggles, floor, goals, internet, exports, links and the ring. Asked for on December 12: fold the Data tab and anything set once or rarely changed into Settings, so the main views stay uncluttered, and for a simpler logging screen.
 
 ## 10. Data, privacy and export
 
 - **On the phone:** all data stays on the phone, and secrets sit in Android Keystore.
-- **Internet:** off until you turn it on. It's needed only for food look-ups and the GitHub export.
+- **Internet:** needed only for food look-ups and the GitHub export. Food look-ups are on since 0.7, at the owner's ask, and can be turned off. The GitHub export stays off until you turn it on.
 - **Export:** to a folder you pick, or to a private GitHub repo. The journal stays out of exports unless you turn it on.
 - **People:** one person per phone, for now (decided December 12).
 - **Health advice:** none. Lumen states this on setup and in reports.
@@ -211,10 +216,11 @@ New screens:
 Already built (December 12): 0.3 the log, 0.4 habits and to-dos with reminders and a widget, and 0.5 one-tap food, a quick check-in, strength and cardio, and next-session suggestions.
 
 1. **0.6:** quizzes and logging. The setup, morning and evening quizzes, barcode scanning, and breathing sessions.
-2. **0.7:** the coach. Goals file, the two gears with override learning, the next-step engine with the daily floor, and the fitness baseline test.
-3. **0.8:** delivery. Next-step notifications with Done and Skip, and the next step on the widget.
-4. **0.9:** insights. Correlations, "what shaped last night", the bedtime window, and the week, month and year reports.
-5. **1.0:** ready for others. Setup polish, and an export and restore that's been tested.
-6. **Later:** opt-in partner sharing (a daily summary, never raw data or the journal), and support for other devices such as Garmin, Whoop and Apple Watch.
+2. **0.7:** food search (built December 12), then the logging redesign with Data and set-once things in Settings, then the widget's next action, voice logging, one-tap meal repeats and Health Connect workouts and steps (asked for December 12).
+3. **Next:** the coach. Goals file, the two gears with override learning, the next-step engine with the daily floor, and the fitness baseline test.
+4. **Then:** delivery. Next-step notifications with Done and Skip, and the next step on the widget.
+5. **Then:** insights. Correlations, "what shaped last night", the bedtime window, and the week, month and year reports.
+6. **1.0:** ready for others. Setup polish, and an export and restore that's been tested.
+7. **Later:** opt-in partner sharing (a daily summary, never raw data or the journal), and support for other devices such as Garmin, Whoop and Apple Watch.
 
 Each release is signed and installed through Obtainium from the private repo. Nothing is published without the owner's yes.

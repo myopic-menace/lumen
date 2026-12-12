@@ -22,6 +22,28 @@ public class FoodLookupTest {
         ok("not found", !FoodLookup.parse("123456", new JSONObject("{\"status\":0}")).getBoolean("found"));
         boolean threw = false; try { FoodLookup.lookup("12ab"); } catch (IllegalArgumentException e) { threw = true; }
         ok("bad code refused before any network", threw);
+        // search: a USDA restaurant item with a household measure, a branded food with a label serving, Open Food Facts
+        JSONObject fdc = new JSONObject("{\"foods\":[" +
+            "{\"fdcId\":170332,\"description\":\"TACO BELL, Original Taco with beef, cheese and lettuce\",\"dataType\":\"SR Legacy\"," +
+            "\"foodNutrients\":[{\"nutrientNumber\":\"208\",\"value\":226},{\"nutrientNumber\":\"203\",\"value\":10.3},{\"nutrientNumber\":\"307\",\"value\":397},{\"nutrientNumber\":\"303\",\"value\":1.15}]," +
+            "\"foodMeasures\":[{\"disseminationText\":\"Quantity not specified\",\"gramWeight\":10,\"rank\":1},{\"disseminationText\":\"1 taco\",\"gramWeight\":78,\"rank\":2}]}," +
+            "{\"fdcId\":2,\"description\":\"Protein Bar\",\"dataType\":\"Branded\",\"brandName\":\"ACME\",\"servingSize\":50,\"servingSizeUnit\":\"GRM\",\"householdServingFullText\":\"1 bar\"," +
+            "\"foodNutrients\":[{\"nutrientNumber\":\"208\",\"value\":400},{\"nutrientNumber\":\"203\",\"value\":40}]}," +
+            "{\"fdcId\":3,\"description\":\"Water\",\"dataType\":\"Foundation\",\"foodNutrients\":[]}]}");
+        org.json.JSONArray fr = FoodLookup.parseFdc(fdc);
+        ok("USDA: foods without calories are skipped", fr.length() == 2);
+        JSONObject tb = fr.getJSONObject(0);
+        ok("USDA: restaurant name tidied", tb.getString("name").equals("Taco Bell, Original Taco with beef, cheese and lettuce"));
+        ok("USDA: per taco from the household measure", tb.getString("serving").equals("1 taco, 78 g") && tb.getString("unit").equals("serving") && tb.getDouble("kcal") == 176 && tb.getDouble("sodium") == 310);
+        ok("USDA: micros scaled too", tb.getDouble("iron") == 0.9 && tb.getDouble("protein") == 8.0);
+        JSONObject bar = fr.getJSONObject(1);
+        ok("USDA branded: label serving and brand", bar.getString("name").equals("Acme Protein Bar") && bar.getDouble("kcal") == 200 && bar.getString("serving").equals("1 bar, 50 g"));
+        org.json.JSONArray of = FoodLookup.parseOffSearch(new JSONObject("{\"products\":[{\"code\":\"0123456789012\",\"product_name\":\"Taco Sauce\",\"brands\":\"Taco Bell\",\"nutriments\":{\"energy-kcal_100g\":30}},{\"code\":\"1\",\"product_name\":\"No numbers\"}]}"));
+        ok("Open Food Facts search: usable results only, with barcode", of.length() == 1 && of.getJSONObject(0).getString("barcode").equals("0123456789012") && of.getJSONObject(0).getString("db").equals("Open Food Facts"));
+        org.json.JSONArray rk = FoodLookup.rank("taco bell taco", fr, of);
+        ok("ranking: every search word first, USDA first", rk.getJSONObject(0).getString("id").equals("fdc:170332") && rk.getJSONObject(1).getString("id").startsWith("off:"));
+        boolean t2 = false; try { FoodLookup.search("x", null); } catch (IllegalArgumentException e) { t2 = true; }
+        ok("one-letter search refused before any network", t2);
         System.out.println("FoodLookup: " + n + " passed");
     }
 }

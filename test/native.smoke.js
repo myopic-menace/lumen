@@ -8,13 +8,13 @@ function el(id) {
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
     addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {} };
 }
-var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), gho: el('gho'), ghr: el('ghr'), ghb: el('ghb'), ghd: el('ghd'), ght: el('ght'), 'lf-kg': el('lf-kg'), 'lf-at': el('lf-at') };
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), gho: el('gho'), ghr: el('ghr'), ghb: el('ghb'), ghd: el('ghd'), ght: el('ght'), 'lf-kg': el('lf-kg'), 'lf-at': el('lf-at'), 'lf-q': el('lf-q') };
 els.view.querySelectorAll = function () { return []; };
 var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
 var nat = { state: null, paired: false, net: false, calls: [], settings: { owner: '', repo: '', branch: 'main', dir: 'lumen' }, token: false };
 var pending = [];
 nat.hc = { available: true, sdk: 35, granted: [], missing: ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS', 'READ_SKIN_TEMPERATURE'], history: false };
-nat.foodNet = false;
+nat.foodNet = true; // on by default since 0.7
 var RINGAPP = ['com', 'o' + 'uraring', 'o' + 'ura'].join('.');
 var HCB = Date.UTC(2026, 10, 2, 5, 30), HCRAW = { ok: true, sleep: [{ d: '2026-11-02', s: HCB, e: HCB + 8 * 3600e3, off: -25200, o: RINGAPP, deep: 5000, rem: 6000, light: 14000, asleep: 0, awake: 3000, out: 0, stages: 20 }],
   hrN: { '2026-11-02': { [RINGAPP]: [5500, 100, 47] } }, steps: { '2026-11-02': { [RINGAPP]: [7000, 10] }, '2026-12-11': { [RINGAPP]: [9999, 10] } }, ex: [] };
@@ -43,6 +43,7 @@ var bridge = {
       case 'hcOpen': return '{"ok":true}';
       case 'foodGet': return JSON.stringify({ net: nat.foodNet });
       case 'foodSet': nat.foodNet = !!a.net; return '{"ok":true}';
+      case 'foodSearch': nat.searched = a.q; pending.push([a.cb, { ok: true, notes: [], results: [{ name: 'Taco Bell, Original Taco with beef, cheese and lettuce', qty: 1, unit: 'serving', serving: '1 taco, 78 g', kcal: 176, protein: 8, sodium: 310, iron: 0.9, db: 'USDA' }] }]); return '{"pending":true}';
       case 'foodLookup': pending.push([a.cb, { ok: true, found: true, name: 'Acme Oats', kcal: 150, protein: 5, qty: 40, unit: 'g', serving: '40 g' }]); return '{"pending":true}';
       default: return null;
     }
@@ -66,7 +67,7 @@ function toast() { return els.toast.textContent; }
 ctx.__lumenBoot('T');
 click({ 'data-tab': 'data' }, els.tabs);
 check('unpaired ring card offers pairing with steps', /Pair a reset ring/.test(html()) && /Factory reset the ring/.test(html()));
-check('GitHub starts off', /GitHub <span class="pill">Off/.test(html()) && /· internet off ·/.test(html()));
+check('GitHub starts off', /GitHub <span class="pill">Off/.test(html()) && /· internet on only for food search ·/.test(html()));
 click({ 'data-act': 'ringpair' });
 check('pairing shows progress', /Pairing…/.test(html()));
 ctx.Lumen.ringProgress('Giving the ring Lumen\'s key');
@@ -149,10 +150,26 @@ flush(function () {
                 var s4 = JSON.parse(nat.state);
                 check('confirming brings the history in without overwriting the ring', s4.days['2026-11-02'].src === 'hc' && s4.days['2026-11-02'].deep === 5000 && s4.days['2026-12-11'].src === 'ring' && s4.days['2026-12-11'].hrv === 44 && s4.hcLast.days === 2);
                 click({ 'data-tab': 'data' }, els.tabs);
-                check('barcode lookup starts off', /Look up new barcodes online/.test(html()) && nat.foodNet === false);
-                click({ 'data-act': 'xfoodnet' });
-                check('barcode lookup turns on', nat.foodNet === true && /internet on only for barcode lookup/.test(html()));
-                console.log('\n' + n + ' phone-bridge checks run');
+                check('food search starts on and says so', /Search food databases online/.test(html()) && /internet on only for .*food search/.test(html()));
+                // 0.7: food search with restaurant items
+                click({ 'data-tab': 'log' }, els.tabs);
+                click({ 'data-act': 'ladd', 'data-id': 'food' });
+                check('the food form opens with a search box and the extra nutrients folded away', /id="lf-q"/.test(html()) && /More nutrients/.test(html()));
+                els['lf-q'].value = 'taco bell taco';
+                click({ 'data-act': 'xfsearch' });
+                check('searching sends only the words', nat.searched === 'taco bell taco' && /Searching/.test(html()));
+                flush(function () {
+                  check('results show the serving, calories and source', /Original Taco/.test(html()) && /1 taco, 78 g · 176 kcal · USDA/.test(html()));
+                  click({ 'data-act': 'xfpick', 'data-id': 'r0' });
+                  check('picking fills the form, micros included', /value="176"/.test(html()) && /value="0.9"/.test(html()) && /serving \(1 taco, 78 g\)/.test(html()) && /Nutrition from USDA/.test(html()));
+                  var o = { qty: '2', kcal: '176', protein: '10', iron: '0.9', sodium: '' };
+                  ctx.Lumen._scaleFood(o, { qty: 1, kcal: 176, protein: 8, iron: 0.9, sodium: 310 });
+                  check('two tacos doubles the numbers left alone, keeps edits', o.kcal === '352' && o.protein === '10' && o.iron === '1.8' && o.sodium === '');
+                  click({ 'data-tab': 'data' }, els.tabs);
+                  click({ 'data-act': 'xfoodnet' });
+                  check('food search turns off', nat.foodNet === false && !/food search/.test(html().split('internet')[1] || ''));
+                  console.log('\n' + n + ' phone-bridge checks run');
+                });
               }); });
             });
             return;
