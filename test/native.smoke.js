@@ -44,6 +44,7 @@ var bridge = {
       case 'foodGet': return JSON.stringify({ net: nat.foodNet });
       case 'foodSet': nat.foodNet = !!a.net; return '{"ok":true}';
       case 'foodSearch': nat.searched = a.q; pending.push([a.cb, { ok: true, notes: [], results: [{ name: 'Taco Bell, Original Taco with beef, cheese and lettuce', qty: 1, unit: 'serving', serving: '1 taco, 78 g', kcal: 176, protein: 8, sodium: 310, iron: 0.9, db: 'USDA' }] }]); return '{"pending":true}';
+      case 'voiceListen': nat.listened = (nat.listened || 0) + 1; pending.push([a.cb, nat.voice || { ok: true, text: 'two Original Tacos and a large water' }]); return '{"pending":true}';
       case 'foodLookup': pending.push([a.cb, { ok: true, found: true, name: 'Acme Oats', kcal: 150, protein: 5, qty: 40, unit: 'g', serving: '40 g' }]); return '{"pending":true}';
       default: return null;
     }
@@ -54,7 +55,7 @@ var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFr
   fetch: function (u) { return Promise.resolve({ text: function () { return Promise.resolve(/ring\/events/.test(u) ? FX.text : ''); } }); } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
 function flush(cb) { var p = pending.splice(0); p.forEach(function (x) { ctx.__lumenCb(x[0], x[1]); }); setTimeout2(cb); }
@@ -178,10 +179,23 @@ flush(function () {
                   var o = { qty: '2', kcal: '176', protein: '10', iron: '0.9', sodium: '' };
                   ctx.Lumen._scaleFood(o, { qty: 1, kcal: 176, protein: 8, iron: 0.9, sodium: 310 });
                   check('two tacos doubles the numbers left alone, keeps edits', o.kcal === '352' && o.protein === '10' && o.iron === '1.8' && o.sodium === '');
+                  // 0.9: say it, check it, log it
+                  click({ 'data-act': 'xvoice' });
+                  flush(function () {
+                  check('voice shows what it heard, matched to your saved taco, before logging', nat.listened === 1 && /Lumen heard/.test(html()) && /two Original Tacos and a large water/.test(html()) && /data-act="lvtog"/.test(html()) && /Log all 2/.test(html()));
+                  click({ 'data-act': 'lvsave' });
+                  var lg = JSON.parse(nat.state).log;
+                  check('Log all saves both and offers Undo', lg.filter(function (e) { return e.type === 'food' && /Original Taco/.test(e.name); }).length === 2 && lg.some(function (e) { return e.type === 'water'; }) && /2 entries logged/.test(els.toast.innerHTML) && !/Lumen heard/.test(html()));
+                  nat.voice = { ok: false, error: 'none' };
+                  click({ 'data-act': 'xvoice' });
+                  flush(function () {
+                  check('no speech app: it says to use the keyboard mic', /keyboard/.test(els.toast.textContent));
                   click({ 'data-tab': 'data' }, els.tabs);
                   click({ 'data-act': 'xfoodnet' });
                   check('food search turns off', nat.foodNet === false && !/food search/.test(html().split('internet')[1] || ''));
                   console.log('\n' + n + ' phone-bridge checks run');
+                  });
+                  });
                   });
                 });
               }); });

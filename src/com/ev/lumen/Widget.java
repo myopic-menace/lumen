@@ -12,7 +12,7 @@ import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/* Home-screen widget: today's habits and to-dos. Tap a row to tick it; the tap is shown at once
+/* Home-screen widget: the one next step, then today's habits and to-dos. Tap a row to tick it; the tap is shown at once
    and handed to the app the next time it opens (see Phone). Reads widget.json, which the app
    writes after every change with rows for today and tomorrow, so the day can roll over while the
    app stays closed. */
@@ -42,9 +42,34 @@ public final class Widget extends AppWidgetProvider {
         v.setRemoteAdapter(R.id.list, b.build());
         Intent tap = new Intent(c, Phone.class).setAction(Phone.ACT_TAP);
         v.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 2, tap, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        boolean hasNext = next(c, v, all.optJSONObject("next"), day);
         v.setTextViewText(R.id.empty, x == null ? "Open Lumen to fill this in" : "All clear for today");
-        v.setViewVisibility(R.id.empty, n == 0 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.empty, n == 0 && !hasNext ? View.VISIBLE : View.GONE);
         return v;
+    }
+
+    /* The one next step, as the app worked it out at its last change. A habit or to-do is done right
+       here, like a row tap; anything else (a quiz, a check-in, a one-tap food) opens Lumen at that step. */
+    private static boolean next(Context c, RemoteViews v, JSONObject nx, String day) {
+        if (nx == null || !day.equals(nx.optString("day")) || nx.optString("text").isEmpty()) { v.setViewVisibility(R.id.next_box, View.GONE); return false; }
+        v.setViewVisibility(R.id.next_box, View.VISIBLE);
+        v.setTextViewText(R.id.next_text, nx.optString("text"));
+        v.setTextViewText(R.id.next_sub, nx.optString("sub"));
+        v.setTextViewText(R.id.next_btn, nx.optString("btn", "Go"));
+        String act = nx.optString("act"), id = nx.optString("id");
+        PendingIntent pi;
+        if ("natodo".equals(act) || "nahabit".equals(act)) {
+            Intent t = new Intent(c, Phone.class).setAction(Phone.ACT_TAP)
+                .putExtra("kind", "natodo".equals(act) ? "t" : "h").putExtra("id", id).putExtra("day", day).putExtra("next", true);
+            pi = PendingIntent.getBroadcast(c, 3, t, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        } else {
+            Intent o = new Intent(c, MainActivity.class).putExtra("lumenAct", act).putExtra("lumenId", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            pi = PendingIntent.getActivity(c, 4, o, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        }
+        v.setOnClickPendingIntent(R.id.next_box, pi);
+        v.setOnClickPendingIntent(R.id.next_btn, pi);
+        return true;
     }
 
     private static int section(Context c, RemoteViews.RemoteCollectionItems.Builder b, String label, JSONArray rows, String kind, String day) {
@@ -81,8 +106,17 @@ public final class Widget extends AppWidgetProvider {
         String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
         if (kind == null || id == null || day == null) return;
         JSONObject all = Phone.readJson(c, "widget.json");
+        // Done from the Next box: it hides until Lumen next opens and works out the step after.
+        if (i.getBooleanExtra("next", false)) all.remove("next");
         JSONObject r = find(all, kind, id, day);
-        if (r == null) return;
+        if (r == null) {
+            if (i.getBooleanExtra("next", false)) {
+                Phone.queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", day));
+                Phone.writeJson(c, "widget.json", all);
+                updateAll(c);
+            }
+            return;
+        }
         if ("h".equals(kind)) {
             double v = r.optDouble("value", 0), target = r.optDouble("target", 1), step = r.optDouble("step", 1);
             boolean avoid = r.optBoolean("avoid"), check = "check".equals(r.optString("kind", "check"));

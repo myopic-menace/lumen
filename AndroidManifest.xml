@@ -4,6 +4,7 @@
      On GrapheneOS you can also switch off Lumen's Network permission in system settings.
      Notifications, exact alarms and boot: only for the habit, to-do and quiz reminders you set.
      Camera: only while you scan a food barcode. Internet for food search and barcode lookup is a separate switch.
+     Voice logging: no microphone permission; the phone's own speech input app listens and hands back the words.
      Health Connect: read only, to bring in history other apps saved there. Lumen never writes to it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ev.lumen">
@@ -27,6 +28,10 @@
     <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Voice logging hands off to the phone's own speech input app; this lets Lumen see whether one is installed. -->
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    </queries>
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <application
         android:name=".App"

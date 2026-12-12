@@ -249,3 +249,11 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .mealpick { margin: 4px 0 12px; }
 .setkick { margin: 22px 6px 8px; }
 .row2 { display: flex; gap: 8px; } .row2 .btn { flex: 1; }
+/* 0.9: what Lumen heard, to check before it logs */
+.voicecard .heard { color: var(--text2); font-style: italic; margin: 0 0 10px; }
+.vrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 6px; border-top: 1px solid var(--line); color: var(--text); opacity: .55; }
+.vrow.on { opacity: 1; }
+.vrow em { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--edge); display: grid; place-items: center; font-style: normal; color: var(--ink); flex: none; }
+.vrow.on em { background: var(--teal); border-color: var(--teal); }
+.vrow span { display: flex; flex-direction: column; min-width: 0; }
+.vrow i { font-style: normal; color: var(--muted); font-size: 13px; }

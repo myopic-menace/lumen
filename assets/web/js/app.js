@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights;
+  var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice;
   var L = window.Lumen = { version: '0.8.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -65,7 +65,10 @@
     if (!hasNative()) return;
     try {
       call('setReminders', { items: HB.reminders(S, Date.now(), 7).concat(QZ.reminders(S, Date.now(), 7)).sort(function (a, b) { return a.at - b.at; }) });
-      call('setWidget', { data: HB.widgetData(S, Date.now()) });
+      var wd = HB.widgetData(S, Date.now()), nx = null;
+      try { nx = nextAction(); } catch (e) { nx = null; }
+      if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
+      call('setWidget', { data: wd });
     } catch (e) { }
   }
   function takeActions() {
@@ -74,6 +77,19 @@
     if (r && r.items && r.items.length && HB.applyActions(S, r.items)) save(); else syncPhone();
   }
   L.resume = function () { takeActions(); render(); };
+  // The widget's Next box opens Lumen at a step. Only these steps, and a food opens ready to log, not logged.
+  L.runAction = function (a, id) {
+    a = String(a || ''); id = String(id || '');
+    try {
+      closeOverlays();
+      if (a === 'qstart' && /^(setup|morning|evening)$/.test(id)) { tab = 'today'; qAct('qstart', id); }
+      else if (a === 'qfloor') { tab = 'today'; go('today'); }
+      else if (a === 'nacheck') naAct('nacheck', '');
+      else if (a === 'nafood') { logDay = HB.today(S); openSavedFood(id); tab = 'log'; go('log'); }
+      else if (a === 'voice') { tab = 'log'; logDay = HB.today(S); go('log'); voiceStart(); }
+      else go('today');
+    } catch (e) { go('today'); }
+  };
 
   /* ---------- helpers ---------- */
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -105,6 +121,7 @@
     next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     scan: '<svg viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
 
@@ -395,8 +412,9 @@
     else if (logType || logEdit) h += logForm();
     else {
       // One search for foods and anything else, five big buttons, the rest folded under More.
-      h += '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="What did you have or do?" value="' + esc((fsearch && fsearch.q) || '') + '">' +
-        '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
+      h += '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+        '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
+      if (voiceRes) h += voiceCard();
       if (fsearch) h += searchResults();
       h += '<div class="bigadd">' + BIG.map(function (t) { return '<button data-act="ladd" data-id="' + t + '"><i class="dot ' + t + '"></i>' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
       h += '<details class="more glass card"><summary>More: ' + esc(LOG_ORDER.filter(function (t) { return BIG.indexOf(t) < 0; }).map(function (t) { return LS.TYPES[t].label.toLowerCase(); }).slice(0, 4).join(', ')) + ' and more</summary><div class="chips">' +
@@ -480,6 +498,11 @@
   function foodSearch(q) {
     q = String(q || '').trim();
     if (q.length < 2) { toast('Type at least two letters'); return; }
+    searchOnline(q, true);
+  }
+  function searchOnline(q, voiceFirst) {
+    var heard = voiceFirst ? VO.parse(q, S) : { items: [], unknown: [] }, parts = voiceFirst ? VO.pieces(q, []).length : 1;
+    if (voiceFirst && heard.items.length >= 2 || heard.items.length && (heard.unknown.length || heard.items[0].type !== 'food') || parts >= 2 && heard.items.length) { voiceShow(q, heard); return; }
     var words = q.toLowerCase().split(/\s+/);
     var mine = LS.items(S, 'food').filter(function (x) { var n = String(x.name).toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); }).slice(0, 6);
     var types = LOG_ORDER.filter(function (t) { var l = LS.TYPES[t].label.toLowerCase(); return words.some(function (w) { return w.length > 2 && l.indexOf(w) === 0; }); });
@@ -495,6 +518,63 @@
       else fsearch.notes = [(o && o.error) || 'Search failed'];
       keepInputs();
     });
+  }
+  /* ---------- voice and quick text: say or type several things, check them, log them ---------- */
+  var voiceRes = null;
+  function voiceStart() {
+    if (!hasNative()) { toast('Type what you had in the box, or use your keyboard\'s mic, then tap Search.'); return; }
+    callAsync('voiceListen', {}).then(function (r) {
+      if (r && r.ok && r.text) voiceShow(r.text);
+      else if (r && r.cancelled) return;
+      else if (r && r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
+    });
+  }
+  function voiceShow(text, parsed) {
+    var r = parsed || VO.parse(text, S);
+    fsearch = null;
+    voiceRes = { text: text, items: r.items.map(function (x) { x.on = !x.needs; return x; }), unknown: r.unknown, meal: r.meal };
+    if (!logDay) logDay = today();
+    logType = logEdit = null;
+    if (tab !== 'log') go('log'); else render();
+  }
+  function voiceCard() {
+    var v = voiceRes, n = v.items.filter(function (x) { return x.on; }).length;
+    var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>';
+    v.items.forEach(function (x, i) {
+      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.guess ? '' : '')) + '</i></span></button>';
+      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">Add the minutes for ' + esc(x.fields.activity.toLowerCase()) + '</button>';
+    });
+    if (v.unknown.length) {
+      h += '<p class="small muted" style="margin:10px 2px 6px">Not in your foods yet:</p><div class="chips">';
+      v.unknown.forEach(function (u, i) {
+        h += '<button class="chip" data-act="lvfind" data-id="' + i + '">Look up ' + esc(u.phrase) + '</button><button class="chip" data-act="lvname" data-id="' + i + '">Just the name</button>';
+      });
+      h += '</div>';
+    }
+    if (v.items.some(function (x) { return x.guess; })) h += '<p class="small muted">Caffeine is a typical amount for that drink. Tap the entry after logging to change it.</p>';
+    h += n ? '<button class="btn" data-act="lvsave">Log ' + (n === 1 ? 'it' : 'all ' + n) + '</button>' : '';
+    h += '<div class="row2"><button class="btn ghost" data-act="lvagain">Say it again</button><button class="btn ghost" data-act="lvcancel">Cancel</button></div></div>';
+    return h;
+  }
+  function voiceAct(a, id) {
+    var v = voiceRes, i = +id;
+    if (!v) return true;
+    if (a === 'lvtog') { v.items[i].on = !v.items[i].on; render(); }
+    else if (a === 'lvcancel') { voiceRes = null; render(); }
+    else if (a === 'lvagain') { voiceRes = null; render(); voiceStart(); }
+    else if (a === 'lvname') { var u = v.unknown.splice(i, 1)[0]; v.items.push({ type: 'food', fields: { name: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), meal: v.meal }, label: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), detail: 'name only, no calories', on: true }); render(); }
+    else if (a === 'lvfind') { var f = v.unknown.splice(i, 1)[0]; render(); searchOnline(f.phrase); }
+    else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.fields; logForm.base = null; render(); }
+    else if (a === 'lvsave') {
+      var at = nowAt(logDay || today()), done = [], bad = [];
+      v.items.filter(function (x) { return x.on; }).forEach(function (x) { try { done.push(LS.add(S, x.type, x.fields, { at: at })); } catch (e) { bad.push(x.label); } });
+      v.items = v.items.filter(function (x) { return !x.on; });
+      if (!v.items.length && !v.unknown.length) voiceRes = null;
+      save(); haptic(); render();
+      if (bad.length) toast('Could not log ' + bad.join(', '));
+      else if (done.length) toastUndo(done.length + (done.length === 1 ? ' entry' : ' entries') + ' logged', function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+    }
+    return true;
   }
   function foodPick(id) {
     var x = null;
@@ -582,6 +662,7 @@
       else if (a === 'lcancel') { logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
+      else if (/^lv/.test(a)) return voiceAct(a, id);
       else if (a === 'lqty') { logForm.qty = nextQty(logForm.qty, +logForm.base.qty || 1, id === '+'); keepInputs(); return true; }
       else if (a === 'lmeal') { logForm.meal = id; keepInputs(); return true; }
       else if (a === 'lnfav') { logForm.fav = !logForm.fav; keepInputs(); return true; }
@@ -723,6 +804,15 @@
     var cut = SC.addDays(today(), -(S.quickDays || 30));
     return LS.combos(S).filter(function (c) { return String(c.lastUsed || new Date(c.mod).toISOString()).slice(0, 10) >= cut; })
       .sort(function (a, b) { return String(b.lastUsed || '').localeCompare(String(a.lastUsed || '')); }).slice(0, 4);
+  }
+  // Open a saved food on the short food screen, ready to log.
+  function openSavedFood(id) {
+    var it = null; LS.items(S, 'food').forEach(function (x) { if (x.id === id) it = x; });
+    if (!it) return;
+    var p = Object.assign({}, it); delete p.id; delete p.fav; delete p.uses; delete p.lastUsed; delete p.mod; delete p.portions; delete p.meal;
+    if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
+    logType = 'food'; logEdit = null; fsearch = null; logForm.sets = null; logForm.mode = null; logForm.fav = false; logForm.editNums = false;
+    logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.meal = LS.mealFor(new Date().getHours());
   }
   function quickFood(id) {
     var e = LS.logSaved(S, 'food', id, { at: nowAt(logDay || today()) });
@@ -1573,6 +1663,7 @@
       if (a === 'xfsearch') { foodSearch(val('lf-q')); return true; }
       if (a === 'xfmanual') { var q = fsearch && fsearch.q; fsearch = null; logType = 'food'; logEdit = null; logForm.pre = q ? { name: q } : {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; render(); return true; }
       if (a === 'xfclear') { fsearch = null; render(); return true; }
+      if (a === 'xvoice') { voiceStart(); return true; }
       if (a === 'xquickdays') { S.quickDays = +id || 30; save(); render(); toast('One-tap list keeps ' + S.quickDays + ' days'); return true; }
       if (a === 'xcombodel') { if (LS.dropCombo(S, id)) { save(); render(); toast('Meal removed'); } return true; }
       if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }

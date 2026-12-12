@@ -30,6 +30,7 @@ import android.webkit.WebViewClient;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import android.speech.RecognizerIntent;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -53,7 +54,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25;
     static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
 
     private WebView web;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
     private final Map<Integer, Integer> requestCb = new HashMap<>();
     private String pendingBackup;
     private volatile String pendingIntentResult;
+    private volatile String pendingAct;
     private OnBackInvokedCallback backCb;
 
     @Override
@@ -187,6 +189,16 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void handleIntent(Intent intent) {
         if (intent == null) return;
+        // The widget's Next box: open at that step (a quiz, a check-in, a one-tap food).
+        String la = intent.getStringExtra("lumenAct");
+        if (la != null && la.matches("[a-z]{2,20}")) {
+            String lid = intent.getStringExtra("lumenId");
+            intent.removeExtra("lumenAct");
+            final String js = "window.Lumen && Lumen.runAction && Lumen.runAction(" + JSONObject.quote(la) + "," + JSONObject.quote(lid == null ? "" : lid) + ")";
+            if (booted) ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript(js, null); } });
+            else pendingAct = js;
+            return;
+        }
         final List<Uri> uris = new ArrayList<>();
         String act = intent.getAction();
         if (Intent.ACTION_VIEW.equals(act) && intent.getData() != null) uris.add(intent.getData());
@@ -290,6 +302,12 @@ public class MainActivity extends Activity {
         final Integer cb = requestCb.remove(req);
         if (cb == null) return;
         if (code != RESULT_OK || data == null) { callback(cb, "{\"ok\":false,\"cancelled\":true}"); return; }
+        if (req == REQ_VOICE) {
+            ArrayList<String> heard = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            try { callback(cb, new JSONObject().put("ok", true).put("text", heard == null || heard.isEmpty() ? "" : heard.get(0)).toString()); }
+            catch (Exception e) { callback(cb, err(e)); }
+            return;
+        }
         final Uri uri = data.getData();
         if (req == REQ_IMPORT) {
             final List<Uri> uris = new ArrayList<>();
@@ -417,6 +435,8 @@ public class MainActivity extends Activity {
             web.requestApplyInsets();
             String p = pendingIntentResult;
             if (p != null) { pendingIntentResult = null; deliverImport(p); }
+            String pa = pendingAct;
+            if (pa != null) { pendingAct = null; view.evaluateJavascript(pa, null); }
         }
 
         @Override
@@ -651,6 +671,16 @@ public class MainActivity extends Activity {
                 return "{\"pending\":true}";
             }
             // Online food lookup is on unless the person turned it off (the owner asked for it on, Dec 12).
+            case "voiceListen": {
+                // The phone's own speech input (offline where it can). Lumen gets only the words back.
+                Intent vi = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you had or did");
+                if (vi.resolveActivity(getPackageManager()) == null) { callback(a.getInt("cb"), "{\"ok\":false,\"error\":\"none\"}"); return "{\"pending\":true}"; }
+                return launch(a.getInt("cb"), REQ_VOICE, vi, null);
+            }
             case "foodGet": { JSONObject st = settings(); o.put("net", st.optBoolean("foodNet", true)); o.put("ownKey", st.optString("fdcKey", "").length() > 0); return o.toString(); }
             case "foodSet": {
                 JSONObject st = settings();

@@ -3,5 +3,5 @@
     <string name="app_name">Lumen</string>
     <string name="import_label">Import into Lumen</string>
     <string name="widget_title">Lumen · Today</string>
-    <string name="widget_desc">Today\'s habits and to-dos. Tap one to tick it.</string>
+    <string name="widget_desc">The one next step, then today\'s habits and to-dos. Tap to do it.</string>
 </resources>

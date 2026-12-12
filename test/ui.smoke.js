@@ -16,7 +16,7 @@ var ctx = { window: null, document: doc, localStorage: { getItem: function (k) {
   confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
@@ -107,6 +107,13 @@ click({ 'data-tab': 'log' }, els.tabs);
 click({ 'data-act': 'ladd', 'data-id': 'food' });
 check('food form offers a barcode scan', /Scan a barcode/.test(html()));
 click({ 'data-act': 'lcancel' });
+els.view.querySelectorAll = function () { return []; };
+els['lf-q'] = { value: 'a protein shake, a coffee and 500 ml water, walked 30 minutes' };
+click({ 'data-act': 'xfsearch' });
+check('typing several things at once shows them to check', /Lumen heard/.test(html()) && /Water/.test(html()) && /Caffeine/.test(html()) && /Walk, 30 min/.test(html()));
+click({ 'data-act': 'lvsave' });
+var stv = JSON.parse(store['lumen.state']);
+check('they log together', stv.log.some(function (e) { return e.type === 'cardio' && e.min === 30; }) && stv.log.some(function (e) { return e.type === 'water' && e.ml === 500; }));
 click({ 'data-tab': 'today' }, els.tabs);
 check('Next session card holds steady after one session', /Next session/.test(html()) && /Goblet squat · Hold steady/.test(html()));
 
