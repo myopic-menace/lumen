@@ -64,3 +64,13 @@ cp $B/base.apk $B/unaligned.apk
 LD_LIBRARY_PATH=$TC/bt/linux-x86/lib64 $ZIPALIGN -p -f 4 $B/unaligned.apk $B/aligned.apk
 java -cp $TC/apksig-classes:$TC/sign Sign $KS "$PW" lumen $B/aligned.apk dist/Lumen-$VERSION.apk 2>&1 | grep -v JAVA_TOOL
 ls -la dist/Lumen-$VERSION.apk
+
+# RELEASE=1 ./build.sh copies the signed APK to releases/. Committing it to main makes
+# .github/workflows/release.yml publish GitHub Release v$VERSION, which Obtainium picks up.
+# Older APKs leave releases/ (their GitHub Releases stay). Sign every release with the same key.
+if [ "${RELEASE:-0}" = 1 ]; then
+  find releases -maxdepth 1 -name 'Lumen-*.apk' ! -name "Lumen-$VERSION.apk" -delete
+  cp dist/Lumen-$VERSION.apk releases/
+  [ -f releases/notes-$VERSION.md ] || echo "Add releases/notes-$VERSION.md (what changed, in plain words) before committing."
+  echo "▸ Release ready: commit releases/ to main to publish v$VERSION"
+fi

@@ -72,8 +72,13 @@ that the app follows is in `design/mockup`.
 
 ## Install and updates
 
-Signed APKs are published as GitHub Releases (`releases/Lumen-<version>.apk` on main triggers
-`.github/workflows/release.yml`). Add this repository to Obtainium to get updates.
+Every version is published as a GitHub Release: `RELEASE=1 ./build.sh` puts the signed APK in `releases/`,
+and pushing it to main makes `.github/workflows/release.yml` create release `v<version>` with the APK and
+`releases/notes-<version>.md` attached. Add this repository to Obtainium to get updates; the repository is
+private, so Obtainium needs a GitHub token with read access to it.
+
+Every release must be signed with the same key, or it won't install over the one before. 0.9.1 changed the key
+once (0.5.0 used another), so going from 0.5.0 needs a backup, an uninstall and a restore.
 
 ## Build
 
