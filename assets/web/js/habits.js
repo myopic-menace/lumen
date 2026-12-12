@@ -33,6 +33,7 @@
     if (P.weekStart !== 'sunday') P.weekStart = 'monday';
     if (!Array.isArray(P.away)) P.away = [];       // [{from, to}] days off: habits don't break streaks
     if (!Array.isArray(P.lowDays)) P.lowDays = []; // gentle days: only essential habits count
+    if ([0, 15, 30, 60].indexOf(P.diceNudge) < 0) P.diceNudge = 0; // minutes until Lumen nudges to roll the dice again; 0 is off
     return P;
   }
 
@@ -132,6 +133,39 @@
     if (h.sched === 'weekTotal') { var need = h.goal * (7 - off) / 7, sum = weekSum(v, wk); return need <= EPS ? (sum > EPS ? 1 : 0) : sum < need - EPS ? -1 : 1; }
     var want = Math.max(0, Math.min(h.perWeek, 7) - off), done = doneInWeek(h, v, wk);
     return want === 0 ? (done > 0 ? 1 : 0) : done < want ? -1 : 1;
+  }
+
+  // What one day looked like for a habit: done, part (some, not enough), miss, open (today, not done yet),
+  // skip (excused), off (not scheduled, or before the habit began), future.
+  function dayState(S, h, v, d, now, floor) {
+    if (d > now) return 'future';
+    if (d < floor || !scheduled(h, d)) return 'off';
+    if (excused(S, h, d)) return 'skip';
+    if (complete(h, v[d])) return 'done';
+    if (h.avoid) return 'miss';
+    if ((v[d] || 0) > EPS) return d === now ? 'open' : 'part';
+    return d === now ? 'open' : 'miss';
+  }
+  // For a habit's own page: the days from..to with their state, the streak now, the best one, and the share of
+  // counted days done in the last 30 (null for weekly habits, which are judged by the week).
+  function habitStats(S, x, day, from, to) {
+    var h = habit(x), v = values(S, h.id), floor = floorDay(h, v, day), days = [], best = 0, run = 0, d, st;
+    for (d = from; d <= to; d = addDays(d, 1)) days.push({ day: d, state: dayState(S, h, v, d, day, floor), value: v[d] || 0 });
+    if (weekly(h)) {
+      var cur = weekOf(day, settings(S).weekStart);
+      for (var wk = weekOf(floor, settings(S).weekStart); wk <= cur; wk = addDays(wk, 7)) {
+        var r = weekResult(S, h, v, wk, floor);
+        if (r > 0) { run++; if (run > best) best = run; } else if (r < 0 && wk !== cur) run = 0;
+      }
+    } else {
+      for (d = floor; d <= day; d = addDays(d, 1)) {
+        st = dayState(S, h, v, d, day, floor);
+        if (st === 'done') { run++; if (run > best) best = run; } else if (st === 'miss' || st === 'part') run = 0;
+      }
+    }
+    var n = 0, ok = 0;
+    for (var i = 0; i < 30; i++) { st = dayState(S, h, v, addDays(day, -i), day, floor); if (st === 'done') { n++; ok++; } else if (st === 'miss' || st === 'part') n++; }
+    return { days: days, streak: streak(S, h, day), best: best, rate: weekly(h) || !n ? null : Math.round(100 * ok / n), weekly: weekly(h) };
   }
 
   // Habits for a day, in order, with what the screen needs.
@@ -245,6 +279,35 @@
     return out;
   }
 
+  /* ---------- "Pick one for me": the dice ----------
+     What the dice can land on today: habits still open (never ones to avoid, done, excused or off-schedule ones)
+     and to-dos that are late, due today or have no date. dice: 'in' or 'out' is the person's choice for that
+     item; unset, a timer habit or anything with a reminder time stays out, as it did in the Habits app. */
+  function inDice(x, timed) { return x.dice === 'in' || (x.dice !== 'out' && !timed); }
+  function dicePool(S, day, now) {
+    var out = [], low = settings(S).lowDays.indexOf(day) >= 0;
+    habitsFor(S, day).forEach(function (x) {
+      var h = x.h;
+      if (h.avoid || !x.scheduled || x.excused || x.done || (x.week !== null && x.week >= 1)) return;
+      if (!inDice(h, h.kind === 'timer' || (h.remind || []).length > 0)) return;
+      out.push({ kind: 'habit', id: h.id, name: h.name, emoji: h.emoji || '', hkind: h.kind, value: x.value, goal: h.kind === 'check' ? x.target : h.goal, unit: h.unit || '' });
+    });
+    var T = todosFor(S, day, now);
+    T.overdue.concat(T.today, T.anytime).forEach(function (t) {
+      if (listOf(S, t).type === 'checklist' || !inDice(t, t.time >= 0) || (low && !t.flagged)) return;
+      out.push({ kind: t.quest ? 'quest' : 'todo', id: t.id, name: t.name, late: !!(t.due && t.due < day), due: t.due || '', list: t.list || '', flagged: !!t.flagged });
+    });
+    return out;
+  }
+  // One from the pool. kind narrows it ('todo', 'habit', 'quest'); skip is the one just shown, so Roll again changes it
+  // whenever there is another choice. rnd is Math.random unless a test passes its own.
+  function rollDice(pool, kind, skip, rnd) {
+    var l = pool.filter(function (p) { return !kind || p.kind === kind; });
+    if (l.length > 1 && skip) l = l.filter(function (p) { return !(p.id === skip.id && (p.kind === 'habit') === (skip.kind === 'habit')); });
+    if (!l.length) return null;
+    return l[Math.min(l.length - 1, Math.floor((rnd || Math.random)() * l.length))];
+  }
+
   /* ---------- reminders ----------
      Upcoming notifications for the next `days` days, soonest first. The phone schedules them;
      the app recomputes them after every change, so a habit already done doesn't nag. */
@@ -345,7 +408,7 @@
         sched: ['daily', 'days', 'perWeek', 'weekTotal'][h.sched] || 'daily', days: h.dayMask || 127, perWeek: h.perWeek || 3, perDay: h.perDay || 1,
         goal: isFinite(+h.goal) && +h.goal > 0 ? +h.goal : 1, unit: kind === 'timer' ? 'min' : txt(h.unit, 30), step: +h.step > 0 ? +h.step : 1,
         avoid: !!h.avoid, limit: h.limit || 0, tod: TOD[h.tod] || 'anytime', essential: !!h.essential, remind: (h.reminders || []).filter(function (m) { return m >= 0 && m < 1440; }),
-        skips: (h.skips || []).filter(function (d) { return D.test(d); }), created: D.test(h.created) ? h.created : undefined, fresh: fresh || undefined, order: i, mod: OLD });
+        dice: h.dice === 1 ? 'in' : h.dice === 2 ? 'out' : undefined, skips: (h.skips || []).filter(function (d) { return D.test(d); }), created: D.test(h.created) ? h.created : undefined, fresh: fresh || undefined, order: i, mod: OLD });
       n.habits++;
       var vals = h.values || h.counts || {};
       Object.keys(vals).forEach(function (d) { var v = +vals[d]; if (v > 0) entry(id + '-' + d, 'habit', d, { item: id, name: txt(h.name, 120), value: kind === 'timer' ? Math.round(v / 60 * 10) / 10 : v }); });
@@ -358,7 +421,7 @@
       frag.items.todo.push({ id: 'hb-' + t.id, name: txt(t.title, 300) || 'To-do', notes: txt(t.notes), list: t.listId ? 'hb-' + t.listId : '',
         repeat: REPEAT[t.repeat] || 'none', every: t.every || 1, days: t.dayMask || 127, monthDays: mdays, fromCompletion: !!t.fromCompletion,
         due: D.test(t.due) ? t.due : '', time: t.time >= 0 ? t.time : -1, remind: t.time >= 0, flagged: !!t.flagged, quest: !!t.quest,
-        subtasks: (t.subtasks || []).map(function (x) { return { text: txt(x.text, 300), done: !!x.done }; }), done: !!t.checked,
+        dice: t.dice === 1 ? 'in' : t.dice === 2 ? 'out' : undefined, subtasks: (t.subtasks || []).map(function (x) { return { text: txt(x.text, 300), done: !!x.done }; }), done: !!t.checked,
         lastDone: D.test(t.lastDone) ? t.lastDone : '', doneCount: t.doneCount || 0, todayCount: t.todayCount || 0, order: typeof t.order === 'number' ? t.order : i, mod: OLD });
       n.todos++;
       var td = frag.items.todo[frag.items.todo.length - 1];
@@ -440,7 +503,7 @@
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
     matches: matches, nextDue: nextDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
-    previewHabits: previewHabits, reminders: reminders, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
+    habitStats: habitStats, inDice: inDice, dicePool: dicePool, rollDice: rollDice, previewHabits: previewHabits, reminders: reminders, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;
 })(this);

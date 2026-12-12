@@ -75,7 +75,7 @@ function toast() { return els.toast.textContent; }
   nat.pairRefused = true;
   click({ 'data-act': 'ringpair' });
   await tick();
-  check('an immediate bridge error clears busy and stays visible', /Bluetooth was not available/.test(html()) && !/Pairing…/.test(html()));
+  check('an immediate bridge error clears busy and stays visible', /Bluetooth was not available/.test(html()) && !/Pairing with your ring/.test(html()) && /data-act="rsretry"/.test(html()));
   nat.pairRefused = false;
   // Represent a process restart after durable local setup but before the ring confirmed it.
   nat.pendingPair = true;
@@ -83,7 +83,7 @@ function toast() { return els.toast.textContent; }
   check('interrupted setup does not look paired or require starting over', /Resume pairing/.test(html()) && !/Forget this ring/.test(html()));
   check('interrupted setup offers a way out and names the cost', /Start setup over/.test(html()) && /another factory reset/.test(html()));
   click({ 'data-act': 'ringrestart' });
-  check('starting over clears the saved setup and returns to the pairing steps', nat.calls.indexOf('ringForget') >= 0 && /Pair a reset ring/.test(html()) && /forget the ring if it is listed/.test(html()));
+  check('starting over clears the saved setup and returns to the pairing steps', nat.calls.indexOf('ringForget') >= 0 && /Pair your ring with Lumen/.test(html()) && /data-act="rsstart"/.test(html()));
   nat.badKeyFile = true;
   click({ 'data-act': 'ringkeyrestore' });
   await replies();
@@ -93,7 +93,7 @@ function toast() { return els.toast.textContent; }
   await replies();
   check('a restored key is checked with the ring before it shows as paired', nat.calls.filter(x => x === 'ringPair').length === 2);
   await replies(); await replies();
-  check('a restored key needs no second save prompt', /Paired/.test(html()) && !/Save the ring's key/.test(html()));
+  check('a restored key needs no second save prompt', /Ring paired/.test(html()) && !/Save the ring's key/.test(html()));
   click({ 'data-act': 'ringforget' });
   nat.calls.length = 0; nat.pairRefused = true; click({ 'data-act': 'ringpair' }); await tick(); nat.pairRefused = false;
   nat.pendingPair = true;

@@ -564,6 +564,48 @@ public class MainActivity extends Activity {
                 o.put("eventsUrl", ORIGIN + "/ring/events");
                 return o.toString();
             }
+            case "ringChecks": {
+                // What setup can honestly check by itself: Bluetooth on, Lumen's own permission, and whether the phone
+                // still holds a pairing that looks like a ring (by its saved address or its name). Never a scan.
+                boolean perm = hasRingPermissions();
+                android.bluetooth.BluetoothManager bm = (android.bluetooth.BluetoothManager) getSystemService(BLUETOOTH_SERVICE);
+                android.bluetooth.BluetoothAdapter ad = bm == null ? null : bm.getAdapter();
+                boolean on = false;
+                try { on = ad != null && ad.isEnabled(); } catch (RuntimeException ignored) { }
+                o.put("perm", perm);
+                o.put("bt", on);
+                if (perm && on) {
+                    try {
+                        String saved = RingLink.read(this, "address"), maker = "o" + "ura";
+                        int n = 0;
+                        for (android.bluetooth.BluetoothDevice d : ad.getBondedDevices()) {
+                            String name = d.getName(), low = name == null ? "" : name.toLowerCase(Locale.ROOT);
+                            if (d.getAddress().equalsIgnoreCase(saved) || low.contains(maker) || low.contains("ring")) n++;
+                        }
+                        o.put("bonded", n);
+                    } catch (RuntimeException ignored) { }
+                }
+                return o.toString();
+            }
+            case "openBluetooth": {
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); }
+                    catch (Exception e) { App.logError(MainActivity.this, "bluetooth settings: " + e); }
+                } });
+                return "{\"ok\":true}";
+            }
+            case "openAppInfo": {
+                final String pkg = a.optString("pkg", "");
+                if (!pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) throw new IllegalArgumentException("Not an app");
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))); }
+                    catch (Exception e) {
+                        App.logError(MainActivity.this, "app info: " + e);
+                        try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)); } catch (Exception ignored) { }
+                    }
+                } });
+                return "{\"ok\":true}";
+            }
             case "ringPair": return ring(a.getInt("cb"), true);
             case "ringSync": return ring(a.getInt("cb"), false);
             case "ringSaved": {

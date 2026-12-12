@@ -68,6 +68,10 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
 - **0.12.0:** a new Today and Trends. Today opens on one read of the day with one next thing, quick starts for
   breathing, a workout, a check-in and food, and score detail that slides up in a sheet. Trends opens on a short
   summary and one tile per area; an area shows one chart at a time, and a touched day shows what was logged.
+- **0.13.0:** a new Habits tab, the dice, and a step-by-step ring setup. Habits and To-dos share one tab with a
+  switch; each item has its own page. "Pick one" rolls one open habit, to-do or side quest, with Done, Roll
+  again and an optional nudge to roll again after a break. First pairing is five short steps with live checks,
+  ordered causes when the ring is not found, and resume. Settings is a short list with the ring at the top.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.

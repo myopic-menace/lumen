@@ -241,4 +241,68 @@ t('fresh start: new habit streaks, chores keep progress and move past-due dates 
   assert.ok(S.log.some(e => e.kind === 'evening' && /Meals cooked: 2/.test(e.text) && /Last caffeine: 14:30/.test(e.text)));
 });
 
+t('the dice: what is in the pool, what stays out, and a roll that changes', () => {
+  const S = fresh(), d = '2026-12-12';
+  const walk = LS.saveItem(S, 'habit', { name: 'Walk', created: '2026-12-01' });
+  const read = LS.saveItem(S, 'habit', { name: 'Read', kind: 'timer', goal: 20, created: '2026-12-01' });
+  const meds = LS.saveItem(S, 'habit', { name: 'Vitamins', remind: [480], created: '2026-12-01' });
+  LS.saveItem(S, 'habit', { name: 'Phone in bed', avoid: true, created: '2026-12-01' });
+  const done = LS.saveItem(S, 'habit', { name: 'Stretch', created: '2026-12-01' });
+  HB.tap(S, done.id, d);
+  const late = LS.saveItem(S, 'todo', { name: 'Renew registration', due: '2026-12-10' });
+  LS.saveItem(S, 'todo', { name: 'Dentist', due: '2026-12-20' });
+  const timed = LS.saveItem(S, 'todo', { name: 'Call at five', due: d, time: 1020 });
+  const quest = LS.saveItem(S, 'todo', { name: 'Guitar', quest: true });
+  const shop = LS.saveItem(S, 'list', { name: 'Groceries', type: 'checklist' });
+  LS.saveItem(S, 'todo', { name: 'Milk', list: shop.id });
+  const names = () => HB.dicePool(S, d, T0).map(p => p.name).sort();
+  assert.deepStrictEqual(names(), ['Guitar', 'Renew registration', 'Walk']); // no timer, reminder, avoid, done, future, timed or checklist items
+  assert.strictEqual(HB.dicePool(S, d, T0).find(p => p.name === 'Guitar').kind, 'quest');
+  assert.strictEqual(HB.dicePool(S, d, T0).find(p => p.name === 'Renew registration').late, true);
+  LS.saveItem(S, 'habit', { id: read.id, dice: 'in' }); LS.saveItem(S, 'todo', { id: timed.id, dice: 'in' }); LS.saveItem(S, 'habit', { id: walk.id, dice: 'out' });
+  assert.deepStrictEqual(names(), ['Call at five', 'Guitar', 'Read', 'Renew registration']);
+  LS.saveItem(S, 'habit', { id: walk.id, dice: '' }); // back to the default
+  assert.ok(names().includes('Walk') && !names().includes('Vitamins'));
+  HB.finish(S, late.id, { day: d, now: T0 });
+  assert.ok(!names().includes('Renew registration'));
+  HB.finish(S, quest.id, { day: d, now: T0 });
+  assert.ok(names().includes('Guitar')); // a side quest can come up again
+  LS.saveItem(S, 'todo', { id: timed.id, snooze: '2026-12-12T23:00' });
+  assert.ok(!names().includes('Call at five')); // hidden for now
+  const pool = HB.dicePool(S, d, T0), first = HB.rollDice(pool, '', null, () => 0);
+  assert.strictEqual(first.id, pool[0].id);
+  assert.notStrictEqual(HB.rollDice(pool, '', first, () => 0).id, first.id); // Roll again never repeats while there is a choice
+  assert.strictEqual(HB.rollDice(pool, 'quest', null, () => 0.99).name, 'Guitar');
+  assert.strictEqual(HB.rollDice([pool[0]], '', pool[0], () => 0.5).id, pool[0].id); // the only one left comes up again
+  assert.strictEqual(HB.rollDice([], '', null), null);
+  HB.settings(S).lowDays.push(d);
+  assert.ok(HB.dicePool(S, d, T0).every(p => p.kind === 'habit' || p.flagged)); // a gentle day: only flagged to-dos
+});
+
+t('a habit\'s own page: day states, best streak and the 30-day share', () => {
+  const S = fresh(), d = '2026-12-12';
+  const h = LS.saveItem(S, 'habit', { name: 'Water', kind: 'amount', goal: 8, created: '2026-12-01' });
+  ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'].forEach(x => HB.setValue(S, h.id, x, 8));
+  HB.setValue(S, h.id, '2026-12-05', 3); HB.skip(S, h.id, '2026-12-06', true); HB.setValue(S, h.id, d, 2);
+  const st = HB.habitStats(S, h, d, '2026-11-30', '2026-12-13'), by = {};
+  st.days.forEach(x => { by[x.day] = x.state; });
+  assert.strictEqual(by['2026-11-30'], 'off'); // before it began
+  assert.strictEqual(by['2026-12-03'], 'done'); assert.strictEqual(by['2026-12-04'], 'miss'); assert.strictEqual(by['2026-12-05'], 'part');
+  assert.strictEqual(by['2026-12-06'], 'skip'); assert.strictEqual(by[d], 'open'); assert.strictEqual(by['2026-12-13'], 'future');
+  assert.strictEqual(st.streak, 4); assert.strictEqual(st.best, 4);
+  assert.strictEqual(st.rate, 70); // 7 done of the 10 days that counted; the skipped day and today don't count
+  const w = LS.saveItem(S, 'habit', { name: 'Gym', sched: 'perWeek', perWeek: 2, created: '2026-11-23' });
+  ['2026-11-24', '2026-11-26', '2026-12-01', '2026-12-03', '2026-12-08'].forEach(x => HB.tap(S, w.id, x));
+  const ws = HB.habitStats(S, w, d, '2026-12-07', '2026-12-13');
+  assert.strictEqual(ws.weekly, true); assert.strictEqual(ws.rate, null); assert.strictEqual(ws.best, 2);
+});
+
+t('the Habits backup carries each item\'s dice choice', () => {
+  const S = fresh();
+  HB.importHabits(S, { v: 4, habits: [{ id: 'a', name: 'In', dice: 1 }, { id: 'b', name: 'Out', dice: 2 }, { id: 'c', name: 'Auto' }], todos: [{ id: 't', title: 'Timed in', time: 600, dice: 1 }], moods: {}, journal: {}, log: [] }, { now: T0 });
+  const f = (k, id) => S.items[k].find(x => x.id === id);
+  assert.strictEqual(f('habit', 'hb-a').dice, 'in'); assert.strictEqual(f('habit', 'hb-b').dice, 'out'); assert.strictEqual(f('habit', 'hb-c').dice, undefined);
+  assert.strictEqual(HB.inDice(f('todo', 'hb-t'), true), true);
+});
+
 console.log(n + ' habits tests passed');

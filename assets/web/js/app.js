@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
-  var L = window.Lumen = { version: '0.12.0' };
+  var L = window.Lumen = { version: '0.13.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -40,7 +40,9 @@
     if (tab === 'log' && (logType || logEdit)) { logType = null; logEdit = null; render(); return true; }
     if (tab === 'log' && flow) { if (sPick) sPick = null; else flowReset(); render(); return true; }
     if (tab === 'log' && wHide && S.workout) { wHide = false; render(); return true; }
+    if (tab === 'habits' && dice) { dice = null; render(); return true; }
     if (tab === 'habits' && (habEdit || todoEdit)) { resetForms(); render(); return true; }
+    if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab === 'today' && sheet) { sheet = null; render(); return true; }
     if (tab === 'trends' && tv) { tv = null; tvPick = null; render(true); return true; }
@@ -50,7 +52,11 @@
   L.afterImport = function (o) { finishImport(o); };
   L.ringProgress = function (m) {
     ringMsg = m;
-    var el = document.getElementById('ringmsg'); if (el) el.textContent = m;
+    var st = ringStageOf(m), el = document.getElementById('ringmsg');
+    // The pairing screen ticks its steps off as the phone reports them; within a step only the line of text changes.
+    if (st !== ringStage && ringBusy && tab === 'data' && setSub === 'ring') { ringStage = st; render(); return; }
+    ringStage = st;
+    if (el) el.textContent = m;
   };
 
   function load() {
@@ -76,7 +82,8 @@
   function syncPhone() {
     if (!hasNative()) return;
     try {
-      call('setReminders', { items: HB.reminders(S, Date.now(), 7).concat(QZ.reminders(S, Date.now(), 7)).sort(function (a, b) { return a.at - b.at; }) });
+      var nudge = S.diceNudgeAt > Date.now() ? [{ at: S.diceNudgeAt, key: 'd:' + S.diceNudgeAt, act: 'dice', title: 'Time to roll the dice', text: 'Pick one thing, then back to your break.' }] : [];
+      call('setReminders', { items: HB.reminders(S, Date.now(), 7).concat(QZ.reminders(S, Date.now(), 7), nudge).sort(function (a, b) { return a.at - b.at; }) });
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
       if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
@@ -100,6 +107,7 @@
       else if (a === 'nafood') { logDay = HB.today(S); openSavedFood(id); tab = 'log'; go('log'); }
       else if (a === 'voice') { tab = 'log'; logDay = HB.today(S); go('log'); voiceStart(); }
       else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', '4-7-8'); }
+      else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       else go('today');
     } catch (e) { go('today'); }
   };
@@ -141,7 +149,7 @@
   /* ---------- rendering ---------- */
   function go(t) {
     closeOverlays();
-    tab = t; setSub = null; repeatTime = null; sheet = null; sheetIn = false; tv = null; tvPick = null; flowReset(); haptic();
+    tab = t; setSub = null; repeatTime = null; sheet = null; sheetIn = false; tv = null; tvPick = null; dice = null; habOpen = todoOpen = null; flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -149,6 +157,7 @@
     var days = dayList();
     if (!cur || !S.days[cur]) cur = days[days.length - 1] || null;
     if (tab !== 'today' || overlay() || !days.length) sheet = null;
+    if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
     var h = quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : !days.length ? viewEmpty() : tab === 'trends' ? viewTrends(days) : viewToday(days);
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
@@ -163,9 +172,10 @@
     if (fresh.length && window.getComputedStyle) getComputedStyle(fresh[0]).strokeDashoffset; // the transitions start from here
     requestAnimationFrame(function () { fresh.forEach(function (c) { c.style.strokeDashoffset = c.getAttribute('data-off'); }); });
     if (S.workout && !wTimer) wTimer = setInterval(wTick, 500);
+    if ((S.htimer || (dice && dice.t0)) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
-    var app = document.getElementById('app'), sw = sheet && $view.querySelector ? $view.querySelector('.sheetwrap') : null;
-    if (app) app.classList.toggle('over', !!sheet);
+    var app = document.getElementById('app'), sw = (sheet || dice) && $view.querySelector ? $view.querySelector('.sheetwrap') : null;
+    if (app) app.classList.toggle('over', !!(sheet || dice));
     if (sw && sheetIn) sw.classList.add('in');
     sheetIn = false;
   }
@@ -706,34 +716,65 @@
   // Reached from the gear on Today; the tab keeps its old name 'data'. setSub is the open page.
   var setSub = null;
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
-  function srow(k, title, status) {
-    return '<button class="srow" data-act="xset" data-id="' + k + '"><span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + ICON.next + '</button>';
+  function srow(k, title, status, icon, color) {
+    return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', wind: 'Wind-down nudge', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', about: 'How scores work' };
+  var SETPAGES = { you: 'Goals and units', wind: 'Wind-down nudge', dice: 'Pick one for me', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', about: 'How scores work' };
+  // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
+  function ringTop() {
+    var r = ringInfo;
+    if (!hasNative() || S.sample) return '';
+    var b = r && r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
+    if (r && r.paired) return '<div class="glass card rtop"><div class="hrow"><button class="k rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring ' + tag('Paired', 'ok') + '</b><i>' +
+      esc(ringBusy ? ringMsg || 'Syncing' : ringError ? 'Last sync did not finish' : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span></button>' + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</div>' +
+      '<div class="row2"><button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>' +
+      (r.keySaved ? '<button class="btn ghost" data-act="xset" data-id="ring">' + ic('key') + 'Key saved</button>' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
+    var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
+    return '<div class="glass card rtop"><div class="hrow"><button class="k rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring ' + tag(paused ? 'Setup paused' : 'Not paired', paused ? 'peri' : 'mut') + '</b><i>' +
+      (paused ? 'Pick up at step 4, pairing' : st > 0 ? 'Setup is at step ' + Math.min(st, 4) + ' of 5' : 'Five short steps, about five minutes') + '</i></span></button></div>' +
+      '<button class="btn" data-act="xset" data-id="ring">' + (paused ? 'Resume setup' : st > 0 ? 'Continue setup' : 'Set up the ring') + '</button></div>';
+  }
   function viewData(days) {
     if (setSub && SETPAGES[setSub]) return viewSetPage(setSub, days);
     setSub = null;
     var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Today">' + ICON.prev + '</button><h1 style="text-align:center">Settings</h1><span style="width:40px"></span></div>';
     var P = QZ.profile(S), w = QZ.windDown(S, today()), wOn = (P.wind || {}).on !== false;
-    h += kick('You');
+    h += ringTop();
+    h += kick('Your day');
+    var pool = HB.dicePool(S, HB.today(S)).length, nd = HB.settings(S).diceNudge;
     h += '<div class="glass card slist">' +
-      srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric')) +
-      srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times') + '</div>';
+      srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
+      srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
+      srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') + '</div>';
 
     h += kick('Data');
     var r = ringInfo, st = hcStatus(), cs = LS.combos(S);
-    var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.lastSync ? ', synced ' + ago(r.lastSync) : '') : days.length ? days.length + ' days from an export' : 'Not set up yet';
+    var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.lastSync ? ', synced ' + ago(r.lastSync) : '') : r && r.pendingPair ? 'Setup paused' : days.length ? days.length + ' days from an export' : 'Not set up yet';
     var hcS = !st ? '' : !st.available ? 'Needs Android 14' : !st.granted.length ? 'Not allowed yet' : (S.hcLast ? 'Imported ' + nice(S.hcLast.at.slice(0, 10), true) : 'Allowed') + (S.hcAuto !== false ? ' · logs workouts and steps' : '');
     if (hasNative() && foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     var foodS = (hasNative() ? (foodNet ? 'Online search on' : 'Offline only') + ' · ' : '') + cs.length + ' one-tap meal' + (cs.length === 1 ? '' : 's');
     var exS = [gh && gh.folder ? (S.exportAuto ? 'Folder kept up to date' : 'Folder chosen') : '', gh && gh.net ? 'GitHub on' : ''].filter(Boolean).join(' · ') || 'Save a backup or export';
-    h += '<div class="glass card slist">' + srow('ring', 'Ring', ringS) + (st ? srow('hc', 'Health Connect', hcS) : '') + srow('food', 'Food', foodS) +
-      srow('habits', 'Habits app', S.habitsImported ? 'Brought over' : 'Not brought over') + srow('export', 'Export and backup', exS) + '</div>';
+    h += '<div class="glass card slist">' + srow('ring', 'Ring', ringS, 'ringi', 'aqua') + (st ? srow('hc', 'Health Connect', hcS, 'heart', 'rose') : '') + srow('food', 'Food', foodS, 'food', 'teal') +
+      srow('habits', 'Habits app', S.habitsImported ? 'Brought over' : 'Not brought over', 'check', 'peri') + srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
 
     h += kick('About');
-    h += '<div class="glass card slist">' + srow('about', 'How scores work', 'Methods and sources') + '</div>';
+    h += '<div class="glass card slist">' + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div>';
     h += '<p class="small muted setfoot">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
     return h;
+  }
+  function dicePage() {
+    var d = HB.today(S), pool = HB.dicePool(S, d), nd = HB.settings(S).diceNudge, inPool = {};
+    pool.forEach(function (p) { inPool[p.id] = 1; });
+    var h = '<div class="glass card"><p class="muted small">Tap <b>Pick one</b> on the Habits tab and the dice land on one thing to do next: a to-do that is late, due today or has no date, or a habit still open today. Do it, then go back to your break.</p>' +
+      '<div class="nudgel" style="margin-top:14px">' + ic('bell') + '<span><b>Nudge me to roll again</b></span></div><div class="seg" style="margin:10px 0 0">' + [[0, 'Off'], [15, '15 min'], [30, '30 min'], [60, '1 hour']].map(function (o) { return '<button data-act="hdnudge" data-id="' + o[0] + '"' + (nd === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="muted small" style="margin-top:10px">' + (nd ? 'After “Back to my break”, Lumen sends one reminder ' + (nd === 60 ? 'an hour' : nd + ' minutes') + ' later.' : 'Off: Lumen never reminds you to roll.') + '</p></div>';
+    var hs = LS.items(S, 'habit').filter(function (x) { return !x.archived && !x.avoid; }).map(function (x) { return HB.habit(x); });
+    h += '<div class="hsec"><span class="kicker">Habits the dice may pick</span><span>' + pool.length + ' things in the dice today</span></div>';
+    h += hs.length ? '<div class="glass card slist">' + hs.map(function (H) {
+      var timed = H.kind === 'timer' || (H.remind || []).length > 0, on = HB.inDice(H, timed);
+      return setTog(H.kind === 'timer' ? 'clock' : H.kind === 'amount' ? 'plus' : 'check', on ? 'aqua' : 'peri', (H.emoji ? H.emoji + ' ' : '') + H.name, on ? (inPool[H.id] ? 'In the dice today' : 'In, when it is open that day') : H.dice ? 'Kept out' : 'Out: it has a timer or a reminder', 'hdicex', H.id, on);
+    }).join('') + '</div>' : '<div class="glass card"><p class="muted small">No habits yet.</p></div>';
+    return h + '<p class="small muted setfoot">Each to-do has the same switch on its own page. To-dos with a set time and habits to stay away from start out of the dice.</p>';
   }
   function viewSetPage(k, days) {
     var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Settings">' + ICON.prev + '</button><h1 style="text-align:center">' + esc(SETPAGES[k]) + '</h1><span style="width:40px"></span></div>';
@@ -745,8 +786,10 @@
         return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
         '</div><p class="small muted">A food you have not logged in that long leaves the one-tap list. It stays in search.</p></div><p class="small muted">Lumen saves metric either way, so switching units changes nothing you logged.</p></details></div>';
     } else if (k === 'wind') h += windCard();
+    else if (k === 'dice') h += dicePage();
     else if (k === 'ring') {
       h += ringCard();
+      if (ringWizardOn() || ringBusy || (ringInfo && ringInfo.pendingPair)) return h;
       h += '<div class="glass card"><h2>Ring data export ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
       if (days.length) h += '<p class="muted small">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.' +
         (S.imports.length ? ' Last import ' + esc(S.imports[S.imports.length - 1].at.slice(0, 10)) + '.' : '') + '</p>';
@@ -1299,7 +1342,24 @@
     spark: '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6-5.6-1.9 5.6-1.9z"/>',
     pen: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20zM14.5 6l3 3"/>',
     arrowup: '<path d="M12 18V6M7 11l5-5 5 5"/>',
-    arrowdn: '<path d="M12 6v12M7 13l5 5 5-5"/>'
+    arrowdn: '<path d="M12 6v12M7 13l5 5 5-5"/>',
+    dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8.3 8.3h.01M15.7 8.3h.01M12 12h.01M8.3 15.7h.01M15.7 15.7h.01" stroke-width="2.6"/>',
+    flame: '<path d="M12 3c.5 3.5 4.5 5 4.5 10a4.500 4.500 0 0 1-9 0c0-2 1-3.500 2-4.500.3 1.5 1 2.300 1.800 2.500C11 9 10.500 6 12 3z"/>',
+    flag: '<path d="M6 21V4M6 5h11.5L15 8.5l2.5 3.500H6"/>',
+    repeat: '<path d="M17 3.500l3 3-3 3M4 11.500v-1a4 4 0 0 1 4-4h12M7 20.500l-3-3 3-3M20 12.500v1a4 4 0 0 1-4 4H4"/>',
+    bell: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0"/>',
+    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    undo: '<path d="M8 5.500L4 9.500l4 4M4.500 9.500H14a5 5 0 0 1 0 10h-3"/>',
+    bt: '<path d="M7 7.500l10 9-5 4.500V3l5 4.500-10 9"/>',
+    ringi: '<ellipse cx="12" cy="12.500" rx="7.500" ry="8"/><ellipse cx="12" cy="12.500" rx="4.800" ry="5.300"/>',
+    key: '<circle cx="8" cy="15.500" r="3.500"/><path d="M10.500 13L19 4.500M15.500 8l2.500 2.500"/>',
+    bolt: '<path d="M13 3L5.500 13.500H12l-1 7.500 7.500-10.500H12z"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.5"/>',
+    sync: '<path d="M19.500 12a7.500 7.500 0 0 1-13 5M4.500 12a7.500 7.500 0 0 1 13-5M17.500 3.500V7H14M6.500 20.500V17H10"/>',
+    alert: '<path d="M12 4.500l8.500 15h-17zM12 10.500v4M12 17v.5"/>',
+    folder: '<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.01" stroke-width="2.6"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>'
   };
   function ic(n, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + SVG[n] + '</svg>'; }
   function badge(icon, color, sm) { return '<span class="badge c-' + color + (sm ? ' sm' : '') + '">' + ic(icon) + '</span>'; }
@@ -1739,7 +1799,7 @@
   L._wShift = function (ms) { if (S.workout) S.workout.t0 -= ms; };
 
   /* ---------- habits and to-dos (tab "Habits") ---------- */
-  var habDay = null, habEdit = null, todoEdit = null, todoList = '';
+  var habDay = null, habToday = null, habEdit = null, todoEdit = null, todoList = '';
   var WDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   function hm2(min) { return (min < 600 ? '0' : '') + Math.floor(min / 60) + ':' + (min % 60 < 10 ? '0' : '') + (min % 60); }
   function parseTimes(s) { return String(s || '').split(/[,\s]+/).map(function (x) { var m = x.match(/^(\d{1,2}):(\d\d)$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }).filter(function (x) { return x !== null; }); }
@@ -1748,57 +1808,336 @@
   function fld(label, inner) { return '<label class="field"><span>' + label + '</span>' + inner + '</label>'; }
   function inp(id, v, extra) { return '<input id="' + id + '" autocomplete="off" value="' + esc(v === undefined || v === null ? '' : v) + '"' + (extra || '') + '>'; }
 
-  function viewHabits() {
-    var d = habDay || (habDay = HB.today(S)), td = HB.today(S);
-    if (habEdit) return habitForm();
-    if (todoEdit) return todoForm();
-    var h = '<div class="hdr"><button class="iconbtn" data-act="hprev">' + ICON.prev + '</button>' +
-      '<h1 style="text-align:center">' + esc(nice(d)) + '<span class="sub">Habits and to-dos</span></h1>' +
-      '<button class="iconbtn" data-act="hnext"' + (d >= td ? ' disabled' : '') + '>' + ICON.next + '</button></div>';
-    var list = HB.habitsFor(S, d);
-    h += '<div class="glass card"><h2>Habits</h2>';
-    if (!list.length) h += '<p class="muted small">No habits yet. Add one below, or bring yours over from the Habits app in Data.</p>';
-    var tod = null;
-    list.forEach(function (x) {
-      var H = x.h;
-      if (H.tod !== tod && list.some(function (y) { return y.h.tod !== 'anytime'; })) { tod = H.tod; h += '<div class="kicker" style="margin:12px 2px 4px">' + esc(H.tod[0].toUpperCase() + H.tod.slice(1)) + '</div>'; }
-      var state = H.avoid ? (x.value ? x.value + ' slip' + (x.value > 1 ? 's' : '') : 'clean') : x.skipped ? 'skipped' : !x.scheduled ? 'rest day' :
-        H.kind === 'check' ? (x.target > 1 ? x.value + '/' + x.target : x.done ? 'done' : '') : (Math.round(x.value * 10) / 10) + ' / ' + H.goal + ' ' + (H.unit || '');
-      var sub = [];
+  /* The Habits tab has two halves, Habits and To-dos, and one floating action on both: "Pick one", the dice.
+     A habit or a to-do opens on its own page; the long forms are behind the pencil there. */
+  var habSeg = 'habits', habOpen = null, todoOpen = null, dice = null, hTimer = null, todoLater = false;
+  function countsToday(x) { return !x.h.avoid && x.scheduled && !x.excused && !(x.week !== null && x.week >= 1 && !x.value); }
+  function num1(v) { return String(Math.round(v * 10) / 10); }
+  function pring(frac, cls) {
+    var r = 13, C = 2 * Math.PI * r;
+    return '<svg class="pring' + (cls ? ' ' + cls : '') + '" viewBox="0 0 30 30" aria-hidden="true"><circle class="trk" cx="15" cy="15" r="13"/><circle class="arc" cx="15" cy="15" r="13" stroke-dasharray="' + C.toFixed(1) +
+      '" stroke-dashoffset="' + (C * (1 - Math.max(0, Math.min(1, frac)))).toFixed(1) + '" transform="rotate(-90 15 15)"/></svg>';
+  }
+  function flame(n, unit) { return '<span class="flame">' + ic('flame') + n + (unit || '') + '</span>'; }
+  function tag(t, cls, icon) { return '<span class="tag' + (cls ? ' ' + cls : '') + '">' + (icon ? ic(icon) : '') + esc(t) + '</span>'; }
+  function schedWords(H) {
+    if (H.avoid) return H.limit ? 'Up to ' + H.limit + ' a day is fine' : 'Every day';
+    if (H.sched === 'days') { var on = WDAYS.filter(function (w, i) { return H.days & (1 << i); }); return on.length === 7 ? 'Every day' : on.join(', '); }
+    if (H.sched === 'perWeek') return H.perWeek + (H.perWeek === 1 ? ' day' : ' days') + ' a week';
+    if (H.sched === 'weekTotal') return num1(H.goal) + ' ' + (H.unit || '') + ' a week';
+    return 'Every day';
+  }
+  function goalWords(x) {
+    var H = x.h;
+    if (H.kind === 'check') return x.target > 1 ? x.value + ' of ' + x.target : '';
+    return '<b>' + num1(x.value) + '</b> of ' + num1(H.goal) + ' ' + esc(H.unit || '') + (H.sched === 'weekTotal' ? ' today counts toward the week' : '');
+  }
+  function timerOn(id) { return S.htimer && S.htimer.id === id ? S.htimer : null; }
+  function timerStop() {
+    var t = S.htimer; if (!t) return 0;
+    delete S.htimer;
+    if (!HB.findItem(S, 'habit', t.id)) return 0;
+    var mins = Math.min(720, Math.round((Date.now() - t.t0) / 6000) / 10);
+    if (mins > 0) HB.setValue(S, t.id, t.day, (HB.values(S, t.id)[t.day] || 0) + mins);
+    return mins;
+  }
+  function hTick() {
+    var el = document.getElementById('htime'), dt = document.getElementById('dtime'), now = Date.now();
+    if (!S.htimer && !(dice && dice.t0)) { clearInterval(hTimer); hTimer = null; return; }
+    if (el && S.htimer) el.textContent = mmss(now - S.htimer.t0);
+    if (dt && dice && dice.t0) dt.textContent = mmss(now - dice.t0);
+  }
+  function habitRow(x, d) {
+    var H = x.h, id = esc(H.id), sub = [], right = '', lead, run = timerOn(H.id), dim = !H.avoid && (!x.scheduled || x.skipped || (x.excused && !x.value));
+    var done = x.done && (x.value > 0 || H.avoid);
+    if (H.avoid) {
+      lead = '<span class="tick avoid ' + (x.done ? 'ok' : 'bad') + '">' + ic('ban') + '</span>';
+      sub.push(x.value ? x.value + (x.value === 1 ? ' slip' : ' slips') + ' today' : x.streak > 0 ? x.streak + (x.streak === 1 ? ' day' : ' days') + ' clean' : 'Clean today');
+      right = '<button class="chip sm" data-act="htap" data-id="' + id + '">I slipped</button>';
+    } else {
+      var multi = H.kind !== 'check' || x.target > 1, frac = H.sched === 'weekTotal' ? x.week : x.target ? x.value / x.target : 0;
+      lead = '<button class="tick' + (done ? ' done' : '') + (multi && !done ? ' ring' : '') + '" data-act="htap" data-id="' + id + '" aria-label="' + esc((done ? 'Done: ' : 'Tick ') + H.name) + '">' +
+        (done ? ic('check') : multi ? pring(frac, H.kind === 'timer' ? 'peri' : '') : '') + '</button>';
+      if (x.skipped) sub.push('Skipped');
+      else if (!x.scheduled) sub.push('Rest day');
+      else if (x.excused && !x.value) sub.push('Day off');
+      else if (goalWords(x)) sub.push(goalWords(x));
       if (x.week !== null) sub.push(H.sched === 'weekTotal' ? Math.round(x.week * 100) + '% of the week' : Math.round(x.week * H.perWeek) + ' of ' + H.perWeek + ' this week');
-      if (x.streak > 1) sub.push(x.streak + (x.week !== null ? ' weeks' : H.avoid ? ' days clean' : '-day streak'));
-      h += '<div class="row"><button class="check' + (x.done && !H.avoid && x.value ? ' on' : '') + '" data-act="htap" data-id="' + esc(H.id) + '" aria-label="Tap"></button>' +
-        '<button class="k entry" data-act="hedit" data-id="' + esc(H.id) + '"><b>' + esc((H.emoji ? H.emoji + ' ' : '') + H.name) + '</b>' + (sub.length ? '<i>' + esc(sub.join(' · ')) + '</i>' : '') + '</button>' +
-        '<span class="v">' + esc(state) + '</span></div>';
+      else if (!sub.length) sub.push(esc(schedWords(H)));
+      if (run) sub.push('<span class="aq" id="htime">' + mmss(Date.now() - run.t0) + '</span>');
+      else if (x.streak > 1) sub.push(flame(x.streak, x.week !== null ? ' wk' : ''));
+      if (H.kind === 'timer') right = '<button class="addb' + (run ? ' done' : '') + '" data-act="htimer" data-id="' + id + '" aria-label="' + (run ? 'Stop the timer' : 'Start a timer') + '">' + ic(run ? 'stop' : 'play') + '</button>';
+      else if (H.kind === 'amount' && !done) right = '<button class="addb" data-act="htap" data-id="' + id + '" aria-label="Add ' + esc(num1(H.step || 1) + ' ' + (H.unit || '')) + '">' + ic('plus') + '</button>';
+      else if (x.week !== null && x.week >= 1) right = tag('Week done', 'ok');
+    }
+    return '<div class="hrow' + (dim ? ' dimmed' : '') + '">' + lead + '<button class="k" data-act="hopen" data-id="' + id + '"><b' + (done && !H.avoid ? ' class="struck"' : '') + '>' + esc((H.emoji ? H.emoji + ' ' : '') + H.name) + '</b><i>' + sub.join('<s></s>') + '</i></button>' + right + '</div>';
+  }
+  function habitsHalf(d, td, list) {
+    var open = list.filter(countsToday), n = open.length, dn = open.filter(function (x) { return x.done; }).length, h = '';
+    var top = null; list.forEach(function (x) { if (!x.h.avoid && x.week === null && x.streak > 1 && (!top || x.streak > top.streak)) top = x; });
+    var wk = HB.weekOf(d, HB.settings(S).weekStart);
+    var bars = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+      var day = HB.addDays(wk, i), pct = day > td ? null : habitPct0(day), wd = WD[new Date(day + 'T12:00:00Z').getUTCDay()];
+      return '<button class="wkd' + (day === d ? ' on' : '') + '" data-act="hday" data-id="' + day + '"' + (day > td ? ' disabled' : '') + ' aria-label="' + wd + (pct === null ? '' : ', ' + Math.round(pct) + ' percent done') + '"><span><i style="height:' + (pct === null ? 0 : Math.max(pct ? 12 : 0, pct)) + '%"' + (pct === 100 ? ' class="full"' : '') + '></i></span><b>' + wd[0] + '</b></button>';
+    }).join('');
+    h += '<div class="glass card hsum"><div class="k"><b>' + (n ? dn + ' of ' + n + ' done' : list.length ? 'Nothing scheduled' : 'No habits yet') + '</b><i>' +
+      (n && dn === n ? 'All done. Nice.' : n ? (n - dn) + ' left' + (d === td ? ' today' : '') : list.length ? 'A rest day for every habit' : 'Add one below, or bring yours over in Settings') + '</i>' +
+      (top ? '<span class="tag rose">' + ic('flame') + top.streak + '-day streak</span>' : '') + '</div><div class="wk">' + bars + '</div></div>';
+    var groups = [['morning', 'Morning'], ['anytime', 'Anytime'], ['afternoon', 'Afternoon'], ['evening', 'Evening']];
+    groups.forEach(function (g) {
+      var rows = list.filter(function (x) { return !x.h.avoid && (x.h.tod || 'anytime') === g[0]; });
+      if (!rows.length) return;
+      var c = rows.filter(countsToday);
+      h += '<div class="hsec"><span class="kicker">' + g[1] + '</span><span>' + (c.length ? c.filter(function (x) { return x.done; }).length + ' of ' + c.length : '') + '</span></div><div class="glass card hlist">' + rows.map(function (x) { return habitRow(x, d); }).join('') + '</div>';
     });
-    h += '<button class="btn ghost" data-act="hnew" style="margin-top:12px">New habit</button></div>';
-
-    var T = HB.todosFor(S, d), lists = LS.items(S, 'list');
+    var av = list.filter(function (x) { return x.h.avoid; });
+    if (av.length) h += '<div class="hsec"><span class="kicker">Staying away from</span><span>' + av.filter(function (x) { return x.done; }).length + ' of ' + av.length + '</span></div><div class="glass card hlist">' + av.map(function (x) { return habitRow(x, d); }).join('') + '</div>';
+    return h + '<button class="btn ghost" data-act="hnew">' + ic('plus') + 'New habit</button>';
+  }
+  function repeatWords(t) {
+    var n = t.every || 1;
+    switch (t.repeat) {
+      case 'days': return n === 1 ? 'Daily' : 'Every ' + n + ' days';
+      case 'weeks': return n === 1 ? 'Weekly' : 'Every ' + n + ' weeks';
+      case 'months': return n === 1 ? 'Monthly' : 'Every ' + n + ' months';
+      case 'years': return n === 1 ? 'Yearly' : 'Every ' + n + ' years';
+      case 'weekdays': return 'Some weekdays';
+      case 'monthDays': return 'Monthly';
+      case 'quarter': return 'Each quarter';
+      case 'year': return 'Each year';
+      default: return '';
+    }
+  }
+  function todoRow(t, sec, d) {
+    var id = esc(t.id), bits = [], right = '', subs = t.subtasks || [], nd = subs.filter(function (s) { return s.done; }).length;
+    if (sec === 'overdue') bits.push('<span class="bad">Was due ' + esc(nice(t.due, true)) + '</span>');
+    else if (sec === 'upcoming') bits.push(esc(nice(t.due, true)));
+    else if (sec === 'later') bits.push('Back ' + esc(whenLabel(t.snooze)));
+    if (t.time >= 0 && sec !== 'later') bits.push(clock(hm2(t.time)));
+    if (t.quest) bits.push('<span class="vio">' + ic('spark') + 'Side quest</span>' + (t.lastDone === d && t.todayCount ? '<s></s>' + t.todayCount + (t.todayCount === 1 ? ' time' : ' times') + ' today' : ''));
+    if (!todoList && t.list) { var L = HB.findItem(S, 'list', t.list); if (L) bits.push(esc(L.name)); }
+    if (t.repeat && t.repeat !== 'none') bits.push('<span class="rep">' + ic('repeat') + esc(repeatWords(t).toLowerCase()) + '</span>');
+    if (subs.length) bits.push(nd + ' of ' + subs.length + ' steps');
+    if (sec === 'overdue') right = '<button class="chip sm" data-act="tlater" data-id="' + id + '">' + ic('moon') + 'Later</button>';
+    else if (sec === 'later') right = '<button class="chip sm aq" data-act="tunsnz" data-id="' + id + '">Bring back</button>';
+    else if (t.quest && t.lastDone === d && t.todayCount) right = '<button class="chip sm vio" data-act="tundo" data-id="' + id + '" aria-label="Take one back">×' + t.todayCount + ' ' + ic('undo') + '</button>';
+    else if (subs.length && !t.done) right = pring(nd / subs.length);
+    return '<div class="hrow">' + (sec === 'later' ? '<span class="tick sq off">' + ic('moon') + '</span>' : '<button class="tick sq' + (t.done ? ' done' : '') + '" data-act="tdone" data-id="' + id + '" aria-label="' + esc((t.done ? 'Undo ' : 'Done: ') + t.name) + '">' + (t.done ? ic('check') : '') + '</button>') +
+      '<button class="k" data-act="topen" data-id="' + id + '"><b' + (t.done ? ' class="struck"' : '') + '>' + (t.flagged ? '<span class="bad flagi">' + ic('flag') + '</span>' : '') + esc(t.name) + '</b>' + (bits.length ? '<i>' + bits.join('<s></s>') + '</i>' : '') + '</button>' + right + '</div>';
+  }
+  function snoozed() { var now = LS.localStamp(new Date()); return LS.items(S, 'todo').filter(function (t) { return !t.done && t.snooze && t.snooze > now; }); }
+  function todosHalf(d, T) {
+    var lists = LS.items(S, 'list'), h = '', any = false;
     function inList(t) { return !todoList || (t.list || '') === todoList; }
-    h += '<div class="glass card"><h2>To-dos</h2>';
-    if (lists.length) h += '<div class="chips" style="margin-bottom:8px"><button class="chip' + (!todoList ? ' on' : '') + '" data-act="tlist" data-id="">All</button>' + lists.map(function (l) { return '<button class="chip' + (todoList === l.id ? ' on' : '') + '" data-act="tlist" data-id="' + esc(l.id) + '">' + esc(l.name) + '</button>'; }).join('') + '</div>';
-    [['overdue', 'Late'], ['today', 'Today'], ['upcoming', 'Coming up'], ['anytime', 'Anytime'], ['done', 'Done']].forEach(function (sec) {
+    if (lists.length) h += '<div class="chips mchips"><button class="chip' + (!todoList ? ' on' : '') + '" data-act="tlist" data-id="">All</button>' + lists.map(function (l) { return '<button class="chip' + (todoList === l.id ? ' on' : '') + '" data-act="tlist" data-id="' + esc(l.id) + '">' + esc(l.name) + '</button>'; }).join('') + '</div>';
+    h += '<div class="logsearch tadd"><input id="tquick" autocomplete="off" enterkeyhint="done" placeholder="Add a to-do" aria-label="Add a to-do"><button class="addb" data-act="tquick" aria-label="Add">' + ic('plus') + '</button></div>';
+    [['overdue', 'Late', ''], ['today', 'Today', ''], ['upcoming', 'Coming up', 'next two weeks'], ['anytime', 'Anytime', 'never late'], ['done', 'Done', '']].forEach(function (sec) {
       var items = T[sec[0]].filter(inList);
       if (sec[0] === 'upcoming') items = items.filter(function (t) { return t.due <= HB.addDays(d, 14); });
       if (!items.length) return;
-      h += '<div class="kicker" style="margin:12px 2px 4px">' + sec[1] + '</div>';
-      items.forEach(function (t) {
-        var bits = [];
-        if (t.due && sec[0] !== 'today') bits.push(nice(t.due, true));
-        if (t.time >= 0) bits.push(hm2(t.time));
-        if (t.repeat && t.repeat !== 'none') bits.push('repeats');
-        if (t.quest) bits.push('side quest' + (t.lastDone === d && t.todayCount ? ' · ' + t.todayCount + '× today' : ''));
-        if (t.subtasks && t.subtasks.length) bits.push(t.subtasks.filter(function (s) { return s.done; }).length + '/' + t.subtasks.length);
-        if (!todoList && t.list) { var L = HB.findItem(S, 'list', t.list); if (L) bits.push(L.name); }
-        h += '<div class="row"><button class="check' + (t.done ? ' on' : '') + '" data-act="tdone" data-id="' + esc(t.id) + '" aria-label="Done"></button>' +
-          '<button class="k entry" data-act="tedit" data-id="' + esc(t.id) + '"><b>' + (t.flagged ? '⚑ ' : '') + esc(t.name) + '</b>' + (bits.length ? '<i>' + esc(bits.join(' · ')) + '</i>' : '') + '</button>' +
-          (t.quest && t.lastDone === d && t.todayCount ? '<button class="x" data-act="tundo" data-id="' + esc(t.id) + '" aria-label="Undo">↺</button>' : '') + '</div>';
-      });
+      any = true;
+      h += '<div class="hsec"><span class="kicker' + (sec[0] === 'overdue' ? ' bad' : '') + '">' + sec[1] + '</span><span>' + (sec[2] || items.length) + '</span></div><div class="glass card hlist' + (sec[0] === 'overdue' ? ' late' : '') + '">' + items.map(function (t) { return todoRow(t, sec[0], d); }).join('') + '</div>';
     });
-    h += fld('Quick add', inp('tquick', '', ' placeholder="New to-do"')) + '<button class="btn ghost" data-act="tquick">Add</button><button class="btn ghost" data-act="tnew">New to-do with details</button>';
-    h += '<details style="margin-top:10px"><summary class="small muted">Lists</summary>' + fld('New list', inp('tnewlist', '')) +
-      '<button class="btn ghost" data-act="tnewlist">Add list</button><button class="btn ghost" data-act="tnewcheck">Add checklist (shopping style)</button></details></div>';
+    // Later holds what is hidden for now and what is due more than two weeks out, so nothing with a date ever drops off the tab.
+    var sn = snoozed().filter(inList), snIds = sn.map(function (t) { return t.id; });
+    var far = T.upcoming.filter(inList).filter(function (t) { return t.due > HB.addDays(d, 14) && snIds.indexOf(t.id) < 0; });
+    if (sn.length + far.length) {
+      any = true;
+      h += '<button class="hsec asbtn" data-act="tlatershow"><span class="kicker">Later</span><span>' + (sn.length + far.length) + (far.length ? ' further out' : ' hidden for now') + ' · ' + (todoLater ? 'Hide' : 'Show') + '</span></button>';
+      if (todoLater) h += '<div class="glass card hlist">' + sn.map(function (t) { return todoRow(t, 'later', d); }).join('') + far.map(function (t) { return todoRow(t, 'upcoming', d); }).join('') + '</div>';
+    }
+    if (!any) h += '<div class="glass card"><p class="muted small">' + (todoList ? 'Nothing on this list.' : 'No to-dos yet. Type one above and tap the plus.') + '</p></div>';
+    h += '<div class="row2"><button class="btn ghost" data-act="tnew">' + ic('plus') + 'To-do with details</button></div>';
+    h += '<details class="more lists"><summary>Lists</summary>' + fld('New list', inp('tnewlist', '')) + '<div class="row2"><button class="btn ghost" data-act="tnewlist">Add list</button><button class="btn ghost" data-act="tnewcheck">Add checklist</button></div><p class="small muted" style="margin-top:10px">A checklist keeps ticked items until you untick them, like a shopping list.</p></details>';
     return h;
+  }
+  function viewHabits() {
+    // The tab follows the calendar: left open past the start of a new day, it moves to that day.
+    var td = HB.today(S);
+    if (habToday !== td) { habToday = td; habDay = td; }
+    var d = habDay || (habDay = td);
+    if (d > td) d = habDay = td;
+    if (habEdit) return habitForm();
+    if (todoEdit) return todoForm();
+    if (habOpen && HB.findItem(S, 'habit', habOpen)) return habitPage(d, td);
+    if (todoOpen && HB.findItem(S, 'todo', todoOpen)) return todoPage(d);
+    habOpen = todoOpen = null;
+    var t = new Date(d + 'T12:00:00Z'), list = HB.habitsFor(S, d), T = HB.todosFor(S, d);
+    var open = list.filter(countsToday), nOpen = T.overdue.length + T.today.length + T.anytime.filter(function (x) { return !x.quest; }).length;
+    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (d === td ? '' : ' · <button class="linkbtn" data-act="htoday">Back to today</button>') + '</span>Habits</h1>' + battPill() + gearBtn() + '</div>';
+    h += '<div class="seg hseg"><button data-act="hseg" data-id="habits"' + (habSeg === 'habits' ? ' class="on"' : '') + '>Habits <i>· ' + open.filter(function (x) { return x.done; }).length + ' of ' + open.length + '</i></button>' +
+      '<button data-act="hseg" data-id="todos"' + (habSeg === 'todos' ? ' class="on"' : '') + '>To-dos <i>· ' + nOpen + ' open</i></button></div>';
+    h += habSeg === 'todos' ? todosHalf(d, T) : habitsHalf(d, td, list);
+    h += '<button class="fab" data-act="hdice" aria-label="Pick one for me">' + ic('dice') + 'Pick one</button>';
+    if (dice) h += diceSheet();
+    return h;
+  }
+
+  /* ----- one habit ----- */
+  function habitPage(d, td) {
+    var H = HB.habit(HB.findItem(S, 'habit', habOpen)), id = esc(H.id), x = null;
+    HB.habitsFor(S, d).forEach(function (y) { if (y.h.id === H.id) x = y; });
+    if (!x) x = { h: H, value: HB.values(S, H.id)[d] || 0, target: HB.dayTarget(H), done: false, scheduled: true, skipped: false, excused: false, week: null, streak: 0 };
+    var wk = HB.weekOf(td, HB.settings(S).weekStart), st = HB.habitStats(S, H, td, HB.addDays(wk, -28), HB.addDays(wk, 6)), run = timerOn(H.id);
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="hback" aria-label="Back">' + ic('back') + '</button><h2>' + esc((H.emoji ? H.emoji + ' ' : '') + H.name) + '</h2><button class="iconbtn" data-act="hedit" data-id="' + id + '" aria-label="Edit habit">' + ic('pen') + '</button></div>';
+    var dayName = d === td ? 'Today' : nice(d, true), big, status, main = '', chips = [];
+    var done = x.done && (x.value > 0 || H.avoid), unit = H.unit || (H.kind === 'timer' ? 'min' : '');
+    if (H.avoid) {
+      big = '<span class="bigtick ' + (x.done ? 'ok' : 'bad') + '">' + ic('ban') + '</span>';
+      status = x.value ? x.value + (x.value === 1 ? ' slip' : ' slips') + (H.limit ? ', ' + (x.done ? 'still fine' : 'over your limit') : '') : 'Clean so far';
+      main = '<button class="btn ghost" data-act="htap" data-id="' + id + '">I slipped</button>';
+      if (x.value) chips.push('<button class="chip" data-act="hminus" data-id="' + id + '">Take one back</button>');
+    } else if (H.kind === 'check' && x.target <= 1) {
+      big = '<span class="bigtick' + (done ? ' ok' : '') + '">' + (done ? ic('check') : '') + '</span>';
+      status = done ? 'Done' : x.skipped ? 'Skipped' : !x.scheduled ? 'Rest day' : 'Not done yet';
+      main = '<button class="btn' + (done ? ' ghost' : '') + '" data-act="htap" data-id="' + id + '">' + (done ? 'Undo' : ic('check') + 'Mark done') + '</button>';
+    } else {
+      var goal = H.kind === 'check' ? x.target : H.goal, wkTot = H.sched === 'weekTotal', shown = wkTot ? x.week * H.goal : x.value, left = Math.max(0, goal - shown);
+      var R = 54, C = 2 * Math.PI * R;
+      big = '<svg class="bigring' + (H.kind === 'timer' ? ' peri' : '') + '" viewBox="0 0 132 132" role="img" aria-label="' + esc(num1(shown) + ' of ' + num1(goal) + ' ' + unit) + '"><circle class="trk" cx="66" cy="66" r="54"/><circle class="arc" cx="66" cy="66" r="54" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.min(1, goal ? shown / goal : 0))).toFixed(1) + '" transform="rotate(-90 66 66)"/>' +
+        '<text class="num" x="66" y="70">' + esc(num1(shown)) + '</text><text class="cap" x="66" y="89">of ' + esc(num1(goal) + (unit ? ' ' + unit : '')) + '</text></svg>';
+      status = (wkTot ? x.week >= 1 : done) ? (wkTot ? 'Week done' : 'Done') : x.skipped ? 'Skipped' : !x.scheduled ? 'Rest day' : num1(left) + ' ' + (unit || 'more') + ' to go' + (wkTot ? ' this week' : '');
+      if (H.kind === 'timer') {
+        main = '<button class="btn' + (run ? ' ghost' : '') + '" data-act="htimer" data-id="' + id + '">' + ic(run ? 'stop' : 'play') + (run ? 'Stop · <span id="htime">' + mmss(Date.now() - run.t0) + '</span>' : 'Start timer') + '</button>';
+        chips.push('<button class="chip aq" data-act="hplusfive" data-id="' + id + '">+5 min</button>');
+      } else {
+        main = '<button class="btn" data-act="htap" data-id="' + id + '">' + ic('plus') + esc(H.kind === 'check' ? 'One more' : num1(H.step || 1) + (unit ? ' ' + unit : '')) + '</button>';
+      }
+      if (x.value > 0) chips.push('<button class="chip" data-act="hminus" data-id="' + id + '">' + (H.kind === 'timer' ? '−5 min' : 'Take one back') + '</button>');
+    }
+    if (!H.avoid && x.scheduled && !done) chips.push('<button class="chip" data-act="hskipx" data-id="' + id + '">' + (x.skipped ? 'Unskip' : 'Skip ' + (d === td ? 'today' : 'this day')) + '</button>');
+    h += '<div class="glass card hhero">' + big + '<div class="k"><i>' + esc(dayName) + '</i><b>' + esc(status) + '</b>' + main + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') + '</div></div>';
+    var unitS = st.weekly ? 'weeks' : 'days';
+    h += '<div class="stats3"><div class="stat well"><div class="l">Streak</div><div class="n">' + st.streak + ' <small>' + unitS + '</small></div></div><div class="stat well"><div class="l">Best</div><div class="n">' + Math.max(st.best, st.streak) + ' <small>' + unitS + '</small></div></div>' +
+      '<div class="stat well"><div class="l">' + (st.weekly ? 'This week' : 'Last 30 days') + '</div><div class="n">' + (st.weekly ? Math.round((x.week || 0) * 100) : st.rate === null ? '–' : st.rate) + '<small>%</small></div></div></div>';
+    h += '<div class="glass card"><div class="between"><span class="kicker" style="margin:0">Last 5 weeks</span><span class="small muted">Tap a day to change it</span></div><div class="hgrid">' +
+      [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<span class="gd">' + WD[new Date(HB.addDays(wk, i) + 'T12:00:00Z').getUTCDay()][0] + '</span>'; }).join('') +
+      st.days.map(function (c) { return '<button class="g ' + c.state + (c.day === d ? ' on' : '') + '" data-act="hday" data-id="' + c.day + '"' + (c.state === 'future' ? ' disabled' : '') + ' aria-label="' + esc(nice(c.day, true) + ': ' + ({ done: 'done', part: 'partly done', miss: 'missed', open: 'not done yet', skip: 'skipped', off: 'not scheduled', future: 'not yet' })[c.state]) + '"></button>'; }).join('') +
+      '</div><div class="gkey"><span><i class="g done"></i>Done</span><span><i class="g part"></i>Partly</span><span><i class="g miss"></i>Missed</span><span><i class="g skip"></i>Skipped or off</span></div></div>';
+    h += '<div class="glass card slist">' + setLine('repeat', 'peri', schedWords(H), H.avoid ? 'A habit to stay away from' : H.kind === 'check' ? (x.target > 1 ? x.target + ' times a day' : 'Tick it off') : 'Counts ' + (unit || 'toward') + ' toward ' + num1(H.goal), 'hedit', H.id) +
+      setLine('bell', 'aqua', (H.remind || []).length ? 'Reminder at ' + H.remind.map(function (m) { return clock(hm2(m)); }).join(', ') : 'No reminder', (H.remind || []).length ? 'Only if not done yet' : 'Add one in Edit', 'hedit', H.id) +
+      (H.avoid ? '' : setTog('dice', 'violet', 'In “Pick one for me”', H.dice ? (HB.inDice(H, false) ? 'The dice can land on this' : 'The dice never pick this') : H.kind === 'timer' || (H.remind || []).length ? 'Timed habits stay out unless you add them' : 'The dice can land on this', 'hdicex', H.id, HB.inDice(H, H.kind === 'timer' || (H.remind || []).length > 0))) + '</div>';
+    return h;
+  }
+  // A settings-style row with an icon badge: opens something, or carries a switch.
+  function setLine(icon, color, title, sub, act, id, right) {
+    return '<button class="srow" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' + badge(icon, color, true) + '<span><b>' + esc(title) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span>' + (right || CHEV) + '</button>';
+  }
+  function setTog(icon, color, title, sub, act, id, on) {
+    return '<button class="srow tgl2' + (on ? ' on' : '') + '" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '">' + badge(icon, color, true) + '<span><b>' + esc(title) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><em></em></button>';
+  }
+
+  /* ----- one to-do ----- */
+  function todoPage(d) {
+    var t = HB.findItem(S, 'todo', todoOpen), id = esc(t.id), L = t.list ? HB.findItem(S, 'list', t.list) : null, subs = t.subtasks || [], tags = [];
+    var now = LS.localStamp(new Date()), hidden = !t.done && t.snooze && t.snooze > now;
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="tback" aria-label="Back">' + ic('back') + '</button><h2>To-do</h2><button class="iconbtn' + (t.flagged ? ' flagged' : '') + '" data-act="tflagx" data-id="' + id + '" aria-label="' + (t.flagged ? 'Remove the flag' : 'Flag it') + '">' + ic('flag') + '</button>' +
+      '<button class="iconbtn" data-act="tedit" data-id="' + id + '" aria-label="Edit to-do">' + ic('pen') + '</button></div>';
+    if (t.due) tags.push(tag((t.due === d ? 'Today' : t.due < d ? 'Was due ' + nice(t.due, true) : nice(t.due, true)) + (t.time >= 0 ? ', ' + clock(hm2(t.time)) : ''), t.due < d && !t.done ? 'rose' : 'aq', 'clock'));
+    if (L) tags.push(tag(L.name, 'mut'));
+    if (t.repeat && t.repeat !== 'none') tags.push(tag(repeatWords(t), 'mut', 'repeat'));
+    if (t.quest) tags.push(tag('Side quest', 'vio', 'spark'));
+    if (t.done) tags.push(tag('Done', 'ok', 'check'));
+    h += '<div class="ttitle"><h1>' + esc(t.name) + '</h1>' + (tags.length ? '<div class="tags">' + tags.join('') + '</div>' : '') + (t.notes ? '<p class="muted">' + esc(t.notes).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+    h += '<div class="glass card"><div class="between"><span class="kicker" style="margin:0">Steps</span><span class="small muted">' + (subs.length ? subs.filter(function (s) { return s.done; }).length + ' of ' + subs.length : 'None yet') + '</span></div><div class="hlist steps2">' +
+      subs.map(function (s, i) { return '<div class="hrow"><button class="tick sq sm' + (s.done ? ' done' : '') + '" data-act="tstep" data-id="' + i + '" aria-label="' + esc((s.done ? 'Undo ' : 'Done: ') + s.text) + '">' + (s.done ? ic('check') : '') + '</button><span class="k"><b' + (s.done ? ' class="struck"' : '') + '>' + esc(s.text) + '</b></span><button class="x" data-act="tstepdel" data-id="' + i + '" aria-label="Remove step">×</button></div>'; }).join('') +
+      '</div><div class="logsearch tadd stepadd"><input id="tstepnew" autocomplete="off" enterkeyhint="done" placeholder="Add a step" aria-label="Add a step"><button class="addb" data-act="taddstep" aria-label="Add step">' + ic('plus') + '</button></div></div>';
+    if (!t.done) h += '<div class="glass card"><span class="kicker" style="margin:0 0 10px;display:block">Not now</span>' + (hidden ? '<p class="small muted">Hidden until ' + esc(whenLabel(t.snooze)) + '.</p><div class="chips"><button class="chip aq" data-act="tunsnz" data-id="' + id + '">Bring it back</button></div>' :
+      '<div class="chips three"><button class="chip" data-act="tsnz" data-id="3h">' + ic('moon') + 'In 3 hours</button><button class="chip" data-act="tsnz" data-id="tom">Tomorrow</button><button class="chip" data-act="tsnz" data-id="week">Next week</button></div>') + '</div>';
+    var timed = t.time >= 0;
+    h += '<div class="glass card slist">' + setTog('spark', 'violet', 'Side quest', 'Stays in Anytime, never late, can be done again', 'tquestx', t.id, !!t.quest) +
+      setTog('dice', 'aqua', 'In “Pick one for me”', HB.inDice(t, timed) ? 'The dice can land on this' : t.dice ? 'The dice never pick this' : 'To-dos with a time stay out unless you add them', 'tdicex', t.id, HB.inDice(t, timed)) +
+      setLine('bell', 'peri', t.remind && timed ? 'Reminder at ' + clock(hm2(t.time)) : 'No reminder', t.remind && timed ? '' : 'Set a due time in Edit', 'tedit', t.id) + '</div>';
+    h += '<button class="btn' + (t.done ? ' ghost' : '') + '" data-act="tdonex" data-id="' + id + '">' + (t.done ? 'Not done after all' : ic('check') + 'Mark done') + '</button>';
+    return h;
+  }
+
+  /* ----- the dice: "Pick one for me" ----- */
+  function diceCount() { return S.dice && S.dice.day === HB.today(S) ? S.dice.n || 0 : 0; }
+  function diceBump(k) { S.dice = { day: HB.today(S), n: Math.max(0, diceCount() + k) }; }
+  function dicePick(pool) {
+    var p = null;
+    if (dice.pick) pool.forEach(function (x) { if (x.id === dice.pick.id && (x.kind === 'habit') === (dice.pick.kind === 'habit')) p = x; });
+    if (!p) { p = HB.rollDice(pool, dice.filter, null); dice.pick = p ? { kind: p.kind, id: p.id } : null; dice.t0 = 0; }
+    return p;
+  }
+  function pips(n) { return '<span class="pips" aria-hidden="true">' + [0, 1, 2, 3, 4].map(function (i) { return '<i' + (i < n ? ' class="f"' : '') + '></i>'; }).join('') + '</span>'; }
+  function diceOpen() {
+    dice = { filter: '', pick: null, done: null, t0: 0 }; sheetIn = true;
+    if (S.diceNudgeAt) { delete S.diceNudgeAt; save(); }
+  }
+  function diceSheet() {
+    var d = HB.today(S), pool = HB.dicePool(S, d), n = diceCount(), h = '', nudge = HB.settings(S).diceNudge;
+    var head = '<div class="between dhead"><span class="kicker">Pick one for me</span><button class="iconbtn sm" data-act="hdclose" aria-label="Close">' + ic('close') + '</button></div>';
+    var tally = '<span class="small muted">Done by dice today ' + pips(n) + (n ? ' <b>' + n + '</b>' : '') + '</span>';
+    if (dice.done) {
+      var D = dice.done;
+      h += '<div class="dmid"><span class="dcheck">' + ic('check') + '</span><h2>That\'s one down</h2><p class="muted">' + esc(D.text) + ' <button class="linkbtn" data-act="hdundo">Undo</button></p><p>' + tally + '</p></div>' +
+        '<button class="btn" data-act="hdback">Back to my break</button><button class="btn ghost" data-act="hdroll"' + (pool.length ? '' : ' disabled') + '>' + ic('dice') + (pool.length ? 'Roll another' : 'Nothing left to roll') + '</button>' +
+        '<div class="dfoot"><div class="nudgel">' + ic('bell') + '<span class="small muted">Nudge me to roll again</span></div><div class="seg">' + [[0, 'Off'], [15, '15 min'], [30, '30 min'], [60, '1 hour']].map(function (o) { return '<button data-act="hdnudge" data-id="' + o[0] + '"' + (nudge === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div>';
+    } else {
+      var p = dicePick(pool), kinds = { todo: 0, habit: 0, quest: 0 };
+      pool.forEach(function (x) { kinds[x.kind]++; });
+      if (!p) {
+        h += '<div class="dmid"><div class="die idle"><i></i><i></i><i></i><i></i><i></i></div><h2>' + (pool.length ? 'None of that kind' : 'Nothing to roll') + '</h2><p class="muted">' + (pool.length ? 'Pick another kind below.' : 'Everything for today is done, or kept out of the dice. A to-do or habit joins from its own page.') + '</p></div>';
+      } else {
+        var tags = [];
+        if (p.kind === 'habit') { tags.push(tag('Habit', 'mut', 'check')); if (p.hkind !== 'check' || p.goal > 1) tags.push(tag(num1(p.value) + ' of ' + num1(p.goal) + (p.unit ? ' ' + p.unit : ''), 'aq')); }
+        else {
+          var L = p.list ? HB.findItem(S, 'list', p.list) : null, t0 = HB.findItem(S, 'todo', p.id) || {};
+          if (L) tags.push(tag(L.name, 'mut'));
+          if (p.kind === 'quest') tags.push(tag('Side quest', 'vio', 'spark'));
+          if (t0.repeat && t0.repeat !== 'none') tags.push(tag(repeatWords(t0), 'mut', 'repeat'));
+          if (p.late) tags.push(tag('Late', 'rose')); else if (p.due === d) tags.push(tag('Due today', 'aq'));
+        }
+        h += '<div class="dmid"><div class="die' + (dice.spin ? ' spin' : '') + '"><i></i><i></i><i></i><i></i><i></i></div><p class="muted small">The dice say</p><h2>' + esc((p.emoji ? p.emoji + ' ' : '') + p.name) + '</h2><div class="tags">' + tags.join('') + '</div></div>';
+        var sw = dice.t0 ? '<button class="btn ghost" data-act="hdtimer">' + ic('stop') + '<span id="dtime">' + mmss(Date.now() - dice.t0) + '</span></button>' : '<button class="btn ghost" data-act="hdtimer">' + ic('clock') + 'Start a timer</button>';
+        var again = '<button class="btn ghost" data-act="hdroll"' + (pool.length > 1 ? '' : ' disabled') + '>' + ic('dice') + 'Roll again</button>';
+        if (p.kind === 'habit' && p.hkind === 'timer') h += '<button class="btn" data-act="hdtimer">' + ic('play') + 'Start its timer</button><div class="row2">' + again + '<button class="btn ghost" data-act="hddone">' + ic('check') + 'Mark done</button></div>';
+        else h += '<button class="btn" data-act="hddone">' + ic(p.kind === 'habit' && p.hkind === 'amount' ? 'plus' : 'check') + (p.kind === 'habit' && p.hkind === 'amount' ? 'Did one' : 'Done') + '</button><div class="row2">' + again + sw + '</div>';
+      }
+      h += '<div class="dfoot"><div class="between"><span class="small muted">Rolling from <b>' + pool.filter(function (x) { return !dice.filter || x.kind === dice.filter; }).length + '</b> ' + (pool.length === 1 ? 'thing' : 'things') + '</span>' + tally + '</div>' +
+        '<div class="chips mchips">' + [['', 'Everything', pool.length], ['todo', 'To-dos', kinds.todo], ['habit', 'Habits', kinds.habit], ['quest', 'Side quests', kinds.quest]].filter(function (o) { return !o[0] || o[2]; }).map(function (o) {
+          return '<button class="chip' + (dice.filter === o[0] ? ' on' : '') + '" data-act="hdfilter" data-id="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    }
+    dice.spin = false;
+    return '<div class="sheetwrap"><button class="dim" data-act="hdclose" aria-label="Close"></button><div class="sheet dsheet" role="dialog" aria-label="Pick one for me"><div class="grab"></div>' + head + h + '</div></div>';
+  }
+  function diceAct(a, id) {
+    var d = HB.today(S), pool = HB.dicePool(S, d);
+    if (a === 'hdice') { diceOpen(); dice.spin = true; }
+    else if (a === 'hdnudge') { HB.settings(S).diceNudge = [0, 15, 30, 60].indexOf(+id) >= 0 ? +id : 0; if (!HB.settings(S).diceNudge) delete S.diceNudgeAt; save(); }
+    else if (!dice) return;
+    else if (a === 'hdclose') dice = null;
+    else if (a === 'hdfilter') { dice.filter = /^(todo|habit|quest)$/.test(id) ? id : ''; dice.pick = null; dice.spin = true; dicePick(pool); }
+    else if (a === 'hdroll') {
+      var nx = HB.rollDice(pool, dice.filter, dice.done ? null : dice.pick);
+      dice.done = null; dice.t0 = 0; dice.spin = true; dice.pick = nx ? { kind: nx.kind, id: nx.id } : null;
+    }
+    else if (a === 'hdtimer') {
+      var p0 = dicePick(pool); if (!p0) return;
+      if (p0.kind === 'habit' && p0.hkind === 'timer') { timerStop(); S.htimer = { id: p0.id, day: d, t0: Date.now() }; save(); dice = null; habSeg = 'habits'; habDay = d; habOpen = p0.id; toast('Timer started'); }
+      else dice.t0 = dice.t0 ? 0 : Date.now();
+    }
+    else if (a === 'hddone') {
+      var p = dicePick(pool); if (!p) return;
+      if (p.kind === 'habit') {
+        var H = HB.habit(HB.findItem(S, 'habit', p.id)), prev = HB.values(S, p.id)[d] || 0;
+        if (H.kind === 'timer') HB.setValue(S, p.id, d, H.sched === 'weekTotal' ? prev + (H.step || 1) : Math.max(prev, H.goal)); else HB.tap(S, p.id, d);
+        var v = HB.values(S, p.id)[d] || 0, full = HB.complete(H, v) && H.sched !== 'weekTotal';
+        dice.done = { kind: 'habit', id: p.id, prev: prev, day: d, text: full || H.kind === 'check' && HB.dayTarget(H) <= 1 ? p.name + ' is done.' : p.name + ': ' + num1(v) + ' of ' + num1(H.kind === 'check' ? HB.dayTarget(H) : H.goal) + (H.unit ? ' ' + H.unit : '') + '.' };
+      } else { HB.finish(S, p.id, { day: d }); dice.done = { kind: p.kind, id: p.id, text: p.name + ' is done.' }; }
+      dice.t0 = 0; diceBump(1); save();
+    }
+    else if (a === 'hdundo') {
+      var D = dice.done; if (!D) return;
+      if (D.kind === 'habit') HB.setValue(S, D.id, D.day, D.prev); else HB.unfinish(S, D.id);
+      diceBump(-1); dice.done = null; dice.pick = { kind: D.kind, id: D.id }; save();
+    }
+    else if (a === 'hdback') {
+      var m = HB.settings(S).diceNudge; dice = null;
+      if (m) { S.diceNudgeAt = Date.now() + m * 60000; save(); if (hasNative()) { askNotify(); toast('Lumen will nudge you in ' + (m === 60 ? 'an hour' : m + ' minutes')); } }
+    }
   }
 
   function habitForm() {
@@ -1871,11 +2210,58 @@
   function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = undefined; todoForm.mask = undefined; todoForm.flags = null; }
 
   function habAct(a, id) {
-    var d = habDay || HB.today(S);
+    var d = habDay || HB.today(S), anim = false, it;
+    function nowPlus(ms) { return LS.localStamp(new Date(Date.now() + ms)); }
     try {
-      if (a === 'hprev') habDay = HB.addDays(d, -1);
-      else if (a === 'hnext') { if (d < HB.today(S)) habDay = HB.addDays(d, 1); }
+      if (/^hd[a-z]+$/.test(a) && a !== 'hdelete' && a !== 'hday' && a !== 'hdicex') diceAct(a, id);
+      else if (a === 'hseg') habSeg = id === 'todos' ? 'todos' : 'habits';
+      else if (a === 'hday') { if (/^\d{4}-\d\d-\d\d$/.test(id) && id <= HB.today(S)) habDay = id; }
+      else if (a === 'htoday') habDay = HB.today(S);
+      else if (a === 'hopen') { if (HB.findItem(S, 'habit', id)) { habOpen = id; anim = true; } }
+      else if (a === 'hback') { habOpen = null; anim = true; }
+      else if (a === 'topen') { if (HB.findItem(S, 'todo', id)) { todoOpen = id; anim = true; } }
+      else if (a === 'tback') { todoOpen = null; anim = true; }
       else if (a === 'htap') { HB.tap(S, id, d); save(); }
+      else if (a === 'htimer') {
+        if (timerOn(id)) { var mins = timerStop(); save(); toast(mins > 0 ? 'Added ' + num1(mins) + ' min' : 'Timer stopped'); }
+        else { timerStop(); S.htimer = { id: id, day: HB.today(S), t0: Date.now() }; save(); }
+      }
+      else if (a === 'hminus' || a === 'hplusfive') {
+        it = HB.habit(HB.findItem(S, 'habit', id)); var hv = HB.values(S, id)[d] || 0;
+        HB.setValue(S, id, d, Math.max(0, a === 'hplusfive' ? hv + 5 : it.kind === 'timer' ? hv - 5 : it.avoid || it.kind === 'check' ? hv - 1 : hv - (it.step || 1))); save();
+      }
+      else if (a === 'hskipx') { it = HB.habit(HB.findItem(S, 'habit', id)); HB.skip(S, id, d, (it.skips || []).indexOf(d) < 0); save(); }
+      else if (a === 'hdicex') { it = HB.habit(HB.findItem(S, 'habit', id)); LS.saveItem(S, 'habit', { id: id, dice: HB.inDice(it, it.kind === 'timer' || (it.remind || []).length > 0) ? 'out' : 'in' }); save(); }
+      else if (a === 'tdicex') { it = HB.findItem(S, 'todo', id); LS.saveItem(S, 'todo', { id: id, dice: HB.inDice(it, it.time >= 0) ? 'out' : 'in' }); save(); }
+      else if (a === 'tflagx') { it = HB.findItem(S, 'todo', id); LS.saveItem(S, 'todo', { id: id, flagged: !it.flagged }); save(); }
+      else if (a === 'tquestx') { it = HB.findItem(S, 'todo', id); LS.saveItem(S, 'todo', it.quest ? { id: id, quest: false } : { id: id, quest: true, due: '', snooze: '' }); save(); }
+      else if (a === 'tstep' || a === 'tstepdel' || a === 'taddstep') {
+        it = HB.findItem(S, 'todo', todoOpen); if (!it) return true;
+        var subs = (it.subtasks || []).map(function (x) { return { text: x.text, done: !!x.done }; });
+        if (a === 'taddstep') { var st = val('tstepnew'); if (!st) { toast('Write the step first'); return true; } subs.push({ text: st.slice(0, 300), done: false }); }
+        else if (!subs[+id]) return true;
+        else if (a === 'tstep') subs[+id].done = !subs[+id].done;
+        else subs.splice(+id, 1);
+        LS.saveItem(S, 'todo', { id: it.id, subtasks: subs }); save();
+      }
+      else if (a === 'tlater') {
+        LS.saveItem(S, 'todo', { id: id, snooze: nowPlus(3 * 3600e3) }); save();
+        toastUndo('Back in 3 hours', function () { try { LS.saveItem(S, 'todo', { id: id, snooze: '' }); save(); render(); } catch (e) { } });
+      }
+      else if (a === 'tsnz') {
+        var until = id === '3h' ? nowPlus(3 * 3600e3) : HB.addDays(HB.today(S), id === 'week' ? 7 : 1) + 'T06:00';
+        LS.saveItem(S, 'todo', { id: todoOpen, snooze: until }); save(); toast('Hidden until ' + whenLabel(until));
+      }
+      else if (a === 'tunsnz') { LS.saveItem(S, 'todo', { id: id, snooze: '' }); save(); }
+      else if (a === 'tlatershow') todoLater = !todoLater;
+      else if (a === 'tdonex') {
+        it = HB.findItem(S, 'todo', id);
+        if (it.done) { HB.unfinish(S, id); save(); }
+        else {
+          var nm = it.name; HB.finish(S, id, { day: d }); save(); todoOpen = null; anim = true;
+          toastUndo(nm + ' done', function () { try { HB.unfinish(S, id, { day: d }); save(); render(); } catch (e) { } });
+        }
+      }
       else if (a === 'hnew') { resetForms(); habEdit = 'new'; }
       else if (a === 'hedit') { resetForms(); habEdit = id; }
       else if (a === 'hcancel' || a === 'tcancel') resetForms();
@@ -1898,13 +2284,13 @@
       }
       else if (a === 'hskip') { var Hs = HB.habit(HB.findItem(S, 'habit', habEdit)); HB.skip(S, habEdit, d, (Hs.skips || []).indexOf(d) < 0); resetForms(); save(); }
       else if (a === 'harchive') { var Ha = HB.findItem(S, 'habit', habEdit); LS.saveItem(S, 'habit', { id: habEdit, archived: !Ha.archived }); resetForms(); save(); }
-      else if (a === 'hdelete') { if (!confirm('Delete this habit? Its history stays in the log and the export.')) return true; LS.dropItem(S, 'habit', habEdit); resetForms(); save(); }
+      else if (a === 'hdelete') { if (!confirm('Delete this habit? Its history stays in the log and the export.')) return true; if (timerOn(habEdit)) delete S.htimer; LS.dropItem(S, 'habit', habEdit); habOpen = null; resetForms(); save(); }
       else if (a === 'tlist') todoList = id || '';
       else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); if (t.done) HB.unfinish(S, id); else HB.finish(S, id, { day: d }); save(); }
       else if (a === 'tundo') { HB.unfinish(S, id); save(); }
       else if (a === 'tnew') { resetForms(); todoEdit = 'new'; }
       else if (a === 'tedit') { resetForms(); todoEdit = id; }
-      else if (a === 'tquick') { var q = val('tquick'); if (!q) { toast('Write the to-do first'); return true; } LS.saveItem(S, 'todo', { name: q, list: todoList }); save(); }
+      else if (a === 'tquick') { var q = val('tquick'); if (!q) { toast('Write the to-do first'); return true; } LS.saveItem(S, 'todo', { name: q, list: todoList }); save(); toast('Added'); }
       else if (a === 'tnewlist' || a === 'tnewcheck') { var ln = val('tnewlist'); if (!ln) { toast('Name the list first'); return true; } todoList = LS.saveItem(S, 'list', { name: ln, type: a === 'tnewcheck' ? 'checklist' : 'tasks' }).id; save(); }
       else if (a === 'tfremind' || a === 'tffrom' || a === 'tfquest' || a === 'tfflag') {
         var key = { tfremind: 'remind', tffrom: 'fromCompletion', tfquest: 'quest', tfflag: 'flagged' }[a];
@@ -1919,10 +2305,10 @@
         if (tf.remind) askNotify();
       }
       else if (a === 'tsnooze') { LS.saveItem(S, 'todo', { id: todoEdit, snooze: LS.localStamp(new Date(Date.now() + 3 * 3600e3)) }); resetForms(); save(); toast('Back in 3 hours'); }
-      else if (a === 'tdelete') { if (!confirm('Delete this to-do?')) return true; LS.dropItem(S, 'todo', todoEdit); resetForms(); save(); }
+      else if (a === 'tdelete') { if (!confirm('Delete this to-do?')) return true; LS.dropItem(S, 'todo', todoEdit); todoOpen = null; resetForms(); save(); }
       else return false;
     } catch (err) { toast(err.message); return true; }
-    haptic(); render(); return true;
+    haptic(); render(anim); return true;
   }
   // Re-render a form without losing what was typed.
   function keepInputs() {
@@ -1945,41 +2331,155 @@
     var h = Math.round(m / 60); if (h < 36) return h + (h === 1 ? ' hour ago' : ' hours ago');
     return Math.round(h / 24) + ' days ago';
   }
+  /* Ring setup is five short steps, one screen each, and where you are is saved as you go (S.ringSetup), so leaving
+     Lumen to open the phone's Bluetooth settings or the maker's app info brings you back to the same step.
+     Lumen only reports what it can really check: Bluetooth on, its own permission, and pairings the phone has saved. */
+  var RSTEPS = ['Forget', 'Close app', 'Charger', 'Pair', 'Save key'], ringStage = 0, ringTries = 0;
+  function rsetup() { var r = S.ringSetup; if (!r || typeof r !== 'object' || !Array.isArray(r.pre)) r = S.ringSetup = { step: 0, pre: [false, false] }; r.step = Math.max(0, Math.min(5, Math.round(+r.step) || 0)); return r; }
+  function ringWizardOn() { var r = ringInfo; return hasNative() && !!S.ringSetup && rsetup().step > 0 && !(r && r.paired && r.keySaved); }
+  function ringChecks() { try { return hasNative() ? call('ringChecks') || {} : {}; } catch (e) { return {}; } }
+  function ringStageOf(m) {
+    m = String(m || '');
+    if (/Turning on ring measurements|Starting sync|Reading the ring|Saving ring readings/.test(m)) return 3;
+    if (/Setting up ring replies|Giving the ring|Signing in|Resuming setup/.test(m)) return 2;
+    if (/Connecting|Pairing over Bluetooth/.test(m)) return 1;
+    return 0;
+  }
+  function stepper(now, kind) {
+    return '<div class="rsteps" role="img" aria-label="Step ' + now + ' of 5: ' + RSTEPS[now - 1] + '">' + RSTEPS.map(function (l, i) {
+      var n = i + 1, cls = n < now ? 'done' : n === now ? (kind || 'now') : '';
+      return (i ? '<i' + (n <= now ? ' class="done"' : '') + '></i>' : '') + '<span class="' + cls + '"><b>' + (n < now ? ic('check') : n) + '</b><em>' + l + '</em></span>';
+    }).join('') + '</div>';
+  }
+  function rhero(icon, color) { return '<div class="rhero c-' + color + '">' + ic(icon) + '</div>'; }
+  function rhead(n, title, text, kind) {
+    return '<div class="rtext"><span class="kicker ' + (kind === 'err' ? 'bad' : 'aq') + '">Step ' + n + ' of 5' + (kind === 'err' ? ' · didn\'t finish' : n === 5 ? ' · last one' : '') + '</span><h2>' + title + '</h2><p class="muted">' + text + '</p></div>';
+  }
+  function live(state, title, sub, right) {
+    var lead = state === 'done' ? '<span class="tick sm done">' + ic('check') + '</span>' : state === 'now' ? '<span class="spin" aria-hidden="true"></span>' : state === 'bad' ? '<span class="tick sm badx">' + ic('close') + '</span>' : state === 'ask' ? '<span class="tick sm ask">?</span>' : '<span class="tick sm"></span>';
+    return '<div class="hrow rlive ' + state + '">' + lead + '<span class="k"><b>' + title + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</span>' + (right || '') + '</div>';
+  }
+  function chargerArt() {
+    return '<div class="rart"><svg viewBox="0 0 220 120" aria-hidden="true"><path d="M150 40a34 34 0 0 1 0 44M163 28a52 52 0 0 1 0 68M70 40a34 34 0 0 0 0 44M57 28a52 52 0 0 0 0 68" fill="none" stroke="#A8E4F2" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>' +
+      '<rect x="78" y="88" width="64" height="14" rx="7" fill="rgba(211,239,247,.16)" stroke="rgba(211,239,247,.5)" stroke-width="1.5"/><rect x="100" y="70" width="20" height="20" rx="6" fill="rgba(211,239,247,.12)" stroke="rgba(211,239,247,.5)" stroke-width="1.5"/>' +
+      '<ellipse cx="110" cy="52" rx="24" ry="27" fill="none" stroke="#D3EFF7" stroke-width="7"/><circle cx="110" cy="95" r="2.5" fill="#86DCCB"/></svg></div>';
+  }
+  // What most likely went wrong, in the order worth checking, from the message the phone gave.
+  function ringCauses(msg, ck) {
+    var m = String(msg || ''), btOk = ck.bt !== false, permOk = ck.perm !== false, bonded = ck.bonded;
+    var app = ['ask', 'The maker\'s app is closed', 'If it is running it takes the ring\'s connection first. Force stop it.', '<button class="chip sm aq" data-act="rsapp">App info</button>'];
+    var charger = ['ask', 'Ring on its charger, charger plugged in', 'The charger light should be on, the ring next to the phone.'];
+    var reset = ['ask', 'Ring was factory reset', 'And not set up again in the maker\'s app.'];
+    var bt = [btOk ? 'done' : 'bad', btOk ? 'Bluetooth is on' : 'Bluetooth is off', btOk ? 'Lumen checked.' : 'Turn it on, then try again.', btOk ? '' : '<button class="chip sm aq" data-act="rsbt">Settings</button>'];
+    var perm = [permOk ? 'done' : 'bad', permOk ? 'Nearby devices allowed' : 'Nearby devices not allowed', permOk ? 'Lumen checked.' : 'Lumen asks when you try again. If Android stays quiet, allow it in the phone\'s settings for Lumen.'];
+    var bond = bonded === undefined ? ['ask', 'No old pairing on this phone', 'In Bluetooth settings, forget the ring if it is listed.', '<button class="chip sm aq" data-act="rsbt">Settings</button>'] :
+      bonded > 0 ? ['bad', 'The phone still has a ring pairing saved', 'Forget it in Bluetooth settings.', '<button class="chip sm aq" data-act="rsbt">Settings</button>'] : ['done', 'No old ring pairing on this phone', 'Lumen checked.'];
+    if (/remembers this ring/.test(m)) return { title: 'The phone still remembers the ring', text: 'The pairing it saved before the reset no longer fits. Forget the ring in the phone\'s Bluetooth settings, then try again.', items: [['bad', 'An old pairing is in the way', 'Tap the gear next to the ring, then Forget.', '<button class="chip sm aq" data-act="rsbt">Settings</button>'], bt] };
+    if (/Bluetooth is off|no Bluetooth/.test(m)) return { title: 'Bluetooth is off', text: 'Nothing changed on the ring. Turn Bluetooth on, then try again.', items: [['bad', 'Bluetooth is off', 'Turn it on in the phone\'s settings.', '<button class="chip sm aq" data-act="rsbt">Settings</button>']] };
+    if (/Nearby devices/.test(m) && !/scan for the ring/.test(m)) return { title: 'Lumen needs Nearby devices', text: 'That is Android\'s name for the permission to use Bluetooth. Lumen never uses it for location.', items: [perm, bt] };
+    if (/More than one ring/.test(m)) return { title: 'More than one ring is nearby', text: 'Lumen won\'t guess which one to set up. Move other rings well away, then try again.', items: [charger] };
+    if (/paused Bluetooth scanning/.test(m)) return { title: 'Android paused the search', text: 'After several tries in a row Android makes apps wait. Give it a minute, then try again.', items: [charger, app] };
+    if (/Pair prompt|wasn't completed/.test(m)) return { title: 'The phone\'s Pair prompt wasn\'t accepted', text: 'Android asks once whether to pair with the ring. Keep Lumen open and tap Pair when it shows.', items: [charger, bond] };
+    if (/refused pairing|didn't keep/.test(m)) return { title: 'The ring didn\'t take Lumen\'s key', text: 'A ring only accepts a new key while it is factory reset.', items: [reset, app, charger] };
+    if (/No ring found|scan for the ring/.test(m)) return { title: 'Lumen couldn\'t find the ring', text: 'Nothing changed on the ring, and steps 1 to 3 are still done. Check these, most likely first.', items: [app, charger, reset, bt, perm, bond] };
+    return { title: 'Pairing didn\'t finish', text: 'Check these, then try again. Your earlier steps are still done.', items: [charger, app, bt, bond] };
+  }
+  function causeCard(c) { return '<div class="glass card hlist">' + c.items.map(function (x) { return live(x[0], esc(x[1]), esc(x[2]), x[3] || ''); }).join('') + '</div>'; }
   function ringCard() {
-    var r = ringInfo, h = '<div class="glass card" id="ring"><h2>Ring ';
-    if (!hasNative()) return h + '<span class="pill">App only</span></h2><p class="muted small">Ring sync works in the Lumen app on your phone.</p></div>';
+    var r = ringInfo, h = '<div id="ring" class="rwrap">';
+    if (!hasNative()) return h + '<div class="glass card"><h2>Ring <span class="pill">App only</span></h2><p class="muted small">Ring setup and sync work in the Lumen app on your phone.</p></div></div>';
     var status = '<p class="small" id="ringmsg" role="status">' + esc(ringBusy ? ringMsg : ringError || ringMsg) + '</p>';
     if (r && r.paired) {
-      h += '<span class="pill ok">Paired</span></h2>';
-      h += '<p class="muted small">' + (r.lastSync ? 'Last sync ' + esc(ago(r.lastSync)) : 'Not synced yet') + (r.battery >= 0 && r.battery !== undefined ? ' · battery ' + r.battery + '%' : '') + '</p>';
-      h += status;
-      h += '<button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>';
-      if (!r.keySaved) h += '<div class="glass card" style="margin:10px 0"><b>Save the ring\'s key</b><p class="small muted">The ring only answers to a key that lives inside Lumen. If Lumen is uninstalled or its data is cleared, that key is gone and the ring is locked until it is factory reset. Save the key to a file now and keep it somewhere private. It is never part of an export or backup.</p>' +
-        '<button class="btn" data-act="ringkeysave">Save ring key</button></div>';
-      h += '<details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>';
-      h += '<p class="muted small">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>';
-      if (r.keySaved) h += '<p class="muted small">The ring\'s key is saved to a file. Keep that file private; it lets Lumen back into the ring after a reinstall.</p><button class="btn ghost" data-act="ringkeysave">Save ring key again</button>';
-      h += '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
-      return h;
+      var b = r.battery !== undefined && r.battery >= 0 ? r.battery : null, fresh = !!S.ringSetup && !r.keySaved;
+      if (fresh) h += stepper(5);
+      h += '<div class="glass card rpaired"><div class="hrow"><span class="tick done lg">' + ic('check') + '</span><span class="k"><b>Ring paired</b><i>' + (ringBusy ? '<span id="ringmsg" role="status">' + esc(ringMsg || 'Syncing') + '</span>' : (r.lastSync ? 'Synced ' + esc(ago(r.lastSync)) : 'Not synced yet') + (b !== null ? '<s></s>battery ' + b + '%' : '')) + '</i></span></div>' +
+        (ringBusy ? '<div class="cbar thin busy"><i></i></div>' : '') + (!ringBusy && ringError ? '<p class="small bad" role="status" style="margin-top:10px">' + esc(ringError) + '</p>' : '') +
+        '<button class="btn' + (fresh ? ' ghost' : '') + '" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button></div>';
+      if (!r.keySaved) {
+        h += rhero('key', 'aqua') + (fresh ? rhead(5, 'Save the ring\'s key', 'The ring now answers only to a key kept inside Lumen. If Lumen is uninstalled or its data is cleared, the ring stays locked until it is factory reset again.') :
+          '<div class="rtext"><h2>Save the ring\'s key</h2><p class="muted">The ring answers only to a key kept inside Lumen. If Lumen is uninstalled or its data is cleared, the ring stays locked until it is factory reset again.</p></div>') +
+          '<div class="glass card hlist">' + live('todo', 'Save it to a private file', 'It lets Lumen back into the ring after a reinstall.') + live('done', 'Never part of an export or backup', 'The key only leaves Lumen when you save it here.') + '</div>' +
+          '<button class="btn" data-act="ringkeysave">' + ic('key') + 'Save ring key</button><p class="small muted rfoot">Lumen keeps asking here until the key is saved.</p>';
+      } else {
+        h += '<div class="glass card slist">' + setLine('key', 'teal', 'Ring key saved', 'Keep that file private. Tap to save it again.', 'ringkeysave') + '</div>';
+      }
+      h += '<div class="glass card"><details class="more" style="margin:0;border:0"><summary style="padding-top:0">More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
+        '<p class="muted small" style="margin-top:10px">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>' +
+        '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
+      return h + '</div>';
     }
+    var ck = ringChecks();
     if (r && r.pendingPair) {
-      return h + '<span class="pill">Setup interrupted</span></h2><p class="muted small">Lumen saved the setup for this ring, but pairing was not confirmed. Put the same ring near the phone and resume. Do not reset or forget it just to retry.</p>' + status +
-        '<button class="btn" data-act="ringresume"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Resume pairing') + '</button>' +
-        '<details class="more"><summary>More options</summary><p class="muted small">If resuming keeps failing with the ring on its charger next to the phone, you can start setup over. Lumen then deletes the key it saved for this ring. A ring that already took that key will need another factory reset before it can pair again.</p>' +
-        '<button class="btn danger" data-act="ringrestart"' + (ringBusy ? ' disabled' : '') + '>Start setup over</button></details></div>';
+      h += stepper(4, ringBusy ? 'now' : 'hold');
+      if (ringBusy) return h + chargerArt() + rhead(4, 'Pairing with your ring', 'Keep the ring on its charger, next to the phone. If the phone asks to pair, tap <b>Pair</b>.') + pairingLive() + '</div>';
+      h += rhero('ringi', 'peri') + '<div class="rtext center"><span class="tag peri">Setup paused at step 4</span><h2>Pick up where you left off</h2><p class="muted">Lumen saved a key for this ring, but the pairing wasn\'t confirmed. Put the <b>same ring</b> on its charger next to the phone and resume.</p></div>' +
+        '<div class="rnote warn">' + ic('alert') + '<p><b>Don\'t reset or forget the ring to retry.</b> If it already took the key, starting over would mean another factory reset.</p></div>';
+      if (ringError) h += '<div class="glass card hlist">' + live('bad', 'Last try: ' + esc(ringCauses(ringError, ck).title.toLowerCase()), esc(ringError)) + live(ck.bt === false ? 'bad' : 'done', ck.bt === false ? 'Bluetooth is off' : 'Bluetooth is on', ck.bt === false ? 'Turn it on, then resume.' : 'Lumen checked.') + '</div>';
+      else h += '<div class="glass card hlist">' + live('done', 'Key saved in Lumen', 'It is reused, never replaced, when you resume.') + live('todo', 'Confirm the pairing', 'Resumes here.') + '</div>';
+      h += '<button class="btn" data-act="ringresume">Resume pairing</button>' +
+        '<details class="more rmore"><summary>More options</summary><p class="muted small">If resuming keeps failing with the ring on its charger next to the phone, you can start setup over. Lumen then deletes the key it saved for this ring. A ring that already took that key will need another factory reset before it can pair again.</p>' +
+        '<button class="btn danger" data-act="ringrestart">Start setup over</button></details>';
+      return h + '</div>';
     }
-    h += '<span class="pill">Not paired</span></h2>';
-    h += '<p class="muted small">Lumen can read the ring directly over Bluetooth, with no maker account. The ring has to be factory reset first, and then it works with Lumen instead of the maker\'s app.</p>';
-    h += '<ol class="steps"><li>Sync the ring in the maker\'s app one last time, and request your data export.</li>' +
-      '<li>Factory reset the ring from the maker\'s app. Don\'t set it up in the maker\'s app again.</li>' +
-      '<li>Close the maker\'s app (Force stop in its App info), so it can\'t take the ring\'s connection.</li>' +
-      '<li>In the phone\'s Bluetooth settings, forget the ring if it is listed there.</li>' +
-      '<li>Put the ring on its charger next to this phone.</li><li>Tap Pair below, allow Nearby devices, and tap Pair when the phone asks.</li></ol>';
-    h += status;
-    h += '<button class="btn" data-act="ringpair"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Pair a reset ring') + '</button>';
-    h += '<details class="more"><summary>Already paired this ring with Lumen before?</summary><p class="muted small">If you saved the ring\'s key to a file, restore it here. The ring does not need a reset. Put it on its charger next to the phone first.</p>' +
-      '<button class="btn ghost" data-act="ringkeyrestore"' + (ringBusy ? ' disabled' : '') + '>Restore ring key</button></details></div>';
-    return h;
+    var rs = rsetup(), st = rs.step > 4 ? 4 : rs.step;
+    if (st === 0) {
+      h += rhero('ringi', 'aqua') + '<div class="rtext center"><h2>Pair your ring with Lumen</h2><p class="muted">Lumen reads the ring directly over Bluetooth, with no maker account. Five short steps, about five minutes.</p></div>' +
+        '<div class="glass card hlist"><div class="kicker" style="margin:10px 0 2px">Do these two first</div>' +
+        [['One last sync, then ask for your data export', 'In the maker\'s app. Lumen can import the export later.'], ['Factory reset the ring', 'In the maker\'s app. Don\'t set it up there again.']].map(function (x, i) {
+          return '<button class="hrow asbtn" data-act="rspre" data-id="' + i + '" role="checkbox" aria-checked="' + (rs.pre[i] ? 'true' : 'false') + '"><span class="tick sq' + (rs.pre[i] ? ' done' : '') + '">' + (rs.pre[i] ? ic('check') : '') + '</span><span class="k"><b>' + x[0] + '</b><i>' + x[1] + '</i></span></button>'; }).join('') + '</div>' +
+        '<div class="rnote">' + ic('info') + '<p>After this the ring works with Lumen <b>instead of</b> the maker\'s app. The maker\'s terms don\'t allow it, so it may affect the warranty.</p></div>' +
+        (rs.pre[0] && rs.pre[1] ? '' : '<p class="small muted rfoot">Tick both to start.</p>') + '<button class="btn" data-act="rsstart"' + (rs.pre[0] && rs.pre[1] ? '' : ' disabled') + '>Start setup</button>' +
+        '<details class="more rmore"><summary>Paired this ring with Lumen before?</summary><p class="muted small">If you saved the ring\'s key to a file, restore it here. The ring does not need a reset. Put it on its charger next to the phone first.</p><button class="btn ghost" data-act="ringkeyrestore"' + (ringBusy ? ' disabled' : '') + '>Restore ring key</button></details>';
+      return h + '</div>';
+    }
+    var back = '<button class="linkbtn rback" data-act="rsprev">' + (st === 1 ? 'Back to the start' : 'Go back a step') + '</button>';
+    if (st === 1) {
+      var bs = ck.bt === false ? '<div class="rnote warn">' + ic('alert') + '<p>Bluetooth is off. Turn it on to see the phone\'s saved devices.</p></div>' :
+        ck.bonded > 0 ? '<div class="rnote warn">' + ic('alert') + '<p>This phone still has a pairing saved that looks like a ring.</p></div>' :
+        ck.bonded === 0 ? '<div class="rnote good">' + ic('check') + '<p>Lumen sees no saved pairing that looks like a ring. If the ring is in the list under another name, forget it anyway.</p></div>' :
+        '<div class="rnote">' + ic('info') + '<p>Lumen can\'t see the phone\'s saved pairings until it is allowed Nearby devices, which it asks for at step 4. Look through the list yourself.</p></div>';
+      h += stepper(1) + rhero('bt', 'peri') + rhead(1, 'Forget the old Bluetooth pairing', 'An old pairing on this phone blocks the new one. In Bluetooth settings, tap the gear next to the ring and choose Forget. If the ring isn\'t listed, there is nothing to do.') +
+        '<div class="glass card rlook"><span class="small muted">What to look for</span><div class="rdev">' + ic('ringi') + '<span class="k"><b>Your ring</b><i>Saved device</i></span><span class="gearhint">' + ICON.gear + '</span></div><div class="rthen"><span class="small muted">then</span><span class="tag aq">Forget</span></div></div>' + bs +
+        '<button class="btn" data-act="rsbt">' + ic('bt') + 'Open Bluetooth settings</button><button class="btn ghost" data-act="rsnext">' + (ck.bonded > 0 ? 'It\'s forgotten, next step' : 'Done, next step') + '</button>' + back;
+    } else if (st === 2) {
+      h += stepper(2) + rhero('stop', 'rose') + rhead(2, 'Force stop the maker\'s app', 'If it is running, it takes the ring\'s connection before Lumen can. Open its App info and tap Force stop. Don\'t open it again until setup is finished.') +
+        '<div class="rnote">' + ic('info') + '<p>Lumen can\'t tell whether another app is running, so this one is on you. If you already uninstalled the maker\'s app, go straight on.</p></div>' +
+        '<button class="btn" data-act="rsapp">Open the maker\'s App info</button><button class="btn ghost" data-act="rsnext">Done, next step</button>' + back;
+    } else if (st === 3) {
+      h += stepper(3) + chargerArt() + rhead(3, 'Put the ring on its charger', 'Plug the charger in and set the ring on it, right next to this phone. The charger light should come on. Leave it there until setup is finished.') +
+        '<button class="btn" data-act="rsnext">It\'s on the charger, next step</button>' + back;
+    } else if (ringBusy) {
+      h += stepper(4) + chargerArt() + rhead(4, 'Pairing with your ring', 'Keep the ring on its charger, next to the phone. If the phone asks to pair, tap <b>Pair</b>.') + pairingLive();
+    } else if (ringError) {
+      var c = ringCauses(ringError, ck);
+      h += stepper(4, 'err') + rhead(4, esc(c.title), esc(c.text), 'err') + causeCard(c) + '<p class="small muted rfoot">' + (ringTries > 1 ? 'Tried ' + ringTries + ' times. ' : '') + 'What the phone said: ' + esc(ringError) + '</p>' +
+        '<button class="btn" data-act="rsretry">' + ic('sync') + 'Try again</button>' + back;
+    } else {
+      h += stepper(4) + chargerArt() + rhead(4, 'Pair the ring', 'Lumen looks for the ring, asks the phone to pair with it, and gives the ring a new key. Allow Nearby devices if Android asks, and tap <b>Pair</b> when the phone shows its prompt.') +
+        '<div class="glass card hlist">' + live('done', 'Old pairing forgotten', '') + live('done', 'Maker\'s app force stopped', '') + live('done', 'Ring on its charger', '') + '</div>' +
+        '<button class="btn" data-act="ringpair">Pair now</button>' + back;
+    }
+    return h + '</div>';
+  }
+  function pairingLive() {
+    var s = ringStage, rows = [['Finding your ring', 'Found your ring'], ['Pairing with the phone', 'Phone pairing confirmed'], ['Giving the ring its new key', 'Ring has its new key'], ['Turning on measurements', 'Measurements on']];
+    return '<div class="glass card hlist">' + rows.map(function (x, i) {
+      return live(i < s ? 'done' : i === s ? 'now' : 'todo', i < s ? x[1] : x[0], i === s ? '<span id="ringmsg" role="status">' + esc(ringMsg) + '</span>' : '');
+    }).join('') + '</div><p class="small muted rfoot">This can take a minute. Don\'t lift the ring.</p>';
+  }
+  function ringSetupAct(a, id) {
+    var rs = rsetup();
+    try {
+      if (a === 'rspre') rs.pre[+id ? 1 : 0] = !rs.pre[+id ? 1 : 0];
+      else if (a === 'rsstart') { if (!(rs.pre[0] && rs.pre[1])) return; rs.step = 1; ringError = ''; ringTries = 0; }
+      else if (a === 'rsnext') { rs.step = Math.min(4, rs.step + 1); ringError = ''; }
+      else if (a === 'rsprev') { rs.step = Math.max(0, Math.min(4, rs.step) - 1); ringError = ''; }
+      else if (a === 'rsbt') { var o = call('openBluetooth'); if (o && o.ok === false) toast(o.error || 'Open the phone\'s Bluetooth settings yourself'); return; }
+      else if (a === 'rsapp') { var p = call('openAppInfo', { pkg: HC.RING_APP }); if (p && p.ok === false) toast(p.error || 'Could not open it. Is the maker\'s app still installed?'); return; }
+      else if (a === 'rsretry') { startPair(); return; }
+      else return;
+    } catch (e) { toast(e.message); return; }
+    save(); haptic(); render(true);
   }
   // The bridge can reject immediately, before it has registered a completion callback.
   function ringRequest(method) {
@@ -1993,14 +2493,22 @@
   }
   function ringFailure(message, quiet) {
     ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.';
-    refreshNative(); if (!quiet) toast(ringError); render();
+    refreshNative();
+    // The Ring page shows the failure itself, with what to check; a toast on top would only cover it.
+    if (!quiet && !(tab === 'data' && setSub === 'ring')) toast(ringError);
+    render();
   }
   function startPair() {
     if (!hasNative() || ringBusy) return;
-    ringBusy = true; ringError = ''; ringMsg = 'Checking Bluetooth and Nearby devices'; render();
+    ringBusy = true; ringError = ''; ringMsg = 'Checking Bluetooth and Nearby devices'; ringStage = 0; ringTries++;
+    // Pairing can start from a restored key on the intro screen; show it, and any failure, on the pairing step.
+    if (rsetup().step < 4) rsetup().step = 4;
+    render();
     ringRequest('ringPair').then(function (o) {
       if (!o || !o.ok) { ringFailure(o && o.error, false); return; }
-      ringBusy = false;
+      ringBusy = false; ringTries = 0;
+      // Step 5, saving the key, is all that is left. The step is kept so the Ring page still reads as setup until then.
+      rsetup().step = 5; save();
       toast('Ring paired' + (o.battery >= 0 ? ', battery ' + o.battery + '%' : '') + '. Syncing now. Save the ring key when it is done.');
       refreshNative(); ringSync(false);
     });
@@ -2623,6 +3131,8 @@
   });
   $view.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
+    if (e.key === 'Enter' && e.target && e.target.id === 'tquick') { e.preventDefault(); habAct('tquick', ''); var tq = document.getElementById('tquick'); if (tq && tq.focus) tq.focus(); }
+    if (e.key === 'Enter' && e.target && e.target.id === 'tstepnew') { e.preventDefault(); habAct('taddstep', ''); var ts = document.getElementById('tstepnew'); if (ts && ts.focus) ts.focus(); }
   });
   $view.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act],[data-ring],[data-range]'); if (!b) return;
@@ -2637,7 +3147,8 @@
     if (b.hasAttribute('data-ring')) { ringSel = b.getAttribute('data-ring'); sheet = 'score'; sheetIn = true; haptic(); render(); return; }
     if (b.hasAttribute('data-range')) { var rg = b.getAttribute('data-range'); range = rg === 'month' ? 'month' : +rg; tvPick = null; haptic(); render(); return; }
     var a = b.getAttribute('data-act'), days = dayList(), i = days.indexOf(cur);
-    if (a === 'ringcard') openSet('ring');
+    if (/^rs[a-z]+$/.test(a)) ringSetupAct(a, b.getAttribute('data-id'));
+    else if (a === 'ringcard') openSet('ring');
     else if (a === 'tolog') openLogDay(cur || today());
     else if (a === 'prev' && i > 0) { cur = days[i - 1]; haptic(); render(); }
     else if (a === 'next' && i < days.length - 1) { cur = days[i + 1]; haptic(); render(); }
@@ -2658,12 +3169,12 @@
     else if (a === 'ringresume') startPair();
     else if (a === 'ringrestart') {
       if (confirm('Start ring setup over?\n\nLumen deletes the key it saved for this ring. If the ring already took that key, nothing can sign in to it any more and it will need another factory reset. Only do this when Resume pairing keeps failing.')) {
-        var rr = call('ringForget'); if (rr && rr.ok === false) toast(rr.error || 'Could not start over'); else { ringMsg = ''; ringError = ''; toast('Setup cleared. You can pair again.'); }
+        var rr = call('ringForget'); if (rr && rr.ok === false) toast(rr.error || 'Could not start over'); else { ringMsg = ''; ringError = ''; ringTries = 0; rsetup().step = 0; S.ringSetup.pre = [false, false]; save(); toast('Setup cleared. You can pair again.'); }
         refreshNative(); render();
       }
     }
     else if (a === 'ringkeysave') ringRequest('ringKeySave').then(function (o) {
-      if (o && o.ok) toast('Ring key saved. Keep that file private.'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save the ring key');
+      if (o && o.ok) { toast('Ring key saved. Keep that file private.'); if (S.ringSetup) { delete S.ringSetup; save(); } } else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save the ring key');
       refreshNative(); render();
     });
     else if (a === 'ringkeyrestore') ringRequest('ringKeyRestore').then(function (o) {
@@ -2673,7 +3184,7 @@
     else if (a === 'ringsync') ringSync(false);
     else if (a === 'ringforget') {
       if (confirm('Forget this ring?\n\nLumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.')) {
-        var fr = call('ringForget'); if (fr && fr.ok === false) toast(fr.error || 'Could not forget the ring'); else { ringMsg = ''; ringError = ''; toast('Ring forgotten'); }
+        var fr = call('ringForget'); if (fr && fr.ok === false) toast(fr.error || 'Could not forget the ring'); else { ringMsg = ''; ringError = ''; ringTries = 0; if (S.ringSetup) { delete S.ringSetup; save(); } toast('Ring forgotten'); }
         refreshNative(); render();
       }
     }

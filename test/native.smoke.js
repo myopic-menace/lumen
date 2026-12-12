@@ -71,9 +71,9 @@ check('the Settings list says internet is on only for food search', /· internet
 click({ 'data-act': 'xset', 'data-id': 'export' });
 check('GitHub starts off, folded away', /<details class="more"><summary>GitHub <span class="pill">Off/.test(html()));
 click({ 'data-act': 'xset', 'data-id': 'ring' });
-check('unpaired ring card offers pairing with steps', /Pair a reset ring/.test(html()) && /Factory reset the ring/.test(html()));
+check('unpaired ring card offers pairing with steps', /Pair your ring with Lumen/.test(html()) && /Factory reset the ring/.test(html()) && /data-act="rsstart" disabled/.test(html()));
 click({ 'data-act': 'ringpair' });
-check('pairing shows progress', /Pairing…/.test(html()));
+check('pairing shows progress', /Pairing with your ring/.test(html()) && /class="rsteps/.test(html()));
 ctx.Lumen.ringProgress('Giving the ring Lumen\'s key');
 flush(function () {
   check('after pairing, a sync starts by itself', nat.calls.indexOf('ringSync') >= 0);
@@ -102,7 +102,7 @@ flush(function () {
         check('internet can be turned off again', nat.net === false);
         click({ 'data-act': 'ringforget' });
         click({ 'data-act': 'xset', 'data-id': 'ring' });
-        check('forget returns to the unpaired card and keeps days', /Pair a reset ring/.test(html()) && JSON.parse(nat.state).days['2026-12-11']);
+        check('forget returns to the unpaired card and keeps days', /Pair your ring with Lumen/.test(html()) && JSON.parse(nat.state).days['2026-12-11']);
         // Log a weight: the folder gets only the files that changed, without a folder picker.
         click({ 'data-act': 'xset', 'data-id': 'export' });
         check('folder card offers to keep the folder up to date', /Keep the folder up to date/.test(html()) && /class="tgl on" data-act="exauto"/.test(html()));
@@ -129,7 +129,9 @@ flush(function () {
             check('Habits backup is brought over into Lumen', st2.items.habit.some(function (h) { return h.id === 'hb-h1' && h.name === 'Stretch'; }) && /Brought over habits-backup-2026-12-12\.json/.test(toast()));
             check('Habits card shows the folder', /newest backup in Documents\/Habits/.test(html()));
             click({ 'data-tab': 'habits' }, els.tabs);
-            check('Habits tab lists the habits and to-dos', /Stretch/.test(html()) && /Call the bank/.test(html()));
+            check('Habits tab lists the habits', /Stretch/.test(html()) && !/Call the bank/.test(html()));
+            click({ 'data-act': 'hseg', 'data-id': 'todos' });
+            check('and the to-dos on the other half', /Call the bank/.test(html()));
             click({ 'data-act': 'hbread' });
             flush(function () {
               check('bringing it over again adds nothing', /already has everything/.test(toast()));
