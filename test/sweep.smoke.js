@@ -1,0 +1,145 @@
+/* Checks from the 0.13.1 whole-app sweep: odd first-run states, Today on a day with no ring data, the entry index, deferred saves. */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm');
+var LS = require('../assets/web/js/store.js');
+global.LumenStore = LS;
+var HB = require('../assets/web/js/habits.js');
+var P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
+var web = path.join(__dirname, '..', 'assets', 'web', 'js');
+var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'app.js'];
+function el(id) {
+  return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
+    addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {}, focus: function () {} };
+}
+function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
+// One running copy of the app over a saved state. Timers are held so a test can see what happens before and after they fire.
+function app(state) {
+  var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: [] };
+  ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
+  A.els.view.querySelectorAll = function () { return []; };
+  var doc = { getElementById: function (id) { return A.els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); },
+    addEventListener: function () {}, visibilityState: 'visible' };
+  var bridge = { call: function (tok, m, json) {
+    var a = JSON.parse(json);
+    switch (m) {
+      case 'getState': return JSON.stringify({ state: A.state });
+      case 'saveState': A.state = a.state; A.saves++; return '{"ok":true}';
+      case 'ringStatus': return JSON.stringify({ paired: false, pendingPair: false, keySaved: false, busy: false });
+      case 'githubGet': return JSON.stringify({ net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: '', habitsFolder: '' });
+      case 'hcStatus': return JSON.stringify({ available: false });
+      case 'foodGet': return JSON.stringify({ net: false });
+      case 'takeActions': var x = A.actions; A.actions = []; return JSON.stringify({ items: x });
+      default: return null;
+    }
+  }, saveState: function (tok, s) { A.state = s; A.saves++; A.raw++; return '{"ok":true}'; } };
+  var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFrame: function (f) { A.timers.push(f); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) A.timers.push(f); return 1; }, clearTimeout: function () {},
+    setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {},
+    URL: { createObjectURL: function () { return ''; } }, fetch: function () { return Promise.resolve({ ok: false, text: function () { return Promise.resolve(''); } }); } };
+  ctx.window = ctx; ctx.addEventListener = function () {};
+  vm.createContext(ctx);
+  FILES.forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+  A.ctx = ctx;
+  A.flush = function () { for (var i = 0; i < 20 && A.timers.length; i++) A.timers.splice(0).forEach(function (f) { f(); }); };
+  A.click = function (act, id) { var a = { 'data-act': act }; if (id !== undefined) a['data-id'] = String(id); A.els.view.handlers.click({ target: btn(a) }); };
+  A.tab = function (t) { A.els.tabs.handlers.click({ target: btn({ 'data-tab': t }) }); };
+  A.html = function () { return A.els.view.innerHTML; };
+  A.text = function () { return A.html().replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
+  A.st = function () { return JSON.parse(A.state); };
+  A.field = function (id, v) { A.els[id] = el(id); A.els[id].value = v; };
+  ctx.__lumenBoot('T'); A.flush();
+  return A;
+}
+var n = 0;
+function check(name, cond, A) { n++; if (!cond) { console.error('FAIL ' + name); if (A && process.env.DBG) console.error('     ' + A.text().slice(0, +process.env.DBG)); process.exit(1); } }
+function pad(x) { return (x < 10 ? '0' : '') + x; }
+var now = new Date(), day = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+function ago(k) { return HB.addDays(day, -k); }
+function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
+
+// 1. Today with steps from the phone and nothing from the ring.
+var S = fresh(); S.days[day] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
+var A = app(S);
+check('a day that only has phone steps opens Today without an error', /data-act/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
+['log', 'habits', 'trends', 'today'].forEach(function (t) { A.tab(t); A.flush(); check('and the ' + t + ' tab opens', A.html().length > 200 && !/undefined|NaN/.test(A.text()), A); });
+
+// 2. Ring data that stops ten days ago: Today is still today.
+S = { days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } };
+P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(ago(10), 40)));
+A = app(S);
+var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
+check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /newest day is/.test(A.text()), A);
+check('and still offers the quick starts', /bquick/.test(A.html()), A);
+A.click('prev'); A.flush();
+check('the back arrow goes to the newest ring day', !/newest day is/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+
+// 3. Habits and food but no ring: Trends works, and days before a habit existed do not count against it.
+S = fresh();
+var read = LS.saveItem(S, 'habit', { name: 'Read', created: ago(9) });
+for (var i = 0; i < 10; i++) { HB.tap(S, read.id, ago(i)); LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
+A = app(S);
+A.tab('trends'); A.flush();
+check('Trends opens from logged days alone', /Habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
+check('a habit done every day since it began reads 100%', /100% done/.test(A.text()) && !/habits done are up/.test(A.text()), A);
+check('habitsFor marks days before the habit began', HB.habitsFor(S, ago(20), true)[0].began === false && HB.habitsFor(S, ago(3), true)[0].began === true);
+
+// 4. The entry index follows every kind of change.
+S = fresh();
+var h = LS.saveItem(S, 'habit', { name: 'Stretch' });
+HB.tap(S, h.id, day);
+check('a tap shows in the values', HB.values(S, h.id)[day] === 1);
+var e = LS.forDay(S, day).filter(function (x) { return x.type === 'habit'; })[0];
+LS.remove(S, e.id);
+check('a removed entry leaves the values and the day', !HB.values(S, h.id)[day] && LS.forDay(S, day).length === 0);
+var f = LS.add(S, 'food', { name: 'Rice', kcal: 200, meal: 'lunch' }, { at: day + 'T12:00' });
+LS.update(S, f.id, { at: ago(1) + 'T12:00' });
+check('an entry moved to another day moves in the index', LS.forDay(S, day).length === 0 && LS.forDay(S, ago(1)).length === 1);
+var other = fresh(); LS.add(other, 'food', { name: 'Soup', kcal: 150, meal: 'dinner' }, { at: day + 'T18:00' });
+LS.merge(S, other);
+check('a merge shows up at once', LS.forDay(S, day).length === 1);
+var got = LS.forDay(S, day); got.push({});
+check('callers cannot change the index by accident', LS.forDay(S, day).length === 1);
+var err = ''; try { HB.tap(S, 'nope', day); } catch (x) { err = x.message; }
+check('a tap on a deleted habit gives a plain message', /gone/.test(err));
+
+// 5. Saves wait for the screen, then go through the direct call, and are never lost.
+S = fresh(); var h2 = LS.saveItem(S, 'habit', { name: 'Read' });
+A = app(S); A.tab('habits'); A.flush();
+var before = A.saves;
+A.click('htap', h2.id);
+check('a tap draws before it writes', A.saves === before && /1 of 1 done/.test(A.text()), A);
+A.flush();
+check('and the write follows through the direct call', A.saves === before + 1 && A.raw > 0 && HB.values(A.st(), h2.id)[HB.today(A.st())] === 1);
+// A widget tap queued while a save is waiting is applied, not overwritten.
+A.click('htap', h2.id);
+A.actions.push({ kind: 'todoAdd', name: 'x' });
+A.flush();
+check('nothing queued by the widget is left behind by a save', A.actions.length === 0);
+
+// 6. A to-do with a time but no date is due today, so its reminder can fire.
+A.click('hseg', 'todos'); A.flush(); A.click('tnew'); A.flush();
+A.field('tf-name', 'Call back'); A.field('tf-time', '17:30'); A.field('tf-due', ''); A.field('tf-notes', ''); A.field('tf-list', ''); A.field('tf-repeat', 'none'); A.field('tf-every', ''); A.field('tf-mdays', ''); A.field('tf-subs', '');
+A.click('tsave'); A.flush();
+var td = A.st().items.todo.filter(function (x) { return x.name === 'Call back'; })[0];
+check('a timed to-do with no date is due today and reminds', td && td.due === HB.today(A.st()) && td.remind === true && td.time === 17 * 60 + 30, A);
+
+// 7. Sample data keeps everything else.
+S = fresh(); S.settings = S.settings || {}; S.settings.diceNudge = 30; LS.saveItem(S, 'habit', { name: 'Keep me' });
+A = app(S); A.click('sample'); A.flush();
+check('loading sample data keeps habits and settings', A.st().items.habit.length === 1 && A.st().settings.diceNudge === 30 && Object.keys(A.st().days).length > 30, A);
+
+// 8. Friendly words when a habit form is wrong.
+err = ''; try { LS.saveItem(fresh(), 'habit', { name: 'X', perWeek: 9 }); } catch (x) { err = x.message; }
+check('a bad number names the field in plain words', /days a week/.test(err) && !/perWeek/.test(err));
+
+// 9. Reminder times typed the everyday way.
+A = app(fresh()); A.tab('habits'); A.flush(); A.click('hnew'); A.flush();
+A.field('hf-name', 'Vitamins'); A.field('hf-remind', '8pm, 7:15 am, 13:05');
+A.click('hsave'); A.flush();
+var vit = A.st().items.habit.filter(function (x) { return x.name === 'Vitamins'; })[0];
+check('reminder times accept 8pm and 7:15 am as well as 13:05', vit && JSON.stringify(vit.remind.slice().sort(function (a, b) { return a - b; })) === JSON.stringify([435, 785, 1200]), A);
+A.click('hnew'); A.flush(); A.field('hf-name', 'Floss'); A.field('hf-remind', 'evening');
+A.click('hsave'); A.flush();
+check('a reminder that is not a time is refused, not dropped', !A.st().items.habit.filter(function (x) { return x.name === 'Floss'; }).length, A);
+
+console.log(n + ' sweep checks run');

@@ -58,11 +58,8 @@
   }
 
   // Values per day for one habit, from the log (one 'habit' entry per habit per day).
-  function values(S, id) {
-    var v = {};
-    S.log.forEach(function (e) { if (e.type === 'habit' && e.item === id && !e.del) v[e.day] = (v[e.day] || 0) + (e.value === undefined ? 1 : e.value); });
-    return v;
-  }
+  // Read-only: this is the store's own index, shared by every caller until the log changes.
+  function values(S, id) { return LS.habitValues(S, id); }
   function complete(h, v) {
     v = v || 0;
     if (h.avoid) return v <= h.limit + EPS;
@@ -80,13 +77,17 @@
   }
   // One tap: a check habit gets one more tick (back to zero once full), an amount habit one more step.
   function tap(S, id, day, opts) {
-    var h = habit(findItem(S, 'habit', id)), v = values(S, id)[day] || 0;
+    var x = findItem(S, 'habit', id);
+    if (!x) throw new Error('That habit is gone');
+    var h = habit(x), v = values(S, id)[day] || 0;
     var next = h.avoid ? v + 1 : h.kind === 'check' ? (v >= dayTarget(h) ? 0 : v + 1) : v + (h.step || 1);
     setValue(S, id, day, next, opts);
     return next;
   }
   function skip(S, id, day, on, opts) {
-    var h = habit(findItem(S, 'habit', id)), sk = (h.skips || []).filter(function (d) { return d !== day; });
+    var x = findItem(S, 'habit', id);
+    if (!x) throw new Error('That habit is gone');
+    var h = habit(x), sk = (h.skips || []).filter(function (d) { return d !== day; });
     if (on) sk.push(day);
     LS.saveItem(S, 'habit', { id: id, skips: sk.sort() }, opts);
   }
@@ -168,13 +169,15 @@
     return { days: days, streak: streak(S, h, day), best: best, rate: weekly(h) || !n ? null : Math.round(100 * ok / n), weekly: weekly(h) };
   }
 
-  // Habits for a day, in order, with what the screen needs.
-  function habitsFor(S, day) {
+  // Habits for a day, in order, with what the screen needs. lite leaves out the streak, which walks back through the
+  // habit's whole history: reminders, the dice, and the per-day figures in Trends don't show it.
+  function habitsFor(S, day, lite) {
     var order = { morning: 0, anytime: 1, afternoon: 2, evening: 3 };
     return LS.items(S, 'habit').filter(function (h) { return !h.archived; }).map(function (x) {
-      var h = habit(x), v = values(S, h.id)[day] || 0;
-      return { h: h, value: v, target: dayTarget(h), done: complete(h, v), scheduled: scheduled(h, day), skipped: (h.skips || []).indexOf(day) >= 0,
-        excused: excused(S, h, day), week: weekly(h) ? weekProgress(S, h, day) : null, streak: streak(S, h, day) };
+      var h = habit(x), v = values(S, h.id)[day] || 0, f0 = LS.habitFirst(S, h.id), began = h.created && (!f0 || h.created < f0) ? h.created : f0;
+      // began: false on days before the habit existed, so a look back doesn't count them as missed.
+      return { h: h, value: v, began: !began || day >= began, target: dayTarget(h), done: complete(h, v), scheduled: scheduled(h, day), skipped: (h.skips || []).indexOf(day) >= 0,
+        excused: excused(S, h, day), week: weekly(h) ? weekProgress(S, h, day) : null, streak: lite ? 0 : streak(S, h, day) };
     }).sort(function (a, b) { return (order[a.h.tod] || 1) - (order[b.h.tod] || 1) || (a.h.order || 0) - (b.h.order || 0) || String(a.h.name).localeCompare(String(b.h.name)); });
   }
 
@@ -286,7 +289,7 @@
   function inDice(x, timed) { return x.dice === 'in' || (x.dice !== 'out' && !timed); }
   function dicePool(S, day, now) {
     var out = [], low = settings(S).lowDays.indexOf(day) >= 0;
-    habitsFor(S, day).forEach(function (x) {
+    habitsFor(S, day, true).forEach(function (x) {
       var h = x.h;
       if (h.avoid || !x.scheduled || x.excused || x.done || (x.week !== null && x.week >= 1)) return;
       if (!inDice(h, h.kind === 'timer' || (h.remind || []).length > 0)) return;
@@ -317,7 +320,7 @@
     function when(day, min) { var p = parts(day); return new Date(p[0], p[1] - 1, p[2], 0, min).getTime() + (min < settings(S).dayStart ? 864e5 : 0); }
     for (var i = 0; i < days; i++) {
       var day = addDays(start, i);
-      habitsFor(S, day).forEach(function (x) {
+      habitsFor(S, day, true).forEach(function (x) {
         if (x.h.avoid || x.done || !x.scheduled || x.excused || (x.week !== null && x.week >= 1)) return;
         (x.h.remind || []).forEach(function (m) { var at = when(day, m); if (at > now) out.push({ at: at, key: 'h:' + x.h.id + ':' + day + ':' + m, title: x.h.name, text: x.h.kind === 'check' ? 'Habit' : 'Habit · ' + x.value + ' of ' + x.h.goal + (x.h.unit ? ' ' + x.h.unit : '') }); });
       });

@@ -59,8 +59,9 @@ public final class Phone extends BroadcastReceiver {
     static synchronized JSONArray takeActions(Context c) {
         JSONObject o = readJson(c, "actions.json");
         JSONArray a = o.optJSONArray("items");
+        if (a == null || a.length() == 0) return new JSONArray(); // nothing queued: no need to rewrite the file on every save
         try { writeJson(c, "actions.json", new JSONObject().put("items", new JSONArray())); } catch (Exception ignored) { }
-        return a == null ? new JSONArray() : a;
+        return a;
     }
     static synchronized void queue(Context c, JSONObject action) {
         try {
@@ -122,7 +123,7 @@ public final class Phone extends BroadcastReceiver {
             boolean item = p.length >= 3 && ("h".equals(p[0]) || "t".equals(p[0]));
             if (item && doneInWidget(c, p[0], p[1], p[2])) continue;
             int nid = key.hashCode();
-            Intent open = new Intent(c, MainActivity.class);
+            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
             if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", "");
             Notification.Builder b = new Notification.Builder(c, CHANNEL)

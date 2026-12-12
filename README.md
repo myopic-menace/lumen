@@ -72,6 +72,9 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   switch; each item has its own page. "Pick one" rolls one open habit, to-do or side quest, with Done, Roll
   again and an optional nudge to roll again after a break. First pairing is five short steps with live checks,
   ordered causes when the ring is not found, and resume. Settings is a short list with the ring at the top.
+- **0.13.1:** a whole-app bug sweep. Today always opens on today; a day with only phone steps no longer
+  blanks the app; Trends works without ring data; entries after midnight land on the right day; reminder
+  times accept 8pm; saves no longer hold up the screen. See releases/notes-0.13.1.md.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.

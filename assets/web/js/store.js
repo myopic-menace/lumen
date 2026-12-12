@@ -105,17 +105,17 @@
 
   // Things you set up once and then tick off or pick from a list.
   var ITEM_KINDS = {
-    habit: [{ k: 'name', kind: 't', req: true }, { k: 'emoji', kind: 't' }, { k: 'icon', kind: 't' },
+    habit: [{ k: 'name', label: 'the name', kind: 't', req: true }, { k: 'emoji', kind: 't' }, { k: 'icon', kind: 't' },
       { k: 'kind', kind: 'o', opts: ['check', 'amount', 'timer'] }, { k: 'sched', kind: 'o', opts: ['daily', 'days', 'perWeek', 'weekTotal'] },
-      { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'perWeek', kind: 'n', min: 1, max: 7 }, { k: 'perDay', kind: 'n', min: 1, max: 50 },
-      { k: 'goal', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'step', kind: 'n', min: 0, max: 1e6 },
-      { k: 'avoid', kind: 'b' }, { k: 'limit', kind: 'n', min: 0, max: 99 }, { k: 'tod', kind: 'o', opts: ['anytime', 'morning', 'afternoon', 'evening'] },
+      { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'perWeek', label: 'days a week (1 to 7)', kind: 'n', min: 1, max: 7 }, { k: 'perDay', label: 'times a day (1 to 50)', kind: 'n', min: 1, max: 50 },
+      { k: 'goal', label: 'the goal', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'step', label: 'what each tap adds', kind: 'n', min: 0, max: 1e6 },
+      { k: 'avoid', kind: 'b' }, { k: 'limit', label: 'slips a day (0 to 99)', kind: 'n', min: 0, max: 99 }, { k: 'tod', kind: 'o', opts: ['anytime', 'morning', 'afternoon', 'evening'] },
       { k: 'essential', kind: 'b' }, { k: 'remind', kind: 'j' }, { k: 'skips', kind: 'j' }, { k: 'created', kind: 'd' },
       { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
-    todo: [{ k: 'name', kind: 't', req: true }, { k: 'notes', kind: 'x' }, { k: 'list', kind: 't' }, { k: 'due', kind: 'd' },
+    todo: [{ k: 'name', label: 'the to-do', kind: 't', req: true }, { k: 'notes', kind: 'x' }, { k: 'list', kind: 't' }, { k: 'due', label: 'the due date', kind: 'd' },
       { k: 'time', kind: 'n', min: -1, max: 1439 }, { k: 'remind', kind: 'b' },
       { k: 'repeat', kind: 'o', opts: ['none', 'days', 'weeks', 'months', 'years', 'weekdays', 'monthDays', 'quarter', 'year'] },
-      { k: 'every', kind: 'n', min: 1, max: 999 }, { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'monthDays', kind: 'j' }, { k: 'fromCompletion', kind: 'b' },
+      { k: 'every', label: 'N (1 to 999)', kind: 'n', min: 1, max: 999 }, { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'monthDays', kind: 'j' }, { k: 'fromCompletion', kind: 'b' },
       { k: 'flagged', kind: 'b' }, { k: 'quest', kind: 'b' }, { k: 'subtasks', kind: 'j' }, { k: 'done', kind: 'b' }, { k: 'doneAt', kind: 't' },
       { k: 'lastDone', kind: 't' }, { k: 'doneCount', kind: 'n', min: 0, max: 1e9 }, { k: 'todayCount', kind: 'n', min: 0, max: 1e6 },
       { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
@@ -187,6 +187,28 @@
     return { value: out, errors: errs };
   }
 
+  /* One pass over the log, kept until the log changes: the live entries of each day in time order, and each habit's
+     value per day. Every screen asks for these many times over (a day's summary, a habit's streak, the export), and with
+     years of history a fresh scan each time is what made a tap feel slow. add, update, remove, merge and purge all end
+     here; anything else that edits an entry in place must call touch(). Treat what these return as read-only. */
+  var IX = null, rev = 0;
+  function touch() { rev++; }
+  function index(S) {
+    if (IX && IX.log === S.log && IX.n === S.log.length && IX.rev === rev) return IX;
+    var byDay = {}, hab = {}, first = {};
+    for (var i = 0; i < S.log.length; i++) {
+      var e = S.log[i];
+      if (!e || e.del) continue;
+      (byDay[e.day] || (byDay[e.day] = [])).push(e);
+      if (e.type === 'habit' && e.item) { var h = hab[e.item] || (hab[e.item] = {}); h[e.day] = (h[e.day] || 0) + (e.value === undefined ? 1 : e.value); if (!first[e.item] || e.day < first[e.item]) first[e.item] = e.day; }
+    }
+    Object.keys(byDay).forEach(function (d) { byDay[d].sort(byTime); });
+    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay, hab: hab, first: first };
+    return IX;
+  }
+  function habitValues(S, id) { return index(S).hab[id] || {}; }
+  function habitFirst(S, id) { return index(S).first[id] || ''; } // the first day a habit has anything logged
+
   function stampOk(at) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at); }
 
   /* ---------- log entries ---------- */
@@ -202,7 +224,7 @@
     if (!stampOk(at)) throw new Error('Check the time');
     var e = { id: opts.id || uid(now), type: type, at: at, day: at.slice(0, 10), mod: now, src: opts.src || 'lumen' };
     Object.keys(c.value).forEach(function (k) { e[k] = c.value[k]; });
-    S.log.push(e);
+    S.log.push(e); touch();
     if (type === 'supplement' || type === 'food') remember(S, type, e, now);
     return e;
   }
@@ -253,7 +275,7 @@
   // drops out of quick picks but stays in your saved foods and in search.
   function quick(S, kind, n, opts) {
     opts = opts || {};
-    var days = +(opts.days || S.quickDays || 30), now = opts.today || new Date().toISOString().slice(0, 10);
+    var days = +(opts.days || S.quickDays || 30), now = opts.today || localStamp(new Date()).slice(0, 10);
     var cut = addDaysIso(now, -days), counts = {};
     S.log.forEach(function (e) { if (e.type === kind && !e.del && e.day >= cut && e.name) { var k = String(e.name).toLowerCase(); counts[k] = (counts[k] || 0) + 1; } });
     return live(S.items[kind] || []).filter(function (x) { return x.fav || String(x.lastUsed || '').slice(0, 10) >= cut; }).map(function (x) {
@@ -274,7 +296,7 @@
     if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (fields && fields.at) { if (!stampOk(fields.at)) throw new Error('Check the time'); e.at = fields.at; e.day = fields.at.slice(0, 10); }
-    e.mod = opts.now || Date.now();
+    e.mod = opts.now || Date.now(); touch();
     return e;
   }
 
@@ -284,16 +306,17 @@
     var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
     Object.keys(e).forEach(function (k) { delete e[k]; });
     Object.keys(keep).forEach(function (k) { e[k] = keep[k]; });
+    touch();
     return true;
   }
 
   function live(list) { return list.filter(function (e) { return !e.del; }); }
   function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
-  function forDay(S, day) { return live(S.log).filter(function (e) { return e.day === day; }).sort(byTime); }
+  function forDay(S, day) { return (index(S).byDay[day] || []).slice(); }
   function ofType(S, type) { return live(S.log).filter(function (e) { return e.type === type; }).sort(byTime); }
   function days(S) {
     var seen = {};
-    live(S.log).forEach(function (e) { seen[e.day] = 1; });
+    Object.keys(index(S).byDay).forEach(function (d) { seen[d] = 1; });
     habitsDays(S).forEach(function (d) { seen[d] = 1; });
     return Object.keys(seen).sort();
   }
@@ -379,7 +402,7 @@
     var h = null;
     S.items.habit.forEach(function (x) { if (x.id === habitId && !x.del) h = x; });
     if (!h) throw new Error('That habit is gone');
-    var had = live(S.log).filter(function (e) { return e.type === 'habit' && e.item === habitId && e.day === day; });
+    var had = forDay(S, day).filter(function (e) { return e.type === 'habit' && e.item === habitId; });
     had.forEach(function (e) { remove(S, e.id, opts); });
     if (value === 0 || value === false) return null;
     return add(S, 'habit', { item: habitId, name: h.name, value: value === undefined || value === true ? 1 : value }, { now: opts.now, at: opts.at || day + 'T12:00' });
@@ -499,6 +522,7 @@
     var n = 0, m = mergeList(S.log, other.log); S.log = m.list; n += m.changed;
     Object.keys(S.items).forEach(function (k) { var r = mergeList(S.items[k], other.items[k]); S.items[k] = r.list; n += r.changed; });
     if (other.habitsApp && (!S.habitsApp || other.habitsApp.readAt > S.habitsApp.readAt)) { S.habitsApp = other.habitsApp; n++; }
+    touch();
     return n;
   }
 
@@ -507,6 +531,7 @@
     var cut = (now || Date.now()) - (keepDays || 90) * 864e5, before = S.log.length;
     S.log = S.log.filter(function (e) { return !e.del || e.mod > cut; });
     Object.keys(S.items).forEach(function (k) { S.items[k] = S.items[k].filter(function (e) { return !e.del || e.mod > cut; }); });
+    touch();
     return before - S.log.length;
   }
 
@@ -615,7 +640,7 @@
     SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
-    forDay: forDay, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
+    forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
   };

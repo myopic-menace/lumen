@@ -520,23 +520,39 @@ public class MainActivity extends Activity {
                 return err(e);
             }
         }
+
+        /* The state on its own, not wrapped in a JSON argument: it is the app's largest and most frequent call, and
+           wrapping it meant escaping and re-parsing a couple of megabytes on every save. */
+        @JavascriptInterface
+        public String saveState(String tok, String state) {
+            if (tok == null || token.isEmpty() || !MessageDigest.isEqual(tok.getBytes(), token.getBytes())) return null;
+            try {
+                if (state == null || state.isEmpty()) throw new IOException("Nothing to save");
+                writeState(state);
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                App.logError(MainActivity.this, "bridge saveState: " + e);
+                return err(e);
+            }
+        }
     }
 
     private File stateFile() { return new File(getFilesDir(), "state.json"); }
+
+    private void writeState(String state) throws IOException {
+        File tmp = new File(getFilesDir(), "state.json.tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(state.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
+        if (!tmp.renameTo(stateFile())) throw new IOException("Could not save");
+    }
 
     private String dispatch(String method, final JSONObject a) throws Exception {
         JSONObject o = new JSONObject();
         switch (method) {
             case "getState": o.put("state", App.readFile(stateFile())); return o.toString();
-            case "saveState": {
-                File tmp = new File(getFilesDir(), "state.json.tmp");
-                try (FileOutputStream out = new FileOutputStream(tmp)) {
-                    out.write(a.getString("state").getBytes(StandardCharsets.UTF_8));
-                    out.getFD().sync();
-                }
-                if (!tmp.renameTo(stateFile())) throw new IOException("Could not save");
-                return "{\"ok\":true}";
-            }
+            case "saveState": writeState(a.getString("state")); return "{\"ok\":true}";
             case "pickImport": return launch(a.getInt("cb"), REQ_IMPORT, open(true), null);
             case "clearImport": wipe(importDir()); return null;
             case "saveBackup": {
