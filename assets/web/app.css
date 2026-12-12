@@ -150,6 +150,7 @@ details[open] summary::after { content: "Hide"; }
   -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 14px 30px rgba(3, 6, 16, .5); }
 #tabs button { flex: 1; max-width: 76px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 26px; color: var(--muted); font-size: 11px; font-weight: 500; transition: background .2s, color .2s; }
 #tabs button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#tabs button.on svg .f { fill: currentColor; fill-opacity: .22; }
 #tabs button.on { color: var(--aqua); background: rgba(168, 228, 242, .14); box-shadow: inset 0 0 0 1px rgba(168, 228, 242, .22); }
 #toast { position: fixed; left: 50%; bottom: calc(var(--sb) + 96px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 9;
   padding: 10px 18px; border-radius: 999px; background: rgba(38, 46, 69, .94); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 10px 26px rgba(3, 6, 16, .5);
@@ -229,7 +230,7 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .bigadd button { min-height: 72px; border-radius: 20px; background: var(--glass2); border: 1px solid var(--edge); color: var(--text); font-size: 15px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .bigadd button:active { transform: scale(.97); }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--sky); }
-.dot.food { background: var(--teal); } .dot.water { background: var(--aqua); } .dot.mood { background: var(--lav); } .dot.cardio { background: var(--rose); } .dot.strength { background: var(--violet); }
+.dot.food { background: var(--teal); } .dot.supplement { background: var(--sky); } .dot.movement { background: linear-gradient(135deg, var(--rose), var(--violet)); } .dot.water { background: var(--aqua); } .dot.mood { background: var(--lav); } .dot.cardio { background: var(--rose); } .dot.strength { background: var(--violet); }
 .daypills { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 2px 14px; }
 .daypills span { font-size: 13px; color: var(--muted); padding: 5px 10px; border-radius: 999px; background: var(--glass2); border: 1px solid var(--edge2); }
 .daypills b { color: var(--text); font-weight: 600; }
@@ -280,3 +281,9 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .card details.more[open] > summary { padding-bottom: 8px; }
 .card details.more .btn { margin-top: 10px; }
 .card .row2 .btn { margin-top: 12px; }
+
+/* 0.10: four log tiles, Movement chooser, date and time on every form */
+.bigadd { grid-template-columns: repeat(2, 1fr); }
+.bigadd button i.small { font-style: normal; margin-top: -4px; }
+.when { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--aqua); font: inherit; text-decoration: underline; }
