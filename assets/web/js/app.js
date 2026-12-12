@@ -1198,13 +1198,17 @@
     }
     if (r && r.pendingPair) {
       return h + '<span class="pill">Setup interrupted</span></h2><p class="muted small">Lumen saved the setup for this ring, but pairing was not confirmed. Put the same ring near the phone and resume. Do not reset or forget it just to retry.</p>' + status +
-        '<button class="btn" data-act="ringresume"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Resume pairing') + '</button></div>';
+        '<button class="btn" data-act="ringresume"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Resume pairing') + '</button>' +
+        '<details class="more"><summary>More options</summary><p class="muted small">If resuming keeps failing with the ring on its charger next to the phone, you can start setup over. Lumen then deletes the key it saved for this ring. A ring that already took that key will need another factory reset before it can pair again.</p>' +
+        '<button class="btn danger" data-act="ringrestart"' + (ringBusy ? ' disabled' : '') + '>Start setup over</button></details></div>';
     }
     h += '<span class="pill">Not paired</span></h2>';
     h += '<p class="muted small">Lumen can read the ring directly over Bluetooth, with no maker account. The ring has to be factory reset first, and then it works with Lumen instead of the maker\'s app.</p>';
     h += '<ol class="steps"><li>Sync the ring in the maker\'s app one last time, and request your data export.</li>' +
       '<li>Factory reset the ring from the maker\'s app. Don\'t set it up in the maker\'s app again.</li>' +
-      '<li>Put the ring on its charger next to this phone.</li><li>Tap Pair below and allow Nearby devices.</li></ol>';
+      '<li>Close the maker\'s app (Force stop in its App info), so it can\'t take the ring\'s connection.</li>' +
+      '<li>In the phone\'s Bluetooth settings, forget the ring if it is listed there.</li>' +
+      '<li>Put the ring on its charger next to this phone.</li><li>Tap Pair below, allow Nearby devices, and tap Pair when the phone asks.</li></ol>';
     h += status;
     h += '<button class="btn" data-act="ringpair"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Pair a reset ring') + '</button></div>';
     return h;
@@ -1887,6 +1891,12 @@
       }
     }
     else if (a === 'ringresume') startPair();
+    else if (a === 'ringrestart') {
+      if (confirm('Start ring setup over?\n\nLumen deletes the key it saved for this ring. If the ring already took that key, nothing can sign in to it any more and it will need another factory reset. Only do this when Resume pairing keeps failing.')) {
+        var rr = call('ringForget'); if (rr && rr.ok === false) toast(rr.error || 'Could not start over'); else { ringMsg = ''; ringError = ''; toast('Setup cleared. You can pair again.'); }
+        refreshNative(); render();
+      }
+    }
     else if (a === 'ringsync') ringSync(false);
     else if (a === 'ringforget') {
       if (confirm('Forget this ring?\n\nLumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.')) {

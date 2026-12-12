@@ -7,6 +7,8 @@ Lumen never resets the ring or changes its firmware. This is a maintainer's test
 | Fresh install; Bluetooth off, then restored | Actionable error; retry does not require clearing app data. |
 | First-time Nearby devices request (allow and deny) | One visible prompt; allow resumes the same action; deny leaves a clear recovery instruction and pending state clears. |
 | Test ring nearby; scan fails or returns multiple rings | No fresh key is sent, and the UI identifies the correct recovery step. |
+| Phone still holds a Bluetooth bond from before the ring's reset | Pairing stops with an instruction to forget the ring in the phone's Bluetooth settings; after that, Pair works without clearing app data. |
+| Setup interrupted and resume cannot succeed (wrong ring, lost key) | Start setup over is offered with its cost stated; afterwards the pairing steps show again. |
 | Accepted pairing | Android confirms bond; GATT discovery and notification subscription succeed; Lumen verifies the ring's reply before showing Paired. |
 | Interruption while pairing or before first sync | Resume on the same device without rotating the saved key; an ambiguous response does not trigger a reset or attempt to pair another device. |
 | First and second sync, plus app relaunch | First supported readings are retained with correct dates; repeat sync does not duplicate them; UI distinguishes real readings, no new data, and failure. |

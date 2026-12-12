@@ -163,6 +163,8 @@ final class RingLink {
                 Thread.sleep(1600);
             }
         } finally { try { sc.stopScan(scb); } catch (Exception ignored) { } }
+        if (failure.get() == 6) // ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
+            throw new Exception("Android paused Bluetooth scanning after several tries. Wait a minute, then try again.");
         if (failure.get() >= 0)
             throw new Exception("Android couldn't scan for the ring (code " + failure.get() + "). Check Bluetooth and Nearby devices, then retry.");
         synchronized (found) {
@@ -172,8 +174,7 @@ final class RingLink {
         }
     }
 
-    void connect(BluetoothDevice d) throws Exception {
-        progress.step("Connecting to the ring");
+    private void open(BluetoothDevice d) throws Exception {
         ops.clear(); notes.clear();
         disconnected = false;
         gatt = d.connectGatt(ctx, false, callbacks(++connectionAttempt), BluetoothDevice.TRANSPORT_LE);
@@ -181,10 +182,20 @@ final class RingLink {
         int[] c = waitOp(OP_CONN, 20000);
         if (c == null || c[1] != BluetoothGatt.GATT_SUCCESS || c[2] != BluetoothProfile.STATE_CONNECTED)
             throw new Exception("Could not connect to the ring. Put it on its charger next to the phone and try again.");
-        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
-        if (gatt.requestMtu(247) && waitOp(OP_MTU, 5000) == null)
-            throw new Exception("The Bluetooth connection didn't finish initializing. Keep the ring near the phone and retry.");
+    }
 
+    void connect(BluetoothDevice d) throws Exception {
+        progress.step("Connecting to the ring");
+        try { open(d); }
+        catch (Exception first) {
+            // Android often fails the first attempt to a device it has just seen; one more try usually works.
+            close();
+            progress.step("Connecting to the ring again");
+            Thread.sleep(1200);
+            open(d);
+        }
+
+        // Pair at the Bluetooth level before anything else: a reset ring refuses requests on a plain link.
         if (d.getBondState() != BluetoothDevice.BOND_BONDED) {
             progress.step("Pairing over Bluetooth. Tap Pair if the phone asks.");
             if (d.getBondState() == BluetoothDevice.BOND_NONE && !d.createBond()
@@ -202,14 +213,29 @@ final class RingLink {
             }
             if (d.getBondState() != BluetoothDevice.BOND_BONDED)
                 throw new Exception("Bluetooth pairing wasn't completed. Keep Lumen open and accept the Android Pair prompt, then retry.");
+            // Let Android finish encrypting the link before the next request.
+            Thread.sleep(600);
+            if (disconnected) throw linkLost();
         }
-        if (!gatt.discoverServices()) throw new Exception("Could not read the ring's services.");
-        int[] s = waitOp(OP_SVC, 15000);
-        if (s == null || s[1] != BluetoothGatt.GATT_SUCCESS) throw new Exception("Could not read the ring's services.");
-        BluetoothGattService svc = gatt.getService(UUID.fromString(RingProto.SERVICE));
-        if (svc == null) throw new Exception("That device is not a supported ring.");
-        writeChar = svc.getCharacteristic(UUID.fromString(RingProto.WRITE));
-        if (writeChar == null) throw new Exception("That device is not a supported ring.");
+        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+        // A missing answer here only costs speed, so carry on with the default packet size.
+        if (gatt.requestMtu(247) && waitOp(OP_MTU, 5000) == null) App.logError(ctx, "ring: no reply to the packet size request");
+
+        // Right after pairing the service list can come back empty or late, so ask up to three times.
+        BluetoothGattService svc = null;
+        boolean listed = false;
+        for (int i = 0; i < 3 && svc == null; i++) {
+            if (i > 0) Thread.sleep(700);
+            if (disconnected) throw linkLost();
+            if (!gatt.discoverServices()) continue;
+            int[] s = waitOp(OP_SVC, 15000);
+            if (s == null || s[1] != BluetoothGatt.GATT_SUCCESS) continue;
+            listed = true;
+            svc = gatt.getService(UUID.fromString(RingProto.SERVICE));
+            writeChar = svc == null ? null : svc.getCharacteristic(UUID.fromString(RingProto.WRITE));
+            if (writeChar == null) svc = null;
+        }
+        if (svc == null) throw new Exception(listed ? "That device is not a supported ring." : "Could not read the ring's services. Keep it on the charger next to the phone and retry.");
         boolean listening = false;
         progress.step("Setting up ring replies");
         for (BluetoothGattCharacteristic ch : svc.getCharacteristics()) {
@@ -319,8 +345,14 @@ final class RingLink {
         progress.step("Looking for the ring. Keep it on its charger next to the phone.");
         BluetoothDevice d = scan(25000);
         if (d == null) throw new Exception("No ring found. Put it on its charger next to the phone and try again.");
+        // A bond the phone kept from before the reset no longer matches the ring, and Android won't replace it by itself.
+        boolean remembered = d.getBondState() == BluetoothDevice.BOND_BONDED;
         try {
-            connect(d);
+            try { connect(d); }
+            catch (Exception e) {
+                if (!remembered) throw e;
+                throw new Exception("The phone still remembers this ring from before its reset, and the ring no longer accepts that. Open the phone's Bluetooth settings, forget the ring there, then tap Pair again.");
+            }
             byte[] key = new byte[16];
             new SecureRandom().nextBytes(key);
             write(ctx, "address", d.getAddress());
@@ -328,7 +360,14 @@ final class RingLink {
             // The key is durable before transmission. Do not erase existing readings here.
             Secrets.put(ctx, KEY, RingProto.hex(key));
             installSavedKey(key, true);
-            authenticate(key);
+            int result = authenticationResult(key);
+            if (result == 2) {
+                // The ring is still reset, so the key didn't land. Send the same key once more.
+                installSavedKey(key, false);
+                result = authenticationResult(key);
+            }
+            if (result == 2) throw new Exception("The ring didn't keep Lumen's key. Tap Resume pairing to try again.");
+            if (result != 0) throw new Exception(RingProto.authMessage(result));
             return finishPair();
         } finally { close(); }
     }
@@ -349,7 +388,18 @@ final class RingLink {
             throw new Exception("Lumen couldn't recover the previous pairing details. Don't reset or forget the ring until you have backed up any readings you need.");
         progress.step("Resuming interrupted setup for this ring");
         try {
-            connect(adapter().getRemoteDevice(addr));
+            BluetoothDevice d = adapter().getRemoteDevice(addr);
+            try { connect(d); }
+            catch (Exception e) {
+                // The saved address can go stale; look for the ring instead. Its answer to the
+                // saved key below still decides whether anything is written to it.
+                close();
+                progress.step("Looking for the ring");
+                d = scan(20000);
+                if (d == null) throw e;
+                connect(d);
+            }
+            write(ctx, "address", d.getAddress());
             byte[] key = RingProto.unhex(hex);
             int result = authenticationResult(key);
             // On an explicit retry, the same device may report it is still factory reset
@@ -365,12 +415,16 @@ final class RingLink {
 
     private int finishPair() throws Exception {
         progress.step("Turning on ring measurements");
-        request(RingProto.reqSetNotification(0xbf), null, QUIET_MS);
+        // The key is on the ring by now. These extras are repeated or retried by every sync,
+        // so only a lost link stops the pairing here.
+        try { request(RingProto.reqSetNotification(0xbf), null, QUIET_MS); }
+        catch (Exception e) { if (disconnected) throw e; App.logError(ctx, "ring notifications: " + e.getMessage()); }
         for (int f : RingProto.CAPTURE_FEATURES) {
             try { request(RingProto.reqSetFeatureMode(f, 1), ext(0x23), QUIET_MS); }
             catch (Exception e) { if (disconnected) throw e; App.logError(ctx, "feature " + f + ": " + e.getMessage()); }
         }
-        syncTime();
+        try { syncTime(); }
+        catch (Exception e) { if (disconnected) throw e; App.logError(ctx, "ring clock: " + e.getMessage()); }
         int b = battery();
         write(ctx, "paired", "1");
         write(ctx, "battery", String.valueOf(b));
