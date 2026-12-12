@@ -30,7 +30,7 @@ var bridge = {
       case 'ringStatus': return JSON.stringify({ paired: nat.paired, pendingPair: !!nat.pendingPair, busy: false, lastSync: nat.paired ? Date.now() - 3600e3 : undefined, battery: 80 });
       case 'ringPair': if (nat.pairRefused) return '{"ok":false,"error":"Bluetooth was not available"}'; nat.pendingPair = false; nat.paired = true; pending.push([a.cb, { ok: true, battery: 91 }]); return '{"pending":true}';
       case 'ringSync': pending.push([a.cb, { ok: true, events: 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
-      case 'ringForget': nat.paired = false; return '{"ok":true}';
+      case 'ringForget': nat.paired = false; nat.pendingPair = false; return '{"ok":true}';
       case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
       case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';
       case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'owner/health' }]); return '{"pending":true}';
@@ -79,6 +79,11 @@ function toast() { return els.toast.textContent; }
   nat.pendingPair = true;
   ctx.__lumenBoot('T');
   check('interrupted setup does not look paired or require starting over', /Resume pairing/.test(html()) && !/Forget this ring/.test(html()));
+  check('interrupted setup offers a way out and names the cost', /Start setup over/.test(html()) && /another factory reset/.test(html()));
+  click({ 'data-act': 'ringrestart' });
+  check('starting over clears the saved setup and returns to the pairing steps', nat.calls.indexOf('ringForget') >= 0 && /Pair a reset ring/.test(html()) && /forget the ring if it is listed/.test(html()));
+  nat.pendingPair = true;
+  ctx.__lumenBoot('T');
   let syncBefore = nat.calls.filter(x => x === 'ringSync').length;
   check('boot did not try to sync an unconfirmed ring', syncBefore === 0);
   click({ 'data-act': 'ringresume' });
