@@ -18,14 +18,16 @@
 
   /* Each question: which group a day is in (or null: not logged), and the outcome to compare
      (or null: not measured). Late-evening times past midnight count toward the day before. */
-  function questions(S, read) {
+  function questions(S, read, start, end) {
+    function inWindow(d) { return d >= start && d <= end; }
     var lastMeal = {}, lastCaff = {}, drinks = {}, energy = {}, mood = {};
     LS.ofType(S, 'food').forEach(function (e) {
       var m = mins(e.at), d = e.day;
       if (m < 240) { m += 1440; d = addDays(d, -1); } // a 1 AM snack belongs to the evening before
+      if (!inWindow(d)) return;
       if (lastMeal[d] === undefined || m > lastMeal[d]) lastMeal[d] = m;
     });
-    LS.ofType(S, 'caffeine').forEach(function (e) { var m = mins(e.at); if (lastCaff[e.day] === undefined || m > lastCaff[e.day]) lastCaff[e.day] = m; });
+    LS.ofType(S, 'caffeine').forEach(function (e) { if (!inWindow(e.day)) return; var m = mins(e.at); if (lastCaff[e.day] === undefined || m > lastCaff[e.day]) lastCaff[e.day] = m; });
     LS.ofType(S, 'alcohol').forEach(function (e) { drinks[e.day] = (drinks[e.day] || 0) + e.drinks; });
     LS.ofType(S, 'mood').forEach(function (e) { if (e.energy !== undefined) energy[e.day] = e.energy; if (e.score !== undefined) mood[e.day] = e.score; });
     var mealCut = median(Object.keys(lastMeal).map(function (d) { return lastMeal[d]; }));
@@ -46,7 +48,7 @@
       a: 'Any alcohol logged', b: 'Logged none (0 drinks)', unit: ' ms',
       group: function (d) { return drinks[d] === undefined ? null : drinks[d] > 0 ? 'a' : 'b'; }, outcome: hrvAfter });
     var sleepDays = [];
-    Object.keys(S.days || {}).forEach(function (d) { var v = read.sleep(d); if (v !== null && v !== undefined) sleepDays.push(v); });
+    Object.keys(S.days || {}).forEach(function (d) { if (!inWindow(d)) return; var v = read.sleep(d); if (v !== null && v !== undefined) sleepDays.push(v); });
     var sleepCut = median(sleepDays);
     if (sleepCut !== null) Q.push({ id: 'sleepMood', question: 'Sleep score above your usual: how you felt that day',
       a: 'Sleep score above ' + Math.round(sleepCut), b: 'At or below ' + Math.round(sleepCut), unit: ' of 5',
@@ -58,7 +60,7 @@
   function compare(S, read, end, period) {
     period = period || 90;
     var start = addDays(end, -(period - 1)), out = [];
-    questions(S, read).forEach(function (q) {
+    questions(S, read, start, end).forEach(function (q) {
       var A = [], B = [], logged = 0;
       for (var d = start; d <= end; d = addDays(d, 1)) {
         var g = q.group(d);
