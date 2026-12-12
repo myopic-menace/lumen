@@ -152,7 +152,7 @@ You said you don't know your fitness baseline and want Lumen to find it, "so tha
 
 - **Meals:**
   - Search like a food-diary app: your own foods first, then USDA FoodData Central and Open Food Facts. Calories, macros and micros fill in, and changing the amount scales them (built in 0.7, December 12).
-  - Restaurant menus: free sources hold only some older fast-food items. Current chain menus would need a Nutritionix or FatSecret key, which is the owner's call.
+  - Restaurant menus: USDA holds a set of older fast-food items (its Fast Foods group covers the big chains), and Open Food Facts and USDA Branded cover packaged foods and shakes. A Nutritionix or FatSecret key for current chain menus is a later maybe (December 12: not now).
   - Recent meals and barcode scanning.
   - Water and caffeine with time of day.
   - Look-ups send only the search words or barcode. Foods once logged stay on the phone and work offline.

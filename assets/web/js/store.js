@@ -126,8 +126,10 @@
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
       { k: 'satFat', kind: 'n', min: 0, max: 2000 }, { k: 'chol', kind: 'n', min: 0, max: 20000 }, { k: 'potassium', kind: 'n', min: 0, max: 50000 },
       { k: 'calcium', kind: 'n', min: 0, max: 50000 }, { k: 'iron', kind: 'n', min: 0, max: 5000 }, { k: 'vitC', kind: 'n', min: 0, max: 50000 }, { k: 'vitD', kind: 'n', min: 0, max: 5000 },
-      { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' }]
+      { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
+      { k: 'portions', kind: 't' }]
   };
+  var FOOD_NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD'];
 
   // Metric unit -> US unit and factor (US = metric * f).
   var US = { kg: ['lb', 2.2046226218], cm: ['in', 1 / 2.54], ml: ['fl oz', 1 / 29.5735295625], km: ['mi', 0.6213711922] };
@@ -151,6 +153,7 @@
     if (S.habitsApp === undefined) S.habitsApp = null;
     if (S.units !== 'us' && S.units !== 'metric') S.units = b.units;
     if (typeof S.exportAuto !== 'boolean') S.exportAuto = b.exportAuto;
+    if (!Array.isArray(S.combos)) S.combos = [];
     S.v = SCHEMA;
     return S;
   }
@@ -234,7 +237,7 @@
     if (!it) throw new Error('That item is gone');
     var f = {};
     TYPES[kind].fields.forEach(function (d) { if (it[d.k] !== undefined && d.k !== 'barcode' || d.k === 'barcode' && it.barcode) f[d.k] = it[d.k]; });
-    if (kind === 'food' && !f.meal) f.meal = mealFor(opts.at ? +opts.at.slice(11, 13) : new Date(opts.now || Date.now()).getHours());
+    if (kind === 'food') f.meal = opts.meal || mealFor(opts.at ? +opts.at.slice(11, 13) : new Date(opts.now || Date.now()).getHours());
     return add(S, kind, f, opts);
   }
   function mealFor(h) { return h < 4 || h >= 21 ? 'snack' : h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : 'dinner'; }
@@ -245,6 +248,21 @@
       return (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || String(b.lastUsed || '').localeCompare(String(a.lastUsed || '')) || (b.uses || 0) - (a.uses || 0) || String(a.name).localeCompare(String(b.name));
     }).slice(0, n || 24);
   }
+
+  // Quick picks: favorites, then what you log often and lately. Anything not logged within `days` (30 unless set)
+  // drops out of quick picks but stays in your saved foods and in search.
+  function quick(S, kind, n, opts) {
+    opts = opts || {};
+    var days = +(opts.days || S.quickDays || 30), now = opts.today || new Date().toISOString().slice(0, 10);
+    var cut = addDaysIso(now, -days), counts = {};
+    S.log.forEach(function (e) { if (e.type === kind && !e.del && e.day >= cut && e.name) { var k = String(e.name).toLowerCase(); counts[k] = (counts[k] || 0) + 1; } });
+    return live(S.items[kind] || []).filter(function (x) { return x.fav || String(x.lastUsed || '').slice(0, 10) >= cut; }).map(function (x) {
+      var last = String(x.lastUsed || '').slice(0, 10), age = last ? Math.max(0, (Date.parse(now) - Date.parse(last)) / 864e5) : days;
+      return { x: x, score: (counts[String(x.name).toLowerCase()] || 0) + Math.max(0, 1 - age / days) * 2 };
+    }).sort(function (a, b) { return (b.x.fav ? 1 : 0) - (a.x.fav ? 1 : 0) || b.score - a.score || String(a.x.name).localeCompare(String(b.x.name)); })
+      .slice(0, n || 12).map(function (o) { return o.x; });
+  }
+  function addDaysIso(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
   function find(S, id) { for (var i = 0; i < S.log.length; i++) if (S.log[i].id === id) return S.log[i]; return null; }
 
@@ -306,12 +324,55 @@
   function remember(S, kind, e, now) {
     var key = String(e.name).toLowerCase(), list = S.items[kind];
     for (var i = 0; i < list.length; i++) if (!list[i].del && String(list[i].name).toLowerCase() === key) {
-      list[i].uses = (list[i].uses || 0) + 1; list[i].lastUsed = e.at; list[i].mod = now; return;
+      list[i].uses = (list[i].uses || 0) + 1; list[i].lastUsed = e.at; list[i].mod = now;
+      if (kind === 'food') portion(list[i], e);
+      return;
     }
     var f = { name: e.name, uses: 1, lastUsed: e.at };
-    ITEM_KINDS[kind].forEach(function (d) { if (d.k !== 'name' && e[d.k] !== undefined) f[d.k] = e[d.k]; });
+    ITEM_KINDS[kind].forEach(function (d) { if (d.k !== 'name' && d.k !== 'meal' && e[d.k] !== undefined) f[d.k] = e[d.k]; });
+    if (kind === 'food' && e.qty > 0) f.portions = e.qty + ':1';
     saveItem(S, kind, f, { now: now });
   }
+  // Remembered portions: a saved food keeps the amount you log most often, with its numbers, so one tap logs your usual.
+  function portion(it, e) {
+    if (!(e.qty > 0)) return;
+    var m = {}; String(it.portions || '').split(',').forEach(function (p) { var a = p.split(':'); if (+a[0] > 0) m[a[0]] = +a[1] || 0; });
+    m[e.qty] = (m[e.qty] || 0) + 1;
+    var keys = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }).slice(0, 6), best = keys[0];
+    if (m[e.qty] === m[best]) best = String(e.qty);
+    it.portions = keys.map(function (k) { return k + ':' + m[k]; }).join(',');
+    if (+best === +e.qty) {
+      it.qty = e.qty; if (e.unit) it.unit = e.unit;
+      FOOD_NUTR.forEach(function (k) { if (e[k] !== undefined) it[k] = e[k]; else delete it[k]; });
+    }
+  }
+
+  /* ---------- meal combos: several saved foods logged as one ---------- */
+  function combos(S) { return (S.combos || []).filter(function (c) { return !c.del; }); }
+  function saveCombo(S, name, foodIds, opts) {
+    var now = (opts && opts.now) || Date.now(), ids = (foodIds || []).filter(Boolean);
+    if (!String(name || '').trim()) throw new Error('Name the meal first');
+    if (ids.length < 2) throw new Error('A meal combo needs two foods or more');
+    S.combos = S.combos || [];
+    var c = { id: uid(now), name: String(name).trim().slice(0, 80), foods: ids, uses: 0, mod: now };
+    S.combos.push(c); return c;
+  }
+  function dropCombo(S, id) { var ok = false; (S.combos || []).forEach(function (c) { if (c.id === id && !c.del) { c.del = true; ok = true; } }); return ok; }
+  function logCombo(S, id, opts) {
+    opts = opts || {};
+    var c = null; combos(S).forEach(function (x) { if (x.id === id) c = x; });
+    if (!c) throw new Error('That meal is gone');
+    var out = [];
+    c.foods.forEach(function (fid) {
+      var ok = false; (S.items.food || []).forEach(function (x) { if (x.id === fid && !x.del) ok = true; });
+      if (!ok) return;
+      var e = logSaved(S, 'food', fid, opts); e.combo = c.id; out.push(e);
+    });
+    if (!out.length) throw new Error('The foods in this meal are gone');
+    c.uses = (c.uses || 0) + 1; c.lastUsed = out[0].at;
+    return out;
+  }
+
 
   function checkHabit(S, habitId, day, value, opts) {
     opts = opts || {};
@@ -554,7 +615,7 @@
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
-    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
+    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenStore = api;

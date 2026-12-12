@@ -32,6 +32,13 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   nutrients"); change the amount and Lumen scales the numbers you left alone. Barcode scans fill the same
   fields. Foods you log are saved on the phone and work offline. Search uses USDA's shared demo key unless you
   add your own free key; restaurant coverage from free sources is limited to what USDA holds.
+- **0.8.0:** simpler logging. The Log opens on one search box, five big buttons (food, water, mood, cardio,
+  strength) with the rest folded under More, and one-tap repeats. Picking a food opens a short screen: the
+  amount with − and +, the numbers scaled to it, the meal (guessed from the time of day) and Log. Lumen
+  remembers the amount you usually have, keeps one-tap foods ranked by how often and how lately you log them
+  (a food unused for 30 days drops off the one-tap list but stays in search; the days can be changed), saves
+  a meal with two foods or more as a one-tap meal, and offers Undo after every log. The quiz, Breathe, Scan
+  and the next training session moved to Today. The Data tab became Settings, under the gear on Today.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.

@@ -191,4 +191,46 @@ t('unit conversions', () => {
   assert.strictEqual(LS.shownUnit('mg', 'us'), 'mg');
 });
 
+t('quick picks: often and lately first, one-offs drop out after 30 days but stay saved', () => {
+  const S = fresh();
+  LS.add(S, 'food', { name: 'Big Mac', kcal: 590 }, { at: '2026-04-02T12:00' });
+  ['2026-05-20', '2026-05-24', '2026-05-29'].forEach((d) => LS.add(S, 'food', { name: 'Huel', kcal: 400 }, { at: d + 'T08:00' }));
+  LS.add(S, 'food', { name: 'Toast', kcal: 120 }, { at: '2026-05-30T08:00' });
+  const q = LS.quick(S, 'food', 10, { today: '2026-05-31' }).map((x) => x.name);
+  assert.deepStrictEqual(q, ['Huel', 'Toast']);
+  assert.ok(LS.items(S, 'food').some((x) => x.name === 'Big Mac'));
+  assert.ok(LS.quick(S, 'food', 10, { today: '2026-05-31', days: 90 }).some((x) => x.name === 'Big Mac'));
+  S.quickDays = 90;
+  assert.ok(LS.quick(S, 'food', 10, { today: '2026-05-31' }).some((x) => x.name === 'Big Mac'));
+});
+
+t('remembered portions and the meal guess', () => {
+  const S = fresh();
+  LS.add(S, 'food', { name: 'Huel', qty: 1, unit: 'bottle', kcal: 400, meal: 'lunch' }, { at: '2026-05-20T12:00' });
+  LS.add(S, 'food', { name: 'Huel', qty: 2, unit: 'bottle', kcal: 800 }, { at: '2026-05-21T12:00' });
+  let it = LS.items(S, 'food')[0];
+  assert.strictEqual(it.qty, 2); // a tie goes to the latest
+  LS.add(S, 'food', { name: 'Huel', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-05-22T12:00' });
+  LS.add(S, 'food', { name: 'Huel', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-05-23T12:00' });
+  LS.add(S, 'food', { name: 'Huel', qty: 3, unit: 'bottle', kcal: 1200 }, { at: '2026-05-24T12:00' });
+  it = LS.items(S, 'food')[0];
+  assert.strictEqual(it.qty, 1); assert.strictEqual(it.kcal, 400);
+  const e = LS.logSaved(S, 'food', it.id, { at: '2026-05-25T08:10' });
+  assert.strictEqual(e.meal, 'breakfast'); assert.strictEqual(e.kcal, 400);
+});
+
+t('meal combos log several foods at once', () => {
+  const S = fresh();
+  LS.add(S, 'food', { name: 'Chicken bowl', kcal: 610 }, { at: '2026-05-20T12:00' });
+  LS.add(S, 'food', { name: 'Iced tea', kcal: 90 }, { at: '2026-05-20T12:05' });
+  const ids = LS.items(S, 'food').map((x) => x.id);
+  assert.throws(() => LS.saveCombo(S, 'Lunch', [ids[0]]), /two foods/);
+  const c = LS.saveCombo(S, 'My usual lunch', ids);
+  const out = LS.logCombo(S, c.id, { at: '2026-05-21T12:30' });
+  assert.strictEqual(out.length, 2);
+  assert.ok(out.every((x) => x.meal === 'lunch' && x.combo === c.id));
+  assert.strictEqual(LS.combos(S)[0].uses, 1);
+  assert.ok(LS.dropCombo(S, c.id)); assert.strictEqual(LS.combos(S).length, 0);
+});
+
 console.log(n + ' store tests passed');

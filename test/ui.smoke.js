@@ -90,8 +90,12 @@ check('gear step offers a minimum viable day', /Minimum viable day/.test(html())
 click({ 'data-act': 'qset', 'data-id': 'gear:mvd' }); click({ 'data-act': 'qnext' });
 stq = JSON.parse(store['lumen.state']);
 check('morning quiz saves mood, sleep feel and gratitude', stq.log.some(function (e) { return e.type === 'mood' && e.sleepFeel === 4; }) && stq.log.some(function (e) { return e.type === 'note' && e.kind === 'gratitude' && /Hot coffee/.test(e.text); }) && stq.gear.mode === 'mvd');
+click({ 'data-tab': 'today' }, els.tabs);
+for (var j = 0; j < 12; j++) click({ 'data-act': 'next' });
+check('today has the quick row and a settings gear', /(Morning|Evening) quiz/.test(html()) && /data-act="qbreathe"/.test(html()) && /data-act="xscan"/.test(html()) && /data-act="settings"/.test(html()));
 click({ 'data-tab': 'log' }, els.tabs);
-check('log has the quick row', /Morning quiz/.test(html()) && /data-act="qbreathe"/.test(html()) && /data-act="xscan"/.test(html()));
+check('log has one search and the big buttons', /id="lf-q"/.test(html()) && /class="bigadd"/.test(html()) && /data-act="ladd" data-id="water"/.test(html()) && !/Morning quiz/.test(html()));
+click({ 'data-tab': 'today' }, els.tabs);
 click({ 'data-act': 'qbreathe', 'data-id': 'slow' });
 check('breathing picks a pattern and minutes', /Box breathing/.test(html()) && /data-act="qbmin"/.test(html()));
 click({ 'data-act': 'qbpat', 'data-id': 'box' }); click({ 'data-act': 'qbgo' });
@@ -99,9 +103,11 @@ check('breathing runs with a circle', /id="bcirc"/.test(html()) && /Stop/.test(h
 click({ 'data-act': 'qbstop' });
 check('a few seconds logs nothing', /nothing was logged/.test(html()));
 click({ 'data-act': 'qbclose' });
+click({ 'data-tab': 'log' }, els.tabs);
 click({ 'data-act': 'ladd', 'data-id': 'food' });
 check('food form offers a barcode scan', /Scan a barcode/.test(html()));
 click({ 'data-act': 'lcancel' });
+click({ 'data-tab': 'today' }, els.tabs);
 check('Next session card holds steady after one session', /Next session/.test(html()) && /Goblet squat · Hold steady/.test(html()));
 
 // importing a real file replaces the sample instead of mixing
@@ -113,7 +119,10 @@ setImmediate(function () { setImmediate(function () {
   var s2 = JSON.parse(store['lumen.state']);
   check('import replaces sample data', Object.keys(s2.days).length === 2 && !s2.sample && s2.imports.length === 1);
   check('after import, today shows the newest day', /Jan 3/.test(html()));
-  click({ 'data-tab': 'data' }, els.tabs);
+  click({ 'data-act': 'settings' });
+  check('settings is grouped and has no Data tab', /<h1[^>]*>Settings</.test(html()) && /One-tap foods and meals drop off after/.test(html()) && /One-tap meals/.test(html()) && /US units/.test(html()));
+  click({ 'data-act': 'xquickdays', 'data-id': '60' });
+  check('the one-tap window can be changed', JSON.parse(store['lumen.state']).quickDays === 60);
   click({ 'data-act': 'wipe' });
   check('delete all empties the store', Object.keys(JSON.parse(store['lumen.state']).days).length === 0);
   console.log('\n' + n + ' UI checks run');

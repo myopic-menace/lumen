@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights;
-  var L = window.Lumen = { version: '0.7.0' };
+  var L = window.Lumen = { version: '0.8.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringBusy = false, gh = null;
@@ -13,7 +13,7 @@
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.
   function dropSample() {
     if (!S.sample) return;
-    var keep = { log: S.log, items: S.items, habitsApp: S.habitsApp, units: S.units, exportAuto: S.exportAuto, goals: S.goals };
+    var keep = { log: S.log, items: S.items, habitsApp: S.habitsApp, units: S.units, exportAuto: S.exportAuto, goals: S.goals, combos: S.combos, quickDays: S.quickDays };
     S = blank(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; });
   }
 
@@ -102,7 +102,10 @@
     '<linearGradient id="gMute" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C3CEDF"/><stop offset="1" stop-color="#C3CEDF"/></linearGradient></defs>';
   var ICON = {
     prev: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-    next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'
+    next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+    scan: '<svg viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
 
   /* ---------- rendering ---------- */
@@ -124,7 +127,7 @@
   }
 
   function viewEmpty() {
-    return '<div class="hdr"><h1>Lumen</h1></div>' + nextCard() +
+    return '<div class="hdr"><h1>Lumen</h1>' + gearBtn() + '</div>' + nextCard() + quickRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -133,6 +136,14 @@
       '<button class="btn ghost" data-act="howto">How to get the export</button></div>';
   }
 
+  function gearBtn() { return '<button class="iconbtn gear" data-act="settings" aria-label="Settings">' + ICON.gear + '</button>'; }
+  // The few things worth one tap from Today: the quiz for this time of day, a breathing break, a barcode.
+  function quickRow() {
+    var eve = new Date().getHours() >= 15;
+    return '<div class="chips quickrow"><button class="chip" data-act="qstart" data-id="' + (eve ? 'evening' : 'morning') + '">' + (eve ? 'Evening' : 'Morning') + ' quiz</button>' +
+      '<button class="chip" data-act="qbreathe" data-id="slow">Breathe</button><button class="chip" data-act="xscan">Scan a barcode</button>' +
+      '<button class="chip" data-act="tolog">Log something</button></div>';
+  }
   var CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   function bandCls(sc) { return sc === null || sc === undefined ? 'none' : sc >= 70 ? 'good' : sc >= 60 ? 'fair' : 'low'; }
   // One score dial. big: the readiness hero (136 px, caption inside). Otherwise a 46 px dial for a tile.
@@ -187,8 +198,8 @@
     var sel = sc[ringSel], maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
     var t = new Date(cur + 'T12:00:00Z'), hr = new Date().getHours();
     var title = isToday ? (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()];
-    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span>' + title + '</h1>' + battPill() + '</div>';
-    if (isToday) h += nextCard() + floorCard();
+    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span>' + title + '</h1>' + battPill() + gearBtn() + '</div>';
+    if (isToday) { h += nextCard() + floorCard() + quickRow(); logDay = logDay || today(); h += trainingCard(); }
 
     var prev = S.days[days[i - 1]] ? scores(days[i - 1]).readiness.score : null, rd = sc.readiness.score;
     var delta = rd !== null && prev !== null && rd !== prev ? (rd > prev ? 'up ' : 'down ') + Math.abs(rd - prev) : '';
@@ -293,29 +304,50 @@
     return h;
   }
 
+  // Settings: everything set once, grouped. Reached from the gear on Today; the tab keeps its old name 'data'.
+  function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
   function viewData(days) {
-    var h = '<div class="hdr"><h1>Data</h1></div>';
-    h += '<div class="glass card"><h2>Your data ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
+    var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Today">' + ICON.prev + '</button><h1 style="text-align:center">Settings</h1><span style="width:40px"></span></div>';
+
+    h += kick('You');
+    h += '<div class="glass card"><h2>Goals and daily floor</h2><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(QZ.profile(S).setupAt.slice(0, 10)) + '. Run the setup quiz again to change goals, floor, sleep times or quiz reminders.' : 'Not set up yet.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
+    h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Off shows kilograms, centimetres and millilitres. Lumen saves metric either way.');
+    var qd = S.quickDays || 30;
+    h += '<div class="field"><span>One-tap foods and meals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
+      return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
+      '</div><p class="small muted">A food you have not logged in that long leaves the one-tap list. It stays in search.</p></div></div>';
+
+    h += kick('Ring and health data');
+    h += '<div class="glass card"><h2>Your ring data ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
     if (days.length) {
       h += '<p class="muted">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.</p>';
       if (S.imports.length) { var last = S.imports[S.imports.length - 1]; h += '<p class="small muted">Last import ' + esc(last.at.slice(0, 10)) + ': ' + last.files + ' files, ' + last.rows + ' rows.</p>'; }
     } else h += '<p class="muted">Nothing yet.</p>';
     h += '<button class="btn" data-act="import">Import ring export</button>';
     if (!days.length) h += '<button class="btn ghost" data-act="sample">Try it with sample data</button>';
-    h += '</div>';
-
-    h += '<div class="glass card" id="howto"><h2>Get your data from the ring\'s maker</h2><p class="muted small">The maker lets every owner download their data, with or without a membership.</p><ol class="steps">' +
+    h += '<details id="howto" class="more"><summary>How to get the export</summary><ol class="steps">' +
       '<li>In a browser, sign in to the ring maker\'s membership website.</li><li>Choose Export data, then Request.</li>' +
       '<li>They email a download link. It can take a few days.</li><li>Download the ZIP and open it with Lumen, or tap Import above.</li></ol>' +
-      '<p class="small muted" style="margin-top:10px">Import again any time. Newer data replaces older data for the same days.</p></div>';
+      '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details></div>';
+    h += ringCard() + hcCard();
 
-    h += ringCard() + hcCard() + exportCard() + habitsCard() + foodCard();
-    h += '<div class="glass card"><h2>Goals and daily floor</h2><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(QZ.profile(S).setupAt.slice(0, 10)) + '. Run the setup quiz again to change goals, floor, sleep times or quiz reminders.' : 'Not set up yet.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button></div>';
+    h += kick('Food');
+    h += foodCard();
+    var cs = LS.combos(S);
+    h += '<div class="glass card"><h2>One-tap meals</h2>' + (cs.length ? cs.map(function (c) {
+      return '<div class="row"><span class="k entry"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods' + (c.uses ? ', logged ' + c.uses + (c.uses === 1 ? ' time' : ' times') : '') + '</i></span><button class="x" data-act="xcombodel" data-id="' + esc(c.id) + '" aria-label="Remove">×</button></div>';
+    }).join('') : '<p class="muted small">None yet. When a meal on the Log has two foods or more, tap Save this meal and one tap logs the whole meal next time.</p>') + '</div>';
 
+    h += kick('Habits');
+    h += habitsCard();
+
+    h += kick('Export and backup');
+    h += exportCard();
     h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Save everything to one file, or bring a saved file back.</p>' +
       '<button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore backup</button>' +
-      (days.length ? '<button class="btn danger" data-act="wipe">Delete all data</button>' : '') + '</div>';
+      (days.length || S.log.length ? '<button class="btn danger" data-act="wipe">Delete all data</button>' : '') + '</div>';
 
+    h += kick('About');
     h += '<div class="glass card"><details><summary>How scores are worked out</summary><p class="small muted" style="margin-top:8px">Lumen\'s scores follow published sleep and recovery research. They are close to the ring maker\'s idea but not the same numbers. ' +
       'They are for your own tracking, not medical advice.</p>';
     SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
@@ -325,6 +357,7 @@
   }
 
   /* ---------- log ---------- */
+  var BIG = ['food', 'water', 'mood', 'cardio', 'strength'];
   var LOG_ORDER = ['mood', 'food', 'supplement', 'water', 'caffeine', 'alcohol', 'strength', 'cardio', 'weight', 'measure', 'note', 'breath', 'metric'];
   function shown(f) { return LS.shownUnit(f.unit, S.units); }
   function toShow(f, v) { if (v === undefined || v === null) return ''; var x = S.units === 'us' ? LS.toUS(v, f.unit) : v; return Math.round(x * 10) / 10; }
@@ -356,39 +389,50 @@
     if (s.weightKg !== null) st.push([toShow({ unit: 'kg' }, s.weightKg) + ' ' + LS.shownUnit('kg', S.units), 'Weight']);
     if (s.mood !== null) st.push([s.mood + '/5', 'Feel' + (s.energy !== null ? ' · energy ' + s.energy : '')]);
     if (s.workoutMin !== null) st.push([Math.round(s.workoutMin) + ' min', 'Workout']);
-    if (st.length) { h += '<div class="stats" style="margin-bottom:14px">'; st.forEach(function (x) { h += '<div class="glass stat"><div class="l">' + esc(x[1]) + '</div><div class="n">' + esc(x[0]) + '</div></div>'; }); h += '</div>'; }
+    if (st.length) h += '<div class="daypills">' + st.map(function (x) { return '<span title="' + esc(x[1]) + '"><b>' + esc(x[0]) + '</b> ' + esc(x[1].split(' ·')[0].toLowerCase()) + '</span>'; }).join('') + '</div>';
 
     if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') h += strengthForm();
     else if (logType || logEdit) h += logForm();
     else {
-      h += '<div class="glass card"><h2>Quick</h2><div class="chips"><button class="chip" data-act="qstart" data-id="morning">Morning quiz</button><button class="chip" data-act="qstart" data-id="evening">Evening quiz</button>' +
-        '<button class="chip" data-act="qbreathe" data-id="slow">Breathe</button><button class="chip" data-act="xscan">Scan barcode</button></div></div>';
-      h += '<div class="glass card"><h2>Add</h2><div class="chips">' + LOG_ORDER.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
+      // One search for foods and anything else, five big buttons, the rest folded under More.
+      h += '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="What did you have or do?" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+        '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
+      if (fsearch) h += searchResults();
+      h += '<div class="bigadd">' + BIG.map(function (t) { return '<button data-act="ladd" data-id="' + t + '"><i class="dot ' + t + '"></i>' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
+      h += '<details class="more glass card"><summary>More: ' + esc(LOG_ORDER.filter(function (t) { return BIG.indexOf(t) < 0; }).map(function (t) { return LS.TYPES[t].label.toLowerCase(); }).slice(0, 4).join(', ')) + ' and more</summary><div class="chips">' +
+        LOG_ORDER.filter(function (t) { return BIG.indexOf(t) < 0; }).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div></details>';
+      var foods = LS.quick(S, 'food', 10), cmb = comboChips();
+      if (foods.length || cmb.length) h += '<div class="kicker" style="margin:4px 2px 8px">Again? One tap logs it now</div><div class="chips" style="margin-bottom:14px">' + cmb.map(function (c) {
+        return '<button class="chip combo" data-act="lcombo" data-id="' + esc(c.id) + '">' + esc(c.name) + ' <i>' + c.foods.length + ' foods</i></button>';
+      }).join('') + foods.map(function (x) {
+        return '<button class="chip" data-act="lfood" data-id="' + esc(x.id) + '">' + (x.fav ? '★ ' : '') + esc(x.name) + (x.kcal !== undefined ? ' <i>' + esc(x.kcal) + ' kcal</i>' : '') + '</button>';
+      }).join('') + '</div>';
       var sup = LS.items(S, 'supplement');
       if (sup.length) {
-        h += '<div class="kicker" style="margin:16px 2px 8px">Supplements · tap when taken</div><div class="chips">' + sup.map(function (x) {
+        h += '<div class="kicker" style="margin:4px 2px 8px">Supplements · tap when taken</div><div class="chips" style="margin-bottom:14px">' + sup.map(function (x) {
           return '<button class="chip' + (s.supplements.indexOf(x.name) >= 0 ? ' on' : '') + '" data-act="lsupp" data-id="' + esc(x.id) + '">' + esc(x.name) + (x.dose !== undefined ? ' <i>' + esc(x.dose + ' ' + (x.unit || '')) + '</i>' : '') + '</button>';
         }).join('') + '</div>';
       }
-      var foods = LS.recent(S, 'food', 24);
-      if (foods.length) h += '<div class="kicker" style="margin:16px 2px 8px">Food · one tap logs it now</div><div class="chips">' + foods.map(function (x) {
-        return '<button class="chip" data-act="lfood" data-id="' + esc(x.id) + '">' + (x.fav ? '★ ' : '') + esc(x.name) + (x.kcal !== undefined ? ' <i>' + esc(x.kcal) + ' kcal</i>' : '') + '</button>';
-      }).join('') + '</div><p class="small muted" style="margin-top:6px">Tap an entry below to change its time, amount or meal.</p>';
-      h += '</div>';
-      h += trainingCard();
     }
 
     // The day's entries
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo'; });
-    h += '<div class="glass card"><h2>Entries</h2>';
+    h += '<div class="glass card"><h2>' + (d === today() ? 'Today so far' : 'This day') + '</h2>';
     if (!es.length) h += '<p class="muted small">Nothing logged for this day yet.</p>';
     es.forEach(function (e) {
       var f = fmtEntry(e);
       h += '<div class="row"><span class="t">' + esc(e.at.slice(11)) + '</span><button class="k entry" data-act="ledit" data-id="' + esc(e.id) + '"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</button><button class="x" data-act="ldel" data-id="' + esc(e.id) + '" aria-label="Delete">×</button></div>';
     });
+    // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
+    if (!logType && !logEdit) ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
+      var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
+      if (names.length >= 2 && !LS.combos(S).some(function (c) { return c.name.indexOf(': ' + names.join(' + ')) > 0; }))
+        h += '<button class="chip" data-act="lsavecombo" data-id="' + m + '">Save this ' + m + ' as a one-tap meal</button>';
+    });
     return h + '</div>';
   }
   function logForm() {
+    if (pickedMode()) return pickedForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
     var h = '<div class="glass card" id="logform"><h2>' + (e ? 'Edit ' : '') + esc(T.label) + '</h2>';
     if (type === 'food' && !e) h += foodSearchBox(pre);
@@ -396,7 +440,7 @@
     T.fields.forEach(function (f) {
       if (f.hide) return;
       var keep = h; if (f.more) h = '';
-      var v = e ? e[f.k] : pre[f.k], id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
+      var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? LS.mealFor(new Date().getHours()) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
       if (f.kind === 'o') h += '<label class="field"><span>' + lab + '</span><select id="' + id + '">' + (f.req ? '' : '<option value=""></option>') + f.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       else if (f.kind === 'x') h += '<label class="field"><span>' + lab + '</span><textarea id="' + id + '" rows="4">' + esc(v || '') + '</textarea></label>';
@@ -407,6 +451,7 @@
     if (type === 'food' && (e ? e.db : pre.db)) h += '<p class="small muted">Nutrition from ' + esc(e ? e.db : pre.db) + (logForm.base ? '. Change the amount and Lumen scales the numbers you left alone.' : '') + '</p>';
     h += '<label class="field"><span>Time</span><input id="lf-at" type="time" value="' + esc((e ? e.at : nowAt(logDay)).slice(11)) + '"></label>';
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in the one-tap list.'); }
+    if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my one-tap foods', 'Every food you log is saved for one tap next time. This keeps it at the front.');
     h += '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button></div>';
     return h;
   }
@@ -414,14 +459,19 @@
   var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD'];
   var fsearch = null;
   function foodSearchBox(pre) {
-    var f = fsearch || {}, h = '<div class="fsearch"><div class="row"><input id="lf-q" type="search" autocomplete="off" placeholder="Search foods, e.g. Taco Bell bean burrito" value="' + esc(f.q || '') + '">' +
-      '<button class="btn small" data-act="xfsearch">Search</button></div>';
-    h += '<button class="chip" data-act="xscan">' + (pre.barcode ? 'Scan again' : 'Scan a barcode') + '</button>';
-    if (f.busy) h += '<p class="small muted">Searching…</p>';
+    return '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+      '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
+      (pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
+  }
+  function searchResults() {
+    var f = fsearch, h = '<div class="fsearch glass card">';
+    if (f.types && f.types.length) h += '<div class="chips" style="margin-bottom:6px">' + f.types.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">Log ' + esc(LS.TYPES[t].label.toLowerCase()) + '</button>'; }).join('') + '</div>';
     if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + x.unit : '', x.kcal); }).join('');
+    if (f.busy) h += '<p class="small muted">Searching food databases…</p>';
     if (f.results && f.results.length) h += '<div class="kicker">Food databases</div>' + f.results.map(function (x, i) { return fsRow('r' + i, x.name, x.serving || (x.qty + ' ' + x.unit), x.kcal, x.db); }).join('');
-    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in below and Lumen remembers it.</p>';
+    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length && !(f.types || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in and Lumen remembers it.</p>';
     (f.notes || []).forEach(function (n) { h += '<p class="small muted">' + esc(n) + '</p>'; });
+    h += '<button class="chip" data-act="xfmanual">Type it in myself</button><button class="chip" data-act="xfclear">Clear</button>';
     return h + '</div>';
   }
   function fsRow(id, name, serving, kcal, db) {
@@ -432,10 +482,11 @@
     if (q.length < 2) { toast('Type at least two letters'); return; }
     var words = q.toLowerCase().split(/\s+/);
     var mine = LS.items(S, 'food').filter(function (x) { var n = String(x.name).toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); }).slice(0, 6);
-    fsearch = { q: q, mine: mine, results: [], notes: [], busy: false, done: true };
+    var types = LOG_ORDER.filter(function (t) { var l = LS.TYPES[t].label.toLowerCase(); return words.some(function (w) { return w.length > 2 && l.indexOf(w) === 0; }); });
+    fsearch = { q: q, mine: mine, types: types, results: [], notes: [], busy: false, done: true };
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
-    if (!hasNative()) { render(); return; }
-    if (!foodNet) { fsearch.notes = ['Online food search is off. You can turn it on in Settings.']; render(); return; }
+    if (!hasNative()) { keepInputs(); return; }
+    if (!foodNet) { fsearch.notes = ['Online food search is off. You can turn it on in Settings.']; keepInputs(); return; }
     fsearch.busy = true; keepInputs();
     callAsync('foodSearch', { q: q }).then(function (o) {
       if (!fsearch || fsearch.q !== q) return;
@@ -454,8 +505,44 @@
     NUTR.forEach(function (k) { if (x[k] !== undefined) p[k] = x[k]; });
     if (x.barcode) p.barcode = x.barcode;
     if (x.db) p.db = x.db;
-    logForm.pre = p; logForm.base = Object.assign({}, p);
+    if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
+    logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.editNums = false; logForm.fav = false;
+    logForm.meal = LS.mealFor(new Date().getHours());
+    logType = 'food'; logEdit = null; logForm.sets = null; logForm.mode = null;
     fsearch = null;
+  }
+  // The picked-food screen: amount with - and +, the numbers scaled to it, meal, time, Log.
+  function pickedMode() { return logType === 'food' && !logEdit && logForm.base && !logForm.editNums; }
+  function scaledFood(b, q) {
+    var o = { name: b.name, qty: q, unit: b.unit }, f = q / (+b.qty || 1);
+    NUTR.forEach(function (k) { if (b[k] !== undefined) { var v = b[k] * f; o[k] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(k) >= 0 ? Math.round(v) : Math.round(v * 10) / 10; } });
+    if (b.barcode) o.barcode = b.barcode; if (b.db) o.db = b.db;
+    return o;
+  }
+  function qtyStep(bq) { return bq >= 20 ? Math.round(bq / 2) : bq >= 1 ? 1 : 0.5; }
+  // + adds one step; - takes one off, and below one step it halves, so half a serving is two taps away.
+  function nextQty(q, bq, up) { var st = qtyStep(bq); if (up) return Math.round((q + st) * 100) / 100; return q > st ? Math.round((q - st) * 100) / 100 : Math.max(0.25, Math.round(q / 2 * 100) / 100); }
+  function pickedForm() {
+    var b = logForm.base;
+    if (!(logForm.qty > 0)) logForm.qty = +b.qty || 1;
+    if (!logForm.meal) logForm.meal = b.meal || LS.mealFor(new Date().getHours());
+    var q = logForm.qty, o = scaledFood(b, q), unit = String(b.unit || 'serving');
+    var h = '<div class="glass card" id="logform"><div class="kicker">' + esc(b.db ? 'From ' + b.db : 'Your food') + '</div><h2 style="margin-top:2px">' + esc(b.name) + '</h2>';
+    h += '<div class="stepper"><button class="iconbtn" data-act="lqty" data-id="-" aria-label="Less">−</button><div><b>' + esc(+q.toFixed(2)) + '</b><span>' + esc(unit) + '</span></div><button class="iconbtn" data-act="lqty" data-id="+" aria-label="More">+</button></div>';
+    h += '<div class="macros">' + [['kcal', 'kcal', ''], ['protein', 'protein', ' g'], ['carbs', 'carbs', ' g'], ['fat', 'fat', ' g']].map(function (m) {
+      return '<div class="m ' + m[0] + '"><b>' + (o[m[0]] === undefined ? '–' : esc(o[m[0]]) + m[2]) + '</b><span>' + m[1] + '</span></div>'; }).join('') + '</div>';
+    var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
+    if (more.length) h += '<details class="more"><summary>More nutrients</summary><p class="small">' + more.map(function (f) { return esc(f.label) + ' ' + esc(o[f.k]) + ' ' + esc(f.unit); }).join(' · ') + '</p></details>';
+    h += '<div class="chips mealpick">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (logForm.meal === m ? ' on' : '') + '" data-act="lmeal" data-id="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>'; }).join('') + '</div>';
+    h += '<label class="field"><span>Time</span><input id="lf-at" type="time" value="' + esc(nowAt(logDay).slice(11)) + '"></label>';
+    h += toggle('lnfav', !!logForm.fav, 'Keep it first in my one-tap foods', '');
+    h += '<button class="btn" data-act="lsave">Log ' + esc(+q.toFixed(2)) + ' ' + esc(unit.replace(/ \(.*\)$/, '')) + '</button><div class="row2"><button class="btn ghost" data-act="lnums">Edit numbers</button><button class="btn ghost" data-act="lcancel">Cancel</button></div></div>';
+    return h;
+  }
+  function readPicked() {
+    var f = scaledFood(logForm.base, logForm.qty); f.meal = logForm.meal;
+    var t = val('lf-at'); if (!/^\d\d:\d\d$/.test(t)) t = nowAt(logDay).slice(11);
+    return { fields: f, at: logDay + 'T' + t };
   }
   // Amount changed after a pick: scale every nutrient the person didn't edit.
   function scaleFood(o, b) {
@@ -490,11 +577,17 @@
     try {
       if (a === 'lprev') { logDay = SC.addDays(logDay, -1); logType = logEdit = null; }
       else if (a === 'lnext') { if (logDay < today()) logDay = SC.addDays(logDay, 1); logType = logEdit = null; }
-      else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; fsearch = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; fsearch = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'lfood') { quickFood(id); return true; }
-      else if (a === 'lcancel') { logForm.base = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'lcancel') { logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
+      else if (a === 'lqty') { logForm.qty = nextQty(logForm.qty, +logForm.base.qty || 1, id === '+'); keepInputs(); return true; }
+      else if (a === 'lmeal') { logForm.meal = id; keepInputs(); return true; }
+      else if (a === 'lnfav') { logForm.fav = !logForm.fav; keepInputs(); return true; }
+      else if (a === 'lnums') { var sf = scaledFood(logForm.base, logForm.qty); sf.meal = logForm.meal; logForm.pre = sf; logForm.base = Object.assign({}, sf); logForm.editNums = true; }
+      else if (a === 'lcombo') { quickCombo(id); return true; }
+      else if (a === 'lsavecombo') { saveMealCombo(id); return true; }
       else if (a === 'lmode') { keepSets(); logForm.mode = id; keepInputs(); return true; }
       else if (a === 'lsetadd') { keepSets(); var ls = logForm.sets[logForm.sets.length - 1] || {}; logForm.sets.push({ reps: ls.reps, kg: ls.kg, side: ls.side }); keepInputs(); return true; }
       else if (a === 'lsetdel') { keepSets(); if (logForm.sets.length > 1) logForm.sets.pop(); keepInputs(); return true; }
@@ -504,6 +597,7 @@
         logEdit = null;
         if (pl.sets) { logType = 'strength'; logForm.pre = { exercise: pl.exercise, variant: pl.variant, mode: pl.mode, sets: pl.sets }; logForm.sets = null; logForm.mode = pl.mode; }
         else { logType = 'cardio'; logForm.pre = { activity: pl.activity, min: pl.min, km: pl.km }; }
+        if (tab !== 'log') { logDay = today(); go('log'); return true; }
       }
       else if (a === 'lstep') {
         var sg2 = trainingCard.list && trainingCard.list[+id], steps = HB.settings(S).steps = HB.settings(S).steps || {}, raw = parseFloat(val('lstep' + id));
@@ -514,10 +608,14 @@
       }
       else if (a === 'lsave') {
         var isStr = logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength';
-        var r = isStr ? readStrength() : readForm();
-        if (logEdit) { r.fields.at = r.at; LS.update(S, logEdit, r.fields); }
-        else LS.add(S, logType, r.fields, { at: r.at });
-        toast('Saved'); logForm.base = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
+        var r = isStr ? readStrength() : pickedMode() ? readPicked() : readForm(), added = null;
+        if (logEdit) { r.fields.at = r.at; LS.update(S, logEdit, r.fields); toast('Saved'); }
+        else {
+          added = LS.add(S, logType, r.fields, { at: r.at });
+          if (added.type === 'food' && logForm.fav) { var fv = savedFood(added.name); if (fv) LS.saveItem(S, 'food', { id: fv.id, fav: true }); }
+        }
+        logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
+        if (added) { haptic(); render(); toastUndo(fmtEntry(added).name + ' logged at ' + added.at.slice(11), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } }
       else if (a === 'lsupp') {
@@ -609,6 +707,23 @@
     t.onclick = function (ev) { if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-undo')) { t.classList.remove('on', 'act'); undo(); } };
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on', 'act'); t.onclick = null; }, 6000);
   }
+  function quickCombo(id) {
+    var es = LS.logCombo(S, id, { at: nowAt(logDay || today()) });
+    save(); render();
+    toastUndo(es.length + ' foods logged at ' + es[0].at.slice(11), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+  }
+  // Save one meal of the day as a combo: its foods, by their saved entries, logged together next time.
+  function saveMealCombo(meal) {
+    var es = LS.forDay(S, logDay).filter(function (e) { return e.type === 'food' && e.meal === meal; }), ids = [], names = [];
+    es.forEach(function (e) { var it = savedFood(e.name); if (it && ids.indexOf(it.id) < 0) { ids.push(it.id); names.push(e.name); } });
+    var name = 'My usual ' + meal + ': ' + names.join(' + ');
+    LS.saveCombo(S, name.length > 80 ? name.slice(0, 77) + '…' : name, ids); save(); render(); toast('Saved. One tap logs the whole ' + meal + ' next time.');
+  }
+  function comboChips() {
+    var cut = SC.addDays(today(), -(S.quickDays || 30));
+    return LS.combos(S).filter(function (c) { return String(c.lastUsed || new Date(c.mod).toISOString()).slice(0, 10) >= cut; })
+      .sort(function (a, b) { return String(b.lastUsed || '').localeCompare(String(a.lastUsed || '')); }).slice(0, 4);
+  }
   function quickFood(id) {
     var e = LS.logSaved(S, 'food', id, { at: nowAt(logDay || today()) });
     save(); render();
@@ -628,7 +743,7 @@
       var fl = QZ.floor(S, d, HB.habitsFor(S, d).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) return { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' };
     }
-    var s = LS.summary(S, d), fav = LS.recent(S, 'food', 1)[0];
+    var s = LS.summary(S, d), fav = LS.quick(S, 'food', 1)[0];
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) return { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' };
     var hab = HB.habitsFor(S, d).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.done && !x.h.avoid && (x.week === null || x.week < 1); })[0];
     if (hab) return { text: hab.h.name, sub: 'Habit' + (hab.streak > 1 ? ' · ' + hab.streak + '-day streak' : ''), act: 'nahabit', id: hab.h.id, btn: hab.h.kind === 'check' ? 'Tick' : '+' + (hab.h.step || 1) };
@@ -1077,7 +1192,6 @@
       if (gh && gh.habitsFolder) h += '<button class="btn ghost" data-act="hbread">Bring over the newest backup in ' + esc(gh.habitsFolder) + '</button><button class="btn ghost" data-act="hbpick">Choose another folder</button><button class="btn danger" data-act="hbforget">Forget the folder</button>';
       else h += '<button class="btn ghost" data-act="hbpick">Choose the Habits backup folder</button><p class="small muted" style="margin-top:8px">In Habits: Settings, Auto-backup, pick a folder. Then pick the same folder here. Or use Import with a habits-backup file.</p>';
     } else h += '<p class="small muted">Use Import above with a habits-backup file.</p>';
-    h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Off shows kilograms, centimetres and millilitres. Lumen saves metric either way.');
     return h + '</div>';
   }
   function ghSave(extra) {
@@ -1204,7 +1318,7 @@
       var T = HB.todosFor(S, d), s = LS.summary(S, d);
       if (q.step === 0) {
         h += 'Anything you ate that isn\'t logged?';
-        var foods = LS.recent(S, 'food', 16), logged = LS.forDay(S, d).filter(function (e) { return e.type === 'food'; }).map(function (e) { return e.name; });
+        var foods = LS.quick(S, 'food', 16), logged = LS.forDay(S, d).filter(function (e) { return e.type === 'food'; }).map(function (e) { return e.name; });
         body = '<p class="small muted">' + (logged.length ? 'Logged today: ' + esc(logged.join(', ')) + '.' : 'Nothing logged today yet.') + ' One tap logs a food now.</p>' +
           (foods.length ? '<div class="chips">' + foods.map(function (x) { return '<button class="chip" data-act="qfood" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '') +
           fld('Something else <i>name only, add numbers later in Log</i>', inp('q-food', '')) + '<button class="btn ghost" data-act="qfoodadd">Add it</button>';
@@ -1393,7 +1507,7 @@
     haptic();
     var known = null; LS.items(S, 'food').forEach(function (x) { if (x.barcode === code) known = x; });
     logDay = logDay || HB.today(S); logEdit = null; logType = 'food'; tab = 'log'; logForm.sets = null; logForm.mode = null;
-    logForm.base = null; fsearch = null;
+    logForm.base = null; logForm.qty = logForm.meal = null; logForm.editNums = false; logForm.fav = false; fsearch = null;
     if (known) { logForm.pre = Object.assign({}, known); delete logForm.pre.id; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + known.name + ' in your foods'); go('log'); return; }
     logForm.pre = { barcode: code };
     if (!(foodNet && hasNative())) { toast('New barcode. Type it in once and Lumen remembers it.'); go('log'); return; }
@@ -1457,6 +1571,10 @@
       if (a === 'xscan') { startScan(); return true; }
       if (a === 'xscanno') { stopScan(); render(true); return true; }
       if (a === 'xfsearch') { foodSearch(val('lf-q')); return true; }
+      if (a === 'xfmanual') { var q = fsearch && fsearch.q; fsearch = null; logType = 'food'; logEdit = null; logForm.pre = q ? { name: q } : {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; render(); return true; }
+      if (a === 'xfclear') { fsearch = null; render(); return true; }
+      if (a === 'xquickdays') { S.quickDays = +id || 30; save(); render(); toast('One-tap list keeps ' + S.quickDays + ' days'); return true; }
+      if (a === 'xcombodel') { if (LS.dropCombo(S, id)) { save(); render(); toast('Meal removed'); } return true; }
       if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }
       if (a === 'xfoodnet') {
         if (!foodNet && !confirm('Search food databases online?\n\nLumen sends only your search words or the barcode number to USDA and Open Food Facts.')) return true;
@@ -1501,10 +1619,12 @@
     else if (a === 'next' && i < days.length - 1) { cur = days[i + 1]; haptic(); render(); }
     else if (a === 'import') startImport();
     else if (a === 'sample') {
-      var kept = S; S = blank(); ['log', 'items', 'habitsApp', 'units', 'exportAuto'].forEach(function (k) { S[k] = kept[k]; }); S.sample = true; P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(today(), 90))); save(); cur = null;
+      var kept = S; S = blank(); ['log', 'items', 'habitsApp', 'units', 'exportAuto', 'combos', 'quickDays'].forEach(function (k) { S[k] = kept[k]; }); S.sample = true; P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(today(), 90))); save(); cur = null;
       toast('Sample data loaded. Import your own export to replace it.'); go('today');
     }
-    else if (a === 'howto') { go('data'); setTimeout(function () { var el = document.getElementById('howto'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60); }
+    else if (a === 'settings') go('data');
+    else if (a === 'setback') go('today');
+    else if (a === 'howto') { go('data'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
     else if (a === 'ringpair') {
       if (confirm('Pair a factory-reset ring with Lumen?\n\nAfter this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty.\n\nThe ring must already be reset and on its charger next to this phone.')) {

@@ -161,7 +161,20 @@ flush(function () {
                 flush(function () {
                   check('results show the serving, calories and source', /Original Taco/.test(html()) && /1 taco, 78 g · 176 kcal · USDA/.test(html()));
                   click({ 'data-act': 'xfpick', 'data-id': 'r0' });
-                  check('picking fills the form, micros included', /value="176"/.test(html()) && /value="0.9"/.test(html()) && /serving \(1 taco, 78 g\)/.test(html()) && /Nutrition from USDA/.test(html()));
+                  check('picking opens the short food screen', /From USDA/.test(html()) && /<b>176<\/b><span>kcal/.test(html()) && /data-act="lqty"/.test(html()) && /serving \(1 taco, 78 g\)/.test(html()) && /More nutrients/.test(html()));
+                  click({ 'data-act': 'lqty', 'data-id': '+' });
+                  check('plus makes it two tacos and doubles every number', /<b>2<\/b>/.test(html()) && /<b>352<\/b><span>kcal/.test(html()) && /Iron 1\.8/.test(html()));
+                  click({ 'data-act': 'lnums' });
+                  check('Edit numbers opens the full form with the scaled numbers', /value="352"/.test(html()) && /value="1.8"/.test(html()) && /Nutrition from USDA/.test(html()));
+                  click({ 'data-act': 'lcancel' });
+                  els['lf-q'].value = 'taco bell taco';
+                  click({ 'data-act': 'xfsearch' });
+                  flush(function () {
+                  click({ 'data-act': 'xfpick', 'data-id': 'r0' });
+                  click({ 'data-act': 'lmeal', 'data-id': 'lunch' });
+                  click({ 'data-act': 'lsave' });
+                  var tacos = JSON.parse(nat.state).log.filter(function (e) { return e.type === 'food' && /Original Taco/.test(e.name); });
+                  check('Log saves it with the meal and offers Undo', tacos.length === 1 && tacos[0].kcal === 176 && tacos[0].meal === 'lunch' && tacos[0].db === 'USDA' && /Undo/.test(els.toast.innerHTML));
                   var o = { qty: '2', kcal: '176', protein: '10', iron: '0.9', sodium: '' };
                   ctx.Lumen._scaleFood(o, { qty: 1, kcal: 176, protein: 8, iron: 0.9, sodium: 310 });
                   check('two tacos doubles the numbers left alone, keeps edits', o.kcal === '352' && o.protein === '10' && o.iron === '1.8' && o.sodium === '');
@@ -169,6 +182,7 @@ flush(function () {
                   click({ 'data-act': 'xfoodnet' });
                   check('food search turns off', nat.foodNet === false && !/food search/.test(html().split('internet')[1] || ''));
                   console.log('\n' + n + ' phone-bridge checks run');
+                  });
                 });
               }); });
             });
