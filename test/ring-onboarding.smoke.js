@@ -27,10 +27,11 @@ var bridge = {
       case 'getState': return JSON.stringify({ state: nat.state });
       case 'saveState': if (nat.diskFailure) return '{"ok":false,"error":"Could not save"}'; nat.state = a.state; return '{"ok":true}';
       case 'haptic': return null;
-      case 'ringStatus': return JSON.stringify({ paired: nat.paired, pendingPair: !!nat.pendingPair, keySaved: !!nat.keySaved, busy: false, lastSync: nat.paired ? Date.now() - 3600e3 : undefined, battery: 80 });
+      case 'ringStatus': return JSON.stringify({ paired: nat.paired, pendingPair: !!nat.pendingPair, keySaved: !!nat.keySaved, busy: false, lastSync: nat.savedSync, pendingTransfer: nat.lastSync && nat.lastSync !== nat.savedSync ? String(nat.lastSync) : undefined, battery: 80 });
       case 'ringPair': if (nat.pairRefused) return '{"ok":false,"error":"Bluetooth was not available"}'; nat.pendingPair = false; nat.paired = true; pending.push([a.cb, { ok: true, battery: 91 }]); return '{"pending":true}';
-      case 'ringSync': pending.push([a.cb, { ok: true, events: 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
-      case 'ringForget': nat.paired = false; nat.pendingPair = false; nat.keySaved = false; return '{"ok":true}';
+      case 'ringSync': nat.lastSync = Math.max(Date.now(), 1 + (nat.lastSync || 0)); pending.push([a.cb, { ok: true, events: nat.noNewEvents ? 0 : 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
+      case 'ringSaved': if (String(nat.lastSync) !== a.transfer || nat.ackFailure) return '{"ok":false,"error":"Could not confirm transfer"}'; nat.savedSync = nat.lastSync; nat.prune = a.prune; return '{"ok":true}';
+      case 'ringForget': nat.lastSync = nat.savedSync = undefined; nat.paired = false; nat.pendingPair = false; nat.keySaved = false; return '{"ok":true}';
       case 'ringKeySave': nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringKeyRestore': if (nat.badKeyFile) { pending.push([a.cb, { ok: false, error: 'That file is not a Lumen ring key.' }]); return '{"pending":true}'; } nat.pendingPair = true; nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
@@ -53,10 +54,13 @@ var bridge = {
 };
 var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFrame: function (f) { f(); }, setTimeout: function (f) { f(); }, clearTimeout: function () {}, setInterval: function () { return 1; }, clearInterval: function () {},
   console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } },
-  fetch: function (u) { return Promise.resolve({ ok: !nat.readFailure, text: function () { return Promise.resolve(/ring\/events/.test(u) ? FX.text : ''); } }); } };
+  fetch: function (u) { return Promise.resolve({ ok: !nat.readFailure, text: function () { return Promise.resolve(/ring\/events/.test(u) ? (nat.emptyFile ? '' : FX.text) : ''); } }); } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
+function loadApp() {
 ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+}
+loadApp();
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
 function flush(cb) { var p = pending.splice(0); p.forEach(function (x) { ctx.__lumenCb(x[0], x[1]); }); setTimeout2(cb); }
@@ -124,5 +128,30 @@ function toast() { return els.toast.textContent; }
   const saved = JSON.parse(nat.state);
   check('first real sync drops sample data but keeps settings', !saved.sample && !saved.days['2026-01-01'] && saved.profile.goals[0] === 'sleep');
   check('the recovered retry imported the night and requested cleanup after saving', saved.days['2026-12-11'].hrv === 44 && nat.calls.lastIndexOf('ringSaved') > nat.calls.lastIndexOf('saveState'));
+  // Native records transfer completion before dispatching the WebView callback.
+  // On a cold reopen the JS error is gone, but Android still has the raw file.
+  nat.diskFailure = true; nat.lastSync = nat.savedSync = undefined;
+  const stored = JSON.stringify({ days: {}, profile });
+  nat.state = stored;
+  loadApp(); ctx.__lumenBoot('T'); await replies();
+  check('fresh Bluetooth timestamp alone cannot mark a failed write as saved', nat.lastSync && !nat.savedSync && nat.state === stored);
+  click({ 'data-tab': 'data' }, els.tabs); click({ 'data-act': 'xset', 'data-id': 'ring' });
+  check('pending save is visible rather than a fresh sync', /Readings received · save pending/.test(html()));
+  nat.diskFailure = false;
+  const reads = () => nat.calls.filter(x => x === 'ringSync').length;
+  const attempted = reads();
+  loadApp(); ctx.__lumenBoot('T'); await tick();
+  check('cold reopen replays retained readings without another Bluetooth request', reads() === attempted && JSON.parse(nat.state).days['2026-12-11']?.hrv === 44);
+  check('replay acknowledges and prunes only after a durable save', nat.savedSync === nat.lastSync && nat.prune && nat.calls.lastIndexOf('ringSaved') > nat.calls.lastIndexOf('saveState'));
+  click({ 'data-tab': 'data' }, els.tabs); click({ 'data-act': 'xset', 'data-id': 'ring' });
+  check('completed replay is now shown as synced', /Synced just now/.test(html()));
+  nat.emptyFile = nat.noNewEvents = true; nat.ackFailure = true;
+  click({ 'data-act': 'ringsync' }); await replies();
+  check('failed confirmation does not show synced or lose the pending transfer', nat.lastSync !== nat.savedSync && /Could not confirm transfer/.test(html()) && /save pending/.test(html()));
+  nat.ackFailure = false;
+  const beforeEmpty = nat.state;
+  const readsBeforeEmpty = reads();
+  loadApp(); ctx.__lumenBoot('T'); await tick();
+  check('confirmed empty transfer completes without rewriting state or asking Bluetooth again', nat.savedSync === nat.lastSync && !nat.prune && nat.state === beforeEmpty && reads() === readsBeforeEmpty);
   console.log(n + ' ring onboarding checks run');
 })().catch(e => { console.error(e); process.exitCode = 1; });

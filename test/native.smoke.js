@@ -27,9 +27,10 @@ var bridge = {
       case 'getState': return JSON.stringify({ state: nat.state });
       case 'saveState': nat.state = a.state; return '{"ok":true}';
       case 'haptic': return null;
-      case 'ringStatus': return JSON.stringify({ paired: nat.paired, busy: false, lastSync: nat.paired ? Date.now() - 3600e3 : undefined, battery: 80 });
+      case 'ringStatus': return JSON.stringify({ paired: nat.paired, busy: false, lastSync: nat.savedSync, pendingTransfer: nat.transfer, battery: 80 });
       case 'ringPair': nat.paired = true; pending.push([a.cb, { ok: true, battery: 91 }]); return '{"pending":true}';
-      case 'ringSync': pending.push([a.cb, { ok: true, events: 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
+      case 'ringSaved': if (a.transfer !== nat.transfer) return '{"ok":false}'; nat.savedSync = +nat.transfer; nat.transfer = undefined; return '{"ok":true}';
+      case 'ringSync': nat.transfer = String(Date.now()); pending.push([a.cb, { ok: true, events: 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
       case 'ringForget': nat.paired = false; return '{"ok":true}';
       case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
       case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';

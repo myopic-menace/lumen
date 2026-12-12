@@ -574,8 +574,10 @@ public class MainActivity extends Activity {
                 o.put("pendingPair", !paired && Secrets.has(this, RingLink.KEY));
                 o.put("keySaved", RingLink.read(this, "keySaved") != null);
                 o.put("busy", ringBusy);
-                String ls = RingLink.read(this, "lastSync"), bt = RingLink.read(this, "battery");
-                if (ls != null) o.put("lastSync", Long.parseLong(ls));
+                String transfer = RingLink.read(this, "lastSync"), saved = RingLink.read(this, "savedSync");
+                String bt = RingLink.read(this, "battery");
+                if (saved != null) o.put("lastSync", Long.parseLong(saved));
+                if (transfer != null && !transfer.equals(saved)) o.put("pendingTransfer", transfer);
                 if (bt != null) o.put("battery", Integer.parseInt(bt));
                 o.put("eventsUrl", ORIGIN + "/ring/events");
                 return o.toString();
@@ -625,14 +627,20 @@ public class MainActivity extends Activity {
             case "ringPair": return ring(a.getInt("cb"), true);
             case "ringSync": return ring(a.getInt("cb"), false);
             case "ringSaved": {
-                // The JS store wrote the readings; serialize cleanup with pairing and sync.
+                // Only acknowledge the exact transfer the WebView has finished processing.
+                final String transfer = a.getString("transfer");
                 synchronized (this) {
-                    if (!ringBusy) {
+                    if (ringBusy || !transfer.equals(RingLink.read(this, "lastSync")))
+                        throw new IOException("Ring readings changed. Tap Sync now to retry.");
+                    RingLink.write(this, "savedSync", transfer);
+                    if (a.optBoolean("prune")) {
                         try { ringExec.execute(new Runnable() {
-                        @Override public void run() {
-                            try { synchronized (MainActivity.this) { if (!ringBusy) RingLink.pruneSyncedEvents(MainActivity.this); } }
-                            catch (Exception e) { App.logError(MainActivity.this, "ring cleanup: " + e.getMessage()); }
-                        }
+                            @Override public void run() {
+                                try { synchronized (MainActivity.this) {
+                                    if (!ringBusy && transfer.equals(RingLink.read(MainActivity.this, "lastSync")))
+                                        RingLink.pruneSyncedEvents(MainActivity.this);
+                                } } catch (Exception e) { App.logError(MainActivity.this, "ring cleanup: " + e.getMessage()); }
+                            }
                         }); } catch (RuntimeException e) { App.logError(this, "ring cleanup: " + e.getMessage()); }
                     }
                 }

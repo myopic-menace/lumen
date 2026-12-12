@@ -278,7 +278,7 @@
     if (S.sample) return '<span class="pill">Sample data</span>';
     var r = ringInfo; if (!r || !r.paired) return '';
     var b = r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null, low = b !== null && b < 20;
-    var line = ringBusy ? 'Syncing…' : ringError ? 'Check ring' : low ? 'Charge soon' : r.lastSync ? 'Synced ' + agoShort(r.lastSync) : 'Not synced yet';
+    var line = ringBusy ? 'Syncing…' : r.pendingTransfer ? 'Save pending' : ringError ? 'Check ring' : low ? 'Charge soon' : r.lastSync ? 'Synced ' + agoShort(r.lastSync) : 'Not synced yet';
     var c1 = low ? '#EFA8C8' : '#86DCCB', c2 = low ? '#EFA8C8' : '#A8E4F2';
     var svg = b === null ? '' : '<svg viewBox="0 0 40 22" aria-hidden="true"><defs><linearGradient id="gBatt" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
       '<rect x="1" y="2" width="33" height="18" rx="6.5" fill="rgba(255,255,255,.05)" stroke="rgba(211,239,247,.6)" stroke-width="1.3"/><rect x="36" y="7.5" width="3" height="7" rx="1.5" fill="rgba(211,239,247,.6)"/>' +
@@ -776,7 +776,7 @@
     if (!hasNative() || S.sample) return '';
     var b = r && r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
     if (r && r.paired) return '<div class="glass card rtop"><div class="hrow"><button class="k rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring ' + tag('Paired', 'ok') + '</b><i>' +
-      esc(ringBusy ? ringMsg || 'Syncing' : ringError ? 'Last sync did not finish' : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span></button>' + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</div>' +
+      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? 'Last sync did not finish' : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span></button>' + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</div>' +
       '<div class="row2"><button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>' +
       (r.keySaved ? '<button class="btn ghost" data-act="xset" data-id="ring">' + ic('key') + 'Key saved</button>' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
     var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
@@ -799,7 +799,7 @@
 
     h += kick('Data');
     var r = ringInfo, st = hcStatus(), cs = LS.combos(S);
-    var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.lastSync ? ', synced ' + ago(r.lastSync) : '') : r && r.pendingPair ? 'Setup paused' : days.length ? days.length + ' days from an export' : 'Not set up yet';
+    var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.pendingTransfer ? ', save pending' : r.lastSync ? ', synced ' + ago(r.lastSync) : '') : r && r.pendingPair ? 'Setup paused' : days.length ? days.length + ' days from an export' : 'Not set up yet';
     var hcS = !st ? '' : !st.available ? 'Needs Android 14' : !st.granted.length ? 'Not allowed yet' : (S.hcLast ? 'Imported ' + nice(S.hcLast.at.slice(0, 10), true) : 'Allowed') + (S.hcAuto !== false ? ' · logs workouts and steps' : '');
     if (hasNative() && foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     var foodS = (hasNative() ? (foodNet ? 'Online search on' : 'Offline only') + ' · ' : '') + cs.length + ' one-tap meal' + (cs.length === 1 ? '' : 's');
@@ -2457,7 +2457,7 @@
     if (r && r.paired) {
       var b = r.battery !== undefined && r.battery >= 0 ? r.battery : null, fresh = !!S.ringSetup && !r.keySaved;
       if (fresh) h += stepper(5);
-      h += '<div class="glass card rpaired"><div class="hrow"><span class="tick done lg">' + ic('check') + '</span><span class="k"><b>Ring paired</b><i>' + (ringBusy ? '<span id="ringmsg" role="status">' + esc(ringMsg || 'Syncing') + '</span>' : (r.lastSync ? 'Synced ' + esc(ago(r.lastSync)) : 'Not synced yet') + (b !== null ? '<s></s>battery ' + b + '%' : '')) + '</i></span></div>' +
+      h += '<div class="glass card rpaired"><div class="hrow"><span class="tick done lg">' + ic('check') + '</span><span class="k"><b>Ring paired</b><i>' + (ringBusy ? '<span id="ringmsg" role="status">' + esc(ringMsg || 'Syncing') + '</span>' : (r.pendingTransfer ? 'Readings received · save pending' : r.lastSync ? 'Synced ' + esc(ago(r.lastSync)) : 'Not synced yet') + (b !== null ? '<s></s>battery ' + b + '%' : '')) + '</i></span></div>' +
         (ringBusy ? '<div class="cbar thin busy"><i></i></div>' : '') + (!ringBusy && ringError ? '<p class="small bad" role="status" style="margin-top:10px">' + esc(ringError) + '</p>' : '') +
         '<button class="btn' + (fresh ? ' ghost' : '') + '" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button></div>';
       if (!r.keySaved) {
@@ -2578,18 +2578,25 @@
       refreshNative(); ringSync(false);
     });
   }
-  function ringSync(quiet) {
+  function ringSync(quiet, replay) {
     if (!hasNative() || ringBusy) return;
-    ringBusy = true; ringError = ''; ringMsg = 'Starting sync'; if (!quiet) render();
-    ringRequest('ringSync').then(function (o) {
+    ringBusy = true; ringError = ''; ringMsg = replay ? 'Saving ring readings on this phone' : 'Starting sync';
+    if (!quiet || replay) render();
+    // A completed transfer survives a WebView/process restart; replay it without reconnecting.
+    var received = replay ? Promise.resolve({ ok: true }) : ringRequest('ringSync');
+    received.then(function (o) {
       if (!o || !o.ok) { ringFailure(o && o.error, quiet); return; }
+      refreshNative();
+      var rinfo = ringInfo || {};
+      var transfer = rinfo.pendingTransfer;
+      if (!transfer) throw new Error('The phone could not confirm this transfer. Tap Sync now to retry.');
       ringMsg = 'Saving ring readings on this phone'; render();
-      fetch(o.eventsUrl || '/ring/events').then(function (r) {
+      return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
         return r.text();
       }).then(function (t) {
-        var out = RG.build(t, weightLb() * 0.4536), n = 0;
-        if (o.events > 0 && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Try syncing again.');
+        var out = RG.build(t, weightLb() * 0.4536), n = 0, committed = false;
+        if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
           S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)) });
@@ -2597,18 +2604,20 @@
           n = RG.merge(S.days, out.days);
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           if (!saveNow()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
-          // Cleanup is best effort; persistence has already been confirmed.
-          try { call('ringSaved'); } catch (e) { }
-          cur = null;
+          committed = true; cur = null;
         }
+        var ack = call('ringSaved', { transfer: transfer, prune: committed });
+        if (!(ack && ack.ok)) throw new Error(ack && ack.error || 'The phone could not confirm this save. Tap Sync now to retry.');
         ringBusy = false;
         ringMsg = n ? 'Ring synced: ' + n + (n === 1 ? ' day' : ' days') + ' updated' : o.events ? 'Ring synced. A night shows once the ring has analysed it.' : 'Ring synced. Nothing new yet.';
         refreshNative(); if (!quiet) toast(ringMsg); render();
-      }).catch(function (e) { ringFailure('Could not finish sync: ' + e.message, quiet); });
-    });
+      });
+    }).catch(function (e) { ringFailure('Could not finish sync: ' + e.message, quiet); });
   }
   function autoSync() {
-    if (ringInfo && ringInfo.paired && !ringInfo.busy && (!ringInfo.lastSync || Date.now() - ringInfo.lastSync > 30 * 60000)) ringSync(true);
+    if (!ringInfo || !ringInfo.paired || ringInfo.busy) return;
+    if (ringInfo.pendingTransfer) ringSync(true, true);
+    else if (!ringInfo.lastSync || Date.now() - ringInfo.lastSync > 30 * 60000) ringSync(true);
   }
 
   /* ---------- export ---------- */
