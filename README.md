@@ -50,6 +50,9 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   breathing session.
 - **0.9.1:** a new app icon, Three rings: readiness, sleep and activity arcs in the Today colors, with a
   one-color version for themed icons and notifications.
+- **0.9.2:** a calmer Settings page: a short list of rows (goals and units, wind-down, ring, Health
+  Connect, food, Habits, export and backup, how scores work), each with a one-line status and its own page.
+  Rarely used options and longer explanations sit under "More options" on each page.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
-  var L = window.Lumen = { version: '0.9.1' };
+  var L = window.Lumen = { version: '0.9.2' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringBusy = false, gh = null;
@@ -38,6 +38,7 @@
     if (overlay()) { closeOverlays(); render(true); return true; }
     if (tab === 'log' && (logType || logEdit)) { logType = null; logEdit = null; render(); return true; }
     if (tab === 'habits' && (habEdit || todoEdit)) { resetForms(); render(); return true; }
+    if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab !== 'today') { go('today'); return true; }
     return false;
   };
@@ -129,7 +130,7 @@
   /* ---------- rendering ---------- */
   function go(t) {
     closeOverlays();
-    tab = t; haptic();
+    tab = t; setSub = null; haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -355,64 +356,86 @@
     if (!w.fromRing && !QZ.setupDone(S)) return h + '<p class="small muted">Lumen times it from your nights once it has 5 nights of ring data, or from the bedtime you give in setup.</p></div>';
     if (on) {
       h += '<p class="small">At <b>' + esc(QZ.clock12(w.at)) + '</b>, for bed by ' + esc(QZ.clock12(w.target)) + '.</p>';
-      h += '<p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your good nights run about ' + QZ.hmLen(w.need) + '.'
-        : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.short ? ' That is more than your usual bedtime allows, so Lumen aims a little earlier, an hour at most.' : '') + '</p>';
+      h += '<details class="more"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your good nights run about ' + QZ.hmLen(w.need) + '.'
+        : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.short ? ' That is more than your usual bedtime allows, so Lumen aims a little earlier, an hour at most.' : '') + '</p></details>';
       h += '<div class="field"><span>How long before bed</span><div class="chips">' + [30, 45, 60, 90].map(function (n) {
         return '<button class="chip' + (w.lead === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + n + ' min</button>'; }).join('') + '</div></div>';
     }
     return h + '</div>';
   }
-  // Settings: everything set once, grouped. Reached from the gear on Today; the tab keeps its old name 'data'.
+  // Settings: a short list of rows, each opening its own page, so only one thing shows at a time.
+  // Reached from the gear on Today; the tab keeps its old name 'data'. setSub is the open page.
+  var setSub = null;
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
+  function srow(k, title, status) {
+    return '<button class="srow" data-act="xset" data-id="' + k + '"><span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + ICON.next + '</button>';
+  }
+  var SETPAGES = { you: 'Goals and units', wind: 'Wind-down nudge', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', about: 'How scores work' };
   function viewData(days) {
+    if (setSub && SETPAGES[setSub]) return viewSetPage(setSub, days);
+    setSub = null;
     var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Today">' + ICON.prev + '</button><h1 style="text-align:center">Settings</h1><span style="width:40px"></span></div>';
-
+    var P = QZ.profile(S), w = QZ.windDown(S, today()), wOn = (P.wind || {}).on !== false;
     h += kick('You');
-    h += '<div class="glass card"><h2>Goals and daily floor</h2><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(QZ.profile(S).setupAt.slice(0, 10)) + '. Run the setup quiz again to change goals, floor, sleep times or quiz reminders.' : 'Not set up yet.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
-    h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Off shows kilograms, centimetres and millilitres. Lumen saves metric either way.');
-    var qd = S.quickDays || 30;
-    h += '<div class="field"><span>One-tap foods and meals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
-      return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
-      '</div><p class="small muted">A food you have not logged in that long leaves the one-tap list. It stays in search.</p></div></div>';
+    h += '<div class="glass card slist">' +
+      srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric')) +
+      srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times') + '</div>';
 
-    h += windCard();
-
-    h += kick('Ring and health data');
-    h += '<div class="glass card"><h2>Your ring data ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
-    if (days.length) {
-      h += '<p class="muted">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.</p>';
-      if (S.imports.length) { var last = S.imports[S.imports.length - 1]; h += '<p class="small muted">Last import ' + esc(last.at.slice(0, 10)) + ': ' + last.files + ' files, ' + last.rows + ' rows.</p>'; }
-    } else h += '<p class="muted">Nothing yet.</p>';
-    h += '<button class="btn" data-act="import">Import ring export</button>';
-    if (!days.length) h += '<button class="btn ghost" data-act="sample">Try it with sample data</button>';
-    h += '<details id="howto" class="more"><summary>How to get the export</summary><ol class="steps">' +
-      '<li>In a browser, sign in to the ring maker\'s membership website.</li><li>Choose Export data, then Request.</li>' +
-      '<li>They email a download link. It can take a few days.</li><li>Download the ZIP and open it with Lumen, or tap Import above.</li></ol>' +
-      '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details></div>';
-    h += ringCard() + hcCard();
-
-    h += kick('Food');
-    h += foodCard();
-    var cs = LS.combos(S);
-    h += '<div class="glass card"><h2>One-tap meals</h2>' + (cs.length ? cs.map(function (c) {
-      return '<div class="row"><span class="k entry"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods' + (c.uses ? ', logged ' + c.uses + (c.uses === 1 ? ' time' : ' times') : '') + '</i></span><button class="x" data-act="xcombodel" data-id="' + esc(c.id) + '" aria-label="Remove">×</button></div>';
-    }).join('') : '<p class="muted small">None yet. When a meal on the Log has two foods or more, tap Save this meal and one tap logs the whole meal next time.</p>') + '</div>';
-
-    h += kick('Habits');
-    h += habitsCard();
-
-    h += kick('Export and backup');
-    h += exportCard();
-    h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Save everything to one file, or bring a saved file back.</p>' +
-      '<button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore backup</button>' +
-      (days.length || S.log.length ? '<button class="btn danger" data-act="wipe">Delete all data</button>' : '') + '</div>';
+    h += kick('Data');
+    var r = ringInfo, st = hcStatus(), cs = LS.combos(S);
+    var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.lastSync ? ', synced ' + ago(r.lastSync) : '') : days.length ? days.length + ' days from an export' : 'Not set up yet';
+    var hcS = !st ? '' : !st.available ? 'Needs Android 14' : !st.granted.length ? 'Not allowed yet' : (S.hcLast ? 'Imported ' + nice(S.hcLast.at.slice(0, 10), true) : 'Allowed') + (S.hcAuto !== false ? ' · logs workouts and steps' : '');
+    if (hasNative() && foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
+    var foodS = (hasNative() ? (foodNet ? 'Online search on' : 'Offline only') + ' · ' : '') + cs.length + ' one-tap meal' + (cs.length === 1 ? '' : 's');
+    var exS = [gh && gh.folder ? (S.exportAuto ? 'Folder kept up to date' : 'Folder chosen') : '', gh && gh.net ? 'GitHub on' : ''].filter(Boolean).join(' · ') || 'Save a backup or export';
+    h += '<div class="glass card slist">' + srow('ring', 'Ring', ringS) + (st ? srow('hc', 'Health Connect', hcS) : '') + srow('food', 'Food', foodS) +
+      srow('habits', 'Habits app', S.habitsImported ? 'Brought over' : 'Not brought over') + srow('export', 'Export and backup', exS) + '</div>';
 
     h += kick('About');
-    h += '<div class="glass card"><details><summary>How scores are worked out</summary><p class="small muted" style="margin-top:8px">Lumen\'s scores follow published sleep and recovery research. They are close to the ring maker\'s idea but not the same numbers. ' +
-      'They are for your own tracking, not medical advice.</p>';
-    SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
-    h += '</details></div>';
-    h += '<p class="small muted" style="text-align:center;margin:6px 0 0">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
+    h += '<div class="glass card slist">' + srow('about', 'How scores work', 'Methods and sources') + '</div>';
+    h += '<p class="small muted setfoot">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
+    return h;
+  }
+  function viewSetPage(k, days) {
+    var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Settings">' + ICON.prev + '</button><h1 style="text-align:center">' + esc(SETPAGES[k]) + '</h1><span style="width:40px"></span></div>';
+    if (k === 'you') {
+      h += '<div class="glass card"><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run setup again to change your goals, daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
+      h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces.');
+      var qd = S.quickDays || 30;
+      h += '<details class="more"><summary>More options</summary><div class="field"><span>One-tap foods and meals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
+        return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
+        '</div><p class="small muted">A food you have not logged in that long leaves the one-tap list. It stays in search.</p></div><p class="small muted">Lumen saves metric either way, so switching units changes nothing you logged.</p></details></div>';
+    } else if (k === 'wind') h += windCard();
+    else if (k === 'ring') {
+      h += ringCard();
+      h += '<div class="glass card"><h2>Ring data export ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
+      if (days.length) h += '<p class="muted small">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.' +
+        (S.imports.length ? ' Last import ' + esc(S.imports[S.imports.length - 1].at.slice(0, 10)) + '.' : '') + '</p>';
+      else h += '<p class="muted small">Nothing yet.</p>';
+      h += '<button class="btn ghost" data-act="import">Import ring export</button>';
+      if (!days.length) h += '<button class="btn ghost" data-act="sample">Try it with sample data</button>';
+      h += '<details id="howto" class="more"><summary>How to get the export</summary><ol class="steps">' +
+        '<li>In a browser, sign in to the ring maker\'s membership website.</li><li>Choose Export data, then Request.</li>' +
+        '<li>They email a download link. It can take a few days.</li><li>Download the ZIP and open it with Lumen, or tap Import above.</li></ol>' +
+        '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details></div>';
+    } else if (k === 'hc') h += hcCard();
+    else if (k === 'food') {
+      h += foodCard();
+      var cs = LS.combos(S);
+      h += '<div class="glass card"><h2>One-tap meals</h2>' + (cs.length ? cs.map(function (c) {
+        return '<div class="row"><span class="k entry"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods' + (c.uses ? ', logged ' + c.uses + (c.uses === 1 ? ' time' : ' times') : '') + '</i></span><button class="x" data-act="xcombodel" data-id="' + esc(c.id) + '" aria-label="Remove">×</button></div>';
+      }).join('') : '<p class="muted small">None yet. On the Log, a meal with two foods or more can be saved, and then one tap logs it all.</p>') + '</div>';
+    } else if (k === 'habits') h += habitsCard();
+    else if (k === 'export') {
+      h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Everything in one file, to keep or to bring back.</p>' +
+        '<div class="row2"><button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore</button></div>' +
+        (days.length || S.log.length ? '<details class="more"><summary>Delete all data</summary><p class="small muted">Removes everything Lumen has on this phone. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all data</button></details>' : '') + '</div>';
+      h += exportCard();
+    } else if (k === 'about') {
+      h += '<div class="glass card"><p class="small muted">Lumen\'s scores follow published sleep and recovery research. They are close to the ring maker\'s idea but not the same numbers. They are for your own tracking, not medical advice.</p>';
+      SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
+      h += '</div>';
+    }
     return h;
   }
 
@@ -1134,9 +1157,9 @@
       h += '<p class="muted small">' + (r.lastSync ? 'Last sync ' + esc(ago(r.lastSync)) : 'Not synced yet') + (r.battery >= 0 && r.battery !== undefined ? ' · battery ' + r.battery + '%' : '') + '</p>';
       h += '<p class="small" id="ringmsg">' + esc(ringBusy ? ringMsg : '') + '</p>';
       h += '<button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>';
-      h += '<label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>';
+      h += '<details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>';
       h += '<p class="muted small">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>';
-      h += '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></div>';
+      h += '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
       return h;
     }
     h += '<span class="pill">Not paired</span></h2>';
@@ -1260,7 +1283,7 @@
     var p = HB.previewHabits(S, data, { fresh: HB.today(S) });
     if (!p.changed) { hbPending = null; toast('Lumen already has everything in ' + name); render(); return; }
     hbPending = { data: data, name: name, p: p };
-    go('data');
+    openSet('habits');
     var el = document.getElementById('habitsapp'); if (el && el.scrollIntoView) el.scrollIntoView();
   }
   function habitsCommit() {
@@ -1282,17 +1305,16 @@
   }
   L.exportFiles = exportFiles;
   function exportCard() {
-    var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Your days, food, supplements, body, habits, to-dos, mood and journal as spreadsheets (CSV), ' +
-      'a Markdown journal and one full data file that Restore can read.</p>';
+    var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything as spreadsheets (CSV), a Markdown journal and one full data file.</p>';
     if (!hasNative()) return h + '<button class="btn ghost" data-act="dlcsv">Download CSV</button></div>';
     h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save to ' + esc(gh.folder) + ' now' : 'Choose a folder on this phone') + '</button>';
     if (gh && gh.folder) {
       h += '<button class="btn ghost" data-act="exfolderpick">Choose another folder</button>';
-      h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Lumen rewrites the files a few seconds after each change. A sync app (Syncthing, Nextcloud, FolderSync) can carry the folder to a computer or a cloud drive.');
+      h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Rewrites the files after each change.');
       if (S.exportError) h += '<p class="small" style="color:var(--rose)">Last automatic save failed: ' + esc(S.exportError) + '</p>';
     }
     var on = gh && gh.net;
-    h += '<h2 style="margin-top:16px">GitHub <span class="pill' + (on ? ' ok">On' : '">Off') + '</span></h2>';
+    h += '</div><div class="glass card"><details class="more"' + (on ? ' open' : '') + '><summary>GitHub <span class="pill' + (on ? ' ok">On' : '">Off') + '</span></summary>';
     h += '<p class="muted small">Pushes the same two files to a private repository you choose. This is the only time Lumen uses the internet, and only while this is on.</p>';
     h += '<label class="field"><span>Owner</span><input id="gho" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.owner : '') + '" placeholder="your GitHub name"></label>';
     h += '<label class="field"><span>Private repository</span><input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.repo : '') + '" placeholder="health-data"></label>';
@@ -1310,7 +1332,7 @@
       '<li>Settings, Developer settings, Fine-grained tokens, Generate new token.</li>' +
       '<li>Repository access: Only select repositories, and pick that one.</li>' +
       '<li>Permissions: Contents, Read and write. Nothing else.</li><li>Paste the token above and save.</li></ol>' +
-      '<p class="small muted">The token is stored encrypted on this phone and is only sent to GitHub.</p></details></div>';
+      '<p class="small muted">The token is stored encrypted on this phone and is only sent to GitHub.</p></details></details></div>';
     return h;
   }
   function toggle(act, on, label, help) {
@@ -1318,14 +1340,14 @@
   }
   function habitsCard() {
     var I = S.habitsImported, h = '<div class="glass card" id="habitsapp"><h2>Bring over the Habits app ' + (I ? '<span class="pill ok">Done</span>' : '') + '</h2>';
-    h += '<p class="muted small">Copies all your habits with their history, to-dos, lists, moods and journal into Lumen. You see what will come over before anything is written. Run it again any time: it only adds what is new and never undoes changes made in Lumen. The Habits app is not changed, so it stays as a fallback, but keep logging in one app only.</p>';
+    h += '<p class="muted small">Copies your habits and their history, to-dos, moods and journal into Lumen. You see a preview first.</p>';
     if (hbPending) h += previewBox();
     if (I) h += '<p class="small muted">Last: ' + esc(I.file || 'backup') + ', ' + I.habits + ' habits, ' + I.todos + ' to-dos, ' + I.entries + ' history entries.</p>';
     if (hasNative()) {
-      if (gh && gh.habitsFolder) h += '<button class="btn ghost" data-act="hbread">Bring over the newest backup in ' + esc(gh.habitsFolder) + '</button><button class="btn ghost" data-act="hbpick">Choose another folder</button><button class="btn danger" data-act="hbforget">Forget the folder</button>';
+      if (gh && gh.habitsFolder) h += '<button class="btn ghost" data-act="hbread">Bring over the newest backup in ' + esc(gh.habitsFolder) + '</button><details class="more"><summary>More options</summary><button class="btn ghost" data-act="hbpick">Choose another folder</button><button class="btn danger" data-act="hbforget">Forget the folder</button></details>';
       else h += '<button class="btn ghost" data-act="hbpick">Choose the Habits backup folder</button><p class="small muted" style="margin-top:8px">In Habits: Settings, Auto-backup, pick a folder. Then pick the same folder here. Or use Import with a habits-backup file.</p>';
-    } else h += '<p class="small muted">Use Import above with a habits-backup file.</p>';
-    return h + '</div>';
+    } else h += '<p class="small muted">Use Import on the Ring page with a habits-backup file.</p>';
+    return h + '<details class="more"><summary>How it works</summary><p class="small muted">Run it again any time: it only adds what is new and never undoes changes made in Lumen. The Habits app is not changed, so it stays as a fallback, but keep logging in one app only.</p></details></div>';
   }
   function ghSave(extra) {
     var o = { owner: val('gho'), repo: val('ghr'), branch: val('ghb') || 'main', dir: val('ghd') };
@@ -1657,7 +1679,7 @@
   function foodCard() {
     if (!hasNative()) return '';
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
-    return '<div class="glass card"><h2>Food search</h2>' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Food search and new barcodes look in USDA FoodData Central and Open Food Facts, two free databases. Lumen sends only what you typed or the barcode number, with no name or account. Foods you log stay on this phone and work offline. Off: you type a new food in once and Lumen remembers it.') + '<p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; and Open Food Facts contributors (ODbL).</p></div>';
+    return '<div class="glass card"><h2>Food search</h2>' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.') + '<details class="more"><summary>About food data</summary><p class="small muted">Search and new barcodes look in USDA FoodData Central and Open Food Facts, two free databases, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; and Open Food Facts contributors (ODbL).</p></details></div>';
   }
 
   /* ---------- Health Connect ---------- */
@@ -1667,7 +1689,7 @@
     if (!st) return '';
     var h = '<div class="glass card" id="hc"><h2>Health Connect ' + (S.hcLast ? '<span class="pill ok">Imported</span>' : '') + '</h2>';
     if (!st.available) return h + '<p class="muted small">Health Connect needs Android 14 or later.</p></div>';
-    h += '<p class="muted small">Brings in the history other apps saved in Health Connect, the ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. Read only, and it stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p>';
+    h += '<p class="muted small">Brings in history other apps saved, like sleep, heart rate, steps and workouts. Read only.</p><details class="more"><summary>What it brings in</summary><p class="muted small">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. Read only, and it stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details>';
     if (hcPending) {
       var p = hcPending.p;
       h += '<div class="glass card" style="margin:10px 0"><b>Ready to bring in ' + p.days + ' days</b><p class="small muted">' + esc((p.first || '') + ' to ' + (p.last || '')) + ', from ' + esc(p.apps.join(', ') || 'no app') + '. ' +
@@ -1681,10 +1703,12 @@
       h += '<button class="btn' + (hcPending ? ' ghost' : '') + '" data-act="xhcread">Read Health Connect now</button>';
       if (st.missing.length) h += '<p class="small muted">Not allowed yet: ' + esc(st.missing.map(function (x) { return x.replace(/^READ_/, '').toLowerCase().replace(/_/g, ' '); }).join(', ')) + '.</p><button class="btn ghost" data-act="xhcask">Allow the rest</button>';
     }
+    if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last 7 days when Lumen opens.');
+    h += '<details class="more"><summary>More options</summary>';
+    if (S.hcLast) h += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
+    if (st.granted.length) h += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
     if (st.granted.length && !st.history && st.sdk >= 35) h += '<p class="small muted">Without "past data" access, Health Connect only shares the last 30 days.</p>';
-    h += '<button class="btn ghost" data-act="xhcopen">Health Connect permissions</button>';
-    if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'When Lumen opens it looks at the last 7 days in Health Connect. Each workout is logged once, one you already logged near the same time is skipped, and one you delete stays gone.');
-    if (S.hcLast) h += '<p class="small muted">Last: ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
+    h += '<button class="btn ghost" data-act="xhcopen">Health Connect permissions</button></details>';
     return h + '</div>';
   }
   L.hcProgress = function (m) { hcMsg = m; var el = document.getElementById('hcmsg'); if (el) el.textContent = m; };
@@ -1724,8 +1748,10 @@
       var el = document.getElementById('hc'); if (el && el.scrollIntoView) el.scrollIntoView();
     });
   }
+  function openSet(k) { go('data'); setSub = SETPAGES[k] ? k : null; render(true); }
   function xAct(a, id) {
     try {
+      if (a === 'xset') { openSet(id); return true; }
       if (a === 'xscan') { startScan(); return true; }
       if (a === 'xscanno') { stopScan(); render(true); return true; }
       if (a === 'xfsearch') { foodSearch(val('lf-q')); return true; }
@@ -1777,7 +1803,7 @@
     if (b.hasAttribute('data-ring')) { ringSel = b.getAttribute('data-ring'); haptic(); render(); return; }
     if (b.hasAttribute('data-range')) { var rg = b.getAttribute('data-range'); range = rg === 'month' ? 'month' : +rg; haptic(); render(); return; }
     var a = b.getAttribute('data-act'), days = dayList(), i = days.indexOf(cur);
-    if (a === 'ringcard') { go('data'); setTimeout(function () { var el = document.getElementById('ring'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60); }
+    if (a === 'ringcard') openSet('ring');
     else if (a === 'tolog') { logDay = cur || today(); logType = logEdit = null; go('log'); }
     else if (a === 'prev' && i > 0) { cur = days[i - 1]; haptic(); render(); }
     else if (a === 'next' && i < days.length - 1) { cur = days[i + 1]; haptic(); render(); }
@@ -1787,8 +1813,8 @@
       toast('Sample data loaded. Import your own export to replace it.'); go('today');
     }
     else if (a === 'settings') go('data');
-    else if (a === 'setback') go('today');
-    else if (a === 'howto') { go('data'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
+    else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = null; haptic(); render(true); } else go('today'); }
+    else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
     else if (a === 'ringpair') {
       if (confirm('Pair a factory-reset ring with Lumen?\n\nAfter this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty.\n\nThe ring must already be reset and on its charger next to this phone.')) {

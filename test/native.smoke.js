@@ -67,8 +67,11 @@ function toast() { return els.toast.textContent; }
 
 ctx.__lumenBoot('T');
 click({ 'data-tab': 'data' }, els.tabs);
+check('the Settings list says internet is on only for food search', /· internet on only for food search ·/.test(html()) && /Ring<\/b><i>Not set up yet/.test(html()));
+click({ 'data-act': 'xset', 'data-id': 'export' });
+check('GitHub starts off, folded away', /<details class="more"><summary>GitHub <span class="pill">Off/.test(html()));
+click({ 'data-act': 'xset', 'data-id': 'ring' });
 check('unpaired ring card offers pairing with steps', /Pair a reset ring/.test(html()) && /Factory reset the ring/.test(html()));
-check('GitHub starts off', /GitHub <span class="pill">Off/.test(html()) && /· internet on only for food search ·/.test(html()));
 click({ 'data-act': 'ringpair' });
 check('pairing shows progress', /Pairing…/.test(html()));
 ctx.Lumen.ringProgress('Giving the ring Lumen\'s key');
@@ -83,6 +86,7 @@ flush(function () {
     click({ 'data-act': 'exfolder' });
     flush(function () {
       check('folder export sends CSV and JSON', nat.exported && nat.exported.length === 12 && /2026-12-11/.test(nat.exported[0].text) && nat.exported.some(function (f) { return f.name === 'lumen-data.json'; }));
+      click({ 'data-act': 'xset', 'data-id': 'export' });
       check('folder name shown afterwards', /Save to Documents\/Lumen/.test(html()));
       // GitHub: push refused while internet is off
       click({ 'data-act': 'ghpush' });
@@ -97,8 +101,10 @@ flush(function () {
         click({ 'data-act': 'ghnet' });
         check('internet can be turned off again', nat.net === false);
         click({ 'data-act': 'ringforget' });
+        click({ 'data-act': 'xset', 'data-id': 'ring' });
         check('forget returns to the unpaired card and keeps days', /Pair a reset ring/.test(html()) && JSON.parse(nat.state).days['2026-12-11']);
         // Log a weight: the folder gets only the files that changed, without a folder picker.
+        click({ 'data-act': 'xset', 'data-id': 'export' });
         check('folder card offers to keep the folder up to date', /Keep the folder up to date/.test(html()) && /class="tgl on" data-act="exauto"/.test(html()));
         nat.exportCalls = [];
         click({ 'data-tab': 'log' }, els.tabs);
@@ -142,6 +148,7 @@ flush(function () {
               check('reminders and widget rows reach the phone after changes', nat.calls.indexOf('setReminders') >= 0 && nat.calls.indexOf('setWidget') >= 0 && nat.calls.indexOf('takeActions') >= 0);
               // 0.6: Health Connect import with a preview, and barcode lookup
               click({ 'data-tab': 'data' }, els.tabs);
+              click({ 'data-act': 'xset', 'data-id': 'hc' });
               check('Health Connect card asks first', /Allow reading Health Connect/.test(html()));
               click({ 'data-act': 'xhcask' });
               flush(function () { flush(function () {
@@ -151,7 +158,9 @@ flush(function () {
                 var s4 = JSON.parse(nat.state);
                 check('confirming brings the history in without overwriting the ring', s4.days['2026-11-02'].src === 'hc' && s4.days['2026-11-02'].deep === 5000 && s4.days['2026-12-11'].src === 'ring' && s4.days['2026-12-11'].hrv === 44 && s4.hcLast.days === 2);
                 click({ 'data-tab': 'data' }, els.tabs);
-                check('food search starts on and says so', /Search food databases online/.test(html()) && /internet on only for .*food search/.test(html()));
+                var setList = html();
+                click({ 'data-act': 'xset', 'data-id': 'food' });
+                check('food search starts on and says so', /Search food databases online/.test(html()) && /internet on only for .*food search/.test(setList) && /Food<\/b><i>Online search on/.test(setList));
                 // 0.7: food search with restaurant items
                 click({ 'data-tab': 'log' }, els.tabs);
                 click({ 'data-act': 'ladd', 'data-id': 'food' });
@@ -194,6 +203,7 @@ flush(function () {
                   click({ 'data-act': 'xfoodnet' });
                   check('food search turns off', nat.foodNet === false && !/food search/.test(html().split('internet')[1] || ''));
                   // 0.9: workouts and steps log themselves from Health Connect
+                  click({ 'data-act': 'xset', 'data-id': 'hc' });
                   check('Settings has the automatic Health Connect switch, on', /data-act="xhcauto"/.test(html()) && /class="tgl on" data-act="xhcauto"/.test(html()));
                   var WS = Date.UTC(2026, 11, 12, 15, 0);
                   HCRAW.ex = [{ d: '2026-12-12', s: WS, off: -25200, min: 32, type: 33, o: RINGAPP }, { d: '2026-12-12', s: WS + 3 * 3600e3, off: -25200, min: 45, type: 45, o: RINGAPP }];

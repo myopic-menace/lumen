@@ -263,3 +263,20 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .monrow .k i.mch { display: block; font-style: normal; font-size: 13px; color: var(--muted); }
 .mch.better { color: var(--teal) !important; } .mch.worse { color: var(--rose) !important; } .mch.neutral { color: var(--peri) !important; }
 .monrow .v b { display: block; color: var(--text); font-weight: 600; font-size: 15px; } .monrow .v i { display: block; font-style: normal; font-size: 12px; }
+
+/* 0.9.2 Settings: a short list of rows, each opening its own page */
+.slist { padding: 2px 16px; }
+.srow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 12px 0; text-align: left; border-top: 1px solid var(--line); }
+.srow:first-child { border-top: 0; }
+.srow span { flex: 1; min-width: 0; }
+.srow b { display: block; font-weight: 600; font-size: 16px; }
+.srow i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.srow:active { opacity: .7; }
+.setfoot { text-align: center; margin: 18px 0 0; }
+.card > .btn:first-of-type { margin-top: 14px; }
+.card details.more { margin: 8px 0 0; border-top: 1px solid var(--line); }
+.card details.more > summary { padding: 12px 0 4px; font-size: 15px; color: var(--text2); }
+.card details.more[open] > summary { padding-bottom: 8px; }
+.card details.more .btn { margin-top: 10px; }
+.card .row2 .btn { margin-top: 12px; }
