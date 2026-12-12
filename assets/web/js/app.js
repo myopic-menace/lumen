@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
-  var L = window.Lumen = { version: '0.9.2' };
+  var L = window.Lumen = { version: '0.9.3' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -1191,8 +1191,11 @@
       h += '<p class="muted small">' + (r.lastSync ? 'Last sync ' + esc(ago(r.lastSync)) : 'Not synced yet') + (r.battery >= 0 && r.battery !== undefined ? ' · battery ' + r.battery + '%' : '') + '</p>';
       h += status;
       h += '<button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>';
+      if (!r.keySaved) h += '<div class="glass card" style="margin:10px 0"><b>Save the ring\'s key</b><p class="small muted">The ring only answers to a key that lives inside Lumen. If Lumen is uninstalled or its data is cleared, that key is gone and the ring is locked until it is factory reset. Save the key to a file now and keep it somewhere private. It is never part of an export or backup.</p>' +
+        '<button class="btn" data-act="ringkeysave">Save ring key</button></div>';
       h += '<details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>';
       h += '<p class="muted small">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>';
+      if (r.keySaved) h += '<p class="muted small">The ring\'s key is saved to a file. Keep that file private; it lets Lumen back into the ring after a reinstall.</p><button class="btn ghost" data-act="ringkeysave">Save ring key again</button>';
       h += '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
       return h;
     }
@@ -1210,7 +1213,9 @@
       '<li>In the phone\'s Bluetooth settings, forget the ring if it is listed there.</li>' +
       '<li>Put the ring on its charger next to this phone.</li><li>Tap Pair below, allow Nearby devices, and tap Pair when the phone asks.</li></ol>';
     h += status;
-    h += '<button class="btn" data-act="ringpair"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Pair a reset ring') + '</button></div>';
+    h += '<button class="btn" data-act="ringpair"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Pair a reset ring') + '</button>';
+    h += '<details class="more"><summary>Already paired this ring with Lumen before?</summary><p class="muted small">If you saved the ring\'s key to a file, restore it here. The ring does not need a reset. Put it on its charger next to the phone first.</p>' +
+      '<button class="btn ghost" data-act="ringkeyrestore"' + (ringBusy ? ' disabled' : '') + '>Restore ring key</button></details></div>';
     return h;
   }
   // The bridge can reject immediately, before it has registered a completion callback.
@@ -1233,7 +1238,7 @@
     ringRequest('ringPair').then(function (o) {
       if (!o || !o.ok) { ringFailure(o && o.error, false); return; }
       ringBusy = false;
-      toast('Ring paired' + (o.battery >= 0 ? ', battery ' + o.battery + '%' : '') + '. Syncing now.');
+      toast('Ring paired' + (o.battery >= 0 ? ', battery ' + o.battery + '%' : '') + '. Syncing now. Save the ring key when it is done.');
       refreshNative(); ringSync(false);
     });
   }
@@ -1897,6 +1902,14 @@
         refreshNative(); render();
       }
     }
+    else if (a === 'ringkeysave') ringRequest('ringKeySave').then(function (o) {
+      if (o && o.ok) toast('Ring key saved. Keep that file private.'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save the ring key');
+      refreshNative(); render();
+    });
+    else if (a === 'ringkeyrestore') ringRequest('ringKeyRestore').then(function (o) {
+      if (!(o && o.ok)) { if (!(o && o.cancelled)) toast(o && o.error || 'Could not restore the ring key'); return; }
+      refreshNative(); toast('Key restored. Checking it with the ring.'); startPair();
+    });
     else if (a === 'ringsync') ringSync(false);
     else if (a === 'ringforget') {
       if (confirm('Forget this ring?\n\nLumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.')) {
