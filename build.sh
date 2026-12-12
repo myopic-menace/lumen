@@ -11,8 +11,24 @@ AAPT2=$TC/aapt2dl/aapt2/bin/Linux/aapt2
 DX=$TC/bt/common/framework/dx.jar
 ZIPALIGN=$TC/bt/linux-x86/bin/zipalign
 KS=${LUMEN_KEYS:-/root/lumen-keys}/lumen.p12
-PW=$(cat ${LUMEN_KEYS:-/root/lumen-keys}/pass.txt)
 cd "$(dirname "$0")"
+
+# Signing key guard. Every Lumen release must be signed by the one key whose certificate
+# fingerprint is pinned in signing-cert.sha256, or Android refuses to install it as an update.
+# Never generate a new key to get past this: restore the owner's existing key instead.
+EXPECT=$(tr -d ' \n' < signing-cert.sha256)
+keyfail() { echo "✗ SIGNING KEY: $1" >&2
+  echo "  Lumen must be signed with the key whose certificate SHA-256 is $EXPECT." >&2
+  echo "  Put that key at $KS (alias lumen) and its password in $(dirname "$KS")/pass.txt." >&2
+  echo "  Do NOT create a new key: a different key breaks updates for everyone who has Lumen installed." >&2
+  exit 1; }
+[ -f "$KS" ] || keyfail "no keystore at $KS"
+[ -f "$(dirname "$KS")/pass.txt" ] || keyfail "no password file next to $KS"
+PW=$(cat "$(dirname "$KS")/pass.txt")
+HAVE=$(keytool -list -v -storetype PKCS12 -keystore "$KS" -storepass "$PW" -alias lumen 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
+[ -n "$HAVE" ] || keyfail "could not read alias lumen from $KS (wrong password or wrong file)"
+[ "$HAVE" = "$EXPECT" ] || keyfail "$KS holds certificate $HAVE, which is not Lumen's key"
+echo "▸ Signing key matches $EXPECT"
 B=build; rm -rf $B; mkdir -p $B/gen/com/ev/lumen $B/classes $B/res dist
 
 echo "▸ BuildConfig $VERSION ($CODE)"
@@ -64,11 +80,14 @@ cp $B/base.apk $B/unaligned.apk
 (cd $B && zip -q -j unaligned.apk classes.dex)
 LD_LIBRARY_PATH=$TC/bt/linux-x86/lib64 $ZIPALIGN -p -f 4 $B/unaligned.apk $B/aligned.apk
 java -cp $TC/apksig-classes:$TC/sign Sign $KS "$PW" lumen $B/aligned.apk dist/Lumen-$VERSION.apk 2>&1 | grep -v JAVA_TOOL
+python3 -I tools/apk-cert.py dist/Lumen-$VERSION.apk --expect "$EXPECT" >/dev/null || { rm -f dist/Lumen-$VERSION.apk; exit 1; }
+echo "▸ Signed APK verified against signing-cert.sha256"
 ls -la dist/Lumen-$VERSION.apk
 
 # RELEASE=1 ./build.sh copies the signed APK to releases/. Committing it to main makes
 # .github/workflows/release.yml publish GitHub Release v$VERSION, which Obtainium picks up.
-# Older APKs leave releases/ (their GitHub Releases stay). Sign every release with the same key.
+# Older APKs leave releases/ (their GitHub Releases stay). The release workflow re-checks the
+# signer against signing-cert.sha256 and refuses to publish a mismatch.
 if [ "${RELEASE:-0}" = 1 ]; then
   find releases -maxdepth 1 -name 'Lumen-*.apk' ! -name "Lumen-$VERSION.apk" -delete
   cp dist/Lumen-$VERSION.apk releases/
