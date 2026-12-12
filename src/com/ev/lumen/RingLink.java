@@ -384,19 +384,22 @@ final class RingLink {
 
     private int resumePair() throws Exception {
         String addr = read(ctx, "address"), hex = Secrets.get(ctx, KEY);
-        if (addr == null || !BluetoothAdapter.checkBluetoothAddress(addr) || hex == null)
-            throw new Exception("Lumen couldn't recover the previous pairing details. Don't reset or forget the ring until you have backed up any readings you need.");
-        progress.step("Resuming interrupted setup for this ring");
+        if (hex == null || !hex.matches("[0-9a-f]{32}"))
+            throw new Exception("Lumen couldn't read the key it saved for this ring. If you saved the ring key to a file, start setup over and restore it.");
+        progress.step("Resuming setup for this ring");
         try {
-            BluetoothDevice d = adapter().getRemoteDevice(addr);
-            try { connect(d); }
-            catch (Exception e) {
-                // The saved address can go stale; look for the ring instead. Its answer to the
-                // saved key below still decides whether anything is written to it.
-                close();
+            BluetoothAdapter bt = adapter();
+            BluetoothDevice d = null;
+            if (addr != null && BluetoothAdapter.checkBluetoothAddress(addr)) {
+                d = bt.getRemoteDevice(addr);
+                try { connect(d); } catch (Exception e) { close(); d = null; }
+            }
+            if (d == null) {
+                // No saved address (a restored key), or it went stale: look for the ring instead.
+                // Its answer to the saved key below still decides whether anything is written to it.
                 progress.step("Looking for the ring");
                 d = scan(20000);
-                if (d == null) throw e;
+                if (d == null) throw new Exception("No ring found. Put it on its charger next to the phone and try again.");
                 connect(d);
             }
             write(ctx, "address", d.getAddress());

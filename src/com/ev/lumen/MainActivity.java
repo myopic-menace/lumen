@@ -54,7 +54,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27;
     static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
 
     private WebView web;
@@ -301,7 +301,11 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, code, data);
         final Integer cb = requestCb.remove(req);
         if (cb == null) return;
-        if (code != RESULT_OK || data == null) { callback(cb, "{\"ok\":false,\"cancelled\":true}"); return; }
+        if (code != RESULT_OK || data == null) {
+            if (req == REQ_KEYSAVE) pendingBackup = null; // don't keep the ring key in memory
+            callback(cb, "{\"ok\":false,\"cancelled\":true}"); return;
+        }
+        final boolean keySave = req == REQ_KEYSAVE;
         if (req == REQ_VOICE) {
             ArrayList<String> heard = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             try { callback(cb, new JSONObject().put("ok", true).put("text", heard == null || heard.isEmpty() ? "" : heard.get(0)).toString()); }
@@ -315,13 +319,28 @@ public class MainActivity extends Activity {
             if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
             else if (uri != null) uris.add(uri);
             io.execute(new Runnable() { @Override public void run() { callback(cb, stage(uris).toString()); } });
-        } else if (req == REQ_SAVE && uri != null) {
+        } else if ((req == REQ_SAVE || keySave) && uri != null) {
             final String text = pendingBackup; pendingBackup = null;
             io.execute(new Runnable() {
                 @Override public void run() {
                     try (OutputStream os = getContentResolver().openOutputStream(uri, "wt")) {
                         if (os == null) throw new IOException("Could not write the file");
                         os.write(text.getBytes(StandardCharsets.UTF_8));
+                        os.flush();
+                        if (keySave) RingLink.write(MainActivity.this, "keySaved", String.valueOf(System.currentTimeMillis()));
+                        callback(cb, "{\"ok\":true}");
+                    } catch (Exception e) { callback(cb, err(e)); }
+                }
+            });
+        } else if (req == REQ_KEYOPEN && uri != null) {
+            io.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        InputStream in = getContentResolver().openInputStream(uri);
+                        if (in == null) throw new IOException("Could not open the file");
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        try (InputStream i = in) { copy(i, bo, 64L * 1024); }
+                        restoreRingKey(new String(bo.toByteArray(), StandardCharsets.UTF_8));
                         callback(cb, "{\"ok\":true}");
                     } catch (Exception e) { callback(cb, err(e)); }
                 }
@@ -537,6 +556,7 @@ public class MainActivity extends Activity {
                 boolean paired = RingLink.paired(this);
                 o.put("paired", paired);
                 o.put("pendingPair", !paired && Secrets.has(this, RingLink.KEY));
+                o.put("keySaved", RingLink.read(this, "keySaved") != null);
                 o.put("busy", ringBusy);
                 String ls = RingLink.read(this, "lastSync"), bt = RingLink.read(this, "battery");
                 if (ls != null) o.put("lastSync", Long.parseLong(ls));
@@ -559,6 +579,28 @@ public class MainActivity extends Activity {
                     }
                 }
                 return "{\"ok\":true}";
+            }
+            case "ringKeySave": {
+                // The key goes straight from the phone's keystore to the file the owner picks. It never
+                // passes through the web page, the state file, the folder export or the GitHub export.
+                String hex = Secrets.get(this, RingLink.KEY);
+                if (hex == null) throw new IllegalStateException("There is no ring key to save yet.");
+                JSONObject k = new JSONObject();
+                k.put("lumenRingKey", 1);
+                k.put("key", hex);
+                String ad = RingLink.read(this, "address");
+                if (ad != null) k.put("address", ad);
+                k.put("savedAt", App.stamp());
+                pendingBackup = k.toString();
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE, "lumen-ring-key.json");
+                return launch(a.getInt("cb"), REQ_KEYSAVE, i, null);
+            }
+            case "ringKeyRestore": {
+                if (Secrets.has(this, RingLink.KEY)) throw new IllegalStateException("Lumen already has a key for a ring.");
+                return launch(a.getInt("cb"), REQ_KEYOPEN, open(false), null);
             }
             case "ringForget": {
                 synchronized (this) {
@@ -788,6 +830,23 @@ public class MainActivity extends Activity {
             }
         });
         return "{\"pending\":true}";
+    }
+
+    /* Put back a key saved with ringKeySave. The ring is not marked paired here: the app then
+       resumes setup, which signs in to the ring with this key before anything shows as paired. */
+    private void restoreRingKey(String text) throws Exception {
+        JSONObject k;
+        try { k = new JSONObject(text); } catch (Exception e) { throw new IOException("That file is not a Lumen ring key."); }
+        String hex = k.optString("key", "").trim().toLowerCase(Locale.ROOT);
+        if (k.optInt("lumenRingKey") != 1 || !hex.matches("[0-9a-f]{32}")) throw new IOException("That file is not a Lumen ring key.");
+        synchronized (this) {
+            if (ringBusy) throw new IOException("The ring is busy. Try again in a moment.");
+            if (Secrets.has(this, RingLink.KEY)) throw new IOException("Lumen already has a key for a ring.");
+            String ad = k.optString("address", "");
+            if (android.bluetooth.BluetoothAdapter.checkBluetoothAddress(ad)) RingLink.write(this, "address", ad);
+            RingLink.write(this, "keySaved", String.valueOf(System.currentTimeMillis()));
+            Secrets.put(this, RingLink.KEY, hex);
+        }
     }
 
     private boolean hasRingPermissions() {
