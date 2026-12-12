@@ -6,7 +6,7 @@
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringBusy = false, gh = null;
-  var logDay = null, logType = null, logEdit = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
+  var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
 
   function blank() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
@@ -36,6 +36,7 @@
     if (breath && breath.running) { endBreath(false); return true; }
     if (quiz && quiz.step) { keepQuiz(); quiz.step--; render(true); return true; }
     if (overlay()) { closeOverlays(); render(true); return true; }
+    if (tab === 'log' && repeatTime) { repeatTime = null; render(); return true; }
     if (tab === 'log' && (logType || logEdit)) { logType = null; logEdit = null; render(); return true; }
     if (tab === 'habits' && (habEdit || todoEdit)) { resetForms(); render(); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
@@ -130,7 +131,7 @@
   /* ---------- rendering ---------- */
   function go(t) {
     closeOverlays();
-    tab = t; setSub = null; haptic();
+    tab = t; setSub = null; repeatTime = null; haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -465,6 +466,7 @@
     var h = '<div class="hdr"><button class="iconbtn" data-act="lprev">' + ICON.prev + '</button>' +
       '<h1 style="text-align:center"><span class="sub">Log · ' + esc(nice(d, true)) + '</span>' + esc(nice(d)) + '</h1>' +
       '<button class="iconbtn" data-act="lnext"' + (d >= today() ? ' disabled' : '') + '>' + ICON.next + '</button></div>';
+    if (repeatTime && repeatTime.day === d) return h + repeatTimeForm();
     var st = [];
     if (s.kcal !== null) st.push([Math.round(s.kcal) + ' kcal', 'Eaten' + (s.protein !== null ? ' · ' + Math.round(s.protein) + ' g protein' : '')]);
     if (s.waterMl !== null) st.push([toShow({ unit: 'ml' }, s.waterMl) + ' ' + LS.shownUnit('ml', S.units), 'Water']);
@@ -486,7 +488,7 @@
       h += '<details class="more glass card"><summary>More: ' + esc(LOG_ORDER.filter(function (t) { return BIG.indexOf(t) < 0; }).map(function (t) { return LS.TYPES[t].label.toLowerCase(); }).slice(0, 4).join(', ')) + ' and more</summary><div class="chips">' +
         LOG_ORDER.filter(function (t) { return BIG.indexOf(t) < 0; }).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div></details>';
       var foods = LS.quick(S, 'food', 10), cmb = comboChips();
-      if (foods.length || cmb.length) h += '<div class="kicker" style="margin:4px 2px 8px">Again? One tap logs it now</div><div class="chips" style="margin-bottom:14px">' + cmb.map(function (c) {
+      if (foods.length || cmb.length) h += '<div class="kicker" style="margin:4px 2px 8px">Again? ' + (d === today() ? 'One tap logs it now' : 'Choose a time for this day') + '</div><div class="chips" style="margin-bottom:14px">' + cmb.map(function (c) {
         return '<button class="chip combo" data-act="lcombo" data-id="' + esc(c.id) + '">' + esc(c.name) + ' <i>' + c.foods.length + ' foods</i></button>';
       }).join('') + foods.map(function (x) {
         return '<button class="chip" data-act="lfood" data-id="' + esc(x.id) + '">' + (x.fav ? '★ ' : '') + esc(x.name) + (x.kcal !== undefined ? ' <i>' + esc(x.kcal) + ' kcal</i>' : '') + '</button>';
@@ -721,9 +723,19 @@
   }
   function logAct(a, id) {
     try {
-      if (a === 'lprev') { logDay = SC.addDays(logDay, -1); logType = logEdit = null; }
-      else if (a === 'lnext') { if (logDay < today()) logDay = SC.addDays(logDay, 1); logType = logEdit = null; }
+      if (a === 'lprev') { repeatTime = null; logDay = SC.addDays(logDay, -1); logType = logEdit = null; }
+      else if (a === 'lnext') { repeatTime = null; if (logDay < today()) logDay = SC.addDays(logDay, 1); logType = logEdit = null; }
       else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; fsearch = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'lrepeatno') { repeatTime = null; }
+      else if (a === 'lrepeatsave') {
+        var r0 = repeatTime, tm = val('lr-time');
+        if (!r0 || r0.day !== logDay) return true;
+        if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(tm)) { toast('Choose when you had it'); return true; }
+        var stamp = r0.day + 'T' + tm;
+        repeatTime = null;
+        if (r0.combo) quickCombo(r0.id, stamp); else quickFood(r0.id, stamp);
+        return true;
+      }
       else if (a === 'lfood') { quickFood(id); return true; }
       else if (a === 'lcancel') { logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
@@ -854,8 +866,22 @@
     t.onclick = function (ev) { if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-undo')) { t.classList.remove('on', 'act'); undo(); } };
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on', 'act'); t.onclick = null; }, 6000);
   }
-  function quickCombo(id) {
-    var es = LS.logCombo(S, id, { at: nowAt(logDay || today()) });
+  function chooseRepeatTime(id, combo) {
+    var saved = (combo ? LS.combos(S) : LS.items(S, 'food')).find(function (x) { return x.id === id; });
+    if (!saved) return;
+    repeatTime = { id: id, combo: combo, day: logDay, name: saved.name };
+    render();
+    var field = document.getElementById('lr-time');
+    if (field && field.focus) field.focus();
+  }
+  function repeatTimeForm() {
+    return '<div class="glass card"><h2>' + esc(repeatTime.name) + '</h2><p class="muted small">Add to ' + esc(nice(repeatTime.day)) + '. Lumen won’t guess a time.</p>' +
+      '<label class="field"><span>Time you ate</span><input type="time" id="lr-time" required></label>' +
+      '<div class="row2"><button class="btn" data-act="lrepeatsave">Log entry</button><button class="btn ghost" data-act="lrepeatno">Cancel</button></div></div>';
+  }
+  function quickCombo(id, at) {
+    if (!at && logDay && logDay < today()) { chooseRepeatTime(id, true); return; }
+    var es = LS.logCombo(S, id, { at: at || nowAt(logDay || today()) });
     save(); render();
     toastUndo(es.length + ' foods logged at ' + es[0].at.slice(11), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
   }
@@ -880,8 +906,9 @@
     logType = 'food'; logEdit = null; fsearch = null; logForm.sets = null; logForm.mode = null; logForm.fav = false; logForm.editNums = false;
     logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.meal = LS.mealFor(new Date().getHours());
   }
-  function quickFood(id) {
-    var e = LS.logSaved(S, 'food', id, { at: nowAt(logDay || today()) });
+  function quickFood(id, at) {
+    if (!at && logDay && logDay < today()) { chooseRepeatTime(id, false); return; }
+    var e = LS.logSaved(S, 'food', id, { at: at || nowAt(logDay || today()) });
     save(); render();
     toastUndo(e.name + ' logged at ' + e.at.slice(11), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
