@@ -23,6 +23,7 @@ function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs)
 var n = 0;
 function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); process.exitCode = 1; } else console.log('  ok ' + name); }
 function html() { return els.view.innerHTML; }
+function localToday() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 
 check('empty state offers import and sample', /Import ring export/.test(html()) && /sample data/.test(html()));
 click({ 'data-act': 'sample' });
@@ -61,7 +62,27 @@ check('footer says internet is off by default', /· internet off ·/.test(html()
 var ex = ctx.window.Lumen.exportFiles();
 check('export makes the days CSV and JSON plus the log files', ex.length === 12 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
 click({ 'data-tab': 'log' }, els.tabs);
-check('log tab works in a browser too', /Nothing logged for this day yet/.test(html()));
+check('log tab works in a browser too', /Nothing logged yet today/.test(html()));
+check('log has no day arrows', !/data-act="lprev"|data-act="lnext"/.test(html()) && /<h1>Log<\/h1>/.test(html()));
+check('four big tiles: food, supplement, check-in, movement', (html().match(/<div class="bigadd">([\s\S]*?)<\/div>/) || [])[1].match(/data-act="ladd" data-id="(\w+)"/g).map(function (x) { return x.split('"')[3]; }).join() === 'food,supplement,mood,movement');
+check('water and the rest sit under More, breathing is gone', /<details class="more[^"]*"><summary>More[\s\S]*data-id="water"[\s\S]*<\/details>/.test(html()) && !/data-id="breath"/.test(html()));
+click({ 'data-act': 'ladd', 'data-id': 'movement' });
+check('movement asks cardio or strength', /data-act="ladd" data-id="cardio"/.test(html()) && /data-act="ladd" data-id="strength"/.test(html()));
+click({ 'data-act': 'ladd', 'data-id': 'cardio' });
+check('every form has a date and time set to today and now', new RegExp('id="lf-day" type="date" max="' + localToday() + '" value="' + localToday() + '"').test(html()) && /id="lf-at" type="time"/.test(html()));
+click({ 'data-act': 'lcancel' });
+click({ 'data-act': 'ladd', 'data-id': 'weight' });
+[['lf-kg', '170'], ['lf-day', ctx.LumenScore.addDays(localToday(), -2)], ['lf-at', '06:40']].forEach(function (p) { els[p[0]] = el(p[0]); els[p[0]].value = p[1]; });
+click({ 'data-act': 'lsave' });
+var wBack = JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'weight' && !e.del; });
+check('changing the date logs it on that day, and the log stays on today', wBack.length === 1 && wBack[0].at === ctx.LumenScore.addDays(localToday(), -2) + 'T06:40' && /logged for /.test(els.toast.innerHTML) && /Today so far/.test(html()));
+els.toast.onclick({ target: { getAttribute: function () { return '1'; } } });
+click({ 'data-act': 'ladd', 'data-id': 'weight' });
+els['lf-kg'].value = '170'; els['lf-day'].value = ctx.LumenScore.addDays(localToday(), 3); els['lf-at'].value = '06:40';
+click({ 'data-act': 'lsave' });
+check('a future date falls back to today', JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'weight' && !e.del && e.day === localToday(); }).length === 1);
+els.toast.onclick({ target: { getAttribute: function () { return '1'; } } });
+['lf-kg', 'lf-day', 'lf-at'].forEach(function (k) { delete els[k]; });
 click({ 'data-act': 'ladd', 'data-id': 'water' });
 check('water form', /id="lf-ml"/.test(html()) && /fl oz/.test(html()));
 click({ 'data-act': 'lcancel' });
@@ -86,7 +107,7 @@ click({ 'data-act': 'lfood', 'data-id': foodId });
 check('one tap logs it once more with an Undo button', countShakes() === 2 && /Undo/.test(els.toast.innerHTML));
 els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
 check('Undo takes it back', countShakes() === 1);
-click({ 'data-act': 'lprev' });
+ctx.Lumen._openLogDay(ctx.LumenScore.addDays(localToday(), -1));
 check('past days advertise choosing a time, not logging now', /Choose a time for this day/.test(html()) && !/One tap logs it now/.test(html()));
 click({ 'data-act': 'lfood', 'data-id': foodId });
 check('tapping a past-day favorite opens a time prompt without writing', countShakes() === 1 && /id="lr-time" required/.test(html()));
@@ -102,7 +123,7 @@ els.toast.onclick({ target: { getAttribute: function () { return '1'; } } });
 click({ 'data-act': 'lfood', 'data-id': foodId });
 check('Android Back cancels the prompt without logging', ctx.Lumen.back() && countShakes() === 1 && !/id="lr-time"/.test(html()));
 delete els['lr-time'];
-click({ 'data-act': 'lnext' });
+click({ 'data-act': 'ltoday' });
 var shakeEntry = JSON.parse(store['lumen.state']).log.find(function (e) { return e.type === 'food' && e.name === 'Test shake' && !e.del; });
 click({ 'data-act': 'ledit', 'data-id': shakeEntry.id });
 [['lf-name', 'Test shake'], ['lf-meal', 'dinner'], ['lf-at', '18:03']].forEach(function (v) { els[v[0]] = el(v[0]); els[v[0]].value = v[1]; });
@@ -113,7 +134,7 @@ click({ 'data-act': 'lsave' });
 ['lf-name','lf-meal','lf-at'].forEach(function (k) { delete els[k]; });
 click({ 'data-act': 'lsavecombo', 'data-id': 'dinner' });
 var testCombo = (html().match(/data-act="lcombo" data-id="([^"]+)"/) || [])[1];
-click({ 'data-act': 'lprev' });
+ctx.Lumen._openLogDay(ctx.LumenScore.addDays(localToday(), -1));
 var activeFood = function () { return JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'food' && !e.del; }); };
 var nc = activeFood().length;
 click({ 'data-act': 'lcombo', 'data-id': testCombo });
@@ -123,7 +144,7 @@ click({ 'data-act': 'lrepeatsave' });
 check('both foods in the backdated meal share the chosen timestamp', activeFood().filter(function (e) { return /T19:21$/.test(e.at); }).length === 2);
 els.toast.onclick({ target: { getAttribute: function () { return '1'; } } });
 check('the past meal can be undone as a single action', activeFood().length === nc);
-delete els['lr-time']; click({ 'data-act': 'lnext' });
+delete els['lr-time']; click({ 'data-act': 'ltoday' });
 
 // 0.6: setup and morning quizzes, the daily floor, breathing
 click({ 'data-act': 'qstart', 'data-id': 'setup' });
