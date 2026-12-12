@@ -33,7 +33,7 @@ var bridge = {
       case 'ringForget': nat.paired = false; return '{"ok":true}';
       case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
       case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';
-      case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'ev/health' }]); return '{"pending":true}';
+      case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'owner/health' }]); return '{"pending":true}';
       case 'habitsPick': case 'habitsRead': nat.habitsFolder = 'Documents/Habits'; pending.push([a.cb, { ok: true, name: 'habits-backup-2026-12-12.json', text: JSON.stringify(HABITS) }]); return '{"pending":true}';
       case 'habitsForget': nat.habitsFolder = ''; return '{"ok":true}';
       case 'exportFolder': nat.exportCalls = (nat.exportCalls || []).concat([{ auto: !!a.auto, names: a.files.map(function (f) { return f.name; }) }]); nat.exported = a.files; nat.folder = 'Documents/Lumen'; pending.push([a.cb, { ok: true, files: a.files.length, folder: 'Documents/Lumen' }]); return '{"pending":true}';
@@ -97,7 +97,7 @@ flush(function () {
       check('push button appears when on', /Push to GitHub now/.test(html()) && /GitHub <span class="pill ok">On/.test(html()));
       click({ 'data-act': 'ghpush' });
       flush(function () {
-        check('push sends both files', nat.pushed && nat.pushed.length === 12 && /Pushed 12 files to ev\/health/.test(toast()));
+        check('push sends both files', nat.pushed && nat.pushed.length === 12 && /Pushed 12 files to owner\/health/.test(toast()));
         click({ 'data-act': 'ghnet' });
         check('internet can be turned off again', nat.net === false);
         click({ 'data-act': 'ringforget' });

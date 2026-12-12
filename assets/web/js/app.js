@@ -5,7 +5,7 @@
   var L = window.Lumen = { version: '0.9.2' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
-  var ringInfo = null, ringMsg = '', ringBusy = false, gh = null;
+  var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
 
@@ -13,8 +13,8 @@
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.
   function dropSample() {
     if (!S.sample) return;
-    var keep = { log: S.log, items: S.items, habitsApp: S.habitsApp, units: S.units, exportAuto: S.exportAuto, goals: S.goals, combos: S.combos, quickDays: S.quickDays, hcAuto: S.hcAuto, profile: S.profile, quizDone: S.quizDone };
-    S = blank(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; });
+    // The sample flag only owns sample health days, not the user's setup or manual log.
+    S.days = {}; S.imports = []; S.sample = false; cache = {};
   }
 
   /* ---------- native bridge (Android) or browser fallback ---------- */
@@ -57,10 +57,16 @@
   }
   function save() {
     var t = JSON.stringify(S);
-    try { if (hasNative()) call('saveState', { state: t }); else localStorage.setItem('lumen.state', t); } catch (e) { toast('Could not save: ' + e.message); }
+    try {
+      if (hasNative()) {
+        var saved = call('saveState', { state: t });
+        if (!saved || !saved.ok) throw new Error(saved && saved.error || 'Phone storage did not confirm the save');
+      } else localStorage.setItem('lumen.state', t);
+    } catch (e) { toast('Could not save: ' + e.message); return false; }
     cache = {};
     scheduleExport();
     syncPhone();
+    return true;
   }
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
@@ -193,7 +199,7 @@
     if (S.sample) return '<span class="pill">Sample data</span>';
     var r = ringInfo; if (!r || !r.paired) return '';
     var b = r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null, low = b !== null && b < 20;
-    var line = ringBusy ? 'Syncing…' : low ? 'Charge soon' : r.lastSync ? 'Synced ' + agoShort(r.lastSync) : 'Not synced yet';
+    var line = ringBusy ? 'Syncing…' : ringError ? 'Check ring' : low ? 'Charge soon' : r.lastSync ? 'Synced ' + agoShort(r.lastSync) : 'Not synced yet';
     var c1 = low ? '#EFA8C8' : '#86DCCB', c2 = low ? '#EFA8C8' : '#A8E4F2';
     var svg = b === null ? '' : '<svg viewBox="0 0 40 22" aria-hidden="true"><defs><linearGradient id="gBatt" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
       '<rect x="1" y="2" width="33" height="18" rx="6.5" fill="rgba(255,255,255,.05)" stroke="rgba(211,239,247,.6)" stroke-width="1.3"/><rect x="36" y="7.5" width="3" height="7" rx="1.5" fill="rgba(211,239,247,.6)"/>' +
@@ -1179,49 +1185,81 @@
   function ringCard() {
     var r = ringInfo, h = '<div class="glass card" id="ring"><h2>Ring ';
     if (!hasNative()) return h + '<span class="pill">App only</span></h2><p class="muted small">Ring sync works in the Lumen app on your phone.</p></div>';
+    var status = '<p class="small" id="ringmsg" role="status">' + esc(ringBusy ? ringMsg : ringError || ringMsg) + '</p>';
     if (r && r.paired) {
       h += '<span class="pill ok">Paired</span></h2>';
       h += '<p class="muted small">' + (r.lastSync ? 'Last sync ' + esc(ago(r.lastSync)) : 'Not synced yet') + (r.battery >= 0 && r.battery !== undefined ? ' · battery ' + r.battery + '%' : '') + '</p>';
-      h += '<p class="small" id="ringmsg">' + esc(ringBusy ? ringMsg : '') + '</p>';
+      h += status;
       h += '<button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>';
       h += '<details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>';
       h += '<p class="muted small">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>';
       h += '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
       return h;
     }
+    if (r && r.pendingPair) {
+      return h + '<span class="pill">Setup interrupted</span></h2><p class="muted small">Lumen saved the setup for this ring, but pairing was not confirmed. Put the same ring near the phone and resume. Do not reset or forget it just to retry.</p>' + status +
+        '<button class="btn" data-act="ringresume"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Resume pairing') + '</button></div>';
+    }
     h += '<span class="pill">Not paired</span></h2>';
     h += '<p class="muted small">Lumen can read the ring directly over Bluetooth, with no maker account. The ring has to be factory reset first, and then it works with Lumen instead of the maker\'s app.</p>';
     h += '<ol class="steps"><li>Sync the ring in the maker\'s app one last time, and request your data export.</li>' +
       '<li>Factory reset the ring from the maker\'s app. Don\'t set it up in the maker\'s app again.</li>' +
       '<li>Put the ring on its charger next to this phone.</li><li>Tap Pair below and allow Nearby devices.</li></ol>';
-    h += '<p class="small" id="ringmsg">' + esc(ringBusy ? ringMsg : '') + '</p>';
+    h += status;
     h += '<button class="btn" data-act="ringpair"' + (ringBusy ? ' disabled' : '') + '>' + (ringBusy ? 'Pairing…' : 'Pair a reset ring') + '</button></div>';
     return h;
   }
-  function ringDone(o, pairing) {
-    ringBusy = false;
-    if (!o || !o.ok) { toast((o && o.error) || 'The ring did not answer'); refreshNative(); render(); return; }
-    if (pairing) { toast('Ring paired' + (o.battery >= 0 ? ', battery ' + o.battery + '%' : '') + '. Syncing now.'); refreshNative(); render(); ringSync(); return; }
-    fetch(o.eventsUrl || '/ring/events').then(function (r) { return r.text(); }).then(function (t) {
-      var out = RG.build(t, weightLb() * 0.4536);
-      var n = 0;
-      if (out.dated && Object.keys(out.days).length) {
-        dropSample();
-        n = RG.merge(S.days, out.days);
-        S.ringSyncs = (S.ringSyncs || 0) + 1;
-        save(); cur = null;
-      }
-      refreshNative();
-      toast(n ? 'Ring synced: ' + n + (n === 1 ? ' day' : ' days') + ' updated' : o.events ? 'Ring synced. A night shows once the ring has analysed it.' : 'Ring synced. Nothing new yet.');
-      render();
-    }).catch(function (e) { toast('Could not read ring data: ' + e.message); refreshNative(); render(); });
+  // The bridge can reject immediately, before it has registered a completion callback.
+  function ringRequest(method) {
+    return new Promise(function (resolve) {
+      var id = ++cbN; cbs[id] = resolve;
+      try {
+        var ack = call(method, { cb: id });
+        if (!(ack && ack.pending)) { delete cbs[id]; resolve(ack); }
+      } catch (e) { delete cbs[id]; resolve({ ok: false, error: e.message }); }
+    });
+  }
+  function ringFailure(message, quiet) {
+    ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.';
+    refreshNative(); if (!quiet) toast(ringError); render();
+  }
+  function startPair() {
+    if (!hasNative() || ringBusy) return;
+    ringBusy = true; ringError = ''; ringMsg = 'Checking Bluetooth and Nearby devices'; render();
+    ringRequest('ringPair').then(function (o) {
+      if (!o || !o.ok) { ringFailure(o && o.error, false); return; }
+      ringBusy = false;
+      toast('Ring paired' + (o.battery >= 0 ? ', battery ' + o.battery + '%' : '') + '. Syncing now.');
+      refreshNative(); ringSync(false);
+    });
   }
   function ringSync(quiet) {
     if (!hasNative() || ringBusy) return;
-    ringBusy = true; ringMsg = 'Starting'; if (!quiet) render();
-    callAsync('ringSync').then(function (o) {
-      if (quiet && o && !o.ok) { ringBusy = false; refreshNative(); render(); return; }
-      ringDone(o, false);
+    ringBusy = true; ringError = ''; ringMsg = 'Starting sync'; if (!quiet) render();
+    ringRequest('ringSync').then(function (o) {
+      if (!o || !o.ok) { ringFailure(o && o.error, quiet); return; }
+      ringMsg = 'Saving ring readings on this phone'; render();
+      fetch(o.eventsUrl || '/ring/events').then(function (r) {
+        if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
+        return r.text();
+      }).then(function (t) {
+        var out = RG.build(t, weightLb() * 0.4536), n = 0;
+        if (o.events > 0 && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Try syncing again.');
+        if (out.dated && Object.keys(out.days).length) {
+          var original = S;
+          S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)) });
+          dropSample();
+          n = RG.merge(S.days, out.days);
+          S.ringSyncs = (S.ringSyncs || 0) + 1;
+          if (!save()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
+          // Cleanup is best effort; persistence has already been confirmed.
+          try { call('ringSaved'); } catch (e) { }
+          cur = null;
+        }
+        ringBusy = false;
+        ringMsg = n ? 'Ring synced: ' + n + (n === 1 ? ' day' : ' days') + ' updated' : o.events ? 'Ring synced. A night shows once the ring has analysed it.' : 'Ring synced. Nothing new yet.';
+        refreshNative(); if (!quiet) toast(ringMsg); render();
+      }).catch(function (e) { ringFailure('Could not finish sync: ' + e.message, quiet); });
     });
   }
   function autoSync() {
@@ -1845,14 +1883,14 @@
     else if (a === 'backup') backup();
     else if (a === 'ringpair') {
       if (confirm('Pair a factory-reset ring with Lumen?\n\nAfter this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty.\n\nThe ring must already be reset and on its charger next to this phone.')) {
-        ringBusy = true; ringMsg = 'Starting'; render();
-        callAsync('ringPair').then(function (o) { ringDone(o, true); });
+        startPair();
       }
     }
+    else if (a === 'ringresume') startPair();
     else if (a === 'ringsync') ringSync(false);
     else if (a === 'ringforget') {
       if (confirm('Forget this ring?\n\nLumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.')) {
-        var fr = call('ringForget'); if (fr && fr.ok === false) toast(fr.error || 'Could not forget the ring'); else toast('Ring forgotten');
+        var fr = call('ringForget'); if (fr && fr.ok === false) toast(fr.error || 'Could not forget the ring'); else { ringMsg = ''; ringError = ''; toast('Ring forgotten'); }
         refreshNative(); render();
       }
     }

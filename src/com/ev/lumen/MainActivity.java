@@ -511,7 +511,10 @@ public class MainActivity extends Activity {
             case "getState": o.put("state", App.readFile(stateFile())); return o.toString();
             case "saveState": {
                 File tmp = new File(getFilesDir(), "state.json.tmp");
-                try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(a.getString("state")); }
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(a.getString("state").getBytes(StandardCharsets.UTF_8));
+                    out.getFD().sync();
+                }
                 if (!tmp.renameTo(stateFile())) throw new IOException("Could not save");
                 return "{\"ok\":true}";
             }
@@ -531,7 +534,9 @@ public class MainActivity extends Activity {
                 return null;
             case "logError": App.logError(this, "js: " + a.optString("msg")); return null;
             case "ringStatus": {
-                o.put("paired", Secrets.has(this, RingLink.KEY));
+                boolean paired = RingLink.paired(this);
+                o.put("paired", paired);
+                o.put("pendingPair", !paired && Secrets.has(this, RingLink.KEY));
                 o.put("busy", ringBusy);
                 String ls = RingLink.read(this, "lastSync"), bt = RingLink.read(this, "battery");
                 if (ls != null) o.put("lastSync", Long.parseLong(ls));
@@ -541,9 +546,25 @@ public class MainActivity extends Activity {
             }
             case "ringPair": return ring(a.getInt("cb"), true);
             case "ringSync": return ring(a.getInt("cb"), false);
+            case "ringSaved": {
+                // The JS store wrote the readings; serialize cleanup with pairing and sync.
+                synchronized (this) {
+                    if (!ringBusy) {
+                        try { ringExec.execute(new Runnable() {
+                        @Override public void run() {
+                            try { synchronized (MainActivity.this) { if (!ringBusy) RingLink.pruneSyncedEvents(MainActivity.this); } }
+                            catch (Exception e) { App.logError(MainActivity.this, "ring cleanup: " + e.getMessage()); }
+                        }
+                        }); } catch (RuntimeException e) { App.logError(this, "ring cleanup: " + e.getMessage()); }
+                    }
+                }
+                return "{\"ok\":true}";
+            }
             case "ringForget": {
-                if (ringBusy) throw new IllegalStateException("The ring is busy. Try again in a moment.");
-                RingLink.forget(this);
+                synchronized (this) {
+                    if (ringBusy) throw new IllegalStateException("The ring is busy. Try again in a moment.");
+                    RingLink.forget(this);
+                }
                 return "{\"ok\":true}";
             }
             case "exportFolder": {
@@ -727,11 +748,13 @@ public class MainActivity extends Activity {
 
     /* ---------- ring ---------- */
     private String ring(final int cb, final boolean pair) {
-        if (ringBusy) { callback(cb, "{\"ok\":false,\"error\":\"The ring is already busy.\"}"); return "{\"pending\":true}"; }
+        synchronized (this) {
+            if (ringBusy) { callback(cb, "{\"ok\":false,\"error\":\"The ring is already busy.\"}"); return "{\"pending\":true}"; }
+            ringBusy = true; // Reserve the request before asking for permissions.
+        }
         final Runnable job = new Runnable() {
             @Override public void run() {
-                ringBusy = true;
-                ringExec.execute(new Runnable() {
+                try { ringExec.execute(new Runnable() {
                     @Override public void run() {
                         RingLink link = new RingLink(MainActivity.this, new RingLink.Progress() {
                             @Override public void step(String msg) { ringProgress(msg); }
@@ -752,20 +775,24 @@ public class MainActivity extends Activity {
                         } finally { ringBusy = false; }
                         callback(cb, res.toString());
                     }
-                });
+                }); } catch (RuntimeException e) { ringBusy = false; callback(cb, err(e)); }
             }
         };
         ui.post(new Runnable() {
             @Override public void run() {
                 String[] perms = { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT };
-                boolean ok = true;
-                for (String p : perms) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) ok = false;
-                if (ok) { job.run(); return; }
+                if (hasRingPermissions()) { job.run(); return; }
                 afterPerm = job; permCb = cb;
-                requestPermissions(perms, REQ_PERM);
+                try { requestPermissions(perms, REQ_PERM); }
+                catch (RuntimeException e) { afterPerm = null; ringBusy = false; callback(cb, err(e)); }
             }
         });
         return "{\"pending\":true}";
+    }
+
+    private boolean hasRingPermissions() {
+        return checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void ringProgress(String msg) {
@@ -793,10 +820,12 @@ public class MainActivity extends Activity {
         }
         if (req != REQ_PERM) return;
         Runnable job = afterPerm; afterPerm = null;
-        boolean ok = results.length > 0;
-        for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
-        if (ok && job != null) job.run();
-        else callback(permCb, "{\"ok\":false,\"error\":\"Lumen needs the Nearby devices permission to reach the ring.\"}");
+        if (job == null) return;
+        if (hasRingPermissions()) job.run();
+        else {
+            ringBusy = false;
+            callback(permCb, "{\"ok\":false,\"error\":\"Allow Nearby devices for Lumen and retry. If Android doesn't ask again, open Settings → Apps → Lumen → Permissions.\"}");
+        }
     }
 
     /* ---------- export to a folder ---------- */
