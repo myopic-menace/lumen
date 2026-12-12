@@ -80,8 +80,11 @@ and pushing it to main makes `.github/workflows/release.yml` create release `v<v
 `releases/notes-<version>.md` attached. Add this repository to Obtainium to get updates (it is public,
 so no GitHub token is needed).
 
-Every release must be signed with the same key, or it won't install over the one before. 0.9.1 changed the key
-once (0.5.0 used another), so going from 0.5.0 needs a backup, an uninstall and a restore.
+Every release must be signed with the same key, or it won't install over the one before. The key's certificate
+fingerprint (public, not secret) is pinned in `signing-cert.sha256`: `build.sh` refuses to build with any other
+key, and the release workflow refuses to publish an APK whose signer doesn't match. Check any APK with
+`python3 tools/apk-cert.py Lumen-<version>.apk`. Never create a new key to get a build through; restore the
+existing one.
 
 ## Build
 
