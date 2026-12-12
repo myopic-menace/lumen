@@ -1,0 +1,66 @@
+/* Tests for ring.js: decoders against the reference project's known answers, then a made-up night and day. Run with TZ=America/Denver. */
+'use strict';
+var R = require('../assets/web/js/ring.js');
+var n = 0;
+function eq(name, want, got) {
+  if (JSON.stringify(want) !== JSON.stringify(got)) { console.log('FAIL ' + name + ': want ' + JSON.stringify(want) + ' got ' + JSON.stringify(got)); process.exit(1); }
+  n++;
+}
+function near(name, want, got, tol) { if (!(Math.abs(want - got) <= tol)) { console.log('FAIL ' + name + ': want ~' + want + ' got ' + got); process.exit(1); } n++; }
+function b(hex) { var o = []; for (var i = 0; i < hex.length; i += 2) o.push(parseInt(hex.substr(i, 2), 16)); return o; }
+function hx(arr) { return arr.map(function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
+function le32(v) { return hx([v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255]); }
+
+// reference project events.rs test vectors
+eq('time_sync', 1782043215, R.decode[0x42](b('4fd2376a0000000000')).unix);
+var t = R.decode[0x46](b('1c0dec0b8d0aa90e1f0dae0c9c0c')).temps;
+eq('temps count', 7, t.length); eq('temp 0', 33.56, t[0]); eq('temp 3', 37.53, t[3]);
+eq('temp single', 34.36, R.decode[0x75](b('6c0d')).temps[0]);
+eq('temp out of range', null, R.decode[0x46]([0xff, 0x7f]));
+var h = R.decode[0x5d]([60, 40, 62, 45, 58, 50]); eq('hrv hr', [60, 62, 58], h.hr); eq('hrv rmssd', [40, 45, 50], h.rmssd);
+var m = R.decode[0x50]([3, 10, 0x80, 0x90]).met; near('met 0', 1.0, m[0], 1e-9); near('met 1', 12.8, m[1], 1e-9); near('met 2', 16.0, m[2], 1e-9);
+eq('phases', ['deep', 'light', 'rem', 'awake'], R.decode[0x5a]([0x00, 0x1b]).phases);
+var bt = R.decode[0x76](b('74376100e6366500')); eq('bedtime start', 6371188, bt.start); eq('bedtime end', 6633190, bt.end);
+var sp = R.decode[0x6a]([104, 0xFD, 16, 8, 112, 100, 3, 1, 0x00, 0x80]); eq('sleep period hr', 52, sp.hr); eq('breath', 14, sp.breath);
+eq('sleep period bad state', null, R.decode[0x6a]([104, 0, 0, 0, 112, 0, 3, 5, 0, 0]));
+
+var FX = require('./ring.fixture.js'), text = FX.text, S = FX.S;
+var out = R.build(text, 80);
+eq('dated', true, out.dated);
+var d = out.days['2026-12-11'];
+eq('night lands on wake day', true, !!d);
+eq('time in bed', 8 * 3600, d.timeInBed);
+eq('bed start local', '2026-12-10T22:30:00-07:00', d.bedStart);
+eq('bed end local', '2026-12-11T06:30:00-07:00', d.bedEnd);
+near('deep', 0.2 * 940 * 30, d.deep, 60);
+near('rem', 0.2 * 940 * 30, d.rem, 60);
+near('light', 0.6 * 940 * 30, d.light, 60);
+near('total', 940 * 30, d.total, 60);
+eq('latency 10 min', 600, d.latency);
+near('efficiency', 98, d.efficiency, 1);
+eq('hrv mean', 44, d.hrv);
+eq('lowest hr', 50, d.hrLow);
+eq('breathing', 15, d.resp);
+eq('temp mean', 34, d.tempC);
+// 64 events x 2 minutes at MET 3: (3-1) x 80 kg x 128/60 h = 341 kcal; MET 1.2 doesn't count
+near('active calories', 341, d.activeCal, 2);
+
+// a night that began before the oldest kept event is left alone
+eq('window skips old night', undefined, R.build('W ' + (S + 10) + '\n' + text, 80).days['2026-12-11'] && R.build('W ' + (S + 10) + '\n' + text, 80).days['2026-12-11'].timeInBed);
+eq('no anchors means undated', false, R.build('E 5d 100 3728\n', 75).dated);
+
+// merge: ring fields replace export fields; temperature deviation needs 3 earlier nights
+var days = { '2026-12-08': { tempC: 33.8 }, '2026-12-09': { tempC: 33.9 }, '2026-12-10': { tempC: 34.0, steps: 9000 }, '2026-12-11': { hrv: 30, steps: 7000 } };
+eq('merged', 1, R.merge(days, out.days));
+eq('ring hrv replaces', 44, days['2026-12-11'].hrv);
+eq('steps kept', 7000, days['2026-12-11'].steps);
+near('temp deviation', 0.1, days['2026-12-11'].tempDev, 0.001);
+eq('source', 'ring', days['2026-12-11'].src);
+
+// the score engine accepts a ring day
+var SC = require('../assets/web/js/score.js');
+var sc = SC.day(days, '2026-12-11', { steps: 8000, cal: 400 });
+eq('sleep score exists', true, typeof sc.sleep.score === 'number');
+eq('activity score exists', true, typeof sc.activity.score === 'number');
+
+console.log(n + ' ring tests passed');

@@ -1,0 +1,61 @@
+# Lumen
+
+> Not affiliated with or endorsed by the ring's maker. Pairing a ring with Lumen needs a factory reset, goes against the maker's terms of use and may affect the warranty. Lumen's scores are for personal tracking, not medical advice.
+
+A private Android app that replaces a smart ring's paid membership screens. It reads the ring directly over
+Bluetooth (after the ring is factory reset and paired with Lumen), or imports the ring maker's free data export
+(ZIP, CSV or JSON), and works out sleep, readiness and activity scores on the phone from published research.
+
+- **Ring sync (0.2.0):** Data tab, Ring, Pair a reset ring. Lumen installs its own key on the ring, keeps it
+  encrypted with the phone's keystore, then syncs each time the app opens. It never sends the ring's factory
+  reset or firmware commands. Protocol from Th0rgal's open ring protocol project (MIT), credited
+  in `RingProto.java`, `RingLink.java` and `ring.js`.
+- **Export import (fallback):** Data tab, Import, or share/open the ring export ZIP with Lumen.
+  Get it from the ring maker's membership website: Export data, Request.
+- **Log (0.3.0):** food with macros, supplements (tap when taken), water, caffeine, alcohol, weight, body
+  measurements, workouts, mood, journal notes and any other number.
+- **Habits and to-dos (0.4.0):** schedules, goals, avoid habits, streaks, repeating to-dos, lists,
+  side quests, reminders and a home-screen widget. Brings over everything from the Habits app
+  (app.personal.habits) from its backup, history included.
+- **0.5.0:** one-tap repeat food with Undo (favorites and recent first), a quick check-in (feel, energy,
+  soreness, pain or illness), strength sets (per hand, total or bodyweight) and cardio, a next-session
+  suggestion (repeat, progress, ease back or hold; rules and limits in `docs/PROGRESSION.md`), a few
+  transparent comparisons on Trends, a "Next" card on Today, and a preview before bringing over the Habits backup.
+- **0.6.0:** a one-minute setup quiz (goals, daily floor, sleep times), morning and evening quizzes with
+  reminders, a daily floor and "minimum viable day" gear, guided breathing (slow, box, 4-7-8, sighing),
+  barcode scanning for food (optional online lookup), and a Health Connect import of past history
+  (sleep, heart rate, HRV, breathing, oxygen, temperature, steps, calories, workouts) with a preview.
+  Health Connect only fills gaps: ring and export data always win. Not yet tried on a real phone.
+- **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
+  change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
+  read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
+  Data model and export layout: `docs/BACKEND.md`.
+- **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a
+  barcode. Health Connect read access only (never write), asked when you tap it. Internet only for the GitHub
+  export and the optional barcode lookup, each off until you turn it on in the Data tab. On GrapheneOS you can also switch off
+  Lumen's Network permission.
+- **What the ring gives Lumen:** bedtime window, the ring's own sleep stages, HRV and heart rate every
+  5 minutes, skin temperature, breathing rate and activity levels (MET). Steps need the ring maker's own step model,
+  so activity uses estimated active calories.
+- Scores: see "How scores are worked out" in the Data tab, or `assets/web/js/score.js` (METHODS).
+
+## Look
+
+Dark glass in the Noctilucent Zen palette: translucent cards over a deep navy background with one soft aurora
+band, a floating tab bar, aqua for actions and teal, rose, periwinkle and violet for data. The design mock-up
+that the app follows is in `design/mockup`.
+
+## Install and updates
+
+Signed APKs are published as GitHub Releases (`releases/Lumen-<version>.apk` on main triggers
+`.github/workflows/release.yml`). Add this repository to Obtainium to get updates.
+
+## Build
+
+Same Gradle-free toolchain as Habits and Engram. `./build.sh` runs the logic, UI, ring and phone-bridge tests
+(Node) and the ring protocol tests (Java), then packages and signs `dist/Lumen-<version>.apk`. The signing key
+lives outside the source (`LUMEN_KEYS`, default `/root/lumen-keys`). Min Android 12 (API 31).
+
+## License
+
+MIT, see `LICENSE`. The ring protocol is ported from Th0rgal's open ring protocol project (MIT), see `THIRD_PARTY_NOTICES.md`.

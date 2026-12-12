@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumen: Trends and insights</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A8E4F2;text-decoration:none}a:hover{color:#D3EFF7}
+h1{margin:2px 0 0;font-size:28px;font-weight:600;letter-spacing:-.02em}
+.screen{width:390px;height:844px;position:relative;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#F0F4FA;font-variant-numeric:tabular-nums;background:radial-gradient(95% 46% at 0% 0%,rgba(72,122,140,.5),transparent 72%),radial-gradient(95% 46% at 100% 100%,rgba(98,74,134,.5),transparent 72%),#0F1626}
+.aurora{position:absolute;left:-35%;right:-35%;top:210px;height:160px;transform:rotate(-16deg);filter:blur(48px);opacity:.27;background:linear-gradient(90deg,#86DCCB,#A8DCF5,#BFD2FF,#B3A4E8,#EFA8C8);pointer-events:none}
+.scroll{position:relative;height:844px;overflow-y:auto;box-sizing:border-box;padding:50px 16px 118px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.scroll>*{flex:none}
+.card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 44%),rgba(26,35,64,.56);border:1px solid rgba(211,239,247,.16);border-radius:24px;padding:16px;-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 28px rgba(5,9,20,.3)}
+.tile{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(211,239,247,.1);color:#F0F4FA}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#C3CEDF}
+.sub{font-size:14px;color:#C3CEDF}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chip{font-size:13px;border-radius:999px;padding:7px 13px;border:1px solid rgba(211,239,247,.18);color:#CAD4E5;background:rgba(255,255,255,.05);font-family:inherit;cursor:pointer}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(15,22,41,.5);border:1px solid rgba(211,239,247,.12);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.seg .chip{flex:1;border-color:transparent;min-height:36px;padding:6px 4px;color:#F0F4FA}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;box-sizing:border-box;border-radius:999px;border:0;background:linear-gradient(180deg,#C9F0F8,#A8E4F2);color:#0F1626;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 22px rgba(168,228,242,.2)}
+.btn:hover{color:#0F1626}
+.back{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;color:#F0F4FA;background:rgba(255,255,255,.06);border:1px solid rgba(211,239,247,.16);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#86DCCB;box-shadow:0 0 8px rgba(134,220,203,.8);margin-right:6px;vertical-align:1px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:112px;background:linear-gradient(180deg,rgba(15,22,38,0),rgba(15,22,38,.82) 72%);pointer-events:none}
+.dock{position:absolute;left:14px;right:14px;bottom:16px;height:66px;display:flex;justify-content:space-around;align-items:center;padding:0 4px;border-radius:33px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(15,22,41,.64);border:1px solid rgba(211,239,247,.16);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(3,6,16,.5)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:#C3CEDF;width:64px;height:52px;border-radius:26px}
+.tab.on{color:#A8E4F2;background:rgba(168,228,242,.14);box-shadow:inset 0 0 0 1px rgba(168,228,242,.22)}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes lbreath{0%,100%{transform:scale(.6)}50%{transform:scale(1)}}
+@keyframes lscan{0%,100%{top:24%}50%{top:74%}}
+</style>
+</helmet>
+<div class="screen">
+<div class="aurora"></div>
+<div class="scroll">
+<div><div class="sub">{{rangeLabel}}</div><h1>Trends and insights</h1></div>
+<div class="seg">
+<button class="chip" style="background:{{b7}}" onClick="{{r7}}">7 days</button><button class="chip" style="background:{{b30}}" onClick="{{r30}}">30 days</button><button class="chip" style="background:{{b90}}" onClick="{{r90}}">90 days</button>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:10px">
+<div class="lbl">What moves your numbers</div>
+<sc-for list="{{ins}}" as="i" hint-placeholder-count="5">
+<div style="display:flex;flex-direction:column;gap:2px;padding-bottom:8px;border-bottom:1px solid rgba(211,239,247,.1)">
+<div style="display:flex;justify-content:space-between;gap:10px;font-size:15px"><span>{{i.t}}</span><b style="color:{{i.c}};white-space:nowrap">{{i.e}}</b></div>
+<div style="font-size:12px;color:#C3CEDF">{{i.n}}</div>
+</div>
+</sc-for>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between"><b style="font-size:15px">HRV</b><span style="font-size:13px;color:#C3CEDF">Average {{hrvAvg}}</span></div>
+<svg width="100%" height="90" viewBox="0 0 320 90" preserveAspectRatio="none" role="img" aria-label="HRV trend inside your usual range">
+<rect x="0" y="28" width="320" height="30" rx="4" fill="rgba(134,220,203,.12)"/>
+<polyline points="{{hrvLine}}" fill="none" stroke="#86DCCB" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+<div style="font-size:12px;color:#C3CEDF">The band is your usual range.</div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between"><b style="font-size:15px">Sleep</b><span style="font-size:13px;color:#C3CEDF">Average {{sleepAvg}}</span></div>
+<div style="display:flex;gap:2px;height:70px;align-items:flex-end">
+<sc-for list="{{sleep}}" as="b" hint-placeholder-count="30"><div style="flex:1;border-radius:2px;height:{{b.h}};background:{{b.c}}"></div></sc-for>
+</div>
+<div style="font-size:12px;color:#C3CEDF">Lighter bars are nights under 7 hours.</div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between"><b style="font-size:15px">Calories in and out</b><span style="font-size:13px;color:#C3CEDF">{{calNote}}</span></div>
+<div style="display:flex;gap:3px;height:70px;align-items:flex-end">
+<sc-for list="{{cal}}" as="d" hint-placeholder-count="14"><div style="flex:1;display:flex;gap:1px;align-items:flex-end"><div style="flex:1;border-radius:2px;height:{{d.i}};background:#BFD2FF"></div><div style="flex:1;border-radius:2px;height:{{d.o}};background:#B3A4E8"></div></div></sc-for>
+</div>
+<div style="display:flex;gap:14px;font-size:12px;color:#C3CEDF"><span style="color:#BFD2FF">Eaten</span><span style="color:#B3A4E8">Burned</span></div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:8px">
+<div class="lbl">Your daily rhythm</div>
+<div style="display:flex;height:22px;border-radius:6px;overflow:hidden">
+<div style="flex:7;background:rgba(191,210,255,.25)"></div><div style="flex:3;background:#86DCCB"></div><div style="flex:3;background:rgba(191,210,255,.45)"></div><div style="flex:2;background:#EFA8C8"></div><div style="flex:4;background:rgba(191,210,255,.45)"></div><div style="flex:3;background:#B3A4E8"></div><div style="flex:2;background:rgba(191,210,255,.25)"></div>
+</div>
+<div style="display:flex;justify-content:space-between;font-size:11px;color:#C3CEDF"><span>6 AM</span><span>Noon</span><span>6 PM</span><span>Midnight</span></div>
+<div style="font-size:14px;line-height:1.5">Sharpest from 9 to 11 AM, a dip from 2 to 3:30 PM, and your body starts winding down near 9:30 PM. You lean early.</div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:6px">
+<div class="lbl">Weekly report · Dec 6 to 12</div>
+<div style="font-size:15px;line-height:1.5">Readiness averaged 76, up 4. You slept 6 h 58 a night and logged food 6 of 7 days. Journal days lined up with calmer evenings.</div>
+<div style="font-size:14px;line-height:1.5;color:#CAD4E5">Next week's focus: get dinner done by 7:30 PM on weeknights.</div>
+</div>
+</div>
+<div class="fade"></div>
+<nav class="dock" aria-label="Main">
+<a href="Main.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg>Today</a>
+<a href="Sleep.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Sleep</a>
+<a href="Recovery.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>Recovery</a>
+<a href="Trends.dc.html" class="tab on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8 3 3"/></svg>Trends</a>
+<a href="Log.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 10h8M8 14h8"/></svg>Log</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { n: 30 }; }
+  renderVals() {
+    var self = this, n = this.state.n;
+    function wave(len, base, amp, seed) { var out = []; for (var i = 0; i < len; i++) out.push(base + amp * Math.sin((i + seed) * 0.7) + amp * 0.6 * Math.sin((i * 2.3 + seed) * 0.5)); return out; }
+    var hrv = wave(n, 45, 5, 1);
+    var hrvLine = hrv.map(function (v, i) { return (i * 320 / (n - 1)).toFixed(1) + ',' + (86 - (v - 30) / 30 * 80).toFixed(1); }).join(' ');
+    var bars = Math.min(n, 30);
+    var sl = wave(bars, 7.1, 0.6, 3);
+    var sleep = sl.map(function (h) { return { h: Math.round((h - 4.5) * 18) + 'px', c: h < 7 ? 'rgba(191,210,255,.4)' : '#BFD2FF' }; });
+    var cn = Math.min(n, 14), ci = wave(cn, 2150, 250, 2), co = wave(cn, 2400, 200, 5);
+    var cal = ci.map(function (v, i) { return { i: Math.round((v - 1200) / 22) + 'px', o: Math.round((co[i] - 1200) / 22) + 'px' }; });
+    var ins = [
+      ['Dinner done by 7:30 PM', '+22 min deep', '#86DCCB', 'Seen on 19 of 24 early-dinner nights'],
+      ['Caffeine after 2 PM', '−7 ms HRV', '#EFA8C8', 'The next night, on 15 of 18 days'],
+      ['Gratitude journal written', '+5 readiness', '#86DCCB', 'The next morning, 30 days of entries'],
+      ['Bedtime supplement', 'No clear effect yet', '#C3CEDF', 'Needs about 2 more weeks of entries'],
+      ['Nights after travel', '−9 readiness', '#EFA8C8', 'Recovers within 2 days on average']
+    ].map(function (r) { return { t: r[0], e: r[1], c: r[2], n: r[3] }; });
+    var on = 'rgba(168,228,242,.26)', off = 'transparent';
+    return {
+      rangeLabel: 'Last ' + n + ' days · sample data', ins: ins, hrvLine: hrvLine, hrvAvg: '46 ms',
+      sleep: sleep, sleepAvg: '7 h 04', cal: cal, calNote: 'Last ' + cn + ' days',
+      b7: n === 7 ? on : off, b30: n === 30 ? on : off, b90: n === 90 ? on : off,
+      r7: function () { self.setState({ n: 7 }); }, r30: function () { self.setState({ n: 30 }); }, r90: function () { self.setState({ n: 90 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

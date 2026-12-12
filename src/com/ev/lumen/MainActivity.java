@@ -1,0 +1,841 @@
+package com.ev.lumen;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.pm.PackageManager;
+import android.provider.DocumentsContract;
+import android.content.Intent;
+import android.content.res.AssetManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/* Lumen: a WebView app served from assets. Data lives in the app's private files.
+   Bluetooth is only used to reach the paired ring. Internet is only used for a GitHub
+   export, and only after the person turns it on in the Data screen. */
+public class MainActivity extends Activity {
+    static final String HOST = "appassets.androidplatform.net";
+    static final String ORIGIN = "https://" + HOST;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24;
+    static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
+
+    private WebView web;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService ringExec = Executors.newSingleThreadExecutor();
+    private final ExecutorService net = Executors.newSingleThreadExecutor();
+    private volatile boolean ringBusy = false;
+    private Runnable afterPerm;
+    private int permCb;
+    private int hcCb = -1;
+    private android.webkit.PermissionRequest camReq;
+    private JSONArray pendingExport;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile String token = "";
+    private volatile boolean booted = false;
+    private float density = 1f;
+    private int insetTop, insetBottom;
+    private final Map<Integer, Integer> requestCb = new HashMap<>();
+    private String pendingBackup;
+    private volatile String pendingIntentResult;
+    private OnBackInvokedCallback backCb;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        density = getResources().getDisplayMetrics().density;
+        Window w = getWindow();
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setNavigationBarContrastEnforced(false);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0F1626"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setTextZoom(100);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSafeBrowsingEnabled(false);
+        s.setMediaPlaybackRequiresUserGesture(false); // the barcode scanner's camera preview
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.addJavascriptInterface(new Bridge(), "LumenNative");
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                    App.logError(MainActivity.this, "console: " + m.message() + " @ " + m.sourceId() + ":" + m.lineNumber());
+                return true;
+            }
+            // The barcode scanner asks for the camera. Only Lumen's own page gets it, and only the camera.
+            @Override
+            public void onPermissionRequest(final android.webkit.PermissionRequest r) {
+                Uri o = r.getOrigin();
+                boolean ours = o != null && HOST.equals(o.getHost());
+                boolean video = false;
+                for (String x : r.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) video = true;
+                if (!ours || !video) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    r.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                } else {
+                    if (camReq != null) camReq.deny();
+                    camReq = r;
+                    requestPermissions(new String[]{ Manifest.permission.CAMERA }, REQ_CAM);
+                }
+            }
+        });
+        setContentView(web);
+        w.setDecorFitsSystemWindows(false);
+        web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                insetTop = Math.round(bars.top / density);
+                insetBottom = Math.round(bars.bottom / density);
+                pushInsets();
+                return in;
+            }
+        });
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCb = new OnBackInvokedCallback() { @Override public void onBackInvoked() { handleBack(); } };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCb);
+        }
+        handleIntent(getIntent());
+        web.loadUrl(ORIGIN + "/app/index.html");
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() { handleBack(); }
+
+    private void handleBack() {
+        if (!booted || web == null) { finish(); return; }
+        web.evaluateJavascript("(function(){try{return Lumen.back()}catch(e){return false}})()", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Taps on the widget or a reminder's Done button while Lumen was in the background.
+        if (booted && web != null) web.evaluateJavascript("window.Lumen && Lumen.resume && Lumen.resume()", null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) { super.onNewIntent(intent); handleIntent(intent); }
+
+    @Override
+    protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCb != null) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCb);
+        if (web != null) { web.removeJavascriptInterface("LumenNative"); web.destroy(); }
+        io.shutdown();
+        ringExec.shutdown();
+        net.shutdown();
+        super.onDestroy();
+    }
+
+    private void pushInsets() {
+        if (booted && web != null) web.evaluateJavascript("Lumen.insets(" + insetTop + "," + insetBottom + ")", null);
+    }
+
+    /* ---------------- Files opened or shared from other apps ---------------- */
+    @SuppressWarnings("deprecation")
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        final List<Uri> uris = new ArrayList<>();
+        String act = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(act) && intent.getData() != null) uris.add(intent.getData());
+        else if (Intent.ACTION_SEND.equals(act)) { Object o = intent.getParcelableExtra(Intent.EXTRA_STREAM); if (o instanceof Uri) uris.add((Uri) o); }
+        else if (Intent.ACTION_SEND_MULTIPLE.equals(act)) {
+            ArrayList<?> l = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (l != null) for (Object o : l) if (o instanceof Uri) uris.add((Uri) o);
+        }
+        if (uris.isEmpty()) return;
+        intent.setAction(Intent.ACTION_MAIN); // don't import again on recreate
+        io.execute(new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
+    }
+
+    private void deliverImport(String r) {
+        if (booted) {
+            final String js = "Lumen.afterImport(" + r + ")";
+            ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript(js, null); } });
+        } else pendingIntentResult = r;
+    }
+
+    private File importDir() { return new File(getCacheDir(), "import"); }
+
+    private static void wipe(File d) {
+        File[] l = d.listFiles();
+        if (l != null) for (File f : l) { if (f.isDirectory()) wipe(f); f.delete(); }
+    }
+
+    /* Copy CSV and JSON files (also those inside a ZIP) into the cache so the page can fetch them at /import/<n>. */
+    private JSONObject stage(List<Uri> uris) {
+        JSONObject res = new JSONObject();
+        try {
+            File dir = importDir(); dir.mkdirs(); wipe(dir);
+            JSONArray files = new JSONArray();
+            long[] total = { 0 };
+            for (Uri u : uris) {
+                String name = displayName(u);
+                File tmp = new File(dir, "src-" + files.length() + "-" + System.nanoTime());
+                try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(tmp)) {
+                    if (in == null) throw new IOException("Could not open " + name);
+                    copy(in, out, MAX_TOTAL);
+                }
+                if (isZip(tmp)) {
+                    try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new FileInputStream(tmp)))) {
+                        ZipEntry e;
+                        while ((e = z.getNextEntry()) != null) {
+                            String n = e.getName();
+                            String low = n.toLowerCase(Locale.ROOT);
+                            if (e.isDirectory() || n.contains("..") || low.contains("__macosx") || !(low.endsWith(".csv") || low.endsWith(".json"))) continue;
+                            File f = new File(dir, String.valueOf(files.length()));
+                            try (OutputStream out = new FileOutputStream(f)) { total[0] += copy(z, out, MAX_FILE); }
+                            if (total[0] > MAX_TOTAL) throw new IOException("The export is too large");
+                            add(files, f, n.substring(n.lastIndexOf('/') + 1));
+                        }
+                    }
+                    tmp.delete();
+                } else {
+                    File f = new File(dir, String.valueOf(files.length()));
+                    if (!tmp.renameTo(f)) throw new IOException("Could not stage " + name);
+                    total[0] += f.length();
+                    add(files, f, name);
+                }
+            }
+            res.put("ok", true);
+            res.put("files", files);
+        } catch (Exception e) {
+            try { res.put("ok", false); res.put("error", "Could not read the file: " + e.getMessage()); } catch (Exception ignored) { }
+        }
+        return res;
+    }
+
+    private static void add(JSONArray files, File f, String name) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("name", name);
+        o.put("url", ORIGIN + "/import/" + f.getName());
+        files.put(o);
+    }
+
+    private static boolean isZip(File f) {
+        try (InputStream in = new FileInputStream(f)) { return in.read() == 'P' && in.read() == 'K'; } catch (IOException e) { return false; }
+    }
+
+    private static long copy(InputStream in, OutputStream out, long max) throws IOException {
+        byte[] b = new byte[65536]; int r; long n = 0;
+        while ((r = in.read(b)) > 0) { n += r; if (n > max) throw new IOException("File is too large"); out.write(b, 0, r); }
+        return n;
+    }
+
+    private String displayName(Uri u) {
+        String n = null;
+        try (android.database.Cursor c = getContentResolver().query(u, new String[]{ android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) n = c.getString(0);
+        } catch (Exception ignored) { }
+        if (n == null) n = u.getLastPathSegment();
+        return n == null ? "file" : n;
+    }
+
+    /* ---------------- Activity results ---------------- */
+    @Override
+    protected void onActivityResult(int req, int code, final Intent data) {
+        super.onActivityResult(req, code, data);
+        final Integer cb = requestCb.remove(req);
+        if (cb == null) return;
+        if (code != RESULT_OK || data == null) { callback(cb, "{\"ok\":false,\"cancelled\":true}"); return; }
+        final Uri uri = data.getData();
+        if (req == REQ_IMPORT) {
+            final List<Uri> uris = new ArrayList<>();
+            ClipData clip = data.getClipData();
+            if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
+            else if (uri != null) uris.add(uri);
+            io.execute(new Runnable() { @Override public void run() { callback(cb, stage(uris).toString()); } });
+        } else if (req == REQ_SAVE && uri != null) {
+            final String text = pendingBackup; pendingBackup = null;
+            io.execute(new Runnable() {
+                @Override public void run() {
+                    try (OutputStream os = getContentResolver().openOutputStream(uri, "wt")) {
+                        if (os == null) throw new IOException("Could not write the file");
+                        os.write(text.getBytes(StandardCharsets.UTF_8));
+                        callback(cb, "{\"ok\":true}");
+                    } catch (Exception e) { callback(cb, err(e)); }
+                }
+            });
+        } else if (req == REQ_OPEN && uri != null) {
+            io.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        InputStream in = getContentResolver().openInputStream(uri);
+                        if (in == null) throw new IOException("Could not open the file");
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        try (InputStream i = in) { copy(i, bo, 100L * 1024 * 1024); }
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("text", new String(bo.toByteArray(), StandardCharsets.UTF_8));
+                        callback(cb, o.toString());
+                    } catch (Exception e) { callback(cb, err(e)); }
+                }
+            });
+        } else if (req == REQ_TREE && uri != null) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                JSONObject st = settings();
+                String old = st.optString("tree", "");
+                if (!old.isEmpty() && !old.equals(uri.toString())) {
+                    try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception ignored) { }
+                }
+                st.put("tree", uri.toString());
+                st.put("treeName", treeName(uri));
+                saveSettings(st);
+            } catch (Exception e) { App.logError(this, "tree: " + e); }
+            final JSONArray files = pendingExport; pendingExport = null;
+            io.execute(new Runnable() { @Override public void run() { writeExport(cb, uri, files); } });
+        } else if (req == REQ_HABITS && uri != null) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                JSONObject st = settings();
+                String old = st.optString("habitsTree", "");
+                if (!old.isEmpty() && !old.equals(uri.toString()) && !old.equals(st.optString("tree", ""))) {
+                    try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                }
+                st.put("habitsTree", uri.toString());
+                st.put("habitsName", treeName(uri));
+                saveSettings(st);
+            } catch (Exception e) { App.logError(this, "habits tree: " + e); }
+            io.execute(new Runnable() { @Override public void run() { callback(cb, readHabits(uri)); } });
+        } else callback(cb, "{\"ok\":false,\"cancelled\":true}");
+    }
+
+    private static String err(Exception e) {
+        JSONObject o = new JSONObject();
+        try { o.put("ok", false); o.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) { }
+        return o.toString();
+    }
+
+    private void callback(final int id, final String json) {
+        final String js = "window.__lumenCb(" + id + "," + json + ")";
+        ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript(js, null); } });
+    }
+
+    /* ---------------- Serving the app and staged imports ---------------- */
+    private class Client extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            String scheme = u.getScheme();
+            if ("data".equals(scheme) || "blob".equals(scheme) || "about".equals(scheme)) return null;
+            if (!"https".equals(scheme) || !HOST.equals(u.getHost())) return blocked();
+            String path = u.getPath() == null ? "" : u.getPath();
+            try {
+                InputStream in = null;
+                String file = path;
+                if (path.startsWith("/app/")) { file = path.substring(5); in = asset("web/" + file); }
+                else if (path.equals("/ring/events")) {
+                    File f = RingLink.eventsFile(MainActivity.this);
+                    in = f.isFile() ? new BufferedInputStream(new FileInputStream(f)) : new ByteArrayInputStream(new byte[0]);
+                    file = "x.txt";
+                }
+                else if (path.startsWith("/import/")) {
+                    String n = path.substring(8);
+                    if (n.matches("\\d+")) {
+                        File f = new File(importDir(), n);
+                        if (f.isFile()) { in = new BufferedInputStream(new FileInputStream(f)); file = "x.txt"; }
+                    }
+                }
+                if (in == null) return notFound();
+                String mime = mime(file);
+                WebResourceResponse r = new WebResourceResponse(mime, mime.startsWith("text/") || mime.endsWith("json") || mime.endsWith("svg+xml") ? "utf-8" : null, in);
+                Map<String, String> h = new HashMap<>();
+                h.put("Cache-Control", "no-cache");
+                h.put("X-Content-Type-Options", "nosniff");
+                r.setResponseHeaders(h);
+                return r;
+            } catch (IOException e) {
+                return notFound();
+            }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            return !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (url == null || !url.startsWith(ORIGIN + "/app/")) return;
+            if (token.isEmpty()) token = newToken();
+            booted = true;
+            view.evaluateJavascript("Lumen.insets(" + insetTop + "," + insetBottom + ");window.__lumenBoot && window.__lumenBoot('" + token + "')", null);
+            web.requestApplyInsets();
+            String p = pendingIntentResult;
+            if (p != null) { pendingIntentResult = null; deliverImport(p); }
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            App.logError(MainActivity.this, "WebView renderer gone (crash=" + detail.didCrash() + ")");
+            if (web == view) {
+                ((android.view.ViewGroup) view.getParent()).removeView(view);
+                view.destroy();
+                web = null;
+                recreate();
+            }
+            return true;
+        }
+    }
+
+    private InputStream asset(String p) {
+        if (p.contains("..")) return null;
+        try { return getAssets().open(p, AssetManager.ACCESS_STREAMING); } catch (IOException e) { return null; }
+    }
+
+    private static WebResourceResponse notFound() {
+        WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+        r.setStatusCodeAndReasonPhrase(404, "Not Found");
+        return r;
+    }
+
+    private static WebResourceResponse blocked() {
+        WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+        r.setStatusCodeAndReasonPhrase(403, "Offline");
+        return r;
+    }
+
+    static String mime(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        if (n.endsWith(".html")) return "text/html";
+        if (n.endsWith(".js")) return "text/javascript";
+        if (n.endsWith(".css")) return "text/css";
+        if (n.endsWith(".json")) return "application/json";
+        if (n.endsWith(".svg")) return "image/svg+xml";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".txt") || n.endsWith(".csv")) return "text/plain";
+        return "application/octet-stream";
+    }
+
+    private String newToken() {
+        byte[] b = new byte[24];
+        new SecureRandom().nextBytes(b);
+        StringBuilder sb = new StringBuilder();
+        for (byte x : b) sb.append(String.format(Locale.ROOT, "%02x", x));
+        return sb.toString();
+    }
+
+    /* ---------------- JS bridge ---------------- */
+    public class Bridge {
+        @JavascriptInterface
+        public String call(String tok, String method, String argsJson) {
+            if (tok == null || token.isEmpty() || !MessageDigest.isEqual(tok.getBytes(), token.getBytes())) return null;
+            try {
+                return dispatch(method, new JSONObject(argsJson == null ? "{}" : argsJson));
+            } catch (Exception e) {
+                App.logError(MainActivity.this, "bridge " + method + ": " + e);
+                return err(e);
+            }
+        }
+    }
+
+    private File stateFile() { return new File(getFilesDir(), "state.json"); }
+
+    private String dispatch(String method, final JSONObject a) throws Exception {
+        JSONObject o = new JSONObject();
+        switch (method) {
+            case "getState": o.put("state", App.readFile(stateFile())); return o.toString();
+            case "saveState": {
+                File tmp = new File(getFilesDir(), "state.json.tmp");
+                try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(a.getString("state")); }
+                if (!tmp.renameTo(stateFile())) throw new IOException("Could not save");
+                return "{\"ok\":true}";
+            }
+            case "pickImport": return launch(a.getInt("cb"), REQ_IMPORT, open(true), null);
+            case "clearImport": wipe(importDir()); return null;
+            case "saveBackup": {
+                pendingBackup = a.getString("text");
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE, a.optString("name", "lumen-backup.json"));
+                return launch(a.getInt("cb"), REQ_SAVE, i, null);
+            }
+            case "openBackup": return launch(a.getInt("cb"), REQ_OPEN, open(false), null);
+            case "haptic":
+                ui.post(new Runnable() { @Override public void run() { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } });
+                return null;
+            case "logError": App.logError(this, "js: " + a.optString("msg")); return null;
+            case "ringStatus": {
+                o.put("paired", Secrets.has(this, RingLink.KEY));
+                o.put("busy", ringBusy);
+                String ls = RingLink.read(this, "lastSync"), bt = RingLink.read(this, "battery");
+                if (ls != null) o.put("lastSync", Long.parseLong(ls));
+                if (bt != null) o.put("battery", Integer.parseInt(bt));
+                o.put("eventsUrl", ORIGIN + "/ring/events");
+                return o.toString();
+            }
+            case "ringPair": return ring(a.getInt("cb"), true);
+            case "ringSync": return ring(a.getInt("cb"), false);
+            case "ringForget": {
+                if (ringBusy) throw new IllegalStateException("The ring is busy. Try again in a moment.");
+                RingLink.forget(this);
+                return "{\"ok\":true}";
+            }
+            case "exportFolder": {
+                // auto: the quiet write after each change. It never opens the folder picker.
+                final JSONArray files = a.getJSONArray("files");
+                final int cb = a.getInt("cb");
+                String tree = settings().optString("tree", "");
+                if (!a.optBoolean("pick") && !tree.isEmpty() && hasTreeAccess(Uri.parse(tree), true)) {
+                    final Uri t = Uri.parse(tree);
+                    io.execute(new Runnable() { @Override public void run() { writeExport(cb, t, files); } });
+                    return "{\"pending\":true}";
+                }
+                if (a.optBoolean("auto")) { callback(cb, "{\"ok\":false,\"noFolder\":true}"); return "{\"pending\":true}"; }
+                pendingExport = files;
+                return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
+            }
+            case "setReminders": Phone.setReminders(this, a.getJSONArray("items")); return "{\"ok\":true}";
+            case "setWidget": Phone.setWidget(this, a.getJSONObject("data")); return "{\"ok\":true}";
+            case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
+            case "notifyStatus": o.put("granted", checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED); return o.toString();
+            case "notifyAsk": {
+                ui.post(new Runnable() { @Override public void run() {
+                    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
+                } });
+                return "{\"ok\":true}";
+            }
+            case "habitsPick": return launch(a.getInt("cb"), REQ_HABITS, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
+            case "habitsRead": {
+                final int cb = a.getInt("cb");
+                String tree = settings().optString("habitsTree", "");
+                if (tree.isEmpty() || !hasTreeAccess(Uri.parse(tree), false)) { callback(cb, "{\"ok\":false,\"noFolder\":true}"); return "{\"pending\":true}"; }
+                final Uri t = Uri.parse(tree);
+                io.execute(new Runnable() { @Override public void run() { callback(cb, readHabits(t)); } });
+                return "{\"pending\":true}";
+            }
+            case "habitsForget": {
+                JSONObject st = settings();
+                String old = st.optString("habitsTree", "");
+                if (!old.isEmpty() && !old.equals(st.optString("tree", ""))) {
+                    try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                }
+                st.remove("habitsTree"); st.remove("habitsName");
+                saveSettings(st);
+                return "{\"ok\":true}";
+            }
+            case "githubGet": {
+                JSONObject st = settings();
+                o.put("net", st.optBoolean("net", false));
+                o.put("owner", st.optString("ghOwner", ""));
+                o.put("repo", st.optString("ghRepo", ""));
+                o.put("branch", st.optString("ghBranch", "main"));
+                o.put("dir", st.optString("ghDir", "lumen"));
+                o.put("hasToken", Secrets.has(this, "github_token"));
+                o.put("folder", st.optString("treeName", ""));
+                o.put("habitsFolder", st.optString("habitsName", ""));
+                return o.toString();
+            }
+            case "githubSet": {
+                JSONObject st = settings();
+                if (a.has("net")) st.put("net", a.getBoolean("net"));
+                if (a.has("owner")) st.put("ghOwner", a.getString("owner").trim());
+                if (a.has("repo")) st.put("ghRepo", a.getString("repo").trim());
+                if (a.has("branch")) st.put("ghBranch", a.getString("branch").trim());
+                if (a.has("dir")) st.put("ghDir", a.getString("dir").trim());
+                if (a.has("token")) Secrets.put(this, "github_token", a.getString("token").trim());
+                saveSettings(st);
+                return "{\"ok\":true}";
+            }
+            case "githubPush": {
+                final JSONObject st = settings();
+                if (!st.optBoolean("net", false)) throw new IllegalStateException("Turn on internet for GitHub export first.");
+                final JSONArray files = a.getJSONArray("files");
+                final String msg = a.optString("message", "Lumen export");
+                final int cb = a.getInt("cb");
+                net.execute(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            GitHubExport.Result r = GitHubExport.push(st.optString("ghOwner"), st.optString("ghRepo"), st.optString("ghBranch", "main"),
+                                st.optString("ghDir", "lumen"), Secrets.get(MainActivity.this, "github_token"), files, msg);
+                            JSONObject res = new JSONObject(); res.put("ok", true); res.put("files", r.files); res.put("repo", r.repo); res.put("unchanged", r.unchanged);
+                            callback(cb, res.toString());
+                        } catch (Exception e) { App.logError(MainActivity.this, "github: " + e.getMessage()); callback(cb, err(e)); }
+                    }
+                });
+                return "{\"pending\":true}";
+            }
+            case "hcStatus": return HealthImport.status(this).toString();
+            case "hcAsk": {
+                final int cb = a.getInt("cb");
+                if (!HealthImport.available(this)) { callback(cb, HealthImport.status(this).put("ok", true).toString()); return "{\"pending\":true}"; }
+                ui.post(new Runnable() { @Override public void run() {
+                    List<String> miss = HealthImport.missing(MainActivity.this);
+                    if (miss.isEmpty()) { try { callback(cb, HealthImport.status(MainActivity.this).put("ok", true).toString()); } catch (Exception e) { callback(cb, err(e)); } return; }
+                    hcCb = cb;
+                    requestPermissions(miss.toArray(new String[0]), REQ_HC);
+                } });
+                return "{\"pending\":true}";
+            }
+            case "hcOpen": {
+                ui.post(new Runnable() { @Override public void run() {
+                    try {
+                        Intent i = new Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS");
+                        i.putExtra(Intent.EXTRA_PACKAGE_NAME, getPackageName());
+                        startActivity(i);
+                    } catch (Exception e) {
+                        try { startActivity(new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")); } catch (Exception ignored) { }
+                    }
+                } });
+                return "{\"ok\":true}";
+            }
+            case "hcRead": {
+                final int cb = a.getInt("cb"), years = a.optInt("years", 10);
+                io.execute(new Runnable() { @Override public void run() {
+                    try {
+                        JSONObject r = HealthImport.read(MainActivity.this, years, new HealthImport.Progress() {
+                            @Override public void say(String m) {
+                                final String js = "window.Lumen && Lumen.hcProgress && Lumen.hcProgress(" + JSONObject.quote(m) + ")";
+                                ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript(js, null); } });
+                            }
+                        });
+                        callback(cb, r.toString());
+                    } catch (Exception e) { App.logError(MainActivity.this, "hc: " + e); callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
+            case "foodGet": o.put("net", settings().optBoolean("foodNet", false)); return o.toString();
+            case "foodSet": { JSONObject st = settings(); st.put("foodNet", a.getBoolean("net")); saveSettings(st); return "{\"ok\":true}"; }
+            case "foodLookup": {
+                if (!settings().optBoolean("foodNet", false)) throw new IllegalStateException("Barcode lookup is off.");
+                final String code = a.getString("code");
+                if (!code.matches("\\d{6,14}")) throw new IllegalArgumentException("That doesn't look like a food barcode.");
+                final int cb = a.getInt("cb");
+                net.execute(new Runnable() { @Override public void run() {
+                    try { callback(cb, FoodLookup.lookup(code).toString()); }
+                    catch (Exception e) { App.logError(MainActivity.this, "food: " + e.getMessage()); callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
+            default: throw new IllegalArgumentException("unknown method " + method);
+        }
+    }
+
+    /* ---------- settings (plain, no secrets) ---------- */
+    private File settingsFile() { return new File(getFilesDir(), "settings.json"); }
+    private synchronized JSONObject settings() {
+        try { String t = App.readFile(settingsFile()); return t == null ? new JSONObject() : new JSONObject(t); } catch (Exception e) { return new JSONObject(); }
+    }
+    private synchronized void saveSettings(JSONObject o) throws IOException {
+        File tmp = new File(getFilesDir(), "settings.json.tmp");
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(o.toString()); }
+        if (!tmp.renameTo(settingsFile())) throw new IOException("Could not save settings");
+    }
+
+    /* ---------- ring ---------- */
+    private String ring(final int cb, final boolean pair) {
+        if (ringBusy) { callback(cb, "{\"ok\":false,\"error\":\"The ring is already busy.\"}"); return "{\"pending\":true}"; }
+        final Runnable job = new Runnable() {
+            @Override public void run() {
+                ringBusy = true;
+                ringExec.execute(new Runnable() {
+                    @Override public void run() {
+                        RingLink link = new RingLink(MainActivity.this, new RingLink.Progress() {
+                            @Override public void step(String msg) { ringProgress(msg); }
+                        });
+                        JSONObject res = new JSONObject();
+                        try {
+                            res.put("ok", true);
+                            if (pair) res.put("battery", link.pair());
+                            else {
+                                RingLink.SyncResult r = link.sync();
+                                res.put("events", r.events);
+                                res.put("battery", r.battery);
+                            }
+                            res.put("eventsUrl", ORIGIN + "/ring/events");
+                        } catch (Exception e) {
+                            App.logError(MainActivity.this, (pair ? "pair: " : "sync: ") + e);
+                            try { res.put("ok", false); res.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) { }
+                        } finally { ringBusy = false; }
+                        callback(cb, res.toString());
+                    }
+                });
+            }
+        };
+        ui.post(new Runnable() {
+            @Override public void run() {
+                String[] perms = { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT };
+                boolean ok = true;
+                for (String p : perms) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) ok = false;
+                if (ok) { job.run(); return; }
+                afterPerm = job; permCb = cb;
+                requestPermissions(perms, REQ_PERM);
+            }
+        });
+        return "{\"pending\":true}";
+    }
+
+    private void ringProgress(String msg) {
+        final String js = "window.Lumen && Lumen.ringProgress(" + JSONObject.quote(msg) + ")";
+        ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript(js, null); } });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_CAM) {
+            android.webkit.PermissionRequest r = camReq; camReq = null;
+            if (r != null) {
+                if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                else r.deny();
+            }
+            return;
+        }
+        if (req == REQ_HC) {
+            int cb = hcCb; hcCb = -1;
+            if (cb >= 0) {
+                try { callback(cb, HealthImport.status(this).put("ok", true).toString()); } catch (Exception e) { callback(cb, err(e)); }
+            }
+            return;
+        }
+        if (req != REQ_PERM) return;
+        Runnable job = afterPerm; afterPerm = null;
+        boolean ok = results.length > 0;
+        for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
+        if (ok && job != null) job.run();
+        else callback(permCb, "{\"ok\":false,\"error\":\"Lumen needs the Nearby devices permission to reach the ring.\"}");
+    }
+
+    /* ---------- export to a folder ---------- */
+    private boolean hasTreeAccess(Uri tree, boolean write) {
+        for (android.content.UriPermission p : getContentResolver().getPersistedUriPermissions())
+            if (p.getUri().equals(tree) && (write ? p.isWritePermission() : p.isReadPermission())) return true;
+        return false;
+    }
+
+    private static String treeName(Uri tree) {
+        String tid = DocumentsContract.getTreeDocumentId(tree);
+        String n = tid.contains(":") ? tid.substring(tid.indexOf(':') + 1) : tid;
+        return n.isEmpty() ? "Internal storage" : n;
+    }
+
+    /* Reads the newest habits-backup-YYYY-MM-DD.json from the Habits app's auto-backup folder. */
+    static final String HABITS_FILE = "habits-backup-\\d{4}-\\d{2}-\\d{2}( \\(\\d+\\))?\\.json";
+    private String readHabits(Uri tree) {
+        try {
+            String tid = DocumentsContract.getTreeDocumentId(tree), bestName = null, bestId = null;
+            Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, tid);
+            try (android.database.Cursor c = getContentResolver().query(kids, new String[]{ DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    String n = c.getString(1);
+                    if (n != null && n.matches(HABITS_FILE) && (bestName == null || n.compareTo(bestName) > 0)) { bestName = n; bestId = c.getString(0); }
+                }
+            }
+            if (bestName == null) throw new IOException("No Habits backup in that folder. In Habits, turn on the daily auto-backup to a folder, then pick that folder here.");
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            try (InputStream in = getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, bestId))) {
+                if (in == null) throw new IOException("Could not open " + bestName);
+                copy(in, bo, 50L * 1024 * 1024);
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("name", bestName);
+            o.put("text", new String(bo.toByteArray(), StandardCharsets.UTF_8));
+            return o.toString();
+        } catch (SecurityException e) {
+            return "{\"ok\":false,\"error\":\"Lumen lost access to the Habits folder. Pick it again.\"}";
+        } catch (Exception e) { App.logError(this, "habits read: " + e); return err(e); }
+    }
+
+    private void writeExport(int cb, Uri tree, JSONArray files) {
+        try {
+            if (files == null) throw new IOException("Nothing to export");
+            Uri dirDoc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            Map<String, Uri> existing = new HashMap<>();
+            Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            try (android.database.Cursor c = getContentResolver().query(kids, new String[]{ DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+                while (c != null && c.moveToNext()) existing.put(c.getString(1), DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)));
+            }
+            for (int i = 0; i < files.length(); i++) {
+                JSONObject f = files.getJSONObject(i);
+                String name = f.getString("name");
+                Uri doc = existing.get(name);
+                if (doc == null) doc = DocumentsContract.createDocument(getContentResolver(), dirDoc, f.optString("mime", "text/plain"), name);
+                if (doc == null) throw new IOException("Could not create " + name);
+                try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
+                    if (os == null) throw new IOException("Could not write " + name);
+                    os.write(f.getString("text").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            JSONObject res = new JSONObject();
+            res.put("ok", true);
+            res.put("files", files.length());
+            res.put("folder", settings().optString("treeName", "the folder"));
+            callback(cb, res.toString());
+        } catch (Exception e) { App.logError(this, "export: " + e); callback(cb, err(e)); }
+    }
+
+    private static Intent open(boolean multiple) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        if (multiple) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        return i;
+    }
+
+    private String launch(final int cb, final int req, final Intent i, Object unused) {
+        ui.post(new Runnable() {
+            @Override public void run() {
+                requestCb.put(req, cb);
+                try { startActivityForResult(i, req); } catch (Exception e) { requestCb.remove(req); callback(cb, err(e)); }
+            }
+        });
+        return "{\"pending\":true}";
+    }
+}

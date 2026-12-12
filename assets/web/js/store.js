@@ -1,0 +1,549 @@
+/* Lumen log store: everything you log by hand (food, supplements, water, caffeine, weight, body
+   measurements, mood, notes, workouts, any custom number, habits and to-dos), plus a read-only copy
+   of the Habits app's backup. Plain JS, no DOM, so Node tests can run it. See docs/BACKEND.md.
+
+   Values are kept in metric (kg, cm, ml, mg) and shown in US units when the person picks them.
+   Entries are never deleted in place: a deletion sets del=true and a new mod time, so two copies
+   of the data (phone and a backup, later another device) can be merged entry by entry. */
+(function (root) {
+  'use strict';
+
+  var SCHEMA = 2;
+
+  // Field kinds: n = number, t = short text, x = long text, o = one of opts, l = list of short texts.
+  var TYPES = {
+    food: { label: 'Food', title: 'name', fields: [
+      { k: 'name', label: 'What', kind: 't', req: true },
+      { k: 'meal', label: 'Meal', kind: 'o', opts: ['breakfast', 'lunch', 'dinner', 'snack'] },
+      { k: 'qty', label: 'Amount', kind: 'n', min: 0, max: 10000 },
+      { k: 'unit', label: 'Unit', kind: 't' },
+      { k: 'kcal', label: 'Calories', kind: 'n', min: 0, max: 20000, unit: 'kcal' },
+      { k: 'protein', label: 'Protein', kind: 'n', min: 0, max: 2000, unit: 'g' },
+      { k: 'carbs', label: 'Carbs', kind: 'n', min: 0, max: 2000, unit: 'g' },
+      { k: 'fat', label: 'Fat', kind: 'n', min: 0, max: 2000, unit: 'g' },
+      { k: 'fiber', label: 'Fiber', kind: 'n', min: 0, max: 500, unit: 'g' },
+      { k: 'sugar', label: 'Sugar', kind: 'n', min: 0, max: 2000, unit: 'g' },
+      { k: 'sodium', label: 'Sodium', kind: 'n', min: 0, max: 50000, unit: 'mg' },
+      { k: 'barcode', label: 'Barcode', kind: 't', hide: true }] },
+    supplement: { label: 'Supplement', title: 'name', fields: [
+      { k: 'name', label: 'What', kind: 't', req: true },
+      { k: 'dose', label: 'Dose', kind: 'n', min: 0, max: 1e6 },
+      { k: 'unit', label: 'Unit', kind: 't' }] },
+    water: { label: 'Water', fields: [{ k: 'ml', label: 'Amount', kind: 'n', req: true, min: 1, max: 10000, unit: 'ml' }] },
+    caffeine: { label: 'Caffeine', fields: [
+      { k: 'mg', label: 'Caffeine', kind: 'n', req: true, min: 1, max: 2000, unit: 'mg' },
+      { k: 'name', label: 'From', kind: 't' }] },
+    alcohol: { label: 'Alcohol', fields: [
+      { k: 'drinks', label: 'Standard drinks (0 = none today)', kind: 'n', req: true, min: 0, max: 50 },
+      { k: 'name', label: 'What', kind: 't' }] },
+    weight: { label: 'Weight', fields: [
+      { k: 'kg', label: 'Weight', kind: 'n', req: true, min: 20, max: 400, unit: 'kg' },
+      { k: 'fatPct', label: 'Body fat', kind: 'n', min: 2, max: 75, unit: '%' }] },
+    measure: { label: 'Measurement', title: 'site', fields: [
+      { k: 'site', label: 'Where', kind: 'o', req: true, opts: ['waist', 'hips', 'chest', 'neck', 'upper arm', 'thigh', 'calf', 'other'] },
+      { k: 'cm', label: 'Size', kind: 'n', req: true, min: 1, max: 300, unit: 'cm' },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    workout: { label: 'Workout', title: 'name', fields: [
+      { k: 'name', label: 'What', kind: 't', req: true },
+      { k: 'min', label: 'Minutes', kind: 'n', min: 1, max: 1440, unit: 'min' },
+      { k: 'kcal', label: 'Calories', kind: 'n', min: 0, max: 10000, unit: 'kcal' },
+      { k: 'effort', label: 'Effort (1 to 10)', kind: 'n', min: 1, max: 10 }] },
+    cardio: { label: 'Cardio', title: 'activity', fields: [
+      { k: 'activity', label: 'What (run, treadmill, stairs...)', kind: 't', req: true },
+      { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 1, max: 1440, unit: 'min' },
+      { k: 'km', label: 'Distance', kind: 'n', min: 0, max: 1000, unit: 'km' },
+      { k: 'effort', label: 'Effort (1 easy to 10 all out)', kind: 'n', min: 1, max: 10 },
+      { k: 'source', label: 'Source', kind: 'o', opts: ['manual', 'device'], hide: true },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    // Sets: [{ reps, kg, side }]. mode: total (the whole external load), perHand (each dumbbell or
+    // hand), bodyweight (no external load: reps and variant only, no volume).
+    strength: { label: 'Strength', title: 'exercise', custom: true, fields: [
+      { k: 'exercise', label: 'Exercise', kind: 't', req: true },
+      { k: 'variant', label: 'Variant (incline, wide...)', kind: 't' },
+      { k: 'mode', label: 'Load counted', kind: 'o', opts: ['total', 'perHand', 'bodyweight'] },
+      { k: 'sets', label: 'Sets', kind: 'j', req: true },
+      { k: 'effort', label: 'Effort (1 easy to 10 nothing left)', kind: 'n', min: 1, max: 10 },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    mood: { label: 'Check-in', fields: [
+      { k: 'score', label: 'How you feel (1 to 5)', kind: 'n', req: true, min: 1, max: 5 },
+      { k: 'energy', label: 'Energy (1 to 5)', kind: 'n', min: 1, max: 5 },
+      { k: 'stress', label: 'Stress (1 to 5)', kind: 'n', min: 1, max: 5 },
+      { k: 'sore', label: 'Soreness (1 none to 5 a lot)', kind: 'n', min: 1, max: 5 },
+      { k: 'sleepFeel', label: 'How you slept (1 to 5)', kind: 'n', min: 1, max: 5 },
+      { k: 'issue', label: 'Anything wrong?', kind: 'o', opts: ['pain', 'illness', 'injury'] },
+      { k: 'tags', label: 'Context (travel, late night...)', kind: 'l' },
+      { k: 'note', label: 'Note', kind: 'x' }] },
+    note: { label: 'Journal', fields: [
+      { k: 'kind', label: 'Kind', kind: 'o', opts: ['note', 'gratitude', 'evening', 'win'] },
+      { k: 'text', label: 'Text', kind: 'x', req: true },
+      { k: 'people', label: 'With', kind: 'l' },
+      { k: 'tags', label: 'Sleep factors', kind: 'l' }] },
+    breath: { label: 'Breathing', title: 'pattern', fields: [
+      { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
+      { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },
+    metric: { label: 'Other number', title: 'name', fields: [
+      { k: 'name', label: 'What', kind: 't', req: true },
+      { k: 'value', label: 'Value', kind: 'n', req: true, min: -1e9, max: 1e9 },
+      { k: 'unit', label: 'Unit', kind: 't' }] },
+    habit: { label: 'Habit done', title: 'name', hide: true, fields: [
+      { k: 'item', label: 'Habit', kind: 't', req: true },
+      { k: 'name', label: 'Name', kind: 't' },
+      { k: 'value', label: 'Value', kind: 'n', min: 0, max: 1e6 }] },
+    todo: { label: 'To-do done', title: 'name', hide: true, fields: [
+      { k: 'item', label: 'To-do', kind: 't' },
+      { k: 'name', label: 'Name', kind: 't', req: true },
+      { k: 'list', label: 'List', kind: 't' }] }
+  };
+
+  // Things you set up once and then tick off or pick from a list.
+  var ITEM_KINDS = {
+    habit: [{ k: 'name', kind: 't', req: true }, { k: 'emoji', kind: 't' }, { k: 'icon', kind: 't' },
+      { k: 'kind', kind: 'o', opts: ['check', 'amount', 'timer'] }, { k: 'sched', kind: 'o', opts: ['daily', 'days', 'perWeek', 'weekTotal'] },
+      { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'perWeek', kind: 'n', min: 1, max: 7 }, { k: 'perDay', kind: 'n', min: 1, max: 50 },
+      { k: 'goal', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'step', kind: 'n', min: 0, max: 1e6 },
+      { k: 'avoid', kind: 'b' }, { k: 'limit', kind: 'n', min: 0, max: 99 }, { k: 'tod', kind: 'o', opts: ['anytime', 'morning', 'afternoon', 'evening'] },
+      { k: 'essential', kind: 'b' }, { k: 'remind', kind: 'j' }, { k: 'skips', kind: 'j' }, { k: 'created', kind: 'd' },
+      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }],
+    todo: [{ k: 'name', kind: 't', req: true }, { k: 'notes', kind: 'x' }, { k: 'list', kind: 't' }, { k: 'due', kind: 'd' },
+      { k: 'time', kind: 'n', min: -1, max: 1439 }, { k: 'remind', kind: 'b' },
+      { k: 'repeat', kind: 'o', opts: ['none', 'days', 'weeks', 'months', 'years', 'weekdays', 'monthDays', 'quarter', 'year'] },
+      { k: 'every', kind: 'n', min: 1, max: 999 }, { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'monthDays', kind: 'j' }, { k: 'fromCompletion', kind: 'b' },
+      { k: 'flagged', kind: 'b' }, { k: 'quest', kind: 'b' }, { k: 'subtasks', kind: 'j' }, { k: 'done', kind: 'b' }, { k: 'doneAt', kind: 't' },
+      { k: 'lastDone', kind: 't' }, { k: 'doneCount', kind: 'n', min: 0, max: 1e9 }, { k: 'todayCount', kind: 'n', min: 0, max: 1e6 },
+      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }],
+    list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
+    supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' }],
+    food: [{ k: 'name', kind: 't', req: true }, { k: 'qty', kind: 'n', min: 0, max: 10000 }, { k: 'unit', kind: 't' }, { k: 'kcal', kind: 'n', min: 0, max: 20000 },
+      { k: 'protein', kind: 'n', min: 0, max: 2000 }, { k: 'carbs', kind: 'n', min: 0, max: 2000 }, { k: 'fat', kind: 'n', min: 0, max: 2000 },
+      { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
+      { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' }]
+  };
+
+  // Metric unit -> US unit and factor (US = metric * f).
+  var US = { kg: ['lb', 2.2046226218], cm: ['in', 1 / 2.54], ml: ['fl oz', 1 / 29.5735295625], km: ['mi', 0.6213711922] };
+  function toUS(v, unit) { var u = US[unit]; return u ? v * u[1] : v; }
+  function fromUS(v, unit) { var u = US[unit]; return u ? v / u[1] : v; }
+  function shownUnit(unit, units) { return units === 'us' && US[unit] ? US[unit][0] : unit; }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function localStamp(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  var seq = 0;
+  function uid(now) { seq = (seq + 1) % 1296; return (now || Date.now()).toString(36) + seq.toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function blankLog() { return { log: [], items: { habit: [], todo: [], list: [], supplement: [], food: [] }, habitsApp: null, units: 'us', exportAuto: true }; }
+
+  /* Bring an older state (v1: ring days only) up to this schema. Safe to call more than once. */
+  function migrate(S) {
+    var b = blankLog();
+    if (!Array.isArray(S.log)) S.log = b.log;
+    if (!S.items || typeof S.items !== 'object') S.items = b.items;
+    Object.keys(b.items).forEach(function (k) { if (!Array.isArray(S.items[k])) S.items[k] = []; });
+    if (S.habitsApp === undefined) S.habitsApp = null;
+    if (S.units !== 'us' && S.units !== 'metric') S.units = b.units;
+    if (typeof S.exportAuto !== 'boolean') S.exportAuto = b.exportAuto;
+    S.v = SCHEMA;
+    return S;
+  }
+
+  /* ---------- validation ---------- */
+  function clean(defs, input, partial) {
+    var out = {}, errs = [];
+    defs.forEach(function (f) {
+      if (!(f.k in input)) { if (f.req && !partial) errs.push(f.label || f.k); return; }
+      var v = input[f.k];
+      if (v === '' || v === null || v === undefined) { if (f.req) errs.push(f.label || f.k); else if (partial) out[f.k] = undefined; return; }
+      if (f.kind === 'n') {
+        v = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+        if (!isFinite(v) || (f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max)) { errs.push(f.label || f.k); return; }
+        v = Math.round(v * 1000) / 1000;
+      } else if (f.kind === 'b') v = !!v;
+      else if (f.kind === 'j') v = JSON.parse(JSON.stringify(v));
+      else if (f.kind === 'l') {
+        v = (Array.isArray(v) ? v : String(v).split(',')).map(function (s) { return String(s).trim().slice(0, 40); }).filter(Boolean).slice(0, 20);
+        if (!v.length) { if (f.req) errs.push(f.label || f.k); return; }
+      } else if (f.kind === 'd') {
+        v = String(v).trim();
+        if (!/^\d{4}-\d\d-\d\d$/.test(v)) { errs.push(f.label || f.k); return; }
+      } else {
+        v = String(v).replace(/\s+$/, '').replace(/^\s+/, '').slice(0, f.kind === 'x' ? 20000 : 200);
+        if (!v) { if (f.req) errs.push(f.label || f.k); return; }
+        if (f.opts && f.opts.indexOf(v) < 0) { errs.push(f.label || f.k); return; }
+      }
+      out[f.k] = v;
+    });
+    return { value: out, errors: errs };
+  }
+
+  function stampOk(at) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at); }
+
+  /* ---------- log entries ---------- */
+  function add(S, type, fields, opts) {
+    opts = opts || {};
+    var T = TYPES[type];
+    if (!T) throw new Error('Unknown kind of entry: ' + type);
+    var c = clean(T.fields, fields || {}, false);
+    if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+    if (type === 'strength') c.value.sets = cleanSets(c.value.sets, c.value.mode);
+    var now = opts.now || Date.now();
+    var at = opts.at || localStamp(new Date(now));
+    if (!stampOk(at)) throw new Error('Check the time');
+    var e = { id: opts.id || uid(now), type: type, at: at, day: at.slice(0, 10), mod: now, src: opts.src || 'lumen' };
+    Object.keys(c.value).forEach(function (k) { e[k] = c.value[k]; });
+    S.log.push(e);
+    if (type === 'supplement' || type === 'food') remember(S, type, e, now);
+    return e;
+  }
+
+  function cleanSets(sets, mode) {
+    if (!Array.isArray(sets)) throw new Error('Check Sets');
+    var out = sets.map(function (x) {
+      var reps = Math.round(+x.reps), o = { reps: reps };
+      if (!(reps >= 0 && reps <= 1000)) throw new Error('Check the reps');
+      if (mode !== 'bodyweight' && x.kg !== undefined && x.kg !== '' && x.kg !== null) { var kg = +x.kg; if (!(kg >= 0 && kg <= 1000)) throw new Error('Check the load'); o.kg = Math.round(kg * 1000) / 1000; }
+      if (x.side === 'L' || x.side === 'R') o.side = x.side;
+      return o;
+    }).filter(function (x) { return x.reps > 0; });
+    if (!out.length || out.length > 50) throw new Error('Add at least one set with reps');
+    return out;
+  }
+  // Volume = sum of reps x external load, in the counting convention of the entry (per hand or
+  // total). Bodyweight work has no volume: Lumen doesn't invent a weight moved.
+  function volume(e) {
+    if (e.type !== 'strength' || e.mode === 'bodyweight') return null;
+    var v = 0, any = false;
+    (e.sets || []).forEach(function (x) { if (typeof x.kg === 'number') { v += x.reps * x.kg; any = true; } });
+    return any ? Math.round(v * 10) / 10 : null;
+  }
+
+  /* One tap on a saved food: log it now with its saved serving. Time, serving and meal can be
+     changed afterwards; the caller shows Undo (remove the returned entry). */
+  function logSaved(S, kind, id, opts) {
+    opts = opts || {};
+    var it = null;
+    (S.items[kind] || []).forEach(function (x) { if (x.id === id && !x.del) it = x; });
+    if (!it) throw new Error('That item is gone');
+    var f = {};
+    TYPES[kind].fields.forEach(function (d) { if (it[d.k] !== undefined && d.k !== 'barcode' || d.k === 'barcode' && it.barcode) f[d.k] = it[d.k]; });
+    if (kind === 'food' && !f.meal) f.meal = mealFor(opts.at ? +opts.at.slice(11, 13) : new Date(opts.now || Date.now()).getHours());
+    return add(S, kind, f, opts);
+  }
+  function mealFor(h) { return h < 4 || h >= 21 ? 'snack' : h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : 'dinner'; }
+
+  // Favorites first, then the most recently used.
+  function recent(S, kind, n) {
+    return live(S.items[kind] || []).sort(function (a, b) {
+      return (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || String(b.lastUsed || '').localeCompare(String(a.lastUsed || '')) || (b.uses || 0) - (a.uses || 0) || String(a.name).localeCompare(String(b.name));
+    }).slice(0, n || 24);
+  }
+
+  function find(S, id) { for (var i = 0; i < S.log.length; i++) if (S.log[i].id === id) return S.log[i]; return null; }
+
+  function update(S, id, fields, opts) {
+    opts = opts || {};
+    var e = find(S, id);
+    if (!e || e.del) throw new Error('That entry is gone');
+    var c = clean(TYPES[e.type].fields, fields || {}, true);
+    if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+    Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
+    if (fields && fields.at) { if (!stampOk(fields.at)) throw new Error('Check the time'); e.at = fields.at; e.day = fields.at.slice(0, 10); }
+    e.mod = opts.now || Date.now();
+    return e;
+  }
+
+  function remove(S, id, opts) {
+    var e = find(S, id);
+    if (!e || e.del) return false;
+    var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
+    Object.keys(e).forEach(function (k) { delete e[k]; });
+    Object.keys(keep).forEach(function (k) { e[k] = keep[k]; });
+    return true;
+  }
+
+  function live(list) { return list.filter(function (e) { return !e.del; }); }
+  function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
+  function forDay(S, day) { return live(S.log).filter(function (e) { return e.day === day; }).sort(byTime); }
+  function ofType(S, type) { return live(S.log).filter(function (e) { return e.type === type; }).sort(byTime); }
+  function days(S) {
+    var seen = {};
+    live(S.log).forEach(function (e) { seen[e.day] = 1; });
+    habitsDays(S).forEach(function (d) { seen[d] = 1; });
+    return Object.keys(seen).sort();
+  }
+
+  /* ---------- items (habits, to-dos, saved supplements and foods) ---------- */
+  function saveItem(S, kind, fields, opts) {
+    opts = opts || {};
+    var defs = ITEM_KINDS[kind];
+    if (!defs) throw new Error('Unknown list: ' + kind);
+    var now = opts.now || Date.now(), list = S.items[kind], it = null;
+    if (fields.id) for (var i = 0; i < list.length; i++) if (list[i].id === fields.id) it = list[i];
+    var c = clean(defs, fields, !!it);
+    if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+    if (!it) { it = { id: fields.id || uid(now) }; list.push(it); }
+    Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete it[k]; else it[k] = c.value[k]; });
+    it.mod = now;
+    delete it.del;
+    return it;
+  }
+  function dropItem(S, kind, id, opts) {
+    var list = S.items[kind] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id && !list[i].del) { list[i] = { id: id, name: list[i].name, del: true, mod: (opts && opts.now) || Date.now() }; return true; }
+    return false;
+  }
+  function items(S, kind) { return live(S.items[kind] || []).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }
+
+  // A supplement or food logged once shows up as a one-tap choice next time.
+  function remember(S, kind, e, now) {
+    var key = String(e.name).toLowerCase(), list = S.items[kind];
+    for (var i = 0; i < list.length; i++) if (!list[i].del && String(list[i].name).toLowerCase() === key) {
+      list[i].uses = (list[i].uses || 0) + 1; list[i].lastUsed = e.at; list[i].mod = now; return;
+    }
+    var f = { name: e.name, uses: 1, lastUsed: e.at };
+    ITEM_KINDS[kind].forEach(function (d) { if (d.k !== 'name' && e[d.k] !== undefined) f[d.k] = e[d.k]; });
+    saveItem(S, kind, f, { now: now });
+  }
+
+  function checkHabit(S, habitId, day, value, opts) {
+    opts = opts || {};
+    var h = null;
+    S.items.habit.forEach(function (x) { if (x.id === habitId && !x.del) h = x; });
+    if (!h) throw new Error('That habit is gone');
+    var had = live(S.log).filter(function (e) { return e.type === 'habit' && e.item === habitId && e.day === day; });
+    had.forEach(function (e) { remove(S, e.id, opts); });
+    if (value === 0 || value === false) return null;
+    return add(S, 'habit', { item: habitId, name: h.name, value: value === undefined || value === true ? 1 : value }, { now: opts.now, at: opts.at || day + 'T12:00' });
+  }
+
+  function finishTodo(S, todoId, done, opts) {
+    opts = opts || {};
+    var now = opts.now || Date.now(), t = null;
+    S.items.todo.forEach(function (x) { if (x.id === todoId && !x.del) t = x; });
+    if (!t) throw new Error('That to-do is gone');
+    if (done) {
+      var at = opts.at || localStamp(new Date(now));
+      saveItem(S, 'todo', { id: todoId, done: true, doneAt: at }, { now: now });
+      add(S, 'todo', { item: todoId, name: t.name }, { now: now, at: at });
+    } else {
+      saveItem(S, 'todo', { id: todoId, done: false, doneAt: '' }, { now: now });
+      live(S.log).filter(function (e) { return e.type === 'todo' && e.item === todoId; }).forEach(function (e) { remove(S, e.id, { now: now }); });
+    }
+    return t;
+  }
+
+  /* ---------- the Habits app's backup (habits-backup-YYYY-MM-DD.json, format v4) ---------- */
+  function isHabitsBackup(o) { return !!(o && typeof o === 'object' && Array.isArray(o.habits) && Array.isArray(o.todos) && typeof o.v === 'number'); }
+
+  // Keeps only what Lumen shows or exports: habit values per day, open and finished to-dos, mood scores
+  // and the food and caffeine lines of the evening journal. Re-reading a newer backup replaces it.
+  function readHabits(o, fileName, now) {
+    if (!isHabitsBackup(o)) return null;
+    var D = /^\d{4}-\d\d-\d\d$/;
+    function txt(v, n) { return typeof v === 'string' ? v.slice(0, n || 400) : ''; }
+    var out = { file: String(fileName || '').slice(0, 80), readAt: now || Date.now(), v: o.v, habits: [], todos: [], done: [], moods: {}, food: {} };
+    o.habits.forEach(function (h) {
+      if (!h || !h.id) return;
+      var vals = {};
+      if (h.values && typeof h.values === 'object') Object.keys(h.values).forEach(function (d) { var v = +h.values[d]; if (D.test(d) && isFinite(v) && v > 0) vals[d] = v; });
+      out.habits.push({ id: String(h.id), name: txt(h.name, 120), emoji: txt(h.emoji, 16), avoid: !!h.avoid, goal: isFinite(+h.goal) ? +h.goal : 1, unit: txt(h.unit, 30), values: vals });
+    });
+    o.todos.forEach(function (t) {
+      if (!t || !t.id) return;
+      out.todos.push({ id: String(t.id), name: txt(t.title, 200), due: D.test(t.due) ? t.due : '', checked: !!t.checked, repeat: txt(t.repeat, 20), quest: !!t.quest });
+    });
+    (Array.isArray(o.log) ? o.log : []).forEach(function (l) { if (l && D.test(l.d)) out.done.push({ day: l.d, name: txt(l.t, 200) }); });
+    if (o.moods && typeof o.moods === 'object') Object.keys(o.moods).forEach(function (d) {
+      var m = o.moods[d]; if (D.test(d) && m && isFinite(+m.score) && +m.score > 0) out.moods[d] = { score: +m.score, tags: Array.isArray(m.tags) ? m.tags.slice(0, 20).map(function (x) { return txt(x, 40); }) : [] };
+    });
+    if (o.journal && typeof o.journal === 'object') Object.keys(o.journal).forEach(function (d) {
+      var j = o.journal[d]; if (!D.test(d) || !j) return;
+      var f = {};
+      ['breakfast', 'lunch', 'dinner', 'snacks', 'drinks'].forEach(function (k) { if (txt(j[k])) f[k] = txt(j[k]); });
+      if (isFinite(+j.caffeine) && +j.caffeine >= 0) f.caffeineCups = +j.caffeine;
+      if (Object.keys(f).length) out.food[d] = f;
+    });
+    return out;
+  }
+
+  function habitsDays(S) {
+    var H = S.habitsApp, seen = {};
+    if (!H) return [];
+    H.habits.forEach(function (h) { Object.keys(h.values).forEach(function (d) { seen[d] = 1; }); });
+    H.done.forEach(function (x) { seen[x.day] = 1; });
+    Object.keys(H.moods).forEach(function (d) { seen[d] = 1; });
+    Object.keys(H.food).forEach(function (d) { seen[d] = 1; });
+    return Object.keys(seen);
+  }
+
+  /* ---------- one day at a glance ---------- */
+  function sum(list, k) { var s = 0, any = false; list.forEach(function (e) { if (typeof e[k] === 'number') { s += e[k]; any = true; } }); return any ? Math.round(s * 10) / 10 : null; }
+  function lastOf(list) { return list.length ? list[list.length - 1] : null; }
+
+  function summary(S, day) {
+    var L = forDay(S, day), of = function (t) { return L.filter(function (e) { return e.type === t; }); };
+    var food = of('food'), w = lastOf(of('weight')), moods = of('mood'), H = S.habitsApp;
+    var r = {
+      day: day,
+      kcal: sum(food, 'kcal'), protein: sum(food, 'protein'), carbs: sum(food, 'carbs'), fat: sum(food, 'fat'), fiber: sum(food, 'fiber'),
+      foods: food.length,
+      waterMl: sum(of('water'), 'ml'), caffeineMg: sum(of('caffeine'), 'mg'), alcohol: sum(of('alcohol'), 'drinks'),
+      lastCaffeine: (lastOf(of('caffeine')) || {}).at || null,
+      lastMeal: (lastOf(food) || {}).at || null,
+      supplements: of('supplement').map(function (e) { return e.name; }),
+      weightKg: w ? w.kg : null, fatPct: w && w.fatPct !== undefined ? w.fatPct : null,
+      measures: {},
+      workoutMin: sum(of('workout').concat(of('cardio')), 'min'), workoutKcal: sum(of('workout'), 'kcal'),
+      cardio: of('cardio').map(function (e) { return e.activity; }), strength: of('strength').map(function (e) { return e.exercise; }),
+      sore: lastOf(moods) && lastOf(moods).sore !== undefined ? lastOf(moods).sore : null, issue: lastOf(moods) && lastOf(moods).issue || null,
+      checkedIn: moods.length > 0,
+      mood: moods.length ? Math.round(sum(moods, 'score') / moods.length * 10) / 10 : null,
+      energy: lastOf(moods) && lastOf(moods).energy !== undefined ? lastOf(moods).energy : null,
+      stress: lastOf(moods) && lastOf(moods).stress !== undefined ? lastOf(moods).stress : null,
+      habitsDone: of('habit').map(function (e) { return e.name || e.item; }),
+      todosDone: of('todo').map(function (e) { return e.name || e.item; }),
+      notes: of('note').length
+    };
+    of('measure').forEach(function (e) { r.measures[e.site] = e.cm; });
+    if (H) {
+      H.habits.forEach(function (h) { if (h.values[day] && !h.avoid) r.habitsDone.push(h.name); });
+      H.done.forEach(function (x) { if (x.day === day) r.todosDone.push(x.name); });
+      if (r.mood === null && H.moods[day]) r.mood = H.moods[day].score;
+    }
+    return r;
+  }
+
+  /* ---------- merging two copies (restore without losing newer entries) ---------- */
+  function mergeList(a, b) {
+    var at = {}, out = a.slice(), n = 0;
+    out.forEach(function (e, i) { at[e.id] = i; });
+    (b || []).forEach(function (e) {
+      if (!e || !e.id) return;
+      if (!(e.id in at)) { at[e.id] = out.length; out.push(e); n++; }
+      else if ((e.mod || 0) > (out[at[e.id]].mod || 0)) { out[at[e.id]] = e; n++; }
+    });
+    return { list: out, changed: n };
+  }
+  function merge(S, other) {
+    migrate(S); other = migrate(JSON.parse(JSON.stringify(other)));
+    var n = 0, m = mergeList(S.log, other.log); S.log = m.list; n += m.changed;
+    Object.keys(S.items).forEach(function (k) { var r = mergeList(S.items[k], other.items[k]); S.items[k] = r.list; n += r.changed; });
+    if (other.habitsApp && (!S.habitsApp || other.habitsApp.readAt > S.habitsApp.readAt)) { S.habitsApp = other.habitsApp; n++; }
+    return n;
+  }
+
+  // Deleted entries are kept for a while so a merge with an older copy doesn't bring them back.
+  function purge(S, keepDays, now) {
+    var cut = (now || Date.now()) - (keepDays || 90) * 864e5, before = S.log.length;
+    S.log = S.log.filter(function (e) { return !e.del || e.mod > cut; });
+    Object.keys(S.items).forEach(function (k) { S.items[k] = S.items[k].filter(function (e) { return !e.del || e.mod > cut; }); });
+    return before - S.log.length;
+  }
+
+  /* ---------- files for the phone folder and GitHub ---------- */
+  function cell(v) {
+    if (v === null || v === undefined) return '';
+    if (Array.isArray(v)) v = v.join('; ');
+    v = String(v);
+    return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function csv(head, rows) { return head.join(',') + '\n' + rows.map(function (r) { return r.map(cell).join(','); }).join('\n') + (rows.length ? '\n' : ''); }
+  function r1(v, f) { return v === null || v === undefined ? '' : Math.round(v * (f || 1) * 10) / 10; }
+  function time(e) { return e.at.slice(11); }
+
+  // Columns joined onto each row of lumen-days.csv, next to the ring's numbers.
+  var DAY_COLS = ['kcal_in', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'water_ml', 'caffeine_mg', 'last_caffeine', 'alcohol_drinks', 'last_meal',
+    'weight_kg', 'weight_lb', 'body_fat_pct', 'waist_cm', 'workout_min', 'mood', 'energy', 'stress', 'supplements', 'habits_done', 'todos_done'];
+  function dayCols(S, day) {
+    var s = summary(S, day);
+    return [s.kcal, s.protein, s.carbs, s.fat, s.fiber, s.waterMl, s.caffeineMg, s.lastCaffeine ? s.lastCaffeine.slice(11) : null, s.alcohol,
+      s.lastMeal ? s.lastMeal.slice(11) : null, s.weightKg, s.weightKg === null ? null : r1(s.weightKg, US.kg[1]), s.fatPct, s.measures.waist === undefined ? null : s.measures.waist,
+      s.workoutMin, s.mood, s.energy, s.stress, s.supplements, s.habitsDone, s.todosDone];
+  }
+
+  function files(S, meta) {
+    meta = meta || {};
+    var out = [], L = live(S.log).sort(byTime);
+    function of(t) { return L.filter(function (e) { return e.type === t; }); }
+    function put(name, mime, text) { out.push({ name: name, mime: mime, text: text }); }
+
+    put('lumen-log.csv', 'text/csv', csv(['date', 'time', 'type', 'name', 'value', 'unit', 'details', 'id'], L.map(function (e) {
+      var v = primary(e), extra = {};
+      Object.keys(e).forEach(function (k) { if (['id', 'type', 'at', 'day', 'mod', 'src', 'name', 'item', v.k].indexOf(k) < 0) extra[k] = e[k]; });
+      return [e.day, time(e), e.type, e.name || e.site || (e.type === 'note' ? e.kind || 'note' : ''), v.v, v.u, Object.keys(extra).length ? JSON.stringify(extra) : '', e.id];
+    })));
+    put('lumen-food.csv', 'text/csv', csv(['date', 'time', 'meal', 'food', 'amount', 'unit', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg', 'barcode'],
+      of('food').map(function (e) { return [e.day, time(e), e.meal, e.name, e.qty, e.unit, e.kcal, e.protein, e.carbs, e.fat, e.fiber, e.sugar, e.sodium, e.barcode]; })));
+    put('lumen-supplements.csv', 'text/csv', csv(['date', 'time', 'supplement', 'dose', 'unit'],
+      of('supplement').map(function (e) { return [e.day, time(e), e.name, e.dose, e.unit]; })));
+    put('lumen-body.csv', 'text/csv', csv(['date', 'time', 'what', 'metric', 'metric_unit', 'us', 'us_unit'],
+      of('weight').map(function (e) { return [e.day, time(e), 'weight', e.kg, 'kg', r1(e.kg, US.kg[1]), 'lb']; })
+        .concat(of('weight').filter(function (e) { return e.fatPct !== undefined; }).map(function (e) { return [e.day, time(e), 'body fat', e.fatPct, '%', e.fatPct, '%']; }))
+        .concat(of('measure').map(function (e) { return [e.day, time(e), e.site, e.cm, 'cm', r1(e.cm, US.cm[1]), 'in']; }))
+        .sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : 1; })));
+    var hab = of('habit').map(function (e) { return [e.day, e.name || e.item, e.value === undefined ? 1 : e.value, 'lumen']; });
+    var H = S.habitsApp;
+    if (H) H.habits.forEach(function (h) { Object.keys(h.values).sort().forEach(function (d) { hab.push([d, h.name, h.values[d], 'habits app' + (h.avoid ? ' (avoid)' : '')]); }); });
+    put('lumen-habits.csv', 'text/csv', csv(['date', 'habit', 'value', 'source'], hab.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })));
+    var todos = items(S, 'todo').map(function (t) { return [t.name, t.due, t.done ? 'done' : 'open', t.doneAt, 'lumen']; });
+    if (H) {
+      H.todos.forEach(function (t) { todos.push([t.name, t.due, t.checked ? 'done' : 'open', '', 'habits app']); });
+      H.done.forEach(function (x) { todos.push([x.name, '', 'done', x.day, 'habits app']); });
+    }
+    put('lumen-todos.csv', 'text/csv', csv(['todo', 'due', 'status', 'done_at', 'source'], todos));
+    var moods = of('mood').map(function (e) { return [e.day, time(e), e.score, e.energy, e.stress, e.tags, e.note, 'lumen', e.sleepFeel]; });
+    if (H) Object.keys(H.moods).forEach(function (d) { moods.push([d, '', H.moods[d].score, '', '', H.moods[d].tags, '', 'habits app']); });
+    put('lumen-mood.csv', 'text/csv', csv(['date', 'time', 'mood', 'energy', 'stress', 'tags', 'note', 'source', 'slept'], moods.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : 1; })));
+    var tr = [];
+    of('cardio').forEach(function (e) { tr.push([e.day, time(e), 'cardio', e.activity, '', '', '', '', '', '', '', e.min, e.km, e.km === undefined ? '' : r1(e.km, US.km[1]), e.effort, e.source || 'manual', e.note]); });
+    of('strength').forEach(function (e) { (e.sets || []).forEach(function (x, i) {
+      tr.push([e.day, time(e), 'strength', e.exercise, e.variant, e.mode || 'total', i + 1, x.side, x.reps, x.kg, x.kg === undefined ? '' : r1(x.kg, US.kg[1]), '', '', '', e.effort, 'manual', i ? '' : e.note]);
+    }); });
+    of('workout').forEach(function (e) { tr.push([e.day, time(e), 'workout', e.name, '', '', '', '', '', '', '', e.min, '', '', e.effort, 'manual', '']); });
+    put('lumen-training.csv', 'text/csv', csv(['date', 'time', 'type', 'exercise', 'variant', 'load_counted', 'set', 'side', 'reps', 'load_kg', 'load_lb', 'minutes', 'distance_km', 'distance_mi', 'effort', 'source', 'note'],
+      tr.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : (a[0] + a[1]) > (b[0] + b[1]) ? 1 : 0; })));
+    put('lumen-journal.md', 'text/markdown', journal(S, L));
+    put('lumen-data.json', 'application/json', JSON.stringify({ lumenBackup: 1, app: 'Lumen', version: meta.version || '', schema: SCHEMA, state: meta.state || S }, null, 1));
+    return out;
+  }
+
+  function primary(e) {
+    var T = TYPES[e.type];
+    for (var i = 0; T && i < T.fields.length; i++) { var f = T.fields[i]; if (f.kind === 'n' && e[f.k] !== undefined) return { k: f.k, v: e[f.k], u: f.unit || e.unit || '' }; }
+    if (e.type === 'note') return { k: 'text', v: e.text, u: '' };
+    return { k: '', v: '', u: '' };
+  }
+
+  // Notes, gratitude and evening entries plus the day's food, as one Markdown file that reads well
+  // in Obsidian or pasted into a chat with an AI.
+  function journal(S, L) {
+    var byDay = {};
+    L.forEach(function (e) { (byDay[e.day] = byDay[e.day] || []).push(e); });
+    var H = S.habitsApp;
+    if (H) Object.keys(H.food).forEach(function (d) { byDay[d] = byDay[d] || []; });
+    var out = '# Lumen journal\n';
+    Object.keys(byDay).sort().forEach(function (d) {
+      var es = byDay[d], s = summary(S, d), lines = [];
+      if (s.kcal !== null) lines.push('- Food: ' + s.kcal + ' kcal' + (s.protein !== null ? ', ' + s.protein + ' g protein' : '') + ' (' + es.filter(function (e) { return e.type === 'food'; }).map(function (e) { return e.name; }).join(', ') + ')');
+      if (H && H.food[d]) lines.push('- Food (Habits journal): ' + Object.keys(H.food[d]).filter(function (k) { return k !== 'caffeineCups'; }).map(function (k) { return k + ' ' + H.food[d][k]; }).join('; '));
+      if (s.supplements.length) lines.push('- Supplements: ' + s.supplements.join(', '));
+      if (s.weightKg !== null) lines.push('- Weight: ' + s.weightKg + ' kg (' + r1(s.weightKg, US.kg[1]) + ' lb)');
+      if (s.mood !== null) lines.push('- Mood: ' + s.mood + '/5');
+      if (s.habitsDone.length) lines.push('- Habits: ' + s.habitsDone.join(', '));
+      es.filter(function (e) { return e.type === 'note'; }).forEach(function (e) {
+        lines.push('- ' + (e.kind && e.kind !== 'note' ? e.kind[0].toUpperCase() + e.kind.slice(1) + ': ' : '') + String(e.text).replace(/\n+/g, ' / ') +
+          (e.people ? ' (with ' + e.people.join(', ') + ')' : '') + (e.tags ? ' [' + e.tags.join(', ') + ']' : ''));
+      });
+      if (lines.length) out += '\n## ' + d + '\n' + lines.join('\n') + '\n';
+    });
+    return out;
+  }
+
+  var api = {
+    SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
+    blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
+    forDay: forDay, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
+    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
+    isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenStore = api;
+})(this);

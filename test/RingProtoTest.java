@@ -1,0 +1,55 @@
+import com.ev.lumen.RingProto;
+import java.util.ArrayList;
+import java.util.List;
+
+/* Checks Lumen's ring protocol code against the known answers in the reference project's own tests. */
+public class RingProtoTest {
+    static int n = 0;
+    static void eq(String name, Object want, Object got) {
+        if (!String.valueOf(want).equals(String.valueOf(got))) { System.out.println("FAIL " + name + ": want " + want + " got " + got); System.exit(1); }
+        n++;
+    }
+    static List<RingProto.Packet> ps(String... hex) {
+        List<RingProto.Packet> l = new ArrayList<RingProto.Packet>();
+        for (String h : hex) l.addAll(RingProto.parseMany(RingProto.unhex(h)));
+        return l;
+    }
+    public static void main(String[] a) throws Exception {
+        // AES auth: reference project auth.rs known-answer vector
+        byte[] enc = RingProto.encryptNonce(RingProto.unhex("4431967d8bacc2659743142b68391d9a"), RingProto.unhex("0e2d6a0a08c99b4365f458e6e97382"));
+        eq("aes vector", "a38a8772d3acb6db5c2b516dd56987c8", RingProto.hex(enc));
+        eq("auth request", "2f112d" + "a38a8772d3acb6db5c2b516dd56987c8", RingProto.hex(RingProto.reqAuthenticate(enc)));
+        eq("nonce", "0e2d6a0a08c99b4365f458e6e97382", RingProto.hex(RingProto.findNonce(ps("2f102c0e2d6a0a08c99b4365f458e6e97382"))));
+        eq("auth ok", 0, RingProto.findAuthResult(ps("2f022e00")));
+        eq("auth other app", 3, RingProto.findAuthResult(ps("2f022e03")));
+        // requests
+        eq("sync time", "120900f15365000000000" + "2", RingProto.hex(RingProto.reqSyncTime(1700000000L, 2)));
+        eq("get event", "100964000000ffffffffff", RingProto.hex(RingProto.reqGetEvent(100, 255)));
+        eq("set key", "2410" + "4431967d8bacc2659743142b68391d9a", RingProto.hex(RingProto.reqSetAuthKey(RingProto.unhex("4431967d8bacc2659743142b68391d9a"))));
+        eq("subscribe", "1803280009", RingProto.hex(RingProto.reqEventSubscribe(0x28, 0x0900)));
+        eq("feature", "2f03220b01", RingProto.hex(RingProto.reqSetFeatureMode(0x0b, 1)));
+        eq("flush", "280100", RingProto.hex(RingProto.reqDataFlush()));
+        eq("battery", "0c00", RingProto.hex(RingProto.reqBattery()));
+        // Ring 5 packs several frames in one notification
+        List<RingProto.Packet> many = RingProto.parseMany(RingProto.unhex("0d01591302aabb2f022e00ff"));
+        eq("parse many count", 3, many.size());
+        eq("parse many tags", "13", Integer.toHexString(many.get(1).tag));
+        // legacy batch: one event at ts 100 and the 0x11 summary (reference project history.rs)
+        RingProto.Batch b = RingProto.decodeBatch(ps("43086400000074657374", "1106000000000000"), 0);
+        eq("batch events", 1, b.events.size());
+        eq("batch ts", 100, b.events.get(0).ts);
+        eq("batch body", "74657374", RingProto.hex(b.events.get(0).body));
+        eq("batch left", 0, b.bytesLeft);
+        eq("batch next", 101, b.nextCursor);
+        // replayed events below the cursor are dropped; no summary means a dropped link
+        RingProto.Batch r = RingProto.decodeBatch(ps("43086400000074657374", "4308c800000074657374"), 150);
+        eq("replayed", 1, r.replayed);
+        eq("kept", 1, r.events.size());
+        eq("no summary", -1, r.bytesLeft);
+        // a jump of more than 180 days is rejected
+        RingProto.Batch j = RingProto.decodeBatch(ps("430664000000aaaa", "4306ffffff0fbbbb", "1106000000000000"), 50);
+        eq("jump rejected", 1, j.rejected);
+        eq("bytes left", 0x1234, RingProto.decodeBatch(ps("110600003412" + "0000"), 0).bytesLeft);
+        System.out.println(n + " ring protocol tests passed");
+    }
+}

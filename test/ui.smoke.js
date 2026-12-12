@@ -1,0 +1,120 @@
+/* Runs the real app.js against a tiny fake DOM (no browser here) and clicks through every screen. */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm');
+var web = path.join(__dirname, '..', 'assets', 'web', 'js');
+function el(id) {
+  return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
+    addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {} };
+}
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein') };
+var store = {}, errors = [];
+var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
+els.view.querySelectorAll = function () { return []; };
+var ctx = { window: null, document: doc, localStorage: { getItem: function (k) { return store[k] || null; }, setItem: function (k, v) { store[k] = String(v); } },
+  requestAnimationFrame: function (f) { f(); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) f(); }, clearTimeout: function () {}, setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date,
+  confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
+ctx.window = ctx; ctx.window.addEventListener = function () {};
+vm.createContext(ctx);
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+
+function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
+function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
+var n = 0;
+function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); process.exitCode = 1; } else console.log('  ok ' + name); }
+function html() { return els.view.innerHTML; }
+
+check('empty state offers import and sample', /Import ring export/.test(html()) && /sample data/.test(html()));
+click({ 'data-act': 'sample' });
+var st = JSON.parse(store['lumen.state']);
+check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
+check("today shows three rings with numbers", (html().match(/<button class="ring/g) || []).length === 3 && /<text class="num"[^>]*>\d+<\/text>/.test(html()));
+check('readiness detail lists HRV and resting HR', /HRV balance/.test(html()) && /Resting heart rate/.test(html()));
+click({ 'data-ring': 'sleep' });
+check('sleep detail lists total sleep and timing', /Total sleep/.test(html()) && /Timing/.test(html()));
+for (var i = 0; i < 10; i++) click({ 'data-act': 'prev' });
+click({ 'data-ring': 'readiness' });
+check('a sick day explains why readiness is low', /class="note"/.test(html()));
+click({ 'data-tab': 'trends' }, els.tabs);
+check('trends draws 7 charts', (html().match(/class="glass card chart"/g) || []).length === 7);
+click({ 'data-range': '90' });
+check('90-day range shows', /class="on">90 days/.test(html()));
+click({ 'data-tab': 'data' }, els.tabs);
+check('data screen shows sample pill, how-to, ring and export', /pill">Sample/.test(html()) && /membership website/.test(html()) && /id="ring"/.test(html()) && /id="export"/.test(html()));
+check('methods list every citation', (html().match(/class="method"/g) || []).length === ctx.LumenScore.METHODS.length);
+check('footer says internet is off by default', /· internet off ·/.test(html()));
+var ex = ctx.window.Lumen.exportFiles();
+check('export makes the days CSV and JSON plus the log files', ex.length === 12 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
+click({ 'data-tab': 'log' }, els.tabs);
+check('log tab works in a browser too', /Nothing logged for this day yet/.test(html()));
+click({ 'data-act': 'ladd', 'data-id': 'water' });
+check('water form', /id="lf-ml"/.test(html()) && /fl oz/.test(html()));
+click({ 'data-act': 'lcancel' });
+check('back to the log', /data-act="ladd"/.test(html()));
+
+// strength: sets form, save, shows in the log
+click({ 'data-act': 'ladd', 'data-id': 'strength' });
+check('strength form has exercise, sets and add-set', /id="lf-exercise"/.test(html()) && /id="lf-r0"/.test(html()) && /data-act="lsetadd"/.test(html()));
+[['lf-exercise', 'Goblet squat'], ['lf-r0', '10'], ['lf-k0', '20'], ['lf-at', '07:00'], ['lf-effort', '7']].forEach(function (p) { els[p[0]] = el(p[0]); els[p[0]].value = p[1]; });
+click({ 'data-act': 'lsave' });
+['lf-exercise', 'lf-r0', 'lf-k0', 'lf-at', 'lf-effort'].forEach(function (k) { delete els[k]; });
+check('strength set is saved (20 lb stored as kg) and listed', /Goblet squat/.test(html()) && JSON.parse(store['lumen.state']).log.some(function (e) { return e.type === 'strength' && e.sets[0].reps === 10 && Math.abs(e.sets[0].kg - 9.072) < 0.01; }));
+// one-tap food with undo
+click({ 'data-act': 'ladd', 'data-id': 'food' });
+[['lf-name', 'Test shake'], ['lf-kcal', '300'], ['lf-at', '08:00']].forEach(function (p) { els[p[0]] = el(p[0]); els[p[0]].value = p[1]; });
+click({ 'data-act': 'lsave' });
+['lf-name', 'lf-kcal', 'lf-at'].forEach(function (k) { delete els[k]; });
+check('logged food becomes a one-tap chip', /data-act="lfood"[^>]*>Test shake/.test(html()));
+var foodId = (html().match(/data-act="lfood" data-id="([^"]+)"/) || [])[1];
+var countShakes = function () { return JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'food' && e.name === 'Test shake' && !e.del; }).length; };
+click({ 'data-act': 'lfood', 'data-id': foodId });
+check('one tap logs it once more with an Undo button', countShakes() === 2 && /Undo/.test(els.toast.innerHTML));
+els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+check('Undo takes it back', countShakes() === 1);
+// 0.6: setup and morning quizzes, the daily floor, breathing
+click({ 'data-act': 'qstart', 'data-id': 'setup' });
+check('setup quiz opens on goals', /Set up Lumen · 1 of 4/.test(html()) && /Sleep better/.test(html()));
+click({ 'data-act': 'qset', 'data-id': 'goals:sleep' });
+click({ 'data-act': 'qnext' });
+check('floor step', /Your daily floor/.test(html()) && /chip on[^>]*>Log one meal/.test(html()));
+click({ 'data-act': 'qset', 'data-id': 'floor:breathe' });
+click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' });
+var stq = JSON.parse(store['lumen.state']);
+check('setup saves goals and floor', stq.profile.goals.join() === 'sleep' && stq.profile.floor.indexOf('breathe') >= 0 && !!stq.profile.setupAt);
+click({ 'data-act': 'qstart', 'data-id': 'morning' });
+click({ 'data-act': 'qset', 'data-id': 'slept:4' }); click({ 'data-act': 'qnext' });
+click({ 'data-act': 'qset', 'data-id': 'mood:4' }); click({ 'data-act': 'qnext' });
+els['q-g0'] = el('q-g0'); els['q-g0'].value = 'Hot coffee';
+click({ 'data-act': 'qnext' }); delete els['q-g0'];
+check('gear step offers a minimum viable day', /Minimum viable day/.test(html()));
+click({ 'data-act': 'qset', 'data-id': 'gear:mvd' }); click({ 'data-act': 'qnext' });
+stq = JSON.parse(store['lumen.state']);
+check('morning quiz saves mood, sleep feel and gratitude', stq.log.some(function (e) { return e.type === 'mood' && e.sleepFeel === 4; }) && stq.log.some(function (e) { return e.type === 'note' && e.kind === 'gratitude' && /Hot coffee/.test(e.text); }) && stq.gear.mode === 'mvd');
+click({ 'data-tab': 'log' }, els.tabs);
+check('log has the quick row', /Morning quiz/.test(html()) && /data-act="qbreathe"/.test(html()) && /data-act="xscan"/.test(html()));
+click({ 'data-act': 'qbreathe', 'data-id': 'slow' });
+check('breathing picks a pattern and minutes', /Box breathing/.test(html()) && /data-act="qbmin"/.test(html()));
+click({ 'data-act': 'qbpat', 'data-id': 'box' }); click({ 'data-act': 'qbgo' });
+check('breathing runs with a circle', /id="bcirc"/.test(html()) && /Stop/.test(html()));
+click({ 'data-act': 'qbstop' });
+check('a few seconds logs nothing', /nothing was logged/.test(html()));
+click({ 'data-act': 'qbclose' });
+click({ 'data-act': 'ladd', 'data-id': 'food' });
+check('food form offers a barcode scan', /Scan a barcode/.test(html()));
+click({ 'data-act': 'lcancel' });
+check('Next session card holds steady after one session', /Next session/.test(html()) && /Goblet squat · Hold steady/.test(html()));
+
+// importing a real file replaces the sample instead of mixing
+var csv = 'date,Total Sleep Duration,Total Bedtime,Sleep Efficiency,Average HRV,Lowest Resting Heart Rate,Steps\n2025-01-02,27000,29000,93,45,52,8000\n2025-01-03,25000,28000,89,40,54,6000';
+var res = ctx.LumenParse && null;
+ctx.window.Lumen.afterImport({ ok: true, files: [] });
+els.filein.handlers.change({ target: { files: [{ name: 'trends.csv', text: function () { return Promise.resolve(csv); } }] } });
+setImmediate(function () { setImmediate(function () {
+  var s2 = JSON.parse(store['lumen.state']);
+  check('import replaces sample data', Object.keys(s2.days).length === 2 && !s2.sample && s2.imports.length === 1);
+  check('after import, today shows the newest day', /Jan 3/.test(html()));
+  click({ 'data-tab': 'data' }, els.tabs);
+  click({ 'data-act': 'wipe' });
+  check('delete all empties the store', Object.keys(JSON.parse(store['lumen.state']).days).length === 0);
+  console.log('\n' + n + ' UI checks run');
+}); });

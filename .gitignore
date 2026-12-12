@@ -1,0 +1,8 @@
+build/
+dist/
+*.apk
+*.p12
+*.jks
+*.keystore
+pass.txt
+!releases/*.apk

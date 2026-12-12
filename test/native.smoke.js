@@ -1,0 +1,167 @@
+/* Runs app.js with a fake Android bridge: ring pairing and sync, folder export and the GitHub on/off gate. */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm');
+var FX = require('./ring.fixture.js');
+var web = path.join(__dirname, '..', 'assets', 'web', 'js');
+function el(id) {
+  return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
+    addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {} };
+}
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), gho: el('gho'), ghr: el('ghr'), ghb: el('ghb'), ghd: el('ghd'), ght: el('ght'), 'lf-kg': el('lf-kg'), 'lf-at': el('lf-at') };
+els.view.querySelectorAll = function () { return []; };
+var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
+var nat = { state: null, paired: false, net: false, calls: [], settings: { owner: '', repo: '', branch: 'main', dir: 'lumen' }, token: false };
+var pending = [];
+nat.hc = { available: true, sdk: 35, granted: [], missing: ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS', 'READ_SKIN_TEMPERATURE'], history: false };
+nat.foodNet = false;
+var RINGAPP = ['com', 'o' + 'uraring', 'o' + 'ura'].join('.');
+var HCB = Date.UTC(2026, 10, 2, 5, 30), HCRAW = { ok: true, sleep: [{ d: '2026-11-02', s: HCB, e: HCB + 8 * 3600e3, off: -25200, o: RINGAPP, deep: 5000, rem: 6000, light: 14000, asleep: 0, awake: 3000, out: 0, stages: 20 }],
+  hrN: { '2026-11-02': { [RINGAPP]: [5500, 100, 47] } }, steps: { '2026-11-02': { [RINGAPP]: [7000, 10] }, '2026-12-11': { [RINGAPP]: [9999, 10] } }, ex: [] };
+var HABITS = { v: 4, habits: [{ id: 'h1', name: 'Stretch', values: { '2026-12-12': 1 } }], todos: [{ id: 't1', title: 'Call the bank', checked: false }], moods: {}, journal: {}, log: [] };
+var bridge = {
+  call: function (tok, m, json) {
+    var a = JSON.parse(json); nat.calls.push(m);
+    if (tok !== 'T') return null;
+    switch (m) {
+      case 'getState': return JSON.stringify({ state: nat.state });
+      case 'saveState': nat.state = a.state; return '{"ok":true}';
+      case 'haptic': return null;
+      case 'ringStatus': return JSON.stringify({ paired: nat.paired, busy: false, lastSync: nat.paired ? Date.now() - 3600e3 : undefined, battery: 80 });
+      case 'ringPair': nat.paired = true; pending.push([a.cb, { ok: true, battery: 91 }]); return '{"pending":true}';
+      case 'ringSync': pending.push([a.cb, { ok: true, events: 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
+      case 'ringForget': nat.paired = false; return '{"ok":true}';
+      case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
+      case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';
+      case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'ev/health' }]); return '{"pending":true}';
+      case 'habitsPick': case 'habitsRead': nat.habitsFolder = 'Documents/Habits'; pending.push([a.cb, { ok: true, name: 'habits-backup-2026-12-12.json', text: JSON.stringify(HABITS) }]); return '{"pending":true}';
+      case 'habitsForget': nat.habitsFolder = ''; return '{"ok":true}';
+      case 'exportFolder': nat.exportCalls = (nat.exportCalls || []).concat([{ auto: !!a.auto, names: a.files.map(function (f) { return f.name; }) }]); nat.exported = a.files; nat.folder = 'Documents/Lumen'; pending.push([a.cb, { ok: true, files: a.files.length, folder: 'Documents/Lumen' }]); return '{"pending":true}';
+      case 'hcStatus': return JSON.stringify(nat.hc);
+      case 'hcAsk': nat.hc.granted = ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS']; nat.hc.missing = ['READ_SKIN_TEMPERATURE']; pending.push([a.cb, nat.hc]); return '{"pending":true}';
+      case 'hcRead': pending.push([a.cb, HCRAW]); return '{"pending":true}';
+      case 'hcOpen': return '{"ok":true}';
+      case 'foodGet': return JSON.stringify({ net: nat.foodNet });
+      case 'foodSet': nat.foodNet = !!a.net; return '{"ok":true}';
+      case 'foodLookup': pending.push([a.cb, { ok: true, found: true, name: 'Acme Oats', kcal: 150, protein: 5, qty: 40, unit: 'g', serving: '40 g' }]); return '{"pending":true}';
+      default: return null;
+    }
+  }
+};
+var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFrame: function (f) { f(); }, setTimeout: function (f) { f(); }, clearTimeout: function () {}, setInterval: function () { return 1; }, clearInterval: function () {},
+  console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } },
+  fetch: function (u) { return Promise.resolve({ text: function () { return Promise.resolve(/ring\/events/.test(u) ? FX.text : ''); } }); } };
+ctx.window = ctx; ctx.window.addEventListener = function () {};
+vm.createContext(ctx);
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
+function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
+function flush(cb) { var p = pending.splice(0); p.forEach(function (x) { ctx.__lumenCb(x[0], x[1]); }); setTimeout2(cb); }
+function setTimeout2(cb) { setImmediate(function () { setImmediate(function () { setImmediate(cb); }); }); }
+var n = 0;
+function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); process.exitCode = 1; } else console.log('  ok ' + name); }
+function html() { return els.view.innerHTML; }
+function toast() { return els.toast.textContent; }
+
+ctx.__lumenBoot('T');
+click({ 'data-tab': 'data' }, els.tabs);
+check('unpaired ring card offers pairing with steps', /Pair a reset ring/.test(html()) && /Factory reset the ring/.test(html()));
+check('GitHub starts off', /GitHub <span class="pill">Off/.test(html()) && /· internet off ·/.test(html()));
+click({ 'data-act': 'ringpair' });
+check('pairing shows progress', /Pairing…/.test(html()));
+ctx.Lumen.ringProgress('Giving the ring Lumen\'s key');
+flush(function () {
+  check('after pairing, a sync starts by itself', nat.calls.indexOf('ringSync') >= 0);
+  flush(function () {
+    var s = JSON.parse(nat.state);
+    check('sync saves the ring night', s.days['2026-12-11'] && s.days['2026-12-11'].src === 'ring' && s.days['2026-12-11'].hrv === 44);
+    check('sync toast counts days', /Ring synced: 1 day updated/.test(toast()));
+    check('paired card shows sync and forget', /Sync now/.test(html()) && /Forget this ring/.test(html()) && /battery 80%/.test(html()));
+    // export to a folder
+    click({ 'data-act': 'exfolder' });
+    flush(function () {
+      check('folder export sends CSV and JSON', nat.exported && nat.exported.length === 12 && /2026-12-11/.test(nat.exported[0].text) && nat.exported.some(function (f) { return f.name === 'lumen-data.json'; }));
+      check('folder name shown afterwards', /Save to Documents\/Lumen/.test(html()));
+      // GitHub: push refused while internet is off
+      click({ 'data-act': 'ghpush' });
+      check('no push button while off', !/Push to GitHub now/.test(html()));
+      els.gho.value = 'ev'; els.ghr.value = 'health'; els.ght.value = 'github_pat_x';
+      click({ 'data-act': 'ghnet' });
+      check('turning internet on saves settings and token', nat.net === true && nat.settings.owner === 'ev' && nat.token === true);
+      check('push button appears when on', /Push to GitHub now/.test(html()) && /GitHub <span class="pill ok">On/.test(html()));
+      click({ 'data-act': 'ghpush' });
+      flush(function () {
+        check('push sends both files', nat.pushed && nat.pushed.length === 12 && /Pushed 12 files to ev\/health/.test(toast()));
+        click({ 'data-act': 'ghnet' });
+        check('internet can be turned off again', nat.net === false);
+        click({ 'data-act': 'ringforget' });
+        check('forget returns to the unpaired card and keeps days', /Pair a reset ring/.test(html()) && JSON.parse(nat.state).days['2026-12-11']);
+        // Log a weight: the folder gets only the files that changed, without a folder picker.
+        check('folder card offers to keep the folder up to date', /Keep the folder up to date/.test(html()) && /class="tgl on" data-act="exauto"/.test(html()));
+        nat.exportCalls = [];
+        click({ 'data-tab': 'log' }, els.tabs);
+        check('log tab shows add choices', /data-act="ladd" data-id="weight"/.test(html()));
+        click({ 'data-act': 'ladd', 'data-id': 'weight' });
+        check('weight form asks in pounds', /Weight \(lb\)/.test(html()));
+        els['lf-kg'].value = '180'; els['lf-at'].value = '07:15';
+        click({ 'data-act': 'lsave' });
+        flush(function () {
+          var st = JSON.parse(nat.state), w = st.log.filter(function (e) { return e.type === 'weight'; })[0];
+          check('weight saved in kg', w && Math.abs(w.kg - 81.647) < 0.01 && /T07:15$/.test(w.at));
+          check('log shows the weight in pounds', /180 lb/.test(html()));
+          var c = nat.exportCalls[nat.exportCalls.length - 1];
+          check('automatic folder write sends only changed files', c && c.auto && c.names.indexOf('lumen-body.csv') >= 0 && c.names.indexOf('lumen-food.csv') < 0);
+          // Habits app link
+          click({ 'data-tab': 'data' }, els.tabs);
+          click({ 'data-act': 'hbpick' });
+          flush(function () {
+            check('Habits backup shows a preview first and writes nothing', /Ready to bring over/.test(html()) && /Fresh start/.test(html()) && /1 new habit|new habits/.test(html()) && !JSON.parse(nat.state).items.habit.some(function (h) { return h.id === 'hb-h1'; }));
+            click({ 'data-act': 'hbok' });
+            var st2 = JSON.parse(nat.state);
+            check('Habits backup is brought over into Lumen', st2.items.habit.some(function (h) { return h.id === 'hb-h1' && h.name === 'Stretch'; }) && /Brought over habits-backup-2026-12-12\.json/.test(toast()));
+            check('Habits card shows the folder', /newest backup in Documents\/Habits/.test(html()));
+            click({ 'data-tab': 'habits' }, els.tabs);
+            check('Habits tab lists the habits and to-dos', /Stretch/.test(html()) && /Call the bank/.test(html()));
+            click({ 'data-act': 'hbread' });
+            flush(function () {
+              check('bringing it over again adds nothing', /already has everything/.test(toast()));
+              click({ 'data-act': 'tdone', 'data-id': 'hb-t1' });
+              var st3 = JSON.parse(nat.state);
+              check('finishing a to-do from the Habits tab', st3.items.todo.filter(function (t) { return t.id === 'hb-t1'; })[0].done === true);
+              click({ 'data-act': 'htap', 'data-id': 'hb-h1' }); // was done in the backup: untick
+              check('tapping a done habit unticks it', !JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === '2026-12-12' && !e.del; }));
+              click({ 'data-act': 'htap', 'data-id': 'hb-h1' });
+              check('tapping a habit ticks it for the day', JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.src === 'lumen'; }));
+              click({ 'data-act': 'hnew' });
+              check('new habit form', /id="hf-name"/.test(html()) && /data-act="hwday"/.test(html()));
+              click({ 'data-act': 'hcancel' });
+              click({ 'data-act': 'tnew' });
+              check('new to-do form', /id="tf-repeat"/.test(html()) && /Side quest/.test(html()));
+              check('reminders and widget rows reach the phone after changes', nat.calls.indexOf('setReminders') >= 0 && nat.calls.indexOf('setWidget') >= 0 && nat.calls.indexOf('takeActions') >= 0);
+              // 0.6: Health Connect import with a preview, and barcode lookup
+              click({ 'data-tab': 'data' }, els.tabs);
+              check('Health Connect card asks first', /Allow reading Health Connect/.test(html()));
+              click({ 'data-act': 'xhcask' });
+              flush(function () { flush(function () {
+                check('after allowing, it reads and shows a preview, writing nothing', nat.calls.indexOf('hcRead') >= 0 && /Ready to bring in 2 days/.test(html()) && /from Ring app/.test(html()) && !JSON.parse(nat.state).days['2026-11-02']);
+                check('it says what is not allowed yet', /skin temperature/.test(html()));
+                click({ 'data-act': 'xhcok' });
+                var s4 = JSON.parse(nat.state);
+                check('confirming brings the history in without overwriting the ring', s4.days['2026-11-02'].src === 'hc' && s4.days['2026-11-02'].deep === 5000 && s4.days['2026-12-11'].src === 'ring' && s4.days['2026-12-11'].hrv === 44 && s4.hcLast.days === 2);
+                click({ 'data-tab': 'data' }, els.tabs);
+                check('barcode lookup starts off', /Look up new barcodes online/.test(html()) && nat.foodNet === false);
+                click({ 'data-act': 'xfoodnet' });
+                check('barcode lookup turns on', nat.foodNet === true && /internet on only for barcode lookup/.test(html()));
+                console.log('\n' + n + ' phone-bridge checks run');
+              }); });
+            });
+            return;
+            console.log('\n' + n + ' phone-bridge checks run');
+          });
+        });
+        return;
+        console.log('\n' + n + ' phone-bridge checks run');
+      });
+    });
+  });
+});

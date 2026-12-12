@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumen</string>
+    <string name="import_label">Import into Lumen</string>
+    <string name="widget_title">Lumen · Today</string>
+    <string name="widget_desc">Today\'s habits and to-dos. Tap one to tick it.</string>
+</resources>

@@ -1,0 +1,151 @@
+/* Lumen quizzes and breathing: the setup quiz, the morning and evening quizzes, the daily floor
+   and the breathing patterns. Plain JS, no DOM, so Node tests can run it. The screens are in app.js.
+   See docs/SPEC.md, sections 4 to 6. */
+(function (root) {
+  'use strict';
+  var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+
+  var GOALS = [['sleep', 'Sleep better'], ['energy', 'More energy'], ['fitness', 'Get fitter'], ['food', 'Eat better'], ['habits', 'Keep habits'], ['calm', 'Less stress'], ['focus', 'Better focus']];
+  // The daily floor: the few things that count as a win on a hard day.
+  var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['habit', 'One habit'], ['gratitude', 'Gratitude'],
+    ['breathe', 'A breathing session'], ['checkin', 'Check in']];
+  var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
+  var GEARS = { focus: 'Focus', mvd: 'Minimum viable day' };
+
+  // Each phase: what to do, seconds, and the circle's size at the end of it (0.55 small, 1 full).
+  var PATTERNS = [
+    { k: 'slow', name: 'Slow breathing', sub: 'About 5.5 breaths a minute. Calms and steadies.', phases: [['Breathe in', 5.45, 1], ['Breathe out', 5.45, 0.55]] },
+    { k: 'box', name: 'Box breathing', sub: 'In, hold, out, hold, 4 seconds each. Focus under pressure.', phases: [['Breathe in', 4, 1], ['Hold', 4, 1], ['Breathe out', 4, 0.55], ['Hold', 4, 0.55]] },
+    { k: '4-7-8', name: '4-7-8', sub: 'In 4, hold 7, out 8. Winding down for sleep.', phases: [['Breathe in', 4, 1], ['Hold', 7, 1], ['Breathe out', 8, 0.55]] },
+    { k: 'sigh', name: 'Sighing', sub: 'Two breaths in through the nose, one long breath out. A fast reset.', phases: [['Breathe in', 2, 0.85], ['A little more', 1, 1], ['Long breath out', 6, 0.55]] }
+  ];
+  function pattern(k) { for (var i = 0; i < PATTERNS.length; i++) if (PATTERNS[i].k === k) return PATTERNS[i]; return PATTERNS[0]; }
+  function cycle(p) { return p.phases.reduce(function (a, x) { return a + x[1]; }, 0); }
+  /* Where a session is t seconds in: the phase, whole seconds left in it, and the circle's size,
+     so the screen and the tests agree. */
+  function phaseAt(k, t) {
+    var p = pattern(k), c = cycle(p), x = ((t % c) + c) % c, from = p.phases[p.phases.length - 1][2];
+    for (var i = 0; i < p.phases.length; i++) {
+      var ph = p.phases[i];
+      if (x < ph[1] || i === p.phases.length - 1) {
+        var f = Math.min(1, x / ph[1]);
+        return { i: i, label: ph[0], left: Math.max(1, Math.ceil(ph[1] - x)), len: ph[1], from: from, to: ph[2], size: from + (ph[2] - from) * f, cycles: Math.floor(t / c) };
+      }
+      x -= ph[1]; from = ph[2];
+    }
+  }
+
+  function profile(S) { if (!S.profile || typeof S.profile !== 'object') S.profile = {}; return S.profile; }
+  function done(S) { if (!S.quizDone || typeof S.quizDone !== 'object') S.quizDone = {}; return S.quizDone; }
+  function setupDone(S) { return !!profile(S).setupAt; }
+  function hm(s, dflt) { var m = /^(\d\d):(\d\d)$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : dflt; }
+
+  /* Which quiz is due now, if any: setup first, then morning (from an hour before wake-up until noon),
+     then evening (from two hours before bedtime, and not before 6 PM). day: Lumen's day (starts 3 AM). */
+  function due(S, day, now) {
+    if (!setupDone(S)) return 'setup';
+    var P = profile(S), D = done(S), d = new Date(now || Date.now()), m = d.getHours() * 60 + d.getMinutes();
+    var wake = hm(P.wake, 420), bed = hm(P.bed, 1350);
+    if (D.morning !== day && m >= Math.max(180, wake - 60) && m < 720) return 'morning';
+    var eve = Math.max(1080, (bed < 360 ? bed + 1440 : bed) - 120);
+    if (D.evening !== day && (m >= eve || m < 180)) return 'evening';
+    return null;
+  }
+
+  function saveSetup(S, a, now) {
+    var P = profile(S);
+    P.goals = (a.goals || []).filter(function (g) { return GOALS.some(function (x) { return x[0] === g; }); });
+    P.floor = (a.floor || []).filter(function (g) { return FLOOR.some(function (x) { return x[0] === g; }); });
+    if (/^\d\d:\d\d$/.test(a.wake || '')) P.wake = a.wake;
+    if (/^\d\d:\d\d$/.test(a.bed || '')) P.bed = a.bed;
+    P.remind = { morning: !!a.remindMorning, evening: !!a.remindEvening };
+    P.setupAt = new Date(now || Date.now()).toISOString();
+    return P;
+  }
+
+  function lines(v) { return (Array.isArray(v) ? v : String(v || '').split('\n')).map(function (x) { return String(x).trim(); }).filter(Boolean); }
+
+  /* Morning: how you slept, feel and energy as a check-in, three good things as gratitude, the gear. */
+  function saveMorning(S, a, day, at) {
+    var out = [];
+    if (a.mood || a.energy || a.slept) {
+      var f = { score: a.mood || 3 };
+      if (a.energy) f.energy = a.energy;
+      if (a.slept) f.sleepFeel = a.slept;
+      out.push(LS.add(S, 'mood', f, { at: at }));
+    }
+    var g = lines(a.good);
+    if (g.length) out.push(LS.add(S, 'note', { kind: 'gratitude', text: g.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') }, { at: at }));
+    if (a.gear && GEARS[a.gear]) setGear(S, day, a.gear);
+    done(S).morning = day;
+    return out;
+  }
+
+  /* Evening: who you were with, what may affect sleep, and one line. The food, habits, chores and
+     supplements pages log as you tap, so they are already saved. */
+  function saveEvening(S, a, day, at) {
+    var people = lines(String((a.people || []).join ? a.people.join('\n') : a.people || '').replace(/,/g, '\n'));
+    var tags = (a.tags || []).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
+    var text = String(a.line || '').trim(), out = [];
+    if (text || people.length || tags.length) {
+      var f = { kind: 'evening', text: text || 'Evening check-in' };
+      if (people.length) f.people = people;
+      if (tags.length) f.tags = tags;
+      out.push(LS.add(S, 'note', f, { at: at }));
+    }
+    if (people.length) {
+      var P = profile(S), known = (P.people || []).filter(function (n) { return people.map(low).indexOf(low(n)) < 0; });
+      P.people = people.concat(known).slice(0, 30);
+    }
+    done(S).evening = day;
+    return out;
+  }
+  function low(s) { return String(s).toLowerCase(); }
+
+  function setGear(S, day, g) { if (!S.gear || typeof S.gear !== 'object') S.gear = {}; S.gear = { day: day, mode: g }; }
+  function gear(S, day) { return S.gear && S.gear.day === day ? S.gear.mode : null; }
+
+  /* The daily floor for a day: each item, and whether the log shows it done. */
+  function floor(S, day, habitsDone) {
+    var es = LS.forDay(S, day), has = function (fn) { return es.some(fn); };
+    var chk = {
+      meal: has(function (e) { return e.type === 'food'; }),
+      supps: has(function (e) { return e.type === 'supplement'; }),
+      walk: has(function (e) { return (e.type === 'cardio' || e.type === 'workout') && (e.min || 0) >= 10; }) || ((S.days[day] || {}).steps || 0) >= 3000,
+      habit: !!habitsDone || has(function (e) { return e.type === 'habit'; }),
+      gratitude: has(function (e) { return e.type === 'note' && e.kind === 'gratitude'; }),
+      breathe: has(function (e) { return e.type === 'breath'; }),
+      checkin: has(function (e) { return e.type === 'mood'; })
+    };
+    return (profile(S).floor || []).map(function (k) {
+      var f = FLOOR.filter(function (x) { return x[0] === k; })[0];
+      return f ? { k: k, label: f[1], done: !!chk[k] } : null;
+    }).filter(Boolean);
+  }
+
+  /* Reminders to start the morning and evening quizzes, for the phone to schedule. */
+  function reminders(S, now, days, dayStart) {
+    var P = profile(S), out = [], R = P.remind || {};
+    if (!setupDone(S) || (!R.morning && !R.evening)) return out;
+    now = now || Date.now();
+    var base = new Date(now); base.setHours(0, 0, 0, 0);
+    for (var i = 0; i < (days || 7); i++) {
+      var d = new Date(base.getTime()); d.setDate(d.getDate() + i);
+      var key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
+      if (R.morning && done(S).morning !== key) {
+        var mm = hm(P.wake, 420) + 30, at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
+        if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, title: 'Morning quiz', text: 'How you slept, three good things, and today\'s gear' });
+      }
+      if (R.evening && done(S).evening !== key) {
+        var em = Math.max(1080, hm(P.bed, 1350) - 60), at2 = new Date(d.getTime()); at2.setHours(0, em, 0, 0);
+        if (at2.getTime() > now) out.push({ at: at2.getTime(), key: 'q:e:' + key, title: 'Evening quiz', text: 'Anything not logged yet, and who you spent time with' });
+      }
+    }
+    return out;
+  }
+
+  var api = { GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
+    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, saveEvening: saveEvening,
+    setGear: setGear, gear: gear, floor: floor, reminders: reminders };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
+})(this);

@@ -1,0 +1,14 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-12T06:20:00Z"},"title":"Lumen full app mock-up","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Today","is_interactive":true},
+"Sleep.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Sleep","is_interactive":true},
+"Recovery.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"Recovery and stress","is_interactive":true},
+"Trends.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"Trends and insights","is_interactive":true},
+"Log.dc.html":{"x":1880,"y":0,"w":390,"h":844,"title":"Log","is_interactive":true},
+"Breathe.dc.html":{"x":2350,"y":0,"w":390,"h":844,"title":"Breathe","is_interactive":true},
+"Scan.dc.html":{"x":2820,"y":0,"w":390,"h":844,"title":"Scan food","is_interactive":true}
+},
+"order":["Main.dc.html","Sleep.dc.html","Recovery.dc.html","Trends.dc.html","Log.dc.html","Breathe.dc.html","Scan.dc.html"],
+"notes":{"t1":{"x":0,"y":-300,"text":"Lumen: the full app (sample data)","kind":"title1","maxW":3210},
+"n1":{"x":0,"y":-190,"text":"Press Play on any screen and tap around. The tab bar, the score rings and the quick buttons link the screens. Every number is made up.","w":520,"fill":"teal"}},
+"designSystems":[]}

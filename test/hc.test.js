@@ -1,0 +1,88 @@
+// Lumen Health Connect import tests (Node). Run: node test/hc.test.js
+'use strict';
+const assert = require('assert');
+const HC = require('../assets/web/js/hc.js');
+let n = 0;
+function t(name, f) { f(); n++; console.log('  ok ' + name); }
+const RING = HC.RING_APP, FIT = 'com.google.android.apps.fitness';
+const H = 3600e3, OFF = -7 * 3600;
+const bed = Date.UTC(2026, 11, 11, 5, 30); // 10:30 PM Dec 10 in Denver, up Dec 11
+function raw() {
+  return {
+    ok: true,
+    sleep: [
+      { d: '2026-12-11', s: bed, e: bed + 8 * H, off: OFF, o: RING, deep: 5400, rem: 6000, light: 12600, asleep: 0, awake: 2400, out: 0, stages: 30 },
+      { d: '2026-12-11', s: bed + 10 * H, e: bed + 10.5 * H, off: OFF, o: RING, deep: 0, rem: 0, light: 0, asleep: 0, awake: 0, out: 0, stages: 0 }, // a nap
+      { d: '2026-12-11', s: bed, e: bed + 7 * H, off: OFF, o: FIT, deep: 0, rem: 0, light: 0, asleep: 0, awake: 0, out: 0, stages: 0 },
+      { d: '2026-12-12', s: bed + 24 * H, e: bed + 24 * H + 600e3, off: OFF, o: RING, deep: 0, rem: 0, light: 0, asleep: 0, awake: 0, out: 0, stages: 0 } // 10 min: dropped
+    ],
+    hrN: { '2026-12-11': { [RING]: [5600, 100, 48] } },
+    rhr: { '2026-12-11': { [RING]: [52, 1, 52] }, '2026-12-10': { [RING]: [54, 1, 54] } },
+    hrv: { '2026-12-10': { [FIT]: [120, 3] } },
+    hrvN: { '2026-12-11': { [RING]: [450, 10] } },
+    steps: { '2026-12-11': { [RING]: [8123, 40], [FIT]: [9000, 900] } },
+    activeCal: { '2026-12-11': { [RING]: [412.4, 20] } }, totalCal: {},
+    resp: {}, respN: { '2026-12-11': { [RING]: [150, 10] } }, spo2: {}, spo2N: {},
+    temp: { '2026-12-11': { [RING]: [-0.6, 3] } }, hr: { '2026-12-11': { [RING]: [7000, 100, 45] } },
+    ex: [{ d: '2026-12-11', min: 35, type: 53, o: RING }, { d: '2026-12-11', min: 5, type: 17, o: RING }, { d: '2026-12-10', min: 40, type: 45, title: 'Upper body', o: FIT }]
+  };
+}
+
+t('build: the ring app sleep wins, stages and times are right', () => {
+  const b = HC.build(raw()), d = b.days['2026-12-11'];
+  assert.strictEqual(d.timeInBed, 8 * 3600);
+  assert.strictEqual(d.deep, 5400); assert.strictEqual(d.rem, 6000); assert.strictEqual(d.light, 12600);
+  assert.strictEqual(d.total, 24000); assert.strictEqual(d.awake, 2400);
+  assert.strictEqual(d.efficiency, 83);
+  assert.strictEqual(d.bedStart, '2026-12-10T22:30:00-07:00');
+  assert.strictEqual(d.bedEnd, '2026-12-11T06:30:00-07:00');
+  assert.ok(!b.days['2026-12-12'], 'a 10-minute session is not a night');
+});
+
+t('build: night heart values first, then the day fills gaps', () => {
+  const b = HC.build(raw()), d = b.days['2026-12-11'], y = b.days['2026-12-10'];
+  assert.strictEqual(d.hrAvg, 56); assert.strictEqual(d.hrLow, 48); assert.strictEqual(d.hrRest, 52);
+  assert.strictEqual(d.hrv, 45); assert.strictEqual(d.resp, 15); assert.strictEqual(d.tempDev, -0.2);
+  assert.strictEqual(d.hrDay, 70);
+  assert.strictEqual(y.hrLow, 54); assert.strictEqual(y.hrv, 40);
+});
+
+t('build: totals add up, the ring app preferred over other apps', () => {
+  const d = HC.build(raw()).days['2026-12-11'];
+  assert.strictEqual(d.steps, 8123); assert.strictEqual(d.activeCal, 412);
+});
+
+t('build: workouts, skipping guided breathing', () => {
+  const b = HC.build(raw());
+  assert.strictEqual(b.workouts, 2);
+  assert.deepStrictEqual(b.days['2026-12-11'].hcWorkouts, [{ name: 'Walking', min: 35 }]);
+  assert.deepStrictEqual(b.days['2026-12-10'].hcWorkouts, [{ name: 'Upper body', min: 40 }]);
+});
+
+t('preview counts and writes nothing', () => {
+  const have = { '2026-12-11': { src: 'ring', hrv: 44, total: 25000 } };
+  const p = HC.preview(have, HC.build(raw()));
+  assert.strictEqual(p.days, 2); assert.strictEqual(p.newDays, 1); assert.strictEqual(p.filledDays, 1);
+  assert.strictEqual(p.nights, 1); assert.strictEqual(p.first, '2026-12-10'); assert.strictEqual(p.last, '2026-12-11');
+  assert.strictEqual(p.apps[0], 'Ring app'); assert.ok(p.changed);
+  assert.deepStrictEqual(Object.keys(have), ['2026-12-11']);
+});
+
+t('merge fills gaps only; the ring keeps its own values', () => {
+  const have = { '2026-12-11': { src: 'ring', hrv: 44, total: 25000 } };
+  const b = HC.build(raw());
+  assert.strictEqual(HC.merge(have, b), 2);
+  assert.strictEqual(have['2026-12-11'].hrv, 44); assert.strictEqual(have['2026-12-11'].total, 25000);
+  assert.strictEqual(have['2026-12-11'].src, 'ring'); assert.strictEqual(have['2026-12-11'].steps, 8123);
+  assert.strictEqual(have['2026-12-10'].src, 'hc');
+  assert.strictEqual(HC.merge(have, b), 0);
+  assert.strictEqual(HC.preview(have, b).changed, false);
+});
+
+t('time zones and names', () => {
+  assert.strictEqual(HC.iso(Date.UTC(2026, 0, 1, 12, 0), 19800), '2026-01-01T17:30:00+05:30');
+  assert.strictEqual(HC.appName(RING), 'Ring app');
+  assert.strictEqual(HC.exName(999), 'Workout');
+});
+
+console.log('\n' + n + ' Health Connect tests passed');

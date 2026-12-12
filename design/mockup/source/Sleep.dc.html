@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumen: Sleep</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A8E4F2;text-decoration:none}a:hover{color:#D3EFF7}
+h1{margin:2px 0 0;font-size:28px;font-weight:600;letter-spacing:-.02em}
+.screen{width:390px;height:844px;position:relative;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#F0F4FA;font-variant-numeric:tabular-nums;background:radial-gradient(95% 46% at 0% 0%,rgba(72,122,140,.5),transparent 72%),radial-gradient(95% 46% at 100% 100%,rgba(98,74,134,.5),transparent 72%),#0F1626}
+.aurora{position:absolute;left:-35%;right:-35%;top:210px;height:160px;transform:rotate(-16deg);filter:blur(48px);opacity:.27;background:linear-gradient(90deg,#86DCCB,#A8DCF5,#BFD2FF,#B3A4E8,#EFA8C8);pointer-events:none}
+.scroll{position:relative;height:844px;overflow-y:auto;box-sizing:border-box;padding:50px 16px 118px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.scroll>*{flex:none}
+.card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 44%),rgba(26,35,64,.56);border:1px solid rgba(211,239,247,.16);border-radius:24px;padding:16px;-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 28px rgba(5,9,20,.3)}
+.tile{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(211,239,247,.1);color:#F0F4FA}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#C3CEDF}
+.sub{font-size:14px;color:#C3CEDF}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chip{font-size:13px;border-radius:999px;padding:7px 13px;border:1px solid rgba(211,239,247,.18);color:#CAD4E5;background:rgba(255,255,255,.05);font-family:inherit;cursor:pointer}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(15,22,41,.5);border:1px solid rgba(211,239,247,.12);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.seg .chip{flex:1;border-color:transparent;min-height:36px;padding:6px 4px;color:#F0F4FA}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;box-sizing:border-box;border-radius:999px;border:0;background:linear-gradient(180deg,#C9F0F8,#A8E4F2);color:#0F1626;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 22px rgba(168,228,242,.2)}
+.btn:hover{color:#0F1626}
+.back{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;color:#F0F4FA;background:rgba(255,255,255,.06);border:1px solid rgba(211,239,247,.16);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#86DCCB;box-shadow:0 0 8px rgba(134,220,203,.8);margin-right:6px;vertical-align:1px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:112px;background:linear-gradient(180deg,rgba(15,22,38,0),rgba(15,22,38,.82) 72%);pointer-events:none}
+.dock{position:absolute;left:14px;right:14px;bottom:16px;height:66px;display:flex;justify-content:space-around;align-items:center;padding:0 4px;border-radius:33px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(15,22,41,.64);border:1px solid rgba(211,239,247,.16);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(3,6,16,.5)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:#C3CEDF;width:64px;height:52px;border-radius:26px}
+.tab.on{color:#A8E4F2;background:rgba(168,228,242,.14);box-shadow:inset 0 0 0 1px rgba(168,228,242,.22)}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes lbreath{0%,100%{transform:scale(.6)}50%{transform:scale(1)}}
+@keyframes lscan{0%,100%{top:24%}50%{top:74%}}
+</style>
+</helmet>
+<div class="screen">
+<div class="aurora"></div>
+<div class="scroll">
+<div><div class="sub">Last night · Friday into Saturday</div><h1>Sleep</h1></div>
+
+<div class="card" style="display:flex;gap:16px;align-items:center">
+<svg width="92" height="92" viewBox="0 0 84 84" role="img" aria-label="Sleep score 78"><circle cx="42" cy="42" r="34" fill="none" stroke="rgba(211,239,247,.12)" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="#BFD2FF" stroke-width="7" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="47" transform="rotate(-90 42 42)" style="filter:drop-shadow(0 0 5px rgba(191,210,255,.45))"/><text x="42" y="49" text-anchor="middle" font-size="22" font-weight="700" fill="#F0F4FA">78</text></svg>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-size:26px;font-weight:700">7 h 12 min</div>
+<div style="font-size:14px;color:#C3CEDF">11:08 PM to 6:31 AM</div>
+<div style="font-size:14px;color:#C3CEDF">91% efficient · asleep in 12 min</div>
+</div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:10px">
+<div class="lbl">Stages through the night</div>
+<div style="display:flex;gap:8px">
+<div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#C3CEDF;height:92px;padding:1px 0">
+<span>Awake</span><span>REM</span><span>Light</span><span>Deep</span></div>
+<div style="flex:1;display:flex;height:92px">
+<sc-for list="{{segs}}" as="s" hint-placeholder-count="24"><div style="flex:{{s.m}} 1 0;position:relative"><div style="position:absolute;left:0;right:0;top:{{s.top}};height:14px;border-radius:3px;background:{{s.c}}"></div></div></sc-for>
+</div>
+</div>
+<div style="display:flex;justify-content:space-between;font-size:11px;color:#C3CEDF;padding-left:44px"><span>11 PM</span><span>1 AM</span><span>3 AM</span><span>5 AM</span><span>6:31</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13px">
+<div><b style="color:#B3A4E8">1 h 22</b><div style="color:#C3CEDF">Deep</div></div>
+<div><b style="color:#BFD2FF">1 h 38</b><div style="color:#C3CEDF">REM</div></div>
+<div><b style="color:#A8E4F2">4 h 12</b><div style="color:#C3CEDF">Light</div></div>
+<div><b style="color:#EFA8C8">28 min</b><div style="color:#C3CEDF">Awake</div></div>
+</div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lbl">Heart overnight</div><div style="font-size:12px;color:#C3CEDF">lowest 52 bpm at 3:40 AM</div></div>
+<svg width="100%" height="70" viewBox="0 0 320 70" preserveAspectRatio="none" role="img" aria-label="Heart rate fell through the night and HRV rose">
+<polyline points="{{hr}}" fill="none" stroke="#EFA8C8" stroke-width="2" vector-effect="non-scaling-stroke"/>
+<polyline points="{{hrv}}" fill="none" stroke="#86DCCB" stroke-width="2" vector-effect="non-scaling-stroke"/>
+</svg>
+<div style="display:flex;gap:14px;font-size:13px"><span style="color:#EFA8C8">Heart rate 58 avg</span><span style="color:#86DCCB">HRV 48 ms avg</span></div>
+<div style="font-size:13px;color:#C3CEDF">Your heart rate bottomed out late, a sign the body was still digesting early in the night.</div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:8px">
+<div class="lbl">What shaped last night</div>
+<div style="display:flex;justify-content:space-between;font-size:14px"><span>Dinner at 8:40 PM</span><span style="color:#EFA8C8">Deep sleep −18 min</span></div>
+<div style="display:flex;justify-content:space-between;font-size:14px"><span>Coffee at 3:10 PM</span><span style="color:#EFA8C8">Asleep 9 min slower</span></div>
+<div style="display:flex;justify-content:space-between;font-size:14px"><span>10 min breathing at 10:40 PM</span><span style="color:#86DCCB">HRV +4 ms</span></div>
+<div style="font-size:12px;color:#C3CEDF">Matched from your log against your last 60 nights.</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<div class="card"><div class="lbl">Sleep debt</div><div style="font-size:22px;font-weight:700;margin-top:6px">1 h 40 min</div><div style="font-size:13px;color:#C3CEDF">over 7 nights, against your 7 h 45 need</div></div>
+<div class="card"><div class="lbl">Regularity</div><div style="font-size:22px;font-weight:700;margin-top:6px">84</div><div style="font-size:13px;color:#C3CEDF">bedtimes within 35 min this week</div></div>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:8px">
+<div class="lbl">Tonight</div>
+<div style="font-size:15px;line-height:1.5">Your best window to fall asleep is <b>10:15 to 10:45 PM</b>. Wind-down starts at 9:45 PM.</div>
+<a href="Breathe.dc.html" style="font-size:14px;font-weight:600">Start a wind-down breathing session</a>
+</div>
+</div>
+<div class="fade"></div>
+<nav class="dock" aria-label="Main">
+<a href="Main.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg>Today</a>
+<a href="Sleep.dc.html" class="tab on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Sleep</a>
+<a href="Recovery.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>Recovery</a>
+<a href="Trends.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8 3 3"/></svg>Trends</a>
+<a href="Log.dc.html" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 10h8M8 14h8"/></svg>Log</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var plan = [[3,6],[1,25],[0,40],[1,30],[2,22],[1,20],[0,32],[1,25],[2,4],[1,35],[0,10],[1,40],[2,28],[1,30],[2,6],[1,38],[2,30],[3,4],[1,20],[2,18]];
+    var cols = ['#B3A4E8','#A8E4F2','#BFD2FF','#EFA8C8'];
+    var tops = ['76px','52px','28px','2px'];
+    var segs = plan.map(function (p) { return { m: p[1], top: tops[p[0]], c: cols[p[0]] }; });
+    function line(vals, lo, hi) {
+      return vals.map(function (v, i) { return (i * 320 / (vals.length - 1)).toFixed(1) + ',' + (64 - (v - lo) / (hi - lo) * 58).toFixed(1); }).join(' ');
+    }
+    var hr = [66,64,63,62,61,60,59,58,57,56,55,54,53,52,53,54,55,55,56,57,59,61];
+    var hrv = [30,33,36,38,41,44,46,49,51,52,54,56,58,57,55,53,52,50,49,47,44,42];
+    return { segs: segs, hr: line(hr, 48, 70), hrv: line(hrv, 24, 62) };
+  }
+}
+</script>
+</body>
+</html>

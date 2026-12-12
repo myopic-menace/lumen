@@ -1,0 +1,227 @@
+package com.ev.lumen;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.SecretKeySpec;
+
+/* The ring's Bluetooth protocol, as documented by Th0rgal's open ring
+   protocol project (MIT licence). Pure Java with no Android parts,
+   so build.sh can test it on the build machine.
+
+   Every message is tag | length | payload. A Ring 5 can pack several of these
+   into one Bluetooth notification, so parseMany walks the whole buffer. */
+public final class RingProto {
+    private RingProto() { }
+
+    public static final String SERVICE = "98ed0001-a541-11e4-b6a0-0002a5d5c51b";
+    public static final String WRITE = "98ed0002-a541-11e4-b6a0-0002a5d5c51b";
+    public static final String CCCD = "00002902-0000-1000-8000-00805f9b34fb";
+    public static final int HISTORY_EVENT_PREFIX = 0x41;
+    public static final int MAX_CURSOR_ADVANCE_DS = 180 * 24 * 60 * 60 * 10;
+    public static final int MAX_PLAUSIBLE_RING_DS = 5 * 365 * 24 * 60 * 60 * 10;
+
+    /* Event tags Lumen keeps. Everything else is dropped to keep storage small. */
+    public static boolean keep(int tag) {
+        switch (tag) {
+            case 0x41: // ring_start
+            case 0x42: // time_sync
+            case 0x85: // rtc_beacon
+            case 0x46: case 0x75: // temperatures
+            case 0x5d: // hrv (hr, rmssd) every 5 min
+            case 0x4b: case 0x4e: case 0x5a: // sleep phases
+            case 0x76: // bedtime period
+            case 0x6a: // sleep period info (breathing)
+            case 0x50: // activity (MET)
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static final class Packet {
+        public final int tag;
+        public final byte[] payload;
+        Packet(int tag, byte[] payload) { this.tag = tag; this.payload = payload; }
+        public int u8(int i) { return payload[i] & 0xff; }
+        public int ext() { return payload.length > 0 ? payload[0] & 0xff : -1; }
+    }
+
+    public static final class Event {
+        public final int tag;
+        public final long ts; // ring deciseconds, unsigned 32 bit
+        public final byte[] body;
+        Event(int tag, long ts, byte[] body) { this.tag = tag; this.ts = ts; this.body = body; }
+    }
+
+    public static byte[] frame(int tag, byte[] payload) {
+        byte[] b = new byte[2 + payload.length];
+        b[0] = (byte) tag;
+        b[1] = (byte) payload.length;
+        System.arraycopy(payload, 0, b, 2, payload.length);
+        return b;
+    }
+
+    public static List<Packet> parseMany(byte[] buf) {
+        List<Packet> out = new ArrayList<Packet>();
+        int i = 0;
+        while (i + 2 <= buf.length) {
+            int tag = buf[i] & 0xff, len = buf[i + 1] & 0xff;
+            if (i + 2 + len > buf.length) break;
+            byte[] p = new byte[len];
+            System.arraycopy(buf, i + 2, p, 0, len);
+            out.add(new Packet(tag, p));
+            i += 2 + len;
+        }
+        return out;
+    }
+
+    /* ---------- requests ---------- */
+    public static byte[] reqFirmware() { return new byte[]{ 0x08, 0x03, 0x00, 0x00, 0x00 }; }
+    public static byte[] reqBattery() { return new byte[]{ 0x0c, 0x00 }; }
+    public static byte[] reqAuthNonce() { return new byte[]{ 0x2f, 0x01, 0x2b }; }
+    public static byte[] reqAuthenticate(byte[] enc16) {
+        byte[] p = new byte[17]; p[0] = 0x2d; System.arraycopy(enc16, 0, p, 1, 16);
+        return frame(0x2f, p);
+    }
+    public static byte[] reqSetAuthKey(byte[] key16) { return frame(0x24, key16); }
+    public static byte[] reqHardwareId() { return new byte[]{ 0x18, 0x03, 0x18, 0x00, 0x10 }; }
+    public static byte[] reqSetNotification(int flags) { return new byte[]{ 0x1c, 0x01, (byte) flags }; }
+    public static byte[] reqStreamSubscribe() { return new byte[]{ 0x16, 0x01, 0x02 }; }
+    public static byte[] reqEventSubscribe(int category, int flags) {
+        return new byte[]{ 0x18, 0x03, (byte) category, (byte) (flags & 0xff), (byte) ((flags >> 8) & 0xff) };
+    }
+    public static byte[] reqParamRead(int id) { return new byte[]{ 0x2f, 0x02, 0x20, (byte) id }; }
+    public static byte[] reqSetFeatureMode(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x22, (byte) feature, (byte) mode }; }
+    public static byte[] reqDataFlush() { return new byte[]{ 0x28, 0x01, 0x00 }; }
+    public static byte[] reqSyncTime(long unixSeconds, int tzHalfHours) {
+        byte[] p = new byte[9];
+        for (int i = 0; i < 8; i++) p[i] = (byte) ((unixSeconds >>> (8 * i)) & 0xff);
+        p[8] = (byte) tzHalfHours;
+        return frame(0x12, p);
+    }
+    public static byte[] reqGetEvent(long startDs, int max) {
+        byte[] p = new byte[9];
+        for (int i = 0; i < 4; i++) p[i] = (byte) ((startDs >>> (8 * i)) & 0xff);
+        p[4] = (byte) max;
+        p[5] = p[6] = p[7] = p[8] = (byte) 0xff; // flags = -1
+        return frame(0x10, p);
+    }
+
+    /* Ring 5 setup the official app sends after signing in (reference project setup_app_stream). */
+    public static final int[][] RING5_SUBSCRIPTIONS = {
+        { 0x14, 0x1000 }, { 0x18, 0x1000 }, { 0x28, 0x0900 }, { 0x34, 0x0400 }, { 0x04, 0x1000 }, { 0x08, 0x1000 }
+    };
+    /* Feature ids switched to automatic after pairing: real steps first, then exercise HR, SpO2, daytime HR. */
+    public static final int[] CAPTURE_FEATURES = { 0x0b, 0x03, 0x04, 0x02 };
+
+    /* ---------- auth ---------- */
+    public static byte[] encryptNonce(byte[] key16, byte[] nonce) throws Exception {
+        Cipher c = Cipher.getInstance("AES/ECB/PKCS5Padding");
+        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key16, "AES"));
+        byte[] out = c.doFinal(nonce);
+        byte[] first = new byte[16];
+        System.arraycopy(out, 0, first, 0, 16);
+        return first;
+    }
+
+    /* Nonce reply: 0x2f with ext 0x2c, nonce in payload[1..]. */
+    public static byte[] findNonce(List<Packet> ps) {
+        for (Packet p : ps) if (p.tag == 0x2f && p.ext() == 0x2c && p.payload.length > 1) {
+            byte[] n = new byte[p.payload.length - 1];
+            System.arraycopy(p.payload, 1, n, 0, n.length);
+            return n;
+        }
+        return null;
+    }
+
+    /* Auth reply: 0x2f ext 0x2e, result at payload[1]. -1 when missing. */
+    public static int findAuthResult(List<Packet> ps) {
+        for (Packet p : ps) if (p.tag == 0x2f && p.ext() == 0x2e && p.payload.length > 1) return p.u8(1);
+        return -1;
+    }
+
+    public static String authMessage(int code) {
+        switch (code) {
+            case 0: return "ok";
+            case 1: return "The ring did not accept Lumen's key.";
+            case 2: return "The ring is in factory reset. Pair it first.";
+            case 3: return "The ring belongs to another app. Reset it before pairing with Lumen.";
+            default: return "The ring did not answer the sign-in.";
+        }
+    }
+
+    public static Packet find(List<Packet> ps, int tag) {
+        for (Packet p : ps) if (p.tag == tag) return p;
+        return null;
+    }
+
+    public static Packet findExt(List<Packet> ps, int ext) {
+        for (Packet p : ps) if (p.tag == 0x2f && p.ext() == ext) return p;
+        return null;
+    }
+
+    /* ---------- history ---------- */
+    public static final class Batch {
+        public final List<Event> events = new ArrayList<Event>();
+        public long bytesLeft = -1; // -1: no summary, the link probably dropped mid-batch
+        public long nextCursor;
+        public int rejected, replayed;
+        public boolean progressed(long previous) { return !events.isEmpty() && nextCursor > previous; }
+    }
+
+    static long u32(byte[] b, int o) {
+        return (b[o] & 0xffL) | ((b[o + 1] & 0xffL) << 8) | ((b[o + 2] & 0xffL) << 16) | ((b[o + 3] & 0xffL) << 24);
+    }
+
+    /* Collect the events and the 0x11 summary of one GetEvent batch, then drop
+       replayed and impossible events (reference project validate_batch). */
+    public static Batch decodeBatch(List<Packet> packets, long start) {
+        Batch b = new Batch();
+        List<Event> raw = new ArrayList<Event>();
+        for (Packet p : packets) {
+            if (p.tag == 0x11 && p.payload.length >= 6) b.bytesLeft = u32(p.payload, 2);
+            else if (p.tag >= HISTORY_EVENT_PREFIX && p.payload.length >= 4) {
+                byte[] body = new byte[p.payload.length - 4];
+                System.arraycopy(p.payload, 4, body, 0, body.length);
+                raw.add(new Event(p.tag, u32(p.payload, 0), body));
+            }
+        }
+        long anchor = -1, max = start;
+        if (start != 0) anchor = start;
+        else {
+            List<Long> ts = new ArrayList<Long>();
+            for (Event e : raw) if (e.ts <= MAX_PLAUSIBLE_RING_DS) ts.add(e.ts);
+            if (!ts.isEmpty()) {
+                java.util.Collections.sort(ts);
+                long median = ts.get(ts.size() / 2);
+                for (long t : ts) if (median - t <= MAX_CURSOR_ADVANCE_DS) { anchor = t; break; }
+            }
+        }
+        long minAllowed = start == 0 ? anchor : -1;
+        for (Event e : raw) {
+            if (e.ts < start) { b.replayed++; continue; }
+            if (start == 0 && e.ts > MAX_PLAUSIBLE_RING_DS) { b.rejected++; continue; }
+            if (minAllowed >= 0 && e.ts < minAllowed) { b.rejected++; continue; }
+            if (anchor >= 0 && e.ts > anchor + MAX_CURSOR_ADVANCE_DS) { b.rejected++; continue; }
+            anchor = anchor < 0 ? e.ts : Math.max(anchor, e.ts);
+            max = Math.max(max, e.ts);
+            b.events.add(e);
+        }
+        b.nextCursor = b.events.isEmpty() ? start : max + 1;
+        return b;
+    }
+
+    public static String hex(byte[] b) {
+        StringBuilder sb = new StringBuilder(b.length * 2);
+        for (byte x : b) { sb.append(Character.forDigit((x >> 4) & 0xf, 16)); sb.append(Character.forDigit(x & 0xf, 16)); }
+        return sb.toString();
+    }
+
+    public static byte[] unhex(String s) {
+        byte[] b = new byte[s.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(s.substring(2 * i, 2 * i + 2), 16);
+        return b;
+    }
+}

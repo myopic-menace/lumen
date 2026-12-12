@@ -1,0 +1,216 @@
+/* Lumen: turns raw events read from a supported ring over Bluetooth into one record per day,
+   in the same shape the export importer makes. Event layouts follow Th0rgal's open ring
+   protocol project (MIT). Plain JS, no DOM, so Node tests can run it.
+
+   Input is the text file the app keeps, one line per item:
+     E <tag hex> <ring time in deciseconds> <body hex>   an event from the ring
+     A <ring time in deciseconds> <unix seconds>          a clock anchor taken by the phone
+     W <ring time in deciseconds>                         older events were dropped before this time */
+(function (root) {
+  'use strict';
+
+  function bytes(hex) { var b = []; for (var i = 0; i + 1 < hex.length; i += 2) b.push(parseInt(hex.substr(i, 2), 16)); return b; }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) + b[o + 3] * 16777216; }
+  function i16(b, o) { var v = b[o] | (b[o + 1] << 8); return v >= 32768 ? v - 65536 : v; }
+  function mean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
+  function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }); return s[s.length >> 1]; }
+
+  /* ---------- decoders (reference project events.rs) ---------- */
+  var PHASE = ['deep', 'light', 'rem', 'awake'];
+  var decode = {
+    0x42: function (b) { return b.length >= 4 ? { unix: u32(b, 0) } : null; },                  // time_sync
+    0x85: function (b) { return b.length >= 10 ? { unix: u32(b, 0) } : null; },                 // rtc_beacon
+    0x46: temps, 0x75: temps,                                                                    // temperatures
+    0x5d: function (b) {                                                                         // hrv: (hr, rmssd) per 5 min
+      if (!b.length || b.length % 2) return null;
+      var hr = [], rm = []; for (var i = 0; i < b.length; i += 2) { hr.push(b[i]); rm.push(b[i + 1]); }
+      return { hr: hr, rmssd: rm };
+    },
+    0x4b: phases, 0x4e: phases, 0x5a: phases,                                                    // hypnogram
+    0x76: function (b) { return b.length >= 8 ? { start: u32(b, 0), end: u32(b, 4) } : null; },  // bedtime period
+    0x6a: function (b) {                                                                         // sleep period info
+      if (b.length < 10 || b[6] >= 120 || b[7] > 2) return null;
+      return { hr: b[0] * 0.5, breath: b[4] / 8 };
+    },
+    0x50: function (b) {                                                                         // activity: state + MET bins
+      if (b.length < 2) return null;
+      return { met: b.slice(1).map(function (x) { return x < 0x80 ? x * 0.1 : 12.8 + (x - 128) * 0.2; }) };
+    }
+  };
+  function temps(b) {
+    if (!b.length || b.length % 2) return null;
+    var t = []; for (var i = 0; i < b.length; i += 2) { var c = i16(b, i) / 100; if (c < -40 || c > 85) return null; t.push(c); }
+    return { temps: t };
+  }
+  function phases(b) {
+    if (b.length < 2) return null;
+    var p = []; for (var i = 1; i < b.length; i++) for (var s = 6; s >= 0; s -= 2) p.push(PHASE[(b[i] >> s) & 3]);
+    return { header: b[0], phases: p };
+  }
+
+  /* ---------- reading the file ---------- */
+  function parse(text) {
+    var ev = [], anchors = [], seen = {}, windowDs = 0;
+    String(text || '').split('\n').forEach(function (line) {
+      var f = line.trim().split(' ');
+      if (f[0] === 'E' && f.length >= 3) {
+        var key = f[1] + ' ' + f[2] + ' ' + (f[3] || '');
+        if (seen[key]) return; seen[key] = 1;  // the same event can arrive twice after a dropped link
+        var tag = parseInt(f[1], 16), ts = +f[2], body = bytes(f[3] || '');
+        var d = decode[tag] ? decode[tag](body) : null;
+        if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
+      } else if (f[0] === 'A' && f.length >= 3) anchors.push({ ds: +f[1], unix: +f[2] });
+      else if (f[0] === 'W' && f.length >= 2) windowDs = Math.max(windowDs, +f[1]);
+    });
+    ev.sort(function (a, b) { return a.ts - b.ts; });
+    var now = Date.now() / 1000 + 86400;
+    ev.forEach(function (e) { if ((e.tag === 0x42 || e.tag === 0x85) && e.unix > 1577836800 && e.unix < now) anchors.push({ ds: e.ts, unix: e.unix }); });
+    anchors = anchors.filter(function (a) { return a.unix > 1577836800 && a.unix < now; }).sort(function (a, b) { return a.ds - b.ds; });
+    return { events: ev, anchors: anchors, windowDs: windowDs };
+  }
+
+  /* Ring time (deciseconds since the ring started) to unix seconds, using the nearest clock anchor. */
+  function clock(anchors) {
+    return function (ds) {
+      if (!anchors.length) return null;
+      var best = anchors[0];
+      for (var i = 1; i < anchors.length; i++) if (Math.abs(anchors[i].ds - ds) < Math.abs(best.ds - ds)) best = anchors[i];
+      return best.unix + (ds - best.ds) / 10;
+    };
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function localDay(unix) { var d = new Date(unix * 1000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function localIso(unix) {
+    var d = new Date(Math.round(unix) * 1000), off = -d.getTimezoneOffset(), sg = off >= 0 ? '+' : '-';
+    off = Math.abs(off);
+    return localDay(unix) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + sg + pad(Math.floor(off / 60)) + ':' + pad(off % 60);
+  }
+
+  /* ---------- nights ---------- */
+  function nights(ev, toUnix) {
+    var byStart = {};
+    ev.forEach(function (e) {
+      if (e.tag !== 0x76 || !(e.end > e.start) || e.end - e.start > 20 * 36000) return;
+      if (!byStart[e.start] || byStart[e.start].end < e.end) byStart[e.start] = e;  // the ring can re-send a longer window
+    });
+    var best = {};
+    Object.keys(byStart).forEach(function (k) {
+      var p = byStart[k], s = toUnix(p.start), en = toUnix(p.end);
+      if (s === null) return;
+      var day = localDay(en);
+      if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en };
+    });
+    return best;
+  }
+
+  function night(ev, n) {
+    var inWin = function (e) { return e.ts >= n.start && e.ts <= n.end; };
+    var r = { timeInBed: Math.round(n.e - n.s), bedStart: localIso(n.s), bedEnd: localIso(n.e) };
+
+    // Hypnogram: the ring sends it after the night, so look a little past the window.
+    // Use the tag that carries the most phases, so the same night isn't counted twice.
+    var byTag = {};
+    ev.forEach(function (e) {
+      if (!e.phases || e.ts < n.start - 36000 || e.ts > n.end + 6 * 36000) return;
+      var arr = byTag[e.tag] || (byTag[e.tag] = []);
+      Array.prototype.push.apply(arr, e.phases);
+    });
+    var ph = [];
+    Object.keys(byTag).forEach(function (t) { if (byTag[t].length > ph.length) ph = byTag[t]; });
+    var maxEpochs = Math.round(r.timeInBed / 30);
+    if (ph.length > maxEpochs) ph = ph.slice(0, maxEpochs);  // the last byte is padded
+    if (ph.length >= 20) {
+      var ep = r.timeInBed / ph.length, c = { deep: 0, light: 0, rem: 0, awake: 0 };
+      ph.forEach(function (p) { c[p]++; });
+      r.deep = Math.round(c.deep * ep); r.rem = Math.round(c.rem * ep); r.light = Math.round(c.light * ep); r.awake = Math.round(c.awake * ep);
+      r.total = r.deep + r.rem + r.light;
+      r.efficiency = Math.round(100 * r.total / r.timeInBed);
+      var need = Math.max(1, Math.round(600 / ep)), onset = -1;  // first 10 minutes asleep in a row
+      for (var i = 0; i + need <= ph.length; i++) {
+        var ok = true; for (var j = i; j < i + need; j++) if (ph[j] === 'awake') { ok = false; break; }
+        if (ok) { onset = i; break; }
+      }
+      if (onset < 0) { onset = 0; while (onset < ph.length && ph[onset] === 'awake') onset++; }
+      r.latency = Math.round(onset * ep);
+    }
+
+    var rm = [], hr = [], br = [], tc = [];
+    ev.forEach(function (e) {
+      if (!inWin(e)) return;
+      if (e.tag === 0x5d) {
+        e.rmssd.forEach(function (x) { if (x > 0 && x < 250) rm.push(x); });
+        e.hr.forEach(function (x) { if (x >= 25 && x <= 150) hr.push(x); });
+      } else if (e.tag === 0x6a && e.breath >= 4 && e.breath <= 40) br.push(e.breath);
+      else if (e.temps) e.temps.forEach(function (t) { if (t >= 30 && t <= 40) tc.push(t); });
+    });
+    if (rm.length) r.hrv = Math.round(mean(rm));
+    if (hr.length) { r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
+    if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
+    if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
+    return r;
+  }
+
+  /* ---------- activity ---------- */
+  // Active calories from MET levels: (MET - 1) x weight x hours, counting only time above 1.5 MET.
+  function activity(ev, toUnix, kg, firstUnix) {
+    var acts = ev.filter(function (e) { return e.tag === 0x50; }), out = {}, binSecs = [];
+    for (var i = 0; i + 1 < acts.length; i++) {
+      var gap = (acts[i + 1].ts - acts[i].ts) / 10, n = acts[i].met.length;
+      if (n && gap > 0) { var s = gap / n; if (s >= 20 && s <= 300) binSecs.push(s); }
+    }
+    var bin = median(binSecs) || 60;
+    acts.forEach(function (e) {
+      var u = toUnix(e.ts); if (u === null) return;
+      e.met.forEach(function (m, k) {
+        var t = u - (e.met.length - k) * bin; if (t < firstUnix) return;
+        var day = localDay(t);
+        var o = out[day] = out[day] || { cal: 0, secs: 0 };
+        o.secs += bin;
+        if (m >= 1.5) o.cal += (m - 1) * kg * bin / 3600;
+      });
+    });
+    return out;
+  }
+
+  /* Build day records from the events file. weightKg is for calorie estimates. */
+  function build(text, weightKg) {
+    var P = parse(text), toUnix = clock(P.anchors), res = {};
+    if (!P.anchors.length) return { days: res, events: P.events.length, dated: false };
+    // Days that started before the oldest kept event are already saved in full, so leave them be.
+    var first = P.windowDs ? toUnix(P.windowDs) : 0;
+    var ns = nights(P.events, toUnix);
+    Object.keys(ns).forEach(function (d) {
+      if (ns[d].s < first) return;
+      res[d] = night(P.events, ns[d]);
+    });
+    var act = activity(P.events, toUnix, weightKg || 75, first);
+    Object.keys(act).forEach(function (d) {
+      if (act[d].secs < 4 * 3600) return;  // too little of the day to count
+      (res[d] = res[d] || {}).activeCal = Math.round(act[d].cal);
+    });
+    return { days: res, events: P.events.length, dated: true };
+  }
+
+  /* Put ring days into the saved days. Ring values replace the same fields; temperature
+     deviation is worked out against the last 14 nights the ring measured. */
+  function merge(days, ringDays) {
+    var n = 0;
+    Object.keys(ringDays).sort().forEach(function (d) {
+      var r = ringDays[d], rec = days[d] = days[d] || {};
+      Object.keys(r).forEach(function (k) { rec[k] = r[k]; });
+      rec.src = 'ring';
+      if (r.tempC !== undefined) {
+        var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined; }).sort().slice(-14)
+          .map(function (k) { return days[k].tempC; });
+        if (hist.length >= 3) rec.tempDev = Math.round((r.tempC - mean(hist)) * 100) / 100;
+      }
+      n++;
+    });
+    return n;
+  }
+
+  var api = { parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.LumenRing = api;
+})(this);

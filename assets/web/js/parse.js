@@ -1,0 +1,225 @@
+/* Lumen: reads the ring maker's data export (CSV or JSON, old and new field names) into one record per day.
+   Plain JS, no DOM, so Node tests can run it. */
+(function (root) {
+  'use strict';
+
+  // canonical field -> accepted column names (lowercased, letters and digits only)
+  var ALIASES = {
+    day: ['day', 'date', 'summarydate', 'summary_date'],
+    total: ['totalsleepduration', 'totalsleeptime', 'total', 'totalsleep', 'sleepduration', 'asleep'],
+    timeInBed: ['timeinbed', 'totalbedtime', 'duration', 'bedtimeduration'],
+    deep: ['deepsleepduration', 'deepsleeptime', 'deep', 'deepsleep'],
+    rem: ['remsleepduration', 'remsleeptime', 'rem', 'remsleep'],
+    light: ['lightsleepduration', 'lightsleeptime', 'light', 'lightsleep'],
+    awake: ['awaketime', 'awake', 'awakeduration'],
+    efficiency: ['efficiency', 'sleepefficiency'],
+    latency: ['latency', 'sleeplatency', 'onsetlatency'],
+    bedStart: ['bedtimestart', 'bedtime_start'],
+    bedEnd: ['bedtimeend', 'bedtime_end'],
+    hrv: ['averagehrv', 'rmssd', 'hrvaverage', 'averagehrvms'],
+    hrAvg: ['averageheartrate', 'hraverage', 'averagerestingheartrate'],
+    hrLow: ['lowestheartrate', 'hrlowest', 'lowestrestingheartrate', 'restingheartrate'],
+    tempDev: ['temperaturedeviation', 'temperaturedelta', 'temperaturedeviationc', 'tempdeviation'],
+    resp: ['averagebreath', 'breathaverage', 'respiratoryrate', 'averagebreathingrate'],
+    steps: ['steps', 'stepcount', 'totalsteps'],
+    activeCal: ['activecalories', 'calactive', 'activeenergy'],
+    totalCal: ['totalcalories', 'caltotal'],
+    sleepType: ['type', 'sleeptype'],
+    makerSleep: ['sleepscore'],
+    makerReadiness: ['readinessscore'],
+    makerActivity: ['activityscore'],
+    bpm: ['bpm'],
+    hrSource: ['source'],
+    timestamp: ['timestamp', 'time']
+  };
+  var LOOKUP = {};
+  Object.keys(ALIASES).forEach(function (k) { ALIASES[k].forEach(function (a) { LOOKUP[norm(a)] = k; }); });
+  var DUR = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'latency'];
+
+  function norm(s) { return String(s).toLowerCase().replace(/\(.*?\)/g, function (m) { return m.replace(/[^a-z]/g, '') === 'c' ? 'c' : ''; }).replace(/[^a-z0-9]/g, ''); }
+
+  /* ---------- CSV ---------- */
+  function parseCSV(text) {
+    text = String(text).replace(/^﻿/, '');
+    var first = text.slice(0, text.indexOf('\n') < 0 ? text.length : text.indexOf('\n'));
+    var delim = ',';
+    [';', '\t'].forEach(function (d) { if (count(first, d) > count(first, delim)) delim = d; });
+    var rows = [], row = [], cell = '', q = false, i, c;
+    for (i = 0; i < text.length; i++) {
+      c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.length > 1 || row[0] !== '') rows.push(row);
+        row = [];
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    if (!rows.length) return [];
+    var head = rows[0], out = [];
+    for (i = 1; i < rows.length; i++) {
+      var o = {};
+      for (var j = 0; j < head.length; j++) o[head[j]] = rows[i][j];
+      out.push(o);
+    }
+    return out;
+  }
+  function count(s, ch) { return s.split(ch).length - 1; }
+
+  /* ---------- values ---------- */
+  function num(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    var s = String(v).trim();
+    if (/^-?\d+:\d{2}(:\d{2})?$/.test(s)) { // h:mm(:ss) -> seconds
+      var p = s.split(':').map(Number);
+      return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 3600 + p[1] * 60;
+    }
+    s = s.replace(',', '.');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : null;
+  }
+  function dayOf(v) {
+    if (!v) return null;
+    var m = String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // US m/d/yyyy
+    if (m) return m[3] + '-' + pad(m[1]) + '-' + pad(m[2]);
+    return null;
+  }
+  function pad(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+
+  /* flatten one level of nested objects: {readiness:{score:1}} -> {readiness_score:1} plus the inner keys */
+  function flat(o) {
+    var r = {};
+    Object.keys(o).forEach(function (k) {
+      var v = o[k];
+      if (k === 'contributors') return; // 0-100 sub-scores, not raw values (deep_sleep here is not minutes)
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        Object.keys(v).forEach(function (k2) { if (typeof v[k2] !== 'object') { r[k + '_' + k2] = v[k2]; if (!(k2 in o)) r[k2] = v[k2]; } });
+      } else if (!Array.isArray(v)) r[k] = v;
+    });
+    return r;
+  }
+
+  /* map one row to canonical fields */
+  function mapRow(raw, hint) {
+    var o = {}, r = flat(raw);
+    Object.keys(r).forEach(function (k) {
+      var key = LOOKUP[norm(k)];
+      if (!key && norm(k) === 'score') key = hint === 'sleep' ? 'makerSleep' : hint === 'readiness' ? 'makerReadiness' : hint === 'activity' ? 'makerActivity' : null;
+      if (!key && hint === 'readiness' && norm(k) === 'readinesstemperaturedeviation') key = 'tempDev';
+      if (key && o[key] === undefined) o[key] = r[k];
+    });
+    return o;
+  }
+
+  /* hint from file or array name */
+  function hintOf(name) {
+    var n = String(name || '').toLowerCase();
+    if (/readiness/.test(n)) return 'readiness';
+    if (/activity/.test(n)) return 'activity';
+    if (/heart|hr/.test(n) && !/hrv/.test(n)) return 'heartrate';
+    if (/sleep/.test(n)) return 'sleep';
+    return '';
+  }
+
+  /* ---------- import into the day store ---------- */
+  // days: { 'YYYY-MM-DD': { total, deep, ..., src } }, returns a summary
+  function ingestRows(days, rows, name) {
+    var hint = hintOf(name);
+    var mapped = rows.map(function (r) { return mapRow(r, hint); });
+    // duration unit for this file, judged from the typical total sleep value
+    var totals = mapped.map(function (m) { return num(m.total); }).filter(function (v) { return v !== null && v > 0; });
+    var unit = 1, med = median(totals);
+    if (med !== null) unit = med <= 24 ? 3600 : med <= 1440 ? 60 : 1;
+    var touched = {}, hr = {}, n = 0, group = {};
+    mapped.forEach(function (m) {
+      var day = dayOf(m.day);
+      if (!day && m.bpm !== undefined && m.timestamp) day = dayOf(m.timestamp);
+      if (!day) return;
+      // heart-rate time series: keep the lowest resting reading per day
+      if (m.bpm !== undefined && m.total === undefined && m.hrv === undefined) {
+        var src = String(m.hrSource || '').toLowerCase(), b = num(m.bpm);
+        if (b !== null && b > 25 && (src === '' || src === 'rest' || src === 'sleep')) {
+          if (!hr[day] || b < hr[day]) hr[day] = b;
+        }
+        return;
+      }
+      var rec = {};
+      DUR.forEach(function (f) { var v = num(m[f]); if (v !== null) rec[f] = Math.round(v * unit); });
+      if (rec.latency !== undefined && unit === 1 && rec.latency > 0 && rec.latency < 3 && med === null) rec.latency = rec.latency * 60;
+      ['hrv', 'hrAvg', 'hrLow', 'tempDev', 'resp', 'steps', 'activeCal', 'totalCal', 'makerSleep', 'makerReadiness', 'makerActivity'].forEach(function (f) {
+        var v = num(m[f]); if (v !== null) rec[f] = v;
+      });
+      var eff = num(m.efficiency);
+      if (eff !== null) rec.efficiency = eff <= 1 ? eff * 100 : eff;
+      if (m.bedStart) rec.bedStart = String(m.bedStart);
+      if (m.bedEnd) rec.bedEnd = String(m.bedEnd);
+      if (rec.efficiency === undefined && rec.total && rec.timeInBed) rec.efficiency = 100 * rec.total / rec.timeInBed;
+      if (!rec.total && rec.deep !== undefined && rec.rem !== undefined && rec.light !== undefined) rec.total = rec.deep + rec.rem + rec.light;
+      if (!Object.keys(rec).length) return;
+      var type = String(m.sleepType || '').toLowerCase();
+      var g = group[day] || (group[day] = { other: {}, sleep: null });
+      if (rec.total !== undefined) {
+        var slp = {}; DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { if (rec[k] !== undefined) { slp[k] = rec[k]; delete rec[k]; } });
+        var better = !g.sleep || (type === 'long_sleep' && g.type !== 'long_sleep') || (g.type !== 'long_sleep' || type === 'long_sleep') && slp.total > g.sleep.total;
+        if (better) { g.sleep = slp; g.type = type; }
+      }
+      Object.keys(rec).forEach(function (k) { g.other[k] = rec[k]; });
+    });
+    Object.keys(group).forEach(function (d) {
+      var g = group[d], cur = days[d] || (days[d] = {});
+      if (g.sleep) { stripSleep(cur); Object.keys(g.sleep).forEach(function (k) { cur[k] = g.sleep[k]; }); }
+      Object.keys(g.other).forEach(function (k) { cur[k] = g.other[k]; });
+      touched[d] = 1; n++;
+    });
+    Object.keys(hr).forEach(function (d) {
+      var cur = days[d] || (days[d] = {});
+      cur.hrLowSeries = hr[d];
+      touched[d] = 1; n++;
+    });
+    return { rows: n, days: Object.keys(touched).filter(function (k) { return k.length === 10; }).length };
+  }
+  function stripSleep(rec) { DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
+
+  function ingestJSON(days, data, name) {
+    var res = { rows: 0, days: 0 };
+    function add(r) { res.rows += r.rows; res.days = Math.max(res.days, r.days); }
+    if (Array.isArray(data)) { add(ingestRows(days, data.filter(isObj), name)); return res; }
+    if (!isObj(data)) return res;
+    if (Array.isArray(data.data)) { add(ingestRows(days, data.data.filter(isObj), name)); return res; }
+    Object.keys(data).forEach(function (k) {
+      var v = data[k];
+      if (Array.isArray(v) && v.length && isObj(v[0])) add(ingestRows(days, v, k + ' ' + name));
+      else if (isObj(v) && Array.isArray(v.data)) add(ingestRows(days, v.data, k + ' ' + name));
+    });
+    return res;
+  }
+  function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+
+  /* one file: { name, text } */
+  function ingestFile(days, name, text) {
+    var t = String(text).trim();
+    if (!t) return { rows: 0, days: 0 };
+    if (t[0] === '{' || t[0] === '[') {
+      try { return ingestJSON(days, JSON.parse(t), name); } catch (e) { return { rows: 0, days: 0, error: 'not valid JSON' }; }
+    }
+    return ingestRows(days, parseCSV(t), name);
+  }
+
+  function median(a) {
+    if (!a.length) return null;
+    var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1;
+    return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+  }
+
+  var api = { parseCSV: parseCSV, ingestFile: ingestFile, ingestRows: ingestRows, num: num, dayOf: dayOf, norm: norm, median: median };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.LumenParse = api;
+})(this);
