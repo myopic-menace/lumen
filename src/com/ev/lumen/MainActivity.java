@@ -650,7 +650,7 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"pending\":true}";
             }
-            // Online food lookup is on unless the person turned it off (Ev asked for it on, Dec 12).
+            // Online food lookup is on unless the person turned it off (the owner asked for it on, Dec 12).
             case "foodGet": { JSONObject st = settings(); o.put("net", st.optBoolean("foodNet", true)); o.put("ownKey", st.optString("fdcKey", "").length() > 0); return o.toString(); }
             case "foodSet": {
                 JSONObject st = settings();
