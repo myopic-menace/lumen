@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lumen icon: Three rings, one color (themed icons and notifications). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.35" android:strokeWidth="7" android:pathData="M30,54a24,24 0,1 0,48,0a24,24 0,1 0,-48,0z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M54,30A24,24 0,1 1,30,54" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M49,54a5,5 0,1 0,10,0a5,5 0,1 0,-10,0z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.3" android:strokeWidth="5.5" android:pathData="M29,54a25,25 0,1 0,50,0a25,25 0,1 0,-50,0zM37,54a17,17 0,1 0,34,0a17,17 0,1 0,-34,0zM45,54a9,9 0,1 0,18,0a9,9 0,1 0,-18,0z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:pathData="M54,29a25,25 0,1 1,-23.8,32.7M54,37a17,17 0,1 1,-17,17M54,45a9,9 0,1 1,-8.6,11.7" />
 </vector>

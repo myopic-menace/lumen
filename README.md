@@ -48,6 +48,8 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   Trends compares the month with the month before in plain numbers. A wind-down nudge each evening is timed
   from your own nights (usual sleep and wake times, and how long your good nights run) and opens a
   breathing session.
+- **0.9.1:** a new app icon, Three rings: readiness, sleep and activity arcs in the Today colors, with a
+  one-color version for themed icons and notifications.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
