@@ -164,9 +164,18 @@ final class HealthImport {
     }
 
     static JSONObject read(Context c, int years, Progress pr) throws Exception {
+        return readSpan(c, 366L * 86400 * Math.max(1, years), pr);
+    }
+
+    // A short look back (the quiet check on open that logs new workouts and today's steps).
+    static JSONObject readDays(Context c, int days, Progress pr) throws Exception {
+        return readSpan(c, 86400L * Math.max(1, Math.min(days, 60)), pr);
+    }
+
+    static JSONObject readSpan(Context c, long seconds, Progress pr) throws Exception {
         if (!available(c)) throw new IllegalStateException("Health Connect needs Android 14 or later.");
         HealthConnectManager m = c.getSystemService(HealthConnectManager.class);
-        final Instant to = Instant.now(), from = to.minusSeconds(366L * 86400 * Math.max(1, years));
+        final Instant to = Instant.now(), from = to.minusSeconds(seconds);
         final JSONObject out = new JSONObject(), counts = new JSONObject();
         out.put("ok", true);
         out.put("from", from.toEpochMilli());
@@ -309,6 +318,8 @@ final class HealthImport {
                     try {
                         JSONObject o = new JSONObject();
                         o.put("d", day(r.getStartTime(), r.getStartZoneOffset()));
+                        o.put("s", r.getStartTime().toEpochMilli());
+                        o.put("off", off(r.getStartZoneOffset(), r.getStartTime()).getTotalSeconds());
                         o.put("min", Math.round((r.getEndTime().toEpochMilli() - r.getStartTime().toEpochMilli()) / 60000.0));
                         o.put("type", r.getExerciseType());
                         CharSequence title = r.getTitle();

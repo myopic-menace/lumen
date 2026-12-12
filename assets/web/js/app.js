@@ -1,9 +1,9 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice;
-  var L = window.Lumen = { version: '0.8.0' };
-  var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, cache = {};
+  var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
+  var L = window.Lumen = { version: '0.9.0' };
+  var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringBusy = false, gh = null;
   var logDay = null, logType = null, logEdit = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
@@ -13,7 +13,7 @@
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.
   function dropSample() {
     if (!S.sample) return;
-    var keep = { log: S.log, items: S.items, habitsApp: S.habitsApp, units: S.units, exportAuto: S.exportAuto, goals: S.goals, combos: S.combos, quickDays: S.quickDays };
+    var keep = { log: S.log, items: S.items, habitsApp: S.habitsApp, units: S.units, exportAuto: S.exportAuto, goals: S.goals, combos: S.combos, quickDays: S.quickDays, hcAuto: S.hcAuto, profile: S.profile, quizDone: S.quizDone };
     S = blank(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; });
   }
 
@@ -27,7 +27,7 @@
     return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; call(method, args); });
   }
   window.__lumenCb = function (id, o) { var f = cbs[id]; delete cbs[id]; if (f) f(o); };
-  window.__lumenBoot = function (tok) { nativeTok = tok; load(); refreshNative(); takeActions(); render(); autoSync(); autoGitHub(); };
+  window.__lumenBoot = function (tok) { nativeTok = tok; load(); refreshNative(); takeActions(); render(); autoSync(); autoGitHub(); hcAuto(); };
   L.insets = function (t, b) {
     document.documentElement.style.setProperty('--st', t + 'px');
     document.documentElement.style.setProperty('--sb', b + 'px');
@@ -76,7 +76,7 @@
     var r = null; try { r = call('takeActions'); } catch (e) { r = null; }
     if (r && r.items && r.items.length && HB.applyActions(S, r.items)) save(); else syncPhone();
   }
-  L.resume = function () { takeActions(); render(); };
+  L.resume = function () { takeActions(); render(); hcAuto(); };
   // The widget's Next box opens Lumen at a step. Only these steps, and a food opens ready to log, not logged.
   L.runAction = function (a, id) {
     a = String(a || ''); id = String(id || '');
@@ -87,6 +87,7 @@
       else if (a === 'nacheck') naAct('nacheck', '');
       else if (a === 'nafood') { logDay = HB.today(S); openSavedFood(id); tab = 'log'; go('log'); }
       else if (a === 'voice') { tab = 'log'; logDay = HB.today(S); go('log'); voiceStart(); }
+      else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', '4-7-8'); }
       else go('today');
     } catch (e) { go('today'); }
   };
@@ -159,7 +160,8 @@
     var eve = new Date().getHours() >= 15;
     return '<div class="chips quickrow"><button class="chip" data-act="qstart" data-id="' + (eve ? 'evening' : 'morning') + '">' + (eve ? 'Evening' : 'Morning') + ' quiz</button>' +
       '<button class="chip" data-act="qbreathe" data-id="slow">Breathe</button><button class="chip" data-act="xscan">Scan a barcode</button>' +
-      '<button class="chip" data-act="tolog">Log something</button></div>';
+      '<button class="chip" data-act="tolog">Log something</button>' +
+      (+today().slice(8, 10) <= 7 && dayList().length ? '<button class="chip" data-act="xmonth">' + esc(LB.name(LB.defaultMonth(today()))) + ' look-back</button>' : '') + '</div>';
   }
   var CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   function bandCls(sc) { return sc === null || sc === undefined ? 'none' : sc >= 70 ? 'good' : sc >= 60 ? 'fair' : 'low'; }
@@ -310,17 +312,56 @@
     return '<div class="glass card chart"><div class="top"><b>' + esc(s.name) + '</b><span>Average ' + esc(s.fmt(avg)) + '</span></div>' + svg + '</div>';
   }
 
+  function segRange() {
+    return '<div class="seg">' + [7, 30, 90].map(function (n) { return '<button data-range="' + n + '"' + (n === range ? ' class="on"' : '') + '>' + n + ' days</button>'; }).join('') +
+      '<button data-range="month"' + (range === 'month' ? ' class="on"' : '') + '>Month</button></div>';
+  }
+  // The monthly look-back: one month against the one before, plain numbers, no advice.
+  function viewMonth() {
+    var t = today(), mon = monSel || LB.defaultMonth(t);
+    var R = LB.month(S, mon, t, { sleep: function (d) { return scores(d).sleep.score; }, readiness: function (d) { return scores(d).readiness.score; } });
+    var h = '<div class="hdr"><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(R.name + (R.soFar ? ' so far' : '') + ' against ' + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1></div>';
+    h += segRange();
+    h += '<div class="row2 monnav"><button class="btn ghost" data-act="xmon" data-id="-1">' + esc(LB.name(LB.shift(mon, -1))) + '</button>' +
+      (mon < t.slice(0, 7) ? '<button class="btn ghost" data-act="xmon" data-id="1">' + esc(LB.name(LB.shift(mon, 1))) + '</button>' : '') + '</div>';
+    if (!R.rows.length) return h + '<div class="glass card"><p class="muted">Not enough data in ' + esc(R.name) + ' yet. Each number needs at least ' + LB.MIN_DAYS + ' days.</p></div>';
+    h += '<div class="glass card"><h2>What changed</h2>' + (R.lines.length ? '<ul class="monlines">' + R.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="muted">Much like ' + esc(R.prevName) + '.</p>') +
+      (R.best ? '<p class="small muted">Best night: ' + esc(nice(R.best.d, true)) + ', sleep score ' + Math.round(R.best.v) + '.</p>' : '') + '</div>';
+    h += '<div class="glass card">';
+    R.rows.forEach(function (r) {
+      h += '<div class="row monrow"><span class="k">' + esc(r.label) + (r.change ? '<i class="mch ' + r.tone + '">' + esc(r.change) + '</i>' : '') + '</span><span class="v"><b>' + esc(r.now) + '</b>' +
+        (r.before !== null ? '<i>' + esc(R.prevName.slice(0, 3)) + ' ' + esc(r.before) + '</i>' : '<i>' + esc(R.prevName.slice(0, 3)) + ' –</i>') + '</span></div>';
+    });
+    h += '</div><p class="small muted" style="margin:4px 4px 0">Ring data on ' + R.ringDays + ' of ' + R.days + ' days. Workouts and drinks are per week, so a short month compares fairly. Numbers only, not medical advice.</p>';
+    return h;
+  }
   function viewTrends(days) {
+    if (range === 'month') return viewMonth();
     var end = days[days.length - 1], list = [];
     for (var i = range - 1; i >= 0; i--) { var d = SC.addDays(end, -i); if (S.days[d]) list.push(d); }
     var h = '<div class="hdr"><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(nice(list[0], true)) + ' to ' + esc(nice(end, true)) + '</span>Trends</h1></div>';
-    h += '<div class="seg">' + [7, 30, 90].map(function (n) { return '<button data-range="' + n + '"' + (n === range ? ' class="on"' : '') + '>' + n + ' days</button>'; }).join('') + '</div>';
+    h += segRange();
     SERIES.forEach(function (s) { h += chart(s, list); });
     h += '<p class="small muted" style="margin:4px 4px 0">The shaded band on HRV and heart rate is your usual range for this period.</p>';
     h += insightsCard();
     return h;
   }
 
+  // The wind-down nudge: times from the person's own nights.
+  function windCard() {
+    var w = QZ.windDown(S, today()), W = QZ.profile(S).wind || {}, on = W.on !== false;
+    var h = '<div class="glass card" id="wind"><h2>Wind-down nudge</h2>';
+    h += toggle('xwind', on, 'A nudge each evening to start winding down', 'Tapping it opens a 4-7-8 breathing session.');
+    if (!w.fromRing && !QZ.setupDone(S)) return h + '<p class="small muted">Lumen times it from your nights once it has 5 nights of ring data, or from the bedtime you give in setup.</p></div>';
+    if (on) {
+      h += '<p class="small">At <b>' + esc(QZ.clock12(w.at)) + '</b>, for bed by ' + esc(QZ.clock12(w.target)) + '.</p>';
+      h += '<p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your good nights run about ' + QZ.hmLen(w.need) + '.'
+        : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.short ? ' That is more than your usual bedtime allows, so Lumen aims a little earlier, an hour at most.' : '') + '</p>';
+      h += '<div class="field"><span>How long before bed</span><div class="chips">' + [30, 45, 60, 90].map(function (n) {
+        return '<button class="chip' + (w.lead === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + n + ' min</button>'; }).join('') + '</div></div>';
+    }
+    return h + '</div>';
+  }
   // Settings: everything set once, grouped. Reached from the gear on Today; the tab keeps its old name 'data'.
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
   function viewData(days) {
@@ -333,6 +374,8 @@
     h += '<div class="field"><span>One-tap foods and meals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
       return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
       '</div><p class="small muted">A food you have not logged in that long leaves the one-tap list. It stays in search.</p></div></div>';
+
+    h += windCard();
 
     h += kick('Ring and health data');
     h += '<div class="glass card"><h2>Your ring data ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
@@ -1640,10 +1683,35 @@
     }
     if (st.granted.length && !st.history && st.sdk >= 35) h += '<p class="small muted">Without "past data" access, Health Connect only shares the last 30 days.</p>';
     h += '<button class="btn ghost" data-act="xhcopen">Health Connect permissions</button>';
+    if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'When Lumen opens it looks at the last 7 days in Health Connect. Each workout is logged once, one you already logged near the same time is skipped, and one you delete stays gone.');
     if (S.hcLast) h += '<p class="small muted">Last: ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
     return h + '</div>';
   }
   L.hcProgress = function (m) { hcMsg = m; var el = document.getElementById('hcmsg'); if (el) el.textContent = m; };
+  // The quiet check on open: new workouts and steps from the last week log themselves.
+  var hcAutoAt = 0;
+  function hcAuto(force) {
+    if (!hasNative() || S.hcAuto === false || hcBusy) return;
+    if (!force && Date.now() - hcAutoAt < 15 * 60e3) return;
+    var st = hcStatus();
+    if (!st || !st.available || !st.granted || (st.granted.indexOf('READ_EXERCISE') < 0 && st.granted.indexOf('READ_STEPS') < 0)) return;
+    hcAutoAt = Date.now();
+    callAsync('hcRead', { days: 7 }).then(function (o) {
+      if (!o || !o.ok) return;
+      var plan = HC.auto(o, S), sd = Object.keys(plan.steps);
+      if (!plan.entries.length && !sd.length) { if (force) toast('Nothing new in Health Connect'); return; }
+      if (S.sample) dropSample();
+      var added = [];
+      plan.entries.forEach(function (e) {
+        try { added.push(LS.add(S, e.type, e.fields, { id: e.id, at: e.at, src: 'hc' })); } catch (x) { }
+      });
+      sd.forEach(function (d) { var h = S.days[d] = S.days[d] || { src: 'hc' }; h.steps = plan.steps[d]; h.stepsSrc = 'hc'; });
+      save(); render();
+      if (added.length === 1) toast('Logged from Health Connect: ' + (added[0].activity || added[0].name) + ', ' + added[0].min + ' min');
+      else if (added.length) toast('Logged ' + added.length + ' workouts from Health Connect');
+      else if (force) toast('Steps updated');
+    });
+  }
   function hcRead() {
     hcBusy = true; hcMsg = 'Reading…'; render();
     callAsync('hcRead', { years: 10 }).then(function (o) {
@@ -1664,6 +1732,10 @@
       if (a === 'xfmanual') { var q = fsearch && fsearch.q; fsearch = null; logType = 'food'; logEdit = null; logForm.pre = q ? { name: q } : {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; render(); return true; }
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
+      if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
+      if (a === 'xwindlead') { var P1 = QZ.profile(S); P1.wind = P1.wind || {}; P1.wind.lead = +id || 45; save(); render(); toast('Nudge ' + P1.wind.lead + ' minutes before bed'); return true; }
+      if (a === 'xmonth') { range = 'month'; monSel = null; go('trends'); return true; }
+      if (a === 'xmon') { var m0 = monSel || LB.defaultMonth(today()), m1 = LB.shift(m0, +id || 0); if (m1 <= today().slice(0, 7)) monSel = m1; haptic(); render(true); return true; }
       if (a === 'xquickdays') { S.quickDays = +id || 30; save(); render(); toast('One-tap list keeps ' + S.quickDays + ' days'); return true; }
       if (a === 'xcombodel') { if (LS.dropCombo(S, id)) { save(); render(); toast('Meal removed'); } return true; }
       if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }
@@ -1673,6 +1745,7 @@
       }
       if (a === 'xhcask') { callAsync('hcAsk').then(function (o) { if (o && o.granted && o.granted.length) hcRead(); else { toast('Nothing allowed. You can allow it in Health Connect permissions.'); render(); } }); return true; }
       if (a === 'xhcread') { hcRead(); return true; }
+      if (a === 'xhcauto') { S.hcAuto = S.hcAuto === false; save(); render(); toast(S.hcAuto ? 'Workouts and steps will log themselves' : 'Automatic logging off'); if (S.hcAuto) hcAuto(true); return true; }
       if (a === 'xhcopen') { call('hcOpen'); return true; }
       if (a === 'xhcno') { hcPending = null; render(); return true; }
       if (a === 'xhcok') {
@@ -1702,7 +1775,7 @@
     if (b.hasAttribute('data-act') && /^q[a-z]+$/.test(b.getAttribute('data-act')) && qAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^x[a-z]+$/.test(b.getAttribute('data-act')) && xAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-ring')) { ringSel = b.getAttribute('data-ring'); haptic(); render(); return; }
-    if (b.hasAttribute('data-range')) { range = +b.getAttribute('data-range'); haptic(); render(); return; }
+    if (b.hasAttribute('data-range')) { var rg = b.getAttribute('data-range'); range = rg === 'month' ? 'month' : +rg; haptic(); render(); return; }
     var a = b.getAttribute('data-act'), days = dayList(), i = days.indexOf(cur);
     if (a === 'ringcard') { go('data'); setTimeout(function () { var el = document.getElementById('ring'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60); }
     else if (a === 'tolog') { logDay = cur || today(); logType = logEdit = null; go('log'); }

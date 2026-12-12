@@ -119,15 +119,19 @@ public final class Phone extends BroadcastReceiver {
             if (now - r.optLong("at") > 6 * 3600000L) continue; // long missed (phone off): drop quietly
             String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
             String[] p = key.split(":");
-            if (p.length >= 3 && doneInWidget(c, p[0], p[1], p[2])) continue;
+            boolean item = p.length >= 3 && ("h".equals(p[0]) || "t".equals(p[0]));
+            if (item && doneInWidget(c, p[0], p[1], p[2])) continue;
             int nid = key.hashCode();
+            Intent open = new Intent(c, MainActivity.class);
+            String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
+            if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", "");
             Notification.Builder b = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mono)
                 .setContentTitle(r.optString("title"))
                 .setContentText(r.optString("text"))
                 .setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(c, nid, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
-            if (p.length >= 3) {
+                .setContentIntent(PendingIntent.getActivity(c, nid, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            if (item) {
                 Intent done = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", p[0]).putExtra("id", p[1]).putExtra("day", p[2]).putExtra("nid", nid);
                 b.addAction(new Notification.Action.Builder(null, "Done", PendingIntent.getBroadcast(c, nid, done, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
             }

@@ -85,11 +85,54 @@ t('quiz reminders: after setup, skipping days already done', () => {
   const S = fresh();
   assert.strictEqual(QZ.reminders(S, at(9), 2).length, 0);
   QZ.saveSetup(S, { wake: '07:00', bed: '22:30', remindMorning: true, remindEvening: true });
-  const r = QZ.reminders(S, at(9), 2);
+  const r = QZ.reminders(S, at(9), 2).filter(x => x.key[0] === 'q');
   assert.deepStrictEqual(r.map(x => x.key), ['q:e:2026-12-12', 'q:m:2026-12-13', 'q:e:2026-12-13']);
   assert.strictEqual(new Date(r[0].at).getHours(), 21);
   S.quizDone = { evening: '2026-12-12' };
-  assert.strictEqual(QZ.reminders(S, at(9), 1).length, 0);
+  assert.strictEqual(QZ.reminders(S, at(9), 1).filter(x => x.key[0] === 'q').length, 0);
+});
+
+function nights(S, bed, wake, total, n) {
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.UTC(2026, 11, 12 - i, 12)).toISOString().slice(0, 10), y = new Date(Date.UTC(2026, 11, 11 - i, 12)).toISOString().slice(0, 10);
+    S.days[d] = { bedStart: (bed >= '12' ? y : d) + 'T' + bed + ':00-07:00', bedEnd: d + 'T' + wake + ':00-07:00', total: total, efficiency: 90 };
+  }
+}
+
+t('wind-down: from the ring nights, gently earlier when sleep runs short', () => {
+  const S = fresh(); S.days = {};
+  nights(S, '00:30', '06:30', 5.5 * 3600, 14);
+  const w = QZ.windDown(S, '2026-12-12');
+  assert.ok(w.on && w.fromRing && w.nights === 14);
+  assert.strictEqual(w.bed, 24 * 60 + 30, 'after midnight counts as late'); assert.strictEqual(w.wake, 6 * 60 + 30);
+  assert.strictEqual(w.need, 7 * 3600, 'short nights: need is at least 7 hours');
+  assert.strictEqual(w.target, 23 * 60 + 30, 'no more than an hour earlier than usual');
+  assert.strictEqual(w.at, 22 * 60 + 45); assert.ok(w.short);
+  const r = QZ.reminders(S, at(9), 2).filter(x => x.key[0] === 'w');
+  assert.deepStrictEqual(r.map(x => x.key), ['w:2026-12-12', 'w:2026-12-13']);
+  assert.strictEqual(new Date(r[0].at).getHours(), 22); assert.strictEqual(new Date(r[0].at).getMinutes(), 45);
+  assert.strictEqual(r[0].act, 'breathe');
+  assert.ok(/Bed by 11:30 PM gives you about 7h 00m before 6:30 AM/.test(r[0].text), r[0].text);
+});
+
+t('wind-down: enough sleep keeps the usual bedtime; it can be turned off or retimed', () => {
+  const S = fresh(); S.days = {};
+  nights(S, '22:00', '07:00', 8 * 3600, 10);
+  let w = QZ.windDown(S, '2026-12-12');
+  assert.strictEqual(w.target, 22 * 60); assert.strictEqual(w.need, 8 * 3600); assert.ok(!w.short);
+  QZ.profile(S).wind = { lead: 60 };
+  assert.strictEqual(QZ.windDown(S).at, 21 * 60);
+  QZ.profile(S).wind = { on: false };
+  assert.strictEqual(QZ.windDown(S).on, false);
+  assert.strictEqual(QZ.reminders(S, at(9), 2).filter(x => x.key[0] === 'w').length, 0);
+});
+
+t('wind-down: without ring nights it waits for setup, then uses the setup times', () => {
+  const S = fresh(); S.days = {};
+  assert.strictEqual(QZ.windDown(S).on, false);
+  QZ.saveSetup(S, { wake: '07:00', bed: '23:00' });
+  const w = QZ.windDown(S);
+  assert.ok(w.on && !w.fromRing); assert.strictEqual(w.bed, 23 * 60); assert.strictEqual(w.target, 22 * 60 + 7);
 });
 
 console.log('\n' + n + ' quiz tests passed');

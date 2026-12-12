@@ -55,7 +55,7 @@ var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFr
   fetch: function (u) { return Promise.resolve({ text: function () { return Promise.resolve(/ring\/events/.test(u) ? FX.text : ''); } }); } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
 function flush(cb) { var p = pending.splice(0); p.forEach(function (x) { ctx.__lumenCb(x[0], x[1]); }); setTimeout2(cb); }
@@ -193,7 +193,26 @@ flush(function () {
                   click({ 'data-tab': 'data' }, els.tabs);
                   click({ 'data-act': 'xfoodnet' });
                   check('food search turns off', nat.foodNet === false && !/food search/.test(html().split('internet')[1] || ''));
+                  // 0.9: workouts and steps log themselves from Health Connect
+                  check('Settings has the automatic Health Connect switch, on', /data-act="xhcauto"/.test(html()) && /class="tgl on" data-act="xhcauto"/.test(html()));
+                  var WS = Date.UTC(2026, 11, 12, 15, 0);
+                  HCRAW.ex = [{ d: '2026-12-12', s: WS, off: -25200, min: 32, type: 33, o: RINGAPP }, { d: '2026-12-12', s: WS + 3 * 3600e3, off: -25200, min: 45, type: 45, o: RINGAPP }];
+                  HCRAW.steps['2026-12-12'] = { [RINGAPP]: [4321, 10] };
+                  click({ 'data-act': 'xhcauto' });
+                  check('turning it off says so', JSON.parse(nat.state).hcAuto === false && /class="tgl" data-act="xhcauto"/.test(html()));
+                  click({ 'data-act': 'xhcauto' });
+                  flush(function () {
+                  var s5 = JSON.parse(nat.state), hl = s5.log.filter(function (e) { return e.src === 'hc'; });
+                  check('turning it on logs the run as cardio and the class as a workout, once', hl.length === 2 && hl.some(function (e) { return e.type === 'cardio' && e.activity === 'Running' && e.min === 32 && e.source === 'device' && e.at === '2026-12-12T08:00'; }) && hl.some(function (e) { return e.type === 'workout' && e.name === 'Strength training'; }) && /Logged 2 workouts/.test(els.toast.textContent));
+                  check('today\'s steps come in and are marked as from Health Connect', s5.days['2026-12-12'].steps === 4321 && s5.days['2026-12-12'].stepsSrc === 'hc');
+                  HCRAW.steps['2026-12-12'] = { [RINGAPP]: [6000, 12] };
+                  click({ 'data-act': 'xhcauto' }); click({ 'data-act': 'xhcauto' });
+                  flush(function () {
+                  var s6 = JSON.parse(nat.state);
+                  check('a second look adds no copies and updates the steps', s6.log.filter(function (e) { return e.src === 'hc'; }).length === 2 && s6.days['2026-12-12'].steps === 6000);
                   console.log('\n' + n + ' phone-bridge checks run');
+                  });
+                  });
                   });
                   });
                   });

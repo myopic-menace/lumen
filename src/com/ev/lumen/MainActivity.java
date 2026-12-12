@@ -656,10 +656,11 @@ public class MainActivity extends Activity {
                 return "{\"ok\":true}";
             }
             case "hcRead": {
-                final int cb = a.getInt("cb"), years = a.optInt("years", 10);
+                final int cb = a.getInt("cb"), years = a.optInt("years", 10), days = a.optInt("days", 0);
                 io.execute(new Runnable() { @Override public void run() {
                     try {
-                        JSONObject r = HealthImport.read(MainActivity.this, years, new HealthImport.Progress() {
+                        HealthImport.Progress quiet = new HealthImport.Progress() { @Override public void say(String m) { } };
+                        JSONObject r = days > 0 ? HealthImport.readDays(MainActivity.this, days, quiet) : HealthImport.read(MainActivity.this, years, new HealthImport.Progress() {
                             @Override public void say(String m) {
                                 final String js = "window.Lumen && Lumen.hcProgress && Lumen.hcProgress(" + JSONObject.quote(m) + ")";
                                 ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript(js, null); } });

@@ -39,6 +39,15 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   (a food unused for 30 days drops off the one-tap list but stays in search; the days can be changed), saves
   a meal with two foods or more as a one-tap meal, and offers Undo after every log. The quiz, Breathe, Scan
   and the next training session moved to Today. The Data tab became Settings, under the gear on Today.
+- **0.9.0:** the home-screen widget shows the one next step, and a tap does it (a habit or to-do is ticked;
+  a food opens ready to log, never logged unseen). Voice logging: say "two tacos, a large water and a
+  30-minute walk" and Lumen shows each entry it understood before you save; typing the same line in the
+  search box works too. It uses the phone's own speech app, so Lumen asks for no microphone permission.
+  Workouts and steps from Health Connect log themselves when Lumen opens (the last 7 days, each workout
+  once, skipping one you already logged near the same time; it can be turned off). A monthly look-back on
+  Trends compares the month with the month before in plain numbers. A wind-down nudge each evening is timed
+  from your own nights (usual sleep and wake times, and how long your good nights run) and opens a
+  breathing session.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.

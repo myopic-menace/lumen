@@ -124,10 +124,52 @@
   }
 
   /* Reminders to start the morning and evening quizzes, for the phone to schedule. */
+  /* The wind-down nudge, from the person's own nights. Usual sleep and wake times are the medians of
+     the last 14 nights with ring data (5 at least), else the times from setup. Sleep need is the
+     median of the longer half of the last 30 nights (what they get on a good night), between 7 and 9
+     hours, unless they set it. Bed target: early enough for that need before the usual wake-up, but
+     never more than an hour earlier than usual, so it moves bedtime gently. The nudge comes `lead`
+     minutes (45 unless set) before it. Minutes count from midnight; past midnight counts as late. */
+  function clockMin(iso) { var m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] * 60 + +m[2] : null; }
+  function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
+  function windDown(S, today) {
+    var P = profile(S), D = S.days || {}, W = P.wind || {};
+    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
+    var recent = keys.slice(-14).filter(function (d) { return D[d].bedStart && D[d].bedEnd; });
+    var onsets = recent.map(function (d) { var m = clockMin(D[d].bedStart); return m < 720 ? m + 1440 : m; });
+    var wakes = recent.map(function (d) { return clockMin(D[d].bedEnd); });
+    var fromRing = recent.length >= 5;
+    var bed = fromRing ? Math.round(med(onsets)) : (function (b) { return b < 720 ? b + 1440 : b; })(hm(P.bed, 1350));
+    var wake = fromRing ? Math.round(med(wakes)) : hm(P.wake, 420);
+    var totals = keys.slice(-30).map(function (d) { return D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
+    var effs = keys.slice(-30).map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
+    var need = W.need > 0 ? W.need : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
+    need = Math.max(7 * 3600, Math.min(9 * 3600, need));
+    var eff = effs.length >= 5 ? med(effs) / 100 : 0.9;
+    var forNeed = wake + 1440 - Math.round(need / eff / 60); // in bed by this time to sleep `need`
+    var target = Math.max(bed - 60, Math.min(bed, forNeed));
+    var lead = [30, 45, 60, 90].indexOf(W.lead) >= 0 ? W.lead : 45;
+    return { on: W.on !== false && (fromRing || setupDone(S)), fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
+      target: target, at: target - lead, lead: lead, short: forNeed < bed };
+  }
+  function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
+  function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
+
   function reminders(S, now, days, dayStart) {
     var P = profile(S), out = [], R = P.remind || {};
-    if (!setupDone(S) || (!R.morning && !R.evening)) return out;
     now = now || Date.now();
+    var w = windDown(S);
+    if (w.on) {
+      var wb = new Date(now); wb.setHours(0, 0, 0, 0);
+      for (var j = 0; j < (days || 7); j++) {
+        var wd = new Date(wb.getTime()); wd.setDate(wd.getDate() + j);
+        var wk = wd.getFullYear() + '-' + (wd.getMonth() < 9 ? '0' : '') + (wd.getMonth() + 1) + '-' + (wd.getDate() < 10 ? '0' : '') + wd.getDate();
+        wd.setHours(0, w.at, 0, 0); // the evening's date, even when the nudge falls after midnight
+        if (wd.getTime() > now) out.push({ at: wd.getTime(), key: 'w:' + wk, act: 'breathe', title: 'Time to wind down',
+          text: 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.need) + ' before ' + clock12(w.wake) + '. Tap for a slow breathing session.' });
+      }
+    }
+    if (!setupDone(S) || (!R.morning && !R.evening)) return out;
     var base = new Date(now); base.setHours(0, 0, 0, 0);
     for (var i = 0; i < (days || 7); i++) {
       var d = new Date(base.getTime()); d.setDate(d.getDate() + i);
@@ -146,6 +188,6 @@
 
   var api = { GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
     profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, saveEvening: saveEvening,
-    setGear: setGear, gear: gear, floor: floor, reminders: reminders };
+    setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
 })(this);

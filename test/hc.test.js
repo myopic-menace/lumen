@@ -85,4 +85,35 @@ t('time zones and names', () => {
   assert.strictEqual(HC.exName(999), 'Workout');
 });
 
+t('auto: logs each workout once, cardio vs workout, skips breathing and hand-logged ones', () => {
+  const s0 = Date.UTC(2026, 11, 11, 15, 0);
+  const r = { ex: [
+    { d: '2026-12-11', s: s0, off: OFF, min: 35, type: 53, o: RING },
+    { d: '2026-12-11', s: s0 + 2 * H, off: OFF, min: 5, type: 17, o: RING },
+    { d: '2026-12-11', s: s0 + 5 * H, off: OFF, min: 40, type: 45, title: 'Upper body', o: FIT },
+    { d: '2026-12-11', s: s0 + 8 * H, off: OFF, min: 30, type: 33, o: FIT },
+    { d: '2026-12-11', min: 20, type: 33, o: FIT }
+  ], steps: {} };
+  const S = { days: {}, log: [
+    { id: 'm1', type: 'cardio', at: '2026-12-11T16:20', day: '2026-12-11', activity: 'Run', min: 30, src: 'lumen' },
+    { id: 'hc-' + FIT + '-' + (s0 + 5 * H), type: 'workout', at: '2026-12-11T13:00', day: '2026-12-11', name: 'Upper body', min: 40, src: 'hc', del: true }
+  ] };
+  const a = HC.auto(r, S);
+  assert.strictEqual(a.entries.length, 1, 'the walk only: the strength one was deleted, the run was hand-logged');
+  const w = a.entries[0];
+  assert.strictEqual(w.type, 'cardio'); assert.strictEqual(w.fields.activity, 'Walking'); assert.strictEqual(w.fields.min, 35);
+  assert.strictEqual(w.fields.source, 'device'); assert.strictEqual(w.at, '2026-12-11T08:00');
+  assert.ok(w.id.indexOf('hc-') === 0);
+  const b = HC.auto({ ex: [{ d: '2026-12-11', s: s0 + 5 * H, off: OFF, min: 40, type: 45, title: 'Upper body', o: FIT }] }, { days: {}, log: [] });
+  assert.strictEqual(b.entries[0].type, 'workout'); assert.strictEqual(b.entries[0].fields.name, 'Upper body');
+  S.log.push({ id: w.id, type: 'cardio', at: w.at, day: '2026-12-11', src: 'hc' });
+  assert.strictEqual(HC.auto(r, S).entries.length, 0, 'a second look adds nothing');
+});
+
+t('auto: steps fill empty days, update their own, never replace other data', () => {
+  const r = { steps: { '2026-12-10': { [RING]: [5000, 5] }, '2026-12-11': { [RING]: [8000, 5] }, '2026-12-12': { [RING]: [1200, 5] } } };
+  const S = { log: [], days: { '2026-12-10': { src: 'ring', steps: 4000 }, '2026-12-11': { src: 'ring', steps: 7000, stepsSrc: 'hc' }, '2026-12-12': { src: 'ring' } } };
+  assert.deepStrictEqual(HC.auto(r, S).steps, { '2026-12-11': 8000, '2026-12-12': 1200 });
+});
+
 console.log('\n' + n + ' Health Connect tests passed');

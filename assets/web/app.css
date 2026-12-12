@@ -257,3 +257,9 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .vrow.on em { background: var(--teal); border-color: var(--teal); }
 .vrow span { display: flex; flex-direction: column; min-width: 0; }
 .vrow i { font-style: normal; color: var(--muted); font-size: 13px; }
+/* 0.9: monthly look-back */
+.monnav { margin: -4px 0 12px; } .monnav .btn { min-height: 38px; font-size: 14px; }
+.monlines { margin: 4px 0 8px; padding-left: 18px; } .monlines li { margin: 4px 0; font-size: 15px; }
+.monrow .k i.mch { display: block; font-style: normal; font-size: 13px; color: var(--muted); }
+.mch.better { color: var(--teal) !important; } .mch.worse { color: var(--rose) !important; } .mch.neutral { color: var(--peri) !important; }
+.monrow .v b { display: block; color: var(--text); font-weight: 600; font-size: 15px; } .monrow .v i { display: block; font-style: normal; font-size: 12px; }

@@ -128,6 +128,42 @@
     return n;
   }
 
-  var api = { RING_APP: RING_APP, build: build, preview: preview, merge: merge, appName: appName, exName: exName, iso: iso, pick: pick };
+  /* The quiet check on open. raw: a short HealthImport read. Returns what to log, without changing S:
+     { entries: [{ id, type, at, fields }], steps: { day: count } }.
+     Each workout is logged once: its id comes from the app and start time, and a deleted one stays
+     deleted. A workout the person already logged by hand near the same time is skipped. Steps fill a
+     day that has none, and keep updating a day whose steps came from Health Connect. */
+  var CARDIO = { 4: 1, 5: 1, 21: 1, 31: 1, 33: 1, 34: 1, 44: 1, 48: 1, 49: 1, 53: 1, 59: 1, 60: 1, 61: 1 };
+  function stampOf(ms, offSec) { return iso(ms, offSec).slice(0, 16); }
+  function minsOf(at) { var m = /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(at || ''); return m ? Date.parse(m[1] + 'T00:00:00Z') / 60000 + (+m[2]) * 60 + (+m[3]) : null; }
+  function auto(raw, S) {
+    var out = { entries: [], steps: {} }, log = (S && S.log) || [], days = (S && S.days) || {}, ids = {};
+    log.forEach(function (e) { ids[e.id] = 1; });
+    (raw.ex || []).forEach(function (x) {
+      if (!(x.min > 0) || x.min > 1440 || x.type === 17 || typeof x.s !== 'number') return;
+      var id = 'hc-' + String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60) + '-' + x.s;
+      if (ids[id]) return;
+      var at = stampOf(x.s, x.off || 0), t = minsOf(at), min = Math.round(x.min);
+      var near = log.some(function (e) {
+        if (e.del || e.src === 'hc' || (e.type !== 'cardio' && e.type !== 'workout') || e.day !== at.slice(0, 10)) return false;
+        var et = minsOf(e.at); return et !== null && Math.abs(et - t) <= 60;
+      });
+      if (near) return;
+      var name = x.title || exName(x.type), app = appName(x.o);
+      var e = CARDIO[x.type]
+        ? { id: id, type: 'cardio', at: at, fields: { activity: name, min: min, source: 'device', note: 'From ' + app } }
+        : { id: id, type: 'workout', at: at, fields: { name: name, min: min } };
+      ids[id] = 1; out.entries.push(e);
+    });
+    var built = build({ steps: raw.steps || {} });
+    Object.keys(built.days).forEach(function (d) {
+      var n = built.days[d].steps, h = days[d];
+      if (n === undefined || !(n > 0)) return;
+      if (!h || h.steps === undefined || ((h.stepsSrc === 'hc' || h.src === 'hc') && h.steps !== n)) out.steps[d] = n;
+    });
+    return out;
+  }
+
+  var api = { RING_APP: RING_APP, auto: auto, CARDIO: CARDIO, build: build, preview: preview, merge: merge, appName: appName, exName: exName, iso: iso, pick: pick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHC = api;
 })(this);

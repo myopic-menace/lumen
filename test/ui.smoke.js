@@ -16,7 +16,7 @@ var ctx = { window: null, document: doc, localStorage: { getItem: function (k) {
   confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
@@ -39,6 +39,14 @@ click({ 'data-tab': 'trends' }, els.tabs);
 check('trends draws 7 charts', (html().match(/class="glass card chart"/g) || []).length === 7);
 click({ 'data-range': '90' });
 check('90-day range shows', /class="on">90 days/.test(html()));
+// 0.9: the monthly look-back
+click({ 'data-range': 'month' });
+var monA = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
+check('Month shows a look-back against the month before', !!monA && /against/.test(html()) && /What changed/.test(html()) && /class="row monrow"/.test(html()) && /not medical advice/.test(html()));
+click({ 'data-act': 'xmon', 'data-id': '-1' });
+var monB = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
+check('the arrows step back a month', !!monB && monB !== monA && /data-act="xmon" data-id="1"/.test(html()));
+click({ 'data-range': '30' });
 click({ 'data-tab': 'data' }, els.tabs);
 check('data screen shows sample pill, how-to, ring and export', /pill">Sample/.test(html()) && /membership website/.test(html()) && /id="ring"/.test(html()) && /id="export"/.test(html()));
 check('methods list every citation', (html().match(/class="method"/g) || []).length === ctx.LumenScore.METHODS.length);
@@ -130,6 +138,11 @@ setImmediate(function () { setImmediate(function () {
   check('settings is grouped and has no Data tab', /<h1[^>]*>Settings</.test(html()) && /One-tap foods and meals drop off after/.test(html()) && /One-tap meals/.test(html()) && /US units/.test(html()));
   click({ 'data-act': 'xquickdays', 'data-id': '60' });
   check('the one-tap window can be changed', JSON.parse(store['lumen.state']).quickDays === 60);
+  check('settings has the wind-down nudge, timed from setup', /Wind-down nudge/.test(html()) && /class="tgl on" data-act="xwind"/.test(html()) && /data-act="xwindlead"/.test(html()) && /From the times in setup/.test(html()));
+  click({ 'data-act': 'xwindlead', 'data-id': '60' });
+  check('the nudge can come an hour before bed', JSON.parse(store['lumen.state']).profile.wind.lead === 60 && /chip on" data-act="xwindlead" data-id="60"/.test(html()));
+  click({ 'data-act': 'xwind' });
+  check('and it can be turned off', JSON.parse(store['lumen.state']).profile.wind.on === false && !/data-act="xwindlead"/.test(html()));
   click({ 'data-act': 'wipe' });
   check('delete all empties the store', Object.keys(JSON.parse(store['lumen.state']).days).length === 0);
   console.log('\n' + n + ' UI checks run');

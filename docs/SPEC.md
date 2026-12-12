@@ -217,7 +217,7 @@ New screens:
 Already built (December 12): 0.3 the log, 0.4 habits and to-dos with reminders and a widget, and 0.5 one-tap food, a quick check-in, strength and cardio, and next-session suggestions.
 
 1. **0.6:** quizzes and logging. The setup, morning and evening quizzes, barcode scanning, and breathing sessions.
-2. **0.7:** food search (built December 12), then the logging redesign with Data and set-once things in Settings, then the widget's next action, voice logging, one-tap meal repeats and Health Connect workouts and steps, then the monthly look-back and the wind-down nudge (all asked for December 12).
+2. **0.7:** food search (built December 12), then the logging redesign with Data and set-once things in Settings, then the widget's next action, voice logging, one-tap meal repeats and Health Connect workouts and steps, then the monthly look-back and the wind-down nudge (all asked for December 12). Built December 12: the logging redesign and Settings in 0.8.0; the rest in 0.9.0.
 3. **Next:** the coach. Goals file, the two gears with override learning, the next-step engine with the daily floor, and the fitness baseline test.
 4. **Then:** delivery. Next-step notifications with Done and Skip, and the next step on the widget.
 5. **Then:** insights. Correlations, "what shaped last night", the bedtime window, and the week, month and year reports.
