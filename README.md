@@ -65,6 +65,9 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   Strength repeats a past session with every set filled in from last time, so a set is one tap unless the
   numbers changed. A workout in progress is kept in the saved state, so the timer survives the screen turning
   off or the app closing. Heart rate is not shown live: the ring does not stream it to Lumen.
+- **0.12.0:** a new Today and Trends. Today opens on one read of the day with one next thing, quick starts for
+  breathing, a workout, a check-in and food, and score detail that slides up in a sheet. Trends opens on a short
+  summary and one tile per area; an area shows one chart at a time, and a touched day shows what was logged.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
