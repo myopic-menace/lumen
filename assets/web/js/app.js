@@ -145,11 +145,35 @@
     var days = dayList();
     if (!cur || !S.days[cur]) cur = days[days.length - 1] || null;
     var h = quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : !days.length ? viewEmpty() : tab === 'trends' ? viewTrends(days) : viewToday(days);
-    $view.innerHTML = h;
-    if (anim) { $view.classList.remove('enter'); void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; }
-    requestAnimationFrame(function () {
-      [].forEach.call($view.querySelectorAll('.rg'), function (c) { c.style.strokeDashoffset = c.getAttribute('data-off'); });
-    });
+    // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
+    // score tile, the day arrows, a sync finishing) and the whole page jumps.
+    $view.classList.remove('enter');
+    var was = anim ? {} : dialsNow();
+    paint(h, !anim && tab === 'today' && !quiz && !breath && !scan);
+    if (anim) { void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; }
+    // Dials sweep in from empty on arrival. On an in-place render they start where they were, so a tile tap leaves them
+    // still and a new day moves each one from its old score to the new one.
+    var fresh = [].filter.call($view.querySelectorAll('.rg'), function (c) { return !c._set; });
+    fresh.forEach(function (c) { var k = dialKey(c); if (was[k] !== undefined) c.style.strokeDashoffset = was[k]; c._set = true; });
+    if (fresh.length && window.getComputedStyle) getComputedStyle(fresh[0]).strokeDashoffset; // the transitions start from here
+    requestAnimationFrame(function () { fresh.forEach(function (c) { c.style.strokeDashoffset = c.getAttribute('data-off'); }); });
+  }
+  function dialKey(c) { var b = c.closest ? c.closest('[data-ring]') : null; return b ? b.getAttribute('data-ring') : ''; }
+  function dialsNow() {
+    var o = {};
+    [].forEach.call($view.querySelectorAll('.rg'), function (c) { var k = dialKey(c); if (k && c.style.strokeDashoffset) o[k] = c.style.strokeDashoffset; });
+    return o;
+  }
+  // Put a screen's HTML in the view. With keep, cards whose HTML did not change stay as they are, so a small change on
+  // Today rebuilds only the card it touched: no flash, no lost scroll, no re-laid-out glass.
+  function paint(h, keep) {
+    var tpl = document.createElement('template');
+    if (!tpl.content) { $view.innerHTML = h; return; }
+    tpl.innerHTML = h;
+    var nu = [].slice.call(tpl.content.children), old = [].slice.call($view.children);
+    nu.forEach(function (n) { n._src = n.outerHTML; });
+    if (!keep || nu.length !== old.length || tpl.content.childNodes.length !== nu.length) { $view.textContent = ''; $view.appendChild(tpl.content); return; }
+    nu.forEach(function (n, i) { if (old[i]._src !== n._src) $view.replaceChild(n, old[i]); });
   }
 
   function viewEmpty() {
