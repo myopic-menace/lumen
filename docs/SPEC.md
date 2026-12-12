@@ -74,6 +74,7 @@ Each person sets their own floor in the setup quiz. Floor items that are missed 
 **Delivery** (each one can be turned on or off)
 
 - **Notification:** the next step, with Done and Skip buttons.
+- **Wind-down nudge (asked for December 12):** a bedtime prompt each evening, timed from your own sleep data (when you usually fall asleep and how much sleep you need), so wind-down starts in time.
 - **Home screen widget:** the next step and today's gear. Asked for on December 12: the widget shows the one "do this next" action, with a tap to do it.
 - **In app:** the next step on Today, with the full plan one tap away.
 
@@ -183,7 +184,7 @@ New screens:
 8. **Plan:** the full day, one tap from the next step.
 9. **Quiz:** the morning, evening and check-in flow.
 10. **Setup:** the first-run quiz.
-11. **Reports:** week, month and year against the period before.
+11. **Reports:** week, month and year against the period before. First comes a monthly look-back (asked for December 12): one simple screen with the month's trends against the month before.
 12. **Settings:** delivery toggles, floor, goals, internet, exports, links and the ring. Asked for on December 12: fold the Data tab and anything set once or rarely changed into Settings, so the main views stay uncluttered, and for a simpler logging screen.
 
 ## 10. Data, privacy and export
@@ -216,11 +217,12 @@ New screens:
 Already built (December 12): 0.3 the log, 0.4 habits and to-dos with reminders and a widget, and 0.5 one-tap food, a quick check-in, strength and cardio, and next-session suggestions.
 
 1. **0.6:** quizzes and logging. The setup, morning and evening quizzes, barcode scanning, and breathing sessions.
-2. **0.7:** food search (built December 12), then the logging redesign with Data and set-once things in Settings, then the widget's next action, voice logging, one-tap meal repeats and Health Connect workouts and steps (asked for December 12).
+2. **0.7:** food search (built December 12), then the logging redesign with Data and set-once things in Settings, then the widget's next action, voice logging, one-tap meal repeats and Health Connect workouts and steps, then the monthly look-back and the wind-down nudge (all asked for December 12).
 3. **Next:** the coach. Goals file, the two gears with override learning, the next-step engine with the daily floor, and the fitness baseline test.
 4. **Then:** delivery. Next-step notifications with Done and Skip, and the next step on the widget.
 5. **Then:** insights. Correlations, "what shaped last night", the bedtime window, and the week, month and year reports.
 6. **1.0:** ready for others. Setup polish, and an export and restore that's been tested.
-7. **Later:** opt-in partner sharing (a daily summary, never raw data or the journal), and support for other devices such as Garmin, Whoop and Apple Watch.
+7. **Future maybe:** calendar-aware days that lighten the plan on busy days (December 12: not now).
+8. **Later:** opt-in partner sharing (a daily summary, never raw data or the journal), and support for other devices such as Garmin, Whoop and Apple Watch.
 
 Each release is signed and installed through Obtainium from the private repo. Nothing is published without the owner's yes.
