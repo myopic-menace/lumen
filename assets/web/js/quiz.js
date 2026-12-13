@@ -72,7 +72,7 @@
       var f = {}; if (a.mood) f.score = a.mood;
       if (a.energy) f.energy = a.energy;
       if (a.slept) f.sleepFeel = a.slept;
-      out.push(LS.add(S, 'mood', f, { at: at }));
+      out.push(LS.add(S, 'mood', f, { at: at, src: 'morning' }));
     }
     var g = lines(a.good);
     if (g.length) out.push(LS.add(S, 'note', { kind: 'gratitude', text: g.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') }, { at: at }));
@@ -93,6 +93,7 @@
     return out;
   }
   function saveEvening(S, a, day, at) {
+    const start=S.log.length;
     const people=names(a.people);
     if (people.length>20) throw new Error('Choose up to 20 people for one evening.');
     const minutes=a.socialMin==null || a.socialMin==='' ? null : Number(a.socialMin);
@@ -126,7 +127,13 @@
     }
     for (const [name,status] of Object.entries(a.answers||{})) LS.setDayTag(S,name,status,day,at);
     if (typeof a.complete==='boolean' && LS.summary(S,day).foods) (S.foodComplete ||= {})[day]=a.complete;
-    done(S).evening = day;
+    // The single reminder marker always belongs to the live day. Preserve older
+    // completions too, including reviews where every optional field was skipped.
+    if (a.historical) for (const e of S.log.slice(start)) e.backfilled=true;
+    const last=done(S).evening;
+    S.eveningReviews={...S.eveningReviews,[day]:true};
+    if (last) S.eveningReviews[last]=true;
+    if (!a.historical) done(S).evening = day;
     return out;
   }
   function low(s) { return String(s).toLowerCase(); }

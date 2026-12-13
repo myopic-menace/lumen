@@ -50,7 +50,8 @@ for (const [i,day] of dates.entries()) {
   LS.add(full,'food',{name:'Breakfast',protein:25},{at:day+'T07:00'});
   LS.add(full,'food',{name:'Soup',meal:'dinner',protein:30},{at:day+(late?'T20:00':'T17:00')});
   LS.add(full,'cardio',{activity:'Run',min:25,km:5,effort:5},{at:day+(late?'T18:00':'T12:00')});
-  LS.add(full,'mood',{energy:late?5:2},{at:day+'T08:00'});
+  QZ.saveMorning(full,{energy:late?5:2},day,day+'T08:00');
+  LS.add(full,'mood',{energy:3},{at:day+'T15:00'});
   for(const name of ['Earplugs','Blanket']) LS.setDayTag(full,name,late?'yes':'no',day,day+'T21:00');
   full.days[day]={total:(late?8:7)*3600,hrv:45,efficiency:90};
 }
@@ -66,6 +67,14 @@ for(const name of ['Dinner','Eating window','Last movement log']){
 }
 assert.equal(OP.benchmarks(data)[0].points.length,91);
 assert.ok(OP.forecast(data).n>=14);
+assert.equal(data[0].data.energy.v,3);
+assert.equal(data[0].data['Morning energy'].v,2);
+assert.equal(OP.forecast(data.map(r=>({data:{...r.data,'Morning energy':undefined}}))),null);
+const legacy=fresh();
+LS.add(legacy,'mood',{energy:4},{at:d+'T14:00'});
+assert.equal(LS.summary(legacy,d).morningEnergy,null);
+LS.add(legacy,'mood',{energy:2,sleepFeel:3},{at:d+'T07:00'});
+assert.equal(LS.summary(legacy,d).morningEnergy,2);
 for(const [i,r] of data.entries()) r.context=i%2?'away':'home';
 assert.equal(OP.patterns(data).find(r=>r.name==='Dinner').results.length,0);
 full.foodComplete={[d]:true};

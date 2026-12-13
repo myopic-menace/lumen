@@ -14,7 +14,7 @@ function el(id) {
 }
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 // One running copy of the app over a saved state. Timers are held so a test can see what happens before and after they fire.
-function app(state, online, actions) {
+function app(state, online, actions, storage) {
   var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: actions || [] };
   ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
   A.els.view.querySelectorAll = function () { return []; };
@@ -42,6 +42,7 @@ function app(state, online, actions) {
   var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFrame: function (f) { A.timers.push(f); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) A.timers.push(f); return 1; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {},
     URL: { createObjectURL: function () { return ''; } }, fetch: function () { return Promise.resolve({ ok: false, text: function () { return Promise.resolve(''); } }); } };
+  if (storage) ctx.localStorage=storage;
   ctx.window = ctx; ctx.addEventListener = function () {};
   vm.createContext(ctx);
   FILES.forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
@@ -283,6 +284,58 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('social time and attendance are separate in weekly trends',/People · last 7 days/.test(B.text()) && /30 min across 1 of 7/.test(B.text()),B);
 }
 
+// Simulate process death. Drafts live outside the state sent to the native bridge.
+{
+  const store=new Map(), key='lumen.reviewDrafts.v1';
+  const storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const s=fresh(), active=HB.today(s), past=HB.addDays(active,-1);
+  s.profile={people:['Jo','Sam'],pinnedPeople:['Jo']};
+  s.days[day]={steps:6000}; s.quizDone={evening:active};
+  LS.add(s,'food',{name:'Toast',kcal:100},{at:past+'T07:00'});
+  let B=app(s,false,[],storage);
+  B.click('qstart','evening'); B.click('qdemand','2'); B.click('qclose'); B.flush();
+  B.tab('log'); B.click('lweek');
+  check('history offers the last seven review dates', (B.html().match(/data-act="qreview"/g)||[]).length===7,B);
+  B.click('lday',past); B.click('qreview',past);
+  check('historical review omits live tasks and wind-down',/Looking back/.test(B.text()) && !/Wind down|Habits and tasks|Supplements and medications/.test(B.text()),B);
+  B.click('qcomplete'); B.click('qperson','Sam'); B.click('qsocial','60');
+  B.field('q-line','Unfinished private text');
+  B.els.view.handlers.input({target:B.els['q-line']});
+  check('typing alone persists outside state', store.get(key).includes('Unfinished private text') && !B.state.includes('Unfinished private text'),B);
+  const changed=B.st();
+  LS.add(changed,'food',{name:'Apple',kcal:90},{at:past+'T09:00'});
+  changed.profile.pinnedPeople=['Sam'];
+  B=app(changed,false,[],storage); B.tab('log'); B.click('lweek'); B.click('qreview',past);
+  check('cold start keeps text and selections but invalidates stale food confirmation',/Unfinished private text/.test(B.text()) && /60 min/.test(B.text()) && !/Food log confirmed/.test(B.text()),B);
+  B.click('qnext'); B.flush();
+  const saved=B.st(), notes=LS.forDay(saved,past).filter(e=>e.type==='note');
+  check('backfill stays dated and never displaces current evening or newer pins',saved.quizDone.evening===active && saved.eveningReviews[past] && notes.length===1 && notes[0].backfilled && notes[0].people.join()==='Sam' && saved.profile.pinnedPeople.join()==='Sam' && !saved.foodComplete?.[past],B);
+  check('finishing one day only clears its own draft',Object.keys(JSON.parse(store.get(key))).join()===active,B);
+  B.click('qreview',past); B.click('qnext'); B.flush();
+  check('editing a backfill updates in place',LS.forDay(B.st(),past).filter(e=>e.type==='note').length===1,B);
+  B.click('qstart','evening'); B.click('qdiscard');
+  check('discard leaves completed history intact',!store.has(key) && LS.forDay(B.st(),past).some(e=>e.type==='note'),B);
+  B.click('qstart','evening'); B.click('qdemand','5'); B.tab('data'); B.click('wipe'); B.flush();
+  check('wipe clears drafts too',!store.has(key),B);
+  store.set(key,'{bad');
+  B=app(s,false,[],storage);
+  check('invalid storage does not block startup',B.text().length>0,B);
+}
+{
+  const s=fresh();
+  LS.add(s,'water',{ml:350},{at:ago(1)+'T10:00'});
+  const coffee=LS.add(s,'caffeine',{name:'Coffee',mg:75},{at:ago(1)+'T11:00'});
+  const B=app(s); B.tab('log');
+  check('drink amounts shown before repeat',B.html().includes('water-350') && B.text().includes('Coffee · 75 mg'),B);
+  B.click('ldrink',coffee.id); B.flush();
+  check('repeat creates a fresh dated caffeine entry',LS.summary(B.st(),day).caffeineMg===75,B);
+  B.els.toast.onclick({target:btn({'data-undo':1})}); B.flush();
+  check('undo leaves original intact',!LS.summary(B.st(),day).caffeineMg && LS.summary(B.st(),ago(1)).caffeineMg===75,B);
+  B.click('ldrink','water-350'); B.flush();
+  check('water repeat retains milliliters',LS.summary(B.st(),day).waterMl===350,B);
+  B.click('lweek'); B.click('lday',ago(1));
+  check('no instant repeats on a past date',!B.html().includes('data-act="ldrink"'),B);
+}
 async function backupAndSync() {
   const old=fresh(), candidate=fresh();
   old.days[day]={steps:1};

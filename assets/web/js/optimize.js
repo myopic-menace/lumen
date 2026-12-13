@@ -64,6 +64,7 @@
     put('Habits',s.habitsDone.length||null,'logged');
     put('Weight',s.weightKg,'kg'); put('Body fat',s.fatPct,'%');
     Object.keys(s.measures).forEach(k=>put(k,s.measures[k],'cm'));
+    put('Morning energy',s.morningEnergy,'/5');
     for (const k of ['energy','mood','stress','sore','sleepFeel']) put(({sore:'Soreness',sleepFeel:'Sleep feel'})[k]||k,s[k],'/5');
     put('Movement',s.workoutMin,'min'); put('Water',s.waterMl,'mL'); put('Caffeine',s.caffeineMg,'mg');
     // Bathroom log: only days with an entry count (no entry is unknown, not zero).
@@ -216,7 +217,7 @@
   function forecast(rows) {
     const history=[], errors=[];
     for (const r of rows) {
-      const x=r.data.Readiness, y=r.data.energy;
+      const x=r.data.Readiness, y=r.data['Morning energy'];
       if (!x || !y) continue;
       const train=history.filter(h=>h.source===x.source);
       if (train.length>=14) {

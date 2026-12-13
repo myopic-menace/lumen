@@ -22,6 +22,8 @@ try {
       LumenStore.saveItem(S,'habit',{name:'Evening walk'});
       LumenStore.saveItem(S,'todo',{name:'Water plants',due:day,repeat:'days',every:1});
       LumenStore.add(S,'food',{name:'Example lunch',kcal:400,protein:25},{at:day+'T12:00'});
+      LumenStore.add(S,'caffeine',{name:'Coffee',mg:80},{at:LumenScore.addDays(day,-1)+'T09:00'});
+      LumenStore.add(S,'water',{ml:350},{at:LumenScore.addDays(day,-1)+'T09:01'});
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
@@ -61,7 +63,12 @@ try {
     await page.locator('[data-review="journal"] summary').click();
     await page.locator('#q-line').fill('A busy day');
     await act('qcorrect');
-    await act('qstart','evening');
+    assert.equal(await page.locator('[data-act="qreview"]').count(),1);
+    await page.reload({waitUntil:'networkidle'});
+    await tab('log'); await act('lweek');
+    await capture('recent-days');
+    const active=await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state'))));
+    await act('qreview',active);
     assert.equal(await page.locator('#q-line').inputValue(),'A busy day');
     await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='review' && e.type==='note').length),1);
@@ -73,6 +80,15 @@ try {
     await act('rest-toggle'); await capture('rest-day');
     await act('rest-toggle');
     await tab('log'); await capture('log');
+    await act('lweek');
+    const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
+    await act('lday',previous);
+    await act('qreview',previous);
+    await capture('previous-evening');
+    await page.locator('[data-review="duration"] summary').click();
+    await act('qsocial','30'); await act('qnext');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
+    await act('ltoday');
     await act('fopen','food'); await capture('food');
     await act('fback'); await act('fopen','supp'); await capture('supplements');
     await act('fwhen');

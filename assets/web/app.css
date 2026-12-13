@@ -701,3 +701,9 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .person-add { display:flex; align-items:center; gap:8px; }
 .person-add input { min-width:0; flex:1; }
 .social .chip { min-height:44px; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+
+.repeat-drinks { margin: 0 0 12px; }
+.repeat-drinks .chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; height: auto; min-height: 44px; }
+.week-row .k[aria-current="date"] b { color: var(--teal); }
+.week-row button { min-height: 44px; }
+.week-row .linkbtn { flex: none; font-size: 14px; }

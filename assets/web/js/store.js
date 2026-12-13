@@ -613,6 +613,10 @@
       sore: ci.sore || null, issue: ci.issue || null, sleepFeel: ci.sleepFeel || null,
       checkedIn: moods.length > 0,
       mood: scored.length ? Math.round(sum(scored, 'score') / scored.length * 10) / 10 : null,
+      // Before morning submissions had their own source, the combined sleep
+      // and energy answer was the only way to identify one in an older log.
+      morningEnergy: moods.find(e=>e.energy!=null && (e.src==='morning' ||
+        ((!e.src || e.src==='lumen') && e.sleepFeel!=null)))?.energy ?? null,
       energy: ci.energy || null,
       stress: ci.stress || null,
       habitsDone: of('habit').map(function (e) { return e.name || e.item; }),
