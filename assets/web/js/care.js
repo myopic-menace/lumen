@@ -92,6 +92,43 @@
     return o;
   }
 
+  /* ---------- routine reminders ----------
+     S.care.remind = { morning, evening, oral }: minutes after midnight, or absent for off. A reminder for a day
+     is left out once that routine is logged for the day, so a done routine doesn't nag. */
+  var REMIND = [['morning', 'Morning skincare', 'skin'], ['evening', 'Evening skincare', 'skin'], ['oral', 'Oral care', 'oral']];
+  function remindTimes(S) { var r = S.care && S.care.remind; return r && typeof r === 'object' ? r : {}; }
+  function setRemind(S, k, min) {
+    S.care = S.care || {}; S.care.remind = S.care.remind || {};
+    if (min === null || min === undefined || !(min >= 0 && min < 1440)) delete S.care.remind[k]; else S.care.remind[k] = Math.round(min);
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function addDay(day, n) { var p = day.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  // dayEntries(day) gives that calendar day's entries; the app passes its own index.
+  function reminders(S, now, days, dayEntries) {
+    var r = remindTimes(S), out = [], t = new Date(now), d0 = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
+    REMIND.forEach(function (R) {
+      var min = r[R[0]]; if (!(min >= 0 && min < 1440)) return;
+      for (var i = 0; i < days; i++) {
+        var day = addDay(d0, i), p = day.split('-'), at = new Date(+p[0], +p[1] - 1, +p[2], Math.floor(min / 60), min % 60).getTime();
+        if (at <= now) continue;
+        if (i === 0 && (dayEntries(day) || []).some(function (e) { return !e.del && e.type === R[2] && (R[2] === 'oral' || e.routine === R[0]); })) continue;
+        out.push({ at: at, key: 'c:' + R[0] + ':' + day, act: R[0] === 'oral' ? 'careoral' : R[0] === 'morning' ? 'caream' : 'carepm', title: R[1], text: R[2] === 'oral' ? 'Tap to log a session' : 'Tap to log your routine' });
+      }
+    });
+    return out;
+  }
+
+  // Counts for Trends. A kind with no entry that day stays null (unknown), never 0.
+  function dayStats(entries) {
+    var o = { oral: null, eye: null, skin: null, symptom: null, sev: null };
+    (entries || []).forEach(function (e) {
+      if (!e || e.del || !Object.prototype.hasOwnProperty.call(o, e.type) || e.type === 'sev') return;
+      o[e.type] = (o[e.type] || 0) + 1;
+      if (e.type === 'symptom' && +e.severity >= 1) o.sev = Math.max(o.sev || 0, +e.severity);
+    });
+    return o;
+  }
+
   /* ---------- prescriptions: kept as written ---------- */
   // rx: { right: { sph, cyl, axis, add }, left: {...}, pd }. Every value is the text from the prescription.
   function cleanRx(rx) {
@@ -192,7 +229,7 @@
 
   var api = { ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
     word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, eyeText: eyeText, symptomText: symptomText,
-    routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary,
+    routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, reminders: reminders,
     cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
     exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCare = api;

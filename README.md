@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.34.2** · [Water sizes, strength variants, Care in Trends and care reminders](releases/notes-0.34.2.md)
+
 **0.34.1** · [Today scores scroll normally, reminders four weeks ahead, clock-change and sync fixes](releases/notes-0.34.1.md)
 
 **0.34.0** · [Safer storage, accurate sleep times and complete nutrition targets](releases/notes-0.34.0.md)

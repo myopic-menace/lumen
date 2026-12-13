@@ -240,6 +240,7 @@
       try { bedNow(); } catch (e) { }
       var nudge = S.diceNudgeAt > Date.now() ? [{ at: S.diceNudgeAt, key: 'd:' + S.diceNudgeAt, act: 'dice', title: 'Time to roll the dice', text: 'Pick one thing, then back to your break.' }] : [];
       var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
+      try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       call('setReminders', { items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
       var wd = HB.widgetData(S, Date.now()), nx = null;
@@ -276,6 +277,8 @@
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
       else if (a === 'flow' && /^(food|supp|checkin|move)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
+      // A care routine reminder opens that routine's page, ready to log.
+      else if (a === 'careoral' || a === 'caream' || a === 'carepm') { openLogDay(today()); wHide = false; flowAct('fopen', 'care'); care = a === 'careoral' ? { page: 'oral' } : { page: 'skin', when: a === 'caream' ? 'morning' : 'evening' }; render(); }
       else go('today');
     } catch (e) { go('today'); }
   };
@@ -1356,6 +1359,11 @@
     pee: { name: 'Urinations', say: 'urinations', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     sexN: { name: 'Sexual activity', say: 'sexual activity', unit: 'times on days with any logged', tu: 'times', get: function (d) { return sexOf(d).acts; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     libido: { name: 'Libido', say: 'libido', unit: '1 very low to 5 very high', tu: 'of 5', get: function (d) { return sexOf(d).libido; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.25 },
+    careOral: { name: 'Oral care', say: 'oral care', unit: 'sessions on days with any logged', tu: 'sessions', get: function (d) { return careOf(d).oral; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    careEye: { name: 'Eye care', say: 'eye care', unit: 'times on days with any logged', tu: 'times', get: function (d) { return careOf(d).eye; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    careSkin: { name: 'Skincare routines', say: 'skincare routines', pl: true, unit: 'on days with any logged', tu: 'routines', get: function (d) { return careOf(d).skin; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    careSym: { name: 'Symptoms', say: 'symptoms', pl: true, unit: 'logged on days with any', tu: 'logged', get: function (d) { return careOf(d).symptom; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    careSev: { name: 'Strongest symptom', say: 'strongest symptom', unit: '1 mild to 3 strong, on days with any', tu: 'of 3', get: function (d) { return careOf(d).sev; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.2 },
     erect: { name: 'Morning erection', say: 'morning erection', unit: '0 none, 1 partial, 2 full', tu: 'of 2', get: function (d) { return sexOf(d).erection; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.15 }
   };
   // 0.25: resting heart rate (see restHR), the night's average and sleep efficiency.
@@ -1395,6 +1403,8 @@
   }
   // The sexual health log is private too: Log and Trends only.
   function sexOf(d) { return SX.dayStats(LS.forDay(S, d)); }
+  // Care entries in Trends: counts on days with an entry; a day without one is unknown, not zero.
+  function careOf(d) { return CR.dayStats(LS.forDay(S, d)); }
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
   function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
   function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
@@ -1407,6 +1417,7 @@
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
     ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']],
     ['sexual', 'Sexual health', 'heart', 'rose', ['libido', 'erect', 'sexN']],
+    ['care', 'Care', 'care', 'aqua', ['careOral', 'careEye', 'careSkin', 'careSym', 'careSev']],
     ['labs', 'Labs and measurements', 'flask', 'aqua', []]
   ];
   var MIN_T = 3; // a measure needs this many days in a period before it is shown or compared
@@ -2377,6 +2388,14 @@
     return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose one, or type your own below</option>' + opts + '</select></label>' +
       (recent.length ? '<div class="kicker">Recent</div><div class="chips">' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '');
   }
+  // Common glass and bottle sizes (and your usual amount first) under the water amount: a tap fills it in.
+  function waterPresets() {
+    var us = S.units === 'us', base = us ? [8, 12, 16, 20, 32] : [250, 330, 500, 750, 1000], usual = toShow({ unit: 'ml' }, usualWater());
+    var list = [usual].concat(base.filter(function (v) { return Math.abs(v - usual) > 0.5; }));
+    return '<div class="chips" style="margin:2px 0 14px">' + list.map(function (v) {
+      return '<button class="chip" data-act="lwset" data-id="' + v + '">' + v + ' ' + esc(LS.shownUnit('ml', S.units)) + '</button>';
+    }).join('') + '</div>';
+  }
   function logForm() {
     if (pickedMode()) return pickedForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
@@ -2399,6 +2418,7 @@
       else if (f.kind === 'x') h += '<label class="field"><span>' + lab + '</span><textarea id="' + id + '" rows="4">' + esc(v || '') + '</textarea></label>';
       else if (type === 'metric' && f.k === 'value') h += '<label class="field"><span>' + lab + '</span><input id="' + id + '" inputmode="decimal" autocomplete="off" maxlength="40" placeholder="As written, such as 5.40 or &lt;0.3" value="' + esc(e ? e.entered || e.value : v === undefined ? '' : v) + '"></label>';
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
+      if (type === 'water' && f.k === 'ml') h += waterPresets();
       if (f.more) { more += h; h = keep; }
     });
     if (more) h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>' + (type === 'food' ? 'More nutrients' : 'More details') + '</summary>' + more + '</details>';
@@ -2651,6 +2671,7 @@
         return true;
       }
       else if (a === 'lfood') { quickFood(id); return true; }
+      else if (a === 'lwset') { var wi = document.getElementById('lf-ml'); if (wi) { wi.value = id; wi.focus(); } return true; }
       else if (a === 'lcancel') { logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'dailyTag') {
         var tag = LS.find(S, id);
@@ -2723,14 +2744,17 @@
     if (same) return sets.length + ' × ' + sets[0].reps + load(sets[0]);
     return sets.map(function (x) { return (x.side ? x.side + ' ' : '') + x.reps + load(x); }).join(', ');
   }
+  // Usual variants offered under the Variant box, next to the ones you've used. Each variant keeps its own records.
+  var VARIANTS = ['Barbell', 'Dumbbell', 'Kettlebell', 'Cable', 'Machine', 'Smith machine', 'Band', 'Incline', 'Decline', 'Close grip', 'Wide grip', 'Single-arm', 'Single-leg', 'Paused', 'Tempo', 'Assisted', 'Weighted'];
   function strengthForm() {
     var e = logEdit ? LS.find(S, logEdit) : null, pre = e || logForm.pre || {};
     if (!logForm.sets) logForm.sets = (pre.sets && pre.sets.length ? pre.sets : [{ reps: '' }]).map(function (x) { return { reps: x.reps, kg: x.kg, side: x.side || '' }; });
     var mode = logForm.mode || pre.mode || 'total', unit = LS.shownUnit('kg', S.units);
-    var names = {}; LS.ofType(S, 'strength').forEach(function (x) { names[x.exercise] = 1; });
+    var names = {}, vars = {}; LS.ofType(S, 'strength').forEach(function (x) { names[x.exercise] = 1; if (x.variant) vars[x.variant] = 1; });
+    VARIANTS.forEach(function (v) { vars[v] = 1; });
     var h = '<div class="glass card" id="logform"><h2>' + (e ? 'Edit strength' : 'Strength') + '</h2>';
     h += fld('Exercise', inp('lf-exercise', pre.exercise, ' list="lf-exlist"')) + '<datalist id="lf-exlist">' + Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
-    h += fld('Variant <i>optional</i>', inp('lf-variant', pre.variant));
+    h += fld('Variant <i>optional, e.g. incline or single-arm</i>', inp('lf-variant', pre.variant, ' list="lf-varlist"')) + '<datalist id="lf-varlist">' + Object.keys(vars).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
     h += '<div class="field"><span>Load counted</span><div class="chips">' + [['total', 'Total weight'], ['perHand', 'Per hand'], ['bodyweight', 'Bodyweight']].map(function (m) {
       return '<button class="chip' + (mode === m[0] ? ' on' : '') + '" data-act="lmode" data-id="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div></div>';
     logForm.sets.forEach(function (x, i) {
@@ -3728,6 +3752,11 @@
     h += '<div class="kicker">Records</div><div class="glass card lines">' +
       careRow('labs', 'flask', 'teal', 'Labs and measurements', G.length ? G.length + (G.length === 1 ? ' test' : ' tests') + ' · latest ' + G[0].name + ', ' + nice(G[0].latest.day, true) : 'Results as written, with unit and range') +
       careRow('exams', 'clip', 'peri', 'Care history', H.length ? H.length + (H.length === 1 ? ' record' : ' records') + ' · latest ' + CR.title(H[0]) + ', ' + nice(H[0].day, true) : 'Exams, prescriptions, vaccinations, screenings') + '</div>';
+    var rm = CR.remindTimes(S);
+    h += '<div class="kicker">Reminders</div><div class="glass card">' + CR.REMIND.map(function (R) {
+      var m = rm[R[0]];
+      return '<label class="field"><span>' + esc(R[1]) + ' <i>optional</i></span><input id="ck-rm-' + R[0] + '" type="time" value="' + (m >= 0 ? pad(Math.floor(m / 60)) + ':' + pad(m % 60) : '') + '"></label>';
+    }).join('') + '<p class="small muted" style="margin:0 0 10px">Leave a time empty for no reminder. A routine already logged that day isn\'t reminded.</p><button class="btn sm" data-act="fkremsave">Save reminders</button></div>';
     return h + '<p class="small muted carefoot">' + UNKNOWN + ' None of this is shown on Today.</p>';
   }
 
@@ -3918,6 +3947,10 @@
     var x = care || (care = { page: 'hub' });
     careRead();
     if (a === 'fkgo') { care = { page: id, up: x.page === 'hub' ? null : x.page }; if (id === 'labs' || id === 'exams') { flowAt = null; flowWhen = false; } }
+    else if (a === 'fkremsave') {
+      CR.REMIND.forEach(function (R) { var t = val('ck-rm-' + R[0]), m = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3) : null; CR.setRemind(S, R[0], m); });
+      save(); toast('Reminders saved');
+    }
     else if (a === 'fkostep') { x.steps = has(x.steps, id) ? x.steps.filter(function (s) { return s !== id; }) : CR.oralSteps(x.steps.concat([id])); }
     else if (a === 'fkside') x.side = id;
     else if (a === 'fkeyekind') x.kind = id;

@@ -52,9 +52,18 @@ from the old Habits app are `metric` entries too and are left out.
   reference interval and the source.
 - `lumen-log.csv` and `lumen-data.json` hold everything as before.
 
+## Trends and reminders (0.34.2)
+
+Trends has a Care group: oral care sessions, eye care, skincare routines, symptoms logged and the strongest symptom
+(1 mild to 3 strong). Each counts only days with an entry (`CR.dayStats`); a day without one is a gap, never 0.
+
+Care > Reminders sets an optional time for the morning skincare routine, the evening routine and oral care
+(`S.care.remind`, minutes after midnight). `CR.reminders` lists them for the next four weeks with the other
+reminders; today's is left out once that routine is logged. A tap opens that routine's page.
+
 ## Not built yet
 
-Trends for care entries, reminders for a routine, photos, and vision or dental scores (none planned: a score
+Photos, and vision or dental scores (none planned: a score
 would turn a log into a judgment the data cannot support).
 
 ## Tests

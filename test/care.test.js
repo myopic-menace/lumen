@@ -170,4 +170,36 @@ test('a day summary holds only what is there, and care entries merge like any ot
   assert.deepStrictEqual(Object.keys(LS.summary(S, '2026-12-01')).includes('kcal'), true);
 });
 
+test('Trends counts care entries on days with any, and a day without stays unknown', () => {
+  const S = fresh();
+  LS.add(S, 'oral', { steps: ['brush'] }, { at: '2026-12-01T07:10' });
+  LS.add(S, 'oral', { steps: ['brush', 'floss'] }, { at: '2026-12-01T21:10' });
+  LS.add(S, 'symptom', { name: 'Headache', severity: 2 }, { at: '2026-12-01T12:00' });
+  LS.add(S, 'symptom', { name: 'Cough', severity: 1 }, { at: '2026-12-01T13:00' });
+  const o = CR.dayStats(LS.forDay(S, '2026-12-01'));
+  assert.strictEqual(o.oral, 2); assert.strictEqual(o.symptom, 2); assert.strictEqual(o.sev, 2);
+  assert.strictEqual(o.eye, null); assert.strictEqual(o.skin, null);
+  const none = CR.dayStats(LS.forDay(S, '2026-12-02'));
+  assert.ok(Object.values(none).every(v => v === null));
+});
+
+test('routine reminders: local times, off when empty, quiet once logged today', () => {
+  const S = fresh();
+  const now = new Date(2026, 11, 1, 6, 0).getTime();
+  const days = d => LS.forDay(S, d);
+  assert.strictEqual(CR.reminders(S, now, 3, days).length, 0);
+  CR.setRemind(S, 'morning', 7 * 60 + 30); CR.setRemind(S, 'oral', 21 * 60);
+  let R = CR.reminders(S, now, 3, days);
+  assert.strictEqual(R.length, 6);
+  assert.ok(R.some(r => r.key === 'c:morning:2026-12-01' && r.at === new Date(2026, 11, 1, 7, 30).getTime() && r.act === 'caream'));
+  LS.add(S, 'skin', { routine: 'morning', steps: ['Cleanser'] }, { at: '2026-12-01T05:55' });
+  LS.add(S, 'oral', { steps: ['brush'] }, { at: '2026-12-01T05:50' });
+  R = CR.reminders(S, now, 3, days);
+  assert.ok(!R.some(r => r.key === 'c:morning:2026-12-01'));
+  assert.ok(R.some(r => r.key === 'c:morning:2026-12-02'));
+  assert.ok(!R.some(r => r.key === 'c:oral:2026-12-01'));
+  CR.setRemind(S, 'morning', null);
+  assert.ok(!CR.reminders(S, now, 3, days).some(r => r.key.startsWith('c:morning')));
+});
+
 console.log(n + ' care tests passed');
