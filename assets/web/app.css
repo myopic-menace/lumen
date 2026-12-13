@@ -643,3 +643,20 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 }
 .line.observation .k i { display: block; margin-top: 4px; color: var(--muted); }
 .line.observation { padding-block: 10px; height: auto; }
+
+/* Compact log layouts: let grid tracks shrink below intrinsic text/input widths. */
+.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { min-width: 0; }
+.tile b, .tile i { overflow-wrap: anywhere; }
+.when { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.when .field, .when input { min-width: 0; max-width: 100%; }
+.scale5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.scale5.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.scale5 button, .row2 .btn { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .tile:not(.ring) { gap: 8px; padding-inline: 10px; }
+  .tile:not(.ring) .badge { width: 32px; height: 32px; flex-shrink: 0; }
+  .when { grid-template-columns: minmax(0, 1fr); }
+  .fhdr { flex-wrap: wrap; gap: 8px; }
+  .fhdr h2 { min-width: 0; overflow-wrap: anywhere; }
+}
