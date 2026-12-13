@@ -86,6 +86,9 @@
       { k: 'text', label: 'Text', kind: 'x', req: true },
       { k: 'people', label: 'With', kind: 'l' },
       { k: 'tags', label: 'Sleep factors', kind: 'l' }] },
+    dailyTag: { label: 'Tag', title: 'name', hide: true, fields: [
+      { k: 'name', label: 'Tag name', kind: 't', req: true },
+      { k: 'status', label: 'Did it happen?', kind: 'o', req: true, opts: ['yes', 'no'] }] },
     breath: { label: 'Breathing', title: 'pattern', fields: [
       { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },
@@ -312,6 +315,25 @@
 
   function live(list) { return list.filter(function (e) { return !e.del; }); }
   function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
+  function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
+  function tagNames(S) {
+    var seen = Object.create(null);
+    return ofType(S, 'dailyTag').reverse().map(function (x) { return x.name; }).concat(['Alcohol', 'Late sunlight', 'Earplugs', 'Weighted blanket', 'Blackout curtains']).filter(function (n) {
+      var k = tagName(n).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
+    }).slice(0, 8);
+  }
+  function dayTag(S, day, name) {
+    return forDay(S, day).filter(function (e) { return e.type === 'dailyTag' && tagName(e.name).toLowerCase() === name; }).sort(function (a,b) { return b.mod - a.mod; })[0];
+  }
+  function setDayTag(S, name, status, day, at) {
+    name = tagName(name);
+    if (!name || ['yes', 'no', 'clear'].indexOf(status) < 0 || !stampOk(at) || at.slice(0, 10) !== day) throw new Error('Check the tag and date');
+    var key = name.toLowerCase(), old = dayTag(S, day, key);
+    if (status === 'clear') {
+      forDay(S, day).forEach(function (e) { if (e.type === 'dailyTag' && tagName(e.name).toLowerCase() === key) remove(S, e.id); });
+    } else if (!old) add(S, 'dailyTag', { name: name, status: status }, { at: at });
+    else if (old.status !== status) update(S, old.id, { status: status });
+  }
   function forDay(S, day) { return (index(S).byDay[day] || []).slice(); }
   function ofType(S, type) { return live(S.log).filter(function (e) { return e.type === type; }).sort(byTime); }
   function days(S) {
@@ -637,7 +659,7 @@
   }
 
   var api = {
-    SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
