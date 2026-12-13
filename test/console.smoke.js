@@ -264,6 +264,10 @@ S = usual(); Object.keys(S.days).forEach(function (d) { if (d < ago(29)) { S.day
 A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vopen', 'sleep:total');
 check('a change of source is not reported as a change in sleep', /Nothing recorded in the previous 30 days to compare with yet\./.test(A.text()) && !/vs previous 30 days/.test(A.text()), A);
 check('and the comparison says what was left out', /Both periods use only nights from the ring; \d+ from another source are left out\./.test(A.text()), A);
+S = usual();
+Object.values(S.days).forEach(r => { r.stepsSource='com.google.android.apps.fitness'; r.activeCalSource='ring'; r.activeCal=300; });
+A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vopen','activity:activeCal');
+check('calorie comparisons use the calorie source even when steps came from Fit', /Both periods use only days from the ring\./.test(A.text()), A);
 // Thin data.
 A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends'); A.click('vopen', 'sleep:total');
 check('two nights are not a trend: it says so instead of drawing one', /Only 2 time asleep readings in these 30 days yet\. A measure needs at least 3 to show\./.test(A.text()) && count(A, /class="tchart"/g) === 0 && clean(A), A);

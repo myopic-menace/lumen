@@ -104,6 +104,7 @@ function sitem(n) { return st().items.supplement.filter(function (x) { return !x
   // Taken from the notification and water from the widget, applied once even if replayed.
   nat.actions = [{ type: 'suppTake', id: mg.id, day: cal, slot: 'bedtime', ts: Date.now(), actionId: 'a1' }, { type: 'water', ml: 330, day: d, ts: Date.now(), actionId: 'a2' },
     { type: 'suppTake', id: sitem('Levothyroxine').id, day: cal, slot: 'morning', ts: Date.now(), actionId: 'a3' }];
+  nat.actions.push({...nat.actions[1]}); // same receipt twice in one bridge response
   nat.noAck = true; ctx.Lumen.resume();
   var wat = st().log.filter(function (e) { return e.type === 'water' && !e.del; });
   check('Taken from the notification logs that dose; water from the widget logs a glass', slog().filter(function (e) { return e.name === 'Magnesium'; }).length === 2 && wat.length === 1 && wat[0].ml === 330);

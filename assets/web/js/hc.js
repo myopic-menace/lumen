@@ -84,9 +84,15 @@
     // Heart rate through the whole day: only the average, for days with no night value.
     each('hr', function (d, p) { var r = rec(d); r.hrDaySource = p.app; r.hrDay = r1(avg(p)); });
 
-    var workouts = 0;
+    var workouts = 0, sessions = new Set();
     (raw.ex || []).forEach(function (x) {
       if (!(x.min > 0) || x.min > 1440 || x.type === 17) return;
+      // Match auto()'s session identity. Leave undated legacy summaries independent.
+      if (Number.isFinite(x.s)) {
+        var key = JSON.stringify([x.o || 'app', x.s]);
+        if (sessions.has(key)) return;
+        sessions.add(key);
+      }
       var r = rec(x.d);
       (r.hcWorkouts = r.hcWorkouts || []).push({ name: x.title || exName(x.type), min: x.min });
       r.exMin = (r.exMin || 0) + x.min;
@@ -132,7 +138,12 @@
       var b = built.days[d], h = have[d], changed = false;
       if (!h) { h = have[d] = { src: 'hc' }; changed = true; }
       var fields = missing(h,b);
-      fields.forEach(function (k) { if (h[k] === undefined) { h[k] = b[k]; changed = true; } });
+      fields.forEach(function (k) {
+        if (h[k] !== undefined) return;
+        h[k] = b[k];
+        if (k === 'steps') h.stepsSrc = 'hc';
+        changed = true;
+      });
       if (changed) n++;
     });
     return n;
@@ -169,7 +180,10 @@
     Object.keys(built.days).forEach(function (d) {
       var n = built.days[d].steps, h = days[d];
       if (n === undefined || !(n > 0)) return;
-      if (!h || h.steps === undefined || ((h.stepsSrc === 'hc' || h.src === 'hc') && h.steps !== n)) out.steps[d] = n;
+      // Field provenance wins over the day label (a day can mix ring and phone readings).
+      var owned = h && !['export','ring'].includes(h.stepsSource) &&
+        (h.stepsSrc === 'hc' || (!h.stepsSrc && h.src === 'hc'));
+      if (!h || h.steps === undefined || (owned && h.steps !== n)) out.steps[d] = n;
     });
     return out;
   }
