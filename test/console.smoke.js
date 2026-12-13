@@ -96,6 +96,43 @@ function usual() {
   return S;
 }
 
+// Monday's mode must not be projected onto Tuesday through Sunday.
+{
+  const s = fresh(), mon = ago(6);
+  s.days[mon] = { activeCal: 70, steps: 100 };
+  s.gear = { day: mon, mode: 'push' };
+  const entry = LS.add(s, 'metric', { name: 'Example', unit: 'mg', value: 82 }, { at: mon + 'T08:00' });
+  const a = app(s, { clock: { now: NOON - 6 * 86400000 } });
+  const store = a.ctx.LumenStore, read = store.ofType;
+  let live;
+  store.ofType = function (state, type) { live = state; return read(state, type); };
+  a.tab('trends'); a.click('vtab', 'targets');
+  store.ofType = read;
+  check('Push affects only Monday', /70 kcal of 2,900/.test(a.text()) && /100 of 58,000/.test(a.text()), a);
+  store.update(live, entry.id, { value: 66 });
+  a.click('vopen', 'labs:x_example|mg');
+  check('Trends reads an edited metric with the same ID and count', /66 mg avg/.test(a.text()), a);
+}
+{
+  const s = usual();
+  s.weekFocus = { week: ago(6), k: 'steps' };
+  const a = app(s, { clock: { now: NOON } });
+  check('Today keeps the chosen focus visible alongside the target', /Roadmap · Steps a day Recent [0-9,]+ · Target [0-9,]+/.test(a.text()), a);
+  check('the four quick starts remain available', count(a, /class="qs"/g) === 4, a);
+}
+
+{
+  const s = usual();
+  s.profile = { setupAt: 1 };
+  s.quizDone = { morning: DAY, evening: DAY };
+  const a = app(s, { clock: { now: NOON } });
+  check('a completed review does not fall through to generic coaching', !/One next step/.test(a.text()), a);
+  s.quizDone = { morning: DAY };
+  s.restDays = { [DAY]: true };
+  const b = app(s, { clock: { now: NOON } });
+  check('rest days stay quiet after check-in', /Rest day/.test(b.text()) && !/One next step/.test(b.text()), b);
+}
+
 /* ---------- Today: the first screen ---------- */
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);

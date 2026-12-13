@@ -155,8 +155,13 @@
   }
   function low(s) { return String(s).toLowerCase(); }
 
-  function setGear(S, day, g) { if (!S.gear || typeof S.gear !== 'object') S.gear = {}; S.gear = { day: day, mode: g }; }
-  function gear(S, day) { return S.gear && S.gear.day === day ? S.gear.mode : null; }
+  function setGear(S, day, g) {
+    var history = S.gearHistory || (S.gearHistory = {});
+    if (S.gear && S.gear.day) history[S.gear.day] = S.gear.mode;
+    history[day] = g;
+    S.gear = { day: day, mode: g };
+  }
+  function gear(S, day) { return S.gear && S.gear.day === day ? S.gear.mode : (S.gearHistory || {})[day] || null; }
 
   /* The daily floor for a day: each item, and whether the log shows it done. */
   function floor(S, day, habitsDone) {

@@ -279,7 +279,12 @@
   function habitValues(S, id) { return index(S).hab[id] || {}; }
   function habitFirst(S, id) { return index(S).first[id] || ''; } // the first day a habit has anything logged
 
-  function stampOk(at) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at); }
+  function stampOk(at) {
+    if (typeof at !== 'string' || !/^\d{4}-\d\d-\d\dT[0-2]\d:[0-5]\d$/.test(at) || +at.slice(11, 13) > 23) return false;
+    // Round-trip as wall time, independent of the phone's current time zone.
+    var d = new Date(at + ':00Z');
+    return isFinite(d.getTime()) && d.toISOString().slice(0, 16) === at;
+  }
 
   /* ---------- log entries ---------- */
   function add(S, type, fields, opts) {
@@ -363,11 +368,12 @@
     opts = opts || {};
     var e = find(S, id);
     if (!e || e.del) throw new Error('That entry is gone');
+    if (fields && fields.at !== undefined && !stampOk(fields.at)) throw new Error('Check the time');
     var c = clean(TYPES[e.type].fields, fields || {}, true);
     if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
-    if (fields && fields.at) { if (!stampOk(fields.at)) throw new Error('Check the time'); e.at = fields.at; e.day = fields.at.slice(0, 10); }
+    if (fields && fields.at) { e.at = fields.at; e.day = fields.at.slice(0, 10); }
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     e.mod = opts.now || Date.now(); touch();
     return e;
@@ -857,7 +863,7 @@
     awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
-    forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
+    forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
   };

@@ -2,6 +2,15 @@
 const assert=require('node:assert/strict');
 const [LS,SC,PR,HC,QZ,OP,LB]=['store','score','progress','hc','quiz','optimize','lookback'].map(k=>require('../assets/web/js/'+k+'.js'));
 const d='2026-12-12', fresh=()=>LS.migrate({days:{}}), S=fresh();
+{
+  const state = fresh();
+  state.gear = { day: d, mode: 'push' };
+  QZ.setGear(state, '2026-12-13', 'mvd');
+  assert.equal(OP.plan(state, d).steps, 10000);
+  assert.equal(OP.plan(state, '2026-12-13').steps, 4800);
+  assert.equal(OP.plan(state, '2026-12-14').steps, 8000);
+  assert.equal(QZ.gear(state, d), 'push');
+}
 const run=r=>SC.day({[d]:r},d);
 assert.equal(run({tempDev:0}).readiness.score,null);
 assert.equal(run({total:25200}).sleep.score,null);

@@ -79,7 +79,7 @@
      answers at once. Leaving Lumen writes straight away, and saveNow() is for the few places that must know it worked. */
   var saveDue = false, saveT = null;
   function save() {
-    cache = {};
+    cache = {}; rmC = null;
     if (saveDue) return true;
     saveDue = true;
     var flush = function () { if (saveDue) saveNow(); };
@@ -88,6 +88,7 @@
     return true;
   }
   function saveNow(restoring) {
+    rmC = null;
     saveDue = false; clearTimeout(saveT); saveT = null;
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
@@ -396,8 +397,13 @@
     return '<button class="line" data-act="' + act + '"' + (id ? ' data-id="' + id + '"' : '') + '>' + badge(icon, color, true) + '<span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + CHEV + '</button>';
   }
   // The one next thing: something late, a quiz that is due, a fast log, a habit, a check-in, else the next workout.
+  function trainingDue() {
+    if (S.workout || dayMode() === 'mvd' || S.quizDone?.evening === HB.today(S)) return null;
+    var log = LS.summary(S, today());
+    return log.workoutMin || log.strength.length ? null : trainingNext();
+  }
   function nextUp() {
-    var n = nextAction(), tn = (n || S.quizDone?.evening===HB.today(S)) ? null : trainingNext();
+    var n = nextAction(), tn = n ? null : trainingDue();
     if (!n && tn && !nextSkipped({act:'bquick',id:'move'})) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
     return !n ? '' : '<div class="nextup"><span class="k"><span class="kicker">Next up</span><b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i></span>' +
       '<span class="nxbtns"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button><button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></span></div>';
@@ -877,11 +883,17 @@
       var b = bedNow(), w = QZ.windDown(S, d);
       if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.', why: noticeWhy('steady') };
     }
+    if (g.mode === 'mvd' || g.mode === 'rest') return null;
+    var chosen = focusKey(), active = chosen && S.roadmap?.on && roadmap();
+    var focus = active && RM.focus(active, chosen);
+    if (focus && focus.picked && focus.m.status && focus.m.status !== 'on' && ['reg', 'sleep'].includes(chosen)) {
+      return { text: focusTip(focus.m) + '.', sub: 'This week’s focus · ' + focus.m.name, why: noticeWhy('steady') };
+    }
     if (hr < 11) {
       var rd = S.days[d] ? scores(d).readiness.score : null;
       if (rd !== null) return { text: rd >= 85 && g.mode !== 'push' ? 'There is room to push today.' : rd < 60 && g.mode === 'push' ? 'Push lightly today.' : rd < 60 ? 'Keep it easy and protect tonight\'s sleep.' : 'A full day fits.', sub: 'Readiness ' + rd + ' this morning.' };
     }
-    var left = g.mode !== 'rest' && r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
+    var left = r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
     if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.', why: noticeWhy('active') }
       : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.', why: noticeWhy('active') };
     var R = roadmap(); if (!R) return null;
@@ -955,7 +967,9 @@
   function oneStep() {
     var issue = LS.summary(S, today()).issue, head = '<div class="glass card nstep"><span class="kicker">One next step</span>';
     if (issue) return head + '<b>' + esc(cap(issue)) + ' logged: progression is paused</b><div class="stepact"><button class="btn" data-act="tolog">Review check-in</button></div></div>';
-    var n = nextAction(), tn = (n || S.quizDone?.evening === HB.today(S)) ? null : trainingNext();
+    var n = nextAction(), quiet = S.quizDone?.evening === HB.today(S) || S.restDays?.[today()];
+    if (!n && quiet) return '';
+    var tn = n ? null : trainingDue();
     if (!n && tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
     if (n) return head + '<b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i><div class="stepact"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' +
       '<button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></div></div>';
@@ -965,7 +979,13 @@
   function roadmapRow() {
     var R = roadmap();
     if (!R) return S.sample ? '' : '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>Needs 14 nights, has ' + nightCount() + '</i></span>' + CHEV + '</button>';
-    return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>' + esc(R.phases[R.phase].name + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks) + '</i></span>' +
+    var F = RM.focus(R, focusKey()), label = 'Roadmap', detail = R.phases[R.phase].name + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks;
+    if (S.roadmap.on && F && F.picked) {
+      var m = F.m;
+      label = 'Roadmap · ' + m.name;
+      detail = (m.now == null ? 'No recent data' : 'Recent ' + rmFmt(m, m.now)) + ' · Target ' + rmFmt(m, m.target);
+    }
+    return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">' + esc(label) + '</span><i>' + esc(detail) + '</i></span>' +
       (weekDue() ? '<span class="pill ok">Weekly review</span>' : '') + CHEV + '</button>';
   }
   // When today's step count last changed, for the line under Today. Kept in the saved state.
@@ -991,12 +1011,12 @@
     if (isToday) logDay = logDay || today();
 
     // At a glance: the two scores, then movement. A score that is missing says so.
-    h += '<div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + calTile(cur, isToday) + '</div>';
+    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + calTile(cur, isToday) + '</div>';
     // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
     // The quick starts come straight after the numbers, so nothing you start needs a scroll.
-    h += stale + moveConsole(cur, isToday);
+    h += stale + moveConsole(cur, isToday) + '</div>';
     if (isToday) h += quickStarts() + oneStep() + (stale ? '' : note) + roadmapRow() + syncFoot() + yourDay();
     else h += note;
     var rows = '';
@@ -1180,11 +1200,13 @@
   TM.alcohol = { name: 'Alcohol', say: 'alcohol', unit: 'drinks on days it was logged', tu: 'drinks', get: function (d) { return LS.forDay(S, d).some(function (e) { return e.type === 'alcohol'; }) ? sumOf(d).alcohol || 0 : null; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.2 };
   /* Numbers you log by name (labs, tests, body measurements, any "other number") become measures too, one per name
      and unit. They are rebuilt from the log whenever Trends is drawn; a measure exists once it has one reading. */
-  var XM = [], xmSig = null;
+  var XM = [], xmSig = null, xmLog = null;
   function xkey(name, unit) { return 'x_' + String(name).trim().toLowerCase() + '|' + String(unit || '').trim().toLowerCase(); }
   function xmeasures() {
-    var ms = S.sample ? [] : LS.ofType(S, 'metric').concat(LS.ofType(S, 'measure')), sig = ms.length + ':' + (ms.length ? ms[ms.length - 1].id || ms[ms.length - 1].at : '') + ':' + (S.units || '');
-    if (sig === xmSig) return XM;
+    var sig = [LS.revision(), S.log.length, S.sample, S.units].join(':');
+    if (xmLog === S.log && sig === xmSig) return XM;
+    xmLog = S.log;
+    var ms = S.sample ? [] : LS.ofType(S, 'metric').concat(LS.ofType(S, 'measure'));
     XM.forEach(function (k) { delete TM[k]; }); XM = []; xmSig = sig;
     var by = {};
     ms.forEach(function (e) {
@@ -1402,8 +1424,11 @@
     [['activeCal', 'cal', 'Active calories', 'kcal'], ['steps', 'steps', 'Steps', '']].forEach(function (x) {
       var done = 0, n = 0, goal = 0, pace = 0;
       wk.forEach(function (d) { var G = dayG(d), v = TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; } if (!rest) { goal += G[x[1]]; if (d !== t) pace += G[x[1]]; } });
-      goal += left * g[x[1]];
-      if (!g[x[1]]) return;
+      for (var i = 1; i <= left; i++) {
+        var future = dayG(SC.addDays(t, i));
+        if (!future.rest) goal += future[x[1]];
+      }
+      if (!goal) return;
       add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? 'about ' + num(done / n) + ' a day' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
     });
     if (!S.sample) {
@@ -2666,10 +2691,10 @@
       if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
     } catch (e) { }
     if (S.restDays?.[today()]) return null;
-    var mode = dayMode(), tnx = mode === 'push' ? trainingNext() : null;
-    if (tnx && !LS.summary(S, d).workoutMin) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    var mode = dayMode(), tnx = mode === 'push' ? trainingDue() : null;
+    if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), stp = (S.days[d] || {}).steps;
-    if (hr >= 15 && hr < 21 && stp != null && stp < pg.steps * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.steps - stp).toLocaleString('en-US') + ' steps to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    if (mode !== 'mvd' && hr >= 15 && hr < 21 && stp != null && stp < pg.steps * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.steps - stp).toLocaleString('en-US') + ' steps to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
