@@ -1,6 +1,6 @@
 # Lumen
 
-**0.21.0 source** · [One-screen evening review, quick mornings, rest days and recurring patterns](docs/DAILY-REVIEW.md)
+**0.21.1 source** · [Evening review, favorite people, time together, quick mornings and rest days](docs/DAILY-REVIEW.md)
 
 **0.20.0** · Supplement doses, skips and supply, Away mode, nutrient gaps, routines, recipes, health widget · **0.19.0** · Launcher shortcuts, same meal as yesterday · **0.18.0** · Bathroom log (stool type, urine shade, optional on-device photo suggestion) · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
 

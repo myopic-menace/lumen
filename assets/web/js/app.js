@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
-  var L = window.Lumen = { version: '0.21.0' };
+  var L = window.Lumen = { version: '0.21.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -842,6 +842,24 @@
       '<p class="small muted">Only confirmed days with values for every food count toward nutrient targets.</p>'+rows.join('')+
       '<button class="btn ghost" data-act="food-complete">'+(done?'Reopen food log':'All food logged for this day')+'</button>');
   }
+  function peopleHistory(week) {
+    const counts=new Map(), totals=[];
+    for (const row of week) {
+      const note=LS.forDay(S,row.d).find(e=>e.src==='review' && e.kind==='evening' && e.type==='note');
+      if (!note) continue;
+      if (Number.isFinite(note.socialMin)) totals.push(note.socialMin);
+      for (const name of QZ.names(note.people)) {
+        const key=name.toLowerCase();
+        const p=counts.get(key)||{name,days:0};
+        p.days++;
+        counts.set(key,p);
+      }
+    }
+    if (!counts.size && !totals.length) return '';
+    const time=totals.length ? line('Time with others',totals.reduce((n,t)=>n+t,0)+' min across '+totals.length+' of 7 days with a duration') : '';
+    const names=[...counts.values()].sort((a,b)=>b.days-a.days).map(p=>line(p.name,p.days+(p.days===1?' day logged':' days logged'))).join('');
+    return detail('People · last 7 days',time+names);
+  }
   function performanceCard() {
     if (S.sample) return '';
     const rows=historyRows(56), week=rows.slice(-7), g=OP.plan(S,today());
@@ -881,6 +899,7 @@
     return '<div class="glass card"><div class="kicker">Optimization · last 7 days</div>'+
       (changes[0] ? '<p class="small muted">28-day average</p>'+changes[0]:'')+
       detail('Weekly targets',review+'<p class="small muted">General adult reference · 7+ hours of sleep, 150 moderate or 75 vigorous aerobic minutes per week and strength on two days. Logged minutes include all intensities.</p><button class="btn ghost" data-act="plan-open">Edit personal goals</button>')+
+      peopleHistory(week)+
       detail('All metrics · 28 days vs previous 28',changes.join('')||'<p>Waiting for measurements.</p>')+
       detail('Matched workouts',details||'<p class="small muted">Needs two separate days at the same effort and distance or lifting setup. Route and weather can still differ.</p>')+
       detail('Does readiness track energy?',f?line('Average error on '+f.n+' days',f.model+' points with similar readiness vs '+f.base+' with your prior average. Lower error is better.'):'<p class="small muted">Needs 14 prior comparable ratings and 14 later checks. Estimates use only earlier days.</p>')+
@@ -906,7 +925,7 @@
     const pending=items.filter(x=>!x.results.length);
     for (const item of items.filter(x=>x.results.length)) {
       const time=['Last food','First food','Last movement log','Dinner','Last caffeine','Breathing session'].includes(item.name);
-      const split=item.binary?'Yes vs no':time?'After '+QZ.clock12(Math.round(item.cut))+' vs earlier or equal':'Above '+OP.round(item.cut)+(item.name==='Eating window'?' min':'')+' vs at or below';
+      const split=item.binary?'Yes vs no':time?'After '+QZ.clock12(Math.round(item.cut))+' vs earlier or equal':'Above '+OP.round(item.cut)+(['Eating window','Time with others','Movement minutes'].includes(item.name)?' min':'')+' vs at or below';
       const lead=item.results.find(r=>r.repeated && ['Sleep','energy','Readiness','HRV'].includes(r.metric) && r.diff!==0);
       const takeaway=lead?'<p class="small">'+esc(lead.metric+' averaged '+Math.abs(lead.diff)+' '+lead.unit+(lead.diff>0?' higher':' lower')+
         (item.binary?' on the following day after a yes.':time?' following later logs.':' following higher values.'))+'</p>':'';
@@ -3739,6 +3758,31 @@
   function reviewSection(id, label, content) {
     return '<details class="more" data-review="'+id+'"'+(quiz.expanded?.includes(id)?' open':'')+'><summary>'+esc(label)+'</summary>'+content+'</details>';
   }
+  function peopleCard(a) {
+    const selected=a.people||[], pins=a.pinnedPeople||[];
+    const known=QZ.names([...pins,...selected,...(QZ.profile(S).people||[])]);
+    const includes=(list,name)=>list.some(x=>x.toLowerCase()===name.toLowerCase());
+    const first=known.filter((name,i)=>i<5 || includes(pins,name) || includes(selected,name));
+    const more=known.filter(name=>!first.includes(name));
+    const person=name=>reviewButton('qperson',(includes(pins,name)?'★ ':'')+name,includes(selected,name),name);
+    const chips=items=>'<div class="chips">'+items.join('')+'</div>';
+    let h='<div class="glass card social"><h2>Who did you spend time with?</h2>';
+    if (first.length) h+=chips(first.map(person));
+    if (more.length) h+=reviewSection('people','More people',chips(more.map(person)));
+    h+='<div class="person-add field">'+inp('q-people',a.peopleNew||'',' aria-label="Names, separated by commas" placeholder="Name or nickname"')+
+      '<button class="chip" data-act="qaddperson">Add</button></div>';
+    if (known.length) h+=reviewSection('pins','Pin people for next time',
+      '<p class="small muted">Pinned names appear first. Tap a name above to log it today.</p>'+
+      chips(known.map(name=>reviewButton('qpinperson',name,includes(pins,name),name))));
+    else h+='<p class="small muted">Add names once. Next time, just tap them.</p>';
+    const duration=a.socialMin==null || a.socialMin==='' ? null : Number(a.socialMin);
+    const presets=[[15,'15 min'],[30,'30 min'],[60,'1 hr'],[120,'2 hr']];
+    if (!selected.length) presets.unshift([0,'None']);
+    const time=chips(presets.map(([n,label])=>reviewButton('qsocial',label,duration===n,n)))+
+      fld('Total minutes',inp('q-social',a.socialMin??'',' inputmode="numeric" maxlength="4" placeholder="Optional"'))+
+      '<p class="small muted">Count shared time once. Leave blank if unknown.</p>';
+    return h+reviewSection('duration',!Number.isFinite(duration)?'Time together · optional':'Time together · '+duration+' min',time)+'</div>';
+  }
   function eveningReview(q) {
     const d=q.day, a=q.a, s=LS.summary(S,d), events=LS.forDay(S,d);
     const w=QZ.windDown(S,d), tasks=HB.todosFor(S,d);
@@ -3771,6 +3815,7 @@
     h+='<div class="glass card"><h2>How demanding was today?</h2>'+
       '<div class="demand">'+[1,2,3,4,5].map(v=>reviewButton('qdemand',v,a.load===v,v)).join('')+'</div>'+
       '<div class="between small muted"><span>Easy</span><span>Exhausting</span></div></div>';
+    h+=peopleCard(a);
     h+='<div class="glass card"><h2>'+(away?'Away tonight':'Tonight’s routine')+'</h2><p class="small muted">Optional. Blank answers stay unknown.</p>';
     const current=k=>a.answers?.[k] ?? LS.dayTag(S,d,k.toLowerCase())?.status;
     const usual=LS.usualTags(S,d);
@@ -3787,8 +3832,7 @@
     let extras='';
     if (habits.length || todo.length) extras+=reviewSection('tasks','Habits and tasks · '+(habits.length+todo.length)+' open','<p class="small muted">Tap to record immediately.</p>'+chips('qhab',habits.map(x=>x.h))+chips('qtodo',todo));
     if (supp.length) extras+=reviewSection('supp','Supplements and medications','<p class="small muted">No entry for '+esc(supp.join(', '))+'. Use Log to record what you took and when.</p><button class="btn ghost" data-act="qcorrect" data-id="supp">Open log</button>');
-    extras+=reviewSection('journal','Journal and people',fld('What stood out today?', '<textarea id="q-line" rows="2">'+esc(a.line||'')+'</textarea>')+
-      '<div class="chips">'+(QZ.profile(S).people||[]).map(p=>qChip('people',p,p,has(a.people,p))).join('')+'</div>'+fld('Other names, separated by commas',inp('q-people',a.peopleNew||'')));
+    extras+=reviewSection('journal','Journal',fld('What stood out today?', '<textarea id="q-line" rows="2">'+esc(a.line||'')+'</textarea>'));
     return '<div id="review-scroll">'+h+'<div class="glass card">'+extras+'</div></div><div class="qnav review-actions"><button class="btn ghost" data-act="qclose">Later</button><button class="btn" data-act="qnext">'+(editing?'Save changes':'Finish day')+'</button></div>';
   }
 
@@ -3826,7 +3870,8 @@
     if (quiz.kind === 'setup' && quiz.step === 2) { a.wake = val('q-wake') || a.wake; a.bed = val('q-bed') || a.bed; }
     if (quiz.kind === 'morning' && quiz.step === 2) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
     if (quiz.kind==='evening') {
-      if (document.getElementById('q-people')) a.peopleNew=val('q-people');
+      if (document.getElementById('q-people')) a.peopleNew=document.getElementById('q-people').value.trim();
+      if (document.getElementById('q-social')) a.socialMin=val('q-social');
       if (document.getElementById('q-line')) a.line=val('q-line');
       quiz.expanded=Array.from(document.querySelectorAll('[data-review][open]'),el=>el.getAttribute('data-review'));
     }
@@ -3841,7 +3886,8 @@
       if (quiz!==eveningDraft) {
         const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
         a.load=LS.forDay(S,day).find(e=>e.src==='review' && e.type==='metric' && e.name==='Day demand')?.value;
-        if (prior) { a.line=prior.text==='Evening check-in'?'':prior.text; a.people=(prior.people||[]).slice(); }
+        a.pinnedPeople=QZ.names(P.pinnedPeople);
+        if (prior) { a.socialMin=prior.socialMin; a.line=prior.text==='Evening check-in'?'':prior.text; a.people=(prior.people||[]).slice(); }
       }
       eveningDraft=quiz;
     }
@@ -3859,7 +3905,7 @@
       S={...original, log:original.log.map(e=>e.day===d?{...e}:e), profile:{...original.profile},
         quizDone:{...original.quizDone},foodComplete:{...original.foodComplete}};
       try {
-        QZ.saveEvening(S,{people,line:a.line,editNote:true,answers:a.answers,complete:a.complete,load:a.load},d,nowAt(d));
+        QZ.saveEvening(S,{people,pinnedPeople:a.pinnedPeople,socialMin:a.socialMin,line:a.line,editNote:true,answers:a.answers,complete:a.complete,load:a.load},d,nowAt(d));
         if (!saveNow(true)) { S=original; cache={}; return; }
       } catch(e) { S=original; cache={}; throw e; }
       eveningDraft=null; quiz=null; go('today'); toast('Evening saved'); return;
@@ -3888,6 +3934,23 @@
         if (id==='supp') flowAct('fopen','supp');
         return true;
       }
+      if (quiz.kind==='evening' && ['qaddperson','qperson','qpinperson','qsocial'].includes(a)) {
+        const draft=quiz.a;
+        if (a==='qaddperson') {
+          if (!QZ.names(draft.peopleNew).length) { toast('Enter a name first'); return true; }
+          draft.people=QZ.names([...(draft.people||[]),draft.peopleNew]);
+          draft.peopleNew='';
+        } else if (a==='qsocial') {
+          draft.socialMin=String(draft.socialMin)===id?'':id;
+        } else {
+          const key=a==='qperson'?'people':'pinnedPeople';
+          const list=draft[key] ||= [];
+          const pos=list.findIndex(n=>n.toLowerCase()===id.toLowerCase());
+          if (pos<0) list.push(id); else list.splice(pos,1);
+        }
+        if ((a==='qperson'||a==='qaddperson') && draft.people.length && String(draft.socialMin)==='0') draft.socialMin='';
+        haptic(); render(); return true;
+      }
       if (a==='qdemand') { quiz.a.load=quiz.a.load===+id?null:+id; keepInputs(); return true; }
       if (a==='qcomplete') { quiz.a.complete=!(quiz.a.complete??S.foodComplete?.[d]); keepInputs(); return true; }
       if (a==='qanswer' || a==='qusual') {
@@ -3905,7 +3968,7 @@
       if (a === 'qback') { quiz.step = Math.max(0, quiz.step - 1); haptic(); render(true); return true; }
       if (a === 'qset') {
         var i = id.indexOf(':'), f = id.slice(0, i), v = id.slice(i + 1), A = quiz.a;
-        if (f === 'goals' || f === 'floor' || f === 'tags' || f === 'people') { A[f] = A[f] || []; var k = A[f].indexOf(v); if (k >= 0) A[f].splice(k, 1); else A[f].push(v); }
+        if (f === 'goals' || f === 'floor' || f === 'tags') { A[f] = A[f] || []; var k = A[f].indexOf(v); if (k >= 0) A[f].splice(k, 1); else A[f].push(v); }
         else if (f === 'gear') A.gear = v;
         else A[f] = A[f] === +v ? undefined : +v;
       }
@@ -4148,6 +4211,7 @@
     go(b.getAttribute('data-tab'));
   });
   $view.addEventListener('keydown', function (e) {
+    if (e.key==='Enter' && e.target?.id==='q-people') { e.preventDefault(); qAct('qaddperson'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
     if (e.key === 'Enter' && e.target && e.target.id === 'tquick') { e.preventDefault(); habAct('tquick', ''); var tq = document.getElementById('tquick'); if (tq && tq.focus) tq.focus(); }
     if (e.key === 'Enter' && e.target && e.target.id === 'tstepnew') { e.preventDefault(); habAct('taddstep', ''); var ts = document.getElementById('tstepnew'); if (ts && ts.focus) ts.focus(); }
@@ -4286,7 +4350,7 @@
 
   $view.addEventListener('input', function (e) {
     if (!e.target) return;
-    if (quiz?.kind==='evening' && ['q-line','q-people'].includes(e.target.id)) keepQuiz();
+    if (quiz?.kind==='evening' && ['q-line','q-people','q-social'].includes(e.target.id)) keepQuiz();
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
   });

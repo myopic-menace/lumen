@@ -89,6 +89,7 @@
       { k: 'kind', label: 'Kind', kind: 'o', opts: ['note', 'gratitude', 'evening', 'win'] },
       { k: 'text', label: 'Text', kind: 'x', req: true },
       { k: 'people', label: 'With', kind: 'l' },
+      { k: 'socialMin', label: 'Total time with others', kind: 'n', unit: 'min', min: 0, max: 1440 },
       { k: 'tags', label: 'Sleep factors', kind: 'l' }] },
     dailyTag: { label: 'Tag', title: 'name', hide: true, fields: [
       { k: 'name', label: 'Tag name', kind: 't', req: true },
@@ -726,9 +727,9 @@
   }
 
   function primary(e) {
+    if (e.type === 'note') return { k: 'text', v: e.text, u: '' };
     var T = TYPES[e.type];
     for (var i = 0; T && i < T.fields.length; i++) { var f = T.fields[i]; if (f.kind === 'n' && e[f.k] !== undefined) return { k: f.k, v: e[f.k], u: f.unit || e.unit || '' }; }
-    if (e.type === 'note') return { k: 'text', v: e.text, u: '' };
     return { k: '', v: '', u: '' };
   }
 
@@ -750,7 +751,8 @@
       if (s.habitsDone.length) lines.push('- Habits: ' + s.habitsDone.join(', '));
       es.filter(function (e) { return e.type === 'note'; }).forEach(function (e) {
         lines.push('- ' + (e.kind && e.kind !== 'note' ? e.kind[0].toUpperCase() + e.kind.slice(1) + ': ' : '') + String(e.text).replace(/\n+/g, ' / ') +
-          (e.people ? ' (with ' + e.people.join(', ') + ')' : '') + (e.tags ? ' [' + e.tags.join(', ') + ']' : ''));
+          (e.people ? ' (with ' + e.people.join(', ') + ')' : '') +
+          (e.socialMin != null ? ' · Time with others: ' + e.socialMin + ' min' : '') + (e.tags ? ' [' + e.tags.join(', ') + ']' : ''));
       });
       if (lines.length) out += '\n## ' + d + '\n' + lines.join('\n') + '\n';
     });

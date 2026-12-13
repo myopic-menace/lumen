@@ -76,6 +76,14 @@
     }
     const cardio=entries.filter(e=>e.type==='cardio');
     const lifts=entries.filter(e=>e.type==='strength');
+    // One optional total per review. Never attribute group minutes to each attendee.
+    const social=entries.find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
+    if (social?.people?.length || social?.socialMin>0) factors['Spent time with others']=1;
+    else if (social?.socialMin===0) factors['Spent time with others']=0;
+    if (Number.isFinite(social?.socialMin)) {
+      put('Time with others',social.socialMin,'min');
+      factors['Time with others']=social.socialMin;
+    }
     const stamps={};
     function stamp(key,m) { (stamps[key] ||= []).push(m); }
     for (const e of entries) {
@@ -136,7 +144,7 @@
     const names=[...new Set(cases.flatMap(r=>Object.keys(r.factors)))];
     const result=[], bundles=new Map();
     for (const name of names) {
-      const binary=name.startsWith('Tag · ')||name==='Alcohol';
+      const binary=name.startsWith('Tag · ')||name==='Alcohol'||name==='Spent time with others';
       const obs=cases.filter(r=>Number.isFinite(r.factors[name]) && !r.issue && !r.next.issue);
       if (!obs.length) continue;
       const cut=binary?0:median(obs.map(r=>r.factors[name]));

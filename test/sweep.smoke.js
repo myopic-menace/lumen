@@ -269,6 +269,20 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('confirm away never copies home tags',C.st().log.some(e=>e.type==='dailyTag' && e.name==='Away') && !C.st().log.some(e=>e.name==='Weighted blanket'),C);
 }
 
+{
+  const s=fresh(), d=HB.today(s);
+  s.profile={people:['Jo','Sam'],pinnedPeople:['Sam']};
+  const B=app(s);
+  B.click('qstart','evening');
+  check('pinned names are first and start unselected', B.html().indexOf('★ Sam')<B.html().indexOf('>Jo</button>') && /aria-pressed="false" data-act="qperson" data-id="Sam"/.test(B.html()),B);
+  B.click('qperson','Sam'); B.click('qsocial','30'); B.click('qpinperson','Jo');
+  B.click('qnext'); B.flush();
+  const saved=LS.forDay(B.st(),d).find(x=>x.src==='review' && x.type==='note');
+  check('pinning a friend does not mark them present',saved.people.join()==='Sam' && saved.socialMin===30 && B.st().profile.pinnedPeople.join()==='Sam,Jo',B);
+  B.tab('trends');
+  check('social time and attendance are separate in weekly trends',/People · last 7 days/.test(B.text()) && /30 min across 1 of 7/.test(B.text()),B);
+}
+
 async function backupAndSync() {
   const old=fresh(), candidate=fresh();
   old.days[day]={steps:1};

@@ -50,6 +50,14 @@ try {
         scroll.scrollWidth<=scroll.clientWidth+2;
     }), 'review fields must not overlap the footer or the navigation');
     await act('qdemand','4');
+    await page.locator('#q-people').fill('Sam, Jo, sam');
+    await act('qaddperson');
+    await page.locator('[data-review="pins"] summary').click();
+    await act('qpinperson','Jo');
+    await page.locator('[data-review="duration"] summary').click();
+    await act('qsocial','60');
+    await capture('evening-people');
+    assert.equal(await page.locator('[data-act="qperson"]').count(),2);
     await page.locator('[data-review="journal"] summary').click();
     await page.locator('#q-line').fill('A busy day');
     await act('qcorrect');
@@ -57,6 +65,11 @@ try {
     assert.equal(await page.locator('#q-line').inputValue(),'A busy day');
     await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='review' && e.type==='note').length),1);
+    const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')));
+    const review=state.log.find(e=>e.src==='review' && e.type==='note');
+    assert.deepEqual(review.people,['Sam','Jo']);
+    assert.equal(review.socialMin,60);
+    assert.deepEqual(state.profile.pinnedPeople,['Jo']);
     await act('rest-toggle'); await capture('rest-day');
     await act('rest-toggle');
     await tab('log'); await capture('log');

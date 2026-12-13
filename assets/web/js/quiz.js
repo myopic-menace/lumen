@@ -81,19 +81,34 @@
     return out;
   }
 
-  /* Evening: who you were with, what may affect sleep, and one line. The food, habits, chores and
-     supplements pages log as you tap, so they are already saved. */
+  // Pinning controls display order only. Never infer attendance from a favorite.
+  function names(list) {
+    const seen=new Set(), out=[];
+    for (const raw of Array.isArray(list)?list:[list]) {
+      for (const part of String(raw || '').split(/[,\n]/)) {
+        const name=part.trim().replace(/\s+/g,' ').slice(0,40);
+        if (name && !seen.has(low(name))) { seen.add(low(name)); out.push(name); }
+      }
+    }
+    return out;
+  }
   function saveEvening(S, a, day, at) {
-    var people = lines(String(Array.isArray(a.people) ? a.people.join('\n') : a.people || '').replace(/,/g, '\n'));
-    people=people.filter((name,i)=>people.findIndex(x=>low(x)===low(name))===i);
+    const people=names(a.people);
+    if (people.length>20) throw new Error('Choose up to 20 people for one evening.');
+    const minutes=a.socialMin==null || a.socialMin==='' ? null : Number(a.socialMin);
+    if (minutes!==null && (!Number.isInteger(minutes) || minutes<0 || minutes>1440))
+      throw new Error('Enter whole minutes from 0 to 1440.');
+    if (minutes===0 && people.length) throw new Error('Clear the names or change the time from zero.');
+    if (a.pinnedPeople) profile(S).pinnedPeople=names(a.pinnedPeople);
     var tags = (a.tags || []).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
     var text = String(a.line || '').trim(), out = [];
     const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
-    if (text || people.length || tags.length) {
+    if (text || people.length || tags.length || minutes!==null) {
       var f = { kind: 'evening', text: text || 'Evening check-in' };
       if (people.length) f.people = people;
+      if (minutes!==null) f.socialMin=minutes;
       if (tags.length) f.tags = tags;
-      if (prior) out.push(LS.update(S,prior.id,{...f,people:people.length?people:null}));
+      if (prior) out.push(LS.update(S,prior.id,{...f,people:people.length?people:null,socialMin:minutes}));
       else out.push(LS.add(S,'note',f,{at,src:'review'}));
     } else if (prior && a.editNote) LS.remove(S,prior.id);
     if (a.load !== undefined) {
@@ -106,8 +121,8 @@
       }
     }
     if (people.length) {
-      var P = profile(S), known = (P.people || []).filter(function (n) { return people.map(low).indexOf(low(n)) < 0; });
-      P.people = people.concat(known).slice(0, 30);
+      const P=profile(S);
+      P.people=names(people.concat(P.people||[])).slice(0,30);
     }
     for (const [name,status] of Object.entries(a.answers||{})) LS.setDayTag(S,name,status,day,at);
     if (typeof a.complete==='boolean' && LS.summary(S,day).foods) (S.foodComplete ||= {})[day]=a.complete;
@@ -201,7 +216,7 @@
     return out;
   }
 
-  var api = { GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
+  var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
     profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, saveEvening: saveEvening,
     setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
