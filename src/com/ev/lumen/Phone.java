@@ -54,6 +54,7 @@ public final class Phone extends BroadcastReceiver {
     static void setWidget(Context c, JSONObject data) throws Exception {
         writeJson(c, "widget.json", data);
         Widget.updateAll(c);
+        HealthWidget.updateAll(c);
     }
     /* Taps made while the app was closed; handing them over empties the queue. */
     static synchronized JSONArray takeActions(Context c) {

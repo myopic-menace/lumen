@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/health_widget" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="6dp">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="@string/health_widget_title" android:textColor="#F0F4FA" android:textSize="15sp"
+            android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/health_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#A7B6CE" android:textSize="12sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal" android:layout_marginBottom="4dp">
+        <LinearLayout android:id="@+id/health_readiness_tile" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
+            android:background="@drawable/widget_next_bg" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_marginEnd="4dp">
+            <TextView android:id="@+id/health_readiness_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Readiness" android:textColor="#C0CBE1" android:textSize="11sp" />
+            <TextView android:id="@+id/health_readiness_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="—" android:maxLines="1" android:ellipsize="end" android:textColor="#A8E4F2"
+                android:textSize="17sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/health_sleep_tile" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
+            android:background="@drawable/widget_next_bg" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <TextView android:id="@+id/health_sleep_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Time asleep" android:textColor="#C0CBE1" android:textSize="11sp" />
+            <TextView android:id="@+id/health_sleep_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="—" android:maxLines="1" android:ellipsize="end" android:textColor="#A8E4F2"
+                android:textSize="17sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal" android:layout_marginBottom="4dp">
+        <LinearLayout android:id="@+id/health_hrv_tile" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
+            android:background="@drawable/widget_next_bg" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_marginEnd="4dp">
+            <TextView android:id="@+id/health_hrv_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Overnight HRV" android:textColor="#C0CBE1" android:textSize="11sp" />
+            <TextView android:id="@+id/health_hrv_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="—" android:maxLines="1" android:ellipsize="end" android:textColor="#A8E4F2"
+                android:textSize="17sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/health_heart_tile" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
+            android:background="@drawable/widget_next_bg" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <TextView android:id="@+id/health_heart_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Heart rate" android:textColor="#C0CBE1" android:textSize="11sp" />
+            <TextView android:id="@+id/health_heart_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="—" android:maxLines="1" android:ellipsize="end" android:textColor="#A8E4F2"
+                android:textSize="17sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/health_note" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Open Lumen to sync or import" android:textColor="#C0CBE1" android:textSize="11sp"
+        android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

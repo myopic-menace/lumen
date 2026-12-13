@@ -115,8 +115,27 @@
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
       if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
+      wd.health = healthWidgetData(today());
       call('setWidget', { data: wd });
     } catch (e) { }
+  }
+  // Send a single dated snapshot, never demo values or measurements mixed across dates.
+  function healthWidgetData(d) {
+    if (S.sample) return null;
+    function positive(v) { return Number.isFinite(v) && v > 0 ? v : null; }
+    for (var i = 0; i < 2; i++, d = SC.addDays(d, -1)) {
+      var r = S.days[d];
+      if (!r) continue;
+      var asleep = positive(r.total), hrv = positive(SC.signal(r, 'hrv'));
+      var resting = positive(r.hrRest), overnight = positive(SC.signal(r, 'hrAvg'));
+      var rd = scores(d).readiness;
+      if (asleep || hrv || resting || overnight || rd.score != null) return {
+        day: d, readiness: rd.score, partial: !!rd.partial,
+        sleep: asleep ? SC.hm(asleep) : null, hrv: hrv ? Math.round(hrv) : null,
+        heart: (resting || overnight) ? Math.round(resting || overnight) : null, resting: !!resting
+      };
+    }
+    return null;
   }
   function takeActions() {
     if (!hasNative()) return;

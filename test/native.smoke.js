@@ -24,6 +24,7 @@ var bridge = {
     var a = JSON.parse(json); nat.calls.push(m);
     if (tok !== 'T') return null;
     switch (m) {
+      case 'setWidget': nat.widget = a.data; return '{"ok":true}';
       case 'getState': return JSON.stringify({ state: nat.state });
       case 'saveState': nat.state = a.state; return '{"ok":true}';
       case 'haptic': return null;
@@ -66,7 +67,9 @@ function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); pr
 function html() { return els.view.innerHTML; }
 function toast() { return els.toast.textContent; }
 
+// A fresh phone must not put demonstration values on the Android launcher.
 ctx.__lumenBoot('T');
+check('phone widget has no health numbers before import or sync', nat.widget && nat.widget.health === null);
 click({ 'data-tab': 'data' }, els.tabs);
 check('the Settings list says internet is on only for food search', /· internet on only for food search ·/.test(html()) && /Ring<\/b><i>Not set up yet/.test(html()));
 click({ 'data-act': 'xset', 'data-id': 'export' });

@@ -4,4 +4,6 @@
     <string name="import_label">Import into Lumen</string>
     <string name="widget_title">Lumen · Today</string>
     <string name="widget_desc">The one next step, then today\'s habits and to-dos. Tap to do it.</string>
+    <string name="health_widget_title">Lumen · Health</string>
+    <string name="health_widget_desc">Readiness, time asleep and overnight heart metrics. Visible on your home screen.</string>
 </resources>
