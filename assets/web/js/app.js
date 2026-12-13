@@ -3423,14 +3423,15 @@
   function csvCell(v) { if (Array.isArray(v)) v = v.join('; '); if (v === null || v === undefined) return ''; v = String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 
   /* ---------- automatic copies: the phone folder after each change, GitHub once a day ---------- */
+  function canAutoExport() { return hasNative() && S.exportAuto && !S.sample && !!(gh && gh.folder); }
   function scheduleExport() {
-    if (!hasNative() || !S.exportAuto || S.sample || !(gh && gh.folder)) return;
+    if (!canAutoExport()) return;
     clearTimeout(exportTimer);
     exportTimer = setTimeout(function () { writeFolder(true); }, 8000);
   }
   function writeFolder(auto) {
     clearTimeout(exportTimer); exportTimer = null;
-    if (!hasNative()) return Promise.resolve(null);
+    if (!hasNative() || (auto && !canAutoExport())) return Promise.resolve(null);
     if (exportBusy) { exportAgain = true; return Promise.resolve(null); } // write again once this one is done
     var all = exportFiles(), changed = all.filter(function (f) { return written[f.name] !== f.text; });
     if (auto && !changed.length) return Promise.resolve({ ok: true, files: 0 });
@@ -3954,7 +3955,7 @@
     if (!st || !st.available || !st.granted || (st.granted.indexOf('READ_EXERCISE') < 0 && st.granted.indexOf('READ_STEPS') < 0)) return;
     hcAutoAt = Date.now(); hcReading = true;
     callAsync('hcRead', { days: 7 }).then(function (o) {
-      if (!o || !o.ok) return;
+      if (S.hcAuto === false || !o || !o.ok) return;
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps);
       if (!plan.entries.length && !sd.length) { if (force) toast('Nothing new in Health Connect'); return; }
       if (S.sample) dropSample();
@@ -4139,7 +4140,11 @@
         ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed ' + o.files + ' files to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
       });
     }
-    else if (a === 'exauto') { S.exportAuto = !S.exportAuto; S.exportError = ''; save(); if (S.exportAuto) writeFolder(true); render(); }
+    else if (a === 'exauto') {
+      S.exportAuto = !S.exportAuto; S.exportError = '';
+      if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = null; exportAgain = false; }
+      save(); if (S.exportAuto) writeFolder(true); render();
+    }
     else if (a === 'ghauto') { S.ghAuto = !S.ghAuto; save(); render(); if (S.ghAuto) autoGitHub(); }
     else if (a === 'units') { S.units = S.units === 'us' ? 'metric' : 'us'; save(); render(); }
     else if (a === 'hbpick') callAsync('habitsPick').then(function (o) { refreshNative(); habitsGot(o, false); });
