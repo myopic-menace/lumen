@@ -95,6 +95,12 @@
       } else localStorage.setItem('lumen.state', t);
     } catch (e) { toast('Could not save: ' + e.message); return false; }
     cache = {};
+    if (!restoring && hasNative() && S.widgetApplied && S.widgetApplied.length) {
+      try {
+        var ack = call('ackActions', { ids: S.widgetApplied });
+        if (ack && ack.ok) S.widgetApplied = [];
+      } catch (e) { /* the saved IDs suppress replay until acknowledgement succeeds */ }
+    }
     revision++; scheduleExport();
     syncPhone();
     return true;
@@ -102,9 +108,10 @@
   function pullActions() {
     if (!hasNative()) return 0;
     var r = null; try { r = call('takeActions'); } catch (e) { r = null; }
-    var n = r && r.items && r.items.length ? HB.applyActions(S, r.items) : 0;
+    var n = r && Array.isArray(r.items) && r.items.length ? HB.applyActions(S, r.items) : 0;
     if (n) cache = {};
-    return n;
+    // A replay may have no new changes but still needs a durable save and acknowledgement.
+    return n || (r && Array.isArray(r.items) ? r.items.length : 0);
   }
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
@@ -120,7 +127,7 @@
   }
   function takeActions() {
     if (!hasNative()) return;
-    if (pullActions()) save(); else syncPhone();
+    if (pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
   L.resume = function () { refreshNative(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
