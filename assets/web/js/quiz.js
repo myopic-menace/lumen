@@ -10,7 +10,7 @@
   var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['habit', 'One habit'], ['gratitude', 'Gratitude'],
     ['breathe', 'A breathing session'], ['checkin', 'Check in']];
   var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
-  var GEARS = { focus: 'Focus', mvd: 'Minimum viable day' };
+  var GEARS = { push: 'Push', focus: 'Normal', mvd: 'Minimum viable day' }; // 'focus' is the normal day (its old name)
 
   // Each phase: what to do, seconds, and the circle's size at the end of it (0.55 small, 1 full).
   var PATTERNS = [
@@ -185,7 +185,7 @@
      minutes (45 unless set) before it. Minutes count from midnight; past midnight counts as late. */
   function clockMin(iso) { var m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] * 60 + +m[2] : null; }
   function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
-  function windDown(S, today) {
+  function windDown(S, today, raw) {
     var P = profile(S), D = S.days || {}, W = P.wind || {};
     var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
     var recent = keys.slice(-14).filter(function (d) { return D[d].bedStart && D[d].bedEnd; });
@@ -201,6 +201,9 @@
     var eff = effs.length >= 5 ? med(effs) / 100 : 0.9;
     var forNeed = wake + 1440 - Math.round(need / eff / 60); // in bed by this time to sleep `need`
     var target = Math.max(bed - 60, Math.min(bed, forNeed));
+    // The ideal bedtime Lumen worked out from the person's best nights (app.js keeps S.bedPlan current) wins when set.
+    var bp = S.bedPlan;
+    if (!raw && bp && bp.target > 0 && (!today || bp.day <= today)) target = bp.target;
     var lead = [30, 45, 60, 90].indexOf(W.lead) >= 0 ? W.lead : 45;
     return { on: W.on !== false && (fromRing || setupDone(S)), fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
       windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, short: forNeed < bed };

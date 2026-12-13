@@ -51,6 +51,7 @@
     if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab === 'today' && sheet) { sheet = null; render(); return true; }
+    if (tab === 'today' && met) { met = null; tvPick = null; render(true); return true; }
     if (tab === 'trends' && tv) return trendAct('vback');
     if (tab !== 'today') { go('today'); return true; }
     return false;
@@ -158,6 +159,7 @@
   function syncPhone() {
     if (!hasNative()) return;
     try {
+      try { bedNow(); } catch (e) { }
       var nudge = S.diceNudgeAt > Date.now() ? [{ at: S.diceNudgeAt, key: 'd:' + S.diceNudgeAt, act: 'dice', title: 'Time to roll the dice', text: 'Pick one thing, then back to your break.' }] : [];
       var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
       call('setReminders', { items: HB.reminders(S, Date.now(), 7).concat(QZ.reminders(S, Date.now(), 7), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 250) });
@@ -245,7 +247,7 @@
   /* ---------- rendering ---------- */
   function go(t, trendView=null) {
     closeOverlays();
-    weekOpen=false; tab = t; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; tab = t; met = null; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -301,7 +303,7 @@
   }
 
   function viewEmpty() {
-    return '<div class="hdr"><h1>Lumen</h1>' + gearBtn() + '</div>' + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + dayControls() +
+    return '<div class="hdr"><h1>Lumen</h1>' + gearBtn() + '</div>' + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + yourDay() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -446,7 +448,278 @@
       '<p class="small muted">Based on logged times.'+(minutes==null?'':' Usual sleep is your average from the same source over the prior 14 days.')+'</p>'+
       '<button class="btn ghost" data-act="vmoves">Compare across nights</button></details>';
   }
+  /* ---------- 0.25: every number one tap away, the ideal bedtime, tonight's plan and the day's mode ---------- */
+  // met: a page opened over Today. { k } is one measure; { page: 'all' | 'tonight' | 'supps' } the others.
+  var met = null, bedC = null;
+  var BD = window.LumenBed;
+  // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
+  var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
+  var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', steps: 'teal', activeCal: 'teal', weight: 'peri' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', activeCal: 'kcal', eff: '%' };
+  var MEAN = {
+    total: 'Time actually asleep, not time in bed.',
+    deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
+    rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
+    eff: 'The share of time in bed spent asleep.',
+    sleep: 'Lumen\'s own sleep score from duration, stages, efficiency and timing.',
+    readiness: 'Lumen\'s readiness estimate from sleep, HRV, heart rate and temperature against your own baseline.',
+    hrv: 'Heart rate variability while asleep. Compare it only with your own usual: higher than usual for you is generally a sign of good recovery.',
+    rhr: 'Your lowest settled heart rate overnight. Lower than usual for you tends to go with good recovery; a jump can follow alcohol, a late meal, illness or a hard day.',
+    hrAvg: 'Your average heart rate across the night.',
+    hrLow: 'The single lowest heart rate reading of the night.',
+    tempDev: 'Skin temperature against your own baseline. A rise of half a degree or more can come before illness.',
+    resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
+    bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
+    steps: 'Steps for the day.', activeCal: 'Calories burned by movement, estimated.', weight: 'Your logged weight.'
+  };
+  var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
+  // Resting heart rate: a phone's resting value when there is one, else the lowest 5-minute average of the night, else the lowest reading.
+  function restHR(r) {
+    if (!r) return null;
+    if (r.hrRest != null && isFinite(r.hrRest)) return r.hrRest;
+    if (Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
+    return SC.val(r, 'hrLow');
+  }
+  // A measure's value shown with its unit, short enough for a tile.
+  function mval(k, v) { return v === null || v === undefined ? '–' : TM[k].fmt(v); }
+  // Its usual range: the 30 days before d (needs 5 of them).
+  function usualOf(k, d) {
+    var a = tstat(k, spanDays(SC.addDays(d, -1), 30));
+    if (a.n < 5) return null;
+    var vals = a.pts.map(function (p) { return p.v; }), mu = a.avg, sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / Math.max(1, a.n - 1));
+    return { avg: mu, sd: sd, n: a.n, lo: mu - sd * 0.67, hi: mu + sd * 0.67 }; // the middle half of nights
+  }
+  // How one day compares with the usual: the chip on a tile.
+  function cmpUsual(k, d, v) {
+    var u = usualOf(k, d), m = TM[k];
+    if (!u || v === null || v === undefined) return null;
+    var x = v - u.avg, small = m.small !== undefined ? m.small : Math.abs(u.avg) * 0.03;
+    if (Math.abs(x) < small) return { steady: true, tone: 'flat', text: 'Usual' };
+    var g = GOOD[k] || 0, text;
+    if (k === 'total' || k === 'deep' || k === 'rem') text = (x > 0 ? '+' : '−') + Math.round(Math.abs(x) * 60) + 'm';
+    else if (k === 'bed') text = Math.round(Math.abs(x)) + 'm ' + (x > 0 ? 'later' : 'earlier');
+    else if (!g) text = x > 0 ? 'Above usual' : 'Below usual';
+    else text = (x > 0 ? '+' : '−') + (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x)));
+    return { up: x > 0, tone: !g ? 'flat' : (x > 0) === (g > 0) ? 'up' : 'dn', text: text };
+  }
+  function newestRing() { var l = dayList(); return l[l.length - 1] || null; }
+  // The Last night tiles on Today.
+  var TILES = [['total', 'moon', 'Sleep'], ['hrv', 'pulse', 'HRV'], ['rhr', 'heart', 'Resting HR'], ['tempDev', 'temp', 'Temp'], ['resp', 'lungs', 'Breathing'], ['deep', 'bed', 'Deep']];
+  function metricTiles(d) {
+    var out = TILES.map(function (t) {
+      var k = t[0], v = TM[k].get(d);
+      if (v === null || v === undefined || !isFinite(v)) return '';
+      var sp = tstat(k, spanDays(d, 14));
+      return '<button class="mt" data-act="mopen" data-id="' + k + '" aria-label="' + esc(t[2] + ' ' + mval(k, v) + ', open its history') + '">' +
+        '<span class="h c-' + MCOLOR[k] + 't">' + ic(t[1]) + esc(t[2]) + '</span><span class="v">' + esc(mval(k, v)) + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + '</span>' +
+        '<span class="f">' + (deltaChip(cmpUsual(k, d, v)) || '<span class="delta flat">New</span>') + '</span>' + sparkline(sp.pts, sp.n || 14, MCOLOR[k]) + '</button>';
+    }).join('');
+    return out ? '<div class="mtiles">' + out + '</div>' : '';
+  }
+  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to Today">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
+  function viewMetric() {
+    if (met.page === 'all') return viewAllMetrics();
+    if (met.page === 'tonight') return viewTonight();
+    if (met.page === 'supps') return viewSuppTiming();
+    var k = met.k, m = TM[k], d = newestRing() || today(), n = met.range || 30, list = spanDays(d, n), a = tstat(k, list);
+    var h = metricHead(m.name);
+    var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
+    h += '<div class="chips mchips">' + have.map(function (x) { return '<button class="chip' + (x === k ? ' on' : '') + '" data-act="mopen" data-id="' + x + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
+    var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
+    var night = ['steps', 'activeCal'].indexOf(k) < 0, t = new Date(d + 'T12:00:00Z');
+    h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
+      '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + (c ? deltaChip(c) : '') + '</div>' +
+      '<p class="small muted">' + (u ? 'Your usual is ' + esc(mval(k, u.lo)) + '–' + esc(mval(k, u.hi)) + (MUNIT[k] ? ' ' + MUNIT[k] : '') + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || '') + '</p>';
+    if (k === 'rhr') {
+      var curve = Array.isArray(r.hrNight) ? r.hrNight : null;
+      h += '<div class="stats">' + [['Resting', restHR(r)], ['Lowest reading', SC.val(r, 'hrLow')], ['Night average', SC.signal(r, 'hrAvg')]].filter(function (x, i) { return x[1] != null && (i !== 1 || x[1] < restHR(r)); })
+        .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + Math.round(x[1]) + ' <small>bpm</small></div></div>'; }).join('') + '</div>';
+      if (curve) h += hrCurve(r, curve);
+    }
+    if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
+      var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
+      var st = [['Deep', r.deep || 0, 'var(--violet)'], ['REM', r.rem || 0, 'var(--peri)'], ['Light', light, 'var(--aqua)'], ['Awake', awake, 'var(--rose)']];
+      h += '<div class="stages" role="img" aria-label="Sleep stages">' + st.map(function (x) { return x[1] > 0 ? '<i style="flex:' + Math.round(x[1] / 60) + ';background:' + x[2] + '"></i>' : ''; }).join('') + '</div>' +
+        '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>' +
+        '<button class="line" data-ring="sleep">' + badge('moon', 'violet', true) + '<span class="k"><b>Sleep score ' + (scores(d).sleep.score ?? '–') + '</b><i>What went into it</i></span>' + CHEV + '</button>';
+    }
+    h += '</div>';
+    if (a.n >= 2) {
+      tvPick = met.pick || null;
+      h += '<div class="glass card tcard"><div class="between mseg"><div class="seg">' + [7, 30, 90].map(function (x) { return '<button data-act="mrange" data-id="' + x + '"' + (x === n ? ' class="on"' : '') + '>' + x + ' days</button>'; }).join('') + '</div></div>' +
+        tchart(k, a, list, MCOLOR[k]) + '<p class="small muted">Touch the chart to see a day.' + (m.band && a.n >= 7 ? ' The band is your usual range.' : '') + '</p></div>';
+      var pk = null; a.pts.forEach(function (p) { if (p.d === met.pick) pk = p; });
+      if (pk) {
+        var es = LS.forDay(S, pk.d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e); });
+        h += '<div class="glass card pick"><div class="between"><span class="k"><span class="kicker">' + esc(nice(pk.d)) + '</span><b class="pv">' + esc(mval(k, pk.v)) + (MUNIT[k] ? ' <small>' + MUNIT[k] + '</small>' : '') + '</b></span>' +
+          '<button class="chip aq" data-act="vday" data-id="' + pk.d + '">Open day' + ic('chev') + '</button></div>' +
+          (es.length ? '<div class="chips" style="margin-top:10px">' + es.slice(0, 6).map(function (e) { return '<span class="chip still">' + esc(fmtEntry(e).name) + ' <i>' + esc(clock(e.at.slice(11))) + '</i></span>'; }).join('') + '</div>' : '<p class="small muted" style="margin-top:8px">Nothing logged that day.</p>') + '</div>';
+      }
+      var last = a.pts.slice(-7).reverse(), lo = Math.min.apply(null, a.pts.map(function (p) { return p.v; })), hi = Math.max.apply(null, a.pts.map(function (p) { return p.v; }));
+      h += '<div class="glass card"><h2>Last ' + last.length + ' ' + (night ? 'nights' : 'days') + '</h2>' + last.map(function (p) {
+        var cc = cmpUsual(k, p.d, p.v), f = hi - lo < 1e-9 ? 0.6 : 0.15 + 0.85 * (p.v - lo) / (hi - lo), tw = new Date(p.d + 'T12:00:00Z');
+        return '<button class="nrow" data-act="mpick" data-id="' + p.d + '"><span>' + WD[tw.getUTCDay()].slice(0, 3) + ' ' + tw.getUTCDate() + '</span><span class="nbar"><i class="' + (cc ? cc.tone : '') + '" style="width:' + Math.round(f * 100) + '%"></i></span><b>' + esc(mval(k, p.v)) + '</b></button>';
+      }).join('') + '</div>';
+    }
+    h += '<button class="btn ghost" data-act="vmoves">What moves your numbers</button>';
+    if (sheet) h += sheetHtml(S.days[d] || {}, scores(d), d === today());
+    return h;
+  }
+  // Heart rate through the night, with the lowest point marked.
+  function hrCurve(r, curve) {
+    var W = 320, H = 110, vs = curve.map(function (p) { return p[1]; }), lo = Math.min.apply(null, vs) - 3, hi = Math.max.apply(null, vs) + 3, mi = 0;
+    curve.forEach(function (p, i) { if (p[1] < curve[mi][1]) mi = i; });
+    function x(p) { return 4 + (W - 8) * p / 1000; } function y(v) { return 6 + (H - 30) * (1 - (v - lo) / (hi - lo)); }
+    var path = curve.map(function (p, i) { return (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1); }).join('');
+    var bs = BD.clockMin(r.bedStart), be = BD.clockMin(r.bedEnd), at = bs !== null && be !== null ? bs + (((be < bs ? be + 1440 : be) - bs) * curve[mi][0] / 1000) : null;
+    return '<div class="kicker" style="margin:14px 0 6px">Through the night' + (at !== null ? ' <i>· lowest ' + curve[mi][1] + ' bpm at ' + esc(clockMin(at)) + '</i>' : '') + '</div>' +
+      '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Heart rate through the night"><path d="' + path + 'L' + x(curve[curve.length - 1][0]) + ',' + (H - 24) + 'L' + x(curve[0][0]) + ',' + (H - 24) + 'Z" fill="rgba(239,168,200,.1)"/>' +
+      '<path d="' + path + '" fill="none" stroke="var(--rose)" stroke-width="2" stroke-linejoin="round"/><circle cx="' + x(curve[mi][0]).toFixed(1) + '" cy="' + y(curve[mi][1]).toFixed(1) + '" r="5" fill="#A8E4F2" stroke="#0F1626" stroke-width="2"/>' +
+      (bs !== null ? '<text class="ax" x="0" y="' + (H - 4) + '">' + esc(clockMin(bs)) + '</text>' : '') + (be !== null ? '<text class="ax" x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + esc(clockMin(be)) + '</text>' : '') + '</svg>';
+  }
+  var ALLM = [['Sleep', ['total', 'deep', 'rem', 'eff', 'bed', 'sleep']], ['Heart', ['hrv', 'rhr', 'hrAvg', 'readiness']], ['Body', ['tempDev', 'resp', 'weight']], ['Activity', ['steps', 'activeCal']]];
+  function viewAllMetrics() {
+    var d = newestRing() || today(), h = metricHead('All metrics') + '<p class="small muted" style="margin:0 4px 4px">Every number from the ring and your log, against your usual. Tap one for its history.</p>';
+    ALLM.forEach(function (g) {
+      var rows = g[1].map(function (k) {
+        var dd = k === 'weight' ? (tstat(k, spanDays(today(), 30)).pts.slice(-1)[0] || {}).d : d, v = dd ? TM[k].get(dd) : null;
+        if (v === null || v === undefined) return '';
+        var u = usualOf(k, dd), sp = tstat(k, spanDays(dd, 28));
+        return '<button class="mrow" data-act="mopen" data-id="' + k + '"><span class="k"><b>' + esc(TM[k].name) + '</b><i>' + (u ? esc(mval(k, u.avg)) + (MUNIT[k] ? ' ' + MUNIT[k] : '') + ' usual' : 'Building your usual') + '</i></span>' +
+          sparkline(sp.pts, sp.n ? 28 : 28, MCOLOR[k]) + '<span class="mv"><b>' + esc(mval(k, v)) + (MUNIT[k] ? ' <small>' + MUNIT[k] + '</small>' : '') + '</b>' + deltaChip(cmpUsual(k, dd, v)) + '</span></button>';
+      }).join('');
+      if (rows) h += '<div class="kicker">' + g[0] + '</div><div class="glass card lines">' + rows + '</div>';
+    });
+    return h;
+  }
+  // The ideal bedtime, worked out once per render and handed to the wind-down nudge through S.bedPlan.
+  function bedNow() {
+    if (bedC && bedC.day === today() && bedC.n === Object.keys(S.days).length) return bedC.b;
+    var b = BD.ideal(S.days, today(), function (d) { return scores(d).sleep.score; }, QZ.windDown(S, today(), true));
+    bedC = { day: today(), n: Object.keys(S.days).length, b: b };
+    S.bedPlan = { day: today(), target: b.target };
+    return b;
+  }
+  function bedSupps() { return suppActive().filter(function (x) { return !x.med && suppSlots(x).indexOf('bedtime') >= 0; }); }
+  function tonightRows() {
+    var b = bedNow(), w = QZ.windDown(S, today());
+    return BD.plan(b, bedSupps(), w.lead);
+  }
+  function tonightCard() {
+    if (!QZ.setupDone(S) && bedNow().from === 'setup') return '';
+    var b = bedNow(), now = new Date(), nm = now.getHours() * 60 + now.getMinutes(), nmx = nm < 720 ? nm + 1440 : nm;
+    var rows = tonightRows().filter(function (x) { return x.kind === 'supp' || x.kind === 'wind'; }).slice(0, 3);
+    return '<button class="glass card tonight" data-act="mopen" data-id="tonight"><span class="between"><span class="row">' + badge('moon', 'violet', true) + '<span class="k"><span class="kicker">Tonight</span><b>Ideal bedtime ' + esc(clockMin(b.start).replace(/ [AP]M$/, '')) + '–' + esc(clockMin(b.end)) + '</b></span></span>' + CHEV + '</span>' +
+      rows.map(function (x) { return '<span class="tl2"><span class="tm' + (x.at < nmx - 1440 || (nmx < 1440 + 300 && x.at < nmx && nm >= 720) ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k">' + esc(x.text) + '</span><span class="slot ' + (x.kind === 'wind' ? 'aq' : '') + '">' + (x.kind === 'wind' ? 'Breathe' : 'Before bed') + '</span></span>'; }).join('') + '</button>';
+  }
+  function viewTonight() {
+    var b = bedNow(), w = QZ.windDown(S, today()), on = (QZ.profile(S).wind || {}).on !== false;
+    var h = metricHead('Tonight');
+    h += '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).replace(/ [AP]M$/, '')) + '–' + esc(clockMin(b.end)) + '</div>' +
+      '<p class="small muted">In bed by ' + esc(clockMin(b.target)) + ' gives about ' + esc(SC.hm(b.asleep)) + ' asleep before your usual ' + esc(clockMin(b.wake)) + ' wake.</p></div>';
+    if (b.from === 'nights') {
+      var sc = b.buckets.filter(function (x) { return x.n >= 2; }), top = Math.max.apply(null, sc.map(function (x) { return x.score; })), bot = Math.min.apply(null, sc.map(function (x) { return x.score; }));
+      h += '<div class="glass card"><h2>Why this window</h2><p class="small muted">Average sleep score by when you went to bed, last ' + b.nights + ' nights.</p><div class="bbars">' + sc.map(function (x) {
+        var f = top - bot < 1 ? 0.7 : 0.25 + 0.75 * (x.score - bot) / (top - bot);
+        return '<div class="' + (x === b.best ? 'on' : '') + '"><span class="bv">' + x.score + '</span><i style="height:' + Math.round(f * 90) + 'px"></i><span>' + esc(clockMin(x.t).replace(/ [AP]M$/, '')) + '</span><em>' + x.n + ' nights</em></div>';
+      }).join('') + '</div><p class="small">Your best nights started between ' + esc(clockMin(b.start)) + ' and ' + esc(clockMin(b.end)) + '.' +
+        (b.late ? ' Nights after ' + esc(clockMin(b.late.after)) + ' averaged ' + b.late.score + ' points lower' + (b.late.hrv > 0 ? ' and ' + b.late.hrv + ' ms less HRV' : '') + '.' : '') +
+        ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p></div>';
+    } else h += '<div class="glass card"><p class="small muted">' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.</p></div>';
+    var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
+    var taken = suppState(today()), caf = LS.forDay(S, today()).filter(function (e) { return e.type === 'caffeine'; }).pop();
+    h += '<div class="glass card"><div class="between"><h2>Tonight\'s plan</h2></div>' + tonightRows().map(function (x) {
+      var done = x.kind === 'supp' ? !!taken[x.id + '|bedtime'] : x.kind === 'caffeine' ? (nm > x.at && !(caf && BD.clockMin(caf.at) > x.at)) : false;
+      var late = x.kind === 'caffeine' && caf && BD.clockMin(caf.at) > x.at;
+      return '<div class="tl2"><span class="tm' + (nm > x.at ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k"><b>' + esc(x.text) + '</b>' + (x.sub ? '<i>' + esc(late ? 'Caffeine logged after this' : x.sub) + '</i>' : '') + '</span>' +
+        (done ? '<span class="tick on">' + ic('check') + '</span>' : x.kind === 'supp' ? '<button class="chip" data-act="msupp" data-id="' + esc(x.id) + '">Taken</button>' : x.kind === 'wind' ? '<button class="chip aq" data-act="bquick" data-id="breathe">Breathe</button>' : '') + '</div>';
+    }).join('') + toggle('xwind', on, 'Wind-down nudge', 'A notification at ' + clockMin(w.at) + ' that opens a breathing session.') + '</div>';
+    h += '<button class="btn ghost" data-act="mopen" data-id="supps">When to take my supplements</button>';
+    return h;
+  }
+  function viewSuppTiming() {
+    var b = bedNow(), list = suppActive(), h = metricHead('When to take them');
+    h += '<div class="glass card"><div class="line srow">' + badge('moon', 'violet', true) + '<span class="k"><b>Bedtime doses follow your ideal bedtime</b><i>Tonight that is ' + esc(clockMin(b.target)) + ', so their times move when your sleep does.</i></span></div></div>';
+    if (!list.length) return h + '<div class="glass card"><p class="muted">Add supplements on the Log tab first, then come back for suggested times.</p></div>';
+    var todo = 0;
+    h += '<div class="glass card lines">' + list.map(function (x) {
+      var s = BD.suggest(x), ok = s && BD.follows(x, s); if (s && !ok) todo++;
+      var now = suppSlots(x).map(function (sl) { return sl === 'bedtime' ? (x.lead || 30) + ' min before bed' : todOf(sl)[1]; }).join(', ');
+      return '<div class="line srow">' + badge('pill', s ? (s.tod === 'bedtime' ? 'violet' : s.tod === 'anytime' ? 'teal' : 'aqua') : 'peri', true) + '<span class="k"><b>' + esc(x.name) + '</b>' +
+        '<i>' + (x.med ? 'Medication: keeps the time you set (' + esc(now) + ')' : s ? esc(s.why) : 'No common timing for this one. Now: ' + esc(now)) + '</i>' +
+        (s ? '<span class="sact">' + (ok ? '<span class="slot ok">' + ic('check') + esc(s.label) + '</span>' : '<button class="chip aq" data-act="msuggest" data-id="' + esc(x.id) + '">Use ' + esc(s.label.toLowerCase()) + '</button><em>Now: ' + esc(now) + '</em>') + '</span>' : '') + '</span></div>';
+    }).join('') + '</div>';
+    if (todo > 1) h += '<button class="btn" data-act="msuggest" data-id="*">Use all ' + todo + ' suggested times</button>';
+    h += '<p class="small muted" style="margin:4px">These are common timings, not medical advice. Medications are never changed. Ask your doctor or pharmacist if unsure.</p>';
+    return h;
+  }
+  function applySuggest(id) {
+    var n = 0;
+    suppActive().forEach(function (x) {
+      if (id !== '*' && x.id !== id) return;
+      var s = BD.suggest(x); if (!s || BD.follows(x, s)) return;
+      LS.saveItem(S, 'supplement', Object.assign({}, x, { tod: s.tod, doses: [s.tod], lead: s.tod === 'bedtime' ? s.lead : undefined }));
+      n++;
+    });
+    return n;
+  }
+  // The day's movement: targets scaled by the day's mode, and how far along today is.
+  function moveCard() {
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, su = LS.summary(S, d), wk = historyRows(7);
+    var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
+    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext();
+    var steps = r.steps || 0, cal = SC.val(r, 'activeCal') || 0, rest = g.mode === 'rest';
+    function bar(label, now, goal, unit) {
+      var f = goal > 0 ? Math.min(1, now / goal) : 0;
+      return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc(Math.round(now).toLocaleString('en-US') + ' of ' + Math.round(goal).toLocaleString('en-US') + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
+    }
+    var sc = scores(d).activity.score;
+    var h = '<div class="glass card movec"><div class="between"><span class="k"><span class="kicker">Move today · ' + esc(MODES[g.mode][0]) + '</span><b>' + (rest ? 'Rest day: walk and stretch only' : steps >= g.steps ? 'Step target done' : esc((g.steps - steps).toLocaleString('en-US')) + ' steps to go') + '</b></span>' +
+      (sc !== null ? '<button class="ring mini flat" data-ring="activity" aria-label="Activity score ' + sc + '">' + dial(sc, false) + '</button>' : '') + '</div>';
+    if (!rest) h += bar('Steps', steps, g.steps, '') + bar('Active calories', cal, g.cal, 'kcal');
+    h += bar('Cardio this week', cardio, aer, 'min') + bar('Strength days this week', lifts, str, '');
+    if (tn && !rest) h += '<button class="line" data-act="bsheet" data-id="train">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
+    return h + '</div>';
+  }
+  // Day modes. 'focus' is the normal day (its stored name from before).
+  var MODES = { push: ['Push', 'More than usual: a quarter more movement, the training session first.', 'bolt'], focus: ['Normal', 'The full plan: growth on every front.', 'target'], mvd: ['Minimum viable day', 'Just the daily floor and about 60% of the movement target. Still forward, never backward.', 'check'], rest: ['Rest day', 'Recovery: activity goals and training suggestions pause until tomorrow.', 'pause'] };
+  function dayMode() { return OP.plan(S, today()).mode; }
+  function setMode(m) {
+    var d = today(); S.restDays ||= {};
+    if (m === 'rest') S.restDays[d] = true; else { delete S.restDays[d]; QZ.setGear(S, HB.today(S), m); }
+    cache = {}; save();
+  }
+  function modeHint() {
+    var rd = S.days[today()] ? scores(today()).readiness.score : null;
+    if (rd === null) return '';
+    return rd >= 85 ? 'Readiness ' + rd + ': a good day to push if you feel like it.' : rd < 60 ? 'Readiness ' + rd + ': a minimum viable day or rest may fit better today.' : 'Readiness ' + rd + ': a normal day fits.';
+  }
+  function yourDay() {
+    if (S.sample) return '';
+    var day = HB.today(S), done = S.quizDone?.evening === day, resume = !!reviewDrafts[day];
+    var morning = LS.forDay(S, day).find(function (e) { return e.type === 'mood' && e.src === 'morning'; }), m = dayMode();
+    function tile(act, id, icon, color, title, sub, cls) { return '<button class="dtile' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-id="' + id + '">' + badge(icon, color, true) + (cls === 'done' ? '<span class="tick on">' + ic('check') + '</span>' : '') + '<b>' + esc(title) + '</b><i>' + esc(sub) + '</i></button>'; }
+    return '<div class="kicker">Your day</div><div class="dtiles">' +
+      tile('qstart', 'morning', 'sun', 'teal', 'Morning', morning ? 'Done ' + clock(morning.at.slice(11)) + ' · Edit' : 'Check in', morning ? 'done' : '') +
+      tile('qstart', 'evening', 'moon', 'violet', 'Evening review', resume ? 'Resume evening' : done ? 'Done · Edit' : 'Wrap up the day', done ? 'done' : '') +
+      tile('bsheet', 'mode', MODES[m][2], m === 'push' ? 'rose' : m === 'mvd' ? 'aqua' : m === 'rest' ? 'peri' : 'teal', MODES[m][0], m === 'focus' ? 'Day mode · change' : 'Today · change', m !== 'focus' ? 'on' : '') + '</div>';
+  }
+  function metAct(a, id) {
+    if (a === 'mopen') { met = id === 'all' || id === 'tonight' || id === 'supps' ? { page: id } : TM[id] ? { k: id, range: met && met.range || 30 } : null; tvPick = null; sheet = null; haptic(); render(true); return true; }
+    if (a === 'mback') { met = null; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'mrange' && met) { met.range = +id; met.pick = null; haptic(); render(); return true; }
+    if (a === 'mpick' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
+    if (a === 'mmode') { setMode(id); sheet = null; render(); toast(MODES[id][0] + (id === 'push' ? ': let\'s go.' : id === 'mvd' ? ': the floor is all that counts.' : id === 'rest' ? ': recover well.' : ' day.')); return true; }
+    if (a === 'msuggest') { var n = applySuggest(id); bedC = null; save(); render(); toast(n ? (n === 1 ? 'Time updated' : n + ' times updated') : 'Already set'); return true; }
+    if (a === 'msupp') {
+      var x = suppActive().filter(function (i) { return i.id === id; })[0];
+      if (x && !suppState(today())['' + x.id + '|bedtime']) { var e = LS.add(S, 'supplement', suppEntry(x, 'bedtime'), { at: nowAt(today()) }); save(); render(); toastUndo(x.name + ' taken', function () { LS.remove(S, e.id); save(); render(); }); }
+      return true;
+    }
+    return false;
+  }
   function viewToday(days) {
+    if (met) return viewMetric();
     var has = !!S.days[cur], r = S.days[cur] || {}, sc = scores(cur), i = days.indexOf(cur), isToday = cur === today();
     var t = new Date(cur + 'T12:00:00Z'), hr = new Date().getHours();
     var title = isToday ? (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()];
@@ -477,25 +750,20 @@
     }
     h += '</div>';
 
-    // The other scores, small. Each opens its detail in a sheet.
-    var vit = has ? vitals(r, cur) : [], minis = '';
-    function mini(k, label, extra) { return '<button class="ring mini" data-ring="' + k + '" aria-label="' + esc(label + ' ' + (sc[k].score === null ? 'no score' : sc[k].score)) + '">' + dial(sc[k].score, false) + '<span class="tx"><b>' + label + '</b><i>' + esc(extra || SC.band(sc[k].score) || 'No data') + '</i></span></button>'; }
-    minis += mini('sleep', 'Sleep', r.total !== undefined ? SC.hm(r.total) : '');
-    minis += mini('activity', S.restDays?.[cur]?'Rest day':'Activity', r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') : r.activeCal !== undefined ? Math.round(r.activeCal) + ' kcal' : '');
-    if (vit.length) minis += '<button class="mini" data-act="bsheet" data-id="body" aria-label="Body signals">' + badge('pulse', 'teal', true) + '<span class="tx"><b>Body</b><i>' + esc(vit[0][0] === 'HRV' ? 'HRV ' + vit[0][1] : vit[0][1] + ' ' + vit[0][2]) + '</i></span></button>';
-    if (has) h += '<div class="minis">' + minis + '</div>';
-
-    // Quick starts: the things worth one tap from here.
-    if (isToday) h += quickStarts()+dayControls();
+    // Last night: every number that matters, each a tap from its history. Then today's movement, tonight and the day.
+    if (has) {
+      const tiles=metricTiles(cur);
+      if (tiles) h += '<div class="sect"><span>' + (isToday ? 'Last night' : 'That night') + '</span><button class="pillbtn" data-act="mopen" data-id="all">All metrics' + ic('chev') + '</button></div>' + tiles;
+    }
+    if (isToday) h += moveCard() + tonightCard() + yourDay() + quickStarts();
 
     // Everything else is a row that opens.
     var rows = '';
     if (isToday) {
       const quiet=S.restDays?.[today()] || S.quizDone?.evening===HB.today(S);
-      var fs = quiet ? null : floorState(), tr = quiet ? null : trainingNext();
-      if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'focus' ? 'Focus day' : 'Daily floor',
+      var fs = quiet ? null : floorState();
+      if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
         fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
-      if (tr) rows += moreLine('bsheet', 'train', 'lift', 'violet', 'Next session', tr.name + ' · ' + tr.word + (tr.n > 1 ? ', and ' + (tr.n - 1) + ' more' : ''));
     }
     var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e); }), ls = LS.summary(S, cur);
     rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
@@ -545,12 +813,16 @@
     } else if (sheet === 'floor') {
       var fs = floorState();
       if (!fs) return '';
-      head = badge('check', 'aqua') + '<span class="k"><b>' + (fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'focus' ? 'Focus day' : 'Daily floor') + '</b><i>' + (fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left' : 'Floor done. That\'s a win.') + '</i></span>';
+      head = badge('check', 'aqua') + '<span class="k"><b>' + (fs.gear === 'mvd' ? 'Minimum viable day' : 'Daily floor') + '</b><i>' + (fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left' : 'Floor done. That\'s a win.') + '</i></span>';
       h += '<div class="floor">' + fs.F.map(function (x) { return '<button class="chip' + (x.done ? ' on' : '') + '" data-act="qfloor" data-id="' + x.k + '">' + esc(x.label) + '</button>'; }).join('') + '</div>' +
         '<p class="small muted" style="margin-top:12px">Tap one to do it now.</p>';
     } else if (sheet === 'train') {
       head = badge('lift', 'violet') + '<span class="k"><b>Next session</b><i>One suggestion for each exercise you did lately</i></span>';
       h += trainingCard() + '<button class="btn" data-act="bquick" data-id="move">Start a workout</button>';
+    } else if (sheet === 'mode') {
+      var md = dayMode();
+      head = badge(MODES[md][2], 'teal') + '<span class="k"><b>How hard today?</b><i>' + esc(modeHint() || 'Pick the day you are going for. You can change it any time.') + '</i></span>';
+      h += ['push', 'focus', 'mvd', 'rest'].map(function (k) { return '<button class="line modeopt' + (k === md ? ' on' : '') + '" data-act="mmode" data-id="' + k + '">' + badge(MODES[k][2], k === 'push' ? 'rose' : k === 'mvd' ? 'aqua' : k === 'rest' ? 'peri' : 'teal', true) + '<span class="k"><b>' + esc(MODES[k][0]) + '</b><i>' + esc(MODES[k][1]) + '</i></span>' + (k === md ? '<span class="tick on">' + ic('check') + '</span>' : '') + '</button>'; }).join('');
     } else return '';
     if (trend) h += '<div class="row2"><button class="btn ghost" data-act="vopen" data-id="' + trend[0] + ':' + trend[1] + '">' + trend[2] + '</button></div>';
     return '<div class="sheetwrap"><button class="dim" data-act="bclose" aria-label="Close"></button><div class="sheet" role="dialog"><div class="grab"></div>' +
@@ -644,12 +916,16 @@
     urine: { name: 'Urine color', say: 'urine color', unit: '1 almost clear to 8 dark amber', tu: 'shade', get: function (d) { return bathOf(d).urine; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: -1, pts: true, dec: 1, small: 0.3 },
     pee: { name: 'Urinations', say: 'urinations', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 }
   };
+  // 0.25: resting heart rate (see restHR), the night's average and sleep efficiency.
+  TM.rhr = { name: 'Resting heart rate', say: 'resting heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? restHR(S.days[d]) : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
+  TM.hrAvg = { name: 'Night average heart rate', say: 'night average heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.signal(S.days[d], 'hrAvg') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
+  TM.eff = { name: 'Sleep efficiency', say: 'sleep efficiency', unit: '%', get: function (d) { var r = S.days[d]; return r && r.efficiency > 0 && r.efficiency <= 100 ? r.efficiency : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
   function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
   function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed']],
-    ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'readiness', 'hrLow']],
+    ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow']],
     ['activity', 'Activity', 'walk', 'violet', ['steps', 'activeCal', 'exMin']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
@@ -1002,6 +1278,7 @@
     if (a==='vback' && tv?.fromToday) { go('today'); return true; }
     if (a === 'vback') { tv = null; tvPick = null; haptic(); render(true); return true; }
     if (a === 'vmeasure') { tv.m = id; tvPick = null; haptic(); render(); return true; }
+    if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vfind') { tvFind = tvFind === id ? null : id; haptic(); render(); return true; }
     if (a === 'vday') { if (S.days[id]) { cur = id; go('today'); } else openLogDay(id); return true; }
@@ -1794,7 +2071,20 @@
     if (qd === 'setup') if (ok(o = { text: 'Set up Lumen', sub: 'One minute: your goals, daily floor and sleep times', act: 'qstart', id: 'setup', btn: 'Start' })) return o;
     if (qd === 'morning') if (ok(o = { text: 'Morning check-in', sub: 'Sleep, energy and stress in three taps', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
     if (qd === 'evening') if (ok(o = { text: 'Evening review', sub: 'Check your log and wrap up your day', act: 'qstart', id: 'evening', btn: reviewDrafts[HB.today(S)]?'Resume':'Start' })) return o;
-    if (S.restDays?.[today()] || S.quizDone?.evening===d) return null;
+    if (S.quizDone?.evening===d) return null;
+    // Tonight: a bedtime dose coming due, then the wind-down. These come before the day's other suggestions.
+    if (!S.sample) try {
+      var b = bedNow(), nm = hr * 60 + new Date().getMinutes(), nmx = nm < 720 ? nm + 1440 : nm, sst = suppState(today());
+      var due = bedSupps().filter(function (x) { var at = BD.doseAt(b.target, x); return !sst[x.id + '|bedtime'] && nmx >= at - 20 && nmx <= b.target + 60 && ok({ act: 'nasupp', id: x.id }); })[0];
+      if (due) if (ok(o = { text: due.name, sub: 'Due ' + clockMin(BD.doseAt(b.target, due)) + ' · bed by ' + clockMin(b.target), act: 'nasupp', id: due.id, btn: 'Taken' })) return o;
+      var w = QZ.windDown(S, today()), breathed = LS.forDay(S, d).some(function (e) { return e.type === 'breath' && BD.clockMin(e.at) >= w.at - 30; });
+      if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
+    } catch (e) { }
+    if (S.restDays?.[today()]) return null;
+    var mode = dayMode(), tnx = mode === 'push' ? trainingNext() : null;
+    if (tnx && !LS.summary(S, d).workoutMin) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    var pg = OP.plan(S, d), stp = (S.days[d] || {}).steps;
+    if (hr >= 15 && hr < 21 && stp != null && stp < pg.steps * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.steps - stp).toLocaleString('en-US') + ' steps to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
@@ -1821,6 +2111,8 @@
       else if (a === 'nafood') { logDay = today(); quickFood(id); return true; }
       else if (a === 'nahabit') { HB.tap(S, id, d); save(); }
       else if (a === 'nacheck') { openLogDay(today()); flow = 'checkin'; render(); return true; }
+      else if (a === 'nabreathe') { qAct('qbreathe', '4-7-8'); return true; }
+      else if (a === 'nasupp') return metAct('msupp', id);
       else return false;
     } catch (err) { toast(err.message); return true; }
     haptic(); render(); return true;
@@ -1834,6 +2126,9 @@
   function flowReset() { rcp = null; flowReset0(); }
   function flowReset0() { bathCamStop(); bath = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
+    bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+    lungs: '<path d="M12 4v7M12 11c-1.5 1-2.5 1.2-3.5 1M12 11c1.5 1 2.5 1.2 3.5 1M8.5 7.5C6 8 4 12 4 16.5c0 1.6 1.4 2.5 3 2 2-.6 2.5-2.5 2.5-5V8.5M15.5 7.5C18 8 20 12 20 16.5c0 1.6-1.4 2.5-3 2-2-.6-2.5-2.5-2.5-5V8.5"/>',
     food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9.5 7.5c0-1.6 1.2-1.6 1.2-3.2M14 7.5c0-1.6 1.2-1.6 1.2-3.2"/>',
     pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>',
     face: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1.2 1.7 5.8 1.7 7 0M9 9.5v.5M15 9.5v.5"/>',
@@ -2171,7 +2466,7 @@
     suppActive().forEach(function (x) {
       if (!x.remind) return;
       suppSlots(x).forEach(function (sl) {
-        var t = todOf(sl)[2]; if (!t) return;
+        var t = slotClock(x, sl); if (!t) return;
         for (var i = 0; i < 7; i++) {
           var day = SC.addDays(d0, i);
           if (i === 0 && st[x.id + '|' + sl]) continue;
@@ -2182,6 +2477,11 @@
       });
     });
     return out;
+  }
+  // A dose's clock time: bedtime doses follow the ideal bedtime (less the item's lead); the rest keep the fixed times.
+  function slotClock(x, sl) {
+    if (sl !== 'bedtime') return todOf(sl)[2];
+    try { var m = ((BD.doseAt(bedNow().target, x) % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } catch (e) { return todOf(sl)[2]; }
   }
   function doseText(x) { return x.dose !== undefined ? x.dose + (x.unit ? ' ' + x.unit : '') : x.unit ? '1 ' + x.unit : ''; }
   // Quick "taken at" times. On today only the ones already past are offered.
@@ -4098,7 +4398,7 @@
       else {
         h += 'Today\'s gear';
         var issue=LS.summary(S,d).issue, tip=issue?'Progression paused · '+issue+' logged.':'';
-        body = (tip ? '<p class="small muted">' + esc(tip) + '</p>' : '') + '<div class="qbig">' + qChip('gear', 'focus', 'Focus', a.gear === 'focus', 'Full plan: training, habits, deep work.') + qChip('gear', 'mvd', 'Minimum viable day', a.gear === 'mvd', 'Just the daily floor. Still a win.') + '</div>';
+        body = (tip ? '<p class="small muted">' + esc(tip) + '</p>' : '') + '<div class="qbig">' + qChip('gear', 'push', 'Push', a.gear === 'push', 'Energized: a quarter more movement, training first.') + qChip('gear', 'focus', 'Normal', a.gear === 'focus', 'The full plan: growth on every front.') + qChip('gear', 'mvd', 'Minimum viable day', a.gear === 'mvd', 'Just the daily floor. Still forward.') + '</div>';
       }
     }
     h += '</h1></div><div class="glass card">' + body + '</div>';
@@ -4507,6 +4807,7 @@
     if (/^(feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
     if (b.hasAttribute('data-act') && /^b[a-z]+$/.test(b.getAttribute('data-act')) && briefAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^v[a-z]+$/.test(b.getAttribute('data-act')) && trendAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
+    if (b.hasAttribute('data-act') && /^m[a-z]+$/.test(b.getAttribute('data-act')) && metAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^l[a-z]+$/.test(b.getAttribute('data-act')) && logAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^f[a-z]+$/.test(b.getAttribute('data-act')) && flowAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^[ht][a-z]+$/.test(b.getAttribute('data-act')) && habAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;

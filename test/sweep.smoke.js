@@ -6,7 +6,7 @@ global.LumenStore = LS;
 var HB = require('../assets/web/js/habits.js');
 var P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
-var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'voice.js', 'lookback.js', 'optimize.js', 'app.js'];
+var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'app.js'];
 function el(id) {
   return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
@@ -251,8 +251,8 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('one demand metric, one note and explicit food confirmation',B.st().foodComplete[d] && reviewLogs().length===2 && reviewLogs().find(e=>e.type==='metric').value===4 && reviewLogs().find(e=>e.type==='note').people.length===1,B);
   open(); B.field('q-line','Edited'); B.field('q-people',''); B.click('qdemand','2'); finish();
   check('editing review updates original records in place',reviewLogs().length===2 && reviewLogs().find(e=>e.type==='note').text==='Edited' && reviewLogs().find(e=>e.type==='metric').value===2,B);
-  B.click('rest-toggle'); B.flush();
-  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day · Resume/.test(B.text()) && !/Next session/.test(B.text()),B);
+  B.click('mmode','rest'); B.flush();
+  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day/.test(B.text()) && /Today · change/.test(B.text()) && !/Next session/.test(B.text()),B);
   B.click('rest-toggle'); B.flush();
   check('resume restores regular goals',!B.st().restDays[day],B);
   B.click('qstart','morning'); B.click('feelsleep','4'); B.els.view.handlers.input({target:{id:'ci-energy',value:'3'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'3'}}); B.click('feelclear','stress'); B.click('qquick'); B.flush();

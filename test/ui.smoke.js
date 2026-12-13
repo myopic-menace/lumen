@@ -16,7 +16,7 @@ var ctx = { window: null, document: doc, localStorage: { getItem: function (k) {
   confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'voice.js', 'lookback.js', 'optimize.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
@@ -29,7 +29,7 @@ check('empty state offers import and sample', /Import ring export/.test(html()) 
 click({ 'data-act': 'sample' });
 var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
-check("today shows three rings with numbers", (html().match(/<button class="ring/g) || []).length === 3 && /<text class="num"[^>]*>\d+<\/text>/.test(html()));
+check("today shows the readiness dial and last night's numbers", /<button class="ring big/.test(html()) && /<text class="num"[^>]*>\d+<\/text>/.test(html()) && /class="mt" data-act="mopen" data-id="hrv"/.test(html()));
 check('today is the brief: one read, quick starts, and no detail until asked', /class="glass card brief"/.test(html()) && /Lumen's read/.test(html()) && /class="brieftx"><b>[^<]+<\/b>/.test(html()) &&
   (html().match(/data-act="bquick" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join().indexOf('breathe,move,checkin,food') === 0 && !/class="sheet"/.test(html()) && !/HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
@@ -38,6 +38,20 @@ check('android back closes the sheet and stays on Today', ctx.window.Lumen.back(
 click({ 'data-act': 'bsheet', 'data-id': 'body' });
 check('body signals open in a sheet', /Body signals/.test(html()) && /Lowest heart rate/.test(html()) && /Temperature/.test(html()));
 click({ 'data-act': 'bclose' });
+// 0.25: every number one tap from its history; All metrics; tonight; the day's mode.
+click({ 'data-act': 'mopen', 'data-id': 'hrv' });
+check('HRV opens its own page with usual range, chart and last nights', /<h2>HRV<\/h2>/.test(html()) && /Your usual is/.test(html()) && /class="tchart"/.test(html()) && /Last 7 nights/.test(html()) && /data-act="mopen" data-id="rhr"/.test(html()));
+click({ 'data-act': 'mopen', 'data-id': 'rhr' });
+check('resting heart rate has its page', /<h2>Resting heart rate<\/h2>/.test(html()) && /Resting/.test(html()));
+click({ 'data-act': 'mpick', 'data-id': st && Object.keys(st.days).sort().slice(-2)[0] });
+check('picking a night shows that day', /class="glass card pick"/.test(html()) && /Open day/.test(html()));
+check('back from a metric page returns to Today', ctx.window.Lumen.back() === true && /class="glass card brief"/.test(html()));
+click({ 'data-act': 'mopen', 'data-id': 'all' });
+check('All metrics groups sleep, heart, body and activity', /All metrics/.test(html()) && /Resting heart rate/.test(html()) && /Sleep efficiency/.test(html()) && /Steps/.test(html()));
+click({ 'data-act': 'mopen', 'data-id': 'tonight' });
+check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
+click({ 'data-act': 'mback' });
+check('Today shows the movement target, no link-style rest toggle', /Move today/.test(html()) && /steps/i.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-ring': 'sleep' });
 check('sleep detail lists total sleep and timing', /Total sleep/.test(html()) && /Timing/.test(html()) && /class="stages"/.test(html()));
 click({ 'data-act': 'bclose' });

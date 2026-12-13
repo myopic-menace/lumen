@@ -135,18 +135,22 @@
       r.latency = Math.round(onset * ep);
     }
 
-    var rm = [], hr = [], br = [], tc = [];
+    var rm = [], hr = [], br = [], tc = [], curve = [];
     ev.forEach(function (e) {
       if (!inWin(e)) return;
       if (e.tag === 0x5d) {
         e.rmssd.forEach(function (x) { if (x > 0 && x < 250) rm.push(x); });
-        e.hr.forEach(function (x) { if (x >= 25 && x <= 150) hr.push(x); });
+        var h5 = e.hr.filter(function (x) { return x >= 25 && x <= 150; });
+        h5.forEach(function (x) { hr.push(x); });
+        // Heart rate through the night: each 5-minute block as [position 0 to 1000 across the night, mean bpm].
+        if (h5.length && n.end > n.start) curve.push([Math.round(1000 * (e.ts - n.start) / (n.end - n.start)), Math.round(mean(h5))]);
       } else if (e.tag === 0x6a && e.breath >= 4 && e.breath <= 40) br.push(e.breath);
       else if (e.temps) e.temps.forEach(function (t) { if (t >= 30 && t <= 40) tc.push(t); });
     });
     if (r.total) r.sleepSource = 'ring';
     if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm)); }
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
+    if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
     if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;

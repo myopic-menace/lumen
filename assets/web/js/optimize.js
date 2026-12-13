@@ -24,7 +24,13 @@
   ];
   function plan(S,d) {
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();
-    return Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},{rest:!!S.restDays?.[d]});
+    const g=Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},{rest:!!S.restDays?.[d]});
+    // The day's mode scales the movement targets: Push asks a quarter more, a minimum viable day about 60%.
+    const mode=g.rest ? 'rest' : S.gear && S.gear.day===d ? S.gear.mode : 'focus';
+    const f=mode==='push' ? 1.25 : mode==='mvd' ? 0.6 : 1;
+    if (f!==1) { g.steps=Math.round(g.steps*f/100)*100; g.cal=Math.round(g.cal*f/10)*10; }
+    g.mode=mode;
+    return g;
   }
   function context(entries) {
     const names=entries.flatMap(e=>e.type==='dailyTag' && e.status==='yes' ? [e.name] : e.tags||[]).join(' ');
