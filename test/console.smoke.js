@@ -137,19 +137,22 @@ function usual() {
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
 check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Lumen \/ Sunday, Dec 13<\/span>Today<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
-check('Readiness, Sleep and Active calories sit in one row, each a number', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b><i>Lumen score<\/i><\/button><button class="glass card sc sl" data-ring="sleep"[^>]*>.*?<\/button><button class="glass card sc ac" data-act="bsheet" data-id="move"[^>]*><span class="kicker">Active cal<\/span><b class="scv">[\d,]+<\/b><i>of [\d,]+ kcal<\/i>/.test(A.html()), A);
+check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="activity".*?Movement<.*?class="scv">72<.*?data-ring="sleep"/.test(A.html()), A);
 check('time asleep is under the sleep score, not a headline of its own', /<span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(A.html()), A);
-check('active calories done and left against today\'s target, steps beside them', /Active cal 260 of 400 kcal 140 kcal to go · about a \d+ min walk 5,420 steps/.test(A.text()), A);
+check('the score keeps its calorie context and the goal row stays compact', /260 active kcal/.test(A.text()) && /140 kcal to go 5,420 steps/.test(A.text()) && !/min walk/.test(A.text()), A);
+A.ring('activity');
+check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
+A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
 check('one next step, then the roadmap in a line', /One next step/.test(A.text()) && /Roadmap Foundation · week 3 of 6/.test(A.text()), A);
-check('the line under it says how fresh the numbers are', /class="syncline" data-act="ringcard">Last night is on this phone · steps updated at 10:40 AM</.test(A.html()), A);
+check('the line under it says how fresh the numbers are', /class="syncline" data-act="ringcard">Last night recorded · steps updated at 10:40 AM</.test(A.html()), A);
 check('the first screen comes in this order', ['class="pair"', 'class="glass card mvc"', 'class="quick"', 'class="glass card nstep"', 'class="glass card rmr"', 'class="syncline"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
 A.click('bclose');
 A.click('bsheet', 'move');
-check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of 7,000/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
+check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of 7,000/.test(A.text()) && /min walk/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
 A.click('bclose');
 
 /* ---------- missing data: unknown is said, never filled with zero ---------- */
@@ -160,7 +163,10 @@ check('and the newest night is offered by name instead of shown as today\'s', /c
 check('steps that are there still count', /No active calories yet today 500 steps/.test(A.text()), A);
 S = nights(fresh(), DAY, 40); delete S.days[DAY].steps; delete S.days[DAY].activeCal;
 A = app(S, { clock: { now: NOON } });
-check('no active calories yet: a dash, not zero, and nothing "to go" worked out from nothing', /<span class="kicker">Active cal<\/span><b class="scv">–<\/b><i>of [\d,]+ kcal<\/i>/.test(A.html()) && /No active calories yet today/.test(A.text()) && !/kcal to go/.test(A.text()) && /class="bar wide off"/.test(A.html()), A);
+check('no active calories yet: a dash, not zero, and nothing "to go" worked out from nothing', /Movement<.*?class="scv">–<.*?Awaiting data/.test(A.html()) && /No active calories yet today/.test(A.text()) && !/kcal to go/.test(A.text()) && /class="bar wide off"/.test(A.html()), A);
+A.ring('activity');
+check('the missing score still opens an explanation', /Movement needs both steps/.test(A.text()), A);
+A.click('bclose');
 check('and the line under Today says so', /no steps yet today/.test(A.text()), A);
 A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);

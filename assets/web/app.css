@@ -1052,3 +1052,21 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
   .daily-summary ~ .rmr { flex-wrap: wrap; }
   .daily-summary ~ .rmr .k { flex-basis: 100%; }
 }
+
+/* A few static pinpoints only in the spare space beside Today's title. */
+.today-home .chdr {
+  background:
+    radial-gradient(circle at 66% 45%, #d3eff756 .7px, transparent 1.2px),
+    radial-gradient(circle at 75% 22%, #d3eff743 .8px, transparent 1.3px),
+    radial-gradient(circle at 82% 54%, #b3a4e84d .8px, transparent 1.3px),
+    radial-gradient(circle at 71% 74%, #a8e4f22e .6px, transparent 1.1px);
+}
+.today-home .quick .qs { min-height: 60px; }
+.today-home .daily-summary .sc { min-height: 48px; }
+@media (min-height: 640px) {
+  .today-home .daily-summary {
+    position: sticky; top: var(--st); z-index: 2;
+    background: linear-gradient(115deg, #243b4e, #292e48);
+  }
+  .today-home { scroll-padding-top: calc(var(--st) + 190px); }
+}

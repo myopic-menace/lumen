@@ -269,6 +269,7 @@
     const reviewing=quiz?.kind==='evening';
     const reviewTop=reviewing && !anim ? document.getElementById('review-scroll')?.scrollTop : 0;
     $view.classList.toggle('review-open', !!reviewing);
+    $view.classList.toggle('today-home', tab === 'today' && !met && !quiz && !breath && !scan && cur === today());
     paint(h, !anim && tab === 'today' && !quiz && !breath && !scan);
     if (reviewTop) document.getElementById('review-scroll').scrollTop=reviewTop;
     if (flow === 'tag' && tagDraft && tagDraft.typed && tab === 'log') tagFilter(tagDraft.name);
@@ -426,7 +427,7 @@
   function quickStarts() {
     var w = S.workout, su = LS.summary(S, today()), tn = w || S.restDays?.[today()] ? null : trainingNext();
     var q = [['breathe', 'wind', 'Breathe', '3 min', 'teal'], ['move', 'lift', 'Workout', w ? 'In progress' : tn ? tn.name : 'Pick one', 'violet'], ['checkin', 'face', 'Check-in', su.checkedIn ? 'Log again' : 'How I feel', 'aqua'], ['food', 'food', 'Food', 'Usuals', 'rose']];
-    return '<div class="kicker qk">Quick start</div><div class="quick">' + q.map(function (x) { return '<button class="qs" data-act="bquick" data-id="' + x[0] + '">' + badge(x[1], x[4], true) + '<b>' + x[2] + '</b><i>' + esc(x[3]) + '</i></button>'; }).join('') + '</div>';
+    return '<div class="kicker qk">Quick start</div><div class="quick">' + q.map(function (x) { return '<button class="qs" data-act="bquick" data-id="' + x[0] + '" aria-label="' + esc(x[2] + ', ' + x[3]) + '">' + badge(x[1], x[4], true) + '<b>' + x[2] + '</b>' + (w && x[0] === 'move' ? '<i>In progress</i>' : '') + '</button>'; }).join('') + '</div>';
   }
   // One night is useful immediately. Save the expensive matching for an explicit tap.
   function nightContext(d,r) {
@@ -664,6 +665,9 @@
       return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
     }
     var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Steps', r.steps, g.steps, '') + bar('Active calories', cal, g.cal, 'kcal');
+    var energy = energyNow(d).E;
+    if (!rest && energy.known && energy.target !== null && !energy.met)
+      h += '<p class="small muted">About a ' + energy.walk + ' min walk to the calorie target.</p>';
     h += bar('Cardio this week', cardio, aer, 'min') + bar('Strength days this week', lifts, str, '') + '<div class="mvlines">';
     if (sc !== null) h += '<button class="line" data-ring="activity">' + badge('walk', 'violet', true) + '<span class="k"><b>Activity score ' + sc + '</b><i>What went into it</i></span>' + CHEV + '</button>';
     if (tn && !rest) h += '<button class="line" data-act="bsheet" data-id="train">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
@@ -1008,12 +1012,16 @@
   // an older day's number standing in for today's.
   function scoreTile(k, d, r, sc, isToday) {
     var s = sc[k].score, night = r.total > 0, sub, name = k === 'sleep' ? 'Sleep' : 'Readiness';
-    if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : 'Lumen score') : night ? 'Building your baseline' : waitText(isToday);
+    if (k === 'activity') {
+      name = 'Movement';
+      var cal = SC.val(r, 'activeCal');
+      sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : 'Awaiting data') : num(cal) + ' active kcal';
+    } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : 'Lumen score') : night ? 'Building your baseline' : waitText(isToday);
     else {
       var asleep = night ? (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep' : '';
       sub = s !== null ? asleep || 'Lumen score' : night ? asleep + (r.sleepEstimated ? ', estimated' : '') + ' · no score' : waitText(isToday);
     }
-    return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : '') + (s === null ? ' none' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
+    return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
   }
   // Today has no night yet: say which night is the newest one and offer it, instead of showing it as today's.
@@ -1030,17 +1038,11 @@
     var g = OP.plan(S, d), r = S.days[d] || {}, w = tstat('weight', spanDays(d, 60)).pts.slice(-1)[0];
     return { g: g, r: r, E: CL.energy(SC.val(r, 'activeCal'), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
   }
-  function calTile(d, isToday) {
-    var X = energyNow(d), E = X.E, sub = E.rest ? 'Rest day' : E.target !== null ? 'of ' + num(E.target) + ' kcal' : 'kcal';
-    var body = '<span class="kicker">Active cal</span><b class="scv">' + (E.known ? num(E.done) : '–') + '</b><i>' + esc(sub) + '</i>';
-    return isToday ? '<button class="glass card sc ac' + (E.known ? '' : ' none') + '" data-act="bsheet" data-id="move" aria-label="' + esc('Active calories ' + (E.known ? num(E.done) : 'not available') + ', ' + sub + ', open the detail') + '">' + body + '</button>'
-      : '<div class="glass card sc ac' + (E.known ? '' : ' none') + '">' + body + '</div>';
-  }
   function moveConsole(d, isToday) {
     var X = energyNow(d), E = X.E, g = X.g, r = X.r, steps = r.steps !== null && r.steps !== undefined && isFinite(r.steps) ? num(r.steps) + ' steps' : '';
     var lead = E.rest ? 'Rest day' : !E.known ? (isToday ? 'No active calories yet today' : 'No active calories that day')
       : E.target === null ? num(E.done) + ' kcal' : E.met ? 'Target met' : num(E.left) + (isToday ? ' kcal to go' : ' kcal short');
-    var rest = E.rest ? 'no calorie target' : !E.known || E.target === null ? '' : E.met ? (E.over ? num(E.over) + ' over' : '') : isToday ? 'about a ' + E.walk + ' min walk' : 'of that day\'s target';
+    var rest = E.rest ? 'no calorie target' : !E.known || E.target === null ? '' : E.met ? (E.over ? num(E.over) + ' over' : '') : isToday ? '' : 'of that day\'s target';
     var mode = g.mode === 'push' || g.mode === 'mvd' ? MODES[g.mode][0] : '';
     var body = '<span class="mvt"><span><b>' + esc(lead) + '</b>' + (rest ? ' · ' + esc(rest) : '') + '</span><em>' + esc([mode, steps].filter(Boolean).join(' · ')) + '</em></span>' +
       '<span class="bar wide' + (E.met ? ' done' : '') + (E.pct === null ? ' off' : '') + '"><i style="width:' + (E.pct || 0) + '%"></i></span>';
@@ -1094,8 +1096,8 @@
     var h = consoleHead(esc(dateKick(cur)), isToday ? 'Today' : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
     if (isToday) logDay = logDay || today();
 
-    // At a glance: the two scores, then movement. A score that is missing says so.
-    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + calTile(cur, isToday) + '</div>';
+    // Use the actual activity score, including missing and rest states.
+    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('activity', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + '</div>';
     // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
@@ -1129,12 +1131,14 @@
     return h;
   }
   function sheetHtml(r, sc, isToday) {
-    var names = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Activity' }, h = '', head = '', trend = null;
+    var names = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Movement' }, h = '', head = '', trend = null;
     if (sheet === 'score') {
       var sel = sc[ringSel], s = sel.score, maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
       var extra = ringSel === 'sleep' && r.total !== undefined ? SC.hm(r.total) + ' asleep' : ringSel === 'activity' && r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') + ' steps' : '';
       head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([SC.band(s) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
       (ringSel === 'readiness' ? dayNotes(sc) : sel.notes).slice(0, 4).forEach(function (n) { h += '<div class="note">' + esc(n) + '</div>'; });
+      if (ringSel === 'activity' && s === null && !sel.notes.length)
+        h += '<div class="note">Movement needs both steps and active calories. Check sync for new readings.</div>';
       if (ringSel==='sleep' && r.unclassified) h+=line('Unclassified sleep',SC.hm(r.unclassified));
       if (ringSel==='sleep' && r.total) h+=line('Personal plan',SC.hm(OP.plan(S,cur).sleep*3600)+' · '+(r.sleepSource||r.src||'source unknown'));
       if (ringSel==='readiness') h+=line('Heart signals','HRV · '+(r.hrvSource||'source unknown')+' · '+(r.hrvCount??'unknown')+' samples. HR · '+(r.hrSource||'source unknown')+' · '+(r.hrCount??'unknown')+' samples.');

@@ -64,7 +64,7 @@
       } else { stale = true; parts.push(x.error ? 'Ring sync did not finish' : 'Ring not synced yet'); }
       if (known(x.battery) && x.battery >= 0 && x.battery < 20) parts.push('ring battery ' + Math.round(x.battery) + '%');
     } else if (x.newest) {
-      if (x.newest >= x.today) parts.push('Last night is on this phone');
+      if (x.newest >= x.today) parts.push('Last night recorded');
       else { stale = true; parts.push('Newest night on this phone: ' + nice(x.newest)); }
     } else parts.push('No ring data yet');
     if (!known(x.steps)) parts.push('no steps yet today');

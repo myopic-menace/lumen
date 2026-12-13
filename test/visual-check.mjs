@@ -48,12 +48,15 @@ try {
     // Today at phone size: the three numbers share a row, the quick starts are on the first screen, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="sleep"]'), c = box('.pair .sc.ac'), q = box('.quick'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
+      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.quick'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
       return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && a.right <= b.left && b.right <= c.left && c.right <= v.right, quick: !!q && q.top >= m.bottom && q.bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, quick:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    await page.locator('.pair [data-ring="activity"]').click();
+    assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
+    await page.locator('#view .shead [data-act="bclose"]').click();
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await act('mopen','roadmap'); await capture('roadmap');
