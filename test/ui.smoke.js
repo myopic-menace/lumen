@@ -182,7 +182,7 @@ delete els['lr-time']; click({ 'data-act': 'ltoday' });
 var logOf = function (t) { return JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === t && !e.del; }); };
 var undoToast = function () { els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); };
 click({ 'data-act': 'fopen', 'data-id': 'supp' });
-check('supplements start empty with one clear button', /No supplements yet/.test(html()) && /data-act="ladd" data-id="supplement"/.test(html()));
+check('supplements start empty with a set-up button and a one-off option', /Set up your list/.test(html()) && /data-act="fpnew"/.test(html()) && /data-act="ladd" data-id="supplement"/.test(html()));
 click({ 'data-act': 'ladd', 'data-id': 'supplement' });
 els['lf-name'] = el('lf-name'); els['lf-name'].value = 'Zinc';
 click({ 'data-act': 'lsave' }); delete els['lf-name']; undoToast();

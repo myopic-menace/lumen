@@ -16,7 +16,7 @@
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'meal', label: 'Meal', kind: 'o', opts: ['breakfast', 'lunch', 'dinner', 'snack'] },
       { k: 'qty', label: 'Amount', kind: 'n', min: 0, max: 10000 },
-      { k: 'unit', label: 'Unit', kind: 't' },
+      { k: 'unit', label: 'Unit', kind: 't', pick: 'serving' },
       { k: 'kcal', label: 'Calories', kind: 'n', min: 0, max: 20000, unit: 'kcal' },
       { k: 'protein', label: 'Protein', kind: 'n', min: 0, max: 2000, unit: 'g' },
       { k: 'carbs', label: 'Carbs', kind: 'n', min: 0, max: 2000, unit: 'g' },
@@ -36,14 +36,14 @@
     supplement: { label: 'Supplement', title: 'name', fields: [
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'dose', label: 'Dose', kind: 'n', min: 0, max: 1e6 },
-      { k: 'unit', label: 'Unit', kind: 't' }] },
+      { k: 'unit', label: 'Unit', kind: 't', pick: 'dose' }] },
     water: { label: 'Water', fields: [{ k: 'ml', label: 'Amount', kind: 'n', req: true, min: 1, max: 10000, unit: 'ml' }] },
     caffeine: { label: 'Caffeine', fields: [
-      { k: 'mg', label: 'Caffeine', kind: 'n', req: true, min: 1, max: 2000, unit: 'mg' },
-      { k: 'name', label: 'From', kind: 't' }] },
+      { k: 'name', label: 'From', kind: 't', pick: 'caffeine' },
+      { k: 'mg', label: 'Caffeine', kind: 'n', req: true, min: 1, max: 2000, unit: 'mg' }] },
     alcohol: { label: 'Alcohol', fields: [
       { k: 'drinks', label: 'Standard drinks (0 = none today)', kind: 'n', req: true, min: 0, max: 50 },
-      { k: 'name', label: 'What', kind: 't' }] },
+      { k: 'name', label: 'What', kind: 't', pick: 'alcohol' }] },
     weight: { label: 'Weight', fields: [
       { k: 'kg', label: 'Weight', kind: 'n', req: true, min: 20, max: 400, unit: 'kg' },
       { k: 'fatPct', label: 'Body fat', kind: 'n', min: 2, max: 75, unit: '%' }] },
@@ -57,7 +57,7 @@
       { k: 'kcal', label: 'Calories', kind: 'n', min: 0, max: 10000, unit: 'kcal' },
       { k: 'effort', label: 'Effort (1 to 10)', kind: 'n', min: 1, max: 10 }] },
     cardio: { label: 'Cardio', title: 'activity', fields: [
-      { k: 'activity', label: 'What (run, treadmill, stairs...)', kind: 't', req: true },
+      { k: 'activity', label: 'What', kind: 't', req: true, pick: 'cardio' },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 1, max: 1440, unit: 'min' },
       { k: 'km', label: 'Distance', kind: 'n', min: 0, max: 1000, unit: 'km' },
       { k: 'effort', label: 'Effort (1 easy to 10 all out)', kind: 'n', min: 1, max: 10 },
@@ -123,7 +123,8 @@
       { k: 'lastDone', kind: 't' }, { k: 'doneCount', kind: 'n', min: 0, max: 1e9 }, { k: 'todayCount', kind: 'n', min: 0, max: 1e6 },
       { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
     list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
-    supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' }],
+    supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' },
+      { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' }],
     food: [{ k: 'name', kind: 't', req: true }, { k: 'qty', kind: 'n', min: 0, max: 10000 }, { k: 'unit', kind: 't' }, { k: 'kcal', kind: 'n', min: 0, max: 20000 },
       { k: 'protein', kind: 'n', min: 0, max: 2000 }, { k: 'carbs', kind: 'n', min: 0, max: 2000 }, { k: 'fat', kind: 'n', min: 0, max: 2000 },
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },

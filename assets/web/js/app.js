@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
-  var L = window.Lumen = { version: '0.15.0' };
+  var L = window.Lumen = { version: '0.16.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -880,6 +880,37 @@
   // The time an entry made right now carries. After midnight the person's day (it starts at 3 AM unless changed) is
   // still yesterday on the calendar: that entry goes at the very end of that day, not at noon.
   function nowAt(day) { var d = new Date(); return day === today() ? LS.localStamp(d) : day === HB.today(S) ? day + 'T23:59' : day + 'T12:00'; }
+  /* Fields with a short list of likely answers get a dropdown instead of a blank box. The list also holds what
+     the person used before, and "Other…" turns it back into a text box for anything else. */
+  var PICKS = {
+    dose: ['mg', 'mcg', 'g', 'IU', 'mL', 'capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'drop', 'spray', 'puff', 'patch'],
+    serving: ['serving', 'g', 'oz', 'ml', 'cup', 'tbsp', 'tsp', 'piece', 'slice', 'bowl', 'can', 'bottle', 'bar', 'scoop'],
+    caffeine: ['Coffee', 'Espresso', 'Cold brew', 'Black tea', 'Green tea', 'Matcha', 'Energy drink', 'Soda', 'Pre-workout', 'Caffeine pill'],
+    alcohol: ['Beer', 'Wine', 'Spirits', 'Cocktail', 'Cider', 'Hard seltzer'],
+    habitUnit: ['min', 'hours', 'times', 'glasses', 'pages', 'steps', 'reps', 'km', 'mi', 'ml', 'oz', 'g']
+  };
+  // Usual caffeine per drink, filled in when the amount is still empty.
+  var CAF_MG = { 'coffee': 95, 'espresso': 64, 'cold brew': 155, 'black tea': 47, 'green tea': 28, 'matcha': 70, 'energy drink': 80, 'soda': 35, 'pre-workout': 200, 'caffeine pill': 200 };
+  function pickList(k, type) {
+    var base = k === 'cardio' ? CARDIO.map(function (c) { return c[0]; }) : (PICKS[k] || []).slice(), seen = {};
+    base.forEach(function (o) { seen[o.toLowerCase()] = 1; });
+    var fk = { dose: 'unit', serving: 'unit', caffeine: 'name', alcohol: 'name', cardio: 'activity' }[k];
+    if (fk && type) S.log.forEach(function (e) { var v = e.type === type && !e.del && e[fk]; if (v && !seen[String(v).toLowerCase()]) { seen[String(v).toLowerCase()] = 1; base.push(String(v)); } });
+    if (k === 'dose') LS.items(S, 'supplement').forEach(function (x) { if (x.unit && !seen[x.unit.toLowerCase()]) { seen[x.unit.toLowerCase()] = 1; base.push(x.unit); } });
+    return base;
+  }
+  function pickSel(id, opts, cur, optional) {
+    cur = cur === undefined || cur === null ? '' : String(cur);
+    var list = opts.slice(); if (cur && !list.some(function (o) { return o.toLowerCase() === cur.toLowerCase(); })) list.push(cur);
+    return '<select id="' + id + '" data-other="1">' + (optional || !cur ? '<option value="">' + (optional ? '—' : 'Choose…') + '</option>' : '') +
+      list.map(function (o) { return '<option value="' + esc(o) + '"' + (o.toLowerCase() === cur.toLowerCase() ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
+      '<option value="__other">Other…</option></select>';
+  }
+  // "Other…" swaps the dropdown for a text box with the same id, so the form reads it the same way.
+  function pickOther(el) {
+    var i = document.createElement('input'); i.id = el.id; i.autocomplete = 'off'; i.placeholder = 'Type it'; i.setAttribute('autocapitalize', 'sentences');
+    el.parentNode.replaceChild(i, el); i.focus();
+  }
   // Every log form ends with a plain date and time, set to today and now; change them to log something earlier.
   function whenField(at) {
     return '<div class="when"><label class="field"><span>Date</span><input id="lf-day" type="date" max="' + today() + '" value="' + esc(at.slice(0, 10)) + '"></label>' +
@@ -961,7 +992,8 @@
       var keep = h; if (f.more) h = '';
       var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? LS.mealFor(new Date().getHours()) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
-      if (f.kind === 'o') h += '<label class="field"><span>' + lab + '</span><select id="' + id + '">' + (f.req ? '' : '<option value=""></option>') + f.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+      if (f.pick) h += '<label class="field"><span>' + lab + '</span>' + pickSel(id, pickList(f.pick, type), v, !f.req) + '</label>';
+      else if (f.kind === 'o') h += '<label class="field"><span>' + lab + '</span><select id="' + id + '">' + (f.req ? '' : '<option value=""></option>') + f.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       else if (f.kind === 'x') h += '<label class="field"><span>' + lab + '</span><textarea id="' + id + '" rows="4">' + esc(v || '') + '</textarea></label>';
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
       if (f.more) { more += h; h = keep; }
@@ -1421,7 +1453,7 @@
   // Each big tile opens one short screen made for that thing. The plain forms stay for editing an entry, for the
   // things under More, and for adding a workout after the fact.
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
-  function flowReset() { flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset() { sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9.5 7.5c0-1.6 1.2-1.6 1.2-3.2M14 7.5c0-1.6 1.2-1.6 1.2-3.2"/>',
     pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>',
@@ -1520,7 +1552,7 @@
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
-    var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supplement', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Tap when taken'],
+    var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supps & meds', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Set up your list'],
       ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? 'Done today' : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout']];
     h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
     h += '<div class="chips morerow"><button class="chip aq" data-act="ltag">Add tag</button>' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
@@ -1585,31 +1617,102 @@
     return h;
   }
 
-  /* ----- supplements: tap each one, or take a whole group ----- */
+  /* ----- supplements and medications: a list you set up once, then one tap each time you take one ----- */
+  var TOD = [['morning', 'Morning', '08:00'], ['afternoon', 'Afternoon', '13:00'], ['evening', 'Evening', '18:00'], ['bedtime', 'Bedtime', '22:00'], ['anytime', 'Any time', '']];
+  function todOf(k) { return TOD.filter(function (t) { return t[0] === k; })[0] || TOD[4]; }
+  // The group a supplement shows under: the time of day picked for it, or else when it is usually taken.
   function suppGroup(x) {
+    if (x.tod) return todOf(x.tod)[1];
     var hrs = []; S.log.forEach(function (e) { if (e.type === 'supplement' && !e.del && String(e.name).toLowerCase() === String(x.name).toLowerCase()) hrs.push(+e.at.slice(11, 13)); });
     if (!hrs.length) return 'Any time';
     hrs.sort(function (a, b) { return a - b; });
     var md = hrs[Math.floor(hrs.length / 2)];
-    return md < 12 ? 'Morning' : md < 17 ? 'Afternoon' : 'Evening';
+    return md < 12 ? 'Morning' : md < 17 ? 'Afternoon' : md < 21 ? 'Evening' : 'Bedtime';
   }
   function suppTaken(d) { var m = {}; LS.forDay(S, d).forEach(function (e) { if (e.type === 'supplement') m[String(e.name).toLowerCase()] = e; }); return m; }
+  function doseText(x) { return x.dose !== undefined ? x.dose + (x.unit ? ' ' + x.unit : '') : x.unit ? '1 ' + x.unit : ''; }
+  // Quick "taken at" times. On today only the ones already past are offered.
+  function suppTimes() {
+    var d = logDay || today(), nowT = d === today() ? LS.localStamp(new Date()).slice(11) : '24:00';
+    return TOD.filter(function (t) { return t[2] && t[2] <= nowT; }).map(function (t) { return [t[1], d + 'T' + t[2]]; });
+  }
+  var sForm = null;
+  function suppFormView() {
+    var f = sForm, isNew = !f.id, h = flowHead(isNew ? 'Add to my list' : 'Edit ' + f.name0, null);
+    h += '<div class="glass card" id="suppform">';
+    h += '<div class="chips">' + [['0', 'Supplement'], ['1', 'Medication']].map(function (k) { return '<button class="chip' + ((f.med ? '1' : '0') === k[0] ? ' on' : '') + '" data-act="fpmed" data-id="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>';
+    h += fld('Name', inp('sf-name', f.name, ' placeholder="' + (f.med ? 'e.g. Sertraline' : 'e.g. Creatine') + '" autocapitalize="words"'));
+    h += '<div class="when">' + fld('Dose <i>optional</i>', inp('sf-dose', f.dose, ' type="number" inputmode="decimal" step="any" placeholder="5"')) +
+      fld('Unit', pickSel('sf-unit', pickList('dose', 'supplement'), f.unit, true)) + '</div>';
+    h += '<div class="field"><span>When you usually take it</span><div class="chips">' + TOD.map(function (t) { return '<button class="chip' + (f.tod === t[0] ? ' on' : '') + '" data-act="fptod" data-id="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
+    if (isNew) {
+      var d = logDay || today();
+      h += '<div class="field"><span>' + (d === today() ? 'Taken today already?' : 'Taken on ' + esc(nice(d, true)) + '?') + '</span><div class="chips">' +
+        '<button class="chip' + (f.took ? '' : ' on') + '" data-act="fptook" data-id="0">Not yet</button><button class="chip' + (f.took ? ' on' : '') + '" data-act="fptook" data-id="1">Yes, I took it</button></div></div>';
+      if (f.took) h += fld('At', '<input id="sf-at" type="time" value="' + esc(f.at) + '">');
+    }
+    h += '<button class="btn" data-act="fpsave">' + (isNew ? 'Add to my list' : 'Save') + '</button>';
+    if (isNew) h += '<button class="btn ghost" data-act="fpsave" data-id="more">Add, then add another</button>';
+    h += '<button class="btn ghost" data-act="fpcancel">Cancel</button>';
+    if (!isNew) h += '<button class="btn danger" data-act="fpdel">Remove from my list</button>';
+    h += '<p class="small muted" style="margin-top:12px">' + (isNew ? 'Adding it here only puts it on your list. It is not logged as taken unless you say so above.' : 'Removing it takes it off your list. What you already logged stays.') + '</p></div>';
+    return h;
+  }
+  function suppFormRead() {
+    if (!sForm || !document.getElementById('sf-name')) return;
+    sForm.name = val('sf-name'); sForm.dose = val('sf-dose'); sForm.unit = val('sf-unit');
+    var at = val('sf-at'); if (at && at !== sForm.at) { sForm.at = at; sForm.atSet = true; }
+  }
+  function suppAtDefault(tod) {
+    var d = logDay || today(), nowT = LS.localStamp(new Date()).slice(11), t = todOf(tod)[2];
+    return d !== today() ? t || '12:00' : !t || t > nowT ? nowT : t;
+  }
+  function suppFormSave(more) {
+    var f = sForm, name = cap(String(f.name || '').trim()).slice(0, 80);
+    if (!name) { toast('Name it first'); return; }
+    var same = LS.items(S, 'supplement').filter(function (x) { return String(x.name).toLowerCase() === name.toLowerCase() && x.id !== f.id; })[0];
+    var it = LS.saveItem(S, 'supplement', { id: f.id || (same && same.id), name: name, dose: f.dose, unit: f.unit, tod: f.tod, med: !!f.med });
+    var took = null;
+    if (!f.id && f.took) {
+      var d = logDay || today(), t = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(f.at) ? f.at : suppAtDefault(f.tod);
+      if (d === today() && t > LS.localStamp(new Date()).slice(11)) t = LS.localStamp(new Date()).slice(11);
+      took = LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: d + 'T' + t });
+    }
+    save(); haptic();
+    var msg = it.name + (f.id ? ' saved' : same ? ' updated on your list' : ' added to your list') + (took ? ', taken at ' + clock(took.at.slice(11)) : '');
+    sForm = more ? { med: f.med, tod: f.tod, unit: '', at: suppAtDefault(f.tod) } : null;
+    render();
+    if (more) { var el = document.getElementById('sf-name'); if (el) el.focus(); }
+    toast(msg);
+  }
   function viewSupp() {
-    var d = flowStamp().slice(0, 10), sup = LS.items(S, 'supplement'), tk = suppTaken(d), h = flowHead('Supplements', whenText());
-    if (!sup.length) return h + '<div class="glass card"><p class="small muted">No supplements yet. Add one and it stays here, ready for one tap each day.</p><button class="btn" data-act="ladd" data-id="supplement">Add a supplement</button></div>';
-    ['Morning', 'Afternoon', 'Evening', 'Any time'].forEach(function (g) {
+    if (sForm) return suppFormView();
+    var d = flowStamp().slice(0, 10), sup = LS.items(S, 'supplement'), tk = suppTaken(d), h = flowHead('Supplements & meds', null);
+    if (!sup.length) return h + '<div class="glass card"><h2>Set up your list</h2><p class="small muted">Add the supplements and medications you take, with the dose and the time of day. Adding one does not log it. Once your list is set up, one tap marks a dose taken.</p>' +
+      '<button class="btn" data-act="fpnew">Add to my list</button><button class="btn ghost" data-act="ladd" data-id="supplement">Just log a one-off dose</button></div>';
+    if (!suppEdit) {
+      var times = suppTimes(), cur = flowAt;
+      h += '<div class="glass card"><div class="kicker" style="margin-top:0">Mark taken at</div><div class="chips">' +
+        '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fwhennow">Now</button>' +
+        times.map(function (t) { return '<button class="chip' + (cur === t[1] ? ' on' : '') + '" data-act="fpat" data-id="' + esc(t[1]) + '">' + esc(t[0]) + ' · ' + esc(clock(t[1].slice(11))) + '</button>'; }).join('') +
+        '<button class="chip' + (cur && !times.some(function (t) { return t[1] === cur; }) ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + (cur && !times.some(function (t) { return t[1] === cur; }) ? esc(whenLabel(cur)) : 'Other time') + '</button></div>';
+      if (flowWhen) h += whenField(flowStamp()) + '<div class="row2"><button class="btn" data-act="fwhenok">Use this time</button><button class="btn ghost" data-act="fwhennow">Back to now</button></div>';
+      h += '</div>';
+    }
+    TOD.map(function (t) { return t[1]; }).forEach(function (g) {
       var list = sup.filter(function (x) { return suppGroup(x) === g; }), left = list.filter(function (x) { return !tk[String(x.name).toLowerCase()]; });
       if (!list.length) return;
       h += '<div class="glass card lines"><div class="between"><span class="kicker" style="margin:0">' + g + '</span>' + (suppEdit ? '' : !left.length ? '<span class="small ok">All taken</span>' : left.length > 1 ? '<button class="chip aq" data-act="fsuppall" data-id="' + g + '">Take all</button>' : '') + '</div>';
       list.forEach(function (x) {
-        var e = tk[String(x.name).toLowerCase()];
-        h += '<button class="line" data-act="' + (suppEdit ? 'fsuppdrop' : 'fsupp') + '" data-id="' + esc(x.id) + '"><span class="tick' + (e ? ' done' : '') + '">' + (e ? ic('check') : '') + '</span><span class="k"><b>' + esc(x.name) + '</b>' +
-          (x.dose !== undefined ? '<i>' + esc(x.dose + ' ' + (x.unit || '')) + '</i>' : '') + '</span><span class="t' + (suppEdit ? ' bad' : ' ok') + '">' + (suppEdit ? 'Remove' : e ? esc(clock(e.at.slice(11))) : '') + '</span></button>';
+        var e = tk[String(x.name).toLowerCase()], ds = doseText(x);
+        h += '<button class="line" data-act="' + (suppEdit ? 'fpedit' : 'fsupp') + '" data-id="' + esc(x.id) + '"><span class="tick' + (e && !suppEdit ? ' done' : '') + '">' + (suppEdit ? ic('pen') : e ? ic('check') : '') + '</span><span class="k"><b>' + esc(x.name) + '</b>' +
+          (ds || x.med ? '<i>' + esc([ds, x.med ? 'medication' : ''].filter(Boolean).join(' · ')) + '</i>' : '') + '</span><span class="t' + (suppEdit ? '' : ' ok') + '">' + (suppEdit ? 'Edit' : e ? esc(clock(e.at.slice(11))) : '') + '</span></button>';
       });
       h += '</div>';
     });
-    h += '<div class="chips"><button class="chip" data-act="ladd" data-id="supplement">' + ic('plus') + 'Something else</button><button class="chip' + (suppEdit ? ' on' : '') + '" data-act="fsuppedit">' + (suppEdit ? 'Done editing' : 'Edit my list') + '</button></div>';
-    h += '<p class="small muted" style="margin-top:12px">' + (suppEdit ? 'Removing one takes it off this list. What you already logged stays.' : 'One tap marks it taken' + (flowAt ? ' at the time above' : ' right now') + '. Tap again to take it back. Groups follow the time of day you usually take each one.') + '</p>';
+    h += '<div class="chips"><button class="chip" data-act="fpnew">' + ic('plus') + 'Add to my list</button><button class="chip' + (suppEdit ? ' on' : '') + '" data-act="fsuppedit">' + (suppEdit ? 'Done editing' : 'Edit my list') + '</button>' +
+      (suppEdit ? '' : '<button class="chip" data-act="ladd" data-id="supplement">One-off dose</button>') + '</div>';
+    h += '<p class="small muted" style="margin-top:12px">' + (suppEdit ? 'Tap one to change its dose, unit or time of day, or to remove it. What you already logged stays.' : 'One tap marks it taken ' + (flowAt ? 'at ' + esc(whenLabel(flowAt)) : 'right now') + '. Tap again to take it back.') + '</p>';
     return h;
   }
 
@@ -1832,7 +1935,7 @@
       if (nt && ci) ci.note = nt.value;
       if (wn && w) w.note = wn.value;
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
-      else if (a === 'fback') { if (sPick) sPick = null; else flowReset(); }
+      else if (a === 'fback') { if (sPick) sPick = null; else if (sForm) sForm = null; else flowReset(); }
       else if (a === 'fmore') moreOpen = !moreOpen;
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }
@@ -1855,6 +1958,19 @@
         else { var was = tk[String(it.name).toLowerCase()]; if (was) LS.remove(S, was.id); else LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: at }); save(); }
       }
       else if (a === 'fsuppedit') suppEdit = !suppEdit;
+      else if (/^fp/.test(a)) {
+        suppFormRead();
+        if (a === 'fpnew') sForm = { med: false, tod: 'morning', unit: '', took: false, at: suppAtDefault('morning') };
+        else if (a === 'fpedit') { var pe = LS.items(S, 'supplement').filter(function (x) { return x.id === id; })[0]; if (pe) sForm = { id: pe.id, name0: pe.name, name: pe.name, dose: pe.dose, unit: pe.unit, tod: pe.tod || suppGroup(pe).toLowerCase().replace(' ', ''), med: !!pe.med }; }
+        else if (a === 'fpmed') sForm.med = id === '1';
+        else if (a === 'fptod') { sForm.tod = id; if (!sForm.atSet) sForm.at = suppAtDefault(id); }
+        else if (a === 'fptook') { sForm.took = id === '1'; }
+        else if (a === 'fpcancel') sForm = null;
+        else if (a === 'fpdel') { LS.dropItem(S, 'supplement', sForm.id); save(); toast(sForm.name0 + ' removed from your list'); sForm = null; }
+        else if (a === 'fpsave') { suppFormSave(id === 'more'); return true; }
+        else if (a === 'fpat') { flowAt = id; flowWhen = false; }
+        else return false;
+      }
       else if (a === 'fcitag') { var ti = ci.tags.indexOf(id); if (ti >= 0) ci.tags.splice(ti, 1); else ci.tags.push(id); }
       else if (a === 'fcisore') ci.sore = ci.sore === +id ? undefined : +id;
       else if (a === 'fcinote') ci.noteOpen = !ci.noteOpen;
@@ -2269,7 +2385,7 @@
     var h = '<div class="glass card"><h2>' + (habEdit === 'new' ? 'New habit' : 'Edit habit') + '</h2>';
     h += fld('Name', inp('hf-name', H.name)) + fld('Emoji <i>optional</i>', inp('hf-emoji', H.emoji));
     h += fld('Type', sel('hf-kind', [['check', 'Tick it off'], ['amount', 'Count toward a goal'], ['timer', 'Minutes toward a goal']], H.kind));
-    h += fld('Goal (for count and minutes)', inp('hf-goal', H.goal, ' type="number" inputmode="decimal" step="any"')) + fld('Unit <i>optional</i>', inp('hf-unit', H.unit)) +
+    h += fld('Goal (for count and minutes)', inp('hf-goal', H.goal, ' type="number" inputmode="decimal" step="any"')) + fld('Unit <i>optional</i>', pickSel('hf-unit', PICKS.habitUnit, H.unit, true)) +
       fld('Each tap adds', inp('hf-step', H.step, ' type="number" inputmode="decimal" step="any"')) + fld('Times a day (tick habits)', inp('hf-perday', H.perDay, ' type="number" inputmode="numeric"'));
     h += fld('When', sel('hf-sched', [['daily', 'Every day'], ['days', 'On some weekdays'], ['perWeek', 'Some days a week'], ['weekTotal', 'Weekly total']], H.sched));
     h += '<div class="field"><span>Weekdays (for "On some weekdays")</span>' + dayChips('h', mask) + '</div>';
@@ -2440,7 +2556,13 @@
     [].forEach.call(document.querySelectorAll('#view input, #view select, #view textarea'), function (el) { if (el.id) keep[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { on: el.checked } : el.value; });
     if (!quiet) haptic();
     render();
-    Object.keys(keep).forEach(function (k) { var el = document.getElementById(k); if (!el) return; if (typeof keep[k] === 'object') el.checked = keep[k].on; else el.value = keep[k]; });
+    Object.keys(keep).forEach(function (k) {
+      var el = document.getElementById(k); if (!el) return;
+      if (typeof keep[k] === 'object') { el.checked = keep[k].on; return; }
+      // A word typed after "Other…" is not in the dropdown yet: add it so it survives the redraw.
+      if (el.tagName === 'SELECT' && keep[k] && ![].some.call(el.options, function (o) { return o.value === keep[k]; })) { var o = document.createElement('option'); o.value = o.textContent = keep[k]; el.insertBefore(o, el.lastChild); }
+      el.value = keep[k];
+    });
   }
 
   /* ---------- ring ---------- */
@@ -2844,7 +2966,7 @@
     if (r && r.ok === false) { toast(r.error || 'Could not save'); return false; }
     refreshNative(); return true;
   }
-  function val(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+  function val(id) { var el = document.getElementById(id), v = el ? String(el.value || '').trim() : ''; return v === '__other' ? '' : v; }
 
   /* ---------- import ---------- */
   function importFiles(files) { // [{name, text}]
@@ -3375,6 +3497,8 @@
   $view.addEventListener('input', function (e) { if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target); });
   $view.addEventListener('change', function (e) {
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);
+    else if (e.target.id === 'lf-name' && logType === 'caffeine') { var mg = document.getElementById('lf-mg'), c = CAF_MG[String(e.target.value).toLowerCase()]; if (mg && !mg.value && c) mg.value = c; }
     if (e.target.id === 'wlb') {
       var v = parseFloat(e.target.value);
       if (v >= 60 && v <= 500) { S.goals.weightLb = v; save(); toast('Weight saved. It applies from the next sync.'); }
