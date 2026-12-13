@@ -199,6 +199,7 @@ final class HealthImport {
                         }
                         JSONObject o = new JSONObject();
                         o.put("d", d); o.put("s", s); o.put("e", e); o.put("off", z.getTotalSeconds()); o.put("o", origin(r));
+                        o.put("startOff", off(r.getStartZoneOffset(), r.getStartTime()).getTotalSeconds());
                         o.put("awake", st[1] + st[7]); o.put("out", st[3]); o.put("asleep", st[2]); o.put("light", st[4]); o.put("deep", st[5]); o.put("rem", st[6]);
                         o.put("stages", r.getStages().size());
                         sleep.put(o);
