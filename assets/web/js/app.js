@@ -27,7 +27,7 @@
     return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; var reply=call(method,args); if (reply && reply.ok===false && !reply.pending) { delete cbs[id]; res(reply); } });
   }
   window.__lumenCb = function (id, o) { var f = cbs[id]; delete cbs[id]; if (f) f(o); };
-  window.__lumenBoot = function (tok) { nativeTok = tok; load(); refreshNative(); takeActions(); render(); autoSync(); hcAuto(); autoGitHub(); };
+  window.__lumenBoot = function (tok) { nativeTok = tok; boot(); };
   // The calendar day Lumen last drew for. When it changes (left open overnight, or opened again the next morning),
   // Today and the Log move to the new day instead of quietly staying on yesterday.
   var dayNow = null;
@@ -57,7 +57,7 @@
     if (tab !== 'today') { go('today'); return true; }
     return false;
   };
-  L.afterImport = function (o) { finishImport(o); };
+  L.afterImport = function (o) { if (!blocked) finishImport(o); };
   L.ringProgress = function (m) {
     ringMsg = m;
     var st = ringStageOf(m), el = document.getElementById('ringmsg');
@@ -67,12 +67,70 @@
     if (el) el.textContent = m;
   };
 
-  function load() {
-    var raw = null;
-    try { raw = hasNative() ? (call('getState') || {}).state : localStorage.getItem('lumen.state'); } catch (e) { raw = null; }
-    if (raw) { try { var o = JSON.parse(raw); if (o && o.days) S = LS.migrate(Object.assign(blank(), o)); } catch (e) { } }
-    cache = {};
+  var blocked = false, recovering = false;
+  function boot() {
+    try {
+      var raw;
+      if (hasNative()) {
+        var reply = call('getState');
+        if (!reply || reply.ok === false || (reply.missing !== true && !reply.state)) throw Error();
+        raw = reply.missing === true && reply.state === undefined ? null : reply.state;
+      } else raw = localStorage.getItem('lumen.state');
+      if (raw !== null) {
+        if (typeof raw !== 'string' || !raw) throw Error();
+        var o = JSON.parse(raw);
+        validateShape(o);
+        S = LS.migrate(Object.assign(blank(), o));
+      } else if (blocked) throw Error(); // do not quietly reset after a failed read
+      else S = blank();
+    } catch (_) {
+      blocked = true;
+      document.getElementById('tabs').style.display = 'none';
+      $view.innerHTML = '<div class="glass card" role="alert"><h2>Couldn’t open your records</h2>' +
+        '<p>Saving and sync are paused. Check free space or update Lumen, then retry.</p>' +
+        '<button class="btn" data-act="retry-load">Retry</button>' +
+        '<button class="btn ghost" data-act="recover-backup">Restore a backup</button>' +
+        '<p class="small muted">Lumen will keep a local copy of the original file before replacing it.</p></div>';
+      return;
+    }
+    blocked = false;
+    document.getElementById('tabs').style.display = '';
+    cache = {}; rmC = null;
     readReviewDrafts();
+    if (hasNative()) { refreshNative(); takeActions(); }
+    render(!hasNative());
+    if (hasNative()) { autoSync(); hcAuto(); autoGitHub(); }
+  }
+  function validateShape(o) {
+    const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+    if (!obj(o) || !obj(o.days) || Object.values(o.days).some(x => !obj(x)) ||
+        (o.v !== undefined && (!Number.isInteger(o.v) || o.v < 0 || o.v > LS.SCHEMA)) ||
+        (o.log !== undefined && (!Array.isArray(o.log) || o.log.some(e => !obj(e)))) ||
+        (o.items !== undefined && (!obj(o.items) || Object.keys(LS.blankLog().items).some(k =>
+          k in o.items && (!Array.isArray(o.items[k]) || o.items[k].some(i => !obj(i)))))) ||
+        (o.combos !== undefined && !Array.isArray(o.combos))) throw Error('Invalid state');
+  }
+  function recoverState(candidate) {
+    if (!blocked || recovering) return;
+    recovering = true;
+    try {
+      candidate.exportAuto = candidate.ghAuto = false;
+      const raw = JSON.stringify(candidate);
+      if (hasNative()) {
+        if (!call('preserveState')?.ok || !call('saveState', {state:raw})?.ok) throw Error();
+      } else {
+        const original = localStorage.getItem('lumen.state');
+        if (original === null) throw Error();
+        localStorage.setItem('lumen.recovery.' + Date.now(), original);
+        localStorage.setItem('lumen.state', raw);
+      }
+    } catch (_) {
+      toast('Could not safely replace the file. Check storage and retry.');
+      return;
+    } finally { recovering = false; }
+    clearReviewDrafts();
+    boot();
+    if (!blocked) toast('Backup restored. Automatic exports paused.');
   }
   /* Saving writes the whole state to the phone and recomputes the reminders and the widget, which takes a moment once
      there are years of history. So a change is drawn first and written right after that frame, not before it: the tap
@@ -82,6 +140,7 @@
   var saveDue = false, saveT = null, retryWrite = false;
   function needsWrite() { return saveDue || retryWrite; }
   function save() {
+    if (blocked) return false;
     cache = {}; rmC = null;
     if (saveDue) return true;
     saveDue = true;
@@ -91,6 +150,7 @@
     return true;
   }
   function saveNow(restoring) {
+    if (blocked) return false;
     rmC = null;
     saveDue = false; clearTimeout(saveT); saveT = null;
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
@@ -103,11 +163,15 @@
       } else localStorage.setItem('lumen.state', t);
     } catch (e) {
       // Replacement snapshots are rolled back by the caller and must never be retried.
-      if (!restoring) retryWrite = true;
+      if (!restoring) {
+        retryWrite = true;
+        var banner = document.getElementById('unsaved'); if (banner) banner.hidden = false;
+      }
       toast('Could not save: ' + e.message);
       return false;
     }
     retryWrite = false;
+    var warning = document.getElementById('unsaved'); if (warning) warning.hidden = true;
     cache = {};
     if (!restoring && hasNative() && S.widgetApplied && S.widgetApplied.length) {
       try {
@@ -169,6 +233,7 @@
   }
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
+    if (blocked) return false;
     if (!hasNative()) return;
     try {
       try { bedNow(); } catch (e) { }
@@ -184,13 +249,15 @@
     } catch (e) { }
   }
   function takeActions() {
+    if (blocked) return false;
     if (!hasNative()) return;
     if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
-  L.resume = function () { refreshNative(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  L.resume = function () { if (blocked) return; refreshNative(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
   // The widget's Next box opens Lumen at a step. Only these steps, and a food opens ready to log, not logged.
   L.runAction = function (a, id) {
+    if (blocked) return;
     a = String(a || ''); id = String(id || '');
     try {
       closeOverlays();
@@ -264,6 +331,7 @@
     render(true);
   }
   function render(anim) {
+    if (blocked) return false;
     var days = dayList();
     newDay();
     // Today means today. Before the ring has synced it says so and still offers the next thing and the quick starts;
@@ -5046,6 +5114,7 @@
   // 30-minute Bluetooth rule so a stuck file can't block new readings forever.
   var replayed = null, autoAt = 0;
   function autoSync() {
+    if (blocked) return false;
     if (!ringInfo || !ringInfo.paired || ringInfo.busy) return;
     var p = ringInfo.pendingTransfer;
     if (p && replayed !== p) { replayed = p; ringSync(true, true); return; }
@@ -5118,6 +5187,7 @@
     }
   }
   function autoGitHub() {
+    if (blocked) return false;
     if (!hasNative() || !S.ghAuto || S.sample || !(gh && gh.net && gh.hasToken) || S.ghLast===today() || ghBusy) return;
     if (ringBusy || hcReading) {
       if (!waiting) {
@@ -5309,7 +5379,8 @@
     clearReviewDrafts(); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
     go('today'); return true;
   }
-  function restoreText(t) {
+  function restoreText(t, recovery) {
+    if (!!recovery !== blocked) return;
     try {
       const o=JSON.parse(t), state=o?.state;
       const validDate=d=>typeof d==='string' && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
@@ -5327,15 +5398,25 @@
             (e.type==='dailyTag' && typeof e.name!=='string'))) ||
           Object.values(state.days).some(r=>['total','hrv','hrAvg','tempDev','resp','steps','activeCal'].some(k=>r[k]!=null&&!Number.isFinite(r[k]))))
         throw new Error('Invalid values');
+      validateShape(state);
+      const ids = new Set();
+      for (const row of state.log || []) {
+        if (typeof row.id !== 'string' || !row.id || ids.has(row.id)) throw Error('Invalid record ID');
+        ids.add(row.id);
+      }
       const candidate=LS.migrate({...blank(),...state});
+      if (recovery) {
+        if (confirm('Replace unreadable records with this backup of '+Object.keys(candidate.days).length+' days and '+candidate.log.filter(e=>!e.del).length+' entries? The original file will be preserved on this device.')) recoverState(candidate);
+        return;
+      }
       if (!confirm('Replace current records with backup '+String(o.at||'').slice(0,10)+'? '+Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic exports will be off. Undo is available in Settings until Lumen closes.')) return;
       if (replaceState(candidate)) toast('Backup restored. Automatic exports paused.');
     } catch(e) { toast('That file is not a readable Lumen backup'); }
   }
-  function restore() {
-    if (hasNative()) { callAsync('openBackup').then(function (o) { if (o && o.ok) restoreText(o.text); else if (o && !o.cancelled) toast(o.error || 'Could not open'); }); return; }
+  function restore(recovery) {
+    if (hasNative()) { callAsync('openBackup').then(function (o) { if (o && o.ok) restoreText(o.text, recovery); else if (o && !o.cancelled) toast(o.error || 'Could not open'); }); return; }
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-    inp.onchange = function () { if (inp.files[0]) inp.files[0].text().then(restoreText); }; inp.click();
+    inp.onchange = function () { if (inp.files[0]) inp.files[0].text().then(t => restoreText(t, recovery)); }; inp.click();
   }
 
   /* ---------- 0.6: quizzes, the daily floor, breathing, barcode scanning, Health Connect ---------- */
@@ -5838,6 +5919,7 @@
   // The quiet check on open: new workouts and steps from the last week log themselves.
   var hcAutoAt = 0, hcReading = false;
   function hcAuto(force) {
+    if (blocked) return false;
     if (!hasNative() || S.hcAuto === false || hcBusy || hcReading) return;
     if (!force && Date.now() - hcAutoAt < 15 * 60e3) return;
     var st = hcStatus();
@@ -5922,6 +6004,7 @@
 
   /* ---------- events ---------- */
   document.getElementById('tabs').addEventListener('click', function (e) {
+    if (blocked) return;
     var b = e.target.closest('button'); if (!b) return;
     if (b.getAttribute('data-tab') === 'log') { logDay = today(); logType = logEdit = null; wHide = false; }
     setFrom = null;
@@ -5939,6 +6022,11 @@
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) { ciInput(e.target); return; }
     var b = e.target.closest('[data-act],[data-ring],[data-range]'); if (!b) return;
     const feel=b.getAttribute('data-act');
+    if (blocked) {
+      if (feel === 'retry-load') boot();
+      if (feel === 'recover-backup') restore(true);
+      return;
+    }
     if (/^(feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
     if (b.hasAttribute('data-act') && /^b[a-z]+$/.test(b.getAttribute('data-act')) && briefAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^v[a-z]+$/.test(b.getAttribute('data-act')) && trendAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
@@ -6102,6 +6190,8 @@
 
   window.addEventListener('error', function (e) { if (hasNative()) try { call('logError', { msg: e.message + ' @' + e.lineno }); } catch (x) { } });
 
+  var retryButton = document.getElementById('unsaved');
+  if (retryButton) retryButton.onclick = function () { if (retryWrite && saveNow()) toast('Saved'); };
   // In a browser there is no boot call: start now. In the app, MainActivity calls __lumenBoot.
-  if (!window.LumenNative) { load(); render(true); }
+  if (!window.LumenNative) boot();
 })();

@@ -39,6 +39,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test saved state recovery
+        run: |
+          javac -d verify/storage src/com/ev/lumen/StateDisk.java test/StateDiskTest.java
+          java -cp verify/storage com.ev.lumen.StateDiskTest
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'

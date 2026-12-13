@@ -24,7 +24,7 @@ var bridge = {
     var a = JSON.parse(json); nat.calls.push(m);
     if (tok !== 'T') return null;
     switch (m) {
-      case 'getState': return JSON.stringify({ state: nat.state });
+      case 'getState': return JSON.stringify(nat.state == null ? {missing:true} : {state:nat.state});
       case 'saveState': if (nat.diskFailure) return '{"ok":false,"error":"Could not save"}'; nat.state = a.state; return '{"ok":true}';
       case 'haptic': return null;
       case 'ringStatus': return JSON.stringify({ paired: nat.paired, pendingPair: !!nat.pendingPair, keySaved: !!nat.keySaved, busy: false, lastSync: nat.savedSync, pendingTransfer: nat.lastSync && nat.lastSync !== nat.savedSync ? String(nat.lastSync) : undefined, battery: 80 });

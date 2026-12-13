@@ -26,7 +26,7 @@ var bridge = {
     var a = JSON.parse(json); nat.calls.push(m);
     if (tok !== 'T') return null;
     switch (m) {
-      case 'getState': return JSON.stringify({ state: nat.state });
+      case 'getState': return JSON.stringify(nat.state == null ? {missing:true} : {state:nat.state});
       case 'saveState': nat.state = a.state; return '{"ok":true}';
       case 'haptic': return null;
       case 'ringStatus': return JSON.stringify({ paired: nat.paired, busy: false, lastSync: nat.savedSync, pendingTransfer: nat.transfer, battery: 80 });
