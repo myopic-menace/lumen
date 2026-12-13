@@ -54,4 +54,14 @@ t('too few days: per-week counts wait a week, other numbers need three days', ()
   assert.strictEqual(LB.month(data(), '2027-01', '2027-01-05', read).rows.length, 0);
 });
 
+t('a measured zero baseline is not reported as unchanged when steps rise', () => {
+  const S = data();
+  for (let d = '2026-11-01'; d <= '2026-11-30'; d = addDays(d, 1)) S.days[d].steps = 0;
+  const R = LB.month(S, '2026-12', '2026-12-15', read);
+  const row = R.rows.find(r => r.k === 'steps');
+  assert.strictEqual(row.before, '0');
+  assert.strictEqual(row.change, 'up 6,100');
+  assert.strictEqual(row.tone, 'neutral');
+});
+
 console.log('\n' + n + ' look-back tests passed');
