@@ -65,6 +65,27 @@ for(const name of ['Dinner','Eating window','Last movement log']){
   assert.equal(effect.diff,-60);
   assert.ok(effect.repeated && effect.n>=7);
 }
+const dinner=results.find(x=>x.name==='Dinner').results.find(x=>x.metric==='Sleep');
+assert.equal(dinner.linked[0].label,'Movement');
+assert.equal(dinner.linked[0].n,dinner.n);
+assert.equal(dinner.linked[0].direction,'later');
+const sparse=data.map(r=>({...r,factors:{Dinner:r.factors.Dinner}}));
+assert.deepEqual(OP.patterns(sparse)[0].results.find(x=>x.metric==='Sleep').linked,[]);
+const midnight=fresh(), before=SC.addDays(d,-1);
+midnight.days[d]={total:25200,bedStart:d+'T01:15:00-07:00'};
+LS.add(midnight,'food',{name:'Dinner',meal:'dinner'},{at:before+'T19:15'});
+LS.add(midnight,'food',{name:'Snack'},{at:d+'T00:15'});
+LS.add(midnight,'food',{name:'Breakfast'},{at:d+'T07:15'});
+LS.add(midnight,'caffeine',{mg:20},{at:d+'T01:15'});
+LS.add(midnight,'cardio',{activity:'Walk',min:25},{at:before+'T21:45'});
+const gaps=OP.timing(midnight,before).factors;
+assert.equal(gaps['Dinner to bed'],360);
+assert.equal(gaps['Last food to bed'],60);
+assert.equal(gaps['Movement log to bed'],210);
+assert.equal(gaps['Eating window'],300);
+assert.equal(gaps['Caffeine to bed'],undefined);
+midnight.days[d].sleepEstimated=true;
+assert.equal(OP.timing(midnight,before).factors['Last food to bed'],undefined);
 assert.equal(OP.benchmarks(data)[0].points.length,91);
 assert.ok(OP.forecast(data).n>=14);
 assert.equal(data[0].data.energy.v,3);

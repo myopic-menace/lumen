@@ -214,7 +214,7 @@ check('the sliders place you on the map in words', /Tired, stressed/.test(html()
 click({ 'data-act': 'fcisave' });
 var ciE = logOf('mood').pop();
 check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /energy: low/.test(html()));
-check('the mood words read naturally', ctx.Lumen._moodWord(1, 1) === 'Tired but calm' && ctx.Lumen._moodWord(5, 5) === 'Wired and overwhelmed' && ctx.Lumen._moodWord(3, 3) === 'Steady, a little tense');
+check('the mood words read naturally', ctx.Lumen._moodWord(1, 1) === 'Drained but calm' && ctx.Lumen._moodWord(5, 5) === 'Wired and overwhelmed' && ctx.Lumen._moodWord(3, 3) === 'Steady, a little tense');
 undoToast();
 // a cardio workout: pick a type, timer, end, save
 click({ 'data-act': 'fopen', 'data-id': 'move' });
@@ -262,14 +262,16 @@ click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' }); click({ 'data-ac
 var stq = JSON.parse(store['lumen.state']);
 check('setup saves goals and floor', stq.profile.goals.join() === 'sleep' && stq.profile.floor.indexOf('breathe') >= 0 && !!stq.profile.setupAt);
 click({ 'data-act': 'qstart', 'data-id': 'morning' });
-click({ 'data-act': 'qset', 'data-id': 'slept:4' }); click({ 'data-act': 'qnext' });
-click({ 'data-act': 'qset', 'data-id': 'mood:4' }); click({ 'data-act': 'qnext' });
+check('morning gives named choices and no generic grades',/Drained/.test(html()) && /Energized/.test(html()) && !/Awful|Poor|Good|Great|>OK</.test(html()));
+click({ 'data-act': 'feelsleep', 'data-id': '4' });
+click({ 'data-act': 'feelpair', 'data-id': '4-1' });
+click({ 'data-act': 'feelmood', 'data-id': '4' }); click({ 'data-act': 'qnext' });
 els['q-g0'] = el('q-g0'); els['q-g0'].value = 'Hot coffee';
 click({ 'data-act': 'qnext' }); delete els['q-g0'];
 check('gear step offers a minimum viable day', /Minimum viable day/.test(html()));
 click({ 'data-act': 'qset', 'data-id': 'gear:mvd' }); click({ 'data-act': 'qnext' });
 stq = JSON.parse(store['lumen.state']);
-check('morning quiz saves mood, sleep feel and gratitude', stq.log.some(function (e) { return e.type === 'mood' && e.sleepFeel === 4; }) && stq.log.some(function (e) { return e.type === 'note' && e.kind === 'gratitude' && /Hot coffee/.test(e.text); }) && stq.gear.mode === 'mvd');
+check('morning quiz saves mood, sleep feel and gratitude', stq.log.some(function (e) { return e.type === 'mood' && e.sleepFeel === 4 && e.score === 4 && e.energy===4 && e.stress===1; }) && stq.log.some(function (e) { return e.type === 'note' && e.kind === 'gratitude' && /Hot coffee/.test(e.text); }) && stq.gear.mode === 'mvd');
 click({ 'data-tab': 'today' }, els.tabs);
 for (var j = 0; j < 12; j++) click({ 'data-act': 'next' });
 check('today has the quick starts and a settings gear', /data-act="bquick" data-id="breathe"/.test(html()) && /data-act="bquick" data-id="move"/.test(html()) && /data-act="settings"/.test(html()));

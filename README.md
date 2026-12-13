@@ -1,6 +1,6 @@
 # Lumen
 
-**0.22.0 source** · [Review drafts, recent days, favorite people, repeat drinks and morning energy](docs/DAILY-REVIEW.md)
+**0.23.0 source** · [One-tap energy and stress, editable mornings, evening reviews and last night’s timing](docs/DAILY-REVIEW.md)
 
 **0.20.0** · Supplement doses, skips and supply, Away mode, nutrient gaps, routines, recipes, health widget · **0.19.0** · Launcher shortcuts, same meal as yesterday · **0.18.0** · Bathroom log (stool type, urine shade, optional on-device photo suggestion) · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
 

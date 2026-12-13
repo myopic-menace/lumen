@@ -1,4 +1,4 @@
-# Performance tracking in 0.18.0
+# Performance tracking in Lumen
 
 **Settings → Goals and units** stores targets effective from the local calendar day. The initial sleep plan is eight hours. Steps and estimated activity retain existing defaults. These are editable planning values. Optional nutrition, training, energy and focus goals are blank until set. The sleep goal also sets the wind-down plan. Previously saved raw measurements remain intact. Historical scores are recalculated by the new algorithm, so exported scores from older versions may differ.
 
@@ -11,6 +11,10 @@
 1. Compare recorded event times, durations, intake and explicit yes/no answers against the following night's and next day's available outcomes. Food and movement timestamps before 04:00 belong to the prior evening. Calendar totals use calendar dates. Logged times can differ from actual activity times. A lone food timestamp cannot define an eating window.
 2. Divide numeric factors at the personal median. Compare days above it with days at or below it. Match without replacement within 21 days in the same half of the review, weekend category, recorded travel context and outcome measurement source. Omit missing observations and days with reported symptoms. Identical binary histories appear together.
 3. Require at least seven pairs per result. Show paired means, signed difference and spread. The repeat flag needs at least three pairs in each half, agreement in direction and a gap exceeding two nominal standard errors. This is an exploratory filter. Serial dependence, unrecorded differences, logging bias and multiple comparisons can produce misleading results. No finding triggers a behavior prompt, training increase, dose change or medical interpretation.
+
+**Before bed** comparisons use local clock minutes from the last logged dinner, food, movement or caffeine to the recorded bedtime. Logs after midnight and before 4 a.m. count with the prior evening. The calculation skips missing or estimated bedtimes and entries at or after bed. It matches the bedtime source as well as the outcome source. Travel and clock changes can affect these intervals. A longer gap can also reflect a later bedtime.
+
+**One recurring pattern** requires at least 14 matched pairs. Both averages are shown. Lumen checks whether a different routine’s timing shifted by at least 30 minutes in the same direction in at least 80% of the pairs, including missing observations in the denominator. For example, if movement also ran later on later dinner days, the highlight says so. This is a warning about overlapping routines, not an adjustment for all other factors.
 
 **Trends → Optimization** puts selected priorities first, compares rolling 28-day periods and shows weekly coverage. Matched exercise comparisons require separate days, equal reported effort and the same distance or lifting setup. Relative load requires a same-day weight and uniform total external load. The morning energy check uses the first energy rating from the morning review, including legacy entries that paired sleep and energy. Later energy ratings still appear in the daily log. The check compares errors using the seven closest previous readiness scores against the earlier mean. It waits for at least 14 prior comparable observations and 14 subsequent evaluations. It does not fit a clinical prediction model.
 

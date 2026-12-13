@@ -44,6 +44,28 @@ try {
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
     const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
     await capture('today');
+    await page.locator('.night-context summary').click();
+    await act('vmoves'); await capture('compare-nights');
+    await act('vback');
+    await act('qstart','morning');
+    await capture('morning');
+    assert.equal(await page.locator('[data-act="feelpair"]').count(),9);
+    assert.equal(await page.locator('#morning-save').isDisabled(),true);
+    await act('feelpair','1-1'); await act('feelsleep','2');
+    assert.equal(await page.locator('#ci-word').textContent(),'Drained but calm');
+    await page.locator('[data-feel="words"] summary').click();
+    await act('feelmood','4'); await act('fcitag','Content');
+    await capture('morning-words');
+    await act('qquick');
+    await act('qstart','morning');
+    assert.equal(await page.locator('[data-act="feelpair"][aria-pressed="true"]').getAttribute('data-id'),'1-1');
+    await page.locator('[data-feel="fine"] summary').click();
+    await page.locator('#ci-energy').press('ArrowRight');
+    assert.equal(await page.locator('#ci-word').textContent(),'Tired but calm');
+    await act('qquick');
+    const mornings=await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='morning'));
+    assert.equal(mornings.length,1);
+    assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score],[2,1,4]);
     await act('qstart','evening');
     await capture('evening-review');
     assert.ok(await page.evaluate(()=>{
@@ -51,6 +73,8 @@ try {
       return scroll.getBoundingClientRect().bottom<=actions.top+1 && actions.bottom<=document.querySelector('#tabs').getBoundingClientRect().top &&
         scroll.scrollWidth<=scroll.clientWidth+2;
     }), 'review fields must not overlap the footer or the navigation');
+    await page.locator('[data-review="feeling"] > summary').click();
+    await act('feelpair','4-4'); await capture('evening-feelings');
     await act('qdemand','4');
     await page.locator('#q-people').fill('Sam, Jo, sam');
     await act('qaddperson');
@@ -75,6 +99,7 @@ try {
     const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')));
     const review=state.log.find(e=>e.src==='review' && e.type==='note');
     assert.deepEqual(review.people,['Sam','Jo']);
+    assert.ok(state.log.some(e=>e.src==='evening' && e.stress===4 && e.energy===4 && e.score==null));
     assert.equal(review.socialMin,60);
     assert.deepEqual(state.profile.pinnedPeople,['Jo']);
     await act('rest-toggle'); await capture('rest-day');

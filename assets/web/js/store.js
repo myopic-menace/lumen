@@ -592,6 +592,8 @@
     var ci = checkin(S, day) || {};
     var L = forDay(S, day), of = function (t) { return L.filter(function (e) { return e.type === t; }); };
     var food = of('food'), w = lastOf(of('weight')), moods = of('mood'), H = S.habitsApp;
+    const waking=moods.filter(e=>e.src==='morning' ||
+      ((!e.src || e.src==='lumen') && e.sleepFeel!=null));
     var scored = moods.filter(function (e) { return typeof e.score === 'number'; });   // a check-in can be energy and stress only
     var r = {
       day: day,
@@ -615,8 +617,9 @@
       mood: scored.length ? Math.round(sum(scored, 'score') / scored.length * 10) / 10 : null,
       // Before morning submissions had their own source, the combined sleep
       // and energy answer was the only way to identify one in an older log.
-      morningEnergy: moods.find(e=>e.energy!=null && (e.src==='morning' ||
-        ((!e.src || e.src==='lumen') && e.sleepFeel!=null)))?.energy ?? null,
+      morningEnergy: waking.find(e=>e.energy!=null)?.energy ?? null,
+      morningStress: waking.find(e=>e.stress!=null)?.stress ?? null,
+      morningMood: waking.find(e=>e.score!=null)?.score ?? null,
       energy: ci.energy || null,
       stress: ci.stress || null,
       habitsDone: of('habit').map(function (e) { return e.name || e.item; }),

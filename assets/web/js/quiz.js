@@ -68,11 +68,18 @@
   /* Morning: how you slept, feel and energy as a check-in, three good things as gratitude, the gear. */
   function saveMorning(S, a, day, at) {
     var out = [];
-    if (a.mood || a.energy || a.slept) {
+    if (a.mood || a.energy || a.slept || a.stress || a.tags?.length) {
       var f = {}; if (a.mood) f.score = a.mood;
       if (a.energy) f.energy = a.energy;
+      if (a.stress) f.stress=a.stress;
+      if (a.tags?.length) f.tags=a.tags;
       if (a.slept) f.sleepFeel = a.slept;
-      out.push(LS.add(S, 'mood', f, { at: at, src: 'morning' }));
+      const old=a.editId && LS.find(S,a.editId);
+      if (a.editId) {
+        if (!old || old.del || old.day!==day || old.type!=='mood' || old.src!=='morning')
+          throw new Error('That morning entry changed. Reopen the check-in.');
+        out.push(LS.update(S,old.id,{score:null,energy:null,stress:null,sleepFeel:null,tags:null,...f}));
+      } else out.push(LS.add(S, 'mood', f, { at: at, src: 'morning' }));
     }
     var g = lines(a.good);
     if (g.length) out.push(LS.add(S, 'note', { kind: 'gratitude', text: g.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') }, { at: at }));
@@ -112,6 +119,16 @@
       if (prior) out.push(LS.update(S,prior.id,{...f,people:people.length?people:null,socialMin:minutes}));
       else out.push(LS.add(S,'note',f,{at,src:'review'}));
     } else if (prior && a.editNote) LS.remove(S,prior.id);
+    // An evening answer is distinct from waking and daytime observations.
+    // Merely opening the panel does not create a check-in.
+    if (a.feeling?.changed) {
+      const x=a.feeling;
+      const old=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='evening');
+      if (x.mood || x.stress || x.energy || x.tags?.length) {
+        const fields={score:x.mood,stress:x.stress,energy:x.energy,tags:x.tags?.length?x.tags:null};
+        out.push(old?LS.update(S,old.id,fields):LS.add(S,'mood',fields,{at,src:'evening'}));
+      } else if (old) LS.remove(S,old.id);
+    }
     if (a.load !== undefined) {
       const prev=LS.forDay(S,day).find(e=>e.src==='review' && e.type==='metric' && e.name==='Day demand');
       if (a.load===null) {
@@ -212,7 +229,7 @@
       var key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
       if (S.dismissedQuiz?.morning!==key && R.morning && done(S).morning !== key) {
         var mm = hm(P.wake, 420) + 30, at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
-        if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, act:'morning', title: 'Morning check-in', text: 'How did you sleep? How is your energy?' });
+        if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, act:'morning', title: 'Morning check-in', text: 'How do you feel this morning?' });
       }
       if (S.dismissedQuiz?.evening!==key && R.evening && done(S).evening !== key) {
         const bed = hm(P.bed,1350);

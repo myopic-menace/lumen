@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
-  var L = window.Lumen = { version: '0.22.0' };
+  var L = window.Lumen = { version: '0.23.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -51,7 +51,7 @@
     if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab === 'today' && sheet) { sheet = null; render(); return true; }
-    if (tab === 'trends' && tv) { tv = null; tvPick = null; render(true); return true; }
+    if (tab === 'trends' && tv) return trendAct('vback');
     if (tab !== 'today') { go('today'); return true; }
     return false;
   };
@@ -243,9 +243,9 @@
   };
 
   /* ---------- rendering ---------- */
-  function go(t) {
+  function go(t, trendView=null) {
     closeOverlays();
-    weekOpen=false; tab = t; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = null; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; tab = t; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -409,18 +409,42 @@
     const day=HB.today(S), rest=!!S.restDays?.[today()];
     const done=S.quizDone?.evening===day;
     const resume=!!reviewDrafts[day];
+    const morning=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='morning');
     const review=resume?'Resume evening':done?'Edit evening':'Evening review';
     const first=nextAction();
     const showReview=first?.id!=='evening' || first.act!=='qstart' || LS.checkin(S,today())?.issue;
     return '<div class="day-controls">'+
-      (S.dismissedQuiz?.morning===day && S.quizDone?.morning!==day?'<button class="linkbtn" data-act="qstart" data-id="morning">Morning check-in</button>':'')+
+      (morning?'<button class="linkbtn" data-act="qstart" data-id="morning">Edit morning</button>':
+        first?.id!=='morning'?'<button class="linkbtn" data-act="qstart" data-id="morning">Morning check-in</button>':'')+
       (showReview?'<button class="linkbtn" data-act="qstart" data-id="evening">'+review+'</button>':'')+
       '<button class="linkbtn" data-act="rest-toggle" aria-pressed="'+rest+'">'+(rest?'Rest day · Resume':'Rest today')+'</button></div>';
   }
   function quickStarts() {
     var w = S.workout, su = LS.summary(S, today());
-    var q = [['breathe', 'wind', 'Breathe', '3 min', ' hot'], ['move', 'lift', 'Workout', w ? 'In progress' : 'Pick one', ''], ['checkin', 'face', 'Check-in', su.checkedIn ? 'Done today' : 'Two sliders', ''], ['food', 'food', 'Food', 'Usuals', '']];
+    var q = [['breathe', 'wind', 'Breathe', '3 min', ' hot'], ['move', 'lift', 'Workout', w ? 'In progress' : 'Pick one', ''], ['checkin', 'face', 'Check-in', su.checkedIn ? 'Log again' : 'How I feel', ''], ['food', 'food', 'Food', 'Usuals', '']];
     return '<div class="glass card quick">' + q.map(function (x) { return '<button class="qs' + x[4] + '" data-act="bquick" data-id="' + x[0] + '"><span class="qsb">' + ic(x[1]) + '</span><b>' + x[2] + '</b><i>' + x[3] + '</i></button>'; }).join('') + '</div>';
+  }
+  // One night is useful immediately. Save the expensive matching for an explicit tap.
+  function nightContext(d,r) {
+    if (S.sample || !(r.total>0) || r.sleepEstimated) return '';
+    const {bed,factors}=OP.timing(S,SC.addDays(d,-1));
+    if (bed==null) return '';
+    const events=Object.entries(OP.gapNames).filter(([key,label])=>factors[label]!=null &&
+      !(key==='Last food' && factors.Dinner===factors[key])).sort(([a],[b])=>factors[a]-factors[b]);
+    if (!events.length) return '';
+    const source=p=>p.sleepSource||p.src||'legacy';
+    const previous=usual(d,p=>!p.sleepEstimated && p.total>0 && source(p)===source(r)?p.total:null);
+    const minutes=previous==null?null:Math.round((r.total-previous)/60);
+    const comparison=minutes==null?'':minutes===0?' · same as usual':
+      ' · '+Math.abs(minutes)+' min '+(minutes>0?'longer':'shorter')+' than usual';
+    const rows=events.map(([key,label])=>{
+      const gap=factors[label];
+      return line(key+' · '+clockMin(factors[key]),(gap<60?gap+' min':SC.hm(gap*60))+' before bed');
+    }).join('');
+    return '<details class="more night-context"><summary>Last night in context</summary>'+
+      rows+line('Bedtime · '+clockMin(bed),SC.hm(r.total)+' asleep'+comparison)+
+      '<p class="small muted">Based on logged times.'+(minutes==null?'':' Usual sleep is your average from the same source over the prior 14 days.')+'</p>'+
+      '<button class="btn ghost" data-act="vmoves">Compare across nights</button></details>';
   }
   function viewToday(days) {
     var has = !!S.days[cur], r = S.days[cur] || {}, sc = scores(cur), i = days.indexOf(cur), isToday = cur === today();
@@ -476,6 +500,15 @@
     var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e); }), ls = LS.summary(S, cur);
     rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
       es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
+    if (isToday && !S.sample) {
+      const morning=LS.forDay(S,cur).find(e=>e.type==='mood' && e.src==='morning');
+      if (morning) {
+        const words=[morning.energy || morning.stress?moodWord(morning.energy,morning.stress):'',
+          CHECKIN.score.steps[morning.score-1],CHECKIN.sleepFeel.steps[morning.sleepFeel-1],...(morning.tags||[])].filter(Boolean);
+        if (words.length) rows+=line('This morning',words.join(' · '));
+      }
+      if (has) rows+=nightContext(cur,r);
+    }
     h += '<div class="glass card lines">' + rows + '</div>';
     if (sheet) h += sheetHtml(r, sc, isToday);
     return h;
@@ -907,41 +940,66 @@
       detail('Does readiness track morning energy?',f?line('Average error on '+f.n+' days',f.model+' points with similar readiness vs '+f.base+' with your prior average. Lower error is better.'):'<p class="small muted">Needs 14 prior morning ratings with comparable readiness and 14 later checks. Estimates use only earlier days.</p>')+
       detail('Health history · labs and performance',history+'<button class="btn ghost" data-act="measure-open">Log a measurement</button>')+'</div>';
   }
+  function linkedTiming(r) {
+    if (!r.linked?.length) return '';
+    const text=r.linked.map(x=>x.label+' was logged at least 30 minutes '+x.direction+
+      ' in '+x.n+' of '+r.n+' pairs.').join(' ');
+    return '<p class="small muted">'+esc(text)+' These comparisons can’t tell which change mattered.</p>';
+  }
+  function patternSummary(items) {
+    const best=OP.highlight(items,QZ.profile(S).goals);
+    if (!best) {
+      const recorded=items.filter(item=>['Dinner','Eating window','Last movement log','Last caffeine'].includes(item.name));
+      if (!recorded.length) return '';
+      const ready=items.some(item=>item.results.length);
+      const progress=recorded.map(x=>x.name+' on '+(x.count+x.other)+(x.count+x.other===1?' day':' days')).join(' · ');
+      return '<div class="glass card"><h2>'+(ready?'No clear repeat yet':'Building your history')+'</h2>'+
+        '<p class="small">'+esc(progress)+'</p><p class="small muted">A highlight needs 14 matched pairs with a consistent difference across both periods. No change to your routine is needed.</p></div>';
+    }
+    const {item,result:r}=best;
+    const timed=!['Eating window','Movement minutes'].includes(item.name);
+    const cut=timed?clockMin(Math.floor(item.cut)):OP.round(item.cut)+' min';
+    const label=timed?'After '+cut:'Over '+cut;
+    const value=v=>r.metric==='Sleep'?SC.hm(v*60):v+(r.unit==='/5'?'/5':' '+r.unit);
+    const change=r.metric==='Sleep'?(r.diff>0?'longer':'shorter'):(r.diff>0?'higher':'lower');
+    const metric=r.metric==='energy'?'Latest energy rating':r.metric;
+    const amount=Math.abs(r.diff)+(r.unit==='/5' || r.unit==='points'?(Math.abs(r.diff)===1?' point':' points'):' '+r.unit);
+    const when=['Sleep','HRV','Overnight heart rate'].includes(r.metric)?'overnight':'the next day';
+    return '<div class="glass card brief"><div class="kicker">One recurring pattern · '+r.n+' matched pairs</div>'+
+      '<h2>'+esc(item.name+' and '+(metric==='HRV'?metric:metric.toLowerCase()))+'</h2>'+
+      '<p>'+esc(cap(metric)+' averaged '+amount+' '+change+' '+when+' '+(timed?'after later logs.':'after higher values.'))+'</p>'+
+      line(label,value(r.a))+line((timed?'By ':'Up to ')+cut,value(r.b))+
+      (linkedTiming(r)||'<p class="small muted">Both periods agree. Other differences between days could explain the pattern.</p>')+'</div>';
+  }
   function viewMoves() {
-    let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Trends">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
+    let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Trends')+'">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
       '<p class="small muted">90 days · following night and next day. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
     if (S.sample) return h+'<p>Personal comparisons stay off in sample mode.</p>';
     const items=OP.patterns(historyRows(91));
-    const best=OP.highlight(items,QZ.profile(S).goals);
-    if (best) {
-      const {item,result:r}=best;
-      const timed=!['Eating window','Movement minutes'].includes(item.name);
-      const when=['Sleep','Readiness','HRV'].includes(r.metric)?'the following night':'the next day';
-      const split=timed?'after '+QZ.clock12(Math.round(item.cut)):'above '+OP.round(item.cut)+' min';
-      h+='<div class="glass card brief"><div class="kicker">One recurring pattern</div><h2>'+esc(item.name+' '+split)+'</h2>'+
-        '<p>'+esc(cap(r.metric)+' averaged '+Math.abs(r.diff)+' '+r.unit+(r.diff>0?' higher':' lower')+' '+when+' across '+r.n+' matched pairs.')+'</p>'+
-        '<p class="small muted">Both halves of the review agree. Other factors may explain the difference.</p></div>';
-    }
+    h+=patternSummary(items);
     h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Missing logs and flagged symptom days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
     if (!items.length) return h+'<p>Waiting for comparable days.</p>';
     const pending=items.filter(x=>!x.results.length);
     for (const item of items.filter(x=>x.results.length)) {
       const time=['Last food','First food','Last movement log','Dinner','Last caffeine','Breathing session'].includes(item.name);
-      const split=item.binary?'Yes vs no':time?'After '+QZ.clock12(Math.round(item.cut))+' vs earlier or equal':'Above '+OP.round(item.cut)+(['Eating window','Time with others','Movement minutes'].includes(item.name)?' min':'')+' vs at or below';
-      const lead=item.results.find(r=>r.repeated && ['Sleep','energy','Readiness','HRV'].includes(r.metric) && r.diff!==0);
+      const split=item.binary?'Yes vs no':item.gap?'More than '+Math.floor(item.cut)+' min before bed vs closer':time?'After '+QZ.clock12(Math.floor(item.cut))+' vs earlier or equal':'Above '+OP.round(item.cut)+(['Eating window','Time with others','Movement minutes'].includes(item.name)?' min':'')+' vs at or below';
+      const lead=item.results.find(r=>r.repeated && ['Sleep','Morning energy','energy','Readiness','HRV'].includes(r.metric) && r.diff!==0);
       const takeaway=lead?'<p class="small">'+esc(lead.metric+' averaged '+Math.abs(lead.diff)+' '+lead.unit+(lead.diff>0?' higher':' lower')+
-        (item.binary?' on the following day after a yes.':time?' following later logs.':' following higher values.'))+'</p>':'';
+        (item.binary?' on the following day after a yes.':time?' following later logs.':item.gap?' with more time before bed.':' following higher values.'))+'</p>'+linkedTiming(lead):'';
       const body=item.results.map(r=>line(r.metric+' · '+(r.diff>0?'+':'')+r.diff+' '+r.unit,
         r.a+' vs '+r.b+' · '+r.n+' pairs · spread '+r.spread+' · '+(r.repeated?'repeated across both periods':'inconclusive'))).join('');
+      const timingNote=item.gap?'<p class="small muted">The gap can change because bedtime moved, the log moved, or both. Times use the local clock.</p>':'';
       h+='<div class="glass card">'+detail(item.name+' · '+item.results.length+' comparisons',
-        line(split,item.count+' vs '+item.other+' days · '+item.excluded+' skipped')+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
+        line(split,item.count+' vs '+item.other+' days · '+item.excluded+' skipped')+timingNote+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
     }
     if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+' vs '+x.other+' days.')).join(''))+'</div>';
     return h;
   }
   function trendAct(a, id) {
     if (a === 'vopen') { var p = String(id).split(':'); sheet = null; if (tab !== 'trends') go('trends'); if (range === 'month') range = 30; tv = { area: p[0], m: p[1] }; tvPick = null; haptic(); render(true); return true; }
+    if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
     if (a === 'vmoves') { tv = { moves: true }; tvFind = null; haptic(); render(true); return true; }
+    if (a==='vback' && tv?.fromToday) { go('today'); return true; }
     if (a === 'vback') { tv = null; tvPick = null; haptic(); render(true); return true; }
     if (a === 'vmeasure') { tv.m = id; tvPick = null; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
@@ -1189,6 +1247,7 @@
       if (v === undefined || f.k === T.title || f.hide || f.k === 'item' || f.kind === 'j' || f.k === 'variant' || f.k === 'mode') return;
       if (f.kind === 'n') bits.push(f.unit === 'g' || f.unit === 'mg' && e.type === 'food' ? f.label.toLowerCase() + ' ' + v + ' ' + f.unit
         : e.type === 'mood' && (f.k === 'energy' || f.k === 'stress') && CHECKIN[f.k].steps[v - 1] ? (f.k === 'energy' ? 'energy: ' : 'stress: ') + CHECKIN[f.k].steps[v - 1].toLowerCase()
+        : e.type==='mood' && CHECKIN[f.k]?.steps?.[v-1] ? CHECKIN[f.k].label+': '+CHECKIN[f.k].steps[v-1].toLowerCase()
         : e.type === 'mood' && f.k === 'sore' && CHECKIN.sore[v - 1] ? 'soreness: ' + CHECKIN.sore[v - 1].toLowerCase()
         : toShow(f, v) + (shown(f) ? ' ' + shown(f) : f.k === 'score' || f.k === 'energy' || f.k === 'stress' ? '/5 ' + f.k : ''));
       else if (f.kind === 'l') bits.push(v.join(', '));
@@ -1210,7 +1269,7 @@
         const s=LS.summary(S,day), entries=LS.forDay(S,day);
         const social=entries.find(e=>e.type==='note' && e.kind==='evening' && e.socialMin!=null);
         const details=[
-          s.morningEnergy!=null?'Morning '+s.morningEnergy+'/5':s.sleepFeel!=null?'Sleep '+s.sleepFeel+'/5':'',
+          CHECKIN.energy.steps[s.morningEnergy-1]?'Morning · '+CHECKIN.energy.steps[s.morningEnergy-1]:CHECKIN.sleepFeel.steps[s.sleepFeel-1]||'',
           s.foods?(S.foodComplete?.[day]?'Food confirmed':s.foods+' food '+(s.foods===1?'entry':'entries')):'',
           social?'Together '+social.socialMin+' min':''
         ].filter(Boolean);
@@ -1277,7 +1336,12 @@
       var keep = h; if (f.more) h = '';
       var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? LS.mealFor(new Date().getHours()) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
-      if (f.pick) h += '<label class="field"><span>' + lab + '</span>' + pickSel(id, pickList(f.pick, type), v, !f.req) + '</label>';
+      if (type==='mood' && CHECKIN[f.k]?.steps) {
+        const c=CHECKIN[f.k];
+        const options=c.steps.map((word,i)=>'<option value="'+(i+1)+'"'+(i+1===v?' selected':'')+'>'+word+'</option>').join('');
+        const legacy=v!=null && !c.steps[v-1]?'<option selected value="'+esc(v)+'">'+esc(v)+'</option>':'';
+        h+=fld(c.label,'<select id="'+id+'"><option value="">Not set</option>'+legacy+options+'</select>');
+      } else if (f.pick) h += '<label class="field"><span>' + lab + '</span>' + pickSel(id, pickList(f.pick, type), v, !f.req) + '</label>';
       else if (f.kind === 'o') h += '<label class="field"><span>' + lab + '</span><select id="' + id + '">' + (f.req ? '' : '<option value=""></option>') + f.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       else if (f.kind === 'x') h += '<label class="field"><span>' + lab + '</span><textarea id="' + id + '" rows="4">' + esc(v || '') + '</textarea></label>';
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
@@ -1728,7 +1792,7 @@
     if (late) if (ok(o = { text: late.name, sub: late.due < d ? 'To-do, late' : 'To-do, due now', act: 'natodo', id: late.id, btn: 'Done' })) return o;
     var qd = S.sample ? null : QZ.due(S, d);
     if (qd === 'setup') if (ok(o = { text: 'Set up Lumen', sub: 'One minute: your goals, daily floor and sleep times', act: 'qstart', id: 'setup', btn: 'Start' })) return o;
-    if (qd === 'morning') if (ok(o = { text: 'Morning check-in', sub: 'Sleep and energy in three taps', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
+    if (qd === 'morning') if (ok(o = { text: 'Morning check-in', sub: 'Sleep, energy and stress in three taps', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
     if (qd === 'evening') if (ok(o = { text: 'Evening review', sub: 'Check your log and wrap up your day', act: 'qstart', id: 'evening', btn: reviewDrafts[HB.today(S)]?'Resume':'Start' })) return o;
     if (S.restDays?.[today()] || S.quizDone?.evening===d) return null;
     if (QZ.gear(S, d) === 'mvd') {
@@ -2221,30 +2285,92 @@
     return h;
   }
 
-  /* ----- check-in: energy and stress on two sliders, plain words underneath ----- */
-  // The wording lives here so it can change without touching anything else. Sliders save 1 to 5; phrases save as tags.
+  // One vocabulary across the morning brief, regular check-ins and the evening review.
+  // Preserve the original five levels. A mood score requires a separate choice.
   var CHECKIN = {
     energy: { label: 'Energy', ends: ['Drained', 'Wired'], steps: ['Drained', 'Low', 'Steady', 'Energized', 'Wired'] },
     stress: { label: 'Stress', ends: ['Calm', 'Overwhelmed'], steps: ['Calm', 'Mostly calm', 'Some stress', 'Stressed', 'Overwhelmed'] },
-    phrases: ['Calm and steady', 'Focused', 'Content', 'Restless', 'On edge', 'Overwhelmed', 'Flat', 'Worn out'],
+    score: {label:'Mood', steps:['Very down','Down','Neutral','Upbeat','Joyful']},
+    sleepFeel: {label:'Sleep', steps:['Barely slept','Restless','Partly rested','Rested','Refreshed']},
+    phrases: ['Calm and steady', 'Focused', 'Content', 'Restless', 'On edge', 'Overwhelmed', 'Flat', 'Worn out', 'Hopeful', 'Irritable', 'Anxious', 'Excited'],
     sore: ['None', 'A little', 'Some', 'Sore', 'Very'],
     off: [['Headache'], ['Slept badly'], ['Getting sick', 'illness'], ['Stomach'], ['Pain', 'pain'], ['Injury', 'injury']]
   };
-  function moodWord(e, s) {
-    if (!e && !s) return 'Move a slider to place yourself';
-    if (!e) return CHECKIN.stress.steps[s - 1];
-    if (!s) return CHECKIN.energy.steps[e - 1];
-    var en = e <= 2 ? 'Tired' : e >= 4 ? (e === 5 ? 'Wired' : 'Energized') : 'Steady', stt = s <= 2 ? 'calm' : s >= 4 ? (s === 5 ? 'overwhelmed' : 'stressed') : 'a little tense';
-    return en + (e <= 2 && s <= 2 ? ' but ' : e >= 4 && s >= 4 ? ' and ' : ', ') + stt;
+  function moodWord(e,s) {
+    if (!e && !s) return 'Tap the closest match';
+    if (!e) return CHECKIN.stress.steps[s-1];
+    if (!s) return CHECKIN.energy.steps[e-1];
+    const en=['Drained','Tired','Steady','Energized','Wired'][e-1];
+    const stress=['calm','mostly calm','a little tense','stressed','overwhelmed'][s-1];
+    return en+(e<=2 && s<=2?' but ':e>=4 && s>=4?' and ':', ')+stress;
   }
-  L._moodWord = moodWord;
-  function slider(k) {
-    var c = CHECKIN[k], v = ci[k];
-    return '<div class="sld"><div class="between"><span class="kicker" style="margin:0">' + c.label + '</span><b id="ci-' + k + '-l">' + (v ? c.steps[v - 1] : 'Not set') + '</b></div>' +
-      '<input type="range" id="ci-' + k + '" min="1" max="5" step="1" value="' + (v || 3) + '"' + (v ? '' : ' class="unset"') + ' aria-label="' + c.label + '">' +
-      '<div class="between small muted"><span>' + c.ends[0] + '</span><span>' + c.ends[1] + '</span></div></div>';
+  L._moodWord=moodWord;
+  function slider(state,k) {
+    const c=CHECKIN[k], v=state[k], label=c.steps[v-1]||'Not set';
+    return '<div class="sld"><div class="between"><span class="kicker" style="margin:0">'+c.label+'</span>'+
+      '<b id="ci-'+k+'-l">'+label+'</b><button class="linkbtn" data-act="feelclear" data-id="'+k+'" aria-label="Clear '+c.label+'">Clear</button></div>'+
+      '<input type="range" id="ci-'+k+'" min="1" max="5" step="1" value="'+(v||3)+'"'+(v?'':' class="unset"')+
+      ' aria-valuetext="'+label+'" aria-label="'+c.label+'"><div class="between small muted"><span>'+c.ends[0]+'</span><span>'+c.ends[1]+'</span></div></div>';
   }
-  function mapDot() { return ci.energy && ci.stress ? 'left:' + ((ci.stress - 1) * 25) + '%;bottom:' + ((ci.energy - 1) * 25) + '%' : 'display:none'; }
+  function feelingState() {
+    if (quiz?.kind==='morning') return quiz.a;
+    if (quiz?.kind==='evening') return quiz.a.feeling;
+    return ci;
+  }
+  function hasFeeling(state) {
+    return !!(state && (state.energy || state.stress || state.mood || state.tags?.length));
+  }
+  function feelOptions(action,words,value) {
+    return '<div class="chips feel-options">'+words.map((w,i)=>{
+      const on=value===i+1;
+      return '<button class="chip'+(on?' on':'')+'" aria-pressed="'+on+'" data-act="'+action+'" data-id="'+(i+1)+'">'+w+'</button>';
+    }).join('')+'</div>';
+  }
+  function feelingSummary(state) {
+    return [state.energy || state.stress?moodWord(state.energy,state.stress):'',
+      CHECKIN.score.steps[state.mood-1],...(state.tags||[])].filter(Boolean).join(' · ') || 'optional';
+  }
+  function feelingPicker(state) {
+    const {energy,stress,mood,tags}=state;
+    let grid='';
+    for (const e of [4,3,1]) for (const s of [1,3,4]) {
+      grid+='<button data-act="feelpair" data-id="'+e+'-'+s+'" aria-label="'+moodWord(e,s)+'" aria-pressed="'+(energy===e && stress===s)+'">'+
+        '<b>'+CHECKIN.energy.steps[e-1]+'</b><span>'+({1:'Calm',3:'A bit tense',4:'Stressed'})[s]+'</span></button>';
+    }
+    const extra=[CHECKIN.score.steps[mood-1],...(tags||[]).filter(t=>CHECKIN.phrases.includes(t))].filter(Boolean);
+    return '<div class="feel-picker"><div class="feel-read" id="ci-word" aria-live="polite">'+moodWord(energy,stress)+'</div>'+
+      '<div class="feel-grid" role="group" aria-label="Choose energy and stress together">'+grid+'</div>'+
+      '<details class="more" data-feel="fine"'+(state.fine?' open':'')+'><summary>Adjust energy or stress</summary>'+
+      slider(state,'energy')+slider(state,'stress')+'</details>'+
+      '<details class="more" data-feel="words"'+(state.words?' open':'')+'><summary>'+(extra.length?'Mood · '+esc(extra.join(', ')):'Add mood or feelings')+'</summary>'+
+      '<p class="small muted">Mood · optional</p>'+feelOptions('feelmood',CHECKIN.score.steps,mood)+
+      '<p class="small muted">Words that fit · pick any</p><div class="chips feel-options">'+CHECKIN.phrases.map(p=>
+        '<button class="chip'+(has(tags,p)?' on':'')+'" data-act="fcitag" data-id="'+esc(p)+'" aria-pressed="'+has(tags,p)+'">'+esc(p)+'</button>').join('')+'</div></details></div>';
+  }
+  function keepFeeling(state) {
+    if (!state) return;
+    for (const el of document.querySelectorAll('[data-feel]')) state[el.getAttribute('data-feel')]=el.open;
+  }
+  function feelAct(action,id) {
+    const state=feelingState();
+    if (!state) return;
+    if (quiz) keepQuiz();
+    else if (document.getElementById('ci-note')) state.note=val('ci-note');
+    keepFeeling(state);
+    if (action==='feelpair' && /^[134]-[134]$/.test(id)) {
+      const [e,s]=id.split('-').map(Number), clear=state.energy===e && state.stress===s;
+      state.energy=clear?undefined:e;
+      state.stress=clear?undefined:s;
+    } else if (action==='feelclear' && ['stress','energy'].includes(id)) delete state[id];
+    else if (action==='feelmood') state.mood=state.mood===+id?undefined:+id;
+    else if (action==='feelsleep') state.slept=state.slept===+id?undefined:+id;
+    else if (action==='fcitag') {
+      const tags=state.tags ||= [], i=tags.indexOf(id);
+      if (i<0) tags.push(id); else tags.splice(i,1);
+    } else return;
+    if (quiz?.kind==='evening') { state.changed=true; rememberReview(); }
+    haptic(); render();
+  }
   /* ----- bathroom: tap a stool type or a urine shade; the photo helper only suggests ----- */
   // bath: { kind: 'stool'|'urine', flags, edit: entry id when changing one, pick: the chosen number, guess: photo result }
   var bath = null, bathCam = null;
@@ -2365,11 +2491,7 @@
     if (!ci) ci = { tags: [] };
     var h = flowHead('Check-in', whenText());
     if (LS.checkin(S,flowStamp().slice(0,10))?.issue) h+='<div class="glass card">Progression paused. A new rating keeps your symptom flag.<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button></div>';
-    h += '<div class="glass card">' + slider('energy') + slider('stress') +
-      '<div class="moodmap"><div class="mapbox" aria-hidden="true"><i id="ci-dot" style="' + mapDot() + '"></i></div><div><span class="kicker" style="margin:0">Right now</span><b id="ci-word">' + esc(moodWord(ci.energy, ci.stress)) + '</b>' +
-      '<i class="small muted">Up is more energy, right is more stress.</i></div></div></div>';
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Words that fit <i>pick any, or none</i></div><div class="chips">' + CHECKIN.phrases.map(function (p) {
-      return '<button class="chip' + (has(ci.tags, p) ? ' on' : '') + '" data-act="fcitag" data-id="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + '</div></div>';
+    h+='<div class="glass card">'+feelingPicker(ci)+'</div>';
     h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Soreness <i>optional</i></div><div class="scale5">' + CHECKIN.sore.map(function (w, i) {
       return '<button class="' + (ci.sore === i + 1 ? 'on' : '') + '" data-act="fcisore" data-id="' + (i + 1) + '">' + w + '</button>'; }).join('') + '</div>' +
       '<div class="kicker" style="margin:16px 0 10px">Anything off? <i>optional</i></div><div class="chips">' + CHECKIN.off.map(function (o) {
@@ -2381,13 +2503,25 @@
   // Moving a slider updates its word and the map in place: no re-render, so the thumb never jumps mid-drag.
   function ciInput(el) {
     var k = el.id === 'ci-energy' ? 'energy' : el.id === 'ci-stress' ? 'stress' : null;
-    if (!k || !ci) return;
-    ci[k] = Math.min(5, Math.max(1, Math.round(+el.value) || 3));
+    const state=feelingState();
+    if (!k || !state) return;
+    state[k]=Math.min(5,Math.max(1,Math.round(+el.value)||3));
+    keepFeeling(state);
     if (el.classList) el.classList.remove('unset');
-    var l = document.getElementById('ci-' + k + '-l'), w = document.getElementById('ci-word'), dot = document.getElementById('ci-dot');
-    if (l) l.textContent = CHECKIN[k].steps[ci[k] - 1];
-    if (w) w.textContent = moodWord(ci.energy, ci.stress);
-    if (dot) dot.setAttribute('style', mapDot());
+    const label=CHECKIN[k].steps[state[k]-1];
+    el.setAttribute?.('aria-valuetext',label);
+    const l=document.getElementById('ci-'+k+'-l'), w=document.getElementById('ci-word');
+    if (l) l.textContent=label;
+    if (w) w.textContent=moodWord(state.energy,state.stress);
+    for (const b of document.querySelectorAll('[data-act="feelpair"]'))
+      b.setAttribute('aria-pressed',String(b.getAttribute('data-id')===state.energy+'-'+state.stress));
+    const quick=document.getElementById('morning-save');
+    if (quick) quick.disabled=false;
+    if (quiz?.kind==='evening') {
+      state.changed=true; keepQuiz(); rememberReview();
+      const summary=document.querySelectorAll('[data-review="feeling"] > summary')[0];
+      if (summary) summary.textContent='How you feel now · '+feelingSummary(state);
+    }
   }
 
   /* ----- movement: pick a type and the timer starts ----- */
@@ -2640,13 +2774,12 @@
         else if (a === 'fpat') { flowAt = id; flowWhen = false; }
         else return false;
       }
-      else if (a === 'fcitag') { var ti = ci.tags.indexOf(id); if (ti >= 0) ci.tags.splice(ti, 1); else ci.tags.push(id); }
       else if (a === 'fcisore') ci.sore = ci.sore === +id ? undefined : +id;
       else if (a === 'fcinote') ci.noteOpen = !ci.noteOpen;
       else if (a === 'fcisave') {
-        if (!ci.energy && !ci.stress && !ci.tags.length && ci.sore === undefined && !String(ci.note || '').trim()) { toast('Add a rating, a word or a note first'); return true; }
+        if (!hasFeeling(ci) && ci.sore === undefined && !String(ci.note || '').trim()) { toast('Add a rating, a word or a note first'); return true; }
         var issue; CHECKIN.off.forEach(function (o) { if (o[1] && has(ci.tags, o[0]) && (!issue || o[1] === 'injury' || o[1] === 'illness' && issue === 'pain')) issue = o[1]; });
-        var me = LS.add(S, 'mood', { energy: ci.energy, stress: ci.stress, sore: ci.sore, tags: ci.tags, issue: issue, note: ci.note }, { at: flowStamp() });
+        var me = LS.add(S, 'mood', { score: ci.mood, energy: ci.energy, stress: ci.stress, sore: ci.sore, tags: ci.tags, issue: issue, note: ci.note }, { at: flowStamp() });
         flowReset(); save(); haptic(); render();
         toastUndo(loggedText(me), function () { LS.remove(S, me.id); save(); render(); toast('Taken back'); });
         return true;
@@ -3795,7 +3928,7 @@
 
   /* ---------- 0.6: quizzes, the daily floor, breathing, barcode scanning, Health Connect ---------- */
   var quiz = null, breath = null, scan = null, hcPending = null, hcBusy = false, hcMsg = '', foodNet = null;
-  var QSTEPS = { setup: 4, morning: 4, evening: 1 };
+  var QSTEPS = { setup: 4, morning: 3, evening: 1 };
   var QTITLE = { setup: 'Set up Lumen', morning: 'Morning check-in', evening: 'Evening review' };
   function overlay() { return quiz || breath || scan; }
   function closeOverlays() {
@@ -3809,9 +3942,6 @@
     return '<button class="chip' + (on ? ' on' : '') + '" data-act="qset" data-id="' + esc(field + ':' + v) + '">' + (sub ? '<span><b>' + esc(label) + '</b><i>' + esc(sub) + '</i></span>' : esc(label)) + '</button>';
   }
   function has(list, v) { return (list || []).indexOf(v) >= 0; }
-  var FEEL = ['Awful', 'Poor', 'OK', 'Good', 'Great'];
-  function scale(field, cur) { return '<div class="chips">' + FEEL.map(function (w, i) { return qChip(field, i + 1, (i + 1) + ' ' + w, cur === i + 1); }).join('') + '</div>'; }
-
   // A review is a dated draft. Nothing guessed from an empty log is written as a negative.
   // Local-only working copies. Do not send unfinished names or journal text
   // through the state backup, widget, sync or analytics pipelines.
@@ -3913,7 +4043,7 @@
       s.lastCaffeine?'Caffeine '+s.caffeineMg+' mg · last '+clock(s.lastCaffeine.slice(11,16)):'',
       movement.length?'Movement logged at '+last(movement):'',
       s.alcohol!=null?s.alcohol+' drinks logged':'',
-      s.energy?'Energy '+s.energy+'/5':''
+      CHECKIN.energy.steps[s.energy-1]?'Energy · '+CHECKIN.energy.steps[s.energy-1]:''
     ].filter(Boolean);
     const habits=HB.habitsFor(S,d).filter(x=>!HB.awayMuted(S,d,x.h.id) && x.scheduled && !x.excused && !x.skipped && !x.h.avoid && !x.done);
     const todo=tasks.overdue.concat(tasks.today);
@@ -3932,6 +4062,11 @@
     h+='<div class="glass card"><h2>How demanding was '+(past?'that day':'today')+'?</h2>'+
       '<div class="demand">'+[1,2,3,4,5].map(v=>reviewButton('qdemand',v,a.load===v,v)).join('')+'</div>'+
       '<div class="between small muted"><span>Easy</span><span>Exhausting</span></div></div>';
+    if (!past) {
+      const feeling=a.feeling ||= {};
+      const word=feelingSummary(feeling);
+      h+='<div class="glass card evening-feel">'+reviewSection('feeling','How you feel now · '+word,feelingPicker(feeling))+'</div>';
+    }
     h+=peopleCard(a);
     h+='<div class="glass card"><h2>'+(past?'That evening’s routine':away?'Away tonight':'Tonight’s routine')+'</h2><p class="small muted">Optional. Blank answers stay unknown.</p>';
     const current=k=>a.answers?.[k] ?? LS.dayTag(S,d,k.toLowerCase())?.status;
@@ -3966,11 +4101,11 @@
       else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     } else if (q.kind === 'morning') {
       if (q.step === 0) {
-        h += 'How did you sleep?';
-        body = scale('slept',a.slept)+'<div class="kicker" style="margin-top:14px">Energy now</div>'+scale('energy',a.energy);
-        if (a.slept || a.energy) body+='<button class="btn" data-act="qquick">Save morning</button>';
-      } else if (q.step === 1) { h += 'How do you feel?'; body = scale('mood',a.mood); }
-      else if (q.step === 2) { h += 'Three good things'; body = '<p class="small muted">Small is fine: coffee, a kind word, the sun.</p>' + [0, 1, 2].map(function (i) { return fld((i + 1) + '.', inp('q-g' + i, (a.good || [])[i])); }).join(''); }
+        h+=a.editId?'How did you feel?':'How do you feel?';
+        body=feelingPicker(a)+'<div class="sleep-prompt">How did you sleep?</div>'+
+          feelOptions('feelsleep',CHECKIN.sleepFeel.steps,a.slept)+
+          '<button class="btn" id="morning-save" data-act="qquick"'+(a.slept || hasFeeling(a)?'':' disabled')+'>'+(a.editId?'Save changes':'Save morning')+'</button>';
+      } else if (q.step === 1) { h += 'Three good things'; body = '<p class="small muted">Small is fine: coffee, a kind word, the sun.</p>' + [0, 1, 2].map(function (i) { return fld((i + 1) + '.', inp('q-g' + i, (a.good || [])[i])); }).join(''); }
       else {
         h += 'Today\'s gear';
         var issue=LS.summary(S,d).issue, tip=issue?'Progression paused · '+issue+' logged.':'';
@@ -3978,6 +4113,7 @@
       }
     }
     h += '</h1></div><div class="glass card">' + body + '</div>';
+    if (a.editId) return h+'<button class="btn ghost" data-act="qclose">Cancel</button>';
     var last = q.step === n - 1;
     h += '<div class="qnav">' + (q.step ? '<button class="btn ghost" data-act="qback">Back</button>' : '<button class="btn ghost" data-act="qclose">Not now</button>') +
       '<button class="btn" data-act="qnext">' + (last ? 'Done' : q.kind==='morning' && !q.step?'More options':'Next') + '</button></div>';
@@ -3986,7 +4122,8 @@
   function keepQuiz() {
     var a = quiz.a;
     if (quiz.kind === 'setup' && quiz.step === 2) { a.wake = val('q-wake') || a.wake; a.bed = val('q-bed') || a.bed; }
-    if (quiz.kind === 'morning' && quiz.step === 2) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
+    if (quiz.kind==='morning' || quiz.kind==='evening') keepFeeling(feelingState());
+    if (quiz.kind === 'morning' && quiz.step === 1) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
     if (quiz.kind==='evening') {
       if (document.getElementById('q-people')) a.peopleNew=document.getElementById('q-people').value.trim();
       if (document.getElementById('q-social')) a.socialMin=val('q-social');
@@ -3999,12 +4136,18 @@
     var P = QZ.profile(S), a = {};
     if (kind === 'setup') a = { goals: (P.goals || []).slice(), floor: (P.floor || ['meal', 'walk', 'gratitude']).slice(), wake: P.wake, bed: P.bed, remindMorning: P.remind ? P.remind.morning : true, remindEvening: P.remind ? P.remind.evening : true };
     const day=requestedDay || HB.today(S);
+    if (kind==='morning') {
+      const old=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='morning');
+      if (old) a={editId:old.id,mood:old.score,energy:old.energy,stress:old.stress,slept:old.sleepFeel,tags:(old.tags||[]).slice()};
+    }
     const draft=kind==='evening' && reviewDrafts[day];
     quiz = draft || { kind, step:0, a, day };
     if (kind==='evening') {
       if (!draft) {
         const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
         a.load=LS.forDay(S,day).find(e=>e.src==='review' && e.type==='metric' && e.name==='Day demand')?.value;
+        const feeling=LS.forDay(S,day).find(e=>e.src==='evening' && e.type==='mood');
+        if (feeling) a.feeling={energy:feeling.energy,stress:feeling.stress,mood:feeling.score,tags:(feeling.tags||[]).slice()};
         if (prior) { a.socialMin=prior.socialMin; a.line=prior.text==='Evening check-in'?'':prior.text; a.people=(prior.people||[]).slice(); }
       }
       if (!quiz.pinsEdited) quiz.a.pinnedPeople=QZ.names(P.pinnedPeople);
@@ -4015,8 +4158,18 @@
   function finishQuiz() {
     var q = quiz, d = q.day, a = q.a;
     if (q.kind === 'setup') { QZ.saveSetup(S, a); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
-    else if (q.kind === 'morning') { QZ.saveMorning(S, a, d, nowAt(d)); toast(a.gear === 'mvd' ? 'Minimum viable day. The floor is all that counts.' : 'Saved. Have a good day.'); }
-    else {
+    else if (q.kind==='morning') {
+      if (saveDue && !saveNow()) return;
+      const original=S;
+      S={...original,log:original.log.map(e=>e.id===a.editId?{...e}:e),quizDone:{...original.quizDone}};
+      try {
+        QZ.saveMorning(S,a,d,nowAt(d));
+        if (!saveNow(true)) { S=original; cache={}; return; }
+      } catch(e) { S=original; cache={}; throw e; }
+      quiz=null; go('today');
+      toast(a.editId?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':'Morning saved');
+      return;
+    } else {
       const historical=d!==HB.today(S);
       if (a.complete && q.foodRevision!==foodRevision(d)) delete a.complete;
       var people = (a.people || []).concat(String(a.peopleNew || '').split(','));
@@ -4026,7 +4179,7 @@
       S={...original, log:original.log.map(e=>e.day===d?{...e}:e), profile:{...original.profile},
         quizDone:{...original.quizDone},foodComplete:{...original.foodComplete}};
       try {
-        QZ.saveEvening(S,{historical,people,pinnedPeople:q.pinsEdited?a.pinnedPeople:undefined,socialMin:a.socialMin,line:a.line,editNote:true,answers:a.answers,complete:a.complete,load:a.load},d,historical?d+'T23:59':nowAt(d));
+        QZ.saveEvening(S,{historical,feeling:a.feeling,people,pinnedPeople:q.pinsEdited?a.pinnedPeople:undefined,socialMin:a.socialMin,line:a.line,editNote:true,answers:a.answers,complete:a.complete,load:a.load},d,historical?d+'T23:59':nowAt(d));
         if (!saveNow(true)) { S=original; cache={}; return; }
       } catch(e) { S=original; cache={}; throw e; }
       delete reviewDrafts[d]; quiz=null; writeReviewDrafts();
@@ -4051,7 +4204,7 @@
       if (!quiz) return false;
       if (a==='qclose') {
         keepQuiz(); rememberReview();
-        if (quiz.day===d) (S.dismissedQuiz ||= {})[quiz.kind]=quiz.day;
+        if (!quiz.a.editId && quiz.day===d) (S.dismissedQuiz ||= {})[quiz.kind]=quiz.day;
         quiz=null; save(); go(tab); return true;
       }
       if (quiz.kind==='evening') {
@@ -4066,7 +4219,7 @@
       }
       keepQuiz();
       if (a==='qnext') rememberReview();
-      if (a==='qquick' && quiz.kind==='morning') { finishQuiz(); return true; }
+      if (a==='qquick' && quiz.kind==='morning') { if (quiz.a.slept || hasFeeling(quiz.a)) finishQuiz(); return true; }
       if (a==='qcorrect') {
         // An edit can change portions and invalidate a staged complete-day answer.
         delete quiz.a.complete; rememberReview();
@@ -4358,7 +4511,11 @@
     if (e.key === 'Enter' && e.target && e.target.id === 'tstepnew') { e.preventDefault(); habAct('taddstep', ''); var ts = document.getElementById('tstepnew'); if (ts && ts.focus) ts.focus(); }
   });
   $view.addEventListener('click', function (e) {
+    // Tapping the starting midpoint can leave the native range value unchanged.
+    if (/^ci-(energy|stress)$/.test(e.target.id || '')) { ciInput(e.target); return; }
     var b = e.target.closest('[data-act],[data-ring],[data-range]'); if (!b) return;
+    const feel=b.getAttribute('data-act');
+    if (/^(feelpair|feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
     if (b.hasAttribute('data-act') && /^b[a-z]+$/.test(b.getAttribute('data-act')) && briefAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^v[a-z]+$/.test(b.getAttribute('data-act')) && trendAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^l[a-z]+$/.test(b.getAttribute('data-act')) && logAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;

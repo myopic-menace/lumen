@@ -31,6 +31,43 @@
     if (/travel|away|drill|hotel|vacation/i.test(names)) return 'away';
     return /\bhome\b/i.test(names) ? 'home' : 'unmarked';
   }
+  // Manual logs contain local wall times without offsets. Keep the date in
+  // the recorded bedtime instead of converting it to the phone's current zone.
+  const gapNames={'Dinner':'Dinner to bed','Last food':'Last food to bed',
+    'Last movement log':'Movement log to bed','Last caffeine':'Caffeine to bed'};
+  function timing(S,d) {
+    const next=SC.addDays(d,1), night=S.days[next]||{}, factors={};
+    function minute(at) {
+      const m=/^(\d{4}-\d\d-\d\d)[T ]([01]\d|2[0-3]):([0-5]\d)/.exec(at);
+      if (!m || (m[1]!==d && m[1]!==next)) return null;
+      return (m[1]===next?1440:0)+Number(m[2])*60+Number(m[3]);
+    }
+    const start=minute(night.bedStart);
+    const bed=!night.sleepEstimated && start>=240 && start<1680 ? start : null;
+    let first=Infinity;
+    for (const e of LS.forDay(S,d).concat(LS.forDay(S,next))) {
+      const m=minute(e.at);
+      if (m==null || m<240 || m>=1680 || (bed!=null && m>=bed)) continue;
+      // forDay returns a chronological list, so the last stamp wins.
+      if (e.type==='food') {
+        factors['Last food']=m;
+        if (e.meal==='dinner') factors.Dinner=m;
+        first=Math.min(m,first);
+      }
+      if (e.type==='caffeine') factors['Last caffeine']=m;
+      if (['cardio','workout','strength'].includes(e.type)) factors['Last movement log']=m;
+      if (e.type==='breath') factors['Breathing session']=m;
+    }
+    if (first<factors['Last food']) {
+      factors['First food']=first;
+      factors['Eating window']=factors['Last food']-first;
+    }
+    if (bed!=null) for (const [key,label] of Object.entries(gapNames)) {
+      if (factors[key]!=null) factors[label]=bed-factors[key];
+    }
+    return {bed,factors};
+  }
+
   function collect(S,d,read) {
     const entries=LS.forDay(S,d), s=LS.summary(S,d), r=S.days[d]||{}, g=plan(S,d);
     const data=Object.create(null), factors=Object.create(null);
@@ -65,6 +102,8 @@
     put('Weight',s.weightKg,'kg'); put('Body fat',s.fatPct,'%');
     Object.keys(s.measures).forEach(k=>put(k,s.measures[k],'cm'));
     put('Morning energy',s.morningEnergy,'/5');
+    put('Morning stress',s.morningStress,'/5');
+    put('Morning mood',s.morningMood,'/5');
     for (const k of ['energy','mood','stress','sore','sleepFeel']) put(({sore:'Soreness',sleepFeel:'Sleep feel'})[k]||k,s[k],'/5');
     put('Movement',s.workoutMin,'min'); put('Water',s.waterMl,'mL'); put('Caffeine',s.caffeineMg,'mg');
     // Bathroom log: only days with an entry count (no entry is unknown, not zero).
@@ -85,8 +124,6 @@
       put('Time with others',social.socialMin,'min');
       factors['Time with others']=social.socialMin;
     }
-    const stamps={};
-    function stamp(key,m) { (stamps[key] ||= []).push(m); }
     for (const e of entries) {
       if (e.type==='metric') {
         const name=e.name+(e.method?' · '+e.method:'')+(e.unit?' ('+e.unit+')':'');
@@ -97,27 +134,7 @@
       }
       if (e.type==='dailyTag') factors['Tag · '+e.name.trim().toLowerCase()]=e.status==='yes'?1:0;
     }
-    // 04:00 boundary for late snacks and late workouts. Exclude events after actual bedtime.
-    const next=SC.addDays(d,1), bed=S.days[next]?.bedStart?.slice(0,16);
-    for (const e of entries.concat(LS.forDay(S,next))) {
-      const m=+e.at.slice(11,13)*60 + +e.at.slice(14,16) + (e.day===d?0:1440);
-      if (m<240 || m>=1680 || (bed && e.at>=bed)) continue;
-      if (e.type==='food') {
-        stamp('Last food',m);
-        if (e.meal==='dinner') stamp('Dinner',m);
-      }
-      if (e.type==='caffeine') stamp('Last caffeine',m);
-      if (['cardio','workout','strength'].includes(e.type)) stamp('Last movement log',m);
-      if (e.type==='breath') stamp('Breathing session',m);
-    }
-    for (const k of Object.keys(stamps)) factors[k]=Math.max(...stamps[k]);
-    if (stamps['Last food']) {
-      const first=Math.min(...stamps['Last food']);
-      if (first<factors['Last food']) {
-        factors['First food']=first;
-        factors['Eating window']=factors['Last food']-first;
-      }
-    }
+    Object.assign(factors,timing(S,d).factors);
     if (s.alcohol!=null) factors.Alcohol=+(s.alcohol>0);
     if (s.workoutMin>0) factors['Movement minutes']=s.workoutMin;
     if (r.steps!=null) factors['Steps logged']=r.steps;
@@ -136,7 +153,34 @@
     const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd);
     if (trips!=null) factors['Night urinations']=trips;
     if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
-    return {d, data, factors, context:(g.rest?'rest · ':'')+context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
+    return {d, data, factors, bedSource:S.days[nextDay]?.sleepSource||S.days[nextDay]?.src||'legacy', context:(g.rest?'rest · ':'')+context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
+  }
+
+  // Flag other choices that shifted with the highlighted factor in the
+  // actual matched pairs. Missing observations never count as agreement.
+  const routines=[
+    {label:'Dinner',key:'Dinner',group:'food'},
+    {label:'Movement',key:'Last movement log',group:'movement'},
+    {label:'Caffeine',key:'Last caffeine',group:'caffeine'},
+    {label:'Last food',key:'Last food',group:'food'}
+  ];
+  function overlaps(name,pairs) {
+    const group=name==='Movement minutes'?'movement':name==='Eating window'||name==='First food'?'food':
+      routines.find(x=>x.key===name)?.group;
+    if (!group) return [];
+    const found=[];
+    for (const r of routines) {
+      if (r.group===group || found.some(x=>x.group===r.group)) continue;
+      let later=0, earlier=0;
+      for (const p of pairs) {
+        const delta=p.high[r.key]-p.low[r.key];
+        if (delta>=30) later++;
+        if (delta<=-30) earlier++;
+      }
+      const n=Math.max(later,earlier);
+      if (n>=0.8*pairs.length) found.push({...r,n,direction:later>earlier?'later':'earlier'});
+    }
+    return found;
   }
 
   // Match earlier/later days without replacement. Block by time, context, weekend and measurement method.
@@ -151,7 +195,8 @@
       const cut=binary?0:median(obs.map(r=>r.factors[name]));
       const high=r=>r.factors[name]>cut;
       const count=obs.filter(high).length;
-      const item={name,cut,binary,count,other:obs.length-count,results:[],excluded:cases.length-obs.length};
+      const gap=Object.values(gapNames).includes(name);
+      const item={name,cut,binary,count,other:obs.length-count,results:[],excluded:cases.length-obs.length,gap};
       if (binary && count && item.other) {
         const key=obs.map(r=>r.i+'-'+Number(high(r))).join(',');
         if (bundles.has(key)) { bundles.get(key).name+=' + '+name; continue; }
@@ -165,9 +210,10 @@
         const half=r.i<cases.length/2?0:1;
         for (const [metric,v] of Object.entries(r.next.data)) {
           const key=JSON.stringify([metric,v.source,r.context,weekend,half,r.data[name]?.source,
+            gap?r.bedSource:null,
             name==='Steps logged'?r.data.Steps?.source:name==='Previous sleep'?r.data.Sleep?.source:null]);
           if (!buckets.has(key)) buckets.set(key,{metric,half,unit:v.unit,a:[],b:[]});
-          buckets.get(key)[high(r)?'a':'b'].push({i:r.i,v:v.v});
+          buckets.get(key)[high(r)?'a':'b'].push({i:r.i,v:v.v,factors:r.factors});
         }
       }
       const groups=new Map();
@@ -177,7 +223,8 @@
           b.sort((u,v)=>Math.abs(u.i-x.i)-Math.abs(v.i-x.i));
           if (Math.abs(b[0].i-x.i)>21) continue;
           if (!groups.has(metric)) groups.set(metric,{metric,unit,pairs:[]});
-          groups.get(metric).pairs.push({half,a:x.v,b:b.shift().v});
+          const y=b.shift();
+          groups.get(metric).pairs.push({half,a:x.v,b:y.v,high:x.factors,low:y.factors});
         }
       }
       for (const {metric,unit,pairs} of groups.values()) {
@@ -187,6 +234,7 @@
         const spread=Math.sqrt(diffs.reduce((s,x)=>s+(x-diff)**2,0)/(pairs.length-1));
         const repeated=halves.every(h=>h.length>=3 && mean(h)*diff>0);
         item.results.push({metric,unit,n:pairs.length,a:round(mean(pairs.map(p=>p.a))),b:round(mean(pairs.map(p=>p.b))),
+          linked:repeated?overlaps(name,pairs):[],
           diff:round(diff),spread:round(spread), repeated:repeated && Math.abs(diff)>2*spread/Math.sqrt(pairs.length)});
       }
       if (!item.results.length) item.reason='Too few comparable pairs after matching travel, weekends, period and data source.';
@@ -250,8 +298,8 @@
   }
   // Fixed priority and minimum coverage avoid selecting the largest apparent change.
   function highlight(items,priorities) {
-    const focus={sleep:'Sleep',energy:'energy',fitness:'Readiness',focus:'Focus',calm:'stress'};
-    const metrics=new Set([...(priorities||[]).map(k=>focus[k]).filter(Boolean),'Sleep','energy','Readiness','HRV']);
+    const focus={sleep:'Sleep',energy:'Morning energy',fitness:'Readiness',focus:'Focus',calm:'Morning stress'};
+    const metrics=new Set([...(priorities||[]).map(k=>focus[k]).filter(Boolean),'Sleep','Morning energy','Readiness','HRV','energy']);
     const order=['Dinner','Eating window','Last movement log','Last caffeine','Last food','First food','Movement minutes'];
     for (const metric of metrics) for (const name of order) {
       const item=items.find(x=>x.name===name);
@@ -260,6 +308,6 @@
     }
     return null;
   }
-  const api={highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,DV,LIMIT};
+  const api={timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,DV,LIMIT};
   if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
 })(this);

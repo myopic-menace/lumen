@@ -1,10 +1,11 @@
-# Daily review in Lumen 0.22.0
+# Daily review in Lumen 0.23.0
 
 ## At night
 
 Open **Today → Evening review** or tap the evening reminder. If the log looks right, tap **Finish day**. All questions are optional.
 
 - **From your log** shows food and its recorded time span, caffeine, activity, drinks and energy when available. Check **All food logged** only if the day is complete. Missing nutrition fields still count as missing. Review or add entries opens Log. Use **Return to evening review** to resume.
+- **How you feel now** uses the same grid as the morning check-in. It is optional and hidden on past reviews. Editing an evening updates that evening’s check-in.
 - **Day demand** is a single rating from easy to exhausting. It stays separate from your morning energy and goes into retrospective comparisons.
 - **Tonight’s routine** uses pinned tags from Log. Mark exceptions first and confirm the remaining usuals together. Tap an answer again to clear it. Away dates use the Away list. Scheduling Away alone never records a travel observation.
 - **Other sleep factors** lets you mark travel, a nap or a late meal. A blank answer is unknown. The app never assumes that you used something just because it was pinned.
@@ -27,10 +28,8 @@ On today's Log, tap the amount next to water or your last named caffeine entry. 
 
 ## In the morning
 
-Rate sleep and energy and choose **Save morning**. **More options** keeps mood, gratitude and the daily plan available. Missing ratings stay blank. Readiness comparisons use the first morning energy rating. Check-ins later in the day update your latest energy without changing that morning rating. For older records, Lumen recognizes energy entered together with a sleep rating.
+1. Open **Today → Morning check-in**. Tap the closest pair, such as **Drained / Calm** or **Energized / Stressed**. Tap the same pair again to clear both. **Adjust energy or stress** lets you set just one axis or use all five levels.
+2. Tap a sleep description, then **Save morning**. Everything is optional. **Add mood or feelings** lets you describe mood separately or select words such as *content*, *on edge* or *focused*. Lumen only assigns a mood score if you pick one. **More options** includes gratitude and the daily plan.
+3. **Today → Edit morning** updates the original morning entry and keeps its timestamp. **Log → Check-in** records a fresh observation. Morning energy, stress and mood remain separate from later readings. Older combined sleep and energy entries still count in morning comparisons.
 
-## Rest and progress
-
-**Today → Rest today** pauses the activity score, step and calorie target comparisons and training suggestions for the calendar day. Actual readings, workouts, due tasks and scheduled reminders remain available. Tap **Resume** to reverse it. Regular goals resume tomorrow.
-
-**Trends → What moves your numbers** highlights at most one recurring association. It uses selected priorities and a fixed factor order, requires at least 14 matched pairs and checks both halves of the period. This is an exploratory comparison. Timing and other lifestyle factors can overlap. There are no experiment assignments. Open **Still gathering** for factors without enough observations. See [the matching rules](OPTIMIZATION.md).
+**Today → Last night in context** appears when there’s a recorded bedtime, sleep duration and a relevant log. It shows the time between logged events and bed. When at least five earlier nights in the prior 14 days used the same source, it compares sleep duration with that average. **Compare across nights** opens the 90-day analysis.

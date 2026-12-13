@@ -255,8 +255,8 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day · Resume/.test(B.text()) && !/Next session/.test(B.text()),B);
   B.click('rest-toggle'); B.flush();
   check('resume restores regular goals',!B.st().restDays[day],B);
-  B.click('qstart','morning'); B.click('qset','slept:4'); B.click('qset','energy:3'); B.click('qquick'); B.flush();
-  check('short morning saves both fields with mood unknown',B.st().log.some(e=>e.type==='mood' && e.energy===3 && e.sleepFeel===4 && e.score===undefined),B);
+  B.click('qstart','morning'); B.click('feelsleep','4'); B.click('feelpair','3-3'); B.click('feelclear','stress'); B.click('qquick'); B.flush();
+  check('short morning saves both fields with mood unknown',B.st().log.some(e=>e.type==='mood' && e.energy===3 && e.sleepFeel===4 && e.score===undefined && e.stress===undefined),B);
 
   const away=fresh();
   away.away={from:d,to:d,tags:['Away','Earplugs'],mute:[]};
@@ -284,6 +284,44 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('social time and attendance are separate in weekly trends',/People · last 7 days/.test(B.text()) && /30 min across 1 of 7/.test(B.text()),B);
 }
 
+// Every screen uses the same energy/stress axes. Neither implies mood.
+{
+  const s=fresh(), d=HB.today(s);
+  s.days[day]={total:27000,bedStart:ago(1)+'T22:00'};
+  LS.add(s,'food',{name:'Soup',meal:'dinner'},{at:ago(1)+'T18:30'});
+  const B=app(s);
+  check('home summarizes last night without waiting for a comparison',B.text().includes('3h 30m before bed'),B);
+  B.click('vmoves');
+  check('one tap from home shows coverage',B.text().includes('Building your history'),B);
+  B.ctx.Lumen.back();
+  check('back returns to home',/Last night in context/.test(B.text()),B);
+  const morning=()=>B.click('qstart','morning'), save=()=>{B.click('qquick');B.flush();};
+  const readings=()=>LS.forDay(B.st(),d).filter(e=>e.type==='mood');
+  morning();
+  check('map starts clear', (B.html().match(/data-act="feelpair"/g)||[]).length===9 && !B.html().includes('aria-pressed="true"'),B);
+  B.click('feelpair','1-1'); B.click('feelsleep','2');
+  check('low energy can coexist with calm',/Drained but calm/.test(B.text()),B);
+  B.reject=raw=>JSON.parse(raw).quizDone?.morning===d;
+  save();
+  check('failed morning storage leaves selections available',!readings().length && B.text().includes('Drained but calm'),B);
+  B.reject=null; save();
+  const first=readings()[0];
+  check('no invented mood',first.energy===1 && first.stress===1 && first.score==null && first.sleepFeel===2,B);
+  morning(); B.click('feelpair','4-4'); B.click('feelmood','4'); B.click('fcitag','Excited'); save();
+  const edited=readings()[0];
+  check('edit retains the morning ID and time',readings().length===1 && first.id===edited.id && first.at===edited.at && edited.stress===4 && edited.energy===4 && edited.score===4 && edited.tags[0]==='Excited',B);
+  B.click('qstart','evening'); B.click('feelpair','1-1'); B.click('feelmood','2'); B.click('qnext'); B.flush();
+  const summary=LS.summary(B.st(),d);
+  check('morning and evening are independent',summary.morningEnergy===4 && summary.morningStress===4 && summary.morningMood===4 && readings().some(x=>x.src==='evening' && x.energy===1 && x.score===2),B);
+  B.click('qstart','evening'); B.click('feelpair','1-1'); B.click('feelmood','2'); B.click('qnext'); B.flush();
+  check('clearing an evening leaves morning untouched',readings().length===1 && readings()[0].id===first.id,B);
+  B.tab('log'); B.click('fopen','checkin'); B.click('feelpair','4-1');
+  B.els.view.handlers.input({target:{id:'ci-stress',value:'5'}});
+  B.click('fcisave'); B.flush();
+  check('ordinary check-in accepts one tap then independent adjustment',LS.forDay(B.st(),day).some(e=>e.type==='mood' && e.energy===4 && e.stress===5 && !e.score),B);
+  B.click('ledit',first.id);
+  check('log edits use words',/Refreshed/.test(B.text()) && /Energized/.test(B.text()) && !/Energy \(1 to 5\)/.test(B.text()),B);
+}
 // Simulate process death. Drafts live outside the state sent to the native bridge.
 {
   const store=new Map(), key='lumen.reviewDrafts.v1';
