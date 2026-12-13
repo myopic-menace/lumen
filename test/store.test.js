@@ -233,4 +233,15 @@ t('meal combos log several foods at once', () => {
   assert.ok(LS.dropCombo(S, c.id)); assert.strictEqual(LS.combos(S).length, 0);
 });
 
+t('invalid times cannot partly change a food entry or clear a complete day', () => {
+  const s = fresh(), entry = LS.add(s, 'food', { name: 'Toast', kcal: 100 }, { at: '2024-02-29T08:15' });
+  s.foodComplete = { '2024-02-29': true };
+  const snapshot = JSON.stringify(s);
+  for (const at of ['bad', '2026-02-29T08:15', '2026-01-01T24:00', '2026-01-01T23:60']) {
+    assert.throws(() => LS.update(s, entry.id, { kcal: 400, at }), /Check the time/);
+    assert.throws(() => LS.add(s, 'food', { name: 'Toast' }, { at }), /Check the time/);
+    assert.strictEqual(JSON.stringify(s), snapshot);
+  }
+});
+
 console.log(n + ' store tests passed');

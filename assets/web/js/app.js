@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice;
-  var L = window.Lumen = { version: '0.24.0' };
+  var L = window.Lumen = { version: '0.33.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -79,7 +79,7 @@
      answers at once. Leaving Lumen writes straight away, and saveNow() is for the few places that must know it worked. */
   var saveDue = false, saveT = null;
   function save() {
-    cache = {};
+    cache = {}; rmC = null;
     if (saveDue) return true;
     saveDue = true;
     var flush = function () { if (saveDue) saveNow(); };
@@ -88,6 +88,7 @@
     return true;
   }
   function saveNow(restoring) {
+    rmC = null;
     saveDue = false; clearTimeout(saveT); saveT = null;
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
@@ -396,8 +397,13 @@
     return '<button class="line" data-act="' + act + '"' + (id ? ' data-id="' + id + '"' : '') + '>' + badge(icon, color, true) + '<span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + CHEV + '</button>';
   }
   // The one next thing: something late, a quiz that is due, a fast log, a habit, a check-in, else the next workout.
+  function trainingDue() {
+    if (S.workout || dayMode() === 'mvd' || S.quizDone?.evening === HB.today(S)) return null;
+    var log = LS.summary(S, today());
+    return log.workoutMin || log.strength.length ? null : trainingNext();
+  }
   function nextUp() {
-    var n = nextAction(), tn = (n || S.quizDone?.evening===HB.today(S)) ? null : trainingNext();
+    var n = nextAction(), tn = n ? null : trainingDue();
     if (!n && tn && !nextSkipped({act:'bquick',id:'move'})) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
     return !n ? '' : '<div class="nextup"><span class="k"><span class="kicker">Next up</span><b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i></span>' +
       '<span class="nxbtns"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button><button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></span></div>';
@@ -718,7 +724,7 @@
     a = tstat('rhr', list); if (a.n >= 5) v.rhr = Math.round(a.avg);
     a = tstat('hrv', list); if (a.n >= 5) v.hrv = Math.round(a.avg);
     a = tstat('steps', list.filter(function (d) { return d < today(); })); if (a.n >= 5) v.steps = Math.round(a.avg / 100) * 100;
-    var rows = OP.days(end, Math.max(n, 14)).map(function (d) { return OP.collect(S, d, scores); }), wk = rows.length / 7;
+    var rows = OP.days(end, n).map(function (d) { return OP.collect(S, d, scores); }), wk = rows.length / 7;
     var cmin = rows.reduce(function (s, r) { return s + r.cardio.reduce(function (t, c) { return t + c.min; }, 0); }, 0), lifts = rows.filter(function (r) { return r.lifts.length; }).length;
     if (LS.ofType(S, 'cardio').length || LS.ofType(S, 'strength').length || cmin || lifts) { v.cardio = Math.round(cmin / wk); v.strength = Math.round(lifts / wk * 10) / 10; }
     var full = list.filter(function (d) { return S.foodComplete && S.foodComplete[d]; });
@@ -736,6 +742,44 @@
     return names.length ? '<p class="small muted">Not compared with these ranges: ' + esc(names.map(function (n) { return n + ' ' + sk[n].entered + ' (' + nice(sk[n].day, true) + ')'; }).join(', ')) + '. A result in another unit, or written as a limit, is kept as entered under Log, Care, Labs.</p>' : '';
   }
   // The roadmap: built the first time there are 14 nights (history from Health Connect counts), then followed.
+  function weekSample(end, key) {
+    return spanDays(end, 7).map(function (d) {
+      if (key === 'reg') return bedMins(d);
+      if (key === 'protein' || key === 'fiber') {
+        if (!S.foodComplete?.[d]) return null;
+        var food = LS.forDay(S, d).filter(e => e.type === 'food');
+        return food.length && food.every(e => Number.isFinite(e[key])) ? sumOf(d)[key] : null;
+      }
+      if (key === 'strength' || key === 'cardio') {
+        var entries = LS.forDay(S, d).filter(e => e.type === key);
+        if (!entries.length) return S.eveningReviews?.[d] ? 0 : null;
+        return key === 'strength' ? 1 : entries.reduce((n, e) => n + e.min, 0);
+      }
+      if (key === 'vo2') {
+        var last = LS.forDay(S, d).filter(e => e.type === 'metric' && VO2.includes(e.name) && e.unit === 'mL/kg/min').pop();
+        return last ? last.value : null;
+      }
+      return TM[key === 'sleep' ? 'total' : key].get(d);
+    });
+  }
+  function reviewValues(end) {
+    var out = {};
+    RM.METRICS.forEach(function (m) {
+      var a = weekSample(end, m.k), r = RM.compareWeeks(a, a, m.k);
+      if (m.k === 'cardio' || m.k === 'strength') {
+        var total = a.reduce((s, v) => s + (v || 0), 0);
+        if (total > 0) out[m.k] = total;
+      } else if (r.now != null) out[m.k] = r.now;
+    });
+    return out;
+  }
+  function reviewInput() {
+    var t = today(), days = Math.floor((Date.parse(t) - Date.parse(S.roadmap.start)) / 86400000);
+    var end = SC.addDays(t, -1 - Math.max(0, days) % 7);
+    return { recent: reviewValues(SC.addDays(t, -1)), closed: reviewValues(end),
+      paused: !!(S.restDays?.[t] || dayMode() === 'mvd' || LS.checkin(S, t)?.issue ||
+        spanDays(end, 7).some(d => LS.checkin(S, d)?.issue)) };
+  }
   function roadmap() {
     if (S.sample) return null;
     if (rmC && rmC.day === today() && rmC.rev === S.log.length + ':' + Object.keys(S.days).length) return rmC.R;
@@ -743,7 +787,11 @@
     if (!S.roadmap) return null;
     sumC = {}; habC = {};
     var w = QZ.windDown(S, today(), true), last = LS.ofType(S, 'weight').filter(function (e) { return e.day <= today(); }).pop();
-    var R = RM.build(S.roadmap, rmVals(today(), 14), { today: today(), need: w.need / 3600, weightKg: last ? last.kg : null, labs: rmLabs() });
+    var R = RM.build(S.roadmap, rmVals(today(), 14), { today: today(), need: w.need / 3600, weightKg: last ? last.kg : null, labs: rmLabs(), review: S.roadmap.on ? reviewInput() : null });
+    if (S.roadmap.on && JSON.stringify(S.roadmap.progress) !== JSON.stringify(R.progress)) {
+      S.roadmap.progress = R.progress;
+      save();
+    }
     // The day's targets come from here. When they move (a new week, a rebuilt plan), scores worked out against the old ones go.
     if (S.roadmap.on) { var was = JSON.stringify(S.roadmap.daily || null); S.roadmap.daily = R.daily; if (was !== JSON.stringify(R.daily)) cache = {}; }
     rmC = { day: today(), rev: S.log.length + ':' + Object.keys(S.days).length, R: R };
@@ -786,14 +834,15 @@
     if (weekDue()) h += '<button class="cnote" data-act="mopen" data-id="week"><span>Your weekly review is ready: last week against its targets, and one focus to pick.</span>' + CHEV + '</button>';
 
     if (F) {
-      var m = F.m, w7 = rmVals(SC.addDays(today(), -1), 7)[m.k], meas = w7 !== undefined ? w7 : m.now, lab = w7 !== undefined ? 'Last 7 days' : 'Last 14 days';
+      var m = F.m, w7 = reviewValues(SC.addDays(today(), -1))[m.k], meas = w7 !== undefined ? w7 : m.now, lab = w7 !== undefined ? 'Last 7 days' : 'Last 14 days';
       var has = meas !== undefined && meas !== null, hit = has && (m.better > 0 ? meas >= m.target : meas <= m.target), behind = m.status === 'behind' || m.status === 'close';
-      var sub = R.done ? 'The plan has reached its peak targets. Hold them.' : m.next === m.target ? 'Keep the target steady through ' + wdName(R.weekEnd) + '.' : 'This week\'s target runs through ' + wdName(R.weekEnd) + ', then moves one small step.';
+      var trial = F.picked && S.weekFocus?.trial;
+      var sub = m.reason ? m.reason + '.' : R.done ? 'The plan has reached its peak targets. Hold them.' : m.next === m.target ? 'Keep the target steady through ' + wdName(R.weekEnd) + '.' : 'This week\'s target runs through ' + wdName(R.weekEnd) + ', then moves one small step.';
       var why = (F.picked ? 'You picked this in the weekly review.' : behind ? 'Of your targets, this is the one furthest from where the plan is this week.' : 'Every target with a recent measurement is on track, so this is the first one to keep steady.') +
         (has ? ' Your ' + lab.toLowerCase() + ' averaged ' + rmFmt(m, meas) + ' against this week\'s target of ' + rmFmt(m, m.target) + '.' : ' There is no recent measurement of it yet.');
       h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>' + esc(F.title) + '</b>' +
-        (hit ? '' : '<p class="onething">' + ic('spark') + '<span>One small thing today: ' + esc(lcFirst(focusTip(m))) + '.</span></p>') + '<i>' + esc(sub) + '</i>' +
-        '<details class="more"><summary>Why this focus</summary><p class="small muted">' + esc(why) + '</p></details></div>';
+        (trial ? '<p class="onething">' + esc((trial.evidence ? 'Observed pattern · ' : 'Experiment · ') + trial.text) + '</p>' : hit ? '' : '<p class="onething">' + ic('spark') + '<span>One small thing today: ' + esc(lcFirst(focusTip(m))) + '.</span></p>') + '<i>' + esc(sub) + '</i>' +
+        '<details class="more"><summary>Why this focus</summary><p class="small muted">' + esc(why + (trial?.evidence ? ' ' + trial.evidence + ' Other factors may explain this.' : '')) + '</p></details></div>';
       var unit = m.k === 'sleep' || !m.unit ? '' : m.k === 'reg' ? ' · minutes' : ' · ' + m.unit;
       h += '<div class="glass card tri"><span class="kicker">' + esc(m.name + unit) + '</span><div class="tricols">' +
         '<div><span>' + lab + '</span><b>' + esc(has ? rmNum(m, meas) : '–') + '</b></div>' +
@@ -810,7 +859,7 @@
         ch.slice(0, 4).map(function (x) { return '<div class="chrow"><span>' + esc(x.name) + '</span><span><em>' + esc(rmFmt(x.m, x.from)) + '</em>' + ic('chev') + '<b>' + esc(rmFmt(x.m, x.to)) + '</b></span></div>'; }).join('') +
         (ch.length > 4 ? '<p class="small muted">And ' + (ch.length - 4) + ' more in the full plan.</p>' : '') +
         (R.nextPhase ? '<div class="chrow"><span>Next phase</span><span><b>' + esc(R.nextPhase.name) + '</b></span></div>' : '') +
-        '<p class="cfoot">Planned targets, not predictions. Each week is one small step from where you started toward your peak.</p>';
+        '<p class="cfoot">Planned targets, not predictions. Only completed weeks that meet the target can advance it.</p>';
     }
     h += '</div>';
 
@@ -847,10 +896,39 @@
   // The weekly review: last 7 days against the phase targets, and one focus for the week ahead.
   function weekKey() { var t = today(), wd = new Date(t + 'T12:00:00Z').getUTCDay(); return RM.weekOf(wd === 0 ? RM.addDays(t, 1) : t); }
   function weekDue() { var wd = new Date(today() + 'T12:00:00Z').getUTCDay(); return !!roadmap() && (wd === 0 || wd === 1) && (!S.weekFocus || S.weekFocus.week !== weekKey()); }
+  function trialFor(m, alternative) {
+    var N = ['sleep','hrv'].includes(m.k) && notice(), tip = N && NT.suggestion(Object.assign({}, N.P, {
+      held: N.P.held.filter(p => p.outcome === m.k && (p.factor !== 'active' || !S.restDays?.[today()]))
+    }), S.noticeOff);
+    var fallback = { sleep:'Use the same wind-down reminder each night', reg:'Set a recurring bedtime reminder',
+      hrv:'Keep a regular wind-down time', rhr:'Keep a consistent wake time', vo2:'Record the same fitness test under similar conditions',
+      steps:'Take a short walk after lunch', strength:'Schedule the next session in advance', cardio:'Set aside a regular time for activity',
+      fiber:'Include a familiar fiber source at breakfast', protein:'Plan a protein source for breakfast' };
+    var text = tip ? tip.text.replace(' tonight.', '.') : fallback[m.k];
+    if (alternative) text = alternative === fallback[m.k] ? 'Review ' + m.name.toLowerCase() + ' during the evening check-in' : fallback[m.k];
+    return { k:m.k, text:text, evidence:!alternative && tip ? tip.sub : '', start:today() };
+  }
+  function trialReview(R) {
+    var trial = S.weekFocus?.trial, m = trial && R.metrics.find(x => x.k === trial.k);
+    if (!m) return '';
+    var end = SC.addDays(today(), -1), prev = SC.addDays(end, -7);
+    var a = weekSample(end, m.k), b = weekSample(prev, m.k);
+    var r = RM.compareWeeks(a, b, m.k);
+    var summary = 'Collecting comparable days';
+    if (trial.start <= SC.addDays(end, -6) && r.now != null) {
+      var workout = ['strength','cardio'].includes(m.k);
+      var fmt = v => workout ? Math.round(v * r.n) + (m.k === 'strength' ? ' days' : ' min') : rmFmt(m,v);
+      summary = fmt(r.prior) + ' last week → ' + fmt(r.now) + ' this week';
+    }
+    return '<div class="glass card"><span class="kicker">' + esc(m.name) + '</span><h2>' + esc(trial.text) +
+      '</h2><p>' + esc(summary) + '</p><p class="small muted">' + r.n + ' matching weekdays out of 7. Other factors can affect the result.</p>' +
+      ['Keep','Adjust','Drop'].map(x => '<button class="btn ghost" data-act="mtrial" data-id="' + x + '">' + x + '</button>').join('') + '</div>';
+  }
   function viewWeek() {
     var R = roadmap(), h = metricHead('Weekly review');
     if (!R) return h + '<div class="glass card"><p class="muted">The weekly review starts once your roadmap is built.</p></div>';
-    var wk = rmVals(SC.addDays(today(), -1), 7), lst = rmVals(SC.addDays(today(), -8), 7);
+    h += trialReview(R);
+    var wk = reviewValues(SC.addDays(today(), -1)), lst = reviewValues(SC.addDays(today(), -8));
     h += '<div class="glass card lines"><div class="kicker" style="margin:0 0 6px">Last 7 days against this week\'s targets</div>' + R.metrics.map(function (m) {
       var v = wk[m.k], p = lst[m.k]; if (v === undefined) return '';
       var hit = m.better > 0 ? v >= m.target : v <= m.target, ch = p === undefined ? '' : (v === p ? 'same as the week before' : (((v > p) === (m.better > 0)) ? 'better' : 'worse') + ' than the week before (' + rmFmt(m, p) + ')');
@@ -858,7 +936,8 @@
     }).join('') + '</div>';
     var B = RM.behind(R), opts = (B.length ? B : R.metrics).slice(0, 4);
     h += '<div class="glass card"><h2>One focus for the week</h2><p class="small muted">Lumen keeps it in front of you every day. The first one is furthest behind.</p>' + opts.map(function (m, i) {
-      return '<button class="line modeopt' + (S.weekFocus && S.weekFocus.week === weekKey() && S.weekFocus.k === m.k ? ' on' : '') + '" data-act="mweekfocus" data-id="' + m.k + '">' + badge(i ? 'target' : 'flag', i ? 'teal' : 'aqua', true) + '<span class="k"><b>' + esc(m.name) + (i ? '' : ' · recommended') + '</b><i>' + esc(focusTip(m)) + '</i></span></button>';
+      var trial = trialFor(m);
+      return '<button class="line modeopt' + (S.weekFocus && S.weekFocus.week === weekKey() && S.weekFocus.k === m.k ? ' on' : '') + '" data-act="mweekfocus" data-id="' + m.k + '">' + badge(i ? 'target' : 'flag', i ? 'teal' : 'aqua', true) + '<span class="k"><b>' + esc(m.name) + (i ? '' : ' · recommended') + '</b><i>' + esc((trial.evidence ? 'Observed pattern · ' : 'Experiment · ') + trial.text) + '</i></span></button>';
     }).join('') + '</div>';
     return h;
   }
@@ -877,11 +956,21 @@
       var b = bedNow(), w = QZ.windDown(S, d);
       if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.', why: noticeWhy('steady') };
     }
+    if (g.mode === 'mvd' || g.mode === 'rest') return null;
+    var chosen = focusKey(), active = chosen && S.roadmap?.on && roadmap();
+    var focus = active && RM.focus(active, chosen);
+    if (focus?.picked && S.weekFocus?.trial) {
+      var trial = S.weekFocus.trial;
+      return { text: trial.text, sub: (trial.evidence ? 'Observed pattern · ' : 'Experiment · ') + focus.m.name, why: trial.evidence };
+    }
+    if (focus && focus.picked && focus.m.status && focus.m.status !== 'on' && ['reg', 'sleep'].includes(chosen)) {
+      return { text: focusTip(focus.m) + '.', sub: 'This week’s focus · ' + focus.m.name, why: noticeWhy('steady') };
+    }
     if (hr < 11) {
       var rd = S.days[d] ? scores(d).readiness.score : null;
       if (rd !== null) return { text: rd >= 85 && g.mode !== 'push' ? 'There is room to push today.' : rd < 60 && g.mode === 'push' ? 'Push lightly today.' : rd < 60 ? 'Keep it easy and protect tonight\'s sleep.' : 'A full day fits.', sub: 'Readiness ' + rd + ' this morning.' };
     }
-    var left = g.mode !== 'rest' && r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
+    var left = r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
     if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.', why: noticeWhy('active') }
       : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.', why: noticeWhy('active') };
     var R = roadmap(); if (!R) return null;
@@ -891,8 +980,15 @@
     return { text: P.focus[Math.floor(now.getDate() / 3) % P.focus.length] + '.', sub: P.name };
   }
   function rmAct(a, id) {
-    if (a === 'mrmrebuild') { if (!confirm('Rebuild the roadmap from your latest 30 days? Phase 1 starts again today.')) return true; S.roadmap = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); return true; }
-    if (a === 'mweekfocus') { S.weekFocus = { week: weekKey(), k: id }; rmC = null; save(); metBack(); toast('Focus set for the week'); return true; }
+    if (a === 'mrmrebuild') { if (!confirm('Rebuild the roadmap from your latest 30 days? Phase 1 starts again today.')) return true; S.roadmap = null; S.weekFocus = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); return true; }
+    if (a === 'mweekfocus' || a === 'mtrial') {
+      var old = S.weekFocus?.trial, k = a === 'mweekfocus' ? id : old?.k;
+      var m = roadmap()?.metrics.find(x => x.k === k);
+      if (!m) return true;
+      var trial = id === 'Keep' ? old : id === 'Drop' ? null : trialFor(m, id === 'Adjust' && old?.text);
+      S.weekFocus = { week: weekKey(), k: trial ? k : null, trial: trial };
+      save(); metBack(); toast(trial ? 'Focus set for the week' : 'Experiment dropped'); return true;
+    }
     if (a === 'mrmphase' && met) { met.ph = +id; haptic(); render(); return true; }
     return false;
   }
@@ -955,7 +1051,9 @@
   function oneStep() {
     var issue = LS.summary(S, today()).issue, head = '<div class="glass card nstep"><span class="kicker">One next step</span>';
     if (issue) return head + '<b>' + esc(cap(issue)) + ' logged: progression is paused</b><div class="stepact"><button class="btn" data-act="tolog">Review check-in</button></div></div>';
-    var n = nextAction(), tn = (n || S.quizDone?.evening === HB.today(S)) ? null : trainingNext();
+    var n = nextAction(), quiet = S.quizDone?.evening === HB.today(S) || S.restDays?.[today()];
+    if (!n && quiet) return '';
+    var tn = n ? null : trainingDue();
     if (!n && tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
     if (n) return head + '<b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i><div class="stepact"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' +
       '<button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></div></div>';
@@ -965,7 +1063,13 @@
   function roadmapRow() {
     var R = roadmap();
     if (!R) return S.sample ? '' : '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>Needs 14 nights, has ' + nightCount() + '</i></span>' + CHEV + '</button>';
-    return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>' + esc(R.phases[R.phase].name + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks) + '</i></span>' +
+    var F = RM.focus(R, focusKey()), label = 'Roadmap', detail = R.phases[R.phase].name + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks;
+    if (S.roadmap.on && F && F.picked) {
+      var m = F.m;
+      label = 'Roadmap · ' + m.name;
+      detail = (m.now == null ? 'No recent data' : 'Recent ' + rmFmt(m, m.now)) + ' · Target ' + rmFmt(m, m.target);
+    }
+    return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">' + esc(label) + '</span><i>' + esc(detail) + '</i></span>' +
       (weekDue() ? '<span class="pill ok">Weekly review</span>' : '') + CHEV + '</button>';
   }
   // When today's step count last changed, for the line under Today. Kept in the saved state.
@@ -991,12 +1095,12 @@
     if (isToday) logDay = logDay || today();
 
     // At a glance: the two scores, then movement. A score that is missing says so.
-    h += '<div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + calTile(cur, isToday) + '</div>';
+    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + calTile(cur, isToday) + '</div>';
     // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
     // The quick starts come straight after the numbers, so nothing you start needs a scroll.
-    h += stale + moveConsole(cur, isToday);
+    h += stale + moveConsole(cur, isToday) + '</div>';
     if (isToday) h += quickStarts() + oneStep() + (stale ? '' : note) + roadmapRow() + syncFoot() + yourDay();
     else h += note;
     var rows = '';
@@ -1180,11 +1284,13 @@
   TM.alcohol = { name: 'Alcohol', say: 'alcohol', unit: 'drinks on days it was logged', tu: 'drinks', get: function (d) { return LS.forDay(S, d).some(function (e) { return e.type === 'alcohol'; }) ? sumOf(d).alcohol || 0 : null; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.2 };
   /* Numbers you log by name (labs, tests, body measurements, any "other number") become measures too, one per name
      and unit. They are rebuilt from the log whenever Trends is drawn; a measure exists once it has one reading. */
-  var XM = [], xmSig = null;
+  var XM = [], xmSig = null, xmLog = null;
   function xkey(name, unit) { return 'x_' + String(name).trim().toLowerCase() + '|' + String(unit || '').trim().toLowerCase(); }
   function xmeasures() {
-    var ms = S.sample ? [] : LS.ofType(S, 'metric').concat(LS.ofType(S, 'measure')), sig = ms.length + ':' + (ms.length ? ms[ms.length - 1].id || ms[ms.length - 1].at : '') + ':' + (S.units || '');
-    if (sig === xmSig) return XM;
+    var sig = [LS.revision(), S.log.length, S.sample, S.units].join(':');
+    if (xmLog === S.log && sig === xmSig) return XM;
+    xmLog = S.log;
+    var ms = S.sample ? [] : LS.ofType(S, 'metric').concat(LS.ofType(S, 'measure'));
     XM.forEach(function (k) { delete TM[k]; }); XM = []; xmSig = sig;
     var by = {};
     ms.forEach(function (e) {
@@ -1402,8 +1508,11 @@
     [['activeCal', 'cal', 'Active calories', 'kcal'], ['steps', 'steps', 'Steps', '']].forEach(function (x) {
       var done = 0, n = 0, goal = 0, pace = 0;
       wk.forEach(function (d) { var G = dayG(d), v = TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; } if (!rest) { goal += G[x[1]]; if (d !== t) pace += G[x[1]]; } });
-      goal += left * g[x[1]];
-      if (!g[x[1]]) return;
+      for (var i = 1; i <= left; i++) {
+        var future = dayG(SC.addDays(t, i));
+        if (!future.rest) goal += future[x[1]];
+      }
+      if (!goal) return;
       add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? 'about ' + num(done / n) + ' a day' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
     });
     if (!S.sample) {
@@ -2666,10 +2775,10 @@
       if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
     } catch (e) { }
     if (S.restDays?.[today()]) return null;
-    var mode = dayMode(), tnx = mode === 'push' ? trainingNext() : null;
-    if (tnx && !LS.summary(S, d).workoutMin) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    var mode = dayMode(), tnx = mode === 'push' ? trainingDue() : null;
+    if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), stp = (S.days[d] || {}).steps;
-    if (hr >= 15 && hr < 21 && stp != null && stp < pg.steps * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.steps - stp).toLocaleString('en-US') + ' steps to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    if (mode !== 'mvd' && hr >= 15 && hr < 21 && stp != null && stp < pg.steps * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.steps - stp).toLocaleString('en-US') + ' steps to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;

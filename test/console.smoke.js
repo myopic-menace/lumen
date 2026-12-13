@@ -96,6 +96,43 @@ function usual() {
   return S;
 }
 
+// Monday's mode must not be projected onto Tuesday through Sunday.
+{
+  const s = fresh(), mon = ago(6);
+  s.days[mon] = { activeCal: 70, steps: 100 };
+  s.gear = { day: mon, mode: 'push' };
+  const entry = LS.add(s, 'metric', { name: 'Example', unit: 'mg', value: 82 }, { at: mon + 'T08:00' });
+  const a = app(s, { clock: { now: NOON - 6 * 86400000 } });
+  const store = a.ctx.LumenStore, read = store.ofType;
+  let live;
+  store.ofType = function (state, type) { live = state; return read(state, type); };
+  a.tab('trends'); a.click('vtab', 'targets');
+  store.ofType = read;
+  check('Push affects only Monday', /70 kcal of 2,900/.test(a.text()) && /100 of 58,000/.test(a.text()), a);
+  store.update(live, entry.id, { value: 66 });
+  a.click('vopen', 'labs:x_example|mg');
+  check('Trends reads an edited metric with the same ID and count', /66 mg avg/.test(a.text()), a);
+}
+{
+  const s = usual();
+  s.weekFocus = { week: ago(6), k: 'steps' };
+  const a = app(s, { clock: { now: NOON } });
+  check('Today keeps the chosen focus visible alongside the target', /Roadmap · Steps a day Recent [0-9,]+ · Target [0-9,]+/.test(a.text()), a);
+  check('the four quick starts remain available', count(a, /class="qs"/g) === 4, a);
+}
+
+{
+  const s = usual();
+  s.profile = { setupAt: 1 };
+  s.quizDone = { morning: DAY, evening: DAY };
+  const a = app(s, { clock: { now: NOON } });
+  check('a completed review does not fall through to generic coaching', !/One next step/.test(a.text()), a);
+  s.quizDone = { morning: DAY };
+  s.restDays = { [DAY]: true };
+  const b = app(s, { clock: { now: NOON } });
+  check('rest days stay quiet after check-in', /Rest day/.test(b.text()) && !/One next step/.test(b.text()), b);
+}
+
 /* ---------- Today: the first screen ---------- */
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
@@ -165,6 +202,17 @@ check('back from the full plan is the Roadmap, and back again is Today', A.back(
 A.click('mopen', 'roadmap'); A.click('mopen', 'week');
 check('the weekly review opens from the Roadmap', /Weekly review/.test(A.text()) && /One focus for the week/.test(A.text()), A);
 A.click('mweekfocus', 'sleep');
+var originalTrial = A.st().weekFocus.trial;
+check('focus saves a specific experiment', originalTrial && originalTrial.text, A);
+A.click('mopen','week');
+check('review shows matched coverage', /matching weekdays out of 7/.test(A.text()), A);
+A.click('mtrial','Keep');
+check('keep preserves the experiment', A.st().weekFocus.trial.text === originalTrial.text, A);
+A.click('mopen','week'); A.click('mtrial','Adjust');
+check('adjust chooses a different action', A.st().weekFocus.trial.text !== originalTrial.text, A);
+A.click('mopen','week'); A.click('mtrial','Drop');
+check('drop clears the experiment', !A.st().weekFocus.trial && !A.st().weekFocus.k, A);
+A.click('mopen','week'); A.click('mweekfocus','sleep');
 check('picking a focus returns to the Roadmap and leads with it', /This week's focus Give sleep its full window/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
 A.click('mback');
 S = nights(fresh(), DAY, 9);

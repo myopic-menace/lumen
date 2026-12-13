@@ -43,6 +43,30 @@
   function addDays(d, k) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
 
   // rm: { start, base: { k: value } }; now: { k: value } (recent averages); x: { today, need, weightKg, labs: { name: { value, day } } }.
+  // Align weekdays and omit a pair whenever either reading is missing.
+  function compareWeeks(a, b, key) {
+    const ids = a.map((v,i) => i).filter(i => Number.isFinite(a[i]) && Number.isFinite(b[i]));
+    function summary(values) {
+      const xs = ids.map(i => values[i]);
+      if (xs.length < (['protein','fiber'].includes(key) ? 3 : 5)) return null;
+      return key === 'reg' ? spread(xs) : xs.reduce((s,v) => s + v, 0) / xs.length;
+    }
+    return { n: ids.length, now: summary(a), prior: summary(b) };
+  }
+
+  function advance(old, review, wi, total, m, b, ideal) {
+    let level = old ? old.level : Math.min(total, wi + 1);
+    const at = i => rnd(m, b + (ideal - b) * Math.min(1, i / total));
+    let target = old ? old.target : at(level);
+    const meets = v => !review.paused && Number.isFinite(v) && (v - target) * m.better >= -1e-8;
+    if (old && wi > old.week && level < total && meets(review.closed[m.k])) target = at(++level);
+    const v = review.recent[m.k], ready = meets(v);
+    return { level, week: Math.max(wi, old ? old.week : wi), target,
+      next: ready && level < total ? at(level + 1) : target,
+      reason: review.paused ? 'Progression paused' : !Number.isFinite(v) ? 'Waiting for more readings' :
+        !ready ? 'Hold until the target is met' : 'Recheck at the end of the week' };
+  }
+
   function build(rm, now, x) {
     var since = Math.max(0, daysBetween(rm.start, x.today)), pi = Math.min(PHASES.length - 1, Math.floor(since / PHASE_DAYS));
     var week = Math.floor((since - pi * PHASE_DAYS) / 7) + 1, frac = (pi + 1) / PHASES.length;
@@ -50,7 +74,7 @@
     var total = PHASES.length * PHASE_DAYS / 7, wi = Math.floor(since / 7), ramp = Math.min(1, (wi + 1) / total);
     // Next week's step of the same ramp. It is a planned target, not a forecast of what the person will do.
     var rampNext = Math.min(1, (wi + 2) / total);
-    var metrics = [], score = [], daily = {};
+    var metrics = [], score = [], daily = {}, progress = {};
     M.forEach(function (m) {
       var b = rm.base[m.k], n = now[m.k];
       if (b === undefined || b === null) return;
@@ -58,6 +82,13 @@
       var behindIdeal = m.better > 0 ? b < ideal : b > ideal;
       var target = behindIdeal ? rnd(m, b + (ideal - b) * ramp) : rnd(m, b);
       var next = behindIdeal ? rnd(m, b + (ideal - b) * rampNext) : rnd(m, b);
+      var earned = null;
+      if (x.review && behindIdeal) {
+        earned = advance(rm.progress?.[m.k], x.review, wi, total, m, b, ideal);
+        target = earned.target;
+        next = earned.next;
+        progress[m.k] = { level: earned.level, week: earned.week, target };
+      }
       var phaseEnd = behindIdeal ? rnd(m, b + (ideal - b) * frac) : rnd(m, b);
       var status = null, pct = null;
       if (n !== undefined && n !== null) {
@@ -66,7 +97,7 @@
         pct = Math.max(0, Math.min(100, Math.round(100 * (n - poor) / (ideal - poor))));
         score.push(pct);
       }
-      metrics.push({ k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, next: next, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
+      metrics.push({ reason: earned?.reason, k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, next: next, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
       if (['steps', 'cardio', 'strength', 'protein', 'fiber'].indexOf(m.k) >= 0) daily[m.k === 'cardio' ? 'aerobic' : m.k] = target;
       if (m.k === 'sleep') daily.sleep = Math.min(9, target);
     });
@@ -77,8 +108,8 @@
     });
     var on = metrics.filter(function (m) { return m.status === 'on'; }).length, rated = metrics.filter(function (m) { return m.status; }).length;
     // The roadmap's own week: seven days counted from the day it was built, so it can end on any weekday.
-    var done = wi + 1 >= total, lastOfPhase = week >= PHASE_DAYS / 7 && pi < PHASES.length - 1;
-    return { phase: pi, phases: PHASES.map(function (p, i) { return { name: p.name, short: p.short, focus: p.focus, from: addDays(rm.start, i * PHASE_DAYS), to: addDays(rm.start, (i + 1) * PHASE_DAYS - 1) }; }),
+    var done = wi + 1 >= total && Object.values(progress).every(p => p.level >= total), lastOfPhase = week >= PHASE_DAYS / 7 && pi < PHASES.length - 1;
+    return { progress, phase: pi, phases: PHASES.map(function (p, i) { return { name: p.name, short: p.short, focus: p.focus, from: addDays(rm.start, i * PHASE_DAYS), to: addDays(rm.start, (i + 1) * PHASE_DAYS - 1) }; }),
       weekStart: addDays(rm.start, wi * 7), weekEnd: addDays(rm.start, wi * 7 + 6), done: done,
       nextPhase: lastOfPhase ? { name: PHASES[pi + 1].name, from: addDays(rm.start, (pi + 1) * PHASE_DAYS) } : null,
       week: week, weeks: PHASE_DAYS / 7, metrics: metrics, labs: labs, daily: daily, on: on, rated: rated,
@@ -113,6 +144,6 @@
   // Monday of the week a day falls in: the weekly review's key.
   function weekOf(d) { var t = new Date(d + 'T12:00:00Z'), w = (t.getUTCDay() + 6) % 7; return addDays(d, -w); }
 
-  var api = { build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  var api = { compareWeeks, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
 })(this);
