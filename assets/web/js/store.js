@@ -78,7 +78,7 @@
       { k: 'stress', label: 'Stress (1 to 5)', kind: 'n', min: 1, max: 5 },
       { k: 'sore', label: 'Soreness (1 none to 5 a lot)', kind: 'n', min: 1, max: 5 },
       { k: 'sleepFeel', label: 'How you slept (1 to 5)', kind: 'n', min: 1, max: 5 },
-      { k: 'issue', label: 'Anything wrong?', kind: 'o', opts: ['pain', 'illness', 'injury'] },
+      { k: 'issue', label: 'Anything wrong?', kind: 'o', opts: ['pain', 'illness', 'injury', 'resolved'] },
       { k: 'tags', label: 'Context (travel, late night...)', kind: 'l' },
       { k: 'note', label: 'Note', kind: 'x' }] },
     note: { label: 'Journal', fields: [
@@ -93,6 +93,9 @@
       { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },
     metric: { label: 'Other number', title: 'name', fields: [
+      { k:'method', label:'Source or conditions', kind:'t' },
+      { k:'reference', label:'Reference interval', kind:'t' },
+      { k:'target', label:'Personal or clinician-agreed target', kind:'t' },
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'value', label: 'Value', kind: 'n', req: true, min: -1e9, max: 1e9 },
       { k: 'unit', label: 'Unit', kind: 't' }] },
@@ -228,6 +231,7 @@
     if (!stampOk(at)) throw new Error('Check the time');
     var e = { id: opts.id || uid(now), type: type, at: at, day: at.slice(0, 10), mod: now, src: opts.src || 'lumen' };
     Object.keys(c.value).forEach(function (k) { e[k] = c.value[k]; });
+    if (type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     S.log.push(e); touch();
     if (type === 'supplement' || type === 'food') remember(S, type, e, now);
     return e;
@@ -299,7 +303,9 @@
     var c = clean(TYPES[e.type].fields, fields || {}, true);
     if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
+    if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     if (fields && fields.at) { if (!stampOk(fields.at)) throw new Error('Check the time'); e.at = fields.at; e.day = fields.at.slice(0, 10); }
+    if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     e.mod = opts.now || Date.now(); touch();
     return e;
   }
@@ -307,6 +313,7 @@
   function remove(S, id, opts) {
     var e = find(S, id);
     if (!e || e.del) return false;
+    if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
     Object.keys(e).forEach(function (k) { delete e[k]; });
     Object.keys(keep).forEach(function (k) { e[k] = keep[k]; });
@@ -319,7 +326,7 @@
   function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
   function tagNames(S) {
     var seen = Object.create(null);
-    return ofType(S, 'dailyTag').reverse().map(function (x) { return x.name; }).concat(['Evening walk', 'Late sunlight', 'Earplugs', 'Weighted blanket', 'Blackout curtains']).filter(function (n) {
+    return ofType(S, 'dailyTag').reverse().map(function (x) { return x.name; }).concat(['Evening walk', 'Late sunlight', 'Earplugs', 'Weighted blanket', 'Blackout curtains', 'Home', 'Travel', 'Drill weekend']).filter(function (n) {
       var k = tagName(n).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
     }).slice(0, 8);
   }
@@ -516,7 +523,21 @@
   function sum(list, k) { var s = 0, any = false; list.forEach(function (e) { if (typeof e[k] === 'number') { s += e[k]; any = true; } }); return any ? Math.round(s * 10) / 10 : null; }
   function lastOf(list) { return list.length ? list[list.length - 1] : null; }
 
+  function checkin(S, day) {
+    var result = null;
+    forDay(S, day).forEach(function (e) {
+      if (e.type !== 'mood') return;
+      result = result || {};
+      ['energy','sore','score','stress','sleepFeel','issue'].forEach(function (k) {
+        if (e[k] != null) result[k] = e[k];
+      });
+      if (result.issue === 'resolved') delete result.issue;
+    });
+    return result;
+  }
+
   function summary(S, day) {
+    var ci = checkin(S, day) || {};
     var L = forDay(S, day), of = function (t) { return L.filter(function (e) { return e.type === t; }); };
     var food = of('food'), w = lastOf(of('weight')), moods = of('mood'), H = S.habitsApp;
     var scored = moods.filter(function (e) { return typeof e.score === 'number'; });   // a check-in can be energy and stress only
@@ -524,6 +545,10 @@
       day: day,
       kcal: sum(food, 'kcal'), protein: sum(food, 'protein'), carbs: sum(food, 'carbs'), fat: sum(food, 'fat'), fiber: sum(food, 'fiber'),
       foods: food.length,
+      nutrients: TYPES.food.fields.filter(f => f.unit && f.k !== 'qty').map(f => {
+        var n = food.filter(e => Number.isFinite(e[f.k])).length;
+        return { key:f.k, label:f.label, unit:f.unit, n:n, total:sum(food,f.k) };
+      }),
       waterMl: sum(of('water'), 'ml'), caffeineMg: sum(of('caffeine'), 'mg'), alcohol: sum(of('alcohol'), 'drinks'),
       lastCaffeine: (lastOf(of('caffeine')) || {}).at || null,
       lastMeal: (lastOf(food) || {}).at || null,
@@ -532,11 +557,11 @@
       measures: {},
       workoutMin: sum(of('workout').concat(of('cardio')), 'min'), workoutKcal: sum(of('workout'), 'kcal'),
       cardio: of('cardio').map(function (e) { return e.activity; }), strength: of('strength').map(function (e) { return e.exercise; }),
-      sore: lastOf(moods) && lastOf(moods).sore !== undefined ? lastOf(moods).sore : null, issue: lastOf(moods) && lastOf(moods).issue || null,
+      sore: ci.sore || null, issue: ci.issue || null, sleepFeel: ci.sleepFeel || null,
       checkedIn: moods.length > 0,
       mood: scored.length ? Math.round(sum(scored, 'score') / scored.length * 10) / 10 : null,
-      energy: lastOf(moods) && lastOf(moods).energy !== undefined ? lastOf(moods).energy : null,
-      stress: lastOf(moods) && lastOf(moods).stress !== undefined ? lastOf(moods).stress : null,
+      energy: ci.energy || null,
+      stress: ci.stress || null,
       habitsDone: of('habit').map(function (e) { return e.name || e.item; }),
       todosDone: of('todo').map(function (e) { return e.name || e.item; }),
       notes: of('note').length
@@ -592,12 +617,12 @@
 
   // Columns joined onto each row of lumen-days.csv, next to the ring's numbers.
   var DAY_COLS = ['kcal_in', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'water_ml', 'caffeine_mg', 'last_caffeine', 'alcohol_drinks', 'last_meal',
-    'weight_kg', 'weight_lb', 'body_fat_pct', 'waist_cm', 'workout_min', 'mood', 'energy', 'stress', 'supplements', 'habits_done', 'todos_done'];
+    'weight_kg', 'weight_lb', 'body_fat_pct', 'waist_cm', 'workout_min', 'mood', 'energy', 'stress', 'supplements', 'habits_done', 'todos_done', 'issue', 'sore', 'food_confirmed'];
   function dayCols(S, day) {
     var s = summary(S, day);
     return [s.kcal, s.protein, s.carbs, s.fat, s.fiber, s.waterMl, s.caffeineMg, s.lastCaffeine ? s.lastCaffeine.slice(11) : null, s.alcohol,
       s.lastMeal ? s.lastMeal.slice(11) : null, s.weightKg, s.weightKg === null ? null : r1(s.weightKg, US.kg[1]), s.fatPct, s.measures.waist === undefined ? null : s.measures.waist,
-      s.workoutMin, s.mood, s.energy, s.stress, s.supplements, s.habitsDone, s.todosDone];
+      s.workoutMin, s.mood, s.energy, s.stress, s.supplements, s.habitsDone, s.todosDone, s.issue, s.sore, !!S.foodComplete?.[day]];
   }
 
   function files(S, meta) {
@@ -632,9 +657,9 @@
       H.done.forEach(function (x) { todos.push([x.name, '', 'done', x.day, 'habits app']); });
     }
     put('lumen-todos.csv', 'text/csv', csv(['todo', 'due', 'status', 'done_at', 'source'], todos));
-    var moods = of('mood').map(function (e) { return [e.day, time(e), e.score, e.energy, e.stress, e.tags, e.note, 'lumen', e.sleepFeel]; });
-    if (H) Object.keys(H.moods).forEach(function (d) { moods.push([d, '', H.moods[d].score, '', '', H.moods[d].tags, '', 'habits app']); });
-    put('lumen-mood.csv', 'text/csv', csv(['date', 'time', 'mood', 'energy', 'stress', 'tags', 'note', 'source', 'slept'], moods.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : 1; })));
+    var moods = of('mood').map(function (e) { return [e.day, time(e), e.score, e.energy, e.stress, e.tags, e.note, 'lumen', e.sleepFeel, e.issue, e.sore]; });
+    if (H) Object.keys(H.moods).forEach(function (d) { moods.push([d, '', H.moods[d].score, '', '', H.moods[d].tags, '', 'habits app','','','']); });
+    put('lumen-mood.csv', 'text/csv', csv(['date', 'time', 'mood', 'energy', 'stress', 'tags', 'note', 'source', 'slept', 'issue', 'soreness'], moods.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : 1; })));
     var tr = [];
     of('cardio').forEach(function (e) { tr.push([e.day, time(e), 'cardio', e.activity, '', '', '', '', '', '', '', e.min, e.km, e.km === undefined ? '' : r1(e.km, US.km[1]), e.effort, e.source || 'manual', e.note]); });
     of('strength').forEach(function (e) { (e.sets || []).forEach(function (x, i) {
@@ -684,7 +709,7 @@
     usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
-    forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
+    forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
   };

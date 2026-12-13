@@ -25,12 +25,12 @@ t('compares the month so far with the month before', () => {
   assert.strictEqual(R.days, 15); assert.strictEqual(R.ringDays, 15);
   const row = k => R.rows.filter(r => r.k === k)[0];
   assert.strictEqual(row('total').now, '7h 30m'); assert.strictEqual(row('total').before, '7h 00m');
-  assert.strictEqual(row('total').change, 'up 30 min'); assert.strictEqual(row('total').tone, 'better');
-  assert.strictEqual(row('hrv').change, 'up 15%'); assert.strictEqual(row('hrv').tone, 'better');
+  assert.strictEqual(row('total').change, 'up 30 min'); assert.strictEqual(row('total').tone, 'neutral');
+  assert.strictEqual(row('hrv').change, 'up 15%'); assert.strictEqual(row('hrv').tone, 'neutral');
   assert.strictEqual(row('bed').now, '10:45 PM'); assert.strictEqual(row('bed').change, '45 min earlier'); assert.strictEqual(row('bed').tone, 'neutral');
   assert.strictEqual(row('steps').change, 'about the same');
   assert.strictEqual(row('hrLow').change, 'about the same');
-  assert.ok(row('active').tone === 'better' && /^up /.test(row('active').change));
+  assert.ok(row('active').tone === 'neutral' && /^up /.test(row('active').change));
   assert.ok(!row('drinks'), 'no drinks logged: no drinks row');
   assert.ok(!row('mood'), 'no mood logged: no mood row');
   assert.ok(R.lines.length >= 2 && R.lines.length <= 3);

@@ -6,7 +6,7 @@ global.LumenStore = LS;
 var HB = require('../assets/web/js/habits.js');
 var P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
-var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'app.js'];
+var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'optimize.js', 'app.js'];
 function el(id) {
   return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
@@ -14,7 +14,7 @@ function el(id) {
 }
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 // One running copy of the app over a saved state. Timers are held so a test can see what happens before and after they fire.
-function app(state) {
+function app(state, online) {
   var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: [] };
   ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
   A.els.view.querySelectorAll = function () { return []; };
@@ -23,16 +23,19 @@ function app(state) {
   var bridge = { call: function (tok, m, json) {
     var a = JSON.parse(json);
     switch (m) {
+      case 'openBackup': A.backupId=a.cb; return '{"pending":true}';
+      case 'githubPush': A.pushes=(A.pushes||[]).concat([a]); return '{"pending":true}';
+      case 'hcRead': A.readId=a.cb; return '{"pending":true}';
       case 'getState': return JSON.stringify({ state: A.state });
       case 'saveState': A.state = a.state; A.saves++; return '{"ok":true}';
       case 'ringStatus': return JSON.stringify({ paired: false, pendingPair: false, keySaved: false, busy: false });
-      case 'githubGet': return JSON.stringify({ net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: '', habitsFolder: '' });
-      case 'hcStatus': return JSON.stringify({ available: false });
+      case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: '', habitsFolder: '' });
+      case 'hcStatus': return JSON.stringify({ available: !!online, granted:['READ_STEPS'] });
       case 'foodGet': return JSON.stringify({ net: false });
       case 'takeActions': var x = A.actions; A.actions = []; return JSON.stringify({ items: x });
       default: return null;
     }
-  }, saveState: function (tok, s) { A.state = s; A.saves++; A.raw++; return '{"ok":true}'; } };
+  }, saveState: function (tok, s) { if (A.reject && A.reject(s)) return '{"ok":false}'; A.state = s; A.saves++; A.raw++; return '{"ok":true}'; } };
   var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFrame: function (f) { A.timers.push(f); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) A.timers.push(f); return 1; }, clearTimeout: function () {},
     setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {},
     URL: { createObjectURL: function () { return ''; } }, fetch: function () { return Promise.resolve({ ok: false, text: function () { return Promise.resolve(''); } }); } };
@@ -157,4 +160,52 @@ check('editing a tag changes its answer instead of adding another', tg.length ==
 A.tab('trends'); A.flush();
 check('Trends still opens with tags logged', A.html().length > 200 && !/undefined|NaN/.test(A.text()), A);
 
-console.log(n + ' sweep checks run');
+S=fresh();
+S.days[day]={total:25200,tempDev:0};
+LS.add(S,'food',{name:'Soup',protein:20},{at:day+'T11:00'});
+A=app(S);
+check('no recharge claim on sparse data',!/Fully recharged|good day to push/.test(A.text()),A);
+A.tab('trends'); A.click('plan-open');
+check('goal editor is reachable',A.html().includes('goal-sleep'),A);
+for (const [k,v] of Object.entries({sleep:8.5,steps:9000,cal:420,protein:100})) A.field('goal-'+k,v);
+A.click('plan-save'); A.flush();
+check('plan saved with date',A.st().plans[day].sleep===8.5,A);
+A.tab('log'); A.click('food-complete'); A.flush();
+check('food confirmation persists',A.st().foodComplete[day],A);
+A.click('night-tag');
+check('last night uses previous date',A.text().includes('night ending Today'),A);
+A.tab('log'); A.click('measure-open');
+check('health presets render',A.text().includes('ApoB'),A);
+A.field('lf-name',''); A.field('lf-unit',''); A.click('measure-pick',8);
+check('measurement fills units',A.els['lf-unit'].value==='mg/dL',A);
+A.tab('trends'); A.click('vmoves');
+check('passive comparisons',/comparable|observed/.test(A.text()) && !/undefined|NaN/.test(A.text()),A);
+
+async function backupAndSync() {
+  const old=fresh(), candidate=fresh();
+  old.days[day]={steps:1};
+  candidate.days[day]={steps:500}; candidate.ghAuto=true; candidate.exportAuto=true;
+  const B=app(old);
+  async function restore() {
+    B.click('restore');
+    B.ctx.__lumenCb(B.backupId,{ok:true,text:JSON.stringify({lumenBackup:1,state:candidate})});
+    await new Promise(resolve=>setImmediate(resolve)); B.flush();
+  }
+  B.reject=s=>JSON.parse(s).days[day]?.steps===500;
+  await restore();
+  check('failed restore keeps old data',B.st().days[day].steps===1 && !/Backup restored/.test(B.els.toast.textContent),B);
+  B.reject=null; await restore();
+  check('confirmed restore pauses automatic exports',B.st().days[day].steps===500 && !B.st().ghAuto && !B.st().exportAuto,B);
+  B.click('restore-undo'); B.flush();
+  check('restore can be undone',B.st().days[day].steps===1,B);
+  const C=app({...fresh(),ghAuto:true},true);
+  check('no export before pending import',!!C.readId && !C.pushes,C);
+  C.ctx.__lumenCb(C.readId,{ok:true,steps:{[day]:{'phone':[8123,2]}}});
+  await new Promise(resolve=>setImmediate(resolve)); C.flush();
+  check('first push contains latest steps',C.pushes?.length===1 && C.pushes[0].files[0].text.includes('8123'),C);
+  C.ctx.__lumenCb(C.pushes[0].cb,{ok:true});
+  await new Promise(resolve=>setImmediate(resolve)); C.flush();
+  check('daily export lock set after success',C.st().ghLast===day,C);
+  console.log(n + ' sweep checks run');
+}
+backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

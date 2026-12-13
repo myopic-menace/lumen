@@ -57,31 +57,32 @@
       var bed = Math.round((s.e - s.s) / 1000);
       if (bed < 1800 || bed > 20 * 3600) return;
       var r = rec(d);
-      r.bedStart = iso(s.s, s.off); r.bedEnd = iso(s.e, s.off); r.timeInBed = bed;
+      r.sleepSource = p.app; r.bedStart = iso(s.s, s.off); r.bedEnd = iso(s.e, s.off); r.timeInBed = bed;
       var staged = s.deep + s.rem + s.light + s.asleep;
       if (s.stages && staged > 0) {
-        r.deep = s.deep; r.rem = s.rem; r.light = s.light + s.asleep; r.total = staged; r.awake = s.awake + s.out;
-      } else r.total = Math.max(0, bed - (s.awake || 0) - (s.out || 0));
+        r.unclassified = s.asleep;
+        if (s.deep + s.rem + s.light > 0) { r.deep = s.deep; r.rem = s.rem; r.light = s.light; } r.total = staged; r.awake = s.awake + s.out;
+      } else { r.sleepEstimated = true; r.total = Math.max(0, bed - (s.awake || 0) - (s.out || 0)); }
       if (r.total) r.efficiency = Math.min(100, Math.round(100 * r.total / bed));
       used(p.app);
     });
 
     function each(key, fn) { var m = raw[key] || {}; Object.keys(m).forEach(function (d) { var p = pick(m[d]); if (p) { fn(d, p); used(p.app); } }); }
-    // Night values (during the sleep session) first; daytime values only fill a gap.
-    each('hrN', function (d, p) { var r = rec(d); r.hrAvg = r1(avg(p)); if (p.v[2] !== undefined) r.hrLow = Math.round(p.v[2]); });
-    each('rhr', function (d, p) { var r = rec(d); r.hrRest = r1(avg(p)); if (r.hrLow === undefined) r.hrLow = Math.round(avg(p)); });
-    each('hrvN', function (d, p) { rec(d).hrv = r1(avg(p)); });
-    each('hrv', function (d, p) { var r = rec(d); if (r.hrv === undefined) r.hrv = r1(avg(p)); });
-    each('respN', function (d, p) { rec(d).resp = r1(avg(p)); });
-    each('resp', function (d, p) { var r = rec(d); if (r.resp === undefined) r.resp = r1(avg(p)); });
-    each('spo2N', function (d, p) { rec(d).spo2 = r1(avg(p)); });
-    each('spo2', function (d, p) { var r = rec(d); if (r.spo2 === undefined) r.spo2 = r1(avg(p)); });
-    each('temp', function (d, p) { rec(d).tempDev = Math.round(avg(p) * 100) / 100; });
-    each('steps', function (d, p) { rec(d).steps = Math.round(sum(p)); });
-    each('activeCal', function (d, p) { rec(d).activeCal = Math.round(sum(p)); });
+    // Preserve separate time windows so daylight samples never become overnight baselines.
+    each('hrN', function (d, p) { var r = rec(d); r.hrSource = p.app; r.hrCount = p.v[1]; r.hrAvg = r1(avg(p)); if (p.v[2] !== undefined) r.hrLow = Math.round(p.v[2]); });
+    each('rhr', function (d, p) { var r = rec(d); r.hrRestSource = p.app; r.hrRest = r1(avg(p)); });
+    each('hrvN', function (d, p) { rec(d).hrvSource = p.app; rec(d).hrvCount = p.v[1]; rec(d).hrv = r1(avg(p)); });
+    each('hrv', function (d, p) { var r = rec(d); r.hrvDaySource = p.app; r.hrvDay = r1(avg(p)); });
+    each('respN', function (d, p) { rec(d).respSource = p.app; rec(d).resp = r1(avg(p)); });
+    each('resp', function (d, p) { var r = rec(d); r.respDay = r1(avg(p)); });
+    each('spo2N', function (d, p) { rec(d).spo2Source = p.app; rec(d).spo2 = r1(avg(p)); });
+    each('spo2', function (d, p) { var r = rec(d); r.spo2Day = r1(avg(p)); });
+    each('temp', function (d, p) { rec(d).tempDevSource = p.app; rec(d).tempDev = Math.round(avg(p) * 100) / 100; });
+    each('steps', function (d, p) { rec(d).stepsSource = p.app; rec(d).steps = Math.round(sum(p)); });
+    each('activeCal', function (d, p) { rec(d).activeCalSource = p.app; rec(d).activeCal = Math.round(sum(p)); });
     each('totalCal', function (d, p) { rec(d).totalCal = Math.round(sum(p)); });
     // Heart rate through the whole day: only the average, for days with no night value.
-    each('hr', function (d, p) { var r = rec(d); if (r.hrDay === undefined) r.hrDay = r1(avg(p)); });
+    each('hr', function (d, p) { var r = rec(d); r.hrDaySource = p.app; r.hrDay = r1(avg(p)); });
 
     var workouts = 0;
     (raw.ex || []).forEach(function (x) {
@@ -97,6 +98,14 @@
     return { days: days, apps: apps, workouts: workouts };
   }
 
+  function missing(h,b) {
+      // Attach metadata only to measurements imported in the same operation.
+      var skip = key => (key.endsWith('Source') && h[key.slice(0,-6)] !== undefined) || (h.total !== undefined && /^(total|sleepSource|sleepEstimated|bedStart|bedEnd|timeInBed|deep|rem|light|unclassified|awake|efficiency)$/.test(key)) ||
+        (h.hrv !== undefined && /^hrv(Source|Count)$/.test(key)) ||
+        (h.hrAvg !== undefined && /^hr(Source|Count)$/.test(key));
+      return Object.keys(b).filter(k => !skip(k));
+  }
+
   // What a merge would do, without changing anything.
   function preview(have, built) {
     var keys = Object.keys(built.days).sort(), p = { days: keys.length, newDays: 0, filledDays: 0, nights: 0, hrDays: 0, hrvDays: 0, stepDays: 0, tempDays: 0,
@@ -110,7 +119,7 @@
       if (b.steps !== undefined) p.stepDays++;
       if (b.tempDev !== undefined) p.tempDays++;
       if (!h) p.newDays++;
-      else if (Object.keys(b).some(function (k) { return h[k] === undefined; })) p.filledDays++;
+      else if (missing(h,b).some(function (k) { return h[k] === undefined; })) p.filledDays++;
     });
     p.changed = p.newDays + p.filledDays > 0;
     return p;
@@ -122,7 +131,8 @@
     Object.keys(built.days).forEach(function (d) {
       var b = built.days[d], h = have[d], changed = false;
       if (!h) { h = have[d] = { src: 'hc' }; changed = true; }
-      Object.keys(b).forEach(function (k) { if (h[k] === undefined) { h[k] = b[k]; changed = true; } });
+      var fields = missing(h,b);
+      fields.forEach(function (k) { if (h[k] === undefined) { h[k] = b[k]; changed = true; } });
       if (changed) n++;
     });
     return n;

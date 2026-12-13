@@ -144,8 +144,10 @@
       } else if (e.tag === 0x6a && e.breath >= 4 && e.breath <= 40) br.push(e.breath);
       else if (e.temps) e.temps.forEach(function (t) { if (t >= 30 && t <= 40) tc.push(t); });
     });
-    if (rm.length) r.hrv = Math.round(mean(rm));
-    if (hr.length) { r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
+    if (r.total) r.sleepSource = 'ring';
+    if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm)); }
+    if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
+    if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
     if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
     return r;
@@ -187,7 +189,11 @@
     var act = activity(P.events, toUnix, weightKg || 75, first);
     Object.keys(act).forEach(function (d) {
       if (act[d].secs < 4 * 3600) return;  // too little of the day to count
-      (res[d] = res[d] || {}).activeCal = Math.round(act[d].cal);
+      var a = res[d] = res[d] || {};
+      a.activeCal = Math.round(act[d].cal);
+      a.activityHours = Math.round(act[d].secs / 360) / 10;
+      a.activeCalSource='ring';
+      a.activityWeightKg = weightKg || 75;
     });
     return { days: res, events: P.events.length, dated: true };
   }
@@ -198,11 +204,17 @@
     var n = 0;
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
+      if (r.total !== undefined) {
+        ['unclassified','sleepEstimated','deep','rem','light','latency','efficiency','awake'].forEach(k => delete rec[k]);
+      }
+      if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
+      if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
       Object.keys(r).forEach(function (k) { rec[k] = r[k]; });
       rec.src = 'ring';
       if (r.tempC !== undefined) {
         var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined; }).sort().slice(-14)
           .map(function (k) { return days[k].tempC; });
+        if (hist.length >= 3) rec.tempDevSource='ring';
         if (hist.length >= 3) rec.tempDev = Math.round((r.tempC - mean(hist)) * 100) / 100;
       }
       n++;

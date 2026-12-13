@@ -69,7 +69,7 @@
   function saveMorning(S, a, day, at) {
     var out = [];
     if (a.mood || a.energy || a.slept) {
-      var f = { score: a.mood || 3 };
+      var f = {}; if (a.mood) f.score = a.mood;
       if (a.energy) f.energy = a.energy;
       if (a.slept) f.sleepFeel = a.slept;
       out.push(LS.add(S, 'mood', f, { at: at }));
@@ -150,7 +150,7 @@
     var target = Math.max(bed - 60, Math.min(bed, forNeed));
     var lead = [30, 45, 60, 90].indexOf(W.lead) >= 0 ? W.lead : 45;
     return { on: W.on !== false && (fromRing || setupDone(S)), fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
-      target: target, at: target - lead, lead: lead, short: forNeed < bed };
+      windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, short: forNeed < bed };
   }
   function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
@@ -166,7 +166,7 @@
         var wk = wd.getFullYear() + '-' + (wd.getMonth() < 9 ? '0' : '') + (wd.getMonth() + 1) + '-' + (wd.getDate() < 10 ? '0' : '') + wd.getDate();
         wd.setHours(0, w.at, 0, 0); // the evening's date, even when the nudge falls after midnight
         if (wd.getTime() > now) out.push({ at: wd.getTime(), key: 'w:' + wk, act: 'breathe', title: 'Time to wind down',
-          text: 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.need) + ' before ' + clock12(w.wake) + '. Tap for a slow breathing session.' });
+          text: 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. Estimated sleep ' + hmLen(w.expected) + ' · plan ' + hmLen(w.need) + '.' });
       }
     }
     if (!setupDone(S) || (!R.morning && !R.evening)) return out;

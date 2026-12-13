@@ -61,6 +61,6 @@ eq('source', 'ring', days['2026-12-11'].src);
 var SC = require('../assets/web/js/score.js');
 var sc = SC.day(days, '2026-12-11', { steps: 8000, cal: 400 });
 eq('sleep score exists', true, typeof sc.sleep.score === 'number');
-eq('activity score exists', true, typeof sc.activity.score === 'number');
+eq('partial wear is not a day score', null, sc.activity.score);
 
 console.log(n + ' ring tests passed');

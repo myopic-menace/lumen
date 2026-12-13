@@ -16,7 +16,7 @@ var ctx = { window: null, document: doc, localStorage: { getItem: function (k) {
   confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'optimize.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
@@ -33,7 +33,7 @@ check("today shows three rings with numbers", (html().match(/<button class="ring
 check('today is the brief: one read, quick starts, and no detail until asked', /class="glass card brief"/.test(html()) && /Lumen's read/.test(html()) && /class="brieftx"><b>[^<]+<\/b>/.test(html()) &&
   (html().match(/data-act="bquick" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join().indexOf('breathe,move,checkin,food') === 0 && !/class="sheet"/.test(html()) && !/HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
-check('readiness detail lists HRV and resting HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Resting heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
+check('readiness detail lists HRV and mean overnight HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Mean overnight heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
 check('android back closes the sheet and stays on Today', ctx.window.Lumen.back() === true && !/class="sheet"/.test(html()) && /class="glass card brief"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'body' });
 check('body signals open in a sheet', /Body signals/.test(html()) && /Lowest heart rate/.test(html()) && /Temperature/.test(html()));

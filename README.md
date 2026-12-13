@@ -1,5 +1,7 @@
 # Lumen
 
+**0.18.0 source** · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
+
 > Not affiliated with or endorsed by the ring's maker. Pairing a ring with Lumen needs a factory reset, goes against the maker's terms of use and may affect the warranty. Lumen's scores are for personal tracking, not medical advice.
 
 A private Android app that replaces a smart ring's paid membership screens. It reads the ring directly over

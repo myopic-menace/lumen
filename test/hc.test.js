@@ -39,12 +39,12 @@ t('build: the ring app sleep wins, stages and times are right', () => {
   assert.ok(!b.days['2026-12-12'], 'a 10-minute session is not a night');
 });
 
-t('build: night heart values first, then the day fills gaps', () => {
+t('build: daytime readings stay separate from overnight values', () => {
   const b = HC.build(raw()), d = b.days['2026-12-11'], y = b.days['2026-12-10'];
   assert.strictEqual(d.hrAvg, 56); assert.strictEqual(d.hrLow, 48); assert.strictEqual(d.hrRest, 52);
   assert.strictEqual(d.hrv, 45); assert.strictEqual(d.resp, 15); assert.strictEqual(d.tempDev, -0.2);
   assert.strictEqual(d.hrDay, 70);
-  assert.strictEqual(y.hrLow, 54); assert.strictEqual(y.hrv, 40);
+  assert.strictEqual(y.hrRest,54); assert.strictEqual(y.hrvDay,40); assert.strictEqual(y.hrLow,undefined); assert.strictEqual(y.hrv,undefined);
 });
 
 t('build: totals add up, the ring app preferred over other apps', () => {

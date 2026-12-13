@@ -175,8 +175,16 @@
     });
     Object.keys(group).forEach(function (d) {
       var g = group[d], cur = days[d] || (days[d] = {});
-      if (g.sleep) { stripSleep(cur); Object.keys(g.sleep).forEach(function (k) { cur[k] = g.sleep[k]; }); }
-      Object.keys(g.other).forEach(function (k) { cur[k] = g.other[k]; });
+      if (g.sleep) { stripSleep(cur); cur.sleepSource = 'export'; Object.keys(g.sleep).forEach(function (k) { cur[k] = g.sleep[k];
+        if (k === 'hrv') cur.hrvSource='export';
+        if (k === 'hrAvg') cur.hrSource='export';
+        if (k === 'resp') cur.respSource='export'; }); }
+      Object.keys(g.other).forEach(function (k) { cur[k] = g.other[k];
+        if (['steps','tempDev','resp','activeCal'].includes(k)) cur[k+'Source']='export';
+        if (k === 'steps') delete cur.stepsSrc;
+        if (k === 'hrv') { cur.hrvSource = 'export'; delete cur.hrvCount; }
+        if (k === 'hrAvg') { cur.hrSource = 'export'; delete cur.hrCount; }
+        if (k === 'activeCal') { delete cur.activityHours; delete cur.activityWeightKg; } });
       touched[d] = 1; n++;
     });
     Object.keys(hr).forEach(function (d) {
@@ -186,7 +194,7 @@
     });
     return { rows: n, days: Object.keys(touched).filter(function (k) { return k.length === 10; }).length };
   }
-  function stripSleep(rec) { DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
+  function stripSleep(rec) { DUR.concat(['hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
 
   function ingestJSON(days, data, name) {
     var res = { rows: 0, days: 0 };

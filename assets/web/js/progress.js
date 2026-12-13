@@ -27,8 +27,7 @@
 
   // The check-in for that day, if any. A blank day means "not told", never "fine" or "bad".
   function checkin(S, day) {
-    var l = LS.forDay(S, day).filter(function (e) { return e.type === 'mood'; });
-    return l.length ? l[l.length - 1] : null;
+    return LS.checkin(S, day);
   }
 
   /* opts: { day, loadStepKg (the smallest load jump the person set for this exercise), cardioStepMin } */
@@ -44,9 +43,13 @@
     if (prog) out.options.progress = prog;
 
     // Order matters: what the person says comes first, then missing or thin evidence.
-    if (ci && ci.issue) { out.action = 'ease'; why.push('You noted ' + ci.issue + ' today. Lumen never suggests more through ' + ci.issue + '.'); }
+    if (ci && ci.issue) { delete out.options.progress; out.action = 'ease'; why.push('You noted ' + ci.issue + ' today. Lumen never suggests more through ' + ci.issue + '.'); }
     else if (daysBetween(last.day, day) > 14) { out.action = 'ease'; why.push('It has been ' + daysBetween(last.day, day) + ' days since the last ' + label(last) + '.'); }
     else if (list.length < 2) { out.action = 'hold'; why.push('Only one recent session to compare. Repeat it to set a baseline.'); }
+    else if (prev.day === last.day || (strength && (prev.sets.length !== last.sets.length ||
+      last.sets.some((x,i) => x.kg !== prev.sets[i].kg || x.side !== prev.sets[i].side)))) {
+      out.action = 'hold'; why.push('Compare separate days with the same set structure and load before progressing.');
+    }
     else if (last.effort === undefined) { out.action = 'hold'; why.push('The last session has no effort rating, so Lumen can\'t tell how hard it was.'); }
     else if (last.effort >= HARD) { out.action = 'repeat'; why.push('The last session was effort ' + last.effort + ' of 10. Repeat it until it feels easier.'); }
     else if (strength && prev && totalReps(last) < totalReps(prev)) { out.action = 'repeat'; why.push('Fewer reps than the session before. Repeat before adding.'); }

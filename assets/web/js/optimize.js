@@ -1,0 +1,216 @@
+// Local, observational analysis. Never schedule an intervention or fill a missing day with zero.
+(function(root) {
+  'use strict';
+  const LS = root.LumenStore || require('./store.js');
+  const SC = root.LumenScore || require('./score.js');
+  const days = (end,n) => Array.from({length:n},(_,i)=>SC.addDays(end,i+1-n));
+  const mean = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
+  const round = v => Math.round(v*100)/100;
+  const median = a => {
+    const b=a.slice().sort((x,y)=>x-y), m=b.length>>1;
+    return b.length%2 ? b[m] : (b[m-1]+b[m])/2;
+  };
+  const goals = {
+    sleep:['Sleep · hours',7,9,8], steps:['Steps',1,100000,8000], cal:['Estimated activity · kcal',1,10000,400],
+    protein:['Protein · g',1,2000], fiber:['Fiber · g',1,500], aerobic:['Weekly cardio · min',1,10080],
+    strength:['Weekly strength days',1,7], focus:['Focus · 1–5',1,5], energy:['Energy · 1–5',1,5]
+  };
+  const measures = [
+    ['VO₂ max · measured','mL/kg/min'],['VO₂ max · estimated','mL/kg/min'],['Heart rate recovery · 1 min','bpm'],
+    ['Exercise heart rate','bpm'],['Systolic BP','mmHg'],['Diastolic BP','mmHg'],['Fasting glucose','mg/dL'],
+    ['HbA1c','%'],['ApoB','mg/dL'],['LDL-C','mg/dL'],['HDL-C','mg/dL'],['Triglycerides','mg/dL'],
+    ['Total cholesterol','mg/dL'],['Reaction time','ms'],['Focus','/5'],['Mental fatigue','/5'],['Morning daylight','min']
+  ];
+  function plan(S,d) {
+    const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();
+    return Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {});
+  }
+  function context(entries) {
+    const names=entries.flatMap(e=>e.type==='dailyTag' && e.status==='yes' ? [e.name] : e.tags||[]).join(' ');
+    if (/travel|away|drill|hotel|vacation/i.test(names)) return 'away';
+    return /\bhome\b/i.test(names) ? 'home' : 'unmarked';
+  }
+  function collect(S,d,read) {
+    const entries=LS.forDay(S,d), s=LS.summary(S,d), r=S.days[d]||{}, g=plan(S,d);
+    const data=Object.create(null), factors=Object.create(null);
+    function put(name,v,unit,source='log') {
+      if (Number.isFinite(v)) data[name]={v,unit,source};
+    }
+    const sleepSource=r.sleepSource||r.src||'legacy';
+    if (!r.sleepEstimated && r.total>0) {
+      put('Sleep',r.total/60,'min',sleepSource);
+      put('Sleep gap',Math.max(0,g.sleep*60-r.total/60),'min',sleepSource+g.sleep);
+      put('Sleep score',read(d).sleep.score,'points',sleepSource+g.sleep);
+      put('Efficiency',r.efficiency,'%',sleepSource);
+      for (const k of ['latency','awake','deep','rem','light']) if (!r.unclassified || !['deep','rem','light'].includes(k))
+        put(k==='rem'?'REM':k,r[k]/60,'min',sleepSource);
+    }
+    const hr=SC.signal(r,'hrAvg'), hrv=SC.signal(r,'hrv');
+    put('HRV',hrv,'ms',SC.source(r,'hrv'));
+    const mid=SC.midpoint(r);
+    if (mid!=null && !r.sleepEstimated) put('Sleep midpoint',mid,'min after 18:00',sleepSource);
+    put('Overnight heart rate',hr,'bpm',SC.source(r,'hrAvg'));
+    if (hrv || hr) put('Readiness',read(d).readiness.score,'points',
+      JSON.stringify([sleepSource,g.sleep,hrv && SC.source(r,'hrv'),hr && SC.source(r,'hrAvg'),r.tempDev!=null,read(d).readiness.parts.map(p=>p.score!==null)]));
+    put('Temperature deviation',r.tempDev,'°C',r.tempDevSource||sleepSource);
+    put('Breathing',r.resp,'/min',r.respSource||sleepSource);
+    put('Oxygen',r.spo2,'%',r.spo2Source||sleepSource);
+    put('Steps',r.steps,'steps',r.stepsSource||r.stepsSrc||r.src||'legacy');
+    put('Active energy',SC.val(r,'activeCal'),'kcal',r.activeCalSource||r.src||'legacy');
+    put('Resting heart rate',r.hrRest,'bpm',r.hrRestSource||'legacy');
+    put('Daytime HRV',r.hrvDay,'ms',r.hrvDaySource||'legacy');
+    put('Daytime heart rate',r.hrDay,'bpm',r.hrDaySource||'legacy');
+    put('Habits',s.habitsDone.length||null,'logged');
+    put('Weight',s.weightKg,'kg'); put('Body fat',s.fatPct,'%');
+    Object.keys(s.measures).forEach(k=>put(k,s.measures[k],'cm'));
+    for (const k of ['energy','mood','stress','sore','sleepFeel']) put(({sore:'Soreness',sleepFeel:'Sleep feel'})[k]||k,s[k],'/5');
+    put('Movement',s.workoutMin,'min'); put('Water',s.waterMl,'mL'); put('Caffeine',s.caffeineMg,'mg');
+    if (S.foodComplete?.[d]) for (const n of s.nutrients) if (n.n && n.n===s.foods) {
+      put(n.label,n.total,n.unit);
+      factors[n.label]=n.total;
+    }
+    const cardio=entries.filter(e=>e.type==='cardio');
+    const lifts=entries.filter(e=>e.type==='strength');
+    const stamps={};
+    function stamp(key,m) { (stamps[key] ||= []).push(m); }
+    for (const e of entries) {
+      if (e.type==='metric') {
+        const name=e.name+(e.method?' · '+e.method:'')+(e.unit?' ('+e.unit+')':'');
+        put(name,e.value,e.unit||'');
+        if (e.name==='Morning daylight' && e.unit==='min') factors.Daylight=e.value;
+        if (e.name==='Focus' && e.unit==='/5' && e.value>=1 && e.value<=5) put('Focus',e.value,'/5');
+      }
+      if (e.type==='dailyTag') factors['Tag · '+e.name.trim().toLowerCase()]=e.status==='yes'?1:0;
+    }
+    // 04:00 boundary for late snacks and late workouts. Exclude events after actual bedtime.
+    const next=SC.addDays(d,1), bed=S.days[next]?.bedStart?.slice(0,16);
+    for (const e of entries.concat(LS.forDay(S,next))) {
+      const m=+e.at.slice(11,13)*60 + +e.at.slice(14,16) + (e.day===d?0:1440);
+      if (m<240 || m>=1680 || (bed && e.at>=bed)) continue;
+      if (e.type==='food') {
+        stamp('Last food',m);
+        if (e.meal==='dinner') stamp('Dinner',m);
+      }
+      if (e.type==='caffeine') stamp('Last caffeine',m);
+      if (['cardio','workout','strength'].includes(e.type)) stamp('Last movement log',m);
+      if (e.type==='breath') stamp('Breathing session',m);
+    }
+    for (const k of Object.keys(stamps)) factors[k]=Math.max(...stamps[k]);
+    if (stamps['Last food']) {
+      const first=Math.min(...stamps['Last food']);
+      if (first<factors['Last food']) {
+        factors['First food']=first;
+        factors['Eating window']=factors['Last food']-first;
+      }
+    }
+    if (s.alcohol!=null) factors.Alcohol=+(s.alcohol>0);
+    if (s.workoutMin>0) factors['Movement minutes']=s.workoutMin;
+    if (r.steps!=null) factors['Steps logged']=r.steps;
+    if (s.caffeineMg!=null) factors['Caffeine dose']=s.caffeineMg;
+    if (s.waterMl!=null) factors.Water=s.waterMl;
+    if (s.energy!=null) factors['Energy rating']=s.energy;
+    if (s.stress!=null) factors.Stress=s.stress;
+    if (s.habitsDone.length) factors['Habits logged']=s.habitsDone.length;
+    for (const e of entries) {
+      if (e.type==='supplement' && e.dose>0 && e.unit) {
+        const key='Logged amount · '+e.name+' ('+e.unit+')';
+        factors[key]=(factors[key]||0)+e.dose;
+      }
+    }
+    if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
+    return {d, data, factors, context:context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
+  }
+
+  // Match earlier/later days without replacement. Block by time, context, weekend and measurement method.
+  function patterns(rows) {
+    const cases=rows.slice(0,-1).map((row,i)=>({...row,next:rows[i+1],i}));
+    const names=[...new Set(cases.flatMap(r=>Object.keys(r.factors)))];
+    const result=[], bundles=new Map();
+    for (const name of names) {
+      const binary=name.startsWith('Tag · ')||name==='Alcohol';
+      const obs=cases.filter(r=>Number.isFinite(r.factors[name]) && !r.issue && !r.next.issue);
+      if (!obs.length) continue;
+      const cut=binary?0:median(obs.map(r=>r.factors[name]));
+      const high=r=>r.factors[name]>cut;
+      const count=obs.filter(high).length;
+      const item={name,cut,binary,count,other:obs.length-count,results:[],excluded:cases.length-obs.length};
+      if (binary && count && item.other) {
+        const key=obs.map(r=>r.i+'-'+Number(high(r))).join(',');
+        if (bundles.has(key)) { bundles.get(key).name+=' + '+name; continue; }
+        bundles.set(key,item);
+      }
+      result.push(item);
+      if (Math.min(count,item.other)<7) { item.reason='Need seven observed days on each side.'; continue; }
+      const buckets=new Map();
+      for (const r of obs) {
+        const weekend=[0,6].includes(new Date(r.d+'T12:00Z').getUTCDay());
+        const half=r.i<cases.length/2?0:1;
+        for (const [metric,v] of Object.entries(r.next.data)) {
+          const key=JSON.stringify([metric,v.source,r.context,weekend,half,r.data[name]?.source,
+            name==='Steps logged'?r.data.Steps?.source:name==='Previous sleep'?r.data.Sleep?.source:null]);
+          if (!buckets.has(key)) buckets.set(key,{metric,half,unit:v.unit,a:[],b:[]});
+          buckets.get(key)[high(r)?'a':'b'].push({i:r.i,v:v.v});
+        }
+      }
+      const groups=new Map();
+      for (const {metric,half,unit,a,b} of buckets.values()) {
+        for (const x of a) {
+          if (!b.length) break;
+          b.sort((u,v)=>Math.abs(u.i-x.i)-Math.abs(v.i-x.i));
+          if (Math.abs(b[0].i-x.i)>21) continue;
+          if (!groups.has(metric)) groups.set(metric,{metric,unit,pairs:[]});
+          groups.get(metric).pairs.push({half,a:x.v,b:b.shift().v});
+        }
+      }
+      for (const {metric,unit,pairs} of groups.values()) {
+        if (pairs.length<7) continue;
+        const halves=[0,1].map(h=>pairs.filter(p=>p.half===h).map(p=>p.a-p.b));
+        const diffs=pairs.map(p=>p.a-p.b), diff=mean(diffs);
+        const spread=Math.sqrt(diffs.reduce((s,x)=>s+(x-diff)**2,0)/(pairs.length-1));
+        const repeated=halves.every(h=>h.length>=3 && mean(h)*diff>0);
+        item.results.push({metric,unit,n:pairs.length,a:round(mean(pairs.map(p=>p.a))),b:round(mean(pairs.map(p=>p.b))),
+          diff:round(diff),spread:round(spread), repeated:repeated && Math.abs(diff)>2*spread/Math.sqrt(pairs.length)});
+      }
+      if (!item.results.length) item.reason='Too few comparable pairs after matching travel, weekends, period and data source.';
+    }
+    return result.sort((a,b)=>b.results.length-a.results.length);
+  }
+
+  function benchmarks(rows) {
+    const sets=new Map();
+    for (const r of rows) for (const e of r.lifts.concat(r.cardio)) {
+      if (!e.effort) continue;
+      const lift=e.type==='strength';
+      if (!lift && !(e.km>0 && e.min>0)) continue;
+      if (lift && e.mode!=='bodyweight' && e.sets.some(x=>x.kg==null)) continue;
+      const label=lift?[e.exercise,e.variant,e.mode,e.sets.map(x=>(x.side||'')+(x.kg==null?'BW':x.kg+'kg')).join('/')].filter(Boolean).join(' · '):e.activity+' · '+e.km+' km';
+      const k=label+' · effort '+e.effort+'/10';
+      if (!sets.has(k)) sets.set(k,new Map());
+      const series=sets.get(k);
+      const kg=r.data.Weight?.v, load=lift && e.mode==='total' && e.sets.every(x=>x.kg===e.sets[0].kg) ? e.sets[0].kg : null;
+      const ratio=load && kg ? round(load/kg) : null;
+      const amount=lift?e.sets.reduce((s,x)=>s+x.reps,0):round(e.min/e.km);
+      series.set(r.d,series.has(r.d)?null:{amount,ratio,unit:lift?'reps':'min/km',d:r.d});
+    }
+    return [...sets].map(([label,m])=>({label,points:[...m.values()].filter(Boolean)})).filter(x=>x.points.length>=2);
+  }
+
+  // Rolling origin, out-of-sample comparison with the person's prior mean. No future observations in training.
+  function forecast(rows) {
+    const history=[], errors=[];
+    for (const r of rows) {
+      const x=r.data.Readiness, y=r.data.energy;
+      if (!x || !y) continue;
+      const train=history.filter(h=>h.source===x.source);
+      if (train.length>=14) {
+        const base=mean(train.map(p=>p.y)), nearest=train.sort((a,b)=>Math.abs(a.x-x.v)-Math.abs(b.x-x.v)).slice(0,7);
+        const pred=mean(nearest.map(p=>p.y));
+        errors.push([Math.abs(pred-y.v),Math.abs(base-y.v)]);
+      }
+      history.push({source:x.source,x:x.v,y:y.v});
+    }
+    return errors.length>=14 ? {n:errors.length,model:round(mean(errors.map(e=>e[0]))),base:round(mean(errors.map(e=>e[1])))}:null;
+  }
+  const api={days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean};
+  if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
+})(this);

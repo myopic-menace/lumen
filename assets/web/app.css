@@ -636,3 +636,10 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .chips.mdays { gap: 6px; }
 .chips.mdays .chip { min-width: 42px; justify-content: center; padding: 6px 0; }
 .chips.mdays .chip:last-child { padding: 6px 12px; }
+
+/* Long measurement names, sources and matched comparisons must wrap on narrow phones. */
+.line.observation .k b, .line.observation .k i, details.more summary {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
+}
+.line.observation .k i { display: block; margin-top: 4px; color: var(--muted); }
+.line.observation { padding-block: 10px; height: auto; }

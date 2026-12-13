@@ -38,13 +38,13 @@
     var M = [
       { k: 'readiness', label: 'Readiness', get: function (d) { return D[d] ? read.readiness(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
       { k: 'sleep', label: 'Sleep score', get: function (d) { return D[d] ? read.sleep(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
-      { k: 'total', label: 'Sleep a night', get: day('total'), better: 1, fmt: hm, diff: function (x) { return Math.round(Math.abs(x) / 60) + ' min'; } },
+      { k: 'total', label: 'Sleep a night', get: day('total'), better: 0, fmt: hm, diff: function (x) { return Math.round(Math.abs(x) / 60) + ' min'; } },
       { k: 'bed', label: 'Usual bedtime', get: function (d) { return D[d] ? bedMins(D[d].bedStart) : null; }, roll: median, better: 0, fmt: clock, diff: function (x) { return Math.round(Math.abs(x)) + ' min ' + (x > 0 ? 'later' : 'earlier'); } },
-      { k: 'hrv', label: 'HRV', get: day('hrv'), better: 1, fmt: function (v) { return Math.round(v) + ' ms'; } },
-      { k: 'hrLow', label: 'Lowest heart rate', get: day('hrLow'), better: -1, fmt: function (v) { return Math.round(v) + ' bpm'; }, diff: function (x) { return Math.abs(Math.round(x * 10) / 10) + ' bpm'; } },
-      { k: 'steps', label: 'Steps a day', get: day('steps'), better: 1, fmt: function (v) { return Math.round(v).toLocaleString('en-US'); } },
-      { k: 'active', label: 'Workout days a week', week: true, count: function (d) { return logged(d).some(function (e) { return e.type === 'cardio' || e.type === 'workout' || e.type === 'strength'; }) ? 1 : 0; }, better: 1, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },
-      { k: 'exMin', label: 'Workout minutes a week', week: true, count: function (d) { return LS.summary(S, d).workoutMin || 0; }, better: 1, fmt: function (v) { return String(Math.round(v)); } },
+      { k: 'hrv', label: 'HRV', get: d=>D[d]?.src==='hc' && !D[d].hrvSource?null:day('hrv')(d), better: 0, fmt: function (v) { return Math.round(v) + ' ms'; } },
+      { k: 'hrLow', label: 'Lowest heart rate', get: d=>D[d]?.src==='hc' && !D[d].hrSource?null:day('hrLow')(d), better: 0, fmt: function (v) { return Math.round(v) + ' bpm'; }, diff: function (x) { return Math.abs(Math.round(x * 10) / 10) + ' bpm'; } },
+      { k: 'steps', label: 'Steps a day', get: day('steps'), better: 0, fmt: function (v) { return Math.round(v).toLocaleString('en-US'); } },
+      { k: 'active', label: 'Logged workout days a week', week: true, count: function (d) { return logged(d).some(function (e) { return e.type === 'cardio' || e.type === 'workout' || e.type === 'strength'; }) ? 1 : 0; }, better: 0, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },
+      { k: 'exMin', label: 'Recorded minutes a week', week: true, count: function (d) { return LS.summary(S, d).workoutMin || 0; }, better: 0, fmt: function (v) { return String(Math.round(v)); } },
       { k: 'drinks', label: 'Drinks a week', week: true, need: 'alcohol', count: function (d) { return LS.summary(S, d).alcohol || 0; }, better: -1, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },
       { k: 'mood', label: 'Mood (1 to 5)', get: function (d) { return LS.summary(S, d).mood; }, better: 1, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' }
     ];
@@ -53,13 +53,14 @@
 
   function roll(m, S, days) {
     if (m.week) {
+      if (!m.need && !days.some(d => m.count(d) > 0)) return { v:null, n:0 };
       if (m.need && !days.some(function (d) { return LS.forDay(S, d).some(function (e) { return e.type === m.need; }); })) return { v: null, n: 0 };
       // Per week over the days the month has had; a month that's barely begun isn't compared yet.
       if (days.length < 7) return { v: null, n: days.length };
       // A month Lumen wasn't used in isn't a month of zero workouts.
       if (days.filter(function (d) { return LS.forDay(S, d).length > 0; }).length < MIN_DAYS) return { v: null, n: 0 };
       var tot = 0; days.forEach(function (d) { tot += m.count(d); });
-      return { v: tot / (days.length / 7), n: days.length };
+      return { v: tot / (days.length / 7), n: days.filter(d => m.need ? LS.forDay(S,d).some(e=>e.type===m.need) : m.count(d)>0).length };
     }
     var vals = [];
     days.forEach(function (d) { var v = m.get(d); if (v !== null && v !== undefined && isFinite(v)) vals.push(+v); });
@@ -91,7 +92,7 @@
     // A short top line: the two clearest gains and the clearest slip.
     var up = rows.filter(function (r) { return r.tone === 'better'; }).sort(function (a, b) { return b.size - a.size; }).slice(0, 2);
     var down = rows.filter(function (r) { return r.tone === 'worse'; }).sort(function (a, b) { return b.size - a.size; }).slice(0, 1);
-    var lines = up.concat(down).map(function (r) { return r.label + ' ' + r.change; });
+    var lines = up.concat(down, rows.filter(r => r.tone === 'neutral')).slice(0,3).map(function (r) { return r.label + ' ' + r.change; });
     // Best night by sleep score, if there is one.
     var best = null;
     days.forEach(function (d) { var s = S.days && S.days[d] ? read.sleep(d) : null; if (s !== null && s !== undefined && (!best || s > best.v)) best = { d: d, v: s }; });
