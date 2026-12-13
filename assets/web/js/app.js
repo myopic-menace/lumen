@@ -97,8 +97,10 @@
     document.getElementById('tabs').style.display = '';
     cache = {}; rmC = null;
     readReviewDrafts();
+    var logDraftVals = readLogDraft();
     if (hasNative()) { refreshNative(); takeActions(); }
     render(!hasNative());
+    if (logDraftVals) fillLogDraft(logDraftVals);
     if (hasNative()) { autoSync(); hcAuto(); autoGitHub(); }
   }
   function validateShape(o) {
@@ -331,7 +333,7 @@
   /* ---------- rendering ---------- */
   function go(t, trendView=null, page=null) {
     closeOverlays();
-    weekOpen=false; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; bulk = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -2557,13 +2559,32 @@
       '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
       (pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
   }
+  /* 37.4 The Log search box also finds Settings pages and Trends metrics, by name or a few plain synonyms.
+     Private areas (bathroom, sexual health) are never offered here. */
+  var SET_SYN = { you: 'goals units metric imperial lb kg profile', wind: 'bedtime wind down sleep nudge reminder', dice: 'dice random pick',
+    away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', hc: 'health connect sync steps import', food: 'food lookup barcode online',
+    habits: 'habits import', export: 'export backup restore github folder csv', about: 'scores methods how' };
+  function searchJumps(words) {
+    words = words.filter(function (w) { return w.length > 2; });
+    if (!words.length) return [];
+    var hit = function (text) { text = text.toLowerCase(); return words.every(function (w) { return text.indexOf(w) >= 0; }); }, out = [];
+    Object.keys(SETPAGES).forEach(function (k) { if (hit(SETPAGES[k] + ' ' + (SET_SYN[k] || ''))) out.push({ act: 'xset', id: k, label: 'Settings · ' + SETPAGES[k] }); });
+    AREAS.forEach(function (A) {
+      if (A[0] === 'sexual' || A[0] === 'gut') return;
+      areaKeys(A).forEach(function (k) { var m = TM[k]; if (m && hit(m.name + ' ' + (m.say || ''))) out.push({ act: 'vopen', id: A[0] + ':' + k, label: 'Trends · ' + m.name }); });
+    });
+    // Exact names first, then the rest, at most six.
+    var q = words.join(' ');
+    return out.sort(function (a, b) { return (b.label.toLowerCase().endsWith(q) ? 1 : 0) - (a.label.toLowerCase().endsWith(q) ? 1 : 0); }).slice(0, 6);
+  }
   function searchResults() {
     var f = fsearch, h = '<div class="fsearch glass card">';
+    if (f.jump && f.jump.length) h += '<div class="kicker">Go to</div><div class="chips" style="margin-bottom:6px">' + f.jump.map(function (j) { return '<button class="chip" data-act="' + j.act + '" data-id="' + esc(j.id) + '">' + esc(j.label) + '</button>'; }).join('') + '</div>';
     if (f.types && f.types.length) h += '<div class="chips" style="margin-bottom:6px">' + f.types.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">Log ' + esc(LS.TYPES[t].label.toLowerCase()) + '</button>'; }).join('') + '</div>';
     if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + x.unit : '', x.kcal); }).join('');
     if (f.busy) h += '<p class="small muted">Searching food databases…</p>';
     if (f.results && f.results.length) h += '<div class="kicker">Food databases</div>' + f.results.map(function (x, i) { return fsRow('r' + i, x.name, x.serving || (x.qty + ' ' + x.unit), x.kcal, x.db); }).join('');
-    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length && !(f.types || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in and Lumen remembers it.</p>';
+    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length && !(f.types || []).length && !(f.jump || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in and Lumen remembers it.</p>';
     (f.notes || []).forEach(function (n) { h += '<p class="small muted">' + esc(n) + '</p>'; });
     h += '<button class="chip" data-act="xfmanual">Type it in myself</button><button class="chip" data-act="xfclear">Clear</button>';
     return h + '</div>';
@@ -2582,7 +2603,7 @@
     var words = q.toLowerCase().split(/\s+/);
     var mine = LS.items(S, 'food').filter(function (x) { var n = String(x.name).toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); }).slice(0, 6);
     var types = LOG_ORDER.filter(function (t) { var l = LS.TYPES[t].label.toLowerCase(); return words.some(function (w) { return w.length > 2 && l.indexOf(w) === 0; }); });
-    fsearch = { q: q, mine: mine, types: types, results: [], notes: [], busy: false, done: true };
+    fsearch = { q: q, mine: mine, types: types, jump: searchJumps(words), results: [], notes: [], busy: false, done: true };
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     if (!hasNative()) { keepInputs(); return; }
     if (!foodNet) { fsearch.notes = ['Online food search is off. You can turn it on in Settings.']; keepInputs(); return; }
@@ -2797,7 +2818,7 @@
       }
       else if (a === 'lfood') { quickFood(id); return true; }
       else if (a === 'lwset') { var wi = document.getElementById('lf-ml'); if (wi) { wi.value = id; wi.focus(); } return true; }
-      else if (a === 'lcancel') { logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'lcancel') { clearLogDraft(); logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'dailyTag') {
         var tag = LS.find(S, id);
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
@@ -2840,11 +2861,24 @@
           added = LS.add(S, logType, r.fields, { at: r.at });
           if (added.type === 'food' && logForm.fav) { var fv = savedFood(added.name); if (fv) LS.saveItem(S, 'food', { id: fv.id, fav: true }); }
         }
-        logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
+        logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; clearLogDraft(); save();
         if (added && flow === 'food' && added.type === 'food') { rememberFood([added]); haptic(); render(); return true; }
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
+      else if (a === 'lbulk') { entMenu = null; bulk = { day: logDay || today(), ids: [], to: '' }; }
+      else if (a === 'lbulkno') { bulk = null; }
+      else if (a === 'lbulkpick' && bulk) { var bv = val('lb-day'); if (bv) bulk.to = bv; bulk.ids = bulk.ids.indexOf(id) >= 0 ? bulk.ids.filter(function (x) { return x !== id; }) : bulk.ids.concat([id]); }
+      else if (a === 'lbulkgo' && bulk) {
+        var toD = val('lb-day') || bulk.to;
+        if (!toD || toD > today()) { toast('Pick a day up to today'); return true; }
+        if (toD === bulk.day) { toast('Pick a different day'); return true; }
+        try {
+          var moved = LS.moveDay(S, bulk.ids, toD), from = bulk.day; bulk = null; save(); render();
+          toastUndo(moved.length + (moved.length === 1 ? ' entry' : ' entries') + ' moved to ' + nice(toD, true), function () { LS.moveBack(S, moved); save(); render(); toast('Moved back to ' + nice(from, true)); });
+        } catch (err) { toast(err.message || 'Nothing was moved'); }
+        return true;
+      }
       else if (a === 'lmenu') { entMenu = entMenu === id ? null : id; }
       else if (a === 'ldup') { entMenu = null; logAgain(id); }
       else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
@@ -2939,7 +2973,7 @@
 
   /* 37.1 Entry actions: the ⋯ button (or a long press) on a Log row offers Edit, Log again now and Delete.
      Log again makes a new entry with a fresh id at today's date and the current time; Delete can be undone. */
-  var entMenu = null;
+  var entMenu = null, bulk = null;
   function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc'; }
   function logAgain(id) {
     var e = LS.find(S, id); if (!canRepeat(e)) return;
@@ -3241,8 +3275,16 @@
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
     h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+foodCoverage(d,s)+gapCard(d);
     if (!es.length) h += '<p class="muted small">' + (d === today() ? 'Nothing logged yet today.' : 'Nothing logged that day.') + '</p>';
+    if (bulk && bulk.day !== d) bulk = null;
+    if (es.length > 1 && !bulk) h += '<div class="chips"><button class="chip" data-act="lbulk">Move several to another day</button></div>';
+    if (bulk) h += '<p class="small">Tap the entries to move, then pick the day. Times stay the same.</p>';
     es.forEach(function (e) {
       var f = fmtEntry(e);
+      if (bulk) {
+        var on = bulk.ids.indexOf(e.id) >= 0;
+        h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(f.name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
+        return;
+      }
       if (e.type === 'food') f.detail = foodSub(e);
       if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '');
       if (isBath(e)) f.detail = bathDetail(e);
@@ -3254,6 +3296,12 @@
         (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + esc(e.id) + '">Log again now</button>' : '') +
         '<button class="chip" data-act="ldelu" data-id="' + esc(e.id) + '">Delete</button></div>';
     });
+    if (bulk) {
+      var to = bulk.to || SC.addDays(d, -1);
+      h += '<label class="field" style="margin-top:12px"><span>Move to</span><input id="lb-day" type="date" max="' + today() + '" value="' + esc(to) + '"></label>' +
+        '<p class="small muted">' + (bulk.ids.length ? bulk.ids.length + (bulk.ids.length === 1 ? ' entry moves' : ' entries move') + ' from ' + esc(nice(d, true)) + ' to the day above, each at its own time. Undo stays available for a few seconds.' : 'Nothing picked yet.') + '</p>' +
+        '<button class="btn" data-act="lbulkgo"' + (bulk.ids.length ? '' : ' disabled') + '>Move ' + (bulk.ids.length || '') + '</button><button class="btn ghost" data-act="lbulkno">Cancel</button>';
+    }
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
     ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
       var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
@@ -5375,8 +5423,8 @@
       return o;
     });
   }
-  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; if (needsWrite() && !saveNow()) return; if (exportTimer) writeFolder(true); });
-  window.addEventListener('pagehide', function () { if (needsWrite()) saveNow(); });
+  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if (needsWrite() && !saveNow()) return; if (exportTimer) writeFolder(true); });
+  window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {
     if (waiting && !ringBusy && !hcReading) {
@@ -5574,7 +5622,7 @@
     clearTimeout(exportTimer); exportTimer=null;
     S=next; cache={}; S.exportAuto=false; S.ghAuto=false;
     if (!saveNow(true)) { S=old; cache={}; return false; }
-    clearReviewDrafts(); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
+    clearReviewDrafts(); clearLogDraft(); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
     go('today'); return true;
   }
   function restoreText(t, recovery) {
@@ -5637,6 +5685,42 @@
   // Local-only working copies. Do not send unfinished names or journal text
   // through the state backup, widget, sync or analytics pipelines.
   const draftKey='lumen.reviewDrafts.v1';
+  /* 37.3 A half-typed Log entry survives Lumen being closed: on leaving, the open form's fields are kept on this
+     device for a day, with the entry's id and version when it was an edit. On the next start the form opens again
+     with them. A draft for an entry that changed or went since is dropped, and so is any draft on save, cancel or
+     restoring a backup. It is never part of a backup. */
+  const logDraftKey='lumen.logDraft.v1';
+  function clearLogDraft() { try { localStorage.removeItem(logDraftKey); } catch (_) { } }
+  function writeLogDraft() {
+    try {
+      if (blocked || tab !== 'log' || !(logType || logEdit) || flow) { clearLogDraft(); return; }
+      var vals = {}, form = document.getElementById('logform');
+      if (!form) return;
+      [].forEach.call(form.querySelectorAll('input, select, textarea'), function (el) { if (el.id && el.type !== 'checkbox') vals[el.id] = el.value; });
+      if (logForm.sets) try { keepSets(); } catch (_) { }
+      var e = logEdit && LS.find(S, logEdit);
+      localStorage.setItem(logDraftKey, JSON.stringify({ v: 1, type: logType, edit: logEdit || null, mod: e ? e.mod : null, day: logDay, sets: logForm.sets || null, mode: logForm.mode || null, vals: vals, at: Date.now() }));
+    } catch (_) { }
+  }
+  function readLogDraft() {
+    try {
+      var raw = localStorage.getItem(logDraftKey); if (!raw) return null;
+      clearLogDraft();
+      var d = JSON.parse(raw);
+      if (!d || d.v !== 1 || !(Date.now() - d.at < 864e5) || !d.vals || typeof d.vals !== 'object') return null;
+      if (d.edit) { var e = LS.find(S, d.edit); if (!e || e.del || e.mod !== d.mod) return null; logEdit = d.edit; logType = null; }
+      else if (LS.TYPES[d.type]) { logType = d.type; logEdit = null; logForm.pre = {}; } else return null;
+      logDay = /^\d{4}-\d\d-\d\d$/.test(d.day || '') && d.day <= today() ? d.day : today();
+      logForm.sets = Array.isArray(d.sets) ? d.sets : null; logForm.mode = d.mode || null;
+      tab = 'log';
+      return d.vals;
+    } catch (_) { return null; }
+  }
+  function fillLogDraft(vals) {
+    [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
+    Object.keys(vals).forEach(function (k) { var el = document.getElementById(k); if (el && typeof vals[k] === 'string') el.value = vals[k]; });
+    toast('Picked up where you left off');
+  }
   let reviewDrafts=Object.create(null), draftWarning=false;
   function reviewDays() {
     const end=HB.today(S);

@@ -533,6 +533,20 @@ async function backupAndSync() {
     a.els.toast.onclick({ target: { getAttribute: () => '1' } }); a.flush();
     check('and undo brings the same entry back', live().length === 2 && live().some(x => x.id === w.id && x.ml === 330), a);
   }
+  {
+    // 37.5: move several entries to another day, then undo.
+    const s = fresh(), w = LS.add(s, 'water', { ml: 250 }, { at: day + 'T00:20' }), c = LS.add(s, 'caffeine', { name: 'Coffee', mg: 95 }, { at: day + 'T00:40' });
+    LS.add(s, 'water', { ml: 300 }, { at: day + 'T09:00' });
+    const a = app(s); a.tab('log');
+    a.click('lbulk'); a.click('lbulkpick', w.id); a.click('lbulkpick', c.id);
+    a.field('lb-day', ago(1)); a.click('lbulkgo'); a.flush();
+    const at = id => a.st().log.find(x => x.id === id).at;
+    check('the picked entries move to the day before, times kept, the rest stay', at(w.id) === ago(1) + 'T00:20' && at(c.id) === ago(1) + 'T00:40' && a.st().log.filter(x => x.day === day).length === 1, a);
+    a.els.toast.onclick({ target: { getAttribute: () => '1' } }); a.flush();
+    check('undo moves them back', at(w.id) === day + 'T00:20' && at(c.id) === day + 'T00:40', a);
+    let threw = false; try { LS.moveDay(a.ctx.Lumen ? s : s, [w.id, 'missing'], ago(2)); } catch (e) { threw = true; }
+    check('one missing entry moves nothing', threw && s.log.find(x => x.id === w.id).day === day);
+  }
   console.log(n + ' sweep checks run');
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

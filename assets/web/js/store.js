@@ -379,6 +379,18 @@
     return e;
   }
 
+  /* 37.5 Move several entries to another date, keeping each one's clock time. Every entry is checked before any is
+     changed; one bad entry changes nothing. Returns the old stamps, so the caller can undo with moveBack. */
+  function moveDay(S, ids, toDay, opts) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(toDay || '')) throw new Error('Check the date');
+    var list = (ids || []).map(function (id) { var e = find(S, id); if (!e || e.del) throw new Error('An entry is gone'); return e; });
+    if (!list.length) throw new Error('Pick at least one entry');
+    var plan = list.map(function (e) { var at = toDay + 'T' + e.at.slice(11, 16); if (!stampOk(at)) throw new Error('Check the date'); return { e: e, at: at, from: e.at }; });
+    var now = (opts && opts.now) || Date.now();
+    plan.forEach(function (p) { update(S, p.e.id, { at: p.at }, { now: now }); });
+    return plan.map(function (p) { return { id: p.e.id, from: p.from }; });
+  }
+  function moveBack(S, moved) { (moved || []).forEach(function (m) { var e = find(S, m.id); if (e && !e.del) update(S, m.id, { at: m.from }); }); }
   // Undo a delete: put the entry back as it was, in place of its tombstone, with a newer mod so syncs keep it.
   function undelete(S, copy, opts) {
     var e = copy && find(S, copy.id);
@@ -872,7 +884,7 @@
   var api = {
     awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, uid: uid,
-    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, find: find,
+    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
