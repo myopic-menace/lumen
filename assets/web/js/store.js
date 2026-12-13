@@ -114,16 +114,48 @@
       { k: 'libido', label: 'Libido (1 very low to 5 very high)', kind: 'n', min: 1, max: 5 },
       { k: 'erection', label: 'Morning erection', kind: 'o', opts: ['none', 'partial', 'full'] },
       { k: 'note', label: 'Note', kind: 't' }] },
+    /* Care log (Log > Care): oral-care sessions, quick eye care, symptoms, skincare routines and a dated care
+       history. Kept off Today. A day with no entry is unknown: nothing here means "did not happen". Text is kept
+       as typed; see care.js. */
+    oral: { label: 'Oral care', fields: [
+      { k: 'steps', label: 'Steps', kind: 'l', req: true },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    eye: { label: 'Eye care', fields: [
+      { k: 'care', label: 'Care', kind: 'o', req: true, opts: ['drops', 'compress'] },
+      { k: 'side', label: 'Eye', kind: 'o', opts: ['both', 'left', 'right'] },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    symptom: { label: 'Symptom', title: 'name', fields: [
+      { k: 'name', label: 'What', kind: 't', req: true },
+      { k: 'area', label: 'Area', kind: 'o', opts: ['eye', 'mouth', 'skin', 'general'] },
+      { k: 'side', label: 'Side', kind: 'o', opts: ['both', 'left', 'right'] },
+      { k: 'severity', label: 'How strong (1 mild to 3 strong)', kind: 'n', min: 1, max: 3 },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    skin: { label: 'Skincare', fields: [
+      { k: 'routine', label: 'Routine', kind: 'o', req: true, opts: ['morning', 'evening'] },
+      { k: 'steps', label: 'Steps done', kind: 'l' },
+      { k: 'skipped', label: 'Left out', kind: 'l' },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    // A dated record from a clinic or a prescription. Its date is the date of the visit, not when it was typed in.
+    exam: { label: 'Care record', title: 'title', fields: [
+      { k: 'kind', label: 'Kind', kind: 'o', req: true, opts: ['eye exam', 'prescription', 'dental', 'checkup', 'vaccination', 'screening', 'other'] },
+      { k: 'title', label: 'What', kind: 't' },
+      { k: 'provider', label: 'Clinic or clinician', kind: 't' },
+      { k: 'rx', label: 'Prescription', kind: 'j' },
+      { k: 'result', label: 'What was reported', kind: 'x' },
+      { k: 'next', label: 'Next due', kind: 'd' },
+      { k: 'note', label: 'Note', kind: 't' }] },
     breath: { label: 'Breathing', title: 'pattern', fields: [
       { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },
     metric: { label: 'Other number', title: 'name', fields: [
-      { k:'method', label:'Source or conditions', kind:'t' },
-      { k:'reference', label:'Reference interval', kind:'t' },
-      { k:'target', label:'Personal or clinician-agreed target', kind:'t' },
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'value', label: 'Value', kind: 'n', req: true, min: -1e9, max: 1e9 },
-      { k: 'unit', label: 'Unit', kind: 't' }] },
+      { k: 'unit', label: 'Unit', kind: 't' },
+      { k:'reference', label:'Reference interval', kind:'t' },
+      { k:'method', label:'Source or conditions', kind:'t' },
+      { k:'target', label:'Personal or clinician-agreed target', kind:'t' },
+      // The value exactly as it was typed or printed ("5.40", "<0.3"), when that differs from the stored number.
+      { k: 'entered', label: 'As written', kind: 't', hide: true }] },
     habit: { label: 'Habit done', title: 'name', hide: true, fields: [
       { k: 'item', label: 'Habit', kind: 't', req: true },
       { k: 'name', label: 'Name', kind: 't' },
@@ -737,6 +769,12 @@
     of('workout').forEach(function (e) { tr.push([e.day, time(e), 'workout', e.name, '', '', '', '', '', '', '', e.min, '', '', e.effort, 'manual', '']); });
     put('lumen-training.csv', 'text/csv', csv(['date', 'time', 'type', 'exercise', 'variant', 'load_counted', 'set', 'side', 'reps', 'load_kg', 'load_lb', 'minutes', 'distance_km', 'distance_mi', 'effort', 'source', 'note'],
       tr.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : (a[0] + a[1]) > (b[0] + b[1]) ? 1 : 0; })));
+    // Care log and lab results, as entered: no unit is converted and nothing is filled in for days without an entry.
+    var CR = root.LumenCare || (typeof require === 'function' ? require('./care.js') : null);
+    if (CR) {
+      put('lumen-care.csv', 'text/csv', csv(CR.EXPORT_HEAD, CR.exportRows(L)));
+      put('lumen-labs.csv', 'text/csv', csv(CR.LAB_HEAD, CR.labRows(L)));
+    }
     put('lumen-journal.md', 'text/markdown', journal(S, L));
     put('lumen-data.json', 'application/json', JSON.stringify({ lumenBackup: 1, app: 'Lumen', version: meta.version || '', schema: SCHEMA, state: meta.state || S }, null, 1));
     return out;

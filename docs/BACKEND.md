@@ -108,6 +108,7 @@ The same set of files goes everywhere:
 | `lumen-log.csv` | Every log entry, long format (date, time, type, name, value, unit, details) |
 | `lumen-food.csv`, `lumen-supplements.csv`, `lumen-body.csv` | Per area, ready for a spreadsheet |
 | `lumen-habits.csv`, `lumen-todos.csv`, `lumen-mood.csv` | Lumen's own and the Habits app's |
+| `lumen-care.csv`, `lumen-labs.csv` | Care entries and lab results, as entered (docs/CARE.md) |
 | `lumen-training.csv` | One row per strength set or cardio session, with the load convention (`load_counted`) so totals are never mixed |
 | `lumen-journal.md` | One section per day: food, supplements, weight, mood, habits, notes. Reads well in Obsidian or pasted into an AI chat |
 | `lumen-data.json` | Everything, in the backup format: Restore can read it |

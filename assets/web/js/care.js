@@ -1,0 +1,199 @@
+/* Lumen care log: oral-care sessions, quick eye care, symptoms, skincare routines, lab results and a dated
+   care history (exams, prescriptions, visits). Plain JS, no DOM, so Node tests can run it.
+
+   Three rules live here. An entry records what was logged: a day with no entry is unknown, never "did not
+   happen" and never "symptom-free". A value is kept exactly as it was entered, with its unit, date, reference
+   range and source; nothing is converted. And two results are only compared when they are the same test in the
+   same unit. Nothing here scores, diagnoses or recommends treatment. */
+(function (root) {
+  'use strict';
+
+  var ORAL = [['brush', 'Brushing'], ['floss', 'String floss'], ['waterfloss', 'Water flosser'], ['mouthwash', 'Mouthwash'], ['tongue', 'Tongue scraper']];
+  var EYE = [['drops', 'Eye drops'], ['compress', 'Warm compress']];
+  var SIDES = [['both', 'Both eyes'], ['left', 'Left'], ['right', 'Right']];
+  var EYE_SYMPTOMS = ['Dryness', 'Eye strain', 'Blurry vision'];
+  var SYMPTOMS = ['Headache', 'Sore throat', 'Congestion', 'Cough', 'Nausea', 'Heartburn', 'Dizziness', 'Fatigue', 'Joint pain', 'Skin irritation'];
+  var SEVERITY = ['Mild', 'Moderate', 'Strong'];
+  var SKIN_DEFAULT = { morning: ['Cleanser', 'Moisturizer', 'Sunscreen'], evening: ['Cleanser', 'Treatment', 'Moisturizer'] };
+  var EXAMS = [['eye exam', 'Eye exam'], ['prescription', 'Glasses or contacts prescription'], ['dental', 'Dental visit'], ['checkup', 'Checkup'],
+    ['vaccination', 'Vaccination'], ['screening', 'Screening'], ['other', 'Other']];
+  var RX_FIELDS = [['sph', 'Sphere'], ['cyl', 'Cylinder'], ['axis', 'Axis'], ['add', 'Add']];
+  var TYPES = ['oral', 'eye', 'skin', 'symptom', 'exam'];
+
+  function word(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return k || ''; }
+  function isCare(e) { return !!e && TYPES.indexOf(e.type) >= 0; }
+  // History records (exams, prescriptions, visits) are kept apart from routine logging.
+  function isHistory(e) { return !!e && e.type === 'exam'; }
+  function lc(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
+  function trimList(a, max) {
+    var out = [];
+    (a || []).forEach(function (s) { s = String(s || '').trim().slice(0, 40); if (s && out.map(function (x) { return x.toLowerCase(); }).indexOf(s.toLowerCase()) < 0) out.push(s); });
+    return out.slice(0, max || 12);
+  }
+
+  /* ---------- oral care ---------- */
+  // The steps of a session in the order they are listed, whatever order they were tapped in.
+  function oralSteps(keys) { return ORAL.map(function (x) { return x[0]; }).filter(function (k) { return (keys || []).indexOf(k) >= 0; }); }
+  function oralText(e) { return oralSteps(e.steps).map(function (k) { return word(ORAL, k); }).join(', '); }
+  // The newest session before (or on) a time: what "same as last time" offers. null when there is none.
+  function lastOf(log, type, at) {
+    var best = null;
+    (log || []).forEach(function (e) { if (!e.del && e.type === type && (!at || e.at <= at) && (!best || e.at > best.at)) best = e; });
+    return best;
+  }
+
+  /* ---------- eyes ---------- */
+  function eyeText(e) { return word(EYE, e.care) + (e.side && e.side !== 'both' ? ' · ' + lc(word(SIDES, e.side)) + ' eye' : ''); }
+  function symptomText(e) {
+    return [e.side && e.side !== 'both' ? word(SIDES, e.side) + ' eye' : '', e.severity ? SEVERITY[e.severity - 1] : ''].filter(Boolean).join(' · ');
+  }
+
+  /* ---------- skincare: a reusable routine, with exceptions on the day ---------- */
+  // The saved routine for a time of day. null until the person has saved one; SKIN_DEFAULT is only a starting point to edit.
+  function routine(S, when) { var c = S.care && S.care.skin; return c && Array.isArray(c[when]) && c[when].length ? c[when].slice() : null; }
+  function setRoutine(S, when, steps) {
+    steps = trimList(steps, 12);
+    S.care = S.care || {}; S.care.skin = S.care.skin || {};
+    if (steps.length) S.care.skin[when] = steps; else delete S.care.skin[when];
+    return steps;
+  }
+  // What a session records: the steps done, and the steps of the routine that were left out this time.
+  function skinEntry(steps, off) {
+    var skipped = trimList(off), done = trimList(steps).filter(function (s) { return skipped.indexOf(s) < 0; });
+    return { steps: done, skipped: skipped.length ? skipped : undefined };
+  }
+  function skinText(e) {
+    var n = (e.steps || []).length, sk = e.skipped || [];
+    return cap(e.routine || 'routine') + ' routine · ' + n + (n === 1 ? ' step' : ' steps') + (sk.length ? ' · left out: ' + sk.join(', ').toLowerCase() : '');
+  }
+  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  /* ---------- one line for a log row ---------- */
+  function title(e) {
+    if (e.type === 'oral') return 'Oral care';
+    if (e.type === 'eye') return word(EYE, e.care);
+    if (e.type === 'skin') return 'Skincare';
+    if (e.type === 'symptom') return e.name || 'Symptom';
+    if (e.type === 'exam') return e.title || word(EXAMS, e.kind);
+    return '';
+  }
+  function detail(e) {
+    if (e.type === 'oral') return oralText(e);
+    if (e.type === 'eye') return e.side && e.side !== 'both' ? word(SIDES, e.side) + ' eye' : 'Both eyes';
+    if (e.type === 'skin') return skinText(e);
+    if (e.type === 'symptom') return symptomText(e);
+    if (e.type === 'exam') return [word(EXAMS, e.kind), e.provider].filter(Boolean).join(' · ');
+    return '';
+  }
+  // What was logged on a day, for the Care screen. Only what is there: nothing is said about what is not.
+  function daySummary(entries) {
+    var o = { oral: [], eye: [], skin: [], symptom: [] };
+    (entries || []).forEach(function (e) { if (o[e.type]) o[e.type].push(e); });
+    return o;
+  }
+
+  /* ---------- prescriptions: kept as written ---------- */
+  // rx: { right: { sph, cyl, axis, add }, left: {...}, pd }. Every value is the text from the prescription.
+  function cleanRx(rx) {
+    var out = {};
+    ['right', 'left'].forEach(function (side) {
+      var eye = {};
+      RX_FIELDS.forEach(function (f) { var v = String(((rx || {})[side] || {})[f[0]] || '').trim().slice(0, 12); if (v) eye[f[0]] = v; });
+      if (Object.keys(eye).length) out[side] = eye;
+    });
+    var pd = String((rx || {}).pd || '').trim().slice(0, 12); if (pd) out.pd = pd;
+    return Object.keys(out).length ? out : null;
+  }
+  function rxLine(eye) { return RX_FIELDS.filter(function (f) { return eye && eye[f[0]]; }).map(function (f) { return f[1].toLowerCase() + ' ' + eye[f[0]]; }).join(', '); }
+  function rxText(rx) {
+    if (!rx) return [];
+    var out = [];
+    if (rx.right) out.push('Right: ' + rxLine(rx.right));
+    if (rx.left) out.push('Left: ' + rxLine(rx.left));
+    if (rx.pd) out.push('PD ' + rx.pd);
+    return out;
+  }
+  // Newest first, by the date of the record (not when it was typed in).
+  function history(log, kind) {
+    return (log || []).filter(function (e) { return !e.del && e.type === 'exam' && (!kind || e.kind === kind); })
+      .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+  }
+
+  /* ---------- labs: the same test in the same unit, or no comparison ---------- */
+  function unitKey(u) { return String(u || '').toLowerCase().replace(/\s+/g, '').replace(/µ|μ/g, 'u'); }
+  function sameUnit(a, b) { return unitKey(a) === unitKey(b); }
+  /* Every result for each name, newest first, exactly as entered. For each name:
+     { name, list: [entry], latest, prev (the newest earlier result in the same unit, or null), change (latest - prev,
+     only when prev exists), units: the distinct units seen, mixed: true when they differ, otherSource: true when
+     latest and prev name different sources or conditions }. */
+  // A result the person entered as a measurement. Day ratings written by the evening review and numbers carried over
+  // from the old Habits app are metric entries too, but they are not lab or clinic results.
+  function isResult(e) { return !!e && !e.del && e.type === 'metric' && !!e.name && e.src !== 'review' && e.src !== 'habits'; }
+  // The value as it was written, with its unit.
+  function asEntered(e) { return (e.entered || String(e.value)) + (e.unit ? ' ' + e.unit : ''); }
+  // What to store for a typed value: the number, plus the text itself when the number alone would lose something
+  // ("5.40", "<0.3", "1,2"). null when there is no number in it.
+  function readValue(text) {
+    var raw = String(text === undefined || text === null ? '' : text).trim(), m = raw.replace(',', '.').match(/^[<>≤≥~]?\s*(-?\d+(?:\.\d+)?)$/);
+    if (!m) return null;
+    var n = Math.round(parseFloat(m[1]) * 1000) / 1000;
+    return { value: n, entered: String(n) === raw ? undefined : raw.slice(0, 40) };
+  }
+  function bounded(e) { return /^[<>≤≥~]/.test(String(e && e.entered || '')); }
+  function labs(log) {
+    var by = {}, order = [];
+    (log || []).forEach(function (e) {
+      if (!isResult(e)) return;
+      var k = String(e.name).trim().toLowerCase();
+      if (!by[k]) { by[k] = { name: String(e.name).trim(), list: [] }; order.push(k); }
+      by[k].list.push(e);
+    });
+    return order.map(function (k) {
+      var g = by[k];
+      g.list.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+      g.latest = g.list[0]; g.prev = null;
+      for (var i = 1; i < g.list.length && !g.prev; i++) if (sameUnit(g.list[i].unit, g.latest.unit)) g.prev = g.list[i];
+      // "<0.3" is a limit, not a measured value: it is shown as written and never subtracted.
+      g.change = g.prev && !bounded(g.latest) && !bounded(g.prev) ? Math.round((g.latest.value - g.prev.value) * 1000) / 1000 : null;
+      g.units = []; g.list.forEach(function (e) { if (!g.units.some(function (u) { return sameUnit(u, e.unit); })) g.units.push(e.unit || ''); });
+      g.mixed = g.units.length > 1;
+      g.otherSource = !!(g.prev && (g.prev.method || '') !== (g.latest.method || ''));
+      return g;
+    }).sort(function (a, b) { return a.latest.at < b.latest.at ? 1 : a.latest.at > b.latest.at ? -1 : a.name.localeCompare(b.name); });
+  }
+  // The newest result of each name that is in the unit a range is written in: { name: { value, day, unit } }.
+  // A result in another unit is reported in skipped: { name: unit } and never judged against the range.
+  function forRanges(log, ranges, upTo) {
+    var out = {}, skipped = {};
+    (log || []).forEach(function (e) {
+      if (e.del || e.type !== 'metric' || !e.name || (upTo && e.day > upTo)) return;
+      var r = null; (ranges || []).forEach(function (x) { if (x.name === e.name) r = x; });
+      if (r && (!sameUnit(r.unit, e.unit) || bounded(e))) { if (!skipped[e.name] || skipped[e.name].day <= e.day) skipped[e.name] = { unit: e.unit || '', day: e.day, entered: asEntered(e) }; return; }
+      if (!out[e.name] || out[e.name].day <= e.day) out[e.name] = { value: +e.value, day: e.day, unit: e.unit || '' };
+    });
+    Object.keys(skipped).forEach(function (n) { if (out[n] && out[n].day >= skipped[n].day) delete skipped[n]; });
+    return { labs: out, skipped: skipped };
+  }
+
+  /* ---------- export: one row an entry, values as entered ---------- */
+  function exportRows(log) {
+    return (log || []).filter(function (e) { return !e.del && isCare(e); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }).map(function (e) {
+      var what = e.type === 'oral' ? oralSteps(e.steps).join('; ') : e.type === 'eye' ? e.care : e.type === 'skin' ? (e.steps || []).join('; ') : e.type === 'symptom' ? e.name : e.title || e.kind;
+      var extra = e.type === 'skin' ? (e.skipped || []).join('; ') : e.type === 'exam' ? rxText(e.rx).join(' | ') : '';
+      return [e.day, e.at.slice(11), e.type, e.type === 'skin' ? e.routine : e.type === 'exam' ? e.kind : e.area || '', what, e.side || '', e.severity || '', extra, e.provider || '', e.result || '', e.note || '', e.id];
+    });
+  }
+  var EXPORT_HEAD = ['date', 'time', 'type', 'kind', 'what', 'side', 'severity', 'left_out_or_prescription', 'provider', 'result_as_reported', 'note', 'id'];
+  function labRows(log) {
+    return (log || []).filter(isResult).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; })
+      .map(function (e) { return [e.day, e.at.slice(11), e.name, e.value, e.entered || String(e.value), e.unit || '', e.reference || '', e.method || '', e.target || '', e.id]; });
+  }
+  var LAB_HEAD = ['date', 'time', 'name', 'value', 'value_as_entered', 'unit_as_entered', 'reference_interval', 'source_or_conditions', 'target', 'id'];
+
+  var api = { ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
+    word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, eyeText: eyeText, symptomText: symptomText,
+    routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary,
+    cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
+    exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCare = api;
+})(this);

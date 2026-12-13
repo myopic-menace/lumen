@@ -88,7 +88,7 @@ flush(function () {
     // export to a folder
     click({ 'data-act': 'exfolder' });
     flush(function () {
-      check('folder export sends CSV and JSON', nat.exported && nat.exported.length === 12 && /2026-12-11/.test(nat.exported[0].text) && nat.exported.some(function (f) { return f.name === 'lumen-data.json'; }));
+      check('folder export sends CSV and JSON', nat.exported && nat.exported.length === 14 && /2026-12-11/.test(nat.exported[0].text) && nat.exported.some(function (f) { return f.name === 'lumen-data.json'; }));
       click({ 'data-act': 'xset', 'data-id': 'export' });
       check('folder name shown afterwards', /Save to Documents\/Lumen/.test(html()));
       // GitHub: push refused while internet is off
@@ -100,7 +100,7 @@ flush(function () {
       check('push button appears when on', /Push to GitHub now/.test(html()) && /GitHub <span class="pill ok">On/.test(html()));
       click({ 'data-act': 'ghpush' });
       flush(function () {
-        check('push sends both files', nat.pushed && nat.pushed.length === 12 && /Pushed 12 files to owner\/health/.test(toast()));
+        check('push sends both files', nat.pushed && nat.pushed.length === 14 && /Pushed 14 files to owner\/health/.test(toast()));
         click({ 'data-act': 'ghnet' });
         check('internet can be turned off again', nat.net === false);
         click({ 'data-act': 'ringforget' });

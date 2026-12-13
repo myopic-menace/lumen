@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear;
+  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare;
   var L = window.Lumen = { version: '0.24.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -540,7 +540,7 @@
         tchart(k, a, list, MCOLOR[k]) + '<p class="small muted">Touch the chart to see a day.' + (m.band && a.n >= 7 ? ' The band is your usual range.' : '') + '</p></div>';
       var pk = null; a.pts.forEach(function (p) { if (p.d === met.pick) pk = p; });
       if (pk) {
-        var es = LS.forDay(S, pk.d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e); });
+        var es = LS.forDay(S, pk.d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e) && !CR.isCare(e); });
         h += '<div class="glass card pick"><div class="between"><span class="k"><span class="kicker">' + esc(nice(pk.d)) + '</span><b class="pv">' + esc(mval(k, pk.v)) + (MUNIT[k] ? ' <small>' + MUNIT[k] + '</small>' : '') + '</b></span>' +
           '<button class="chip aq" data-act="vday" data-id="' + pk.d + '">Open day' + ic('chev') + '</button></div>' +
           (es.length ? '<div class="chips" style="margin-top:10px">' + es.slice(0, 6).map(function (e) { return '<span class="chip still">' + esc(fmtEntry(e).name) + ' <i>' + esc(clock(e.at.slice(11))) + '</i></span>'; }).join('') + '</div>' : '<p class="small muted" style="margin-top:8px">Nothing logged that day.</p>') + '</div>';
@@ -727,7 +727,13 @@
     return v;
   }
   function nightCount() { return Object.keys(S.days).filter(function (d) { return S.days[d].total > 3 * 3600; }).length; }
-  function rmLabs() { var o = {}; LS.ofType(S, 'metric').forEach(function (e) { if (e.day <= today() && (!o[e.name] || o[e.name].day <= e.day)) o[e.name] = { value: +e.value, day: e.day }; }); return o; }
+  // The newest result of each lab, only when it is in the unit the range is written in: a result in another unit is
+  // shown as entered on Log > Care > Labs and never judged here.
+  function rmLabs() { return CR.forRanges(S.log, RM.LABS, today()).labs; }
+  function rmSkipped() {
+    var sk = CR.forRanges(S.log, RM.LABS, today()).skipped, names = Object.keys(sk);
+    return names.length ? '<p class="small muted">Not compared with these ranges: ' + esc(names.map(function (n) { return n + ' ' + sk[n].entered + ' (' + nice(sk[n].day, true) + ')'; }).join(', ')) + '. A result in another unit, or written as a limit, is kept as entered under Log, Care, Labs.</p>' : '';
+  }
   // The roadmap: built the first time there are 14 nights (history from Health Connect counts), then followed.
   function roadmap() {
     if (S.sample) return null;
@@ -832,7 +838,7 @@
     h += '<div class="kicker">Labs</div><div class="glass card lines">' + R.labs.map(function (l) {
       return '<div class="line observation"><span class="k"><b>' + esc(l.name) + (l.value !== null ? ' · ' + l.value + ' ' + l.unit : '') + '</b><i>Optimal ' + esc(l.note) + ' ' + l.unit + (l.day ? ' · ' + esc(nice(l.day, true)) : ' · not logged yet') + (l.due ? ' · due for a test' : '') + '</i></span>' +
         (l.ok === null ? '' : '<span class="delta ' + (l.ok ? 'up' : 'dn') + '">' + (l.ok ? 'Optimal' : 'Outside') + '</span>') + '</div>';
-    }).join('') + '<button class="btn ghost" data-act="measure-open">Add a lab result</button><p class="small muted">Ranges commonly used in longevity care. Your doctor sets your own targets.</p></div>';
+    }).join('') + rmSkipped() + '<button class="btn ghost" data-act="measure-open">Add a lab result</button><p class="small muted">Ranges commonly used in longevity care. Your doctor sets your own targets.</p></div>';
     h += '<div class="glass card"><p class="small muted">Built ' + esc(nice(S.roadmap.start, true)) + ' from your last 30 days' + (S.roadmap.nights ? ' (' + S.roadmap.nights + ' nights on the phone)' : '') + '. Each phase lasts six weeks and moves every number a quarter of the way to its peak, a small step each week. Your daily targets on Today come from the current phase, scaled by the day\'s mode.</p>' +
       '<button class="btn ghost" data-act="mrmrebuild">Rebuild from my latest numbers</button></div>';
     return h;
@@ -991,7 +997,7 @@
       if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
         fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
     }
-    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e) && !SX.isSexual(e); }), ls = LS.summary(S, cur);
+    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
     rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
       es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     if (isToday && !S.sample) {
@@ -1366,7 +1372,7 @@
     var pk = null; a.pts.forEach(function (p) { if (p.d === tvPick) pk = p; });
     if (pk) {
       var off = sd !== null && m.band ? (pk.v > a.avg + sd ? 'above your usual range' : pk.v < a.avg - sd ? 'below your usual range' : 'in your usual range') : pk.v > a.avg ? 'above this period\'s average' : pk.v < a.avg ? 'below this period\'s average' : 'right on the average';
-      var es = LS.forDay(S, pk.d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo'; }), t = new Date(pk.d + 'T12:00:00Z');
+      var es = LS.forDay(S, pk.d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); }), t = new Date(pk.d + 'T12:00:00Z');
       h += '<div class="glass card pick"><div class="between"><span class="k"><span class="kicker">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><b class="pv">' + esc(m.fmt(pk.v)) + (m.unit && m.unit.length < 4 ? ' <small>' + esc(m.unit) + '</small>' : '') + '</b><i>' + esc(cap(off)) + '</i></span>' +
         '<button class="chip aq" data-act="vday" data-id="' + pk.d + '">Open day' + ic('chev') + '</button></div>' +
         (es.length ? '<div class="small muted" style="margin:12px 0 8px">Logged that day</div><div class="chips">' + es.slice(0, 5).map(function (e) { return '<span class="chip still">' + esc(fmtEntry(e).name) + ' <i>' + esc(clock(e.at.slice(11))) + '</i></span>'; }).join('') + (es.length > 5 ? '<span class="chip still">' + (es.length - 5) + ' more</span>' : '') + '</div>'
@@ -1821,6 +1827,7 @@
   }
   function loggedText(e) { return fmtEntry(e).name + ' logged ' + (e.day === today() ? 'at ' : 'for ' + nice(e.day, true) + ', ') + clock(e.at.slice(11)); }
   function fmtEntry(e) {
+    if (CR.isCare(e)) return { name: CR.title(e), detail: CR.detail(e) };
     var T = LS.TYPES[e.type], bits = [];
     T.fields.forEach(function (f) {
       var v = e[f.k];
@@ -1874,6 +1881,7 @@
     if (flow === 'checkin') return viewCheckin();
     if (flow === 'bath') return viewBath();
     if (flow === 'sex') return viewSex();
+    if (flow === 'care') return viewCare();
     if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
   }
@@ -1907,7 +1915,7 @@
   function logForm() {
     if (pickedMode()) return pickedForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
-    var h = '<div class="glass card" id="logform"><h2>' + (e ? 'Edit ' : '') + esc(T.label) + '</h2>';
+    var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit result' : 'Add a result or measurement') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
     if (type === 'metric' && !e) h += detail('Health and performance presets',
       '<div class="chips">'+OP.measures.map(([name],i)=>'<button class="chip" data-act="measure-pick" data-id="'+i+'">'+esc(name)+'</button>').join('')+'</div>');
     if (type === 'food' && !e) h += foodSearchBox(pre);
@@ -1925,6 +1933,7 @@
       } else if (f.pick) h += '<label class="field"><span>' + lab + '</span>' + pickSel(id, pickList(f.pick, type), v, !f.req) + '</label>';
       else if (f.kind === 'o') h += '<label class="field"><span>' + lab + '</span><select id="' + id + '">' + (f.req ? '' : '<option value=""></option>') + f.opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       else if (f.kind === 'x') h += '<label class="field"><span>' + lab + '</span><textarea id="' + id + '" rows="4">' + esc(v || '') + '</textarea></label>';
+      else if (type === 'metric' && f.k === 'value') h += '<label class="field"><span>' + lab + '</span><input id="' + id + '" inputmode="decimal" autocomplete="off" maxlength="40" placeholder="As written, such as 5.40 or &lt;0.3" value="' + esc(e ? e.entered || e.value : v === undefined ? '' : v) + '"></label>';
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
       if (f.more) { more += h; h = keep; }
     });
@@ -2110,6 +2119,8 @@
       if (f.kind === 'n' && v !== '' && f.unit && S.units === 'us') { var n = parseFloat(v.replace(',', '.')); if (isFinite(n)) v = LS.fromUS(n, f.unit); }
       o[f.k] = v;
     });
+    // A result is stored as a number and, when the number alone would lose something, as the text that was typed.
+    if ((e ? e.type : logType) === 'metric') { var rv = CR.readValue(o.value); if (rv) { o.value = rv.value; o.entered = rv.entered || ''; } }
     if (!e && logType === 'food' && logForm.pre) {
       if (logForm.pre.barcode) o.barcode = logForm.pre.barcode;
       if (logForm.pre.db) o.db = logForm.pre.db;
@@ -2181,6 +2192,7 @@
       }
       else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = { kind: be.type, flags: (be.flags || []).slice(), edit: be.id, pick: be.type === 'stool' ? be.bristol : be.color }; flowAt = be.at; }
       else if (a === 'ledit' && SX.isSexual(LS.find(S, id))) { var xe = LS.find(S, id); flowReset(); flow = 'sex'; sx = { kind: xe.type, edit: xe.id, with: xe.with, protection: xe.protection, libido: xe.libido, erection: xe.erection }; flowAt = xe.at; }
+      else if (a === 'ledit' && CR.isCare(LS.find(S, id))) { var ce = LS.find(S, id), inCare = flow === 'care' && care; if (!inCare) flowReset(); flow = 'care'; careEdit(ce, !inCare); flowAt = ce.type === 'exam' ? null : ce.at; flowWhen = false; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
       else if (/^lv/.test(a)) return voiceAct(a, id);
@@ -2429,7 +2441,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { bathCamStop(); bath = null; sx = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { bathCamStop(); bath = null; sx = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
@@ -2484,7 +2496,12 @@
     alert: '<path d="M12 4.500l8.500 15h-17zM12 10.500v4M12 17v.5"/>',
     folder: '<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.01" stroke-width="2.6"/>',
-    phone: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>'
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>',
+    eye: '<path d="M2.5 12s3.500-6.500 9.500-6.500S21.500 12 21.500 12s-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+    tooth: '<path d="M9.500 3.500c-2.200 0-3.500 1.700-3.500 4 0 2.500 1 3.800 1.500 6.500.4 2.300.6 6.500 2 6.500 1.500 0 1.200-5 2.500-5s1 5 2.500 5c1.400 0 1.600-4.200 2-6.500.5-2.700 1.500-4 1.500-6.500 0-2.300-1.300-4-3.500-4-1.500 0-1.800.8-2.500.8S11 3.500 9.500 3.500z"/>',
+    flask: '<path d="M9.500 3.500h5M10.500 3.500V9L5.500 18a1.700 1.700 0 0 0 1.500 2.500h10a1.700 1.700 0 0 0 1.500-2.500l-5-9V3.500M8 14.500h8"/>',
+    clip: '<rect x="5.500" y="4.500" width="13" height="16" rx="2"/><path d="M9 4.500v-1h6v1M9 10h6M9 13.500h6M9 17h3.500"/>',
+    care: '<rect x="3.500" y="3.500" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/>'
   };
   function ic(n, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + SVG[n] + '</svg>'; }
   function badge(icon, color, sm) { return '<span class="badge c-' + color + (sm ? ' sm' : '') + '">' + ic(icon) + '</span>'; }
@@ -2498,7 +2515,7 @@
     return hit ? [hit[1], hit[2]] : ['pulse', 'rose'];
   }
   function entryBadge(e) {
-    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'], sexual: ['heart', 'rose'], libido: ['heart', 'violet'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
+    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'], sexual: ['heart', 'rose'], libido: ['heart', 'violet'], oral: ['tooth', 'aqua'], eye: [e.care === 'compress' ? 'temp' : 'drop', e.care === 'compress' ? 'rose' : 'aqua'], skin: ['spark', 'rose'], symptom: ['pulse', 'violet'], exam: ['clip', 'peri'], metric: ['flask', 'teal'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
     return badge(m[0], m[1], true);
   }
   // 14:05 -> 2:05 PM
@@ -2561,11 +2578,13 @@
     var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supps & meds', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Set up your list'],
       ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? (d===today()?'Done today':'Logged') : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout'], ['bath', 'loo', 'peri', 'Bathroom', bathSub(d)], ['sex', 'heart', 'rose', 'Sexual health', sexSub(d)]];
     h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
+    // One row for everything under Care, so the six tiles stay as they are.
+    h += '<button class="tile wide carerow" data-act="fopen" data-id="care">' + badge('care', 'aqua') + '<span><b>Care</b><i>' + esc(careSub(d)) + '</i></span>' + CHEV + '</button>';
     h += '<div class="chips morerow"><button class="chip aq" data-act="ltag">Add tag</button>' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
       '<button class="chip aq' + (moreOpen ? ' on' : '') + '" data-act="fmore">More' + ic('down') + '</button></div>';
     if (moreOpen) h += '<div class="chips morerow">' + MORE.slice(3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
 
-    var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo'; });
+    var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
     h += '<div class="glass card"><div class="between"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' + (es.length ? '<span class="small muted">' + es.length + (es.length === 1 ? ' entry' : ' entries') + '</span>' : '') + '</div>';
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
     h+='<div class="chips"><button class="chip" data-act="night-tag">Last night</button><button class="chip" data-act="measure-open">Health measurement</button></div>'+foodCoverage(d,s)+gapCard(d);
@@ -2576,6 +2595,7 @@
       if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '');
       if (isBath(e)) f.detail = bathDetail(e);
       if (SX.isSexual(e)) f.detail = SX.detail(e);
+      if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
       h += '<button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>';
     });
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
@@ -3141,6 +3161,305 @@
     else return false;
     haptic(); render(); return true;
   }
+  /* ----- care: oral-care sessions, quick eye care, skincare routines, symptoms, labs and a dated care history -----
+     One row on Log opens it and nothing here is shown on Today. A day with no entry is unknown: no screen says
+     "not done" or "symptom-free". Text and values are kept as entered (care.js, docs/CARE.md). */
+  // care: { page: 'hub'|'oral'|'eye'|'skin'|'symptom'|'labs'|'exams'|'exam', direct: opened straight from a log row,
+  //         edit: the entry being changed, and the page's own picks }
+  var care = null;
+  function careSub(d) {
+    var o = CR.daySummary(LS.forDay(S, d)), bits = [];
+    if (o.oral.length) bits.push('Oral care' + (o.oral.length > 1 ? ' ×' + o.oral.length : ''));
+    if (o.eye.length) bits.push('Eye care' + (o.eye.length > 1 ? ' ×' + o.eye.length : ''));
+    if (o.skin.length) bits.push('Skincare');
+    if (o.symptom.length) bits.push(o.symptom.length + (o.symptom.length === 1 ? ' symptom' : ' symptoms'));
+    return bits.length ? bits.join(' · ') : 'Teeth, eyes, skin, symptoms, labs';
+  }
+  function careRow(page, icon, color, title, sub) {
+    return '<button class="line" data-act="fkgo" data-id="' + page + '">' + badge(icon, color, true) + '<span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + CHEV + '</button>';
+  }
+  // The last time something of a kind was logged, in words. Only ever says when it was logged, never that it was not.
+  function careLast(type, none) { var e = CR.lastOf(S.log, type, LS.localStamp(new Date())); return e ? 'Last logged ' + (e.day === today() ? 'today' : nice(e.day, true)) : none; }
+  function careChips(act, list, cur, many) {
+    return '<div class="chips">' + list.map(function (x) {
+      var on = many ? has(cur, x[0]) : cur === x[0];
+      return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="' + act + '" data-id="' + esc(x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+  function careNote(label, v) { return '<div class="glass card">' + fld(label + ' <i>optional</i>', '<input id="ck-note" autocomplete="off" maxlength="200" value="' + esc(v || '') + '">') + '</div>'; }
+  function careEnd(x, saveText, ready) {
+    return '<button class="btn" data-act="fksave"' + (ready ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : saveText) + '</button>' +
+      (x.edit ? '<button class="btn ghost" data-act="fkdel" style="margin-top:12px">Remove this entry</button>' : '');
+  }
+  // What is logged for the day the screen is on, each row opening that entry. Nothing is listed for what is not there.
+  function careToday(types, pick) {
+    var d = flowStamp().slice(0, 10), es = LS.forDay(S, d).filter(function (e) { return has(types, e.type) && (!pick || pick(e)); });
+    if (!es.length) return '';
+    return '<div class="glass card"><div class="kicker" style="margin:0 0 4px">' + (d === today() ? 'Logged today' : 'Logged ' + esc(nice(d, true))) + '</div>' + es.map(function (e) {
+      return '<button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(CR.title(e)) + '</b><i>' + esc([CR.detail(e), e.note].filter(Boolean).join(' · ')) + '</i></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>'; }).join('') + '</div>';
+  }
+  var UNKNOWN = 'A day with no entry is unknown. Lumen never reads it as skipped or as symptom-free.';
+  function viewCare() {
+    if (!care) care = { page: 'hub' };
+    var p = care.page;
+    if (p === 'oral') return viewOral();
+    if (p === 'eye') return viewEye();
+    if (p === 'skin') return viewSkin();
+    if (p === 'symptom') return viewSymptom();
+    if (p === 'labs') return viewLabs();
+    if (p === 'exams') return viewExams();
+    if (p === 'exam') return viewExam();
+    var d = flowStamp().slice(0, 10), o = CR.daySummary(LS.forDay(S, d)), on = d === today() ? 'today' : nice(d, true);
+    var eyeN = {}; o.eye.forEach(function (e) { eyeN[e.care] = (eyeN[e.care] || 0) + 1; });
+    var G = CR.labs(S.log), H = CR.history(S.log);
+    var h = flowHead('Care', null);
+    h += '<div class="kicker" style="margin-top:0">Log</div><div class="glass card lines">' +
+      careRow('oral', 'tooth', 'aqua', 'Oral care', o.oral.length ? (o.oral.length === 1 ? 'Logged ' + clock(o.oral[0].at.slice(11)) + ' · ' + CR.oralText(o.oral[0]).toLowerCase() : o.oral.length + ' sessions logged ' + on) : careLast('oral', 'Brushing, floss and the rest in one session')) +
+      careRow('eye', 'eye', 'peri', 'Vision care', o.eye.length ? CR.EYE.filter(function (c) { return eyeN[c[0]]; }).map(function (c) { return c[1] + (eyeN[c[0]] > 1 ? ' ×' + eyeN[c[0]] : ''); }).join(' · ') + ' ' + on : careLast('eye', 'Eye drops and warm compresses, one tap')) +
+      careRow('skin', 'spark', 'rose', 'Skincare', o.skin.length ? o.skin.map(function (e) { return cap(e.routine); }).filter(function (w, i, a) { return a.indexOf(w) === i; }).join(' and ') + ' routine logged ' + on : careLast('skin', 'Your morning and evening routines')) +
+      careRow('symptom', 'pulse', 'violet', 'Symptom', o.symptom.length ? o.symptom.map(function (e) { return e.name; }).slice(0, 3).join(', ') + ' logged ' + on : 'What, when and, if you like, how strong') + '</div>';
+    h += '<div class="kicker">Records</div><div class="glass card lines">' +
+      careRow('labs', 'flask', 'teal', 'Labs and measurements', G.length ? G.length + (G.length === 1 ? ' test' : ' tests') + ' · latest ' + G[0].name + ', ' + nice(G[0].latest.day, true) : 'Results as written, with unit and range') +
+      careRow('exams', 'clip', 'peri', 'Care history', H.length ? H.length + (H.length === 1 ? ' record' : ' records') + ' · latest ' + CR.title(H[0]) + ', ' + nice(H[0].day, true) : 'Exams, prescriptions, vaccinations, screenings') + '</div>';
+    return h + '<p class="small muted carefoot">' + UNKNOWN + ' None of this is shown on Today.</p>';
+  }
+
+  /* oral care: one session, several steps */
+  function viewOral() {
+    var x = care;
+    if (!x.steps) { var last = CR.lastOf(S.log, 'oral', LS.localStamp(new Date())); x.steps = last ? CR.oralSteps(last.steps) : ['brush']; x.fromLast = !!last; }
+    var h = flowHead(x.edit ? 'Change session' : 'Oral care', whenText());
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">This session</div><div class="chips steps">' + CR.ORAL.map(function (s) {
+      var on = has(x.steps, s[0]);
+      return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="fkostep" data-id="' + s[0] + '">' + (on ? ic('check') : '') + esc(s[1]) + '</button>'; }).join('') + '</div>' +
+      (x.edit ? '' : '<p class="small muted" style="margin:10px 0 0">' + (x.fromLast ? 'Starts from your last session. Tap a step to add it or leave it out.' : 'Tap each step you did. Next time this starts from what you pick now.') + '</p>') + '</div>';
+    h += careNote('Note', x.note) + careEnd(x, x.steps.length > 1 ? 'Save session · ' + x.steps.length + ' steps' : 'Save session', x.steps.length > 0);
+    return h + (x.edit ? '' : careToday(['oral']));
+  }
+
+  /* eyes: one tap for drops or a warm compress, optional symptoms. Exams and prescriptions live in Care history. */
+  function viewEye() {
+    var x = care, d = flowStamp().slice(0, 10), side = x.side || 'both';
+    var h = flowHead(x.edit ? 'Change entry' : 'Vision care', whenText());
+    if (x.edit) {
+      return h + '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Care</div>' + careChips('fkeyekind', CR.EYE, x.kind) + '</div>' +
+        '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Which eye</div>' + careChips('fkside', CR.SIDES, side) + '</div>' + careNote('Note', x.note) + careEnd(x, 'Save', true);
+    }
+    var es = LS.forDay(S, d), n = {}; es.forEach(function (e) { if (e.type === 'eye') n[e.care] = (n[e.care] || 0) + 1; });
+    h += '<div class="seg" style="margin:0 0 12px">' + CR.SIDES.map(function (s) { return '<button class="' + (side === s[0] ? 'on' : '') + '" aria-pressed="' + (side === s[0]) + '" data-act="fkside" data-id="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="tiles">' + CR.EYE.map(function (c) {
+      return '<button class="tile" data-act="fkeye" data-id="' + c[0] + '">' + badge(c[0] === 'drops' ? 'drop' : 'temp', c[0] === 'drops' ? 'aqua' : 'rose') + '<span><b>' + c[1] + '</b><i>' + (n[c[0]] ? 'Logged ' + n[c[0]] + (n[c[0]] === 1 ? ' time' : ' times') + (d === today() ? ' today' : '') : 'Tap to log') + '</i></span></button>'; }).join('') + '</div>';
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Symptoms <i>optional</i></div><div class="chips">' + CR.EYE_SYMPTOMS.map(function (w) {
+      return '<button class="chip" data-act="fkeyesym" data-id="' + esc(w) + '">' + ic('plus') + esc(w) + '</button>'; }).join('') + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">One tap logs it at this time. Open the entry below to add how strong it was or a note.</p></div>';
+    h += careToday(['eye', 'symptom'], function (e) { return e.type === 'eye' || e.area === 'eye'; });
+    return h + '<button class="btn ghost" data-act="fkgo" data-id="exams">Exams and prescriptions</button>' +
+      '<p class="small muted carefoot">A day with no entry is unknown, not symptom-free. There is no vision score and no diagnosis here. Exam results and prescriptions are kept as dated records, apart from this log.</p>';
+  }
+
+  /* skincare: a routine saved once, all steps on, tap what was left out this time */
+  function skinSteps(when) { return CR.routine(S, when) || CR.SKIN_DEFAULT[when].slice(); }
+  function viewSkin() {
+    var x = care;
+    if (!x.when) x.when = +flowStamp().slice(11, 13) < 15 ? 'morning' : 'evening';
+    x.off = x.off || [];
+    var steps = x.edit ? x.all : skinSteps(x.when), saved = !!CR.routine(S, x.when);
+    var h = flowHead(x.edit ? 'Change entry' : 'Skincare', x.draft ? null : whenText());
+    if (x.draft) {
+      h += '<div class="glass card"><div class="kicker" style="margin:0 0 6px">' + cap(x.when) + ' routine</div>' +
+        (x.draft.length ? x.draft.map(function (s, i) { return '<div class="erow"><span class="k"><b>' + esc(s) + '</b></span><button class="iconbtn sm" data-act="fkskdrop" data-id="' + i + '" aria-label="Remove ' + esc(s) + '">' + ic('close') + '</button></div>'; }).join('') : '<p class="small muted">No steps yet.</p>') +
+        '<div class="addrow"><input id="ck-step" autocomplete="off" maxlength="40" placeholder="Add a step, such as Retinoid" aria-label="New step"><button class="btn sm" data-act="fkskadd">Add</button></div></div>' +
+        '<div class="row2"><button class="btn" data-act="fksksave">Save routine</button><button class="btn ghost" data-act="fkskcancel">Cancel</button></div>' +
+        '<p class="small muted carefoot">Saved for next time. Past entries keep the steps they were logged with.</p>';
+      return h;
+    }
+    if (!x.edit) h += '<div class="seg" style="margin:0 0 12px">' + ['morning', 'evening'].map(function (w) { return '<button class="' + (x.when === w ? 'on' : '') + '" aria-pressed="' + (x.when === w) + '" data-act="fkskwhen" data-id="' + w + '">' + cap(w) + '</button>'; }).join('') + '</div>';
+    h += '<div class="glass card"><div class="between"><div class="kicker" style="margin:0 0 10px">' + cap(x.when) + ' routine</div>' + (x.edit ? '' : '<button class="linkbtn" data-act="fkskedit">Edit routine</button>') + '</div><div class="chips steps">' + steps.map(function (s, i) {
+      var on = !has(x.off, s);
+      return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="fkskstep" data-id="' + i + '">' + (on ? ic('check') : '') + esc(s) + '</button>'; }).join('') + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">' + (x.edit ? 'Tap a step to mark it done or left out.' : saved ? 'Every step is on. Tap one you left out this time.' : 'A starting point. Use Edit routine to make it yours; it is kept for next time.') + '</p></div>';
+    h += careNote('Note, such as irritation', x.note);
+    var done = steps.filter(function (s) { return !has(x.off, s); }).length;
+    h += careEnd(x, 'Save ' + x.when + ' routine' + (x.off.length && done ? ' · ' + done + ' of ' + steps.length + ' steps' : ''), steps.length > 0 && done > 0);
+    return h + (x.edit ? '' : careToday(['skin'])) + '<p class="small muted carefoot">No score and no photo needed.</p>';
+  }
+
+  /* a symptom: what, when, and optionally how strong. A record for the person, not a diagnosis. */
+  function symptomNames() {
+    var names = CR.SYMPTOMS.slice(), seen = {}; names.forEach(function (n) { seen[n.toLowerCase()] = 1; });
+    S.log.forEach(function (e) { if (e.type === 'symptom' && !e.del && e.area !== 'eye' && e.name && !seen[e.name.toLowerCase()]) { seen[e.name.toLowerCase()] = 1; names.push(e.name); } });
+    return names;
+  }
+  function viewSymptom() {
+    var x = care, names = x.area === 'eye' ? CR.EYE_SYMPTOMS.slice() : symptomNames();
+    if (x.name && !has(names, x.name)) names.push(x.name);
+    var h = flowHead(x.edit ? 'Change entry' : 'Symptom', whenText());
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">What</div>' + careChips('fksym', names.map(function (n) { return [n, n]; }), x.typed ? null : x.name) +
+      (x.area === 'eye' ? '' : '<div style="margin-top:12px">' + fld('Something else', '<input id="ck-name" autocomplete="off" maxlength="60" placeholder="Type it" value="' + esc(x.typed || '') + '">') + '</div>') + '</div>';
+    if (x.area === 'eye') h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Which eye</div>' + careChips('fkside', CR.SIDES, x.side || 'both') + '</div>';
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">How strong <i>optional</i></div>' + careChips('fksev', CR.SEVERITY.map(function (w, i) { return [String(i + 1), w]; }), x.severity ? String(x.severity) : null) + '</div>';
+    h += careNote('Note', x.note) + careEnd(x, 'Save', true); // a typed name does not redraw the screen, so Save stays live and says what is missing
+    return h + (x.edit ? '' : careToday(['symptom'], function (e) { return e.area !== 'eye'; })) +
+      '<p class="small muted carefoot">For your own record and for talking with a clinician. Lumen does not diagnose. ' + UNKNOWN + '</p>';
+  }
+
+  /* labs and measurements: every result as it was written; a change only against the same test in the same unit */
+  function labLine(e) {
+    return [nice(e.day, true), e.reference ? 'lab reference ' + e.reference : '', e.method || '', e.target ? 'your target ' + e.target : ''].filter(Boolean).join(' · ');
+  }
+  function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n); }
+  function viewLabs() {
+    var G = CR.labs(S.log.filter(function (e) { return e.day <= today(); }));
+    var h = flowHead('Labs and measurements', null) + '<button class="btn caretop" data-act="fklabadd">Add a result</button>';
+    if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Add one with its value, unit, date and the reference range printed on the report.</p></div>';
+    G.forEach(function (g, gi) {
+      var e = g.latest, p = g.prev;
+      h += '<div class="glass card lab"><div class="kicker" style="margin:0 0 4px">' + esc(g.name) + '</div><div class="labv">' + esc(e.entered || String(e.value)) + (e.unit ? ' <small>' + esc(e.unit) + '</small>' : '') + '</div>' +
+        '<p class="small muted" style="margin:2px 0 0">' + esc(labLine(e)) + '</p>';
+      if (p) h += '<p class="small" style="margin:8px 0 0">Before that: ' + esc(CR.asEntered(p)) + ' on ' + esc(nice(p.day, true)) + (g.change !== null ? ' (' + esc(signed(g.change)) + (e.unit ? ' ' + esc(e.unit) : '') + ')' : '') + '.' +
+        (g.otherSource ? ' The two list different sources or conditions, so read the change with care.' : '') + '</p>';
+      if (g.mixed) h += '<p class="small muted" style="margin:6px 0 0">Recorded in ' + esc(g.units.map(function (u) { return u || 'no unit'; }).join(' and ')) + '. Results in different units are shown as written and not compared.</p>';
+      h += '<details class="more"' + (care.open === gi ? ' open' : '') + '><summary>' + g.list.length + (g.list.length === 1 ? ' result' : ' results') + '</summary>' + g.list.map(function (r) {
+        return '<button class="erow" data-act="ledit" data-id="' + esc(r.id) + '"><span class="k"><b>' + esc(CR.asEntered(r)) + '</b><i>' + esc(labLine(r)) + '</i></span>' + CHEV + '</button>'; }).join('') + '</details></div>';
+    });
+    return h + '<p class="small muted carefoot">Shown as entered: Lumen does not convert units, and it only compares a result with an earlier one of the same test in the same unit. A reference range is the lab’s own. Your clinician reads results; Lumen keeps them.</p>';
+  }
+
+  /* care history: dated records from a clinic, apart from the daily log */
+  function viewExams() {
+    var H = CR.history(S.log);
+    var h = flowHead('Care history', null) + '<button class="btn caretop" data-act="fkexamadd">Add a record</button>';
+    if (!H.length) h += '<div class="glass card"><p class="muted" style="margin:0">No records yet. Add an eye exam, a prescription, a dental visit, a vaccination or a screening with its date.</p></div>';
+    H.forEach(function (e) {
+      var rx = CR.rxText(e.rx);
+      h += '<button class="glass card crec" data-act="ledit" data-id="' + esc(e.id) + '"><span class="kicker" style="margin:0 0 4px;display:block">' + esc(nice(e.day, true) + ' ' + e.day.slice(0, 4)) + ' · ' + esc(CR.word(CR.EXAMS, e.kind)) + '</span><b>' + esc(CR.title(e)) + '</b>' +
+        (e.provider ? '<i>' + esc(e.provider) + '</i>' : '') + rx.map(function (l) { return '<i class="rx">' + esc(l) + '</i>'; }).join('') +
+        (e.result ? '<i>As reported: ' + esc(e.result) + '</i>' : '') + (e.next ? '<i>Next due ' + esc(nice(e.next, true) + ' ' + e.next.slice(0, 4)) + '</i>' : '') + (e.note ? '<i>' + esc(e.note) + '</i>' : '') + '</button>';
+    });
+    return h + '<p class="small muted carefoot">Records are kept as written, by the date of the visit. They stay out of the daily log and off Today.</p>';
+  }
+  function viewExam() {
+    var x = care, rxOn = x.kind === 'prescription' || x.kind === 'eye exam', rx = x.rx || {};
+    var h = flowHead(x.edit ? 'Change record' : 'Add a record', null);
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Kind</div>' + careChips('fkexkind', CR.EXAMS, x.kind) + '</div>';
+    h += '<div class="glass card">' + fld('Date of the visit', '<input id="ck-day" type="date" max="' + today() + '" value="' + esc(x.day || today()) + '">') +
+      fld('What <i>optional</i>', '<input id="ck-title" autocomplete="off" maxlength="80" placeholder="Such as Annual eye exam" value="' + esc(x.title || '') + '">') +
+      fld('Clinic or clinician <i>optional</i>', '<input id="ck-provider" autocomplete="off" maxlength="80" value="' + esc(x.provider || '') + '">') + '</div>';
+    if (rxOn) {
+      h += '<div class="glass card"><div class="kicker" style="margin:0 0 4px">Prescription <i>optional</i></div><p class="small muted" style="margin:0 0 10px">Type each value as it is written on the prescription. Lumen keeps the text and does not interpret it.</p>' +
+        ['right', 'left'].map(function (sd) {
+          return '<div class="rxrow"><b>' + cap(sd) + '</b>' + CR.RX_FIELDS.map(function (f) {
+            return '<label><span>' + f[1] + '</span><input id="ck-rx-' + sd + '-' + f[0] + '" autocomplete="off" maxlength="12" inputmode="text" value="' + esc((rx[sd] || {})[f[0]] || '') + '"></label>'; }).join('') + '</div>'; }).join('') +
+        '<div class="rxrow one"><label><span>Pupillary distance</span><input id="ck-rx-pd" autocomplete="off" maxlength="12" value="' + esc(rx.pd || '') + '"></label></div></div>';
+    }
+    h += '<div class="glass card">' + fld('What was reported <i>optional</i>', '<textarea id="ck-result" rows="3" maxlength="2000" placeholder="As written or as you were told">' + esc(x.result || '') + '</textarea>') +
+      fld('Next due <i>optional</i>', '<input id="ck-next" type="date" value="' + esc(x.next || '') + '">') +
+      fld('Note <i>optional</i>', '<input id="ck-note" autocomplete="off" maxlength="200" value="' + esc(x.note || '') + '">') + '</div>';
+    return h + careEnd(x, 'Save record', !!x.kind) + '<p class="small muted carefoot">Measurements here are the clinic’s, copied by you. Lumen does not turn them into a score.</p>';
+  }
+
+  // Text boxes are read into the page's state before every action, so a tap on a chip never loses what was typed.
+  function careRead() {
+    var x = care; if (!x) return;
+    function g(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : null; }
+    var v;
+    if ((v = g('ck-note')) !== null) x.note = v;
+    if ((v = g('ck-name')) !== null) x.typed = v;
+    if (x.page === 'exam') {
+      ['day', 'title', 'provider', 'result', 'next'].forEach(function (k) { var t = g('ck-' + k); if (t !== null) x[k] = t; });
+      if (document.getElementById('ck-rx-pd')) {
+        var rx = { pd: g('ck-rx-pd') };
+        ['right', 'left'].forEach(function (sd) { rx[sd] = {}; CR.RX_FIELDS.forEach(function (f) { rx[sd][f[0]] = g('ck-rx-' + sd + '-' + f[0]); }); });
+        x.rx = rx;
+      }
+    }
+  }
+  // Start changing an entry that was tapped in a list.
+  function careEdit(e, direct) {
+    var x = { direct: direct, edit: e.id, note: e.note, up: care && !direct ? care.page : null };
+    if (e.type === 'oral') { x.page = 'oral'; x.steps = CR.oralSteps(e.steps); }
+    else if (e.type === 'eye') { x.page = 'eye'; x.kind = e.care; x.side = e.side || 'both'; }
+    else if (e.type === 'skin') { x.page = 'skin'; x.when = e.routine; x.off = (e.skipped || []).slice(); x.all = skinSteps(e.routine).filter(function (s) { return has(e.steps, s) || has(e.skipped, s); }); (e.steps || []).concat(e.skipped || []).forEach(function (s) { if (!has(x.all, s)) x.all.push(s); }); }
+    else if (e.type === 'symptom') { x.page = 'symptom'; x.name = e.name; x.area = e.area; x.side = e.side; x.severity = e.severity; }
+    else { x.page = 'exam'; x.kind = e.kind; x.day = e.day; x.title = e.title; x.provider = e.provider; x.result = e.result; x.next = e.next; x.rx = e.rx ? JSON.parse(JSON.stringify(e.rx)) : null; }
+    care = x;
+  }
+  // Leave a page: back to where it was opened from.
+  function careUp() {
+    var x = care;
+    if (!x || x.page === 'hub' || x.direct) return false;
+    if (x.draft) { x.draft = null; return true; }
+    care = { page: x.up || (x.page === 'exam' ? 'exams' : 'hub') }; flowAt = null; flowWhen = false;
+    return true;
+  }
+  function careClose() { if (!careUp()) flowReset(); }
+  function careCommit(type, f, said, stay) {
+    var x = care;
+    if (x.edit) {
+      var old = LS.find(S, x.edit);
+      if (old) { Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === null) f[k] = ''; }); f.at = f.at || flowAt || old.at; LS.update(S, x.edit, f); }
+      careClose(); save(); haptic(); render(); toast('Saved'); return;
+    }
+    var at = f.at || flowStamp(); delete f.at;
+    Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === null || f[k] === '') delete f[k]; });
+    var e = LS.add(S, type, f, { at: at });
+    if (!stay) careClose();
+    save(); haptic(); render();
+    toastUndo(said, function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+  }
+  function careAct(a, id) {
+    var x = care || (care = { page: 'hub' });
+    careRead();
+    if (a === 'fkgo') { care = { page: id, up: x.page === 'hub' ? null : x.page }; if (id === 'labs' || id === 'exams') { flowAt = null; flowWhen = false; } }
+    else if (a === 'fkostep') { x.steps = has(x.steps, id) ? x.steps.filter(function (s) { return s !== id; }) : CR.oralSteps(x.steps.concat([id])); }
+    else if (a === 'fkside') x.side = id;
+    else if (a === 'fkeyekind') x.kind = id;
+    else if (a === 'fkeye') { careCommit('eye', { care: id, side: x.side || 'both' }, CR.word(CR.EYE, id) + ' logged', true); return true; }
+    else if (a === 'fkeyesym') { careCommit('symptom', { name: id, area: 'eye', side: x.side || 'both' }, id + ' logged', true); return true; }
+    else if (a === 'fksym') { x.name = x.name === id && !x.typed ? undefined : id; x.typed = ''; }
+    else if (a === 'fksev') x.severity = x.severity === +id ? undefined : +id;
+    else if (a === 'fkskwhen') { x.when = id; x.off = []; }
+    else if (a === 'fkskstep') { var st = (x.edit ? x.all : skinSteps(x.when))[+id]; if (st) x.off = has(x.off, st) ? x.off.filter(function (s) { return s !== st; }) : x.off.concat([st]); }
+    else if (a === 'fkskedit') x.draft = skinSteps(x.when);
+    else if (a === 'fkskadd' || a === 'fksksave') {
+      var el = document.getElementById('ck-step'), nv = el ? String(el.value || '').trim() : '';
+      if (nv) x.draft = CR.trimList(x.draft.concat([nv]), 12);
+      if (a === 'fksksave') {
+        if (!x.draft.length) { toast('Add at least one step'); return true; }
+        CR.setRoutine(S, x.when, x.draft); x.draft = null; x.off = []; save(); haptic(); render(); toast(cap(x.when) + ' routine saved'); return true;
+      }
+    }
+    else if (a === 'fkskdrop') x.draft.splice(+id, 1);
+    else if (a === 'fkskcancel') x.draft = null;
+    else if (a === 'fklabadd') { logAct('ladd', 'metric'); return true; }
+    else if (a === 'fkexamadd') care = { page: 'exam', up: 'exams', day: today(), kind: x.kind };
+    else if (a === 'fkexkind') x.kind = id;
+    else if (a === 'fkdel') {
+      var gone = LS.find(S, x.edit); if (gone) LS.remove(S, gone.id);
+      careClose(); save(); haptic(); render(); toast('Removed'); return true;
+    }
+    else if (a === 'fksave') {
+      if (x.page === 'oral') { if (!x.steps.length) { toast('Pick at least one step'); return true; } careCommit('oral', { steps: CR.oralSteps(x.steps), note: x.note }, 'Oral care logged · ' + x.steps.length + (x.steps.length === 1 ? ' step' : ' steps')); }
+      else if (x.page === 'eye') careCommit('eye', { care: x.kind, side: x.side || 'both', note: x.note }, 'Saved');
+      else if (x.page === 'skin') {
+        var all = x.edit ? x.all : skinSteps(x.when), se = CR.skinEntry(all, x.off);
+        if (!se.steps.length) { toast('Leave at least one step on'); return true; }
+        careCommit('skin', { routine: x.when, steps: se.steps, skipped: se.skipped, note: x.note }, cap(x.when) + ' skincare logged');
+      }
+      else if (x.page === 'symptom') {
+        var nm = x.typed || x.name; if (!nm) { toast('Pick or type what it is'); return true; }
+        careCommit('symptom', { name: nm, area: x.area, side: x.area === 'eye' ? x.side || 'both' : undefined, severity: x.severity, note: x.note }, nm + ' logged');
+      }
+      else if (x.page === 'exam') {
+        if (!x.kind) { toast('Pick the kind of record'); return true; }
+        var day = /^\d{4}-\d\d-\d\d$/.test(x.day || '') && x.day <= today() ? x.day : today(), old = x.edit && LS.find(S, x.edit);
+        careCommit('exam', { kind: x.kind, title: x.title, provider: x.provider, rx: (x.kind === 'prescription' || x.kind === 'eye exam') && CR.cleanRx(x.rx) || undefined, result: x.result,
+          next: /^\d{4}-\d\d-\d\d$/.test(x.next || '') ? x.next : undefined, note: x.note, at: day + 'T' + (old && old.day === day ? old.at.slice(11) : '12:00') }, 'Record saved');
+      }
+      return true;
+    }
+    else return false;
+    haptic(); render(); return true;
+  }
   function viewCheckin() {
     if (!ci) ci = { tags: [] };
     var h = flowHead('Check-in', whenText());
@@ -3360,7 +3679,7 @@
       if (nt && ci) ci.note = nt.value;
       if (wn && w) w.note = wn.value;
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
-      else if (a === 'fback') { if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else flowReset(); }
+      else if (a === 'fback') { if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
       else if (a === 'fmore') moreOpen = !moreOpen;
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }
@@ -3403,6 +3722,7 @@
       else if (a === 'fpresume') { LS.saveItem(S, 'supplement', { id: id, paused: false }); save(); toast('Back on your list'); }
       else if (/^fb/.test(a)) return bathAct(a, id);
       else if (/^fx/.test(a)) return sexAct(a, id);
+      else if (/^fk/.test(a)) return careAct(a, id);
       else if (a === 'fsuppedit') suppEdit = !suppEdit;
       else if (/^fp/.test(a)) {
         suppFormRead();

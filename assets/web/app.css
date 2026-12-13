@@ -885,3 +885,29 @@ button.rmr { display: flex; align-items: center; gap: 10px; width: 100%; text-al
   .phchips { gap: 6px; } .phchips .chip { font-size: 13px; padding: 7px 6px; }
   .tricols b { font-size: 21px; } .tricols span { font-size: 12px; } .chgv { font-size: 30px; } .hdr .sub.ck { letter-spacing: .1em; }
 }
+
+/* 0.29: Care (Log > Care). One row on Log; nothing here is on Today. */
+.tile.wide.carerow { min-height: 60px; margin: -2px 0 12px; }
+.tile.wide.carerow .chev { flex: none; width: 18px; height: 18px; stroke: var(--muted); fill: none; stroke-width: 2; }
+.carefoot { margin: 12px 4px 0; text-align: center; line-height: 1.45; }
+.chips.steps .chip { min-height: 44px; }
+.chips.steps .chip .ic, .chips .chip > .ic:first-child { width: 16px; height: 16px; margin-right: 4px; }
+.addrow { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.addrow input { flex: 1; min-width: 0; }
+.addrow .btn { width: auto; flex: none; margin: 0; padding: 0 16px; min-height: 44px; }
+.lab .labv { font-size: 28px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.lab .labv small { font-size: 15px; font-weight: 500; color: var(--muted); }
+.lab details.more { margin-top: 10px; }
+button.card.crec { display: block; width: 100%; text-align: left; color: var(--text); }
+.crec b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.crec i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; white-space: pre-line; }
+.crec i.rx { color: var(--text2); font-variant-numeric: tabular-nums; }
+.rxrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-items: end; margin-bottom: 10px; }
+.rxrow.one { grid-template-columns: minmax(0, 1fr); }
+.rxrow b { grid-column: 1 / -1; font-size: 13px; font-weight: 600; margin-top: 2px; }
+.rxrow label { display: block; min-width: 0; }
+.rxrow label span { display: block; font-size: 11px; color: var(--muted); margin: 0 0 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rxrow input, .addrow input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--edge); background: var(--sunk); color: var(--text); font: inherit; font-size: 15px; outline: none; user-select: text; -webkit-user-select: text; }
+.addrow input { padding: 11px 13px; }
+.rxrow input:focus, .addrow input:focus { border-color: var(--onedge); box-shadow: 0 0 0 3px rgba(168, 228, 242, .12); }
+.btn.caretop { margin-bottom: 12px; }

@@ -1,5 +1,7 @@
 # Lumen
 
+**0.29.0** · [Care: oral-care sessions, quick eye care, skincare routines, symptoms, labs as written and a dated care history, all under one row on Log](docs/CARE.md)
+
 **0.28.0** · [The Clear Console: Today, Roadmap and Trends each answer one question first](docs/CLEAR-CONSOLE.md)
 
 **0.23.0 source** · [One-tap energy and stress, editable mornings, evening reviews and last night’s timing](docs/DAILY-REVIEW.md)

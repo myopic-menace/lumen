@@ -106,11 +106,11 @@ check('methods list every citation', (html().match(/class="method"/g) || []).len
 click({ 'data-act': 'setback' });
 check('footer says internet is off by default', /· internet off ·/.test(html()));
 var ex = ctx.window.Lumen.exportFiles();
-check('export makes the days CSV and JSON plus the log files', ex.length === 12 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
+check('export makes the days CSV and JSON plus the log files', ex.length === 14 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
 click({ 'data-tab': 'log' }, els.tabs);
 check('log tab works in a browser too', /Nothing logged yet today/.test(html()));
 check('log has no day arrows', !/data-act="lprev"|data-act="lnext"/.test(html()) && /<h1>Log<\/h1>/.test(html()));
-check('big tiles: food, supplement, check-in, movement, bathroom, sexual health', (html().match(/data-act="fopen" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join() === 'food,supp,checkin,move,bath,sex');
+check('big tiles: food, supplement, check-in, movement, bathroom, sexual health, then one Care row', (html().match(/data-act="fopen" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join() === 'food,supp,checkin,move,bath,sex,care');
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 check('bathroom shows the seven stool types and the photo helper', (html().match(/data-act="fbsave"/g) || []).length === 7 && /Suggest from a photo/.test(html()) && /never saved or sent/.test(html()));
 click({ 'data-act': 'fbflag', 'data-id': 'Urgent' });

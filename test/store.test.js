@@ -144,7 +144,7 @@ t('export files: one per area, CSV quoting, US units next to metric', () => {
   LS.add(S, 'note', { kind: 'gratitude', text: 'Sunny walk\nwith a friend' }, { at: d + 'T21:00' });
   LS.add(S, 'metric', { name: 'Blood pressure systolic', value: 118, unit: 'mmHg' }, { at: d + 'T08:00' });
   const F = {}; LS.files(S, { version: '0.3.0' }).forEach(f => { F[f.name] = f.text; });
-  assert.deepStrictEqual(Object.keys(F).sort(), ['lumen-body.csv', 'lumen-data.json', 'lumen-food.csv', 'lumen-habits.csv', 'lumen-journal.md', 'lumen-log.csv', 'lumen-mood.csv', 'lumen-supplements.csv', 'lumen-todos.csv', 'lumen-training.csv']);
+  assert.deepStrictEqual(Object.keys(F).sort(), ['lumen-body.csv', 'lumen-care.csv', 'lumen-data.json', 'lumen-food.csv', 'lumen-habits.csv', 'lumen-journal.md', 'lumen-labs.csv', 'lumen-log.csv', 'lumen-mood.csv', 'lumen-supplements.csv', 'lumen-todos.csv', 'lumen-training.csv']);
   assert.ok(F['lumen-food.csv'].includes('"Chili, ""hot"""'));
   assert.ok(F['lumen-body.csv'].includes('2026-12-12,07:00,weight,80,kg,176.4,lb'));
   assert.ok(F['lumen-body.csv'].includes('waist,86.36,cm,34,in'));
