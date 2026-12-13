@@ -5,7 +5,8 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 
-const browser = await chromium.launch({headless:true});
+// CHROME=/path/to/chrome uses an installed browser instead of Playwright's own.
+const browser = await chromium.launch({headless:true, executablePath: process.env.CHROME || undefined});
 await mkdir('verify/visual', {recursive:true});
 try {
   for (const width of [320, 393]) {
@@ -44,6 +45,25 @@ try {
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
     const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
     await capture('today');
+    // The Clear Console at phone size: the two scores share a row, Settings is a header button, and there are four tabs.
+    const first = await page.evaluate(() => {
+      const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="sleep"]'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
+      return {sameRow: !!a && !!b && Math.abs(a.top-b.top) < 2 && a.right <= b.left, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
+        moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
+        small: [...document.querySelectorAll('.sc i, .mvc i, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
+    });
+    assert.deepEqual(first, {sameRow:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    await act('bsheet','move'); await capture('today-movement');
+    await page.locator('#view .shead [data-act="bclose"]').click();
+    await act('mopen','roadmap'); await capture('roadmap');
+    assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.tricols > div')].map(e => e.getBoundingClientRect()); return c.length === 3 && c.every(r => Math.abs(r.top-c[0].top) < 2) && c[2].right <= document.querySelector('.tri').getBoundingClientRect().right; }), 'measured, this week and next week sit in one row at '+width);
+    await act('mrmphase','1'); await capture('roadmap-phase');
+    await act('mopen','rmfull'); await capture('roadmap-full');
+    await act('mback'); await act('settings'); await capture('settings');
+    await act('setback');
+    assert.equal(await page.locator('.phpill').count(),1,'Settings opened from the Roadmap goes back to it');
+    await act('mback');
     await page.locator('.night-context summary').click();
     await act('vmoves'); await capture('compare-nights');
     await act('vback');
@@ -127,6 +147,12 @@ try {
     await act('fopen','move'); await capture('movement');
     await tab('habits'); await capture('habits');
     await tab('trends'); await capture('trends');
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().top < innerHeight; }), 'the change and the top of its chart are on the first screen at '+width);
+    await act('varea','activity'); await capture('trends-movement');
+    await act('varea','recovery'); await capture('trends-recovery');
+    await act('vopen','recovery:hrv'); await capture('trends-area');
+    await act('vback'); await act('settings'); await act('setback');
+    assert.equal(await page.locator('.chg').count(),1,'Settings opened from Trends goes back to it');
     assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);
     await page.close();
   }

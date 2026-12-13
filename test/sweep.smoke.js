@@ -6,7 +6,7 @@ global.LumenStore = LS;
 var HB = require('../assets/web/js/habits.js');
 var P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
-var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'sexual.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'roadmap.js', 'app.js'];
+var FILES = require('./scripts.js');
 function el(id) {
   return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
@@ -75,10 +75,11 @@ S = { days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } };
 P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(ago(10), 40)));
 A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
-check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /newest day is/.test(A.text()), A);
+check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
+check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="scv">–<\/b>/g) || []).length === 2 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
 check('and still offers the quick starts', /bquick/.test(A.html()), A);
 A.click('prev'); A.flush();
-check('the back arrow goes to the newest ring day', !/newest day is/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 
 // 3. Habits and food but no ring: Trends works, and days before a habit existed do not count against it.
 S = fresh();

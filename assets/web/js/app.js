@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual;
+  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear;
   var L = window.Lumen = { version: '0.24.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -50,8 +50,9 @@
     if (tab === 'habits' && (habEdit || todoEdit)) { resetForms(); render(); return true; }
     if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
+    if (tab === 'data') { leaveSettings(); return true; }
     if (tab === 'today' && sheet) { sheet = null; render(); return true; }
-    if (tab === 'today' && met) { met = null; tvPick = null; render(true); return true; }
+    if (tab === 'today' && met) { metBack(); return true; }
     if (tab === 'trends' && tv) return trendAct('vback');
     if (tab !== 'today') { go('today'); return true; }
     return false;
@@ -245,9 +246,9 @@
   };
 
   /* ---------- rendering ---------- */
-  function go(t, trendView=null) {
+  function go(t, trendView=null, page=null) {
     closeOverlays();
-    weekOpen=false; tab = t; met = null; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -303,7 +304,7 @@
   }
 
   function viewEmpty() {
-    return '<div class="hdr"><h1>Lumen</h1>' + gearBtn() + '</div>' + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + yourDay() +
+    return consoleHead(esc(dateKick(today())), 'Today') + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + yourDay() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -361,19 +362,13 @@
     return [(step < 1 ? Math.abs(diff).toFixed(1) : Math.abs(diff)) + (unit ? ' ' + unit : '') + (diff > 0 ? ' above usual' : ' below usual'), ''];
   }
 
-  /* ---------- Today: "the brief". One read, one next thing, a row of quick starts; the detail is one tap down. ---------- */
-  // What is open in the sheet over Today: 'score' (the dial in ringSel), 'body', 'floor' or 'train'.
+  // What is open in the sheet over Today: 'score' (the dial in ringSel), 'move', 'body', 'floor', 'train' or 'mode'.
   var sheet = null, sheetIn = false;
   var UP = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>';
   function dayNotes(sc) {
     var notes = [];
     ['readiness', 'sleep', 'activity'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); });
     return notes;
-  }
-  // The headline says where the day stands in plain words. It describes; it does not prescribe training.
-  function readHead(s, isToday) {
-    if (s === null) return isToday ? 'No ring data yet today' : 'No ring data that day';
-    return s >= 85 ? 'High readiness estimate' : s >= 70 ? 'In good shape' : s >= 60 ? 'A steady day' : 'Running low';
   }
   function vitals(r, d) {
     var vit = [], low = SC.val(r, 'hrLow');
@@ -503,25 +498,18 @@
     return { up: x > 0, tone: !g ? 'flat' : (x > 0) === (g > 0) ? 'up' : 'dn', text: text };
   }
   function newestRing() { var l = dayList(); return l[l.length - 1] || null; }
-  // The Last night tiles on Today.
-  var TILES = [['total', 'moon', 'Sleep'], ['hrv', 'pulse', 'HRV'], ['rhr', 'heart', 'Resting HR'], ['tempDev', 'temp', 'Temp'], ['resp', 'lungs', 'Breathing'], ['deep', 'bed', 'Deep']];
-  function metricTiles(d) {
-    var out = TILES.map(function (t) {
-      var k = t[0], v = TM[k].get(d);
-      if (v === null || v === undefined || !isFinite(v)) return '';
-      var sp = tstat(k, spanDays(d, 14));
-      return '<button class="mt" data-act="mopen" data-id="' + k + '" aria-label="' + esc(t[2] + ' ' + mval(k, v) + ', open its history') + '">' +
-        '<span class="h c-' + MCOLOR[k] + 't">' + ic(t[1]) + esc(t[2]) + '</span><span class="v">' + esc(mval(k, v)) + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + '</span>' +
-        '<span class="f">' + (deltaChip(cmpUsual(k, d, v)) || '<span class="delta flat">New</span>') + '</span>' + sparkline(sp.pts, sp.n || 14, MCOLOR[k]) + '</button>';
-    }).join('');
-    return out ? '<div class="mtiles">' + out + '</div>' : '';
+  // Last night's other numbers in one line, for the row under Today's first screen. Each is a tap away on All metrics.
+  var NIGHTLY = [['hrv', 'HRV'], ['rhr', 'resting HR'], ['tempDev', 'temp'], ['resp', 'breathing']];
+  function lastNightLine(d) {
+    return cap(NIGHTLY.map(function (t) { var v = TM[t[0]].get(d); return v === null || v === undefined || !isFinite(v) ? '' : t[1] + ' ' + mval(t[0], v) + (MUNIT[t[0]] ? ' ' + MUNIT[t[0]] : ''); }).filter(Boolean).join(' · '));
   }
-  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to Today">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
+  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to ' + (met && met.from === 'roadmap' ? 'Roadmap' : 'Today') + '">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
   function viewMetric() {
     if (met.page === 'all') return viewAllMetrics();
     if (met.page === 'tonight') return viewTonight();
     if (met.page === 'supps') return viewSuppTiming();
     if (met.page === 'roadmap') return viewRoadmap();
+    if (met.page === 'rmfull') return viewRoadmapFull();
     if (met.page === 'week') return viewWeek();
     var k = met.k, m = TM[k], d = newestRing() || today(), n = met.range || 30, list = spanDays(d, n), a = tstat(k, list);
     var h = metricHead(m.name);
@@ -607,13 +595,6 @@
     var b = bedNow(), w = QZ.windDown(S, today());
     return BD.plan(b, bedSupps(), w.lead);
   }
-  function tonightCard() {
-    if (!QZ.setupDone(S) && bedNow().from === 'setup') return '';
-    var b = bedNow(), now = new Date(), nm = now.getHours() * 60 + now.getMinutes(), nmx = nm < 720 ? nm + 1440 : nm;
-    var rows = tonightRows().filter(function (x) { return x.kind === 'supp' || x.kind === 'wind'; }).slice(0, 3);
-    return '<button class="glass card tonight" data-act="mopen" data-id="tonight"><span class="between"><span class="row">' + badge('moon', 'violet', true) + '<span class="k"><span class="kicker">Tonight</span><b>Ideal bedtime ' + esc(clockMin(b.start).replace(/ [AP]M$/, '')) + '–' + esc(clockMin(b.end)) + '</b></span></span>' + CHEV + '</span>' +
-      rows.map(function (x) { return '<span class="tl2"><span class="tm' + (x.at < nmx - 1440 || (nmx < 1440 + 300 && x.at < nmx && nm >= 720) ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k">' + esc(x.text) + '</span><span class="slot ' + (x.kind === 'wind' ? 'aq' : '') + '">' + (x.kind === 'wind' ? 'Breathe' : 'Before bed') + '</span></span>'; }).join('') + '</button>';
-  }
   function viewTonight() {
     var b = bedNow(), w = QZ.windDown(S, today()), on = (QZ.profile(S).wind || {}).on !== false;
     var h = metricHead('Tonight');
@@ -665,23 +646,21 @@
     });
     return n;
   }
-  // The day's movement: targets scaled by the day's mode, and how far along today is.
-  function moveCard() {
-    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, su = LS.summary(S, d), wk = historyRows(7);
+  // The movement sheet: the day's targets scaled by its mode, how far along the day and the week are, and the
+  // way into the next session and the day's mode. A reading that is not there says so; it is never shown as zero.
+  function moveDetail() {
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
     var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
-    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext();
-    var steps = r.steps || 0, cal = SC.val(r, 'activeCal') || 0, rest = g.mode === 'rest';
+    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = SC.val(r, 'activeCal'), sc = scores(d).activity.score;
     function bar(label, now, goal, unit) {
-      var f = goal > 0 ? Math.min(1, now / goal) : 0;
-      return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc(Math.round(now).toLocaleString('en-US') + ' of ' + Math.round(goal).toLocaleString('en-US') + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
+      var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
+      return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
     }
-    var sc = scores(d).activity.score;
-    var h = '<div class="glass card movec"><div class="between"><span class="k"><span class="kicker">Move today · ' + esc(MODES[g.mode][0]) + '</span><b>' + (rest ? 'Rest day: walk and stretch only' : steps >= g.steps ? 'Step target done' : esc((g.steps - steps).toLocaleString('en-US')) + ' steps to go') + '</b></span>' +
-      (sc !== null ? '<button class="ring mini flat" data-ring="activity" aria-label="Activity score ' + sc + '">' + dial(sc, false) + '</button>' : '') + '</div>';
-    if (!rest) h += bar('Steps', steps, g.steps, '') + bar('Active calories', cal, g.cal, 'kcal');
-    h += bar('Cardio this week', cardio, aer, 'min') + bar('Strength days this week', lifts, str, '');
+    var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Steps', r.steps, g.steps, '') + bar('Active calories', cal, g.cal, 'kcal');
+    h += bar('Cardio this week', cardio, aer, 'min') + bar('Strength days this week', lifts, str, '') + '<div class="mvlines">';
+    if (sc !== null) h += '<button class="line" data-ring="activity">' + badge('walk', 'violet', true) + '<span class="k"><b>Activity score ' + sc + '</b><i>What went into it</i></span>' + CHEV + '</button>';
     if (tn && !rest) h += '<button class="line" data-act="bsheet" data-id="train">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
-    return h + '</div>';
+    return h + moreLine('bsheet', 'mode', MODES[g.mode][2], 'teal', 'Day mode: ' + MODES[g.mode][0], 'Change how hard today is') + '</div>';
   }
   // Day modes. 'focus' is the normal day (its stored name from before).
   var MODES = { push: ['Push', 'More than usual: a quarter more movement, the training session first.', 'bolt'], focus: ['Normal', 'The full plan: growth on every front.', 'target'], mvd: ['Minimum viable day', 'Just the daily floor and about 60% of the movement target. Still forward, never backward.', 'check'], rest: ['Rest day', 'Recovery: activity goals and training suggestions pause until tomorrow.', 'pause'] };
@@ -706,10 +685,16 @@
       tile('qstart', 'evening', 'moon', 'violet', 'Evening review', resume ? 'Resume evening' : done ? 'Done · Edit' : 'Wrap up the day', done ? 'done' : '') +
       tile('bsheet', 'mode', MODES[m][2], m === 'push' ? 'rose' : m === 'mvd' ? 'aqua' : m === 'rest' ? 'peri' : 'teal', MODES[m][0], m === 'focus' ? 'Day mode · change' : 'Today · change', m !== 'focus' ? 'on' : '') + '</div>';
   }
+  function metBack() { met = met && met.from ? { page: met.from } : null; tvPick = null; render(true); }
   function metAct(a, id) {
     if (rmAct(a, id)) return true;
-    if (a === 'mopen') { met = /^(all|tonight|supps|roadmap|week)$/.test(id) ? { page: id } : TM[id] ? { k: id, range: met && met.range || 30 } : null; tvPick = null; sheet = null; haptic(); render(true); return true; }
-    if (a === 'mback') { met = null; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'mopen') {
+      // A page opened from the Roadmap goes back to the Roadmap.
+      var from = met && (met.page === 'roadmap' || met.from === 'roadmap') && id !== 'roadmap' ? 'roadmap' : null;
+      met = /^(all|tonight|supps|roadmap|rmfull|week)$/.test(id) ? { page: id, from: from } : TM[id] ? { k: id, range: met && met.range || 30, from: from } : null;
+      tvPick = null; sheet = null; haptic(); render(true); return true;
+    }
+    if (a === 'mback') { haptic(); metBack(); return true; }
     if (a === 'mrange' && met) { met.range = +id; met.pick = null; haptic(); render(); return true; }
     if (a === 'mpick' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'mmode') { setMode(id); sheet = null; render(); toast(MODES[id][0] + (id === 'push' ? ': let\'s go.' : id === 'mvd' ? ': the floor is all that counts.' : id === 'rest' ? ': recover well.' : ' day.')); return true; }
@@ -752,7 +737,8 @@
     sumC = {}; habC = {};
     var w = QZ.windDown(S, today(), true), last = LS.ofType(S, 'weight').filter(function (e) { return e.day <= today(); }).pop();
     var R = RM.build(S.roadmap, rmVals(today(), 14), { today: today(), need: w.need / 3600, weightKg: last ? last.kg : null, labs: rmLabs() });
-    if (S.roadmap.on) S.roadmap.daily = R.daily;
+    // The day's targets come from here. When they move (a new week, a rebuilt plan), scores worked out against the old ones go.
+    if (S.roadmap.on) { var was = JSON.stringify(S.roadmap.daily || null); S.roadmap.daily = R.daily; if (was !== JSON.stringify(R.daily)) cache = {}; }
     rmC = { day: today(), rev: S.log.length + ':' + Object.keys(S.days).length, R: R };
     return R;
   }
@@ -763,31 +749,83 @@
     return (m.dec ? (Math.round(v * 10) / 10).toString() : Math.round(v).toLocaleString('en-US')) + (m.unit && m.k !== 'steps' && m.k !== 'strength' ? ' ' + m.unit : '');
   }
   var RSTAT = { on: ['On track', 'up'], close: ['Close', 'flat'], behind: ['Behind', 'dn'] };
-  function roadmapCard() {
-    var R = roadmap();
-    if (!R) {
-      if (S.sample) return '';
-      var n = nightCount();
-      return '<button class="glass card rmcard" data-act="mopen" data-id="roadmap"><span class="row">' + badge('flag', 'aqua', true) + '<span class="k"><span class="kicker">Your roadmap</span><b>Needs 14 nights, has ' + n + '</b><i>Bring in your Health Connect history to build it now</i></span>' + CHEV + '</span></button>';
-    }
-    var P = R.phases[R.phase];
-    return '<button class="glass card rmcard" data-act="mopen" data-id="roadmap"><span class="row"><span class="ring mini flat">' + dial(R.peak, false) + '</span><span class="k"><span class="kicker">Roadmap · phase ' + (R.phase + 1) + ' of 4</span><b>' + esc(P.name) + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</b><i>' + R.on + ' of ' + R.rated + ' targets on track · Peak score ' + (R.peak ?? '–') + '</i></span>' + CHEV + '</span></button>';
+  // 'Dec 7–13', or 'Nov 28–Dec 4' when the two days are in different months.
+  function dspan(a, b) {
+    var x = new Date(a + 'T12:00:00Z'), y = new Date(b + 'T12:00:00Z');
+    return MON[x.getUTCMonth()] + ' ' + x.getUTCDate() + '–' + (x.getUTCMonth() === y.getUTCMonth() ? '' : MON[y.getUTCMonth()] + ' ') + y.getUTCDate();
   }
+  function wdName(d) { return WD[new Date(d + 'T12:00:00Z').getUTCDay()]; }
+  function lcFirst(s) { s = String(s); return s.charAt(0).toLowerCase() + s.slice(1); }
+  // The measure picked in the weekly review, while that week lasts.
+  function focusKey() { return S.weekFocus && (S.weekFocus.week === RM.weekOf(today()) || S.weekFocus.week === weekKey()) ? S.weekFocus.k : null; }
+  // A roadmap number without its unit, for the three columns (the unit sits in the card's heading).
+  function rmNum(m, v) {
+    if (v === null || v === undefined) return '–';
+    if (m.k === 'sleep') return SC.hm(v * 3600);
+    if (m.k === 'reg') return '±' + Math.round(v);
+    return m.dec ? (Math.round(v * 10) / 10).toString() : Math.round(v).toLocaleString('en-US');
+  }
+  /* The Roadmap opens on the week, not the whole plan: this week's focus, the current target between the last
+     measured average and next week's planned target, and what changes next. A measured number and a planned one
+     are always labelled as such. The four phases and every other target are one tap further in. */
   function viewRoadmap() {
-    var h = metricHead('Your roadmap'), R = roadmap(), st = hcStatus();
+    var R = roadmap(), st = hcStatus();
+    var h = consoleHead('Lumen / <button class="ckback" data-act="mback" aria-label="Back to Today">' + ic('back') + 'Today</button>', 'Roadmap');
     var hist = st && st.available && st.sdk >= 35 && !st.history ? '<div class="glass card"><p class="small">Allow Lumen to read past data in Health Connect so it can use your whole history, not only the last 30 days.</p><button class="btn ghost" data-act="xhcask">Allow past data</button></div>' : '';
-    if (!R) return h + '<div class="glass card"><h2>Built from your own history</h2><p class="small muted">Lumen builds your roadmap from 14 nights or more. It has ' + nightCount() + '. Health Connect already holds what the ring\'s app recorded, so bringing it in builds the roadmap right away.</p>' +
-      (st && st.available ? '<button class="btn" data-act="xhcread">Bring in Health Connect history</button>' : '<p class="small muted">Sync the ring for a few more nights.</p>') + '</div>' + hist;
-    var P = R.phases[R.phase];
+    if (!R) return h + '<div class="glass card"><h2>Built from your own history</h2><p class="small muted">' + (S.sample ? 'The roadmap is built from your own nights, so it stays off while sample data is showing.' : 'Lumen builds your roadmap from 14 nights or more. It has ' + nightCount() + '. Health Connect already holds what the ring\'s app recorded, so bringing it in builds the roadmap right away.') + '</p>' +
+      (S.sample ? '' : st && st.available ? '<button class="btn" data-act="xhcread">Bring in Health Connect history</button>' : '<p class="small muted">Sync the ring for a few more nights.</p>') + '</div>' + hist;
+    var P = R.phases[R.phase], F = RM.focus(R, focusKey()), nextDay = SC.addDays(R.weekEnd, 1);
+    h += '<div class="phpill"><b>' + esc(P.short) + '</b><i>Week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</i></div>';
+    if (weekDue()) h += '<button class="cnote" data-act="mopen" data-id="week"><span>Your weekly review is ready: last week against its targets, and one focus to pick.</span>' + CHEV + '</button>';
+
+    if (F) {
+      var m = F.m, w7 = rmVals(SC.addDays(today(), -1), 7)[m.k], meas = w7 !== undefined ? w7 : m.now, lab = w7 !== undefined ? 'Last 7 days' : 'Last 14 days';
+      var has = meas !== undefined && meas !== null, hit = has && (m.better > 0 ? meas >= m.target : meas <= m.target), behind = m.status === 'behind' || m.status === 'close';
+      var sub = R.done ? 'The plan has reached its peak targets. Hold them.' : m.next === m.target ? 'Keep the target steady through ' + wdName(R.weekEnd) + '.' : 'This week\'s target runs through ' + wdName(R.weekEnd) + ', then moves one small step.';
+      var why = (F.picked ? 'You picked this in the weekly review.' : behind ? 'Of your targets, this is the one furthest from where the plan is this week.' : 'Every target with a recent measurement is on track, so this is the first one to keep steady.') +
+        (has ? ' Your ' + lab.toLowerCase() + ' averaged ' + rmFmt(m, meas) + ' against this week\'s target of ' + rmFmt(m, m.target) + '.' : ' There is no recent measurement of it yet.');
+      h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>' + esc(F.title) + '</b>' +
+        (hit ? '' : '<p class="onething">' + ic('spark') + '<span>One small thing today: ' + esc(lcFirst(focusTip(m))) + '.</span></p>') + '<i>' + esc(sub) + '</i>' +
+        '<details class="more"><summary>Why this focus</summary><p class="small muted">' + esc(why) + '</p></details></div>';
+      var unit = m.k === 'sleep' || !m.unit ? '' : m.k === 'reg' ? ' · minutes' : ' · ' + m.unit;
+      h += '<div class="glass card tri"><span class="kicker">' + esc(m.name + unit) + '</span><div class="tricols">' +
+        '<div><span>' + lab + '</span><b>' + esc(has ? rmNum(m, meas) : '–') + '</b></div>' +
+        '<div class="now"><span>This week</span><b>' + esc(rmNum(m, m.target)) + '</b></div>' +
+        '<div><span>Next week</span><b>' + esc(rmNum(m, m.next)) + '</b></div></div>' +
+        '<p class="cfoot">' + (has ? 'Average measured' : 'Nothing measured lately') + ' · targets planned · this week is ' + esc(dspan(R.weekStart, R.weekEnd)) + '</p></div>';
+    } else h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>No recent measurements</b><i>Sync the ring or bring in Health Connect, and this week\'s focus and target show here.</i></div>';
+
+    var ch = RM.changes(R);
+    h += '<div class="glass card nextwk"><span class="kicker">What changes next</span>';
+    if (R.done) h += '<b>Nothing: the plan is at its peak targets</b><i>Hold them. The full plan can be rebuilt from your latest numbers whenever you want a new one.</i>';
+    else {
+      h += '<b>' + (ch.length ? 'From ' + esc(wdName(nextDay)) + ', ' + esc(nice(nextDay, true)) : 'Every target holds next week') + '</b>' +
+        ch.slice(0, 4).map(function (x) { return '<div class="chrow"><span>' + esc(x.name) + '</span><span><em>' + esc(rmFmt(x.m, x.from)) + '</em>' + ic('chev') + '<b>' + esc(rmFmt(x.m, x.to)) + '</b></span></div>'; }).join('') +
+        (ch.length > 4 ? '<p class="small muted">And ' + (ch.length - 4) + ' more in the full plan.</p>' : '') +
+        (R.nextPhase ? '<div class="chrow"><span>Next phase</span><span><b>' + esc(R.nextPhase.name) + '</b></span></div>' : '') +
+        '<p class="cfoot">Planned targets, not predictions. Each week is one small step from where you started toward your peak.</p>';
+    }
+    h += '</div>';
+
+    var sel = met && met.ph !== undefined && R.phases[met.ph] ? met.ph : R.phase, SP = R.phases[sel];
+    h += '<div class="kicker">The four phases</div><div class="chips phchips">' + R.phases.map(function (p, i) { return '<button class="chip' + (i === sel ? ' on' : '') + '" data-act="mrmphase" data-id="' + i + '" aria-pressed="' + (i === sel) + '">' + esc(p.short) + '</button>'; }).join('') + '</div>' +
+      '<div class="glass card phd"><span class="kicker">' + esc(SP.name) + ' · ' + (sel === R.phase ? 'now' : sel < R.phase ? 'done' : 'planned') + '</span><i>' + esc(dspan(SP.from, SP.to)) + '</i><ul class="rmfocus">' + SP.focus.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>' +
+      '<button class="morelink" data-act="mopen" data-id="rmfull">Full targets and phase details' + ic('chev') + '</button>';
+    return h + hist;
+  }
+  // The whole plan: the Peak score, every target against its phase, labs, and the rebuild.
+  function viewRoadmapFull() {
+    var R = roadmap();
+    if (!R) return viewRoadmap();
+    var h = metricHead('Full plan'), P = R.phases[R.phase];
     h += '<div class="glass card brief rmhero"><div class="row">' + '<span class="ring big flat">' + dial(R.peak, true, 'Peak') + '</span><span class="k"><span class="kicker">Phase ' + (R.phase + 1) + ' of 4 · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</span><b>' + esc(P.name) + '</b><i>' + R.on + ' of ' + R.rated + ' targets on track. The Peak score is how close your numbers are to the peak targets, 0 to 100. It is not a biological age.</i></span></div></div>';
     h += '<div class="glass card"><div class="phases">' + R.phases.map(function (p, i) { return '<div class="ph' + (i === R.phase ? ' on' : i < R.phase ? ' done' : '') + '"><i></i><b>' + esc(p.name) + '</b><span>' + esc(nice(p.from, true)) + '</span></div>'; }).join('') + '</div>' +
       '<div class="kicker" style="margin:14px 0 6px">This phase</div><ul class="rmfocus">' + P.focus.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
-    var pillars = ['Sleep', 'Heart', 'Fitness', 'Food'];
-    pillars.forEach(function (pl) {
+    ['Sleep', 'Heart', 'Fitness', 'Food'].forEach(function (pl) {
       var ms = R.metrics.filter(function (m) { return m.pillar === pl; }); if (!ms.length) return;
       h += '<div class="kicker">' + pl + '</div><div class="glass card lines">' + ms.map(function (m) {
         var s = RSTAT[m.status] || ['No recent data', 'flat'], tgt = Math.max(0, Math.min(100, Math.round(100 * (m.target - m.poor) / (m.ideal - m.poor))));
-        return '<div class="rmrow"><div class="between"><span class="k"><b>' + esc(m.name) + '</b><i>Now ' + esc(rmFmt(m, m.now)) + ' · this week ' + esc(rmFmt(m, m.target)) + ' · peak ' + esc(rmFmt(m, m.ideal)) + '</i></span><span class="delta ' + s[1] + '">' + s[0] + '</span></div>' +
+        return '<div class="rmrow"><div class="between"><span class="k"><b>' + esc(m.name) + '</b><i>Measured ' + esc(rmFmt(m, m.now)) + ' · this week ' + esc(rmFmt(m, m.target)) + ' · next week ' + esc(rmFmt(m, m.next)) + ' · peak ' + esc(rmFmt(m, m.ideal)) + '</i></span><span class="delta ' + s[1] + '">' + s[0] + '</span></div>' +
           '<div class="rmbar"><i style="width:' + (m.pct ?? 0) + '%"></i><em style="left:' + tgt + '%"></em></div><span class="rmfoot">Started at ' + esc(rmFmt(m, m.base)) + ' · end of this phase ' + esc(rmFmt(m, m.phaseEnd)) + '</span></div>';
       }).join('') + '</div>';
     });
@@ -795,17 +833,13 @@
       return '<div class="line observation"><span class="k"><b>' + esc(l.name) + (l.value !== null ? ' · ' + l.value + ' ' + l.unit : '') + '</b><i>Optimal ' + esc(l.note) + ' ' + l.unit + (l.day ? ' · ' + esc(nice(l.day, true)) : ' · not logged yet') + (l.due ? ' · due for a test' : '') + '</i></span>' +
         (l.ok === null ? '' : '<span class="delta ' + (l.ok ? 'up' : 'dn') + '">' + (l.ok ? 'Optimal' : 'Outside') + '</span>') + '</div>';
     }).join('') + '<button class="btn ghost" data-act="measure-open">Add a lab result</button><p class="small muted">Ranges commonly used in longevity care. Your doctor sets your own targets.</p></div>';
-    h += hist + '<div class="glass card"><p class="small muted">Built ' + esc(nice(S.roadmap.start, true)) + ' from your last 30 days' + (S.roadmap.nights ? ' (' + S.roadmap.nights + ' nights on the phone)' : '') + '. Each phase lasts six weeks and moves every number a quarter of the way to its peak, a small step each week. Your daily targets on Today come from the current phase, scaled by the day\'s mode.</p>' +
+    h += '<div class="glass card"><p class="small muted">Built ' + esc(nice(S.roadmap.start, true)) + ' from your last 30 days' + (S.roadmap.nights ? ' (' + S.roadmap.nights + ' nights on the phone)' : '') + '. Each phase lasts six weeks and moves every number a quarter of the way to its peak, a small step each week. Your daily targets on Today come from the current phase, scaled by the day\'s mode.</p>' +
       '<button class="btn ghost" data-act="mrmrebuild">Rebuild from my latest numbers</button></div>';
     return h;
   }
   // The weekly review: last 7 days against the phase targets, and one focus for the week ahead.
   function weekKey() { var t = today(), wd = new Date(t + 'T12:00:00Z').getUTCDay(); return RM.weekOf(wd === 0 ? RM.addDays(t, 1) : t); }
   function weekDue() { var wd = new Date(today() + 'T12:00:00Z').getUTCDay(); return !!roadmap() && (wd === 0 || wd === 1) && (!S.weekFocus || S.weekFocus.week !== weekKey()); }
-  function weekCard() {
-    if (!weekDue()) return '';
-    return '<button class="glass card rmcard" data-act="mopen" data-id="week"><span class="row">' + badge('spark', 'violet', true) + '<span class="k"><span class="kicker">Weekly review</span><b>Your week, and one focus for the next</b><i>Two minutes</i></span>' + CHEV + '</span></button>';
-  }
   function viewWeek() {
     var R = roadmap(), h = metricHead('Weekly review');
     if (!R) return h + '<div class="glass card"><p class="muted">The weekly review starts once your roadmap is built.</p></div>';
@@ -827,67 +861,131 @@
       hrv: 'Same bedtime, easy days after hard ones, no alcohol', vo2: 'One interval session: 4 rounds of 4 hard minutes', steps: 'A 15-minute walk after each meal', cardio: m.target + ' minutes of easy cardio across the week',
       strength: Math.ceil(m.target) + ' strength sessions this week', protein: m.target + ' g of protein a day: protein first at each meal', fiber: m.target + ' g of fiber a day: beans, berries, vegetables' }[m.k] || 'Reach ' + rmFmt(m, m.target);
   }
-  // The coach line on the read card: the one thing that matters most right now, and it changes through the day.
-  function coachLine() {
-    if (S.sample) return '';
-    var R = roadmap(), hr = new Date().getHours(), nm = hr * 60 + new Date().getMinutes(), g = OP.plan(S, today()), r = S.days[today()] || {};
-    var focus = R && S.weekFocus && (S.weekFocus.week === RM.weekOf(today()) || S.weekFocus.week === weekKey()) ? R.metrics.filter(function (m) { return m.k === S.weekFocus.k; })[0] : null;
-    var b = bedNow(), w = QZ.windDown(S, today()), parts = [];
-    if (nm >= w.at - 90 || hr < 4) parts.push('Bed by ' + clockMin(b.target) + ' tonight; wind down at ' + clockMin(w.at) + '.');
-    else if (hr < 11) { var rd = S.days[today()] ? scores(today()).readiness.score : null; if (rd !== null) parts.push(rd >= 85 && g.mode !== 'push' ? 'Readiness ' + rd + ': room to push today.' : rd < 60 && g.mode === 'push' ? 'Readiness ' + rd + ': push lightly today.' : rd < 60 ? 'Readiness ' + rd + ': keep it easy and protect tonight\'s sleep.' : 'Readiness ' + rd + ': a full day fits.'); }
-    else if (g.mode !== 'rest' && r.steps != null && r.steps < g.steps) parts.push(Math.round(g.steps - r.steps).toLocaleString('en-US') + ' steps to today\'s target.');
-    if (focus) parts.push('This week: ' + focusTip(focus).charAt(0).toLowerCase() + focusTip(focus).slice(1) + '.');
-    else if (R) parts.push(R.phases[R.phase].name + ': ' + R.phases[R.phase].focus[Math.floor(new Date().getDate() / 3) % R.phases[R.phase].focus.length].toLowerCase() + '.');
-    return parts.length ? '<p class="coach">' + ic('spark') + '<span>' + esc(parts.join(' ')) + '</span></p>' : '';
+  // One plain line for the next-step card when nothing is due. It changes through the day: the readiness read in
+  // the morning, the steps still open after that, the wind-down in the evening, else the week's focus.
+  function coachText() {
+    var now = new Date(), hr = now.getHours(), nm = hr * 60 + now.getMinutes(), d = today(), g = OP.plan(S, d), r = S.days[d] || {};
+    var n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    if (!S.sample) {
+      var b = bedNow(), w = QZ.windDown(S, d);
+      if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.' };
+    }
+    if (hr < 11) {
+      var rd = S.days[d] ? scores(d).readiness.score : null;
+      if (rd !== null) return { text: rd >= 85 && g.mode !== 'push' ? 'There is room to push today.' : rd < 60 && g.mode === 'push' ? 'Push lightly today.' : rd < 60 ? 'Keep it easy and protect tonight\'s sleep.' : 'A full day fits.', sub: 'Readiness ' + rd + ' this morning.' };
+    }
+    var left = g.mode !== 'rest' && r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
+    if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.' }
+      : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.' };
+    var R = roadmap(); if (!R) return null;
+    var F = RM.focus(R, focusKey());
+    if (F) return { text: focusTip(F.m) + '.', sub: 'This week\'s focus: ' + lcFirst(F.title) + '.' };
+    var P = R.phases[R.phase];
+    return { text: P.focus[Math.floor(now.getDate() / 3) % P.focus.length] + '.', sub: P.name };
   }
   function rmAct(a, id) {
     if (a === 'mrmrebuild') { if (!confirm('Rebuild the roadmap from your latest 30 days? Phase 1 starts again today.')) return true; S.roadmap = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); return true; }
-    if (a === 'mweekfocus') { S.weekFocus = { week: weekKey(), k: id }; rmC = null; save(); met = null; render(true); toast('Focus set for the week'); return true; }
+    if (a === 'mweekfocus') { S.weekFocus = { week: weekKey(), k: id }; rmC = null; save(); metBack(); toast('Focus set for the week'); return true; }
+    if (a === 'mrmphase' && met) { met.ph = +id; haptic(); render(); return true; }
     return false;
+  }
+  /* ---------- Today: the Clear Console. Readiness and Sleep Score side by side, steps against today's target, one
+     next step, the roadmap, and how fresh the numbers are. Everything else is one tap down. ---------- */
+  // The header of the three main screens: a small line above the title, and Settings as a gear at the right.
+  function consoleHead(kick, title, extra) {
+    return '<div class="hdr chdr"><h1><span class="sub ck">' + kick + '</span>' + esc(title) + '</h1>' + (extra || '') + gearBtn() + '</div>';
+  }
+  function dateKick(d) { var t = new Date(d + 'T12:00:00Z'); return 'Lumen / ' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate(); }
+  function samplePill() { return S.sample ? '<span class="pill">Sample data</span>' : ''; }
+  // The newest day before `before` that has a night in it.
+  function lastNight(before) { var l = dayList(); for (var i = l.length - 1; i >= 0; i--) if (l[i] < before && S.days[l[i]].total > 0) return l[i]; return null; }
+  function waitText(isToday) { return !isToday ? 'No night recorded' : ringBusy ? 'Syncing now' : ringInfo && ringInfo.paired ? 'After the next sync' : 'No night yet today'; }
+  // One score, said honestly: the number when Lumen has one and a dash when it does not, and under it what the
+  // number is (Lumen's own score, a partial estimate, sample data) or why there is none. Never a zero, never
+  // an older day's number standing in for today's.
+  function scoreTile(k, d, r, sc, isToday) {
+    var s = sc[k].score, night = r.total > 0, sub, name = k === 'sleep' ? 'Sleep score' : 'Readiness';
+    if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : 'Lumen score') : night ? 'Building your baseline' : waitText(isToday);
+    else {
+      var asleep = night ? (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep' : '';
+      sub = s !== null ? asleep || 'Lumen score' : night ? asleep + (r.sleepEstimated ? ', estimated' : '') + ' · no score' : waitText(isToday);
+    }
+    return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : '') + (s === null ? ' none' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
+      '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
+  }
+  // Today has no night yet: say which night is the newest one and offer it, instead of showing it as today's.
+  function staleNote(d, r, isToday) {
+    if (!isToday || S.sample || r.total > 0) return '';
+    var newest = lastNight(d); if (!newest) return '';
+    var sc = scores(newest), bits = [sc.readiness.score !== null ? 'readiness ' + sc.readiness.score : '', sc.sleep.score !== null ? 'sleep score ' + sc.sleep.score : ''].filter(Boolean).join(', ');
+    return '<button class="cnote stale" data-act="vday" data-id="' + newest + '"><span>Last night is not on this phone yet. The newest night is ' + esc(nice(newest)) + (bits ? ': ' + bits : '') + '.</span>' + CHEV + '</button>';
+  }
+  // Steps done and left against the day's own target (the roadmap's target, scaled by the day's mode).
+  function moveConsole(d, isToday) {
+    var g = OP.plan(S, d), r = S.days[d] || {}, M = CL.movement(r.steps, g.steps, g.mode === 'rest'), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    var big = (M.known ? n(M.done) : '–') + (M.target !== null ? ' <small>/ ' + n(M.target) + '</small>' : ' <small>steps</small>');
+    var sub = M.rest ? (M.known ? 'Rest day: no step target' : 'Rest day: no step target, no step count yet')
+      : !M.known ? (isToday ? 'No step count yet today' : 'No step count that day')
+      : M.target === null ? '' : M.met ? (M.over ? 'Target met, ' + n(M.over) + ' over' : 'Target met') : n(M.left) + (isToday ? ' steps left today' : ' short of that day\'s target');
+    var kick = 'Movement' + (g.mode === 'push' || g.mode === 'mvd' ? ' · ' + MODES[g.mode][0] : '');
+    var body = '<span class="kicker">' + esc(kick) + '</span><b class="mvv">' + big + '</b><i>' + esc(sub) + '</i>' +
+      '<span class="bar wide' + (M.met ? ' done' : '') + (M.pct === null ? ' off' : '') + '"><i style="width:' + (M.pct || 0) + '%"></i></span>';
+    return isToday ? '<button class="glass card mvc" data-act="bsheet" data-id="move" aria-label="' + esc('Movement, ' + (M.known ? n(M.done) + ' steps' : 'no step count yet') + (M.target !== null ? ' of ' + n(M.target) : '') + ', ' + sub + ', open the detail') + '">' + body + '</button>'
+      : '<div class="glass card mvc">' + body + '</div>';
+  }
+  // The one next step. Something late or due first, then the next training session, else one plain line of coaching.
+  function oneStep() {
+    var issue = LS.summary(S, today()).issue, head = '<div class="glass card nstep"><span class="kicker">One next step</span>';
+    if (issue) return head + '<b>' + esc(cap(issue)) + ' logged: progression is paused</b><div class="stepact"><button class="btn" data-act="tolog">Review check-in</button></div></div>';
+    var n = nextAction(), tn = (n || S.quizDone?.evening === HB.today(S)) ? null : trainingNext();
+    if (!n && tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
+    if (n) return head + '<b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i><div class="stepact"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' +
+      '<button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></div></div>';
+    var c = coachText();
+    return c ? head + '<b>' + esc(c.text) + '</b>' + (c.sub ? '<i>' + esc(c.sub) + '</i>' : '') + '</div>' : '';
+  }
+  function roadmapRow() {
+    var R = roadmap();
+    if (!R) return S.sample ? '' : '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>Needs 14 nights, has ' + nightCount() + '</i></span>' + CHEV + '</button>';
+    return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>' + esc(R.phases[R.phase].name + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks) + '</i></span>' +
+      (weekDue() ? '<span class="pill ok">Weekly review</span>' : '') + CHEV + '</button>';
+  }
+  // When today's step count last changed, for the line under Today. Kept in the saved state.
+  function stepsSeen(was) { var now = (S.days[today()] || {}).steps; if (now !== null && now !== undefined && now !== was) S.stepsAt = LS.localStamp(new Date()); }
+  function syncFoot() {
+    var r = ringInfo || {}, d = today(), b = r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
+    var X = CL.syncLine({ today: d, sample: S.sample, paired: !!r.paired, busy: ringBusy, pending: !!r.pendingTransfer, error: !!ringError, lastSync: r.lastSync || 0, battery: b,
+      steps: (S.days[d] || {}).steps, stepsAt: S.stepsAt, newest: lastNight(SC.addDays(d, 1)), clock: clock, nice: function (x) { return nice(x, true); } });
+    if (r.paired && b !== null && b >= 20) X.parts.splice(1, 0, 'battery ' + b + '%');
+    return '<button class="syncline' + (X.stale ? ' stale' : '') + '" data-act="' + (S.sample ? 'settings' : 'ringcard') + '">' + esc(X.parts.join(' · ')) + '</button>';
+  }
+  function dayNav(days, i, isToday) {
+    return '<div class="daynav">' + (i > 0 ? '<button class="chip" data-act="prev" aria-label="Day before">' + ic('back') + esc(nice(days[i - 1], true)) + '</button>' : '') +
+      (isToday ? '' : '<button class="chip aq" data-act="totoday">Back to today</button>') +
+      (i < days.length - 1 ? '<button class="chip" data-act="next" aria-label="Day after">' + esc(nice(days[i + 1], true)) + ic('chev') + '</button>' : '') + '</div>';
   }
   function viewToday(days) {
     if (met) return viewMetric();
+    roadmap(); // first, so the day's targets are this week's before anything is measured against them
     var has = !!S.days[cur], r = S.days[cur] || {}, sc = scores(cur), i = days.indexOf(cur), isToday = cur === today();
-    var t = new Date(cur + 'T12:00:00Z'), hr = new Date().getHours();
-    var title = isToday ? (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()];
-    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span>' + title + '</h1>' + battPill() + gearBtn() + '</div>';
+    var t = new Date(cur + 'T12:00:00Z');
+    var h = consoleHead(esc(dateKick(cur)), isToday ? 'Today' : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
     if (isToday) logDay = logDay || today();
 
-    // The read: readiness as one dial, one sentence, and the one next thing.
-    var rd = sc.readiness.score, prev = S.days[days[i - 1]] ? scores(days[i - 1]).readiness.score : null, notes = dayNotes(sc);
-    var delta = rd !== null && prev !== null && rd !== prev ? (rd > prev ? 'up ' : 'down ') + Math.abs(rd - prev) + ' since ' + nice(days[i - 1],true) : '';
-    var ringDays = dayList(), newest = ringDays[ringDays.length - 1];
-    var sub = notes[0] || (rd === null ? 'Sync the ring or import a day to see the read.' : [SC.band(rd) + ' readiness', delta].filter(Boolean).join(', ') + '.');
-    if (!has && isToday) sub = ringBusy ? 'Syncing the ring now.' : ringInfo && ringInfo.paired ? 'Last night shows here once the ring has synced.' :
-      newest ? 'Nothing from the ring for today. The newest day is ' + nice(newest, true) + ': the arrow goes back to it.' : sub;
-    h += '<div class="glass card brief"><div class="herotop"><span class="kicker">' + (isToday ? 'Lumen\'s read' : 'That day\'s read') + '</span><span class="step">' +
-      '<button class="iconbtn sm" data-act="prev" aria-label="Day before"' + (i <= 0 ? ' disabled' : '') + '>' + ICON.prev + '</button>' +
-      '<button class="iconbtn sm" data-act="next" aria-label="Day after"' + (i >= days.length - 1 ? ' disabled' : '') + '>' + ICON.next + '</button></span></div>' +
-      '<div class="briefbody"><button class="ring big" data-ring="readiness" aria-label="Readiness ' + (rd === null ? 'no score' : rd) + ', open the detail">' + dial(rd, true, 'Ready') + '</button>' +
-      '<div class="brieftx"><b>' + esc(has && rd===null?'Building your baseline':sc.readiness.partial?'Partial readiness estimate':readHead(rd, isToday)) + '</b><i>' + esc(sub) + '</i>' +
-      (notes.length > 1 ? '<button class="linkbtn" data-ring="readiness">' + (notes.length - 1) + ' more ' + (notes.length === 2 ? 'note' : 'notes') + '</button>' : '') + '</div></div>';
-    if (isToday) {
-      const issue=LS.summary(S,cur).issue;
-      if (r.total && !r.sleepEstimated && !S.sample) {
-        const gap=Math.round((r.total-OP.plan(S,cur).sleep*3600)/60);
-        h+='<p class="small muted">'+esc(SC.hm(r.total)+' asleep · '+(gap<0?Math.abs(gap)+' min below plan':'sleep duration target met'))+'</p>';
-      }
-      if (issue) h += '<p class="note">'+esc(issue)+' logged · progression paused. <button class="linkbtn" data-act="tolog">Review check-in</button></p>';
-      else h += coachLine() + nextUp();
-    }
-    h += '</div>';
+    // At a glance: the two scores, then movement. A score that is missing says so.
+    h += '<div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + '</div>';
+    // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
+    var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
+    h += stale || (notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '<span class="cnote off"></span>');
+    h += moveConsole(cur, isToday);
+    if (isToday) h += oneStep() + roadmapRow() + syncFoot();
 
-    if (isToday) h += weekCard() + roadmapCard();
-    // Last night: every number that matters, each a tap from its history. Then today's movement, tonight and the day.
-    if (has) {
-      const tiles=metricTiles(cur);
-      if (tiles) h += '<div class="sect"><span>' + (isToday ? 'Last night' : 'That night') + '</span><button class="pillbtn" data-act="mopen" data-id="all">All metrics' + ic('chev') + '</button></div>' + tiles;
-    }
-    if (isToday) h += moveCard() + tonightCard() + yourDay() + quickStarts();
-
-    // Everything else is a row that opens.
+    // Below the first screen: the day's check-ins and quick starts, then rows that open the detail.
+    if (isToday) h += yourDay() + quickStarts();
     var rows = '';
+    if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
     if (isToday) {
+      if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       const quiet=S.restDays?.[today()] || S.quizDone?.evening===HB.today(S);
       var fs = quiet ? null : floorState();
       if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
@@ -905,7 +1003,7 @@
       }
       if (has) rows+=nightContext(cur,r);
     }
-    h += '<div class="glass card lines">' + rows + '</div>';
+    h += '<div class="glass card lines">' + rows + '</div>' + dayNav(days, i, isToday);
     if (sheet) h += sheetHtml(r, sc, isToday);
     return h;
   }
@@ -947,6 +1045,11 @@
     } else if (sheet === 'train') {
       head = badge('lift', 'violet') + '<span class="k"><b>Next session</b><i>One suggestion for each exercise you did lately</i></span>';
       h += trainingCard() + '<button class="btn" data-act="bquick" data-id="move">Start a workout</button>';
+    } else if (sheet === 'move') {
+      var g0 = OP.plan(S, today());
+      head = badge('walk', 'violet') + '<span class="k"><b>Movement</b><i>' + esc(MODES[g0.mode][0] + (g0.mode === 'focus' ? ' day' : '') + (S.roadmap && S.roadmap.on ? ' · targets from this week of your roadmap' : ' · targets from your goals')) + '</i></span>';
+      h += moveDetail();
+      trend = ['activity', 'steps', 'Movement trends'];
     } else if (sheet === 'mode') {
       var md = dayMode();
       head = badge(MODES[md][2], 'teal') + '<span class="k"><b>How hard today?</b><i>' + esc(modeHint() || 'Pick the day you are going for. You can change it any time.') + '</i></span>';
@@ -976,7 +1079,7 @@
   function viewMonth() {
     var t = today(), mon = monSel || LB.defaultMonth(t);
     var R = LB.month(S, mon, t, { sleep: function (d) { return scores(d).sleep.score; }, readiness: function (d) { return scores(d).readiness.score; } });
-    var h = '<div class="hdr"><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(R.name + (R.soFar ? ' so far' : '') + ' against ' + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1></div>';
+    var h = '<div class="hdr"><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(R.name + (R.soFar ? ' so far' : '') + ' against ' + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1>' + gearBtn() + '</div>';
     h += segRange();
     h += '<div class="row2 monnav"><button class="btn ghost" data-act="xmon" data-id="-1">' + esc(LB.name(LB.shift(mon, -1))) + '</button>' +
       (mon < t.slice(0, 7) ? '<button class="btn ghost" data-act="xmon" data-id="1">' + esc(LB.name(LB.shift(mon, 1))) + '</button>' : '') + '</div>';
@@ -1059,7 +1162,7 @@
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow']],
-    ['activity', 'Activity', 'walk', 'violet', ['steps', 'activeCal', 'exMin']],
+    ['activity', 'Movement', 'walk', 'violet', ['steps', 'activeCal', 'exMin']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'water', 'caffeine']],
@@ -1103,6 +1206,56 @@
       '" fill="none" stroke="var(--' + color + ')" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + x(last.i).toFixed(1) + '" cy="' + y(last.v).toFixed(1) + '" r="2.6" fill="var(--' + color + ')"/></svg>';
   }
   function seg3() { return '<div class="seg">' + [7, 30, 90].map(function (n) { return '<button data-range="' + n + '"' + (n === range ? ' class="on"' : '') + '>' + n + ' days</button>'; }).join('') + '</div>'; }
+  /* The first view of Trends answers one question: what changed? One area at a time (Sleep, Recovery, Movement),
+     one measure, this period against the one before it with both sets of dates named, and the chart under it.
+     A night with no reading is a gap in the line and is left out of the average; it is never counted as zero.
+     Both periods use readings from one source only, so a change of device does not read as a change in the person. */
+  var tArea = 'sleep';
+  var TLEAD = [['sleep', 'Sleep', ['total', 'sleep', 'bed']], ['recovery', 'Recovery', ['hrv', 'rhr', 'readiness']], ['activity', 'Movement', ['steps', 'activeCal', 'exMin']]];
+  var NIGHTK = ['total', 'deep', 'rem', 'bed', 'eff', 'sleep', 'readiness', 'tempDev', 'resp', 'hrv', 'rhr', 'hrAvg', 'hrLow'];
+  var DAYK = ['steps', 'activeCal', 'exMin']; // a day's running total: today is left out until the day is over
+  // Where a day's reading came from.
+  function srcOf(k, d) {
+    var r = S.days[d];
+    if (!r || NIGHTK.concat(DAYK).indexOf(k) < 0 || k === 'exMin') return 'log';
+    if (k === 'steps' || k === 'activeCal') return r.stepsSource || r.stepsSrc || r.src || 'legacy';
+    if (k === 'hrv') return SC.source(r, 'hrv');
+    if (k === 'rhr' || k === 'hrAvg' || k === 'hrLow') return SC.source(r, 'hrAvg');
+    return r.sleepSource || r.src || 'legacy';
+  }
+  function srcName(s) { return { ring: 'the ring', 'export': 'the ring export', hc: 'Health Connect', legacy: 'an earlier import', log: 'your log' }[s] || HC.appName(s); }
+  function tpoints(k, list) { return tstat(k, list).pts.map(function (p) { return { d: p.d, i: p.i, v: p.v, src: srcOf(k, p.d) }; }); }
+  function unitWord(k, n) { return (NIGHTK.indexOf(k) >= 0 ? 'night' : 'day') + (n === 1 ? '' : 's'); }
+  // How big a change is, in the measure's own units ("22 min", "3 ms", "640 steps").
+  function changeText(k, x) {
+    var m = TM[k];
+    return m.diff ? m.diff(x) : m.pts ? (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || '') : m.fmt(Math.abs(x)) + (m.tu ? ' ' + m.tu : '');
+  }
+  function changeCards(end) {
+    var A = TLEAD.filter(function (x) { return x[0] === tArea; })[0] || TLEAD[0], col = areaOf(A[0])[3], k = null, e2 = end, list = spanDays(end, range), before, C;
+    for (var j = 0; j < A[2].length && !k; j++) {
+      var kk = A[2][j], e = DAYK.indexOf(kk) >= 0 && end === today() ? SC.addDays(end, -1) : end, l = spanDays(e, range), bf = spanDays(SC.addDays(e, -range), range);
+      var c = CL.compare(tpoints(kk, l), tpoints(kk, bf), { median: !!TM[kk].median });
+      if (c.a.n >= MIN_T) { k = kk; e2 = e; list = l; before = bf; C = c; }
+    }
+    var kick = '<span class="kicker">Last ' + range + ' days · ' + esc(dspan(list[0], list[list.length - 1])) + '</span>';
+    if (!k) return '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">No ' + A[1].toLowerCase() + ' readings in these ' + range + ' days yet. A measure needs at least ' + MIN_T + ' to show.</p></div>';
+    var m = TM[k], a = C.a, b = C.b, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line, tone = 'flat';
+    if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
+    else if (ch.steady) line = 'About the same as the previous ' + range + ' days.';
+    else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + ' vs previous ' + range + ' days'; tone = ch.tone; }
+    var unit = MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''), val = function (v) { return m.fmt(v) + (unit ? ' ' + unit : ''); };
+    var h = '<div class="glass card chg">' + kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + ' <small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'avg')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p></div>';
+    h += '<div class="glass card tcard tfirst"><span class="kicker">' + esc(k === 'total' ? 'Sleep duration' : m.name) + '</span>' + tchart(k, a, list, col, { line: true, left: true, still: true }) +
+      '<p class="cfoot">' + a.n + ' of ' + list.length + ' ' + U + ' recorded' + (a.n < list.length ? ' · a gap is a ' + unitWord(k, 1) + ' with no reading' : '') + '</p></div>';
+    var pspan = dspan(before[0], before[before.length - 1]), out = C.out.cur + C.out.prev, notes = [];
+    var txt = b.n ? 'Previous ' + range + ' days (' + pspan + ') ' + (m.median ? 'were typically ' : 'averaged ') + val(b.avg) + ' over ' + b.n + ' ' + unitWord(k, b.n) + '.' : 'The previous ' + range + ' days (' + pspan + ') have no ' + U + ' recorded.';
+    if (!S.sample && C.src && C.src !== 'log') notes.push('Both periods use only ' + U + ' from ' + srcName(C.src) + (out ? '; ' + out + ' from another source ' + (out === 1 ? 'is' : 'are') + ' left out' : '') + '.');
+    notes.push(cap(U) + ' with no reading are left out, not counted as zero.');
+    if (e2 !== end) notes.push('Today is left out until the day is over.');
+    return h + '<div class="glass card cmp"><span class="kicker">Read the comparison</span><p>' + esc(txt) + '</p><p class="small muted">' + esc(notes.join(' ')) + '</p>' +
+      '<button class="morelink" data-act="vopen" data-id="' + A[0] + ':' + k + '">More in ' + A[1] + ic('chev') + '</button></div>';
+  }
   function viewTrends(days) {
     if (range === 'month' && !tv) return viewMonth();
     if (range === 'month') range = 30;
@@ -1115,17 +1268,16 @@
     var list = spanDays(end, range), before = spanDays(SC.addDays(end, -range), range);
     if (tv && tv.moves) return viewMoves();
     if (tv && tv.area) return viewArea(list, before);
-    var h = '<div class="hdr"><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(nice(list[0], true)) + ' to ' + esc(nice(end, true)) + '</span>Trends</h1></div>';
-    h += segRange();
-    // Each area leads with its first measure that has enough days.
-    var tiles = '', moved = [];
+    var h = consoleHead(esc(dateKick(t0)), 'Trends', samplePill());
+    h += '<div class="chips three tareas">' + TLEAD.map(function (A) { return '<button class="chip' + (A[0] === tArea ? ' on' : '') + '" data-act="varea" data-id="' + A[0] + '" aria-pressed="' + (A[0] === tArea) + '">' + A[1] + '</button>'; }).join('') + '</div>';
+    h += changeCards(end) + segRange();
+    // Every area, each led by its first measure that has enough days.
+    var tiles = '';
     AREAS.forEach(function (A) {
       var lead = null;
       A[4].forEach(function (k) {
-        var a = tstat(k, list); if (a.n < MIN_T) return;
-        var c = tchange(k, a, tstat(k, before));
-        if (!lead) lead = { k: k, a: a, c: c };
-        if (c && !c.steady && c.tone !== 'flat') moved.push({ k: k, c: c });
+        var a = tstat(k, list); if (a.n < MIN_T || lead) return;
+        lead = { k: k, a: a, c: tchange(k, a, tstat(k, before)) };
       });
       if (!lead) return;
       var m = TM[lead.k];
@@ -1133,51 +1285,64 @@
         '<span class="aval">' + esc(m.fmt(lead.a.avg)) + (m.tu || m.unit ? ' <small>' + esc(m.tu || m.unit) + '</small>' : '') + '</span>' +
         '<span class="abot">' + (deltaChip(lead.c) || '<span class="delta flat">' + lead.a.n + (lead.a.n === 1 ? ' day' : ' days') + '</span>') + sparkline(lead.a.pts, list.length, A[3]) + '</span></button>';
     });
-    // The short version: the clearest gains and the clearest slip, against the same number of days before.
-    var ups = moved.filter(function (x) { return x.c.tone === 'up'; }).sort(function (a, b) { return b.c.size - a.c.size; }).slice(0, 2);
-    var dns = moved.filter(function (x) { return x.c.tone === 'dn'; }).sort(function (a, b) { return b.c.size - a.c.size; }).slice(0, 1);
-    function say(x, first) { var m = TM[x.k], w = first ? cap(m.say) : m.say; return w + ' ' + (m.pl ? 'are' : 'is') + ' <b class="' + (x.c.tone === 'up' ? 'ok' : 'bad') + '">' + (x.c.up ? 'up ' : 'down ') + esc(x.c.text) + '</b>'; }
-    var txt;
-    if (!tiles) txt = 'Nothing to chart in these ' + range + ' days yet.';
-    else if (!moved.length && !before.some(function (d) { return S.days[d]; })) txt = 'These are your averages for the last ' + range + ' days. Once there are ' + range + ' days before them too, Lumen says here what changed.';
-    else if (!ups.length && !dns.length) txt = 'Much like the ' + range + ' days before. Nothing moved more than a little.';
-    else txt = 'Against the ' + range + ' days before: ' + (ups.length ? ups.map(function (x, j) { return say(x, false); }).join(' and ') + '. ' : '') + (dns.length ? say(dns[0], true) + '.' : '');
-    h += '<div class="glass card short"><div class="kicker aq">' + ic('spark') + 'The short version</div><p>' + txt + '</p></div>';
-    if (tiles) h += '<div class="areas">' + tiles + '</div>';
+    if (tiles) h += '<div class="kicker">Every area · ' + esc(dspan(list[0], end)) + '</div><div class="areas">' + tiles + '</div>';
     if (!S.sample) h += '<button class="glass card moves" data-act="vmoves"><span class="k"><b>What moves your numbers</b><i>Timing, routines and next-day outcomes · 90 days</i></span>'+CHEV+'</button>'+performanceCard();
     return h;
   }
 
+  // Round steps for the left-hand axis of the first chart (8h, 7h, 6h rather than 7.3 h).
+  function axisTicks(k, lo, hi) {
+    var span = hi - lo, cands = k === 'bed' ? [15, 30, 60, 120, 240] : ['total', 'deep', 'rem'].indexOf(k) >= 0 ? [0.25, 0.5, 1, 2, 4] : null, step, out = [];
+    if (cands) step = cands.filter(function (c) { return span / c <= 4; })[0] || cands[cands.length - 1];
+    else { var p = Math.pow(10, Math.floor(Math.log(span / 3) / Math.LN10)), f = span / 3 / p; step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+    for (var v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
+    return out;
+  }
+  function axisText(k, v) {
+    var m = TM[k];
+    if (['total', 'deep', 'rem'].indexOf(k) >= 0) return v < 1 ? Math.round(v * 60) + 'm' : v % 1 ? SC.hm(v * 3600) : v + 'h';
+    if (k === 'bed') return clockMin(v).replace(/ [AP]M$/, '');
+    return m.ax ? m.ax(v) : m.dec ? v.toFixed(m.dec) : m.fmt(v);
+  }
   // One measure drawn large: bars for amounts, a line for levels, the usual range as a band, and a day you can pick.
-  function tchart(k, a, list, color) {
-    var m = TM[k], vals = a.pts.map(function (p) { return p.v; }), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), ax = m.ax || m.fmt;
+  // A line breaks where a day has no reading. o.line: always a line; o.left: round labels down the left side;
+  // o.still: nothing to touch.
+  function tchart(k, a, list, color, o) {
+    o = o || {};
+    var m = TM[k], vals = a.pts.map(function (p) { return p.v; }), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), ax = m.ax || m.fmt, bars = m.bar && !o.line;
     if (m.zero) { lo = Math.min(lo, -0.5); hi = Math.max(hi, 0.5); }
-    if (m.bar) lo = Math.min(lo, hi * 0.5);
+    if (bars) lo = Math.min(lo, hi * 0.5);
     if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
-    var pad0 = (hi - lo) * 0.12; hi += pad0; if (!m.bar) lo -= pad0;
-    var W = 328, H = 170, PW = W - 44, n = Math.max(list.length - 1, 1), bw = Math.max(2, PW / list.length - (list.length > 40 ? 1 : 2.4));
-    function x(i) { return m.bar ? PW * (i + 0.5) / list.length : 5 + (PW - 10) * i / n; }
+    var pad0 = (hi - lo) * 0.12; hi += pad0; if (!bars) lo -= pad0;
+    var W = 328, H = 170, X0 = o.left ? 40 : 0, X1 = o.left ? W - 2 : W - 44, PW = X1 - X0, n = Math.max(list.length - 1, 1), bw = Math.max(2, PW / list.length - (list.length > 40 ? 1 : 2.4));
+    function x(i) { return X0 + (bars ? PW * (i + 0.5) / list.length : 5 + (PW - 10) * i / n); }
     function y(v) { return 8 + (H - 34) * (1 - (v - lo) / (hi - lo)); }
-    var svg = '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.name) + ' over ' + list.length + ' days">' + DEFS;
-    [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
+    var svg = '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.name) + ' over ' + list.length + ' days, ' + a.n + ' recorded">' + DEFS;
+    if (o.left) axisTicks(k, lo, hi).forEach(function (g) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(axisText(k, g)) + '</text>'; });
+    else [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
     if (m.band && a.n >= 7) {
       var sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - a.avg) * (v - a.avg); }, 0) / (a.n - 1));
-      svg += '<rect x="0" y="' + y(a.avg + sd).toFixed(1) + '" width="' + PW + '" height="' + Math.max(1, y(a.avg - sd) - y(a.avg + sd)).toFixed(1) + '" fill="rgba(134,220,203,.12)" rx="5"/>';
+      svg += '<rect x="' + X0 + '" y="' + y(a.avg + sd).toFixed(1) + '" width="' + PW + '" height="' + Math.max(1, y(a.avg - sd) - y(a.avg + sd)).toFixed(1) + '" fill="rgba(134,220,203,.12)" rx="5"/>';
     }
-    if (m.zero) svg += '<line x1="0" x2="' + PW + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(211,239,247,.22)" stroke-dasharray="3 4"/>';
-    var pk = null; a.pts.forEach(function (p) { if (p.d === tvPick) pk = p; });
+    if (m.zero) svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(211,239,247,.22)" stroke-dasharray="3 4"/>';
+    var pk = null; if (!o.still) a.pts.forEach(function (p) { if (p.d === tvPick) pk = p; });
     if (pk) svg += '<line x1="' + x(pk.i).toFixed(1) + '" x2="' + x(pk.i).toFixed(1) + '" y1="4" y2="' + (H - 24) + '" stroke="rgba(211,239,247,.45)" stroke-dasharray="2 4"/>';
-    if (m.bar) a.pts.forEach(function (p) { svg += '<rect x="' + (x(p.i) - bw / 2).toFixed(1) + '" y="' + y(p.v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y(lo) - y(p.v)).toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + (p === pk ? 'var(--aqua)' : 'var(--' + color + ')') + '" opacity="' + (p === pk || !pk ? '.9' : '.5') + '"/>'; });
+    if (bars) a.pts.forEach(function (p) { svg += '<rect x="' + (x(p.i) - bw / 2).toFixed(1) + '" y="' + y(p.v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y(lo) - y(p.v)).toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + (p === pk ? 'var(--aqua)' : 'var(--' + color + ')') + '" opacity="' + (p === pk || !pk ? '.9' : '.5') + '"/>'; });
     else {
-      svg += '<path d="' + a.pts.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') + '" fill="none" stroke="url(#gGood)" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
-      if (list.length <= 31) a.pts.forEach(function (p) { if (p !== pk) svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.2" fill="#D3EFF7"/>'; });
+      // Each run of consecutive days is its own line, so a day with no reading shows as a gap.
+      var runs = CL.segments(a.pts), dots = list.length <= 31 && !o.left;
+      runs.forEach(function (run) {
+        if (run.length > 1) svg += '<path class="run" d="' + run.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') + '" fill="none" stroke="url(#gGood)" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
+        run.forEach(function (p) { if (p !== pk && (dots || run.length === 1)) svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.2" fill="#D3EFF7"/>'; });
+      });
+      if (o.left && a.pts.length) { var lp = a.pts[a.pts.length - 1]; svg += '<circle cx="' + x(lp.i).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2" fill="#A8E4F2"/>'; }
       if (pk) svg += '<circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="9" fill="rgba(168,228,242,.22)"/><circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="5" fill="#A8E4F2" stroke="#0F1626" stroke-width="2"/>';
     }
-    svg += '<text class="ax" x="0" y="' + (H - 4) + '">' + esc(nice(list[0], true)) + '</text><text class="ax" x="' + PW + '" y="' + (H - 4) + '" text-anchor="end">' + esc(nice(list[list.length - 1], true)) + '</text>';
+    svg += '<text class="ax" x="' + X0 + '" y="' + (H - 4) + '">' + esc(nice(list[0], true)) + '</text><text class="ax" x="' + X1 + '" y="' + (H - 4) + '" text-anchor="end">' + esc(nice(list[list.length - 1], true)) + '</text>';
     if (pk && pk.i > list.length * 0.18 && pk.i < list.length * 0.8) svg += '<text class="ax on" x="' + x(pk.i).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + esc(nice(pk.d, true)) + '</text>';
     // One invisible column per day takes the touch.
     var cw = PW / list.length;
-    a.pts.forEach(function (p) { svg += '<rect class="hit" data-act="vpick" data-id="' + p.d + '" x="' + (m.bar ? cw * p.i : x(p.i) - cw / 2).toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + (H - 20) + '" fill="transparent"/>'; });
+    if (!o.still) a.pts.forEach(function (p) { svg += '<rect class="hit" data-act="vpick" data-id="' + p.d + '" x="' + (bars ? X0 + cw * p.i : x(p.i) - cw / 2).toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + (H - 20) + '" fill="transparent"/>'; });
     return svg + '</svg>';
   }
   var WDN = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
@@ -1411,6 +1576,7 @@
     if (a === 'vmoves') { tv = { moves: true }; tvFind = null; haptic(); render(true); return true; }
     if (a==='vback' && tv?.fromToday) { go('today'); return true; }
     if (a === 'vback') { tv = null; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'varea') { tArea = id; haptic(); render(); return true; }
     if (a === 'vmeasure') { tv.m = id; tvPick = null; haptic(); render(); return true; }
     if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
@@ -1436,7 +1602,10 @@
   }
   // Settings: a short list of rows, each opening its own page, so only one thing shows at a time.
   // Reached from the gear on Today; the tab keeps its old name 'data'. setSub is the open page.
-  var setSub = null;
+  var setSub = null, setFrom = null;
+  // Settings opens from the gear on Today, Roadmap or Trends (or a row that leads to one of its pages) and goes back there.
+  function toSettings(k) { if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv }; go('data'); if (k && SETPAGES[k]) { setSub = k; render(true); } }
+  function leaveSettings() { var f = setFrom || { tab: 'today' }; setFrom = null; go(f.tab, f.tab === 'trends' ? f.tv : null, f.tab === 'today' ? f.met : null); }
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
@@ -1459,7 +1628,7 @@
   function viewData(days) {
     if (setSub && SETPAGES[setSub]) return viewSetPage(setSub, days);
     setSub = null;
-    var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Today">' + ICON.prev + '</button><h1 style="text-align:center">Settings</h1><span style="width:40px"></span></div>';
+    var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back">' + ICON.prev + '</button><h1 style="text-align:center">Settings</h1><span style="width:40px"></span></div>';
     var P = QZ.profile(S), w = QZ.windDown(S, today()), wOn = (P.wind || {}).on !== false;
     if (undoRestore) h+='<button class="btn ghost" data-act="restore-undo">Undo restore</button>';
     h += ringTop();
@@ -4104,7 +4273,9 @@
           var original = S;
           S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)) });
           dropSample();
+          var stepsWas = (S.days[today()] || {}).steps;
           n = RG.merge(S.days, out.days);
+          stepsSeen(stepsWas);
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           if (!saveNow()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
@@ -4922,9 +5093,10 @@
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
       if (!o || !o.ok) return;
-      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0;
+      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = (S.days[today()] || {}).steps;
       if (Object.keys(built.days).length && S.sample) dropSample();
       nights = HC.merge(S.days, built);
+      stepsSeen(stepsWas);
       if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
       if (nights) { cache = {}; bedC = null; }
       if (backfill && nights) toast('Brought in ' + nights + ' days of history from Health Connect');
@@ -4935,6 +5107,7 @@
         try { added.push(LS.add(S, e.type, e.fields, { id: e.id, at: e.at, src: 'hc' })); } catch (x) { }
       });
       sd.forEach(function (d) { var h = S.days[d] = S.days[d] || { src: 'hc' }; h.steps = plan.steps[d]; h.stepsSrc = 'hc'; });
+      stepsSeen(stepsWas);
       save(); render();
       if (added.length === 1) toast('Logged from Health Connect: ' + (added[0].activity || added[0].name) + ', ' + added[0].min + ' min');
       else if (added.length) toast('Logged ' + added.length + ' workouts from Health Connect');
@@ -4953,7 +5126,7 @@
       var el = document.getElementById('hc'); if (el && el.scrollIntoView) el.scrollIntoView();
     });
   }
-  function openSet(k) { go('data'); setSub = SETPAGES[k] ? k : null; render(true); }
+  function openSet(k) { toSettings(k); }
   function xAct(a, id) {
     try {
       if (a === 'xset') { openSet(id); return true; }
@@ -4982,7 +5155,8 @@
       if (a === 'xhcok') {
         if (!hcPending) return true;
         dropSample();
-        var n = HC.merge(S.days, hcPending.built);
+        var stepsWas = (S.days[today()] || {}).steps, n = HC.merge(S.days, hcPending.built);
+        stepsSeen(stepsWas);
         S.hcLast = { at: new Date().toISOString(), days: n };
         hcPending = null; cur = null; save();
         toast('Brought in ' + n + ' days from Health Connect'); go('today'); return true;
@@ -4995,6 +5169,7 @@
   document.getElementById('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.getAttribute('data-tab') === 'log') { logDay = today(); logType = logEdit = null; wHide = false; }
+    setFrom = null;
     if (b.getAttribute('data-tab') === 'today') cur = null; // the Today tab always means the newest day, even after opening an older one from Trends
     go(b.getAttribute('data-tab'));
   });
@@ -5063,8 +5238,9 @@
       S.days = {}; S.imports = []; cache = {}; S.sample = true; P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(today(), 90))); save(); cur = null;
       toast('Sample data loaded. Import your own export to replace it.'); go('today');
     }
-    else if (a === 'settings') go('data');
-    else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = null; haptic(); render(true); } else go('today'); }
+    else if (a === 'settings') toSettings();
+    else if (a === 'totoday') { cur = null; haptic(); render(); }
+    else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = null; haptic(); render(true); } else leaveSettings(); }
     else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
     else if (a === 'ringpair') {

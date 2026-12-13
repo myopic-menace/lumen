@@ -1,0 +1,320 @@
+/* The Clear Console (0.28): Today, Roadmap and Trends through the real app.js over a fake DOM, with a clock the test
+   controls. Covers what the screens must never get wrong: missing and stale readings, no network, midnight, a state
+   saved by the version before, and backup and restore. Synthetic data only (the sample generator and made-up entries). */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm');
+var LS = require('../assets/web/js/store.js');
+global.LumenStore = LS;
+var HB = require('../assets/web/js/habits.js'), P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
+var web = path.join(__dirname, '..', 'assets', 'web'), FILES = require('./scripts.js');
+
+function el(id) {
+  return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
+    addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {}, focus: function () {} };
+}
+function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
+// A Date the test sets. new Date() and Date.now() read the clock; every other use is the real thing.
+function fakeDate(clock) {
+  var Real = Date;
+  function Fake(a, b, c, d, e, f, g) {
+    var k = arguments.length;
+    return k === 0 ? new Real(clock.now) : k === 1 ? new Real(a) : new Real(a, b, c === undefined ? 1 : c, d || 0, e || 0, f || 0, g || 0);
+  }
+  Fake.now = function () { return clock.now; }; Fake.parse = Real.parse; Fake.UTC = Real.UTC; Fake.prototype = Real.prototype;
+  return Fake;
+}
+/* One running copy of the app. o.native: run behind the phone bridge (else as a plain page with localStorage);
+   o.ring: what the ring reports; o.hc: Health Connect is there; o.clock: { now }. */
+function app(state, o) {
+  o = o || {};
+  var clock = o.clock || { now: Date.now() };
+  var A = { els: {}, state: state ? JSON.stringify(state) : '', timers: [], errors: [], clock: clock, store: {} };
+  ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
+  A.els.view.querySelectorAll = function () { return []; };
+  var doc = { getElementById: function (id) { return A.els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); },
+    addEventListener: function () {}, visibilityState: 'visible' };
+  var bridge = { call: function (tok, m, json) {
+    var a = JSON.parse(json);
+    switch (m) {
+      case 'getState': return JSON.stringify({ state: A.state });
+      case 'saveState': A.state = a.state; return '{"ok":true}';
+      case 'ringStatus': return JSON.stringify(Object.assign({ paired: false, pendingPair: false, keySaved: false, busy: false }, o.ring || {}));
+      case 'githubGet': return JSON.stringify({ net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: '', habitsFolder: '' });
+      case 'hcStatus': return JSON.stringify({ available: !!o.hc, granted: o.hc ? ['READ_STEPS'] : [] });
+      case 'hcRead': A.readId = a.cb; return '{"pending":true}';
+      case 'foodGet': return JSON.stringify({ net: false });
+      case 'takeActions': return JSON.stringify({ items: [] });
+      case 'saveBackup': A.backup = a.text; A.backupCb = a.cb; return '{"pending":true}';
+      case 'openBackup': A.openCb = a.cb; return '{"pending":true}';
+      default: return null;
+    }
+  }, saveState: function (tok, s) { A.state = s; return '{"ok":true}'; } };
+  var ctx = { window: null, document: doc, requestAnimationFrame: function (f) { A.timers.push(f); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) A.timers.push(f); return 1; }, clearTimeout: function () {},
+    setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: fakeDate(clock), confirm: function () { return true; }, Blob: function () {},
+    URL: { createObjectURL: function () { return ''; } } };
+  // No network at all: there is no fetch to call, and anything that tried would throw.
+  if (o.native) ctx.LumenNative = bridge;
+  else ctx.localStorage = { getItem: function (k) { return k === 'lumen.state' ? A.state || null : A.store[k] || null; }, setItem: function (k, v) { if (k === 'lumen.state') A.state = String(v); else A.store[k] = String(v); }, removeItem: function () {} };
+  ctx.window = ctx; ctx.addEventListener = function (t, f) { if (t === 'error') A.onerror = f; };
+  vm.createContext(ctx);
+  FILES.forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, 'js', f), 'utf8'), ctx, { filename: f }); });
+  A.ctx = ctx;
+  A.flush = function () { for (var i = 0; i < 20 && A.timers.length; i++) A.timers.splice(0).forEach(function (f) { f(); }); };
+  A.click = function (act, id) { var a = { 'data-act': act }; if (id !== undefined) a['data-id'] = String(id); A.els.view.handlers.click({ target: btn(a) }); A.flush(); };
+  A.ring = function (k) { A.els.view.handlers.click({ target: btn({ 'data-ring': k }) }); A.flush(); };
+  A.range = function (k) { A.els.view.handlers.click({ target: btn({ 'data-range': String(k) }) }); A.flush(); };
+  A.tab = function (t) { A.els.tabs.handlers.click({ target: btn({ 'data-tab': t }) }); A.flush(); };
+  A.back = function () { var r = ctx.Lumen.back(); A.flush(); return r; };
+  A.html = function () { return A.els.view.innerHTML; };
+  A.text = function () { return A.html().replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' '); };
+  A.st = function () { return JSON.parse(A.state); };
+  A.cb = async function (id, o2) { ctx.__lumenCb(id, o2); await new Promise(function (r) { setImmediate(r); }); A.flush(); };
+  if (o.native) ctx.__lumenBoot('T');
+  A.flush();
+  return A;
+}
+var n = 0;
+function check(name, cond, A) { n++; if (!cond) { console.error('FAIL ' + name); if (A && process.env.DBG) console.error('     ' + A.text().slice(0, +process.env.DBG)); process.exit(1); } else if (process.env.V) console.log('  ok ' + name); }
+function clean(A) { return !/undefined|NaN|\[object/.test(A.text()); }
+function count(A, re) { return (A.html().match(re) || []).length; }
+function pad(x) { return (x < 10 ? '0' : '') + x; }
+
+// A fixed Sunday late morning, so nothing here depends on when the test runs.
+var DAY = '2026-12-13', NOON = new Date(2026, 11, 13, 10, 42).getTime();
+function ago(k) { return HB.addDays(DAY, -k); }
+function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
+// Made-up nights from the sample generator, as the person's own data (not sample mode), ending on `end`.
+function nights(S, end, len) { P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(end, len))); return S; }
+// The usual fixture: 70 nights up to today, a few of them missing, steps so far today, and a roadmap in week 3.
+function usual() {
+  var S = nights(fresh(), DAY, 70);
+  [5, 6, 17, 29, 41].forEach(function (k) { delete S.days[ago(k)]; });
+  S.days[DAY].steps = 5420; S.stepsAt = DAY + 'T10:40';
+  S.roadmap = { on: true, start: ago(16), base: { sleep: 6.9, reg: 45, rhr: 58, hrv: 42, steps: 6000 }, nights: 54 };
+  return S;
+}
+
+/* ---------- Today: the first screen ---------- */
+var A = app(usual(), { clock: { now: NOON } });
+check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
+check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Lumen \/ Sunday, Dec 13<\/span>Today<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
+check('Readiness and Sleep Score sit side by side, each a number', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b><i>Lumen score<\/i><\/button><button class="glass card sc sl" data-ring="sleep"/.test(A.html()), A);
+check('time asleep is under the sleep score, not a headline of its own', /<span class="kicker">Sleep score<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(A.html()), A);
+check('steps done and left against today\'s target', /Movement 5,420 \/ 7,000 1,580 steps left today/.test(A.text()), A);
+check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
+check('one next step, then the roadmap in a line', /One next step/.test(A.text()) && /Roadmap Foundation · week 3 of 6/.test(A.text()), A);
+check('the line under it says how fresh the numbers are', /class="syncline" data-act="ringcard">Last night is on this phone · steps updated at 10:40 AM</.test(A.html()), A);
+check('the first screen comes in this order', ['class="pair"', 'class="glass card mvc"', 'class="glass card nstep"', 'class="glass card rmr"', 'class="syncline"', 'class="glass card quick"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
+A.ring('sleep');
+check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
+A.click('bclose');
+A.click('bsheet', 'move');
+check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of 7,000/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
+A.click('bclose');
+
+/* ---------- missing data: unknown is said, never filled with zero ---------- */
+var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
+A = app(S, { clock: { now: NOON } });
+check('no night yet today: both scores are dashes with the reason', count(A, /<b class="scv">–<\/b>/g) === 2 && (A.text().match(/No night yet today/g) || []).length === 2 && !/<b class="scv">0<\/b>/.test(A.html()) && clean(A), A);
+check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is Yesterday: readiness \d+, sleep score \d+\./.test(A.text()), A);
+check('steps that are there still count', /Movement 500 \/ [\d,]+ [\d,]+ steps left today/.test(A.text()), A);
+S = nights(fresh(), DAY, 40); delete S.days[DAY].steps;
+A = app(S, { clock: { now: NOON } });
+check('no step count yet: a dash, not zero, and no "steps left" worked out from nothing', /<b class="mvv">– <small>\/ [\d,]+<\/small><\/b><i>No step count yet today<\/i>/.test(A.html()) && !/steps left/.test(A.text()) && /class="bar wide off"/.test(A.html()), A);
+check('and the line under Today says so', /no steps yet today/.test(A.text()), A);
+A.click('bsheet', 'move');
+check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);
+S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
+A = app(S, { clock: { now: NOON } });
+check('one night only: readiness has no score yet and says why', /<span class="kicker">Readiness<\/span><b class="scv">–<\/b><i>Building your baseline<\/i>/.test(A.html()) && clean(A), A);
+A = app(fresh(), { clock: { now: NOON } });
+check('nothing at all: the first screen offers the import and Settings, no made-up numbers', /Import ring export/.test(A.text()) && /data-act="settings"/.test(A.html()) && !/class="scv"/.test(A.html()), A);
+A = app(null, { clock: { now: NOON } }); A.click('sample');
+check('sample data is labelled as sample on every number', /Sample data/.test(A.text()) && /Sample score/.test(A.text()) && /Sample data, not your numbers/.test(A.text()), A);
+
+/* ---------- stale data: an old sync says it is old ---------- */
+S = nights(fresh(), ago(3), 40);
+A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
+check('a ring last synced three days ago: Today says when, and marks it', /class="syncline stale" data-act="ringcard">Ring last synced Dec 10 · battery 64% · no steps yet today</.test(A.html()), A);
+check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="scv">–<\/b>/g) === 2 && /After the next sync/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
+A.click('vday', ago(3));
+check('the older night opens as its own day, with a way back to today', /Thursday/.test(A.text()) && /<b class="scv">\d+<\/b>/.test(A.html()) && /data-act="totoday"/.test(A.html()) && !/class="syncline/.test(A.html()), A);
+A.click('totoday');
+check('back to today', /Lumen \/ Sunday, Dec 13/.test(A.text()) && count(A, /<b class="scv">–<\/b>/g) === 2, A);
+A = app(nights(fresh(), DAY, 40), { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 13, 10, 31).getTime(), battery: 12 } });
+check('synced this morning with a low battery', /Ring synced at 10:31 AM · ring battery 12%/.test(A.text()) && !/class="syncline stale"/.test(A.html()), A);
+
+/* ---------- Roadmap: this week first ---------- */
+A = app(usual(), { clock: { now: NOON } });
+A.click('mopen', 'roadmap');
+check('Roadmap opens from Today with its own header, a way back and the gear', /Lumen \/ <button class="ckback" data-act="mback"/.test(A.html()) && /<\/span>Roadmap<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && clean(A), A);
+check('it leads with the phase and week, then this week\'s focus', /class="phpill"><b>Foundation<\/b><i>Week 3 of 6<\/i>/.test(A.html()) && A.html().indexOf('class="phpill"') < A.html().indexOf('This week\'s focus') && /This week's focus Build a daily walking base/.test(A.text()), A);
+check('measured, this week and next week are three labelled numbers', /class="tricols"><div><span>Last (7|14) days<\/span><b>[\d,]+<\/b><\/div><div class="now"><span>This week<\/span><b>7,000<\/b><\/div><div><span>Next week<\/span><b>[\d,]+<\/b><\/div>/.test(A.html()), A);
+check('and the card says which is measured and which is planned', /Average measured · targets planned · this week is Dec 11–17/.test(A.text()), A);
+check('what changes next is dated and called a plan, not a prediction', /What changes next (From Friday, Dec 18|Every target holds next week)/.test(A.text()) && /Planned targets, not predictions\./.test(A.text()), A);
+check('behind the target: one small thing today, and the why is one tap away', /class="onething">.*?One small thing today: a 15-minute walk after each meal\./.test(A.html()) && /<details class="more"><summary>Why this focus<\/summary>/.test(A.html()), A);
+check('the four phases are chips and the full plan is a link, not the first screen', count(A, /data-act="mrmphase"/g) === 4 && /chip on" data-act="mrmphase" data-id="0"[^>]*>Foundation</.test(A.html()) && /data-act="mopen" data-id="rmfull"/.test(A.html()) && !/Peak score/.test(A.text()) && !/ApoB/.test(A.text()), A);
+A.click('mrmphase', 2);
+check('a phase chip shows that phase\'s dates and what it is about', /Raise the ceiling · planned/.test(A.text()) && /One hard interval session a week/.test(A.text()), A);
+A.click('mopen', 'rmfull');
+check('the full plan keeps every target, the Peak score and Labs', /Full plan/.test(A.text()) && /Peak score/.test(A.text()) && /ApoB/.test(A.text()) && /next week/.test(A.text()) && /aria-label="Back to Roadmap"/.test(A.html()), A);
+check('back from the full plan is the Roadmap, and back again is Today', A.back() === true && /This week's focus/.test(A.text()) && A.back() === true && /class="pair"/.test(A.html()), A);
+A.click('mopen', 'roadmap'); A.click('mopen', 'week');
+check('the weekly review opens from the Roadmap', /Weekly review/.test(A.text()) && /One focus for the week/.test(A.text()), A);
+A.click('mweekfocus', 'sleep');
+check('picking a focus returns to the Roadmap and leads with it', /This week's focus Give sleep its full window/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
+A.click('mback');
+S = nights(fresh(), DAY, 9);
+A = app(S, { clock: { now: NOON } });
+check('too few nights: Today says what the roadmap needs', /Roadmap Needs 14 nights, has 9/.test(A.text()), A);
+A.click('mopen', 'roadmap');
+check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 nights or more\. It has 9\./.test(A.text()) && !/class="tricols"/.test(A.html()) && !A.st().roadmap, A);
+
+/* ---------- Trends: one change and its chart ---------- */
+A = app(usual(), { clock: { now: NOON } });
+A.tab('trends');
+check('Trends opens with the header, the gear and three areas', /<\/span>Trends<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /chip on" data-act="varea" data-id="sleep"[^>]*>Sleep<\/button><button class="chip" data-act="varea" data-id="recovery"[^>]*>Recovery<\/button><button class="chip" data-act="varea" data-id="activity"[^>]*>Movement</.test(A.html()) && clean(A), A);
+check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m avg (↑|↓) \d+ min vs previous 30 days|Last 30 days · Nov 14–Dec 13 \d+h \d+m avg About the same as the previous 30 days\./.test(A.text()), A);
+check('its chart is the first and only chart, with missing nights left as gaps', count(A, /class="tchart"/g) === 1 && count(A, /<path class="run"/g) >= 3 && /26 of 30 nights recorded · a gap is a night with no reading/.test(A.text()), A);
+check('the comparison is spelled out, with the previous dates and how many nights', /Read the comparison Previous 30 days \(Oct 15–Nov 13\) averaged \d+h \d+m over 29 nights\./.test(A.text()) && /Nights with no reading are left out, not counted as zero\./.test(A.text()), A);
+check('and it says which source both periods use', /Both periods use only nights from the ring export\./.test(A.text()), A);
+check('the chart axis is in round hours down the left', /<text class="ax" x="0" y="[\d.]+">\dh<\/text>/.test(A.html()), A);
+A.click('varea', 'activity');
+check('Movement: yesterday is the last full day, and today is left out', /Last 30 days · Nov 13–Dec 12 [\d,]+ steps avg/.test(A.text()) && /Today is left out until the day is over\./.test(A.text()), A);
+A.click('varea', 'recovery');
+check('Recovery leads with HRV', /Last 30 days · Nov 14–Dec 13 \d+ ms avg/.test(A.text()) && /Both periods use only nights from/.test(A.text()), A);
+A.click('varea', 'sleep'); A.range(7);
+check('7 days: the same view over a week', /Last 7 days · Dec 7–13/.test(A.text()) && /vs previous 7 days|the previous 7 days/.test(A.text()), A);
+A.range(30);
+A.click('vopen', 'sleep:total');
+check('More in Sleep is the area with its measure chips', /data-act="vmeasure" data-id="sleep"/.test(A.html()) && /aria-label="Back to Trends"/.test(A.html()), A);
+check('back is the first view again', A.back() === true && /Read the comparison/.test(A.text()), A);
+// Two sources: the last 30 nights from the ring, the 30 before from a phone app.
+S = usual(); Object.keys(S.days).forEach(function (d) { if (d < ago(29)) { S.days[d].src = 'hc'; S.days[d].sleepSource = 'com.example.sleep'; } else S.days[d].sleepSource = 'ring'; });
+A = app(S, { clock: { now: NOON } }); A.tab('trends');
+check('a change of source is not reported as a change in sleep', /Nothing recorded in the previous 30 days to compare with yet\./.test(A.text()) && !/vs previous 30 days/.test(A.text()), A);
+check('and the comparison says what was left out', /Both periods use only nights from the ring; \d+ from another source are left out\./.test(A.text()), A);
+// Thin data.
+A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends');
+check('two nights are not a trend: it says so instead of drawing one', /No sleep readings in these 30 days yet\. A measure needs at least 3 to show\./.test(A.text()) && count(A, /class="tchart"/g) === 0 && clean(A), A);
+// Logged days only, no ring.
+S = fresh(); for (var i = 0; i < 6; i++) LS.add(S, 'food', { name: 'Oats', kcal: 300 }, { at: ago(i) + 'T08:00' });
+A = app(S, { clock: { now: NOON } }); A.tab('trends');
+check('no ring at all: Trends still opens and the other areas are there', /No sleep readings/.test(A.text()) && /Food/.test(A.text()) && clean(A), A);
+
+/* ---------- Settings: a header button, and back goes where you came from ---------- */
+A = app(usual(), { clock: { now: NOON } });
+A.click('settings');
+check('the gear on Today opens Settings', /Settings/.test(A.text()) && /Goals and units/.test(A.text()), A);
+A.click('setback');
+check('its back button returns to Today', /class="pair"/.test(A.html()), A);
+A.click('mopen', 'roadmap'); A.click('settings'); A.click('xset', 'you');
+check('a Settings page opened from the Roadmap', /Goals and units/.test(A.text()), A);
+check('Android back: the Settings list, then the Roadmap again', A.back() === true && /Export and backup/.test(A.text()) && A.back() === true && /This week's focus/.test(A.text()), A);
+A.tab('trends'); A.click('settings');
+check('from Trends, back returns to Trends', A.back() === true && /Read the comparison/.test(A.text()), A);
+A.click('settings'); A.tab('today');
+check('a tab tap from Settings just goes to that tab', /class="pair"/.test(A.html()), A);
+A.click('ringcard');
+check('the freshness line opens the ring page, and back returns to Today', /Ring/.test(A.text()) && A.back() === true && A.back() === true && /class="pair"/.test(A.html()), A);
+
+/* ---------- offline: nothing here needs a network ---------- */
+A = app(usual(), { native: true, clock: { now: NOON } });
+['today', 'log', 'habits', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
+A.click('mopen', 'roadmap');
+check('and the Roadmap', /This week's focus/.test(A.text()) && clean(A), A);
+check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
+
+/* ---------- midnight: a new day starts unknown ---------- */
+var clock = { now: new Date(2026, 11, 13, 23, 58).getTime() };
+S = usual(); S.days[DAY].steps = 9100; S.stepsAt = DAY + 'T21:15';
+A = app(S, { clock: clock });
+check('two minutes to midnight: today is still Dec 13', /Lumen \/ Sunday, Dec 13/.test(A.text()) && /9,100 \/ 7,000 Target met, 2,100 over/.test(A.text()) && /<b class="scv">\d+<\/b>/.test(A.html()), A);
+clock.now = new Date(2026, 11, 14, 0, 2).getTime();
+A.click('bsheet', 'mode'); A.click('bclose');
+check('two minutes past: Today is Dec 14', /Lumen \/ Monday, Dec 14/.test(A.text()), A);
+check('the new day has no scores yet, not yesterday\'s', count(A, /<b class="scv">–<\/b>/g) === 2 && /The newest night is Yesterday/.test(A.text()), A);
+check('and no steps yet, not yesterday\'s 9,100', /<b class="mvv">– <small>\/ 7,000<\/small><\/b><i>No step count yet today<\/i>/.test(A.html()) && !/9,100/.test(A.text()) && !/steps updated at/.test(A.text()), A);
+A.click('prev');
+check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 \/ 7,000/.test(A.text()), A);
+A.tab('trends'); A.click('varea', 'activity');
+check('after midnight, yesterday counts as a full day in Trends', /Last 30 days · Nov 14–Dec 13/.test(A.text()) && !/Today is left out/.test(A.text()), A);
+// The roadmap's week turns over on its own day.
+clock = { now: new Date(2026, 11, 17, 23, 59).getTime() };
+S = usual(); S.weekFocus = { week: '2026-12-14', k: 'steps' }; // the same measure on both sides of midnight
+A = app(S, { clock: clock }); A.click('mopen', 'roadmap');
+var nextWk = (A.html().match(/<span>Next week<\/span><b>([\d,]+)<\/b>/) || [])[1];
+clock.now = new Date(2026, 11, 18, 0, 1).getTime();
+A.click('mrmphase', 0);
+check('at the end of the roadmap week, next week\'s planned target becomes this week\'s', !!nextWk && new RegExp('<span>This week</span><b>' + nextWk + '</b>').test(A.html()) && /this week is Dec 18–24/.test(A.text()) && /Week 4 of 6/.test(A.text()), A);
+
+/* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
+function old027() {
+  var S = usual(); delete S.stepsAt;
+  S.roadmap.daily = { steps: 6500, sleep: 7 }; S.weekFocus = { week: '2026-12-07', k: 'steps' }; S.gear = { day: ago(1), mode: 'push' }; S.restDays = {}; S.restDays[ago(4)] = true;
+  S.goals.weightLb = 170; S.units = 'us';
+  LS.saveItem(S, 'habit', { name: 'Evening walk' }); LS.saveItem(S, 'supplement', { name: 'Example supplement', tod: 'morning', dose: 1, unit: 'tablet' });
+  LS.add(S, 'food', { name: 'Example lunch', kcal: 400, protein: 25 }, { at: ago(1) + 'T12:00' });
+  LS.add(S, 'metric', { name: 'ApoB', value: 82, unit: 'mg/dL', method: 'lab', reference: '<90' }, { at: ago(20) + 'T09:00' });
+  LS.add(S, 'weight', { kg: 77.1 }, { at: ago(2) + 'T07:00' });
+  LS.add(S, 'mood', { energy: 3, stress: 2 }, { at: ago(1) + 'T08:00', src: 'morning' });
+  LS.add(S, 'cardio', { activity: 'Walk', min: 30 }, { at: ago(3) + 'T17:00' });
+  return S;
+}
+var before = old027();
+A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
+check('a 0.27 state opens on the new Today', /class="pair"/.test(A.html()) && /5,420 \/ 7,000/.test(A.text()) && clean(A), A);
+check('with no saved step time, the line simply leaves it out', /class="syncline/.test(A.html()) && !/steps updated at/.test(A.text()), A);
+A.click('mopen', 'roadmap');
+check('its roadmap carries on in the same week', /Week 3 of 6/.test(A.text()) && A.st().roadmap.start === before.roadmap.start, A);
+A.click('mopen', 'rmfull');
+check('and its lab result is still in Labs with its value and unit', /ApoB · 82 mg\/dL/.test(A.text()), A);
+A.tab('trends'); A.tab('log'); A.tab('habits'); A.tab('today');
+A.click('bsheet', 'mode'); A.click('mmode', 'mvd'); // any change, so the app saves
+var after = A.st();
+check('every log entry is exactly as it was', JSON.stringify(after.log) === JSON.stringify(before.log) && after.log.length === 5, A);
+check('every day record is exactly as it was', JSON.stringify(after.days) === JSON.stringify(before.days), A);
+check('items, goals, units and the roadmap baseline are untouched', JSON.stringify(after.items) === JSON.stringify(before.items) && JSON.stringify(after.goals) === JSON.stringify(before.goals) && after.units === 'us' && JSON.stringify(after.roadmap.base) === JSON.stringify(before.roadmap.base) && after.v === before.v, A);
+check('the lab entry keeps its original value, unit, method and reference', (function () { var e = after.log.filter(function (x) { return x.type === 'metric'; })[0]; return e.value === 82 && e.unit === 'mg/dL' && e.method === 'lab' && e.reference === '<90' && e.day === ago(20); })(), A);
+check('exports still carry the log', LS.files(after).some(function (f) { return /Example lunch/.test(f.text); }) && LS.files(after).some(function (f) { return /ApoB/.test(f.text); }));
+
+/* ---------- backup and restore ---------- */
+(async function () {
+  var src = old027(); src.stepsAt = DAY + 'T10:40';
+  var B = app(JSON.parse(JSON.stringify(src)), { native: true, clock: { now: NOON } });
+  B.click('settings'); B.click('xset', 'export'); B.click('backup');
+  check('a backup holds the whole state', !!B.backup && JSON.stringify(JSON.parse(B.backup).state.log) === JSON.stringify(src.log) && JSON.parse(B.backup).lumenBackup === 1, B);
+  await B.cb(B.backupCb, { ok: true });
+  var text = B.backup;
+  var C = app(nights(fresh(), DAY, 3), { native: true, clock: { now: NOON } });
+  C.click('settings'); C.click('xset', 'export'); C.click('restore');
+  await C.cb(C.openCb, { ok: true, text: text });
+  var got = C.st();
+  check('restoring it on another phone brings every entry and day back', JSON.stringify(got.log) === JSON.stringify(src.log) && JSON.stringify(got.days) === JSON.stringify(src.days) && JSON.stringify(got.items) === JSON.stringify(src.items), C);
+  check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
+  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /5,420 \/ 7,000 1,580 steps left today/.test(C.text()) && /steps updated at 10:40 AM/.test(C.text()) && clean(C), C);
+  C.click('mopen', 'roadmap');
+  check('the Roadmap is the restored one', /Foundation/.test(C.text()) && /Week 3 of 6/.test(C.text()), C);
+  C.tab('trends');
+  check('Trends reads the restored nights', /26 of 30 nights recorded/.test(C.text()), C);
+  C.click('settings'); C.click('restore-undo');
+  check('undo puts the three nights back', Object.keys(C.st().days).length === 3 && !C.st().roadmap, C);
+  await C.cb(-1, {});
+  C.click('settings'); C.click('xset', 'export'); C.click('restore');
+  await C.cb(C.openCb, { ok: true, text: '{"lumenBackup":1,"state":{"days":{"not-a-day":{}}}}' });
+  check('a broken backup is refused and nothing changes', Object.keys(C.st().days).length === 3 && /not a readable Lumen backup/.test(C.els.toast.textContent), C);
+
+  /* ---------- sync: when the steps last changed ---------- */
+  var s4 = nights(fresh(), DAY, 20); delete s4.days[DAY].steps;
+  var D = app(s4, { native: true, hc: true, clock: { now: NOON } });
+  check('Health Connect is asked for steps on opening', !!D.readId, D);
+  var steps = {}; steps[DAY] = { phone: [4321, 2] };
+  await D.cb(D.readId, { ok: true, steps: steps });
+  check('new steps are saved with the time they arrived', D.st().days[DAY].steps === 4321 && D.st().stepsAt === DAY + 'T10:42', D);
+  D.tab('today');
+  check('and Today shows both', /4,321 \/ [\d,]+ [\d,]+ steps left today/.test(D.text()) && /steps updated at 10:42 AM/.test(D.text()), D);
+
+  console.log(n + ' clear console checks run');
+})().catch(function (e) { console.error(e); process.exit(1); });

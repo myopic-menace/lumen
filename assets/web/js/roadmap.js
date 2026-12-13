@@ -9,10 +9,10 @@
   'use strict';
   var PHASE_DAYS = 42;
   var PHASES = [
-    { key: 'foundation', name: 'Foundation', focus: ['Same bedtime every night, within half an hour', 'Walk every day and reach the step target', 'Two strength sessions a week', 'Protein with every meal'] },
-    { key: 'engine', name: 'Build the engine', focus: ['Zone 2 cardio: easy pace you can talk at, most days', 'Three strength sessions a week', 'Fiber from plants at every meal', 'Keep the bedtime window'] },
-    { key: 'ceiling', name: 'Raise the ceiling', focus: ['One hard interval session a week for VO2 max', 'Keep zone 2 and strength steady', 'Retest labs', 'Protect sleep before hard days'] },
-    { key: 'peak', name: 'Peak and hold', focus: ['Hold every target with fewer misses', 'Fine-tune with labs and what moves your numbers', 'Keep the minimum viable day for rough days'] }
+    { key: 'foundation', name: 'Foundation', short: 'Foundation', focus: ['Same bedtime every night, within half an hour', 'Walk every day and reach the step target', 'Two strength sessions a week', 'Protein with every meal'] },
+    { key: 'engine', name: 'Build the engine', short: 'Build', focus: ['Zone 2 cardio: easy pace you can talk at, most days', 'Three strength sessions a week', 'Fiber from plants at every meal', 'Keep the bedtime window'] },
+    { key: 'ceiling', name: 'Raise the ceiling', short: 'Raise', focus: ['One hard interval session a week for VO2 max', 'Keep zone 2 and strength steady', 'Retest labs', 'Protect sleep before hard days'] },
+    { key: 'peak', name: 'Peak and hold', short: 'Hold', focus: ['Hold every target with fewer misses', 'Fine-tune with labs and what moves your numbers', 'Keep the minimum viable day for rough days'] }
   ];
   // k: measure; better 1 up, -1 down; ideal: peak target (a number or a function of the baseline); poor: the low end of the scale.
   var M = [
@@ -47,7 +47,9 @@
     var since = Math.max(0, daysBetween(rm.start, x.today)), pi = Math.min(PHASES.length - 1, Math.floor(since / PHASE_DAYS));
     var week = Math.floor((since - pi * PHASE_DAYS) / 7) + 1, frac = (pi + 1) / PHASES.length;
     // Targets rise a little every week, so day one asks for one week's step, not the whole phase.
-    var total = PHASES.length * PHASE_DAYS / 7, ramp = Math.min(1, (Math.floor(since / 7) + 1) / total);
+    var total = PHASES.length * PHASE_DAYS / 7, wi = Math.floor(since / 7), ramp = Math.min(1, (wi + 1) / total);
+    // Next week's step of the same ramp. It is a planned target, not a forecast of what the person will do.
+    var rampNext = Math.min(1, (wi + 2) / total);
     var metrics = [], score = [], daily = {};
     M.forEach(function (m) {
       var b = rm.base[m.k], n = now[m.k];
@@ -55,6 +57,7 @@
       var ideal = rnd(m, val(m.ideal, b, x)), poor = val(m.poor, b, x);
       var behindIdeal = m.better > 0 ? b < ideal : b > ideal;
       var target = behindIdeal ? rnd(m, b + (ideal - b) * ramp) : rnd(m, b);
+      var next = behindIdeal ? rnd(m, b + (ideal - b) * rampNext) : rnd(m, b);
       var phaseEnd = behindIdeal ? rnd(m, b + (ideal - b) * frac) : rnd(m, b);
       var status = null, pct = null;
       if (n !== undefined && n !== null) {
@@ -63,7 +66,7 @@
         pct = Math.max(0, Math.min(100, Math.round(100 * (n - poor) / (ideal - poor))));
         score.push(pct);
       }
-      metrics.push({ k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
+      metrics.push({ k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, next: next, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
       if (['steps', 'cardio', 'strength', 'protein', 'fiber'].indexOf(m.k) >= 0) daily[m.k === 'cardio' ? 'aerobic' : m.k] = target;
       if (m.k === 'sleep') daily.sleep = Math.min(9, target);
     });
@@ -73,7 +76,11 @@
       return { name: l.name, unit: l.unit, note: l.note, value: v, day: r ? r.day : null, ok: ok, due: !r || daysBetween(r.day, x.today) > 120 };
     });
     var on = metrics.filter(function (m) { return m.status === 'on'; }).length, rated = metrics.filter(function (m) { return m.status; }).length;
-    return { phase: pi, phases: PHASES.map(function (p, i) { return { name: p.name, focus: p.focus, from: addDays(rm.start, i * PHASE_DAYS), to: addDays(rm.start, (i + 1) * PHASE_DAYS - 1) }; }),
+    // The roadmap's own week: seven days counted from the day it was built, so it can end on any weekday.
+    var done = wi + 1 >= total, lastOfPhase = week >= PHASE_DAYS / 7 && pi < PHASES.length - 1;
+    return { phase: pi, phases: PHASES.map(function (p, i) { return { name: p.name, short: p.short, focus: p.focus, from: addDays(rm.start, i * PHASE_DAYS), to: addDays(rm.start, (i + 1) * PHASE_DAYS - 1) }; }),
+      weekStart: addDays(rm.start, wi * 7), weekEnd: addDays(rm.start, wi * 7 + 6), done: done,
+      nextPhase: lastOfPhase ? { name: PHASES[pi + 1].name, from: addDays(rm.start, (pi + 1) * PHASE_DAYS) } : null,
       week: week, weeks: PHASE_DAYS / 7, metrics: metrics, labs: labs, daily: daily, on: on, rated: rated,
       peak: score.length ? Math.round(score.reduce(function (a, b) { return a + b; }, 0) / score.length) : null };
   }
@@ -81,6 +88,21 @@
   function behind(R) {
     return R.metrics.filter(function (m) { return m.status === 'behind' || m.status === 'close'; })
       .sort(function (a, b) { return (a.status === 'behind' ? 0 : 1) - (b.status === 'behind' ? 0 : 1) || (a.pct || 0) - (b.pct || 0); });
+  }
+  // What a week's focus is called, in plain words. The measure is chosen by focus().
+  var FOCUS = { sleep: 'Give sleep its full window', reg: 'Keep a steady bedtime', rhr: 'Bring your resting heart rate down', hrv: 'Support your recovery',
+    vo2: 'Raise your aerobic ceiling', steps: 'Build a daily walking base', cardio: 'Build easy cardio minutes', strength: 'Keep strength in the week',
+    protein: 'Get protein into every meal', fiber: 'Add fiber from plants' };
+  // The one measure this week is about: the one picked in the weekly review, else the one furthest behind,
+  // else the first with a recent measurement. null when nothing has been measured lately.
+  function focus(R, key) {
+    var m = key ? R.metrics.filter(function (x) { return x.k === key; })[0] : null;
+    if (!m) m = behind(R)[0] || R.metrics.filter(function (x) { return x.status; })[0] || null;
+    return m ? { m: m, title: FOCUS[m.k] || m.name, picked: !!key && m.k === key } : null;
+  }
+  // The targets that move next week: [{ k, name, from, to }]. Empty when every target holds.
+  function changes(R) {
+    return R.metrics.filter(function (m) { return m.next !== m.target; }).map(function (m) { return { m: m, k: m.k, name: m.name, from: m.target, to: m.next }; });
   }
   // Standard deviation of bedtimes in minutes (after midnight counts as late), from a list of minute values.
   function spread(mins) {
@@ -91,6 +113,6 @@
   // Monday of the week a day falls in: the weekly review's key.
   function weekOf(d) { var t = new Date(d + 'T12:00:00Z'), w = (t.getUTCDay() + 6) % 7; return addDays(d, -w); }
 
-  var api = { build: build, behind: behind, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  var api = { build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
 })(this);
