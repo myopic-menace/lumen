@@ -11,6 +11,11 @@ name: Build and sign release
 # doesn't match signing-cert.sha256, and so does the publish workflow.
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only test: build and sign, but commit and publish nothing'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.dry_run && github.sha || 'main' }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -42,7 +47,7 @@ jobs:
           [ -n "$V" ] || { echo "::error::could not read VERSION from build.sh"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Building Lumen $V"
-          if gh release view "v$V" >/dev/null 2>&1; then
+          if [ "${{ inputs.dry_run }}" != "true" ] && gh release view "v$V" >/dev/null 2>&1; then
             echo "::error::v$V is already released. Bump VERSION and CODE in build.sh first."; exit 1
           fi
         env:
@@ -64,13 +69,14 @@ jobs:
         run: TC="$RUNNER_TEMP/tc" tools/toolchain.sh
 
       - name: Test, build and sign (build.sh refuses any key but Lumen's)
-        run: LUMEN_KEYS="$RUNNER_TEMP/lumen-keys" TC="$RUNNER_TEMP/tc" RELEASE=1 ./build.sh
+        run: LUMEN_KEYS="$RUNNER_TEMP/lumen-keys" TC="$RUNNER_TEMP/tc" RELEASE=${{ inputs.dry_run && '0' || '1' }} ./build.sh
 
       - name: Remove the key from the runner
         if: always()
         run: rm -rf "$RUNNER_TEMP/lumen-keys"
 
       - name: Commit the APK and publish
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
