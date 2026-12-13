@@ -1002,7 +1002,7 @@
       '<label class="field"><span>Time</span><input id="lf-at" type="time" value="' + esc(at.slice(11)) + '"></label></div>';
   }
   function readWhen(e) {
-    var d = val('lf-day'), t = val('lf-at'), base = e ? e.at : nowAt(logDay || today());
+    var d = val('lf-day'), t = val('lf-at'), base = e ? e.at : flow === 'food' && flowAt ? flowAt : nowAt(logDay || today());
     if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > today()) d = base.slice(0, 10);
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)) t = base.slice(11);
     return d + 'T' + t;
@@ -1234,7 +1234,7 @@
     var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
     if (more.length) h += '<details class="more"><summary>More nutrients</summary><p class="small">' + more.map(function (f) { return esc(f.label) + ' ' + esc(o[f.k]) + ' ' + esc(f.unit); }).join(' · ') + '</p></details>';
     h += '<div class="chips mealpick">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (logForm.meal === m ? ' on' : '') + '" data-act="lmeal" data-id="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>'; }).join('') + '</div>';
-    h += whenField(nowAt(logDay));
+    h += whenField(flow === 'food' ? flowStamp() : nowAt(logDay));
     h += toggle('lnfav', !!logForm.fav, 'Keep it first in my one-tap foods', '');
     h += '<button class="btn" data-act="lsave">Log ' + esc(+q.toFixed(2)) + ' ' + esc(unit.replace(/ \(.*\)$/, '')) + '</button><div class="row2"><button class="btn ghost" data-act="lnums">Edit numbers</button><button class="btn ghost" data-act="lcancel">Cancel</button></div></div>';
     return h;
@@ -1358,7 +1358,7 @@
           if (added.type === 'food' && logForm.fav) { var fv = savedFood(added.name); if (fv) LS.saveItem(S, 'food', { id: fv.id, fav: true }); }
         }
         logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
-        if (added && flow === 'food' && added.type === 'food') { foodAdded.push(added.id); haptic(); render(); return true; }
+        if (added && flow === 'food' && added.type === 'food') { rememberFood([added]); haptic(); render(); return true; }
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
@@ -1466,9 +1466,9 @@
   function quickCombo(id, at) {
     if (!at && flow === 'food' && flowAt) at = flowAt;
     if (!at && logDay && logDay < today()) { chooseRepeatTime(id, true); return; }
-    var es = LS.logCombo(S, id, { at: at || nowAt(logDay || today()) });
+    var es = LS.logCombo(S, id, { at: at || nowAt(logDay || today()), meal: flow === 'food' && foodMeal || undefined });
     save();
-    if (flow === 'food' && tab === 'log') { es.forEach(function (e) { foodAdded.push(e.id); }); haptic(); render(); return; }
+    if (flow === 'food' && tab === 'log') { rememberFood(es); haptic(); render(); return; }
     render();
     toastUndo(es.length + ' foods logged at ' + es[0].at.slice(11), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
   }
@@ -1498,7 +1498,7 @@
     if (!at && logDay && logDay < today()) { chooseRepeatTime(id, false); return; }
     var e = LS.logSaved(S, 'food', id, { at: at || nowAt(logDay || today()), meal: flow === 'food' && foodMeal || undefined });
     save();
-    if (flow === 'food' && tab === 'log') { foodAdded.push(e.id); haptic(); render(); return; }
+    if (flow === 'food' && tab === 'log') { rememberFood([e]); haptic(); render(); return; }
     render();
     toastUndo(e.name + ' logged at ' + e.at.slice(11), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
@@ -1540,8 +1540,8 @@
   /* ---------- lighter logging: food usuals, supplements, check-in, workouts with a live timer ---------- */
   // Each big tile opens one short screen made for that thing. The plain forms stay for editing an entry, for the
   // things under More, and for adding a workout after the fact.
-  var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
-  function flowReset() { sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
+  function flowReset() { sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9.5 7.5c0-1.6 1.2-1.6 1.2-3.2M14 7.5c0-1.6 1.2-1.6 1.2-3.2"/>',
     pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>',
@@ -1668,6 +1668,11 @@
     return h + '</div>';
   }
 
+  function rememberFood(entries) {
+    var ids = entries.map(function (e) { return e.id; });
+    foodAdded = foodAdded.concat(ids);
+    foodBatches.push(ids);
+  }
   /* ----- food: your usuals for this meal, one tap each ----- */
   function mealNow() { return foodMeal || LS.mealFor(+flowStamp().slice(11, 13)); }
   function usualFoods(meal) {
@@ -2033,7 +2038,15 @@
       else if (a === 'fwhennow') { flowAt = null; foodMeal = null; flowWhen = false; }
       else if (a === 'ffmeal') { foodMeal = id; keepInputs(); return true; }
       else if (a === 'ffopen') openSavedFood(id);
-      else if (a === 'ffundo') { var last = foodAdded.pop(); if (last) { LS.remove(S, last); save(); } }
+      else if (a === 'ffundo') {
+        var batch;
+        while ((batch = foodBatches.pop())) {
+          var active = batch.filter(function (id) { var e = LS.find(S,id); return e && !e.del; });
+          if (!active.length) continue;
+          active.forEach(function (id) { LS.remove(S,id); });
+          save(); break;
+        }
+      }
       else if (a === 'fsupp' || a === 'fsuppdrop' || a === 'fsuppall') {
         var at = flowStamp(), tk = suppTaken(at.slice(0, 10)), sup = LS.items(S, 'supplement');
         if (a === 'fsuppall') {
