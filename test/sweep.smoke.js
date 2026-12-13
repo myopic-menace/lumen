@@ -132,15 +132,17 @@ check('loading sample data keeps habits and settings', A.st().items.habit.length
 err = ''; try { LS.saveItem(fresh(), 'habit', { name: 'X', perWeek: 9 }); } catch (x) { err = x.message; }
 check('a bad number names the field in plain words', /days a week/.test(err) && !/perWeek/.test(err));
 
-// 9. Reminder times typed the everyday way.
+// 9. Reminder times come from time pickers, one row each (0.17).
 A = app(fresh()); A.tab('habits'); A.flush(); A.click('hnew'); A.flush();
-A.field('hf-name', 'Vitamins'); A.field('hf-remind', '8pm, 7:15 am, 13:05');
+A.click('hremadd'); A.click('hremadd'); A.click('hremadd'); A.flush();
+A.field('hf-name', 'Vitamins'); A.field('hf-rem0', '20:00'); A.field('hf-rem1', '07:15'); A.field('hf-rem2', '13:05');
 A.click('hsave'); A.flush();
 var vit = A.st().items.habit.filter(function (x) { return x.name === 'Vitamins'; })[0];
-check('reminder times accept 8pm and 7:15 am as well as 13:05', vit && JSON.stringify(vit.remind.slice().sort(function (a, b) { return a - b; })) === JSON.stringify([435, 785, 1200]), A);
-A.click('hnew'); A.flush(); A.field('hf-name', 'Floss'); A.field('hf-remind', 'evening');
+check('three reminder pickers save three sorted times', vit && JSON.stringify(vit.remind.slice().sort(function (a, b) { return a - b; })) === JSON.stringify([435, 785, 1200]), A);
+A.click('hnew'); A.flush(); A.click('hremadd'); A.click('hremadd'); A.click('hremdel', '0'); A.flush(); A.field('hf-name', 'Floss'); A.field('hf-rem0', '');
 A.click('hsave'); A.flush();
-check('a reminder that is not a time is refused, not dropped', !A.st().items.habit.filter(function (x) { return x.name === 'Floss'; }).length, A);
+var fl = A.st().items.habit.filter(function (x) { return x.name === 'Floss'; })[0];
+check('a reminder row left empty is not saved as a reminder', fl && (!fl.remind || !fl.remind.length), A);
 
 // 10. Daily tags from Log: saved for the day the Log shows, listed readably, editable, and compared on Trends.
 A = app(fresh()); A.tab('log'); A.flush(); A.click('ltag'); A.flush();

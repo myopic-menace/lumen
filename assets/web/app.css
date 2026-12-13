@@ -629,3 +629,10 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 @media (prefers-reduced-transparency: reduce) {
   #tabs, .logsearch, .glass.brief, .glass.hhero, .frost { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* 0.17: reminder time rows on the habit form, day-of-month chips on the to-do form */
+.remrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.remrow input { flex: 1; min-width: 0; }
+.chips.mdays { gap: 6px; }
+.chips.mdays .chip { min-width: 42px; justify-content: center; padding: 6px 0; }
+.chips.mdays .chip:last-child { padding: 6px 12px; }

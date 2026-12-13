@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
-  var L = window.Lumen = { version: '0.16.0' };
+  var L = window.Lumen = { version: '0.17.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -2391,7 +2391,10 @@
     h += '<div class="field"><span>Weekdays (for "On some weekdays")</span>' + dayChips('h', mask) + '</div>';
     h += fld('Days a week (for "Some days a week")', inp('hf-perweek', H.perWeek, ' type="number" inputmode="numeric"'));
     h += fld('Time of day', sel('hf-tod', [['anytime', 'Anytime'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']], H.tod));
-    h += fld('Reminders <i>times like 08:00, 8pm</i>', inp('hf-remind', (H.remind || []).map(hm2).join(', ')));
+    var rem = habitForm.rem === undefined ? (H.remind || []).slice() : habitForm.rem;
+    h += '<div class="field"><span>Reminders <i>optional</i></span>' + rem.map(function (m, i) {
+      return '<div class="remrow"><input id="hf-rem' + i + '" type="time" value="' + (m >= 0 ? hm2(m) : '') + '" aria-label="Reminder ' + (i + 1) + '"><button class="iconbtn sm" data-act="hremdel" data-id="' + i + '" aria-label="Remove reminder ' + (i + 1) + '">' + ic('close') + '</button></div>';
+    }).join('') + '<div class="chips"><button class="chip" data-act="hremadd">' + ic('plus') + (rem.length ? 'Add another time' : 'Add a reminder') + '</button></div></div>';
     h += toggle('hfavoid', habitForm.avoid === undefined ? H.avoid : habitForm.avoid, 'A habit to avoid', 'Tap when you slip. A clean day keeps the streak.');
     h += fld('Slips a day that still count as fine', inp('hf-limit', H.limit, ' type="number" inputmode="numeric"'));
     h += toggle('hfess', habitForm.ess === undefined ? H.essential : habitForm.ess, 'Essential', 'Still counts on gentle days.');
@@ -2403,12 +2406,19 @@
     }
     return h + '</div>';
   }
+  // Reminder rows on the habit form: one time picker each. -1 = a row left empty.
+  function readRem() {
+    var n = habitForm.rem === undefined ? (HB.habit(HB.findItem(S, 'habit', habEdit) || {}).remind || []).length : habitForm.rem.length, out = [];
+    for (var i = 0; i < n; i++) { var m = /^(\d\d):(\d\d)$/.exec(val('hf-rem' + i)); out.push(m ? +m[1] * 60 + +m[2] : -1); }
+    return out;
+  }
+  function remRedraw() { keepInputs(); habitForm.rem.forEach(function (m, i) { var el = document.getElementById('hf-rem' + i); if (el) el.value = m >= 0 ? hm2(m) : ''; }); }
   function readHabitForm() {
     function num(id) { var v = val(id); return v === '' ? undefined : v; }
     var H = HB.findItem(S, 'habit', habEdit) || {};
     return { id: habEdit === 'new' ? undefined : habEdit, name: val('hf-name'), emoji: val('hf-emoji'), kind: val('hf-kind') || 'check', goal: num('hf-goal'), unit: val('hf-unit'),
       step: num('hf-step'), perDay: num('hf-perday'), sched: val('hf-sched') || 'daily', days: habitForm.mask === undefined ? (H.days || 127) : habitForm.mask || 127,
-      perWeek: num('hf-perweek'), tod: val('hf-tod') || 'anytime', remind: parseTimes(val('hf-remind')),
+      perWeek: num('hf-perweek'), tod: val('hf-tod') || 'anytime', remind: readRem().filter(function (m, i, a) { return m >= 0 && a.indexOf(m) === i; }).sort(function (x, y) { return x - y; }),
       avoid: habitForm.avoid === undefined ? !!H.avoid : habitForm.avoid, limit: num('hf-limit'), essential: habitForm.ess === undefined ? !!H.essential : habitForm.ess,
       created: H.created || HB.today(S) };
   }
@@ -2426,7 +2436,10 @@
       ['weekdays', 'On weekdays'], ['monthDays', 'On days of the month'], ['quarter', 'Each quarter'], ['year', 'Each year']], t.repeat || 'none'));
     h += fld('N (for "Every N")', inp('tf-every', t.every || 1, ' type="number" inputmode="numeric"'));
     h += '<div class="field"><span>Weekdays (for "On weekdays")</span>' + dayChips('t', mask) + '</div>';
-    h += fld('Days of the month <i>like 1, 15, last</i>', inp('tf-mdays', (t.monthDays || []).map(function (x) { return x === 0 ? 'last' : x; }).join(', ')));
+    var md = todoForm.mdays === undefined ? (t.monthDays || []) : todoForm.mdays;
+    h += '<div class="field"><span>Days of the month (for "On days of the month")</span><div class="chips mdays">' + Array.apply(null, Array(32)).map(function (_, i) {
+      var v = i === 31 ? 0 : i + 1; return '<button class="chip' + (md.indexOf(v) >= 0 ? ' on' : '') + '" data-act="tmday" data-id="' + v + '">' + (v ? v : 'Last') + '</button>';
+    }).join('') + '</div></div>';
     h += toggle('tffrom', flags.fromCompletion, 'Count from when I finish it', 'Otherwise it keeps to its schedule.');
     h += toggle('tfquest', flags.quest, 'Side quest', 'No due date, stays available after you do it, can be done many times a day.');
     h += toggle('tfflag', flags.flagged, 'Flag it', '');
@@ -2441,12 +2454,12 @@
     return { id: todoEdit === 'new' ? undefined : todoEdit, name: val('tf-name'), notes: val('tf-notes'), list: val('tf-list') || (todoEdit === 'new' ? todoList : t.list || ''),
       due: val('tf-due'), time: tm.length ? tm[0] : -1, remind: !!F.remind && tm.length > 0, repeat: val('tf-repeat') || 'none', every: val('tf-every') || 1,
       days: todoForm.mask === undefined ? (t.days || 127) : todoForm.mask || 127,
-      monthDays: val('tf-mdays').split(/[,\s]+/).map(function (x) { return /^last$/i.test(x) ? 0 : parseInt(x, 10); }).filter(function (x) { return x >= 0 && x <= 31; }),
+      monthDays: (todoForm.mdays === undefined ? (t.monthDays || []) : todoForm.mdays).slice().sort(function (x, y) { return (x || 32) - (y || 32); }),
       fromCompletion: !!F.fromCompletion, quest: !!F.quest, flagged: !!F.flagged,
       subtasks: val('tf-subs').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return { text: x.slice(0, 300), done: !!old[x] }; }) };
   }
   function askNotify() { if (hasNative()) try { var st = call('notifyStatus'); if (st && !st.granted) call('notifyAsk'); } catch (e) { } }
-  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = undefined; todoForm.mask = undefined; todoForm.flags = null; }
+  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
 
   function habAct(a, id) {
     var d = habDay || HB.today(S), anim = false, it;
@@ -2504,6 +2517,17 @@
       else if (a === 'hnew') { resetForms(); habEdit = 'new'; }
       else if (a === 'hedit') { resetForms(); habEdit = id; }
       else if (a === 'hcancel' || a === 'tcancel') resetForms();
+      else if (a === 'tmday') {
+        var md0 = todoForm.mdays === undefined ? ((HB.findItem(S, 'todo', todoEdit) || {}).monthDays || []).slice() : todoForm.mdays, mv = +id, mi = md0.indexOf(mv);
+        if (mi >= 0) md0.splice(mi, 1); else md0.push(mv);
+        todoForm.mdays = md0; keepInputs(); return true;
+      }
+      else if (a === 'hremadd' || a === 'hremdel') {
+        var rr = readRem();
+        if (a === 'hremdel') rr.splice(+id, 1);
+        else { var lastR = rr.filter(function (m) { return m >= 0; }).pop(), todR = { morning: 480, afternoon: 780, evening: 1200 }[val('hf-tod')] || 540; rr.push(lastR === undefined ? todR : Math.min(1439, lastR + 120)); }
+        habitForm.rem = rr; remRedraw(); return true;
+      }
       else if (a === 'hwday') {
         var bitn = 1 << +id.slice(1);
         if (id[0] === 'h') { var hm = habitForm.mask === undefined ? HB.habit(HB.findItem(S, 'habit', habEdit) || {}).days : habitForm.mask; habitForm.mask = hm ^ bitn; }
@@ -2518,7 +2542,6 @@
       else if (a === 'hsave') {
         var f = readHabitForm(); if (!f.name) { toast('Name the habit first'); return true; }
         if (!f.id) delete f.id;
-        if (val('hf-remind') && !f.remind.length) { toast('Write reminder times like 08:00 or 8pm'); return true; }
         LS.saveItem(S, 'habit', f); resetForms(); save(); toast('Habit saved');
         if (f.remind.length) askNotify();
       }
