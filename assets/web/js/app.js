@@ -3703,7 +3703,11 @@
     }
   });
 
-  $view.addEventListener('input', function (e) { if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target); });
+  $view.addEventListener('input', function (e) {
+    if (!e.target) return;
+    if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
+    if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
+  });
   $view.addEventListener('change', function (e) {
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);
