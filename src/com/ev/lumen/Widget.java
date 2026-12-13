@@ -101,16 +101,38 @@ public final class Widget extends AppWidgetProvider {
     }
     static String fmt(double d) { return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(Math.round(d * 10) / 10.0); }
 
+    // A Next action can outlive its card (multiple widgets, a delayed tap or a rollover).
+    // Match the current snapshot, rather than interpreting a stale Done button as a row toggle.
+    private static boolean matchesNext(JSONObject all, String kind, String id, String day) {
+        JSONObject nx = all.optJSONObject("next");
+        return nx != null && day.equals(nx.optString("day")) && id.equals(nx.optString("id"))
+            && ("h".equals(kind) ? "nahabit" : "natodo").equals(nx.optString("act"));
+    }
+
+    private static void clearCompletedNext(JSONObject all, JSONObject row, String kind, String id, String day) {
+        if (row.optBoolean("done") && matchesNext(all, kind, id, day)) all.remove("next");
+    }
+
     /* A row was tapped: update what the widget shows and queue the tap for the app. */
     static void tap(Context c, Intent i) throws Exception {
         String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
-        if (kind == null || id == null || day == null) return;
+        if (kind == null || id == null || id.isEmpty() || day == null || !("h".equals(kind) || "t".equals(kind))) return;
+        if (!day.equals(Phone.today(c))) { updateAll(c); return; }
         JSONObject all = Phone.readJson(c, "widget.json");
-        // Done from the Next box: it hides until Lumen next opens and works out the step after.
-        if (i.getBooleanExtra("next", false)) all.remove("next");
+        boolean fromNext = i.getBooleanExtra("next", false);
+        if (fromNext && !matchesNext(all, kind, id, day)) { updateAll(c); return; }
         JSONObject r = find(all, kind, id, day);
+        // A Next tap is one-way. A completed checkbox must never be toggled back off by it.
+        if (fromNext) {
+            all.remove("next");
+            if (r != null && r.optBoolean("done")) {
+                Phone.writeJson(c, "widget.json", all);
+                updateAll(c);
+                return;
+            }
+        }
         if (r == null) {
-            if (i.getBooleanExtra("next", false)) {
+            if (fromNext) {
                 Phone.queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", day));
                 Phone.writeJson(c, "widget.json", all);
                 updateAll(c);
@@ -129,6 +151,7 @@ public final class Widget extends AppWidgetProvider {
             r.put("done", !done);
             Phone.queue(c, new JSONObject().put("type", done ? "todoUnfinish" : "todoFinish").put("id", id).put("day", day));
         }
+        clearCompletedNext(all, r, kind, id, day);
         Phone.writeJson(c, "widget.json", all);
         updateAll(c);
     }
@@ -136,8 +159,12 @@ public final class Widget extends AppWidgetProvider {
     static void markDone(Context c, String kind, String id, String day) throws Exception {
         JSONObject all = Phone.readJson(c, "widget.json"), r = find(all, kind, id, day);
         if (r == null) return;
-        r.put("done", true);
-        if ("h".equals(kind)) r.put("value", Math.max(r.optDouble("value", 0) + ("check".equals(r.optString("kind", "check")) ? 1 : r.optDouble("step", 1)), 0));
+        if ("h".equals(kind)) {
+            double value = r.optDouble("value", 0) + ("check".equals(r.optString("kind", "check")) ? 1 : r.optDouble("step", 1));
+            r.put("value", value);
+            r.put("done", value >= r.optDouble("target", 1) - 1e-6);
+        } else r.put("done", true);
+        clearCompletedNext(all, r, kind, id, day);
         Phone.writeJson(c, "widget.json", all);
     }
 
