@@ -692,6 +692,7 @@ public class MainActivity extends Activity {
             case "setReminders": Phone.setReminders(this, a.getJSONArray("items")); return "{\"ok\":true}";
             case "setWidget": Phone.setWidget(this, a.getJSONObject("data")); return "{\"ok\":true}";
             case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
+            case "ackActions": Phone.ackActions(this, a.getJSONArray("ids")); return "{\"ok\":true}";
             case "notifyStatus": o.put("granted", checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED); return o.toString();
             case "notifyAsk": {
                 ui.post(new Runnable() { @Override public void run() {
