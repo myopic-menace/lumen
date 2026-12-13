@@ -2500,7 +2500,7 @@
     else if (a === 'lvfind') { var f = v.unknown.splice(i, 1)[0]; render(); searchOnline(f.phrase); }
     else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.fields; logForm.base = null; render(); }
     else if (a === 'lvsave') {
-      var at = nowAt(logDay || today()), done = [], bad = [];
+      var at = flow === 'food' ? flowStamp() : nowAt(logDay || today()), done = [], bad = [];
       v.items.filter(function (x) { return x.on; }).forEach(function (x) { try { done.push(LS.add(S, x.type, x.fields, { at: at })); } catch (e) { bad.push(x.label); } });
       v.items = v.items.filter(function (x) { return !x.on; });
       if (!v.items.length && !v.unknown.length) voiceRes = null;

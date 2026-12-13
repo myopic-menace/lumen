@@ -23,8 +23,9 @@
   // The person's day starts at S.settings.dayStart minutes after midnight (3 AM by default),
   // so ticking a habit at 1 AM still counts for the evening before.
   function today(S, now) {
-    var ds = settings(S).dayStart, d = new Date((now || Date.now()) - ds * 60000);
-    return fmt(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    var ds = settings(S).dayStart, d = new Date(now === undefined ? Date.now() : now);
+    var day = fmt(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    return d.getHours() * 60 + d.getMinutes() < ds ? addDays(day, -1) : day;
   }
   function settings(S) {
     if (!S.plan || typeof S.plan !== 'object') S.plan = {};
@@ -322,7 +323,10 @@
   function reminders(S, now, days) {
     now = now || Date.now(); days = days || 7;
     var out = [], start = today(S, now);
-    function when(day, min) { var p = parts(day); return new Date(p[0], p[1] - 1, p[2], 0, min).getTime() + (min < settings(S).dayStart ? 864e5 : 0); }
+    function when(day, min) {
+      var p = parts(min < settings(S).dayStart ? addDays(day, 1) : day);
+      return new Date(p[0], p[1] - 1, p[2], Math.floor(min / 60), min % 60).getTime();
+    }
     for (var i = 0; i < days; i++) {
       var day = addDays(start, i);
       habitsFor(S, day, true).forEach(function (x) {

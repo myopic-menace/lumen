@@ -112,7 +112,7 @@ public final class Phone extends BroadcastReceiver {
     static String today(Context c) {
         int ds = readJson(c, "widget.json").optInt("dayStart", 180);
         Calendar k = Calendar.getInstance();
-        k.add(Calendar.MINUTE, -ds);
+        if (k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE) < ds) k.add(Calendar.DAY_OF_MONTH, -1);
         return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
     }
 
