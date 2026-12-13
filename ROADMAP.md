@@ -1,6 +1,17 @@
 # Lumen development roadmap
 
-Updated 2026-12-13 · Last published baseline [0.33.0, Android build 39](https://github.com/myopic-menace/lumen/releases/tag/v0.33.0). Version groups below describe intended scope. Check `build.sh` and Releases before selecting the next version. The in-app Roadmap in `assets/web/js/roadmap.js` is the user's personal plan. This file tracks software development.
+Updated 2026-12-13 · Last published baseline [0.33.1, Android build 40](https://github.com/myopic-menace/lumen/releases/tag/v0.33.1). Version groups below describe intended scope. Check `build.sh` and Releases before selecting the next version. The in-app Roadmap in `assets/web/js/roadmap.js` is the user's personal plan. This file tracks software development.
+
+## Status after 0.33.1
+
+| Area | Status | Next step |
+| --- | --- | --- |
+| Today | [#27](https://github.com/myopic-menace/lumen/pull/27) shipped in 0.33.1 | Preserve the approved compact layout. Check TalkBack, enlarged text and scrolling on a physical phone. |
+| 0.34 reliability | First implementation in [#25](https://github.com/myopic-menace/lumen/pull/25), separate from 0.33.1 | Verify against current main, then protect startup reads in 34.2. |
+| 0.35 personal insights | Planned | Start with personal ranges after source and coverage checks. |
+| 0.36 adaptive Today | The score row and simpler shortcuts shipped early. Broader layout changes are deferred. | Keep four shortcuts. Review any further adaptation with the owner before changing the layout. |
+| 0.37 logging | Planned | Start with accessible entry actions and reversible edits. |
+| 0.38 experiments | Basic weekly trials shipped in 0.33.0. Longer studies are planned. | Preserve existing trials when adding history. |
 
 ## Start here for Claude or the next contributor
 
@@ -8,7 +19,7 @@ Updated 2026-12-13 · Last published baseline [0.33.0, Android build 39](https:/
 2. Start with **34.2**. On 0.33 the browser code in `app.js` catches a read or parse failure in `load()` and can continue with blank state. Establish whether native storage can return the same response for first launch and a failed read. Trace the bridge before changing the format. Reproduce using the fake phone in `test/sweep.smoke.js`. No real health records in fixtures, screenshots, PRs or logs.
 3. Work one numbered item per independently reviewable change. Record the failing reproduction, changed behavior, commands, commit or PR, device coverage and next unblocked task here. Check the earlier backlog at the bottom before rebuilding a feature.
 4. Keep personal processing on device. Preserve existing opt-ins for network features. Keep private log categories out of Today, notifications and widgets. Keep older backups readable. Do not infer zero, a completed day or a positive result from silence.
-5. Before releasing, follow the verification checklist below. A passing source check does not mean an APK has been published. No release is requested by this planning update.
+5. Before releasing, follow the verification checklist below. A passing source check does not mean an APK has been published. Check release authorization for each new version.
 
 ### Current behavior worth preserving
 
@@ -54,9 +65,11 @@ Depends on trustworthy dates, sources and coverage from 0.34. Start in `notice.j
 
 ## 0.36 · Adaptive Today
 
+**Delivered early in 0.33.1** · [PR #27](https://github.com/myopic-menace/lumen/pull/27) added direct score breakdowns in Readiness, Movement, Sleep order. The existing activity formula is unchanged. The progress row opens the targets and walk estimate. Today retains four shortcut buttons and an in-progress workout indicator. The summary pins at a viewport height of 640 CSS pixels and above. Shorter screens scroll as a whole to keep actions reachable. JavaScript and two mobile browser sizes passed on the PR. Physical Android checks remain open.
+
 [Approved Today reference](docs/today-adaptive-concept.png) · The modest revision preserves the current glass cards, four shortcuts, Morning check-in, Roadmap, Your day and navigation. Keep a few faint static stars in the header and remove redundant shortcut captions. Retain the active workout indicator. The compact progress row opens movement targets and the walk estimate. Do not add large celestial imagery or a glowing orb.
 
-**Always available on Today.** Keep a compact row directly under the header and above the changing headline. Pin it while scrolling Today, including after the evening review. In order, the buttons are **Readiness**, **Movement**, **Sleep**. Each opens its score breakdown in one tap. Keep the tab bar available so a person on Log, Habits or Trends can return to Today without losing their place. Do not cover editors or modal sheets.
+**Always available on Today.** Keep a compact row directly under the header and above the changing headline. Pin it while scrolling Today where screen height permits, including after the evening review. In order, the buttons are **Readiness**, **Movement**, **Sleep**. Each opens its score breakdown in one tap. Keep the tab bar available so a person on Log, Habits or Trends can return to Today without losing their place. Do not cover editors or modal sheets.
 
 | Visible score | Existing value from `scores(d)` | Existing detail route |
 | --- | --- | --- |
