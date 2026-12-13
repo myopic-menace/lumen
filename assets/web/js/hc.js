@@ -50,16 +50,18 @@
 
     // Sleep: the longest session from the preferred app on each wake-up day.
     var nights = {};
-    (raw.sleep || []).forEach(function (s) { (nights[s.d] = nights[s.d] || {})[s.o] = (nights[s.d][s.o] || []).concat([s]); });
+    (raw.sleep || []).forEach(function (s) {
+      if (!s || !Number.isFinite(s.s) || !Number.isFinite(s.e) || s.e-s.s < 1800000 || s.e-s.s > 72000000) return;
+      (nights[s.d] = nights[s.d] || {})[s.o] = (nights[s.d][s.o] || []).concat([s]); });
     Object.keys(nights).forEach(function (d) {
       var byApp = {}; Object.keys(nights[d]).forEach(function (a) { byApp[a] = [0, nights[d][a].length]; });
       var p = pick(byApp), list = nights[d][p.app].slice().sort(function (a, b) { return (b.e - b.s) - (a.e - a.s); }), s = list[0];
       var bed = Math.round((s.e - s.s) / 1000);
       if (bed < 1800 || bed > 20 * 3600) return;
       var r = rec(d);
-      r.sleepSource = p.app; r.bedStart = iso(s.s, s.off); r.bedEnd = iso(s.e, s.off); r.timeInBed = bed;
+      r.sleepSource = p.app; r.bedStart = iso(s.s, s.startOff ?? s.off); r.bedEnd = iso(s.e, s.off); r.timeInBed = bed;
       var staged = s.deep + s.rem + s.light + s.asleep;
-      if (s.stages && staged > 0) {
+      if (s.stages && staged > 0 && staged <= bed) {
         r.unclassified = s.asleep;
         if (s.deep + s.rem + s.light > 0) { r.deep = s.deep; r.rem = s.rem; r.light = s.light; } r.total = staged; r.awake = s.awake + s.out;
       } else { r.sleepEstimated = true; r.total = Math.max(0, bed - (s.awake || 0) - (s.out || 0)); }
@@ -161,7 +163,7 @@
     var out = { entries: [], steps: {} }, log = (S && S.log) || [], days = (S && S.days) || {}, ids = {};
     log.forEach(function (e) { ids[e.id] = 1; });
     (raw.ex || []).forEach(function (x) {
-      if (!(x.min > 0) || x.min > 1440 || x.type === 17 || typeof x.s !== 'number') return;
+      if (!(x.min > 0) || x.min > 1440 || x.type === 17 || !Number.isFinite(x.s)) return;
       var id = 'hc-' + String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60) + '-' + x.s;
       if (ids[id]) return;
       var at = stampOf(x.s, x.off || 0), t = minsOf(at), min = Math.round(x.min);

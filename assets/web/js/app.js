@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice;
-  var L = window.Lumen = { version: '0.33.1' };
+  var L = window.Lumen = { version: '0.34.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -809,10 +809,12 @@
     var rows = OP.days(end, n).map(function (d) { return OP.collect(S, d, scores); }), wk = rows.length / 7;
     var cmin = rows.reduce(function (s, r) { return s + r.cardio.reduce(function (t, c) { return t + c.min; }, 0); }, 0), lifts = rows.filter(function (r) { return r.lifts.length; }).length;
     if (LS.ofType(S, 'cardio').length || LS.ofType(S, 'strength').length || cmin || lifts) { v.cardio = Math.round(cmin / wk); v.strength = Math.round(lifts / wk * 10) / 10; }
-    var full = list.filter(function (d) { return S.foodComplete && S.foodComplete[d]; });
-    if (full.length >= 3) { var p = tstat('protein', full), f = full.map(function (d) { var s = sumOf(d), x = (s.nutrients || []).filter(function (q) { return q.key === 'fiber'; })[0]; return x && x.n ? x.total : null; }).filter(function (x) { return x !== null; });
-      if (p.n >= 3) v.protein = Math.round(p.avg); if (f.length >= 3) v.fiber = Math.round(f.reduce(function (s, x) { return s + x; }, 0) / f.length); }
-    var vo = LS.ofType(S, 'metric').filter(function (e) { return VO2.indexOf(e.name) >= 0 && e.day <= end; }).pop(); if (vo) v.vo2 = +vo.value;
+    ['protein','fiber'].forEach(function (k) {
+      var values = list.map(d => confirmedNutrient(d, k)).filter(Number.isFinite);
+      if (values.length >= 3) v[k] = Math.round(values.reduce((a,b) => a+b, 0) / values.length);
+    });
+    var vo = LS.ofType(S, 'metric').filter(e => VO2.includes(e.name) && e.unit === 'mL/kg/min' && e.day <= end).pop();
+    if (vo) v.vo2 = +vo.value;
     return v;
   }
   function nightCount() { return Object.keys(S.days).filter(function (d) { return S.days[d].total > 3 * 3600; }).length; }
@@ -824,14 +826,15 @@
     return names.length ? '<p class="small muted">Not compared with these ranges: ' + esc(names.map(function (n) { return n + ' ' + sk[n].entered + ' (' + nice(sk[n].day, true) + ')'; }).join(', ')) + '. A result in another unit, or written as a limit, is kept as entered under Log, Care, Labs.</p>' : '';
   }
   // The roadmap: built the first time there are 14 nights (history from Health Connect counts), then followed.
+  function confirmedNutrient(d, key) {
+    if (!S.foodComplete?.[d]) return null;
+    var s = sumOf(d), nutrient = s.nutrients.find(x => x.key === key);
+    return s.foods && nutrient && nutrient.n === s.foods ? nutrient.total : null;
+  }
   function weekSample(end, key) {
     return spanDays(end, 7).map(function (d) {
       if (key === 'reg') return bedMins(d);
-      if (key === 'protein' || key === 'fiber') {
-        if (!S.foodComplete?.[d]) return null;
-        var food = LS.forDay(S, d).filter(e => e.type === 'food');
-        return food.length && food.every(e => Number.isFinite(e[key])) ? sumOf(d)[key] : null;
-      }
+      if (key === 'protein' || key === 'fiber') return confirmedNutrient(d, key);
       if (key === 'strength' || key === 'cardio') {
         var entries = LS.forDay(S, d).filter(e => e.type === key);
         if (!entries.length) return S.eveningReviews?.[d] ? 0 : null;
@@ -1605,8 +1608,9 @@
       add('Strength days', lifts, str, { pace: str * frac, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
       [['protein', 'Protein'], ['fiber', 'Fiber']].forEach(function (x) {
         if (!g[x[0]]) return;
-        var a = tstat(x[0], wk);
-        add(x[1], a.avg, g[x[0]], { kind: 'avg', val: a.n ? Math.round(a.avg) + ' g a day' : '–', of: g[x[0]] + ' g', note: a.n + (a.n === 1 ? ' day' : ' days') + ' logged', open: 'food:' + x[0] });
+        var values = wk.map(d => confirmedNutrient(d, x[0])).filter(Number.isFinite);
+        var a = {n:values.length, avg:values.length ? values.reduce((u,v) => u+v, 0)/values.length : null};
+        add(x[1], a.avg, g[x[0]], { kind: 'avg', val: a.n ? Math.round(a.avg) + ' g a day' : '–', of: g[x[0]] + ' g', note: a.n + (a.n === 1 ? ' complete day' : ' complete days'), open: 'food:' + x[0] });
       });
     }
     return { wk: wk, rows: rows };

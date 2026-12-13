@@ -133,6 +133,14 @@ function usual() {
   check('rest days stay quiet after check-in', /Rest day/.test(b.text()) && !/One next step/.test(b.text()), b);
 }
 
+{
+  const s=fresh(); s.goals.protein=80; s.goals.fiber=20;
+  for (const i of [0,1,2]) LS.add(s,'food',{name:'Example',protein:i===2?80:2,fiber:20},{at:ago(i)+'T08:00'});
+  LS.add(s,'food',{name:'Partial',fiber:0},{at:ago(1)+'T11:00'});
+  s.foodComplete={[ago(1)]:true,[ago(2)]:true};
+  const a=app(s,{clock:{now:NOON}}); a.tab('trends'); a.click('vtab','targets');
+  check('targets exclude partial days and missing nutrient fields independently', /80 g a day of 80 g 1 complete day/.test(a.text()) && /20 g a day of 20 g 2 complete days/.test(a.text()),a);
+}
 /* ---------- Today: the first screen ---------- */
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
@@ -361,7 +369,13 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
 
 /* ---------- backup and restore ---------- */
 (async function () {
-  var src = old027(); src.stepsAt = DAY + 'T10:40';
+  var src = old027();
+  src.gearHistory = {[ago(1)]:'push',[ago(3)]:'mvd'};
+  src.foodComplete = {[ago(1)]:true};
+  src.weekFocus.trial = {k:'steps',start:ago(6),text:'Walk after lunch'};
+  const removed=LS.add(src,'water',{ml:123},{at:ago(2)+'T12:00'});
+  LS.remove(src,removed.id);
+  src.stepsAt = DAY + 'T10:40';
   var B = app(JSON.parse(JSON.stringify(src)), { native: true, clock: { now: NOON } });
   B.click('settings'); B.click('xset', 'export'); B.click('backup');
   check('a backup holds the whole state', !!B.backup && JSON.stringify(JSON.parse(B.backup).state.log) === JSON.stringify(src.log) && JSON.parse(B.backup).lumenBackup === 1, B);
@@ -371,6 +385,8 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   C.click('settings'); C.click('xset', 'export'); C.click('restore');
   await C.cb(C.openCb, { ok: true, text: text });
   var got = C.st();
+  check('restore retains trials, mode history, food confirmation and deletions', got.weekFocus.trial.text==='Walk after lunch' &&
+    got.gearHistory[ago(3)]==='mvd' && got.foodComplete[ago(1)] && got.log.some(x=>x.id===removed.id && x.del), C);
   check('restoring it on another phone brings every entry and day back', JSON.stringify(got.log) === JSON.stringify(src.log) && JSON.stringify(got.days) === JSON.stringify(src.days) && JSON.stringify(got.items) === JSON.stringify(src.items), C);
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
   check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && /steps updated at 10:40 AM/.test(C.text()) && clean(C), C);

@@ -136,4 +136,21 @@ t('only refresh steps owned by Health Connect, including mixed ring days', () =>
   assert.equal(HC.auto(read(500), {days}).steps[d],500);
 });
 
+t('sleep preserves both offsets, elapsed duration and wake date', () => {
+  for (const [start, from, to, hours] of [
+    ['2026-03-07T23:00:00-07:00', -7, -6, 7],
+    ['2026-10-31T23:00:00-06:00', -6, -7, 9],
+    ['2026-12-02T23:00:00+00:00', 0, 5.75, 8]
+  ]) {
+    const s = Date.parse(start), e = s + hours * H;
+    const d = HC.iso(e,to*3600).slice(0,10);
+    const night = {d,s,e,startOff:from*3600,off:to*3600,o:FIT,stages:0};
+    const r=HC.build({sleep:[night,{...night,o:RING,e:s+1000}]}).days[d];
+    assert.equal(r.bedStart,start);
+    assert.equal(Date.parse(r.bedEnd)-Date.parse(r.bedStart),hours*H);
+    assert.equal(r.total,hours*3600);
+    assert.equal(r.bedEnd.slice(0,10),d);
+  }
+});
+
 console.log('\n' + n + ' Health Connect tests passed');
