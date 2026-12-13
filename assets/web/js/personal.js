@@ -87,6 +87,7 @@
       return { n: g.length, mean: mean(ys), sd: sd(ys), lo: xs.length ? Math.min.apply(null, xs) : null, hi: xs.length ? Math.max.apply(null, xs) : null };
     });
   }
+  function clearly(a, b) { var se = Math.sqrt(a.sd * a.sd / a.n + b.sd * b.sd / b.n); return a.mean - b.mean > 2.58 * se; }
   function bestIdx(b) { var k = -1; b.forEach(function (x, i) { if (x.n && (k < 0 || x.mean > b[k].mean)) k = i; }); return k; }
 
   /* 35.1 A personal range: the third of the exposure's range that went with the best outcome, if it held up. */
@@ -102,6 +103,13 @@
     res.bins = all; res.cut = cut;
     var b = bestIdx(all), be = bestIdx(early), bl = bestIdx(late);
     if ([early, late].some(function (h) { return h.some(function (x) { return x.n < MIN_BIN; }); })) { res.status = 'unstable'; res.reason = 'Some ranges have too few days in one half of the period.'; return res; }
+    // 35.3 Diminishing returns: the lowest third is clearly worse than both others (overall, and lower in each
+    // half), while the middle and top thirds don't clearly differ. Then more than the middle range didn't add more.
+    if (b > 0 && clearly(all[1], all[0]) && clearly(all[2], all[0]) && !clearly(all[1], all[2]) && !clearly(all[2], all[1]) &&
+        [early, late].every(function (h) { return h[0].mean < h[1].mean && h[0].mean < h[2].mean; })) {
+      res.status = 'plateau'; res.rest = all[0].mean; res.top = mean(L.filter(function (p) { return binOf(p.x, cut) > 0; }).map(function (p) { return p.y; }));
+      return res;
+    }
     if (be !== b || bl !== b) { res.status = 'unstable'; res.reason = 'The earlier and later halves point to different ranges.'; return res; }
     var other = all.filter(function (x, i) { return i !== b; }).sort(function (x, y) { return y.mean - x.mean; })[0];
     var se = Math.sqrt(all[b].sd * all[b].sd / all[b].n + other.sd * other.sd / other.n);
@@ -114,6 +122,7 @@
   function ranges(rows, outcomeK) {
     return EXPOSURES.map(function (E) { return range(rows, outcomeK, E); }).filter(Boolean);
   }
+  function plateauText(r) { return fmt(r.cut[0], r.exposure.fmt); }
   // "7h 10m to 7h 50m", "under 6,000", "over 9,500"
   function rangeText(r) {
     var B = r.bins[r.best], f = r.exposure.fmt;
@@ -152,6 +161,48 @@
     return res;
   }
 
+  /* 38.3 Delayed effects: does a day's activity, caffeine or alcohol go with the outcome 1, 2 or 3 days later?
+     Lags are fixed in advance. Each is looked for in the earlier half of the days (above vs at or below the median,
+     or yes vs no) and only reported when the later half, which it was not picked from, shows the same direction past
+     a bar raised for the number of candidates carried over (Bonferroni). Everything else is inconclusive. */
+  var LAGGED = [
+    { name: 'Steps', key: 'Steps', fmt: 'int' }, { name: 'Active calories', key: 'Active energy', fmt: 'kcal' },
+    { name: 'Workout minutes', key: 'Movement', fmt: 'min' }, { name: 'Caffeine', key: 'Caffeine', fmt: 'mg' },
+    { name: 'Alcohol', key: 'Alcohol', factor: true }
+  ];
+  var ZB = [1.96, 2.24, 2.39, 2.5, 2.58, 2.64, 2.69, 2.73, 2.77, 2.81, 2.84, 2.87, 2.89, 2.91, 2.94];
+  function dayN(d) { return Math.round(Date.parse(d + 'T12:00:00Z') / 864e5); }
+  function split(list, cut, binary) {
+    var hi = [], lo = [];
+    list.forEach(function (p) { (binary ? p.x > 0 : p.x > cut) ? hi.push(p.y) : lo.push(p.y); });
+    if (hi.length < 6 || lo.length < 6) return null;
+    var diff = mean(hi) - mean(lo), se = Math.sqrt(sd(hi) * sd(hi) / hi.length + sd(lo) * sd(lo) / lo.length);
+    return { diff: diff, z: se > 0 ? diff / se : 0, nHi: hi.length, nLo: lo.length, hi: mean(hi), lo: mean(lo) };
+  }
+  function delayed(rows, outcomeK) {
+    var O = outcomeOf(outcomeK || 'energy'), byN = {}, cands = [], tried = 0;
+    rows.forEach(function (r) { byN[dayN(r.d)] = r; });
+    LAGGED.forEach(function (I) {
+      [1, 2, 3].forEach(function (lag) {
+        var list = [];
+        rows.forEach(function (r) {
+          var y = r.data[O.key], src = byN[dayN(r.d) - lag]; if (!y || r.issue || !src) return;
+          var x = I.factor ? src.factors && src.factors[I.key] : src.data[I.key] && src.data[I.key].v;
+          if (x === undefined || x === null || !isFinite(x)) return;
+          list.push({ d: r.d, x: +x, y: y.v });
+        });
+        if (list.length < 24) return;
+        tried++;
+        var half = list.length >> 1, xs = list.slice(0, half).map(function (p) { return p.x; }).sort(function (a, b) { return a - b; }), cut = xs[xs.length >> 1];
+        var a = split(list.slice(0, half), cut, I.factor), b = split(list.slice(half), cut, I.factor);
+        if (a && Math.abs(a.z) >= 1.96) cands.push({ input: I, lag: lag, early: a, late: b, n: list.length, cut: cut, from: list[0].d, to: list[list.length - 1].d });
+      });
+    });
+    var bar = ZB[Math.min(ZB.length - 1, Math.max(0, cands.length - 1))];
+    var held = cands.filter(function (c) { return c.late && Math.sign(c.late.z) === Math.sign(c.early.z) && Math.abs(c.late.z) >= bar; });
+    return { outcome: O, tried: tried, candidates: cands.length, held: held, bar: bar, status: tried ? 'ok' : 'few' };
+  }
+
   /* 35.4 Sleep shortfall: measured nights against the person's own sleep plan, missing nights counted apart. */
   function shortfall(rows, days) {
     days = days || 14;
@@ -174,7 +225,7 @@
     return res;
   }
 
-  var api = { OUTCOMES: OUTCOMES, EXPOSURES: EXPOSURES, INPUTS: INPUTS, range: range, ranges: ranges, rangeText: rangeText, bestDays: bestDays,
-    shortfall: shortfall, fmt: fmt, niceDay: niceDay, round: round, MIN_PAIRS: MIN_PAIRS };
+  var api = { OUTCOMES: OUTCOMES, EXPOSURES: EXPOSURES, INPUTS: INPUTS, range: range, ranges: ranges, rangeText: rangeText, plateauText: plateauText, bestDays: bestDays,
+    shortfall: shortfall, delayed: delayed, LAGGED: LAGGED, fmt: fmt, niceDay: niceDay, round: round, MIN_PAIRS: MIN_PAIRS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenPersonal = api;
 })(this);

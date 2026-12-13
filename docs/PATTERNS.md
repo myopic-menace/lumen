@@ -119,3 +119,10 @@ stale nights, midnight, a state saved by 0.29, backup and restore), and the patt
 Not built yet: 35.3 (diminishing returns and bottlenecks); tags and meal timing as exposures.
 Tests: `test/personal.test.js` (a planted range, noise, sources, consecutive days, a weekend-only effect, ties,
 missing nights) and the Patterns checks in `test/notice.smoke.js`.
+
+### 0.35.3 additions
+- **Plateau** (35.3): when the lowest third of an exposure is clearly worse than both higher thirds (2.58 SE, and lower in
+  both halves) but the middle and top thirds don't differ, Your ranges says "X or more" and that going higher added nothing clear.
+- **A few days later** (38.3): `PE.delayed` checks steps, active calories, workout minutes, caffeine and alcohol 1, 2 and 3
+  days before the outcome. Above vs at/below the earlier half's median (yes vs no for alcohol), 6 days per side per half,
+  picked at |z| ≥ 1.96 in the earlier half, kept only if the later half agrees past a Bonferroni bar for the number picked.

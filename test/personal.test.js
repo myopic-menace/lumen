@@ -77,4 +77,29 @@ t('sleep shortfall counts measured nights against the plan; missing nights stay 
   assert.strictEqual(PE.shortfall(rows(14, () => {}), 14).status, 'few');
 });
 
+t('diminishing returns: more than the middle range adds nothing more', () => {
+  const R = rng(11); let prev = 0;
+  const L = rows(120, (r) => {
+    const steps = 2000 + R() * 12000; put(r, 'Steps', steps, 'phone');
+    put(r, 'Morning energy', (prev > 5000 ? 4 : 2.8) + (R() - 0.5) * 0.6, 'log'); prev = steps;
+  });
+  const x = PE.range(L, 'energy', PE.EXPOSURES[2]);
+  assert.strictEqual(x.status, 'plateau'); assert.ok(x.top - x.rest > 0.8);
+});
+
+t('delayed effects: a planted two-day lag holds; noise and an outlier do not', () => {
+  const R = rng(21), alc = [];
+  const L = rows(160, (r, i) => {
+    const a = R() < 0.3 ? 1 : 0; alc.push(a); r.factors.Alcohol = a;
+    const two = i >= 2 ? alc[i - 2] : 0;
+    put(r, 'Morning energy', 3.6 - two * 1.0 + (R() - 0.5) * 0.8, 'log');
+  });
+  const D = PE.delayed(L, 'energy');
+  assert.ok(D.held.some(h => h.input.key === 'Alcohol' && h.lag === 2 && h.late.diff < 0), 'two days later');
+  assert.ok(!D.held.some(h => h.input.key === 'Alcohol' && h.lag === 1), 'not the next day');
+  const R2 = rng(5), N = rows(160, (r, i) => { r.factors.Alcohol = R2() < 0.3 ? 1 : 0; put(r, 'Steps', R2() * 10000); put(r, 'Morning energy', 1 + R2() * 4 + (i === 80 ? 40 : 0), 'log'); });
+  assert.strictEqual(PE.delayed(N, 'energy').held.length, 0);
+  assert.strictEqual(PE.delayed(rows(10, () => {}), 'energy').status, 'few');
+});
+
 console.log(n + ' personal tests passed');

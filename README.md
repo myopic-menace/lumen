@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.35.3** · [Plateaus, effects a few days later, and daily "did it" for experiments](releases/notes-0.35.3.md)
+
 **0.35.2** · [Experiment history with pause and resume](releases/notes-0.35.2.md)
 
 **0.35.1** · [Log row actions with undo, lifting sets and volume in Trends](releases/notes-0.35.1.md)

@@ -931,7 +931,7 @@
       var why = (F.picked ? 'You picked this in the weekly review.' : behind ? 'Of your targets, this is the one furthest from where the plan is this week.' : 'Every target with a recent measurement is on track, so this is the first one to keep steady.') +
         (has ? ' Your ' + lab.toLowerCase() + ' averaged ' + rmFmt(m, meas) + ' against this week\'s target of ' + rmFmt(m, m.target) + '.' : ' There is no recent measurement of it yet.');
       h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>' + esc(F.title) + '</b>' +
-        (trial ? '<p class="onething">' + esc((trial.evidence ? 'Observed pattern · ' : 'Experiment · ') + trial.text) + '</p>' : hit ? '' : '<p class="onething">' + ic('spark') + '<span>One small thing today: ' + esc(lcFirst(focusTip(m))) + '.</span></p>') + '<i>' + esc(sub) + '</i>' +
+        (trial ? '<p class="onething">' + esc((trial.evidence ? 'Observed pattern · ' : 'Experiment · ') + trial.text) + '</p>' + didRow(trial) : hit ? '' : '<p class="onething">' + ic('spark') + '<span>One small thing today: ' + esc(lcFirst(focusTip(m))) + '.</span></p>') + '<i>' + esc(sub) + '</i>' +
         '<details class="more"><summary>Why this focus</summary><p class="small muted">' + esc(why + (trial?.evidence ? ' ' + trial.evidence + ' Other factors may explain this.' : '')) + '</p></details></div>';
       var unit = m.k === 'sleep' || !m.unit ? '' : m.k === 'reg' ? ' · minutes' : ' · ' + m.unit;
       h += '<div class="glass card tri"><span class="kicker">' + esc(m.name + unit) + '</span><div class="tricols">' +
@@ -1021,18 +1021,28 @@
     (S.trials = Array.isArray(S.trials) ? S.trials : []).push(Object.assign({}, t, { end: today(), status: status, result: res.summary, n: res.n }));
     if (S.trials.length > 200) S.trials = S.trials.slice(-200);
   }
+  // 38.1 Did it happen? One optional answer a day for the current experiment. A day without an answer is unknown,
+  // never counted as missed.
+  function didCount(t) { var d = (t && t.did) || {}, k = Object.keys(d).filter(function (x) { return x >= t.start; }); return { yes: k.filter(function (x) { return d[x] === 1; }).length, n: k.length }; }
+  function didRow(t) {
+    var v = t.did && t.did[today()], c = didCount(t);
+    return '<div class="between" style="margin:2px 0 8px"><span class="small muted">Did it today?' + (c.n ? ' · yes on ' + c.yes + ' of ' + c.n + ' days answered' : '') + '</span><span class="chips">' +
+      '<button class="chip' + (v === 1 ? ' on' : '') + '" aria-pressed="' + (v === 1) + '" data-act="mtrialdid" data-id="yes">Yes</button>' +
+      '<button class="chip' + (v === 0 ? ' on' : '') + '" aria-pressed="' + (v === 0) + '" data-act="mtrialdid" data-id="no">Not today</button></span></div>';
+  }
   function trialReview(R) {
     var trial = S.weekFocus?.trial, m = trial && R.metrics.find(x => x.k === trial.k);
     var past = (Array.isArray(S.trials) ? S.trials : []).slice().reverse(), h = '';
     if (m) {
       var r = trialResult(trial, m);
       h += '<div class="glass card"><span class="kicker">' + esc(m.name) + (trial.prev ? ' · revised' : '') + '</span><h2>' + esc(trial.text) +
-        '</h2><p>' + esc(r.summary || 'Collecting comparable days') + '</p><p class="small muted">' + r.n + ' matching weekdays out of 7. Started ' + esc(nice(trial.start, true)) + (trial.reviews && trial.reviews.length ? ' · kept ' + trial.reviews.length + (trial.reviews.length === 1 ? ' time' : ' times') : '') + '. Other factors can affect the result.</p>' +
+        '</h2><p>' + esc(r.summary || 'Collecting comparable days') + '</p>' + (didCount(trial).n ? '<p class="small">You did it on ' + didCount(trial).yes + ' of ' + didCount(trial).n + ' days you answered. Days with no answer are not counted.</p>' : '') + '<p class="small muted">' + r.n + ' matching weekdays out of 7. Started ' + esc(nice(trial.start, true)) + (trial.reviews && trial.reviews.length ? ' · kept ' + trial.reviews.length + (trial.reviews.length === 1 ? ' time' : ' times') : '') + '. Other factors can affect the result.</p>' +
         ['Keep','Adjust','Pause','Drop'].map(x => '<button class="btn ghost" data-act="mtrial" data-id="' + x + '">' + x + '</button>').join('') + '</div>';
     }
     if (past.length) h += '<div class="glass card">' + detail('Past experiments · ' + past.length, past.slice(0, 20).map(function (t, i) {
       var mm = R.metrics.find(x => x.k === t.k), word = { dropped: 'Dropped', adjusted: 'Adjusted', paused: 'Paused', replaced: 'Ended for another focus', resumed: 'Paused, then resumed' }[t.status] || 'Ended';
-      return line((mm ? mm.name + ' · ' : '') + t.text, word + ' · ' + nice(t.start, true) + '–' + nice(t.end, true) + (t.result ? ' · ' + t.result : ' · no full week to compare')) +
+      var dc = didCount(t);
+      return line((mm ? mm.name + ' · ' : '') + t.text, word + ' · ' + nice(t.start, true) + '–' + nice(t.end, true) + (t.result ? ' · ' + t.result : ' · no full week to compare') + (dc.n ? ' · done ' + dc.yes + ' of ' + dc.n + ' days answered' : '')) +
         (t.status === 'paused' && mm && !m ? '<button class="chip" data-act="mtrialresume" data-id="' + (past.length - 1 - i) + '">Resume</button>' : '');
     }).join('') + '<p class="small muted">Kept for reference; nothing here restarts on its own.</p>') + '</div>';
     return h;
@@ -1107,6 +1117,12 @@
       if (trial) trialId(trial);
       S.weekFocus = { week: weekKey(), k: trial ? k : null, trial: trial };
       save(); metBack(); toast(trial ? 'Focus set for the week' : id === 'Pause' ? 'Experiment paused' : 'Experiment dropped'); return true;
+    }
+    if (a === 'mtrialdid') {
+      var ct = S.weekFocus && S.weekFocus.trial; if (!ct) return true;
+      ct.did = ct.did || {}; var dv = id === 'yes' ? 1 : 0;
+      if (ct.did[today()] === dv) delete ct.did[today()]; else ct.did[today()] = dv;
+      save(); haptic(); render(); return true;
     }
     if (a === 'mtrialresume') {
       var pt = (S.trials || [])[+id], pm = pt && roadmap()?.metrics.find(x => x.k === pt.k);
@@ -1972,8 +1988,9 @@
     var rows = historyRows(120), O = PE.OUTCOMES.filter(function (o) { return o.k === pOut; })[0] || PE.OUTCOMES[0];
     var h = '<div class="kicker">Your ranges</div><div class="glass card"><div class="seg" style="margin:0 0 10px">' + PE.OUTCOMES.map(function (o) {
       return '<button class="' + (o.k === O.k ? 'on' : '') + '" aria-pressed="' + (o.k === O.k) + '" data-act="vpout" data-id="' + o.k + '">' + esc(o.name.replace('Overnight ', '').replace('Morning energy', 'Energy')) + '</button>'; }).join('') + '</div>';
-    var R = PE.ranges(rows, O.k), found = R.filter(function (r) { return r.status === 'range'; }), rest = R.filter(function (r) { return r.status !== 'range'; });
+    var R = PE.ranges(rows, O.k), found = R.filter(function (r) { return r.status === 'range' || r.status === 'plateau'; }), rest = R.filter(function (r) { return found.indexOf(r) < 0; });
     h += found.length ? found.map(function (r) {
+      if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going further higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
       return line(r.exposure.name + ': ' + PE.rangeText(r), O.name + ' averaged ' + outFmt(O, r.bins[r.best].mean) + ' vs ' + outFmt(O, r.rest) + ' otherwise · ' + r.bins[r.best].n + ' of ' + r.n + ' mornings · ' + span(r.from, r.to));
     }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
     if (rest.length) h += detail('Not enough to say · ' + rest.length, rest.map(function (r) { return line(r.exposure.name, r.reason + (r.n ? ' ' + r.n + ' mornings' + (r.from ? ', ' + span(r.from, r.to) : '') + '.' : '')); }).join(''));
@@ -1981,6 +1998,18 @@
     h += detail('Why these', '<p class="small muted">Each range is the third of your own values that went with your best ' + esc(O.say) + ', named only when the same third came out best in both the earlier and later half of the last 120 days and stood clear of the others. ' +
       (src ? 'One source only (' + esc(String(src.source)) + ')' + (excl ? '; ' + excl + ' mornings from other sources left out' : '') + '. ' : '') +
       'Days with a symptom flagged are skipped. Other things can explain a link: weekends, travel, illness, a new device. This is what went together for you. It is not proof of what caused it, and not a medical target.</p>');
+    h += '</div>';
+    var D = PE.delayed(rows, O.k);
+    h += '<div class="kicker">A few days later</div><div class="glass card">';
+    if (D.status !== 'ok') h += '<p class="small muted">Needs about 24 mornings with ' + esc(O.say) + ' and the day\'s steps, workouts, caffeine or alcohol.</p>';
+    else {
+      h += D.held.length ? D.held.map(function (c) {
+        var I = c.input, L2 = c.late, when = c.lag === 1 ? 'the next morning' : c.lag + ' days later';
+        var what = I.factor ? 'After a day with ' + I.name.toLowerCase() : 'After a day with ' + I.name.toLowerCase() + ' above ' + PE.fmt(c.cut, I.fmt);
+        return line(what + ', ' + when, O.name + ' ' + outFmt(O, L2.hi) + ' vs ' + outFmt(O, L2.lo) + ' in the later days it was checked on · ' + (L2.nHi + L2.nLo) + ' mornings · ' + span(c.from, c.to));
+      }).join('') : '<p class="small">Nothing held up 1 to 3 days later.</p>';
+      h += detail('How this is checked', '<p class="small muted">Lumen looked at ' + D.tried + ' combinations (steps, active calories, workout minutes, caffeine and alcohol, each 1, 2 and 3 days before). It picked ' + D.candidates + ' from the earlier half of your days and kept only those the later half showed again past a raised bar (' + D.bar + ' standard errors). The rest are inconclusive. A link is not proof of what caused it.</p>');
+    }
     h += '</div>';
     var B = PE.bestDays(rows, 'energy');
     h += '<div class="kicker">Your best days</div><div class="glass card">';
