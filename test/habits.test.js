@@ -126,6 +126,14 @@ t('reminders skip habits already done and include timed to-dos', () => {
   assert.ok(R.every((x, i) => i === 0 || R[i - 1].at <= x.at));
 });
 
+t('reminders reach four weeks ahead so a closed app keeps reminding', () => {
+  const S = fresh();
+  LS.saveItem(S, 'habit', { name: 'Stretch', remind: [20 * 60] });
+  const R = HB.reminders(S, T0, 28);
+  assert.strictEqual(R.length, 28);
+  assert.strictEqual(R[27].at, new Date(2027, 0, 8, 20, 0).getTime());
+});
+
 t('day boundary and overnight reminders follow the wall clock across Denver DST', () => {
   const previous = process.env.TZ;
   process.env.TZ = 'America/Denver';

@@ -231,6 +231,7 @@
       { v: rest != null ? Math.round(rest) + ' bpm' : '–', l: r.hrRest !== undefined ? 'Resting HR' : 'Lowest HR' }],
       asof: d === today() ? 'Last night' + (ringInfo && ringInfo.lastSync ? ' · synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : '') : 'From ' + nice(d, true) + ', the newest day' };
   }
+  var REMIND_DAYS = 28;
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
     if (blocked) return false;
@@ -239,7 +240,8 @@
       try { bedNow(); } catch (e) { }
       var nudge = S.diceNudgeAt > Date.now() ? [{ at: S.diceNudgeAt, key: 'd:' + S.diceNudgeAt, act: 'dice', title: 'Time to roll the dice', text: 'Pick one thing, then back to your break.' }] : [];
       var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
-      call('setReminders', { items: HB.reminders(S, Date.now(), 7).concat(QZ.reminders(S, Date.now(), 7), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 250) });
+      // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
+      call('setReminders', { items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
       if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
@@ -3265,7 +3267,7 @@
       if (!x.remind) return;
       suppSlots(x).forEach(function (sl) {
         var t = slotClock(x, sl); if (!t) return;
-        for (var i = 0; i < 7; i++) {
+        for (var i = 0; i < REMIND_DAYS; i++) {
           var day = SC.addDays(d0, i);
           if (i === 0 && st[x.id + '|' + sl]) continue;
           if (HB.awayMuted(S, day, x.id)) continue;

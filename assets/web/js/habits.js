@@ -340,7 +340,7 @@
       if (t.snooze) { var sn = new Date(t.snooze).getTime(); if (sn > at) at = sn; }
       if (at > now && at < now + days * 864e5) out.push({ at: at, key: 't:' + t.id + ':' + t.due, title: t.name, text: 'To-do' });
     });
-    return out.sort(function (a, b) { return a.at - b.at; }).slice(0, 200);
+    return out.sort(function (a, b) { return a.at - b.at; }).slice(0, 1000);
   }
 
   /* ---------- the home-screen widget ----------
