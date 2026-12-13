@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.35.1** · [Log row actions with undo, lifting sets and volume in Trends](releases/notes-0.35.1.md)
+
 **0.35.0** · [Your ranges, best days and sleep against your plan in Trends → Patterns](releases/notes-0.35.0.md)
 
 **0.34.2** · [Water sizes, strength variants, Care in Trends and care reminders](releases/notes-0.34.2.md)

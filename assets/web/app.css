@@ -1070,3 +1070,9 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 }
 
 #unsaved { position: fixed; z-index: 100; top: var(--st); right: 12px; background: var(--rose); color: var(--ink); border-radius: 14px; padding: 12px; font-weight: 650; }
+
+/* 0.36: Log row actions (⋯ or long press) */
+.erow2 { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+.erow2 .erow { border-top: 0; flex: 1; min-width: 0; }
+.erow2 .emore { flex: none; width: 44px; height: 44px; min-width: 44px; opacity: .8; }
+.emenu { margin: 0 0 10px 44px; }

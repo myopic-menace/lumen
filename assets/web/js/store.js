@@ -379,6 +379,16 @@
     return e;
   }
 
+  // Undo a delete: put the entry back as it was, in place of its tombstone, with a newer mod so syncs keep it.
+  function undelete(S, copy, opts) {
+    var e = copy && find(S, copy.id);
+    if (!e || !e.del || copy.del) return false;
+    Object.keys(e).forEach(function (k) { delete e[k]; });
+    Object.keys(copy).forEach(function (k) { e[k] = copy[k]; });
+    e.mod = (opts && opts.now) || Date.now();
+    touch();
+    return true;
+  }
   function remove(S, id, opts) {
     var e = find(S, id);
     if (!e || e.del) return false;
@@ -862,7 +872,7 @@
   var api = {
     awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, uid: uid,
-    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
+    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv

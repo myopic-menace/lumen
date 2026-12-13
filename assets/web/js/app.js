@@ -1359,6 +1359,8 @@
     pee: { name: 'Urinations', say: 'urinations', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     sexN: { name: 'Sexual activity', say: 'sexual activity', unit: 'times on days with any logged', tu: 'times', get: function (d) { return sexOf(d).acts; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     libido: { name: 'Libido', say: 'libido', unit: '1 very low to 5 very high', tu: 'of 5', get: function (d) { return sexOf(d).libido; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.25 },
+    liftSets: { name: 'Lifting sets', say: 'lifting sets', pl: true, unit: 'sets on lifting days', tu: 'sets', get: function (d) { return liftOf(d).sets; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.5 },
+    liftVol: { name: 'Lifting volume', say: 'lifting volume', unit: 'reps × load as logged, on lifting days', tu: 'volume', get: function (d) { return liftOf(d).vol; }, fmt: function (v) { return Math.round(toShow({ unit: 'kg' }, v)).toLocaleString('en-US') + ' ' + LS.shownUnit('kg', S.units); }, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     careOral: { name: 'Oral care', say: 'oral care', unit: 'sessions on days with any logged', tu: 'sessions', get: function (d) { return careOf(d).oral; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     careEye: { name: 'Eye care', say: 'eye care', unit: 'times on days with any logged', tu: 'times', get: function (d) { return careOf(d).eye; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     careSkin: { name: 'Skincare routines', say: 'skincare routines', pl: true, unit: 'on days with any logged', tu: 'routines', get: function (d) { return careOf(d).skin; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
@@ -1403,6 +1405,12 @@
   }
   // The sexual health log is private too: Log and Trends only.
   function sexOf(d) { return SX.dayStats(LS.forDay(S, d)); }
+  // Lifting in Trends: sets and volume (reps x load as logged) on days with a strength entry; bodyweight work has no volume.
+  function liftOf(d) {
+    var es = LS.forDay(S, d).filter(function (e) { return e.type === 'strength'; }), v = null, n = 0;
+    es.forEach(function (e) { n += (e.sets || []).length; var x = LS.volume(e); if (x !== null) v = (v || 0) + x; });
+    return { sets: es.length ? n : null, vol: v };
+  }
   // Care entries in Trends: counts on days with an entry; a day without one is unknown, not zero.
   function careOf(d) { return CR.dayStats(LS.forDay(S, d)); }
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
@@ -1411,7 +1419,7 @@
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed', 'eff']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow', 'hrAvg']],
-    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'actScore']],
+    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'actScore', 'liftSets', 'liftVol']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight', 'fatPct']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
@@ -2771,6 +2779,9 @@
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
+      else if (a === 'lmenu') { entMenu = entMenu === id ? null : id; }
+      else if (a === 'ldup') { entMenu = null; logAgain(id); }
+      else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
       else if (a === 'lsupp') {
         var it = null; LS.items(S, 'supplement').forEach(function (x) { if (x.id === id) it = x; });
         if (it) { LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: nowAt(logDay) }); save(); toast(it.name + ' logged'); }
@@ -2860,6 +2871,27 @@
     return h + '<p class="small muted" style="margin-top:8px">How this works and its limits: docs/PROGRESSION.md in the source.</p></div>';
   }
 
+  /* 37.1 Entry actions: the ⋯ button (or a long press) on a Log row offers Edit, Log again now and Delete.
+     Log again makes a new entry with a fresh id at today's date and the current time; Delete can be undone. */
+  var entMenu = null;
+  function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc'; }
+  function logAgain(id) {
+    var e = LS.find(S, id); if (!canRepeat(e)) return;
+    var f = {}; Object.keys(e).forEach(function (k) { if (['id', 'type', 'at', 'day', 'mod', 'src', 'del', 'combo', 'backfilled'].indexOf(k) < 0) f[k] = e[k]; });
+    try {
+      var n = LS.add(S, e.type, JSON.parse(JSON.stringify(f)), { at: LS.localStamp(new Date()) });
+      logDay = n.day; save(); render();
+      toastUndo(fmtEntry(n).name + ' logged again · ' + nice(n.day, true) + ', ' + clock(n.at.slice(11)), function () { if (LS.remove(S, n.id)) { save(); render(); } });
+    } catch (err) { toast(err.message || 'Could not log it again'); }
+  }
+  function deleteWithUndo(id) {
+    var e = LS.find(S, id); if (!e || e.del) return;
+    var copy = JSON.parse(JSON.stringify(e)), name = fmtEntry(e).name;
+    if (!LS.remove(S, id)) return;
+    if (logEdit === id) logEdit = null;
+    save(); render();
+    toastUndo(name + ' deleted', function () { if (LS.undelete(S, copy)) { save(); render(); toast('Restored'); } });
+  }
   function toastUndo(msg, undo) {
     var t = document.getElementById('toast');
     t.innerHTML = esc(msg) + ' <button class="undo" data-undo="1">Undo</button>';
@@ -3008,6 +3040,7 @@
     check: '<path d="M5.5 12.5l4.5 4.5 8.5-10"/>',
     back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
     close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    dots: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     down: '<path d="M7 10l5 5 5-5"/>',
     pause: '<path d="M9 6v12M15 6v12"/>',
@@ -3149,7 +3182,11 @@
       if (isBath(e)) f.detail = bathDetail(e);
       if (SX.isSexual(e)) f.detail = SX.detail(e);
       if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
-      h += '<button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>';
+      h += '<div class="erow2"><button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>' +
+        '<button class="iconbtn sm emore" data-act="lmenu" data-id="' + esc(e.id) + '" aria-label="More for ' + esc(f.name) + '" aria-expanded="' + (entMenu === e.id) + '">' + ic('dots') + '</button></div>';
+      if (entMenu === e.id) h += '<div class="chips emenu"><button class="chip" data-act="ledit" data-id="' + esc(e.id) + '">Edit</button>' +
+        (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + esc(e.id) + '">Log again now</button>' : '') +
+        '<button class="chip" data-act="ldelu" data-id="' + esc(e.id) + '">Delete</button></div>';
     });
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
     ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
@@ -6112,6 +6149,12 @@
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
     if (e.key === 'Enter' && e.target && e.target.id === 'tquick') { e.preventDefault(); habAct('tquick', ''); var tq = document.getElementById('tquick'); if (tq && tq.focus) tq.focus(); }
     if (e.key === 'Enter' && e.target && e.target.id === 'tstepnew') { e.preventDefault(); habAct('taddstep', ''); var ts = document.getElementById('tstepnew'); if (ts && ts.focus) ts.focus(); }
+  });
+  // A long press on a Log row opens its actions (Android sends contextmenu on long press).
+  $view.addEventListener('contextmenu', function (e) {
+    var r = e.target.closest && e.target.closest('.erow2 [data-act="ledit"]');
+    if (!r || blocked) return;
+    e.preventDefault(); entMenu = r.getAttribute('data-id'); haptic(); render();
   });
   $view.addEventListener('click', function (e) {
     // Tapping the starting midpoint can leave the native range value unchanged.

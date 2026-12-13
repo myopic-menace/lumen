@@ -519,6 +519,20 @@ async function backupAndSync() {
     a.click('ledit', lift.id); a.field('lf-exercise', 'Row'); a.field('lf-r0', '8'); a.field('lf-k0', '93.7'); a.click('lsave'); a.flush();
     check('an unchanged set load edited in lb stays exactly 42.5 kg', a.st().log.find(x => x.id === lift.id).sets[0].kg === 42.5, a);
   }
+  {
+    // 37.1: the ⋯ actions on a Log row.
+    const s = fresh(), w = LS.add(s, 'water', { ml: 330 }, { at: day + 'T08:00' });
+    const a = app(s); a.tab('log');
+    a.click('lmenu', w.id);
+    check('the row actions offer edit, log again and delete', /data-act="ldup"/.test(a.html()) && /data-act="ldelu"/.test(a.html()), a);
+    a.click('ldup', w.id); a.flush();
+    const live = () => a.st().log.filter(x => !x.del && x.type === 'water');
+    check('log again makes a second entry with its own id', live().length === 2 && live()[1].id !== w.id && live()[1].ml === 330, a);
+    a.click('lmenu', w.id); a.click('ldelu', w.id); a.flush();
+    check('delete removes it', live().length === 1, a);
+    a.els.toast.onclick({ target: { getAttribute: () => '1' } }); a.flush();
+    check('and undo brings the same entry back', live().length === 2 && live().some(x => x.id === w.id && x.ml === 330), a);
+  }
   console.log(n + ' sweep checks run');
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});
