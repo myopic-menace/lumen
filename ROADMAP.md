@@ -1,13 +1,13 @@
 # Lumen development roadmap
 
-Updated 2026-12-13 · Last published baseline [0.33.1, Android build 40](https://github.com/myopic-menace/lumen/releases/tag/v0.33.1). Version groups below describe intended scope. Check `build.sh` and Releases before selecting the next version. The in-app Roadmap in `assets/web/js/roadmap.js` is the user's personal plan. This file tracks software development.
+Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https://github.com/myopic-menace/lumen/releases/tag/v0.34.0). Version groups below describe intended scope. Check `build.sh` and Releases before selecting the next version. The in-app Roadmap in `assets/web/js/roadmap.js` is the user's personal plan. This file tracks software development.
 
-## Status after 0.33.1
+## Status after 0.34.0
 
 | Area | Status | Next step |
 | --- | --- | --- |
 | Today | [#27](https://github.com/myopic-menace/lumen/pull/27) shipped in 0.33.1 | Preserve the approved compact layout. Check TalkBack, enlarged text and scrolling on a physical phone. |
-| 0.34 reliability | First implementation in [#25](https://github.com/myopic-menace/lumen/pull/25), separate from 0.33.1 | Verify against current main, then protect startup reads in 34.2. |
+| 0.34 reliability | [#25](https://github.com/myopic-menace/lumen/pull/25), [#28](https://github.com/myopic-menace/lumen/pull/28) and [#29](https://github.com/myopic-menace/lumen/pull/29) shipped in 0.34.0. | Finish 34.3–34.6 edge cases and verify force-stop, low storage, sync and reminders on Android. |
 | 0.35 personal insights | Planned | Start with personal ranges after source and coverage checks. |
 | 0.36 adaptive Today | The score row and simpler shortcuts shipped early. Broader layout changes are deferred. | Keep four shortcuts. Review any further adaptation with the owner before changing the layout. |
 | 0.37 logging | Planned | Start with accessible entry actions and reversible edits. |
@@ -38,7 +38,7 @@ Updated 2026-12-13 · Last published baseline [0.33.1, Android build 40](https:/
 | Mix Health Connect steps with ring sleep or an imported step count | Refresh Health Connect-owned steps and protect explicit export and ring readings. | `test/hc.test.js` |
 | Combine phone steps and ring active calories | Trends uses the calorie reading's source for comparisons. | `test/console.smoke.js` |
 
-**34.2 · Next, protect cold starts and interrupted writes.** Inspect `assets/web/js/app.js` functions `load`, `save`, `saveNow`, `takeActions`, `replaceState` and the Android bridge under `src/com/ev/lumen/`. Search for `getState`, `saveState`, `__lumenBoot` and `ackActions`.
+**34.2 · Cold-start recovery implemented in #28 and released in 0.34.0; physical Android interruption and low-storage checks remain open.** Inspect `assets/web/js/app.js` functions `load`, `save`, `saveNow`, `takeActions`, `replaceState` and the Android bridge under `src/com/ev/lumen/`. Search for `getState`, `saveState`, `__lumenBoot` and `ackActions`.
 
 - Simulate first install, a thrown read, a malformed payload, an unsupported future schema, a full disk and process death between write and acknowledgement. Seed existing data and one queued widget action. Count bridge writes, exports and acknowledgements.
 - Distinguish verified empty storage from unavailable or invalid state. On failure, show a persistent recovery screen with Retry and a validated restore route. Block blank writes, widget consumption and automatic exports until recovery. Keep the original bytes intact. Do not include record contents in diagnostics.

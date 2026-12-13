@@ -5161,15 +5161,15 @@
   function csvCell(v) { if (Array.isArray(v)) v = v.join('; '); if (v === null || v === undefined) return ''; v = String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 
   /* ---------- automatic copies: the phone folder after each change, GitHub once a day ---------- */
+  function canAutoExport() { return !blocked && hasNative() && S.exportAuto && !S.sample && !!(gh && gh.folder); }
   function scheduleExport() {
-    if (!hasNative() || !S.exportAuto || S.sample || !(gh && gh.folder)) return;
+    if (!canAutoExport()) return;
     clearTimeout(exportTimer);
     exportTimer = setTimeout(function () { writeFolder(true); }, 8000);
   }
   function writeFolder(auto) {
     clearTimeout(exportTimer); exportTimer = null;
-    if (!hasNative()) return Promise.resolve(null);
-    if (auto && retryWrite) return Promise.resolve(null);
+    if (!hasNative() || blocked || (auto && (!canAutoExport() || retryWrite))) return Promise.resolve(null);
     if (exportBusy) { exportAgain = true; return Promise.resolve(null); } // write again once this one is done
     var all = exportFiles(), changed = all.filter(function (f) { return written[f.name] !== f.text; });
     if (auto && !changed.length) return Promise.resolve({ ok: true, files: 0 });
@@ -5367,6 +5367,7 @@
   });
 
   function backup() {
+    if (!blocked && pullActions()) save();
     var t = JSON.stringify({ lumenBackup: 1, at: new Date().toISOString(), state: S });
     var name = 'lumen-backup-' + today() + '.json';
     if (hasNative()) { callAsync('saveBackup', { text: t, name: name }).then(function (o) { if (o && o.ok) toast('Backup saved'); else if (o && !o.cancelled) toast(o.error || 'Could not save'); }); return; }
@@ -5873,6 +5874,7 @@
     logForm.base = null; logForm.qty = logForm.meal = null; logForm.editNums = false; logForm.fav = false; fsearch = null;
     if (known) { logForm.pre = Object.assign({}, known); delete logForm.pre.id; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + known.name + ' in your foods'); go('log'); return; }
     logForm.pre = { barcode: code };
+    if (foodNet === null && hasNative()) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     if (!(foodNet && hasNative())) { toast('New barcode. Type it in once and Lumen remembers it.'); go('log'); return; }
     toast('Looking up the barcode…');
     callAsync('foodLookup', { code: code }).then(function (o) {
@@ -5933,7 +5935,7 @@
     // the roadmap start from months of nights instead of waiting weeks. It only fills what a day doesn't have.
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
-      if (!o || !o.ok) return;
+      if (blocked || S.hcAuto === false || !o || !o.ok) return;
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = (S.days[today()] || {}).steps;
       if (Object.keys(built.days).length && S.sample) dropSample();
       nights = HC.merge(S.days, built);
@@ -6149,7 +6151,11 @@
         ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed ' + o.files + ' files to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
       });
     }
-    else if (a === 'exauto') { S.exportAuto = !S.exportAuto; S.exportError = ''; save(); if (S.exportAuto) writeFolder(true); render(); }
+    else if (a === 'exauto') {
+      S.exportAuto = !S.exportAuto; S.exportError = '';
+      if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = null; exportAgain = false; }
+      save(); if (S.exportAuto) writeFolder(true); render();
+    }
     else if (a === 'ghauto') { S.ghAuto = !S.ghAuto; save(); render(); if (S.ghAuto) autoGitHub(); }
     else if (a === 'units') { S.units = S.units === 'us' ? 'metric' : 'us'; save(); render(); }
     else if (a === 'hbpick') callAsync('habitsPick').then(function (o) { refreshNative(); habitsGot(o, false); });

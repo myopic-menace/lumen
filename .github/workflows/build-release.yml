@@ -10,9 +10,6 @@ name: Build and sign release
 # Never replace them with a new key: build.sh refuses any key whose certificate
 # doesn't match signing-cert.sha256, and so does the publish workflow.
 on:
-  push:
-    branches: [main]
-    paths: ['releases/notes-0.34.0.md']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -30,7 +27,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-0.34.0]')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
