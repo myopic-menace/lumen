@@ -132,6 +132,12 @@ found, stop and ask rather than making a key.
 Same Gradle-free toolchain as Habits and Engram. `./build.sh` runs the logic, UI, ring and phone-bridge tests
 (Node) and the ring protocol tests (Java), then packages and signs `dist/Lumen-<version>.apk`. The signing key
 lives outside the source (`LUMEN_KEYS`, default `/root/lumen-keys`). Min Android 12 (API 31).
+`tools/toolchain.sh` sets up the toolchain (pinned downloads, checksums verified) in `$TC`.
+
+GitHub can also build a release: bump `VERSION` and `CODE` in `build.sh`, push, then run the **Build and sign
+release** workflow (Actions tab). It restores the key from the repository secrets `LUMEN_KEYSTORE_B64` (the
+keystore, base64) and `LUMEN_KEYSTORE_PASSWORD`, runs `build.sh` (tests and the key guard included), commits
+`releases/Lumen-<version>.apk` and starts **Publish release**. The secrets must hold the existing key, never a new one.
 
 ## License
 
