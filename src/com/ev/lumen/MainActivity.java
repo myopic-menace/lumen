@@ -537,21 +537,20 @@ public class MainActivity extends Activity {
         }
     }
 
-    private File stateFile() { return new File(getFilesDir(), "state.json"); }
-
     private void writeState(String state) throws IOException {
-        File tmp = new File(getFilesDir(), "state.json.tmp");
-        try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(state.getBytes(StandardCharsets.UTF_8));
-            out.getFD().sync();
-        }
-        if (!tmp.renameTo(stateFile())) throw new IOException("Could not save");
+        new StateDisk(getFilesDir()).write(state);
     }
 
     private String dispatch(String method, final JSONObject a) throws Exception {
         JSONObject o = new JSONObject();
         switch (method) {
-            case "getState": o.put("state", App.readFile(stateFile())); return o.toString();
+            case "getState": {
+                String savedState = new StateDisk(getFilesDir()).read();
+                return savedState == null ? o.put("missing", true).toString() : o.put("state", savedState).toString();
+            }
+            case "preserveState":
+                new StateDisk(getFilesDir()).preserve();
+                return o.put("ok", true).toString();
             case "saveState": writeState(a.getString("state")); return "{\"ok\":true}";
             case "pickImport": return launch(a.getInt("cb"), REQ_IMPORT, open(true), null);
             case "clearImport": wipe(importDir()); return null;

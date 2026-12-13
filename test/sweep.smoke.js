@@ -14,7 +14,7 @@ function el(id) {
 }
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 // One running copy of the app over a saved state. Timers are held so a test can see what happens before and after they fire.
-function app(state, online, actions, storage) {
+function app(state, online, actions, storage, fault) {
   var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: actions || [] };
   ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
   A.els.view.querySelectorAll = function () { return []; };
@@ -26,8 +26,16 @@ function app(state, online, actions, storage) {
       case 'openBackup': A.backupId=a.cb; return '{"pending":true}';
       case 'githubPush': A.pushes=(A.pushes||[]).concat([a]); return '{"pending":true}';
       case 'hcRead': A.readId=a.cb; return '{"pending":true}';
-      case 'getState': return JSON.stringify({ state: A.state });
-      case 'saveState': A.state = a.state; A.saves++; return '{"ok":true}';
+      case 'getState':
+        if (fault && fault.active) {
+          if (fault.throwRead) throw new Error('unavailable');
+          return JSON.stringify(fault.reply);
+        }
+        return JSON.stringify(A.state ? {state:A.state} : {missing:true});
+      case 'preserveState':
+        if (A.rejectCopy) return '{"ok":false}';
+        A.preserved = A.state; return '{"ok":true}';
+      case 'saveState': if (fault) fault.active=false; A.state = a.state; A.saves++; return '{"ok":true}';
       case 'ringStatus': return JSON.stringify({ paired: false, pendingPair: false, keySaved: false, busy: false });
       case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: '', habitsFolder: '' });
       case 'hcStatus': return JSON.stringify({ available: !!online, granted:['READ_STEPS'] });
@@ -391,6 +399,35 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('no instant repeats on a past date',!B.html().includes('data-act="ldrink"'),B);
 }
 async function backupAndSync() {
+  for (const fault of [{throwRead:true}, {reply:{}}, {reply:{ok:false}}, {reply:{state:'{'}},
+      {reply:{state:'{"days":{},"v":1000}'}}, {reply:{state:'{"days":{},"log":{}}'}}]) {
+    const seed = fresh();
+    seed.days[day] = {steps:777};
+    fault.active = true;
+    const action = {actionId:'ordered',type:'water',ml:325,day,ts:Date.now()};
+    const a = app(seed,true,[action],undefined,fault);
+    a.ctx.Lumen.resume(); a.tab('log'); a.click('sample'); a.hide(); a.flush();
+    check('blocked boot never writes, syncs or consumes receipts', a.html().includes('retry-load') &&
+      !a.saves && !a.pushes && !a.readId && a.actions.length===1 && a.st().days[day].steps===777, a);
+    fault.active = false;
+    a.click('retry-load'); a.flush(); a.ctx.Lumen.resume(); a.flush();
+    check('retry retains original and commits queued water once', !a.actions.length && a.st().days[day].steps===777 &&
+      a.st().log.filter(x=>x.type==='water').length===1, a);
+  }
+  {
+    const fault={active:true,reply:{state:'{'}}; const a=app(fresh(),false,[],undefined,fault);
+    const orig=a.state;
+    const backup=fresh(); backup.days[day]={steps:888}; backup.exportAuto=true;
+    async function recover() {
+      a.click('recover-backup');
+      a.ctx.__lumenCb(a.backupId,{ok:true,text:JSON.stringify({lumenBackup:1,state:backup})});
+      await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    }
+    a.rejectCopy=true; await recover();
+    check('no recovery write without original copy', !a.saves && a.html().includes('retry-load'),a);
+    a.rejectCopy=false; await recover();
+    check('confirmed recovery preserves old state and leaves exports off', a.preserved===orig && a.st().days[day].steps===888 && !a.st().exportAuto && !a.html().includes('retry-load'),a);
+  }
   const old=fresh(), candidate=fresh();
   old.days[day]={steps:1};
   candidate.days[day]={steps:500}; candidate.ghAuto=true; candidate.exportAuto=true;
@@ -405,6 +442,10 @@ async function backupAndSync() {
   await restore();
   check('restore rejects impossible clock times before replacing state', B.st().days[day].steps===1,B);
   invalid.at = day+'T10:00';
+  candidate.log.push({...invalid});
+  await restore();
+  check('duplicate log IDs cannot replace live data', B.st().days[day].steps===1,B);
+  candidate.log.pop();
   B.reject=s=>JSON.parse(s).days[day]?.steps===500;
   await restore();
   check('failed restore keeps old data',B.st().days[day].steps===1 && !/Backup restored/.test(B.els.toast.textContent),B);
