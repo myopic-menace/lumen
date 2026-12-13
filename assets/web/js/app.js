@@ -3898,6 +3898,7 @@
     logForm.base = null; logForm.qty = logForm.meal = null; logForm.editNums = false; logForm.fav = false; fsearch = null;
     if (known) { logForm.pre = Object.assign({}, known); delete logForm.pre.id; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + known.name + ' in your foods'); go('log'); return; }
     logForm.pre = { barcode: code };
+    if (foodNet === null && hasNative()) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     if (!(foodNet && hasNative())) { toast('New barcode. Type it in once and Lumen remembers it.'); go('log'); return; }
     toast('Looking up the barcode…');
     callAsync('foodLookup', { code: code }).then(function (o) {
