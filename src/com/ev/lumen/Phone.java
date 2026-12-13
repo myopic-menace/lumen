@@ -48,7 +48,8 @@ public final class Phone extends BroadcastReceiver {
     }
 
     /* ---------- from the app ---------- */
-    static void setReminders(Context c, JSONArray items) throws Exception {
+    static synchronized void setReminders(Context c, JSONArray items) throws Exception {
+        if (takeActions(c).length() != 0) return;
         JSONObject o = readJson(c, "reminders.json");
         o.put("items", items);
         writeJson(c, "reminders.json", o);
@@ -61,8 +62,13 @@ public final class Phone extends BroadcastReceiver {
         Widget.updateAll(c);
     }
     private static JSONObject actionFile(Context c) throws Exception {
-        String raw = App.readFile(file(c, "actions.json"));
-        return raw == null ? new JSONObject() : new JSONObject(raw);
+        File f = file(c, "actions.json");
+        if (!f.exists()) return new JSONObject();
+        // Unlike the disposable widget cache, never treat an unreadable queue as empty.
+        String raw = new String(App.readAll(new java.io.FileInputStream(f)), StandardCharsets.UTF_8);
+        JSONObject o = new JSONObject(raw);
+        if (o.has("items") && o.optJSONArray("items") == null) throw new IOException("Invalid action queue");
+        return o;
     }
     /* Reading never consumes actions. Acknowledge only IDs included in a confirmed state save. */
     static synchronized JSONArray takeActions(Context c) throws Exception {
