@@ -26,3 +26,17 @@ assert.ok(report(data, day(17), 17).find(r => r.id === 'tagSleep:sample tag').su
 assert.ok(report(data, day(17), 7).find(r => r.id === 'tagHrv:sample tag').suppressed);
 assert.ok(LS.files(data).find(x => x.name === 'lumen-log.csv').text.includes('dailyTag'));
 console.log('Tag edit, clear, round trip, export, period, and overnight matching passed');
+const P = LS.migrate({ days: {} });
+assert.equal(LS.toggleUsualTag(P, 'Sample setup'), true);
+assert.equal(LS.toggleUsualTag(P, 'Sample routine'), true);
+assert.equal(LS.forDay(P, day(1)).length, 0); // pinning doesn't invent an observation
+LS.setDayTag(P, 'Sample setup', 'no', day(1), day(1)+'T22:00');
+assert.equal(LS.confirmUsualTags(P, day(1), day(1)+'T22:00'), 1);
+assert.equal(LS.dayTag(P, day(1), 'sample setup').status, 'no');
+assert.equal(LS.dayTag(P, day(1), 'sample routine').status, 'yes');
+assert.equal(LS.confirmUsualTags(P, day(1), day(1)+'T23:00'), 0);
+assert.equal(LS.forDay(P, day(2)).length, 0);
+assert.equal(LS.toggleUsualTag(P, 'sample setup'), false);
+assert.equal(LS.dayTag(P, day(1), 'sample setup').status, 'no');
+assert.deepStrictEqual(LS.usualTags(JSON.parse(JSON.stringify(P))), ['Sample routine']);
+console.log('Usual tags persist; confirmation fills only unanswered tags and preserves exceptions');

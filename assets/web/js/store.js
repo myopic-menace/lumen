@@ -322,6 +322,27 @@
       var k = tagName(n).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
     }).slice(0, 8);
   }
+  function usualTags(S) {
+    var names = Array.isArray(S.tagUsuals) ? S.tagUsuals : [], seen = Object.create(null);
+    return names.map(tagName).filter(function (n) {
+      var k = n.toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
+    });
+  }
+  function toggleUsualTag(S, name) {
+    name = tagName(name);
+    if (!name) throw new Error('Type or choose a tag');
+    var names = usualTags(S), key = name.toLowerCase(), at = names.findIndex(function (n) { return n.toLowerCase() === key; });
+    if (at >= 0) names.splice(at, 1); else names.push(name);
+    S.tagUsuals = names;
+    return at < 0;
+  }
+  function confirmUsualTags(S, day, at) {
+    var n = 0;
+    usualTags(S).forEach(function (name) {
+      if (!dayTag(S, day, name.toLowerCase())) { setDayTag(S, name, 'yes', day, at); n++; }
+    });
+    return n;
+  }
   function dayTag(S, day, name) {
     return forDay(S, day).filter(function (e) { return e.type === 'dailyTag' && tagName(e.name).toLowerCase() === name; }).sort(function (a,b) { return b.mod - a.mod; })[0];
   }
@@ -659,7 +680,7 @@
   }
 
   var api = {
-    tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, summary: summary, dayCols: dayCols,
