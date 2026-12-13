@@ -60,6 +60,7 @@ public final class Widget extends AppWidgetProvider {
         PendingIntent pi;
         if ("natodo".equals(act) || "nahabit".equals(act)) {
             Intent t = new Intent(c, Phone.class).setAction(Phone.ACT_TAP)
+                .setData(new android.net.Uri.Builder().scheme("lumen").authority("widget").appendPath(day).appendPath(act).appendPath(id).build())
                 .putExtra("kind", "natodo".equals(act) ? "t" : "h").putExtra("id", id).putExtra("day", day).putExtra("next", true);
             pi = PendingIntent.getBroadcast(c, 3, t, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         } else {
