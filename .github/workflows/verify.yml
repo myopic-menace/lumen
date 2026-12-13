@@ -57,3 +57,33 @@ jobs:
           mkdir -p verify/ptest
           javac -d verify/ptest src/com/ev/lumen/RingProto.java test/RingProtoTest.java
           java -cp verify/ptest RingProtoTest
+
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Exercise the real app at two mobile sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TZ=America/Denver
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory assets/web &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for n in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node test/visual-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-visual-check
+          path: verify/visual/
+          if-no-files-found: ignore
