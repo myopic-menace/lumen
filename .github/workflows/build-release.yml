@@ -1,0 +1,85 @@
+name: Build and sign release
+
+# Builds the version set in build.sh (VERSION / CODE), signs it with Lumen's own key,
+# commits releases/Lumen-<version>.apk to main and starts "Publish release", which
+# re-checks the signer and creates GitHub Release v<version> for Obtainium.
+#
+# The key comes from two repository secrets (Settings > Secrets and variables > Actions):
+#   LUMEN_KEYSTORE_B64       the lumen.p12 keystore, base64-encoded
+#   LUMEN_KEYSTORE_PASSWORD  its password (store and key, alias "lumen")
+# Never replace them with a new key: build.sh refuses any key whose certificate
+# doesn't match signing-cert.sha256, and so does the publish workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: lumen-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read version from build.sh
+        id: v
+        run: |
+          V=$(sed -n 's/^VERSION="\${VERSION:-\(.*\)}"$/\1/p' build.sh)
+          [ -n "$V" ] || { echo "::error::could not read VERSION from build.sh"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Building Lumen $V"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "::error::v$V is already released. Bump VERSION and CODE in build.sh first."; exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Restore Lumen's signing key from secrets
+        env:
+          KEY_B64: ${{ secrets.LUMEN_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.LUMEN_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEY_B64" ] && [ -n "$KEY_PASS" ] || {
+            echo "::error::Secrets LUMEN_KEYSTORE_B64 and LUMEN_KEYSTORE_PASSWORD are not set. Add the saved key; never make a new one."; exit 1; }
+          umask 077
+          mkdir -p "$RUNNER_TEMP/lumen-keys"
+          printf '%s' "$KEY_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/lumen-keys/lumen.p12"
+          printf '%s' "$KEY_PASS" | tr -d '\r\n' > "$RUNNER_TEMP/lumen-keys/pass.txt"
+
+      - name: Set up the toolchain
+        run: TC="$RUNNER_TEMP/tc" tools/toolchain.sh
+
+      - name: Test, build and sign (build.sh refuses any key but Lumen's)
+        run: LUMEN_KEYS="$RUNNER_TEMP/lumen-keys" TC="$RUNNER_TEMP/tc" RELEASE=1 ./build.sh
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/lumen-keys"
+
+      - name: Commit the APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add -A releases/
+          git commit -m "Release Lumen $V (built and signed by GitHub Actions)"
+          git push origin HEAD:main
+          # Pushes made with the workflow token don't start other workflows, so start publishing directly.
+          gh workflow run release.yml --ref main
+          echo "Started Publish release for v$V"
