@@ -60,6 +60,7 @@ public final class Widget extends AppWidgetProvider {
         PendingIntent pi;
         if ("natodo".equals(act) || "nahabit".equals(act)) {
             Intent t = new Intent(c, Phone.class).setAction(Phone.ACT_TAP)
+                .setData(new android.net.Uri.Builder().scheme("lumen").authority("widget").appendPath(day).appendPath(act).appendPath(id).build())
                 .putExtra("kind", "natodo".equals(act) ? "t" : "h").putExtra("id", id).putExtra("day", day).putExtra("next", true);
             pi = PendingIntent.getBroadcast(c, 3, t, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         } else {
@@ -74,22 +75,29 @@ public final class Widget extends AppWidgetProvider {
 
     private static int section(Context c, RemoteViews.RemoteCollectionItems.Builder b, String label, JSONArray rows, String kind, String day) {
         if (rows == null || rows.length() == 0) return 0;
+        int visible = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r != null && !r.optBoolean("blocked")) visible++;
+        }
+        if (visible == 0) return 0;
         RemoteViews head = new RemoteViews(c.getPackageName(), R.layout.widget_head);
         head.setTextViewText(R.id.head, label);
         b.addItem(("head" + kind).hashCode(), head);
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
-            if (r == null) continue;
+            if (r == null || r.optBoolean("blocked")) continue;
             RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
             row.setTextViewText(R.id.mark, mark(r));
             row.setTextViewText(R.id.name, r.optString("name"));
             String sub = r.optString("sub");
             row.setTextViewText(R.id.sub, sub);
             row.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
-            row.setOnClickFillInIntent(R.id.row, new Intent().putExtra("kind", kind).putExtra("id", r.optString("id")).putExtra("day", day));
+            row.setOnClickFillInIntent(R.id.row, new Intent().putExtra("kind", kind).putExtra("id", r.optString("id")).putExtra("day", day)
+                .putExtra("occurrence", r.optString("due", "")));
             b.addItem((kind + r.optString("id")).hashCode(), row);
         }
-        return rows.length();
+        return visible;
     }
 
     static String mark(JSONObject r) {
@@ -101,16 +109,41 @@ public final class Widget extends AppWidgetProvider {
     }
     static String fmt(double d) { return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(Math.round(d * 10) / 10.0); }
 
+    // A Next action can outlive its card (multiple widgets, a delayed tap or a rollover).
+    // Match the current snapshot, rather than interpreting a stale Done button as a row toggle.
+    private static boolean matchesNext(JSONObject all, String kind, String id, String day) {
+        JSONObject nx = all.optJSONObject("next");
+        return nx != null && day.equals(nx.optString("day")) && id.equals(nx.optString("id"))
+            && ("h".equals(kind) ? "nahabit" : "natodo").equals(nx.optString("act"));
+    }
+
+    private static void clearCompletedNext(JSONObject all, JSONObject row, String kind, String id, String day) {
+        if (row.optBoolean("done") && matchesNext(all, kind, id, day)) all.remove("next");
+    }
+
     /* A row was tapped: update what the widget shows and queue the tap for the app. */
     static void tap(Context c, Intent i) throws Exception {
         String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
-        if (kind == null || id == null || day == null) return;
+        if (kind == null || id == null || id.isEmpty() || day == null || !("h".equals(kind) || "t".equals(kind))) return;
+        if (!day.equals(Phone.today(c))) { updateAll(c); return; }
         JSONObject all = Phone.readJson(c, "widget.json");
-        // Done from the Next box: it hides until Lumen next opens and works out the step after.
-        if (i.getBooleanExtra("next", false)) all.remove("next");
+        boolean fromNext = i.getBooleanExtra("next", false);
+        if (fromNext && !matchesNext(all, kind, id, day)) { updateAll(c); return; }
         JSONObject r = find(all, kind, id, day);
+        String occurrence = i.getStringExtra("occurrence");
+        if (r != null && (r.optBoolean("blocked") || ("t".equals(kind) && occurrence != null &&
+            !occurrence.equals(r.optString("due", ""))))) { updateAll(c); return; }
+        // A Next tap is one-way. A completed checkbox must never be toggled back off by it.
+        if (fromNext) {
+            all.remove("next");
+            if (r != null && r.optBoolean("done")) {
+                Phone.writeJson(c, "widget.json", all);
+                updateAll(c);
+                return;
+            }
+        }
         if (r == null) {
-            if (i.getBooleanExtra("next", false)) {
+            if (fromNext) {
                 Phone.queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", day));
                 Phone.writeJson(c, "widget.json", all);
                 updateAll(c);
@@ -127,8 +160,12 @@ public final class Widget extends AppWidgetProvider {
         } else {
             boolean done = r.optBoolean("done");
             r.put("done", !done);
-            Phone.queue(c, new JSONObject().put("type", done ? "todoUnfinish" : "todoFinish").put("id", id).put("day", day));
+            JSONObject action = new JSONObject().put("type", done ? "todoUnfinish" : "todoFinish").put("id", id).put("day", day);
+            if (r.has("due")) action.put("occurrence", r.optString("due"));
+            Phone.queue(c, action);
+            reconcileLater(all, r, id, day, !done);
         }
+        clearCompletedNext(all, r, kind, id, day);
         Phone.writeJson(c, "widget.json", all);
         updateAll(c);
     }
@@ -136,9 +173,53 @@ public final class Widget extends AppWidgetProvider {
     static void markDone(Context c, String kind, String id, String day) throws Exception {
         JSONObject all = Phone.readJson(c, "widget.json"), r = find(all, kind, id, day);
         if (r == null) return;
-        r.put("done", true);
-        if ("h".equals(kind)) r.put("value", Math.max(r.optDouble("value", 0) + ("check".equals(r.optString("kind", "check")) ? 1 : r.optDouble("step", 1)), 0));
+        if ("h".equals(kind)) {
+            double value = r.optDouble("value", 0) + ("check".equals(r.optString("kind", "check")) ? 1 : r.optDouble("step", 1));
+            r.put("value", value);
+            r.put("done", value >= r.optDouble("target", 1) - 1e-6);
+        } else {
+            r.put("done", true);
+            reconcileLater(all, r, id, day, true);
+        }
+        clearCompletedNext(all, r, kind, id, day);
         Phone.writeJson(c, "widget.json", all);
+    }
+
+    // The cached following day was calculated before this completion. Hide old one-off or
+    // distant occurrences; a daily repeat due tomorrow remains available as a new occurrence.
+    private static void reconcileLater(JSONObject all, JSONObject row, String id, String day, boolean completed) throws Exception {
+        JSONObject days = all.optJSONObject("days");
+        if (days == null) return;
+        java.util.Iterator<String> keys = days.keys();
+        while (keys.hasNext()) {
+            String later = keys.next();
+            if (later.compareTo(day) <= 0) continue;
+            JSONObject future = find(all, "t", id, later);
+            if (future == null) continue;
+            if (completed) {
+                if (!future.has("previousDue")) {
+                    future.put("previousDue", future.optString("due", ""));
+                    future.put("previousSub", future.optString("sub", ""));
+                }
+                String next = row.optString("nextDue", "");
+                future.put("blocked", next.isEmpty() || next.compareTo(later) > 0);
+                if (!future.optBoolean("blocked")) {
+                    future.put("due", next);
+                    String time = future.optString("timeLabel");
+                    future.put("sub", next.compareTo(later) < 0 ? (time.isEmpty() ? "late" : "late · " + time) : time);
+                    future.put("done", false);
+                }
+            } else if (future.has("previousDue")) {
+                future.put("due", future.optString("previousDue"));
+                future.put("sub", future.optString("previousSub"));
+                future.remove("previousDue"); future.remove("previousSub"); future.remove("blocked");
+            }
+        }
+    }
+
+    static boolean reminderMatches(Context c, String id, String day, String due) {
+        JSONObject row = find(Phone.readJson(c, "widget.json"), "t", id, day);
+        return row == null || (!row.optBoolean("blocked") && (!row.has("due") || due.equals(row.optString("due"))));
     }
 
     private static JSONObject find(JSONObject all, String kind, String id, String day) {

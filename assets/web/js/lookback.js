@@ -78,13 +78,14 @@
       var r = { k: m.k, label: m.label, now: m.fmt(a.v), before: b.v === null ? null : m.fmt(b.v), n: a.n, change: null, tone: 'same' };
       if (b.v !== null) {
         var x = a.v - b.v, rel = b.v ? Math.abs(x / b.v) : 0;
-        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : rel < 0.03;
+        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < 0.03;
         if (!small) {
           r.change = m.diff ? (m.k === 'bed' ? m.diff(x) : (x > 0 ? 'up ' : 'down ') + m.diff(x))
             : m.abs ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x)) + (m.unit || '')
+            : b.v === 0 ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x))
             : (x > 0 ? 'up ' : 'down ') + Math.round(rel * 100) + '%';
           r.tone = !m.better ? 'neutral' : (x > 0) === (m.better > 0) ? 'better' : 'worse';
-          r.size = m.k === 'bed' ? Math.abs(x) / 60 : m.abs ? Math.abs(x) / 5 : rel;
+          r.size = m.k === 'bed' ? Math.abs(x) / 60 : m.abs ? Math.abs(x) / 5 : b.v === 0 ? 1 : rel;
         } else r.change = 'about the same';
       }
       rows.push(r);

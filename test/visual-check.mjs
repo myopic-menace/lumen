@@ -1,0 +1,63 @@
+// Real Chromium mobile viewport checks, using synthetic local data only.
+// Run with Playwright installed: python3 -m http.server 8765 --directory assets/web &
+// Then: node test/visual-check.mjs
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+
+const browser = await chromium.launch({headless:true});
+await mkdir('verify/visual', {recursive:true});
+try {
+  for (const width of [320, 393]) {
+    const page = await browser.newPage({viewport:{width,height:width===320?720:852},isMobile:true,deviceScaleFactor:1,hasTouch:true});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('http://127.0.0.1:8765/', {waitUntil:'networkidle'});
+    await page.evaluate(() => {
+      const d = new Date(), day = LumenStore.localStamp(d).slice(0,10);
+      const S = LumenStore.migrate({days:{},imports:[],sample:false,goals:{steps:8000,cal:400}});
+      LumenParse.ingestFile(S.days, 'sample.json', JSON.stringify(LumenSample.make(day,40)));
+      LumenStore.saveItem(S,'food',{name:'Overnight oats',qty:1,unit:'serving',kcal:380,protein:24,fav:true});
+      LumenStore.saveItem(S,'supplement',{name:'Example supplement',tod:'morning',dose:1,unit:'tablet'});
+      LumenStore.saveItem(S,'habit',{name:'Evening walk'});
+      LumenStore.saveItem(S,'todo',{name:'Water plants',due:day,repeat:'days',every:1});
+      LumenStore.add(S,'food',{name:'Example lunch',kcal:400,protein:25},{at:day+'T12:00'});
+      localStorage.setItem('lumen.state',JSON.stringify(S));
+    });
+    await page.reload({waitUntil:'networkidle'});
+    async function capture(name) {
+      await page.waitForTimeout(300);
+      const dimensions = await page.evaluate(() => {
+        const v = document.querySelector('#view'), tabs = document.querySelector('#tabs');
+        return {width:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,
+          view:v.clientWidth,content:v.scrollWidth,nav:tabs.getBoundingClientRect().width,text:v.innerText,
+          overflow:[...v.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>v.getBoundingClientRect().right+2 && !e.closest('.mchips')).slice(0,12).map(e=>({tag:e.tagName,cls:e.className?.baseVal??e.className,right:Math.round(e.getBoundingClientRect().right)}))};
+      });
+      await page.screenshot({path:'verify/visual/'+width+'-'+name+'.png'});
+      assert.ok(dimensions.text.trim(),name+' rendered a blank view');
+      assert.ok(dimensions.root <= dimensions.width+2,name+' overflows the viewport');
+      assert.ok(dimensions.content <= dimensions.view+2,name+' overflows the content width: '+JSON.stringify({width:dimensions.view,content:dimensions.content,overflow:dimensions.overflow}));
+      assert.ok(dimensions.nav <= dimensions.width+2,name+' overflows the tab bar');
+    }
+    const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
+    const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
+    await capture('today');
+    await tab('log'); await capture('log');
+    await act('fopen','food'); await capture('food');
+    await act('fback'); await act('fopen','supp'); await capture('supplements');
+    await act('fwhen');
+    assert.equal(await page.locator('#lf-day').count(),1,'supplement date picker duplicated');
+    assert.equal(await page.locator('#lf-at').count(),1,'supplement time picker duplicated');
+    await capture('supplement-time');
+    await act('fback'); await act('fopen','checkin'); await capture('checkin');
+    await act('fcisore','3'); await act('fcisave');
+    await page.waitForTimeout(450);
+    assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.some(e=>e.type==='mood'&&e.sore===3)),'standalone soreness was not saved');
+    await act('fopen','move'); await capture('movement');
+    await tab('habits'); await capture('habits');
+    await tab('trends'); await capture('trends');
+    assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);
+    await page.close();
+  }
+  console.log('Mobile visual smoke checks passed at 320px and 393px; screenshots saved.');
+} finally { await browser.close(); }

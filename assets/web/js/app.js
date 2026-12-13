@@ -95,6 +95,12 @@
       } else localStorage.setItem('lumen.state', t);
     } catch (e) { toast('Could not save: ' + e.message); return false; }
     cache = {};
+    if (!restoring && hasNative() && S.widgetApplied && S.widgetApplied.length) {
+      try {
+        var ack = call('ackActions', { ids: S.widgetApplied });
+        if (ack && ack.ok) S.widgetApplied = [];
+      } catch (e) { /* the saved IDs suppress replay until acknowledgement succeeds */ }
+    }
     revision++; scheduleExport();
     syncPhone();
     return true;
@@ -102,9 +108,10 @@
   function pullActions() {
     if (!hasNative()) return 0;
     var r = null; try { r = call('takeActions'); } catch (e) { r = null; }
-    var n = r && r.items && r.items.length ? HB.applyActions(S, r.items) : 0;
+    var n = r && Array.isArray(r.items) && r.items.length ? HB.applyActions(S, r.items) : 0;
     if (n) cache = {};
-    return n;
+    // A replay may have no new changes but still needs a durable save and acknowledgement.
+    return n || (r && Array.isArray(r.items) ? r.items.length : 0);
   }
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
@@ -120,7 +127,7 @@
   }
   function takeActions() {
     if (!hasNative()) return;
-    if (pullActions()) save(); else syncPhone();
+    if (pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
   L.resume = function () { refreshNative(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
@@ -132,7 +139,7 @@
       if (a === 'qstart' && /^(setup|morning|evening)$/.test(id)) { tab = 'today'; qAct('qstart', id); }
       else if (a === 'qfloor') { tab = 'today'; go('today'); }
       else if (a === 'nacheck') naAct('nacheck', '');
-      else if (a === 'nafood') { logDay = HB.today(S); openSavedFood(id); tab = 'log'; go('log'); }
+      else if (a === 'nafood') { openLogDay(today()); openSavedFood(id); render(); }
       else if (a === 'voice') { tab = 'log'; logDay = HB.today(S); go('log'); voiceStart(); }
       else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', '4-7-8'); }
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
@@ -1003,7 +1010,7 @@
       '<label class="field"><span>Time</span><input id="lf-at" type="time" value="' + esc(at.slice(11)) + '"></label></div>';
   }
   function readWhen(e) {
-    var d = val('lf-day'), t = val('lf-at'), base = e ? e.at : nowAt(logDay || today());
+    var d = val('lf-day'), t = val('lf-at'), base = e ? e.at : flow === 'food' && flowAt ? flowAt : nowAt(logDay || today());
     if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > today()) d = base.slice(0, 10);
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)) t = base.slice(11);
     return d + 'T' + t;
@@ -1236,7 +1243,7 @@
     var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
     if (more.length) h += '<details class="more"><summary>More nutrients</summary><p class="small">' + more.map(function (f) { return esc(f.label) + ' ' + esc(o[f.k]) + ' ' + esc(f.unit); }).join(' · ') + '</p></details>';
     h += '<div class="chips mealpick">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (logForm.meal === m ? ' on' : '') + '" data-act="lmeal" data-id="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>'; }).join('') + '</div>';
-    h += whenField(nowAt(logDay));
+    h += whenField(flow === 'food' ? flowStamp() : nowAt(logDay));
     h += toggle('lnfav', !!logForm.fav, 'Keep it first in my one-tap foods', '');
     h += '<button class="btn" data-act="lsave">Log ' + esc(+q.toFixed(2)) + ' ' + esc(unit.replace(/ \(.*\)$/, '')) + '</button><div class="row2"><button class="btn ghost" data-act="lnums">Edit numbers</button><button class="btn ghost" data-act="lcancel">Cancel</button></div></div>';
     return h;
@@ -1361,7 +1368,7 @@
           if (added.type === 'food' && logForm.fav) { var fv = savedFood(added.name); if (fv) LS.saveItem(S, 'food', { id: fv.id, fav: true }); }
         }
         logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; save();
-        if (added && flow === 'food' && added.type === 'food') { foodAdded.push(added.id); haptic(); render(); return true; }
+        if (added && flow === 'food' && added.type === 'food') { rememberFood([added]); haptic(); render(); return true; }
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
@@ -1469,9 +1476,9 @@
   function quickCombo(id, at) {
     if (!at && flow === 'food' && flowAt) at = flowAt;
     if (!at && logDay && logDay < today()) { chooseRepeatTime(id, true); return; }
-    var es = LS.logCombo(S, id, { at: at || nowAt(logDay || today()) });
+    var es = LS.logCombo(S, id, { at: at || nowAt(logDay || today()), meal: flow === 'food' && foodMeal || undefined });
     save();
-    if (flow === 'food' && tab === 'log') { es.forEach(function (e) { foodAdded.push(e.id); }); haptic(); render(); return; }
+    if (flow === 'food' && tab === 'log') { rememberFood(es); haptic(); render(); return; }
     render();
     toastUndo(es.length + ' foods logged at ' + es[0].at.slice(11), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
   }
@@ -1494,14 +1501,14 @@
     var p = Object.assign({}, it); delete p.id; delete p.fav; delete p.uses; delete p.lastUsed; delete p.mod; delete p.portions; delete p.meal;
     if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
     logType = 'food'; logEdit = null; fsearch = null; logForm.sets = null; logForm.mode = null; logForm.fav = false; logForm.editNums = false;
-    logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.meal = LS.mealFor(new Date().getHours());
+    logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.meal = flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours());
   }
   function quickFood(id, at) {
     if (!at && flow === 'food' && flowAt) at = flowAt;
     if (!at && logDay && logDay < today()) { chooseRepeatTime(id, false); return; }
     var e = LS.logSaved(S, 'food', id, { at: at || nowAt(logDay || today()), meal: flow === 'food' && foodMeal || undefined });
     save();
-    if (flow === 'food' && tab === 'log') { foodAdded.push(e.id); haptic(); render(); return; }
+    if (flow === 'food' && tab === 'log') { rememberFood([e]); haptic(); render(); return; }
     render();
     toastUndo(e.name + ' logged at ' + e.at.slice(11), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
@@ -1532,9 +1539,9 @@
     try {
       var d = HB.today(S);
       if (a === 'natodo') { HB.finish(S, id, { day: d }); save(); toast('Done'); }
-      else if (a === 'nafood') { logDay = d; quickFood(id); return true; }
+      else if (a === 'nafood') { logDay = today(); quickFood(id); return true; }
       else if (a === 'nahabit') { HB.tap(S, id, d); save(); }
-      else if (a === 'nacheck') { logDay = d; logType = logEdit = null; go('log'); flow = 'checkin'; render(); return true; }
+      else if (a === 'nacheck') { openLogDay(today()); flow = 'checkin'; render(); return true; }
       else return false;
     } catch (err) { toast(err.message); return true; }
     haptic(); render(); return true;
@@ -1543,8 +1550,8 @@
   /* ---------- lighter logging: food usuals, supplements, check-in, workouts with a live timer ---------- */
   // Each big tile opens one short screen made for that thing. The plain forms stay for editing an entry, for the
   // things under More, and for adding a workout after the fact.
-  var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
-  function flowReset() { bathCamStop(); bath = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
+  function flowReset() { bathCamStop(); bath = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9.5 7.5c0-1.6 1.2-1.6 1.2-3.2M14 7.5c0-1.6 1.2-1.6 1.2-3.2"/>',
     pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>',
@@ -1625,7 +1632,7 @@
   function flowHead(title, whenText) {
     var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Back">' + ic('back') + '</button><h2>' + esc(title) + '</h2>' +
       (whenText ? '<button class="chip whenchip' + (flowAt ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + esc(whenText) + ic('down') + '</button>' : '') + '</div>';
-    if (flowWhen) {
+    if (flowWhen && flow !== 'supp') {
       h += '<div class="glass card">' + whenField(flowStamp());
       if (flow === 'food') h += '<div class="chips mealpick" style="margin-top:4px">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (mealNow() === m ? ' on' : '') + '" data-act="ffmeal" data-id="' + m + '">' + cap(m) + '</button>'; }).join('') + '</div>';
       h += '<div class="row2"><button class="btn" data-act="fwhenok">Use this time</button><button class="btn ghost" data-act="fwhennow">Back to now</button></div></div>';
@@ -1673,6 +1680,11 @@
     return h + '</div>';
   }
 
+  function rememberFood(entries) {
+    var ids = entries.map(function (e) { return e.id; });
+    foodAdded = foodAdded.concat(ids);
+    foodBatches.push(ids);
+  }
   /* ----- food: your usuals for this meal, one tap each ----- */
   function mealNow() { return foodMeal || LS.mealFor(+flowStamp().slice(11, 13)); }
   function usualFoods(meal) {
@@ -1728,7 +1740,7 @@
   function doseText(x) { return x.dose !== undefined ? x.dose + (x.unit ? ' ' + x.unit : '') : x.unit ? '1 ' + x.unit : ''; }
   // Quick "taken at" times. On today only the ones already past are offered.
   function suppTimes() {
-    var d = logDay || today(), nowT = d === today() ? LS.localStamp(new Date()).slice(11) : '24:00';
+    var d = flowStamp().slice(0, 10), nowT = d === today() ? LS.localStamp(new Date()).slice(11) : '24:00';
     return TOD.filter(function (t) { return t[2] && t[2] <= nowT; }).map(function (t) { return [t[1], d + 'T' + t[2]]; });
   }
   var sForm = null;
@@ -1741,7 +1753,7 @@
       fld('Unit', pickSel('sf-unit', pickList('dose', 'supplement'), f.unit, true)) + '</div>';
     h += '<div class="field"><span>When you usually take it</span><div class="chips">' + TOD.map(function (t) { return '<button class="chip' + (f.tod === t[0] ? ' on' : '') + '" data-act="fptod" data-id="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
     if (isNew) {
-      var d = logDay || today();
+      var d = flowStamp().slice(0, 10);
       h += '<div class="field"><span>' + (d === today() ? 'Taken today already?' : 'Taken on ' + esc(nice(d, true)) + '?') + '</span><div class="chips">' +
         '<button class="chip' + (f.took ? '' : ' on') + '" data-act="fptook" data-id="0">Not yet</button><button class="chip' + (f.took ? ' on' : '') + '" data-act="fptook" data-id="1">Yes, I took it</button></div></div>';
       if (f.took) h += fld('At', '<input id="sf-at" type="time" value="' + esc(f.at) + '">');
@@ -1759,7 +1771,7 @@
     var at = val('sf-at'); if (at && at !== sForm.at) { sForm.at = at; sForm.atSet = true; }
   }
   function suppAtDefault(tod) {
-    var d = logDay || today(), nowT = LS.localStamp(new Date()).slice(11), t = todOf(tod)[2];
+    var d = flowStamp().slice(0, 10), nowT = LS.localStamp(new Date()).slice(11), t = todOf(tod)[2];
     return d !== today() ? t || '12:00' : !t || t > nowT ? nowT : t;
   }
   function suppFormSave(more) {
@@ -1769,7 +1781,7 @@
     var it = LS.saveItem(S, 'supplement', { id: f.id || (same && same.id), name: name, dose: f.dose, unit: f.unit, tod: f.tod, med: !!f.med });
     var took = null;
     if (!f.id && f.took) {
-      var d = logDay || today(), t = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(f.at) ? f.at : suppAtDefault(f.tod);
+      var d = flowStamp().slice(0, 10), t = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(f.at) ? f.at : suppAtDefault(f.tod);
       if (d === today() && t > LS.localStamp(new Date()).slice(11)) t = LS.localStamp(new Date()).slice(11);
       took = LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: d + 'T' + t });
     }
@@ -1954,7 +1966,7 @@
   function viewCheckin() {
     if (!ci) ci = { tags: [] };
     var h = flowHead('Check-in', whenText());
-    if (LS.checkin(S,logDay||today())?.issue) h+='<div class="glass card">Progression paused. A new rating keeps your symptom flag.<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button></div>';
+    if (LS.checkin(S,flowStamp().slice(0,10))?.issue) h+='<div class="glass card">Progression paused. A new rating keeps your symptom flag.<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button></div>';
     h += '<div class="glass card">' + slider('energy') + slider('stress') +
       '<div class="moodmap"><div class="mapbox" aria-hidden="true"><i id="ci-dot" style="' + mapDot() + '"></i></div><div><span class="kicker" style="margin:0">Right now</span><b id="ci-word">' + esc(moodWord(ci.energy, ci.stress)) + '</b>' +
       '<i class="small muted">Up is more energy, right is more stress.</i></div></div></div>';
@@ -2154,7 +2166,15 @@
       else if (a === 'fwhennow') { flowAt = null; foodMeal = null; flowWhen = false; }
       else if (a === 'ffmeal') { foodMeal = id; keepInputs(); return true; }
       else if (a === 'ffopen') openSavedFood(id);
-      else if (a === 'ffundo') { var last = foodAdded.pop(); if (last) { LS.remove(S, last); save(); } }
+      else if (a === 'ffundo') {
+        var batch;
+        while ((batch = foodBatches.pop())) {
+          var active = batch.filter(function (id) { var e = LS.find(S,id); return e && !e.del; });
+          if (!active.length) continue;
+          active.forEach(function (id) { LS.remove(S,id); });
+          save(); break;
+        }
+      }
       else if (a === 'fsupp' || a === 'fsuppdrop' || a === 'fsuppall') {
         var at = flowStamp(), tk = suppTaken(at.slice(0, 10)), sup = LS.items(S, 'supplement');
         if (a === 'fsuppall') {
@@ -2188,7 +2208,7 @@
       else if (a === 'fcisore') ci.sore = ci.sore === +id ? undefined : +id;
       else if (a === 'fcinote') ci.noteOpen = !ci.noteOpen;
       else if (a === 'fcisave') {
-        if (!ci.energy && !ci.stress && !ci.tags.length) { toast('Move a slider or pick a word first'); return true; }
+        if (!ci.energy && !ci.stress && !ci.tags.length && ci.sore === undefined && !String(ci.note || '').trim()) { toast('Add a rating, a word or a note first'); return true; }
         var issue; CHECKIN.off.forEach(function (o) { if (o[1] && has(ci.tags, o[0]) && (!issue || o[1] === 'injury' || o[1] === 'illness' && issue === 'pain')) issue = o[1]; });
         var me = LS.add(S, 'mood', { energy: ci.energy, stress: ci.stress, sore: ci.sore, tags: ci.tags, issue: issue, note: ci.note }, { at: flowStamp() });
         flowReset(); save(); haptic(); render();
@@ -2205,7 +2225,7 @@
       else if (a === 'fsadd') { var nm = val('sx-name'); if (!nm) { toast('Type the exercise name first'); return true; } sPick.known.push({ exercise: cap(nm).slice(0, 80), mode: 'total' }); sPick.sel.push(sPick.known.length - 1); }
       else if (a === 'fsgo') startStrength(sPick.sel.map(function (i) { return sPick.known[i]; }));
       else if (a === 'fwshow') { wHide = false; flowReset(); logType = logEdit = null; }
-      else if (a === 'fwhide') wHide = true;
+      else if (a === 'fwhide') { wHide = true; save(); }
       else if (!w) return false;
       else if (a === 'fwcancel' || a === 'fwdrop') {
         if (a === 'fwdrop' && !confirm('Discard this workout? Nothing from it is saved.')) return true;
@@ -2215,8 +2235,8 @@
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); }
       else if (a === 'fwend') { wStop(w, 'endAt', now); save(); }
       else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; w.endAt = null; w.retype = false; save(); }
-      else if (a === 'fweffort') { w.effort = w.effort === id ? undefined : id; keepInputs(); return true; }
-      else if (a === 'fwnote') { w.noteOpen = !w.noteOpen; keepInputs(); return true; }
+      else if (a === 'fweffort') { w.effort = w.effort === id ? undefined : id; save(); keepInputs(); return true; }
+      else if (a === 'fwnote') { w.noteOpen = !w.noteOpen; save(); keepInputs(); return true; }
       else if (a === 'fwretype') { w.retype = !w.retype; keepInputs(); return true; }
       else if (a === 'fwtype') { w.activity = id; w.retype = false; save(); keepInputs(); return true; }
       else if (a === 'fwsave') { saveWorkout(); return true; }
@@ -3721,7 +3741,7 @@
       const d=logDay||today(); S.foodComplete ||= {}; S.foodComplete[d]=!S.foodComplete[d]; save(); render();
     }
     else if (a==='issue-clear' && confirm('Mark all reported symptoms resolved for this day?')) {
-      const d=logDay||today(); LS.add(S,'mood',{issue:'resolved'},{at:d===today()?nowAt(d):d+'T23:59'}); save(); render();
+      const d=flow==='checkin'?flowStamp().slice(0,10):logDay||today(); LS.add(S,'mood',{issue:'resolved'},{at:d===today()?nowAt(d):d+'T23:59'}); save(); render();
     }
     else if (/^rs[a-z]+$/.test(a)) ringSetupAct(a, b.getAttribute('data-id'));
     else if (a === 'ringcard') openSet('ring');
@@ -3812,7 +3832,11 @@
     }
   });
 
-  $view.addEventListener('input', function (e) { if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target); });
+  $view.addEventListener('input', function (e) {
+    if (!e.target) return;
+    if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
+    if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
+  });
   $view.addEventListener('change', function (e) {
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);

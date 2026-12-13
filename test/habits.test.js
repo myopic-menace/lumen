@@ -216,6 +216,39 @@ t('widget rows for today and tomorrow, and taps made while closed', () => {
   assert.deepStrictEqual(W2.days['2026-12-12'].todos.map(x => x.done), [true]);
 });
 
+t('queued widget actions survive save/reload without toggling a habit twice', () => {
+  let S = fresh();
+  const h = LS.saveItem(S, 'habit', { name: 'Stretch' });
+  const a = { actionId: 'one', type: 'habitTap', id: h.id, day: '2026-12-12', ts: T0 };
+  HB.applyActions(S, [a]);
+  assert.strictEqual(HB.values(S, h.id)[a.day], 1);
+  S = LS.migrate(JSON.parse(JSON.stringify(S)));
+  HB.applyActions(S, [a]);
+  assert.strictEqual(HB.values(S, h.id)[a.day], 1);
+  assert.deepStrictEqual(S.widgetApplied, ['one']);
+  HB.applyActions(S, [{...a, actionId: 'two'}]);
+  assert.strictEqual(HB.values(S, h.id)[a.day] || 0, 0);
+  assert.deepStrictEqual(S.widgetApplied, ['one','two']);
+});
+
+t('recurring to-dos only complete the occurrence shown in a widget or reminder', () => {
+  const S = fresh();
+  const h = LS.saveItem(S, 'todo', { name: 'Daily chore', due: '2026-12-12', repeat: 'days', every: 1 });
+  const day = '2026-12-12', tomorrow = '2026-12-13';
+  const W = HB.widgetData(S, T0);
+  assert.strictEqual(W.days[day].todos[0].due, day);
+  assert.strictEqual(W.days[day].todos[0].nextDue, tomorrow);
+  const a = { actionId: 'one', type: 'todoFinish', id: h.id, day, occurrence: day, ts: T0 };
+  HB.applyActions(S, [a, {...a, actionId: 'stale', day: tomorrow}]);
+  assert.strictEqual(HB.findItem(S, 'todo', h.id).due, tomorrow);
+  assert.strictEqual(HB.findItem(S, 'todo', h.id).doneCount, 1);
+  HB.applyActions(S, [{...a, actionId: 'undo', type: 'todoUnfinish'}]);
+  assert.strictEqual(HB.findItem(S, 'todo', h.id).due, day);
+  HB.applyActions(S, [{...a, actionId: 'redo'}, {...a, actionId: 'next', day: tomorrow, occurrence: tomorrow}]);
+  assert.strictEqual(HB.findItem(S, 'todo', h.id).due, '2026-12-14');
+  assert.strictEqual(HB.findItem(S, 'todo', h.id).doneCount, 2);
+});
+
 t('fresh start: new habit streaks, chores keep progress and move past-due dates forward', () => {
   const S = fresh();
   const o = { v: 4, habits: [{ id: 'w', name: 'Walk', values: { '2026-12-01': 1, '2026-12-02': 1, '2026-12-11': 1 }, created: '2026-11-01' }],

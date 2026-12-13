@@ -40,39 +40,71 @@ public final class Phone extends BroadcastReceiver {
     }
     static synchronized void writeJson(Context c, String n, JSONObject o) throws IOException {
         File tmp = file(c, n + ".tmp");
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(o.toString()); }
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(o.toString().getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
         if (!tmp.renameTo(file(c, n))) throw new IOException("Could not save " + n);
     }
 
     /* ---------- from the app ---------- */
-    static void setReminders(Context c, JSONArray items) throws Exception {
+    static synchronized void setReminders(Context c, JSONArray items) throws Exception {
+        if (takeActions(c).length() != 0) return;
         JSONObject o = readJson(c, "reminders.json");
         o.put("items", items);
         writeJson(c, "reminders.json", o);
         schedule(c);
     }
-    static void setWidget(Context c, JSONObject data) throws Exception {
+    static synchronized void setWidget(Context c, JSONObject data) throws Exception {
+        // A tap may arrive between the WebView's read and its replacement snapshot.
+        if (takeActions(c).length() != 0) return;
         writeJson(c, "widget.json", data);
         Widget.updateAll(c);
     }
-    /* Taps made while the app was closed; handing them over empties the queue. */
-    static synchronized JSONArray takeActions(Context c) {
-        JSONObject o = readJson(c, "actions.json");
+    private static JSONObject actionFile(Context c) throws Exception {
+        File f = file(c, "actions.json");
+        if (!f.exists()) return new JSONObject();
+        // Unlike the disposable widget cache, never treat an unreadable queue as empty.
+        String raw = new String(App.readAll(new java.io.FileInputStream(f)), StandardCharsets.UTF_8);
+        JSONObject o = new JSONObject(raw);
+        if (o.has("items") && o.optJSONArray("items") == null) throw new IOException("Invalid action queue");
+        return o;
+    }
+    /* Reading never consumes actions. Acknowledge only IDs included in a confirmed state save. */
+    static synchronized JSONArray takeActions(Context c) throws Exception {
+        JSONObject o = actionFile(c);
         JSONArray a = o.optJSONArray("items");
-        if (a == null || a.length() == 0) return new JSONArray(); // nothing queued: no need to rewrite the file on every save
-        try { writeJson(c, "actions.json", new JSONObject().put("items", new JSONArray())); } catch (Exception ignored) { }
+        if (a == null) return new JSONArray();
+        boolean changed = false;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject item = a.optJSONObject(i);
+            if (item != null && item.optString("actionId").isEmpty()) {
+                item.put("actionId", java.util.UUID.randomUUID().toString());
+                changed = true;
+            }
+        }
+        if (changed) writeJson(c, "actions.json", o);
         return a;
     }
-    static synchronized void queue(Context c, JSONObject action) {
-        try {
-            JSONObject o = readJson(c, "actions.json");
-            JSONArray a = o.optJSONArray("items");
-            if (a == null) a = new JSONArray();
-            action.put("ts", System.currentTimeMillis());
-            a.put(action);
-            o.put("items", a);
-            writeJson(c, "actions.json", o);
-        } catch (Exception e) { App.logError(c, "queue: " + e); }
+    static synchronized void ackActions(Context c, JSONArray ids) throws Exception {
+        java.util.HashSet<String> ack = new java.util.HashSet<>();
+        for (int i = 0; i < ids.length(); i++) ack.add(ids.getString(i));
+        JSONArray a = takeActions(c), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject item = a.optJSONObject(i);
+            if (item == null || !ack.contains(item.optString("actionId"))) keep.put(a.get(i));
+        }
+        if (keep.length() != a.length()) writeJson(c, "actions.json", new JSONObject().put("items", keep));
+    }
+    static synchronized void queue(Context c, JSONObject action) throws Exception {
+        JSONObject o = actionFile(c);
+        JSONArray a = o.optJSONArray("items");
+        if (a == null) a = new JSONArray();
+        action.put("actionId", java.util.UUID.randomUUID().toString());
+        action.put("ts", System.currentTimeMillis());
+        a.put(action);
+        o.put("items", a);
+        writeJson(c, "actions.json", o);
     }
 
     /* ---------- the day, as the app counts it (starts at dayStart minutes after midnight) ---------- */
@@ -121,7 +153,8 @@ public final class Phone extends BroadcastReceiver {
             String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
             String[] p = key.split(":");
             boolean item = p.length >= 3 && ("h".equals(p[0]) || "t".equals(p[0]));
-            if (item && doneInWidget(c, p[0], p[1], p[2])) continue;
+            if (item && (doneInWidget(c, p[0], p[1], p[2]) ||
+                ("t".equals(p[0]) && !Widget.reminderMatches(c, p[1], today(c), p[2])))) continue;
             int nid = key.hashCode();
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
@@ -144,19 +177,29 @@ public final class Phone extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
+        synchronized (Phone.class) {
         String a = i.getAction() == null ? "" : i.getAction();
         try {
             if (ACT_ALARM.equals(a)) fire(c);
             else if (ACT_DONE.equals(a)) {
                 String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
-                queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", "h".equals(kind) ? day : today(c)));
-                Widget.markDone(c, kind, id, "h".equals(kind) ? day : today(c));
+                if (("h".equals(kind) || "t".equals(kind)) && id != null && !id.isEmpty() && day != null) {
+                    String targetDay = "h".equals(kind) ? day : today(c);
+                    if (!doneInWidget(c, kind, id, targetDay) &&
+                        ("h".equals(kind) || Widget.reminderMatches(c, id, targetDay, day))) {
+                        JSONObject action = new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", targetDay);
+                        if ("t".equals(kind)) action.put("occurrence", day);
+                        queue(c, action);
+                        Widget.markDone(c, kind, id, targetDay);
+                    }
+                }
                 c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("nid", 0));
             } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);
         if (!ACT_TAP.equals(a)) Widget.updateAll(c);
+        }
     }
 
 }

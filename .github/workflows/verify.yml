@@ -1,0 +1,96 @@
+name: Verify source changes
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run all JavaScript tests and UI smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TZ=America/Denver
+          for test in test/*.test.js test/*.smoke.js; do
+            echo "::group::$test"
+            node "$test"
+            echo "::endgroup::"
+          done
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Compile Android resources and all native sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          AAPT="$SDK/build-tools/36.0.0/aapt2"
+          JAR="$SDK/platforms/android-36/android.jar"
+          mkdir -p verify/gen/com/ev/lumen verify/classes
+          printf '%s\n' 'package com.ev.lumen; public final class BuildConfig { public static final String VERSION = "verify"; public static final int CODE = 1; }' > verify/gen/com/ev/lumen/BuildConfig.java
+          "$AAPT" compile --dir res -o verify/res.zip
+          "$AAPT" link -I "$JAR" --manifest AndroidManifest.xml -A assets verify/res.zip --min-sdk-version 31 --target-sdk-version 36 --version-code 1 --version-name verify --java verify/gen --auto-add-overlay -o verify/resources.apk
+          javac -source 8 -target 8 -bootclasspath "$JAR" -d verify/classes $(find src verify/gen -name '*.java')
+          # Exercise packaging, too. This is not a distributable APK and never enters releases/.
+          mkdir -p verify/dex
+          "$SDK/build-tools/36.0.0/d8" --lib "$JAR" --min-api 31 --output verify/dex $(find verify/classes -name '*.class')
+          cp verify/resources.apk verify/unaligned.apk
+          (cd verify/dex && zip -q ../unaligned.apk classes*.dex)
+          "$SDK/build-tools/36.0.0/zipalign" -f 4 verify/unaligned.apk verify/unsigned.apk
+          "$SDK/build-tools/36.0.0/zipalign" -c 4 verify/unsigned.apk
+          mkdir -p verify/ptest
+          javac -d verify/ptest src/com/ev/lumen/RingProto.java test/RingProtoTest.java
+          java -cp verify/ptest RingProtoTest
+
+  visual:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Exercise the real app at two mobile sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TZ=America/Denver
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory assets/web &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for n in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node test/visual-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-visual-check
+          path: verify/visual/
+          if-no-files-found: ignore
