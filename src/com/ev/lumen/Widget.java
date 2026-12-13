@@ -23,9 +23,11 @@ public final class Widget extends AppWidgetProvider {
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, Widget.class));
-        if (ids == null || ids.length == 0) return;
-        RemoteViews v = render(c);
-        for (int id : ids) m.updateAppWidget(id, v);
+        if (ids != null && ids.length > 0) {
+            RemoteViews v = render(c);
+            for (int id : ids) m.updateAppWidget(id, v);
+        }
+        HealthWidget.updateAll(c);
     }
 
     static RemoteViews render(Context c) {
@@ -43,6 +45,14 @@ public final class Widget extends AppWidgetProvider {
         Intent tap = new Intent(c, Phone.class).setAction(Phone.ACT_TAP);
         v.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 2, tap, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         boolean hasNext = next(c, v, all.optJSONObject("next"), day);
+        // Water: one tap adds the usual glass. Shown once the app has handed over an amount.
+        JSONObject w = all.optJSONObject("water");
+        if (w != null && w.optInt("ml") > 0) {
+            v.setViewVisibility(R.id.water_btn, View.VISIBLE);
+            double tot = day.equals(w.optString("day")) ? w.optDouble("total", 0) : 0;
+            v.setTextViewText(R.id.water_btn, (tot > 0 ? fmt(Math.round(tot / 100.0) / 10.0) + " L · " : "") + "+" + w.optInt("ml") + " ml");
+            v.setOnClickPendingIntent(R.id.water_btn, PendingIntent.getBroadcast(c, 5, new Intent(c, Phone.class).setAction(Phone.ACT_WATER), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        } else v.setViewVisibility(R.id.water_btn, View.GONE);
         v.setTextViewText(R.id.empty, x == null ? "Open Lumen to fill this in" : "All clear for today");
         v.setViewVisibility(R.id.empty, n == 0 && !hasNext ? View.VISIBLE : View.GONE);
         return v;
@@ -166,6 +176,19 @@ public final class Widget extends AppWidgetProvider {
             reconcileLater(all, r, id, day, !done);
         }
         clearCompletedNext(all, r, kind, id, day);
+        Phone.writeJson(c, "widget.json", all);
+        updateAll(c);
+    }
+
+    /* The water button: queue a glass for the app, and count it on the widget straight away. */
+    static void water(Context c) throws Exception {
+        JSONObject all = Phone.readJson(c, "widget.json"), w = all.optJSONObject("water");
+        if (w == null || w.optInt("ml") <= 0) { updateAll(c); return; }
+        String day = Phone.today(c);
+        int ml = w.optInt("ml");
+        Phone.queue(c, new JSONObject().put("type", "water").put("ml", ml).put("day", day));
+        w.put("total", (day.equals(w.optString("day")) ? w.optDouble("total", 0) : 0) + ml);
+        w.put("day", day);
         Phone.writeJson(c, "widget.json", all);
         updateAll(c);
     }

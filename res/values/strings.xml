@@ -12,4 +12,6 @@
     <string name="sc_checkin_long">Check in</string>
     <string name="sc_move">Workout</string>
     <string name="sc_move_long">Start a workout</string>
+    <string name="health_title">Health at a glance</string>
+    <string name="health_desc">Readiness, sleep, HRV and resting heart rate from the ring, with the day they are from. Read only.</string>
 </resources>

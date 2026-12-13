@@ -36,7 +36,11 @@
     supplement: { label: 'Supplement', title: 'name', fields: [
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'dose', label: 'Dose', kind: 'n', min: 0, max: 1e6 },
-      { k: 'unit', label: 'Unit', kind: 't', pick: 'dose' }] },
+      { k: 'unit', label: 'Unit', kind: 't', pick: 'dose' },
+      // Which of the day's doses this is (a time of day), when the item is taken more than once a day.
+      { k: 'slot', label: 'Dose', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'], hide: true },
+      // A dose left out on purpose. Kept apart from "not logged": it never counts as taken.
+      { k: 'skipped', label: 'Skipped', kind: 'b', hide: true }] },
     water: { label: 'Water', fields: [{ k: 'ml', label: 'Amount', kind: 'n', req: true, min: 1, max: 10000, unit: 'ml' }] },
     caffeine: { label: 'Caffeine', fields: [
       { k: 'name', label: 'From', kind: 't', pick: 'caffeine' },
@@ -138,14 +142,20 @@
       { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
     list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
     supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' },
-      { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' }],
+      { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
+      // doses: times of day it is taken (two or more = a dose each); paused: off the list for now, nothing deleted;
+      // stock: doses on hand when counted at stockAt; remind: a notification at each dose's time.
+      { k: 'doses', kind: 'j' }, { k: 'paused', kind: 'b' }, { k: 'stock', kind: 'n', min: 0, max: 1e6 }, { k: 'stockAt', kind: 't' }, { k: 'remind', kind: 'b' }],
     food: [{ k: 'name', kind: 't', req: true }, { k: 'qty', kind: 'n', min: 0, max: 10000 }, { k: 'unit', kind: 't' }, { k: 'kcal', kind: 'n', min: 0, max: 20000 },
       { k: 'protein', kind: 'n', min: 0, max: 2000 }, { k: 'carbs', kind: 'n', min: 0, max: 2000 }, { k: 'fat', kind: 'n', min: 0, max: 2000 },
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
       { k: 'satFat', kind: 'n', min: 0, max: 2000 }, { k: 'chol', kind: 'n', min: 0, max: 20000 }, { k: 'potassium', kind: 'n', min: 0, max: 50000 },
       { k: 'calcium', kind: 'n', min: 0, max: 50000 }, { k: 'iron', kind: 'n', min: 0, max: 5000 }, { k: 'vitC', kind: 'n', min: 0, max: 50000 }, { k: 'vitD', kind: 'n', min: 0, max: 5000 },
       { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
-      { k: 'portions', kind: 't' }]
+      { k: 'portions', kind: 't' },
+      // A household recipe: { ings: [{ name, qty, unit, f (share of that food's saved amount) }], yield, at }.
+      // The food's numbers are one serving of it, so it logs like any other food.
+      { k: 'recipe', kind: 'j' }]
   };
   var FOOD_NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD'];
 
@@ -244,7 +254,7 @@
     Object.keys(c.value).forEach(function (k) { e[k] = c.value[k]; });
     if (type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     S.log.push(e); touch();
-    if (type === 'supplement' || type === 'food') remember(S, type, e, now);
+    if (type === 'food' || type === 'supplement' && !e.skipped) remember(S, type, e, now);
     return e;
   }
 
@@ -341,23 +351,31 @@
       var k = tagName(n).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
     }).slice(0, 8);
   }
-  function usualTags(S) {
-    var names = Array.isArray(S.tagUsuals) ? S.tagUsuals : [], seen = Object.create(null);
+  /* Away: a date range (from, to inclusive; no end = until you say you're back) with its own usual tags and a
+     list of habits and supplements whose reminders stay quiet. It changes suggestions and reminders only; nothing
+     is logged for you, and the days are not marked as anything until you confirm tags yourself. */
+  function awayOn(S, day) {
+    var a = S.away;
+    return !!(a && a.from && day && day >= a.from && (!a.to || day <= a.to));
+  }
+  function usualTags(S, day) {
+    var list = day && awayOn(S, day) ? (S.away.tags || []) : S.tagUsuals;
+    var names = Array.isArray(list) ? list : [], seen = Object.create(null);
     return names.map(tagName).filter(function (n) {
       var k = n.toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
     });
   }
-  function toggleUsualTag(S, name) {
+  function toggleUsualTag(S, name, day) {
     name = tagName(name);
     if (!name) throw new Error('Type or choose a tag');
-    var names = usualTags(S), key = name.toLowerCase(), at = names.findIndex(function (n) { return n.toLowerCase() === key; });
+    var names = usualTags(S, day), key = name.toLowerCase(), at = names.findIndex(function (n) { return n.toLowerCase() === key; });
     if (at >= 0) names.splice(at, 1); else names.push(name);
-    S.tagUsuals = names;
+    if (day && awayOn(S, day)) S.away.tags = names; else S.tagUsuals = names;
     return at < 0;
   }
   function confirmUsualTags(S, day, at) {
     var n = 0;
-    usualTags(S).forEach(function (name) {
+    usualTags(S, day).forEach(function (name) {
       if (!dayTag(S, day, name.toLowerCase())) { setDayTag(S, name, 'yes', day, at); n++; }
     });
     return n;
@@ -585,7 +603,8 @@
       waterMl: sum(of('water'), 'ml'), caffeineMg: sum(of('caffeine'), 'mg'), alcohol: sum(of('alcohol'), 'drinks'),
       lastCaffeine: (lastOf(of('caffeine')) || {}).at || null,
       lastMeal: (lastOf(food) || {}).at || null,
-      supplements: of('supplement').map(function (e) { return e.name; }),
+      supplements: of('supplement').filter(function (e) { return !e.skipped; }).map(function (e) { return e.name; }),
+      suppsSkipped: of('supplement').filter(function (e) { return e.skipped; }).map(function (e) { return e.name; }),
       weightKg: w ? w.kg : null, fatPct: w && w.fatPct !== undefined ? w.fatPct : null,
       measures: {},
       workoutMin: sum(of('workout').concat(of('cardio')), 'min'), workoutKcal: sum(of('workout'), 'kcal'),
@@ -673,8 +692,8 @@
       'sat_fat_g', 'cholesterol_mg', 'potassium_mg', 'calcium_mg', 'iron_mg', 'vitamin_c_mg', 'vitamin_d_mcg', 'nutrition_from'],
       of('food').map(function (e) { return [e.day, time(e), e.meal, e.name, e.qty, e.unit, e.kcal, e.protein, e.carbs, e.fat, e.fiber, e.sugar, e.sodium, e.barcode,
         e.satFat, e.chol, e.potassium, e.calcium, e.iron, e.vitC, e.vitD, e.db]; })));
-    put('lumen-supplements.csv', 'text/csv', csv(['date', 'time', 'supplement', 'dose', 'unit'],
-      of('supplement').map(function (e) { return [e.day, time(e), e.name, e.dose, e.unit]; })));
+    put('lumen-supplements.csv', 'text/csv', csv(['date', 'time', 'supplement', 'dose', 'unit', 'status'],
+      of('supplement').map(function (e) { return [e.day, time(e), e.name, e.dose, e.unit, e.skipped ? 'skipped' : 'taken']; })));
     put('lumen-body.csv', 'text/csv', csv(['date', 'time', 'what', 'metric', 'metric_unit', 'us', 'us_unit'],
       of('weight').map(function (e) { return [e.day, time(e), 'weight', e.kg, 'kg', r1(e.kg, US.kg[1]), 'lb']; })
         .concat(of('weight').filter(function (e) { return e.fatPct !== undefined; }).map(function (e) { return [e.day, time(e), 'body fat', e.fatPct, '%', e.fatPct, '%']; }))
@@ -739,7 +758,7 @@
   }
 
   var api = {
-    usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.19.0}"
-CODE="${CODE:-23}"
+VERSION="${VERSION:-0.20.0}"
+CODE="${CODE:-24}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -58,6 +58,7 @@ TZ=America/Denver node test/daily-tags.test.js | tail -1
 TZ=America/Denver node test/supp-setup.smoke.js | tail -1
 TZ=America/Denver node test/bathroom.test.js | tail -1
 TZ=America/Denver node test/qol.smoke.js | tail -1
+TZ=America/Denver node test/qol2.smoke.js | tail -1
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest
@@ -79,7 +80,7 @@ $AAPT2 link -I $AJRES --manifest AndroidManifest.xml -A assets $B/res/compiled.z
 
 echo "▸ Java"
 javac -nowarn -source 8 -target 8 -bootclasspath $AJ -d $B/classes $(find src $B/gen -name '*.java') 2>&1 | grep -vE 'JAVA_TOOL|bootstrap|source value 8|target value 8|To suppress|^warning|^[0-9]+ warning' || true
-for c in MainActivity RingLink RingProto Secrets GitHubExport App Phone Widget HealthImport FoodLookup; do test -f $B/classes/com/ev/lumen/$c.class || { echo "Java compile failed: $c"; exit 1; }; done
+for c in MainActivity RingLink RingProto Secrets GitHubExport App Phone Widget HealthWidget HealthImport FoodLookup; do test -f $B/classes/com/ev/lumen/$c.class || { echo "Java compile failed: $c"; exit 1; }; done
 
 echo "▸ Dex + package"
 java -jar $DX --dex --min-sdk-version=26 --output=$B/classes.dex $B/classes 2>&1 | grep -v JAVA_TOOL || true

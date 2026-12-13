@@ -110,7 +110,7 @@
     var es = LS.forDay(S, day), has = function (fn) { return es.some(fn); };
     var chk = {
       meal: has(function (e) { return e.type === 'food'; }),
-      supps: has(function (e) { return e.type === 'supplement'; }),
+      supps: has(function (e) { return e.type === 'supplement' && !e.skipped; }),
       walk: has(function (e) { return (e.type === 'cardio' || e.type === 'workout') && (e.min || 0) >= 10; }) || ((S.days[day] || {}).steps || 0) >= 3000,
       habit: !!habitsDone || has(function (e) { return e.type === 'habit'; }),
       gratitude: has(function (e) { return e.type === 'note' && e.kind === 'gratitude'; }),

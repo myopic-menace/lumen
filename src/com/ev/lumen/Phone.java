@@ -32,6 +32,7 @@ public final class Phone extends BroadcastReceiver {
     static final String ACT_ALARM = "com.ev.lumen.ALARM";
     static final String ACT_DONE = "com.ev.lumen.DONE";
     static final String ACT_TAP = "com.ev.lumen.WIDGET_TAP";
+    static final String ACT_WATER = "com.ev.lumen.WATER";
 
     static File file(Context c, String n) { return new File(c.getFilesDir(), n); }
 
@@ -169,6 +170,12 @@ public final class Phone extends BroadcastReceiver {
                 Intent done = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", p[0]).putExtra("id", p[1]).putExtra("day", p[2]).putExtra("nid", nid);
                 b.addAction(new Notification.Action.Builder(null, "Done", PendingIntent.getBroadcast(c, nid, done, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
             }
+            // A supplement dose (s:<id>:<day>:<slot>). Only supplements get a Taken button; a medication
+            // reminder just opens Lumen, so a dose is never marked from the shade by mistake.
+            if (p.length >= 4 && "s".equals(p[0]) && r.optBoolean("taken")) {
+                Intent took = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", "s").putExtra("id", p[1]).putExtra("day", p[2]).putExtra("slot", p[3]).putExtra("nid", nid);
+                b.addAction(new Notification.Action.Builder(null, "Taken", PendingIntent.getBroadcast(c, nid, took, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+            }
             try { nm.notify(nid, b.build()); } catch (SecurityException e) { App.logError(c, "notify: " + e.getMessage()); }
         }
         o.put("items", keep);
@@ -193,8 +200,13 @@ public final class Phone extends BroadcastReceiver {
                         Widget.markDone(c, kind, id, targetDay);
                     }
                 }
+                else if ("s".equals(kind) && id != null && !id.isEmpty() && day != null) {
+                    String slot = i.getStringExtra("slot");
+                    queue(c, new JSONObject().put("type", "suppTake").put("id", id).put("day", day).put("slot", slot == null ? "" : slot));
+                }
                 c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("nid", 0));
             } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
+            else if (ACT_WATER.equals(a)) Widget.water(c);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);

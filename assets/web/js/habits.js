@@ -314,6 +314,11 @@
   /* ---------- reminders ----------
      Upcoming notifications for the next `days` days, soonest first. The phone schedules them;
      the app recomputes them after every change, so a habit already done doesn't nag. */
+  // Away (Settings > Away): the habits and supplements picked there stay quiet on those days.
+  function awayMuted(S, day, id) {
+    var a = S.away;
+    return !!(a && a.from && day >= a.from && (!a.to || day <= a.to) && (a.mute || []).indexOf(id) >= 0);
+  }
   function reminders(S, now, days) {
     now = now || Date.now(); days = days || 7;
     var out = [], start = today(S, now);
@@ -321,7 +326,7 @@
     for (var i = 0; i < days; i++) {
       var day = addDays(start, i);
       habitsFor(S, day, true).forEach(function (x) {
-        if (x.h.avoid || x.done || !x.scheduled || x.excused || (x.week !== null && x.week >= 1)) return;
+        if (x.h.avoid || x.done || !x.scheduled || x.excused || (x.week !== null && x.week >= 1) || awayMuted(S, day, x.h.id)) return;
         (x.h.remind || []).forEach(function (m) { var at = when(day, m); if (at > now) out.push({ at: at, key: 'h:' + x.h.id + ':' + day + ':' + m, title: x.h.name, text: x.h.kind === 'check' ? 'Habit' : 'Habit · ' + x.value + ' of ' + x.h.goal + (x.h.unit ? ' ' + x.h.unit : '') }); });
       });
     }
@@ -526,7 +531,7 @@
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
     matches: matches, nextDue: nextDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
-    habitStats: habitStats, inDice: inDice, dicePool: dicePool, rollDice: rollDice, previewHabits: previewHabits, reminders: reminders, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
+    habitStats: habitStats, inDice: inDice, dicePool: dicePool, rollDice: rollDice, previewHabits: previewHabits, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;
 })(this);

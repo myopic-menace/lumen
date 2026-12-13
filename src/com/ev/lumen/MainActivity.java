@@ -564,6 +564,12 @@ public class MainActivity extends Activity {
                 return launch(a.getInt("cb"), REQ_SAVE, i, null);
             }
             case "openBackup": return launch(a.getInt("cb"), REQ_OPEN, open(false), null);
+            case "buzz": {
+                // The rest timer is up: two short pulses, felt with the phone in a pocket.
+                android.os.Vibrator vb = getSystemService(android.os.VibratorManager.class).getDefaultVibrator();
+                if (vb != null && vb.hasVibrator()) vb.vibrate(android.os.VibrationEffect.createWaveform(new long[] { 0, 180, 120, 180 }, -1));
+                return null;
+            }
             case "haptic":
                 ui.post(new Runnable() { @Override public void run() { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } });
                 return null;

@@ -117,7 +117,7 @@
     if (s.stress!=null) factors.Stress=s.stress;
     if (s.habitsDone.length) factors['Habits logged']=s.habitsDone.length;
     for (const e of entries) {
-      if (e.type==='supplement' && e.dose>0 && e.unit) {
+      if (e.type==='supplement' && !e.skipped && e.dose>0 && e.unit) {
         const key='Logged amount · '+e.name+' ('+e.unit+')';
         factors[key]=(factors[key]||0)+e.dose;
       }
@@ -219,6 +219,25 @@
     }
     return errors.length>=14 ? {n:errors.length,model:round(mean(errors.map(e=>e[0]))),base:round(mean(errors.map(e=>e[1])))}:null;
   }
-  const api={days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean};
+  /* Nutrients that run short (or over a limit) on average. Only days you confirmed as fully logged count, and for each
+     nutrient only the days where every food had a value for it, so a gap in the data never reads as a gap in your diet.
+     Reference: your own target where you set one, else the FDA Daily Value (21 CFR 101.9, 2016 rule), the adult label
+     reference. Needs 3 such days or more. An average under 80% of the reference is "low"; over a limit is "high". */
+  const DV={protein:50,fiber:28,potassium:4700,calcium:1300,iron:18,vitC:90,vitD:20};
+  const LIMIT={sodium:2300,satFat:20,chol:300};
+  function nutrientGaps(S,end,n=28) {
+    const ds=days(end,n).filter(d=>S.foodComplete && S.foodComplete[d]), g=plan(S,end), out=[];
+    const sums=ds.map(d=>LS.summary(S,d)).filter(s=>s.foods>0);
+    for (const key of Object.keys(DV).concat(Object.keys(LIMIT))) {
+      const vals=sums.map(s=>{const x=s.nutrients.find(v=>v.key===key); return x && x.n===s.foods ? x.total : null;}).filter(v=>v!=null);
+      if (vals.length<3) continue;
+      const lim=key in LIMIT, own=!lim && g[key]>0, ref=own ? g[key] : lim ? LIMIT[key] : DV[key], avg=mean(vals), pct=avg/ref;
+      const f=LS.TYPES.food.fields.find(x=>x.k===key)||{label:key,unit:''};
+      if (lim ? pct>1 : pct<0.8) out.push({key,label:f.label,unit:f.unit,avg:round(avg),ref,pct:Math.round(pct*100),n:vals.length,kind:lim?'high':'low',refName:own?'your target':lim?'Daily Value limit':'Daily Value'});
+    }
+    out.sort((a,b)=>(a.kind==='low'?a.pct:200-a.pct)-(b.kind==='low'?b.pct:200-b.pct));
+    return {confirmed:sums.length,items:out};
+  }
+  const api={days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,DV,LIMIT};
   if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
 })(this);

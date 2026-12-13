@@ -675,3 +675,10 @@ details.lists { margin-top: 14px; padding: 0 4px; }
   .fhdr { flex-wrap: wrap; gap: 8px; }
   .fhdr h2 { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* Supplements: a dose row with its own Skip button; skipped doses read as a dash, not a check. */
+.line .sbtn { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; color: var(--text); background: none; padding: 0; }
+.line .sbtn .k { flex: 1; min-width: 0; }
+.tick.skip { border-style: dashed; color: var(--muted); font-weight: 700; }
+.nxbtns { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; } .nxbtns .linkbtn { font-size: 12px; }
+.restchip i { font-style: normal; color: var(--muted); margin-left: 4px; } .restchip.up { color: var(--teal); border-color: rgba(134, 220, 203, .5); }
