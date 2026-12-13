@@ -1,6 +1,6 @@
 # Lumen
 
-**0.18.0** · Bathroom log (stool type, urine shade, optional on-device photo suggestion) · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
+**0.19.0** · Launcher shortcuts, same meal as yesterday · **0.18.0** · Bathroom log (stool type, urine shade, optional on-device photo suggestion) · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
 
 > Not affiliated with or endorsed by the ring's maker. Pairing a ring with Lumen needs a factory reset, goes against the maker's terms of use and may affect the warranty. Lumen's scores are for personal tracking, not medical advice.
 
@@ -81,6 +81,8 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   extras (urgent, strained, woke me up...). An optional photo suggestion reads one camera frame in memory and
   never saves or sends it. Kept off Today; Trends has a Bathroom area and the comparisons include it.
   See releases/notes-0.18.0.md.
+- **0.19.0:** long-press shortcuts (Food, Supps, Check-in, Workout), "Same as yesterday" for a meal, saved meals keep
+  their amounts, what is left of a nutrient target, and widget taps kept until saved. See releases/notes-0.19.0.md.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
