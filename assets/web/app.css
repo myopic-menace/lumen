@@ -784,3 +784,27 @@ button.tonight { display: block; width: 100%; text-align: left; color: var(--tex
 .sact { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; } .sact em { font-style: normal; font-size: 12px; color: var(--muted); }
 .sact .slot { display: inline-flex; align-items: center; gap: 4px; } .sact .slot .ic { width: 13px; height: 13px; stroke-width: 2.6; }
 .sact .slot { flex: none; width: auto; max-width: max-content; }
+
+/* 0.27: roadmap, weekly review, coach line */
+.coach { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(168, 228, 242, .07); border: 1px solid rgba(168, 228, 242, .2); font-size: 14px; line-height: 1.4; }
+.coach .ic { width: 16px; height: 16px; flex: none; color: var(--aqua); margin-top: 2px; }
+button.rmcard { display: block; width: 100%; text-align: left; color: var(--text); font: inherit; }
+.rmcard .row, .rmhero .row { display: flex; align-items: center; gap: 12px; }
+.rmcard .k, .rmhero .k { flex: 1; min-width: 0; } .rmcard .kicker, .rmhero .kicker { margin: 0; }
+.rmcard .k b { display: block; font-size: 16px; } .rmcard .k i, .rmhero .k i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.rmcard .ring.mini { width: 52px; height: 52px; padding: 0; background: none; border: 0; }
+.rmhero .k b { display: block; font-size: 20px; margin: 2px 0; }
+.rmhero .ring.big { flex: none; }
+.phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ph { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.ph i { display: block; height: 6px; border-radius: 3px; background: rgba(211, 239, 247, .14); }
+.ph.done i { background: var(--teal); } .ph.on i { background: var(--aqua); box-shadow: 0 0 10px rgba(168, 228, 242, .5); }
+.ph b { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.25; } .ph.on b { color: var(--aqua); }
+.rmfocus { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.rmrow { padding: 12px 0; border-bottom: 1px solid rgba(211, 239, 247, .1); } .rmrow:last-child { border-bottom: 0; }
+.rmrow .k b { display: block; font-size: 15px; } .rmrow .k i { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.rmrow .between { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.rmbar { position: relative; height: 8px; margin: 10px 0 6px; border-radius: 4px; background: rgba(211, 239, 247, .1); }
+.rmbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--teal), var(--aqua)); }
+.rmbar em { position: absolute; top: -4px; width: 2px; height: 16px; border-radius: 1px; background: var(--text); }
+.rmfoot { font-size: 11px; color: var(--muted); }

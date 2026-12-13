@@ -6,7 +6,7 @@ global.LumenStore = LS;
 var HB = require('../assets/web/js/habits.js');
 var P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
-var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'sexual.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'app.js'];
+var FILES = ['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'sexual.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'roadmap.js', 'app.js'];
 function el(id) {
   return { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, scrollTop: 0, offsetWidth: 1,
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},

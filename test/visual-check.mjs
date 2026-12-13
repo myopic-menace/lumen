@@ -102,8 +102,8 @@ try {
     assert.ok(state.log.some(e=>e.src==='evening' && e.stress===4 && e.energy===4 && e.score==null));
     assert.equal(review.socialMin,60);
     assert.deepEqual(state.profile.pinnedPeople,['Jo']);
-    await act('rest-toggle'); await capture('rest-day');
-    await act('rest-toggle');
+    await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
+    await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
     await act('lweek');
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);

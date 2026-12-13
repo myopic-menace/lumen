@@ -521,6 +521,8 @@
     if (met.page === 'all') return viewAllMetrics();
     if (met.page === 'tonight') return viewTonight();
     if (met.page === 'supps') return viewSuppTiming();
+    if (met.page === 'roadmap') return viewRoadmap();
+    if (met.page === 'week') return viewWeek();
     var k = met.k, m = TM[k], d = newestRing() || today(), n = met.range || 30, list = spanDays(d, n), a = tstat(k, list);
     var h = metricHead(m.name);
     var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
@@ -705,7 +707,8 @@
       tile('bsheet', 'mode', MODES[m][2], m === 'push' ? 'rose' : m === 'mvd' ? 'aqua' : m === 'rest' ? 'peri' : 'teal', MODES[m][0], m === 'focus' ? 'Day mode · change' : 'Today · change', m !== 'focus' ? 'on' : '') + '</div>';
   }
   function metAct(a, id) {
-    if (a === 'mopen') { met = id === 'all' || id === 'tonight' || id === 'supps' ? { page: id } : TM[id] ? { k: id, range: met && met.range || 30 } : null; tvPick = null; sheet = null; haptic(); render(true); return true; }
+    if (rmAct(a, id)) return true;
+    if (a === 'mopen') { met = /^(all|tonight|supps|roadmap|week)$/.test(id) ? { page: id } : TM[id] ? { k: id, range: met && met.range || 30 } : null; tvPick = null; sheet = null; haptic(); render(true); return true; }
     if (a === 'mback') { met = null; tvPick = null; haptic(); render(true); return true; }
     if (a === 'mrange' && met) { met.range = +id; met.pick = null; haptic(); render(); return true; }
     if (a === 'mpick' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
@@ -716,6 +719,130 @@
       if (x && !suppState(today())['' + x.id + '|bedtime']) { var e = LS.add(S, 'supplement', suppEntry(x, 'bedtime'), { at: nowAt(today()) }); save(); render(); toastUndo(x.name + ' taken', function () { LS.remove(S, e.id); save(); render(); }); }
       return true;
     }
+    return false;
+  }
+  /* ---------- 0.27: the roadmap to peak health, the coach line and the weekly review ---------- */
+  var RM = window.LumenRoadmap, rmC = null;
+  var VO2 = ['VO₂ max · measured', 'VO₂ max · estimated'];
+  // The roadmap's numbers over the n days ending with end: averages, bedtime spread and logged weekly training.
+  function rmVals(end, n) {
+    var list = spanDays(end, n), v = {}, a;
+    a = tstat('total', list); if (a.n >= 5) v.sleep = Math.round(a.avg * 10) / 10;
+    var beds = list.map(bedMins).filter(function (x) { return x !== null; }).slice(-14); var sp = RM.spread(beds); if (sp !== null) v.reg = sp;
+    a = tstat('rhr', list); if (a.n >= 5) v.rhr = Math.round(a.avg);
+    a = tstat('hrv', list); if (a.n >= 5) v.hrv = Math.round(a.avg);
+    a = tstat('steps', list.filter(function (d) { return d < today(); })); if (a.n >= 5) v.steps = Math.round(a.avg / 100) * 100;
+    var rows = OP.days(end, Math.max(n, 14)).map(function (d) { return OP.collect(S, d, scores); }), wk = rows.length / 7;
+    var cmin = rows.reduce(function (s, r) { return s + r.cardio.reduce(function (t, c) { return t + c.min; }, 0); }, 0), lifts = rows.filter(function (r) { return r.lifts.length; }).length;
+    if (LS.ofType(S, 'cardio').length || LS.ofType(S, 'strength').length || cmin || lifts) { v.cardio = Math.round(cmin / wk); v.strength = Math.round(lifts / wk * 10) / 10; }
+    var full = list.filter(function (d) { return S.foodComplete && S.foodComplete[d]; });
+    if (full.length >= 3) { var p = tstat('protein', full), f = full.map(function (d) { var s = sumOf(d), x = (s.nutrients || []).filter(function (q) { return q.key === 'fiber'; })[0]; return x && x.n ? x.total : null; }).filter(function (x) { return x !== null; });
+      if (p.n >= 3) v.protein = Math.round(p.avg); if (f.length >= 3) v.fiber = Math.round(f.reduce(function (s, x) { return s + x; }, 0) / f.length); }
+    var vo = LS.ofType(S, 'metric').filter(function (e) { return VO2.indexOf(e.name) >= 0 && e.day <= end; }).pop(); if (vo) v.vo2 = +vo.value;
+    return v;
+  }
+  function nightCount() { return Object.keys(S.days).filter(function (d) { return S.days[d].total > 3 * 3600; }).length; }
+  function rmLabs() { var o = {}; LS.ofType(S, 'metric').forEach(function (e) { if (e.day <= today() && (!o[e.name] || o[e.name].day <= e.day)) o[e.name] = { value: +e.value, day: e.day }; }); return o; }
+  // The roadmap: built the first time there are 14 nights (history from Health Connect counts), then followed.
+  function roadmap() {
+    if (S.sample) return null;
+    if (rmC && rmC.day === today() && rmC.rev === S.log.length + ':' + Object.keys(S.days).length) return rmC.R;
+    if (!S.roadmap && nightCount() >= 14) S.roadmap = { on: true, start: today(), base: rmVals(today(), 30), nights: nightCount() };
+    if (!S.roadmap) return null;
+    sumC = {}; habC = {};
+    var w = QZ.windDown(S, today(), true), last = LS.ofType(S, 'weight').filter(function (e) { return e.day <= today(); }).pop();
+    var R = RM.build(S.roadmap, rmVals(today(), 14), { today: today(), need: w.need / 3600, weightKg: last ? last.kg : null, labs: rmLabs() });
+    if (S.roadmap.on) S.roadmap.daily = R.daily;
+    rmC = { day: today(), rev: S.log.length + ':' + Object.keys(S.days).length, R: R };
+    return R;
+  }
+  function rmFmt(m, v) {
+    if (v === null || v === undefined) return '–';
+    if (m.k === 'sleep') return SC.hm(v * 3600);
+    if (m.k === 'reg') return '±' + Math.round(v) + ' min';
+    return (m.dec ? (Math.round(v * 10) / 10).toString() : Math.round(v).toLocaleString('en-US')) + (m.unit && m.k !== 'steps' && m.k !== 'strength' ? ' ' + m.unit : '');
+  }
+  var RSTAT = { on: ['On track', 'up'], close: ['Close', 'flat'], behind: ['Behind', 'dn'] };
+  function roadmapCard() {
+    var R = roadmap();
+    if (!R) {
+      if (S.sample) return '';
+      var n = nightCount();
+      return '<button class="glass card rmcard" data-act="mopen" data-id="roadmap"><span class="row">' + badge('flag', 'aqua', true) + '<span class="k"><span class="kicker">Your roadmap</span><b>Needs 14 nights, has ' + n + '</b><i>Bring in your Health Connect history to build it now</i></span>' + CHEV + '</span></button>';
+    }
+    var P = R.phases[R.phase];
+    return '<button class="glass card rmcard" data-act="mopen" data-id="roadmap"><span class="row"><span class="ring mini flat">' + dial(R.peak, false) + '</span><span class="k"><span class="kicker">Roadmap · phase ' + (R.phase + 1) + ' of 4</span><b>' + esc(P.name) + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</b><i>' + R.on + ' of ' + R.rated + ' targets on track · Peak score ' + (R.peak ?? '–') + '</i></span>' + CHEV + '</span></button>';
+  }
+  function viewRoadmap() {
+    var h = metricHead('Your roadmap'), R = roadmap(), st = hcStatus();
+    var hist = st && st.available && st.sdk >= 35 && !st.history ? '<div class="glass card"><p class="small">Allow Lumen to read past data in Health Connect so it can use your whole history, not only the last 30 days.</p><button class="btn ghost" data-act="xhcask">Allow past data</button></div>' : '';
+    if (!R) return h + '<div class="glass card"><h2>Built from your own history</h2><p class="small muted">Lumen builds your roadmap from 14 nights or more. It has ' + nightCount() + '. Health Connect already holds what the ring\'s app recorded, so bringing it in builds the roadmap right away.</p>' +
+      (st && st.available ? '<button class="btn" data-act="xhcread">Bring in Health Connect history</button>' : '<p class="small muted">Sync the ring for a few more nights.</p>') + '</div>' + hist;
+    var P = R.phases[R.phase];
+    h += '<div class="glass card brief rmhero"><div class="row">' + '<span class="ring big flat">' + dial(R.peak, true, 'Peak') + '</span><span class="k"><span class="kicker">Phase ' + (R.phase + 1) + ' of 4 · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</span><b>' + esc(P.name) + '</b><i>' + R.on + ' of ' + R.rated + ' targets on track. The Peak score is how close your numbers are to the peak targets, 0 to 100. It is not a biological age.</i></span></div></div>';
+    h += '<div class="glass card"><div class="phases">' + R.phases.map(function (p, i) { return '<div class="ph' + (i === R.phase ? ' on' : i < R.phase ? ' done' : '') + '"><i></i><b>' + esc(p.name) + '</b><span>' + esc(nice(p.from, true)) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="kicker" style="margin:14px 0 6px">This phase</div><ul class="rmfocus">' + P.focus.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
+    var pillars = ['Sleep', 'Heart', 'Fitness', 'Food'];
+    pillars.forEach(function (pl) {
+      var ms = R.metrics.filter(function (m) { return m.pillar === pl; }); if (!ms.length) return;
+      h += '<div class="kicker">' + pl + '</div><div class="glass card lines">' + ms.map(function (m) {
+        var s = RSTAT[m.status] || ['No recent data', 'flat'], tgt = Math.max(0, Math.min(100, Math.round(100 * (m.target - m.poor) / (m.ideal - m.poor))));
+        return '<div class="rmrow"><div class="between"><span class="k"><b>' + esc(m.name) + '</b><i>Now ' + esc(rmFmt(m, m.now)) + ' · this week ' + esc(rmFmt(m, m.target)) + ' · peak ' + esc(rmFmt(m, m.ideal)) + '</i></span><span class="delta ' + s[1] + '">' + s[0] + '</span></div>' +
+          '<div class="rmbar"><i style="width:' + (m.pct ?? 0) + '%"></i><em style="left:' + tgt + '%"></em></div><span class="rmfoot">Started at ' + esc(rmFmt(m, m.base)) + ' · end of this phase ' + esc(rmFmt(m, m.phaseEnd)) + '</span></div>';
+      }).join('') + '</div>';
+    });
+    h += '<div class="kicker">Labs</div><div class="glass card lines">' + R.labs.map(function (l) {
+      return '<div class="line observation"><span class="k"><b>' + esc(l.name) + (l.value !== null ? ' · ' + l.value + ' ' + l.unit : '') + '</b><i>Optimal ' + esc(l.note) + ' ' + l.unit + (l.day ? ' · ' + esc(nice(l.day, true)) : ' · not logged yet') + (l.due ? ' · due for a test' : '') + '</i></span>' +
+        (l.ok === null ? '' : '<span class="delta ' + (l.ok ? 'up' : 'dn') + '">' + (l.ok ? 'Optimal' : 'Outside') + '</span>') + '</div>';
+    }).join('') + '<button class="btn ghost" data-act="measure-open">Add a lab result</button><p class="small muted">Ranges commonly used in longevity care. Your doctor sets your own targets.</p></div>';
+    h += hist + '<div class="glass card"><p class="small muted">Built ' + esc(nice(S.roadmap.start, true)) + ' from your last 30 days' + (S.roadmap.nights ? ' (' + S.roadmap.nights + ' nights on the phone)' : '') + '. Each phase lasts six weeks and moves every number a quarter of the way to its peak, a small step each week. Your daily targets on Today come from the current phase, scaled by the day\'s mode.</p>' +
+      '<button class="btn ghost" data-act="mrmrebuild">Rebuild from my latest numbers</button></div>';
+    return h;
+  }
+  // The weekly review: last 7 days against the phase targets, and one focus for the week ahead.
+  function weekKey() { var t = today(), wd = new Date(t + 'T12:00:00Z').getUTCDay(); return RM.weekOf(wd === 0 ? RM.addDays(t, 1) : t); }
+  function weekDue() { var wd = new Date(today() + 'T12:00:00Z').getUTCDay(); return !!roadmap() && (wd === 0 || wd === 1) && (!S.weekFocus || S.weekFocus.week !== weekKey()); }
+  function weekCard() {
+    if (!weekDue()) return '';
+    return '<button class="glass card rmcard" data-act="mopen" data-id="week"><span class="row">' + badge('spark', 'violet', true) + '<span class="k"><span class="kicker">Weekly review</span><b>Your week, and one focus for the next</b><i>Two minutes</i></span>' + CHEV + '</span></button>';
+  }
+  function viewWeek() {
+    var R = roadmap(), h = metricHead('Weekly review');
+    if (!R) return h + '<div class="glass card"><p class="muted">The weekly review starts once your roadmap is built.</p></div>';
+    var wk = rmVals(SC.addDays(today(), -1), 7), lst = rmVals(SC.addDays(today(), -8), 7);
+    h += '<div class="glass card lines"><div class="kicker" style="margin:0 0 6px">Last 7 days against this week\'s targets</div>' + R.metrics.map(function (m) {
+      var v = wk[m.k], p = lst[m.k]; if (v === undefined) return '';
+      var hit = m.better > 0 ? v >= m.target : v <= m.target, ch = p === undefined ? '' : (v === p ? 'same as the week before' : (((v > p) === (m.better > 0)) ? 'better' : 'worse') + ' than the week before (' + rmFmt(m, p) + ')');
+      return '<div class="line observation"><span class="k"><b>' + esc(m.name) + ' · ' + esc(rmFmt(m, v)) + '</b><i>Target ' + esc(rmFmt(m, m.target)) + (ch ? ' · ' + esc(ch) : '') + '</i></span><span class="delta ' + (hit ? 'up' : 'dn') + '">' + (hit ? 'Hit' : 'Missed') + '</span></div>';
+    }).join('') + '</div>';
+    var B = RM.behind(R), opts = (B.length ? B : R.metrics).slice(0, 4);
+    h += '<div class="glass card"><h2>One focus for the week</h2><p class="small muted">Lumen keeps it in front of you every day. The first one is furthest behind.</p>' + opts.map(function (m, i) {
+      return '<button class="line modeopt' + (S.weekFocus && S.weekFocus.week === weekKey() && S.weekFocus.k === m.k ? ' on' : '') + '" data-act="mweekfocus" data-id="' + m.k + '">' + badge(i ? 'target' : 'flag', i ? 'teal' : 'aqua', true) + '<span class="k"><b>' + esc(m.name) + (i ? '' : ' · recommended') + '</b><i>' + esc(focusTip(m)) + '</i></span></button>';
+    }).join('') + '</div>';
+    return h;
+  }
+  function focusTip(m) {
+    var b = bedNow();
+    return { sleep: 'In bed by ' + clockMin(b.target) + ' every night this week', reg: 'Lights out within 15 minutes of ' + clockMin(b.target) + ', weekends too', rhr: 'Zone 2 cardio, no alcohol, last meal 3 hours before bed',
+      hrv: 'Same bedtime, easy days after hard ones, no alcohol', vo2: 'One interval session: 4 rounds of 4 hard minutes', steps: 'A 15-minute walk after each meal', cardio: m.target + ' minutes of easy cardio across the week',
+      strength: Math.ceil(m.target) + ' strength sessions this week', protein: m.target + ' g of protein a day: protein first at each meal', fiber: m.target + ' g of fiber a day: beans, berries, vegetables' }[m.k] || 'Reach ' + rmFmt(m, m.target);
+  }
+  // The coach line on the read card: the one thing that matters most right now, and it changes through the day.
+  function coachLine() {
+    if (S.sample) return '';
+    var R = roadmap(), hr = new Date().getHours(), nm = hr * 60 + new Date().getMinutes(), g = OP.plan(S, today()), r = S.days[today()] || {};
+    var focus = R && S.weekFocus && (S.weekFocus.week === RM.weekOf(today()) || S.weekFocus.week === weekKey()) ? R.metrics.filter(function (m) { return m.k === S.weekFocus.k; })[0] : null;
+    var b = bedNow(), w = QZ.windDown(S, today()), parts = [];
+    if (nm >= w.at - 90 || hr < 4) parts.push('Bed by ' + clockMin(b.target) + ' tonight; wind down at ' + clockMin(w.at) + '.');
+    else if (hr < 11) { var rd = S.days[today()] ? scores(today()).readiness.score : null; if (rd !== null) parts.push(rd >= 85 && g.mode !== 'push' ? 'Readiness ' + rd + ': room to push today.' : rd < 60 && g.mode === 'push' ? 'Readiness ' + rd + ': push lightly today.' : rd < 60 ? 'Readiness ' + rd + ': keep it easy and protect tonight\'s sleep.' : 'Readiness ' + rd + ': a full day fits.'); }
+    else if (g.mode !== 'rest' && r.steps != null && r.steps < g.steps) parts.push(Math.round(g.steps - r.steps).toLocaleString('en-US') + ' steps to today\'s target.');
+    if (focus) parts.push('This week: ' + focusTip(focus).charAt(0).toLowerCase() + focusTip(focus).slice(1) + '.');
+    else if (R) parts.push(R.phases[R.phase].name + ': ' + R.phases[R.phase].focus[Math.floor(new Date().getDate() / 3) % R.phases[R.phase].focus.length].toLowerCase() + '.');
+    return parts.length ? '<p class="coach">' + ic('spark') + '<span>' + esc(parts.join(' ')) + '</span></p>' : '';
+  }
+  function rmAct(a, id) {
+    if (a === 'mrmrebuild') { if (!confirm('Rebuild the roadmap from your latest 30 days? Phase 1 starts again today.')) return true; S.roadmap = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); return true; }
+    if (a === 'mweekfocus') { S.weekFocus = { week: weekKey(), k: id }; rmC = null; save(); met = null; render(true); toast('Focus set for the week'); return true; }
     return false;
   }
   function viewToday(days) {
@@ -746,10 +873,11 @@
         h+='<p class="small muted">'+esc(SC.hm(r.total)+' asleep · '+(gap<0?Math.abs(gap)+' min below plan':'sleep duration target met'))+'</p>';
       }
       if (issue) h += '<p class="note">'+esc(issue)+' logged · progression paused. <button class="linkbtn" data-act="tolog">Review check-in</button></p>';
-      else h += nextUp();
+      else h += coachLine() + nextUp();
     }
     h += '</div>';
 
+    if (isToday) h += weekCard() + roadmapCard();
     // Last night: every number that matters, each a tap from its history. Then today's movement, tonight and the day.
     if (has) {
       const tiles=metricTiles(cur);
@@ -4787,12 +4915,20 @@
     if (!hasNative() || S.hcAuto === false || hcBusy || hcReading) return;
     if (!force && Date.now() - hcAutoAt < 15 * 60e3) return;
     var st = hcStatus();
-    if (!st || !st.available || !st.granted || (st.granted.indexOf('READ_EXERCISE') < 0 && st.granted.indexOf('READ_STEPS') < 0)) return;
+    if (!st || !st.available || !st.granted || !['READ_EXERCISE', 'READ_STEPS', 'READ_SLEEP', 'READ_HEART_RATE', 'READ_HEART_RATE_VARIABILITY'].some(function (k) { return st.granted.indexOf(k) >= 0; })) return;
     hcAutoAt = Date.now(); hcReading = true;
-    callAsync('hcRead', { days: 7 }).then(function (o) {
+    // The whole history once (and again when the past-data permission is newly allowed), so the baseline and
+    // the roadmap start from months of nights instead of waiting weeks. It only fills what a day doesn't have.
+    var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
+    callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
       if (!o || !o.ok) return;
-      var plan = HC.auto(o, S), sd = Object.keys(plan.steps);
-      if (!plan.entries.length && !sd.length) { if (force) toast('Nothing new in Health Connect'); return; }
+      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0;
+      if (Object.keys(built.days).length && S.sample) dropSample();
+      nights = HC.merge(S.days, built);
+      if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
+      if (nights) { cache = {}; bedC = null; }
+      if (backfill && nights) toast('Brought in ' + nights + ' days of history from Health Connect');
+      if (!plan.entries.length && !sd.length) { if (nights || backfill) { save(); render(); } else if (force) toast('Nothing new in Health Connect'); return; }
       if (S.sample) dropSample();
       var added = [];
       plan.entries.forEach(function (e) {

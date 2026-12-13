@@ -1,0 +1,96 @@
+/* Lumen roadmap: from where the person is now to their own peak, in four six-week phases.
+   The baseline is frozen when the roadmap is built (from history already on the phone, so there is no waiting
+   period). Each measure moves a quarter of the way from the baseline to its peak target each phase; a measure
+   already at its peak is held there. The peak targets are ambitious, commonly cited optimal values, kept
+   personal where a population number means little (HRV is compared only with the person's own baseline).
+   Nothing here diagnoses anything; lab ranges are shown next to the reminder that a doctor sets the target.
+   Plain JS, no DOM: the app passes in the numbers. */
+(function (root) {
+  'use strict';
+  var PHASE_DAYS = 42;
+  var PHASES = [
+    { key: 'foundation', name: 'Foundation', focus: ['Same bedtime every night, within half an hour', 'Walk every day and reach the step target', 'Two strength sessions a week', 'Protein with every meal'] },
+    { key: 'engine', name: 'Build the engine', focus: ['Zone 2 cardio: easy pace you can talk at, most days', 'Three strength sessions a week', 'Fiber from plants at every meal', 'Keep the bedtime window'] },
+    { key: 'ceiling', name: 'Raise the ceiling', focus: ['One hard interval session a week for VO2 max', 'Keep zone 2 and strength steady', 'Retest labs', 'Protect sleep before hard days'] },
+    { key: 'peak', name: 'Peak and hold', focus: ['Hold every target with fewer misses', 'Fine-tune with labs and what moves your numbers', 'Keep the minimum viable day for rough days'] }
+  ];
+  // k: measure; better 1 up, -1 down; ideal: peak target (a number or a function of the baseline); poor: the low end of the scale.
+  var M = [
+    { k: 'sleep', name: 'Sleep', unit: 'h', better: 1, ideal: function (b, x) { return Math.max(8, x.need || 8); }, poor: 6, dec: 1, pillar: 'Sleep' },
+    { k: 'reg', name: 'Bedtime consistency', unit: 'min ±', better: -1, ideal: 20, poor: 75, pillar: 'Sleep' },
+    { k: 'rhr', name: 'Resting heart rate', unit: 'bpm', better: -1, ideal: function (b) { return Math.max(45, Math.min(52, b - 6)); }, poor: 75, pillar: 'Heart' },
+    { k: 'hrv', name: 'HRV', unit: 'ms', better: 1, ideal: function (b) { return Math.round(b * 1.2); }, poor: function (b) { return Math.round(b * 0.7); }, pillar: 'Heart' },
+    { k: 'vo2', name: 'VO2 max', unit: 'mL/kg/min', better: 1, ideal: function (b) { return Math.max(50, b + 5); }, poor: 30, dec: 1, pillar: 'Fitness' },
+    { k: 'steps', name: 'Steps a day', unit: '', better: 1, ideal: 12000, poor: 3000, round: 500, pillar: 'Fitness' },
+    { k: 'cardio', name: 'Cardio a week', unit: 'min', better: 1, ideal: 300, poor: 0, round: 10, pillar: 'Fitness' },
+    { k: 'strength', name: 'Strength days a week', unit: '', better: 1, ideal: 3, poor: 0, round: 1, pillar: 'Fitness' },
+    { k: 'protein', name: 'Protein a day', unit: 'g', better: 1, ideal: function (b, x) { return x.weightKg ? Math.round(x.weightKg * 1.6) : 140; }, poor: 40, round: 5, pillar: 'Food' },
+    { k: 'fiber', name: 'Fiber a day', unit: 'g', better: 1, ideal: 35, poor: 10, round: 1, pillar: 'Food' }
+  ];
+  var LABS = [
+    { name: 'ApoB', unit: 'mg/dL', hi: 80, note: 'under 80; some aim under 60' },
+    { name: 'HbA1c', unit: '%', hi: 5.4, note: 'under 5.4' },
+    { name: 'Fasting glucose', unit: 'mg/dL', lo: 72, hi: 90, note: '72 to 90' },
+    { name: 'Triglycerides', unit: 'mg/dL', hi: 100, note: 'under 100' },
+    { name: 'HDL-C', unit: 'mg/dL', lo: 50, note: 'over 50' },
+    { name: 'LDL-C', unit: 'mg/dL', hi: 100, note: 'under 100' },
+    { name: 'Systolic BP', unit: 'mmHg', hi: 120, note: 'under 120' },
+    { name: 'Diastolic BP', unit: 'mmHg', hi: 80, note: 'under 80' }
+  ];
+  function val(f, b, x) { return typeof f === 'function' ? f(b, x) : f; }
+  function rnd(m, v) { var r = m.round || (m.dec ? 0.1 : 1); return Math.round(v / r) * r; }
+  function daysBetween(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
+  function addDays(d, k) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
+
+  // rm: { start, base: { k: value } }; now: { k: value } (recent averages); x: { today, need, weightKg, labs: { name: { value, day } } }.
+  function build(rm, now, x) {
+    var since = Math.max(0, daysBetween(rm.start, x.today)), pi = Math.min(PHASES.length - 1, Math.floor(since / PHASE_DAYS));
+    var week = Math.floor((since - pi * PHASE_DAYS) / 7) + 1, frac = (pi + 1) / PHASES.length;
+    // Targets rise a little every week, so day one asks for one week's step, not the whole phase.
+    var total = PHASES.length * PHASE_DAYS / 7, ramp = Math.min(1, (Math.floor(since / 7) + 1) / total);
+    var metrics = [], score = [], daily = {};
+    M.forEach(function (m) {
+      var b = rm.base[m.k], n = now[m.k];
+      if (b === undefined || b === null) return;
+      var ideal = rnd(m, val(m.ideal, b, x)), poor = val(m.poor, b, x);
+      var behindIdeal = m.better > 0 ? b < ideal : b > ideal;
+      var target = behindIdeal ? rnd(m, b + (ideal - b) * ramp) : rnd(m, b);
+      var phaseEnd = behindIdeal ? rnd(m, b + (ideal - b) * frac) : rnd(m, b);
+      var status = null, pct = null;
+      if (n !== undefined && n !== null) {
+        var step = Math.abs(ideal - b) / total || 1, gap = m.better > 0 ? target - n : n - target;
+        status = gap <= 0 ? 'on' : gap <= step * 1.5 ? 'close' : 'behind';
+        pct = Math.max(0, Math.min(100, Math.round(100 * (n - poor) / (ideal - poor))));
+        score.push(pct);
+      }
+      metrics.push({ k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
+      if (['steps', 'cardio', 'strength', 'protein', 'fiber'].indexOf(m.k) >= 0) daily[m.k === 'cardio' ? 'aerobic' : m.k] = target;
+      if (m.k === 'sleep') daily.sleep = Math.min(9, target);
+    });
+    var labs = LABS.map(function (l) {
+      var r = x.labs && x.labs[l.name], v = r ? r.value : null;
+      var ok = v === null ? null : (l.hi === undefined || v < l.hi + 1e-9) && (l.lo === undefined || v >= l.lo);
+      return { name: l.name, unit: l.unit, note: l.note, value: v, day: r ? r.day : null, ok: ok, due: !r || daysBetween(r.day, x.today) > 120 };
+    });
+    var on = metrics.filter(function (m) { return m.status === 'on'; }).length, rated = metrics.filter(function (m) { return m.status; }).length;
+    return { phase: pi, phases: PHASES.map(function (p, i) { return { name: p.name, focus: p.focus, from: addDays(rm.start, i * PHASE_DAYS), to: addDays(rm.start, (i + 1) * PHASE_DAYS - 1) }; }),
+      week: week, weeks: PHASE_DAYS / 7, metrics: metrics, labs: labs, daily: daily, on: on, rated: rated,
+      peak: score.length ? Math.round(score.reduce(function (a, b) { return a + b; }, 0) / score.length) : null };
+  }
+  // The measures worth a week's focus: furthest behind first.
+  function behind(R) {
+    return R.metrics.filter(function (m) { return m.status === 'behind' || m.status === 'close'; })
+      .sort(function (a, b) { return (a.status === 'behind' ? 0 : 1) - (b.status === 'behind' ? 0 : 1) || (a.pct || 0) - (b.pct || 0); });
+  }
+  // Standard deviation of bedtimes in minutes (after midnight counts as late), from a list of minute values.
+  function spread(mins) {
+    if (mins.length < 5) return null;
+    var mu = mins.reduce(function (a, b) { return a + b; }, 0) / mins.length;
+    return Math.round(Math.sqrt(mins.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / (mins.length - 1)));
+  }
+  // Monday of the week a day falls in: the weekly review's key.
+  function weekOf(d) { var t = new Date(d + 'T12:00:00Z'), w = (t.getUTCDay() + 6) % 7; return addDays(d, -w); }
+
+  var api = { build: build, behind: behind, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
+})(this);
