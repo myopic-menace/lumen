@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice;
+  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal;
   var L = window.Lumen = { version: '0.34.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -1918,6 +1918,49 @@
       '<div><em class="tagk plan">Planned</em><b>' + esc(NT.hm(g.sleep)) + '</b><i>' + (S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.sleep ? 'target, this week on your roadmap' : 'target, your sleep goal') + '</i></div></div>';
     return h + '</div>';
   }
+  /* ---------- 0.35: personal ranges, best days and sleep shortfall (personal.js) ----------
+     Observations from the person's own days, in Trends > Patterns. Nothing here goes on Today. */
+  var pOut = 'energy';
+  function span(a, b) { return a && b ? PE.niceDay(a) + '–' + PE.niceDay(b) : ''; }
+  function outFmt(O, v) { return v === null || v === undefined ? '–' : PE.round(v, O.dec) + (O.unit ? (O.unit === '/5' ? '/5' : ' ' + O.unit) : ''); }
+  function personalSection() {
+    var rows = historyRows(120), O = PE.OUTCOMES.filter(function (o) { return o.k === pOut; })[0] || PE.OUTCOMES[0];
+    var h = '<div class="kicker">Your ranges</div><div class="glass card"><div class="seg" style="margin:0 0 10px">' + PE.OUTCOMES.map(function (o) {
+      return '<button class="' + (o.k === O.k ? 'on' : '') + '" aria-pressed="' + (o.k === O.k) + '" data-act="vpout" data-id="' + o.k + '">' + esc(o.name.replace('Overnight ', '').replace('Morning energy', 'Energy')) + '</button>'; }).join('') + '</div>';
+    var R = PE.ranges(rows, O.k), found = R.filter(function (r) { return r.status === 'range'; }), rest = R.filter(function (r) { return r.status !== 'range'; });
+    h += found.length ? found.map(function (r) {
+      return line(r.exposure.name + ': ' + PE.rangeText(r), O.name + ' averaged ' + outFmt(O, r.bins[r.best].mean) + ' vs ' + outFmt(O, r.rest) + ' otherwise · ' + r.bins[r.best].n + ' of ' + r.n + ' mornings · ' + span(r.from, r.to));
+    }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
+    if (rest.length) h += detail('Not enough to say · ' + rest.length, rest.map(function (r) { return line(r.exposure.name, r.reason + (r.n ? ' ' + r.n + ' mornings' + (r.from ? ', ' + span(r.from, r.to) : '') + '.' : '')); }).join(''));
+    var src = R.filter(function (r) { return r.source; })[0], excl = R.reduce(function (a, r) { return Math.max(a, r.excluded || 0); }, 0);
+    h += detail('Why these', '<p class="small muted">Each range is the third of your own values that went with your best ' + esc(O.say) + ', named only when the same third came out best in both the earlier and later half of the last 120 days and stood clear of the others. ' +
+      (src ? 'One source only (' + esc(String(src.source)) + ')' + (excl ? '; ' + excl + ' mornings from other sources left out' : '') + '. ' : '') +
+      'Days with a symptom flagged are skipped. Other things can explain a link: weekends, travel, illness, a new device. This is what went together for you. It is not proof of what caused it, and not a medical target.</p>');
+    h += '</div>';
+    var B = PE.bestDays(rows, 'energy');
+    h += '<div class="kicker">Your best days</div><div class="glass card">';
+    if (B.status !== 'ok') h += '<p class="small muted">' + esc(B.reason) + '</p>';
+    else {
+      var clear = B.inputs.filter(function (x) { return x.status === 'clear'; });
+      h += '<p class="small">Your top ' + B.best + ' mornings by morning energy (rated ' + PE.round(B.cut, 1) + '/5' + (B.cut < 5 ? ' or higher' : '') + '), against ' + B.typical + ' typical mornings of the same kind · ' + span(B.from, B.to) + '.</p>';
+      h += line('Weekends', B.weekendBest + ' of ' + B.best + ' best mornings · ' + B.weekendTypical + ' of ' + B.typical + ' typical. Each best day is compared with typical days that are also ' + 'weekdays or also weekends.');
+      h += clear.length ? clear.map(function (x) { return line(x.name, PE.fmt(x.best, x.fmt) + ' on best days · ' + (x.diff > 0 ? 'more' : 'less') + ' than typical by ' + PE.fmt(Math.abs(x.diff), x.fmt === 'mid' ? 'min' : x.fmt) + ' · ' + x.n + ' best days'); }).join('')
+        : '<p class="small">Nothing clearly sets your best days apart yet.</p>';
+      var unclear = B.inputs.filter(function (x) { return x.status !== 'clear'; });
+      if (unclear.length) h += detail('No clear difference · ' + unclear.length, unclear.map(function (x) { return line(x.name, x.status === 'few' ? 'Too few best days with it (' + x.n + ')' : 'Within the day-to-day spread · ' + x.n + ' best days'); }).join(''));
+    }
+    h += '</div>';
+    var F = PE.shortfall(rows, 14);
+    h += '<div class="kicker">Sleep against your plan · last 14 nights</div><div class="glass card">';
+    if (F.status !== 'ok') h += '<p class="small muted">' + esc(F.reason) + '</p>';
+    else {
+      h += line(F.short ? PE.fmt(F.short, 'hm') + ' short' : 'No shortfall', F.nShort + ' of ' + F.measured + ' measured nights under your ' + PE.fmt(F.plan, 'hm') + ' plan · ' + span(F.from, F.to));
+      h += line('Average', PE.fmt(F.avg, 'hm') + ' a measured night' + (F.earlier ? ' · first week ' + PE.fmt(F.earlier, 'hm') + ', second week ' + PE.fmt(F.later, 'hm') : ''));
+      if (F.missing) h += '<p class="small muted">' + F.missing + (F.missing === 1 ? ' night has' : ' nights have') + ' no reading and ' + (F.missing === 1 ? 'is' : 'are') + ' not counted as short or long.</p>';
+      h += '<p class="small muted">Longer nights are not subtracted from short ones. This is a measurement, not a medical judgment, and it does not change your training.</p>';
+    }
+    return h + '</div>';
+  }
   function noticeSection() {
     var N = notice(), P = N.P, rest = P.list.filter(function (p) { return p.status !== 'held'; });
     var h = '<div class="kicker">Patterns that held up</div>';
@@ -1969,7 +2012,9 @@
   function movesBody() {
     let h='';
     if (S.sample) return '<p>Personal comparisons stay off in sample mode.</p>';
-    h+=noticeSection()+'<div class="kicker">Every comparison · exploratory</div>';
+    h+=noticeSection();
+    h+=personalSection();
+    h+='<div class="kicker">Every comparison · exploratory</div>';
     const items=OP.patterns(historyRows(91));
     h+=patternSummary(items);
     h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Missing logs and flagged symptom days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
@@ -1999,6 +2044,7 @@
     if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
     if (a === 'vtipoff') { var nt = notice(); S.noticeOff = { k: nt && nt.tip ? nt.tip.k : '', until: SC.addDays(today(), 14) }; save(); haptic(); render(); toast('Hidden for two weeks'); return true; }
     if (a === 'vtipwind') { openSet('wind'); return true; }
+    if (a === 'vpout') { pOut = id; haptic(); render(); return true; }
     if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
     if (a === 'vmoves') { tv = null; tTab = 'patterns'; tvFind = null; haptic(); render(true); return true; }
     if (a==='vback' && tv?.fromToday) { go('today'); return true; }

@@ -96,3 +96,26 @@ nights, missing nights, a second source, the suggestion, the forecast earning it
 nights), `test/notice.smoke.js` (the screens through the real app.js: labels, "Not now", sample mode, missing and
 stale nights, midnight, a state saved by 0.29, backup and restore), and the pattern steps in
 `test/visual-check.mjs` (real Chromium at 320 and 393 px). Not yet tried on a phone or on real history.
+
+## Personal ranges, best days and sleep shortfall (0.35)
+
+`js/personal.js` (LumenPersonal), shown in Trends > Patterns under the patterns that held up. Rows come from
+`OP.collect` for the last 120 days. Nothing here reaches Today.
+
+- **Your ranges** (35.1): pick Energy (morning check-in), HRV or Readiness. For each exposure (sleep, sleep
+  midpoint, and steps, active calories and workout minutes the day before) the days are split into thirds of the
+  person's own values. A third is named only if it is best overall and in both the earlier and later half, each
+  third has 3 days in each half, and it beats the next third by 2.58 standard errors. One outcome source only (the
+  most common); other sources and symptom days are left out and counted. Readiness is never ranged against sleep
+  inputs its own formula uses. Otherwise: "Not enough to say" with the reason.
+- **Your best days** (35.2): the top tenth of mornings by morning energy (at least 3). If more than a quarter tie
+  at the top rating, it says so and stops. Each best morning is compared with typical mornings of the same kind
+  (weekday or weekend), so a weekend habit cannot pass as an effect; the weekend share is shown. An input is
+  "clear" only when the matched difference exceeds two standard errors.
+- **Sleep against your plan** (35.4): the last 14 nights. Shortfall is summed over measured nights below the
+  plan's sleep target; longer nights are not subtracted; nights with no reading are counted apart, never as zero.
+- **Why these** (35.5): counts, dates, the source, what was left out and other explanations, on each card.
+
+Not built yet: 35.3 (diminishing returns and bottlenecks); tags and meal timing as exposures.
+Tests: `test/personal.test.js` (a planted range, noise, sources, consecutive days, a weekend-only effect, ties,
+missing nights) and the Patterns checks in `test/notice.smoke.js`.
