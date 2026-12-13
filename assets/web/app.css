@@ -808,3 +808,80 @@ button.rmcard { display: block; width: 100%; text-align: left; color: var(--text
 .rmbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--teal), var(--aqua)); }
 .rmbar em { position: absolute; top: -4px; width: 2px; height: 16px; border-radius: 1px; background: var(--text); }
 .rmfoot { font-size: 11px; color: var(--muted); }
+
+/* ---------- 0.28: the Clear Console. Today, Roadmap and Trends each answer one question on the first screen. ---------- */
+/* header: a mono line over the title, Settings as a small button at the right, a hairline under it */
+.chdr { align-items: flex-end; margin: 2px 2px 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.chdr h1 { font-size: 32px; line-height: 1.1; }
+.hdr .sub.ck { display: flex; align-items: center; gap: 6px; min-height: 22px; margin-bottom: 4px; font-family: "Noto Sans Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--aqua); }
+.ckback { display: inline-flex; align-items: center; gap: 3px; min-height: 30px; margin: -5px 0; padding: 0 10px 0 5px; border-radius: 999px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--aqua); background: rgba(168, 228, 242, .08); border: 1px solid rgba(168, 228, 242, .28); }
+.ckback .ic { width: 14px; height: 14px; }
+.chdr .pill { align-self: center; flex: none; }
+.chdr .gear { width: 40px; height: 40px; border-radius: 13px; background: var(--card); border: 1px solid var(--edge); }
+.chdr .gear svg { width: 19px; height: 19px; stroke-width: 1.7; }
+/* Today: two scores side by side, then movement */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+button.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; margin: 0; padding: 14px 16px; text-align: left; color: var(--text); }
+.sc .kicker, .mvc .kicker, .nstep .kicker, .rmr .kicker, .wfocus .kicker, .tri .kicker, .nextwk .kicker, .chg .kicker, .cmp .kicker, .tfirst .kicker, .phd .kicker { display: block; margin: 0; }
+.sc.sl .kicker { color: var(--violet); }
+.scv { font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 1.08; }
+.sc.none .scv { color: var(--muted); }
+.sc > i, .mvc > i, .nstep > i, .wfocus > i, .nextwk > i, .phd > i { display: block; font-style: normal; font-size: 14px; line-height: 1.35; color: var(--text2); }
+.sc:active, .mvc:active, .rmr:active { transform: scale(.985); }
+.cnote { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 10px; padding: 8px 12px 8px 14px; border-radius: 14px; text-align: left; font-size: 14px; line-height: 1.4; color: var(--text2); background: rgba(211, 239, 247, .05); border: 1px solid var(--edge2); }
+.cnote span { flex: 1; min-width: 0; } .cnote em { font-style: normal; color: var(--aqua); white-space: nowrap; }
+.cnote.stale { color: var(--text); background: rgba(239, 168, 200, .08); border-color: rgba(239, 168, 200, .32); }
+.cnote.off { display: none; }
+.mvc { display: block; width: 100%; text-align: left; color: var(--text); }
+.mvv { display: block; margin: 4px 0 2px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.mvv small { font-size: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--text2); }
+.bar.wide { display: block; width: 100%; height: 8px; margin-top: 14px; border-radius: 4px; } .bar.wide > i { border-radius: 4px; }
+.bar.done > i { background: var(--teal); } .bar.off { background: repeating-linear-gradient(90deg, rgba(211, 239, 247, .14) 0 6px, transparent 6px 10px); }
+.nstep > b, .wfocus > b, .nextwk > b { display: block; margin: 6px 0 2px; font-size: 18px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
+.stepact { display: flex; align-items: center; gap: 16px; margin-top: 10px; } .stepact .btn { width: auto; min-width: 112px; min-height: 44px; padding: 0 22px; margin: 0; }
+.stepact .linkbtn { min-height: 44px; color: var(--text2); }
+button.rmr { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; color: var(--text); }
+.rmr .k { flex: 1; min-width: 0; } .rmr .k i { display: block; margin-top: 3px; font-style: normal; font-size: 15px; color: var(--text); } .rmr .k b { display: block; font-size: 15px; font-weight: 600; }
+.rmr .pill { flex: none; }
+.syncline { display: block; width: 100%; min-height: 44px; margin: 0 0 6px; padding: 6px 6px; text-align: left; font-size: 13.5px; line-height: 1.4; color: var(--text2); }
+.syncline.stale { color: var(--rose); }
+.daynav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 2px 0 12px; } .daynav .chip { display: inline-flex; align-items: center; gap: 4px; }
+/* Roadmap: the week first */
+.phpill { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 14px; border-radius: 999px; font-family: "Noto Sans Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--aqua); background: rgba(168, 228, 242, .1); border: 1px solid rgba(168, 228, 242, .36); }
+.phpill i { font-style: normal; color: var(--text2); } .phpill i::before { content: "/ "; color: var(--muted); }
+.onething { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 8px; padding: 10px 12px; border-radius: 14px; background: rgba(168, 228, 242, .07); border: 1px solid rgba(168, 228, 242, .2); font-size: 15px; line-height: 1.4; }
+.onething .ic { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--aqua); }
+.tricols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 10px; }
+.tricols span { display: block; font-size: 13px; color: var(--text2); white-space: nowrap; }
+.tricols b { display: block; margin-top: 2px; font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; }
+.tricols .now b { color: var(--aqua); }
+.cfoot { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.chrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.nextwk > b + .chrow { margin-top: 8px; } .chrow > span:last-child { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.chrow em { font-style: normal; color: var(--muted); } .chrow .ic { width: 13px; height: 13px; color: var(--muted); } .chrow b { font-weight: 650; }
+.nextwk .cfoot { margin-top: 8px; }
+.phchips { flex-wrap: nowrap; gap: 7px; margin-bottom: 10px; } .phchips .chip { flex: 1 1 auto; min-width: 0; padding: 7px 8px; white-space: nowrap; }
+.phd .rmfocus { margin-top: 8px; }
+.morelink { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 48px; padding: 0 4px; text-align: left; font-size: 15px; font-weight: 650; color: var(--aqua); }
+.morelink .ic { width: 15px; height: 15px; } .card > .morelink { margin-top: 6px; padding: 0; }
+/* Trends: one change, then its chart */
+.tareas { margin-bottom: 12px; }
+.chgv { display: block; margin: 6px 0 4px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.chgv small { font-size: 22px; font-weight: 650; letter-spacing: -.01em; } .chgv.none { color: var(--muted); }
+.chgline { margin: 0; font-size: 15px; line-height: 1.4; color: var(--text2); } .chgline.up { color: var(--teal); } .chgline.dn { color: var(--rose); }
+.tfirst .tchart { margin-top: 10px; } .tfirst .cfoot { margin-top: 6px; }
+.cmp p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
+.moves .k b, .moves .k i { display: block; } .moves .k i { margin-top: 2px; font-style: normal; font-size: 13px; color: var(--muted); }
+/* the movement sheet */
+.mvlines { margin-top: 12px; } .sheet .mvrow:first-child { margin-top: 0; }
+/* bottom switcher: words only, a dot over the current one */
+#tabs { height: 58px; }
+#tabs button { height: 46px; gap: 5px; font-size: 12.5px; font-weight: 500; }
+#tabs button.on { color: var(--aqua); font-weight: 700; background: none; box-shadow: none; }
+.tdot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+#tabs button.on .tdot { background: var(--aqua); box-shadow: 0 0 8px rgba(168, 228, 242, .7); }
+@media (max-width: 360px) {
+  .chdr h1 { font-size: 28px; } .scv { font-size: 38px; } .sc { padding: 12px 13px; } .mvv { font-size: 30px; } .mvv small { font-size: 19px; }
+  .phchips { gap: 6px; } .phchips .chip { font-size: 13px; padding: 7px 6px; }
+  .tricols b { font-size: 21px; } .tricols span { font-size: 12px; } .chgv { font-size: 30px; } .hdr .sub.ck { letter-spacing: .1em; }
+}

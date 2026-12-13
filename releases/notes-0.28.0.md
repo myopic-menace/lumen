@@ -1,0 +1,12 @@
+The Clear Console: Today, Roadmap and Trends each answer one question on the first screen.
+
+- **Today: how am I doing right now?** Readiness and Sleep Score sit side by side, with time asleep under the sleep score. Under them, steps done against today's target and how many are left, one next step, the roadmap in a line, and a line that says when the ring last synced and when the steps last changed. Settings stays a small button in the header.
+- **Unknown stays unknown.** A score that is not there shows a dash and the reason (no night yet, after the next sync, still building your baseline). A missing step count is a dash, never a zero. When last night has not arrived, Today names the newest night it has instead of showing it as today's, and an old sync is marked as old.
+- **Everything else is one tap down**: a score opens what went into it, the movement card opens the targets, the week's training and the day's mode, and "Last night's numbers" opens every metric. The day's check-ins, quick starts, tonight's bedtime and the log follow below. Day arrows moved to the bottom, with "Back to today".
+- **Roadmap: what am I building this week?** It opens on this week's focus, then the current target between your last measured average and next week's planned target, then what changes next and when. Measured numbers and planned targets are labelled as such. When you are behind, it leads with one small thing for today, and the reason is one tap away. The four phases are chips; every target, the Peak score and Labs are under "Full targets and phase details".
+- **Trends: what actually changed?** It opens on one change in plain words and its chart: this period's average, the difference against the period before, and both sets of dates. Missing nights are gaps in the line and are left out of the average. Both periods use readings from one source only, so a change of device does not read as a change in you. Sleep, Recovery and Movement are chips; every area is still a tile below, with 7, 30 and 90 days and the monthly look-back.
+- **Settings goes back where you came from**: Today, the Roadmap or Trends.
+- The bottom bar is words only, with a dot over the current tab.
+- Fixed: the day's step target on Today now follows the roadmap's current week from the first render (it could show the previous target until the Roadmap was opened).
+
+Nothing in your history, imports, exports or backups changes. Not yet tried on a phone.
