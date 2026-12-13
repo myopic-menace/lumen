@@ -147,7 +147,8 @@ public final class Phone extends BroadcastReceiver {
             String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
             String[] p = key.split(":");
             boolean item = p.length >= 3 && ("h".equals(p[0]) || "t".equals(p[0]));
-            if (item && doneInWidget(c, p[0], p[1], p[2])) continue;
+            if (item && (doneInWidget(c, p[0], p[1], p[2]) ||
+                ("t".equals(p[0]) && !Widget.reminderMatches(c, p[1], today(c), p[2])))) continue;
             int nid = key.hashCode();
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
@@ -178,8 +179,11 @@ public final class Phone extends BroadcastReceiver {
                 String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
                 if (("h".equals(kind) || "t".equals(kind)) && id != null && !id.isEmpty() && day != null) {
                     String targetDay = "h".equals(kind) ? day : today(c);
-                    if (!doneInWidget(c, kind, id, targetDay)) {
-                        queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", targetDay));
+                    if (!doneInWidget(c, kind, id, targetDay) &&
+                        ("h".equals(kind) || Widget.reminderMatches(c, id, targetDay, day))) {
+                        JSONObject action = new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", targetDay);
+                        if ("t".equals(kind)) action.put("occurrence", day);
+                        queue(c, action);
                         Widget.markDone(c, kind, id, targetDay);
                     }
                 }
