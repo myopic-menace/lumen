@@ -99,7 +99,7 @@
       { k: 'flags', label: 'Also', kind: 'l' },
       { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },
-    urine: { label: 'Urine', fields: [
+    urine: { label: 'Urination', fields: [
       { k: 'color', label: 'Color (1 almost clear to 8 dark amber)', kind: 'n', req: true, min: 1, max: 8 },
       { k: 'flags', label: 'Also', kind: 'l' },
       { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },

@@ -69,7 +69,7 @@
     // Bathroom log: only days with an entry count (no entry is unknown, not zero).
     const bath=BR.dayStats(entries);
     put('Stool type',bath.stool,'type (1–7)'); put('Bowel movements',bath.bm,'logged');
-    put('Urine color',bath.urine,'shade (1–8)'); put('Pee trips',bath.pee,'logged');
+    put('Urine color',bath.urine,'shade (1–8)'); put('Urinations',bath.pee,'logged');
     if (S.foodComplete?.[d]) for (const n of s.nutrients) if (n.n && n.n===s.foods) {
       put(n.label,n.total,n.unit);
       factors[n.label]=n.total;
@@ -124,7 +124,7 @@
     }
     // Night pee trips in the night after day d, matched against the next day's sleep and recovery.
     const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd);
-    if (trips!=null) factors['Night pee trips']=trips;
+    if (trips!=null) factors['Night urinations']=trips;
     if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
     return {d, data, factors, context:context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
   }

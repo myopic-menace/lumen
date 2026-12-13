@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
-  var L = window.Lumen = { version: '0.20.0' };
+  var L = window.Lumen = { version: '0.20.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -584,7 +584,7 @@
     stool: { name: 'Stool type', say: 'stool type', unit: '1 hard to 7 watery · 3 to 4 is typical', tu: 'stool type', get: function (d) { return bathOf(d).stool; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.3 },
     bm: { name: 'Bowel movements', say: 'bowel movements', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).bm; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     urine: { name: 'Urine color', say: 'urine color', unit: '1 almost clear to 8 dark amber', tu: 'shade', get: function (d) { return bathOf(d).urine; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: -1, pts: true, dec: 1, small: 0.3 },
-    pee: { name: 'Pee trips', say: 'pee trips', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 }
+    pee: { name: 'Urinations', say: 'urinations', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 }
   };
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
   function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
@@ -2139,9 +2139,9 @@
   function bristolPic(n) { return '<svg class="bpic" viewBox="0 0 64 40" aria-hidden="true">' + BRISTOL_SVG[n - 1] + '</svg>'; }
   function bathSub(d) {
     var es = LS.forDay(S, d).filter(isBath);
-    if (!es.length) return 'Poop or pee, one tap';
+    if (!es.length) return 'Bowel movement or urination';
     var st = es.filter(function (e) { return e.type === 'stool'; }).length, ur = es.length - st;
-    return [st ? st + ' poop' : '', ur ? ur + ' pee' : ''].filter(Boolean).join(' · ') + ' · last ' + clock(es[es.length - 1].at.slice(11));
+    return [st ? st + (st === 1 ? ' bowel movement' : ' bowel movements') : '', ur ? ur + (ur === 1 ? ' urination' : ' urinations') : ''].filter(Boolean).join(' · ') + ' · last ' + clock(es[es.length - 1].at.slice(11));
   }
   function bathDetail(e) {
     var bits = e.type === 'stool' ? ['Type ' + e.bristol + ', ' + BR.bristolWord(e.bristol).toLowerCase()] : ['Shade ' + e.color + ' of 8, ' + BR.urineWord(e.color).toLowerCase()];
@@ -2154,7 +2154,7 @@
     var b = bath, st = b.kind === 'stool', g = b.guess && b.guess.kind === b.kind ? b.guess : null;
     var h = flowHead(b.edit ? 'Change entry' : 'Bathroom', whenText());
     if (bathCam) return h + viewBathCam();
-    if (!b.edit) h += '<div class="seg" style="margin:0 0 12px"><button class="' + (st ? 'on' : '') + '" data-act="fbkind" data-id="stool">Poop</button><button class="' + (!st ? 'on' : '') + '" data-act="fbkind" data-id="urine">Pee</button></div>';
+    if (!b.edit) h += '<div class="seg" style="margin:0 0 12px"><button class="' + (st ? 'on' : '') + '" data-act="fbkind" data-id="stool">Bowel movement</button><button class="' + (!st ? 'on' : '') + '" data-act="fbkind" data-id="urine">Urination</button></div>';
     var flags = st ? BR.STOOL_FLAGS : BR.URINE_FLAGS;
     h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Also <i>optional' + (b.edit ? '' : ', pick first') + '</i></div><div class="chips">' + flags.map(function (f) {
       return '<button class="chip' + (has(b.flags, f) ? ' on' : '') + '" data-act="fbflag" data-id="' + esc(f) + '">' + esc(f) + '</button>'; }).join('') + '</div>' +

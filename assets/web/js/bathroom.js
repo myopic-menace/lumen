@@ -7,13 +7,13 @@
   'use strict';
 
   var BRISTOL = [
-    { n: 1, word: 'Hard lumps', sub: 'Separate hard pieces' },
-    { n: 2, word: 'Lumpy log', sub: 'Log shape, lumpy' },
-    { n: 3, word: 'Cracked log', sub: 'Log with cracks on top' },
-    { n: 4, word: 'Smooth log', sub: 'Smooth and soft' },
-    { n: 5, word: 'Soft blobs', sub: 'Soft pieces, clear edges' },
-    { n: 6, word: 'Mushy', sub: 'Fluffy, ragged edges' },
-    { n: 7, word: 'Watery', sub: 'No solid pieces' }
+    { n: 1, word: 'Separate hard lumps', sub: 'Hard end of the scale' },
+    { n: 2, word: 'Lumpy, sausage-shaped', sub: 'Hard end of the scale' },
+    { n: 3, word: 'Sausage with surface cracks', sub: 'Typical range' },
+    { n: 4, word: 'Smooth, soft sausage', sub: 'Typical range' },
+    { n: 5, word: 'Soft blobs, clear edges', sub: 'Loose end of the scale' },
+    { n: 6, word: 'Mushy, ragged edges', sub: 'Loose end of the scale' },
+    { n: 7, word: 'Liquid, no solid pieces', sub: 'Loose end of the scale' }
   ];
   // 1 is almost clear, 8 is dark amber. Common hydration-chart colors.
   var URINE = [
@@ -208,13 +208,13 @@
   function analyze(kind, px, w, h) { return kind === 'urine' ? urine(px, w, h) : stool(px, w, h); }
 
   /* ---------- day numbers for Trends and comparisons ---------- */
-  // Entries of one day: average stool type, number of bowel movements, average urine color, number of pee trips.
+  // Entries of one day: average stool type, number of bowel movements, average urine color, number of urinations.
   function dayStats(entries) {
     var st = entries.filter(function (e) { return e.type === 'stool'; }), ur = entries.filter(function (e) { return e.type === 'urine'; });
     var avg = function (a, k) { return a.length ? Math.round(a.reduce(function (x, e) { return x + e[k]; }, 0) / a.length * 10) / 10 : null; };
     return { stool: avg(st, 'bristol'), bm: st.length || null, urine: avg(ur, 'color'), pee: ur.length || null };
   }
-  // Pee trips during the night that ends on `wake`: after bedtime the evening before, before getting up.
+  // Urinations during the night that ends on `wake`: after bedtime the evening before, before getting up.
   // Without ring bed times: marked "Woke me up", or between midnight and 6 AM.
   function nightTrips(evening, morning, bedStart, bedEnd) {
     var n = 0, any = false;

@@ -78,8 +78,8 @@ const read = () => ({ sleep: { score: null }, readiness: { score: null, parts: [
 const row = OP.collect(S, '2026-11-02', read);
 assert.equal(row.data['Stool type'].v, 4.5);
 assert.equal(row.data['Urine color'].v, 4);
-assert.equal(row.factors['Night pee trips'], 2);
+assert.equal(row.factors['Night urinations'], 2);
 const empty = OP.collect(S, '2026-11-05', read);
 assert.equal(empty.data['Stool type'], undefined);
-assert.equal(empty.factors['Night pee trips'], undefined);
+assert.equal(empty.factors['Night urinations'], undefined);
 console.log('Bathroom store, day numbers, night trips and comparisons passed');
