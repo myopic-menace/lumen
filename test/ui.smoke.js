@@ -262,9 +262,9 @@ click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' }); click({ 'data-ac
 var stq = JSON.parse(store['lumen.state']);
 check('setup saves goals and floor', stq.profile.goals.join() === 'sleep' && stq.profile.floor.indexOf('breathe') >= 0 && !!stq.profile.setupAt);
 click({ 'data-act': 'qstart', 'data-id': 'morning' });
-check('morning gives named choices and no generic grades',/Drained/.test(html()) && /Energized/.test(html()) && !/Awful|Poor|Good|Great|>OK</.test(html()));
+check('morning gives named choices and no generic grades',/Drained/.test(html()) && /Wired/.test(html()) && /Overwhelmed/.test(html()) && !/Awful|Poor|Good|Great|>OK</.test(html()));
 click({ 'data-act': 'feelsleep', 'data-id': '4' });
-click({ 'data-act': 'feelpair', 'data-id': '4-1' });
+els.view.handlers.input({ target: { id: 'ci-energy', value: '4' } }); els.view.handlers.input({ target: { id: 'ci-stress', value: '1' } });
 click({ 'data-act': 'feelmood', 'data-id': '4' }); click({ 'data-act': 'qnext' });
 els['q-g0'] = el('q-g0'); els['q-g0'].value = 'Hot coffee';
 click({ 'data-act': 'qnext' }); delete els['q-g0'];

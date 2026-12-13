@@ -334,20 +334,10 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .scale5 button.on { background: var(--on); border-color: var(--onedge); color: var(--text); font-weight: 600; }
 .sld { margin-bottom: 18px; } .sld b { font-size: 15px; font-weight: 600; color: var(--aqua); }
 .sld input[type=range] { width: 100%; height: 44px; margin: 2px 0 0; accent-color: var(--aqua); background: transparent; }
-.sld input.unset { opacity: .55; }
-/* Tap a word pair for a quick answer. The sliders retain all five levels. */
+.sld input.unset { opacity: .45; filter: grayscale(1); }
+.sld-v { display: flex; align-items: baseline; gap: 14px; } .sld-v .linkbtn { font-size: 13px; }
+/* Energy and stress are two plain sliders; each stays "Not set" until touched. */
 .feel-read { color: var(--aqua); font-size: 17px; font-weight: 600; line-height: 1.3; margin-bottom: 12px; }
-.feel-grid { display: grid; gap: 6px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-.feel-grid button { min-height: 58px; padding: 7px 2px; border: 1px solid var(--edge); border-radius: 14px;
-  line-height: 1.35; font-size: 14px; overflow-wrap: anywhere; background: rgba(134,220,203,.09); }
-.feel-grid button:nth-child(3n+2) { background: rgba(191,210,255,.09); }
-.feel-grid button:nth-child(3n) { background: rgba(239,168,200,.09); }
-.feel-grid b, .feel-grid span { display: block; }
-.feel-grid b { font-weight: 600; }
-.feel-grid span { font-size: 13px; color: var(--text2); }
-.feel-grid button[aria-pressed="true"] { color: var(--ink); background: var(--aqua); border-color: var(--ice); }
-.feel-grid [aria-pressed="true"] span { color: inherit; }
-.feel-grid button:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
 .card .feel-picker details.more > summary { min-height: 44px; padding: 10px 0; overflow-wrap: anywhere; }
 .card .feel-picker details.more + details.more { margin-top: 0; }
 .sleep-prompt { border-top: 1px solid var(--line); padding: 12px 0 8px; font-weight: 600; }
@@ -358,7 +348,6 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .card.evening-feel > details.more > summary { padding: 12px 0; overflow-wrap: anywhere; }
 .card .night-context summary { min-height: 44px; }
 @media (max-width: 360px) {
-  .feel-grid button, .feel-grid span { font-size: 12px; }
   .feel-options .chip { font-size: 13px; padding-inline: 9px; }
 }
 button.wbanner { display: flex; align-items: center; gap: 12px; width: 100%; } .wbanner em { font-style: normal; color: var(--aqua); font-weight: 600; font-size: 14px; }

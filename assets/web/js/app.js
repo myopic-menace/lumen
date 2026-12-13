@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
-  var L = window.Lumen = { version: '0.23.0' };
+  var L = window.Lumen = { version: '0.24.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -2297,7 +2297,7 @@
     off: [['Headache'], ['Slept badly'], ['Getting sick', 'illness'], ['Stomach'], ['Pain', 'pain'], ['Injury', 'injury']]
   };
   function moodWord(e,s) {
-    if (!e && !s) return 'Tap the closest match';
+    if (!e && !s) return 'Slide either one, or skip both';
     if (!e) return CHECKIN.stress.steps[s-1];
     if (!s) return CHECKIN.energy.steps[e-1];
     const en=['Drained','Tired','Steady','Energized','Wired'][e-1];
@@ -2308,7 +2308,7 @@
   function slider(state,k) {
     const c=CHECKIN[k], v=state[k], label=c.steps[v-1]||'Not set';
     return '<div class="sld"><div class="between"><span class="kicker" style="margin:0">'+c.label+'</span>'+
-      '<b id="ci-'+k+'-l">'+label+'</b><button class="linkbtn" data-act="feelclear" data-id="'+k+'" aria-label="Clear '+c.label+'">Clear</button></div>'+
+      '<span class="sld-v"><b id="ci-'+k+'-l">'+label+'</b><button class="linkbtn" data-act="feelclear" data-id="'+k+'" aria-label="Clear '+c.label+'"'+(v?'':' hidden')+'>Clear</button></span></div>'+
       '<input type="range" id="ci-'+k+'" min="1" max="5" step="1" value="'+(v||3)+'"'+(v?'':' class="unset"')+
       ' aria-valuetext="'+label+'" aria-label="'+c.label+'"><div class="between small muted"><span>'+c.ends[0]+'</span><span>'+c.ends[1]+'</span></div></div>';
   }
@@ -2332,16 +2332,9 @@
   }
   function feelingPicker(state) {
     const {energy,stress,mood,tags}=state;
-    let grid='';
-    for (const e of [4,3,1]) for (const s of [1,3,4]) {
-      grid+='<button data-act="feelpair" data-id="'+e+'-'+s+'" aria-label="'+moodWord(e,s)+'" aria-pressed="'+(energy===e && stress===s)+'">'+
-        '<b>'+CHECKIN.energy.steps[e-1]+'</b><span>'+({1:'Calm',3:'A bit tense',4:'Stressed'})[s]+'</span></button>';
-    }
     const extra=[CHECKIN.score.steps[mood-1],...(tags||[]).filter(t=>CHECKIN.phrases.includes(t))].filter(Boolean);
     return '<div class="feel-picker"><div class="feel-read" id="ci-word" aria-live="polite">'+moodWord(energy,stress)+'</div>'+
-      '<div class="feel-grid" role="group" aria-label="Choose energy and stress together">'+grid+'</div>'+
-      '<details class="more" data-feel="fine"'+(state.fine?' open':'')+'><summary>Adjust energy or stress</summary>'+
-      slider(state,'energy')+slider(state,'stress')+'</details>'+
+      slider(state,'energy')+slider(state,'stress')+
       '<details class="more" data-feel="words"'+(state.words?' open':'')+'><summary>'+(extra.length?'Mood · '+esc(extra.join(', ')):'Add mood or feelings')+'</summary>'+
       '<p class="small muted">Mood · optional</p>'+feelOptions('feelmood',CHECKIN.score.steps,mood)+
       '<p class="small muted">Words that fit · pick any</p><div class="chips feel-options">'+CHECKIN.phrases.map(p=>
@@ -2357,11 +2350,7 @@
     if (quiz) keepQuiz();
     else if (document.getElementById('ci-note')) state.note=val('ci-note');
     keepFeeling(state);
-    if (action==='feelpair' && /^[134]-[134]$/.test(id)) {
-      const [e,s]=id.split('-').map(Number), clear=state.energy===e && state.stress===s;
-      state.energy=clear?undefined:e;
-      state.stress=clear?undefined:s;
-    } else if (action==='feelclear' && ['stress','energy'].includes(id)) delete state[id];
+    if (action==='feelclear' && ['stress','energy'].includes(id)) delete state[id];
     else if (action==='feelmood') state.mood=state.mood===+id?undefined:+id;
     else if (action==='feelsleep') state.slept=state.slept===+id?undefined:+id;
     else if (action==='fcitag') {
@@ -2500,7 +2489,7 @@
       (ci.noteOpen ? '<label class="field" style="margin-top:12px"><span>Note</span><textarea id="ci-note" rows="3">' + esc(ci.note || '') + '</textarea></label>' : '') + '</div>';
     return h + '<button class="btn" data-act="fcisave">Save check-in</button>';
   }
-  // Moving a slider updates its word and the map in place: no re-render, so the thumb never jumps mid-drag.
+  // Moving a slider updates its word and the readout in place: no re-render, so the thumb never jumps mid-drag.
   function ciInput(el) {
     var k = el.id === 'ci-energy' ? 'energy' : el.id === 'ci-stress' ? 'stress' : null;
     const state=feelingState();
@@ -2513,8 +2502,8 @@
     const l=document.getElementById('ci-'+k+'-l'), w=document.getElementById('ci-word');
     if (l) l.textContent=label;
     if (w) w.textContent=moodWord(state.energy,state.stress);
-    for (const b of document.querySelectorAll('[data-act="feelpair"]'))
-      b.setAttribute('aria-pressed',String(b.getAttribute('data-id')===state.energy+'-'+state.stress));
+    const c=document.querySelector?.('[data-act="feelclear"][data-id="'+k+'"]');
+    if (c) c.hidden=false;
     const quick=document.getElementById('morning-save');
     if (quick) quick.disabled=false;
     if (quiz?.kind==='evening') {
@@ -4515,7 +4504,7 @@
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) { ciInput(e.target); return; }
     var b = e.target.closest('[data-act],[data-ring],[data-range]'); if (!b) return;
     const feel=b.getAttribute('data-act');
-    if (/^(feelpair|feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
+    if (/^(feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
     if (b.hasAttribute('data-act') && /^b[a-z]+$/.test(b.getAttribute('data-act')) && briefAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^v[a-z]+$/.test(b.getAttribute('data-act')) && trendAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^l[a-z]+$/.test(b.getAttribute('data-act')) && logAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;

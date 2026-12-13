@@ -63,7 +63,7 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
 - **0.11.0:** lighter logging, one short screen per tile. Food shows your usuals for that meal: the plus adds
   one at its usual amount, a bar at the bottom counts what you added and offers Undo. Supplements are a
   checklist grouped by the time of day you usually take each one, with Take all. Check-in is two sliders,
-  energy (drained to wired) and stress (calm to overwhelmed), shown together on a small map, with plain
+  energy (drained to wired) and stress (calm to overwhelmed), read together in one line, with plain
   phrases to pick underneath. Movement works like starting a workout on a watch: tap Walk, Run, Stair climber
   and so on, a 3 second countdown, a live timer with Pause and End, then Save with nothing else required.
   Strength repeats a past session with every set filled in from last time, so a set is one tap unless the
