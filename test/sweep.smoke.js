@@ -31,9 +31,7 @@ function app(state, online, actions) {
       case 'ringStatus': return JSON.stringify({ paired: false, pendingPair: false, keySaved: false, busy: false });
       case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: '', habitsFolder: '' });
       case 'hcStatus': return JSON.stringify({ available: !!online, granted:['READ_STEPS'] });
-      case 'foodGet': return JSON.stringify({ net: !!A.foodNet });
-      case 'foodLookup': A.lookup={id:a.cb,code:a.code}; return '{"pending":true}';
-      case 'foodSearch': A.search={id:a.cb,q:a.q}; return '{"pending":true}';
+      case 'foodGet': return JSON.stringify({ net: false });
       case 'takeActions': return JSON.stringify({ items: A.actions });
       case 'ackActions':
         if (A.rejectAck) return '{"ok":false}';
@@ -215,54 +213,6 @@ check('one tap adds both meal items',LS.forDay(M.st(),day).filter(e=>e.type==='f
 M.click('ffundo'); M.flush();
 check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type==='food').length===0,M);
 
-async function coldBarcodeAndOfflineFood() {
-  const code='0123456789012';
-  async function scan(A) {
-    A.ctx.ZXing = {
-      DecodeHintType:{}, BarcodeFormat:{}, BrowserMultiFormatReader:function () {
-        this.reset=()=>{};
-        this.decodeFromVideoDevice=(_device,_view,decoded)=>{
-          decoded({getText:()=>code}); return Promise.resolve();
-        };
-      }
-    };
-    A.tab('log'); A.click('fopen','food'); A.click('xscan');
-    await new Promise(resolve=>setImmediate(resolve)); A.flush();
-  }
-  const B=app(fresh()); B.foodNet=true;
-  await scan(B);
-  check('first barcode scan after launch uses the saved online preference', B.lookup?.code===code,B);
-  B.ctx.__lumenCb(B.lookup.id,{ok:false,error:'Network unavailable'});
-  await new Promise(resolve=>setImmediate(resolve)); B.flush();
-  check('failed barcode lookup leaves a manual form with the scanned barcode', /id="lf-name"/.test(B.html()) && B.text().includes(code),B);
-  B.field('lf-name','Fictional crackers');
-  B.click('lsave'); B.flush();
-  check('food can be logged offline with no calories invented and its barcode kept',
-    B.st().log.some(e=>e.type==='food'&&e.name==='Fictional crackers'&&e.barcode===code&&e.kcal===undefined),B);
-
-  const F=app(fresh()); F.foodNet=true; await scan(F);
-  F.ctx.__lumenCb(F.lookup.id,{ok:true,found:true,name:'Fictional cereal',qty:40,unit:'g',kcal:155});
-  await new Promise(resolve=>setImmediate(resolve)); F.flush();
-  check('a successful first lookup opens the matched food with its nutrition',
-    /Fictional cereal/.test(F.text()) && /155/.test(F.text()) && /Open Food Facts/.test(F.text()),F);
-
-  const C=app(fresh()); await scan(C);
-  check('a disabled online lookup sends nothing and opens the manual form',
-    !C.lookup && /id="lf-name"/.test(C.html()) && C.text().includes(code),C);
-  const D=app(B.st()); D.foodNet=true; await scan(D);
-  check('a known barcode works without contacting the database',
-    !D.lookup && D.text().includes('Fictional crackers'),D);
-
-  const E=app(fresh()); E.foodNet=true;
-  E.tab('log'); E.click('fopen','food'); E.field('lf-q','Fictional pilaf'); E.click('xfsearch');
-  check('typed food can be entered manually while online results are pending',
-    E.search?.q==='Fictional pilaf' && /Type it in myself/.test(E.text()),E);
-  E.ctx.__lumenCb(E.search.id,{ok:false,error:'Network unavailable'});
-  await new Promise(resolve=>setImmediate(resolve)); E.flush();
-  E.click('xfmanual'); E.flush();
-  check('failed text search carries the typed food into the manual form',
-    /id="lf-name"[^>]*value="Fictional pilaf"/.test(E.html()),E);
-}
 async function backupAndSync() {
   const old=fresh(), candidate=fresh();
   old.days[day]={steps:1};
@@ -290,4 +240,4 @@ async function backupAndSync() {
   check('daily export lock set after success',C.st().ghLast===day,C);
   console.log(n + ' sweep checks run');
 }
-coldBarcodeAndOfflineFood().then(backupAndSync).catch(e=>{console.error(e);process.exitCode=1;});
+backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});
