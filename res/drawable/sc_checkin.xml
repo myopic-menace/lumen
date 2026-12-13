@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcut icon (long-press Lumen): the same glyph as the Log tile, on Lumen's night blue. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FF0F1626" android:pathData="M0,24a24,24 0,1 0,48,0a24,24 0,1 0,-48,0z" />
+    <group android:translateX="9.6" android:translateY="9.6" android:scaleX="1.2" android:scaleY="1.2">
+        <path android:strokeColor="#FFB3A4E8" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M3.5,12a8.5,8.5 0,1 0,17,0a8.5,8.5 0,1 0,-17,0zM8.5,14c1.2,1.7 5.8,1.7 7,0M9,9.5v0.5M15,9.5v0.5" />
+    </group>
+</vector>

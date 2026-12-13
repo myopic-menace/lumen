@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
-  var L = window.Lumen = { version: '0.18.0' };
+  var L = window.Lumen = { version: '0.19.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -143,6 +143,8 @@
       else if (a === 'voice') { tab = 'log'; logDay = HB.today(S); go('log'); voiceStart(); }
       else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', '4-7-8'); }
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
+      // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
+      else if (a === 'flow' && /^(food|supp|checkin|move)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
       else go('today');
     } catch (e) { go('today'); }
   };
@@ -756,8 +758,10 @@
     const done=!!S.foodComplete?.[d], g=OP.plan(S,d);
     const rows=s.nutrients.filter(n=>n.n || g[n.key]).map(n=>{
       const complete=done && n.n===s.foods;
+      // With a target, say what is left instead of making you subtract. On a partial log it is "so far".
+      const t=g[n.key], rest=t && n.n ? Math.round((t-n.total)*10)/10 : null;
       return line(n.label+' · '+(n.n ? n.total+' '+n.unit:'unknown'),n.n+'/'+s.foods+' foods'+
-        (g[n.key] && complete?' · target '+g[n.key]+' '+n.unit:'')+(!complete?' · partial':''));
+        (t?' · target '+t+' '+n.unit:'')+(rest===null?'':rest>0?' · '+rest+' '+n.unit+' to go':' · target met')+(!complete?' · partial'+(rest>0?', so far':''):''));
     });
     return detail('Nutrition · '+(done?'day confirmed':'partial log'),
       '<p class="small muted">Only confirmed days with values for every food count toward nutrient targets.</p>'+rows.join('')+
@@ -1484,10 +1488,10 @@
   }
   // Save one meal of the day as a combo: its foods, by their saved entries, logged together next time.
   function saveMealCombo(meal) {
-    var es = LS.forDay(S, logDay).filter(function (e) { return e.type === 'food' && e.meal === meal; }), ids = [], names = [];
-    es.forEach(function (e) { var it = savedFood(e.name); if (it && ids.indexOf(it.id) < 0) { ids.push(it.id); names.push(e.name); } });
+    var es = LS.forDay(S, logDay).filter(function (e) { return e.type === 'food' && e.meal === meal; }), ids = [], names = [], por = [];
+    es.forEach(function (e) { var it = savedFood(e.name); if (it && ids.indexOf(it.id) < 0) { ids.push(it.id); names.push(e.name); por.push(e); } });
     var name = 'My usual ' + meal + ': ' + names.join(' + ');
-    LS.saveCombo(S, name.length > 80 ? name.slice(0, 77) + '…' : name, ids); save(); render(); toast('Saved. One tap logs the whole ' + meal + ' next time.');
+    LS.saveCombo(S, name.length > 80 ? name.slice(0, 77) + '…' : name, ids, { portions: por }); save(); render(); toast('Saved. One tap logs the whole ' + meal + ' next time.');
   }
   function comboChips() {
     var cut = SC.addDays(today(), -(S.quickDays || 30));
@@ -1696,8 +1700,17 @@
     return { top: top, rest: q.filter(function (x) { return top.indexOf(x) < 0; }).slice(0, 10), forMeal: forMeal };
   }
   function foodSub(x) { return [x.kcal !== undefined ? Math.round(x.kcal) + ' kcal' : '', x.protein !== undefined ? Math.round(x.protein) + ' g protein' : ''].filter(Boolean).join(' · ') || (x.unit ? (x.qty || 1) + ' ' + x.unit : 'No numbers saved'); }
+  // Yesterday's entries for this meal, offered as one tap while this meal is still empty. Not on an earlier
+  // day with no time set, since Lumen won't guess a time there.
+  function yesterdayMeal(meal) {
+    var at = flowStamp(), d = at.slice(0, 10);
+    if (!flowAt && d < today()) return [];
+    var isMeal = function (e) { return e.type === 'food' && e.meal === meal && !e.del; };
+    if (LS.forDay(S, d).some(isMeal)) return [];
+    return LS.forDay(S, SC.addDays(d, -1)).filter(isMeal);
+  }
   function viewFood() {
-    var meal = mealNow(), u = usualFoods(meal), cmb = comboChips();
+    var meal = mealNow(), u = usualFoods(meal), cmb = comboChips(), yest = yesterdayMeal(meal);
     foodAdded = foodAdded.filter(function (id) { var e = LS.find(S, id); return e && !e.del; });
     var added = foodAdded.map(function (id) { return LS.find(S, id); }), n = {}, kcal = 0;
     added.forEach(function (e) { var k = String(e.name).toLowerCase(); n[k] = (n[k] || 0) + 1; kcal += e.kcal || 0; });
@@ -1706,8 +1719,12 @@
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
-    if (u.top.length || cmb.length) {
+    if (u.top.length || cmb.length || yest.length) {
       h += '<div class="kicker">' + (u.forMeal ? 'Your usual ' + { breakfast: 'breakfasts', lunch: 'lunches', dinner: 'dinners', snack: 'snacks' }[meal] : 'Your usuals') + '</div><div class="glass card lines">';
+      if (yest.length) {
+        var yn = yest.map(function (e) { return e.name + (e.qty !== undefined && e.unit ? ' (' + num1(e.qty) + ' ' + e.unit + ')' : ''); }).join(' + ');
+        h += '<div class="line"><span class="k"><b>Same as yesterday</b><i>' + esc(yn.length > 90 ? yn.slice(0, 89) + '…' : yn) + '</i></span><button class="addb" data-act="ffyest" aria-label="Add yesterday\'s ' + meal + ' again">' + ic('plus') + '</button></div>';
+      }
       cmb.forEach(function (c) {
         h += '<div class="line"><span class="k"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods, one tap</i></span><button class="addb" data-act="lcombo" data-id="' + esc(c.id) + '" aria-label="Add ' + esc(c.name) + '">' + ic('plus') + '</button></div>';
       });
@@ -2166,6 +2183,10 @@
       else if (a === 'fwhennow') { flowAt = null; foodMeal = null; flowWhen = false; }
       else if (a === 'ffmeal') { foodMeal = id; keepInputs(); return true; }
       else if (a === 'ffopen') openSavedFood(id);
+      else if (a === 'ffyest') {
+        var ym = mealNow(), yat = flowStamp(), yes = yesterdayMeal(ym).map(function (e) { var f = LS.foodSnap(e); f.meal = ym; return LS.add(S, 'food', f, { at: yat }); });
+        if (yes.length) { save(); rememberFood(yes); haptic(); }
+      }
       else if (a === 'ffundo') {
         var batch;
         while ((batch = foodBatches.pop())) {

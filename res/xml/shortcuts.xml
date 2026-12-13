@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press Lumen's icon: jump straight to one of the Log tiles. Each opens the screen, it never logs anything. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="food" android:enabled="true" android:icon="@drawable/sc_food"
+        android:shortcutShortLabel="@string/sc_food" android:shortcutLongLabel="@string/sc_food_long">
+        <intent android:action="android.intent.action.MAIN" android:targetPackage="com.ev.lumen" android:targetClass="com.ev.lumen.MainActivity">
+            <extra android:name="lumenAct" android:value="flow" />
+            <extra android:name="lumenId" android:value="food" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="supp" android:enabled="true" android:icon="@drawable/sc_supp"
+        android:shortcutShortLabel="@string/sc_supp" android:shortcutLongLabel="@string/sc_supp_long">
+        <intent android:action="android.intent.action.MAIN" android:targetPackage="com.ev.lumen" android:targetClass="com.ev.lumen.MainActivity">
+            <extra android:name="lumenAct" android:value="flow" />
+            <extra android:name="lumenId" android:value="supp" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="checkin" android:enabled="true" android:icon="@drawable/sc_checkin"
+        android:shortcutShortLabel="@string/sc_checkin" android:shortcutLongLabel="@string/sc_checkin_long">
+        <intent android:action="android.intent.action.MAIN" android:targetPackage="com.ev.lumen" android:targetClass="com.ev.lumen.MainActivity">
+            <extra android:name="lumenAct" android:value="flow" />
+            <extra android:name="lumenId" android:value="checkin" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="move" android:enabled="true" android:icon="@drawable/sc_move"
+        android:shortcutShortLabel="@string/sc_move" android:shortcutLongLabel="@string/sc_move_long">
+        <intent android:action="android.intent.action.MAIN" android:targetPackage="com.ev.lumen" android:targetClass="com.ev.lumen.MainActivity">
+            <extra android:name="lumenAct" android:value="flow" />
+            <extra android:name="lumenId" android:value="move" />
+        </intent>
+    </shortcut>
+</shortcuts>

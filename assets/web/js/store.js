@@ -440,7 +440,21 @@
     if (ids.length < 2) throw new Error('A meal combo needs two foods or more');
     S.combos = S.combos || [];
     var c = { id: uid(now), name: String(name).trim().slice(0, 80), foods: ids, uses: 0, mod: now };
+    // The portions as eaten that day, kept with the meal. Later changes to a saved food's usual amount
+    // don't change what the meal logs. Meals saved before this keep reading the saved foods.
+    var por = opts && opts.portions;
+    if (por) {
+      c.portions = {};
+      ids.forEach(function (fid, i) { var snap = foodSnap(por[i] || por[fid]); if (snap) c.portions[fid] = snap; });
+      if (!Object.keys(c.portions).length) delete c.portions;
+    }
     S.combos.push(c); return c;
+  }
+  function foodSnap(e) {
+    if (!e || typeof e !== 'object') return null;
+    var f = {};
+    TYPES.food.fields.forEach(function (d) { if (d.k !== 'meal' && e[d.k] !== undefined && e[d.k] !== null && e[d.k] !== '') f[d.k] = e[d.k]; });
+    return f.name ? f : null;
   }
   function dropCombo(S, id) { var ok = false; (S.combos || []).forEach(function (c) { if (c.id === id && !c.del) { c.del = true; ok = true; } }); return ok; }
   function logCombo(S, id, opts) {
@@ -449,9 +463,17 @@
     if (!c) throw new Error('That meal is gone');
     var out = [];
     c.foods.forEach(function (fid) {
-      var ok = false; (S.items.food || []).forEach(function (x) { if (x.id === fid && !x.del) ok = true; });
-      if (!ok) return;
-      var e = logSaved(S, 'food', fid, opts); e.combo = c.id; out.push(e);
+      var snap = c.portions && c.portions[fid], e;
+      if (snap) {
+        var f = {}; Object.keys(snap).forEach(function (k) { f[k] = snap[k]; });
+        f.meal = opts.meal || mealFor(opts.at ? +opts.at.slice(11, 13) : new Date(opts.now || Date.now()).getHours());
+        e = add(S, 'food', f, opts);
+      } else {
+        var ok = false; (S.items.food || []).forEach(function (x) { if (x.id === fid && !x.del) ok = true; });
+        if (!ok) return;
+        e = logSaved(S, 'food', fid, opts);
+      }
+      e.combo = c.id; out.push(e);
     });
     if (!out.length) throw new Error('The foods in this meal are gone');
     c.uses = (c.uses || 0) + 1; c.lastUsed = out[0].at;
@@ -721,7 +743,7 @@
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
-    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
+    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenStore = api;
