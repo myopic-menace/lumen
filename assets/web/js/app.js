@@ -998,21 +998,44 @@
     if (alternative) text = alternative === fallback[m.k] ? 'Review ' + m.name.toLowerCase() + ' during the evening check-in' : fallback[m.k];
     return { k:m.k, text:text, evidence:!alternative && tip ? tip.sub : '', start:today() };
   }
-  function trialReview(R) {
-    var trial = S.weekFocus?.trial, m = trial && R.metrics.find(x => x.k === trial.k);
-    if (!m) return '';
+  // The week before vs the last 7 days for a trial's metric, matched by weekday. Summary is null until a full week ran.
+  function trialResult(trial, m) {
     var end = SC.addDays(today(), -1), prev = SC.addDays(end, -7);
-    var a = weekSample(end, m.k), b = weekSample(prev, m.k);
-    var r = RM.compareWeeks(a, b, m.k);
-    var summary = 'Collecting comparable days';
+    var r = RM.compareWeeks(weekSample(end, m.k), weekSample(prev, m.k), m.k), summary = null;
     if (trial.start <= SC.addDays(end, -6) && r.now != null) {
       var workout = ['strength','cardio'].includes(m.k);
       var fmt = v => workout ? Math.round(v * r.n) + (m.k === 'strength' ? ' days' : ' min') : rmFmt(m,v);
       summary = fmt(r.prior) + ' last week → ' + fmt(r.now) + ' this week';
     }
-    return '<div class="glass card"><span class="kicker">' + esc(m.name) + '</span><h2>' + esc(trial.text) +
-      '</h2><p>' + esc(summary) + '</p><p class="small muted">' + r.n + ' matching weekdays out of 7. Other factors can affect the result.</p>' +
-      ['Keep','Adjust','Drop'].map(x => '<button class="btn ghost" data-act="mtrial" data-id="' + x + '">' + x + '</button>').join('') + '</div>';
+    return { n: r.n, summary: summary };
+  }
+  /* 38.1 Experiment history. The current trial lives in S.weekFocus.trial; every trial that ends (dropped, adjusted
+     into a new one, paused or replaced by another focus) is kept in S.trials with its dates, its last result and the
+     reviews it had. Keep adds a review and goes on; Adjust links the new trial to the old (prev); nothing is deleted.
+     A paused or dropped trial only comes back when it is resumed by hand. */
+  function trialId(t) { if (t && !t.id) t.id = LS.uid ? LS.uid() : String(Date.now()); return t && t.id; }
+  function trialEnd(t, status, m) {
+    if (!t) return;
+    trialId(t);
+    var res = m ? trialResult(t, m) : { n: 0, summary: null };
+    (S.trials = Array.isArray(S.trials) ? S.trials : []).push(Object.assign({}, t, { end: today(), status: status, result: res.summary, n: res.n }));
+    if (S.trials.length > 200) S.trials = S.trials.slice(-200);
+  }
+  function trialReview(R) {
+    var trial = S.weekFocus?.trial, m = trial && R.metrics.find(x => x.k === trial.k);
+    var past = (Array.isArray(S.trials) ? S.trials : []).slice().reverse(), h = '';
+    if (m) {
+      var r = trialResult(trial, m);
+      h += '<div class="glass card"><span class="kicker">' + esc(m.name) + (trial.prev ? ' · revised' : '') + '</span><h2>' + esc(trial.text) +
+        '</h2><p>' + esc(r.summary || 'Collecting comparable days') + '</p><p class="small muted">' + r.n + ' matching weekdays out of 7. Started ' + esc(nice(trial.start, true)) + (trial.reviews && trial.reviews.length ? ' · kept ' + trial.reviews.length + (trial.reviews.length === 1 ? ' time' : ' times') : '') + '. Other factors can affect the result.</p>' +
+        ['Keep','Adjust','Pause','Drop'].map(x => '<button class="btn ghost" data-act="mtrial" data-id="' + x + '">' + x + '</button>').join('') + '</div>';
+    }
+    if (past.length) h += '<div class="glass card">' + detail('Past experiments · ' + past.length, past.slice(0, 20).map(function (t, i) {
+      var mm = R.metrics.find(x => x.k === t.k), word = { dropped: 'Dropped', adjusted: 'Adjusted', paused: 'Paused', replaced: 'Ended for another focus', resumed: 'Paused, then resumed' }[t.status] || 'Ended';
+      return line((mm ? mm.name + ' · ' : '') + t.text, word + ' · ' + nice(t.start, true) + '–' + nice(t.end, true) + (t.result ? ' · ' + t.result : ' · no full week to compare')) +
+        (t.status === 'paused' && mm && !m ? '<button class="chip" data-act="mtrialresume" data-id="' + (past.length - 1 - i) + '">Resume</button>' : '');
+    }).join('') + '<p class="small muted">Kept for reference; nothing here restarts on its own.</p>') + '</div>';
+    return h;
   }
   function viewWeek() {
     var R = roadmap(), h = metricHead('Weekly review');
@@ -1075,9 +1098,23 @@
       var old = S.weekFocus?.trial, k = a === 'mweekfocus' ? id : old?.k;
       var m = roadmap()?.metrics.find(x => x.k === k);
       if (!m) return true;
-      var trial = id === 'Keep' ? old : id === 'Drop' ? null : trialFor(m, id === 'Adjust' && old?.text);
+      var oldM = old && roadmap()?.metrics.find(x => x.k === old.k);
+      if (id === 'Keep' && old) { var kr = trialResult(old, m); (old.reviews = old.reviews || []).push({ day: today(), result: kr.summary, n: kr.n }); trialId(old); }
+      if (id === 'Drop' || id === 'Pause') trialEnd(old, id === 'Drop' ? 'dropped' : 'paused', oldM);
+      var trial = id === 'Keep' ? old : id === 'Drop' || id === 'Pause' ? null : trialFor(m, id === 'Adjust' && old?.text);
+      if (id === 'Adjust' && old) { trialEnd(old, 'adjusted', oldM); trial.prev = trialId(old); }
+      if (a === 'mweekfocus' && old && (!trial || trial.text !== old.text || trial.k !== old.k)) trialEnd(old, 'replaced', oldM);
+      if (trial) trialId(trial);
       S.weekFocus = { week: weekKey(), k: trial ? k : null, trial: trial };
-      save(); metBack(); toast(trial ? 'Focus set for the week' : 'Experiment dropped'); return true;
+      save(); metBack(); toast(trial ? 'Focus set for the week' : id === 'Pause' ? 'Experiment paused' : 'Experiment dropped'); return true;
+    }
+    if (a === 'mtrialresume') {
+      var pt = (S.trials || [])[+id], pm = pt && roadmap()?.metrics.find(x => x.k === pt.k);
+      if (!pt || !pm || S.weekFocus?.trial) return true;
+      var nt = { k: pt.k, text: pt.text, evidence: pt.evidence || '', start: today(), prev: pt.id };
+      trialId(nt); pt.status = 'resumed';
+      S.weekFocus = { week: weekKey(), k: pt.k, trial: nt };
+      save(); render(); toast('Experiment resumed'); return true;
     }
     if (a === 'mrmphase' && met) { met.ph = +id; haptic(); render(); return true; }
     return false;

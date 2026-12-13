@@ -234,6 +234,17 @@ A.click('mopen','week'); A.click('mtrial','Adjust');
 check('adjust chooses a different action', A.st().weekFocus.trial.text !== originalTrial.text, A);
 A.click('mopen','week'); A.click('mtrial','Drop');
 check('drop clears the experiment', !A.st().weekFocus.trial && !A.st().weekFocus.k, A);
+check('the history keeps the adjusted and dropped trials, linked, with the keep review', A.st().trials.length === 2 && A.st().trials[0].status === 'adjusted' &&
+  A.st().trials[0].reviews.length === 1 && A.st().trials[1].status === 'dropped' && A.st().trials[1].prev === A.st().trials[0].id, A);
+A.click('mopen','week');
+check('past experiments show in the weekly review', /Past experiments · 2/.test(A.text()), A);
+A.click('mweekfocus','sleep'); A.click('mopen','week'); A.click('mtrial','Pause');
+check('pause ends it without a restart', !A.st().weekFocus.trial && A.st().trials[2].status === 'paused', A);
+A.click('mopen','week');
+check('and offers Resume', /data-act="mtrialresume"/.test(A.html()), A);
+A.click('mtrialresume', '2');
+check('resume starts a linked trial', A.st().weekFocus.trial && A.st().weekFocus.trial.prev === A.st().trials[2].id && A.st().trials[2].status === 'resumed', A);
+A.click('mopen','week'); A.click('mtrial','Drop');
 A.click('mopen','week'); A.click('mweekfocus','sleep');
 check('picking a focus returns to the Roadmap and leads with it', /This week's focus Give sleep its full window/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
 A.click('mback');
