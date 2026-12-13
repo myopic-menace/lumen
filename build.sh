@@ -87,7 +87,7 @@ java -jar $DX --dex --min-sdk-version=26 --output=$B/classes.dex $B/classes 2>&1
 cp $B/base.apk $B/unaligned.apk
 (cd $B && zip -q -j unaligned.apk classes.dex)
 LD_LIBRARY_PATH=$TC/bt/linux-x86/lib64 $ZIPALIGN -p -f 4 $B/unaligned.apk $B/aligned.apk
-java -cp $TC/apksig-classes:$TC/sign Sign $KS "$PW" lumen $B/aligned.apk dist/Lumen-$VERSION.apk 2>&1 | grep -v JAVA_TOOL
+java -cp $TC/apksig-classes:$TC/sign Sign $KS "$PW" lumen $B/aligned.apk dist/Lumen-$VERSION.apk 2>&1 | { grep -v JAVA_TOOL || true; }  # Sign prints nothing on a clean JVM
 python3 -I tools/apk-cert.py dist/Lumen-$VERSION.apk --expect "$EXPECT" >/dev/null || { rm -f dist/Lumen-$VERSION.apk; exit 1; }
 echo "▸ Signed APK verified against signing-cert.sha256"
 ls -la dist/Lumen-$VERSION.apk
