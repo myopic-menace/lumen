@@ -14,15 +14,18 @@ function el(id) {
 }
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 // One running copy of the app over a saved state. Timers are held so a test can see what happens before and after they fire.
-function app(state, online, actions, storage, fault) {
+function app(state, online, actions, storage, fault, opts = {}) {
   var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: actions || [] };
   ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
   A.els.view.querySelectorAll = function () { return []; };
   var doc = { getElementById: function (id) { return A.els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); },
-    addEventListener: function () {}, visibilityState: 'visible' };
+    addEventListener: function (name, fn) { if (name === 'visibilitychange') A.visibility = fn; }, visibilityState: 'visible' };
+  A.background = function () { doc.hidden = true; if (A.visibility) A.visibility(); };
   var bridge = { call: function (tok, m, json) {
     var a = JSON.parse(json);
     switch (m) {
+      case 'saveBackup': A.exportedBackup=a.text; return '{"pending":true}';
+      case 'exportFolder': A.exports=(A.exports||[]).concat([a]); return '{"pending":true}';
       case 'openBackup': A.backupId=a.cb; return '{"pending":true}';
       case 'githubPush': A.pushes=(A.pushes||[]).concat([a]); return '{"pending":true}';
       case 'hcRead': A.readId=a.cb; return '{"pending":true}';
@@ -37,9 +40,10 @@ function app(state, online, actions, storage, fault) {
         A.preserved = A.state; return '{"ok":true}';
       case 'saveState': if (fault) fault.active=false; A.state = a.state; A.saves++; return '{"ok":true}';
       case 'ringStatus': return JSON.stringify({ paired: false, pendingPair: false, keySaved: false, busy: false });
-      case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: '', habitsFolder: '' });
+      case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: opts.folder || '', habitsFolder: '' });
       case 'hcStatus': return JSON.stringify({ available: !!online, granted:['READ_STEPS'] });
-      case 'foodGet': return JSON.stringify({ net: false });
+      case 'foodGet': return JSON.stringify({ net: !!opts.foodNet });
+      case 'foodLookup': A.lookup={id:a.cb,code:a.code}; return '{"pending":true}';
       case 'takeActions': return JSON.stringify({ items: A.actions });
       case 'ackActions':
         if (A.rejectAck) return '{"ok":false}';
@@ -463,6 +467,45 @@ async function backupAndSync() {
   C.ctx.__lumenCb(C.pushes[0].cb,{ok:true});
   await new Promise(resolve=>setImmediate(resolve)); C.flush();
   check('daily export lock set after success',C.st().ghLast===day,C);
+  {
+    const a=app(fresh());
+    a.actions.push({actionId:'before-backup',type:'water',ml:325,day,ts:Date.now()});
+    a.click('backup'); a.flush();
+    const snapshot=JSON.parse(a.exportedBackup).state;
+    check('backup includes pending widget logs once',snapshot.log.filter(x=>x.type==='water' && x.ml===325).length===1 && !a.actions.length,a);
+  }
+  {
+    const a=app(fresh(),true);
+    const pending=a.readId;
+    check('automatic Health Connect read started',!!pending,a);
+    a.click('xhcauto'); a.flush();
+    a.ctx.__lumenCb(pending,{ok:true,steps:{[day]:{'phone':[8123,2]}}});
+    await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    check('disabled auto logging ignores a pending Health Connect response',a.st().hcAuto===false && !a.st().days[day]?.steps,a);
+    a.click('xhcauto'); a.flush();
+    check('re-enabling starts a new automatic read',a.readId!==pending,a);
+    a.ctx.__lumenCb(a.readId,{ok:true,steps:{[day]:{'phone':[9123,2]}}});
+    await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    check('automatic reads resume when re-enabled',a.st().days[day]?.steps===9123,a);
+  }
+  {
+    const s=fresh(); s.days[day]={steps:777}; s.exportAuto=true;
+    const a=app(s,false,[],undefined,undefined,{folder:'Test export'});
+    a.click('units'); a.flush();
+    a.click('exauto'); a.flush(); a.background();
+    check('disabled folder autosave does not flush a queued export',!a.exports?.length,a);
+    a.click('exfolder');
+    check('manual folder export remains available',a.exports?.length===1 && !a.exports[0].auto,a);
+  }
+  {
+    const code='0123456789012', a=app(fresh(),false,[],undefined,undefined,{foodNet:true});
+    a.ctx.ZXing={DecodeHintType:{},BarcodeFormat:{},BrowserMultiFormatReader:function(){
+      this.reset=()=>{}; this.decodeFromVideoDevice=(_device,_view,decoded)=>{decoded({getText:()=>code});return Promise.resolve();};
+    }};
+    a.tab('log'); a.click('fopen','food'); a.click('xscan');
+    await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    check('first barcode scan honors persisted online lookup preference',a.lookup?.code===code,a);
+  }
   console.log(n + ' sweep checks run');
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});
