@@ -110,6 +110,16 @@ t('auto: logs each workout once, cardio vs workout, skips breathing and hand-log
   assert.strictEqual(HC.auto(r, S).entries.length, 0, 'a second look adds nothing');
 });
 
+t('auto: a hand-logged session matches across midnight; back-to-back sessions stay separate', () => {
+  // 00:05 local on Dec 12, as UTC with the test offset.
+  const late = Date.UTC(2026, 11, 12, 0, 5) - OFF * 1000;
+  const S = { days: {}, log: [{ id: 'm1', type: 'cardio', at: '2026-12-11T23:50', day: '2026-12-11', activity: 'Walk', min: 30, src: 'lumen' }] };
+  assert.strictEqual(HC.auto({ ex: [{ d: '2026-12-12', s: late, off: OFF, min: 25, type: 79, o: FIT }] }, S).entries.length, 0, 'same walk, overlapping midnight');
+  const morning = Date.UTC(2026, 11, 12, 7, 35) - OFF * 1000;
+  const S2 = { days: {}, log: [{ id: 'm2', type: 'cardio', at: '2026-12-12T07:00', day: '2026-12-12', activity: 'Run', min: 30, src: 'lumen' }] };
+  assert.strictEqual(HC.auto({ ex: [{ d: '2026-12-12', s: morning, off: OFF, min: 40, type: 80, o: FIT }] }, S2).entries.length, 1, 'a session right after the run is kept');
+});
+
 t('auto: steps fill empty days, update their own, never replace other data', () => {
   const r = { steps: { '2026-12-10': { [RING]: [5000, 5] }, '2026-12-11': { [RING]: [8000, 5] }, '2026-12-12': { [RING]: [1200, 5] } } };
   const S = { log: [], days: { '2026-12-10': { src: 'ring', steps: 4000 }, '2026-12-11': { src: 'ring', steps: 7000, stepsSrc: 'hc' }, '2026-12-12': { src: 'ring' } } };

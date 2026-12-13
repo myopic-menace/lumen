@@ -506,6 +506,19 @@ async function backupAndSync() {
     await new Promise(resolve=>setImmediate(resolve)); a.flush();
     check('first barcode scan honors persisted online lookup preference',a.lookup?.code===code,a);
   }
+  {
+    // 34.6: saving an edit in US units without touching a number keeps the stored metric value.
+    const s = fresh(); s.units = 'us';
+    const w = LS.add(s, 'weight', { kg: 70 }, { at: day + 'T07:00' });
+    const lift = LS.add(s, 'strength', { exercise: 'Row', mode: 'total', sets: [{ reps: 8, kg: 42.5 }] }, { at: day + 'T18:00' });
+    const a = app(s);
+    a.tab('log'); a.click('ledit', w.id); a.field('lf-kg', '154.3'); a.click('lsave'); a.flush();
+    check('an unchanged weight edited in lb stays exactly 70 kg', a.st().log.find(x => x.id === w.id).kg === 70, a);
+    a.click('ledit', w.id); a.field('lf-kg', '155'); a.click('lsave'); a.flush();
+    check('a changed weight is converted from lb', Math.abs(a.st().log.find(x => x.id === w.id).kg - 70.307) < 0.01, a);
+    a.click('ledit', lift.id); a.field('lf-exercise', 'Row'); a.field('lf-r0', '8'); a.field('lf-k0', '93.7'); a.click('lsave'); a.flush();
+    check('an unchanged set load edited in lb stays exactly 42.5 kg', a.st().log.find(x => x.id === lift.id).sets[0].kg === 42.5, a);
+  }
   console.log(n + ' sweep checks run');
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

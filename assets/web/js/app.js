@@ -2600,7 +2600,12 @@
     T.fields.forEach(function (f) {
       if (f.hide) return;
       var v = val('lf-' + f.k);
-      if (f.kind === 'n' && v !== '' && f.unit && S.units === 'us') { var n = parseFloat(v.replace(',', '.')); if (isFinite(n)) v = LS.fromUS(n, f.unit); }
+      if (f.kind === 'n' && v !== '' && f.unit && S.units === 'us') {
+        var n = parseFloat(v.replace(',', '.'));
+        // An unchanged number keeps its stored value, so saving an edit in lb or fl oz never drifts it by rounding.
+        if (e && typeof e[f.k] === 'number' && String(toShow(f, e[f.k])) === String(n)) v = e[f.k];
+        else if (isFinite(n)) v = LS.fromUS(n, f.unit);
+      }
       o[f.k] = v;
     });
     // A result is stored as a number and, when the number alone would lose something, as the text that was typed.
@@ -2774,7 +2779,11 @@
     var mode = logForm.mode || 'total';
     return logForm.sets.map(function (x, i) {
       var r = val('lf-r' + i), k = val('lf-k' + i), o = { reps: r === '' ? 0 : +r, side: val('lf-s' + i) };
-      if (mode !== 'bodyweight' && k !== '') { var n = parseFloat(k.replace(',', '.')); if (isFinite(n)) o.kg = S.units === 'us' ? LS.fromUS(n, 'kg') : n; }
+      if (mode !== 'bodyweight' && k !== '') {
+        var n = parseFloat(k.replace(',', '.'));
+        if (S.units === 'us' && typeof x.kg === 'number' && String(toShow({ unit: 'kg' }, x.kg)) === String(n)) o.kg = x.kg; // unchanged: no rounding drift
+        else if (isFinite(n)) o.kg = S.units === 'us' ? LS.fromUS(n, 'kg') : n;
+      }
       return o;
     });
   }

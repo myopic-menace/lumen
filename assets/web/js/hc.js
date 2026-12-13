@@ -167,9 +167,13 @@
       var id = 'hc-' + String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60) + '-' + x.s;
       if (ids[id]) return;
       var at = stampOf(x.s, x.off || 0), t = minsOf(at), min = Math.round(x.min);
+      // A session you logged yourself that overlaps this one in time (across midnight too) is the same session.
+      // Back-to-back sessions that don't overlap stay separate. A manual entry with no length counts as 30 min.
       var near = log.some(function (e) {
-        if (e.del || e.src === 'hc' || (e.type !== 'cardio' && e.type !== 'workout') || e.day !== at.slice(0, 10)) return false;
-        var et = minsOf(e.at); return et !== null && Math.abs(et - t) <= 60;
+        if (e.del || e.src === 'hc' || (e.type !== 'cardio' && e.type !== 'workout')) return false;
+        var et = minsOf(e.at); if (et === null) return false;
+        var em = e.min > 0 ? e.min : 30;
+        return et < t + min - 5 && t < et + em - 5;
       });
       if (near) return;
       var name = x.title || exName(x.type), app = appName(x.o);

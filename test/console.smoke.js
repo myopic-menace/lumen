@@ -384,6 +384,17 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   const removed=LS.add(src,'water',{ml:123},{at:ago(2)+'T12:00'});
   LS.remove(src,removed.id);
   src.stepsAt = DAY + 'T10:40';
+  // 34.3: the rest of what a backup must carry, synthetic only.
+  src.units = 'us';
+  src.combos = [{ id: 'c1', name: 'Example breakfast', items: ['f1'], portions: [{ id: 'f1', qty: 1 }] }];
+  src.care = { skin: { morning: ['Cleanser'] }, remind: { morning: 450 } };
+  src.widgetApplied = ['receipt-1', 'receipt-2'];
+  src.away = { from: ago(30), to: ago(28), tags: ['Travel'], mute: [] };
+  src.wTemplates = [{ id: 't1', name: 'Upper', ex: [{ exercise: 'Row', variant: 'Cable', mode: 'total' }] }];
+  LS.add(src, 'sexual', { with: 'solo' }, { at: ago(4) + 'T22:00' });
+  LS.add(src, 'stool', { bristol: 4 }, { at: ago(4) + 'T08:00' });
+  const lift = LS.add(src, 'strength', { exercise: 'Row', variant: 'Cable', mode: 'total', sets: [{ reps: 8, kg: 40 }] }, { at: ago(5) + 'T18:00' });
+  LS.update(src, lift.id, { sets: [{ reps: 8, kg: 42.5 }, { reps: 6, kg: 42.5 }] });
   var B = app(JSON.parse(JSON.stringify(src)), { native: true, clock: { now: NOON } });
   B.click('settings'); B.click('xset', 'export'); B.click('backup');
   check('a backup holds the whole state', !!B.backup && JSON.stringify(JSON.parse(B.backup).state.log) === JSON.stringify(src.log) && JSON.parse(B.backup).lumenBackup === 1, B);
@@ -396,6 +407,12 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('restore retains trials, mode history, food confirmation and deletions', got.weekFocus.trial.text==='Walk after lunch' &&
     got.gearHistory[ago(3)]==='mvd' && got.foodComplete[ago(1)] && got.log.some(x=>x.id===removed.id && x.del), C);
   check('restoring it on another phone brings every entry and day back', JSON.stringify(got.log) === JSON.stringify(src.log) && JSON.stringify(got.days) === JSON.stringify(src.days) && JSON.stringify(got.items) === JSON.stringify(src.items), C);
+  {
+    const norm = x => { const o = JSON.parse(JSON.stringify(x)); delete o.exportAuto; delete o.ghAuto; return o; };
+    const a = norm(got), b = norm(JSON.parse(text).state), diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+    check('a restored backup equals the original except the automatic exports it pauses: ' + diff.join(','), !diff.length, C);
+    check('and those exports are off after restoring', !got.exportAuto && !got.ghAuto, C);
+  }
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
   check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && /steps updated at 10:40 AM/.test(C.text()) && clean(C), C);
   C.click('mopen', 'roadmap');
