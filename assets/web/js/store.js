@@ -318,7 +318,7 @@
   function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
   function tagNames(S) {
     var seen = Object.create(null);
-    return ofType(S, 'dailyTag').reverse().map(function (x) { return x.name; }).concat(['Alcohol', 'Late sunlight', 'Earplugs', 'Weighted blanket', 'Blackout curtains']).filter(function (n) {
+    return ofType(S, 'dailyTag').reverse().map(function (x) { return x.name; }).concat(['Evening walk', 'Late sunlight', 'Earplugs', 'Weighted blanket', 'Blackout curtains']).filter(function (n) {
       var k = tagName(n).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
     }).slice(0, 8);
   }

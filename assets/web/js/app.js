@@ -902,6 +902,7 @@
         : e.type === 'mood' && f.k === 'sore' && CHECKIN.sore[v - 1] ? 'soreness: ' + CHECKIN.sore[v - 1].toLowerCase()
         : toShow(f, v) + (shown(f) ? ' ' + shown(f) : f.k === 'score' || f.k === 'energy' || f.k === 'stress' ? '/5 ' + f.k : ''));
       else if (f.kind === 'l') bits.push(v.join(', '));
+      else if (e.type === 'dailyTag' && f.k === 'status') bits.push(v === 'yes' ? 'happened' : 'didn’t happen');
       else if (f.k !== 'note' && f.k !== 'text') bits.push(String(v));
     });
     if (e.type === 'strength') bits.unshift(setsText(e));
@@ -1157,7 +1158,7 @@
   function logAct(a, id) {
     try {
       if (a === 'ltag') {
-        var day = logDay === today() ? HB.today(S) : logDay || today();
+        var day = logDay || today(); // the day the Log screen shows (calendar day, as everywhere else)
         flowReset(); flow = 'tag'; tagDraft = { day: day, name: id || '' }; render(true); return true;
       }
       if (flow === 'tag' && a === 'ltagback') { flowReset(); tagDraft = null; render(true); return true; }
@@ -1171,8 +1172,7 @@
         var name = a === 'ltagabsent' ? LS.usualTags(S)[+id] : LS.tagName(val('tag-name'));
         if (a !== 'ltagconfirm' && !name) { toast('Type or choose a tag'); return true; }
         if (name) tagDraft.name = name;
-        var oldLog = S.log, oldUsuals = S.tagUsuals, msg, stay = a !== 'ltagset';
-        S.log = S.log.map(function (entry) { return Object.assign({}, entry); });
+        var msg, stay = a !== 'ltagset';
         var day = tagDraft.day, at = nowAt(day);
         if (a === 'ltagroutine') msg = LS.toggleUsualTag(S, name) ? 'Pinned as a usual tag' : 'Removed from usual tags';
         else if (a === 'ltagconfirm') { var added = LS.confirmUsualTags(S, day, at); msg = added ? 'Usual tags confirmed' : 'Usual tags already answered'; }
@@ -1180,7 +1180,7 @@
           LS.setDayTag(S, name, a === 'ltagabsent' ? 'no' : id, day, at);
           msg = id === 'clear' ? 'Tag cleared' : 'Tag saved';
         }
-        if (!saveNow()) { S.log = oldLog; S.tagUsuals = oldUsuals; cache = {}; return true; }
+        save();
         if (!stay) { flowReset(); tagDraft = null; }
         toast(msg); render(!stay); return true;
       }

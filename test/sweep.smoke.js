@@ -142,4 +142,17 @@ A.click('hnew'); A.flush(); A.field('hf-name', 'Floss'); A.field('hf-remind', 'e
 A.click('hsave'); A.flush();
 check('a reminder that is not a time is refused, not dropped', !A.st().items.habit.filter(function (x) { return x.name === 'Floss'; }).length, A);
 
+// 10. Daily tags from Log: saved for the day the Log shows, listed readably, editable, and compared on Trends.
+A = app(fresh()); A.tab('log'); A.flush(); A.click('ltag'); A.flush();
+check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.html()), A);
+A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush();
+var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
+check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
+check('the Log lists it in words', /Evening walk/.test(A.text()) && /happened/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush();
+tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
+check('editing a tag changes its answer instead of adding another', tg.length === 1 && tg[0].status === 'no', A);
+A.tab('trends'); A.flush();
+check('Trends still opens with tags logged', A.html().length > 200 && !/undefined|NaN/.test(A.text()), A);
+
 console.log(n + ' sweep checks run');
