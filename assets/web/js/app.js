@@ -260,7 +260,11 @@
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
     $view.classList.remove('enter');
     var was = anim ? {} : dialsNow();
+    const reviewing=quiz?.kind==='evening';
+    const reviewTop=reviewing && !anim ? document.getElementById('review-scroll')?.scrollTop : 0;
+    $view.classList.toggle('review-open', !!reviewing);
     paint(h, !anim && tab === 'today' && !quiz && !breath && !scan);
+    if (reviewTop) document.getElementById('review-scroll').scrollTop=reviewTop;
     if (anim) { void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; }
     // Dials sweep in from empty on arrival. On an in-place render they start where they were, so a tile tap leaves them
     // still and a new day moves each one from its old score to the new one.
@@ -3785,7 +3789,7 @@
     if (supp.length) extras+=reviewSection('supp','Supplements and medications','<p class="small muted">No entry for '+esc(supp.join(', '))+'. Use Log to record what you took and when.</p><button class="btn ghost" data-act="qcorrect" data-id="supp">Open log</button>');
     extras+=reviewSection('journal','Journal and people',fld('What stood out today?', '<textarea id="q-line" rows="2">'+esc(a.line||'')+'</textarea>')+
       '<div class="chips">'+(QZ.profile(S).people||[]).map(p=>qChip('people',p,p,has(a.people,p))).join('')+'</div>'+fld('Other names, separated by commas',inp('q-people',a.peopleNew||'')));
-    return h+'<div class="glass card">'+extras+'</div><div class="qnav review-actions"><button class="btn ghost" data-act="qclose">Later</button><button class="btn" data-act="qnext">'+(editing?'Save changes':'Finish day')+'</button></div>';
+    return '<div id="review-scroll">'+h+'<div class="glass card">'+extras+'</div></div><div class="qnav review-actions"><button class="btn ghost" data-act="qclose">Later</button><button class="btn" data-act="qnext">'+(editing?'Save changes':'Finish day')+'</button></div>';
   }
 
   function viewQuiz() {

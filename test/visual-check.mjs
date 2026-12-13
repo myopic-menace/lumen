@@ -44,6 +44,11 @@ try {
     await capture('today');
     await act('qstart','evening');
     await capture('evening-review');
+    assert.ok(await page.evaluate(()=>{
+      const scroll=document.querySelector('#review-scroll'), actions=document.querySelector('.review-actions').getBoundingClientRect();
+      return scroll.getBoundingClientRect().bottom<=actions.top+1 && actions.bottom<=document.querySelector('#tabs').getBoundingClientRect().top &&
+        scroll.scrollWidth<=scroll.clientWidth+2;
+    }), 'review fields must not overlap the footer or the navigation');
     await act('qdemand','4');
     await page.locator('[data-review="journal"] summary').click();
     await page.locator('#q-line').fill('A busy day');
