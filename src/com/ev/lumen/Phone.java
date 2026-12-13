@@ -40,7 +40,10 @@ public final class Phone extends BroadcastReceiver {
     }
     static synchronized void writeJson(Context c, String n, JSONObject o) throws IOException {
         File tmp = file(c, n + ".tmp");
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(o.toString()); }
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(o.toString().getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
         if (!tmp.renameTo(file(c, n))) throw new IOException("Could not save " + n);
     }
 
@@ -51,22 +54,47 @@ public final class Phone extends BroadcastReceiver {
         writeJson(c, "reminders.json", o);
         schedule(c);
     }
-    static void setWidget(Context c, JSONObject data) throws Exception {
+    static synchronized void setWidget(Context c, JSONObject data) throws Exception {
+        // A tap may arrive between the WebView's read and its replacement snapshot.
+        if (takeActions(c).length() != 0) return;
         writeJson(c, "widget.json", data);
         Widget.updateAll(c);
     }
-    /* Taps made while the app was closed; handing them over empties the queue. */
-    static synchronized JSONArray takeActions(Context c) {
-        JSONObject o = readJson(c, "actions.json");
+    private static JSONObject actionFile(Context c) throws Exception {
+        String raw = App.readFile(file(c, "actions.json"));
+        return raw == null ? new JSONObject() : new JSONObject(raw);
+    }
+    /* Reading never consumes actions. Acknowledge only IDs included in a confirmed state save. */
+    static synchronized JSONArray takeActions(Context c) throws Exception {
+        JSONObject o = actionFile(c);
         JSONArray a = o.optJSONArray("items");
-        if (a == null || a.length() == 0) return new JSONArray(); // nothing queued: no need to rewrite the file on every save
-        try { writeJson(c, "actions.json", new JSONObject().put("items", new JSONArray())); } catch (Exception ignored) { }
+        if (a == null) return new JSONArray();
+        boolean changed = false;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject item = a.optJSONObject(i);
+            if (item != null && item.optString("actionId").isEmpty()) {
+                item.put("actionId", java.util.UUID.randomUUID().toString());
+                changed = true;
+            }
+        }
+        if (changed) writeJson(c, "actions.json", o);
         return a;
     }
+    static synchronized void ackActions(Context c, JSONArray ids) throws Exception {
+        java.util.HashSet<String> ack = new java.util.HashSet<>();
+        for (int i = 0; i < ids.length(); i++) ack.add(ids.getString(i));
+        JSONArray a = takeActions(c), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject item = a.optJSONObject(i);
+            if (item == null || !ack.contains(item.optString("actionId"))) keep.put(a.get(i));
+        }
+        if (keep.length() != a.length()) writeJson(c, "actions.json", new JSONObject().put("items", keep));
+    }
     static synchronized void queue(Context c, JSONObject action) throws Exception {
-        JSONObject o = readJson(c, "actions.json");
+        JSONObject o = actionFile(c);
         JSONArray a = o.optJSONArray("items");
         if (a == null) a = new JSONArray();
+        action.put("actionId", java.util.UUID.randomUUID().toString());
         action.put("ts", System.currentTimeMillis());
         a.put(action);
         o.put("items", a);
@@ -142,6 +170,7 @@ public final class Phone extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
+        synchronized (Phone.class) {
         String a = i.getAction() == null ? "" : i.getAction();
         try {
             if (ACT_ALARM.equals(a)) fire(c);
@@ -160,6 +189,7 @@ public final class Phone extends BroadcastReceiver {
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);
         if (!ACT_TAP.equals(a)) Widget.updateAll(c);
+        }
     }
 
 }
