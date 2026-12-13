@@ -126,6 +126,24 @@ t('reminders skip habits already done and include timed to-dos', () => {
   assert.ok(R.every((x, i) => i === 0 || R[i - 1].at <= x.at));
 });
 
+t('day boundary and overnight reminders follow the wall clock across Denver DST', () => {
+  const previous = process.env.TZ;
+  process.env.TZ = 'America/Denver';
+  try {
+    const S = fresh();
+    assert.strictEqual(HB.today(S, new Date(2026, 2, 8, 3, 15).getTime()), '2026-03-08');
+    assert.strictEqual(HB.today(S, new Date(2026, 10, 1, 2, 45).getTime()), '2026-10-31');
+    const h = LS.saveItem(S, 'habit', { name: 'Overnight reminder', created: '2026-10-31', remind: [150] });
+    LS.saveItem(S, 'todo', { name: 'Overnight task', due: '2026-10-31', time: 150, remind: true });
+    const r = HB.reminders(S, new Date(2026, 9, 31, 15).getTime(), 2);
+    const want = new Date(2026, 10, 1, 2, 30).getTime();
+    assert.strictEqual(r.find(x => x.key === 'h:' + h.id + ':2026-10-31:150')?.at, want);
+    assert.strictEqual(r.find(x => x.title === 'Overnight task')?.at, want);
+  } finally {
+    if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous;
+  }
+});
+
 const BACKUP = {
   v: 4,
   habits: [
