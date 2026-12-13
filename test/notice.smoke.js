@@ -140,13 +140,31 @@ check('the older comparisons are still there, under their own heading', /Every c
 
 /* ---------- "Not now" ---------- */
 A.click('vtipoff');
-check('Not now puts the suggestion away for two weeks', A.st().noticeOff.until === HB.addDays(DAY, 14) && A.st().noticeOff.k === 'steady-sleep' && !/class="glass card nttip"/.test(A.html()) && /Hidden for two weeks/.test(A.els.toast.textContent), A);
+check('Not now puts the suggestion away for two weeks', A.st().noticeOff.until === HB.addDays(DAY, 14) && A.st().noticeOff.k === 'steady-sleep' && !/class="glass card nttip"/.test(A.html()) && /Hidden for two weeks/.test(A.els.toast.innerHTML) && />Never suggest</.test(A.els.toast.innerHTML), A);
 check('the observation itself stays', /A steady bedtime and time asleep/.test(A.text()), A);
 A.click('vtab', 'metrics');
 check('and Trends no longer repeats it', /class="glass card ntc"/.test(A.html()) && !/Worth repeating/.test(A.text()), A);
 var later = app(A.st(), { native: true, clock: { now: new Date(2026, 11, 28, 10, 0).getTime() } });
 later.tab('trends'); later.click('vmoves');
 check('two weeks on with no new nights, the patterns have too few recent nights to say anything', clean(later) && /Patterns that held up/.test(later.text()), later);
+// 37.4: the message after Not now can hide that one suggestion for good; Settings lists it and can bring it back.
+var NV = app(A.st(), { native: true, clock: { now: new Date(2026, 11, 13, 10, 0).getTime() } });
+NV.tab('trends'); NV.click('vmoves'); NV.click('vtipoff');
+check('with the two weeks still running there is no card to hide again', !NV.st().neverSuggest, NV);
+var Sn = A.st(); delete Sn.noticeOff;
+NV = app(Sn, { native: true, clock: { now: new Date(2026, 11, 13, 10, 0).getTime() } });
+NV.tab('trends'); NV.click('vmoves');
+check('without Not now the suggestion card is back', /class="glass card nttip"/.test(NV.html()), NV);
+NV.click('vtipoff'); NV.els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); NV.flush();
+check('Never suggest saves that one suggestion under its own name', NV.st().neverSuggest['tip:steady-sleep'].label === 'A steady bedtime and time asleep', NV);
+Sn = NV.st(); delete Sn.noticeOff;
+NV = app(Sn, { native: true, clock: { now: new Date(2026, 11, 13, 10, 0).getTime() } });
+NV.tab('trends'); NV.click('vmoves');
+check('it stays away after the two weeks would have ended, and the observation stays', !/class="glass card nttip"/.test(NV.html()) && /A steady bedtime and time asleep/.test(NV.text()), NV);
+NV.click('xset', 'hidden');
+check('Settings, Hidden suggestions lists it', /Hidden suggestions/.test(NV.text()) && /A steady bedtime and time asleep Trends, Patterns · hidden/.test(NV.text()), NV);
+NV.click('xunhide', 'tip:steady-sleep'); NV.tab('trends'); NV.click('vmoves');
+check('Show again brings the suggestion back', /class="glass card nttip"/.test(NV.html()), NV);
 
 /* ---------- Today: the reason, in one line, only when it fits the step shown ---------- */
 // Put away whatever setup or check-in Today offers first ("Not today"), so the plain next step shows.

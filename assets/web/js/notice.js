@@ -134,9 +134,9 @@
   /* The first pattern that held, in the helpful direction, in the fixed order above. It names something the person
      already does and how often they did it lately. off: { until } hides it (the person said "not now").
      Returns null when nothing held: no pattern, no suggestion. */
-  function suggestion(P, off) {
+  function suggestion(P, off, never) {
     if (off && off.until && off.until >= P.end) return null;
-    var p = P.held.filter(function (x) { return x.good; })[0];
+    var p = P.held.filter(function (x) { return x.good && !(never && never[x.k]); })[0];
     if (!p) return null;
     var d = describe(p), did = p.recent.on + ' of your last ' + p.recent.of + (p.factor === 'steady' ? ' nights' : ' days');
     var gain = (p.outcome === 'sleep' ? 'you tended to sleep about ' + amount(p, p.diff) + ' longer' : 'your overnight HRV tended to be about ' + amount(p, p.diff) + ' higher');

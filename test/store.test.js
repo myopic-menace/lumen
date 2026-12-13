@@ -244,4 +244,75 @@ t('invalid times cannot partly change a food entry or clear a complete day', () 
   }
 });
 
+t('37.2 addAll saves every row or none, and leaves saved items as they were on failure', () => {
+  const S = fresh();
+  LS.add(S, 'food', { name: 'Oats', qty: 1, unit: 'bowl', kcal: 300 }, { now: T0, at: '2026-12-11T07:30' });
+  const before = JSON.stringify(S);
+  const rows = [
+    { type: 'food', fields: { name: 'Oats', qty: 2, unit: 'bowl', kcal: 600, meal: 'breakfast' }, at: '2026-12-12T07:30' },
+    { type: 'water', fields: { ml: 350 }, at: '2026-12-12T07:35' },
+    { type: 'supplement', fields: { name: 'Magnesium', dose: 200, unit: 'mg' }, at: '2026-12-12T21:00' }];
+  // One bad row anywhere: nothing is added.
+  assert.throws(() => LS.addAll(S, rows.concat([{ type: 'water', fields: { ml: 0 }, at: '2026-12-12T08:00' }]), { now: T0 }), /Amount/);
+  assert.throws(() => LS.addAll(S, rows.concat([{ type: 'water', fields: { ml: 200 }, at: '2026-12-12T25:00' }]), { now: T0 }), /time/);
+  assert.throws(() => LS.addAll(S, rows, { now: T0, notAfter: '2026-12-12T12:00' }), /later than now/);
+  assert.throws(() => LS.addAll(S, [], { now: T0 }), /at least one/);
+  assert.strictEqual(JSON.stringify(S), before);
+  // A failure after the checks (here: the log refusing a push part-way) rolls everything back.
+  const push = S.log.push; let calls = 0;
+  S.log.push = function (e) { if (++calls === 2) throw new Error('disk'); return push.call(S.log, e); };
+  assert.throws(() => LS.addAll(S, rows, { now: T0 }), /disk/);
+  delete S.log.push;
+  assert.strictEqual(JSON.stringify(S), before);
+  // The good path: all three, with their own times, quantities and units; unrelated entries untouched.
+  const out = LS.addAll(S, rows, { now: T0 });
+  assert.deepStrictEqual(out.map(e => e.type + ' ' + e.at.slice(11)), ['food 07:30', 'water 07:35', 'supplement 21:00']);
+  assert.strictEqual(out[0].qty, 2); assert.strictEqual(out[0].unit, 'bowl');
+  assert.strictEqual(new Set(out.map(e => e.id)).size, 3);
+  assert.strictEqual(LS.forDay(S, '2026-12-11').length, 1);
+  // Undo of the batch removes exactly those entries.
+  out.forEach(e => LS.remove(S, e.id));
+  assert.strictEqual(LS.forDay(S, '2026-12-12').length, 0);
+  assert.strictEqual(LS.forDay(S, '2026-12-11').length, 1);
+});
+
+t('37.5 reunit reinterprets wrong-unit values, all or nothing, and undoes after a restart', () => {
+  let S = fresh();
+  // Typed 80 meaning kg while the app read lb: stored as 36.2874 kg.
+  const w1 = LS.add(S, 'weight', { kg: 80 / 2.2046226218 }, { now: T0, at: '2026-12-10T07:00' });
+  const w2 = LS.add(S, 'weight', { kg: 81 / 2.2046226218, fatPct: 20 }, { now: T0, at: '2026-12-11T07:00' });
+  const wa = LS.add(S, 'water', { ml: 500 }, { now: T0, at: '2026-12-11T09:00' });
+  const st = LS.add(S, 'strength', { exercise: 'Squat', sets: [{ reps: 5, kg: 100 / 2.2046226218 }, { reps: 5, kg: 100 / 2.2046226218, side: 'L' }] }, { now: T0, at: '2026-12-11T18:00' });
+  const bw = LS.add(S, 'strength', { exercise: 'Pull-up', mode: 'bodyweight', sets: [{ reps: 8 }] }, { now: T0, at: '2026-12-11T18:20' });
+  const before = JSON.stringify(S);
+  const dry = LS.reunit(S, [w1.id, w2.id, wa.id, st.id, bw.id], 'kg', 'metric', { dry: true });
+  assert.strictEqual(JSON.stringify(S), before, 'a preview changes nothing');
+  assert.deepStrictEqual(dry.map(p => p.k), ['kg', 'kg', 'sets']);
+  assert.strictEqual(dry[0].val, 80); assert.strictEqual(dry[1].val, 81); assert.strictEqual(dry[2].val[0].kg, 100);
+  // One value out of range: nothing changes (190 kg read as lb and "fixed" to kg twice over is past 400).
+  const big = LS.add(S, 'weight', { kg: 190 }, { now: T0, at: '2026-12-12T07:00' });
+  const mid = JSON.stringify(S);
+  assert.throws(() => LS.reunit(S, [w1.id, big.id], 'kg', 'metric'), /out of range/);
+  assert.throws(() => LS.reunit(S, [w1.id, 'gone'], 'kg', 'metric'), /gone/);
+  assert.throws(() => LS.reunit(S, [wa.id], 'kg', 'metric'), /Nothing picked/);
+  assert.throws(() => LS.reunit(S, [w1.id], 'stone', 'metric'), /unit/);
+  assert.strictEqual(JSON.stringify(S), mid);
+  const plan = LS.reunit(S, [w1.id, w2.id, wa.id, st.id, bw.id], 'kg', 'metric', { now: T0 + 1000 });
+  assert.strictEqual(LS.find(S, w1.id).kg, 80); assert.strictEqual(LS.find(S, w2.id).kg, 81);
+  assert.strictEqual(LS.find(S, w2.id).fatPct, 20, 'other fields stay');
+  assert.strictEqual(LS.find(S, wa.id).ml, 500, 'another unit stays');
+  assert.deepStrictEqual(LS.find(S, st.id).sets, [{ reps: 5, kg: 100 }, { reps: 5, kg: 100, side: 'L' }]);
+  assert.deepStrictEqual(LS.find(S, bw.id).sets, [{ reps: 8 }]);
+  assert.strictEqual(LS.find(S, w1.id).mod, T0 + 1000, 'the change syncs as newer');
+  // Restart: the state and the plan both survive as plain JSON, and undo restores the exact old values.
+  S = LS.migrate(JSON.parse(JSON.stringify(S)));
+  assert.strictEqual(LS.reunitBack(S, JSON.parse(JSON.stringify(plan)), { now: T0 + 2000 }), 3);
+  assert.strictEqual(LS.find(S, w1.id).kg, plan[0].old); assert.ok(Math.abs(plan[0].old - 36.287) < 0.001);
+  assert.strictEqual(LS.find(S, st.id).sets[1].kg, Math.round(100 / 2.2046226218 * 1000) / 1000);
+  // The other direction: typed 16 meaning fl oz while the app read ml.
+  const sip = LS.add(S, 'water', { ml: 16 }, { now: T0, at: '2026-12-12T09:00' });
+  LS.reunit(S, [sip.id], 'ml', 'us');
+  assert.strictEqual(LS.find(S, sip.id).ml, 473.18);
+});
+
 console.log(n + ' store tests passed');

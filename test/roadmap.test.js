@@ -74,4 +74,37 @@ t('matching weekdays omit missing values but preserve observed zeros', () => {
   assert.equal(RM.compareWeeks(a,b,'steps').now, null);
   assert.equal(RM.compareWeeks(a,b,'fiber').now, 3.5);
 });
+t('38.2 a trial week is judged against the baseline week, with its spread, and missing days are left out', () => {
+  // a clear, steady gain on every matched weekday
+  let r = RM.trialCompare([7.6,7.5,7.7,7.6,7.5,7.6,7.7], [7,7.1,7,6.9,7,7.1,7], 'sleep', 1);
+  assert.equal(r.verdict, 'better'); assert.equal(r.n, 7); assert.equal(r.omitted, 0); assert.ok(r.diff > 0.5 && r.se < 0.1);
+  // the same average gain made by one outlier night is inside the spread
+  r = RM.trialCompare([7,7.1,7,6.9,7,7.1,11.2], [7,7.1,7,6.9,7,7.1,7], 'sleep', 1);
+  assert.equal(r.verdict, 'within');
+  // lower is better for resting heart rate
+  assert.equal(RM.trialCompare([52,53,52,51,52,53,52], [57,58,57,56,57,58,57], 'rhr', -1).verdict, 'better');
+  assert.equal(RM.trialCompare([62,63,62,61,62,63,62], [57,58,57,56,57,58,57], 'rhr', -1).verdict, 'worse');
+  // a missing day on either side is omitted, never a zero; too few matched days gives no verdict
+  r = RM.trialCompare([7.6,null,7.7,7.6,null,7.6,7.7], [7,7.1,null,6.9,7,7.1,7], 'sleep', 1);
+  assert.equal(r.n, 4); assert.equal(r.omitted, 3); assert.equal(r.verdict, 'few'); assert.equal(r.now, null);
+  // identical weeks: no change, and no division by zero
+  r = RM.trialCompare([8000,8000,8000,8000,8000,8000,8000], [8000,8000,8000,8000,8000,8000,8000], 'steps', 1);
+  assert.equal(r.verdict, 'within'); assert.equal(r.diff, 0);
+  // bedtime consistency is one spread per week: 10 minutes is the smallest change worth a word
+  r = RM.trialCompare([1380,1385,1378,1382,1381,1379,1383], [1350,1420,1380,1330,1440,1390,1360], 'reg', -1);
+  assert.equal(r.verdict, 'better'); assert.equal(r.se, null);
+});
+t('38.4 a target that has not moved says how many weeks it has held', () => {
+  const rm = { start: '2026-11-01', base: { steps: 6000 } };
+  const review = v => ({ recent: { steps: v }, closed: { steps: v }, paused: false });
+  let R = RM.build(rm, { steps: 6000 }, Object.assign(x('2026-11-01'), { review: review(6000) }));
+  assert.equal(R.metrics[0].held, 0);
+  rm.progress = R.progress;
+  R = RM.build(rm, { steps: 6000 }, Object.assign(x('2026-11-22'), { review: review(6000) }));
+  assert.equal(R.metrics[0].held, 3); assert.equal(R.metrics[0].reason, 'Hold until the target is met');
+  rm.progress = R.progress;
+  R = RM.build(rm, { steps: 9000 }, Object.assign(x('2026-11-29'), { review: review(9000) }));
+  assert.equal(R.metrics[0].held, 0, 'a met week moves the target, and the count starts again');
+  assert.equal(RM.build({ start: '2026-11-01', base: { steps: 6000 }, progress: { steps: { level: 1, week: 2, target: 6500 } } }, { steps: 6000 }, Object.assign(x('2026-11-22'), { review: review(6000) })).metrics[0].held, 3, 'a plan saved before this still counts from its level');
+});
 console.log(n + ' roadmap tests passed');

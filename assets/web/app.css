@@ -24,7 +24,7 @@ svg { display: block; }
 #bg::after { content: ""; position: absolute; left: -35%; right: -35%; top: 24%; height: 160px; transform: rotate(-16deg); filter: blur(48px); opacity: .27;
   background: linear-gradient(90deg, #86DCCB, #A8DCF5, #BFD2FF, #B3A4E8, #EFA8C8); }
 #app { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; }
-.view { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; overflow-y: auto; overflow-x: hidden; padding: calc(var(--st) + 14px) 16px calc(var(--sb) + 116px); scrollbar-width: none; }
+.view { overflow-wrap: break-word; position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; overflow-y: auto; overflow-x: hidden; padding: calc(var(--st) + 14px) 16px calc(var(--sb) + 116px); scrollbar-width: none; }
 .view::-webkit-scrollbar { display: none; }
 .view.enter > * { animation: rise .4s var(--ease) both; }
 .view.enter > :nth-child(2) { animation-delay: .03s; } .view.enter > :nth-child(3) { animation-delay: .06s; } .view.enter > :nth-child(n+4) { animation-delay: .09s; }
@@ -364,8 +364,8 @@ button.wbanner { display: flex; align-items: center; gap: 12px; width: 100%; } .
 .restchip { min-height: 30px; padding: 4px 11px; font-size: 12px; } .restchip b { font-variant-numeric: tabular-nums; margin-left: 3px; }
 .setrow .t { width: 44px; } .setrow b { font-size: 16px; font-weight: 600; }
 .setbox { margin-top: 10px; padding: 14px; border-radius: 18px; background: rgba(168, 228, 242, .08); border: 1px solid rgba(168, 228, 242, .3); }
-.stp2 { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
-.stp { display: flex; align-items: center; gap: 6px; } .stp span { min-width: 50px; text-align: center; }
+.stp2 { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12px 10px; margin-top: 10px; }
+.stp { display: flex; align-items: center; gap: 6px; } .stp span { min-width: 44px; text-align: center; }
 .stp b { display: block; font-size: 22px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; } .stp i { font-style: normal; font-size: 11px; color: var(--muted); }
 .stp button { width: 42px; height: 42px; border-radius: 50%; font-size: 20px; color: var(--text); background: var(--glass2); border: 1px solid var(--edge); }
 
@@ -945,12 +945,13 @@ button.card.ntc { display: flex; align-items: center; gap: 10px; width: 100%; te
 /* 0.31: Tags. Search on top, answered tags marked, list A to Z or by group */
 .tagdone { margin-left: auto; }
 .tagsearch { padding-left: 12px; margin: 10px 0 10px; } .tagsearch .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
-.tagsel { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; } .tagsel b { font-size: 17px; } .tagsel span { color: var(--muted); }
+.tagsel { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; } .tagsel b { font-size: 17px; min-width: 0; overflow-wrap: anywhere; } .tagsel span { color: var(--muted); }
 .tagmore { margin-top: 10px; } .tagnew { margin: 8px 2px 0; }
 .taglist .tgrp { margin-bottom: 10px; } .taglist .tgrp[hidden], .tchip[hidden] { display: none; }
 .tagsort { margin: 6px 0 4px; } .tsort { margin: 0; flex-wrap: nowrap; } .tsort .chip { padding: 6px 12px; font-size: 13px; }
 .tletter { margin: 8px 2px 6px; }
 .tchip em { font-style: normal; font-weight: 700; margin-right: 5px; }
+.tchip { max-width: 100%; overflow-wrap: anywhere; text-align: left; } .line > .linkbtn { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .tchip.yes { border-color: rgba(126, 224, 196, .5); } .tchip.yes em { color: var(--teal); }
 .tchip.no { border-color: rgba(239, 168, 200, .45); } .tchip.no em { color: var(--rose); }
 
@@ -1076,3 +1077,9 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 .erow2 .erow { border-top: 0; flex: 1; min-width: 0; }
 .erow2 .emore { flex: none; width: 44px; height: 44px; min-width: 44px; opacity: .8; }
 .emenu { margin: 0 0 10px 44px; }
+/* 37.2 / 37.5: rows that can't be ticked, and the preview lists */
+.erow:disabled { opacity: .45; }
+.tickbox { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--edge); background: var(--sunk, transparent); display: grid; place-items: center; color: var(--ink); }
+.tickbox.on { background: var(--teal); border-color: transparent; }
+.tickbox svg { width: 16px; height: 16px; }
+.bunlist > .kicker { margin: 0 0 4px; }

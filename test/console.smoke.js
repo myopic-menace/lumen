@@ -253,6 +253,47 @@ A.click('mtrialresume', '2');
 check('resume starts a linked trial', A.st().weekFocus.trial && A.st().weekFocus.trial.prev === A.st().trials[2].id && A.st().trials[2].status === 'resumed', A);
 A.click('mopen','week'); A.click('mtrial','Drop');
 A.click('mopen','week'); A.click('mweekfocus','sleep');
+/* 38.2 and 38.4: the experiment is judged against a fixed week before it began, and re-picking it keeps it */
+var running = A.st().weekFocus.trial;
+check('a new experiment fixes its baseline week and review day', running.base.to === ago(1) && running.base.from === ago(7) && running.review === HB.addDays(DAY, 7), A);
+A.click('mopen','roadmap'); A.click('mtrialdid','yes'); A.click('mopen','week');
+check('in the first week the review says a full week is needed, and gives no advice yet', /A full week is needed before comparing\. The first one ends Dec 19\./.test(A.text()) && /Before: Dec 6–Dec 12 · now: Dec 6–Dec 12/.test(A.text()) && !/One adjustment/.test(A.text()), A);
+A.click('mweekfocus','sleep');
+check('picking the running focus again keeps its start, its answers and its id', A.st().weekFocus.trial.id === running.id && A.st().weekFocus.trial.start === DAY && A.st().weekFocus.trial.did[DAY] === 1 && A.st().trials.length === 4, A);
+(function () {
+  // Three weeks on: steadily longer nights since the experiment began, and it was done most days.
+  var S3 = A.st(), later = HB.addDays(DAY, 21), noon3 = new Date(2027, 0, 3, 10, 42).getTime();
+  nights(S3, later, 21);
+  for (var k = 1; k <= 28; k++) { var dd = HB.addDays(later, -k), r3 = S3.days[dd]; if (r3) { r3.total = (k <= 21 ? 8.1 : 6.9) * 3600 + (k % 3) * 120; } }
+  for (var j = 1; j <= 20; j++) S3.weekFocus.trial.did[HB.addDays(later, -j)] = j % 5 ? 1 : 0;
+  S3.weekFocus.week = '2026-12-28';
+  var B = app(S3, { clock: { now: noon3 } });
+  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  check('after full weeks: the week before it began against the last 7 days, which never overlap', /the week before you started → 8h \d\dm in the last 7 days/.test(B.text()) && /Before: Dec 6–Dec 12 · now: Dec 27–Jan 2/.test(B.text()) && /The two weeks never overlap/.test(B.text()), B);
+  check('a steady gain on the matching weekdays is called clear, with its size and a caution', /Clearly better than the week before you started, by about 7\d min on matching weekdays\. Other things changed too/.test(B.text()), B);
+  check('adherence is counted from answers only', /You did it on 17 of 21 days you answered \(6 of 7 in the last 7 days\)/.test(B.text()), B);
+  // The same weeks with no change in sleep, done almost every day: a plateau, and one adjustment.
+  for (var k2 = 1; k2 <= 28; k2++) { var r4 = S3.days[HB.addDays(later, -k2)]; if (r4) r4.total = 7 * 3600 + (k2 % 3) * 300; }
+  B = app(S3, { clock: { now: noon3 } });
+  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  check('kept up and steady for weeks is named a plateau, with one adjustment', /inside your normal day-to-day spread/.test(B.text()) && /held steady for 3 weeks: a plateau for this change\. One adjustment: Adjust/.test(B.text()) && count(B, /One adjustment/g) === 1, B);
+  // Mostly not done: the numbers are not blamed on the idea.
+  Object.keys(S3.weekFocus.trial.did).forEach(function (d, i) { S3.weekFocus.trial.did[d] = i % 4 ? 0 : 1; });
+  B = app(S3, { clock: { now: noon3 } });
+  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  check('mostly not done: says so instead of judging the idea', /so the numbers can't say much about it yet\. One adjustment: make it smaller/.test(B.text()), B);
+  // Nights missing: thin data, not a failed week.
+  for (var k3 = 1; k3 <= 5; k3++) delete S3.days[HB.addDays(later, -k3)];
+  B = app(S3, { clock: { now: noon3 } });
+  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  check('missing nights are left out and called thin data', /Only 1 of 7 weekdays has a reading both before and now\. That is too little to compare, not a failed week\./.test(B.text()) && /1 matching weekday out of 7, 6 left out for a missing reading/.test(B.text()), B);
+  // 38.4 A paused experiment stays paused across weeks until it is resumed by hand.
+  B.click('mtrial', 'Pause');
+  var S4 = B.st();
+  B = app(S4, { clock: { now: noon3 + 9 * 864e5 } });
+  B.click('mopen', 'roadmap');
+  check('a paused experiment does not restart by itself in a later week', !B.st().weekFocus.trial && !/Did it today\?/.test(B.text()) && B.st().trials[B.st().trials.length - 1].status === 'paused', B);
+})();
 check('picking a focus returns to the Roadmap and leads with it', /This week's focus Give sleep its full window/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
 A.click('mback');
 S = nights(fresh(), DAY, 9);
@@ -454,6 +495,114 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('new steps are saved with the time they arrived', D.st().days[DAY].steps === 4321 && D.st().stepsAt === DAY + 'T10:42', D);
   D.tab('today');
   check('and Today shows both', /4,321 steps/.test(D.text()) && /steps updated at 10:42 AM/.test(D.text()), D);
+
+  /* ---------- 37.2 repeat from another day ---------- */
+  var sb = fresh(), yd = ago(1), tap = function (X) { X.els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); X.flush(); };
+  var bf = LS.add(sb, 'food', { name: 'Oats', qty: 2, unit: 'bowl', kcal: 600, meal: 'breakfast' }, { at: yd + 'T07:30' });
+  var bw = LS.add(sb, 'water', { ml: 350 }, { at: yd + 'T07:50' });
+  var bd = LS.add(sb, 'food', { name: 'Rice bowl', qty: 1, unit: 'plate', kcal: 700, meal: 'dinner' }, { at: yd + 'T19:10' });
+  LS.add(sb, 'water', { ml: 500 }, { at: yd + 'T15:00' });
+  var bs = LS.add(sb, 'supplement', { name: 'Magnesium', dose: 200, unit: 'mg' }, { at: yd + 'T08:00' });
+  LS.add(sb, 'supplement', { name: 'Zinc', dose: 15, unit: 'mg', skipped: true }, { at: yd + 'T08:00' });
+  LS.add(sb, 'food', { name: 'Soup', qty: 1, unit: 'bowl', kcal: 250, meal: 'lunch' }, { at: ago(5) + 'T12:10' });
+  var keep = LS.add(sb, 'water', { ml: 250 }, { at: DAY + 'T09:00' });
+  var E = app(sb, { clock: { now: NOON } }); E.tab('log');
+  var todays = function () { return E.st().log.filter(function (x) { return !x.del && x.day === DAY; }); };
+  var ticked = function () { return count(E, /aria-checked="true"/g); };
+  check('Log offers Repeat from another day', /data-act="lbun"/.test(E.html()), E);
+  E.click('lbun');
+  check('the preview lists that day by meal, water and supplements, and leaves out a skipped dose', /Repeat from another day/.test(E.text()) && /Yesterday/.test(E.text()) && /Breakfast Oats/.test(E.text()) &&
+    /Dinner Rice bowl/.test(E.text()) && /Supplements and meds/.test(E.text()) && /Magnesium/.test(E.text()) && !/Zinc/.test(E.text()) && clean(E), E);
+  check('for a copy made now, this meal and the water around it start ticked; nothing else', ticked() === 2 && /Add 2 entries/.test(E.text()), E);
+  check('supplements and meds never start ticked', /Not ticked for you\. Tick a dose only if you took it\./.test(E.text()) && new RegExp('aria-checked="false" data-act="lbunpick" data-id="' + bs.id + '"').test(E.html()), E);
+  check('opening the preview saves nothing', todays().length === 1, E);
+  E.click('lbunpick', bs.id);
+  check('each row has its own tick', ticked() === 3 && /Add 3 entries/.test(E.text()), E);
+  E.click('lbungo');
+  var got = todays().filter(function (x) { return x.id !== keep.id; });
+  check('the ticked set is saved together at the current time, with its quantities and units', got.length === 3 && got.every(function (x) { return x.at === DAY + 'T10:42'; }) &&
+    got.some(function (x) { return x.type === 'food' && x.name === 'Oats' && x.qty === 2 && x.unit === 'bowl' && x.kcal === 600 && x.meal === 'breakfast'; }) &&
+    got.some(function (x) { return x.type === 'water' && x.ml === 350; }) && got.some(function (x) { return x.type === 'supplement' && x.name === 'Magnesium' && x.dose === 200 && !x.skipped; }), E);
+  check('the copies are new entries and the originals stay', got.every(function (x) { return [bf.id, bw.id, bs.id].indexOf(x.id) < 0; }) && E.st().log.filter(function (x) { return !x.del && x.day === yd; }).length === 6, E);
+  E.click('lbungo');
+  check('a second tap adds nothing', todays().length === 4, E);
+  tap(E);
+  check('one Undo takes back exactly that set', todays().length === 1 && todays()[0].id === keep.id && E.st().log.filter(function (x) { return !x.del && x.day === yd; }).length === 6, E);
+  E.click('lbun'); E.click('lbunmode', 'same');
+  check('with the old clock times, anything later than now can\'t be ticked', /Rice bowl Later than now/.test(E.text()) && ticked() === 2, E);
+  E.click('lbunpick', bd.id); E.click('lbungo');
+  got = todays().filter(function (x) { return x.id !== keep.id; });
+  check('and is not added', got.length === 2 && got.map(function (x) { return x.at.slice(11); }).sort().join() === '07:30,07:50', E);
+  tap(E);
+  E.click('lbun'); E.click('lbunno');
+  check('cancel closes the preview and saves nothing', !/Repeat from another day Copies/.test(E.text()) && todays().length === 1, E);
+  E.click('lbun'); E.back();
+  check('the back button closes it too', /data-act="lbun"/.test(E.html()) && !/data-act="lbungo"/.test(E.html()), E);
+  E.click('lday', ago(3)); E.click('lbun');
+  check('on an earlier day each copy keeps its clock time', /Each copy keeps the clock time it had on/.test(E.text()) && /Lunch Soup/.test(E.text()) && ticked() === 1, E);
+  E.click('lbungo');
+  check('and lands on that day', E.st().log.filter(function (x) { return !x.del && x.day === ago(3) && x.name === 'Soup' && x.at === ago(3) + 'T12:10'; }).length === 1, E);
+  // One entry that can't be saved: none of the set is.
+  var sbad = JSON.parse(JSON.stringify(sb)); sbad.log.filter(function (x) { return x.id === bw.id; })[0].ml = 0;
+  E = app(sbad, { clock: { now: NOON } }); E.tab('log'); E.click('lbun'); E.click('lbungo');
+  check('if one of the set can\'t be saved, none is, and the preview stays open', todays().length === 1 && /data-act="lbungo"/.test(E.html()) && /Nothing was added/.test(E.els.toast.innerHTML + E.els.toast.textContent), E);
+
+  /* ---------- 37.5 wrong-unit fix ---------- */
+  var su = fresh(); su.units = 'us';
+  var u1 = LS.add(su, 'weight', { kg: 80 / 2.2046226218 }, { at: DAY + 'T07:00' }), u2 = LS.add(su, 'water', { ml: 500 }, { at: DAY + 'T08:00' }), u3 = LS.add(su, 'weight', { kg: 81 / 2.2046226218 }, { at: DAY + 'T07:05' });
+  var F = app(su, { clock: { now: NOON } }); F.tab('log');
+  var kgOf = function (id) { return F.st().log.filter(function (x) { return x.id === id; })[0].kg; };
+  F.click('lbulk', 'unit'); F.click('lbulkpick', u1.id); F.click('lbulkpick', u2.id); F.click('lbulkpick', u3.id);
+  check('the fix offers only units the picked entries have', /kg, not lb/.test(F.text()) && /lb, not kg/.test(F.text()) && /ml, not fl oz/.test(F.text()) && !/cm, not in/.test(F.text()), F);
+  F.click('lbulkunit', 'kg:metric');
+  check('the preview shows each old and new value and what is left alone', /Was 80 lb\. Becomes 80 kg \(176\.4 lb\)/.test(F.text()) && /Was 81 lb\. Becomes 81 kg/.test(F.text()) &&
+    /2 entries change; 1 picked entry has no value in that unit and stays as it is/.test(F.text()) && clean(F), F);
+  check('the preview changes nothing', kgOf(u1.id) === u1.kg, F);
+  F.click('lbulkfix');
+  check('confirming fixes the weights and leaves the water alone', kgOf(u1.id) === 80 && kgOf(u3.id) === 81 && F.st().log.filter(function (x) { return x.id === u2.id; })[0].ml === 500, F);
+  F.click('lbulkfix');
+  check('a second tap changes nothing more', kgOf(u1.id) === 80, F);
+  tap(F);
+  check('Undo puts the old values back', kgOf(u1.id) === u1.kg && kgOf(u3.id) === u3.kg, F);
+  var sbig = JSON.parse(JSON.stringify(su)); LS.add(sbig, 'weight', { kg: 190 }, { at: DAY + 'T07:10' });
+  F = app(sbig, { clock: { now: NOON } }); F.tab('log'); F.click('lbulk', 'unit');
+  F.st().log.forEach(function (x) { if (x.type === 'weight') F.click('lbulkpick', x.id); });
+  F.click('lbulkunit', 'kg:metric');
+  check('one value that would be out of range blocks the whole fix', /Weight would be out of range\. Nothing will change\./.test(F.text()) && !/data-act="lbulkfix"/.test(F.html()), F);
+  F.click('lbulkfix');
+  check('and nothing changed', kgOf(u1.id) === u1.kg, F);
+  F.click('lbulkno');
+  check('cancel leaves the Log as it was', !/The numbers were really in/.test(F.text()) && /data-act="lbulk"/.test(F.html()), F);
+
+  /* ---------- 37.4 hiding a suggestion for good, and bringing it back ---------- */
+  var sh = usual(); sh.items.habit.push({ id: 'hwalk', name: 'Evening walk', kind: 'check', days: 127, mod: 1 });
+  var G = app(sh, { clock: { now: NOON } }); G.tab('today');
+  var shownKey = function (X) { var m = /data-act="naskip" data-id="([^"]*)"/.exec(X.html()); return m ? m[1] : null; };
+  var seenKeys = [], k1 = shownKey(G);
+  check('Today has a next suggestion with Not today', !!k1, G);
+  // Walk down the line with Not today until one that can be hidden for good shows up.
+  while (k1 && (k1 === 'nacheck:' || k1 === 'qstart:setup') && seenKeys.length < 6) { seenKeys.push(k1); G.click('naskip', k1); k1 = shownKey(G); }
+  check('a suggestion that can be hidden for good is in line', !!k1 && k1 !== 'nacheck:' && k1 !== 'qstart:setup', G);
+  G.click('naskip', k1);
+  check('Not today offers Never suggest in the message that follows', /Hidden until tomorrow/.test(G.els.toast.innerHTML) && />Never suggest</.test(G.els.toast.innerHTML) && shownKey(G) !== k1, G);
+  tap(G);
+  check('Never suggest saves it with a readable name', !!G.st().neverSuggest['next:' + k1] && G.st().neverSuggest['next:' + k1].label.length > 2 && G.st().neverSuggest['next:' + k1].at === DAY, G);
+  var G2 = app(G.st(), { clock: { now: NOON + 864e5 } }); G2.tab('today');
+  seenKeys.forEach(function (k) { if (shownKey(G2) === k) G2.click('naskip', k); });
+  check('the next day it still does not come back', shownKey(G2) !== k1 && seenKeys.indexOf(shownKey(G2)) < 0, G2);
+  G2.click('settings'); G2.click('xset', 'hidden');
+  check('Settings lists what is hidden, with Show again', /Hidden suggestions/.test(G2.text()) && G2.text().indexOf(G.st().neverSuggest['next:' + k1].label) >= 0 && /data-act="xunhide"/.test(G2.html()) && clean(G2), G2);
+  G2.click('xunhide', 'next:' + k1);
+  check('Show again removes it from the list', !G2.st().neverSuggest['next:' + k1] && /Nothing is hidden/.test(G2.text()), G2);
+  tap(G2);
+  check('and its Undo hides it again', !!G2.st().neverSuggest['next:' + k1], G2);
+  G2.click('xunhide', 'next:' + k1);
+  G2.tab('today');
+  check('once shown again, the suggestion is back in line', shownKey(G2) === k1, G2);
+  // A safety prompt can't be hidden for good, even if an old state says so.
+  var ssafe = usual(); LS.add(ssafe, 'mood', { energy: 3, stress: 3, issue: 'pain' }, { at: DAY + 'T08:00' }); ssafe.neverSuggest = { 'next:nacheck:': { label: 'x', at: DAY } };
+  var G3 = app(ssafe, { clock: { now: NOON } }); G3.tab('today');
+  check('a paused-progression prompt still shows', /progression is paused/.test(G3.text()), G3);
 
   console.log(n + ' clear console checks run');
 })().catch(function (e) { console.error(e); process.exit(1); });

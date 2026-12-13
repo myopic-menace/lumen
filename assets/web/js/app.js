@@ -42,6 +42,8 @@
     if (overlay()) { closeOverlays(); render(true); return true; }
     if (tab==='log' && weekOpen) { weekOpen=false; render(); return true; }
     if (tab === 'log' && repeatTime) { repeatTime = null; render(); return true; }
+    if (tab === 'log' && bundle) { bundle = null; render(); return true; }
+    if (tab === 'log' && bulk) { bulk = null; render(); return true; }
     if (tab === 'log' && (logType || logEdit)) { logType = null; logEdit = null; render(); return true; }
     if (tab === 'log' && (voiceRes || fsearch)) { voiceRes = null; fsearch = null; render(); return true; }
     if (tab === 'log' && flow) { if (sPick) sPick = null; else flowReset(); render(); return true; }
@@ -312,8 +314,10 @@
   function navDays() { var l = dayList(), t = today(); if (l.indexOf(t) < 0) { l.push(t); l.sort(); } return l; }
   function hasLog() { return LS.days(S).length > 0; }
   function toast(msg) {
-    var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on');
-    clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); }, 2800);
+    var t = document.getElementById('toast'); t.textContent = msg;
+    // A plain message replacing one with an Undo button: drop the button's tap area too, or it stays over the page unseen.
+    t.classList.remove('act'); t.onclick = null; t.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on', 'act'); }, 2800);
   }
   function haptic() { if (hasNative()) try { call('haptic', {}); } catch (e) { } }
   function colorFor(s) { return s === null ? 'url(#gMute)' : s >= 70 ? 'url(#gGood)' : s >= 60 ? 'url(#gFair)' : 'url(#gLow)'; }
@@ -333,7 +337,7 @@
   /* ---------- rendering ---------- */
   function go(t, trendView=null, page=null) {
     closeOverlays();
-    weekOpen=false; bulk = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; bulk = null; bundle = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -491,6 +495,7 @@
   function nextUp() {
     var n = nextAction(), tn = n ? null : trainingDue();
     if (!n && tn && !nextSkipped({act:'bquick',id:'move'})) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
+    nextShown = n ? { key: n.act + ':' + (n.id || ''), text: n.text } : null;
     return !n ? '' : '<div class="nextup"><span class="k"><span class="kicker">Next up</span><b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i></span>' +
       '<span class="nxbtns"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button><button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></span></div>';
   }
@@ -929,7 +934,7 @@
       var m = F.m, w7 = reviewValues(SC.addDays(today(), -1))[m.k], meas = w7 !== undefined ? w7 : m.now, lab = w7 !== undefined ? 'Last 7 days' : 'Last 14 days';
       var has = meas !== undefined && meas !== null, hit = has && (m.better > 0 ? meas >= m.target : meas <= m.target), behind = m.status === 'behind' || m.status === 'close';
       var trial = F.picked && S.weekFocus?.trial;
-      var sub = m.reason ? m.reason + '.' : R.done ? 'The plan has reached its peak targets. Hold them.' : m.next === m.target ? 'Keep the target steady through ' + wdName(R.weekEnd) + '.' : 'This week\'s target runs through ' + wdName(R.weekEnd) + ', then moves one small step.';
+      var sub = m.held >= 2 && m.reason === 'Hold until the target is met' ? 'Held for ' + m.held + ' weeks: the target stays where it is until a week\'s average meets it.' : m.reason ? m.reason + '.' : R.done ? 'The plan has reached its peak targets. Hold them.' : m.next === m.target ? 'Keep the target steady through ' + wdName(R.weekEnd) + '.' : 'This week\'s target runs through ' + wdName(R.weekEnd) + ', then moves one small step.';
       var why = (F.picked ? 'You picked this in the weekly review.' : behind ? 'Of your targets, this is the one furthest from where the plan is this week.' : 'Every target with a recent measurement is on track, so this is the first one to keep steady.') +
         (has ? ' Your ' + lab.toLowerCase() + ' averaged ' + rmFmt(m, meas) + ' against this week\'s target of ' + rmFmt(m, m.target) + '.' : ' There is no recent measurement of it yet.');
       h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>' + esc(F.title) + '</b>' +
@@ -991,25 +996,54 @@
   function trialFor(m, alternative) {
     var N = ['sleep','hrv'].includes(m.k) && notice(), tip = N && NT.suggestion(Object.assign({}, N.P, {
       held: N.P.held.filter(p => p.outcome === m.k && (p.factor !== 'active' || !S.restDays?.[today()]))
-    }), S.noticeOff);
+    }), S.noticeOff, neverTips());
     var fallback = { sleep:'Use the same wind-down reminder each night', reg:'Set a recurring bedtime reminder',
       hrv:'Keep a regular wind-down time', rhr:'Keep a consistent wake time', vo2:'Record the same fitness test under similar conditions',
       steps:'Take a short walk after lunch', strength:'Schedule the next session in advance', cardio:'Set aside a regular time for activity',
       fiber:'Include a familiar fiber source at breakfast', protein:'Plan a protein source for breakfast' };
     var text = tip ? tip.text.replace(' tonight.', '.') : fallback[m.k];
     if (alternative) text = alternative === fallback[m.k] ? 'Review ' + m.name.toLowerCase() + ' during the evening check-in' : fallback[m.k];
-    return { k:m.k, text:text, evidence:!alternative && tip ? tip.sub : '', start:today() };
+    return { k:m.k, text:text, evidence:!alternative && tip ? tip.sub : '', start:today(), base:{ from:SC.addDays(today(),-7), to:SC.addDays(today(),-1) }, review:SC.addDays(today(),7) };
   }
-  // The week before vs the last 7 days for a trial's metric, matched by weekday. Summary is null until a full week ran.
+  /* 38.2 The last 7 days against the week before the experiment began, matched by weekday. The baseline week is fixed
+     when the experiment starts (trial.base) and never overlaps the days being judged, however long it runs; a revision
+     keeps the first baseline. Summary is null until a full week ran. */
+  function wdOf(d) { return new Date(d + 'T12:00:00Z').getUTCDay(); }
+  function trialBase(trial) {
+    var to = trial.base && /^\d{4}-\d\d-\d\d$/.test(trial.base.to || '') && trial.base.to < trial.start ? trial.base.to : SC.addDays(trial.start, -1);
+    return { from: SC.addDays(to, -6), to: to };
+  }
   function trialResult(trial, m) {
-    var end = SC.addDays(today(), -1), prev = SC.addDays(end, -7);
-    var r = RM.compareWeeks(weekSample(end, m.k), weekSample(prev, m.k), m.k), summary = null;
-    if (trial.start <= SC.addDays(end, -6) && r.now != null) {
-      var workout = ['strength','cardio'].includes(m.k);
-      var fmt = v => workout ? Math.round(v * r.n) + (m.k === 'strength' ? ' days' : ' min') : rmFmt(m,v);
-      summary = fmt(r.prior) + ' last week → ' + fmt(r.now) + ' this week';
-    }
-    return { n: r.n, summary: summary };
+    var end = SC.addDays(today(), -1), B = trialBase(trial), nowDays = spanDays(end, 7), at = {};
+    spanDays(B.to, 7).forEach(function (d, i) { at[wdOf(d)] = i; });
+    var a = weekSample(end, m.k), b0 = weekSample(B.to, m.k), b = nowDays.map(function (d) { return b0[at[wdOf(d)]]; });
+    var full = trial.start <= SC.addDays(end, -6), r = RM.trialCompare(a, b, m.k, m.better), summary = null;
+    var workout = ['strength','cardio'].includes(m.k);
+    var fmt = v => workout ? Math.round(v * r.n) + (m.k === 'strength' ? ' days' : ' min') : rmFmt(m,v);
+    if (full && r.now != null) summary = fmt(r.prior) + ' the week before you started → ' + fmt(r.now) + ' in the last 7 days';
+    var did = trial.did || {}, ans = nowDays.filter(function (d) { return d >= trial.start && (did[d] === 0 || did[d] === 1); });
+    return { n: r.n, summary: summary, full: full, verdict: !full ? 'early' : r.verdict, diff: r.diff, omitted: r.omitted, base: B, from: nowDays[0], to: end,
+      size: full && r.verdict !== 'few' && r.diff != null ? (workout ? fmt(Math.abs(r.diff)) : m.k === 'sleep' ? NT.mins(Math.abs(r.diff)) : rmFmt(m, Math.abs(r.diff)).replace(/^±/, '')) : '',
+      did: { yes: ans.filter(function (d) { return did[d] === 1; }).length, n: ans.length } };
+  }
+  // What the comparison can and can't say, in one sentence. Missing days are thin data, never a failed week.
+  function trialVerdict(trial, m, r) {
+    if (r.verdict === 'early') return 'A full week is needed before comparing. The first one ends ' + nice(SC.addDays(trial.start, 6), true) + '.';
+    if (r.verdict === 'few') return 'Only ' + r.n + ' of 7 weekdays ' + (r.n === 1 ? 'has' : 'have') + ' a reading both before and now. That is too little to compare, not a failed week.';
+    if (r.verdict === 'within') return 'The difference is inside your normal day-to-day spread, so these days show no clear change either way.';
+    return 'Clearly ' + (r.verdict === 'better' ? 'better' : 'worse') + ' than the week before you started, by about ' + r.size + ' on matching weekdays. Other things changed too, so this is not proof it was the experiment.';
+  }
+  /* 38.4 Why it held, and one adjustment. Sustained and steady is a plateau; mostly not done says nothing about the
+     idea; a target that has not moved for weeks is named as that. One suggestion at most, and none in the first week. */
+  function trialAdvice(trial, m, r) {
+    var weeks = Math.floor((Date.parse(today()) - Date.parse(trial.start)) / 6048e5), all = didCount(trial);
+    if (r.verdict === 'early') return '';
+    if (all.n >= 3 && all.yes * 2 < all.n) return 'You did it on ' + all.yes + ' of the ' + all.n + ' days you answered, so the numbers can\'t say much about it yet. One adjustment: make it smaller with Adjust, or Pause it for now.';
+    if (r.verdict === 'few') return weeks >= 2 ? 'Readings have been sparse for ' + weeks + ' weeks. One adjustment: keep the experiment and fill the gap first (wear the ring at night, or log the days), before judging it.' : '';
+    if (r.verdict === 'within' && weeks >= 2 && all.n >= 4 && all.yes * 10 >= all.n * 7) return 'You kept it up on ' + all.yes + ' of ' + all.n + ' answered days and the number has held steady for ' + weeks + ' weeks: a plateau for this change. One adjustment: Adjust to try a different action for the same goal.';
+    if (m.held >= 3 && m.status === 'behind') return 'The weekly target has stayed at ' + rmFmt(m, m.target) + ' for ' + m.held + ' weeks because your average has not reached it. It may be set too far ahead for now: Rebuild the plan from your latest numbers (Full targets), or Keep going at this level.';
+    if (r.verdict === 'worse') return 'One adjustment: Adjust to a different action, or Drop it. Nothing is lost either way.';
+    return '';
   }
   /* 38.1 Experiment history. The current trial lives in S.weekFocus.trial; every trial that ends (dropped, adjusted
      into a new one, paused or replaced by another focus) is kept in S.trials with its dates, its last result and the
@@ -1037,8 +1071,12 @@
     var past = (Array.isArray(S.trials) ? S.trials : []).slice().reverse(), h = '';
     if (m) {
       var r = trialResult(trial, m);
+      var adv = trialAdvice(trial, m, r);
       h += '<div class="glass card"><span class="kicker">' + esc(m.name) + (trial.prev ? ' · revised' : '') + '</span><h2>' + esc(trial.text) +
-        '</h2><p>' + esc(r.summary || 'Collecting comparable days') + '</p>' + (didCount(trial).n ? '<p class="small">You did it on ' + didCount(trial).yes + ' of ' + didCount(trial).n + ' days you answered. Days with no answer are not counted.</p>' : '') + '<p class="small muted">' + r.n + ' matching weekdays out of 7. Started ' + esc(nice(trial.start, true)) + (trial.reviews && trial.reviews.length ? ' · kept ' + trial.reviews.length + (trial.reviews.length === 1 ? ' time' : ' times') : '') + '. Other factors can affect the result.</p>' +
+        '</h2><p>' + esc(r.summary || 'Collecting comparable days') + '</p><p class="small">' + esc(trialVerdict(trial, m, r)) + '</p>' +
+        (didCount(trial).n ? '<p class="small">You did it on ' + didCount(trial).yes + ' of ' + didCount(trial).n + ' days you answered' + (r.full && r.did.n ? ' (' + r.did.yes + ' of ' + r.did.n + ' in the last 7 days)' : '') + '. Days with no answer are not counted.</p>' : '') +
+        (adv ? '<p class="onething">' + ic('spark') + '<span>' + esc(adv) + '</span></p>' : '') +
+        '<p class="small muted">' + r.n + (r.n === 1 ? ' matching weekday' : ' matching weekdays') + ' out of 7' + (r.omitted ? ', ' + r.omitted + ' left out for a missing reading' : '') + '. Before: ' + esc(span(r.base.from, r.base.to)) + ' · now: ' + esc(span(r.from, r.to)) + '. Started ' + esc(nice(trial.start, true)) + (trial.reviews && trial.reviews.length ? ' · kept ' + trial.reviews.length + (trial.reviews.length === 1 ? ' time' : ' times') : '') + '. The two weeks never overlap.</p>' +
         ['Keep','Adjust','Pause','Drop'].map(x => '<button class="btn ghost" data-act="mtrial" data-id="' + x + '">' + x + '</button>').join('') + '</div>';
     }
     if (past.length) h += '<div class="glass card">' + detail('Past experiments · ' + past.length, past.slice(0, 20).map(function (t, i) {
@@ -1114,6 +1152,10 @@
       if (id === 'Keep' && old) { var kr = trialResult(old, m); (old.reviews = old.reviews || []).push({ day: today(), result: kr.summary, n: kr.n }); trialId(old); }
       if (id === 'Drop' || id === 'Pause') trialEnd(old, id === 'Drop' ? 'dropped' : 'paused', oldM);
       var trial = id === 'Keep' ? old : id === 'Drop' || id === 'Pause' ? null : trialFor(m, id === 'Adjust' && old?.text);
+      // Picking the focus that is already running keeps that experiment: its start day, its answers and its reviews.
+      if (a === 'mweekfocus' && old && trial && trial.k === old.k && trial.text === old.text) trial = old;
+      // A revision is still judged against the days before the experiment first began.
+      if (id === 'Adjust' && old && old.base) trial.base = old.base;
       if (id === 'Adjust' && old) { trialEnd(old, 'adjusted', oldM); trial.prev = trialId(old); }
       if (a === 'mweekfocus' && old && (!trial || trial.text !== old.text || trial.k !== old.k)) trialEnd(old, 'replaced', oldM);
       if (trial) trialId(trial);
@@ -1129,7 +1171,7 @@
     if (a === 'mtrialresume') {
       var pt = (S.trials || [])[+id], pm = pt && roadmap()?.metrics.find(x => x.k === pt.k);
       if (!pt || !pm || S.weekFocus?.trial) return true;
-      var nt = { k: pt.k, text: pt.text, evidence: pt.evidence || '', start: today(), prev: pt.id };
+      var nt = { k: pt.k, text: pt.text, evidence: pt.evidence || '', start: today(), prev: pt.id, base: pt.base || { from: SC.addDays(pt.start, -7), to: SC.addDays(pt.start, -1) }, review: SC.addDays(today(), 7) };
       trialId(nt); pt.status = 'resumed';
       S.weekFocus = { week: weekKey(), k: pt.k, trial: nt };
       save(); render(); toast('Experiment resumed'); return true;
@@ -1198,6 +1240,7 @@
     if (!n && quiet) return '';
     var tn = n ? null : trainingDue();
     if (!n && tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
+    nextShown = n ? { key: n.act + ':' + (n.id || ''), text: n.text } : null;
     if (n) return head + '<b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i><div class="stepact"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' +
       '<button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></div></div>';
     var c = coachText();
@@ -1951,7 +1994,7 @@
   function notice() {
     if (S.sample) return null;
     var P = NT.patterns(S.days, today());
-    return { P: P, tip: NT.suggestion(P, S.noticeOff) };
+    return { P: P, tip: NT.suggestion(P, S.noticeOff, neverTips()) };
   }
   // One sentence for Today's next step, only when it is about the same thing as the one pattern worth repeating.
   function noticeWhy(factor) {
@@ -1995,6 +2038,19 @@
       if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going further higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
       return line(r.exposure.name + ': ' + PE.rangeText(r), O.name + ' averaged ' + outFmt(O, r.bins[r.best].mean) + ' vs ' + outFmt(O, r.rest) + ' otherwise · ' + r.bins[r.best].n + ' of ' + r.n + ' mornings · ' + span(r.from, r.to));
     }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
+    // 35.3 / 35.5 One thing that looks like it is holding this outcome back, with how it was chosen. Never a list.
+    var hid = {}; neverKeys().forEach(function (k) { var m = /^limit:([a-z]+):([a-z]+)$/.exec(k); if (m && m[1] === O.k) hid[m[2]] = 1; });
+    var BN = PE.bottleneck(rows, O.k, { paused: !!((LS.checkin(S, today()) || {}).issue || (S.restDays || {})[today()]), never: hid });
+    if (BN.status === 'one' || BN.reason !== 'weak') h += '<div class="kicker" style="margin-top:14px">One thing to look at</div>';
+    if (BN.status === 'one') {
+      var bt = PE.bottleneckText(BN), pk = BN.pick, pct = function (v) { return Math.round(v * 100) + '%'; };
+      h += '<p class="onething"><span><b>' + esc(bt.title) + '.</b> ' + esc(bt.text) + '</span></p>' +
+        detail('Why this one', bt.why.map(function (x) { return '<p class="small muted">' + esc(x) + '</p>'; }).join('') +
+          '<p class="small muted">How it was ranked: outside the range lately ' + pct(pk.room) + ', strength of the evidence ' + pct(pk.evidence) + ', how close a typical miss is ' + pct(pk.feasibility) + ', size against your normal spread ' + pct(pk.relevance) + '. An observation from your records, not a forecast, a goal or an experiment.</p>') +
+        '<button class="linkbtn" data-act="vlimitoff" data-id="' + O.k + ':' + pk.range.exposure.k + '">Don’t suggest this one</button>';
+    } else if (BN.reason !== 'weak') h += '<p class="small muted">' + ({ paused: 'Paused while a symptom is flagged or today is a rest day.',
+      recent: 'Too few recent readings to say where you stand against your ranges.', inrange: 'Nothing stands out: most of your recent days already sit in the ranges above.',
+      hidden: 'You hid the one that stood out. Settings, Hidden suggestions brings it back.' })[BN.reason] + '</p>';
     if (rest.length) h += detail('Not enough to say · ' + rest.length, rest.map(function (r) { return line(r.exposure.name, r.reason + (r.n ? ' ' + r.n + ' mornings' + (r.from ? ', ' + span(r.from, r.to) : '') + '.' : '')); }).join(''));
     var src = R.filter(function (r) { return r.source; })[0], excl = R.reduce(function (a, r) { return Math.max(a, r.excluded || 0); }, 0);
     h += detail('Why these', '<p class="small muted">Each range is the third of your own values that went with your best ' + esc(O.say) + ', named only when the same third came out best in both the earlier and later half of the last 120 days and stood clear of the others. ' +
@@ -2007,10 +2063,10 @@
     else {
       h += D.held.length ? D.held.map(function (c) {
         var I = c.input, L2 = c.late, when = c.lag === 1 ? 'the next morning' : c.lag + ' days later';
-        var what = I.factor ? 'After a day with ' + I.name.toLowerCase() : 'After a day with ' + I.name.toLowerCase() + ' above ' + PE.fmt(c.cut, I.fmt);
+        var what = I.tag ? 'After a day you marked “' + I.tag + '” as happened' : I.factor ? 'After a day with ' + I.name.toLowerCase() : 'After a day with ' + I.name.toLowerCase() + ' above ' + PE.fmt(c.cut, I.fmt);
         return line(what + ', ' + when, O.name + ' ' + outFmt(O, L2.hi) + ' vs ' + outFmt(O, L2.lo) + ' in the later days it was checked on · ' + (L2.nHi + L2.nLo) + ' mornings · ' + span(c.from, c.to));
       }).join('') : '<p class="small">Nothing held up 1 to 3 days later.</p>';
-      h += detail('How this is checked', '<p class="small muted">Lumen looked at ' + D.tried + ' combinations (steps, active calories, workout minutes, caffeine and alcohol, each 1, 2 and 3 days before). It picked ' + D.candidates + ' from the earlier half of your days and kept only those the later half showed again past a raised bar (' + D.bar + ' standard errors). The rest are inconclusive. A link is not proof of what caused it.</p>');
+      h += detail('How this is checked', '<p class="small muted">Lumen looked at ' + D.tried + ' combinations (steps, active calories, workout minutes, caffeine and alcohol' + (D.tags ? ', and your ' + D.tags + ' most-answered tag' + (D.tags === 1 ? '' : 's') + ' as happened against didn’t happen, unanswered days left out' : '') + ', each 1, 2 and 3 days before). It picked ' + D.candidates + ' from the earlier half of your days and kept only those the later half showed again past a raised bar (' + D.bar + ' standard errors). The rest are inconclusive. A link is not proof of what caused it.</p>');
     }
     h += '</div>';
     var B = PE.bestDays(rows, 'energy');
@@ -2118,7 +2174,17 @@
     if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Removed from the top of Trends' : 'Kept at the top of Trends'); return true; }
     if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
     if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
-    if (a === 'vtipoff') { var nt = notice(); S.noticeOff = { k: nt && nt.tip ? nt.tip.k : '', until: SC.addDays(today(), 14) }; save(); haptic(); render(); toast('Hidden for two weeks'); return true; }
+    if (a === 'vlimitoff') {
+      var lp = String(id).split(':'), lo = PE.OUTCOMES.filter(function (o) { return o.k === lp[0]; })[0], le = PE.EXPOSURES.filter(function (e) { return e.k === lp[1]; })[0];
+      if (lo && le) neverHide('limit:' + id, le.name.replace(' the day before', '') + ' for ' + lo.say);
+      return true;
+    }
+    if (a === 'vtipoff') {
+      var nt = notice(), ntk = nt && nt.tip ? nt.tip.k : '', ntl = nt && nt.tip ? nt.tip.title : '';
+      S.noticeOff = { k: ntk, until: SC.addDays(today(), 14) }; save(); haptic(); render();
+      if (ntk) toastUndo('Hidden for two weeks', function () { neverHide('tip:' + ntk, ntl); }, 'Never suggest'); else toast('Hidden for two weeks');
+      return true;
+    }
     if (a === 'vtipwind') { openSet('wind'); return true; }
     if (a === 'vpout') { pOut = id; haptic(); render(); return true; }
     if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
@@ -2158,7 +2224,7 @@
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', about: 'How scores work' };
+  var SETPAGES = { you: 'Goals and units', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
   // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
   function ringTop() {
     var r = ringInfo;
@@ -2199,7 +2265,8 @@
       srow('habits', 'Habits app', S.habitsImported ? 'Brought over' : 'Not brought over', 'check', 'peri') + srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
 
     h += kick('About');
-    h += '<div class="glass card slist">' + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div>';
+    var nh = neverKeys().length;
+    h += '<div class="glass card slist">' + srow('hidden', 'Hidden suggestions', nh ? nh + ' hidden for good' : 'None hidden', 'ban', 'peri') + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div>';
     h += '<p class="small muted setfoot">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
     return h;
   }
@@ -2308,6 +2375,15 @@
         '<div class="row2"><button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore</button></div>' +
         (days.length || S.log.length ? '<details class="more"><summary>Delete all data</summary><p class="small muted">Removes everything Lumen has on this phone. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all data</button></details>' : '') + '</div>';
       h += exportCard();
+    } else if (k === 'hidden') {
+      var nk = neverKeys();
+      h += '<div class="glass card lines"><p class="small muted">Suggestions you chose never to see again. “Not today” and “Not now” hide one for a while; “Never suggest” in the message that follows puts it here. Your data is not changed either way.</p>';
+      if (!nk.length) h += '<p class="muted">Nothing is hidden.</p>';
+      nk.forEach(function (key) {
+        var v = S.neverSuggest[key], where = key.indexOf('tip:') === 0 || key.indexOf('limit:') === 0 ? 'Trends, Patterns' : 'Today, Next';
+        h += '<div class="line"><span class="k"><b>' + esc(v.label) + '</b><i>' + where + ' · hidden ' + esc(nice(v.at, true)) + '</i></span><button class="chip" data-act="xunhide" data-id="' + esc(key) + '">Show again</button></div>';
+      });
+      h += '</div>';
     } else if (k === 'about') {
       h += '<div class="glass card"><p class="small muted">Lumen\'s scores follow published sleep and recovery research. They are close to the ring maker\'s idea but not the same numbers. They are for your own tracking, not medical advice.</p>';
       SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
@@ -2416,6 +2492,8 @@
     var d = logDay, hdr = '<div class="hdr"><h1>Log</h1></div>';
     if (weekOpen) return logWeek(d);
     if (repeatTime && repeatTime.day === d) return hdr + repeatTimeForm();
+    if (bundle && bundle.to !== d) bundle = null;
+    if (bundle) return bundleForm();
     if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') return hdr + strengthForm();
     if (logType || logEdit) return hdr + logForm();
     if (flow === 'tag') return viewTag();
@@ -2563,7 +2641,7 @@
      Private areas (bathroom, sexual health) are never offered here. */
   var SET_SYN = { you: 'goals units metric imperial lb kg profile', wind: 'bedtime wind down sleep nudge reminder', dice: 'dice random pick',
     away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', hc: 'health connect sync steps import', food: 'food lookup barcode online',
-    habits: 'habits import', export: 'export backup restore github folder csv', about: 'scores methods how' };
+    habits: 'habits import', export: 'export backup restore github folder csv', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
     words = words.filter(function (w) { return w.length > 2; });
     if (!words.length) return [];
@@ -2733,7 +2811,7 @@
   }
   L._scaleFood = scaleFood;
   // Trends opens the Log on the day being looked at; the Log itself has no day arrows.
-  function openLogDay(d) { logDay = d > today() ? today() : d; wHide = !!S.workout; logType = logEdit = null; repeatTime = null; voiceRes = null; fsearch = null; go('log'); }
+  function openLogDay(d) { logDay = d > today() ? today() : d; wHide = !!S.workout; logType = logEdit = null; repeatTime = null; bundle = null; voiceRes = null; fsearch = null; go('log'); }
   L._openLogDay = openLogDay;
   function savedFood(name) { var k = String(name).toLowerCase(), f = null; LS.items(S, 'food').forEach(function (x) { if (String(x.name).toLowerCase() === k) f = x; }); return f; }
   function readForm() {
@@ -2803,7 +2881,7 @@
         if (!stay) { flowReset(); tagDraft = null; }
         toast(msg); render(!stay); return true;
       }
-      if (a === 'ltoday') { repeatTime = null; logDay = today(); logType = logEdit = null; fsearch = voiceRes = null; }
+      if (a === 'ltoday') { repeatTime = null; bundle = null; logDay = today(); logType = logEdit = null; fsearch = voiceRes = null; }
       else if (a === 'ladd' && id === 'movement') { flowReset(); flow = 'move'; logType = logEdit = null; }
       else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; fsearch = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'lrepeatno') { repeatTime = null; }
@@ -2866,7 +2944,22 @@
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
-      else if (a === 'lbulk') { entMenu = null; bulk = { day: logDay || today(), ids: [], to: '' }; }
+      else if (a === 'lbulk') { entMenu = null; bulk = { day: logDay || today(), ids: [], to: '', mode: id === 'unit' ? 'unit' : 'move' }; }
+      else if (a === 'lbulkunit' && bulk) { var bu = String(id).split(':'); bulk.unit = bu[0]; bulk.meant = bu[1]; }
+      else if (a === 'lbulkfix' && bulk && bulk.mode === 'unit') {
+        try {
+          var fixed = LS.reunit(S, bulk.ids, bulk.unit, bulk.meant), fn = fixed.map(function (p) { return p.id; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).length;
+          bulk = null; save(); render();
+          toastUndo(fn + (fn === 1 ? ' entry' : ' entries') + ' fixed', function () { if (LS.reunitBack(S, fixed)) { save(); render(); toast('Put back as they were'); } });
+        } catch (err) { toast((err.message || 'Could not fix them') + '. Nothing was changed.'); }
+        return true;
+      }
+      else if (a === 'lbun') { entMenu = null; bulk = null; bundleOpen(logDay || today()); }
+      else if (a === 'lbunno') { bundle = null; }
+      else if (a === 'lbunday' && bundle) { bundleFrom(id); }
+      else if (a === 'lbunmode' && bundle) { bundle.mode = id === 'same' ? 'same' : 'now'; bundleFrom(bundle.from); }
+      else if (a === 'lbunpick' && bundle) { if (bundle.pick[id]) delete bundle.pick[id]; else bundle.pick[id] = 1; }
+      else if (a === 'lbungo') { if (bundle) bundleSave(); return true; }
       else if (a === 'lbulkno') { bulk = null; }
       else if (a === 'lbulkpick' && bulk) { var bv = val('lb-day'); if (bv) bulk.to = bv; bulk.ids = bulk.ids.indexOf(id) >= 0 ? bulk.ids.filter(function (x) { return x !== id; }) : bulk.ids.concat([id]); }
       else if (a === 'lbulkgo' && bulk) {
@@ -2992,9 +3085,120 @@
     save(); render();
     toastUndo(name + ' deleted', function () { if (LS.undelete(S, copy)) { save(); render(); toast('Restored'); } });
   }
-  function toastUndo(msg, undo) {
+  /* 37.5 Wrong-unit fix for the picked entries: say what the numbers really were, see each old and new value,
+     then confirm. LS.reunit checks every value before changing any. */
+  function unitFixChoices() {
+    var seen = {};
+    bulk.ids.forEach(function (id) {
+      var e = LS.find(S, id); if (!e || e.del || !LS.TYPES[e.type]) return;
+      if (e.type === 'strength') { if (e.mode !== 'bodyweight' && (e.sets || []).some(function (x) { return x.kg > 0; })) seen.kg = 1; return; }
+      LS.TYPES[e.type].fields.forEach(function (f) { if (f.kind === 'n' && LS.shownUnit(f.unit, 'us') !== f.unit && e[f.k] > 0) seen[f.unit] = 1; });
+    });
+    return ['kg', 'cm', 'ml', 'km'].filter(function (u) { return seen[u]; });
+  }
+  function unitFixText(p) {
+    var u = bulk.unit, usn = LS.shownUnit(u, 'us'), f = LS.toUS(1, u), n2 = function (v) { return String(+(+v).toFixed(2)); };
+    var typed = function (v) { return n2(bulk.meant === 'metric' ? v * f : v); }, wrong = bulk.meant === 'metric' ? usn : u, right = bulk.meant === 'metric' ? u : usn;
+    if (p.k === 'sets') {
+      var loads = p.old.filter(function (x) { return x.kg > 0; }).map(function (x) { return typed(x.kg); }).filter(function (x, i, l) { return l.indexOf(x) === i; });
+      return (loads.length === 1 ? 'Load of ' : 'Loads of ') + loads.join(', ') + ' ' + wrong + (loads.length === 1 ? ' becomes ' : ' become ') + loads.join(', ') + ' ' + right;
+    }
+    return 'Was ' + typed(p.old) + ' ' + wrong + '. Becomes ' + typed(p.old) + ' ' + right + (LS.shownUnit(u, S.units) !== right ? ' (' + toShow({ unit: u }, p.val) + ' ' + LS.shownUnit(u, S.units) + ')' : '');
+  }
+  function unitFixForm() {
+    var cancel = '<button class="btn ghost" data-act="lbulkno">Cancel</button>', units = unitFixChoices(), us = function (u) { return LS.shownUnit(u, 'us'); };
+    if (!bulk.ids.length) return '<p class="small muted" style="margin-top:12px">Nothing picked yet.</p>' + cancel;
+    if (!units.length) return '<p class="small muted" style="margin-top:12px">None of the picked entries has a weight, size, amount or distance to fix.</p>' + cancel;
+    var h = '<div class="kicker" style="margin-top:12px">The numbers were really in</div><div class="chips">' + units.map(function (u) {
+      return ['metric', 'us'].map(function (m) {
+        var on = bulk.unit === u && bulk.meant === m;
+        return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="lbulkunit" data-id="' + u + ':' + m + '">' + (m === 'metric' ? u + ', not ' + us(u) : us(u) + ', not ' + u) + '</button>';
+      }).join('');
+    }).join('') + '</div>';
+    if (!bulk.unit || units.indexOf(bulk.unit) < 0) return h + '<p class="small muted">Nothing changes until you confirm.</p>' + cancel;
+    var plan = null, err = '';
+    try { plan = LS.reunit(S, bulk.ids, bulk.unit, bulk.meant, { dry: true }); } catch (e) { err = e.message || 'These can’t be fixed together'; }
+    if (!plan) return h + '<p class="small" role="alert">' + esc(err) + '. Nothing will change.</p>' + cancel;
+    var ids = plan.map(function (p) { return p.id; }).filter(function (x, i, l) { return l.indexOf(x) === i; }), skip = bulk.ids.length - ids.length;
+    plan.forEach(function (p) { h += '<div class="line"><span class="k"><b>' + esc(fmtEntry(LS.find(S, p.id)).name) + '</b><i>' + esc(unitFixText(p)) + '</i></span></div>'; });
+    return h + '<p class="small muted">' + ids.length + (ids.length === 1 ? ' entry changes' : ' entries change') + (skip ? '; ' + skip + ' picked ' + (skip === 1 ? 'entry has' : 'entries have') + ' no value in that unit and ' + (skip === 1 ? 'stays as it is' : 'stay as they are') : '') +
+      '. Every value is checked first, and if one would be out of range none change. Undo stays available for a few seconds.</p>' +
+      '<button class="btn" data-act="lbulkfix">Fix ' + ids.length + '</button>' + cancel;
+  }
+
+  /* 37.2 Repeat from another day: a preview of that day's food, water and supplement entries, each with its own
+     tick. Food and water start ticked (for a copy made now: this meal's food and the water logged around it);
+     supplements and meds never start ticked, since Lumen does not assume a dose was taken. The ticked set is
+     saved together or not at all (LS.addAll), and one Undo takes back exactly that set. */
+  var bundle = null;
+  function bundleRows(day) {
+    return LS.forDay(S, day).filter(function (e) { return (e.type === 'food' || e.type === 'water' || e.type === 'supplement' && !e.skipped) && !e.backfilled; })
+      .sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+  }
+  function bundleDays(to) { var out = []; for (var i = 1; i <= 30 && out.length < 4; i++) { var d = SC.addDays(to, -i); if (bundleRows(d).length) out.push(d); } return out; }
+  // A copy that keeps its old clock time can't land later than now.
+  function bundleLate(e) { return !!bundle && bundle.to === today() && bundle.mode === 'same' && e.at.slice(11, 16) > LS.localStamp(new Date()).slice(11, 16); }
+  function bundleFrom(day) {
+    var rows = bundleRows(day); if (!rows.length) return;
+    bundle.from = day; bundle.pick = {};
+    if (bundle.mode === 'now') {
+      var meal = LS.mealFor(new Date().getHours()), mins = function (e) { return +e.at.slice(11, 13) * 60 + +e.at.slice(14, 16); };
+      var foods = rows.filter(function (e) { return e.type === 'food' && e.meal === meal; });
+      foods.forEach(function (e) { bundle.pick[e.id] = 1; });
+      rows.forEach(function (e) { if (e.type === 'water' && foods.some(function (f) { return Math.abs(mins(f) - mins(e)) <= 60; })) bundle.pick[e.id] = 1; });
+    } else rows.forEach(function (e) { if (e.type !== 'supplement' && !bundleLate(e)) bundle.pick[e.id] = 1; });
+  }
+  function bundleOpen(to) {
+    var days = bundleDays(to);
+    if (!days.length) { toast('No food, water or supplements in the 30 days before'); return; }
+    bundle = { to: to, mode: to === today() ? 'now' : 'same', pick: {} };
+    bundleFrom(days[0]);
+  }
+  function bundleForm() {
+    var b = bundle, rows = bundleRows(b.from), days = bundleDays(b.to), n = rows.filter(function (e) { return b.pick[e.id] && !bundleLate(e); }).length;
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="lbunno" aria-label="Back to Log">' + ic('back') + '</button><h2>Repeat from another day</h2></div>';
+    h += '<div class="glass card"><p class="small muted">Copies go to ' + esc(nice(b.to)) + '. Nothing is saved until you tap Add.</p><div class="kicker">From</div><div class="chips">' + days.map(function (d) {
+      return '<button class="chip' + (d === b.from ? ' on' : '') + '" aria-pressed="' + (d === b.from) + '" data-act="lbunday" data-id="' + d + '">' + esc(d === SC.addDays(today(), -1) ? 'Yesterday' : nice(d, true)) + '</button>';
+    }).join('') + '</div>';
+    if (b.to === today()) h += '<div class="kicker" style="margin-top:10px">Time</div><div class="chips">' + [['now', 'Now'], ['same', 'Same times as then']].map(function (m) {
+      return '<button class="chip' + (b.mode === m[0] ? ' on' : '') + '" aria-pressed="' + (b.mode === m[0]) + '" data-act="lbunmode" data-id="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
+    else h += '<p class="small muted" style="margin-top:10px">Each copy keeps the clock time it had on ' + esc(nice(b.from, true)) + '.</p>';
+    h += '</div>';
+    [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack'], ['food', 'Food'], ['water', 'Water'], ['supplement', 'Supplements and meds']].forEach(function (g) {
+      var list = rows.filter(function (e) { return (e.type === 'food' ? (['breakfast', 'lunch', 'dinner', 'snack'].indexOf(e.meal) >= 0 ? e.meal : 'food') : e.type) === g[0]; });
+      if (!list.length) return;
+      h += '<div class="glass card bunlist"><div class="kicker">' + g[1] + '</div>' + (g[0] === 'supplement' ? '<p class="small muted">Not ticked for you. Tick a dose only if you took it.</p>' : '');
+      list.forEach(function (e) {
+        var f = fmtEntry(e), late = bundleLate(e), on = !!b.pick[e.id] && !late;
+        var detail = late ? 'Later than now' : e.type === 'food' ? foodSub(e) : e.type === 'supplement' ? (e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') : f.detail;
+        h += '<button class="erow' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '"' + (late ? ' disabled' : '') + ' data-act="lbunpick" data-id="' + esc(e.id) + '">' + '<span class="tickbox' + (on ? ' on' : '') + '">' + (on ? ic('check') : '') + '</span>' +
+          '<span class="k"><b>' + esc(f.name) + '</b>' + (detail ? '<i>' + esc(detail) + '</i>' : '') + '</span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
+      });
+      h += '</div>';
+    });
+    return h + '<button class="btn" data-act="lbungo"' + (n ? '' : ' disabled') + '>Add ' + (n ? n + (n === 1 ? ' entry' : ' entries') : 'entries') + '</button><button class="btn ghost" data-act="lbunno">Cancel</button>' +
+      '<p class="small muted">The ticked entries are saved together, or none are if one can’t be. Undo takes back only these.</p>';
+  }
+  function bundleSave() {
+    var b = bundle, src = bundleRows(b.from).filter(function (e) { return b.pick[e.id] && !bundleLate(e); });
+    if (!src.length) { toast('Tick at least one entry'); return; }
+    var stamp = nowAt(b.to), drop = ['id', 'type', 'at', 'day', 'mod', 'src', 'del', 'combo', 'backfilled'];
+    var rows = src.map(function (e) {
+      var f = {}; Object.keys(e).forEach(function (k) { if (drop.indexOf(k) < 0) f[k] = e[k]; });
+      return { type: e.type, fields: f, at: b.mode === 'now' && b.to === today() ? stamp : b.to + 'T' + e.at.slice(11, 16) };
+    });
+    try {
+      var es = LS.addAll(S, rows, { notAfter: b.to === today() ? LS.localStamp(new Date()) : '' });
+      bundle = null; save(); haptic(); render();
+      toastUndo(es.length + (es.length === 1 ? ' entry' : ' entries') + ' added to ' + nice(b.to, true), function () {
+        var n = 0; es.forEach(function (e) { if (LS.remove(S, e.id)) n++; });
+        if (n) { save(); render(); toast('Taken back'); }
+      });
+    } catch (err) { toast((err.message || 'Could not add them') + '. Nothing was added.'); }
+  }
+  function toastUndo(msg, undo, label) {
     var t = document.getElementById('toast');
-    t.innerHTML = esc(msg) + ' <button class="undo" data-undo="1">Undo</button>';
+    t.innerHTML = esc(msg) + ' <button class="undo" data-undo="1">' + esc(label || 'Undo') + '</button>';
     t.classList.add('on', 'act');
     t.onclick = function (ev) { if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-undo')) { t.classList.remove('on', 'act'); undo(); } };
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on', 'act'); t.onclick = null; }, 6000);
@@ -3019,7 +3223,7 @@
     save();
     if (flow === 'food' && tab === 'log') { rememberFood(es); haptic(); render(); return; }
     render();
-    toastUndo(es.length + ' foods logged at ' + es[0].at.slice(11), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+    toastUndo(es.length + (es.length === 1 ? ' food' : ' foods') + ' logged at ' + clock(es[0].at.slice(11)), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
   }
   // Save one meal of the day as a combo: its foods, by their saved entries, logged together next time.
   function saveMealCombo(meal) {
@@ -3049,12 +3253,26 @@
     save();
     if (flow === 'food' && tab === 'log') { rememberFood([e]); haptic(); render(); return; }
     render();
-    toastUndo(e.name + ' logged at ' + e.at.slice(11), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+    toastUndo(e.name + ' logged at ' + clock(e.at.slice(11)), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
 
   // One clear next action for Today: something late, then a fast log, then a habit, then a check-in.
   // "Not today" on the Next card hides that suggestion until tomorrow, and the next one in line shows instead.
-  function nextSkipped(x) { var k = S.nextSkip; return !!(k && k.day === today() && (k.keys || []).indexOf(x.act + ':' + (x.id || '')) >= 0); }
+  function nextSkipped(x) { var k = S.nextSkip, key = x.act + ':' + (x.id || ''); return !!(k && k.day === today() && (k.keys || []).indexOf(key) >= 0) || neverOn('next:' + key); }
+  /* 37.4 Suggestions hidden for good, one by one. S.neverSuggest maps a key ('next:<action>' for the Today card,
+     'tip:<pattern>' for the Patterns suggestion, 'limit:<exposure>' for the one-thing ranking) to { label, at }.
+     Settings → Hidden suggestions lists them with Show again. Safety prompts and first-run setup can't be hidden. */
+  var nextShown = null;
+  var NEVER_LABEL = { 'next:qstart:morning': 'Morning check-in', 'next:qstart:evening': 'Evening review', 'next:bquick:move': 'Movement suggestions on Today', 'next:nabreathe:': 'Start winding down' };
+  function neverCan(key) { return key !== 'next:nacheck:' && key !== 'next:qstart:setup'; }
+  function neverOn(key) { return neverCan(key) && !!(S.neverSuggest && S.neverSuggest[key]); }
+  function neverHide(key, label) {
+    if (!neverCan(key)) return;
+    (S.neverSuggest = S.neverSuggest || {})[key] = { label: String(NEVER_LABEL[key] || label || 'Suggestion').slice(0, 80), at: today() };
+    save(); haptic(); render(); toast('Hidden for good. Settings, Hidden suggestions brings it back.');
+  }
+  function neverKeys() { return Object.keys(S.neverSuggest || {}).filter(function (k) { return neverCan(k) && S.neverSuggest[k] && typeof S.neverSuggest[k].at === 'string'; }).sort(function (a, b) { return S.neverSuggest[b].at.localeCompare(S.neverSuggest[a].at) || a.localeCompare(b); }); }
+  function neverTips() { var o = {}; neverKeys().forEach(function (k) { if (k.indexOf('tip:') === 0) o[k.slice(4)] = 1; }); return o; }
   function nextAction() {
     var o, ok = function (x) { return !nextSkipped(x); };
     var d = HB.today(S), hr = new Date().getHours(), T = HB.todosFor(S, d);
@@ -3099,7 +3317,11 @@
         if (k.keys.indexOf(id) < 0) k.keys.push(id);
         S.nextSkip = k;
         if (id.startsWith('qstart:')) (S.dismissedQuiz ||= {})[id.slice(7)]=d;
-        save(); render(); toast('Hidden until tomorrow'); return true;
+        var nlabel = nextShown && nextShown.key === id ? nextShown.text : '';
+        save(); render();
+        if (neverCan('next:' + id) && (nlabel || NEVER_LABEL['next:' + id])) toastUndo('Hidden until tomorrow', function () { neverHide('next:' + id, nlabel); }, 'Never suggest');
+        else toast('Hidden until tomorrow');
+        return true;
       }
       if (a === 'natodo') { HB.finish(S, id, { day: d }); save(); toast('Done'); }
       else if (a === 'nafood') { logDay = today(); quickFood(id); return true; }
@@ -3276,8 +3498,9 @@
     h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+foodCoverage(d,s)+gapCard(d);
     if (!es.length) h += '<p class="muted small">' + (d === today() ? 'Nothing logged yet today.' : 'Nothing logged that day.') + '</p>';
     if (bulk && bulk.day !== d) bulk = null;
-    if (es.length > 1 && !bulk) h += '<div class="chips"><button class="chip" data-act="lbulk">Move several to another day</button></div>';
-    if (bulk) h += '<p class="small">Tap the entries to move, then pick the day. Times stay the same.</p>';
+    if (!bulk && (es.length > 1 || bundleDays(d).length)) h += '<div class="chips">' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
+      (es.length > 1 ? '<button class="chip" data-act="lbulk">Move several to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
+    if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
     es.forEach(function (e) {
       var f = fmtEntry(e);
       if (bulk) {
@@ -3296,7 +3519,8 @@
         (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + esc(e.id) + '">Log again now</button>' : '') +
         '<button class="chip" data-act="ldelu" data-id="' + esc(e.id) + '">Delete</button></div>';
     });
-    if (bulk) {
+    if (bulk && bulk.mode === 'unit') h += unitFixForm();
+    else if (bulk) {
       var to = bulk.to || SC.addDays(d, -1);
       h += '<label class="field" style="margin-top:12px"><span>Move to</span><input id="lb-day" type="date" max="' + today() + '" value="' + esc(to) + '"></label>' +
         '<p class="small muted">' + (bulk.ids.length ? bulk.ids.length + (bulk.ids.length === 1 ? ' entry moves' : ' entries move') + ' from ' + esc(nice(d, true)) + ' to the day above, each at its own time. Undo stays available for a few seconds.' : 'Nothing picked yet.') + '</p>' +
@@ -6260,6 +6484,11 @@
       if (a === 'xwindlead') { var P1 = QZ.profile(S); P1.wind = P1.wind || {}; P1.wind.lead = +id || 45; save(); render(); toast('Nudge ' + P1.wind.lead + ' minutes before bed'); return true; }
       if (a === 'xmonth') { range = 'month'; monSel = null; go('trends'); return true; }
       if (a === 'xmon') { var m0 = monSel || LB.defaultMonth(today()), m1 = LB.shift(m0, +id || 0); if (m1 <= today().slice(0, 7)) monSel = m1; haptic(); render(true); return true; }
+      if (a === 'xunhide') {
+        var was = S.neverSuggest && S.neverSuggest[id];
+        if (was) { delete S.neverSuggest[id]; save(); render(); toastUndo(was.label + ' can show again', function () { (S.neverSuggest = S.neverSuggest || {})[id] = was; save(); render(); }); }
+        return true;
+      }
       if (a === 'xquickdays') { S.quickDays = +id || 30; save(); render(); toast('One-tap list keeps ' + S.quickDays + ' days'); return true; }
       if (a === 'xcombodel') { if (LS.dropCombo(S, id)) { save(); render(); toast('Meal removed'); } return true; }
       if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }

@@ -131,6 +131,67 @@
     return fmt(r.cut[0], f) + ' to ' + fmt(B.hi, f);
   }
 
+  /* 35.3 One thing that looks like it is holding the chosen outcome back. Only exposures whose range or plateau
+     already held up (above) are candidates. Each is scored by four things, all between 0 and 1 and multiplied:
+       room        share of the last 14 days outside the range that went with better mornings
+       evidence    how far the difference stood clear of the spread, and how many mornings it rests on
+       feasibility how close a typical miss is to the range, in the person's own day-to-day spread
+       relevance   the size of the difference against the outcome's own spread
+     One is returned, never a list of things to raise. Nothing is returned when progression is paused, when no
+     comparison held up, or when recent days already sit in range on most days. opts.never: { exposureKey: 1 }. */
+  function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; }
+  function bottleneck(rows, outcomeK, opts) {
+    opts = opts || {};
+    var O = outcomeOf(outcomeK), res = { outcome: O, status: 'none', checked: 0, held: 0, days: opts.days || 14 };
+    if (opts.paused) { res.reason = 'paused'; return res; }
+    var cands = [];
+    ranges(rows, outcomeK).forEach(function (r) {
+      res.checked++;
+      if (r.status !== 'range' && r.status !== 'plateau') return;
+      res.held++;
+      var E = r.exposure, plateau = r.status === 'plateau';
+      var lo = plateau ? r.cut[0] : r.best === 0 ? -Infinity : r.cut[r.best - 1], hi = plateau || r.best === 2 ? Infinity : r.cut[r.best];
+      var recent = rows.slice(-res.days).map(function (x) { return x.data[E.key]; }).filter(Boolean).map(function (v) { return v.v; });
+      if (recent.length < 5) return;
+      var below = recent.filter(function (v) { return v < lo; }), above = recent.filter(function (v) { return v >= hi; }), out = below.length + above.length;
+      var L = pairs(rows, O, E).list, sx = sd(L.map(function (q) { return q.x; })) || 1, sy = sd(L.map(function (q) { return q.y; })) || 1;
+      var good = plateau ? r.top : r.bins[r.best].mean, gap = good - r.rest;
+      var z = plateau ? (r.bins[1].mean - r.bins[0].mean) / (Math.sqrt(r.bins[1].sd * r.bins[1].sd / r.bins[1].n + r.bins[0].sd * r.bins[0].sd / r.bins[0].n) || 1) : r.gap / (r.se || 1);
+      var miss = below.map(function (v) { return lo - v; }).concat(above.map(function (v) { return v - hi; })), far = miss.length ? median(miss) : 0;
+      var c = { range: r, lo: lo, hi: hi, good: good, gap: gap, recent: { n: recent.length, inRange: recent.length - out, below: below.length, above: above.length, typical: median(recent) }, far: far,
+        room: out / recent.length, evidence: Math.min(1, z / 5) * Math.min(1, r.n / 42), feasibility: 1 / (1 + far / sx), relevance: Math.min(1, Math.max(0, gap) / sy) };
+      c.score = c.room * c.evidence * c.feasibility * c.relevance;
+      cands.push(c);
+    });
+    if (!cands.length) { res.reason = res.held ? 'recent' : 'weak'; return res; }
+    var open = cands.filter(function (c) { return c.room >= 0.3 && c.score > 0; });
+    if (!open.length) { res.reason = 'inrange'; return res; }
+    var shown = open.filter(function (c) { return !(opts.never && opts.never[c.range.exposure.k]); });
+    if (!shown.length) { res.reason = 'hidden'; return res; }
+    shown.sort(function (a, b) { return b.score - a.score || (a.range.exposure.k < b.range.exposure.k ? -1 : 1); });
+    res.status = 'one'; res.pick = shown[0]; res.lower = shown.length - 1;
+    return res;
+  }
+  // The words for it: what was seen lately, what went with better mornings, and how it was chosen.
+  function bottleneckText(res) {
+    var c = res.pick, r = c.range, E = r.exposure, O = res.outcome, unit = O.unit || '', f = function (v) { return fmt(v, E.fmt); }, y = function (v) { return round(v, O.dec) + unit; };
+    var night = E.lag === 0, when = night ? 'nights' : 'days', low = c.recent.below >= c.recent.above;
+    var where = low ? (E.fmt === 'mid' ? 'earlier than ' : 'under ') + f(c.lo) : (E.fmt === 'mid' ? 'later than ' : 'at or over ') + f(c.hi);
+    var n = low ? c.recent.below : c.recent.above, name = E.name.replace(' the day before', '');
+    var want = r.status === 'plateau' ? f(c.lo) + ' or more' : rangeText(r);
+    return {
+      title: name,
+      text: 'On ' + n + ' of your last ' + c.recent.n + ' recorded ' + when + ', ' + name.toLowerCase() + ' was ' + where + '. Mornings after ' + want + ' averaged ' + y(c.good) + ' ' + O.say + '; the rest averaged ' + y(r.rest) + '.' +
+        (r.status === 'plateau' ? ' Going further past that added nothing clear.' : ''),
+      why: [
+        'Observed: ' + round(c.gap, O.dec) + (O.unit && O.unit !== '/5' ? ' ' + O.unit : c.gap === 1 ? ' point' : ' points') + ' higher ' + O.say + ' in that range, over ' + r.n + ' mornings, ' + niceDay(r.from) + ' to ' + niceDay(r.to) + (r.source ? ', one source (' + r.source + ')' : '') + (r.excluded ? '; ' + r.excluded + ' from another source left out' : '') + '.',
+        'Why this one: ' + (c.recent.n - c.recent.inRange) + ' of ' + c.recent.n + ' recent ' + when + ' were outside the range, the difference showed in both halves of the period, and a typical miss was ' + fmt(c.far, E.fmt === 'mid' || E.fmt === 'hm' ? 'min' : E.fmt) + ' away.',
+        res.checked + ' things were compared for ' + O.say + '; ' + res.held + ' held up' + (res.lower ? ', and ' + res.lower + ' other ranked lower and ' + (res.lower === 1 ? 'is' : 'are') + ' not shown as advice' : '') + '.',
+        'Other explanations: weekends, travel, illness, a busy stretch or a new device can move both numbers. This is what went together in your records, not proof of what led to it.'
+      ]
+    };
+  }
+
   /* 35.2 Best days: the top tenth of mornings by a self-rating, against typical days of the same kind. */
   function bestDays(rows, outcomeK) {
     var O = outcomeOf(outcomeK || 'energy'), list = [], idx = {};
@@ -182,7 +243,14 @@
   function delayed(rows, outcomeK) {
     var O = outcomeOf(outcomeK || 'energy'), byN = {}, cands = [], tried = 0;
     rows.forEach(function (r) { byN[dayN(r.d)] = r; });
-    LAGGED.forEach(function (I) {
+    // Daily tags join as yes/no inputs: only days answered count (happened against didn't happen; a day with no
+    // answer is unknown and left out). At most the five most-answered tags, so the bar doesn't climb for nothing.
+    var tagN = {};
+    rows.forEach(function (r) { Object.keys(r.factors || {}).forEach(function (k) { if (k.indexOf('Tag · ') === 0) { var t = tagN[k] = tagN[k] || { yes: 0, no: 0 }; if (r.factors[k]) t.yes++; else t.no++; } }); });
+    var tags = Object.keys(tagN).filter(function (k) { return tagN[k].yes >= 8 && tagN[k].no >= 8; })
+      .sort(function (x, y) { return tagN[y].yes + tagN[y].no - tagN[x].yes - tagN[x].no || (x < y ? -1 : 1); }).slice(0, 5)
+      .map(function (k) { return { name: 'the tag “' + k.slice(6) + '”', key: k, factor: true, tag: k.slice(6) }; });
+    LAGGED.concat(tags).forEach(function (I) {
       [1, 2, 3].forEach(function (lag) {
         var list = [];
         rows.forEach(function (r) {
@@ -200,7 +268,7 @@
     });
     var bar = ZB[Math.min(ZB.length - 1, Math.max(0, cands.length - 1))];
     var held = cands.filter(function (c) { return c.late && Math.sign(c.late.z) === Math.sign(c.early.z) && Math.abs(c.late.z) >= bar; });
-    return { outcome: O, tried: tried, candidates: cands.length, held: held, bar: bar, status: tried ? 'ok' : 'few' };
+    return { outcome: O, tried: tried, candidates: cands.length, held: held, bar: bar, tags: tags.length, status: tried ? 'ok' : 'few' };
   }
 
   /* 35.4 Sleep shortfall: measured nights against the person's own sleep plan, missing nights counted apart. */
@@ -226,6 +294,6 @@
   }
 
   var api = { OUTCOMES: OUTCOMES, EXPOSURES: EXPOSURES, INPUTS: INPUTS, range: range, ranges: ranges, rangeText: rangeText, plateauText: plateauText, bestDays: bestDays,
-    shortfall: shortfall, delayed: delayed, LAGGED: LAGGED, fmt: fmt, niceDay: niceDay, round: round, MIN_PAIRS: MIN_PAIRS };
+    shortfall: shortfall, delayed: delayed, bottleneck: bottleneck, bottleneckText: bottleneckText, LAGGED: LAGGED, fmt: fmt, niceDay: niceDay, round: round, MIN_PAIRS: MIN_PAIRS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenPersonal = api;
 })(this);

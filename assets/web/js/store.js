@@ -391,6 +391,73 @@
     return plan.map(function (p) { return { id: p.e.id, from: p.from }; });
   }
   function moveBack(S, moved) { (moved || []).forEach(function (m) { var e = find(S, m.id); if (e && !e.del) update(S, m.id, { at: m.from }); }); }
+  /* 37.2 Save several new entries together, or none of them. Every row is checked before anything is added; if
+     a later step still fails, the log, the saved items and the day's food-complete marks go back to what they
+     were. rows: [{ type, fields, at }]. opts.notAfter refuses a stamp later than that (a copy that would land
+     in the future). */
+  function addAll(S, rows, opts) {
+    opts = opts || {};
+    if (!Array.isArray(rows) || !rows.length) throw new Error('Pick at least one entry');
+    if (rows.length > 60) throw new Error('That is too many at once');
+    rows.forEach(function (r) {
+      var T = TYPES[r && r.type];
+      if (!T) throw new Error('Unknown kind of entry');
+      var c = clean(T.fields, r.fields || {}, false);
+      if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+      if (!stampOk(r.at)) throw new Error('Check the time');
+      if (opts.notAfter && r.at > opts.notAfter) throw new Error('One of these would be later than now');
+    });
+    var n = S.log.length, items = JSON.stringify(S.items), fc = S.foodComplete ? JSON.stringify(S.foodComplete) : null, out = [];
+    try {
+      rows.forEach(function (r) { out.push(add(S, r.type, JSON.parse(JSON.stringify(r.fields || {})), { at: r.at, now: opts.now, src: opts.src })); });
+    } catch (err) {
+      S.log.length = n; S.items = JSON.parse(items);
+      if (fc) S.foodComplete = JSON.parse(fc);
+      touch();
+      throw err;
+    }
+    return out;
+  }
+
+  /* 37.5 Entries typed in the wrong unit. `meant` says what the numbers really were: 'metric' (typed kg, cm, ml
+     or km while Lumen was reading lb, in, fl oz or mi) or 'us' (the other way round). Every picked entry is
+     checked first; one value out of range changes nothing. Entries with no value in that unit are left alone.
+     Returns the plan [{ id, k, old, val }]; opts.dry only returns it. reunitBack(plan) undoes it, also after
+     a restart, since the plan is plain data. */
+  function reunit(S, ids, unit, meant, opts) {
+    opts = opts || {};
+    var u = US[unit];
+    if (!u || (meant !== 'metric' && meant !== 'us')) throw new Error('Pick the unit to fix');
+    var f = meant === 'metric' ? u[1] : 1 / u[1], plan = [], r2 = function (v) { return Math.round(v * 100) / 100; }; // stored values carry 3 decimals, so 2 recovers what was typed
+    (ids || []).forEach(function (id) {
+      var e = find(S, id);
+      if (!e || e.del) throw new Error('An entry is gone');
+      if (e.type === 'strength') {
+        if (unit !== 'kg' || e.mode === 'bodyweight' || !Array.isArray(e.sets) || !e.sets.some(function (x) { return x.kg > 0; })) return;
+        var sets = e.sets.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; }); if (o.kg > 0) o.kg = r2(o.kg * f); return o; });
+        plan.push({ id: id, k: 'sets', old: JSON.parse(JSON.stringify(e.sets)), val: cleanSets(sets, e.mode) });
+        return;
+      }
+      TYPES[e.type].fields.forEach(function (d) {
+        if (d.kind !== 'n' || d.unit !== unit || !(e[d.k] > 0)) return;
+        var v = r2(e[d.k] * f);
+        if (v < d.min || v > d.max) throw new Error(d.label + ' would be out of range');
+        plan.push({ id: id, k: d.k, old: e[d.k], val: v });
+      });
+    });
+    if (!plan.length) throw new Error('Nothing picked has a value in that unit');
+    if (opts.dry) return plan;
+    var now = opts.now || Date.now();
+    plan.forEach(function (p) { var e = find(S, p.id); e[p.k] = p.val; e.mod = now; });
+    touch();
+    return plan;
+  }
+  function reunitBack(S, plan, opts) {
+    var now = (opts && opts.now) || Date.now(), n = 0;
+    (plan || []).forEach(function (p) { var e = find(S, p.id); if (e && !e.del) { e[p.k] = JSON.parse(JSON.stringify(p.old)); e.mod = now; n++; } });
+    touch();
+    return n;
+  }
   // Undo a delete: put the entry back as it was, in place of its tombstone, with a newer mod so syncs keep it.
   function undelete(S, copy, opts) {
     var e = copy && find(S, copy.id);
@@ -884,7 +951,7 @@
   var api = {
     awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, uid: uid,
-    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, find: find,
+    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv

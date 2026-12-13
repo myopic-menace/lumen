@@ -54,14 +54,34 @@
     return { n: ids.length, now: summary(a), prior: summary(b) };
   }
 
+  /* 38.2 A trial's last 7 days against the week before it began, weekday by weekday. a: the follow-up values, b: the
+     baseline values for the same weekdays (null where there is no reading). A day missing on either side is left out,
+     never counted as zero or as a miss. better: 1 when higher is better, -1 when lower.
+     verdict: 'few' (too few matched days), 'within' (inside the day-to-day spread), 'better' or 'worse'. */
+  function trialCompare(a, b, key, better) {
+    var r = compareWeeks(a, b, key), out = { n: r.n, now: r.now, prior: r.prior, omitted: a.length - r.n, verdict: 'few' };
+    if (r.now == null || r.prior == null) return out;
+    var diffs = []; a.forEach(function (v, i) { if (Number.isFinite(v) && Number.isFinite(b[i])) diffs.push(v - b[i]); });
+    var mean = diffs.reduce(function (t, v) { return t + v; }, 0) / diffs.length;
+    var sd = Math.sqrt(diffs.reduce(function (t, v) { return t + (v - mean) * (v - mean); }, 0) / Math.max(1, diffs.length - 1));
+    // Bedtime consistency is one spread per week, so there is no day-by-day difference: 10 minutes is the smallest change worth a word.
+    out.diff = key === 'reg' ? r.now - r.prior : mean;
+    out.se = key === 'reg' ? null : sd / Math.sqrt(diffs.length);
+    var clear = key === 'reg' ? Math.abs(out.diff) >= 10 : Math.abs(mean) > 1e-9 && Math.abs(mean) > 2 * out.se;
+    out.verdict = !clear ? 'within' : (out.diff > 0) === (better > 0) ? 'better' : 'worse';
+    return out;
+  }
+
   function advance(old, review, wi, total, m, b, ideal) {
     let level = old ? old.level : Math.min(total, wi + 1);
     const at = i => rnd(m, b + (ideal - b) * Math.min(1, i / total));
     let target = old ? old.target : at(level);
     const meets = v => !review.paused && Number.isFinite(v) && (v - target) * m.better >= -1e-8;
-    if (old && wi > old.week && level < total && meets(review.closed[m.k])) target = at(++level);
+    // since: the roadmap week in which the target last moved (older saved plans: the week its level was due).
+    let since = old ? (Number.isFinite(old.since) ? old.since : Math.min(wi, Math.max(0, level - 1))) : wi;
+    if (old && wi > old.week && level < total && meets(review.closed[m.k])) { target = at(++level); since = wi; }
     const v = review.recent[m.k], ready = meets(v);
-    return { level, week: Math.max(wi, old ? old.week : wi), target,
+    return { level, since, week: Math.max(wi, old ? old.week : wi), target,
       next: ready && level < total ? at(level + 1) : target,
       reason: review.paused ? 'Progression paused' : !Number.isFinite(v) ? 'Waiting for more readings' :
         !ready ? 'Hold until the target is met' : 'Recheck at the end of the week' };
@@ -87,7 +107,7 @@
         earned = advance(rm.progress?.[m.k], x.review, wi, total, m, b, ideal);
         target = earned.target;
         next = earned.next;
-        progress[m.k] = { level: earned.level, week: earned.week, target };
+        progress[m.k] = { level: earned.level, week: earned.week, target, since: earned.since };
       }
       var phaseEnd = behindIdeal ? rnd(m, b + (ideal - b) * frac) : rnd(m, b);
       var status = null, pct = null;
@@ -97,7 +117,9 @@
         pct = Math.max(0, Math.min(100, Math.round(100 * (n - poor) / (ideal - poor))));
         score.push(pct);
       }
-      metrics.push({ reason: earned?.reason, k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, next: next, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
+      // 38.4 How many weeks this target has stayed where it is since it last moved (0 in the week it was set).
+      var held = earned ? Math.max(0, wi - earned.since) : 0;
+      metrics.push({ reason: earned?.reason, held: held, k: m.k, name: m.name, unit: m.unit, pillar: m.pillar, better: m.better, base: b, now: n, target: target, next: next, phaseEnd: phaseEnd, ideal: ideal, poor: poor, status: status, pct: pct, dec: m.dec });
       if (['steps', 'cardio', 'strength', 'protein', 'fiber'].indexOf(m.k) >= 0) daily[m.k === 'cardio' ? 'aerobic' : m.k] = target;
       if (m.k === 'sleep') daily.sleep = Math.min(9, target);
     });
@@ -144,6 +166,6 @@
   // Monday of the week a day falls in: the weekly review's key.
   function weekOf(d) { var t = new Date(d + 'T12:00:00Z'), w = (t.getUTCDay() + 6) % 7; return addDays(d, -w); }
 
-  var api = { compareWeeks, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  var api = { compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
 })(this);

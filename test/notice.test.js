@@ -130,6 +130,12 @@ test('the suggestion is one thing the person already does, and can be put away',
   assert.strictEqual(s.to - s.from, 60);
   assert.ok(Math.abs((s.from + s.to) / 2 - 23 * 60) < 15, 'the window is around the usual bedtime');
   assert.strictEqual(NT.suggestion(P, { until: NT.addDays(END, 3) }), null);
+  // 37.4: a suggestion hidden for good never comes back, whatever the Not now date says; others are untouched.
+  const live = NT.suggestion(P);
+  assert.ok(live && live.k);
+  assert.strictEqual(NT.suggestion(P, null, { [live.k]: 1 }), null);
+  assert.strictEqual(NT.suggestion(P, { until: NT.addDays(END, -30) }, { [live.k]: 1 }), null);
+  assert.strictEqual(NT.suggestion(P, null, { 'some-other-pattern': 1 }).k, live.k);
   assert.ok(NT.suggestion(P, { until: NT.addDays(END, -1) }));
   assert.ok(!/must|should|have to|need to|log |experiment/i.test(s.text + s.sub));
 });

@@ -116,7 +116,7 @@ stale nights, midnight, a state saved by 0.29, backup and restore), and the patt
   plan's sleep target; longer nights are not subtracted; nights with no reading are counted apart, never as zero.
 - **Why these** (35.5): counts, dates, the source, what was left out and other explanations, on each card.
 
-Not built yet: 35.3 (diminishing returns and bottlenecks); tags and meal timing as exposures.
+Not built yet: meal timing as a range exposure.
 Tests: `test/personal.test.js` (a planted range, noise, sources, consecutive days, a weekend-only effect, ties,
 missing nights) and the Patterns checks in `test/notice.smoke.js`.
 
@@ -126,3 +126,30 @@ missing nights) and the Patterns checks in `test/notice.smoke.js`.
 - **A few days later** (38.3): `PE.delayed` checks steps, active calories, workout minutes, caffeine and alcohol 1, 2 and 3
   days before the outcome. Above vs at/below the earlier half's median (yes vs no for alcohol), 6 days per side per half,
   picked at |z| ≥ 1.96 in the earlier half, kept only if the later half agrees past a Bonferroni bar for the number picked.
+
+### 0.35.5 additions
+- **One thing to look at** (35.3, 35.5): `PE.bottleneck` takes only the ranges and plateaus that already held up and
+  scores each by four numbers from 0 to 1, multiplied: room (share of the last 14 days outside the range), evidence
+  (how far the difference cleared the spread, scaled by the number of mornings), feasibility (how close a typical
+  miss is, in the person's own spread) and relevance (the difference against the outcome's own spread). One is
+  shown, with the observed difference, counts, dates, source, how it was ranked, how many others ranked lower and
+  other explanations. Nothing is shown when no range held up, when fewer than 5 recent readings exist, when under
+  30% of recent days are outside the range, or when a symptom is flagged or today is a rest day. "Don't suggest
+  this one" hides it for good (Settings > Hidden suggestions).
+- **Tags a few days later** (38.3): the five most-answered daily tags (at least 8 happened and 8 didn't) join
+  `PE.delayed` as yes/no inputs. A day with no answer is unknown and left out.
+- **Hidden for good** (37.4): `NT.suggestion(P, off, never)` skips patterns the person chose never to be offered.
+  The observation itself still shows under Patterns that held up.
+
+## Weekly experiment review (38.2, 38.4)
+
+`RM.trialCompare` in `js/roadmap.js`, shown in the Roadmap's weekly review. A trial fixes its baseline when it
+starts: the 7 days before the start date. The review compares that week with the last 7 full days, pairing the
+same weekdays, so the two weeks cannot overlap once the first full week has passed (before that it says a full
+week is needed). A weekday missing on either side is left out and counted. Fewer than 5 pairs (3 for protein and fiber) is "too little to
+compare, not a failed week". The paired difference is called clear only when it is larger than two standard
+errors of the paired differences (bedtime consistency is one number a week, so there it is 10 minutes or more);
+otherwise it is "inside your normal day-to-day spread". Adherence comes from the daily Did it today? answers only; no answer is unknown.
+One adjustment is offered, in this order: mostly not done (make it smaller), thin data for two weeks, a plateau
+(kept up at 70% or more for two weeks with no clear change), a target that has held for three weeks, a clear
+change for the worse. Picking the running focus again keeps the trial, its start and its answers.

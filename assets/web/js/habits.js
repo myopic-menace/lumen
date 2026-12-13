@@ -235,7 +235,9 @@
     opts = opts || {};
     var t = findItem(S, 'todo', id);
     if (!t) throw new Error('That to-do is gone');
-    var now = opts.now || Date.now(), day = opts.day || today(S, now), at = opts.at || day + LS.localStamp(new Date(now)).slice(10);
+    var now = opts.now || Date.now(), day = opts.day || today(S, now), stamp = LS.localStamp(new Date(now));
+    // Finished after midnight but before the day rolls over: it belongs to that day, at its very end, not at 1 AM that morning.
+    var at = opts.at || (stamp.slice(0, 10) === day ? stamp : stamp.slice(0, 10) > day ? day + 'T23:59' : day + stamp.slice(10));
     var L = listOf(S, t), subs = (t.subtasks || []).map(function (x) { return { text: x.text, done: false }; });
     var f = { id: id, lastDone: day, doneCount: (t.doneCount || 0) + 1 };
     if (t.quest) { f.todayCount = t.lastDone === day ? (t.todayCount || 0) + 1 : 1; f.subtasks = subs; }

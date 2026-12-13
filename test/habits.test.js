@@ -364,4 +364,15 @@ t('the Habits backup carries each item\'s dice choice', () => {
   assert.strictEqual(HB.inDice(f('todo', 'hb-t'), true), true);
 });
 
+t('34.5 a to-do finished between midnight and 3 AM lands at the end of the day it belongs to', () => {
+  const at = (h, m) => new Date(2026, 11, 13, h, m).getTime();
+  const done = (now) => { const S = fresh(), x = LS.saveItem(S, 'todo', { name: 'Lock up', due: '2026-12-12' }); HB.finish(S, x.id, { now }); return S.log.filter(e => e.type === 'todo')[0]; };
+  // 00:10 and 02:59 on the 13th are still the 12th's day; the entry sits at the end of the 12th, not at 00:10 on the 12th.
+  assert.deepStrictEqual([done(at(0, 10)).day, done(at(0, 10)).at], ['2026-12-12', '2026-12-12T23:59']);
+  assert.strictEqual(done(at(2, 59)).at, '2026-12-12T23:59');
+  // From 03:00 the new day has started and the real time is kept.
+  assert.strictEqual(done(at(3, 0)).at, '2026-12-13T03:00');
+  assert.strictEqual(done(new Date(2026, 11, 12, 23, 58).getTime()).at, '2026-12-12T23:58');
+});
+
 console.log(n + ' habits tests passed');
