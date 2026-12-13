@@ -147,13 +147,13 @@
     breath: { label: 'Breathing', title: 'pattern', fields: [
       { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },
-    metric: { label: 'Other number', title: 'name', fields: [
+    metric: { label: 'Health number', title: 'name', fields: [
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'value', label: 'Value', kind: 'n', req: true, min: -1e9, max: 1e9 },
       { k: 'unit', label: 'Unit', kind: 't' },
-      { k:'reference', label:'Reference interval', kind:'t' },
-      { k:'method', label:'Source or conditions', kind:'t' },
-      { k:'target', label:'Personal or clinician-agreed target', kind:'t' },
+      { k:'reference', label:'Reference range on the report', kind:'t', more: true },
+      { k:'method', label:'Source or conditions (lab, fasting, home cuff…)', kind:'t', more: true },
+      { k:'target', label:'Your target', kind:'t', more: true },
       // The value exactly as it was typed or printed ("5.40", "<0.3"), when that differs from the stored number.
       { k: 'entered', label: 'As written', kind: 't', hide: true }] },
     habit: { label: 'Habit done', title: 'name', hide: true, fields: [
@@ -387,11 +387,51 @@
   function live(list) { return list.filter(function (e) { return !e.del; }); }
   function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
   function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
+  /* Built-in tag library for Log > Add tag, by group. Shown A to Z or by group, and searchable. Your own tags
+     (anything you have typed) join the list. A tag is only ever recorded when you answer it for a day. */
+  var TAG_LIB = {
+    'Food and drink': ['Alcohol', 'Ate dessert', 'Ate late', 'Big dinner', 'Big lunch', 'Caffeine after 2 PM', 'Dairy', 'Decaf only', 'Eating out', 'Energy drink',
+      'Fasting day', 'Fried food', 'Gluten', 'Heavy carbs', 'Herbal tea', 'High-protein day', 'Late snack', 'Lots of sugar', 'Plant-based day', 'Red meat',
+      'Salty food', 'Second coffee', 'Skipped a meal', 'Skipped breakfast', 'Spicy food', 'Takeout', 'Under-hydrated'],
+    'Sleep and bedroom': ['AC on', 'Bath before bed', 'Bedroom too cold', 'Bedroom too warm', 'Blackout curtains', 'Early bedtime', 'Earplugs', 'Fan on',
+      'Hot shower before bed', 'Humidifier on', 'Late bedtime', 'Late nap', 'Mouth tape', 'Nap', 'New pillow or bedding', 'No alarm', 'Noise at night',
+      'Partner in bed', 'Pet in bed', 'Reading before bed', 'Screens in bed', 'Sleep mask', 'Slept alone', 'Slept in', 'Weighted blanket', 'White noise',
+      'Window open', 'Woke to an alarm'],
+    'Movement': ['Evening walk', 'Hard workout', 'Hike', 'Late workout', 'Long run', 'Mobility work', 'Morning walk', 'Rest day', 'Sat most of the day',
+      'Sore muscles', 'Sports', 'Stood most of the day', 'Stretching', 'Swim', 'Yard work', 'Yoga'],
+    'Mind and mood': ['Anxious', 'Big deadline', 'Bored', 'Busy day', 'Calm day', 'Creative work', 'Deep work', 'Frustrated', 'Grateful', 'Happy', 'Irritable',
+      'Journaling', 'Lonely', 'Meditation', 'Overwhelmed', 'Productive', 'Racing thoughts at bedtime', 'Sad', 'Stressful day', 'Therapy'],
+    'People': ['Argument', 'Celebration', 'Date night', 'Family time', 'Friends over', 'Hosted guests', 'Kids up at night', 'Long phone call', 'Party',
+      'Social event', 'Time alone', 'Visited family'],
+    'Light and outdoors': ['Afternoon sunlight', 'Beach', 'Cold day', 'Cold plunge', 'Hot day', 'Late sunlight', 'Morning sunlight', 'Poor air quality',
+      'Pollen high', 'Rainy day', 'Sauna', 'Snow', 'Thunderstorm', 'Time in nature'],
+    'Screens': ['Blue-light glasses', 'Doomscrolling', 'Gaming', 'Late screen time', 'Night mode on', 'Phone out of bedroom', 'TV in the evening'],
+    'Health': ['Allergies', 'Antihistamine', 'Bloated', 'Cold or flu', 'Congestion', 'Constipated', 'Dental visit', 'Doctor visit', 'Hangover', 'Headache',
+      'Heartburn', 'Injury', 'Pain', 'Pain reliever', 'Sick', 'Sleep aid', 'Upset stomach', 'Vaccine'],
+    'Work and routine': ['Chores', 'Day off', 'Drill weekend', 'Early start', 'Errands', 'Holiday', 'Home', 'Hotel', 'Jet lag', 'Long commute', 'Long drive',
+      'Moved house', 'Night shift', 'Office day', 'Overtime', 'Remote day', 'Time zone change', 'Travel', 'Travel day', 'Vacation', 'Weekend', 'Worked late']
+  };
+  function tagLib() {
+    var out = [];
+    Object.keys(TAG_LIB).forEach(function (g) { TAG_LIB[g].forEach(function (n) { out.push({ name: n, group: g }); }); });
+    return out;
+  }
+  function byName(a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); }
+  // Tags you have answered, newest first (at most 10).
   function tagNames(S) {
     var seen = Object.create(null);
-    return ofType(S, 'dailyTag').reverse().map(function (x) { return x.name; }).concat(['Evening walk', 'Late sunlight', 'Earplugs', 'Weighted blanket', 'Blackout curtains', 'Home', 'Travel', 'Drill weekend']).filter(function (n) {
-      var k = tagName(n).toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
-    }).slice(0, 8);
+    return ofType(S, 'dailyTag').reverse().map(function (x) { return tagName(x.name); }).filter(function (n) {
+      var k = n.toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
+    }).slice(0, 10);
+  }
+  // Every tag to choose from, A to Z: the library, your own tags and your usuals, once each. Own tags get group 'Yours'.
+  function allTags(S) {
+    var seen = Object.create(null), out = [];
+    function put(n, g) { n = tagName(n); var k = n.toLowerCase(); if (!k || seen[k]) return; seen[k] = true; out.push({ name: n, group: g }); }
+    tagLib().forEach(function (t) { put(t.name, t.group); });
+    ofType(S, 'dailyTag').forEach(function (x) { put(x.name, 'Yours'); });
+    (Array.isArray(S.tagUsuals) ? S.tagUsuals : []).forEach(function (n) { put(n, 'Yours'); });
+    return out.sort(function (a, b) { return byName(a.name, b.name); });
   }
   /* Away: a date range (from, to inclusive; no end = until you say you're back) with its own usual tags and a
      list of habits and supplements whose reminders stay quiet. It changes suggestions and reminders only; nothing
@@ -814,7 +854,7 @@
   }
 
   var api = {
-    awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,

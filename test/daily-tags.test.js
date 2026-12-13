@@ -40,3 +40,14 @@ assert.equal(LS.toggleUsualTag(P, 'sample setup'), false);
 assert.equal(LS.dayTag(P, day(1), 'sample setup').status, 'no');
 assert.deepStrictEqual(LS.usualTags(JSON.parse(JSON.stringify(P))), ['Sample routine']);
 console.log('Usual tags persist; confirmation fills only unanswered tags and preserves exceptions');
+{
+  const Q = LS.migrate({ days: {} });
+  LS.setDayTag(Q, 'zz my own tag', 'yes', day(3), day(3) + 'T10:00');
+  const all = LS.allTags(Q), names = all.map(t => t.name);
+  assert.ok(all.length >= 150, 'a big built-in list');
+  assert.deepStrictEqual(names, names.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())), 'A to Z');
+  assert.equal(new Set(names.map(n => n.toLowerCase())).size, names.length, 'each once');
+  assert.equal(all.find(t => t.name === 'zz my own tag').group, 'Yours');
+  assert.deepStrictEqual(LS.tagNames(Q), ['zz my own tag']);
+  console.log('Tag library is large, alphabetized, deduplicated and includes your own tags');
+}

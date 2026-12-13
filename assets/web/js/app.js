@@ -270,6 +270,7 @@
     $view.classList.toggle('review-open', !!reviewing);
     paint(h, !anim && tab === 'today' && !quiz && !breath && !scan);
     if (reviewTop) document.getElementById('review-scroll').scrollTop=reviewTop;
+    if (flow === 'tag' && tagDraft && tagDraft.typed && tab === 'log') tagFilter(tagDraft.name);
     if (anim) { void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; }
     // Dials sweep in from empty on arrival. On an in-place render they start where they were, so a tile tap leaves them
     // still and a new day moves each one from its old score to the new one.
@@ -1829,7 +1830,9 @@
 
   /* ---------- log ---------- */
   // Four big tiles, each with its own short screen. Breathing is never typed in: the breathing exercise logs it.
-  var MORE = ['water', 'caffeine', 'weight', 'alcohol', 'measure', 'note', 'metric'];
+  // Log > Quick add: [type or 'tag', icon, color, short label]
+  var QUICK = [['tag', 'flag', 'aqua', 'Tag'], ['water', 'drop', 'aqua', 'Water'], ['caffeine', 'bolt', 'peri', 'Caffeine'], ['alcohol', 'glass', 'rose', 'Alcohol'],
+    ['weight', 'scale', 'teal', 'Weight'], ['measure', 'tape', 'violet', 'Body size'], ['note', 'pen', 'violet', 'Journal'], ['metric', 'flask', 'teal', 'Health number']];
   var LOG_ORDER = ['mood', 'food', 'supplement', 'water', 'caffeine', 'alcohol', 'strength', 'cardio', 'weight', 'measure', 'note', 'metric'];
   function shown(f) { return LS.shownUnit(f.unit, S.units); }
   function toShow(f, v) { if (v === undefined || v === null) return ''; var x = S.units === 'us' ? LS.toUS(v, f.unit) : v; return Math.round(x * 10) / 10; }
@@ -1939,38 +1942,91 @@
     return logHome(d, LS.summary(S, d));
   }
   var tagDraft = null;
+  /* Add tag: search box on top (filters as you type; what you type can be saved as a new tag), your usuals and
+     recent tags, then every tag A to Z or by group. Tags already answered today show ✓ or ✕. Happened / Didn't
+     happen saves and stays here, so several tags go in one visit; Done goes back to Log. */
+  var tagSort = 'az';
+  function tagChip(name, d, key) {
+    var low = name.toLowerCase(), got = LS.dayTag(S, d.day, low), on = key === low;
+    return '<button class="chip tchip' + (on ? ' on' : '') + (got ? (got.status === 'yes' ? ' yes' : ' no') : '') + '" aria-pressed="' + on + '" data-act="ltagpick" data-id="' + esc(name) +
+      '" data-n="' + esc(low) + '">' + (got ? '<em aria-label="' + (got.status === 'yes' ? 'happened' : 'didn’t happen') + '">' + (got.status === 'yes' ? '✓' : '✕') + '</em>' : '') + esc(name) + '</button>';
+  }
   function viewTag() {
-    var d = tagDraft, names = LS.tagNames(S), key = LS.tagName(d.name).toLowerCase();
-    var current = LS.dayTag(S, d.day, key), usual = LS.usualTags(S, d.day), away = LS.awayOn(S, d.day);
+    var d = tagDraft, key = LS.tagName(d.name).toLowerCase();
+    var current = key ? LS.dayTag(S, d.day, key) : null, usual = LS.usualTags(S, d.day), away = LS.awayOn(S, d.day);
     var isUsual = usual.some(function (name) { return name.toLowerCase() === key; });
-    var routine = !usual.length ? '' : '<div class="glass card"><h2>' + (away ? 'Usual tags while away' : 'Usual tags') + '</h2>' +
-      '<p class="small muted">Your usuals are shortcuts, not automatic entries. Mark exceptions first, then confirm the rest.</p>' +
+    var all = LS.allTags(S), recent = LS.tagNames(S).slice(0, 8), answered = LS.forDay(S, d.day).filter(function (e) { return e.type === 'dailyTag'; }).length;
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="ltagback" aria-label="Back to Log">' + ic('back') + '</button><h2>Add tags</h2>' +
+      '<button class="chip aq tagdone" data-act="ltagback">Done</button></div>';
+    h += '<div class="glass card tagpick"><p class="small muted">For ' + esc(nice(d.day)) + ' · night ending ' + esc(nice(SC.addDays(d.day, 1))) + (answered ? ' · ' + answered + ' answered' : '') + '</p>' +
+      '<div class="logsearch tagsearch">' + ic('search') + '<input id="tag-name" type="search" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="Search ' + all.length + ' tags or type a new one"></div>' +
+      (key ? '<div class="tagsel"><b>' + esc(LS.tagName(d.name)) + '</b>' + (current ? '<span class="small">' + (current.status === 'yes' ? 'Happened' : 'Didn’t happen') + '</span>' : '') + '</div>' : '') +
+      '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">Happened</button><button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
+      (key ? '<div class="chips tagmore">' + (current ? '<button class="chip" data-act="ltagset" data-id="clear">Clear answer</button>' : '') +
+        '<button class="chip" data-act="ltagroutine">' + (isUsual ? 'Unpin from usuals' : 'Pin as usual') + '</button></div>' : '') +
+      '<p class="small muted tagnew" id="tag-new" hidden>Not in the list yet. Happened or Didn’t happen saves it as your own tag.</p></div>';
+    if (usual.length) h += '<div class="glass card"><div class="between"><h2>' + (away ? 'Usual while away' : 'Your usuals') + '</h2><button class="chip" data-act="ltagconfirm">Confirm the rest</button></div>' +
+      '<p class="small muted">Shortcuts, not automatic entries. Mark what didn’t happen, then confirm the rest as happened.</p>' +
       usual.map(function (name, i) {
         var found = LS.dayTag(S, d.day, name.toLowerCase());
-        return '<div class="line"><button class="linkbtn" data-act="ltagusualpick" data-id="' + i + '">' + esc(name) + '</button>' +
+        return '<div class="line"><button class="linkbtn" data-act="ltagusualpick" data-id="' + i + '">' + (found ? (found.status === 'yes' ? '✓ ' : '✕ ') : '') + esc(name) + '</button>' +
           '<button class="chip' + (found && found.status === 'no' ? ' on' : '') + '" aria-pressed="' + !!(found && found.status === 'no') +
           '" aria-label="' + esc(name + ' didn’t happen') + '" data-act="ltagabsent" data-id="' + i + '">Didn’t happen</button></div>';
-      }).join('') + '<button class="btn ghost" data-act="ltagconfirm">Confirm usual tags</button></div>';
-    return '<div class="fhdr"><button class="iconbtn" data-act="ltagback" aria-label="Back to Log">' + ic('back') + '</button><h2>Add tag</h2></div>' +
-      '<div class="glass card"><p class="small muted">For ' + esc(nice(d.day)) + ' · night ending '+esc(nice(SC.addDays(d.day,1)))+'. Lumen compares what happened with what you explicitly mark didn’t happen.</p>' +
-      '<div class="kicker">Recent and suggested</div><div class="chips">' + names.map(function (name, index) {
-        var on = key === name.toLowerCase();
-        return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="ltagpick" data-id="' + index + '">' + esc(name) + '</button>';
-      }).join('') + '</div>' +
-      fld('Tag name', '<input id="tag-name" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="e.g. Afternoon sunlight">') +
-      (current ? '<p class="small">Recorded: ' + esc(current.status === 'yes' ? 'Happened' : 'Didn’t happen') + '</p>' : '') +
-      '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">Happened</button>' +
-      '<button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
-      (current ? '<button class="btn ghost" data-act="ltagset" data-id="clear">Clear answer</button>' : '') +
-      '<button class="btn ghost" data-act="ltagroutine">' + (isUsual ? 'Remove from usual tags' : 'Pin as a usual tag') + '</button>' +
-      '<p class="small muted">No entry means unknown, not “didn’t happen.”</p></div>' + routine;
+      }).join('') + '</div>';
+    h += '<div class="glass card taglist">';
+    if (recent.length) h += '<div class="tgrp" data-g="recent"><div class="kicker">Recent</div><div class="chips">' + recent.map(function (n) { return tagChip(n, d, key); }).join('') + '</div></div>';
+    h += '<div class="between tagsort"><div class="kicker">All tags</div><div class="chips tsort"><button class="chip' + (tagSort === 'az' ? ' on' : '') + '" data-act="ltagsort" data-id="az">A–Z</button>' +
+      '<button class="chip' + (tagSort === 'groups' ? ' on' : '') + '" data-act="ltagsort" data-id="groups">By group</button></div></div>';
+    var groups = [], by = {};
+    all.forEach(function (t) {
+      var g = tagSort === 'az' ? (/[a-z]/i.test(t.name.charAt(0)) ? t.name.charAt(0).toUpperCase() : '#') : t.group;
+      if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(t.name);
+    });
+    if (tagSort === 'groups') groups.sort(function (a, b) { return a === 'Yours' ? -1 : b === 'Yours' ? 1 : a.localeCompare(b); });
+    h += groups.map(function (g) {
+      return '<div class="tgrp"><div class="kicker tletter">' + esc(g) + '</div><div class="chips">' + by[g].map(function (n) { return tagChip(n, d, key); }).join('') + '</div></div>';
+    }).join('');
+    h += '<p class="small muted" id="tag-none" hidden>No tag matches. Happened or Didn’t happen above saves it as a new tag.</p>';
+    return h + '<p class="small muted">No answer means unknown, not “didn’t happen.” Lumen compares days you marked happened with days you marked didn’t.</p></div>';
+  }
+  // Live filter for the tag list as you type (no re-render, so the keyboard stays up).
+  function tagFilter(q) {
+    q = String(q || '').trim().toLowerCase();
+    var list = document.querySelector('.taglist'); if (!list) return;
+    var any = false, exact = false;
+    [].forEach.call(list.querySelectorAll('.tgrp'), function (g) {
+      var shown = 0;
+      [].forEach.call(g.querySelectorAll('.tchip'), function (c) {
+        var n = c.getAttribute('data-n') || '', ok = !q || n.indexOf(q) >= 0;
+        if (n === q) exact = true;
+        c.hidden = !ok; if (ok) shown++;
+      });
+      g.hidden = !shown; if (shown && g.getAttribute('data-g') !== 'recent') any = true;
+    });
+    var none = document.getElementById('tag-none'), nw = document.getElementById('tag-new');
+    if (none) none.hidden = any;
+    if (nw) nw.hidden = !q || any || exact;
+  }
+  /* Health number: one dropdown of common measurements, grouped, alphabetical inside each group; picking one fills
+     the name and unit. Anything else is typed in. Fields past value and unit sit under More details. */
+  function metricPicker() {
+    var groups = {};
+    OP.measures.forEach(function (m, i) { (groups[m[2] || 'Other'] = groups[m[2] || 'Other'] || []).push([m[0], m[1], i]); });
+    var opts = Object.keys(groups).sort().map(function (g) {
+      return '<optgroup label="' + esc(g) + '">' + groups[g].sort(function (a, b) { return a[0].localeCompare(b[0]); }).map(function (m) {
+        return '<option value="' + m[2] + '">' + esc(m[0] + ' (' + m[1] + ')') + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    var recent = [], seen = {};
+    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
+    return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose one, or type your own below</option>' + opts + '</select></label>' +
+      (recent.length ? '<div class="kicker">Recent</div><div class="chips">' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '');
   }
   function logForm() {
     if (pickedMode()) return pickedForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
-    var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit result' : 'Add a result or measurement') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
-    if (type === 'metric' && !e) h += detail('Health and performance presets',
-      '<div class="chips">'+OP.measures.map(([name],i)=>'<button class="chip" data-act="measure-pick" data-id="'+i+'">'+esc(name)+'</button>').join('')+'</div>');
+    var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit health number' : 'Add a health number') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
+    if (type === 'metric' && !e) h += metricPicker();
     if (type === 'food' && !e) h += foodSearchBox(pre);
     var more = '';
     T.fields.forEach(function (f) {
@@ -1990,7 +2046,7 @@
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
       if (f.more) { more += h; h = keep; }
     });
-    if (more) h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>More nutrients</summary>' + more + '</details>';
+    if (more) h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>' + (type === 'food' ? 'More nutrients' : 'More details') + '</summary>' + more + '</details>';
     if (type === 'food' && (e ? e.db : pre.db)) h += '<p class="small muted">Nutrition from ' + esc(e ? e.db : pre.db) + (logForm.base ? '. Change the amount and Lumen scales the numbers you left alone.' : '') + '</p>';
     h += whenField(e ? e.at : nowAt(logDay));
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in the one-tap list.'); }
@@ -2203,8 +2259,9 @@
       }
       if (flow === 'tag' && a === 'ltagback') { flowReset(); tagDraft = null; render(true); return true; }
       if (flow === 'tag' && a === 'ltagpick') {
-        tagDraft.name = LS.tagNames(S)[+id] || ''; render(); return true;
+        tagDraft.name = LS.tagName(id); tagDraft.typed = false; render(); return true;
       }
+      if (flow === 'tag' && a === 'ltagsort') { tagSort = id === 'groups' ? 'groups' : 'az'; render(); return true; }
       if (flow === 'tag' && a === 'ltagusualpick') {
         tagDraft.name = LS.usualTags(S, tagDraft.day)[+id] || ''; render(); return true;
       }
@@ -2212,13 +2269,14 @@
         var name = a === 'ltagabsent' ? LS.usualTags(S, tagDraft.day)[+id] : LS.tagName(val('tag-name'));
         if (a !== 'ltagconfirm' && !name) { toast('Type or choose a tag'); return true; }
         if (name) tagDraft.name = name;
-        var msg, stay = a !== 'ltagset';
+        var msg, stay = true;
         var day = tagDraft.day, at = nowAt(day);
         if (a === 'ltagroutine') msg = LS.toggleUsualTag(S, name, day) ? 'Pinned as a usual tag' + (LS.awayOn(S, day) ? ' while away' : '') : 'Removed from usual tags';
         else if (a === 'ltagconfirm') { var added = LS.confirmUsualTags(S, day, at); msg = added ? 'Usual tags confirmed' : 'Usual tags already answered'; }
         else {
           LS.setDayTag(S, name, a === 'ltagabsent' ? 'no' : id, day, at);
-          msg = id === 'clear' ? 'Tag cleared' : 'Tag saved';
+          msg = id === 'clear' ? name + ' cleared' : name + (a === 'ltagabsent' || id === 'no' ? ': didn’t happen' : ': happened');
+          if (a === 'ltagset') { tagDraft.name = ''; tagDraft.typed = false; } // ready for the next one
         }
         save();
         if (!stay) { flowReset(); tagDraft = null; }
@@ -2243,7 +2301,7 @@
         var tag = LS.find(S, id);
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
       }
-      else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = { kind: be.type, flags: (be.flags || []).slice(), edit: be.id, pick: be.type === 'stool' ? be.bristol : be.color }; flowAt = be.at; }
+      else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = bathNew(); bath.kind = be.type; bath.edit = be.id; bath.flags[be.type] = (be.flags || []).slice(); bath.pick[be.type] = be.type === 'stool' ? be.bristol : be.color; flowAt = be.at; }
       else if (a === 'ledit' && SX.isSexual(LS.find(S, id))) { var xe = LS.find(S, id); flowReset(); flow = 'sex'; sx = { kind: xe.type, edit: xe.id, with: xe.with, protection: xe.protection, libido: xe.libido, erection: xe.erection }; flowAt = xe.at; }
       else if (a === 'ledit' && CR.isCare(LS.find(S, id))) { var ce = LS.find(S, id), inCare = flow === 'care' && care; if (!inCare) flowReset(); flow = 'care'; careEdit(ce, !inCare); flowAt = ce.type === 'exam' ? null : ce.at; flowWhen = false; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
@@ -2552,6 +2610,11 @@
     phone: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>',
     eye: '<path d="M2.5 12s3.500-6.500 9.500-6.500S21.500 12 21.500 12s-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
     tooth: '<path d="M9.500 3.500c-2.200 0-3.500 1.700-3.500 4 0 2.500 1 3.800 1.500 6.500.4 2.300.6 6.500 2 6.500 1.500 0 1.200-5 2.500-5s1 5 2.500 5c1.400 0 1.600-4.200 2-6.500.5-2.700 1.500-4 1.500-6.500 0-2.300-1.300-4-3.500-4-1.500 0-1.800.8-2.500.8S11 3.500 9.500 3.500z"/>',
+    cam: '<path d="M4 8.500A2 2 0 0 1 6 6.500h2l1.500-2h5l1.500 2h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.500"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    glass: '<path d="M7 3.5h10l-1.2 8.3a3.8 3.8 0 0 1-7.6 0zM12 15.6v4.900M8.500 20.500h7M7.600 7.500h8.800"/>',
+    scale: '<rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><path d="M8 9.500a5.500 5.500 0 0 1 8 0l-2 2.300a2.500 2.500 0 0 0-4 0zM12 11l1-2.200"/>',
+    tape: '<circle cx="10" cy="11" r="6.500"/><circle cx="10" cy="11" r="2"/><path d="M10 17.500h10.500v-3M14 17.500v-1.800M17.500 17.500v-1.800"/>',
     flask: '<path d="M9.500 3.500h5M10.500 3.500V9L5.500 18a1.700 1.700 0 0 0 1.500 2.500h10a1.700 1.700 0 0 0 1.500-2.500l-5-9V3.500M8 14.500h8"/>',
     clip: '<rect x="5.500" y="4.500" width="13" height="16" rx="2"/><path d="M9 4.500v-1h6v1M9 10h6M9 13.500h6M9 17h3.500"/>',
     care: '<rect x="3.500" y="3.500" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/>'
@@ -2568,7 +2631,7 @@
     return hit ? [hit[1], hit[2]] : ['pulse', 'rose'];
   }
   function entryBadge(e) {
-    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'], sexual: ['heart', 'rose'], libido: ['heart', 'violet'], oral: ['tooth', 'aqua'], eye: [e.care === 'compress' ? 'temp' : 'drop', e.care === 'compress' ? 'rose' : 'aqua'], skin: ['spark', 'rose'], symptom: ['pulse', 'violet'], exam: ['clip', 'peri'], metric: ['flask', 'teal'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
+    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['bolt', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'], sexual: ['heart', 'rose'], libido: ['heart', 'violet'], oral: ['tooth', 'aqua'], eye: [e.care === 'compress' ? 'temp' : 'drop', e.care === 'compress' ? 'rose' : 'aqua'], skin: ['spark', 'rose'], symptom: ['pulse', 'violet'], exam: ['clip', 'peri'], metric: ['flask', 'teal'], weight: ['scale', 'teal'], alcohol: ['glass', 'rose'], measure: ['tape', 'violet'], note: ['pen', 'violet'], dailyTag: ['flag', 'aqua'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
     return badge(m[0], m[1], true);
   }
   // 14:05 -> 2:05 PM
@@ -2633,14 +2696,15 @@
     h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
     // One row for everything under Care, so the six tiles stay as they are.
     h += '<button class="tile wide carerow" data-act="fopen" data-id="care">' + badge('care', 'aqua') + '<span><b>Care</b><i>' + esc(careSub(d)) + '</i></span>' + CHEV + '</button>';
-    h += '<div class="chips morerow"><button class="chip aq" data-act="ltag">Add tag</button>' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
-      '<button class="chip aq' + (moreOpen ? ' on' : '') + '" data-act="fmore">More' + ic('down') + '</button></div>';
-    if (moreOpen) h += '<div class="chips morerow">' + MORE.slice(3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
+    // Quick add: the small things, all in one grid of eight, nothing hidden behind More.
+    h += '<div class="kicker qkick">Quick add</div><div class="qadd">' + QUICK.map(function (q) {
+      return '<button class="qtile" data-act="' + (q[0] === 'tag' ? 'ltag' : 'ladd') + '"' + (q[0] === 'tag' ? '' : ' data-id="' + q[0] + '"') + '>' + badge(q[1], q[2], true) + '<span>' + esc(q[3]) + '</span></button>';
+    }).join('') + '</div>';
 
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
     h += '<div class="glass card"><div class="between"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' + (es.length ? '<span class="small muted">' + es.length + (es.length === 1 ? ' entry' : ' entries') + '</span>' : '') + '</div>';
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
-    h+='<div class="chips"><button class="chip" data-act="night-tag">Last night</button><button class="chip" data-act="measure-open">Health measurement</button></div>'+foodCoverage(d,s)+gapCard(d);
+    h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+foodCoverage(d,s)+gapCard(d);
     if (!es.length) h += '<p class="muted small">' + (d === today() ? 'Nothing logged yet today.' : 'Nothing logged that day.') + '</p>';
     es.forEach(function (e) {
       var f = fmtEntry(e);
@@ -3039,8 +3103,9 @@
     if (quiz?.kind==='evening') { state.changed=true; rememberReview(); }
     haptic(); render();
   }
-  /* ----- bathroom: tap a stool type or a urine shade; the photo helper only suggests ----- */
-  // bath: { kind: 'stool'|'urine', flags, edit: entry id when changing one, pick: the chosen number, guess: photo result }
+  /* ----- bathroom: one screen for both, since they usually happen together. A quick photo first reads both (stool
+     type and urine shade) and only suggests; you pick or change either, then one Save logs one or two entries. ----- */
+  // bath: { pick: {stool, urine}, flags: {stool: [], urine: []}, guess: {stool, urine} photo results, edit: entry id, kind: the edited entry's type }
   var bath = null, bathCam = null;
   var BRISTOL_SVG = [
     '<circle cx="14" cy="22" r="6"/><circle cx="29" cy="15" r="5.5"/><circle cx="32" cy="29" r="5"/><circle cx="46" cy="21" r="6"/><circle cx="55" cy="32" r="4"/>',
@@ -3064,36 +3129,55 @@
     if (e.via === 'photo') bits.push('from photo');
     return bits.join(' · ');
   }
+  function bathNew() { return { pick: {}, flags: { stool: [], urine: [] }, guess: null }; }
+  function bathKinds(b) { return b.edit ? [b.kind] : ['urine', 'stool']; }
+  function bathSaveLabel(b) {
+    if (b.edit) return 'Save changes';
+    var st = b.pick.stool, ur = b.pick.urine;
+    return st && ur ? 'Save both' : st ? 'Save bowel movement' : ur ? 'Save urination' : 'Pick a type or a shade';
+  }
+  function bathSaveBtn(b) { return '<button class="btn" data-act="fbsave"' + (b.pick.stool || b.pick.urine ? '' : ' disabled') + '>' + esc(bathSaveLabel(b)) + '</button>'; }
   function viewBath() {
-    if (!bath) bath = { kind: 'stool', flags: [] };
-    var b = bath, st = b.kind === 'stool', g = b.guess && b.guess.kind === b.kind ? b.guess : null;
+    if (!bath) bath = bathNew();
+    var b = bath, kinds = bathKinds(b), G = b.guess || {};
     var h = flowHead(b.edit ? 'Change entry' : 'Bathroom', whenText());
     if (bathCam) return h + viewBathCam();
-    if (!b.edit) h += '<div class="seg" style="margin:0 0 12px"><button class="' + (st ? 'on' : '') + '" data-act="fbkind" data-id="stool">Bowel movement</button><button class="' + (!st ? 'on' : '') + '" data-act="fbkind" data-id="urine">Urination</button></div>';
-    var flags = st ? BR.STOOL_FLAGS : BR.URINE_FLAGS;
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Also <i>optional' + (b.edit ? '' : ', pick first') + '</i></div><div class="chips">' + flags.map(function (f) {
-      return '<button class="chip' + (has(b.flags, f) ? ' on' : '') + '" data-act="fbflag" data-id="' + esc(f) + '">' + esc(f) + '</button>'; }).join('') + '</div>' +
-      (b.flags.some(function (f) { return has(BR.WATCH, f); }) ? '<p class="small muted" style="margin:10px 0 0">If this keeps happening, it\'s worth asking a doctor. Lumen only keeps the record.</p>' : '') + '</div>';
-    if (g) h += '<div class="glass card guess"><div class="kicker" style="margin:0 0 6px">From the photo <i>a suggestion</i></div>' +
-      (g.suggest ? '<p style="margin:0 0 6px"><b>Looks like ' + (st ? 'type ' + g.suggest + ', ' + esc(BR.bristolWord(g.suggest).toLowerCase()) : 'shade ' + g.suggest + ', ' + esc(BR.urineWord(g.suggest).toLowerCase())) + '.</b> It\'s marked below: tap it to save, or tap the one that really matches.</p>' : '') +
-      g.notes.map(function (n) { return '<p class="small muted" style="margin:4px 0 0">' + esc(n) + '</p>'; }).join('') + '<p class="small muted" style="margin:6px 0 0">The photo is already gone: it was never saved or sent.</p></div>';
-    var sel = b.pick || (g && g.suggest);
-    if (st) h += '<div class="glass card"><div class="kicker" style="margin:0 0 6px">' + 'Type <i>' + (b.edit ? 'tap to change' : 'one tap saves') + '</i>' + '</div>' + BR.BRISTOL.map(function (x) {
-      return '<button class="line bline' + (sel === x.n ? ' on' : '') + '" data-act="fbsave" data-id="' + x.n + '">' + bristolPic(x.n) + '<span class="k"><b>' + x.n + ' · ' + esc(x.word) + '</b><i>' + esc(x.sub) + '</i></span></button>'; }).join('') +
-      '<p class="small muted" style="margin:10px 0 0">This is the Bristol stool scale. Types 3 and 4 are the usual target; 1 and 2 lean hard, 5 to 7 lean loose.</p></div>';
-    else h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">' + 'Shade <i>' + (b.edit ? 'tap to change' : 'one tap saves') + '</i>' + '</div><div class="swatches">' + BR.URINE.map(function (x) {
-      return '<button class="sw' + (sel === x.n ? ' on' : '') + '" data-act="fbsave" data-id="' + x.n + '" aria-label="' + esc(x.n + ', ' + x.word) + '"><span style="background:' + x.hex + '"></span><i>' + x.n + '</i></button>'; }).join('') + '</div>' +
-      '<div class="between small muted" style="margin-top:8px"><span>Almost clear</span><span>Dark amber</span></div>' +
-      '<p class="small muted" style="margin:10px 0 0">Pale usually means well hydrated; darker usually means drink more. B vitamins can make it bright yellow.</p></div>';
-    h += '<button class="btn ghost" data-act="fbcam">' + ic('scan') + ' Suggest from a photo</button>' +
-      '<p class="small muted" style="text-align:center;margin:6px 0 0">The camera picture stays in memory for a moment, is never saved or sent, and only suggests ' + (st ? 'a type' : 'a shade') + '.</p>';
+    if (!b.edit) {
+      h += '<button class="glass card bathshot" data-act="fbcam">' + badge('cam', 'aqua') + '<span class="k"><b>' + (b.guess ? 'Take another photo' : 'Quick photo') + '</b>' +
+        '<i>One photo reads both: stool type and urine shade. Never saved or sent.</i></span>' + CHEV + '</button>';
+      if (b.guess) {
+        h += '<div class="glass card guess"><div class="kicker" style="margin:0 0 6px">From the photo <i>suggestions, marked below</i></div>' + ['stool', 'urine'].map(function (k) {
+          var g = G[k] || { notes: [] }, name = k === 'stool' ? 'Bowel movement' : 'Urination';
+          return '<p style="margin:6px 0 2px"><b>' + name + ': ' + (g.suggest ? (k === 'stool' ? 'type ' + g.suggest + ', ' + esc(BR.bristolWord(g.suggest).toLowerCase()) : 'shade ' + g.suggest + ', ' + esc(BR.urineWord(g.suggest).toLowerCase())) : 'not found') + '</b></p>' +
+            (g.notes || []).map(function (n) { return '<p class="small muted" style="margin:2px 0 0">' + esc(n) + '</p>'; }).join('');
+        }).join('') + '<p class="small muted" style="margin:8px 0 0">The photo is already gone: it was never saved or sent.</p></div>';
+      }
+      h += '<p class="small muted bathhint">' + (b.guess ? 'Check what the photo marked, change anything that is off, then save.' : 'Or pick by eye below. Pick one or both, then save once.') + '</p>';
+    }
+    kinds.forEach(function (k) {
+      var st = k === 'stool', sel = b.pick[k], flags = st ? BR.STOOL_FLAGS : BR.URINE_FLAGS, fl = b.flags[k];
+      h += '<div class="glass card bathcard' + (sel ? ' picked' : '') + '"><div class="between"><h2>' + (st ? 'Bowel movement' : 'Urination') + '</h2>' +
+        (sel && !b.edit ? '<button class="chip" data-act="fbclear" data-id="' + k + '">Clear</button>' : '<span class="small muted">' + (sel ? '' : 'not picked') + '</span>') + '</div>';
+      if (st) h += BR.BRISTOL.map(function (x) {
+        return '<button class="line bline' + (sel === x.n ? ' on' : '') + '" aria-pressed="' + (sel === x.n) + '" data-act="fbpick" data-id="stool:' + x.n + '">' + bristolPic(x.n) + '<span class="k"><b>' + x.n + ' · ' + esc(x.word) + '</b><i>' + esc(x.sub) +
+          (G.stool && G.stool.suggest === x.n ? ' · from the photo' : '') + '</i></span></button>'; }).join('') +
+        '<p class="small muted" style="margin:10px 0 0">Bristol stool scale. Types 3 and 4 are the usual target; 1 and 2 lean hard, 5 to 7 lean loose.</p>';
+      else h += '<div class="swatches">' + BR.URINE.map(function (x) {
+        return '<button class="sw' + (sel === x.n ? ' on' : '') + (G.urine && G.urine.suggest === x.n ? ' sug' : '') + '" aria-pressed="' + (sel === x.n) + '" data-act="fbpick" data-id="urine:' + x.n + '" aria-label="' + esc(x.n + ', ' + x.word) + '"><span style="background:' + x.hex + '"></span><i>' + x.n + '</i></button>'; }).join('') + '</div>' +
+        '<div class="between small muted" style="margin-top:8px"><span>Almost clear</span><span>Dark amber</span></div>' +
+        '<p class="small muted" style="margin:10px 0 0">Pale usually means well hydrated; darker usually means drink more. B vitamins can make it bright yellow.</p>';
+      h += '<div class="kicker" style="margin:12px 0 8px">Also <i>optional</i></div><div class="chips">' + flags.map(function (f) {
+        return '<button class="chip' + (has(fl, f) ? ' on' : '') + '" data-act="fbflag" data-id="' + esc(k + ':' + f) + '">' + esc(f) + '</button>'; }).join('') + '</div>' +
+        (fl.some(function (f) { return has(BR.WATCH, f); }) ? '<p class="small muted" style="margin:10px 0 0">If this keeps happening, it\'s worth asking a doctor. Lumen only keeps the record.</p>' : '') + '</div>';
+    });
+    h += bathSaveBtn(b);
     if (b.edit) h += '<button class="btn ghost" data-act="fbdel" style="margin-top:12px">Remove this entry</button>';
     return h;
   }
   function viewBathCam() {
     return '<div class="glass card"><div class="scanbox bathcam"><video id="bathv" muted playsinline autoplay></video></div>' +
-      '<p class="small muted" id="bathmsg">' + esc(bathCam.msg || (bath.kind === 'stool' ? 'Fit it inside the box, with white bowl around it.' : 'Point at the water, with white bowl around the box.')) + '</p>' +
-      '<p class="small muted">Good light helps. Nothing is recorded: Lumen reads one frame and lets it go.</p></div>' +
+      '<p class="small muted" id="bathmsg">' + esc(bathCam.msg || 'Fit the middle of the bowl inside the box, with white bowl around it.') + '</p>' +
+      '<p class="small muted">Good light helps. Nothing is recorded: Lumen reads one frame for both stool and urine, then lets it go.</p></div>' +
       '<div class="row2"><button class="btn" data-act="fbshot"' + (bathCam.ready ? '' : ' disabled') + '>Check it</button><button class="btn ghost" data-act="fbcamno">Cancel</button></div>';
   }
   function bathCamStop() {
@@ -3127,15 +3211,22 @@
     ctx.drawImage(v, 0, 0, w, hgt);
     bathCamStop();
     var img = ctx.getImageData(0, 0, w, hgt), res;
-    try { res = BR.analyze(bath.kind, img.data, w, hgt); } catch (e) { res = { kind: bath.kind, suggest: null, notes: ['Lumen could not read that photo. Pick by eye instead.'] }; }
+    try { res = BR.analyzeBoth(img.data, w, hgt); } catch (e) { var no = { suggest: null, notes: ['Lumen could not read that photo. Pick by eye instead.'] }; res = { stool: no, urine: no }; }
     img.data.fill(0); ctx.clearRect(0, 0, w, hgt); c.width = c.height = 0; img = null;
-    bath.guess = res; bath.pick = null;
-    (res.flags || []).forEach(function (f) { if (!has(bath.flags, f)) bath.flags.push(f); });
+    // Suggestions become the picks (you can change or clear them); flags the photo raised are added.
+    bath.guess = res;
+    ['stool', 'urine'].forEach(function (k) {
+      var g = res[k] || {};
+      bath.pick[k] = g.suggest || undefined;
+      (g.flags || []).forEach(function (f) { if (!has(bath.flags[k], f)) bath.flags[k].push(f); });
+    });
   }
   function bathAct(a, id) {
-    var b = bath || (bath = { kind: 'stool', flags: [] });
-    if (a === 'fbkind') { b.kind = id; b.flags = []; b.guess = null; b.pick = null; }
-    else if (a === 'fbflag') { var i = b.flags.indexOf(id); if (i >= 0) b.flags.splice(i, 1); else b.flags.push(id); }
+    var b = bath || (bath = bathNew());
+    var k = String(id || '').split(':')[0], v = String(id || '').slice(k.length + 1);
+    if (a === 'fbpick') { var n = +v; if (k === 'stool' || k === 'urine') b.pick[k] = b.pick[k] === n && !b.edit ? undefined : n; }
+    else if (a === 'fbclear') { b.pick[id] = undefined; }
+    else if (a === 'fbflag') { var fl = b.flags[k] || (b.flags[k] = []), i = fl.indexOf(v); if (i >= 0) fl.splice(i, 1); else fl.push(v); }
     else if (a === 'fbcam') { bathCamStart(); }
     else if (a === 'fbcamno') bathCamStop();
     else if (a === 'fbshot') bathShot();
@@ -3144,12 +3235,19 @@
       flowReset(); save(); haptic(); render(); toast('Removed'); return true;
     }
     else if (a === 'fbsave') {
-      var n = +id, g = b.guess, f = { flags: b.flags.length ? b.flags.slice() : undefined, via: g && g.suggest === n ? 'photo' : 'tap' };
-      f[b.kind === 'stool' ? 'bristol' : 'color'] = n;
-      if (b.edit) { var old = LS.find(S, b.edit); if (old) { f.at = flowAt || old.at; if (!f.flags) f.flags = undefined; if (old.via === 'photo' && !g) f.via = 'photo'; LS.update(S, b.edit, f); } flowReset(); save(); haptic(); render(); toast('Saved'); return true; }
-      var e = LS.add(S, b.kind, f, { at: flowStamp() });
+      var G = b.guess || {}, made = [], words = [];
+      bathKinds(b).forEach(function (kind) {
+        var n = b.pick[kind]; if (!n) return;
+        var fl = b.flags[kind] || [], f = { flags: fl.length ? fl.slice() : undefined, via: G[kind] && G[kind].suggest === n ? 'photo' : 'tap' };
+        f[kind === 'stool' ? 'bristol' : 'color'] = n;
+        if (b.edit) { var old = LS.find(S, b.edit); if (old) { f.at = flowAt || old.at; if (old.via === 'photo' && !b.guess) f.via = 'photo'; LS.update(S, b.edit, f); } }
+        else made.push(LS.add(S, kind, f, { at: flowStamp() }));
+        words.push(kind === 'stool' ? 'Type ' + n : 'Shade ' + n);
+      });
+      if (!words.length) { toast('Pick a type or a shade first'); return true; }
       flowReset(); save(); haptic(); render();
-      toastUndo((e.type === 'stool' ? 'Type ' + n : 'Shade ' + n) + ' logged', function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      if (b.edit) toast('Saved');
+      else toastUndo(words.join(' and ') + ' logged', function () { made.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
       return true;
     }
     else return false;
@@ -5590,6 +5688,10 @@
       if (tab!=='log') openLogDay(today());
       logAct('ladd','metric');
     }
+    else if (a==='measure-recent') {
+      const x=LS.find(S,b.getAttribute('data-id'));
+      if (x) { document.getElementById('lf-name').value=x.name||''; document.getElementById('lf-unit').value=x.unit||''; const v=document.getElementById('lf-value'); if (v) v.focus(); }
+    }
     else if (a==='measure-pick') {
       const [name,unit]=OP.measures[+b.getAttribute('data-id')];
       document.getElementById('lf-name').value=name; document.getElementById('lf-unit').value=unit;
@@ -5694,12 +5796,17 @@
     if (!e.target) return;
     if (quiz?.kind==='evening' && ['q-line','q-people','q-social'].includes(e.target.id)) { keepQuiz(); rememberReview(); }
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
+    if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value); }
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
   });
   $view.addEventListener('change', function (e) {
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);
     else if (e.target.id === 'lf-name' && logType === 'caffeine') { var mg = document.getElementById('lf-mg'), c = CAF_MG[String(e.target.value).toLowerCase()]; if (mg && !mg.value && c) mg.value = c; }
+    if (e.target.id === 'lf-preset' && e.target.value !== '') {
+      var m = OP.measures[+e.target.value], nm = document.getElementById('lf-name'), un = document.getElementById('lf-unit');
+      if (m && nm && un) { nm.value = m[0]; un.value = m[1]; var vv = document.getElementById('lf-value'); if (vv) vv.focus(); }
+    }
     if (e.target.id === 'wlb') {
       var v = parseFloat(e.target.value);
       if (v >= 60 && v <= 500) { S.goals.weightLb = v; S.weightDate=today(); save(); toast('Weight saved. It applies from the next sync.'); }

@@ -77,8 +77,11 @@
   }
 
   // Urine: how yellow the water in the box is once the bowl is white. Specular glints and shadows are skipped.
-  function urine(px, w, h) {
+  // skip (optional): a mask over the box, 1 where something else (stool) sits, so only the water is read.
+  function urine(px, w, h, skip) {
     var R = regions(w, h), ref = whiteRef(px, w, h, R), P = boxPixels(px, w, h, R, ref), ys = [], rs = [], ls = [];
+    if (skip) P = P.filter(function (p, i) { return !skip[i]; });
+    if (!P.length) return { kind: 'urine', suggest: null, notes: ['Too little water showing to read a shade.'] };
     P.forEach(function (p) {
       var L = lum(p[0], p[1], p[2]);
       if (Math.min(p[0], p[1], p[2]) >= 254.5) return;   // glare: clipped white
@@ -139,7 +142,8 @@
   }
 
   // Stool: find the dark shapes in the box, then read their count, length and edges.
-  function stool(px, w, h) {
+  // out (optional): receives the dark-shape mask over the box, so the urine reading can skip it.
+  function stool(px, w, h, out) {
     var R = regions(w, h), ref = whiteRef(px, w, h, R), P = boxPixels(px, w, h, R, ref), bw = R.x1 - R.x0, bh = R.y1 - R.y0;
     var L = P.map(function (p) { return lum(p[0], p[1], p[2]); });
     var t = otsu(L), dark = [], light = [];
@@ -150,6 +154,7 @@
     var mask = new Uint8Array(bw * bh), area = 0;
     if (contrast > 0.18) L.forEach(function (v, i) { if (v <= t) { mask[i] = 1; area++; } });
     var frac = area / (bw * bh);
+    if (out) { out.mask = mask; out.frac = frac; }
     // Nothing solid: brown-tinted water reads as watery, clear water as nothing there.
     if (frac < 0.01) {
       var c = [0, 0, 0]; P.forEach(function (p) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; });
@@ -207,6 +212,29 @@
 
   function analyze(kind, px, w, h) { return kind === 'urine' ? urine(px, w, h) : stool(px, w, h); }
 
+  /* One photo, both readings: the stool shapes first, then the urine shade from the water around them.
+     Each side only suggests when it found something: clear water gives no urination, an empty bowl no stool. */
+  function analyzeBoth(px, w, h) {
+    var out = {}, st = stool(px, w, h, out), ur;
+    if (st.suggest === 7 && out.frac < 0.01) ur = { kind: 'urine', suggest: null, notes: ['The water looks brown, so the urine shade can\'t be read. Pick it by eye.'] };
+    else if (out.frac > 0.6) ur = { kind: 'urine', suggest: null, notes: ['Too little clear water in the box to read a shade. Pick it by eye.'] };
+    else {
+      // Grow the mask by two pixels: the water right at a stool's edge is tinted by it.
+      var m = out.mask, R = regions(w, h), bw = R.x1 - R.x0, bh = R.y1 - R.y0, grown = m ? new Uint8Array(m.length) : null;
+      if (m) for (var y = 0; y < bh; y++) for (var x = 0; x < bw; x++) {
+        if (!m[y * bw + x]) continue;
+        for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
+          var yy = y + dy, xx = x + dx; if (yy >= 0 && yy < bh && xx >= 0 && xx < bw) grown[yy * bw + xx] = 1;
+        }
+      }
+      ur = urine(px, w, h, grown);
+      if (ur.suggest === 1) { ur.suggest = null; ur.clear = true; ur.notes = ['The water looks clear. If you urinated and it was very pale, pick shade 1 or 2 by eye.']; }
+      else if (ur.suggest && out.frac >= 0.01) ur.notes = (ur.notes || []).filter(function (n) { return !/Bowl water/.test(n); }).concat(['Read from the water around the stool. Stool can tint it darker and bowl water dilutes it, so check it by eye.']);
+    }
+    if (st.suggest === null && !st.notes.some(function (n) { return /light|bowl/.test(n); })) st = { kind: 'stool', suggest: null, notes: ['No stool found in the box.'] };
+    return { stool: st, urine: ur };
+  }
+
   /* ---------- day numbers for Trends and comparisons ---------- */
   // Entries of one day: average stool type, number of bowel movements, average urine color, number of urinations.
   function dayStats(entries) {
@@ -231,6 +259,6 @@
 
   var api = { BRISTOL: BRISTOL, URINE: URINE, STOOL_FLAGS: STOOL_FLAGS, URINE_FLAGS: URINE_FLAGS, WATCH: WATCH,
     bristolWord: bristolWord, urineWord: urineWord, bristolBand: bristolBand, urineBand: urineBand,
-    analyze: analyze, dayStats: dayStats, nightTrips: nightTrips, _otsu: otsu };
+    analyze: analyze, analyzeBoth: analyzeBoth, dayStats: dayStats, nightTrips: nightTrips, _otsu: otsu };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenBathroom = api;
 })(this);

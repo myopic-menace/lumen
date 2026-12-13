@@ -17,11 +17,19 @@
     protein:['Protein · g',1,2000], fiber:['Fiber · g',1,500], aerobic:['Weekly cardio · min',1,10080],
     strength:['Weekly strength days',1,7], focus:['Focus · 1–5',1,5], energy:['Energy · 1–5',1,5]
   };
+  // [name, unit, group]. Append only: the Log form refers to these by position.
   const measures = [
-    ['VO₂ max · measured','mL/kg/min'],['VO₂ max · estimated','mL/kg/min'],['Heart rate recovery · 1 min','bpm'],
-    ['Exercise heart rate','bpm'],['Systolic BP','mmHg'],['Diastolic BP','mmHg'],['Fasting glucose','mg/dL'],
-    ['HbA1c','%'],['ApoB','mg/dL'],['LDL-C','mg/dL'],['HDL-C','mg/dL'],['Triglycerides','mg/dL'],
-    ['Total cholesterol','mg/dL'],['Reaction time','ms'],['Focus','/5'],['Mental fatigue','/5'],['Morning daylight','min']
+    ['VO₂ max · measured','mL/kg/min','Fitness'],['VO₂ max · estimated','mL/kg/min','Fitness'],['Heart rate recovery · 1 min','bpm','Fitness'],
+    ['Exercise heart rate','bpm','Fitness'],['Systolic BP','mmHg','Heart and blood pressure'],['Diastolic BP','mmHg','Heart and blood pressure'],['Fasting glucose','mg/dL','Blood sugar'],
+    ['HbA1c','%','Blood sugar'],['ApoB','mg/dL','Cholesterol and fats'],['LDL-C','mg/dL','Cholesterol and fats'],['HDL-C','mg/dL','Cholesterol and fats'],['Triglycerides','mg/dL','Cholesterol and fats'],
+    ['Total cholesterol','mg/dL','Cholesterol and fats'],['Reaction time','ms','Mind'],['Focus','/5','Mind'],['Mental fatigue','/5','Mind'],['Morning daylight','min','Daily'],
+    ['Pulse at rest (manual)','bpm','Heart and blood pressure'],['Blood oxygen','%','Heart and blood pressure'],['Body temperature','°F','Body'],
+    ['Grip strength','kg','Fitness'],['Plank hold','sec','Fitness'],['Push-ups in one set','reps','Fitness'],['Mile time','min','Fitness'],['Peak flow','L/min','Body'],
+    ['Fasting insulin','µIU/mL','Blood sugar'],['Glucose after a meal','mg/dL','Blood sugar'],['Lp(a)','nmol/L','Cholesterol and fats'],['Non-HDL cholesterol','mg/dL','Cholesterol and fats'],
+    ['hs-CRP','mg/L','Other blood work'],['Vitamin D (25-OH)','ng/mL','Other blood work'],['Ferritin','ng/mL','Other blood work'],['Hemoglobin','g/dL','Other blood work'],
+    ['TSH','mIU/L','Other blood work'],['Testosterone, total','ng/dL','Other blood work'],['Creatinine','mg/dL','Other blood work'],['eGFR','mL/min/1.73m²','Other blood work'],
+    ['ALT','U/L','Other blood work'],['Uric acid','mg/dL','Other blood work'],['Vitamin B12','pg/mL','Other blood work'],['Omega-3 index','%','Other blood work'],
+    ['Ketones','mmol/L','Blood sugar'],['Pain','/10','Body'],['Mood','/5','Mind'],['Screen time','min','Daily'],['Time outdoors','min','Daily'],['Sauna','min','Daily'],['Cold exposure','min','Daily']
   ];
   function plan(S,d) {
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();

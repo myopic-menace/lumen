@@ -83,3 +83,22 @@ const empty = OP.collect(S, '2026-11-05', read);
 assert.equal(empty.data['Stool type'], undefined);
 assert.equal(empty.factors['Night urinations'], undefined);
 console.log('Bathroom store, day numbers, night trips and comparisons passed');
+
+// One photo, both readings (0.31): a log in yellow water gives a type and a shade; clear water gives no urination;
+// yellow water with nothing in it gives no stool; brown water gives type 7 and no shade.
+{
+  const box = F => (x, y) => x >= 40 && x < 120 && y >= 40 && y < 120, log = (x, y) => Math.abs(x - 80) < 30 && Math.abs(y - 80) < 9;
+  let G = frame(160, 160, [238, 238, 234]); paint(G, box(G), [240, 222, 140]); paint(G, log, [110, 70, 40]);
+  let b = BR.analyzeBoth(G.px, G.w, G.h);
+  assert.equal(b.stool.suggest, 4); assert.ok(b.urine.suggest >= 4, 'shade read around the stool');
+  G = frame(160, 160, [238, 238, 234]); paint(G, box(G), [236, 237, 232]); paint(G, log, [110, 70, 40]);
+  b = BR.analyzeBoth(G.px, G.w, G.h);
+  assert.equal(b.stool.suggest, 4); assert.equal(b.urine.suggest, null, 'clear water is not a urination');
+  G = frame(160, 160, [238, 238, 234]); paint(G, box(G), [240, 222, 140]);
+  b = BR.analyzeBoth(G.px, G.w, G.h);
+  assert.equal(b.stool.suggest, null, 'no stool in plain yellow water'); assert.ok(b.urine.suggest >= 4);
+  G = frame(160, 160, [238, 238, 234]); paint(G, box(G), [150, 110, 80]);
+  b = BR.analyzeBoth(G.px, G.w, G.h);
+  assert.equal(b.urine.suggest, null, 'brown water hides the shade');
+  console.log('One photo reads both passed');
+}

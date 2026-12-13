@@ -160,7 +160,7 @@ try {
     assert.equal(await page.locator('#ck-name').inputValue(),'Jaw tightness','a typed symptom survives a tap on a chip');
     await capture('care-symptom'); await act('fksave');
     await act('fkgo','labs'); await act('fklabadd');
-    await page.locator('#lf-name').fill('ApoB'); await page.locator('#lf-value').fill('82.0'); await page.locator('#lf-unit').fill('mg/dL'); await page.locator('#lf-reference').fill('<90'); await page.locator('#lf-method').fill('Example lab, fasting');
+    await page.locator('#lf-name').fill('ApoB'); await page.locator('#lf-value').fill('82.0'); await page.locator('#lf-unit').fill('mg/dL'); await page.evaluate(() => { const m = document.querySelector('#logform details.more'); if (m) m.open = true; }); await page.locator('#lf-reference').fill('<90'); await page.locator('#lf-method').fill('Example lab, fasting');
     await capture('care-lab-form'); await act('lsave'); await capture('care-labs');
     await act('fback'); await act('fkgo','exams'); await act('fkexamadd'); await page.locator('#ck-title').fill('Annual eye exam'); await act('fkexkind','prescription');
     assert.equal(await page.locator('#ck-title').inputValue(),'Annual eye exam','a typed title survives picking the kind');

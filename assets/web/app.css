@@ -874,12 +874,12 @@ button.rmr { display: flex; align-items: center; gap: 10px; width: 100%; text-al
 .moves .k b, .moves .k i { display: block; } .moves .k i { margin-top: 2px; font-style: normal; font-size: 13px; color: var(--muted); }
 /* the movement sheet */
 .mvlines { margin-top: 12px; } .sheet .mvrow:first-child { margin-top: 0; }
-/* bottom switcher: words only, a dot over the current one */
-#tabs { height: 58px; }
-#tabs button { height: 46px; gap: 5px; font-size: 12.5px; font-weight: 500; }
-#tabs button.on { color: var(--aqua); font-weight: 700; background: none; box-shadow: none; }
-.tdot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
-#tabs button.on .tdot { background: var(--aqua); box-shadow: 0 0 8px rgba(168, 228, 242, .7); }
+/* bottom switcher: an icon over each word (0.31 brought the icons back) */
+#tabs { height: 62px; }
+#tabs button { height: 52px; gap: 3px; font-size: 12px; font-weight: 500; }
+#tabs button svg { width: 23px; height: 23px; }
+#tabs button.on { color: var(--aqua); font-weight: 700; background: rgba(168, 228, 242, .12); box-shadow: none; }
+#tabs button.on svg .f { fill: currentColor; fill-opacity: .2; }
 @media (max-width: 360px) {
   .chdr h1 { font-size: 28px; } .scv { font-size: 38px; } .sc { padding: 12px 13px; } .mvv { font-size: 30px; } .mvv small { font-size: 19px; }
   .phchips { gap: 6px; } .phchips .chip { font-size: 13px; padding: 7px 6px; }
@@ -932,3 +932,31 @@ button.card.ntc { display: flex; align-items: center; gap: 10px; width: 100%; te
 .ntc .k { flex: 1; min-width: 0; } .ntc .k b { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .ntc .k i { display: block; margin-top: 4px; font-style: normal; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .nstep .linkbtn.why { display: block; margin-top: 8px; text-align: left; font-size: 13px; line-height: 1.35; text-decoration: none; color: var(--muted); min-height: 24px; }
+
+/* 0.31: Log > Quick add, eight small tiles in a 4 x 2 grid */
+.qkick { margin: 4px 2px 8px; }
+.qadd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; }
+.qtile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px 9px; min-height: 76px; border-radius: 18px; color: var(--text);
+  background: var(--glass); border: 1px solid var(--edge); font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center; }
+.qtile:active { transform: scale(.97); }
+.qtile > span:last-child { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 360px) { .qtile { font-size: 11px; } .qadd { gap: 6px; } }
+
+/* 0.31: Tags. Search on top, answered tags marked, list A to Z or by group */
+.tagdone { margin-left: auto; }
+.tagsearch { padding-left: 12px; margin: 10px 0 10px; } .tagsearch .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.tagsel { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; } .tagsel b { font-size: 17px; } .tagsel span { color: var(--muted); }
+.tagmore { margin-top: 10px; } .tagnew { margin: 8px 2px 0; }
+.taglist .tgrp { margin-bottom: 10px; } .taglist .tgrp[hidden], .tchip[hidden] { display: none; }
+.tagsort { margin: 6px 0 4px; } .tsort { margin: 0; flex-wrap: nowrap; } .tsort .chip { padding: 6px 12px; font-size: 13px; }
+.tletter { margin: 8px 2px 6px; }
+.tchip em { font-style: normal; font-weight: 700; margin-right: 5px; }
+.tchip.yes { border-color: rgba(126, 224, 196, .5); } .tchip.yes em { color: var(--teal); }
+.tchip.no { border-color: rgba(239, 168, 200, .45); } .tchip.no em { color: var(--rose); }
+
+/* 0.31: Bathroom, one screen for both, quick photo first */
+button.bathshot { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid rgba(168, 228, 242, .35); }
+.bathshot .k { flex: 1; min-width: 0; } .bathshot b { display: block; font-size: 17px; font-weight: 650; color: var(--text); } .bathshot i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.bathhint { margin: -2px 4px 12px; }
+.bathcard h2 { margin: 0 0 8px; } .bathcard.picked { border-color: rgba(168, 228, 242, .35); }
+.sw.sug i::after { content: " •"; color: var(--aqua); }

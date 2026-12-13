@@ -1,5 +1,7 @@
 # Lumen
 
+**0.31.0** · Tab icons back, 160+ tags with search (A to Z or by group), a Quick add grid on Log, Health number presets, and one bathroom photo that reads both stool and urine ([notes](releases/notes-0.31.0.md))
+
 **0.30.0** · [Patterns that held up in later nights, one optional thing worth repeating, and a forecast shown only when it beats your plain average](docs/PATTERNS.md)
 
 **0.29.0** · [Care: oral-care sessions, quick eye care, skincare routines, symptoms, labs as written and a dated care history, all under one row on Log](docs/CARE.md)
