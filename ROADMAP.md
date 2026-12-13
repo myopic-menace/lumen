@@ -54,7 +54,17 @@ Depends on trustworthy dates, sources and coverage from 0.34. Start in `notice.j
 
 ## 0.36 · Adaptive Today
 
-[View the three-state design concept](docs/today-adaptive-concept.png). Illustrative data only. This is a visual proposal, not the shipped screen. Keep the current four-tab navigation, settings, sync status, history and quick access to all actions. Use the existing navy palette, restrained glows and legible large text. Build the UI with real controls and CSS, never a flattened screenshot.
+[View the three-state design concept](docs/today-adaptive-concept.png). Illustrative data only. This is a visual proposal, not the shipped screen. Keep the current four-tab navigation, settings, sync status, history and quick access to all actions. Replace the decorative lines across the header with a compact light beside the title. The proposed treatment is mint at dawn, blue in the afternoon and a violet crescent at night. Leave room for the settings button and enlarged text. Build the UI with real controls and CSS, never a flattened screenshot.
+
+**Always available on Today.** Keep a compact row directly under the header and above the changing headline. Pin it while scrolling Today, including after the evening review. In order, the buttons are **Readiness**, **Movement**, **Sleep**. Each opens its score breakdown in one tap. Keep the tab bar available so a person on Log, Habits or Trends can return to Today without losing their place. Do not cover editors or modal sheets.
+
+| Visible score | Existing value from `scores(d)` | Existing detail route |
+| --- | --- | --- |
+| Readiness | `readiness.score` | `data-ring="readiness"` |
+| Movement | `activity.score` | `data-ring="activity"` |
+| Sleep | `sleep.score` | `data-ring="sleep"` |
+
+The Movement button uses Lumen’s existing Activity score. Keep the step count, target percentage, active calories and workout controls in movement details or the contextual panel. Preserve access to the movement sheet through a clearly named control, even in the morning and evening. Never replace a missing score with steps, calories, zero or yesterday’s value. Show a dash and let the person tap for an explanation, last reading date and sync options. Keep partial estimates labeled. Historical days must clearly identify their date.
 
 | State | Headline and primary surface | Primary action and shortcuts |
 | --- | --- | --- |
@@ -64,8 +74,8 @@ Depends on trustworthy dates, sources and coverage from 0.34. Start in `notice.j
 | Finished | Quiet horizon. Confirm a saved review and collapse completed items. Never declare unfinished tasks complete. | Optional wind-down, then Breathe, Journal, Edit review |
 
 - [ ] **36.1 State selection.** Extract a pure selector with an injected clock, the existing wake and wind-down settings, day mode, freshness, review state and current workout. In `app.js` connect `viewToday`, `nextAction`, `oneStep`, `quickStarts`, `roadmapRow` and `syncFoot`. Respect active sessions, symptom pauses, rest, minimum days, stale readings and muted actions before optimizing. Keep the layout stable while someone is tapping or typing.
-- [ ] **36.2 Visual hierarchy.** One short headline, one supporting sentence, one data panel, one primary action and three contextual shortcuts. A collapsed Completed row reopens editable entries. All displaced shortcuts remain reachable. Keep the focus, sync, historical dates and score breakdown one tap away. Use static gradients in `app.css`, accessible text equivalents for sparklines and no continuous animation. Show deltas only against comparable readings. Never use color alone.
-- [ ] **36.3 Acceptance.** Extend `test/console.smoke.js`, `test/clear.test.js` and mobile browser screenshots. Test 320, 390 and 430 CSS pixels, enlarged text, reduced motion, TalkBack order, offline, missing data, a midnight rollover, a resumed draft and an active workout. No content hidden behind navigation, clipped values, phantom check-ins or private information in the headline. Verify that the proposed walk button starts the intended action.
+- [ ] **36.2 Visual hierarchy.** Below the pinned scores, use one short headline, one supporting sentence, one data panel, one primary action and three contextual shortcuts. A collapsed Completed row reopens editable entries. All displaced shortcuts remain reachable. Keep the focus, sync, historical dates and score breakdown one tap away. Use static gradients in `app.css`, accessible text equivalents for sparklines and no continuous animation. Show deltas only against comparable readings. Never use color alone.
+- [ ] **36.3 Acceptance.** Extend `test/console.smoke.js`, `test/clear.test.js` and mobile browser screenshots. Test 320, 390 and 430 CSS pixels, enlarged text, reduced motion, TalkBack order, offline, missing data, a midnight rollover, a resumed draft and an active workout. No content hidden behind navigation, clipped values, phantom check-ins or private information in the headline. Verify that the proposed walk button starts the intended action. In each state, assert three buttons in the specified order with at least 48 × 48 CSS pixel targets. Open each, check the correct component breakdown, then close and confirm scroll position. Repeat with a missing activity score despite available step counts, rest mode, a completed review and a partially synced night. Confirm the pinned row stays reachable without obscuring the active control at large font sizes.
 
 ## 0.37 · Faster logging
 
