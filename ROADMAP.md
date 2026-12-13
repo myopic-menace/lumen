@@ -1,4 +1,109 @@
-# Lumen roadmap
+# Lumen development roadmap
+
+Updated 2026-12-13 · Last published baseline [0.33.0, Android build 39](https://github.com/myopic-menace/lumen/releases/tag/v0.33.0). Version groups below describe intended scope. Check `build.sh` and Releases before selecting the next version. The in-app Roadmap in `assets/web/js/roadmap.js` is the user's personal plan. This file tracks software development.
+
+## Start here for Claude or the next contributor
+
+1. Read [PR #25](https://github.com/myopic-menace/lumen/pull/25), including checks and review comments. The first reliability changes are in `e8d1015` on `codex/lumen-034-reliability`. If merged, branch from current main. Otherwise base dependent work on that branch and retarget after merge. Do not cherry-pick changes already present.
+2. Start with **34.2**. On 0.33 the browser code in `app.js` catches a read or parse failure in `load()` and can continue with blank state. Establish whether native storage can return the same response for first launch and a failed read. Trace the bridge before changing the format. Reproduce using the fake phone in `test/sweep.smoke.js`. No real health records in fixtures, screenshots, PRs or logs.
+3. Work one numbered item per independently reviewable change. Record the failing reproduction, changed behavior, commands, commit or PR, device coverage and next unblocked task here. Check the earlier backlog at the bottom before rebuilding a feature.
+4. Keep personal processing on device. Preserve existing opt-ins for network features. Keep private log categories out of Today, notifications and widgets. Keep older backups readable. Do not infer zero, a completed day or a positive result from silence.
+5. Before releasing, follow the verification checklist below. A passing source check does not mean an APK has been published. No release is requested by this planning update.
+
+### Current behavior worth preserving
+
+0.33 already groups readings and movement, keeps four quick starts, honors rest and completed reviews, and surfaces the selected weekly focus. It stores dated modes, refreshes edited metrics and validates timestamps before editing. The first adaptive plan tracks earned levels per metric. A completed week can advance at most one level. Weekly review offers Keep, Adjust and Drop, matches weekdays and labels observations versus experiments. Inspect `reviewInput`, `weekSample`, `trialFor` and `trialReview` in `app.js`, `advance` and `compareWeeks` in `roadmap.js`, and `patterns` and `suggestion` in `notice.js`. Existing pattern checks cover bedtime consistency or activity versus sleep duration or overnight HRV.
+
+## 0.34 · Data integrity and reliable sync
+
+**34.1 · Implemented in [#25](https://github.com/myopic-menace/lumen/pull/25).** All 29 JavaScript suites passed locally. Check GitHub for merge status. Physical-device verification remains open.
+
+| Reproduction | Implemented behavior | Regression coverage |
+| --- | --- | --- |
+| Reject a deferred habit save, then leave or resume with no new edits | Retry the latest state on a lifecycle event, avoid an immediate retry loop and keep rollback separate. Hold automatic exports while a failed write is pending. | `test/sweep.smoke.js` |
+| Restore a valid day with a log time of 25:70 | Reject before replacing current data using the same validation as logging. | `test/sweep.smoke.js` |
+| Deliver one water action ID twice in a batch and again before acknowledgement | One glass survives replay. Distinct receipts remain independent. | `test/qol2.smoke.js` |
+| Import the same provider and workout start twice plus a separate session | The fixture totals 60 minutes instead of 90. No inferred identity for undated records. | `test/hc.test.js` |
+| Mix Health Connect steps with ring sleep or an imported step count | Refresh Health Connect-owned steps and protect explicit export and ring readings. | `test/hc.test.js` |
+| Combine phone steps and ring active calories | Trends uses the calorie reading's source for comparisons. | `test/console.smoke.js` |
+
+**34.2 · Next, protect cold starts and interrupted writes.** Inspect `assets/web/js/app.js` functions `load`, `save`, `saveNow`, `takeActions`, `replaceState` and the Android bridge under `src/com/ev/lumen/`. Search for `getState`, `saveState`, `__lumenBoot` and `ackActions`.
+
+- Simulate first install, a thrown read, a malformed payload, an unsupported future schema, a full disk and process death between write and acknowledgement. Seed existing data and one queued widget action. Count bridge writes, exports and acknowledgements.
+- Distinguish verified empty storage from unavailable or invalid state. On failure, show a persistent recovery screen with Retry and a validated restore route. Block blank writes, widget consumption and automatic exports until recovery. Keep the original bytes intact. Do not include record contents in diagnostics.
+- Inspect existing native atomic write and fallback behavior before adding a journal. Preserve a last-known-good snapshot and test interruption before and after commit. A retry flag in memory cannot survive process death. Expose unsaved status until a durable write succeeds.
+- Pass when reopening restores either the complete prior state or the complete new state, a failed boot cannot overwrite the original, and one valid widget tap is committed once. Include real Android force-stop and low-storage checks before claiming durability.
+
+**34.3 · Backup fidelity.** Trace `store.js` migration, tombstones, exports and merge plus `app.js` backup, restore and undo. Round-trip old and current synthetic backups containing day modes, roadmaps, experiments, custom units, food completion, private entries, widget receipts, edited workouts and deleted rows. Compare normalized values, identifiers, timestamps and source metadata. Explicitly list intentionally reset settings such as automatic exports. Test cancellation, invalid nested values, duplicate IDs and rollback after a failed native write. Do not silently discard malformed rows. Document legacy timestamp formats and offer a recoverable migration where needed.
+
+**34.4 · Multiple providers and duplicate workouts.** Trace `hc.js` build, auto and merge, `ring.js` merge, `parse.js` imports and `app.js` hcAuto. Use the same fixtures in preview, backfill and automatic refresh. Test both import orders, repeated reads, a corrected provider record, permission loss and a manual edit. A phone and ring can mirror one session. Keep distinct back-to-back sessions and never silently collapse different providers solely by start time. Preserve user edits and tombstones. Surface uncertain overlaps for review. Verify source labels, totals, and an unchanged second sync. Check the current 60-minute manual overlap rule around midnight and for adjacent workouts.
+
+**34.5 · Dates and sleep.** In `hc.js`, `ring.js`, `bedtime.js`, `habits.js` and `quiz.js`, distinguish a calendar date, the habit day starting at 03:00 and the wake date of a night. Test 23:58–00:10, a split night, a nap, 02:59–03:00, both Denver DST changes and travel across offsets. Preserve recorded offsets and elapsed duration. Reopening in another zone must not duplicate nights or move historical manual entries. Extend `test/hc.test.js`, `test/ring.test.js`, `test/bedtime.test.js` and `test/quiz.test.js`.
+
+**34.6 · Scores, missing values and units.** Use `score.js`, `clear.js`, `store.js`, `optimize.js` and the Trends and Roadmap caches in `app.js`. Freeze synthetic daily inputs and expected component scores with the formula version. Compare before and after a unit toggle, late imports, an in-place edit, deletion and same-size restore. Require metric ↔ US round trips without accumulating display rounding. Keep zero distinct from unknown. Exclude incomplete meals and incomplete nutrient fields from recommendations. Check that roadmap, widgets, detail charts, history and export agree on the same evidence. Label any deliberate formula change and preserve the original observations.
+
+## 0.35 · Identify what helps this person
+
+Depends on trustworthy dates, sources and coverage from 0.34. Start in `notice.js`, `lookback.js`, `insights.js` and `score.js`. Reuse the existing later-night checks. Put detail in Trends → Patterns. Today gets at most one supported action.
+
+- [ ] **35.1 Personal ranges.** Let the person choose an outcome, such as next-day energy, then show the observed sleep or activity range associated with better results. Keep one outcome, units and source fixed. Show dates, sample counts, variability and excluded days. A personal association is not a medical target. Suppress unstable ranges.
+- [ ] **35.2 Exceptional days.** Compare the best tenth of adequately measured days with typical days matched by weekday and context. Use a separate outcome such as a self-rating to avoid “discovering” the inputs of the readiness formula. Handle ties and sparse histories explicitly. Include a synthetic case where weekends explain the whole apparent effect.
+- [ ] **35.3 Diminishing returns and bottlenecks.** Compare adjacent exposure ranges. Require repeatable evidence before claiming a plateau. Rank one modifiable constraint by relevance to the chosen goal, evidence quality and feasibility. Avoid advice to increase everything. Return no suggestion if the comparison is weak or progression is paused.
+- [ ] **35.4 Recovery over time.** Show accumulated shortfall against the person's own plan across measured nights, separately from missing nights. Test rest days, travel and sparse coverage. Avoid converting it into a diagnosis or an automatic training increase.
+- [ ] **35.5 Why this suggestion?** Link every new suggestion to the observed difference, comparable count, source, dates, possible alternative explanations, confidence rationale and dismissal. Separate observation, forecast, goal and experiment. Do not claim causation. Test flat data, conflicting periods, device changes and missing outcomes in `test/notice.test.js`, `test/lookback.test.js` and `test/notice.smoke.js`.
+
+## 0.36 · Adaptive Today
+
+[View the three-state design concept](docs/today-adaptive-concept.png). Illustrative data only. This is a visual proposal, not the shipped screen. Keep the current four-tab navigation, settings, sync status, history and quick access to all actions. Use the existing navy palette, restrained glows and legible large text. Build the UI with real controls and CSS, never a flattened screenshot.
+
+| State | Headline and primary surface | Primary action and shortcuts |
+| --- | --- | --- |
+| Morning | Mint dawn. Readiness vs personal baseline, sleep duration and sleep score. State a streak only when verified. | Morning check-in, then Breathe, Workout, Food |
+| Afternoon | Ice blue. Steps or the selected activity goal, progress, amount left and active calories. | Start a walk only when appropriate, then Food, Check-in, Workout |
+| Evening | Soft violet. Bedtime window and a concise review of the day. | Finish or resume review, then Breathe, Journal, Food |
+| Finished | Quiet horizon. Confirm a saved review and collapse completed items. Never declare unfinished tasks complete. | Optional wind-down, then Breathe, Journal, Edit review |
+
+- [ ] **36.1 State selection.** Extract a pure selector with an injected clock, the existing wake and wind-down settings, day mode, freshness, review state and current workout. In `app.js` connect `viewToday`, `nextAction`, `oneStep`, `quickStarts`, `roadmapRow` and `syncFoot`. Respect active sessions, symptom pauses, rest, minimum days, stale readings and muted actions before optimizing. Keep the layout stable while someone is tapping or typing.
+- [ ] **36.2 Visual hierarchy.** One short headline, one supporting sentence, one data panel, one primary action and three contextual shortcuts. A collapsed Completed row reopens editable entries. All displaced shortcuts remain reachable. Keep the focus, sync, historical dates and score breakdown one tap away. Use static gradients in `app.css`, accessible text equivalents for sparklines and no continuous animation. Show deltas only against comparable readings. Never use color alone.
+- [ ] **36.3 Acceptance.** Extend `test/console.smoke.js`, `test/clear.test.js` and mobile browser screenshots. Test 320, 390 and 430 CSS pixels, enlarged text, reduced motion, TalkBack order, offline, missing data, a midnight rollover, a resumed draft and an active workout. No content hidden behind navigation, clipped values, phantom check-ins or private information in the headline. Verify that the proposed walk button starts the intended action.
+
+## 0.37 · Faster logging
+
+- [ ] **37.1 Entry actions.** Extend Log in `app.js` with long-press and an accessible overflow button for edit, duplicate and delete. Duplication gets a fresh ID and an explicit date. Provide reversible destructive actions using `toastUndo` and a longer-lived recovery path for bulk edits. Check edits across midnight and conflicts with imported data.
+- [ ] **37.2 Repeats and bundles.** Reuse `store.js` quick items, food snapshots and meal combos. Remember quantities and serving units. Offer a preview of meal, water and supplement entries with independent checkboxes. Do not infer that a dose was taken. Save the selected set together or roll it all back. Undo the batch without disturbing unrelated entries.
+- [ ] **37.3 Drafts and fewer questions.** Extend `writeReviewDrafts` and `readReviewDrafts` to relevant forms with day, entry ID and version. Recover interrupted input, clear committed or discarded drafts, expire stale drafts and prevent restored backups from inheriting them. Prefill known facts with an edit route. Keep subjective feelings unanswered until explicitly provided. Preserve descriptive mood and energy language.
+- [ ] **37.4 Search and controls.** Extend existing search to settings, metrics and logging actions. Prefer exact matches, support synonyms and respect private categories. Offer permanent dismissal per suggestion and an undo list in Settings. Leave storage and sync errors visible.
+- [ ] **37.5 Bulk correction.** Preview old and new dates, units and affected record count. Validate every row before changing any, invalidate both dates and all dependent summaries, then save once. Test cancellation, partial failure, undo after restart, repeated taps and stale selection in `test/store.test.js`, `test/qol.smoke.js`, `test/qol2.smoke.js` and `test/sweep.smoke.js`.
+
+## 0.38 · Longer experiments and delayed effects
+
+- [ ] **38.1 Experiment history.** Extend the single `weekFocus.trial` in `app.js` into a versioned history. Freeze one behavior, one outcome, baseline window, source, comparison window and review date. Preserve older trials during migration. Keep extends the same experiment, Adjust creates a linked revision and Drop archives it without deleting measurements. Allow pause. Record whether the behavior actually happened.
+- [ ] **38.2 Comparable observations.** Match weekdays, exposure and relevant context before comparing baseline and follow-up. Report adherence, omitted days, effects in original units and uncertainty. Require adequate observations on both sides. Never count missing days as failed adherence. Prevent baseline and trial overlap.
+- [ ] **38.3 Delayed effects.** In `notice.js` and `lookback.js`, define candidate lags of one, two and three days before examining later outcomes. Split by time, reserve later observations for verification, account for multiple comparisons and show inconclusive results. Test a known two-day effect, random noise, a single outlier, changing sensors and a trend unrelated to behavior.
+- [ ] **38.4 Plateau and review.** Distinguish a stable outcome with sustained adherence from sparse logging or an unrealistic target. Show why the plan held and offer one adjustment. Verify a paused or dropped trial cannot silently restart. Extend `test/roadmap.test.js`, `test/notice.test.js`, `test/optimization.test.js` and `test/console.smoke.js`.
+
+## Verification and handoff
+
+Run from the repository root with Node 22 as used in CI. The following runs the actual JavaScript commands from the 0.33 build script and stops on failure. It does not sign an APK.
+
+```bash
+set -eo pipefail
+sed -n '/^node test/p; /^TZ=.*node test/p' build.sh | sed 's/ | tail -1$//' |
+while IFS= read -r command; do
+  echo "$command"
+  bash -c "$command"
+done
+```
+
+Run focused date tests with `TZ=America/Denver` and repeat portable cases under UTC and a fractional offset such as Asia/Kathmandu. Use the GitHub **Verify source changes** workflow for additional checks. Review generated mobile screenshots and record what was actually tested on Android, including app backgrounding and ring reconnect. Use synthetic fixtures only.
+
+For an authorized release, check the newest tag and Android code, increment both in `build.sh`, update the source version, README and matching release notes, and use **Build and sign release** on main. Keep the pinned certificate and repository signing setup intact. Confirm **Publish release** succeeded with the intended tag and APK before announcing availability in Obtainium.
+
+---
+
+## Original December 2026 backlog
+
+The historical notes below are retained for context. Some items have shipped. Check the current source before implementing any of them.
 
 Planned features (Dec 2026). Goal: one private app for the whole day, not just the ring.
 
