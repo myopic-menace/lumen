@@ -203,6 +203,16 @@ check('soreness-only check-in saves',LS.forDay(F.st(),day).some(e=>e.type==='moo
 F.click('fopen','checkin'); F.click('fcinote'); F.field('ci-note','Felt better after lunch'); F.click('fcisave'); F.flush();
 check('note-only check-in saves',LS.forDay(F.st(),day).some(e=>e.type==='mood' && e.note==='Felt better after lunch'),F);
 
+// One action that adds a saved meal must undo that entire action, not just its last ingredient.
+var mealState=fresh();
+var mf1=LS.saveItem(mealState,'food',{name:'Oats',qty:1,unit:'serving',kcal:200});
+var mf2=LS.saveItem(mealState,'food',{name:'Yogurt',qty:1,unit:'serving',kcal:100});
+var mc=LS.saveCombo(mealState,'Usual breakfast',[mf1.id,mf2.id]);
+var M=app(mealState); M.tab('log'); M.click('fopen','food'); M.click('lcombo',mc.id); M.flush();
+check('one tap adds both meal items',LS.forDay(M.st(),day).filter(e=>e.type==='food').length===2,M);
+M.click('ffundo'); M.flush();
+check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type==='food').length===0,M);
+
 async function backupAndSync() {
   const old=fresh(), candidate=fresh();
   old.days[day]={steps:1};
