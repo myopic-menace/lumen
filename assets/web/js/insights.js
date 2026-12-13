@@ -47,6 +47,21 @@
     Q.push({ id: 'alcohol', question: 'Alcohol: the night\'s HRV after it',
       a: 'Any alcohol logged', b: 'Logged none (0 drinks)', unit: ' ms',
       group: function (d) { return drinks[d] === undefined ? null : drinks[d] > 0 ? 'a' : 'b'; }, outcome: hrvAfter });
+    var factors = Object.create(null);
+    LS.ofType(S, 'dailyTag').forEach(function (e) {
+      if (!inWindow(e.day) || (e.status !== 'yes' && e.status !== 'no')) return;
+      var k = LS.tagName(e.name).toLowerCase();
+      if (!k) return;
+      if (!factors[k]) factors[k] = { name: e.name, days: Object.create(null) };
+      var prior = factors[k].days[e.day];
+      if (!prior || (e.mod || 0) >= (prior.mod || 0)) factors[k].days[e.day] = e;
+    });
+    Object.keys(factors).forEach(function (k) {
+      var t = factors[k];
+      function group(d) { var e = t.days[d]; return e ? (e.status === 'yes' ? 'a' : 'b') : null; }
+      Q.push({ id: 'tagHrv:' + k, question: t.name + ': Overnight HRV', a: 'Happened', b: 'Didn’t happen', unit: ' ms', group: group, outcome: hrvAfter, observational: true });
+      Q.push({ id: 'tagSleep:' + k, question: t.name + ': Sleep score', a: 'Happened', b: 'Didn’t happen', unit: '', group: group, outcome: sleepAfter, observational: true });
+    });
     var sleepDays = [];
     Object.keys(S.days || {}).forEach(function (d) { if (!inWindow(d)) return; var v = read.sleep(d); if (v !== null && v !== undefined) sleepDays.push(v); });
     var sleepCut = median(sleepDays);
@@ -73,6 +88,7 @@
       var r = { id: q.id, question: q.question, period: { from: start, to: end, days: period },
         groups: [{ label: q.a, n: A.length, mean: mean(A) }, { label: q.b, n: B.length, mean: mean(B) }],
         logged: logged, used: A.length + B.length, unit: q.unit };
+      if (q.observational) r.observational = true;
       if (A.length < MIN_N || B.length < MIN_N) r.suppressed = 'Not enough yet: each side needs ' + MIN_N + ' days with both things logged (now ' + A.length + ' and ' + B.length + ').';
       else {
         r.diff = r.groups[0].mean - r.groups[1].mean;

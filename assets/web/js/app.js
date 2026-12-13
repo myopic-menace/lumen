@@ -571,10 +571,10 @@
       hrv: function (d) { return S.days[d] && S.days[d].hrv !== undefined ? S.days[d].hrv : null; } }, today(), 90);
   }
   function clock12(t) { return String(t).replace(/\b(\d\d:\d\d)\b/g, function (x) { return clock(x); }); }
-  function findParts(r) { var p = r.question.split(': '); return { title: p[0], sub: p[1] ? cap(p[1]) : '' }; }
+  function findParts(r) { if (r.observational) { var i = r.question.lastIndexOf(': '); return { title: r.question.slice(0, i), sub: r.question.slice(i + 2) }; } var p = r.question.split(': '); return { title: p[0], sub: p[1] ? cap(p[1]) : '' }; }
   function findDiff(r) {
     var base = Math.abs(r.groups[1].mean) || 1, flat = Math.abs(r.diff) / base < 0.02;
-    return { flat: flat, text: flat ? 'About the same' : (r.diff > 0 ? '+' : '−') + (Math.round(Math.abs(r.diff) * 10) / 10) + r.unit, cls: flat ? 'muted' : r.diff > 0 ? 'ok' : 'bad' };
+    return { flat: flat, text: flat ? 'About the same' : (r.diff > 0 ? '+' : '−') + (Math.round(Math.abs(r.diff) * 10) / 10) + r.unit, cls: flat || r.observational ? 'muted' : r.diff > 0 ? 'ok' : 'bad' };
   }
 
   function viewTrends(days) {
@@ -719,7 +719,7 @@
       h += '<div class="glass card lines"><div class="between"><span class="kicker" style="margin:0">Compared so far</span><span class="small muted confkey"><span class="conf"><i class="f"></i><i class="f"></i><i class="f"></i></span> more days behind it</span></div>';
       clear.forEach(function (r) {
         var p = findParts(r), d = findDiff(r), open = tvFind === r.id, mx = Math.max(Math.abs(r.groups[0].mean), Math.abs(r.groups[1].mean)) || 1;
-        h += '<button class="line find" data-act="vfind" data-id="' + r.id + '"><span class="k"><b>' + esc(p.title) + '</b><i>' + esc(p.sub) + '</i></span><span class="eff"><b class="' + d.cls + '">' + esc(d.text) + '</b>' + dots(r) + '</span>' + (open ? UP : ic('down', 'chevd')) + '</button>';
+        h += '<button class="line find" data-act="vfind" data-id="' + esc(r.id) + '"><span class="k"><b>' + esc(p.title) + '</b><i>' + esc(p.sub) + '</i></span><span class="eff"><b class="' + d.cls + '">' + esc(d.text) + '</b>' + dots(r) + '</span>' + (open ? UP : ic('down', 'chevd')) + '</button>';
         if (open) h += '<div class="findbody">' + r.groups.map(function (g, i) {
           return '<div class="cmp"><div class="between"><span>' + esc(clock12(g.label)) + ' <i class="muted">· ' + g.n + ' days</i></span><b>' + esc(Math.round(g.mean * 10) / 10 + r.unit) + '</b></div><div class="cbar"><i style="width:' + Math.max(4, Math.round(100 * Math.abs(g.mean) / mx)) + '%;background:' + (i ? 'rgba(191,210,255,.55)' : 'var(--teal)') + '"></i></div></div>'; }).join('') +
           '<p class="small muted">' + esc(r.used + ' of ' + r.logged + ' logged days had a result to compare. ' + r.note) + '</p></div>';
@@ -914,12 +914,30 @@
     if (repeatTime && repeatTime.day === d) return hdr + repeatTimeForm();
     if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') return hdr + strengthForm();
     if (logType || logEdit) return hdr + logForm();
+    if (flow === 'tag') return viewTag();
     if (S.workout && !wHide) return viewWorkout();
     if (flow === 'food') return viewFood();
     if (flow === 'supp') return viewSupp();
     if (flow === 'checkin') return viewCheckin();
     if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
+  }
+  var tagDraft = null;
+  function viewTag() {
+    var d = tagDraft, names = LS.tagNames(S), key = LS.tagName(d.name).toLowerCase();
+    var current = LS.dayTag(S, d.day, key);
+    return '<div class="fhdr"><button class="iconbtn" data-act="ltagback" aria-label="Back to Log">' + ic('back') + '</button><h2>Add tag</h2></div>' +
+      '<div class="glass card"><p class="small muted">For ' + esc(nice(d.day)) + '. Lumen compares what happened with what you explicitly mark didn’t happen.</p>' +
+      '<div class="kicker">Recent and suggested</div><div class="chips">' + names.map(function (name, index) {
+        var on = key === name.toLowerCase();
+        return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="ltagpick" data-id="' + index + '">' + esc(name) + '</button>';
+      }).join('') + '</div>' +
+      fld('Tag name', '<input id="tag-name" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="e.g. Afternoon sunlight">') +
+      (current ? '<p class="small">Recorded: ' + esc(current.status === 'yes' ? 'Happened' : 'Didn’t happen') + '</p>' : '') +
+      '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">Happened</button>' +
+      '<button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
+      (current ? '<button class="btn ghost" data-act="ltagset" data-id="clear">Clear answer</button>' : '') +
+      '<p class="small muted">No entry means unknown, not “didn’t happen.”</p></div>';
   }
   function logForm() {
     if (pickedMode()) return pickedForm();
@@ -1128,6 +1146,25 @@
   }
   function logAct(a, id) {
     try {
+      if (a === 'ltag') {
+        var day = logDay === today() ? HB.today(S) : logDay || today();
+        flowReset(); flow = 'tag'; tagDraft = { day: day, name: id || '' }; render(true); return true;
+      }
+      if (flow === 'tag' && a === 'ltagback') { flowReset(); tagDraft = null; render(true); return true; }
+      if (flow === 'tag' && a === 'ltagpick') {
+        tagDraft.name = LS.tagNames(S)[+id] || ''; render(); return true;
+      }
+      if (flow === 'tag' && a === 'ltagset') {
+        var name = LS.tagName(val('tag-name'));
+        if (!name) { toast('Type or choose a tag'); return true; }
+        tagDraft.name = name;
+        var oldLog = S.log;
+        S.log = S.log.map(function (entry) { return Object.assign({}, entry); });
+        LS.setDayTag(S, name, id, tagDraft.day, nowAt(tagDraft.day));
+        if (!saveNow()) { S.log = oldLog; cache = {}; return true; }
+        var toastText = id === 'clear' ? 'Tag cleared' : 'Tag saved';
+        flowReset(); tagDraft = null; toast(toastText); render(true); return true;
+      }
       if (a === 'ltoday') { repeatTime = null; logDay = today(); logType = logEdit = null; }
       else if (a === 'ladd' && id === 'movement') { flowReset(); flow = 'move'; logType = logEdit = null; }
       else if (a === 'ladd') { logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; fsearch = null; logForm.sets = null; logForm.mode = null; }
@@ -1143,6 +1180,10 @@
       }
       else if (a === 'lfood') { quickFood(id); return true; }
       else if (a === 'lcancel') { logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'dailyTag') {
+        var tag = LS.find(S, id);
+        flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
+      }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
       else if (/^lv/.test(a)) return voiceAct(a, id);
@@ -1463,7 +1504,7 @@
     var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supplement', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Tap when taken'],
       ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? 'Done today' : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout']];
     h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
-    h += '<div class="chips morerow">' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
+    h += '<div class="chips morerow"><button class="chip aq" data-act="ltag">Add tag</button>' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
       '<button class="chip aq' + (moreOpen ? ' on' : '') + '" data-act="fmore">More' + ic('down') + '</button></div>';
     if (moreOpen) h += '<div class="chips morerow">' + MORE.slice(3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
 
