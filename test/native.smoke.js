@@ -18,7 +18,9 @@ nat.foodNet = true; // on by default since 0.7
 var RINGAPP = ['com', 'o' + 'uraring', 'o' + 'ura'].join('.');
 var HCB = Date.UTC(2026, 10, 2, 5, 30), HCRAW = { ok: true, sleep: [{ d: '2026-11-02', s: HCB, e: HCB + 8 * 3600e3, off: -25200, o: RINGAPP, deep: 5000, rem: 6000, light: 14000, asleep: 0, awake: 3000, out: 0, stages: 20 }],
   hrN: { '2026-11-02': { [RINGAPP]: [5500, 100, 47] } }, steps: { '2026-11-02': { [RINGAPP]: [7000, 10] }, '2026-12-11': { [RINGAPP]: [9999, 10] } }, ex: [] };
-var HABITS = { v: 4, habits: [{ id: 'h1', name: 'Stretch', values: { '2026-12-12': 1 } }], todos: [{ id: 't1', title: 'Call the bank', checked: false }], moods: {}, journal: {}, log: [] };
+// The habit tab edits the active habit day, which can differ from the calendar date.
+const habitDay = require('../assets/web/js/habits.js').today({});
+var HABITS = { v: 4, habits: [{ id: 'h1', name: 'Stretch', values: { [habitDay]: 1 } }], todos: [{ id: 't1', title: 'Call the bank', checked: false }], moods: {}, journal: {}, log: [] };
 var bridge = {
   call: function (tok, m, json) {
     var a = JSON.parse(json); nat.calls.push(m);
@@ -140,9 +142,9 @@ flush(function () {
               var st3 = JSON.parse(nat.state);
               check('finishing a to-do from the Habits tab', st3.items.todo.filter(function (t) { return t.id === 'hb-t1'; })[0].done === true);
               click({ 'data-act': 'htap', 'data-id': 'hb-h1' }); // was done in the backup: untick
-              check('tapping a done habit unticks it', !JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === '2026-12-12' && !e.del; }));
+              check('tapping a done habit unticks it', !JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del; }));
               click({ 'data-act': 'htap', 'data-id': 'hb-h1' });
-              check('tapping a habit ticks it for the day', JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.src === 'lumen'; }));
+              check('tapping a habit ticks it for the day', JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del && e.src === 'lumen'; }));
               click({ 'data-act': 'hnew' });
               check('new habit form', /id="hf-name"/.test(html()) && /data-act="hwday"/.test(html()));
               click({ 'data-act': 'hcancel' });

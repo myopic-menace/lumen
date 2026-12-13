@@ -213,6 +213,62 @@ check('one tap adds both meal items',LS.forDay(M.st(),day).filter(e=>e.type==='f
 M.click('ffundo'); M.flush();
 check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type==='food').length===0,M);
 
+// End-of-day review. Use the active day, including when the suite runs before 03:00.
+{
+  const reviewState=fresh(), d=HB.today(reviewState);
+  reviewState.tagUsuals=['Earplugs','Weighted blanket','Blackout curtains'];
+  reviewState.days[day]={steps:9500,activeCal:450};
+  LS.add(reviewState,'food',{name:'Rice',meal:'dinner',protein:4},{at:d+'T18:00'});
+  LS.add(reviewState,'caffeine',{mg:70},{at:d+'T10:30'});
+  LS.add(reviewState,'cardio',{activity:'Walk',min:30},{at:d+'T16:00'});
+  LS.setDayTag(reviewState,'Earplugs','no',d,d+'T19:00');
+  const B=app(reviewState);
+  const open=()=>B.click('qstart','evening');
+  const finish=()=>{ B.click('qnext'); B.flush(); };
+  const reviewLogs=()=>B.st().log.filter(e=>!e.del && e.src==='review');
+  open();
+  check('one screen shows logged events without assuming bedtime',/Finish day/.test(B.text()) && /Caffeine 70 mg/.test(B.text()) && /Movement logged/.test(B.text()) && !/1 of 5/.test(B.text()),B);
+  B.click('qanswer','no:Weighted blanket');
+  B.click('qusual');
+  B.click('qdemand','4');
+  B.field('q-line','Long day <home>');
+  B.field('q-people','Sam, Sam');
+  B.click('qcorrect');
+  check('return link after correcting a log',/Return to evening review/.test(B.text()),B);
+  open();
+  check('review keeps text and safely displays it',B.html().includes('Long day &lt;home&gt;'),B);
+  B.click('qcomplete');
+  B.click('qclose'); B.flush(); B.tab('today');
+  check('Later defers this review without writing answers',B.st().dismissedQuiz.evening===d && !B.st().quizDone?.evening && !reviewLogs().length && /Resume evening/.test(B.text()),B);
+  open();
+  B.reject=raw=>JSON.parse(raw).quizDone?.evening===d;
+  finish();
+  check('failed storage write keeps draft available for retry', /Finish day/.test(B.text()) && !reviewLogs().length,B);
+  B.reject=null; finish();
+  const tags=Object.fromEntries(B.st().log.filter(e=>e.type==='dailyTag' && !e.del).map(e=>[e.name,e.status]));
+  check('routine only fills unanswered tags and preserves two exceptions',tags.Earplugs==='no' && tags['Weighted blanket']==='no' && tags['Blackout curtains']==='yes' && !tags.Travel,B);
+  check('one demand metric, one note and explicit food confirmation',B.st().foodComplete[d] && reviewLogs().length===2 && reviewLogs().find(e=>e.type==='metric').value===4 && reviewLogs().find(e=>e.type==='note').people.length===1,B);
+  open(); B.field('q-line','Edited'); B.field('q-people',''); B.click('qdemand','2'); finish();
+  check('editing review updates original records in place',reviewLogs().length===2 && reviewLogs().find(e=>e.type==='note').text==='Edited' && reviewLogs().find(e=>e.type==='metric').value===2,B);
+  B.click('rest-toggle'); B.flush();
+  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day · Resume/.test(B.text()) && !/Next session/.test(B.text()),B);
+  B.click('rest-toggle'); B.flush();
+  check('resume restores regular goals',!B.st().restDays[day],B);
+  B.click('qstart','morning'); B.click('qset','slept:4'); B.click('qset','energy:3'); B.click('qquick'); B.flush();
+  check('short morning saves both fields with mood unknown',B.st().log.some(e=>e.type==='mood' && e.energy===3 && e.sleepFeel===4 && e.score===undefined),B);
+
+  const away=fresh();
+  away.away={from:d,to:d,tags:['Away','Earplugs'],mute:[]};
+  away.tagUsuals=['Weighted blanket'];
+  LS.saveItem(away,'supplement',{name:'Magnesium',doses:['morning','bedtime']});
+  LS.add(away,'supplement',{name:'Magnesium',slot:'morning',skipped:true},{at:d+'T09:00'});
+  LS.saveItem(away,'supplement',{name:'Paused item',paused:true});
+  const C=app(away); C.click('qstart','evening');
+  check('away uses the right routine and excludes skipped and paused slots',/Away tonight/.test(C.text()) && /Magnesium · Bedtime/.test(C.text()) && !/Paused item|Magnesium · Morning|Weighted blanket/.test(C.text()),C);
+  C.click('qusual'); C.click('qnext'); C.flush();
+  check('confirm away never copies home tags',C.st().log.some(e=>e.type==='dailyTag' && e.name==='Away') && !C.st().log.some(e=>e.name==='Weighted blanket'),C);
+}
+
 async function backupAndSync() {
   const old=fresh(), candidate=fresh();
   old.days[day]={steps:1};

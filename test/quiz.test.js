@@ -92,6 +92,18 @@ t('quiz reminders: after setup, skipping days already done', () => {
   assert.strictEqual(QZ.reminders(S, at(9), 1).filter(x => x.key[0] === 'q').length, 0);
 });
 
+t('evening reminders open the review and use the previous evening for a midnight bedtime', () => {
+  const S=fresh(), day='2026-12-12';
+  QZ.saveSetup(S,{bed:'00:30',wake:'07:00',remindEvening:true,remindMorning:true});
+  const events=QZ.reminders(S,at(6),1);
+  assert.equal(events.find(x=>x.act==='evening').at,at(23,30));
+  assert.equal(events.find(x=>x.act==='morning').at,at(7,30));
+  assert.equal(QZ.due(S,day,at(23,30)),'evening');
+  S.dismissedQuiz={evening:day};
+  assert.equal(QZ.due(S,day,at(23,31)),null);
+  assert.ok(!QZ.reminders(S,at(6),1).some(x=>x.act==='evening'));
+});
+
 function nights(S, bed, wake, total, n) {
   for (let i = 0; i < n; i++) {
     const d = new Date(Date.UTC(2026, 11, 12 - i, 12)).toISOString().slice(0, 10), y = new Date(Date.UTC(2026, 11, 11 - i, 12)).toISOString().slice(0, 10);

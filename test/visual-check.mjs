@@ -42,6 +42,18 @@ try {
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
     const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
     await capture('today');
+    await act('qstart','evening');
+    await capture('evening-review');
+    await act('qdemand','4');
+    await page.locator('[data-review="journal"] summary').click();
+    await page.locator('#q-line').fill('A busy day');
+    await act('qcorrect');
+    await act('qstart','evening');
+    assert.equal(await page.locator('#q-line').inputValue(),'A busy day');
+    await act('qnext');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='review' && e.type==='note').length),1);
+    await act('rest-toggle'); await capture('rest-day');
+    await act('rest-toggle');
     await tab('log'); await capture('log');
     await act('fopen','food'); await capture('food');
     await act('fback'); await act('fopen','supp'); await capture('supplements');

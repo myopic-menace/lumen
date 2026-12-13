@@ -164,6 +164,7 @@
       { k: 'Active calories', w: 40, score: r.activeCal === undefined ? null : clamp(100 * r.activeCal / gc, 0, 100), v: r.activeCal === undefined ? '–' : Math.round(r.activeCal) + ' kcal' }
     ];
     var notes = [];
+    if (goals.rest) return {score:null,parts:parts.map(p=>({...p,score:null})),notes:['Rest day · activity goals paused. Measurements are still recorded.']};
     if (r.activityHours != null) notes.push('Ring estimate · ' + r.activityHours + ' h covered at ' + Number(r.activityWeightKg||75).toFixed(1) + ' kg.');
     if (r.steps == null || r.activeCal == null || r.activityHours < 16) return { score:null, parts:parts, notes:notes.concat('Partial activity · both steps and active calories are needed.') };
     if (r.steps !== undefined && r.steps < gs) notes.push((gs - Math.round(r.steps)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + '.');

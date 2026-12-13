@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
-  var L = window.Lumen = { version: '0.20.1' };
+  var L = window.Lumen = { version: '0.21.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -178,7 +178,11 @@
     a = String(a || ''); id = String(id || '');
     try {
       closeOverlays();
-      if (a === 'qstart' && /^(setup|morning|evening)$/.test(id)) { tab = 'today'; qAct('qstart', id); }
+      if (a==='morning' || a==='evening') {
+        if (QZ.due(S,HB.today(S))===a) { tab='today'; startQuiz(a); }
+        else go('today');
+      }
+      else if (a === 'qstart' && /^(setup|morning|evening)$/.test(id)) { tab = 'today'; qAct('qstart', id); }
       else if (a === 'qfloor') { tab = 'today'; go('today'); }
       else if (a === 'nacheck') naAct('nacheck', '');
       else if (a === 'nafood') { openLogDay(today()); openSavedFood(id); render(); }
@@ -291,7 +295,7 @@
   }
 
   function viewEmpty() {
-    return '<div class="hdr"><h1>Lumen</h1>' + gearBtn() + '</div>' + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() +
+    return '<div class="hdr"><h1>Lumen</h1>' + gearBtn() + '</div>' + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + dayControls() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -378,6 +382,7 @@
     return F.length ? { F: F, left: F.filter(function (x) { return !x.done; }), gear: QZ.gear(S, d) } : null;
   }
   function trainingNext() {
+    if (S.restDays?.[today()] || LS.checkin(S,today())?.issue) return null;
     var list = PR.overview(S, today(), HB.settings(S).steps || {});
     if (!list.length) return null;
     var p = list[0].plan;
@@ -388,10 +393,23 @@
   }
   // The one next thing: something late, a quiz that is due, a fast log, a habit, a check-in, else the next workout.
   function nextUp() {
-    var n = nextAction(), tn = n ? null : trainingNext();
-    if (!n && tn) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
+    var n = nextAction(), tn = (n || S.quizDone?.evening===HB.today(S)) ? null : trainingNext();
+    if (!n && tn && !nextSkipped({act:'bquick',id:'move'})) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
     return !n ? '' : '<div class="nextup"><span class="k"><span class="kicker">Next up</span><b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i></span>' +
       '<span class="nxbtns"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button><button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></span></div>';
+  }
+  function dayControls() {
+    if (S.sample) return '';
+    const day=HB.today(S), rest=!!S.restDays?.[today()];
+    const done=S.quizDone?.evening===day;
+    const resume=eveningDraft?.day===day;
+    const review=resume?'Resume evening':done?'Edit evening':'Evening review';
+    const first=nextAction();
+    const showReview=first?.id!=='evening' || first.act!=='qstart' || LS.checkin(S,today())?.issue;
+    return '<div class="day-controls">'+
+      (S.dismissedQuiz?.morning===day && S.quizDone?.morning!==day?'<button class="linkbtn" data-act="qstart" data-id="morning">Morning check-in</button>':'')+
+      (showReview?'<button class="linkbtn" data-act="qstart" data-id="evening">'+review+'</button>':'')+
+      '<button class="linkbtn" data-act="rest-toggle" aria-pressed="'+rest+'">'+(rest?'Rest day · Resume':'Rest today')+'</button></div>';
   }
   function quickStarts() {
     var w = S.workout, su = LS.summary(S, today());
@@ -433,17 +451,18 @@
     var vit = has ? vitals(r, cur) : [], minis = '';
     function mini(k, label, extra) { return '<button class="ring mini" data-ring="' + k + '" aria-label="' + esc(label + ' ' + (sc[k].score === null ? 'no score' : sc[k].score)) + '">' + dial(sc[k].score, false) + '<span class="tx"><b>' + label + '</b><i>' + esc(extra || SC.band(sc[k].score) || 'No data') + '</i></span></button>'; }
     minis += mini('sleep', 'Sleep', r.total !== undefined ? SC.hm(r.total) : '');
-    minis += mini('activity', 'Activity', r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') : r.activeCal !== undefined ? Math.round(r.activeCal) + ' kcal' : '');
+    minis += mini('activity', S.restDays?.[cur]?'Rest day':'Activity', r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') : r.activeCal !== undefined ? Math.round(r.activeCal) + ' kcal' : '');
     if (vit.length) minis += '<button class="mini" data-act="bsheet" data-id="body" aria-label="Body signals">' + badge('pulse', 'teal', true) + '<span class="tx"><b>Body</b><i>' + esc(vit[0][0] === 'HRV' ? 'HRV ' + vit[0][1] : vit[0][1] + ' ' + vit[0][2]) + '</i></span></button>';
     if (has) h += '<div class="minis">' + minis + '</div>';
 
     // Quick starts: the things worth one tap from here.
-    if (isToday) h += quickStarts();
+    if (isToday) h += quickStarts()+dayControls();
 
     // Everything else is a row that opens.
     var rows = '';
     if (isToday) {
-      var fs = floorState(), tr = trainingNext();
+      const quiet=S.restDays?.[today()] || S.quizDone?.evening===HB.today(S);
+      var fs = quiet ? null : floorState(), tr = quiet ? null : trainingNext();
       if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'focus' ? 'Focus day' : 'Daily floor',
         fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
       if (tr) rows += moreLine('bsheet', 'train', 'lift', 'violet', 'Next session', tr.name + ' · ' + tr.word + (tr.n > 1 ? ', and ' + (tr.n - 1) + ' more' : ''));
@@ -844,7 +863,7 @@
     const goals={steps:'Steps',cal:'Active energy',protein:'Protein',fiber:'Fiber',energy:'energy',focus:'Focus',sleep:'Sleep'};
     for (const [k,label] of Object.entries(goals)) {
       if (!g[k]) continue;
-      const known=week.filter(r=>r.g[k] && r.data[label]);
+      const known=week.filter(r=>r.g[k] && r.data[label] && !(r.g.rest && ['steps','cal'].includes(k)));
       const hits=known.filter(r=>r.data[label].v>=r.g[k]*(k==='sleep'?60:1)).length;
       const group=({protein:'food',fiber:'food',steps:'fitness',cal:'fitness'})[k]||k;
       summary[group]=(summary[group]||'')+line(label+' · '+g[k]+(k==='sleep'?' h':''),known.length?hits+' of '+known.length+' recorded days met their target':'No complete days yet');
@@ -868,9 +887,20 @@
       '<p class="small muted">90 days · following night and next day. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
     if (S.sample) return h+'<p>Personal comparisons stay off in sample mode.</p>';
     const items=OP.patterns(historyRows(91));
+    const best=OP.highlight(items,QZ.profile(S).goals);
+    if (best) {
+      const {item,result:r}=best;
+      const timed=!['Eating window','Movement minutes'].includes(item.name);
+      const when=['Sleep','Readiness','HRV'].includes(r.metric)?'the following night':'the next day';
+      const split=timed?'after '+QZ.clock12(Math.round(item.cut)):'above '+OP.round(item.cut)+' min';
+      h+='<div class="glass card brief"><div class="kicker">One recurring pattern</div><h2>'+esc(item.name+' '+split)+'</h2>'+
+        '<p>'+esc(cap(r.metric)+' averaged '+Math.abs(r.diff)+' '+r.unit+(r.diff>0?' higher':' lower')+' '+when+' across '+r.n+' matched pairs.')+'</p>'+
+        '<p class="small muted">Both halves of the review agree. Other factors may explain the difference.</p></div>';
+    }
     h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Missing logs and flagged symptom days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
     if (!items.length) return h+'<p>Waiting for comparable days.</p>';
-    for (const item of items) {
+    const pending=items.filter(x=>!x.results.length);
+    for (const item of items.filter(x=>x.results.length)) {
       const time=['Last food','First food','Last movement log','Dinner','Last caffeine','Breathing session'].includes(item.name);
       const split=item.binary?'Yes vs no':time?'After '+QZ.clock12(Math.round(item.cut))+' vs earlier or equal':'Above '+OP.round(item.cut)+(item.name==='Eating window'?' min':'')+' vs at or below';
       const lead=item.results.find(r=>r.repeated && ['Sleep','energy','Readiness','HRV'].includes(r.metric) && r.diff!==0);
@@ -881,6 +911,7 @@
       h+='<div class="glass card">'+detail(item.name+' · '+item.results.length+' comparisons',
         line(split,item.count+' vs '+item.other+' days · '+item.excluded+' skipped')+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
     }
+    if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+' vs '+x.other+' days.')).join(''))+'</div>';
     return h;
   }
   function trendAct(a, id) {
@@ -1546,7 +1577,8 @@
   var ACTION_WORD = { repeat: 'Repeat', progress: 'Progress', ease: 'Ease back', hold: 'Hold steady' };
   function planText(p) { return p.sets ? setsText(p) : p.min + ' min' + (p.km ? ' · ' + toShow({ unit: 'km' }, p.km) + ' ' + LS.shownUnit('km', S.units) : ''); }
   function trainingCard() {
-    var steps = (HB.settings(S).steps = HB.settings(S).steps || {}), list = PR.overview(S, logDay, steps);
+    if (S.restDays?.[today()]) return '<p>Training suggestions paused for today.</p>';
+    var steps = (HB.settings(S).steps = HB.settings(S).steps || {}), list = PR.overview(S, today(), steps);
     if (!list.length) return '';
     var h = '<div class="glass card"><h2>Next session</h2><p class="small muted">Lumen suggests one thing for each exercise you did lately. You choose; nothing changes by itself.</p>';
     list.forEach(function (s, i) {
@@ -1634,8 +1666,9 @@
     if (late) if (ok(o = { text: late.name, sub: late.due < d ? 'To-do, late' : 'To-do, due now', act: 'natodo', id: late.id, btn: 'Done' })) return o;
     var qd = S.sample ? null : QZ.due(S, d);
     if (qd === 'setup') if (ok(o = { text: 'Set up Lumen', sub: 'One minute: your goals, daily floor and sleep times', act: 'qstart', id: 'setup', btn: 'Start' })) return o;
-    if (qd === 'morning') if (ok(o = { text: 'Morning quiz', sub: 'How you slept, three good things, today\'s gear', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
-    if (qd === 'evening') if (ok(o = { text: 'Evening quiz', sub: 'Anything not logged, who you were with, one line', act: 'qstart', id: 'evening', btn: 'Start' })) return o;
+    if (qd === 'morning') if (ok(o = { text: 'Morning check-in', sub: 'Sleep and energy in three taps', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
+    if (qd === 'evening') if (ok(o = { text: 'Evening review', sub: 'Check your log and wrap up your day', act: 'qstart', id: 'evening', btn: 'Start' })) return o;
+    if (S.restDays?.[today()] || S.quizDone?.evening===d) return null;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
@@ -1654,7 +1687,9 @@
       if (a === 'naskip') {
         var k = S.nextSkip && S.nextSkip.day === today() ? S.nextSkip : { day: today(), keys: [] };
         if (k.keys.indexOf(id) < 0) k.keys.push(id);
-        S.nextSkip = k; save(); render(); toast('Hidden until tomorrow'); return true;
+        S.nextSkip = k;
+        if (id.startsWith('qstart:')) (S.dismissedQuiz ||= {})[id.slice(7)]=d;
+        save(); render(); toast('Hidden until tomorrow'); return true;
       }
       if (a === 'natodo') { HB.finish(S, id, { day: d }); save(); toast('Done'); }
       else if (a === 'nafood') { logDay = today(); quickFood(id); return true; }
@@ -1766,6 +1801,7 @@
     var sst = suppState(d), sup = [], taken = 0, w = S.workout;
     suppActive().forEach(function (x) { suppSlots(x).forEach(function (sl) { sup.push(x); var e = sst[x.id + '|' + sl]; if (e) taken++; }); });
     var h = '<div class="hdr"><h1>Log</h1></div>';
+    if (eveningDraft?.day===d) h+='<button class="btn ghost" data-act="qstart" data-id="evening">Return to evening review</button>';
     if (w) h += '<button class="glass card wbanner" data-act="fwshow">' + badge(w.kind === 'strength' ? 'lift' : cardioIcon(w.activity)[0], w.kind === 'strength' ? 'violet' : cardioIcon(w.activity)[1], true) +
       '<span class="k"><b>' + esc(w.kind === 'strength' ? 'Strength' : w.activity) + (w.endAt ? ' finished, not saved yet' : ' in progress') + '</b><i id="wtime">' + mmss(wElapsed(w, Date.now())) + '</i></span><em>Open</em></button>';
     h += '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
@@ -3640,7 +3676,7 @@
     clearTimeout(exportTimer); exportTimer=null;
     S=next; cache={}; S.exportAuto=false; S.ghAuto=false;
     if (!saveNow(true)) { S=old; cache={}; return false; }
-    undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
+    eveningDraft=null; undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
     go('today'); return true;
   }
   function restoreText(t) {
@@ -3674,10 +3710,11 @@
 
   /* ---------- 0.6: quizzes, the daily floor, breathing, barcode scanning, Health Connect ---------- */
   var quiz = null, breath = null, scan = null, hcPending = null, hcBusy = false, hcMsg = '', foodNet = null;
-  var QSTEPS = { setup: 4, morning: 4, evening: 5 };
-  var QTITLE = { setup: 'Set up Lumen', morning: 'Morning quiz', evening: 'Evening quiz' };
+  var QSTEPS = { setup: 4, morning: 4, evening: 1 };
+  var QTITLE = { setup: 'Set up Lumen', morning: 'Morning check-in', evening: 'Evening review' };
   function overlay() { return quiz || breath || scan; }
   function closeOverlays() {
+    if (quiz?.kind==='evening') keepQuiz();
     quiz = null;
     if (breath && breath.timer) clearInterval(breath.timer);
     breath = null;
@@ -3690,80 +3727,138 @@
   var FEEL = ['Awful', 'Poor', 'OK', 'Good', 'Great'];
   function scale(field, cur) { return '<div class="chips">' + FEEL.map(function (w, i) { return qChip(field, i + 1, (i + 1) + ' ' + w, cur === i + 1); }).join('') + '</div>'; }
 
+  // A review is a dated draft. Nothing guessed from an empty log is written as a negative.
+  var eveningDraft = null;
+  function reviewButton(action, label, on, id) {
+    return '<button class="chip'+(on?' on':'')+'" aria-pressed="'+!!on+'" data-act="'+action+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
+  }
+  function reviewSection(id, label, content) {
+    return '<details class="more" data-review="'+id+'"'+(quiz.expanded?.includes(id)?' open':'')+'><summary>'+esc(label)+'</summary>'+content+'</details>';
+  }
+  function eveningReview(q) {
+    const d=q.day, a=q.a, s=LS.summary(S,d), events=LS.forDay(S,d);
+    const w=QZ.windDown(S,d), tasks=HB.todosFor(S,d);
+    const food=events.filter(e=>e.type==='food');
+    const windowMs=food.length>1 ? Date.parse(food[food.length-1].at+'Z')-Date.parse(food[0].at+'Z') : 0;
+    const movement=events.filter(e=>['cardio','workout','strength'].includes(e.type));
+    const last=list=>list.length?clock(list[list.length-1].at.slice(11,16)):'';
+    const details=[
+      food.length?'Last food '+last(food):'No food logged',
+      windowMs>0?'Logged eating window '+SC.hm(windowMs/1000):'',
+      s.lastCaffeine?'Caffeine '+s.caffeineMg+' mg · last '+clock(s.lastCaffeine.slice(11,16)):'',
+      movement.length?'Movement logged at '+last(movement):'',
+      s.alcohol!=null?s.alcohol+' drinks logged':'',
+      s.energy?'Energy '+s.energy+'/5':''
+    ].filter(Boolean);
+    const habits=HB.habitsFor(S,d).filter(x=>!HB.awayMuted(S,d,x.h.id) && x.scheduled && !x.excused && !x.skipped && !x.h.avoid && !x.done);
+    const todo=tasks.overdue.concat(tasks.today);
+    const slots=suppState(d);
+    const supp=suppActive().filter(x=>!HB.awayMuted(S,d,x.id)).flatMap(x=>
+      suppSlots(x).filter(slot=>!slots[x.id+'|'+slot]).map(slot=>x.name+' · '+todOf(slot)[1]));
+    const away=LS.awayOn(S,d);
+    const selected=a.complete??!!S.foodComplete?.[d];
+    const editing=S.quizDone?.evening===d;
+    let h='<div class="hdr"><h1><span class="sub">Evening review · '+esc(nice(d,true))+'</span>Wrap up your day</h1></div>';
+    h+='<div class="glass card"><div class="kicker">From your log</div><p>'+esc(details.join(' · '))+'</p>';
+    if (w.on) h+='<p class="small muted">Wind down '+QZ.clock12(w.at)+' · bed '+QZ.clock12(w.target)+' · wake '+QZ.clock12(w.wake)+'</p>';
+    if (food.length) h+=reviewSection('meals',food.length+' food entries',food.map(e=>line(e.name,clock(e.at.slice(11))+' · '+foodSub(e))).join(''));
+    if (food.length) h+=reviewButton('qcomplete',selected?'Food log confirmed':'All food logged',selected,'');
+    h+=' <button class="linkbtn" data-act="qcorrect">Review or add entries</button></div>';
+    h+='<div class="glass card"><h2>How demanding was today?</h2>'+
+      '<div class="demand">'+[1,2,3,4,5].map(v=>reviewButton('qdemand',v,a.load===v,v)).join('')+'</div>'+
+      '<div class="between small muted"><span>Easy</span><span>Exhausting</span></div></div>';
+    h+='<div class="glass card"><h2>'+(away?'Away tonight':'Tonight’s routine')+'</h2><p class="small muted">Optional. Blank answers stay unknown.</p>';
+    const current=k=>a.answers?.[k] ?? LS.dayTag(S,d,k.toLowerCase())?.status;
+    const usual=LS.usualTags(S,d);
+    const remaining=usual.filter(k=>!current(k));
+    if (remaining.length) h+='<button class="btn ghost" data-act="qusual">Confirm '+esc(remaining.join(', '))+'</button>';
+    const answer=k=>'<div class="review-answer" role="group" aria-label="'+esc(k)+'"><span>'+esc(k)+'</span>'+
+      ['yes','no'].map(v=>reviewButton('qanswer',cap(v),current(k)===v,v+':'+k)).join('')+'</div>';
+    const extrasList=['Travel','Drill weekend','Nap','Screens late','Stressful day','Late meal','Late workout','Late caffeine','Alcohol']
+      .filter(k=>!usual.some(x=>x.toLowerCase()===k.toLowerCase()) && !(k==='Alcohol' && s.alcohol!=null));
+    h+=usual.map(answer).join('');
+    if (extrasList.length) h+=reviewSection('context','Other sleep factors',extrasList.map(answer).join(''));
+    h+='</div>';
+    const chips=(action,list)=>'<div class="chips">'+list.map(x=>reviewButton(action,x.name,false,x.id)).join('')+'</div>';
+    let extras='';
+    if (habits.length || todo.length) extras+=reviewSection('tasks','Habits and tasks · '+(habits.length+todo.length)+' open','<p class="small muted">Tap to record immediately.</p>'+chips('qhab',habits.map(x=>x.h))+chips('qtodo',todo));
+    if (supp.length) extras+=reviewSection('supp','Supplements and medications','<p class="small muted">No entry for '+esc(supp.join(', '))+'. Use Log to record what you took and when.</p><button class="btn ghost" data-act="qcorrect" data-id="supp">Open log</button>');
+    extras+=reviewSection('journal','Journal and people',fld('What stood out today?', '<textarea id="q-line" rows="2">'+esc(a.line||'')+'</textarea>')+
+      '<div class="chips">'+(QZ.profile(S).people||[]).map(p=>qChip('people',p,p,has(a.people,p))).join('')+'</div>'+fld('Other names, separated by commas',inp('q-people',a.peopleNew||'')));
+    return h+'<div class="glass card">'+extras+'</div><div class="qnav review-actions"><button class="btn ghost" data-act="qclose">Later</button><button class="btn" data-act="qnext">'+(editing?'Save changes':'Finish day')+'</button></div>';
+  }
+
   function viewQuiz() {
+    if (quiz.kind==='evening') return eveningReview(quiz);
     var q = quiz, a = q.a, n = QSTEPS[q.kind], d = HB.today(S), h = '';
-    h += '<div class="hdr"><h1><span class="sub">' + esc(QTITLE[q.kind]) + ' · ' + (q.step + 1) + ' of ' + n + '</span>';
+    h += '<div class="hdr"><h1><span class="sub">' + esc(QTITLE[q.kind]) + (q.kind==='morning' ? '' : ' · ' + (q.step + 1) + ' of ' + n) + '</span>';
     var body = '';
     if (q.kind === 'setup') {
       if (q.step === 0) { h += 'What do you want most?'; body = '<p class="small muted">Pick any. Lumen puts those metrics first in your review.</p><div class="chips">' + QZ.GOALS.map(function (g) { return qChip('goals', g[0], g[1], has(a.goals, g[0])); }).join('') + '</div>'; }
       else if (q.step === 1) { h += 'Your daily floor'; body = '<p class="small muted">The few things that make even a hard day count. Two to four is plenty. On a minimum viable day, these are all Lumen asks for.</p><div class="chips">' + QZ.FLOOR.map(function (g) { return qChip('floor', g[0], g[1], has(a.floor, g[0])); }).join('') + '</div>'; }
-      else if (q.step === 2) { h += 'Your sleep times'; body = '<p class="small muted">Lumen times the morning and evening quizzes around these.</p>' + fld('Usual wake-up', '<input id="q-wake" type="time" value="' + esc(a.wake || '07:00') + '">') + fld('Usual bedtime', '<input id="q-bed" type="time" value="' + esc(a.bed || '22:30') + '">'); }
-      else { h += 'Reminders'; body = '<p class="small muted">A notification when each quiz is ready. You can change this later in Data.</p>' + toggle('qtog', !!a.remindMorning, 'Morning quiz', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening quiz', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
+      else if (q.step === 2) { h += 'Your sleep times'; body = '<p class="small muted">These times guide your check-in and evening review.</p>' + fld('Usual wake-up', '<input id="q-wake" type="time" value="' + esc(a.wake || '07:00') + '">') + fld('Usual bedtime', '<input id="q-bed" type="time" value="' + esc(a.bed || '22:30') + '">'); }
+      else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     } else if (q.kind === 'morning') {
       if (q.step === 0) {
         h += 'How did you sleep?';
-        var r = S.days[d], sc = r && !S.sample ? scores(d) : null;
-        body = '<p class="small muted">How did your sleep feel?</p>' + scale('slept', a.slept);
-      } else if (q.step === 1) { h += 'How do you feel?'; body = '<div class="kicker">Mood</div>' + scale('mood', a.mood) + '<div class="kicker" style="margin-top:14px">Energy</div>' + scale('energy', a.energy); }
+        body = scale('slept',a.slept)+'<div class="kicker" style="margin-top:14px">Energy now</div>'+scale('energy',a.energy);
+        if (a.slept || a.energy) body+='<button class="btn" data-act="qquick">Save morning</button>';
+      } else if (q.step === 1) { h += 'How do you feel?'; body = scale('mood',a.mood); }
       else if (q.step === 2) { h += 'Three good things'; body = '<p class="small muted">Small is fine: coffee, a kind word, the sun.</p>' + [0, 1, 2].map(function (i) { return fld((i + 1) + '.', inp('q-g' + i, (a.good || [])[i])); }).join(''); }
       else {
         h += 'Today\'s gear';
         var issue=LS.summary(S,d).issue, tip=issue?'Progression paused · '+issue+' logged.':'';
         body = (tip ? '<p class="small muted">' + esc(tip) + '</p>' : '') + '<div class="qbig">' + qChip('gear', 'focus', 'Focus', a.gear === 'focus', 'Full plan: training, habits, deep work.') + qChip('gear', 'mvd', 'Minimum viable day', a.gear === 'mvd', 'Just the daily floor. Still a win.') + '</div>';
       }
-    } else {
-      var T = HB.todosFor(S, d), s = LS.summary(S, d);
-      if (q.step === 0) {
-        h += 'Anything you ate that isn\'t logged?';
-        var foods = LS.quick(S, 'food', 16), logged = LS.forDay(S, d).filter(function (e) { return e.type === 'food'; }).map(function (e) { return e.name; });
-        body = '<p class="small muted">' + (logged.length ? 'Logged today: ' + esc(logged.join(', ')) + '.' : 'Nothing logged today yet.') + ' One tap logs a food now.</p>' +
-          (foods.length ? '<div class="chips">' + foods.map(function (x) { return '<button class="chip" data-act="qfood" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '') +
-          fld('Something else <i>name only, add numbers later in Log</i>', inp('q-food', '')) + '<button class="btn ghost" data-act="qfoodadd">Add it</button>';
-      } else if (q.step === 1) {
-        h += 'Who did you spend time with?';
-        var known = QZ.profile(S).people || [];
-        body = (known.length ? '<div class="chips">' + known.map(function (p) { return qChip('people', p, p, has(a.people, p)); }).join('') + '</div>' : '') +
-          fld('Others <i>names, separated by commas</i>', inp('q-people', a.peopleNew || ''));
-      } else if (q.step === 2) {
-        h += 'Habits and chores not logged';
-        var hab = HB.habitsFor(S, d).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.done && !x.h.avoid; });
-        var todo = T.overdue.concat(T.today);
-        var sup = LS.items(S, 'supplement').filter(function (x) { return s.supplements.indexOf(x.name) < 0; });
-        body = (hab.length ? '<div class="kicker">Habits · tap what you did</div><div class="chips">' + hab.map(function (x) { return '<button class="chip" data-act="qhab" data-id="' + esc(x.h.id) + '">' + esc(x.h.name) + '</button>'; }).join('') + '</div>' : '') +
-          (todo.length ? '<div class="kicker" style="margin-top:12px">Chores and to-dos · tap what you did</div><div class="chips">' + todo.map(function (t) { return '<button class="chip" data-act="qtodo" data-id="' + esc(t.id) + '">' + esc(t.name) + '</button>'; }).join('') + '</div>' : '') +
-          (sup.length ? '<div class="kicker" style="margin-top:12px">Supplements · tap what you took</div><div class="chips">' + sup.map(function (x) { return '<button class="chip" data-act="qsupp" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '') +
-          (!hab.length && !todo.length && !sup.length ? '<p class="muted">All caught up.</p>' : '');
-      } else if (q.step === 3) { h += 'Anything that may affect sleep?'; body = '<div class="chips">' + QZ.FACTORS.map(function (f) { return qChip('tags', f, f, has(a.tags, f)); }).join('') + '</div>'; }
-      else { h += 'One line about today'; body = fld('Optional', '<textarea id="q-line" rows="3">' + esc(a.line || '') + '</textarea>'); }
     }
     h += '</h1></div><div class="glass card">' + body + '</div>';
     var last = q.step === n - 1;
     h += '<div class="qnav">' + (q.step ? '<button class="btn ghost" data-act="qback">Back</button>' : '<button class="btn ghost" data-act="qclose">Not now</button>') +
-      '<button class="btn" data-act="qnext">' + (last ? 'Done' : 'Next') + '</button></div>';
+      '<button class="btn" data-act="qnext">' + (last ? 'Done' : q.kind==='morning' && !q.step?'More options':'Next') + '</button></div>';
     return h;
   }
-  function r2(d) { return S.days[d] && !S.sample ? scores(d).readiness.score : null; }
   function keepQuiz() {
     var a = quiz.a;
     if (quiz.kind === 'setup' && quiz.step === 2) { a.wake = val('q-wake') || a.wake; a.bed = val('q-bed') || a.bed; }
     if (quiz.kind === 'morning' && quiz.step === 2) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
-    if (quiz.kind === 'evening' && quiz.step === 1) a.peopleNew = val('q-people');
-    if (quiz.kind === 'evening' && quiz.step === 4) a.line = val('q-line');
+    if (quiz.kind==='evening') {
+      if (document.getElementById('q-people')) a.peopleNew=val('q-people');
+      if (document.getElementById('q-line')) a.line=val('q-line');
+      quiz.expanded=Array.from(document.querySelectorAll('[data-review][open]'),el=>el.getAttribute('data-review'));
+    }
   }
   function startQuiz(kind) {
     closeOverlays();
     var P = QZ.profile(S), a = {};
     if (kind === 'setup') a = { goals: (P.goals || []).slice(), floor: (P.floor || ['meal', 'walk', 'gratitude']).slice(), wake: P.wake, bed: P.bed, remindMorning: P.remind ? P.remind.morning : true, remindEvening: P.remind ? P.remind.evening : true };
-    quiz = { kind: kind, step: 0, a: a };
+    const day=HB.today(S);
+    quiz = kind==='evening' && eveningDraft?.day===day ? eveningDraft : { kind, step:0, a, day };
+    if (kind==='evening') {
+      if (quiz!==eveningDraft) {
+        const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
+        a.load=LS.forDay(S,day).find(e=>e.src==='review' && e.type==='metric' && e.name==='Day demand')?.value;
+        if (prior) { a.line=prior.text==='Evening check-in'?'':prior.text; a.people=(prior.people||[]).slice(); }
+      }
+      eveningDraft=quiz;
+    }
     haptic(); render(true);
   }
   function finishQuiz() {
-    var q = quiz, d = HB.today(S), a = q.a;
+    var q = quiz, d = q.day, a = q.a;
     if (q.kind === 'setup') { QZ.saveSetup(S, a); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
     else if (q.kind === 'morning') { QZ.saveMorning(S, a, d, nowAt(d)); toast(a.gear === 'mvd' ? 'Minimum viable day. The floor is all that counts.' : 'Saved. Have a good day.'); }
     else {
       var people = (a.people || []).concat(String(a.peopleNew || '').split(','));
-      QZ.saveEvening(S, { people: people, tags: a.tags, line: a.line }, d, nowAt(d)); toast('Saved. Sleep well.');
+      if (saveDue && !saveNow()) return;
+      const original=S;
+      // Isolate the review's writes without duplicating years of sensor history.
+      S={...original, log:original.log.map(e=>e.day===d?{...e}:e), profile:{...original.profile},
+        quizDone:{...original.quizDone},foodComplete:{...original.foodComplete}};
+      try {
+        QZ.saveEvening(S,{people,line:a.line,editNote:true,answers:a.answers,complete:a.complete,load:a.load},d,nowAt(d));
+        if (!saveNow(true)) { S=original; cache={}; return; }
+      } catch(e) { S=original; cache={}; throw e; }
+      eveningDraft=null; quiz=null; go('today'); toast('Evening saved'); return;
     }
     quiz = null; save(); tab = 'today'; go('today');
   }
@@ -3775,8 +3870,33 @@
       if (a === 'qfloor') return floorAct(id);
       if (/^qb/.test(a)) return breathAct(a, id);
       if (!quiz) return false;
-      if (a === 'qclose') { quiz = null; go(tab); return true; }
+      if (a==='qclose') {
+        keepQuiz(); (S.dismissedQuiz ||= {})[quiz.kind]=quiz.day;
+        quiz=null; save(); go(tab); return true;
+      }
+      if (quiz.kind==='evening') d=quiz.day;
       keepQuiz();
+      if (a==='qquick' && quiz.kind==='morning') { finishQuiz(); return true; }
+      if (a==='qcorrect') {
+        // An edit can change portions and invalidate a staged complete-day answer.
+        delete quiz.a.complete;
+        openLogDay(d);
+        if (id==='supp') flowAct('fopen','supp');
+        return true;
+      }
+      if (a==='qdemand') { quiz.a.load=quiz.a.load===+id?null:+id; keepInputs(); return true; }
+      if (a==='qcomplete') { quiz.a.complete=!(quiz.a.complete??S.foodComplete?.[d]); keepInputs(); return true; }
+      if (a==='qanswer' || a==='qusual') {
+        const answers=quiz.a.answers ||= Object.create(null);
+        if (a==='qusual') {
+          for (const k of LS.usualTags(S,d)) if (!answers[k] && !LS.dayTag(S,d,k.toLowerCase())) answers[k]='yes';
+        } else {
+          const i=id.indexOf(':'), name=id.slice(i+1), v=id.slice(0,i);
+          const status=answers[name] || LS.dayTag(S,d,name.toLowerCase())?.status;
+          answers[name]=status===v?'clear':v;
+        }
+        keepInputs(); return true;
+      }
       if (a === 'qnext') { if (quiz.step >= QSTEPS[quiz.kind] - 1) { finishQuiz(); return true; } quiz.step++; haptic(); render(true); return true; }
       if (a === 'qback') { quiz.step = Math.max(0, quiz.step - 1); haptic(); render(true); return true; }
       if (a === 'qset') {
@@ -3786,11 +3906,8 @@
         else A[f] = A[f] === +v ? undefined : +v;
       }
       else if (a === 'qtog') quiz.a[id] = !quiz.a[id];
-      else if (a === 'qfood') { var e = LS.logSaved(S, 'food', id, { at: nowAt(d) }); save(); toastUndo(e.name + ' logged', function () { LS.remove(S, e.id); save(); render(); }); }
-      else if (a === 'qfoodadd') { var fn = val('q-food'); if (!fn) { toast('Type the food first'); return true; } LS.add(S, 'food', { name: fn }, { at: nowAt(d) }); save(); toast(fn + ' logged'); }
       else if (a === 'qhab') { HB.tap(S, id, d); save(); toast('Ticked'); }
       else if (a === 'qtodo') { HB.finish(S, id, { day: d }); save(); toast('Done'); }
-      else if (a === 'qsupp') { var it = null; LS.items(S, 'supplement').forEach(function (x) { if (x.id === id) it = x; }); if (it) { LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: nowAt(d) }); save(); toast(it.name + ' logged'); } }
       else return false;
     } catch (err) { toast(err.message); return true; }
     keepInputs(); return true;
@@ -4045,7 +4162,12 @@
     if (b.hasAttribute('data-ring')) { ringSel = b.getAttribute('data-ring'); sheet = 'score'; sheetIn = true; haptic(); render(); return; }
     if (b.hasAttribute('data-range')) { var rg = b.getAttribute('data-range'); range = rg === 'month' ? 'month' : +rg; tvPick = null; haptic(); render(); return; }
     var a = b.getAttribute('data-act'), days = dayList(), nav = navDays(), i = nav.indexOf(cur);
-    if (a==='plan-open') openSet('you');
+    if (a==='rest-toggle') {
+      const d=today(); S.restDays ||= {};
+      if (S.restDays[d]) delete S.restDays[d]; else S.restDays[d]=true;
+      cache={}; save(); render(); toast(S.restDays[d]?'Activity goals and training suggestions paused until tomorrow':'Activity goals resumed');
+    }
+    else if (a==='plan-open') openSet('you');
     else if (a==='plan-save') planSave();
     else if (a==='use-weight') {
       const w=LS.ofType(S,'weight').filter(e=>e.day<=today()).pop();
@@ -4154,12 +4276,13 @@
       if (replaceState(undoRestore)) { undoRestore=null; toast('Previous records restored. Automatic exports paused.'); }
     }
     else if (a === 'wipe') {
-      if (confirm('Delete all Lumen data on this phone? A backup file you saved is not affected.')) { undoRestore=null; S = blank(); save(); cur = null; toast('All data deleted'); render(true); }
+      if (confirm('Delete all Lumen data on this phone? A backup file you saved is not affected.')) { eveningDraft=null; undoRestore=null; S = blank(); save(); cur = null; toast('All data deleted'); render(true); }
     }
   });
 
   $view.addEventListener('input', function (e) {
     if (!e.target) return;
+    if (quiz?.kind==='evening' && ['q-line','q-people'].includes(e.target.id)) keepQuiz();
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
   });

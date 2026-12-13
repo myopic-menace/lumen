@@ -43,12 +43,12 @@
   /* Which quiz is due now, if any: setup first, then morning (from an hour before wake-up until noon),
      then evening (from two hours before bedtime, and not before 6 PM). day: Lumen's day (starts 3 AM). */
   function due(S, day, now) {
-    if (!setupDone(S)) return 'setup';
+    if (!setupDone(S)) return S.dismissedQuiz?.setup===day?null:'setup';
     var P = profile(S), D = done(S), d = new Date(now || Date.now()), m = d.getHours() * 60 + d.getMinutes();
     var wake = hm(P.wake, 420), bed = hm(P.bed, 1350);
-    if (D.morning !== day && m >= Math.max(180, wake - 60) && m < 720) return 'morning';
+    if (S.dismissedQuiz?.morning!==day && D.morning !== day && m >= Math.max(180, wake - 60) && m < 720) return 'morning';
     var eve = Math.max(1080, (bed < 360 ? bed + 1440 : bed) - 120);
-    if (D.evening !== day && (m >= eve || m < 180)) return 'evening';
+    if (S.dismissedQuiz?.evening!==day && D.evening !== day && (m >= eve || m < 180)) return 'evening';
     return null;
   }
 
@@ -84,19 +84,33 @@
   /* Evening: who you were with, what may affect sleep, and one line. The food, habits, chores and
      supplements pages log as you tap, so they are already saved. */
   function saveEvening(S, a, day, at) {
-    var people = lines(String((a.people || []).join ? a.people.join('\n') : a.people || '').replace(/,/g, '\n'));
+    var people = lines(String(Array.isArray(a.people) ? a.people.join('\n') : a.people || '').replace(/,/g, '\n'));
+    people=people.filter((name,i)=>people.findIndex(x=>low(x)===low(name))===i);
     var tags = (a.tags || []).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
     var text = String(a.line || '').trim(), out = [];
+    const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
     if (text || people.length || tags.length) {
       var f = { kind: 'evening', text: text || 'Evening check-in' };
       if (people.length) f.people = people;
       if (tags.length) f.tags = tags;
-      out.push(LS.add(S, 'note', f, { at: at }));
+      if (prior) out.push(LS.update(S,prior.id,{...f,people:people.length?people:null}));
+      else out.push(LS.add(S,'note',f,{at,src:'review'}));
+    } else if (prior && a.editNote) LS.remove(S,prior.id);
+    if (a.load !== undefined) {
+      const prev=LS.forDay(S,day).find(e=>e.src==='review' && e.type==='metric' && e.name==='Day demand');
+      if (a.load===null) {
+        if (prev) LS.remove(S,prev.id);
+      } else if (Number.isInteger(a.load) && a.load>=1 && a.load<=5) {
+        const fields={name:'Day demand',value:a.load,unit:'/5'};
+        out.push(prev ? LS.update(S,prev.id,fields) : LS.add(S,'metric',fields,{at,src:'review'}));
+      }
     }
     if (people.length) {
       var P = profile(S), known = (P.people || []).filter(function (n) { return people.map(low).indexOf(low(n)) < 0; });
       P.people = people.concat(known).slice(0, 30);
     }
+    for (const [name,status] of Object.entries(a.answers||{})) LS.setDayTag(S,name,status,day,at);
+    if (typeof a.complete==='boolean' && LS.summary(S,day).foods) (S.foodComplete ||= {})[day]=a.complete;
     done(S).evening = day;
     return out;
   }
@@ -174,13 +188,14 @@
     for (var i = 0; i < (days || 7); i++) {
       var d = new Date(base.getTime()); d.setDate(d.getDate() + i);
       var key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
-      if (R.morning && done(S).morning !== key) {
+      if (S.dismissedQuiz?.morning!==key && R.morning && done(S).morning !== key) {
         var mm = hm(P.wake, 420) + 30, at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
-        if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, title: 'Morning quiz', text: 'How you slept, three good things, and today\'s gear' });
+        if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, act:'morning', title: 'Morning check-in', text: 'How did you sleep? How is your energy?' });
       }
-      if (R.evening && done(S).evening !== key) {
-        var em = Math.max(1080, hm(P.bed, 1350) - 60), at2 = new Date(d.getTime()); at2.setHours(0, em, 0, 0);
-        if (at2.getTime() > now) out.push({ at: at2.getTime(), key: 'q:e:' + key, title: 'Evening quiz', text: 'Anything not logged yet, and who you spent time with' });
+      if (S.dismissedQuiz?.evening!==key && R.evening && done(S).evening !== key) {
+        const bed = hm(P.bed,1350);
+        var em = Math.max(1080, bed + (bed < 360 ? 1440 : 0) - 60), at2 = new Date(d.getTime()); at2.setHours(0, em, 0, 0);
+        if (at2.getTime() > now) out.push({ at: at2.getTime(), key: 'q:e:' + key, act:'evening', title: 'Evening review', text: 'Check your log and wrap up your day' });
       }
     }
     return out;

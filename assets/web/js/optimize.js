@@ -24,7 +24,7 @@
   ];
   function plan(S,d) {
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();
-    return Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {});
+    return Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},{rest:!!S.restDays?.[d]});
   }
   function context(entries) {
     const names=entries.flatMap(e=>e.type==='dailyTag' && e.status==='yes' ? [e.name] : e.tags||[]).join(' ');
@@ -82,6 +82,7 @@
       if (e.type==='metric') {
         const name=e.name+(e.method?' · '+e.method:'')+(e.unit?' ('+e.unit+')':'');
         put(name,e.value,e.unit||'');
+        if (e.name==='Day demand' && e.unit==='/5') factors['Day demand']=e.value;
         if (e.name==='Morning daylight' && e.unit==='min') factors.Daylight=e.value;
         if (e.name==='Focus' && e.unit==='/5' && e.value>=1 && e.value<=5) put('Focus',e.value,'/5');
       }
@@ -126,7 +127,7 @@
     const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd);
     if (trips!=null) factors['Night urinations']=trips;
     if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
-    return {d, data, factors, context:context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
+    return {d, data, factors, context:(g.rest?'rest · ':'')+context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
   }
 
   // Match earlier/later days without replacement. Block by time, context, weekend and measurement method.
@@ -238,6 +239,18 @@
     out.sort((a,b)=>(a.kind==='low'?a.pct:200-a.pct)-(b.kind==='low'?b.pct:200-b.pct));
     return {confirmed:sums.length,items:out};
   }
-  const api={days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,DV,LIMIT};
+  // Fixed priority and minimum coverage avoid selecting the largest apparent change.
+  function highlight(items,priorities) {
+    const focus={sleep:'Sleep',energy:'energy',fitness:'Readiness',focus:'Focus',calm:'stress'};
+    const metrics=new Set([...(priorities||[]).map(k=>focus[k]).filter(Boolean),'Sleep','energy','Readiness','HRV']);
+    const order=['Dinner','Eating window','Last movement log','Last caffeine','Last food','First food','Movement minutes'];
+    for (const metric of metrics) for (const name of order) {
+      const item=items.find(x=>x.name===name);
+      const result=item?.results.find(x=>x.metric===metric && x.n>=14 && x.repeated && x.diff!==0);
+      if (result) return {item,result};
+    }
+    return null;
+  }
+  const api={highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,DV,LIMIT};
   if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
 })(this);

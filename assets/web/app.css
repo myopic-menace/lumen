@@ -682,3 +682,15 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .tick.skip { border-style: dashed; color: var(--muted); font-weight: 700; }
 .nxbtns { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; } .nxbtns .linkbtn { font-size: 12px; }
 .restchip i { font-style: normal; color: var(--muted); margin-left: 4px; } .restchip.up { color: var(--teal); border-color: rgba(134, 220, 203, .5); }
+
+.day-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:-4px 4px 8px; }
+.day-controls button, .review-answer button { min-height:44px; }
+.day-controls [aria-pressed=true] { color:var(--aqua); }
+.review-answer { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; align-items:center; padding:6px 0; }
+.review-answer span { overflow-wrap:anywhere; }
+.review-answer .chip { min-width:52px; justify-content:center; }
+[data-act=qusual] { white-space:normal; height:auto; overflow-wrap:anywhere; }
+.demand { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:10px 0 5px; }
+.demand .chip { padding:0; justify-content:center; min-height:44px; }
+.review-actions { position:sticky; bottom:calc(var(--sb) + 88px); z-index:3; padding:8px; border-radius:20px; background:var(--card,#1e2736); box-shadow:0 4px 24px #0004; }
+.review-actions .btn { min-width:0; margin:0; padding-inline:6px; }
