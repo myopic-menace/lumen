@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.34.1** · [Today scores scroll normally](releases/notes-0.34.1.md)
+
 **0.34.0** · [Safer storage, accurate sleep times and complete nutrition targets](releases/notes-0.34.0.md)
 
 **0.33.1** · [Three scores on Today and simpler shortcuts](releases/notes-0.33.1.md)

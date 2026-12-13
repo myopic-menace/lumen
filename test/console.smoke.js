@@ -142,6 +142,14 @@ function usual() {
   check('targets exclude partial days and missing nutrient fields independently', /80 g a day of 80 g 1 complete day/.test(a.text()) && /20 g a day of 20 g 2 complete days/.test(a.text()),a);
 }
 /* ---------- Today: the first screen ---------- */
+// Owner preference: the score summary scrolls with Today rather than remaining pinned.
+{
+  const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
+  const summaryRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /\.daily-summary\s*$/.test(m[1].trim()));
+  if (!summaryRules.length || summaryRules.some(m => /position\s*:\s*(?:sticky|fixed)\b/.test(m[2]))) {
+    throw new Error('Today score summary must scroll normally');
+  }
+}
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
 check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Lumen \/ Sunday, Dec 13<\/span>Today<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
