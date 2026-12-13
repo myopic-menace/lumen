@@ -348,7 +348,7 @@
         return { id: H.id, name: (H.emoji ? H.emoji + ' ' : '') + H.name, sub: sub.join(' · '), kind: H.kind, value: x.value, target: x.target || 1, step: H.step || 1, avoid: !!H.avoid, limit: H.limit || 0, done: x.done && (!!x.value || H.avoid) };
       });
       var T = todosFor(S, d, now), todos = T.overdue.concat(T.today).map(function (t) {
-        return { id: t.id, name: (t.flagged ? '⚑ ' : '') + t.name, sub: (t.due < d ? 'late' : '') + (t.time >= 0 ? (t.due < d ? ' · ' : '') + Math.floor(t.time / 60) + ':' + (t.time % 60 < 10 ? '0' : '') + t.time % 60 : ''), done: false };
+        return { id: t.id, name: (t.flagged ? '⚑ ' : '') + t.name, sub: (t.due < d ? 'late' : '') + (t.time >= 0 ? (t.due < d ? ' · ' : '') + Math.floor(t.time / 60) + ':' + (t.time % 60 < 10 ? '0' : '') + t.time % 60 : ''), due: t.due || '', nextDue: nextDue(t, d) || '', timeLabel: t.time >= 0 ? Math.floor(t.time / 60) + ':' + (t.time % 60 < 10 ? '0' : '') + t.time % 60 : '', done: false };
       }).concat(T.done.filter(function (t) { return (t.doneAt || '').slice(0, 10) === d; }).map(function (t) { return { id: t.id, name: t.name, sub: '', done: true }; })).slice(0, 25);
       out.days[d] = { habits: habits, todos: todos };
     });
@@ -358,15 +358,35 @@
   // Taps from the widget or a reminder's Done button, made while the app was closed.
   function applyActions(S, actions) {
     var n = 0;
+    if (!Array.isArray(S.widgetApplied)) S.widgetApplied = [];
+    var seen = new Set(S.widgetApplied);
     (actions || []).forEach(function (a) {
+      if (!a || (a.actionId && seen.has(a.actionId))) return;
       try {
-        if (!a || !a.id || !/^\d{4}-\d\d-\d\d$/.test(a.day)) return;
+        if (!a.id || !/^\d{4}-\d\d-\d\d$/.test(a.day)) return;
         if (a.type === 'habitTap') tap(S, a.id, a.day, { now: a.ts });
-        else if (a.type === 'todoFinish') { var t = findItem(S, 'todo', a.id); if (t && !t.done) finish(S, a.id, { day: a.day, now: a.ts }); }
-        else if (a.type === 'todoUnfinish') unfinish(S, a.id, { day: a.day, now: a.ts });
+        else if (a.type === 'todoFinish') {
+          var t = findItem(S, 'todo', a.id);
+          if (t && !t.done && (!t.due || t.due <= a.day) &&
+              (a.occurrence === undefined || a.occurrence === (t.due || ''))) {
+            finish(S, a.id, { day: a.day, now: a.ts });
+          }
+        }
+        else if (a.type === 'todoUnfinish') {
+          var t = findItem(S, 'todo', a.id);
+          if (t && (a.occurrence === undefined || a.occurrence === (t.prevDue === 'none' ? '' : t.prevDue || t.due || ''))) {
+            unfinish(S, a.id, { day: a.day, now: a.ts });
+          }
+        }
         else return;
         n++;
       } catch (e) { /* the habit or to-do was deleted meanwhile */ }
+      finally {
+        // Persist the receipt with the log, even if the item was deleted or the action became stale.
+        if (typeof a.actionId === 'string' && a.actionId) {
+          S.widgetApplied.push(a.actionId); seen.add(a.actionId);
+        }
+      }
     });
     return n;
   }
