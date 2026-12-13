@@ -158,4 +158,33 @@ t('comparisons: "not logged" is never "no", and small groups are not compared', 
   assert.ok(!IN.compare(fresh(), read, '2026-11-30', 30).some(r => r.id === 'lateMeal'));
 });
 
+
+t('insight windows use in-range baselines and keep post-midnight meals on their prior evening', () => {
+  const S = fresh(), sleep = {};
+  for (let i = 1; i <= 14; i++) {
+    const d = '2026-11-' + String(i).padStart(2,'0');
+    const wake = '2026-11-' + String(i+1).padStart(2,'0');
+    // Every other dinner runs after midnight. Attribute it to the preceding evening.
+    LS.add(S, 'food', { name: 'Dinner' }, { at: i % 2 ? d + 'T18:00' : wake + 'T01:00' });
+    LS.add(S, 'caffeine', { name: 'Coffee', mg: 120 }, { at: d + (i % 2 ? 'T08:00' : 'T14:00') });
+    sleep[wake] = i % 2 ? 92 : 66;
+    S.days[wake] = {};
+    LS.add(S, 'mood', { score: i % 2 ? 5 : 2 }, { at: wake + 'T08:00' });
+  }
+  const read = { sleep: d => sleep[d] ?? null, hrv: () => null };
+  const before = IN.compare(S, read, '2026-11-15', 15).filter(x => ['lateMeal','lateCaffeine','sleepMood'].includes(x.id));
+  assert.strictEqual(before.length, 3);
+  before.forEach(x => { assert.deepStrictEqual(x.groups.map(g => g.n), [7,7]); assert.ok(!x.suppressed); });
+
+  for (let i = 1; i <= 28; i++) {
+    const d = '2026-10-' + String(i).padStart(2,'0');
+    LS.add(S, 'food', { name: 'Earlier dinner' }, { at: d + 'T15:00' });
+    LS.add(S, 'caffeine', { name: 'Coffee', mg: 120 }, { at: d + 'T06:00' });
+    S.days[d] = {}; sleep[d] = 42;
+  }
+  LS.add(S, 'food', { name: 'Outside the window' }, { at: '2026-11-16T18:00' });
+  const after = IN.compare(S, read, '2026-11-15', 15).filter(x => ['lateMeal','lateCaffeine','sleepMood'].includes(x.id));
+  assert.deepStrictEqual(after, before);
+});
+
 console.log(n + ' direction checks passed');
