@@ -62,7 +62,7 @@ t('steps from another day are not passed off as today\'s time', () => {
 });
 t('no ring paired: says which night is the newest one', () => {
   let s = CL.syncLine({ today: '2026-12-13', paired: false, newest: '2026-12-13', steps: 100, nice: x => x });
-  assert.equal(s.parts[0], 'Last night is on this phone'); assert.equal(s.stale, false);
+  assert.equal(s.parts[0], 'Last night recorded'); assert.equal(s.stale, false);
   s = CL.syncLine({ today: '2026-12-13', paired: false, newest: '2026-12-03', steps: 100, nice: x => x });
   assert.equal(s.parts[0], 'Newest night on this phone: 2026-12-03'); assert.equal(s.stale, true);
   assert.equal(CL.syncLine({ today: '2026-12-13', paired: false, newest: null }).parts[0], 'No ring data yet');

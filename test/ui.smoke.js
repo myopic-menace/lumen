@@ -29,7 +29,7 @@ check('empty state offers import and sample', /Import ring export/.test(html()) 
 click({ 'data-act': 'sample' });
 var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
-check('today shows Readiness and Sleep Score side by side, with time asleep under the sleep score', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
+check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
   /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
 check("last night's other numbers are one row away", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
 check('today leads with the scores and movement, then quick starts, and no detail until asked', html().indexOf('class="pair"') < html().indexOf('class="glass card mvc"') && html().indexOf('class="glass card mvc"') < html().indexOf('class="quick"') && html().indexOf('class="quick"') < html().indexOf('class="glass card nstep"') && /Sample score/.test(html()) &&
@@ -53,7 +53,7 @@ check('All metrics groups sleep, heart, body and activity', /All metrics/.test(h
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="glass card mvc" data-act="bsheet" data-id="move"/.test(html()) && /<span class="kicker">Active cal<\/span><b class="scv">[\d,]+<\/b><i>of [\d,]+ kcal<\/i>/.test(html()) && /<span class="mvt"><span><b>([\d,]+ kcal to go|Target met)<\/b>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="glass card mvc" data-act="bsheet" data-id="move"/.test(html()) && /<span class="kicker">Movement<\/span><b class="scv">\d+<\/b><i>[\d,]+ active kcal<\/i>/.test(html()) && /<span class="mvt"><span><b>([\d,]+ kcal to go|Target met)<\/b>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
 check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
 click({ 'data-act': 'bclose' });

@@ -54,7 +54,7 @@ Depends on trustworthy dates, sources and coverage from 0.34. Start in `notice.j
 
 ## 0.36 · Adaptive Today
 
-[View the three-state design concept](docs/today-adaptive-concept.png). Illustrative data only. This is a visual proposal, not the shipped screen. Keep the current four-tab navigation, settings, sync status, history and quick access to all actions. Replace the decorative lines across the header with a compact light beside the title. The proposed treatment is mint at dawn, blue in the afternoon and a violet crescent at night. Leave room for the settings button and enlarged text. Build the UI with real controls and CSS, never a flattened screenshot.
+[Approved Today reference](docs/today-adaptive-concept.png) · The modest revision preserves the current glass cards, four shortcuts, Morning check-in, Roadmap, Your day and navigation. Keep a few faint static stars in the header and remove redundant shortcut captions. Retain the active workout indicator. The compact progress row opens movement targets and the walk estimate. Do not add large celestial imagery or a glowing orb.
 
 **Always available on Today.** Keep a compact row directly under the header and above the changing headline. Pin it while scrolling Today, including after the evening review. In order, the buttons are **Readiness**, **Movement**, **Sleep**. Each opens its score breakdown in one tap. Keep the tab bar available so a person on Log, Habits or Trends can return to Today without losing their place. Do not cover editors or modal sheets.
 
@@ -65,6 +65,10 @@ Depends on trustworthy dates, sources and coverage from 0.34. Start in `notice.j
 | Sleep | `sleep.score` | `data-ring="sleep"` |
 
 The Movement button uses Lumen’s existing Activity score. Keep the step count, target percentage, active calories and workout controls in movement details or the contextual panel. Preserve access to the movement sheet through a clearly named control, even in the morning and evening. Never replace a missing score with steps, calories, zero or yesterday’s value. Show a dash and let the person tap for an explanation, last reading date and sync options. Keep partial estimates labeled. Historical days must clearly identify their date.
+
+### Deferred ideas for a later review
+
+The following adaptive layouts and shortcut changes are exploratory. They are outside the approved first pass. Preserve all four shortcuts for now.
 
 | State | Headline and primary surface | Primary action and shortcuts |
 | --- | --- | --- |
