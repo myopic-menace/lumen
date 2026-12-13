@@ -153,5 +153,17 @@ function toast() { return els.toast.textContent; }
   const readsBeforeEmpty = reads();
   loadApp(); ctx.__lumenBoot('T'); await tick();
   check('confirmed empty transfer completes without rewriting state or asking Bluetooth again', nat.savedSync === nat.lastSync && !nat.prune && nat.state === beforeEmpty && reads() === readsBeforeEmpty);
+  // A kept transfer that cannot be replayed must not block Bluetooth on every later resume.
+  nat.emptyFile = nat.noNewEvents = false; nat.readFailure = true;
+  nat.savedSync = Date.now() - 2 * 3600e3; nat.lastSync = Date.now();
+  const btBefore = reads();
+  loadApp(); ctx.__lumenBoot('T'); await tick();
+  check('failed replay used the kept file, not Bluetooth', reads() === btBefore && nat.lastSync !== nat.savedSync);
+  nat.readFailure = false;
+  ctx.Lumen.resume(); await tick();
+  check('after a failed replay, resume falls back to a Bluetooth sync', reads() === btBefore + 1);
+  await replies();
+  ctx.Lumen.resume(); await tick();
+  check('auto sync waits 30 minutes before asking Bluetooth again', reads() === btBefore + 1);
   console.log(n + ' ring onboarding checks run');
 })().catch(e => { console.error(e); process.exitCode = 1; });

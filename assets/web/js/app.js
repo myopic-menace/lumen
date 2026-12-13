@@ -2614,10 +2614,14 @@
       });
     }).catch(function (e) { ringFailure('Could not finish sync: ' + e.message, quiet); });
   }
+  // Replay a kept transfer once per run; if that replay fails, fall back to the normal
+  // 30-minute Bluetooth rule so a stuck file can't block new readings forever.
+  var replayed = null, autoAt = 0;
   function autoSync() {
     if (!ringInfo || !ringInfo.paired || ringInfo.busy) return;
-    if (ringInfo.pendingTransfer) ringSync(true, true);
-    else if (!ringInfo.lastSync || Date.now() - ringInfo.lastSync > 30 * 60000) ringSync(true);
+    var p = ringInfo.pendingTransfer;
+    if (p && replayed !== p) { replayed = p; ringSync(true, true); return; }
+    if (Date.now() - Math.max(ringInfo.lastSync || 0, autoAt) > 30 * 60000) { autoAt = Date.now(); ringSync(true); }
   }
 
   /* ---------- export ---------- */
