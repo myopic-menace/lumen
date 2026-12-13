@@ -23,6 +23,7 @@ function app(state, online, actions) {
   var bridge = { call: function (tok, m, json) {
     var a = JSON.parse(json);
     switch (m) {
+      case 'saveBackup': A.exportedBackup=a.text; A.exportBackupId=a.cb; return '{"pending":true}';
       case 'openBackup': A.backupId=a.cb; return '{"pending":true}';
       case 'githubPush': A.pushes=(A.pushes||[]).concat([a]); return '{"pending":true}';
       case 'hcRead': A.readId=a.cb; return '{"pending":true}';
@@ -230,6 +231,35 @@ async function backupAndSync() {
   check('confirmed restore pauses automatic exports',B.st().days[day].steps===500 && !B.st().ghAuto && !B.st().exportAuto,B);
   B.click('restore-undo'); B.flush();
   check('restore can be undone',B.st().days[day].steps===1,B);
+  // Take the actual backup from a populated source and feed it into Restore on a clean install.
+  const source=fresh(), pre=ago(2);
+  source.days[pre]={src:'ring',total:430,hrv:57};
+  const habit=LS.saveItem(source,'habit',{name:'Read',created:pre});
+  HB.tap(source,habit.id,pre);
+  const todo=LS.saveItem(source,'todo',{name:'Pack lunch',due:day});
+  const food=LS.saveItem(source,'food',{name:'Sample oats',kcal:290,fav:true});
+  LS.add(source,'food',{name:food.name,kcal:290,meal:'breakfast'},{at:day+'T07:30'});
+  LS.add(source,'strength',{exercise:'Curl',sets:[{reps:8,kg:12}]},{at:pre+'T17:15'});
+  LS.add(source,'note',{text:'Fictional evening note ☾'},{at:pre+'T21:00'});
+  LS.add(source,'dailyTag',{name:'Evening walk',status:'no'},{at:pre+'T21:10'});
+  source.units='metric'; source.ghAuto=true; source.exportAuto=true;
+  const FROM=app(source);
+  FROM.actions.push({actionId:'latest-water',type:'water',ml:333,day:day,ts:Date.now()});
+  FROM.click('backup');
+  FROM.ctx.__lumenCb(FROM.exportBackupId,{ok:true});
+  const TO=app(null);
+  TO.click('restore');
+  TO.ctx.__lumenCb(TO.backupId,{ok:true,text:FROM.exportedBackup});
+  await new Promise(resolve=>setImmediate(resolve)); TO.flush();
+  const restored=TO.st();
+  check('backup restores health days, habits, todos and saved foods',restored.days[pre]?.hrv===57 &&
+    HB.values(restored,habit.id)[pre]===1 && LS.items(restored,'todo').some(x=>x.id===todo.id) &&
+    LS.items(restored,'food').some(x=>x.id===food.id) && restored.units==='metric',TO);
+  check('backup restores timed meals, strength, Unicode notes and explicit no tags',restored.log.some(x=>x.type==='food'&&x.at===day+'T07:30') &&
+    restored.log.some(x=>x.type==='strength'&&x.sets[0].reps===8) &&
+    restored.log.some(x=>x.type==='note'&&x.text==='Fictional evening note ☾') &&
+    restored.log.some(x=>x.type==='dailyTag'&&x.status==='no'),TO);
+  check('backup captures a pending widget log exactly once',restored.log.filter(x=>x.type==='water'&&x.ml===333).length===1,TO);
   const C=app({...fresh(),ghAuto:true},true);
   check('no export before pending import',!!C.readId && !C.pushes,C);
   C.ctx.__lumenCb(C.readId,{ok:true,steps:{[day]:{'phone':[8123,2]}}});

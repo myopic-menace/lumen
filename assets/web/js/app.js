@@ -3627,6 +3627,8 @@
   });
 
   function backup() {
+    // Include any widget or notification taps that arrived since the last save.
+    if (pullActions()) save();
     var t = JSON.stringify({ lumenBackup: 1, at: new Date().toISOString(), state: S });
     var name = 'lumen-backup-' + today() + '.json';
     if (hasNative()) { callAsync('saveBackup', { text: t, name: name }).then(function (o) { if (o && o.ok) toast('Backup saved'); else if (o && !o.cancelled) toast(o.error || 'Could not save'); }); return; }
