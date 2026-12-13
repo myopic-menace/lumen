@@ -1065,10 +1065,8 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 .today-home .daily-summary .sc { min-height: 48px; }
 @media (min-height: 640px) {
   .today-home .daily-summary {
-    position: sticky; top: var(--st); z-index: 2;
     background: linear-gradient(115deg, #243b4e, #292e48);
   }
-  .today-home { scroll-padding-top: calc(var(--st) + 190px); }
 }
 
 #unsaved { position: fixed; z-index: 100; top: var(--st); right: 12px; background: var(--rose); color: var(--ink); border-radius: 14px; padding: 12px; font-weight: 650; }
