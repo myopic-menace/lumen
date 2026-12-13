@@ -30,13 +30,14 @@ try {
       const dimensions = await page.evaluate(() => {
         const v = document.querySelector('#view'), tabs = document.querySelector('#tabs');
         return {width:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,
-          view:v.clientWidth,content:v.scrollWidth,nav:tabs.getBoundingClientRect().width,text:v.innerText};
+          view:v.clientWidth,content:v.scrollWidth,nav:tabs.getBoundingClientRect().width,text:v.innerText,
+          overflow:[...v.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>v.getBoundingClientRect().right+2 && !e.closest('.mchips')).slice(0,12).map(e=>({tag:e.tagName,cls:e.className?.baseVal??e.className,right:Math.round(e.getBoundingClientRect().right)}))};
       });
+      await page.screenshot({path:'verify/visual/'+width+'-'+name+'.png'});
       assert.ok(dimensions.text.trim(),name+' rendered a blank view');
       assert.ok(dimensions.root <= dimensions.width+2,name+' overflows the viewport');
-      assert.ok(dimensions.content <= dimensions.view+2,name+' overflows the content width');
+      assert.ok(dimensions.content <= dimensions.view+2,name+' overflows the content width: '+JSON.stringify({width:dimensions.view,content:dimensions.content,overflow:dimensions.overflow}));
       assert.ok(dimensions.nav <= dimensions.width+2,name+' overflows the tab bar');
-      await page.screenshot({path:'verify/visual/'+width+'-'+name+'.png'});
     }
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
     const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
