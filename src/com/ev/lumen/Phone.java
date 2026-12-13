@@ -63,16 +63,14 @@ public final class Phone extends BroadcastReceiver {
         try { writeJson(c, "actions.json", new JSONObject().put("items", new JSONArray())); } catch (Exception ignored) { }
         return a;
     }
-    static synchronized void queue(Context c, JSONObject action) {
-        try {
-            JSONObject o = readJson(c, "actions.json");
-            JSONArray a = o.optJSONArray("items");
-            if (a == null) a = new JSONArray();
-            action.put("ts", System.currentTimeMillis());
-            a.put(action);
-            o.put("items", a);
-            writeJson(c, "actions.json", o);
-        } catch (Exception e) { App.logError(c, "queue: " + e); }
+    static synchronized void queue(Context c, JSONObject action) throws Exception {
+        JSONObject o = readJson(c, "actions.json");
+        JSONArray a = o.optJSONArray("items");
+        if (a == null) a = new JSONArray();
+        action.put("ts", System.currentTimeMillis());
+        a.put(action);
+        o.put("items", a);
+        writeJson(c, "actions.json", o);
     }
 
     /* ---------- the day, as the app counts it (starts at dayStart minutes after midnight) ---------- */
@@ -149,8 +147,13 @@ public final class Phone extends BroadcastReceiver {
             if (ACT_ALARM.equals(a)) fire(c);
             else if (ACT_DONE.equals(a)) {
                 String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
-                queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", "h".equals(kind) ? day : today(c)));
-                Widget.markDone(c, kind, id, "h".equals(kind) ? day : today(c));
+                if (("h".equals(kind) || "t".equals(kind)) && id != null && !id.isEmpty() && day != null) {
+                    String targetDay = "h".equals(kind) ? day : today(c);
+                    if (!doneInWidget(c, kind, id, targetDay)) {
+                        queue(c, new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", targetDay));
+                        Widget.markDone(c, kind, id, targetDay);
+                    }
+                }
                 c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("nid", 0));
             } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again
