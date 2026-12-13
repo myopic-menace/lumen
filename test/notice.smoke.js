@@ -112,11 +112,11 @@ var want = NT.patterns(S1.days, DAY).list.find(function (p) { return p.k === 'st
 check('the made-up history has the planted pattern in it', want.status === 'held' && want.good);
 var A = app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: NOON } });
 A.tab('trends');
-check('Trends still opens on one change and its chart', /class="glass card tcard tfirst"/.test(A.html()) && A.html().indexOf('class="glass card tcard tfirst"') < A.html().indexOf('class="glass card ntc"') && clean(A), A);
+check('Trends opens on the metric list', /id="tlist"/.test(A.html()) && A.html().indexOf('data-act="vgrp"') < A.html().indexOf('class="glass card ntc"') && clean(A), A);
 check('under it, one pattern that held up, labelled as observed', /class="glass card ntc" data-act="vmoves"/.test(A.html()) && /Observed a pattern that held up On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()), A);
 check('with its size as a range, and the one thing worth repeating', /About \d+ min longer, somewhere between \d+ min and \d+ min\. Worth repeating: bed between 10:\d\d and 11:\d\d PM tonight\./.test(A.text()), A);
 A.click('vmoves');
-check('the evidence page leads with patterns that held up', /What moves your numbers/.test(A.text()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Every comparison · exploratory') && clean(A), A);
+check('the evidence page leads with patterns that held up', /data-id="patterns" class="on"/.test(A.html()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Every comparison · exploratory') && clean(A), A);
 check('a pattern says what was seen, on how many later nights, and that it is not proof', /Observed \d+ later nights A steady bedtime and time asleep On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()) &&
   /First seen in your nights from \w+ \d+ to \w+ \d+, then checked on later nights it was not picked from/.test(A.text()) && /not proof of what caused it/.test(A.text()), A);
 check('nothing is worded as a cause, a diagnosis or an order', !STRONG.test(A.text().split('Every comparison · exploratory')[0].replace(/not proof of cause|not proof of what caused it/g, '')), A);
@@ -139,7 +139,7 @@ check('the older comparisons are still there, under their own heading', /Every c
 A.click('vtipoff');
 check('Not now puts the suggestion away for two weeks', A.st().noticeOff.until === HB.addDays(DAY, 14) && A.st().noticeOff.k === 'steady-sleep' && !/class="glass card nttip"/.test(A.html()) && /Hidden for two weeks/.test(A.els.toast.textContent), A);
 check('the observation itself stays', /A steady bedtime and time asleep/.test(A.text()), A);
-A.click('vback');
+A.click('vtab', 'metrics');
 check('and Trends no longer repeats it', /class="glass card ntc"/.test(A.html()) && !/Worth repeating/.test(A.text()), A);
 var later = app(A.st(), { native: true, clock: { now: new Date(2026, 11, 28, 10, 0).getTime() } });
 later.tab('trends'); later.click('vmoves');
@@ -165,7 +165,7 @@ check('the made-up history with no effect has no pattern and no earned forecast'
 var Z = settle(app(JSON.parse(JSON.stringify(S0)), { native: true, clock: { now: EVENING } }));
 check('Today gives the step with no reason attached', /Start winding down/.test(Z.text()) && !/Seen in your own nights/.test(Z.text()), Z);
 Z.tab('trends');
-check('Trends shows no pattern card', !/class="glass card ntc"/.test(Z.html()) && /class="glass card tcard tfirst"/.test(Z.html()), Z);
+check('Trends shows no pattern card', !/class="glass card ntc"/.test(Z.html()) && /id="tlist"/.test(Z.html()), Z);
 Z.click('vmoves');
 check('the page says none has held up, and that there is nothing to do', /Patterns that held up None yet/.test(Z.text()) && /There is nothing to do\. It keeps checking as nights arrive\./.test(Z.text()) && !/class="glass card nttip"/.test(Z.html()), Z);
 check('and that there is no forecast, with both misses shown', /Forecast tonight No forecast Checked on \d+ nights it had not seen, Lumen’s estimate missed by \d+ min on average and your plain four-week average by \d+ min\. That is not better, so Lumen shows no forecast\./.test(Z.text()), Z);

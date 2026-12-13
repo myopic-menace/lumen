@@ -1,5 +1,7 @@
 # Lumen
 
+**0.32.0** · Today on one screen (Readiness, Sleep and Active calories in a row, quick starts right under them) and Trends as Metrics, Targets and Patterns, with every number searchable ([notes](releases/notes-0.32.0.md), [how it works](docs/TRENDS.md))
+
 **0.31.0** · Tab icons back, 160+ tags with search (A to Z or by group), a Quick add grid on Log, Health number presets, and one bathroom photo that reads both stool and urine ([notes](releases/notes-0.31.0.md))
 
 **0.30.0** · [Patterns that held up in later nights, one optional thing worth repeating, and a forecast shown only when it beats your plain average](docs/PATTERNS.md)

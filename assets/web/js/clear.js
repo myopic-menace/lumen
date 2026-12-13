@@ -22,6 +22,31 @@
     return o;
   }
 
+  // Minutes of brisk walking that burn about this many active calories. kg is the person's weight when known.
+  function walkMin(kcal, kg) {
+    if (!known(kcal) || kcal <= 0) return 0;
+    var per = known(kg) && kg >= 30 && kg <= 250 ? 0.055 * kg : 4.5;
+    return Math.max(5, Math.round(kcal / per / 5) * 5);
+  }
+  // Active calories done and left against the day's target: the same rules as movement(). No reading is unknown, never zero.
+  function energy(cal, target, rest, kg) {
+    var o = movement(cal, target, rest);
+    o.walk = o.left ? walkMin(o.left, kg) : 0;
+    return o;
+  }
+  /* Where one weekly target stands. kind 'sum': now is the week's total so far and pace is what the days already over
+     asked for. kind 'avg': now is the average of the days that have a reading. Returns { state, pct, left }: state is
+     'none' (nothing recorded), 'met', 'pace' (on the way) or 'behind'. */
+  function standing(now, goal, o) {
+    o = o || {};
+    if (!known(now) || !known(goal) || goal <= 0) return { state: 'none', pct: 0, left: null };
+    var pct = Math.max(0, Math.min(100, Math.round(100 * now / goal))), left = Math.max(0, goal - now);
+    if (o.kind === 'avg') return { state: now >= goal * 0.98 ? 'met' : now >= goal * 0.9 ? 'pace' : 'behind', pct: pct, left: left };
+    if (now >= goal) return { state: 'met', pct: 100, left: 0 };
+    var pace = known(o.pace) ? o.pace : 0;
+    return { state: now >= pace * 0.9 ? 'pace' : 'behind', pct: pct, left: left };
+  }
+
   /* The line under Today: when the ring last synced and when the steps last changed, and whether that is old.
      x: { now, today, sample, paired, busy, pending, error, lastSync (ms), battery, steps, stepsAt ('YYYY-MM-DDTHH:MM'),
      newest (newest ring day), clock(hh:mm) -> text, nice(day) -> text }. Returns { parts: [text], stale }. */
@@ -77,6 +102,6 @@
     return out;
   }
 
-  var api = { movement: movement, syncLine: syncLine, compare: compare, stat: stat, segments: segments, dayOf: dayOf, known: known };
+  var api = { movement: movement, energy: energy, walkMin: walkMin, standing: standing, syncLine: syncLine, compare: compare, stat: stat, segments: segments, dayOf: dayOf, known: known };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenClear = api;
 })(this);

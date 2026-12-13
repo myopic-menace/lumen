@@ -30,9 +30,9 @@ click({ 'data-act': 'sample' });
 var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
 check('today shows Readiness and Sleep Score side by side, with time asleep under the sleep score', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
-  /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep score<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
+  /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
 check("last night's other numbers are one row away", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
-check('today leads with the scores and movement, then quick starts, and no detail until asked', html().indexOf('class="pair"') < html().indexOf('class="glass card mvc"') && html().indexOf('class="glass card mvc"') < html().indexOf('class="glass card quick"') && /Sample score/.test(html()) &&
+check('today leads with the scores and movement, then quick starts, and no detail until asked', html().indexOf('class="pair"') < html().indexOf('class="glass card mvc"') && html().indexOf('class="glass card mvc"') < html().indexOf('class="quick"') && html().indexOf('class="quick"') < html().indexOf('class="glass card nstep"') && /Sample score/.test(html()) &&
   (html().match(/data-act="bquick" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join().indexOf('breathe,move,checkin,food') === 0 && !/class="sheet"/.test(html()) && !/HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and mean overnight HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Mean overnight heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
@@ -53,7 +53,7 @@ check('All metrics groups sleep, heart, body and activity', /All metrics/.test(h
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="glass card mvc" data-act="bsheet" data-id="move"/.test(html()) && /<b class="mvv">[\d,]+ <small>\/ [\d,]+<\/small><\/b><i>([\d,]+ steps left today|Target met)/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="glass card mvc" data-act="bsheet" data-id="move"/.test(html()) && /<span class="kicker">Active cal<\/span><b class="scv">[\d,]+<\/b><i>of [\d,]+ kcal<\/i>/.test(html()) && /<span class="mvt"><span><b>([\d,]+ kcal to go|Target met)<\/b>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
 check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
 click({ 'data-act': 'bclose' });
@@ -64,17 +64,16 @@ for (var i = 0; i < 10; i++) click({ 'data-act': 'prev' });
 click({ 'data-ring': 'readiness' });
 check('a sick day explains why readiness is low', /class="note"/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
-check('trends opens on one change and its chart, with named dates and the comparison', /class="glass card chg"><span class="kicker">Last 30 days · \w+ \d+–(\w+ )?\d+<\/span><b class="chgv">\d+h \d+m <small>avg<\/small>/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1 &&
-  /Sleep duration/.test(html()) && /\d+ of 30 nights recorded/.test(html()) && /Read the comparison/.test(html()) && /Previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
-check('the three areas are chips, Settings is a gear, and every area is still a tile below', /chip on" data-act="varea" data-id="sleep"/.test(html()) && /data-act="varea" data-id="recovery"/.test(html()) && /data-act="varea" data-id="activity"[^>]*>Movement/.test(html()) && /data-act="settings"/.test(html()) &&
-  (html().match(/class="area" data-act="vopen"/g) || []).length >= 4 && /data-id="sleep:total"/.test(html()));
-click({ 'data-act': 'varea', 'data-id': 'activity' });
-check('Movement compares full days of steps and says today is left out', /chip on" data-act="varea" data-id="activity"/.test(html()) && /<small>steps avg<\/small>/.test(html()) && /Today is left out until the day is over\./.test(html()) && /not counted as zero/.test(html()));
-click({ 'data-act': 'varea', 'data-id': 'sleep' });
+check('trends opens on Metrics: every area, a search box and three starred metrics, Settings a gear', /data-act="vtab" data-id="metrics" class="on"/.test(html()) && /id="tq"/.test(html()) && (html().match(/class="ptile"/g) || []).length === 3 && (html().match(/data-act="vgrp"/g) || []).length >= 8 && /data-id="sleep:total"/.test(html()) && /data-act="settings"/.test(html()));
+click({ 'data-act': 'vopen', 'data-id': 'activity:steps' });
+check('Movement compares full days of steps and says today is left out', /<small>steps avg<\/small>/.test(html()) && /Today is left out until the day is over\./.test(html()) && /not counted as zero/.test(html()));
+click({ 'data-act': 'vback' });
 click({ 'data-act': 'vopen', 'data-id': 'sleep:total' });
-check('an area shows one chart and chips for its other measures', (html().match(/class="tchart"/g) || []).length === 1 && /chip on" data-act="vmeasure" data-id="total"/.test(html()) && /data-act="vmeasure" data-id="sleep"/.test(html()) && /Worth a look/.test(html()) && /Longest: /.test(html()));
+check('one metric opens on its change and chart, with named dates and the comparison', /class="glass card chg"><span class="kicker">Last 30 days · \w+ \d+–(\w+ )?\d+<\/span><b class="chgv">\d+h \d+m <small>avg<\/small>/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1 &&
+  /Sleep duration/.test(html()) && /\d+ of 30 nights recorded/.test(html()) && /Read the comparison/.test(html()) && /Previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
+check('the metric page has one chart, a star, and the other measures of its area', (html().match(/class="tchart"/g) || []).length === 1 && /data-act="vstar" data-id="total"/.test(html()) && /data-act="vmeasure" data-id="sleep"/.test(html()) && /Worth a look/.test(html()) && /Longest: /.test(html()));
 click({ 'data-act': 'vmeasure', 'data-id': 'deep' });
-check('a chip switches the measure, still one chart', (html().match(/class="tchart"/g) || []).length === 1 && /chip on" data-act="vmeasure" data-id="deep"/.test(html()));
+check('a chip switches the measure, still one chart', (html().match(/class="tchart"/g) || []).length === 1 && /<\/span>Deep sleep<\/h2>/.test(html()));
 var pickDay = (html().match(/class="hit" data-act="vpick" data-id="([\d-]+)"/) || [])[1];
 click({ 'data-act': 'vpick', 'data-id': pickDay });
 check('touching the chart picks a day and offers to open it', !!pickDay && /class="glass card pick"/.test(html()) && new RegExp('data-act="vday" data-id="' + pickDay + '"').test(html()));
@@ -83,9 +82,9 @@ check('open day lands on Today for that day, with a way back to today', /class="
 click({ 'data-tab': 'trends' }, els.tabs);
 click({ 'data-act': 'vopen', 'data-id': 'recovery:hrv' });
 check('HRV shows its usual range', /The band is your usual range/.test(html()) && /days in your usual range/.test(html()));
-check('android back leaves the area for the first view', ctx.window.Lumen.back() === true && /Read the comparison/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1);
+check('android back leaves the area for the first view', ctx.window.Lumen.back() === true && /id="tlist"/.test(html()));
 click({ 'data-range': '90' });
-check('90-day range shows', /class="on">90 days/.test(html()));
+check('90-day range shows', /<option value="90" selected>/.test(html()));
 // 0.9: the monthly look-back
 click({ 'data-range': 'month' });
 var monA = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
@@ -348,10 +347,10 @@ check('Next session card holds steady after one session', /class="sheet"/.test(h
 click({ 'data-act': 'bquick', 'data-id': 'move' });
 check('a quick start opens the workout picker on the Log tab', /data-act="fmstart" data-id="Walk"/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
-check('trends has areas for what was logged, and the way into what moves your numbers', /class="area" data-act="vopen" data-id="activity:/.test(html()));
+check('trends lists what was logged, and Patterns is the way into what moves your numbers', /data-act="vgrp" data-id="activity"/.test(html()) && /data-act="vtab" data-id="patterns"/.test(html()));
 click({ 'data-act': 'vmoves' });
-check('what moves your numbers is its own careful screen', /What moves your numbers/.test(html()) && /not proof/.test(html()) && /data-act="vback"/.test(html()));
-click({ 'data-act': 'vback' });
+check('what moves your numbers is the Patterns tab, with its careful wording', /data-id="patterns" class="on"/.test(html()) && /not proof/.test(html()));
+click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 click({ 'data-tab': 'today' }, els.tabs);
 
 // importing a real file replaces the sample instead of mixing

@@ -76,7 +76,7 @@ P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(ago(10), 40)));
 A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
 check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
-check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="scv">–<\/b>/g) || []).length === 2 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
+check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="scv">–<\/b>/g) || []).length === 3 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
 check('and still offers the quick starts', /bquick/.test(A.html()), A);
 A.click('prev'); A.flush();
 check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
@@ -86,7 +86,7 @@ S = fresh();
 var read = LS.saveItem(S, 'habit', { name: 'Read', created: ago(9) });
 for (var i = 0; i < 10; i++) { HB.tap(S, read.id, ago(i)); LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
 A = app(S);
-A.tab('trends'); A.flush();
+A.tab('trends'); A.flush(); A.click('vgrp', 'food');
 check('Trends opens from logged days alone', /Habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
 check('a habit done every day since it began reads 100%', /100% done/.test(A.text()) && !/habits done are up/.test(A.text()), A);
 check('habitsFor marks days before the habit began', HB.habitsFor(S, ago(20), true)[0].began === false && HB.habitsFor(S, ago(3), true)[0].began === true);
@@ -174,7 +174,7 @@ check('the Log lists it in words', /Evening walk/.test(A.text()) && /happened/.t
 A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
 tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('editing a tag changes its answer instead of adding another', tg.length === 1 && tg[0].status === 'no', A);
-A.tab('trends'); A.flush();
+A.tab('trends'); A.flush(); A.click('vgrp', 'food');
 check('Trends still opens with tags logged', A.html().length > 200 && !/undefined|NaN/.test(A.text()), A);
 
 S=fresh();
@@ -281,7 +281,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   B.click('qnext'); B.flush();
   const saved=LS.forDay(B.st(),d).find(x=>x.src==='review' && x.type==='note');
   check('pinning a friend does not mark them present',saved.people.join()==='Sam' && saved.socialMin===30 && B.st().profile.pinnedPeople.join()==='Sam,Jo',B);
-  B.tab('trends');
+  B.tab('trends'); B.click('vtab','targets');
   check('social time and attendance are separate in weekly trends',/People · last 7 days/.test(B.text()) && /30 min across 1 of 7/.test(B.text()),B);
 }
 

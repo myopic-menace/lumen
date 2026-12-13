@@ -277,7 +277,7 @@ A.tab('today');
 check('Today still shows nothing about care', !/Oral care|Eye drops|Skincare|Headache|Flu shot/.test(A.text()) && clean(A), A);
 check('and its log count leaves care out', /Today.s log Nothing logged yet/.test(A.text()), A);
 A.tab('trends');
-check('Trends opens as before', /class="glass card tfirst"|nights recorded/.test(A.html()) && clean(A), A);
+check('Trends opens, and the labs that were logged are metrics there', /id="tlist"/.test(A.html()) && /data-act="vgrp" data-id="labs"/.test(A.html()) && /ApoB/.test(A.text()) && clean(A), A);
 
 /* ---------- a day with no entry is unknown ---------- */
 var mid = { now: new Date(2026, 11, 13, 23, 58).getTime() };

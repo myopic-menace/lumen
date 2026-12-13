@@ -136,4 +136,25 @@ t('every measure has a plain focus title and every phase a short name', () => {
   RM.METRICS.forEach(m => assert.ok(RM.FOCUS[m.k], m.k));
   assert.deepEqual(RM.PHASES.map(p => p.short), ['Foundation', 'Build', 'Raise', 'Hold']);
 });
+t('active calories: done and left against the target, with a walk that would cover the rest', () => {
+  const E = CL.energy(412, 500, false, 80);
+  assert.deepEqual([E.known, E.done, E.left, E.pct, E.met], [true, 412, 88, 82, false]);
+  assert.equal(E.walk, 20);
+  assert.equal(CL.energy(412, 500, false).walk, 20, 'no weight: a plain adult rate');
+  assert.deepEqual([CL.energy(520, 500).met, CL.energy(520, 500).over, CL.energy(520, 500).walk], [true, 20, 0]);
+});
+t('no active calories yet is unknown, never zero; a rest day asks for nothing', () => {
+  const E = CL.energy(undefined, 500);
+  assert.deepEqual([E.known, E.done, E.left, E.pct, E.walk], [false, null, null, null, 0]);
+  const R = CL.energy(120, 500, true);
+  assert.deepEqual([R.rest, R.target, R.left], [true, null, null]);
+});
+t('a weekly total stands against the days already over; an average against the target itself', () => {
+  assert.equal(CL.standing(3600, 3500).state, 'met');
+  assert.deepEqual([CL.standing(2870, 3500, { pace: 3000 }).state, CL.standing(2870, 3500, { pace: 3000 }).left], ['pace', 630]);
+  assert.equal(CL.standing(1500, 3500, { pace: 3000 }).state, 'behind');
+  assert.equal(CL.standing(100, 3500, { pace: 0 }).state, 'pace', 'the first day of the week is never behind');
+  assert.deepEqual(['met', 'pace', 'behind'], [8.0, 7.4, 6.5].map(v => CL.standing(v, 8, { kind: 'avg' }).state));
+  assert.equal(CL.standing(null, 8, { kind: 'avg' }).state, 'none', 'nothing recorded is not a miss');
+});
 console.log(n + ' clear console tests passed');

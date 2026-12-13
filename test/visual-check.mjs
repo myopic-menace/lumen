@@ -45,15 +45,15 @@ try {
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
     const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
     await capture('today');
-    // The Clear Console at phone size: the two scores share a row, Settings is a header button, and there are four tabs.
+    // Today at phone size: the three numbers share a row, the quick starts are on the first screen, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="sleep"]'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
-      return {sameRow: !!a && !!b && Math.abs(a.top-b.top) < 2 && a.right <= b.left, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
+      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="sleep"]'), c = box('.pair .sc.ac'), q = box('.quick'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
+      return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && a.right <= b.left && b.right <= c.left && c.right <= v.right, quick: !!q && q.top >= m.bottom && q.bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
-        small: [...document.querySelectorAll('.sc i, .mvc i, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
+        small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
-    assert.deepEqual(first, {sameRow:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    assert.deepEqual(first, {sameRow:true, quick:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await act('mopen','roadmap'); await capture('roadmap');
@@ -181,12 +181,23 @@ try {
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector('#view').innerText)), 'nothing from Care is on Today at '+width);
     await tab('habits'); await capture('habits');
     await tab('trends'); await capture('trends');
-    assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().top < innerHeight; }), 'the change and the top of its chart are on the first screen at '+width);
-    await act('varea','activity'); await capture('trends-movement');
-    await act('varea','recovery'); await capture('trends-recovery');
+    // Trends at phone size: Metrics, Targets, Patterns; the search box, the starred metrics and the first group are on the first screen.
+    assert.ok(await page.evaluate(() => { const q = document.querySelector('#tq'), p = [...document.querySelectorAll('.ptile')].map(e => e.getBoundingClientRect()), g = document.querySelector('.mgrp'); return !!q && p.length === 3 && p.every(r => Math.abs(r.top-p[0].top) < 2) && !!g && g.getBoundingClientRect().top < innerHeight && [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Metrics,Targets,Patterns'; }), 'the metric list opens on search, starred metrics and a group at '+width);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .ptile, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
+    await page.locator('#tq').fill('heart'); await capture('trends-search');
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'tq' && document.querySelectorAll('#tlist .trow').length >= 2 && !document.querySelector('#tlist .ptile')), 'search keeps the cursor and narrows the list at '+width);
+    await page.locator('#tq').fill('');
+    await act('vgrp','activity'); await act('vopen','activity:steps'); await capture('trends-movement');
+    await act('vback');
     await act('vopen','recovery:hrv'); await capture('trends-area');
-    await act('vback'); await act('settings'); await act('setback');
-    assert.equal(await page.locator('.chg').count(),1,'Settings opened from Trends goes back to it');
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().top < innerHeight; }), 'the change and the top of its chart are on the first screen at '+width);
+    await act('vcmp'); await capture('trends-compare-sheet');
+    await act('vcmpset','total'); await capture('trends-compare');
+    assert.equal(await page.locator('.tchart path.over').count() >= 1, true, 'the second metric is drawn at '+width);
+    await act('vback'); await act('vtab','targets'); await capture('trends-targets');
+    assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.tgrow')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1 && e.querySelector('.tgp').getBoundingClientRect().right <= e.getBoundingClientRect().right+1); }), 'each target is one row with its standing at '+width);
+    await act('vtab','metrics'); await act('settings'); await act('setback');
+    assert.equal(await page.locator('#tlist').count(),1,'Settings opened from Trends goes back to it');
     // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
     await page.evaluate(() => {
       const d = new Date(), day = LumenStore.localStamp(d).slice(0,10), pad = x => (x<10?'0':'')+x;
@@ -202,7 +213,7 @@ try {
     });
     await page.reload({waitUntil:'networkidle'});
     await tab('trends'); await capture('trends-pattern');
-    assert.ok(await page.evaluate(() => { const c = document.querySelector('.ntc'), t = document.querySelector('.tfirst'); return !!c && !!t && c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom; }), 'the pattern card sits under the first change and chart at '+width);
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('.ntc'), t = [...document.querySelectorAll('.mgrp')].pop(); return !!c && !!t && c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom; }), 'the pattern card sits under the metric groups at '+width);
     await act('vmoves'); await capture('patterns');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.ntrows > div')].map(e => e.getBoundingClientRect()), box = document.querySelector('.ntf').getBoundingClientRect(); return c.length === 3 && c.every(r => r.right <= box.right && r.width >= 80); }), 'the three values fit their card at '+width);

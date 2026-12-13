@@ -282,7 +282,7 @@
     if ((S.htimer || (dice && dice.t0)) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
     var app = document.getElementById('app'), sw = (sheet || dice) && $view.querySelector ? $view.querySelector('.sheetwrap') : null;
-    if (app) app.classList.toggle('over', !!(sheet || dice));
+    if (app) app.classList.toggle('over', !!(sheet || dice || (tCmp && tab === 'trends' && tv && tv.area)));
     if (sw && sheetIn) sw.classList.add('in');
     sheetIn = false;
   }
@@ -418,9 +418,9 @@
       '<button class="linkbtn" data-act="rest-toggle" aria-pressed="'+rest+'">'+(rest?'Rest day · Resume':'Rest today')+'</button></div>';
   }
   function quickStarts() {
-    var w = S.workout, su = LS.summary(S, today());
-    var q = [['breathe', 'wind', 'Breathe', '3 min', ' hot'], ['move', 'lift', 'Workout', w ? 'In progress' : 'Pick one', ''], ['checkin', 'face', 'Check-in', su.checkedIn ? 'Log again' : 'How I feel', ''], ['food', 'food', 'Food', 'Usuals', '']];
-    return '<div class="glass card quick">' + q.map(function (x) { return '<button class="qs' + x[4] + '" data-act="bquick" data-id="' + x[0] + '"><span class="qsb">' + ic(x[1]) + '</span><b>' + x[2] + '</b><i>' + x[3] + '</i></button>'; }).join('') + '</div>';
+    var w = S.workout, su = LS.summary(S, today()), tn = w || S.restDays?.[today()] ? null : trainingNext();
+    var q = [['breathe', 'wind', 'Breathe', '3 min', 'teal'], ['move', 'lift', 'Workout', w ? 'In progress' : tn ? tn.name : 'Pick one', 'violet'], ['checkin', 'face', 'Check-in', su.checkedIn ? 'Log again' : 'How I feel', 'aqua'], ['food', 'food', 'Food', 'Usuals', 'rose']];
+    return '<div class="kicker qk">Quick start</div><div class="quick">' + q.map(function (x) { return '<button class="qs" data-act="bquick" data-id="' + x[0] + '">' + badge(x[1], x[4], true) + '<b>' + x[2] + '</b><i>' + esc(x[3]) + '</i></button>'; }).join('') + '</div>';
   }
   // One night is useful immediately. Save the expensive matching for an explicit tap.
   function nightContext(d,r) {
@@ -911,7 +911,7 @@
   // number is (Lumen's own score, a partial estimate, sample data) or why there is none. Never a zero, never
   // an older day's number standing in for today's.
   function scoreTile(k, d, r, sc, isToday) {
-    var s = sc[k].score, night = r.total > 0, sub, name = k === 'sleep' ? 'Sleep score' : 'Readiness';
+    var s = sc[k].score, night = r.total > 0, sub, name = k === 'sleep' ? 'Sleep' : 'Readiness';
     if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : 'Lumen score') : night ? 'Building your baseline' : waitText(isToday);
     else {
       var asleep = night ? (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep' : '';
@@ -927,17 +927,28 @@
     var sc = scores(newest), bits = [sc.readiness.score !== null ? 'readiness ' + sc.readiness.score : '', sc.sleep.score !== null ? 'sleep score ' + sc.sleep.score : ''].filter(Boolean).join(', ');
     return '<button class="cnote stale" data-act="vday" data-id="' + newest + '"><span>Last night is not on this phone yet. The newest night is ' + esc(nice(newest)) + (bits ? ': ' + bits : '') + '.</span>' + CHEV + '</button>';
   }
-  // Steps done and left against the day's own target (the roadmap's target, scaled by the day's mode).
+  // Active calories are the day's movement number: done and left against the day's own target (the roadmap's target,
+  // scaled by the day's mode). Steps ride along as a side note. No reading yet is a dash, never zero.
+  function num(v) { return Math.round(v).toLocaleString('en-US'); }
+  function energyNow(d) {
+    var g = OP.plan(S, d), r = S.days[d] || {}, w = tstat('weight', spanDays(d, 60)).pts.slice(-1)[0];
+    return { g: g, r: r, E: CL.energy(SC.val(r, 'activeCal'), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
+  }
+  function calTile(d, isToday) {
+    var X = energyNow(d), E = X.E, sub = E.rest ? 'Rest day' : E.target !== null ? 'of ' + num(E.target) + ' kcal' : 'kcal';
+    var body = '<span class="kicker">Active cal</span><b class="scv">' + (E.known ? num(E.done) : '–') + '</b><i>' + esc(sub) + '</i>';
+    return isToday ? '<button class="glass card sc ac' + (E.known ? '' : ' none') + '" data-act="bsheet" data-id="move" aria-label="' + esc('Active calories ' + (E.known ? num(E.done) : 'not available') + ', ' + sub + ', open the detail') + '">' + body + '</button>'
+      : '<div class="glass card sc ac' + (E.known ? '' : ' none') + '">' + body + '</div>';
+  }
   function moveConsole(d, isToday) {
-    var g = OP.plan(S, d), r = S.days[d] || {}, M = CL.movement(r.steps, g.steps, g.mode === 'rest'), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
-    var big = (M.known ? n(M.done) : '–') + (M.target !== null ? ' <small>/ ' + n(M.target) + '</small>' : ' <small>steps</small>');
-    var sub = M.rest ? (M.known ? 'Rest day: no step target' : 'Rest day: no step target, no step count yet')
-      : !M.known ? (isToday ? 'No step count yet today' : 'No step count that day')
-      : M.target === null ? '' : M.met ? (M.over ? 'Target met, ' + n(M.over) + ' over' : 'Target met') : n(M.left) + (isToday ? ' steps left today' : ' short of that day\'s target');
-    var kick = 'Movement' + (g.mode === 'push' || g.mode === 'mvd' ? ' · ' + MODES[g.mode][0] : '');
-    var body = '<span class="kicker">' + esc(kick) + '</span><b class="mvv">' + big + '</b><i>' + esc(sub) + '</i>' +
-      '<span class="bar wide' + (M.met ? ' done' : '') + (M.pct === null ? ' off' : '') + '"><i style="width:' + (M.pct || 0) + '%"></i></span>';
-    return isToday ? '<button class="glass card mvc" data-act="bsheet" data-id="move" aria-label="' + esc('Movement, ' + (M.known ? n(M.done) + ' steps' : 'no step count yet') + (M.target !== null ? ' of ' + n(M.target) : '') + ', ' + sub + ', open the detail') + '">' + body + '</button>'
+    var X = energyNow(d), E = X.E, g = X.g, r = X.r, steps = r.steps !== null && r.steps !== undefined && isFinite(r.steps) ? num(r.steps) + ' steps' : '';
+    var lead = E.rest ? 'Rest day' : !E.known ? (isToday ? 'No active calories yet today' : 'No active calories that day')
+      : E.target === null ? num(E.done) + ' kcal' : E.met ? 'Target met' : num(E.left) + (isToday ? ' kcal to go' : ' kcal short');
+    var rest = E.rest ? 'no calorie target' : !E.known || E.target === null ? '' : E.met ? (E.over ? num(E.over) + ' over' : '') : isToday ? 'about a ' + E.walk + ' min walk' : 'of that day\'s target';
+    var mode = g.mode === 'push' || g.mode === 'mvd' ? MODES[g.mode][0] : '';
+    var body = '<span class="mvt"><span><b>' + esc(lead) + '</b>' + (rest ? ' · ' + esc(rest) : '') + '</span><em>' + esc([mode, steps].filter(Boolean).join(' · ')) + '</em></span>' +
+      '<span class="bar wide' + (E.met ? ' done' : '') + (E.pct === null ? ' off' : '') + '"><i style="width:' + (E.pct || 0) + '%"></i></span>';
+    return isToday ? '<button class="glass card mvc" data-act="bsheet" data-id="move" aria-label="' + esc('Movement, ' + lead + (rest ? ', ' + rest : '') + (steps ? ', ' + steps : '') + ', open the detail') + '">' + body + '</button>'
       : '<div class="glass card mvc">' + body + '</div>';
   }
   // The one next step. Something late or due first, then the next training session, else one plain line of coaching.
@@ -980,15 +991,14 @@
     if (isToday) logDay = logDay || today();
 
     // At a glance: the two scores, then movement. A score that is missing says so.
-    h += '<div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + '</div>';
+    h += '<div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + calTile(cur, isToday) + '</div>';
     // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
-    h += stale || (notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '<span class="cnote off"></span>');
-    h += moveConsole(cur, isToday);
-    if (isToday) h += oneStep() + roadmapRow() + syncFoot();
-
-    // Below the first screen: the day's check-ins and quick starts, then rows that open the detail.
-    if (isToday) h += yourDay() + quickStarts();
+    var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
+    // The quick starts come straight after the numbers, so nothing you start needs a scroll.
+    h += stale + moveConsole(cur, isToday);
+    if (isToday) h += quickStarts() + oneStep() + (stale ? '' : note) + roadmapRow() + syncFoot() + yourDay();
+    else h += note;
     var rows = '';
     if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
     if (isToday) {
@@ -1161,23 +1171,62 @@
   TM.rhr = { name: 'Resting heart rate', say: 'resting heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? restHR(S.days[d]) : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
   TM.hrAvg = { name: 'Night average heart rate', say: 'night average heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.signal(S.days[d], 'hrAvg') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
   TM.eff = { name: 'Sleep efficiency', say: 'sleep efficiency', unit: '%', get: function (d) { var r = S.days[d]; return r && r.efficiency > 0 && r.efficiency <= 100 ? r.efficiency : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
+  // 0.31: the rest of what a day holds, so every number has a place in Trends.
+  TM.actScore = { name: 'Activity score', say: 'activity score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, small: 1.5 };
+  TM.fatPct = { name: 'Body fat', say: 'body fat', unit: '%', get: function (d) { return sumOf(d).fatPct; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, ptsUnit: ' points', small: 0.3 };
+  ['carbs', 'fat', 'fiber'].forEach(function (k) {
+    TM[k] = { name: cap(k), say: k, unit: 'g recorded · partial logs included', tu: 'g', get: function (d) { var x = sumOf(d); return x.foods && x[k] !== null && x[k] !== undefined ? x[k] : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' };
+  });
+  TM.alcohol = { name: 'Alcohol', say: 'alcohol', unit: 'drinks on days it was logged', tu: 'drinks', get: function (d) { return LS.forDay(S, d).some(function (e) { return e.type === 'alcohol'; }) ? sumOf(d).alcohol || 0 : null; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.2 };
+  /* Numbers you log by name (labs, tests, body measurements, any "other number") become measures too, one per name
+     and unit. They are rebuilt from the log whenever Trends is drawn; a measure exists once it has one reading. */
+  var XM = [], xmSig = null;
+  function xkey(name, unit) { return 'x_' + String(name).trim().toLowerCase() + '|' + String(unit || '').trim().toLowerCase(); }
+  function xmeasures() {
+    var ms = S.sample ? [] : LS.ofType(S, 'metric').concat(LS.ofType(S, 'measure')), sig = ms.length + ':' + (ms.length ? ms[ms.length - 1].id || ms[ms.length - 1].at : '') + ':' + (S.units || '');
+    if (sig === xmSig) return XM;
+    XM.forEach(function (k) { delete TM[k]; }); XM = []; xmSig = sig;
+    var by = {};
+    ms.forEach(function (e) {
+      var body = e.type === 'measure', name = body ? cap(e.site) : String(e.name || '').trim(), unit = body ? 'cm' : String(e.unit || '').trim(), v = body ? +e.cm : +e.value;
+      if (!name || !isFinite(v)) return;
+      var k = xkey(name, unit); (by[k] = by[k] || { name: name, unit: unit, days: {} }).days[e.day] = v;
+    });
+    Object.keys(by).sort().forEach(function (k) {
+      var o = by[k], dec = Object.keys(o.days).some(function (d) { return o.days[d] % 1; }) ? 1 : 0;
+      TM[k] = { name: o.name, say: o.name, unit: o.unit, tu: o.unit, x: true, get: function (d) { return o.days[d] === undefined ? null : o.days[d]; },
+        fmt: function (v) { return dec ? (Math.round(v * 10) / 10).toString() : rnd(v); }, better: 0, pts: true, dec: dec, ptsUnit: o.unit ? ' ' + o.unit : '', days: Object.keys(o.days).sort() };
+      XM.push(k);
+    });
+    return XM;
+  }
   // The sexual health log is private too: Log and Trends only.
   function sexOf(d) { return SX.dayStats(LS.forDay(S, d)); }
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
   function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
   function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
   var AREAS = [
-    ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed']],
-    ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow']],
-    ['activity', 'Movement', 'walk', 'violet', ['steps', 'activeCal', 'exMin']],
-    ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight']],
+    ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed', 'eff']],
+    ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow', 'hrAvg']],
+    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'actScore']],
+    ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight', 'fatPct']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
-    ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'water', 'caffeine']],
+    ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
     ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']],
-    ['sexual', 'Sexual health', 'heart', 'rose', ['libido', 'erect', 'sexN']]
+    ['sexual', 'Sexual health', 'heart', 'rose', ['libido', 'erect', 'sexN']],
+    ['labs', 'Labs and measurements', 'flask', 'aqua', []]
   ];
   var MIN_T = 3; // a measure needs this many days in a period before it is shown or compared
   function areaOf(k) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i][0] === k) return AREAS[i]; return null; }
+  function areaKeys(A) { return A[0] === 'labs' ? xmeasures() : A[4]; }
+  function areaFor(k) { for (var i = 0; i < AREAS.length; i++) if (areaKeys(AREAS[i]).indexOf(k) >= 0) return AREAS[i]; return null; }
+  // The newest reading of a measure, looking back up to two years: for numbers that are logged now and then.
+  function latestOf(k, end) {
+    var m = TM[k];
+    if (m.days) { for (var j = m.days.length - 1; j >= 0; j--) if (m.days[j] <= end) return { d: m.days[j], v: m.get(m.days[j]) }; return null; }
+    for (var i = 0; i < 730; i++) { var d = SC.addDays(end, -i), v = m.get(d); if (v !== null && v !== undefined && isFinite(v)) return { d: d, v: +v }; }
+    return null;
+  }
   function spanDays(end, n) { var out = []; for (var i = n - 1; i >= 0; i--) out.push(SC.addDays(end, -i)); return out; }
   function medianOf(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
   // One measure over a list of days: the days that have it, and their average (the median for bedtime).
@@ -1212,13 +1261,11 @@
     return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + sm.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') +
       '" fill="none" stroke="var(--' + color + ')" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + x(last.i).toFixed(1) + '" cy="' + y(last.v).toFixed(1) + '" r="2.6" fill="var(--' + color + ')"/></svg>';
   }
-  function seg3() { return '<div class="seg">' + [7, 30, 90].map(function (n) { return '<button data-range="' + n + '"' + (n === range ? ' class="on"' : '') + '>' + n + ' days</button>'; }).join('') + '</div>'; }
   /* The first view of Trends answers one question: what changed? One area at a time (Sleep, Recovery, Movement),
      one measure, this period against the one before it with both sets of dates named, and the chart under it.
      A night with no reading is a gap in the line and is left out of the average; it is never counted as zero.
      Both periods use readings from one source only, so a change of device does not read as a change in the person. */
-  var tArea = 'sleep';
-  var TLEAD = [['sleep', 'Sleep', ['total', 'sleep', 'bed']], ['recovery', 'Recovery', ['hrv', 'rhr', 'readiness']], ['activity', 'Movement', ['steps', 'activeCal', 'exMin']]];
+  var tTab = 'metrics', tOpen = null, tQ = '', tCmp = false;
   var NIGHTK = ['total', 'deep', 'rem', 'bed', 'eff', 'sleep', 'readiness', 'tempDev', 'resp', 'hrv', 'rhr', 'hrAvg', 'hrLow'];
   var DAYK = ['steps', 'activeCal', 'exMin']; // a day's running total: today is left out until the day is over
   // Where a day's reading came from.
@@ -1238,65 +1285,163 @@
     var m = TM[k];
     return m.diff ? m.diff(x) : m.pts ? (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || '') : m.fmt(Math.abs(x)) + (m.tu ? ' ' + m.tu : '');
   }
-  function changeCards(end) {
-    var A = TLEAD.filter(function (x) { return x[0] === tArea; })[0] || TLEAD[0], col = areaOf(A[0])[3], k = null, e2 = end, list = spanDays(end, range), before, C;
-    for (var j = 0; j < A[2].length && !k; j++) {
-      var kk = A[2][j], e = DAYK.indexOf(kk) >= 0 && end === today() ? SC.addDays(end, -1) : end, l = spanDays(e, range), bf = spanDays(SC.addDays(e, -range), range);
-      var c = CL.compare(tpoints(kk, l), tpoints(kk, bf), { median: !!TM[kk].median });
-      if (c.a.n >= MIN_T) { k = kk; e2 = e; list = l; before = bf; C = c; }
+  /* One measure, this period against the one before: the average, the change, the chart, and how to read the
+     comparison. A day's running total (steps, calories) leaves today out until the day is over.
+     Returns { html: the average card, chart: the chart card, cmp: the comparison card, a, list }. */
+  function changeLead(k, end, A) {
+    var col = A[3], e2 = DAYK.indexOf(k) >= 0 && end === today() ? SC.addDays(end, -1) : end, list = spanDays(e2, range), before = spanDays(SC.addDays(e2, -range), range);
+    var C = CL.compare(tpoints(k, list), tpoints(k, before), { median: !!TM[k].median });
+    var kick = '<span class="kicker">' + (range === 365 ? 'Last year' : 'Last ' + range + ' days') + ' · ' + esc(dspan(list[0], list[list.length - 1])) + '</span>';
+    if (C.a.n < (TM[k].x ? 1 : MIN_T)) {
+      var lt = latestOf(k, end), nn = C.a.n;
+      return { a: CL.stat([]), list: list, chart: '', cmp: '', html: '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">' + (nn ? 'Only ' + nn + ' ' + esc(TM[k].say) + (nn === 1 ? ' reading' : ' readings') : 'No ' + esc(TM[k].say) + ' readings') + ' in these ' + range + ' days yet. A measure needs at least ' + MIN_T + ' to show.' +
+        (lt ? ' The newest is ' + esc(TM[k].fmt(lt.v)) + (unitOf(k) ? ' ' + esc(unitOf(k)) : '') + ' on ' + esc(nice(lt.d, true)) + '.' + (range < 365 ? ' Try a longer range.' : '') : '') + '</p></div>' };
     }
-    var kick = '<span class="kicker">Last ' + range + ' days · ' + esc(dspan(list[0], list[list.length - 1])) + '</span>';
-    if (!k) return '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">No ' + A[1].toLowerCase() + ' readings in these ' + range + ' days yet. A measure needs at least ' + MIN_T + ' to show.</p></div>';
     var m = TM[k], a = C.a, b = C.b, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line, tone = 'flat';
     if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
     else if (ch.steady) line = 'About the same as the previous ' + range + ' days.';
     else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + ' vs previous ' + range + ' days'; tone = ch.tone; }
     var unit = MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''), val = function (v) { return m.fmt(v) + (unit ? ' ' + unit : ''); };
     var h = '<div class="glass card chg">' + kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + ' <small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'avg')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p></div>';
-    h += '<div class="glass card tcard tfirst"><span class="kicker">' + esc(k === 'total' ? 'Sleep duration' : m.name) + '</span>' + tchart(k, a, list, col, { line: true, left: true, still: true }) +
-      '<p class="cfoot">' + a.n + ' of ' + list.length + ' ' + U + ' recorded' + (a.n < list.length ? ' · a gap is a ' + unitWord(k, 1) + ' with no reading' : '') + '</p></div>';
+    var ov = tv && tv.cmp && TM[tv.cmp] && tv.cmp !== k ? tstat(tv.cmp, list) : null; if (ov && ov.n < 2) ov = null;
+    var chart = '<div class="glass card tcard tfirst"><span class="kicker">' + esc(k === 'total' ? 'Sleep duration' : m.name) + '</span>' + tchart(k, a, list, col, { line: true, left: true, over: ov }) +
+      (ov ? '<p class="cfoot ovkey"><span><i class="k1"></i>' + esc(m.name) + '</span><span><i class="k2"></i>' + esc(TM[tv.cmp].name) + ' · ' + esc(TM[tv.cmp].fmt(ov.avg)) + ' avg, on its own scale</span></p>' : '') +
+      '<p class="cfoot">' + (m.x ? a.n + (a.n === 1 ? ' reading' : ' readings') + ' in these ' + list.length + ' days' : a.n + ' of ' + list.length + ' ' + U + ' recorded' + (a.n < list.length ? ' · a gap is a ' + unitWord(k, 1) + ' with no reading' : '')) + ' · touch the chart to pick one' + (m.band && a.n >= 7 ? '. The band is your usual range.' : '') + '</p></div>';
     var pspan = dspan(before[0], before[before.length - 1]), out = C.out.cur + C.out.prev, notes = [];
     var txt = b.n ? 'Previous ' + range + ' days (' + pspan + ') ' + (m.median ? 'were typically ' : 'averaged ') + val(b.avg) + ' over ' + b.n + ' ' + unitWord(k, b.n) + '.' : 'The previous ' + range + ' days (' + pspan + ') have no ' + U + ' recorded.';
     if (!S.sample && C.src && C.src !== 'log') notes.push('Both periods use only ' + U + ' from ' + srcName(C.src) + (out ? '; ' + out + ' from another source ' + (out === 1 ? 'is' : 'are') + ' left out' : '') + '.');
     notes.push(cap(U) + ' with no reading are left out, not counted as zero.');
     if (e2 !== end) notes.push('Today is left out until the day is over.');
-    return h + '<div class="glass card cmp"><span class="kicker">Read the comparison</span><p>' + esc(txt) + '</p><p class="small muted">' + esc(notes.join(' ')) + '</p>' +
-      '<button class="morelink" data-act="vopen" data-id="' + A[0] + ':' + k + '">More in ' + A[1] + ic('chev') + '</button></div>';
+    return { a: a, list: list, html: h, chart: chart, cmp: '<div class="glass card cmp"><span class="kicker">Read the comparison</span><p>' + esc(txt) + '</p><p class="small muted">' + esc(notes.join(' ')) + '</p></div>' };
   }
-  function viewTrends(days) {
-    if (range === 'month' && !tv) return viewMonth();
-    if (range === 'month') range = 30;
-    sumC = {}; habC = {};
+  function trendEnd(days) {
     // The range ends on the newest day with anything in it, a ring day or a logged one, so habits and food keep
     // charting when the ring has not synced for a while (or was never set up).
     var end = days[days.length - 1] || '', t0 = today(), logged = S.sample ? [] : LS.days(S);
     for (var li = logged.length - 1; li >= 0; li--) if (logged[li] <= t0) { if (logged[li] > end) end = logged[li]; break; }
-    if (!end) end = t0;
-    var list = spanDays(end, range), before = spanDays(SC.addDays(end, -range), range);
-    if (tv && tv.moves) return viewMoves();
-    if (tv && tv.area) return viewArea(list, before);
-    var h = consoleHead(esc(dateKick(t0)), 'Trends', samplePill());
-    h += '<div class="chips three tareas">' + TLEAD.map(function (A) { return '<button class="chip' + (A[0] === tArea ? ' on' : '') + '" data-act="varea" data-id="' + A[0] + '" aria-pressed="' + (A[0] === tArea) + '">' + A[1] + '</button>'; }).join('') + '</div>';
-    h += changeCards(end) + segRange();
-    // Every area, each led by its first measure that has enough days.
-    var tiles = '';
+    return end || t0;
+  }
+  var RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']];
+  function rangeChips() { return '<div class="seg rseg">' + RANGES.map(function (r) { return '<button data-range="' + r[0] + '"' + (r[0] === range ? ' class="on"' : '') + '>' + r[1] + '</button>'; }).join('') + '</div>'; }
+  function pins() { return (Array.isArray(S.trendPins) ? S.trendPins : ['hrv', 'total', 'activeCal']).filter(function (k) { return TM[k]; }); }
+  function unitOf(k) { var m = TM[k]; return MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''); }
+  // One measure for the list: this period's average, the change against the period before, and its shape.
+  function mstat(k, list, before) {
+    var a = tstat(k, list), c = a.n >= MIN_T ? tchange(k, a, tstat(k, before)) : null;
+    var ok = a.n >= (TM[k].x ? 1 : MIN_T);
+    return { k: k, a: ok ? a : CL.stat([]), c: c, lt: ok ? null : latestOf(k, list[list.length - 1]) };
+  }
+  function deltaText(c) { return !c ? '' : '<em class="dx ' + c.tone + '">' + (c.steady ? 'steady' : (c.up ? '↑ ' : '↓ ') + esc(c.text)) + '</em>'; }
+  function metricRow(A, X) {
+    var m = TM[X.k], u = unitOf(X.k), has = X.a.n > 0, val = has ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : '–';
+    var tail = has ? deltaText(X.c) : X.lt ? '<em class="dx">' + esc(nice(X.lt.d, true)) + '</em>' : '<em class="dx">no data</em>';
+    var body = '<span class="tn">' + esc(m.name) + '</span>' + (has && X.a.n > 1 ? sparkline(X.a.pts, X.a.pts[X.a.pts.length - 1].i + 1, A[3]) : '<span class="spark"></span>') +
+      '<b class="tvv">' + esc(val) + (u && val !== '–' ? ' <small>' + esc(u) + '</small>' : '') + '</b>' + tail;
+    return has || X.lt ? '<button class="trow" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '">' + body + '</button>' : '<div class="trow off">' + body + '</div>';
+  }
+  // Every measure Lumen has, grouped by area. With a search it is one flat list of the matches.
+  function metricList(end) {
+    var list = spanDays(end, range), before = spanDays(SC.addDays(end, -range), range), q = tQ.trim().toLowerCase(), h = '', hits = 0;
+    // The first time, the first area that has anything in it is open.
+    if (!tOpen) { tOpen = {}; var first = AREAS.filter(function (A) { return areaKeys(A).some(function (k) { return tstat(k, list).n > 0; }); })[0]; tOpen[first ? first[0] : 'sleep'] = true; }
+    if (!q) {
+      var P = pins().slice(0, 6);
+      if (P.length) h += '<div class="ptiles">' + P.map(function (k) {
+        var A = areaFor(k) || AREAS[0], X = mstat(k, list, before), m = TM[k], u = unitOf(k);
+        return '<button class="ptile" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span class="pn"><span>' + esc(m.name) + '</span>' + ic('star') + '</span><b>' + esc(X.a.n ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : '–') + (u && (X.a.n || X.lt) ? ' <small>' + esc(u) + '</small>' : '') + '</b>' +
+          '<span class="pb">' + (X.a.n > 1 ? sparkline(X.a.pts, X.a.pts[X.a.pts.length - 1].i + 1, A[3]) : '<span class="spark"></span>') + deltaText(X.c) + '</span></button>';
+      }).join('') + '</div>';
+    }
     AREAS.forEach(function (A) {
-      var lead = null;
-      A[4].forEach(function (k) {
-        var a = tstat(k, list); if (a.n < MIN_T || lead) return;
-        lead = { k: k, a: a, c: tchange(k, a, tstat(k, before)) };
-      });
-      if (!lead) return;
-      var m = TM[lead.k];
-      tiles += '<button class="area" data-act="vopen" data-id="' + A[0] + ':' + lead.k + '"><span class="atop">' + badge(A[2], A[3], true) + '<b>' + (A[0] === 'habits' ? (lead.k === 'habits' ? 'Habits' : 'Mood') : A[1]) + '</b>' + CHEV + '</span>' +
-        '<span class="aval">' + esc(m.fmt(lead.a.avg)) + (m.tu || m.unit ? ' <small>' + esc(m.tu || m.unit) + '</small>' : '') + '</span>' +
-        '<span class="abot">' + (deltaChip(lead.c) || '<span class="delta flat">' + lead.a.n + (lead.a.n === 1 ? ' day' : ' days') + '</span>') + sparkline(lead.a.pts, list.length, A[3]) + '</span></button>';
+      var keys = areaKeys(A).filter(function (k) { return !q || TM[k].name.toLowerCase().indexOf(q) >= 0 || A[1].toLowerCase().indexOf(q) >= 0; });
+      if (!keys.length) { if (!q && A[0] === 'labs') h += '<button class="glass card mgrp" data-act="measure-open"><span class="mgh">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b><i>Log a lab result, a test or a body measurement and it shows here</i>' + CHEV + '</span></button>'; return; }
+      hits += keys.length;
+      var open = !!q || !!tOpen[A[0]];
+      h += '<div class="glass card mgrp' + (open ? ' open' : '') + '"><button class="mgh" data-act="vgrp" data-id="' + A[0] + '" aria-expanded="' + open + '">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b><i>' + (open ? '' : esc(keys.slice(0, 3).map(function (k) { return TM[k].name; }).join(', ') + (keys.length > 3 ? '…' : ''))) + '</i><em>' + keys.length + '</em>' + ic(open ? 'down' : 'chev') + '</button>' +
+        (open ? keys.map(function (k) { return metricRow(A, mstat(k, list, before)); }).join('') : '') + '</div>';
     });
-    var N = notice(), top = N && (N.P.held.filter(function (p) { return p.good; })[0] || N.P.held[0]);
-    if (top) { var td = NT.describe(top); h += '<button class="glass card ntc" data-act="vmoves"><span class="k"><span class="kicker"><em class="tagk obs">Observed</em> a pattern that held up</span><b>' + esc(td.text) + '</b><i>' + esc(td.size) + (N.tip ? ' Worth repeating: ' + esc(lcFirst(N.tip.text)) : '') + '</i></span>' + CHEV + '</button>'; }
-    if (tiles) h += '<div class="kicker">Every area · ' + esc(dspan(list[0], end)) + '</div><div class="areas">' + tiles + '</div>';
-    if (!S.sample) h += '<button class="glass card moves" data-act="vmoves"><span class="k"><b>What moves your numbers</b><i>Timing, routines and next-day outcomes · 90 days</i></span>'+CHEV+'</button>'+performanceCard();
+    if (q && !hits) h += '<div class="glass card"><p class="muted">Nothing called "' + esc(tQ.trim()) + '". Try a shorter word, or log it as a number under Log and it will show here.</p></div>';
+    if (!q) {
+      var N = notice(), top = N && (N.P.held.filter(function (p) { return p.good; })[0] || N.P.held[0]);
+      if (top) { var td = NT.describe(top); h += '<button class="glass card ntc" data-act="vmoves"><span class="k"><span class="kicker"><em class="tagk obs">Observed</em> a pattern that held up</span><b>' + esc(td.text) + '</b><i>' + esc(td.size) + (N.tip ? ' Worth repeating: ' + esc(lcFirst(N.tip.text)) : '') + '</i></span>' + CHEV + '</button>'; }
+    }
+    if (!q) h += '<button class="glass card rmr" data-range="month"><span class="k"><b>Month look-back</b><i>One month against the one before</i></span>' + CHEV + '</button>';
     return h;
+  }
+  function trendTabs() { return '<div class="seg ttabs">' + [['metrics', 'Metrics'], ['targets', 'Targets'], ['patterns', 'Patterns']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === tTab ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === tTab) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
+  function viewTrends(days) {
+    if (range === 'month' && !tv) return viewMonth();
+    if (range === 'month') range = 30;
+    sumC = {}; habC = {};
+    xmeasures();
+    var end = trendEnd(days), t0 = today();
+    if (tv && tv.moves) return viewMoves();
+    if (tv && tv.area) return viewArea(end);
+    var h = consoleHead(esc(dateKick(t0)), 'Trends', samplePill()) + trendTabs();
+    if (tTab === 'targets') return h + viewTargets();
+    if (tTab === 'patterns') return h + '<p class="small muted tintro">What your own nights and days show. Associations are not proof of cause.</p>' + movesBody();
+    h += '<div class="tfind"><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search any metric" aria-label="Search any metric" value="' + esc(tQ) + '"></label>' +
+      '<select id="trange" aria-label="Range">' + RANGES.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === range ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>';
+    return h + '<div id="tlist">' + metricList(end) + '</div>';
+  }
+
+  /* Targets: this week, Monday to today, against each target that is set. One line a target: where you are, what the
+     target is, and a plain word for how it stands. It replaces the old "Optimization" card. */
+  function weekDays() { var t = today(), wd = (new Date(t + 'T12:00:00Z').getUTCDay() + 6) % 7, out = []; for (var i = wd; i >= 0; i--) out.push(SC.addDays(t, -i)); return out; }
+  function targetRows() {
+    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length;
+    function dayG(d) { return OP.plan(S, d); }
+    function add(name, now, goal, o) {
+      var st = CL.standing(now, goal, o);
+      rows.push({ name: name, st: st, val: o.val, of: o.of, note: o.note || '', word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
+    }
+    // Sleep: the average of the nights recorded this week.
+    var nights = tstat('total', wk);
+    add('Sleep', nights.avg, g.sleep, { kind: 'avg', val: nights.n ? hrs(nights.avg) + ' a night' : '–', of: hrs(g.sleep), note: nights.n + ' of ' + wk.length + (wk.length === 1 ? ' night' : ' nights'), open: 'sleep:total' });
+    // Active calories and steps: the week's total against the sum of each day's own target. Rest days ask for nothing.
+    [['activeCal', 'cal', 'Active calories', 'kcal'], ['steps', 'steps', 'Steps', '']].forEach(function (x) {
+      var done = 0, n = 0, goal = 0, pace = 0;
+      wk.forEach(function (d) { var G = dayG(d), v = TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; } if (!rest) { goal += G[x[1]]; if (d !== t) pace += G[x[1]]; } });
+      goal += left * g[x[1]];
+      if (!g[x[1]]) return;
+      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? 'about ' + num(done / n) + ' a day' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
+    });
+    if (!S.sample) {
+      var rs = wk.map(function (d) { return OP.collect(S, d, scores); }), cardio = rs.reduce(function (a, r) { return a + r.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = rs.filter(function (r) { return r.lifts.length; }).length;
+      var aer = g.aerobic || 150, str = g.strength || 2, frac = (wk.length - 1) / 7;
+      add('Cardio', cardio, aer, { pace: aer * frac, val: cardio + ' min', of: aer + ' min', note: g.aerobic ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
+      add('Strength days', lifts, str, { pace: str * frac, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
+      [['protein', 'Protein'], ['fiber', 'Fiber']].forEach(function (x) {
+        if (!g[x[0]]) return;
+        var a = tstat(x[0], wk);
+        add(x[1], a.avg, g[x[0]], { kind: 'avg', val: a.n ? Math.round(a.avg) + ' g a day' : '–', of: g[x[0]] + ' g', note: a.n + (a.n === 1 ? ' day' : ' days') + ' logged', open: 'food:' + x[0] });
+      });
+    }
+    return { wk: wk, rows: rows };
+  }
+  function viewTargets() {
+    var T = targetRows(), wk = T.wk, cnt = { met: 0, pace: 0, behind: 0, none: 0 };
+    T.rows.forEach(function (r) { cnt[r.st.state]++; });
+    var sumup = [cnt.met ? cnt.met + ' on target' : '', cnt.pace ? cnt.pace + ' on the way' : '', cnt.behind ? cnt.behind + ' behind' : '', cnt.none ? cnt.none + ' with no data yet' : ''].filter(Boolean).join(', ');
+    var h = '<div class="glass card tgt"><span class="kicker">This week against your targets</span><p class="tgsum">' + esc(wk.length === 1 ? 'Monday, the first day of the week.' : nice(wk[0], true) + ' to today, day ' + wk.length + ' of 7.') + ' <b>' + esc(cap(sumup)) + '.</b></p>';
+    T.rows.forEach(function (r) {
+      var cls = r.st.state === 'met' ? 'ok' : r.st.state === 'behind' ? 'lo' : r.st.state === 'none' ? 'no' : 'mid';
+      var body = '<span class="tgh"><b>' + esc(r.name) + '</b><em class="tgp ' + cls + '">' + esc(r.word) + '</em></span><span class="tgv"><span><b>' + esc(r.val) + '</b> of ' + esc(r.of) + '</span><i>' + esc(r.note) + '</i></span>' +
+        '<span class="bar wide ' + cls + (r.st.state === 'none' ? ' off' : '') + '"><i style="width:' + r.st.pct + '%"></i></span>';
+      h += r.open ? '<button class="tgrow" data-act="vopen" data-id="' + r.open + '">' + body + '</button>' : '<div class="tgrow">' + body + '</div>';
+    });
+    h += '<p class="small muted tgfoot">On target: the week\'s target is met. On the way: in step with the days so far. Behind: short of where the days so far should have you. A day with no reading is left out, never counted as zero.</p></div>';
+    // The last four weeks against the four before, for the numbers that matter most.
+    var end = today(), list = spanDays(end, 28), before = spanDays(SC.addDays(end, -28), 28), rows = '';
+    ['hrv', 'rhr', 'total', 'sleep', 'activeCal', 'steps', 'weight'].forEach(function (k) {
+      var a = tstat(k, list), b = tstat(k, before); if (a.n < MIN_T) return;
+      var c = b.n >= MIN_T ? tchange(k, a, b) : null, u = unitOf(k), A = areaFor(k);
+      rows += '<button class="trow four" data-act="vopen" data-id="' + A[0] + ':' + k + '"><span class="tn">' + esc(TM[k].name) + '</span><span class="was">' + (b.n >= MIN_T ? esc(TM[k].fmt(b.avg)) + ' →' : '') + '</span><b class="tvv">' + esc(TM[k].fmt(a.avg)) + (u ? ' <small>' + esc(u) + '</small>' : '') + '</b>' +
+        (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? 'steady' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(c.text))) + '</em>' : '<em class="dx">new</em>') + '</button>';
+    });
+    if (rows) h += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">Last 4 weeks vs the 4 before</span><button class="linkbtn" data-act="vtab" data-id="metrics">All metrics</button></div>' + rows + '</div>';
+    h += '<button class="glass card rmr" data-act="plan-open"><span class="k"><b>Change my targets</b><i>Sleep, movement, training and food</i></span>' + CHEV + '</button>';
+    return h + moreChecks();
   }
 
   // Round steps for the left-hand axis of the first chart (8h, 7h, 6h rather than 7.3 h).
@@ -1347,6 +1492,14 @@
       if (o.left && a.pts.length) { var lp = a.pts[a.pts.length - 1]; svg += '<circle cx="' + x(lp.i).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2" fill="#A8E4F2"/>'; }
       if (pk) svg += '<circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="9" fill="rgba(168,228,242,.22)"/><circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="5" fill="#A8E4F2" stroke="#0F1626" stroke-width="2"/>';
     }
+    // A second measure laid over the first, dashed, on its own scale: only the shape is comparable.
+    if (o.over && o.over.pts.length > 1) {
+      var ov = o.over.pts.map(function (p) { return p.v; }), ol = Math.min.apply(null, ov), oh = Math.max.apply(null, ov);
+      if (oh - ol < 1e-6) { oh += 1; ol -= 1; }
+      CL.segments(o.over.pts).forEach(function (run) {
+        if (run.length > 1) svg += '<path class="over" d="' + run.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + (14 + (H - 46) * (1 - (p.v - ol) / (oh - ol))).toFixed(1); }).join('') + '" fill="none" stroke="var(--peri)" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round" opacity=".9"/>';
+      });
+    }
     svg += '<text class="ax" x="' + X0 + '" y="' + (H - 4) + '">' + esc(nice(list[0], true)) + '</text><text class="ax" x="' + X1 + '" y="' + (H - 4) + '" text-anchor="end">' + esc(nice(list[list.length - 1], true)) + '</text>';
     if (pk && pk.i > list.length * 0.18 && pk.i < list.length * 0.8) svg += '<text class="ax on" x="' + x(pk.i).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + esc(nice(pk.d, true)) + '</text>';
     // One invisible column per day takes the touch.
@@ -1360,16 +1513,19 @@
     a.pts.forEach(function (p) { g[new Date(p.d + 'T12:00:00Z').getUTCDay()].push(p.v); });
     return g.map(function (v, i) { return { i: i, n: v.length, avg: v.length ? v.reduce(function (x, y) { return x + y; }, 0) / v.length : null }; });
   }
-  function viewArea(list, before) {
-    var A = areaOf(tv.area) || AREAS[0], have = A[4].filter(function (k) { return tstat(k, list).n >= MIN_T; });
-    var h = '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Trends">' + ic('back') + '</button><h2>' + A[1] + '</h2></div>' + seg3();
-    if (!have.length) return h + '<div class="glass card"><p class="muted">Not enough days in this range yet. Each measure needs at least ' + MIN_T + '.</p></div>';
-    var k = have.indexOf(tv.m) >= 0 ? tv.m : have[0], m = TM[k], a = tstat(k, list), c = tchange(k, a, tstat(k, before));
-    h += '<div class="thead"><div class="tbig">' + esc(m.fmt(a.avg)) + (m.unit ? ' <small>' + esc(m.unit) + '</small>' : '') + '</div>' +
-      '<div class="tsub">' + (c ? deltaChip(c) + '<span>against the ' + range + ' days before</span>' : '<span>' + a.n + ' of ' + list.length + ' days have this. Not enough before them to compare yet.</span>') + '</div></div>';
-    if (have.length > 1) h += '<div class="chips mchips">' + have.map(function (x) { return '<button class="chip' + (x === k ? ' on' : '') + '" data-act="vmeasure" data-id="' + x + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
+  /* One metric, the same page for every one of them: the average and the change, the chart (touch a day, lay a second
+     metric over it), how to read the comparison, the days worth a look, each recent reading and the weekdays. */
+  function viewArea(end) {
+    var A = areaOf(tv.area) || AREAS[0], keys = areaKeys(A), k = TM[tv.m] ? tv.m : keys.filter(function (x) { return tstat(x, spanDays(end, range)).n >= MIN_T; })[0] || keys[0];
+    if (!k) { tv = null; return viewTrends(dayList()); }
+    tv.m = k;
+    var m = TM[k], pinned = pins().indexOf(k) >= 0, L = changeLead(k, end, A), a = L.a, list = L.list;
+    var h = '<div class="fhdr onehd"><button class="iconbtn" data-act="vback" aria-label="Back to Trends">' + ic('back') + '</button><h2><span class="kicker">' + A[1] + '</span>' + esc(m.name) + '</h2>' +
+      '<button class="iconbtn star' + (pinned ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Remove from the top of Trends' : 'Keep at the top of Trends') + '">' + ic('star') + '</button></div>' + rangeChips();
+    h += L.html + L.chart;
+    if (!a.n) return h + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
-    h += '<div class="glass card tcard">' + tchart(k, a, list, A[3]) + '<p class="small muted">' + (m.band && sd !== null ? 'The band is your usual range for these days, ' + esc(m.fmt(a.avg - sd)) + ' to ' + esc(m.fmt(a.avg + sd)) + (m.unit && m.unit.length < 4 ? ' ' + m.unit : '') + '. ' : '') + 'Touch the chart to pick a day.</p></div>';
+    h += '<div class="row2 onebtn"><button class="btn ghost" data-act="vcmp">' + (tv.cmp && TM[tv.cmp] ? 'vs ' + esc(TM[tv.cmp].name) : 'Compare with…') + '</button><button class="btn ghost" data-act="vmoves">What moves it</button></div>';
 
     // The picked day: its number, what was logged, and a way into that day.
     var pk = null; a.pts.forEach(function (p) { if (p.d === tvPick) pk = p; });
@@ -1399,7 +1555,30 @@
         var w = W[i], f = w.avg === null ? 0 : wh - wl < 1e-9 ? 0.7 : 0.25 + 0.75 * (w.avg - wl) / (wh - wl);
         return '<div><span class="wv">' + (w.avg === null ? '–' : esc((m.ax || m.fmt)(w.avg))) + '</span><i style="height:' + Math.round(f * 56) + 'px;background:var(--' + A[3] + ')"></i><span>' + WDN[i].slice(0, 3) + '</span></div>'; }).join('') + '</div></details></div>';
     }
+    // Each recent reading, newest first. A tap picks it on the chart.
+    var last = a.pts.slice(-7).reverse(), U1 = unitWord(k, 1);
+    h += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">' + (m.x ? 'Each reading' : 'Each ' + U1) + '</span><span class="small muted">Tap one to see what you logged</span></div>' + last.map(function (p) {
+      var w = sd !== null && m.band ? (p.v > a.avg + sd ? ['above usual', 'flat'] : p.v < a.avg - sd ? ['below usual', 'flat'] : ['in range', '']) : ['', ''], t = new Date(p.d + 'T12:00:00Z');
+      return '<button class="trow day' + (p.d === tvPick ? ' on' : '') + '" data-act="vpick" data-id="' + p.d + '"><span class="tn">' + WD[t.getUTCDay()].slice(0, 3) + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><em class="dx ' + w[1] + '">' + w[0] + '</em><b class="tvv">' + esc(m.fmt(p.v)) + (unitOf(k) ? ' <small>' + esc(unitOf(k)) + '</small>' : '') + '</b></button>';
+    }).join('') + '</div>';
+    h += L.cmp + moreIn(A, k, end);
+    if (tCmp) h += cmpSheet(k, list);
     return h;
+  }
+  function moreIn(A, k, end) {
+    var sib = areaKeys(A).filter(function (x) { return x !== k && latestOf(x, end); });
+    return sib.length ? '<div class="kicker">More in ' + A[1] + '</div><div class="chips mchips">' + sib.map(function (x) { return '<button class="chip" data-act="vmeasure" data-id="' + esc(x) + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>' : '';
+  }
+  // Pick a second metric to lay over the chart: any metric with at least two readings in these days.
+  function cmpSheet(k, list) {
+    var h = '';
+    AREAS.forEach(function (A) {
+      var ks = areaKeys(A).filter(function (x) { return x !== k && tstat(x, list).n >= 2; });
+      if (ks.length) h += '<div class="kicker">' + A[1] + '</div><div class="chips">' + ks.map(function (x) { return '<button class="chip' + (tv.cmp === x ? ' on' : '') + '" data-act="vcmpset" data-id="' + esc(x) + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
+    });
+    return '<div class="sheetwrap in"><button class="dim" data-act="vcmpset" data-id="" aria-label="Close"></button><div class="sheet" role="dialog"><div class="grab"></div>' +
+      '<div class="shead"><span class="k"><b>Compare with…</b><i>The second line is dashed and uses its own scale</i></span><button class="iconbtn sm" data-act="vcmpset" data-id="" aria-label="Close">' + ic('close') + '</button></div>' +
+      (tv.cmp ? '<button class="btn ghost" data-act="vcmpset" data-id="none">Stop comparing</button>' : '') + (h || '<p class="small muted">Nothing else has two readings in these days.</p>') + '</div></div>';
   }
 
   // What moves your numbers: one line a finding, opened to see the two sides. The wording stays careful on purpose.
@@ -1479,50 +1658,20 @@
     const names=[...counts.values()].sort((a,b)=>b.days-a.days).map(p=>line(p.name,p.days+(p.days===1?' day logged':' days logged'))).join('');
     return detail('People · last 7 days',time+names);
   }
-  function performanceCard() {
+  // Under Targets: the slower checks, each named for the question it answers.
+  function moreChecks() {
     if (S.sample) return '';
-    const rows=historyRows(56), week=rows.slice(-7), g=OP.plan(S,today());
-    const priorities=QZ.profile(S).goals||[];
-    const focus={sleep:'Sleep',fitness:'Movement',energy:'energy',food:'Protein',calm:'stress',focus:'Focus',habits:'Habits'};
-    const tracked=[...new Set(rows.flatMap(r=>Object.keys(r.data)))];
-    const priority=k=>priorities.some(p=>focus[p]===k)?0:1;
-    tracked.sort((a,b)=>priority(a)-priority(b));
-    const changes=tracked.map(k=>{
-      const latest=rows.filter(r=>r.data[k]).pop().data[k];
-      const vs=part=>part.map(r=>r.data[k]).filter(v=>v && v.source===latest.source).map(x=>x.v);
-      const a=vs(rows.slice(28)), b=vs(rows.slice(0,28));
-      if (!a.length) return '';
-      return line(k+' · '+OP.round(OP.mean(a))+' '+latest.unit,a.length+' days · '+(b.length>=3 && a.length>=3 ?
-        'previous '+OP.round(OP.mean(b))+' over '+b.length+' days':'too few days to compare'));
-    }).filter(Boolean);
-    const sleep=week.filter(r=>r.data.Sleep), movements=week.flatMap(r=>r.cardio);
-    const cardio=movements.reduce((a,x)=>a+x.min,0), strength=week.filter(r=>r.lifts.length).length;
-    const summary={
-      sleep:line('Sleep shortfall · '+(sleep.length?SC.hm(sleep.reduce((a,r)=>a+r.data['Sleep gap'].v*60,0)):'unknown'),sleep.length+'/7 nights · sum below each night’s plan'),
-      fitness:line('Cardio and strength',(movements.length?cardio+' min':'No cardio logged')+(g.aerobic?' / '+g.aerobic+' min':'')+' · '+(strength?strength+' strength days':'No strength logged')+(g.strength?' / '+g.strength:''))
-    };
-    const goals={steps:'Steps',cal:'Active energy',protein:'Protein',fiber:'Fiber',energy:'energy',focus:'Focus',sleep:'Sleep'};
-    for (const [k,label] of Object.entries(goals)) {
-      if (!g[k]) continue;
-      const known=week.filter(r=>r.g[k] && r.data[label] && !(r.g.rest && ['steps','cal'].includes(k)));
-      const hits=known.filter(r=>r.data[label].v>=r.g[k]*(k==='sleep'?60:1)).length;
-      const group=({protein:'food',fiber:'food',steps:'fitness',cal:'fitness'})[k]||k;
-      summary[group]=(summary[group]||'')+line(label+' · '+g[k]+(k==='sleep'?' h':''),known.length?hits+' of '+known.length+' recorded days met their target':'No complete days yet');
-    }
-    const review=[...new Set(priorities.concat(Object.keys(summary)))].map(k=>summary[k]||'').join('');
+    const rows=historyRows(56), week=rows.slice(-7);
     const series=OP.benchmarks(rows);
     const details=series.map(x=>line(x.label,x.points.map(p=>p.d+' · '+p.amount+' '+p.unit+(p.ratio?' · '+p.ratio+'× body weight':'')).join(' → '))).join('');
     const records=LS.ofType(S,'metric').filter(e=>e.day<=today()).reverse();
     const history=records.map(e=>line(e.name+' · '+e.value+' '+(e.unit||''),[e.day,e.method,e.reference && 'Reference '+e.reference,e.target && 'Personal target '+e.target].filter(Boolean).join(' · '))).join('');
     const f=OP.forecast(rows);
-    return '<div class="glass card"><div class="kicker">Optimization · last 7 days</div>'+
-      (changes[0] ? '<p class="small muted">28-day average</p>'+changes[0]:'')+
-      detail('Weekly targets',review+'<p class="small muted">General adult reference · 7+ hours of sleep, 150 moderate or 75 vigorous aerobic minutes per week and strength on two days. Logged minutes include all intensities.</p><button class="btn ghost" data-act="plan-open">Edit personal goals</button>')+
+    return '<div class="glass card"><div class="kicker" style="margin:0 0 4px">More checks</div>'+
       peopleHistory(week)+
-      detail('All metrics · 28 days vs previous 28',changes.join('')||'<p>Waiting for measurements.</p>')+
-      detail('Matched workouts',details||'<p class="small muted">Needs two separate days at the same effort and distance or lifting setup. Route and weather can still differ.</p>')+
-      detail('Does readiness track morning energy?',f?line('Average error on '+f.n+' days',f.model+' points with similar readiness vs '+f.base+' with your prior average. Lower error is better.'):'<p class="small muted">Needs 14 prior morning ratings with comparable readiness and 14 later checks. Estimates use only earlier days.</p>')+
-      detail('Health history · labs and performance',history+'<button class="btn ghost" data-act="measure-open">Log a measurement</button>')+'</div>';
+      detail('Is the same workout getting easier?',details||'<p class="small muted">Needs two separate days at the same effort and distance or lifting setup. Route and weather can still differ.</p>')+
+      detail('Does readiness match my morning energy?',f?line('Average error on '+f.n+' days',f.model+' points with similar readiness vs '+f.base+' with your prior average. Lower error is better.'):'<p class="small muted">Needs 14 prior morning ratings with comparable readiness and 14 later checks. Estimates use only earlier days.</p>')+
+      detail('Labs and tests, as logged',history+'<button class="btn ghost" data-act="measure-open">Log a measurement</button>')+'</div>';
   }
   /* ----- patterns that held up, one thing worth repeating, and tonight's forecast (notice.js, docs/PATTERNS.md) -----
      Three kinds of number are kept apart and labelled: Observed (measured), Forecast (an estimate with a range, shown
@@ -1606,7 +1755,11 @@
   function viewMoves() {
     let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Trends')+'">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
       '<p class="small muted">What your own nights and days show. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
-    if (S.sample) return h+'<p>Personal comparisons stay off in sample mode.</p>';
+    return h+movesBody();
+  }
+  function movesBody() {
+    let h='';
+    if (S.sample) return '<p>Personal comparisons stay off in sample mode.</p>';
     h+=noticeSection()+'<div class="kicker">Every comparison · exploratory</div>';
     const items=OP.patterns(historyRows(91));
     h+=patternSummary(items);
@@ -1629,15 +1782,19 @@
     return h;
   }
   function trendAct(a, id) {
-    if (a === 'vopen') { var p = String(id).split(':'); sheet = null; if (tab !== 'trends') go('trends'); if (range === 'month') range = 30; tv = { area: p[0], m: p[1] }; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'vopen') { var ix = String(id).indexOf(':'), p = [String(id).slice(0, ix), String(id).slice(ix + 1)]; sheet = null; if (tab !== 'trends') go('trends'); if (range === 'month') range = 30; xmeasures(); tv = { area: p[0], m: p[1] }; tvPick = null; tCmp = false; if (TM[p[1]] && TM[p[1]].x && range < 365) range = 365; haptic(); render(true); return true; }
+    if (a === 'vtab') { tTab = id; tv = null; haptic(); render(true); return true; }
+    if (a === 'vgrp') { tOpen = tOpen || {}; tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
+    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Removed from the top of Trends' : 'Kept at the top of Trends'); return true; }
+    if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
+    if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
     if (a === 'vtipoff') { var nt = notice(); S.noticeOff = { k: nt && nt.tip ? nt.tip.k : '', until: SC.addDays(today(), 14) }; save(); haptic(); render(); toast('Hidden for two weeks'); return true; }
     if (a === 'vtipwind') { openSet('wind'); return true; }
     if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
-    if (a === 'vmoves') { tv = { moves: true }; tvFind = null; haptic(); render(true); return true; }
+    if (a === 'vmoves') { tv = null; tTab = 'patterns'; tvFind = null; haptic(); render(true); return true; }
     if (a==='vback' && tv?.fromToday) { go('today'); return true; }
     if (a === 'vback') { tv = null; tvPick = null; haptic(); render(true); return true; }
-    if (a === 'varea') { tArea = id; haptic(); render(); return true; }
-    if (a === 'vmeasure') { tv.m = id; tvPick = null; haptic(); render(); return true; }
+    if (a === 'vmeasure') { tv.m = id; delete tv.cmp; tvPick = null; haptic(); render(true); return true; }
     if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vfind') { tvFind = tvFind === id ? null : id; haptic(); render(); return true; }
@@ -2587,6 +2744,8 @@
     moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
     heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
     temp: '<path d="M12 4a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V6a2 2 0 0 0-2-2z"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    star: '<path class="f" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     spark: '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6-5.6-1.9 5.6-1.9z"/>',
     pen: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20zM14.5 6l3 3"/>',
     arrowup: '<path d="M12 18V6M7 11l5-5 5 5"/>',
@@ -5798,8 +5957,11 @@
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value); }
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
+    // Searching the metric list redraws only the list, so the keyboard and the cursor stay put.
+    if (e.target.id === 'tq') { tQ = e.target.value; var tl = document.getElementById('tlist'); if (tl) tl.innerHTML = metricList(trendEnd(dayList())); }
   });
   $view.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'trange') { range = +e.target.value; tvPick = null; haptic(); render(); return; }
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);
     else if (e.target.id === 'lf-name' && logType === 'caffeine') { var mg = document.getElementById('lf-mg'), c = CAF_MG[String(e.target.value).toLowerCase()]; if (mg && !mg.value && c) mg.value = c; }
