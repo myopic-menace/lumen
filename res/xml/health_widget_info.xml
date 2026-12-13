@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="245dp" android:minHeight="155dp"
+    android:targetCellWidth="4" android:targetCellHeight="3"
+    android:minResizeWidth="245dp" android:minResizeHeight="155dp"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0" android:initialLayout="@layout/health_widget"
+    android:description="@string/health_widget_desc" />
