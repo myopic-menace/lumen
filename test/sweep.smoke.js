@@ -14,8 +14,8 @@ function el(id) {
 }
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 // One running copy of the app over a saved state. Timers are held so a test can see what happens before and after they fire.
-function app(state, online) {
-  var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: [] };
+function app(state, online, actions) {
+  var A = { els: {}, saves: 0, raw: 0, state: state ? JSON.stringify(state) : '', timers: [], actions: actions || [] };
   ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
   A.els.view.querySelectorAll = function () { return []; };
   var doc = { getElementById: function (id) { return A.els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); },
@@ -32,7 +32,10 @@ function app(state, online) {
       case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: '', habitsFolder: '' });
       case 'hcStatus': return JSON.stringify({ available: !!online, granted:['READ_STEPS'] });
       case 'foodGet': return JSON.stringify({ net: false });
-      case 'takeActions': var x = A.actions; A.actions = []; return JSON.stringify({ items: x });
+      case 'takeActions': return JSON.stringify({ items: A.actions });
+      case 'ackActions':
+        if (A.rejectAck) return '{"ok":false}';
+        A.actions = A.actions.filter(x => !a.ids.includes(x.actionId)); return '{"ok":true}';
       default: return null;
     }
   }, saveState: function (tok, s) { if (A.reject && A.reject(s)) return '{"ok":false}'; A.state = s; A.saves++; A.raw++; return '{"ok":true}'; } };
@@ -115,9 +118,21 @@ A.flush();
 check('and the write follows through the direct call', A.saves === before + 1 && A.raw > 0 && HB.values(A.st(), h2.id)[HB.today(A.st())] === 1);
 // A widget tap queued while a save is waiting is applied, not overwritten.
 A.click('htap', h2.id);
-A.actions.push({ kind: 'todoAdd', name: 'x' });
+A.actions.push({ actionId: 'obsolete', type: 'todoAdd', name: 'x' });
 A.flush();
 check('nothing queued by the widget is left behind by a save', A.actions.length === 0);
+
+// Widget actions are retained on failure and must survive a crash after saving but before ack.
+var Q = app(fresh()); var qh = LS.saveItem(S = Q.st(), 'habit', { name: 'Queue test' });
+Q = app(S);
+var qa = {actionId:'retry-one',type:'habitTap',id:qh.id,day:HB.today(S),ts:Date.now()};
+Q.actions.push(qa); Q.reject = () => true;
+Q.ctx.Lumen.resume(); Q.flush();
+check('failed state save keeps the widget action', Q.actions.length === 1 && !HB.values(Q.st(),qh.id)[qa.day], Q);
+Q.reject = null; Q.rejectAck = true; Q.ctx.Lumen.resume(); Q.flush();
+check('save writes one tap and a receipt before acknowledgement', Q.actions.length === 1 && HB.values(Q.st(),qh.id)[qa.day] === 1 && Q.st().widgetApplied.includes(qa.actionId), Q);
+var cold = app(Q.st(), false, Q.actions.slice());
+check('cold replay acknowledges the saved receipt without toggling twice', cold.actions.length === 0 && HB.values(cold.st(),qh.id)[qa.day] === 1, cold);
 
 // 6. A to-do with a time but no date is due today, so its reminder can fire.
 A.click('hseg', 'todos'); A.flush(); A.click('tnew'); A.flush();
@@ -180,6 +195,13 @@ A.field('lf-name',''); A.field('lf-unit',''); A.click('measure-pick',8);
 check('measurement fills units',A.els['lf-unit'].value==='mg/dL',A);
 A.tab('trends'); A.click('vmoves');
 check('passive comparisons',/comparable|observed/.test(A.text()) && !/undefined|NaN/.test(A.text()),A);
+
+// Standalone soreness and notes should not force unrelated ratings.
+var F=app(fresh()); F.tab('log'); F.click('fopen','checkin');
+F.click('fcisore','3'); F.click('fcisave'); F.flush();
+check('soreness-only check-in saves',LS.forDay(F.st(),day).some(e=>e.type==='mood' && e.sore===3),F);
+F.click('fopen','checkin'); F.click('fcinote'); F.field('ci-note','Felt better after lunch'); F.click('fcisave'); F.flush();
+check('note-only check-in saves',LS.forDay(F.st(),day).some(e=>e.type==='mood' && e.note==='Felt better after lunch'),F);
 
 async function backupAndSync() {
   const old=fresh(), candidate=fresh();
