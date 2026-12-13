@@ -187,6 +187,31 @@ try {
     await act('vopen','recovery:hrv'); await capture('trends-area');
     await act('vback'); await act('settings'); await act('setback');
     assert.equal(await page.locator('.chg').count(),1,'Settings opened from Trends goes back to it');
+    // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
+    await page.evaluate(() => {
+      const d = new Date(), day = LumenStore.localStamp(d).slice(0,10), pad = x => (x<10?'0':'')+x;
+      const S = LumenStore.migrate({days:{},imports:[],sample:false,goals:{steps:8000,cal:400}});
+      LumenParse.ingestFile(S.days, 'sample.json', JSON.stringify(LumenSample.make(day,120)));
+      let seed = 7; const r = () => (seed = (seed*1664525+1013904223)>>>0)/4294967296;
+      for (const k of Object.keys(S.days).sort()) {
+        const off = r()<0.27, bed = 23*60+(off?80:0)+Math.round((r()-0.5)*12), late = bed>=1440, w = new Date(k+'T12:00:00Z').getUTCDay();
+        S.days[k].bedStart = (late?k:LumenScore.addDays(k,-1))+'T'+pad(Math.floor((bed%1440)/60))+':'+pad(bed%60)+':00';
+        S.days[k].total = Math.round((6.9+(w===0||w===6?1.3:0)-(off?0.6:0)+(r()+r()+r()-1.5)*0.3)*3600);
+      }
+      localStorage.setItem('lumen.state',JSON.stringify(S));
+    });
+    await page.reload({waitUntil:'networkidle'});
+    await tab('trends'); await capture('trends-pattern');
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('.ntc'), t = document.querySelector('.tfirst'); return !!c && !!t && c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom; }), 'the pattern card sits under the first change and chart at '+width);
+    await act('vmoves'); await capture('patterns');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);
+    assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.ntrows > div')].map(e => e.getBoundingClientRect()), box = document.querySelector('.ntf').getBoundingClientRect(); return c.length === 3 && c.every(r => r.right <= box.right && r.width >= 80); }), 'the three values fit their card at '+width);
+    assert.equal(await page.locator('.nttip').count(),1,'one suggestion');
+    await page.locator('.nttip').scrollIntoViewIfNeeded(); await capture('patterns-suggestion');
+    await page.locator('.ntf').scrollIntoViewIfNeeded(); await capture('patterns-forecast');
+    await act('vtipoff');
+    assert.equal(await page.locator('.nttip').count(),0,'Not now puts the suggestion away');
+    assert.equal(await page.locator('.ntp').count(),1,'the observation stays');
     assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);
     await page.close();
   }

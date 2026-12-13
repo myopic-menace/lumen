@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare;
+  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice;
   var L = window.Lumen = { version: '0.24.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -874,15 +874,15 @@
     var n = function (v) { return Math.round(v).toLocaleString('en-US'); };
     if (!S.sample) {
       var b = bedNow(), w = QZ.windDown(S, d);
-      if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.' };
+      if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.', why: noticeWhy('steady') };
     }
     if (hr < 11) {
       var rd = S.days[d] ? scores(d).readiness.score : null;
       if (rd !== null) return { text: rd >= 85 && g.mode !== 'push' ? 'There is room to push today.' : rd < 60 && g.mode === 'push' ? 'Push lightly today.' : rd < 60 ? 'Keep it easy and protect tonight\'s sleep.' : 'A full day fits.', sub: 'Readiness ' + rd + ' this morning.' };
     }
     var left = g.mode !== 'rest' && r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
-    if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.' }
-      : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.' };
+    if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.', why: noticeWhy('active') }
+      : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.', why: noticeWhy('active') };
     var R = roadmap(); if (!R) return null;
     var F = RM.focus(R, focusKey());
     if (F) return { text: focusTip(F.m) + '.', sub: 'This week\'s focus: ' + lcFirst(F.title) + '.' };
@@ -948,7 +948,7 @@
     if (n) return head + '<b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i><div class="stepact"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' +
       '<button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></div></div>';
     var c = coachText();
-    return c ? head + '<b>' + esc(c.text) + '</b>' + (c.sub ? '<i>' + esc(c.sub) + '</i>' : '') + '</div>' : '';
+    return c ? head + '<b>' + esc(c.text) + '</b>' + (c.sub ? '<i>' + esc(c.sub) + '</i>' : '') + (c.why ? '<button class="linkbtn why" data-act="vmoves">' + esc(c.why) + '</button>' : '') + '</div>' : '';
   }
   function roadmapRow() {
     var R = roadmap();
@@ -1291,6 +1291,8 @@
         '<span class="aval">' + esc(m.fmt(lead.a.avg)) + (m.tu || m.unit ? ' <small>' + esc(m.tu || m.unit) + '</small>' : '') + '</span>' +
         '<span class="abot">' + (deltaChip(lead.c) || '<span class="delta flat">' + lead.a.n + (lead.a.n === 1 ? ' day' : ' days') + '</span>') + sparkline(lead.a.pts, list.length, A[3]) + '</span></button>';
     });
+    var N = notice(), top = N && (N.P.held.filter(function (p) { return p.good; })[0] || N.P.held[0]);
+    if (top) { var td = NT.describe(top); h += '<button class="glass card ntc" data-act="vmoves"><span class="k"><span class="kicker"><em class="tagk obs">Observed</em> a pattern that held up</span><b>' + esc(td.text) + '</b><i>' + esc(td.size) + (N.tip ? ' Worth repeating: ' + esc(lcFirst(N.tip.text)) : '') + '</i></span>' + CHEV + '</button>'; }
     if (tiles) h += '<div class="kicker">Every area · ' + esc(dspan(list[0], end)) + '</div><div class="areas">' + tiles + '</div>';
     if (!S.sample) h += '<button class="glass card moves" data-act="vmoves"><span class="k"><b>What moves your numbers</b><i>Timing, routines and next-day outcomes · 90 days</i></span>'+CHEV+'</button>'+performanceCard();
     return h;
@@ -1521,6 +1523,54 @@
       detail('Does readiness track morning energy?',f?line('Average error on '+f.n+' days',f.model+' points with similar readiness vs '+f.base+' with your prior average. Lower error is better.'):'<p class="small muted">Needs 14 prior morning ratings with comparable readiness and 14 later checks. Estimates use only earlier days.</p>')+
       detail('Health history · labs and performance',history+'<button class="btn ghost" data-act="measure-open">Log a measurement</button>')+'</div>';
   }
+  /* ----- patterns that held up, one thing worth repeating, and tonight's forecast (notice.js, docs/PATTERNS.md) -----
+     Three kinds of number are kept apart and labelled: Observed (measured), Forecast (an estimate with a range, shown
+     only after it has beaten a plain average on nights it had not seen) and Planned target (what the plan asks for). */
+  function notice() {
+    if (S.sample) return null;
+    var P = NT.patterns(S.days, today());
+    return { P: P, tip: NT.suggestion(P, S.noticeOff) };
+  }
+  // One sentence for Today's next step, only when it is about the same thing as the one pattern worth repeating.
+  function noticeWhy(factor) {
+    var N = notice(), t = N && N.tip;
+    if (!t || t.factor !== factor) return '';
+    return t.sub.replace(/^You already did on [^.]+\. /, 'Seen in your own nights: ').replace('Seen in your own nights: On', 'Seen in your own nights: on').replace('Seen in your own nights: After', 'Seen in your own nights: after');
+  }
+  function patternCard(p) {
+    var d = NT.describe(p);
+    return '<div class="glass card ntp"><span class="kicker"><em class="tagk obs">Observed</em> ' + (p.late.on + p.late.off) + ' later nights</span><h2>' + esc(d.title) + '</h2><p>' + esc(d.text) + '</p>' +
+      '<p class="ntsize">' + esc(d.size) + '</p><p class="small muted">' + esc(d.evidence + ' ' + d.caution) + '</p></div>';
+  }
+  function tipCard(t) {
+    var wind = t.factor === 'steady' && (QZ.profile(S).wind || {}).on === false;
+    return '<div class="glass card nttip"><span class="kicker">Worth repeating <i>optional</i></span><b>' + esc(t.text) + '</b><i>' + esc(t.sub) + '</i>' +
+      '<div class="stepact">' + (wind ? '<button class="btn" data-act="vtipwind">Set a wind-down nudge</button>' : '') + '<button class="linkbtn" data-act="vtipoff">Not now</button></div>' +
+      '<p class="small muted">Nothing to log and nothing to test. Lumen keeps checking this against the nights you already record, and drops it if it stops holding.</p></div>';
+  }
+  function forecastCard() {
+    // In the small hours "tonight" is the night already under way, which ends today.
+    var last = S.days[today()], under = !(last && last.total > 0) && new Date().getHours() < 4;
+    var F = NT.forecast(S.days, today(), undefined, under ? today() : undefined), t = NT.forecastText(F), g = OP.plan(S, today());
+    var h = '<div class="glass card ntf"><span class="kicker"><em class="tagk fc">Forecast</em> tonight</span><h2>' + esc(t.head) + '</h2>' + (t.range ? '<p class="ntsize">' + esc(t.range) + '</p>' : '') + '<p class="small muted">' + esc(t.text) + '</p>';
+    h += '<div class="ntrows">' +
+      '<div><em class="tagk obs">Observed</em><b>' + (last && last.total > 0 ? esc(NT.hm(last.total / 3600)) : '—') + '</b><i>' + (last && last.total > 0 ? 'last night, measured' : 'last night is not in yet') + '</i></div>' +
+      (F.status === 'ok' ? '<div><em class="tagk fc">Forecast</em><b>' + esc(NT.hm(F.value)) + '</b><i>tonight, an estimate</i></div>' : '') +
+      '<div><em class="tagk plan">Planned</em><b>' + esc(NT.hm(g.sleep)) + '</b><i>' + (S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.sleep ? 'target, this week on your roadmap' : 'target, your sleep goal') + '</i></div></div>';
+    return h + '</div>';
+  }
+  function noticeSection() {
+    var N = notice(), P = N.P, rest = P.list.filter(function (p) { return p.status !== 'held'; });
+    var h = '<div class="kicker">Patterns that held up</div>';
+    if (P.held.length) h += P.held.map(patternCard).join('');
+    else h += '<div class="glass card ntp"><h2>None yet</h2><p class="small">Lumen looks for ' + P.list.length + ' things in your nights and reports one only when it shows up in your earlier nights and then again, clearly, in later nights it was not picked from. Nothing has cleared that bar so far.</p>' +
+      '<p class="small muted">There is nothing to do. It keeps checking as nights arrive.</p></div>';
+    if (N.tip) h += tipCard(N.tip);
+    h += forecastCard();
+    if (rest.length) h += '<div class="glass card">' + detail('Checked, nothing to report · ' + rest.length, rest.map(function (p) { var d = NT.describe(p); return line(d.title, d.text + ' ' + d.evidence); }).join('') +
+      '<p class="small muted">The list of things looked for is short and fixed, and the bar goes up with each one, so a chance result is less likely to get through.</p>') + '</div>';
+    return h;
+  }
   function linkedTiming(r) {
     if (!r.linked?.length) return '';
     const text=r.linked.map(x=>x.label+' was logged at least 30 minutes '+x.direction+
@@ -1554,8 +1604,9 @@
   }
   function viewMoves() {
     let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Trends')+'">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
-      '<p class="small muted">90 days · following night and next day. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
+      '<p class="small muted">What your own nights and days show. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
     if (S.sample) return h+'<p>Personal comparisons stay off in sample mode.</p>';
+    h+=noticeSection()+'<div class="kicker">Every comparison · exploratory</div>';
     const items=OP.patterns(historyRows(91));
     h+=patternSummary(items);
     h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Missing logs and flagged symptom days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
@@ -1578,6 +1629,8 @@
   }
   function trendAct(a, id) {
     if (a === 'vopen') { var p = String(id).split(':'); sheet = null; if (tab !== 'trends') go('trends'); if (range === 'month') range = 30; tv = { area: p[0], m: p[1] }; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'vtipoff') { var nt = notice(); S.noticeOff = { k: nt && nt.tip ? nt.tip.k : '', until: SC.addDays(today(), 14) }; save(); haptic(); render(); toast('Hidden for two weeks'); return true; }
+    if (a === 'vtipwind') { openSet('wind'); return true; }
     if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
     if (a === 'vmoves') { tv = { moves: true }; tvFind = null; haptic(); render(true); return true; }
     if (a==='vback' && tv?.fromToday) { go('today'); return true; }

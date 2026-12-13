@@ -1,5 +1,7 @@
 # Lumen
 
+**0.30.0** · [Patterns that held up in later nights, one optional thing worth repeating, and a forecast shown only when it beats your plain average](docs/PATTERNS.md)
+
 **0.29.0** · [Care: oral-care sessions, quick eye care, skincare routines, symptoms, labs as written and a dated care history, all under one row on Log](docs/CARE.md)
 
 **0.28.0** · [The Clear Console: Today, Roadmap and Trends each answer one question first](docs/CLEAR-CONSOLE.md)

@@ -6,7 +6,7 @@
 
 **Log → Last night** assigns routine tags to the preceding evening for the selected wake date. Home, Travel and Drill weekend can mark context. Unanswered routine tags remain unknown. Editing food reopens its day for confirmation. Confirm food in the Nutrition section to include complete nutrient totals in goal calculations. Logged intake and measured expenditure are different estimates.
 
-**Trends → What moves your numbers** is retrospective. The following 90-day analysis runs locally when opened.
+**Trends → What moves your numbers** opens with the patterns that held up, one optional suggestion and the forecast (see [PATTERNS.md](PATTERNS.md)). The comparisons below them are exploratory and retrospective. The following 90-day analysis runs locally when opened.
 
 1. Compare recorded event times, durations, intake and explicit yes/no answers against the following night's and next day's available outcomes. Food and movement timestamps before 04:00 belong to the prior evening. Calendar totals use calendar dates. Logged times can differ from actual activity times. A lone food timestamp cannot define an eating window.
 2. Divide numeric factors at the personal median. Compare days above it with days at or below it. Match without replacement within 21 days in the same half of the review, weekend category, recorded travel context and outcome measurement source. Omit missing observations and days with reported symptoms. Identical binary histories appear together.

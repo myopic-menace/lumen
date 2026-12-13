@@ -911,3 +911,24 @@ button.card.crec { display: block; width: 100%; text-align: left; color: var(--t
 .addrow input { padding: 11px 13px; }
 .rxrow input:focus, .addrow input:focus { border-color: var(--onedge); box-shadow: 0 0 0 3px rgba(168, 228, 242, .12); }
 .btn.caretop { margin-bottom: 12px; }
+
+/* 0.30: patterns that held up, one thing worth repeating, the forecast. Observed, Forecast and Planned target are labelled apart. */
+.tagk { display: inline-block; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--edge); color: var(--text2); margin-right: 4px; white-space: nowrap; }
+.tagk.obs { color: var(--teal); border-color: rgba(134, 220, 203, .45); }
+.tagk.fc { color: var(--violet); border-color: rgba(179, 164, 232, .6); border-style: dashed; }
+.tagk.plan { color: var(--aqua); border-color: rgba(168, 228, 242, .45); }
+.ntp .kicker, .ntf .kicker, .nttip .kicker, .ntc .kicker { display: block; margin: 0 0 6px; }
+.ntp h2, .ntf h2 { margin: 0 0 6px; }
+.ntp p, .ntf p { margin: 0 0 6px; line-height: 1.4; }
+.ntsize { font-size: 15px; font-weight: 600; color: var(--text); }
+.nttip > b { display: block; margin: 2px 0; font-size: 18px; font-weight: 650; line-height: 1.3; }
+.nttip > i { display: block; font-style: normal; font-size: 14px; line-height: 1.4; color: var(--text2); }
+.nttip .stepact { margin: 10px 0 8px; }
+.ntrows { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ntrows > div { min-width: 0; }
+.ntrows b { display: block; margin-top: 6px; font-size: 18px; font-weight: 650; }
+.ntrows i { display: block; font-style: normal; font-size: 12px; line-height: 1.3; color: var(--muted); }
+button.card.ntc { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; color: var(--text); }
+.ntc .k { flex: 1; min-width: 0; } .ntc .k b { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.ntc .k i { display: block; margin-top: 4px; font-style: normal; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.nstep .linkbtn.why { display: block; margin-top: 8px; text-align: left; font-size: 13px; line-height: 1.35; text-decoration: none; color: var(--muted); min-height: 24px; }
