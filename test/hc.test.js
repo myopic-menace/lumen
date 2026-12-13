@@ -116,4 +116,24 @@ t('auto: steps fill empty days, update their own, never replace other data', () 
   assert.deepStrictEqual(HC.auto(r, S).steps, { '2026-12-11': 8000, '2026-12-12': 1200 });
 });
 
+t('activity summary and log count the same replayed source session once', () => {
+  const d = '2026-12-11', x = { d, s:bed, off:OFF, min:30, type:53, o:FIT };
+  const input = {ex:[x, {...x}, {...x, s:bed+H}]};
+  assert.equal(HC.build(input).days[d].exMin, 60);
+  assert.equal(HC.build(input).workouts, 2);
+  assert.equal(HC.auto(input, {}).entries.length, 2);
+  assert.equal(HC.build({ex:[{...x,s:null},{...x,s:null}]}).workouts, 2);
+});
+
+t('only refresh steps owned by Health Connect, including mixed ring days', () => {
+  const d='2026-12-11', days = {[d]:{src:'ring', total:25200}};
+  const read = n => ({steps:{[d]:{[FIT]:[n,4]}}});
+  HC.merge(days, HC.build(read(300)));
+  assert.equal(HC.auto(read(500), {days}).steps[d], 500);
+  days[d] = {src:'hc', stepsSource:'export', steps:9200};
+  assert.deepEqual(HC.auto(read(500), {days}).steps, {});
+  days[d] = {src:'hc', steps:100};
+  assert.equal(HC.auto(read(500), {days}).steps[d],500);
+});
+
 console.log('\n' + n + ' Health Connect tests passed');

@@ -861,7 +861,7 @@
 
   var api = {
     awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
-    toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, uid: uid,
+    toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,

@@ -43,7 +43,7 @@ function app(state, online, actions, storage) {
     setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {},
     URL: { createObjectURL: function () { return ''; } }, fetch: function () { return Promise.resolve({ ok: false, text: function () { return Promise.resolve(''); } }); } };
   if (storage) ctx.localStorage=storage;
-  ctx.window = ctx; ctx.addEventListener = function () {};
+  ctx.window = ctx; ctx.addEventListener = function (name, fn) { if (name === 'pagehide') A.hide = fn; };
   vm.createContext(ctx);
   FILES.forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
   A.ctx = ctx;
@@ -118,6 +118,21 @@ A.click('htap', h2.id);
 check('a tap draws before it writes', A.saves === before && /1 of 1 done/.test(A.text()), A);
 A.flush();
 check('and the write follows through the direct call', A.saves === before + 1 && A.raw > 0 && HB.values(A.st(), h2.id)[HB.today(A.st())] === 1);
+// A storage failure must not turn a deferred write into a clean state.
+for (const event of ['resume','pagehide']) {
+  const B = app(S);
+  B.tab('habits'); B.flush();
+  const count = B.saves;
+  B.reject = () => true;
+  B.click('htap', h2.id); B.flush();
+  check('failed deferred save keeps last durable state', B.saves === count && !HB.values(B.st(), h2.id)[HB.today(S)], B);
+  B.reject = null;
+  if (event === 'resume') B.ctx.Lumen.resume(); else B.hide();
+  B.flush();
+  check(event + ' retries a failed deferred write without another edit', B.saves === count + 1 && HB.values(B.st(),h2.id)[HB.today(S)] === 1, B);
+  B.hide(); B.flush();
+  check('a successful retry clears pending work', B.saves === count + 1, B);
+}
 // A widget tap queued while a save is waiting is applied, not overwritten.
 A.click('htap', h2.id);
 A.actions.push({ actionId: 'obsolete', type: 'todoAdd', name: 'x' });
@@ -385,10 +400,17 @@ async function backupAndSync() {
     B.ctx.__lumenCb(B.backupId,{ok:true,text:JSON.stringify({lumenBackup:1,state:candidate})});
     await new Promise(resolve=>setImmediate(resolve)); B.flush();
   }
+  const invalid = LS.add(candidate, 'water', {ml:100}, {at:day+'T10:00'});
+  invalid.at = day+'T25:70';
+  await restore();
+  check('restore rejects impossible clock times before replacing state', B.st().days[day].steps===1,B);
+  invalid.at = day+'T10:00';
   B.reject=s=>JSON.parse(s).days[day]?.steps===500;
   await restore();
   check('failed restore keeps old data',B.st().days[day].steps===1 && !/Backup restored/.test(B.els.toast.textContent),B);
-  B.reject=null; await restore();
+  B.reject=null; B.hide(); B.flush();
+  check('a failed replacement is never retried after rollback', B.st().days[day].steps===1,B);
+  await restore();
   check('confirmed restore pauses automatic exports',B.st().days[day].steps===500 && !B.st().ghAuto && !B.st().exportAuto,B);
   B.click('restore-undo'); B.flush();
   check('restore can be undone',B.st().days[day].steps===1,B);

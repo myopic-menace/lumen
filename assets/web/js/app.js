@@ -77,7 +77,10 @@
   /* Saving writes the whole state to the phone and recomputes the reminders and the widget, which takes a moment once
      there are years of history. So a change is drawn first and written right after that frame, not before it: the tap
      answers at once. Leaving Lumen writes straight away, and saveNow() is for the few places that must know it worked. */
-  var saveDue = false, saveT = null;
+  // A failed write still needs a lifecycle retry. Keep it separate from the
+  // scheduled frame so the next edit can schedule normally without a busy loop.
+  var saveDue = false, saveT = null, retryWrite = false;
+  function needsWrite() { return saveDue || retryWrite; }
   function save() {
     cache = {}; rmC = null;
     if (saveDue) return true;
@@ -92,13 +95,19 @@
     saveDue = false; clearTimeout(saveT); saveT = null;
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
-    var t = JSON.stringify(S);
     try {
+      var t = JSON.stringify(S);
       if (hasNative()) {
         var N = window.LumenNative, saved = N.saveState ? JSON.parse(N.saveState(nativeTok, t) || 'null') : call('saveState', { state: t });
         if (!saved || !saved.ok) throw new Error(saved && saved.error || 'Phone storage did not confirm the save');
       } else localStorage.setItem('lumen.state', t);
-    } catch (e) { toast('Could not save: ' + e.message); return false; }
+    } catch (e) {
+      // Replacement snapshots are rolled back by the caller and must never be retried.
+      if (!restoring) retryWrite = true;
+      toast('Could not save: ' + e.message);
+      return false;
+    }
+    retryWrite = false;
     cache = {};
     if (!restoring && hasNative() && S.widgetApplied && S.widgetApplied.length) {
       try {
@@ -121,9 +130,10 @@
   // Taps that log something, made while Lumen was closed: a supplement's Taken button, the widget's water button.
   // Applied once each (the receipts in widgetApplied are written by HB.applyActions right after this).
   function applyPhoneLogs(items) {
-    var n = 0, seen = {}; (S.widgetApplied || []).forEach(function (k) { seen[k] = 1; });
+    var n = 0, seen = new Set(S.widgetApplied || []);
     items.forEach(function (a) {
-      if (!a || (a.actionId && seen[a.actionId]) || !/^\d{4}-\d\d-\d\d$/.test(a.day || '')) return;
+      if (!a || (a.actionId && seen.has(a.actionId)) || !/^\d{4}-\d\d-\d\d$/.test(a.day || '')) return;
+      if (a.actionId) seen.add(a.actionId);
       try {
         var stamp = LS.localStamp(new Date(a.ts || Date.now()));
         if (a.type === 'water' && a.ml > 0) { LS.add(S, 'water', { ml: +a.ml }, { at: stamp }); n++; }
@@ -175,7 +185,7 @@
   }
   function takeActions() {
     if (!hasNative()) return;
-    if (pullActions()) saveNow(); else syncPhone();
+    if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
   L.resume = function () { refreshNative(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
@@ -1382,7 +1392,8 @@
   function srcOf(k, d) {
     var r = S.days[d];
     if (!r || NIGHTK.concat(DAYK).indexOf(k) < 0 || k === 'exMin') return 'log';
-    if (k === 'steps' || k === 'activeCal') return r.stepsSource || r.stepsSrc || r.src || 'legacy';
+    if (k === 'activeCal') return r.activeCalSource || r.src || 'legacy';
+    if (k === 'steps') return r.stepsSource || r.stepsSrc || r.src || 'legacy';
     if (k === 'hrv') return SC.source(r, 'hrv');
     if (k === 'rhr' || k === 'hrAvg' || k === 'hrLow') return SC.source(r, 'hrAvg');
     return r.sleepSource || r.src || 'legacy';
@@ -5085,6 +5096,7 @@
   function writeFolder(auto) {
     clearTimeout(exportTimer); exportTimer = null;
     if (!hasNative()) return Promise.resolve(null);
+    if (auto && retryWrite) return Promise.resolve(null);
     if (exportBusy) { exportAgain = true; return Promise.resolve(null); } // write again once this one is done
     var all = exportFiles(), changed = all.filter(function (f) { return written[f.name] !== f.text; });
     if (auto && !changed.length) return Promise.resolve({ ok: true, files: 0 });
@@ -5097,8 +5109,8 @@
       return o;
     });
   }
-  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; if (saveDue) saveNow(); if (exportTimer) writeFolder(true); });
-  window.addEventListener('pagehide', function () { if (saveDue) saveNow(); });
+  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; if (needsWrite() && !saveNow()) return; if (exportTimer) writeFolder(true); });
+  window.addEventListener('pagehide', function () { if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {
     if (waiting && !ringBusy && !hcReading) {
@@ -5117,14 +5129,14 @@
       return;
     }
     if (Date.now()-ghTried<3600e3) return;
-    if (saveDue && !saveNow()) return;
+    if (needsWrite() && !saveNow()) return;
     ghBusy=true; ghTried=Date.now();
     const snapshot=revision, date=today();
     callAsync('githubPush',{files:exportFiles(),message:'Lumen export '+date}).then(function(o){
       ghBusy=false;
       if (o && o.ok) {
         S.ghError='';
-        if (revision!==snapshot || saveDue || ringBusy || hcReading) {
+        if (revision!==snapshot || needsWrite() || ringBusy || hcReading) {
           ghTried=0; autoGitHub(); return;
         }
         S.ghLast=date;
@@ -5305,7 +5317,7 @@
       const object=x=>x && typeof x==='object' && !Array.isArray(x);
       if (o?.lumenBackup!==1 || !object(state) || !object(state.days) || state.v>LS.SCHEMA ||
           Object.keys(state.days).some(d=>!validDate(d)||!object(state.days[d])) ||
-          (state.log!==undefined && (!Array.isArray(state.log)||state.log.some(e=>!e||!validDate(e.day)||typeof e.at!=='string'||e.at.slice(0,10)!==e.day||!Object.hasOwnProperty.call(LS.TYPES,e.type)))) ||
+          (state.log!==undefined && (!Array.isArray(state.log)||state.log.some(e=>!e||!validDate(e.day)||!LS.stampOk(e.at)||e.at.slice(0,10)!==e.day||!Object.hasOwnProperty.call(LS.TYPES,e.type)))) ||
           (state.items!==undefined && !object(state.items)) || (state.goals!==undefined && !object(state.goals)))
         throw new Error('Invalid backup');
       if ((state.plans && (!object(state.plans) || Object.entries(state.plans).some(([d,g])=>!validDate(d)||!object(g)||
@@ -5559,7 +5571,7 @@
     var q = quiz, d = q.day, a = q.a;
     if (q.kind === 'setup') { QZ.saveSetup(S, a); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
     else if (q.kind==='morning') {
-      if (saveDue && !saveNow()) return;
+      if (needsWrite() && !saveNow()) return;
       const original=S;
       S={...original,log:original.log.map(e=>e.id===a.editId?{...e}:e),quizDone:{...original.quizDone}};
       try {
@@ -5573,7 +5585,7 @@
       const historical=d!==HB.today(S);
       if (a.complete && q.foodRevision!==foodRevision(d)) delete a.complete;
       var people = (a.people || []).concat(String(a.peopleNew || '').split(','));
-      if (saveDue && !saveNow()) return;
+      if (needsWrite() && !saveNow()) return;
       const original=S;
       // Isolate the review's writes without duplicating years of sensor history.
       S={...original, log:original.log.map(e=>e.day===d?{...e}:e), profile:{...original.profile},
@@ -5849,7 +5861,7 @@
       plan.entries.forEach(function (e) {
         try { added.push(LS.add(S, e.type, e.fields, { id: e.id, at: e.at, src: 'hc' })); } catch (x) { }
       });
-      sd.forEach(function (d) { var h = S.days[d] = S.days[d] || { src: 'hc' }; h.steps = plan.steps[d]; h.stepsSrc = 'hc'; });
+      sd.forEach(function (d) { var h = S.days[d] = S.days[d] || { src: 'hc' }; h.steps = plan.steps[d]; h.stepsSrc = 'hc'; h.stepsSource = built.days[d].stepsSource; });
       stepsSeen(stepsWas);
       save(); render();
       if (added.length === 1) toast('Logged from Health Connect: ' + (added[0].activity || added[0].name) + ', ' + added[0].min + ' min');
