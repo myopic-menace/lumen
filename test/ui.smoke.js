@@ -294,6 +294,28 @@ check('typing several things at once shows them to check', /Lumen heard/.test(ht
 click({ 'data-act': 'lvsave' });
 var stv = JSON.parse(store['lumen.state']);
 check('they log together', stv.log.some(function (e) { return e.type === 'cardio' && e.min === 30; }) && stv.log.some(function (e) { return e.type === 'water' && e.ml === 500; }));
+// The quick-text batch should honor the date and time already chosen on the Food screen.
+function logMealAt(d, t) {
+  click({ 'data-act': 'fwhen' });
+  els['lf-day'] = {value:d}; els['lf-at'] = {value:t};
+  click({ 'data-act': 'fwhenok' });
+  delete els['lf-day']; delete els['lf-at'];
+  els['lf-q'] = {value:'test shake and 500 ml water'};
+  click({ 'data-act': 'xfsearch' });
+  check('batch preview has the saved food and water', /Lumen heard/.test(html()) && /Test shake/i.test(html()) && /Log all 2/.test(html()));
+  click({ 'data-act': 'lvsave' });
+  const logged=JSON.parse(store['lumen.state']).log.filter(e=>!e.del && e.at===d+'T'+t);
+  check('batch logs the food and water at the chosen '+d+' '+t,
+    logged.some(e=>e.type==='food' && e.name==='Test shake') &&
+    logged.some(e=>e.type==='water' && e.ml===500));
+  els.toast.onclick({ target:{getAttribute:()=> '1'} });
+  check('one Undo takes back both entries', !JSON.parse(store['lumen.state']).log.some(e=>!e.del && e.at===d+'T'+t));
+}
+click({ 'data-act': 'fopen', 'data-id': 'food' });
+logMealAt(ctx.LumenScore.addDays(localToday(),-1),'23:56');
+logMealAt(localToday(),'00:07');
+click({ 'data-act': 'fback' });
+delete els['lf-q'];
 click({ 'data-tab': 'today' }, els.tabs);
 check('Today lists the next session as a row', /data-act="bsheet" data-id="train"/.test(html()) && /Next session/.test(html()) && !/data-act="lplan"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'train' });
