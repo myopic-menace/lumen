@@ -202,6 +202,17 @@ check('back from the full plan is the Roadmap, and back again is Today', A.back(
 A.click('mopen', 'roadmap'); A.click('mopen', 'week');
 check('the weekly review opens from the Roadmap', /Weekly review/.test(A.text()) && /One focus for the week/.test(A.text()), A);
 A.click('mweekfocus', 'sleep');
+var originalTrial = A.st().weekFocus.trial;
+check('focus saves a specific experiment', originalTrial && originalTrial.text, A);
+A.click('mopen','week');
+check('review shows matched coverage', /matching weekdays out of 7/.test(A.text()), A);
+A.click('mtrial','Keep');
+check('keep preserves the experiment', A.st().weekFocus.trial.text === originalTrial.text, A);
+A.click('mopen','week'); A.click('mtrial','Adjust');
+check('adjust chooses a different action', A.st().weekFocus.trial.text !== originalTrial.text, A);
+A.click('mopen','week'); A.click('mtrial','Drop');
+check('drop clears the experiment', !A.st().weekFocus.trial && !A.st().weekFocus.k, A);
+A.click('mopen','week'); A.click('mweekfocus','sleep');
 check('picking a focus returns to the Roadmap and leads with it', /This week's focus Give sleep its full window/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
 A.click('mback');
 S = nights(fresh(), DAY, 9);

@@ -51,4 +51,27 @@ t('bedtime spread and week keys', () => {
   assert.equal(RM.spread([1320, 1330]), null);
   assert.equal(RM.weekOf('2026-12-13'), '2026-12-07'); assert.equal(RM.weekOf('2026-12-14'), '2026-12-14');
 });
+t('adaptive steps hold on sparse or paused weeks, then advance once across a gap', () => {
+  const rm = { start: '2026-12-01', base: { sleep: 6, rhr: 60 } };
+  function run(day, closed, paused = false) {
+    const r = RM.build(rm, closed, { ...x(day), review: { recent: closed, closed, paused } });
+    rm.progress = JSON.parse(JSON.stringify(r.progress));
+    return r.progress;
+  }
+  const start = run('2026-12-01', {});
+  assert.equal(run('2026-12-08', {}).sleep.target, start.sleep.target);
+  assert.equal(run('2026-12-15', {sleep:8}, true).sleep.level, 1);
+  assert.equal(run('2026-12-22', {sleep:5, rhr:65}).rhr.level, 1);
+  const later = run('2027-01-19', {sleep:8, rhr:53});
+  assert.equal(later.sleep.level, 2);
+  assert.equal(later.rhr.level, 2);
+  assert.equal(run('2027-01-20', {sleep:8}).sleep.level, 2);
+});
+t('matching weekdays omit missing values but preserve observed zeros', () => {
+  const a = [1,2,3,4,5,null,90], b = [0,1,2,3,4,80,null];
+  assert.deepEqual(RM.compareWeeks(a,b,'steps'), {n:5, now:3, prior:2});
+  a[0] = null;
+  assert.equal(RM.compareWeeks(a,b,'steps').now, null);
+  assert.equal(RM.compareWeeks(a,b,'fiber').now, 3.5);
+});
 console.log(n + ' roadmap tests passed');
