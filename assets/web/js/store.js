@@ -89,6 +89,17 @@
     dailyTag: { label: 'Tag', title: 'name', hide: true, fields: [
       { k: 'name', label: 'Tag name', kind: 't', req: true },
       { k: 'status', label: 'Did it happen?', kind: 'o', req: true, opts: ['yes', 'no'] }] },
+    // Bathroom log (Log > Bathroom). Kept off Today. via: 'photo' when the type or color came from the photo helper.
+    stool: { label: 'Bowel movement', fields: [
+      { k: 'bristol', label: 'Type (1 hard lumps to 7 watery)', kind: 'n', req: true, min: 1, max: 7 },
+      { k: 'flags', label: 'Also', kind: 'l' },
+      { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    urine: { label: 'Urine', fields: [
+      { k: 'color', label: 'Color (1 almost clear to 8 dark amber)', kind: 'n', req: true, min: 1, max: 8 },
+      { k: 'flags', label: 'Also', kind: 'l' },
+      { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
+      { k: 'note', label: 'Note', kind: 't' }] },
     breath: { label: 'Breathing', title: 'pattern', fields: [
       { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },

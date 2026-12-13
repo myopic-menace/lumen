@@ -1,6 +1,6 @@
 # Lumen
 
-**0.18.0 source** · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
+**0.18.0** · Bathroom log (stool type, urine shade, optional on-device photo suggestion) · [Performance goals, measurement quality and retrospective patterns](docs/OPTIMIZATION.md)
 
 > Not affiliated with or endorsed by the ring's maker. Pairing a ring with Lumen needs a factory reset, goes against the maker's terms of use and may affect the warranty. Lumen's scores are for personal tracking, not medical advice.
 
@@ -77,12 +77,16 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
 - **0.13.1:** a whole-app bug sweep. Today always opens on today; a day with only phone steps no longer
   blanks the app; Trends works without ring data; entries after midnight land on the right day; reminder
   times accept 8pm; saves no longer hold up the screen. See releases/notes-0.13.1.md.
+- **0.18.0:** a Bathroom tile on Log: one tap logs a Bristol stool type or a urine shade, with optional
+  extras (urgent, strained, woke me up...). An optional photo suggestion reads one camera frame in memory and
+  never saves or sends it. Kept off Today; Trends has a Bathroom area and the comparisons include it.
+  See releases/notes-0.18.0.md.
 - **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
   change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
   Data model and export layout: `docs/BACKEND.md`.
 - **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a
-  barcode. Health Connect read access only (never write), asked when you tap it. Internet only for the GitHub
+  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect read access only (never write), asked when you tap it. Internet only for the GitHub
   export (off until you turn it on) and food search and barcode lookup (on since 0.7, sends only the search words or
   barcode, can be turned off in the Data tab). On GrapheneOS you can also switch off
   Lumen's Network permission.

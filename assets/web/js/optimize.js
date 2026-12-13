@@ -3,6 +3,7 @@
   'use strict';
   const LS = root.LumenStore || require('./store.js');
   const SC = root.LumenScore || require('./score.js');
+  const BR = root.LumenBathroom || require('./bathroom.js');
   const days = (end,n) => Array.from({length:n},(_,i)=>SC.addDays(end,i+1-n));
   const mean = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
   const round = v => Math.round(v*100)/100;
@@ -65,6 +66,10 @@
     Object.keys(s.measures).forEach(k=>put(k,s.measures[k],'cm'));
     for (const k of ['energy','mood','stress','sore','sleepFeel']) put(({sore:'Soreness',sleepFeel:'Sleep feel'})[k]||k,s[k],'/5');
     put('Movement',s.workoutMin,'min'); put('Water',s.waterMl,'mL'); put('Caffeine',s.caffeineMg,'mg');
+    // Bathroom log: only days with an entry count (no entry is unknown, not zero).
+    const bath=BR.dayStats(entries);
+    put('Stool type',bath.stool,'type (1–7)'); put('Bowel movements',bath.bm,'logged');
+    put('Urine color',bath.urine,'shade (1–8)'); put('Pee trips',bath.pee,'logged');
     if (S.foodComplete?.[d]) for (const n of s.nutrients) if (n.n && n.n===s.foods) {
       put(n.label,n.total,n.unit);
       factors[n.label]=n.total;
@@ -117,6 +122,9 @@
         factors[key]=(factors[key]||0)+e.dose;
       }
     }
+    // Night pee trips in the night after day d, matched against the next day's sleep and recovery.
+    const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd);
+    if (trips!=null) factors['Night pee trips']=trips;
     if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
     return {d, data, factors, context:context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
   }

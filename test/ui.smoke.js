@@ -16,7 +16,7 @@ var ctx = { window: null, document: doc, localStorage: { getItem: function (k) {
   confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'voice.js', 'lookback.js', 'optimize.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'voice.js', 'lookback.js', 'optimize.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
@@ -85,7 +85,17 @@ check('export makes the days CSV and JSON plus the log files', ex.length === 12 
 click({ 'data-tab': 'log' }, els.tabs);
 check('log tab works in a browser too', /Nothing logged yet today/.test(html()));
 check('log has no day arrows', !/data-act="lprev"|data-act="lnext"/.test(html()) && /<h1>Log<\/h1>/.test(html()));
-check('four big tiles: food, supplement, check-in, movement', (html().match(/data-act="fopen" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join() === 'food,supp,checkin,move');
+check('big tiles: food, supplement, check-in, movement, bathroom', (html().match(/data-act="fopen" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join() === 'food,supp,checkin,move,bath');
+click({ 'data-act': 'fopen', 'data-id': 'bath' });
+check('bathroom shows the seven stool types and the photo helper', (html().match(/data-act="fbsave"/g) || []).length === 7 && /Suggest from a photo/.test(html()) && /never saved or sent/.test(html()));
+click({ 'data-act': 'fbflag', 'data-id': 'Urgent' });
+click({ 'data-act': 'fbsave', 'data-id': '4' });
+check('one tap logs a type 4 with its flag and goes back to Log', /Type 4, smooth log · urgent/.test(html()) && /data-id="bath"[^>]*><span class="badge[^"]*">[\s\S]*?1 poop · last/.test(html()));
+click({ 'data-act': 'fopen', 'data-id': 'bath' });
+click({ 'data-act': 'fbkind', 'data-id': 'urine' });
+check('pee shows eight shades', (html().match(/data-act="fbsave"/g) || []).length === 8);
+click({ 'data-act': 'fbsave', 'data-id': '3' });
+check('a pee logs too', /Shade 3 of 8, pale yellow/.test(html()));
 check('water, caffeine and weight sit in a small row, breathing is gone', /data-act="ladd" data-id="water"/.test(html()) && /data-act="ladd" data-id="weight"/.test(html()) && !/data-id="alcohol"/.test(html()) && !/data-id="breath"/.test(html()));
 click({ 'data-act': 'fmore' });
 check('More opens the rest', /data-act="ladd" data-id="alcohol"/.test(html()) && /data-act="ladd" data-id="metric"/.test(html()));

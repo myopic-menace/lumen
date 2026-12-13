@@ -56,6 +56,7 @@ node test/voice.test.js | tail -1
 TZ=America/Denver node test/lookback.test.js | tail -1
 TZ=America/Denver node test/daily-tags.test.js | tail -1
 TZ=America/Denver node test/supp-setup.smoke.js | tail -1
+TZ=America/Denver node test/bathroom.test.js | tail -1
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest

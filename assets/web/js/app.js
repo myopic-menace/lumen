@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback;
+  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
   var L = window.Lumen = { version: '0.18.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -397,7 +397,7 @@
         fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
       if (tr) rows += moreLine('bsheet', 'train', 'lift', 'violet', 'Next session', tr.name + ' · ' + tr.word + (tr.n > 1 ? ', and ' + (tr.n - 1) + ' more' : ''));
     }
-    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo'; }), ls = LS.summary(S, cur);
+    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e); }), ls = LS.summary(S, cur);
     rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
       es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     h += '<div class="glass card lines">' + rows + '</div>';
@@ -529,15 +529,23 @@
     kcal: { name: 'Calories', say: 'calories eaten', pl: true, unit: 'kcal recorded · partial logs included', tu: 'kcal', get: function (d) { return sumOf(d).foods ? sumOf(d).kcal : null; }, fmt: thousands, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     protein: { name: 'Protein', say: 'protein', unit: 'g recorded · partial logs included', tu: 'g protein', get: function (d) { return sumOf(d).foods && sumOf(d).protein !== null ? sumOf(d).protein : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     water: { name: 'Water', say: 'water', unit: '', get: function (d) { return sumOf(d).waterMl || null; }, fmt: function (v) { return toShow({ unit: 'ml' }, v) + ' ' + LS.shownUnit('ml', S.units); }, better: 0, bar: true, hi: 'Most', lo: 'Least' },
-    caffeine: { name: 'Caffeine', say: 'caffeine', unit: 'mg on days with any', tu: 'mg', get: function (d) { return sumOf(d).caffeineMg || null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' }
+    caffeine: { name: 'Caffeine', say: 'caffeine', unit: 'mg on days with any', tu: 'mg', get: function (d) { return sumOf(d).caffeineMg || null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' },
+    stool: { name: 'Stool type', say: 'stool type', unit: '1 hard to 7 watery · 3 to 4 is typical', tu: 'stool type', get: function (d) { return bathOf(d).stool; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.3 },
+    bm: { name: 'Bowel movements', say: 'bowel movements', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).bm; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    urine: { name: 'Urine color', say: 'urine color', unit: '1 almost clear to 8 dark amber', tu: 'shade', get: function (d) { return bathOf(d).urine; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: -1, pts: true, dec: 1, small: 0.3 },
+    pee: { name: 'Pee trips', say: 'pee trips', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 }
   };
+  // The bathroom log is private: it shows on Log and in Trends, never on Today.
+  function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
+  function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'readiness', 'hrLow']],
     ['activity', 'Activity', 'walk', 'violet', ['steps', 'activeCal', 'exMin']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
-    ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'water', 'caffeine']]
+    ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'water', 'caffeine']],
+    ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']]
   ];
   var MIN_T = 3; // a measure needs this many days in a period before it is shown or compared
   function areaOf(k) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i][0] === k) return AREAS[i]; return null; }
@@ -1029,6 +1037,7 @@
     if (flow === 'food') return viewFood();
     if (flow === 'supp') return viewSupp();
     if (flow === 'checkin') return viewCheckin();
+    if (flow === 'bath') return viewBath();
     if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
   }
@@ -1315,6 +1324,7 @@
         var tag = LS.find(S, id);
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
       }
+      else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = { kind: be.type, flags: (be.flags || []).slice(), edit: be.id, pick: be.type === 'stool' ? be.bristol : be.color }; flowAt = be.at; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
       else if (/^lv/.test(a)) return voiceAct(a, id);
@@ -1534,7 +1544,7 @@
   // Each big tile opens one short screen made for that thing. The plain forms stay for editing an entry, for the
   // things under More, and for adding a workout after the fact.
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
-  function flowReset() { sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset() { bathCamStop(); bath = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9.5 7.5c0-1.6 1.2-1.6 1.2-3.2M14 7.5c0-1.6 1.2-1.6 1.2-3.2"/>',
     pill: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/>',
@@ -1560,6 +1570,7 @@
     stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
     drop: '<path d="M12 3.500s6 6.200 6 10.500a6 6 0 0 1-12 0c0-4.300 6-10.500 6-10.500z"/>',
     dotc: '<circle cx="12" cy="12" r="4"/>',
+    loo: '<path d="M7 3.5h5v7H7zM5 10.5h14a7 7 0 0 1-14 0zM9.500 17l-1 3.500h7l-1-3.500"/>',
     chev: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
     wind: '<path d="M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8M3 14.5h15a2.8 2.8 0 1 1-2.8 2.8M3 11.75h5.5"/>',
     moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
@@ -1599,7 +1610,7 @@
     return hit ? [hit[1], hit[2]] : ['pulse', 'rose'];
   }
   function entryBadge(e) {
-    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
+    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
     return badge(m[0], m[1], true);
   }
   // 14:05 -> 2:05 PM
@@ -1634,8 +1645,8 @@
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
     var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supps & meds', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Set up your list'],
-      ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? 'Done today' : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout']];
-    h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
+      ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? 'Done today' : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout'], ['bath', 'loo', 'peri', 'Bathroom', bathSub(d)]];
+    h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile' + (t[0] === 'bath' ? ' wide' : '') + '" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
     h += '<div class="chips morerow"><button class="chip aq" data-act="ltag">Add tag</button>' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
       '<button class="chip aq' + (moreOpen ? ' on' : '') + '" data-act="fmore">More' + ic('down') + '</button></div>';
     if (moreOpen) h += '<div class="chips morerow">' + MORE.slice(3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
@@ -1650,6 +1661,7 @@
       var f = fmtEntry(e);
       if (e.type === 'food') f.detail = foodSub(e);
       if (e.type === 'supplement') f.detail = e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '';
+      if (isBath(e)) f.detail = bathDetail(e);
       h += '<button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
     });
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
@@ -1823,6 +1835,122 @@
       '<div class="between small muted"><span>' + c.ends[0] + '</span><span>' + c.ends[1] + '</span></div></div>';
   }
   function mapDot() { return ci.energy && ci.stress ? 'left:' + ((ci.stress - 1) * 25) + '%;bottom:' + ((ci.energy - 1) * 25) + '%' : 'display:none'; }
+  /* ----- bathroom: tap a stool type or a urine shade; the photo helper only suggests ----- */
+  // bath: { kind: 'stool'|'urine', flags, edit: entry id when changing one, pick: the chosen number, guess: photo result }
+  var bath = null, bathCam = null;
+  var BRISTOL_SVG = [
+    '<circle cx="14" cy="22" r="6"/><circle cx="29" cy="15" r="5.5"/><circle cx="32" cy="29" r="5"/><circle cx="46" cy="21" r="6"/><circle cx="55" cy="32" r="4"/>',
+    '<path d="M6 22c0-6 5-9 9-8 2-4 8-5 11-2 3-3 9-3 11 1 3-2 9-2 11 2 4-1 9 2 9 7s-5 8-9 7c-2 3-8 4-11 1-3 3-9 3-11 0-3 3-9 2-11-1-4 1-9-2-9-7z"/>',
+    '<path d="M6 21c0-5 4-8 10-8h32c6 0 10 3 10 8s-4 8-10 8H16c-6 0-10-3-10-8z"/><path class="ln" d="M17 14l2 5M27 14l-1 5M36 14l2 4M46 14l-2 5"/>',
+    '<path d="M5 25c4-9 12-10 20-7s14 4 21-2 14-2 13 4-6 9-13 8-12-3-19 1-18 4-22-4z"/>',
+    '<ellipse cx="15" cy="20" rx="9" ry="7"/><ellipse cx="34" cy="26" rx="10" ry="7"/><ellipse cx="50" cy="17" rx="8" ry="6"/>',
+    '<path d="M8 24c-2-6 4-9 7-7 1-5 8-6 10-2 2-4 9-3 9 2 3-2 8 0 7 4 5-1 9 4 6 8-2 4-7 3-9 1-2 4-8 4-10 0-3 3-9 2-10-2-4 2-10 0-10-4z"/><path d="M50 14c2-2 5-1 5 2s-4 3-5 0z"/>',
+    '<path class="lq" d="M4 27c6-4 11-1 17-3s9-5 16-3 11 4 17 1 6 4 2 6-13 3-20 2-14 2-21 1-15-1-11-4z"/>'
+  ];
+  function bristolPic(n) { return '<svg class="bpic" viewBox="0 0 64 40" aria-hidden="true">' + BRISTOL_SVG[n - 1] + '</svg>'; }
+  function bathSub(d) {
+    var es = LS.forDay(S, d).filter(isBath);
+    if (!es.length) return 'Poop or pee, one tap';
+    var st = es.filter(function (e) { return e.type === 'stool'; }).length, ur = es.length - st;
+    return [st ? st + ' poop' : '', ur ? ur + ' pee' : ''].filter(Boolean).join(' · ') + ' · last ' + clock(es[es.length - 1].at.slice(11));
+  }
+  function bathDetail(e) {
+    var bits = e.type === 'stool' ? ['Type ' + e.bristol + ', ' + BR.bristolWord(e.bristol).toLowerCase()] : ['Shade ' + e.color + ' of 8, ' + BR.urineWord(e.color).toLowerCase()];
+    if (e.flags && e.flags.length) bits.push(e.flags.join(', ').toLowerCase());
+    if (e.via === 'photo') bits.push('from photo');
+    return bits.join(' · ');
+  }
+  function viewBath() {
+    if (!bath) bath = { kind: 'stool', flags: [] };
+    var b = bath, st = b.kind === 'stool', g = b.guess && b.guess.kind === b.kind ? b.guess : null;
+    var h = flowHead(b.edit ? 'Change entry' : 'Bathroom', whenText());
+    if (bathCam) return h + viewBathCam();
+    if (!b.edit) h += '<div class="seg" style="margin:0 0 12px"><button class="' + (st ? 'on' : '') + '" data-act="fbkind" data-id="stool">Poop</button><button class="' + (!st ? 'on' : '') + '" data-act="fbkind" data-id="urine">Pee</button></div>';
+    var flags = st ? BR.STOOL_FLAGS : BR.URINE_FLAGS;
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Also <i>optional' + (b.edit ? '' : ', pick first') + '</i></div><div class="chips">' + flags.map(function (f) {
+      return '<button class="chip' + (has(b.flags, f) ? ' on' : '') + '" data-act="fbflag" data-id="' + esc(f) + '">' + esc(f) + '</button>'; }).join('') + '</div>' +
+      (b.flags.some(function (f) { return has(BR.WATCH, f); }) ? '<p class="small muted" style="margin:10px 0 0">If this keeps happening, it\'s worth asking a doctor. Lumen only keeps the record.</p>' : '') + '</div>';
+    if (g) h += '<div class="glass card guess"><div class="kicker" style="margin:0 0 6px">From the photo <i>a suggestion</i></div>' +
+      (g.suggest ? '<p style="margin:0 0 6px"><b>Looks like ' + (st ? 'type ' + g.suggest + ', ' + esc(BR.bristolWord(g.suggest).toLowerCase()) : 'shade ' + g.suggest + ', ' + esc(BR.urineWord(g.suggest).toLowerCase())) + '.</b> It\'s marked below: tap it to save, or tap the one that really matches.</p>' : '') +
+      g.notes.map(function (n) { return '<p class="small muted" style="margin:4px 0 0">' + esc(n) + '</p>'; }).join('') + '<p class="small muted" style="margin:6px 0 0">The photo is already gone: it was never saved or sent.</p></div>';
+    var sel = b.pick || (g && g.suggest);
+    if (st) h += '<div class="glass card"><div class="kicker" style="margin:0 0 6px">' + 'Type <i>' + (b.edit ? 'tap to change' : 'one tap saves') + '</i>' + '</div>' + BR.BRISTOL.map(function (x) {
+      return '<button class="line bline' + (sel === x.n ? ' on' : '') + '" data-act="fbsave" data-id="' + x.n + '">' + bristolPic(x.n) + '<span class="k"><b>' + x.n + ' · ' + esc(x.word) + '</b><i>' + esc(x.sub) + '</i></span></button>'; }).join('') +
+      '<p class="small muted" style="margin:10px 0 0">This is the Bristol stool scale. Types 3 and 4 are the usual target; 1 and 2 lean hard, 5 to 7 lean loose.</p></div>';
+    else h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">' + 'Shade <i>' + (b.edit ? 'tap to change' : 'one tap saves') + '</i>' + '</div><div class="swatches">' + BR.URINE.map(function (x) {
+      return '<button class="sw' + (sel === x.n ? ' on' : '') + '" data-act="fbsave" data-id="' + x.n + '" aria-label="' + esc(x.n + ', ' + x.word) + '"><span style="background:' + x.hex + '"></span><i>' + x.n + '</i></button>'; }).join('') + '</div>' +
+      '<div class="between small muted" style="margin-top:8px"><span>Almost clear</span><span>Dark amber</span></div>' +
+      '<p class="small muted" style="margin:10px 0 0">Pale usually means well hydrated; darker usually means drink more. B vitamins can make it bright yellow.</p></div>';
+    h += '<button class="btn ghost" data-act="fbcam">' + ic('scan') + ' Suggest from a photo</button>' +
+      '<p class="small muted" style="text-align:center;margin:6px 0 0">The camera picture stays in memory for a moment, is never saved or sent, and only suggests ' + (st ? 'a type' : 'a shade') + '.</p>';
+    if (b.edit) h += '<button class="btn ghost" data-act="fbdel" style="margin-top:12px">Remove this entry</button>';
+    return h;
+  }
+  function viewBathCam() {
+    return '<div class="glass card"><div class="scanbox bathcam"><video id="bathv" muted playsinline autoplay></video></div>' +
+      '<p class="small muted" id="bathmsg">' + esc(bathCam.msg || (bath.kind === 'stool' ? 'Fit it inside the box, with white bowl around it.' : 'Point at the water, with white bowl around the box.')) + '</p>' +
+      '<p class="small muted">Good light helps. Nothing is recorded: Lumen reads one frame and lets it go.</p></div>' +
+      '<div class="row2"><button class="btn" data-act="fbshot"' + (bathCam.ready ? '' : ' disabled') + '>Check it</button><button class="btn ghost" data-act="fbcamno">Cancel</button></div>';
+  }
+  function bathCamStop() {
+    if (bathCam && bathCam.stream) try { bathCam.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+    var v = document.getElementById && document.getElementById('bathv');
+    if (v) try { v.srcObject = null; } catch (e) { }
+    bathCam = null;
+  }
+  function bathCamAttach() {
+    var v = document.getElementById('bathv');
+    if (!v || !bathCam || !bathCam.stream || v.srcObject === bathCam.stream) return;
+    v.srcObject = bathCam.stream; try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+  }
+  function bathCamStart() {
+    bathCam = { msg: 'Starting the camera…' };
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { bathCam.msg = 'The camera is not available here. Pick by eye instead.'; return; }
+    var mine = bathCam;
+    md.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }).then(function (stream) {
+      if (bathCam !== mine) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      mine.stream = stream; mine.ready = true; mine.msg = null; render(); bathCamAttach();
+    }).catch(function (e) { if (bathCam === mine) { mine.msg = 'The camera did not start: ' + (e && e.message || e) + '. Pick by eye instead.'; render(); } });
+  }
+  // One frame, shrunk, read and wiped. The canvas never joins the page and nothing is written anywhere.
+  function bathShot() {
+    var v = document.getElementById('bathv');
+    if (!v || !bathCam || !bathCam.stream || !v.videoWidth) { toast('The camera is still starting'); return; }
+    var w = 160, hgt = Math.max(1, Math.round(v.videoHeight / v.videoWidth * w)), c = document.createElement('canvas');
+    c.width = w; c.height = hgt;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, w, hgt);
+    bathCamStop();
+    var img = ctx.getImageData(0, 0, w, hgt), res;
+    try { res = BR.analyze(bath.kind, img.data, w, hgt); } catch (e) { res = { kind: bath.kind, suggest: null, notes: ['Lumen could not read that photo. Pick by eye instead.'] }; }
+    img.data.fill(0); ctx.clearRect(0, 0, w, hgt); c.width = c.height = 0; img = null;
+    bath.guess = res; bath.pick = null;
+    (res.flags || []).forEach(function (f) { if (!has(bath.flags, f)) bath.flags.push(f); });
+  }
+  function bathAct(a, id) {
+    var b = bath || (bath = { kind: 'stool', flags: [] });
+    if (a === 'fbkind') { b.kind = id; b.flags = []; b.guess = null; b.pick = null; }
+    else if (a === 'fbflag') { var i = b.flags.indexOf(id); if (i >= 0) b.flags.splice(i, 1); else b.flags.push(id); }
+    else if (a === 'fbcam') { bathCamStart(); }
+    else if (a === 'fbcamno') bathCamStop();
+    else if (a === 'fbshot') bathShot();
+    else if (a === 'fbdel') {
+      var gone = LS.find(S, b.edit); if (gone) LS.remove(S, gone.id);
+      flowReset(); save(); haptic(); render(); toast('Removed'); return true;
+    }
+    else if (a === 'fbsave') {
+      var n = +id, g = b.guess, f = { flags: b.flags.length ? b.flags.slice() : undefined, via: g && g.suggest === n ? 'photo' : 'tap' };
+      f[b.kind === 'stool' ? 'bristol' : 'color'] = n;
+      if (b.edit) { var old = LS.find(S, b.edit); if (old) { f.at = flowAt || old.at; if (!f.flags) f.flags = undefined; if (old.via === 'photo' && !g) f.via = 'photo'; LS.update(S, b.edit, f); } flowReset(); save(); haptic(); render(); toast('Saved'); return true; }
+      var e = LS.add(S, b.kind, f, { at: flowStamp() });
+      flowReset(); save(); haptic(); render();
+      toastUndo((e.type === 'stool' ? 'Type ' + n : 'Shade ' + n) + ' logged', function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      return true;
+    }
+    else return false;
+    haptic(); render(); if (bathCam) bathCamAttach(); return true;
+  }
   function viewCheckin() {
     if (!ci) ci = { tags: [] };
     var h = flowHead('Check-in', whenText());
@@ -2041,6 +2169,7 @@
         if (a === 'fsuppdrop') { LS.dropItem(S, 'supplement', id); save(); }
         else { var was = tk[String(it.name).toLowerCase()]; if (was) LS.remove(S, was.id); else LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: at }); save(); }
       }
+      else if (/^fb/.test(a)) return bathAct(a, id);
       else if (a === 'fsuppedit') suppEdit = !suppEdit;
       else if (/^fp/.test(a)) {
         suppFormRead();
