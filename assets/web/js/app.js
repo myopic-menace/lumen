@@ -925,7 +925,16 @@
   var tagDraft = null;
   function viewTag() {
     var d = tagDraft, names = LS.tagNames(S), key = LS.tagName(d.name).toLowerCase();
-    var current = LS.dayTag(S, d.day, key);
+    var current = LS.dayTag(S, d.day, key), usual = LS.usualTags(S);
+    var isUsual = usual.some(function (name) { return name.toLowerCase() === key; });
+    var routine = !usual.length ? '' : '<div class="glass card"><h2>Usual tags</h2>' +
+      '<p class="small muted">Your usuals are shortcuts, not automatic entries. Mark exceptions first, then confirm the rest.</p>' +
+      usual.map(function (name, i) {
+        var found = LS.dayTag(S, d.day, name.toLowerCase());
+        return '<div class="line"><button class="linkbtn" data-act="ltagusualpick" data-id="' + i + '">' + esc(name) + '</button>' +
+          '<button class="chip' + (found && found.status === 'no' ? ' on' : '') + '" aria-pressed="' + !!(found && found.status === 'no') +
+          '" aria-label="' + esc(name + ' didn’t happen') + '" data-act="ltagabsent" data-id="' + i + '">Didn’t happen</button></div>';
+      }).join('') + '<button class="btn ghost" data-act="ltagconfirm">Confirm usual tags</button></div>';
     return '<div class="fhdr"><button class="iconbtn" data-act="ltagback" aria-label="Back to Log">' + ic('back') + '</button><h2>Add tag</h2></div>' +
       '<div class="glass card"><p class="small muted">For ' + esc(nice(d.day)) + '. Lumen compares what happened with what you explicitly mark didn’t happen.</p>' +
       '<div class="kicker">Recent and suggested</div><div class="chips">' + names.map(function (name, index) {
@@ -937,7 +946,8 @@
       '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">Happened</button>' +
       '<button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
       (current ? '<button class="btn ghost" data-act="ltagset" data-id="clear">Clear answer</button>' : '') +
-      '<p class="small muted">No entry means unknown, not “didn’t happen.”</p></div>';
+      '<button class="btn ghost" data-act="ltagroutine">' + (isUsual ? 'Remove from usual tags' : 'Pin as a usual tag') + '</button>' +
+      '<p class="small muted">No entry means unknown, not “didn’t happen.”</p></div>' + routine;
   }
   function logForm() {
     if (pickedMode()) return pickedForm();
@@ -1154,16 +1164,25 @@
       if (flow === 'tag' && a === 'ltagpick') {
         tagDraft.name = LS.tagNames(S)[+id] || ''; render(); return true;
       }
-      if (flow === 'tag' && a === 'ltagset') {
-        var name = LS.tagName(val('tag-name'));
-        if (!name) { toast('Type or choose a tag'); return true; }
-        tagDraft.name = name;
-        var oldLog = S.log;
+      if (flow === 'tag' && a === 'ltagusualpick') {
+        tagDraft.name = LS.usualTags(S)[+id] || ''; render(); return true;
+      }
+      if (flow === 'tag' && ['ltagset', 'ltagroutine', 'ltagabsent', 'ltagconfirm'].indexOf(a) >= 0) {
+        var name = a === 'ltagabsent' ? LS.usualTags(S)[+id] : LS.tagName(val('tag-name'));
+        if (a !== 'ltagconfirm' && !name) { toast('Type or choose a tag'); return true; }
+        if (name) tagDraft.name = name;
+        var oldLog = S.log, oldUsuals = S.tagUsuals, msg, stay = a !== 'ltagset';
         S.log = S.log.map(function (entry) { return Object.assign({}, entry); });
-        LS.setDayTag(S, name, id, tagDraft.day, nowAt(tagDraft.day));
-        if (!saveNow()) { S.log = oldLog; cache = {}; return true; }
-        var toastText = id === 'clear' ? 'Tag cleared' : 'Tag saved';
-        flowReset(); tagDraft = null; toast(toastText); render(true); return true;
+        var day = tagDraft.day, at = nowAt(day);
+        if (a === 'ltagroutine') msg = LS.toggleUsualTag(S, name) ? 'Pinned as a usual tag' : 'Removed from usual tags';
+        else if (a === 'ltagconfirm') { var added = LS.confirmUsualTags(S, day, at); msg = added ? 'Usual tags confirmed' : 'Usual tags already answered'; }
+        else {
+          LS.setDayTag(S, name, a === 'ltagabsent' ? 'no' : id, day, at);
+          msg = id === 'clear' ? 'Tag cleared' : 'Tag saved';
+        }
+        if (!saveNow()) { S.log = oldLog; S.tagUsuals = oldUsuals; cache = {}; return true; }
+        if (!stay) { flowReset(); tagDraft = null; }
+        toast(msg); render(!stay); return true;
       }
       if (a === 'ltoday') { repeatTime = null; logDay = today(); logType = logEdit = null; }
       else if (a === 'ladd' && id === 'movement') { flowReset(); flow = 'move'; logType = logEdit = null; }
