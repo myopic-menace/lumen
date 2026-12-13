@@ -81,6 +81,8 @@ The Movement button uses Lumen’s existing Activity score. Keep the step count,
 
 ### Deferred ideas for a later review
 
+**Owner decision, 2026-12-13: keep Today as it is.** Mockups of the four states below were reviewed and declined. Do not build 36.1–36.3 unless the owner asks again.
+
 The following adaptive layouts and shortcut changes are exploratory. They are outside the approved first pass. Preserve all four shortcuts for now.
 
 | State | Headline and primary surface | Primary action and shortcuts |
