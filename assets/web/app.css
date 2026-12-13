@@ -1,19 +1,19 @@
 /* Lumen: Noctilucent Zen dark glass. Aqua marks actions and the current tab; teal, rose, periwinkle and violet are for data. */
 :root {
-  --base: #0F1626; --navy: #172136; --card: #262E45; --raised: #364564; --plum: #302D4E; --hi: #4B5984; --div: #43546B;
-  --text: #F0F4FA; --text2: #CAD4E5; --muted: #C3CEDF; --ink: #0F1626; --mist: #A3AAB5;
+  --base: #0F1626; --navy: #172136; --card: #1F2B42; --raised: #212D44; --sel: #37485C; --sunk: #172136; --plum: #302D4E; --hi: #4B5984; --div: #43546B;
+  --text: #F0F4FA; --text2: #CAD4E5; --muted: #A9B5C8; --ink: #0F1626; --mist: #A3AAB5;
   --ice: #D3EFF7; --sky: #9ABFDB; --aqua: #A8E4F2; --peri: #BFD2FF; --lav: #C4BBE8; --violet: #B3A4E8; --teal: #86DCCB; --rose: #EFA8C8;
-  --glass: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 44%), rgba(26, 35, 64, .56);
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 44%), rgba(34, 40, 72, .56);
   --glass2: rgba(255, 255, 255, .06); --well: rgba(15, 22, 41, .5);
   --edge: rgba(211, 239, 247, .16); --edge2: rgba(211, 239, 247, .1); --line: rgba(211, 239, 247, .1);
   --on: rgba(168, 228, 242, .2); --onedge: rgba(168, 228, 242, .42);
   --blur: blur(22px) saturate(1.5);
-  --r: 24px; --st: 0px; --sb: 0px; --ease: cubic-bezier(.2, .8, .2, 1);
+  --r: 20px; --st: 0px; --sb: 0px; --ease: cubic-bezier(.2, .8, .2, 1);
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--base); color: var(--text); overflow: hidden;
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  font: 16px/1.5 "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
 svg { display: block; }
@@ -587,3 +587,45 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .nudgel b { font-size: 15px; font-weight: 600; }
 #toast { border-radius: 24px; }
 .rk .badge .ic { width: 22px; height: 22px; stroke-width: 1.8; }
+
+/* ---- Frostline (Dec 2026): dark slate, 1px ice edges, frost only where it earns it. ----
+   Cards are solid by default. Glass is kept for the tab bar, the one hero card per screen
+   (Today's brief, the Habits progress card), the search field and floating controls. */
+.glass, .tile, .mini, .area { background: var(--card); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+.glass.brief, .glass.hhero, .frost { background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02) 44%), rgba(48, 45, 78, .55);
+  border: 1px solid var(--edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 28px rgba(5, 9, 20, .3); }
+.logsearch { background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02) 44%), rgba(34, 40, 72, .56);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
+.kicker { font-family: "Noto Sans Mono", ui-monospace, monospace; letter-spacing: .14em; }
+.card .kicker, .glass .kicker { color: var(--aqua); }
+.stat .l { font-family: "Noto Sans Mono", ui-monospace, monospace; letter-spacing: .14em; }
+.hdr h1 { font-weight: 650; }
+/* bottom switcher: floating glass, radius 28, current tab is a selected-slate pill with an ice edge (not aqua) */
+#tabs { left: 12px; right: 12px; bottom: calc(var(--sb) + 12px); border-radius: 28px; border: 1px solid var(--edge);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02) 44%), rgba(34, 40, 72, .56);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 16px 40px rgba(5, 9, 20, .45); }
+#tabs button { border-radius: 18px; color: var(--text2); }
+#tabs button svg { stroke-width: 1.75; }
+#tabs button.on { color: var(--text); background: var(--sel); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255, 255, 255, .14); }
+#tabs button.on svg .f { fill-opacity: 0; }
+/* segmented controls: selected slate */
+.seg { background: var(--sunk); border-color: var(--edge); }
+.seg button.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255, 255, 255, .12); }
+/* chips: solid sunken; selected = aqua fill */
+.chip { background: var(--sunk); border-radius: 12px; }
+.chip.on { background: var(--aqua); color: var(--ink); border-color: transparent; }
+.chip.on i { color: rgba(15, 22, 38, .7); }
+/* secondary buttons: outline pill */
+.btn.ghost { background: transparent; }
+/* checkboxes: solid, 22px, radius 7, ice outline, ice check */
+.check { width: 22px; height: 22px; border-radius: 7px; background: var(--sunk); border: 1.5px solid rgba(211, 239, 247, .55); position: relative; }
+.check.on { background: var(--sunk); border-color: rgba(211, 239, 247, .55); }
+.check.on::after { content: ""; position: absolute; left: 5px; top: 5px; width: 10px; height: 5px; border: solid var(--ice); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+/* inputs: sunken wells, radius 12 */
+.field input, .field select, .field textarea { background: var(--sunk); border-radius: 12px; }
+/* dialogs and sheets are solid raised surfaces; toasts float */
+.sheet { background: var(--raised) !important; border: 1px solid var(--edge); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 28px 28px 0 0; }
+#toast { background: var(--raised); }
+@media (prefers-reduced-transparency: reduce) {
+  #tabs, .logsearch, .glass.brief, .glass.hhero, .frost { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

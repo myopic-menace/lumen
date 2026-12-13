@@ -91,9 +91,11 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
 
 ## Look
 
-Dark glass in the Noctilucent Zen palette: translucent cards over a deep navy background with one soft aurora
-band, a floating tab bar, aqua for actions and teal, rose, periwinkle and violet for data. The design mock-up
-that the app follows is in `design/mockup`.
+Frostline (since 0.15.0): the Noctilucent Zen palette on dark slate, with a 1px ice edge on every surface and
+frost only where it earns it. Cards, lists and settings are solid; glass is kept for the floating tab bar, the one
+hero card on a screen (Today's read, the Habits progress card) and the Log search field. Aqua is the only action
+colour (one aqua button per screen); teal, periwinkle, violet and rose are for data. The current tab is a slate
+pill, not aqua. The overrides live at the end of `assets/web/app.css`.
 
 ## Install and updates
 
@@ -106,7 +108,9 @@ Every release must be signed with the same key, or it won't install over the one
 fingerprint (public, not secret) is pinned in `signing-cert.sha256`: `build.sh` refuses to build with any other
 key, and the release workflow refuses to publish an APK whose signer doesn't match. Check any APK with
 `python3 tools/apk-cert.py Lumen-<version>.apk`. Never create a new key to get a build through; restore the
-existing one.
+existing one. The one copy of the key is kept by the owner outside this repository (with the build notes for
+their apps); every build, by a person or an assistant, must use that saved key and nothing else. If it can't be
+found, stop and ask rather than making a key.
 
 ## Build
 
