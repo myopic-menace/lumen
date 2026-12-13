@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom;
+  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual;
   var L = window.Lumen = { version: '0.24.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -765,7 +765,7 @@
       if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
         fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
     }
-    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e); }), ls = LS.summary(S, cur);
+    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e) && !SX.isSexual(e); }), ls = LS.summary(S, cur);
     rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
       es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     if (isToday && !S.sample) {
@@ -914,12 +914,17 @@
     stool: { name: 'Stool type', say: 'stool type', unit: '1 hard to 7 watery · 3 to 4 is typical', tu: 'stool type', get: function (d) { return bathOf(d).stool; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.3 },
     bm: { name: 'Bowel movements', say: 'bowel movements', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).bm; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     urine: { name: 'Urine color', say: 'urine color', unit: '1 almost clear to 8 dark amber', tu: 'shade', get: function (d) { return bathOf(d).urine; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: -1, pts: true, dec: 1, small: 0.3 },
-    pee: { name: 'Urinations', say: 'urinations', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 }
+    pee: { name: 'Urinations', say: 'urinations', pl: true, unit: 'on days with any logged', tu: 'logged', get: function (d) { return bathOf(d).pee; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    sexN: { name: 'Sexual activity', say: 'sexual activity', unit: 'times on days with any logged', tu: 'times', get: function (d) { return sexOf(d).acts; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
+    libido: { name: 'Libido', say: 'libido', unit: '1 very low to 5 very high', tu: 'of 5', get: function (d) { return sexOf(d).libido; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.25 },
+    erect: { name: 'Morning erection', say: 'morning erection', unit: '0 none, 1 partial, 2 full', tu: 'of 2', get: function (d) { return sexOf(d).erection; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.15 }
   };
   // 0.25: resting heart rate (see restHR), the night's average and sleep efficiency.
   TM.rhr = { name: 'Resting heart rate', say: 'resting heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? restHR(S.days[d]) : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
   TM.hrAvg = { name: 'Night average heart rate', say: 'night average heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.signal(S.days[d], 'hrAvg') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
   TM.eff = { name: 'Sleep efficiency', say: 'sleep efficiency', unit: '%', get: function (d) { var r = S.days[d]; return r && r.efficiency > 0 && r.efficiency <= 100 ? r.efficiency : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
+  // The sexual health log is private too: Log and Trends only.
+  function sexOf(d) { return SX.dayStats(LS.forDay(S, d)); }
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
   function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
   function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
@@ -930,7 +935,8 @@
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'water', 'caffeine']],
-    ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']]
+    ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']],
+    ['sexual', 'Sexual health', 'heart', 'rose', ['libido', 'erect', 'sexN']]
   ];
   var MIN_T = 3; // a measure needs this many days in a period before it is shown or compared
   function areaOf(k) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i][0] === k) return AREAS[i]; return null; }
@@ -1570,6 +1576,7 @@
     if (flow === 'supp') return viewSupp();
     if (flow === 'checkin') return viewCheckin();
     if (flow === 'bath') return viewBath();
+    if (flow === 'sex') return viewSex();
     if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
   }
@@ -1876,6 +1883,7 @@
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
       }
       else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = { kind: be.type, flags: (be.flags || []).slice(), edit: be.id, pick: be.type === 'stool' ? be.bristol : be.color }; flowAt = be.at; }
+      else if (a === 'ledit' && SX.isSexual(LS.find(S, id))) { var xe = LS.find(S, id); flowReset(); flow = 'sex'; sx = { kind: xe.type, edit: xe.id, with: xe.with, protection: xe.protection, libido: xe.libido, erection: xe.erection }; flowAt = xe.at; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
       else if (/^lv/.test(a)) return voiceAct(a, id);
@@ -2124,7 +2132,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { bathCamStop(); bath = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { bathCamStop(); bath = null; sx = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
@@ -2193,7 +2201,7 @@
     return hit ? [hit[1], hit[2]] : ['pulse', 'rose'];
   }
   function entryBadge(e) {
-    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
+    var m = { food: ['food', 'teal'], supplement: ['pill', 'peri'], mood: ['face', 'violet'], strength: ['lift', 'violet'], workout: ['pulse', 'rose'], water: ['drop', 'aqua'], caffeine: ['drop', 'peri'], stool: ['loo', 'peri'], urine: ['loo', 'aqua'], sexual: ['heart', 'rose'], libido: ['heart', 'violet'] }[e.type] || (e.type === 'cardio' ? cardioIcon(e.activity) : ['dotc', 'aqua']);
     return badge(m[0], m[1], true);
   }
   // 14:05 -> 2:05 PM
@@ -2254,8 +2262,8 @@
         '<button class="chip" data-act="ldrink" data-id="'+esc(x.id)+'">+ '+esc(x.label)+'</button>').join('')+'</div>';
     }
     var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supps & meds', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Set up your list'],
-      ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? (d===today()?'Done today':'Logged') : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout'], ['bath', 'loo', 'peri', 'Bathroom', bathSub(d)]];
-    h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile' + (t[0] === 'bath' ? ' wide' : '') + '" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
+      ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? (d===today()?'Done today':'Logged') : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout'], ['bath', 'loo', 'peri', 'Bathroom', bathSub(d)], ['sex', 'heart', 'rose', 'Sexual health', sexSub(d)]];
+    h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
     h += '<div class="chips morerow"><button class="chip aq" data-act="ltag">Add tag</button>' + MORE.slice(0, 3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') +
       '<button class="chip aq' + (moreOpen ? ' on' : '') + '" data-act="fmore">More' + ic('down') + '</button></div>';
     if (moreOpen) h += '<div class="chips morerow">' + MORE.slice(3).map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">' + esc(LS.TYPES[t].label) + '</button>'; }).join('') + '</div>';
@@ -2270,6 +2278,7 @@
       if (e.type === 'food') f.detail = foodSub(e);
       if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '');
       if (isBath(e)) f.detail = bathDetail(e);
+      if (SX.isSexual(e)) f.detail = SX.detail(e);
       h += '<button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>';
     });
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
@@ -2776,6 +2785,65 @@
     else return false;
     haptic(); render(); if (bathCam) bathCamAttach(); return true;
   }
+  /* ----- sexual health: activity (with a partner or solo, protection), libido and morning erection ----- */
+  // sx: { kind: 'sexual'|'libido', with, protection, libido, erection, edit: entry id when changing one }
+  var sx = null;
+  function sexSub(d) {
+    var es = LS.forDay(S, d).filter(SX.isSexual);
+    if (!es.length) return 'Activity, libido, morning';
+    var n = es.filter(function (e) { return e.type === 'sexual'; }).length, c = es.length - n;
+    return [n ? n + (n === 1 ? ' activity' : ' activities') : '', c ? 'libido logged' : ''].filter(Boolean).join(' · ');
+  }
+  function sexChips(act, list, cur) {
+    return '<div class="chips">' + list.map(function (x) {
+      var on = cur === x[0];
+      return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="' + act + '" data-id="' + esc(x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+  function sexReady(x) { return x.kind === 'sexual' ? !!x.with : !!(x.libido || x.erection); }
+  function viewSex() {
+    if (!sx) sx = { kind: 'sexual' };
+    var x = sx, act = x.kind === 'sexual';
+    var h = flowHead(x.edit ? 'Change entry' : 'Sexual health', whenText());
+    if (!x.edit) h += '<div class="seg" style="margin:0 0 12px"><button class="' + (act ? 'on' : '') + '" data-act="fxkind" data-id="sexual">Activity</button><button class="' + (!act ? 'on' : '') + '" data-act="fxkind" data-id="libido">Libido and morning</button></div>';
+    if (act) {
+      h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Sexual activity</div>' + sexChips('fxwith', SX.WITH, x.with) + '</div>';
+      if (x.with === 'partner') h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Protection <i>optional</i></div>' + sexChips('fxprot', SX.PROTECTION, x.protection) + '</div>';
+    } else {
+      h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Libido <i>optional</i></div>' +
+        sexChips('fxlib', SX.LIBIDO.map(function (w, i) { return [String(i + 1), w]; }), x.libido ? String(x.libido) : null) +
+        '<p class="small muted" style="margin:10px 0 0">Sexual desire today, compared with what is usual for you.</p></div>' +
+        '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Morning erection <i>optional</i></div>' + sexChips('fxerect', SX.ERECTION, x.erection) +
+        '<p class="small muted" style="margin:10px 0 0">On waking. It tends to track sleep, recovery and circulation.</p></div>';
+    }
+    h += '<button class="btn" data-act="fxsave"' + (sexReady(x) ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : 'Save') + '</button>' +
+      '<p class="small muted" style="text-align:center;margin:6px 0 0">Private: kept off Today. It shows on Log and in Trends.</p>';
+    if (x.edit) h += '<button class="btn ghost" data-act="fxdel" style="margin-top:12px">Remove this entry</button>';
+    return h;
+  }
+  function sexAct(a, id) {
+    var x = sx || (sx = { kind: 'sexual' });
+    if (a === 'fxkind') { sx = { kind: id === 'libido' ? 'libido' : 'sexual' }; }
+    else if (a === 'fxwith') { x.with = x.with === id ? undefined : id; if (x.with !== 'partner') x.protection = undefined; }
+    else if (a === 'fxprot') x.protection = x.protection === id ? undefined : id;
+    else if (a === 'fxlib') x.libido = x.libido === +id ? undefined : +id;
+    else if (a === 'fxerect') x.erection = x.erection === id ? undefined : id;
+    else if (a === 'fxdel') {
+      var gone = LS.find(S, x.edit); if (gone) LS.remove(S, gone.id);
+      flowReset(); save(); haptic(); render(); toast('Removed'); return true;
+    }
+    else if (a === 'fxsave') {
+      if (!sexReady(x)) { toast(x.kind === 'sexual' ? 'Pick with a partner or solo' : 'Pick libido or morning erection'); return true; }
+      var f = x.kind === 'sexual' ? { with: x.with, protection: x.with === 'partner' ? x.protection : undefined } : { libido: x.libido, erection: x.erection };
+      if (x.edit) { var old = LS.find(S, x.edit); if (old) { f.at = flowAt || old.at; LS.update(S, x.edit, f); } flowReset(); save(); haptic(); render(); toast('Saved'); return true; }
+      Object.keys(f).forEach(function (k) { if (f[k] === undefined) delete f[k]; });
+      var e = LS.add(S, x.kind, f, { at: flowStamp() });
+      flowReset(); save(); haptic(); render();
+      toastUndo((e.type === 'sexual' ? 'Activity' : 'Libido check') + ' logged', function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      return true;
+    }
+    else return false;
+    haptic(); render(); return true;
+  }
   function viewCheckin() {
     if (!ci) ci = { tags: [] };
     var h = flowHead('Check-in', whenText());
@@ -3037,6 +3105,7 @@
       }
       else if (a === 'fpresume') { LS.saveItem(S, 'supplement', { id: id, paused: false }); save(); toast('Back on your list'); }
       else if (/^fb/.test(a)) return bathAct(a, id);
+      else if (/^fx/.test(a)) return sexAct(a, id);
       else if (a === 'fsuppedit') suppEdit = !suppEdit;
       else if (/^fp/.test(a)) {
         suppFormRead();

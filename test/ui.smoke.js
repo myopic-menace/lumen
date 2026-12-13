@@ -16,7 +16,7 @@ var ctx = { window: null, document: doc, localStorage: { getItem: function (k) {
   confirm: function () { return true; }, Blob: function () {}, URL: { createObjectURL: function () { return ''; } } };
 ctx.window = ctx; ctx.window.addEventListener = function () {};
 vm.createContext(ctx);
-['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
+['parse.js', 'score.js', 'sample.js', 'ring.js', 'store.js', 'habits.js', 'quiz.js', 'hc.js', 'progress.js', 'insights.js', 'bathroom.js', 'sexual.js', 'voice.js', 'lookback.js', 'optimize.js', 'bedtime.js', 'app.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx, { filename: f }); });
 
 function btn(attrs) { return { closest: function () { return this; }, hasAttribute: function (a) { return a in attrs; }, getAttribute: function (a) { return attrs[a]; } }; }
 function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs) }); }
@@ -99,7 +99,7 @@ check('export makes the days CSV and JSON plus the log files', ex.length === 12 
 click({ 'data-tab': 'log' }, els.tabs);
 check('log tab works in a browser too', /Nothing logged yet today/.test(html()));
 check('log has no day arrows', !/data-act="lprev"|data-act="lnext"/.test(html()) && /<h1>Log<\/h1>/.test(html()));
-check('big tiles: food, supplement, check-in, movement, bathroom', (html().match(/data-act="fopen" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join() === 'food,supp,checkin,move,bath');
+check('big tiles: food, supplement, check-in, movement, bathroom, sexual health', (html().match(/data-act="fopen" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join() === 'food,supp,checkin,move,bath,sex');
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 check('bathroom shows the seven stool types and the photo helper', (html().match(/data-act="fbsave"/g) || []).length === 7 && /Suggest from a photo/.test(html()) && /never saved or sent/.test(html()));
 click({ 'data-act': 'fbflag', 'data-id': 'Urgent' });
@@ -110,6 +110,25 @@ click({ 'data-act': 'fbkind', 'data-id': 'urine' });
 check('urination shows eight shades', (html().match(/data-act="fbsave"/g) || []).length === 8);
 click({ 'data-act': 'fbsave', 'data-id': '3' });
 check('a urination logs too', /Shade 3 of 8, pale yellow/.test(html()));
+click({ 'data-act': 'fopen', 'data-id': 'sex' });
+check('sexual health opens on activity with partner/solo and no save until picked', /data-act="fxwith" data-id="partner"/.test(html()) && /data-act="fxwith" data-id="solo"/.test(html()) && /data-act="fxsave" disabled/.test(html()) && !/data-act="fxprot"/.test(html()));
+click({ 'data-act': 'fxwith', 'data-id': 'partner' });
+check('with a partner offers protection', /data-act="fxprot" data-id="condom"/.test(html()) && /data-act="fxprot" data-id="none"/.test(html()));
+click({ 'data-act': 'fxprot', 'data-id': 'condom' });
+click({ 'data-act': 'fxsave' });
+check('partnered activity logs with its protection', /With a partner · protection: condom/.test(html()) && /1 activity/.test(html()));
+click({ 'data-act': 'fopen', 'data-id': 'sex' });
+click({ 'data-act': 'fxkind', 'data-id': 'libido' });
+check('libido and morning shows five libido steps and three erection choices', (html().match(/data-act="fxlib"/g) || []).length === 5 && (html().match(/data-act="fxerect"/g) || []).length === 3);
+click({ 'data-act': 'fxlib', 'data-id': '4' });
+click({ 'data-act': 'fxerect', 'data-id': 'full' });
+click({ 'data-act': 'fxsave' });
+check('a libido check logs', /Libido high · morning erection full/.test(html()) && /1 activity · libido logged/.test(html()));
+var sxRow = (html().match(/data-act="ledit" data-id="([^"]+)"[^>]*>(?:(?!<\/button>)[\s\S])*With a partner/) || [])[1];
+click({ 'data-act': 'ledit', 'data-id': sxRow });
+click({ 'data-act': 'fxwith', 'data-id': 'solo' });
+click({ 'data-act': 'fxsave' });
+check('editing to solo drops the protection', !!sxRow && /<i>Solo<\/i>/.test(html()) && !/protection: condom/.test(html()));
 check('water, caffeine and weight sit in a small row, breathing is gone', /data-act="ladd" data-id="water"/.test(html()) && /data-act="ladd" data-id="weight"/.test(html()) && !/data-id="alcohol"/.test(html()) && !/data-id="breath"/.test(html()));
 click({ 'data-act': 'fmore' });
 check('More opens the rest', /data-act="ladd" data-id="alcohol"/.test(html()) && /data-act="ladd" data-id="metric"/.test(html()));

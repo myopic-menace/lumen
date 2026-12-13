@@ -4,6 +4,7 @@
   const LS = root.LumenStore || require('./store.js');
   const SC = root.LumenScore || require('./score.js');
   const BR = root.LumenBathroom || require('./bathroom.js');
+  const SX = root.LumenSexual || require('./sexual.js');
   const days = (end,n) => Array.from({length:n},(_,i)=>SC.addDays(end,i+1-n));
   const mean = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
   const round = v => Math.round(v*100)/100;
@@ -116,6 +117,11 @@
     const bath=BR.dayStats(entries);
     put('Stool type',bath.stool,'type (1–7)'); put('Bowel movements',bath.bm,'logged');
     put('Urine color',bath.urine,'shade (1–8)'); put('Urinations',bath.pee,'logged');
+    // Sexual health log: same rule, only days with an entry count.
+    const sex=SX.dayStats(entries);
+    put('Libido',sex.libido,'/5'); put('Morning erection',sex.erection,'(0 none–2 full)');
+    put('Sexual activity',sex.acts,'logged');
+    if (sex.active!=null) factors['Sexual activity']=sex.active;
     if (S.foodComplete?.[d]) for (const n of s.nutrients) if (n.n && n.n===s.foods) {
       put(n.label,n.total,n.unit);
       factors[n.label]=n.total;
@@ -195,7 +201,7 @@
     const names=[...new Set(cases.flatMap(r=>Object.keys(r.factors)))];
     const result=[], bundles=new Map();
     for (const name of names) {
-      const binary=name.startsWith('Tag · ')||name==='Alcohol'||name==='Spent time with others';
+      const binary=name.startsWith('Tag · ')||name==='Alcohol'||name==='Spent time with others'||name==='Sexual activity';
       const obs=cases.filter(r=>Number.isFinite(r.factors[name]) && !r.issue && !r.next.issue);
       if (!obs.length) continue;
       const cut=binary?0:median(obs.map(r=>r.factors[name]));

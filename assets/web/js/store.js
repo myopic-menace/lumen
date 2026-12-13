@@ -105,6 +105,15 @@
       { k: 'flags', label: 'Also', kind: 'l' },
       { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },
+    // Sexual health log (Log > Sexual health). Kept off Today like the bathroom log.
+    sexual: { label: 'Sexual activity', fields: [
+      { k: 'with', label: 'With', kind: 'o', req: true, opts: ['partner', 'solo'] },
+      { k: 'protection', label: 'Protection', kind: 'o', opts: ['condom', 'barrier', 'none'] },
+      { k: 'note', label: 'Note', kind: 't' }] },
+    libido: { label: 'Libido check', fields: [
+      { k: 'libido', label: 'Libido (1 very low to 5 very high)', kind: 'n', min: 1, max: 5 },
+      { k: 'erection', label: 'Morning erection', kind: 'o', opts: ['none', 'partial', 'full'] },
+      { k: 'note', label: 'Note', kind: 't' }] },
     breath: { label: 'Breathing', title: 'pattern', fields: [
       { k: 'pattern', label: 'Pattern', kind: 'o', req: true, opts: ['slow', 'box', '4-7-8', 'sigh'] },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 0.1, max: 120, unit: 'min' }] },
