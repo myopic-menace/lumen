@@ -101,7 +101,30 @@
       var day = localDay(en);
       if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en };
     });
+    // A ring that leaves sleep analysis to the phone may send no bedtime period for a night. Its 5-minute HRV blocks
+    // are written while it sees sleep, so a long unbroken run of them still marks the night well enough to date its
+    // heart rate, HRV and temperature. Only for days with no bedtime period, and always flagged as estimated.
+    hrvRuns(ev).forEach(function (p) {
+      var s = toUnix(p.start), en = toUnix(p.end);
+      if (s === null) return;
+      var day = localDay(en);
+      if (best[day] && !best[day].est) return;
+      if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en, est: true };
+    });
     return best;
+  }
+  /* Runs of 5-minute HRV blocks with no gap over 20 minutes, 3 to 16 hours long. Ring time, deciseconds. */
+  function hrvRuns(ev) {
+    var pts = [], runs = [], cur = null;
+    ev.forEach(function (e) {
+      if (e.tag !== 0x5d) return;
+      for (var i = 0; i < e.hr.length; i++) if (e.hr[i] > 0 || e.rmssd[i] > 0) pts.push(e.ts - (e.hr.length - 1 - i) * 3000);
+    });
+    pts.sort(function (a, b) { return a - b; });
+    pts.forEach(function (t) {
+      if (!cur || t - cur.end > 12000) { cur = { start: t - 3000, end: t }; runs.push(cur); } else cur.end = t;
+    });
+    return runs.filter(function (r) { var len = r.end - r.start; return len >= 3 * 36000 && len <= 16 * 36000; });
   }
 
   function night(ev, n) {
@@ -133,6 +156,11 @@
       }
       if (onset < 0) { onset = 0; while (onset < ph.length && ph[onset] === 'awake') onset++; }
       r.latency = Math.round(onset * ep);
+    } else {
+      // No sleep stages came from the ring for this night. The time in bed is real; how much of it was sleep is not
+      // known, so the total is marked as an estimate and nothing downstream scores it as measured sleep.
+      r.total = r.timeInBed; r.sleepEstimated = true; r.stagesMissing = true;
+      if (n.est) r.windowEstimated = true;
     }
 
     var rm = [], hr = [], br = [], tc = [], curve = [];
@@ -148,6 +176,8 @@
       else if (e.temps) e.temps.forEach(function (t) { if (t >= 30 && t <= 40) tc.push(t); });
     });
     if (r.total) r.sleepSource = 'ring';
+    // An estimated window with no heart readings inside it is not a night.
+    if (n.est && !rm.length && !hr.length) return null;
     if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm)); }
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
@@ -188,7 +218,8 @@
     var ns = nights(P.events, toUnix);
     Object.keys(ns).forEach(function (d) {
       if (ns[d].s < first) return;
-      res[d] = night(P.events, ns[d]);
+      var nt = night(P.events, ns[d]);
+      if (nt) res[d] = nt;
     });
     var act = activity(P.events, toUnix, weightKg || 75, first);
     Object.keys(act).forEach(function (d) {
@@ -209,7 +240,7 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','deep','rem','light','latency','efficiency','awake'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','deep','rem','light','latency','efficiency','awake'].forEach(k => delete rec[k]);
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';

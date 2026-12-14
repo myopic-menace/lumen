@@ -198,19 +198,22 @@ public final class Background extends BroadcastReceiver {
         @Override public boolean onStartJob(final JobParameters p) {
             final Context c = getApplicationContext();
             JSONObject mo = cfg(c).optJSONObject("morning");
-            if (mo == null || !mo.optBoolean("on") || !RingLink.paired(c)) return false;
+            // After a hand-back reset the ring is the maker's app's again: leave it alone until the owner syncs or forgets it.
+            if (mo == null || !mo.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) return false;
             new Thread(new Runnable() { @Override public void run() {
                 boolean ok = false;
                 try {
                     // A sync in the last two hours (Lumen was opened) already has this morning's night.
                     String last = RingLink.read(c, "lastSync");
-                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 2 * 3600000L)
+                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 2 * 3600000L) {
+                        RingLink.trace(c, "=== Morning read · Lumen " + BuildConfig.VERSION);
                         new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                    }
                     ok = true;
                     Calendar k = Calendar.getInstance();
                     RingLink.write(c, "bgDay", String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH)));
                     RingLink.write(c, "bgRead", String.valueOf(System.currentTimeMillis()));
-                } catch (Exception e) { App.logError(c, "morning ring read: " + e.getMessage()); }
+                } catch (Exception e) { App.logError(c, "morning ring read: " + e.getMessage()); RingLink.trace(c, "FAILED: " + e.getMessage()); }
                 scheduleRing(c, !ok);
                 // 0.37: the morning summary, when it is on, once the read worked. The job stays open until it is posted.
                 JSONObject m2 = cfg(c).optJSONObject("morning");

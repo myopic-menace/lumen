@@ -27,10 +27,11 @@ var bridge = {
       case 'getState': return JSON.stringify(nat.state == null ? {missing:true} : {state:nat.state});
       case 'saveState': if (nat.diskFailure) return '{"ok":false,"error":"Could not save"}'; nat.state = a.state; return '{"ok":true}';
       case 'haptic': return null;
-      case 'ringStatus': return JSON.stringify({ paired: nat.paired, pendingPair: !!nat.pendingPair, keySaved: !!nat.keySaved, busy: false, lastSync: nat.savedSync, pendingTransfer: nat.lastSync && nat.lastSync !== nat.savedSync ? String(nat.lastSync) : undefined, battery: 80 });
+      case 'ringStatus': return JSON.stringify({ paired: nat.paired, pendingPair: !!nat.pendingPair, keySaved: !!nat.keySaved, busy: false, handback: nat.handback, lastSync: nat.savedSync, pendingTransfer: nat.lastSync && nat.lastSync !== nat.savedSync ? String(nat.lastSync) : undefined, battery: 80 });
       case 'ringPair': if (nat.pairRefused) return '{"ok":false,"error":"Bluetooth was not available"}'; nat.pendingPair = false; nat.paired = true; pending.push([a.cb, { ok: true, battery: 91 }]); return '{"pending":true}';
       case 'ringSync': nat.lastSync = Math.max(Date.now(), 1 + (nat.lastSync || 0)); pending.push([a.cb, { ok: true, events: nat.noNewEvents ? 0 : 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
       case 'ringSaved': if (String(nat.lastSync) !== a.transfer || nat.ackFailure) return '{"ok":false,"error":"Could not confirm transfer"}'; nat.savedSync = nat.lastSync; nat.prune = a.prune; return '{"ok":true}';
+      case 'ringHandBack': if (nat.handFail) { pending.push([a.cb, { ok: false, error: 'Could not connect to the ring.' }]); return '{"pending":true}'; } nat.handback = Date.now(); pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringForget': nat.lastSync = nat.savedSync = undefined; nat.paired = false; nat.pendingPair = false; nat.keySaved = false; return '{"ok":true}';
       case 'ringKeySave': nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringKeyRestore': if (nat.badKeyFile) { pending.push([a.cb, { ok: false, error: 'That file is not a Lumen ring key.' }]); return '{"pending":true}'; } nat.pendingPair = true; nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
@@ -165,5 +166,22 @@ function toast() { return els.toast.textContent; }
   await replies();
   ctx.Lumen.resume(); await tick();
   check('auto sync waits 30 minutes before asking Bluetooth again', reads() === btBefore + 1);
+  // Hand the ring back: owner-confirmed reset, then no automatic Bluetooth until the owner syncs or forgets.
+  click({ 'data-tab': 'data' }, els.tabs); click({ 'data-act': 'xset', 'data-id': 'ring' });
+  check('paired ring offers to hand the ring back', /data-act="ringhandback"/.test(html()) && !/Reset sent to the ring/.test(html()));
+  nat.handFail = true;
+  click({ 'data-act': 'ringhandback' }); await replies();
+  check('a failed hand-back says the ring was not reset', /The ring was not reset/.test(html()) && !/Reset sent to the ring/.test(html()));
+  nat.handFail = false;
+  click({ 'data-act': 'ringhandback' }); await replies();
+  check('hand-back asks the phone to reset the ring', nat.calls.indexOf('ringHandBack') >= 0 && /Reset sent to the ring/.test(html()) && /Forget the ring in Bluetooth settings/.test(html()));
+  const btHand = reads();
+  nat.savedSync = nat.lastSync = Date.now() - 3 * 3600e3;
+  loadApp(); ctx.__lumenBoot('T'); await tick(); ctx.Lumen.resume(); await tick();
+  check('no automatic Bluetooth sync after a hand-back', reads() === btHand);
+  click({ 'data-tab': 'data' }, els.tabs); click({ 'data-act': 'xset', 'data-id': 'ring' });
+  click({ 'data-act': 'ringforget' }); await tick();
+  check('forgetting the ring afterwards returns to setup, with the reset-first wording', !nat.paired && /Pair your ring with Lumen/.test(html()) && /before you forget anything in Bluetooth/.test(html()) && /maker's website/.test(html()));
+  nat.handback = undefined;
   console.log(n + ' ring onboarding checks run');
 })().catch(e => { console.error(e); process.exitCode = 1; });

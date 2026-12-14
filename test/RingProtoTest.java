@@ -50,6 +50,15 @@ public class RingProtoTest {
         RingProto.Batch j = RingProto.decodeBatch(ps("430664000000aaaa", "4306ffffff0fbbbb", "1106000000000000"), 50);
         eq("jump rejected", 1, j.rejected);
         eq("bytes left", 0x1234, RingProto.decodeBatch(ps("110600003412" + "0000"), 0).bytesLeft);
+        // a worn ring's live tail: a few fresh events after the ring said nothing is left
+        RingProto.Batch t = RingProto.decodeBatch(ps("430664000000aaaa", "430665000000bbbb", "1106000000000000"), 90);
+        eq("tail batch", true, t.tail(90));
+        eq("backlog batch is no tail", false, RingProto.decodeBatch(ps("430664000000aaaa", "1106000010000000"), 90).tail(90));
+        eq("empty pass is no tail", false, RingProto.decodeBatch(ps("1106000000000000"), 90).tail(90));
+        StringBuilder full = new StringBuilder();
+        for (int i = 0; i < RingProto.TAIL_BATCH_EVENTS; i++) full.append("4306").append(RingProto.hex(new byte[]{ (byte) (100 + i), 0, 0, 0 })).append("aaaa");
+        eq("a full batch is no tail", false, RingProto.decodeBatch(ps(full.toString(), "1106000000000000"), 90).tail(90));
+        eq("factory reset bytes", "1a00", RingProto.hex(RingProto.reqFactoryReset()));
         System.out.println(n + " ring protocol tests passed");
     }
 }

@@ -1,6 +1,6 @@
 # Ring setup release gate
 
-Lumen never resets the ring or changes its firmware. This is a maintainer's test plan, not a request for a user to reset their daily ring. First use a spare test ring on the same model/firmware and Android version as the target device. Do not infer one model's compatibility from another.
+Lumen never changes the ring's firmware, and resets the ring only from "Hand the ring back", which the owner has to choose and confirm. This is a maintainer's test plan, not a request for a user to reset their daily ring. First use a spare test ring on the same model/firmware and Android version as the target device. Do not infer one model's compatibility from another.
 
 | Scenario | Pass condition |
 | --- | --- |
@@ -14,6 +14,11 @@ Lumen never resets the ring or changes its firmware. This is a maintainer's test
 | Interruption while pairing or before first sync | Resume on the same device without rotating the saved key; an ambiguous response does not trigger a reset or attempt to pair another device. |
 | First and second sync, plus app relaunch | First supported readings are retained with correct dates; repeat sync does not duplicate them; UI distinguishes real readings, no new data, and failure. |
 | Interrupt first load and simulate storage unavailable | No success claim; raw readings are retained and a retry imports them. |
+| Sync with the ring worn | The read ends within a few small passes after the ring reports nothing left, even while new readings keep arriving; the next sync carries on from the saved cursor. |
+| A night with no sleep stages, or no bedtime period at all | The night still shows with time in bed, heart rate, HRV and temperature, marked as having no stages; nothing is scored as measured sleep. |
+| Raw archive | Every event of a sync is in files/ring/raw/raw-YYYYMMDD.gz before the cursor moves; it is in no export or backup; a write failure does not fail the sync. |
+| Hand the ring back | After the confirm: one last read, then the reset. The maker's app can set the ring up once the phone's old pairing is forgotten. Lumen keeps its key until the owner forgets the ring; Sync now still works if the reset did not take. No background read touches the ring in between. |
+| Order of the switch | Sync in the maker's app, factory reset there while it is still connected, and only then forget the Bluetooth pairing and force stop the app. |
 | Existing daily-ring migration | Sync in the maker's app and verify the data export first; keep the maker's app usable until a compatibility-proven release is available. Test on a spare ring rather than relying on the user's first reset to discover incompatibility. |
 
 References: [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [Android BluetoothGatt](https://developer.android.com/reference/android/bluetooth/BluetoothGatt) and the maker's own factory reset instructions.

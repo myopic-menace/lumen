@@ -603,6 +603,8 @@ public class MainActivity extends Activity {
                 if (saved != null) o.put("lastSync", Long.parseLong(saved));
                 if (transfer != null && !transfer.equals(saved)) o.put("pendingTransfer", transfer);
                 if (bt != null) o.put("battery", Integer.parseInt(bt));
+                String hb = RingLink.read(this, "handback");
+                if (hb != null) o.put("handback", Long.parseLong(hb));
                 o.put("eventsUrl", ORIGIN + "/ring/events");
                 return o.toString();
             }
@@ -648,8 +650,9 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"ok\":true}";
             }
-            case "ringPair": return ring(a.getInt("cb"), true);
-            case "ringSync": return ring(a.getInt("cb"), false);
+            case "ringPair": return ring(a.getInt("cb"), RING_PAIR);
+            case "ringSync": return ring(a.getInt("cb"), RING_SYNC);
+            case "ringHandBack": return ring(a.getInt("cb"), RING_HANDBACK);
             case "ringSaved": {
                 // Only acknowledge the exact transfer the WebView has finished processing.
                 final String transfer = a.getString("transfer");
@@ -691,6 +694,19 @@ public class MainActivity extends Activity {
             case "ringKeyRestore": {
                 if (Secrets.has(this, RingLink.KEY)) throw new IllegalStateException("Lumen already has a key for a ring.");
                 return launch(a.getInt("cb"), REQ_KEYOPEN, open(false), null);
+            }
+            case "ringLogShare": {
+                // The ring log (steps, status codes, message kinds; no key, no readings) goes to whichever app the owner picks.
+                String log = RingLink.read(this, "trace.txt");
+                if (log == null || log.isEmpty()) throw new IllegalStateException("The ring log is empty so far.");
+                if (log.length() > 60000) log = log.substring(log.length() - 60000);
+                final Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Lumen ring log").putExtra(Intent.EXTRA_TEXT, "Lumen " + BuildConfig.VERSION + " ring log\n" + log);
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(Intent.createChooser(send, "Share the ring log")); }
+                    catch (Exception e) { App.logError(MainActivity.this, "ring log: " + e); }
+                } });
+                return "{\"ok\":true}";
             }
             case "ringForget": {
                 synchronized (this) {
@@ -937,7 +953,9 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- ring ---------- */
-    private String ring(final int cb, final boolean pair) {
+    private static final int RING_SYNC = 0, RING_PAIR = 1, RING_HANDBACK = 2;
+    private String ring(final int cb, final int what) {
+        final boolean pair = what == RING_PAIR;
         synchronized (this) {
             if (ringBusy) { callback(cb, "{\"ok\":false,\"error\":\"The ring is already busy.\"}"); return "{\"pending\":true}"; }
             ringBusy = true; // Reserve the request before asking for permissions.
@@ -950,9 +968,11 @@ public class MainActivity extends Activity {
                             @Override public void step(String msg) { ringProgress(msg); }
                         });
                         JSONObject res = new JSONObject();
+                        RingLink.trace(MainActivity.this, "=== " + (pair ? "Pair" : what == RING_HANDBACK ? "Hand back" : "Sync") + " · Lumen " + BuildConfig.VERSION + " · " + android.os.Build.MODEL + " · Android API " + android.os.Build.VERSION.SDK_INT);
                         try {
                             res.put("ok", true);
                             if (pair) res.put("battery", link.pair());
+                            else if (what == RING_HANDBACK) link.handBack();
                             else {
                                 RingLink.SyncResult r = link.sync();
                                 res.put("events", r.events);
@@ -960,7 +980,8 @@ public class MainActivity extends Activity {
                             }
                             res.put("eventsUrl", ORIGIN + "/ring/events");
                         } catch (Exception e) {
-                            App.logError(MainActivity.this, (pair ? "pair: " : "sync: ") + e);
+                            App.logError(MainActivity.this, (pair ? "pair: " : what == RING_HANDBACK ? "hand back: " : "sync: ") + e);
+                            RingLink.trace(MainActivity.this, "FAILED: " + e.getMessage());
                             try { res.put("ok", false); res.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) { }
                         } finally { ringBusy = false; }
                         callback(cb, res.toString());

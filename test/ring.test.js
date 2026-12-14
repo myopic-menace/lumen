@@ -63,4 +63,45 @@ var sc = SC.day(days, '2026-12-11', { steps: 8000, cal: 400 });
 eq('sleep score exists', true, typeof sc.sleep.score === 'number');
 eq('partial wear is not a day score', null, sc.activity.score);
 
+
+// --- rings that leave sleep staging to the phone ---
+// 1. A bedtime period but no hypnogram: the night is kept, its total is only an estimate.
+var noStage = text.split('\n').filter(function (l) { return !/^E 5a /.test(l); }).join('\n');
+var ns1 = R.build(noStage, 80).days['2026-12-11'];
+eq('no stages: time in bed kept', 8 * 3600, ns1.timeInBed);
+eq('no stages: total is time in bed', 8 * 3600, ns1.total);
+eq('no stages: flagged', [true, true, undefined], [ns1.sleepEstimated, ns1.stagesMissing, ns1.windowEstimated]);
+eq('no stages: no stage split', undefined, ns1.deep);
+eq('no stages: hrv still read', 44, ns1.hrv);
+// 2. No bedtime period at all: a long run of 5-minute HRV blocks dates the night instead.
+var L2 = ['A ' + S + ' ' + (Date.UTC(2026, 11, 11, 5, 30) / 1000)];
+for (var q = 1; q <= 30; q++) L2.push('E 5d ' + (S + q * 9000) + ' ' + hx([52, 40, 50, 44, 51, 48]));  // 7.5 h, three blocks every 15 min
+L2.push('E 75 ' + (S + 90000) + ' ' + hx([0x48, 0x0d]));
+L2.push('E 5d ' + (S + 600000) + ' ' + hx([70, 30]));  // a lone daytime block is not a night
+var fb = R.build(L2.join('\n') + '\n', 80).days;
+eq('fallback: one night', ['2026-12-11'], Object.keys(fb));
+eq('fallback: flags', [true, true, true], [fb['2026-12-11'].sleepEstimated, fb['2026-12-11'].stagesMissing, fb['2026-12-11'].windowEstimated]);
+near('fallback: about 7.5 h in bed', 7.5 * 3600, fb['2026-12-11'].timeInBed, 600);
+eq('fallback: hrv', 44, fb['2026-12-11'].hrv);
+eq('fallback: lowest hr', 50, fb['2026-12-11'].hrLow);
+eq('fallback: temp', 34, fb['2026-12-11'].tempC);
+// a real bedtime period for the same day wins over the estimate
+var both = R.build(L2.concat(['E 76 ' + (S + 280000) + ' ' + le32(S + 3000) + le32(S + 270000)]).join('\n') + '\n', 80).days['2026-12-11'];
+eq('bedtime period beats the fallback', undefined, both.windowEstimated);
+eq('bedtime period window used', 26700, both.timeInBed);
+// short runs are ignored
+eq('short hrv run is no night', 0, Object.keys(R.build(L2.slice(0, 8).join('\n') + '\n', 80).days).length);
+// 3. A later sync with real stages clears the estimate flags.
+var md = { '2026-12-11': {} }; R.merge(md, { '2026-12-11': ns1 }); R.merge(md, out.days);
+eq('stages replace the estimate', [undefined, undefined, true], [md['2026-12-11'].sleepEstimated, md['2026-12-11'].stagesMissing, md['2026-12-11'].deep > 0]);
+// 4. Readiness: stage-less ring nights still score from the ring's heart readings, as partial; no sleep score.
+var rd = {};
+for (var z = 1; z <= 9; z++) rd['2026-12-' + (z < 10 ? '0' : '') + z] = { src: 'ring', hrv: 44 + (z % 3), hrvSource: 'ring', hrvCount: 60, hrAvg: 52 + (z % 2), hrSource: 'ring', hrCount: 60, timeInBed: 28800, total: 28800, sleepEstimated: true, stagesMissing: true, bedStart: '2026-12-0' + z + 'T22:30:00-07:00', bedEnd: '2026-12-0' + z + 'T06:30:00-07:00' };
+var rs = SC.day(rd, '2026-12-09', {});
+eq('stage-less night: readiness is a number', true, typeof rs.readiness.score === 'number');
+eq('stage-less night: readiness is partial', true, rs.readiness.partial);
+eq('stage-less night: no sleep score', null, rs.sleep.score);
+var hcEst = JSON.parse(JSON.stringify(rd)); Object.keys(hcEst).forEach(function (k) { delete hcEst[k].stagesMissing; });
+eq('other estimated nights still give no readiness', null, SC.day(hcEst, '2026-12-09', {}).readiness.score);
+
 console.log(n + ' ring tests passed');

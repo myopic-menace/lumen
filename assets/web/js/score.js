@@ -149,9 +149,12 @@
       }
     }
     parts.push({ k: 'Recovery from activity', w: 10, score: loadS, v: loadV });
-    if ((hrvS === null && rhrS === null) || !r.total || r.sleepEstimated)
+    // A ring night without stages still has the ring's own overnight heart readings: score it from those, as partial.
+    var ringHeart = r.stagesMissing && r.timeInBed > 3 * 3600 && (r.hrvSource === 'ring' || r.hrSource === 'ring');
+    if ((hrvS === null && rhrS === null) || !r.total || (r.sleepEstimated && !ringHeart))
       return {score:null, parts:parts, notes:notes.concat('Readiness needs recorded sleep and seven prior comparable nights of HRV or mean heart rate.')};
     if (hrvS === null || rhrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
+    if (ringHeart) notes.push('Partial estimate · the ring sent no sleep stages for this night, so sleep is not part of it.');
     const value=combine(parts);
     return { score:value, parts, notes, partial:hrvS===null || rhrS===null || sl?.score==null };
   }

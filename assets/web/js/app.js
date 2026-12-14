@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal;
-  var L = window.Lumen = { version: '0.37.0' };
+  var L = window.Lumen = { version: '0.37.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -634,7 +634,7 @@
     if (!r || !(r.total > 0)) return { title: 'Last night is not in yet', text: 'The ring read worked, but no night was found. Open Lumen to sync again.' };
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
-    bits.push((r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep');
+    bits.push(r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep');
     var n = null; try { n = nextAction(); } catch (e) { n = null; }
     if (n && n.text) bits.push('Next: ' + n.text);
     return { title: title, text: bits.join(' · ') };
@@ -1322,8 +1322,9 @@
       sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : 'Awaiting data') : num(cal) + ' active kcal';
     } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? 'Building your baseline' : waitText(isToday);
     else {
-      var asleep = night ? (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep' : '';
-      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.sleepEstimated ? ', estimated' : '') + ' · no score' : waitText(isToday);
+      // A ring night with no stages: the time in bed is what the ring measured, so say that instead of a sleep total.
+      var asleep = night ? r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep' : '';
+      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing ? ' · no sleep stages from the ring' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
@@ -1441,12 +1442,13 @@
     var names = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Movement' }, h = '', head = '', trend = null;
     if (sheet === 'score') {
       var sel = sc[ringSel], s = sel.score, maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
-      var extra = ringSel === 'sleep' && r.total !== undefined ? SC.hm(r.total) + ' asleep' : ringSel === 'activity' && r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') + ' steps' : '';
+      var extra = ringSel === 'sleep' && r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : ringSel === 'sleep' && r.total !== undefined ? SC.hm(r.total) + ' asleep' : ringSel === 'activity' && r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') + ' steps' : '';
       head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([SC.band(s) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
       (ringSel === 'readiness' ? dayNotes(sc) : sel.notes).slice(0, 4).forEach(function (n) { h += '<div class="note">' + esc(n) + '</div>'; });
       if (ringSel === 'activity' && s === null && !sel.notes.length)
         h += '<div class="note">Movement needs both steps and active calories. Check sync for new readings.</div>';
       if (ringSel==='sleep' && r.unclassified) h+=line('Unclassified sleep',SC.hm(r.unclassified));
+      if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. Heart rate, HRV and temperature are measured. The full readings are kept on this phone so stages can be worked out later.</div>';
       if (ringSel==='sleep' && r.total) h+=line('Personal plan',SC.hm(OP.plan(S,cur).sleep*3600)+' · '+(r.sleepSource||r.src||'source unknown'));
       if (ringSel==='readiness') h+=line('Heart signals','HRV · '+(r.hrvSource||'source unknown')+' · '+(r.hrvCount??'unknown')+' samples. HR · '+(r.hrSource||'source unknown')+' · '+(r.hrCount??'unknown')+' samples.');
       if (ringSel === 'sleep' && r.total !== undefined && (r.deep !== undefined || r.rem !== undefined)) {
@@ -5715,6 +5717,13 @@
       h += '<div class="glass card rpaired"><div class="hrow"><span class="tick done lg">' + ic('check') + '</span><span class="k"><b>Ring paired</b><i>' + (ringBusy ? '<span id="ringmsg" role="status">' + esc(ringMsg || 'Syncing') + '</span>' : (r.pendingTransfer ? 'Readings received · save pending' : r.lastSync ? 'Synced ' + esc(ago(r.lastSync)) : 'Not synced yet') + (b !== null ? '<s></s>battery ' + b + '%' : '')) + '</i></span></div>' +
         (ringBusy ? '<div class="cbar thin busy"><i></i></div>' : '') + (!ringBusy && ringError ? '<p class="small bad" role="status" style="margin-top:10px">' + esc(ringError) + '</p>' : '') +
         '<button class="btn' + (fresh ? ' ghost' : '') + '" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button></div>';
+      if (r.handback) {
+        h += '<div class="rnote warn">' + ic('alert') + '<p><b>Reset sent to the ring ' + esc(ago(r.handback)) + '.</b> It should now be back in its factory state, ready for the maker\'s app.</p></div>' +
+          '<div class="glass card hlist">' + live('todo', 'Forget the ring in Bluetooth settings', 'The pairing this phone saved no longer fits the ring.', '<button class="chip sm aq" data-act="rsbt">Settings</button>') +
+          live('todo', 'Set the ring up in the maker\'s app', 'Ring on its charger, next to the phone.') +
+          live('todo', 'Then forget it here', 'Under More options. Your saved days stay in Lumen.') + '</div>' +
+          '<p class="small muted rfoot">If the maker\'s app can\'t find the ring, the reset may not have happened. Tap Sync now: if Lumen still reaches the ring, nothing changed and you can try again.</p>';
+      }
       if (!r.keySaved) {
         h += rhero('key', 'aqua') + (fresh ? rhead(5, 'Save the ring\'s key', 'The ring now answers only to a key kept inside Lumen. If Lumen is uninstalled or its data is cleared, the ring stays locked until it is factory reset again.') :
           '<div class="rtext"><h2>Save the ring\'s key</h2><p class="muted">The ring answers only to a key kept inside Lumen. If Lumen is uninstalled or its data is cleared, the ring stays locked until it is factory reset again.</p></div>') +
@@ -5725,6 +5734,9 @@
       }
       h += '<div class="glass card"><details class="more" style="margin:0;border:0"><summary style="padding-top:0">More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
         '<p class="muted small" style="margin-top:10px">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>' +
+        '<p class="muted small" style="margin-top:14px"><b>Going back to the maker\'s app?</b> Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here.</p>' +
+        '<button class="linkbtn rback" data-act="ringlog">Share the ring log</button>' +
+        '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
         '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
       return h + '</div>';
     }
@@ -5738,14 +5750,14 @@
       else h += '<div class="glass card hlist">' + live('done', 'Key saved in Lumen', 'It is reused, never replaced, when you resume.') + live('todo', 'Confirm the pairing', 'Resumes here.') + '</div>';
       h += '<button class="btn" data-act="ringresume">Resume pairing</button>' +
         '<details class="more rmore"><summary>More options</summary><p class="muted small">If resuming keeps failing with the ring on its charger next to the phone, you can start setup over. Lumen then deletes the key it saved for this ring. A ring that already took that key will need another factory reset before it can pair again.</p>' +
-        '<button class="btn danger" data-act="ringrestart">Start setup over</button></details>';
+        '<button class="btn danger" data-act="ringrestart">Start setup over</button><button class="linkbtn rback" data-act="ringlog">Share the ring log</button></details>';
       return h + '</div>';
     }
     var rs = rsetup(), st = rs.step > 4 ? 4 : rs.step;
     if (st === 0) {
       h += rhero('ringi', 'aqua') + '<div class="rtext center"><h2>Pair your ring with Lumen</h2><p class="muted">Lumen reads the ring directly over Bluetooth, with no maker account. Five short steps, about five minutes.</p></div>' +
         '<div class="glass card hlist"><div class="kicker" style="margin:10px 0 2px">Do these two first</div>' +
-        [['One last sync, then ask for your data export', 'In the maker\'s app. Lumen can import the export later.'], ['Factory reset the ring', 'In the maker\'s app. Don\'t set it up there again.']].map(function (x, i) {
+        [['One last sync, then ask for your data export', 'Sync in the maker\'s app. The export is requested on the maker\'s website and can take days to arrive; Lumen can import it later.'], ['Factory reset the ring', 'In the maker\'s app, while it is still connected to the ring and before you forget anything in Bluetooth. Don\'t set the ring up there again.']].map(function (x, i) {
           return '<button class="hrow asbtn" data-act="rspre" data-id="' + i + '" role="checkbox" aria-checked="' + (rs.pre[i] ? 'true' : 'false') + '"><span class="tick sq' + (rs.pre[i] ? ' done' : '') + '">' + (rs.pre[i] ? ic('check') : '') + '</span><span class="k"><b>' + x[0] + '</b><i>' + x[1] + '</i></span></button>'; }).join('') + '</div>' +
         '<div class="rnote">' + ic('info') + '<p>After this the ring works with Lumen <b>instead of</b> the maker\'s app. The maker\'s terms don\'t allow it, so it may affect the warranty.</p></div>' +
         (rs.pre[0] && rs.pre[1] ? '' : '<p class="small muted rfoot">Tick both to start.</p>') + '<button class="btn" data-act="rsstart"' + (rs.pre[0] && rs.pre[1] ? '' : ' disabled') + '>Start setup</button>' +
@@ -5764,6 +5776,7 @@
     } else if (st === 2) {
       h += stepper(2) + rhero('stop', 'rose') + rhead(2, 'Force stop the maker\'s app', 'If it is running, it takes the ring\'s connection before Lumen can. Open its App info and tap Force stop. Don\'t open it again until setup is finished.') +
         '<div class="rnote">' + ic('info') + '<p>Lumen can\'t tell whether another app is running, so this one is on you. If you already uninstalled the maker\'s app, go straight on.</p></div>' +
+        '<div class="rnote">' + ic('info') + '<p>To keep it from reaching for the ring later, also turn off its <b>Nearby devices</b> permission on the same screen, or disable the app.</p></div>' +
         '<button class="btn" data-act="rsapp">Open the maker\'s App info</button><button class="btn ghost" data-act="rsnext">Done, next step</button>' + back;
     } else if (st === 3) {
       h += stepper(3) + chargerArt() + rhead(3, 'Put the ring on its charger', 'Plug the charger in and set the ring on it, right next to this phone. The charger light should come on. Leave it there until setup is finished.') +
@@ -5773,7 +5786,7 @@
     } else if (ringError) {
       var c = ringCauses(ringError, ck);
       h += stepper(4, 'err') + rhead(4, esc(c.title), esc(c.text), 'err') + causeCard(c) + '<p class="small muted rfoot">' + (ringTries > 1 ? 'Tried ' + ringTries + ' times. ' : '') + 'What the phone said: ' + esc(ringError) + '</p>' +
-        '<button class="btn" data-act="rsretry">' + ic('sync') + 'Try again</button>' + back;
+        '<button class="btn" data-act="rsretry">' + ic('sync') + 'Try again</button><button class="linkbtn rback" data-act="ringlog">Share the ring log</button>' + back;
     } else {
       h += stepper(4) + chargerArt() + rhead(4, 'Pair the ring', 'Lumen looks for the ring, asks the phone to pair with it, and gives the ring a new key. Allow Nearby devices if Android asks, and tap <b>Pair</b> when the phone shows its prompt.') +
         '<div class="glass card hlist">' + live('done', 'Old pairing forgotten', '') + live('done', 'Maker\'s app force stopped', '') + live('done', 'Ring on its charger', '') + '</div>' +
@@ -5886,6 +5899,7 @@
     if (!ringInfo || !ringInfo.paired || ringInfo.busy) return;
     var p = ringInfo.pendingTransfer;
     if (p && replayed !== p) { replayed = p; ringSync(true, true); return; }
+    if (ringInfo.handback) return; // the ring was handed back: only Sync now reaches for it again
     if (Date.now() - Math.max(ringInfo.lastSync || 0, autoAt) > 30 * 60000) { autoAt = Date.now(); ringSync(true); }
   }
 
@@ -7068,6 +7082,19 @@
       refreshNative(); toast('Key restored. Checking it with the ring.'); startPair();
     });
     else if (a === 'ringsync') ringSync(false);
+    else if (a === 'ringlog') { var lg = null; try { lg = call('ringLogShare'); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.'); }
+    else if (a === 'ringhandback') {
+      if (ringBusy) return;
+      if (confirm('Hand the ring back to the maker\'s app?\n\nLumen reads the ring one last time, then factory resets it. That erases Lumen\'s key and everything stored on the ring, and the ring stops working with Lumen. Your saved days stay.\n\nPut the ring on its charger next to this phone first.')) {
+        ringBusy = true; ringError = ''; ringMsg = 'Reading the ring one last time'; render();
+        ringRequest('ringHandBack').then(function (o) {
+          if (!o || !o.ok) { ringFailure(o && o.error ? o.error + ' The ring was not reset.' : 'The ring was not reset. Try again.', false); return; }
+          ringBusy = false; ringMsg = '';
+          refreshNative(); toast('Reset sent. Now forget the ring in Bluetooth settings.'); render();
+          autoSync(); // turns the last read into days; it does not reconnect
+        });
+      }
+    }
     else if (a === 'ringforget') {
       if (confirm('Forget this ring?\n\nLumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.')) {
         var fr = call('ringForget'); if (fr && fr.ok === false) toast(fr.error || 'Could not forget the ring'); else { ringMsg = ''; ringError = ''; ringTries = 0; if (S.ringSetup) { delete S.ringSetup; save(); } toast('Ring forgotten'); }

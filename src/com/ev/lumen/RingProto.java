@@ -17,10 +17,18 @@ public final class RingProto {
 
     public static final String SERVICE = "98ed0001-a541-11e4-b6a0-0002a5d5c51b";
     public static final String WRITE = "98ed0002-a541-11e4-b6a0-0002a5d5c51b";
+    public static final String NOTIFY = "98ed0003-a541-11e4-b6a0-0002a5d5c51b";
     public static final String CCCD = "00002902-0000-1000-8000-00805f9b34fb";
     public static final int HISTORY_EVENT_PREFIX = 0x41;
     public static final int MAX_CURSOR_ADVANCE_DS = 180 * 24 * 60 * 60 * 10;
     public static final int MAX_PLAUSIBLE_RING_DS = 5 * 365 * 24 * 60 * 60 * 10;
+    /* A worn ring keeps writing a few new events on every pass, even after it reports nothing left,
+       so "read until a pass is empty" may never end. After this many small passes the read is done;
+       the cursor is saved, so the next sync carries on (reference project drain_events). */
+    public static final int MAX_TAIL_PASSES = 3, TAIL_BATCH_EVENTS = 32;
+    /* The maker's Bluetooth company number, and the service its charging case advertises. */
+    public static final int MAKER_COMPANY = 0x02b2;
+    public static final String CASE_SERVICE = "8bc5888f-c577-4f5d-857f-377354093f13";
 
     /* Event tags Lumen keeps. Everything else is dropped to keep storage small. */
     public static boolean keep(int tag) {
@@ -95,6 +103,9 @@ public final class RingProto {
     public static byte[] reqParamRead(int id) { return new byte[]{ 0x2f, 0x02, 0x20, (byte) id }; }
     public static byte[] reqSetFeatureMode(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x22, (byte) feature, (byte) mode }; }
     public static byte[] reqDataFlush() { return new byte[]{ 0x28, 0x01, 0x00 }; }
+    /* Wipes the ring back to its factory state: key, Bluetooth pairings and stored readings.
+       Only for the owner's explicit "hand the ring back" action. The ring usually resets without answering. */
+    public static byte[] reqFactoryReset() { return new byte[]{ 0x1a, 0x00 }; }
     public static byte[] reqSyncTime(long unixSeconds, int tzHalfHours) {
         byte[] p = new byte[9];
         for (int i = 0; i < 8; i++) p[i] = (byte) ((unixSeconds >>> (8 * i)) & 0xff);
@@ -169,6 +180,8 @@ public final class RingProto {
         public long nextCursor;
         public int rejected, replayed;
         public boolean progressed(long previous) { return !events.isEmpty() && nextCursor > previous; }
+        /* A small batch after the ring said nothing is left: its live tail, not a backlog. */
+        public boolean tail(long previous) { return progressed(previous) && bytesLeft == 0 && events.size() < TAIL_BATCH_EVENTS; }
     }
 
     static long u32(byte[] b, int o) {
