@@ -547,6 +547,17 @@ async function backupAndSync() {
     let threw = false; try { LS.moveDay(a.ctx.Lumen ? s : s, [w.id, 'missing'], ago(2)); } catch (e) { threw = true; }
     check('one missing entry moves nothing', threw && s.log.find(x => x.id === w.id).day === day);
   }
+  {
+    // Optional Health Connect write of sexual activity: what would be written and removed.
+    const s = fresh(), x = LS.add(s, 'sexual', { with: 'partner', protection: 'condom' }, { at: day + 'T22:10' }), y = LS.add(s, 'sexual', { with: 'solo' }, { at: day + 'T07:00' });
+    LS.add(s, 'libido', { libido: 3 }, { at: day + 'T07:05' });
+    s.hcSexSent = { [y.id]: y.mod, gone: 1 };
+    const a = app(s), plan = a.ctx.Lumen._hcSexPlan();
+    check('only new or changed activity is written, with protection and no partner field', plan.items.length === 1 && plan.items[0].id === x.id && plan.items[0].prot === 'protected' && !('with' in plan.items[0]), a);
+    check('the local time becomes an instant with its offset', plan.items[0].ms === new Date(day + 'T22:10').getTime() && plan.items[0].off === -new Date(plan.items[0].ms).getTimezoneOffset() * 60, a);
+    check('an entry that was written and is now gone is removed', plan.del.length === 1 && plan.del[0] === 'gone', a);
+    check('nothing is sent while the setting is off', !a.st().hcWriteSex && !(a.calls || []).includes('hcWriteSync'), a);
+  }
   console.log(n + ' sweep checks run');
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

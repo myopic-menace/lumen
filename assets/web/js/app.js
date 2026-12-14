@@ -246,6 +246,7 @@
       var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
       try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
+      try { hcSexSync(); } catch (e) { }
       call('setReminders', { items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
@@ -6394,6 +6395,32 @@
   }
 
   /* ---------- Health Connect ---------- */
+  /* Optional write of sexual activity to Health Connect (HealthWrite.java). S.hcSexSent = { entry id: mod written }.
+     New or edited entries are written (Health Connect updates by Lumen's id), deleted ones removed. */
+  var hcSexBusy = false;
+  function hcSexItem(e) {
+    var p = e.at.match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/), ms = new Date(+p[1], +p[2] - 1, +p[3], +p[4], +p[5]).getTime();
+    return { id: e.id, ms: ms, off: -new Date(ms).getTimezoneOffset() * 60, ver: e.mod || 0, prot: e.protection === 'none' ? 'unprotected' : e.protection ? 'protected' : 'unknown' };
+  }
+  function hcSexPlan() {
+    var sent = S.hcSexSent || {}, live = {}, items = [], del = [];
+    S.log.forEach(function (e) { if (e && e.type === 'sexual') { if (!e.del) { live[e.id] = 1; if (sent[e.id] !== e.mod && items.length < 200) items.push(hcSexItem(e)); } } });
+    Object.keys(sent).forEach(function (id) { if (!live[id] && del.length < 200) del.push(id); });
+    return { items: items, del: del };
+  }
+  L._hcSexPlan = hcSexPlan;
+  function hcSexSync() {
+    if (!S.hcWriteSex || !hasNative() || hcSexBusy || blocked || S.sample) return;
+    var plan = hcSexPlan(); if (!plan.items.length && !plan.del.length) return;
+    hcSexBusy = true;
+    callAsync('hcWriteSync', plan).then(function (o) {
+      hcSexBusy = false;
+      if (!o || !o.ok) return;
+      var sent = S.hcSexSent = S.hcSexSent || {};
+      plan.items.forEach(function (x) { sent[x.id] = x.ver; }); plan.del.forEach(function (id) { delete sent[id]; });
+      save();
+    }, function () { hcSexBusy = false; });
+  }
   function hcStatus() { try { return hasNative() ? call('hcStatus') : null; } catch (e) { return null; } }
   function hcCard() {
     var st = hcStatus();
@@ -6415,6 +6442,7 @@
       if (st.missing.length) h += '<p class="small muted">Not allowed yet: ' + esc(st.missing.map(function (x) { return x.replace(/^READ_/, '').toLowerCase().replace(/_/g, ' '); }).join(', ')) + '.</p><button class="btn ghost" data-act="xhcask">Allow the rest</button>';
     }
     if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last 7 days when Lumen opens.');
+    h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Write sexual activity to Health Connect', 'Off unless you switch it on. Only the time and whether protection was used go to Health Connect; partner or solo does not. Edits and deletes follow.');
     h += '<details class="more"><summary>More options</summary>';
     if (S.hcLast) h += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
     if (st.granted.length) h += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
@@ -6499,6 +6527,14 @@
       if (a === 'xhcask') { callAsync('hcAsk').then(function (o) { if (o && o.granted && o.granted.length) hcRead(); else { toast('Nothing allowed. You can allow it in Health Connect permissions.'); render(); } }); return true; }
       if (a === 'xhcread') { hcRead(); return true; }
       if (a === 'xhcauto') { S.hcAuto = S.hcAuto === false; save(); render(); toast(S.hcAuto ? 'Workouts and steps will log themselves' : 'Automatic logging off'); if (S.hcAuto) hcAuto(true); return true; }
+      if (a === 'xhcsex') {
+        if (S.hcWriteSex) { S.hcWriteSex = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
+        callAsync('hcWriteAsk', {}).then(function (o) {
+          if (o && o.writeSex) { S.hcWriteSex = true; save(); render(); toast('Sexual activity will be written to Health Connect'); hcSexSync(); }
+          else { render(); toast('Health Connect did not allow writing'); }
+        });
+        return true;
+      }
       if (a === 'xhcopen') { call('hcOpen'); return true; }
       if (a === 'xhcno') { hcPending = null; render(); return true; }
       if (a === 'xhcok') {

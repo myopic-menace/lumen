@@ -778,6 +778,20 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"pending\":true}";
             }
+            case "hcWriteAsk": {
+                final int cb = a.getInt("cb");
+                if (!HealthImport.available(this) || HealthWrite.allowed(this)) { callback(cb, HealthImport.status(this).put("ok", true).toString()); return "{\"pending\":true}"; }
+                ui.post(new Runnable() { @Override public void run() { hcCb = cb; requestPermissions(new String[]{ HealthWrite.PERM }, REQ_HC); } });
+                return "{\"pending\":true}";
+            }
+            case "hcWriteSync": {
+                final int cb = a.getInt("cb");
+                final JSONArray items = a.optJSONArray("items"), del = a.optJSONArray("del");
+                io.execute(new Runnable() { @Override public void run() {
+                    try { callback(cb, HealthWrite.sync(MainActivity.this, items, del).toString()); } catch (Exception e) { callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
             case "hcOpen": {
                 ui.post(new Runnable() { @Override public void run() {
                     try {

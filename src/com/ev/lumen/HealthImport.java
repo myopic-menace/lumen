@@ -40,7 +40,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /* Reads the history other apps (the ring maker's app above all) saved in Health Connect.
-   Read-only: Lumen never writes to Health Connect. Runs on Android 14 and later only.
+   Reading only; the one optional write (sexual activity, off unless switched on) is in HealthWrite. Android 14+.
    Samples are summed per day and per source app here, so only small daily totals cross
    into the web view. LumenHC (hc.js) turns them into Lumen's day records. */
 final class HealthImport {
@@ -82,6 +82,7 @@ final class HealthImport {
         o.put("granted", g);
         o.put("missing", m);
         o.put("history", av && Build.VERSION.SDK_INT >= 35 && has(c, P + "READ_HEALTH_DATA_HISTORY"));
+        o.put("writeSex", av && has(c, HealthWrite.PERM));
         return o;
     }
 
