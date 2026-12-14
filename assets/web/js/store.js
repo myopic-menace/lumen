@@ -149,6 +149,8 @@
       { k: 'routine', label: 'Routine', kind: 'o', req: true, opts: ['morning', 'evening'] },
       { k: 'steps', label: 'Steps done', kind: 'l' },
       { k: 'skipped', label: 'Left out', kind: 'l' },
+      // night: which night of a rotating routine it was (retinol night, peptide night).
+      { k: 'night', label: 'Night', kind: 't' },
       { k: 'note', label: 'Note', kind: 't' }] },
     // A dated record from a clinic or a prescription. Its date is the date of the visit, not when it was typed in.
     exam: { label: 'Care record', title: 'title', fields: [

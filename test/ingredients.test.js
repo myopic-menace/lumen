@@ -38,7 +38,7 @@ t('a file that is not an import file says why', () => {
   assert.throws(() => IG.parse('{nope'), /not valid JSON/);
   assert.throws(() => IG.parse('{"log":[]}'), /not a Lumen import file/);
   assert.throws(() => IG.parse('{"lumenImport":2}'), /newer Lumen/);
-  assert.throws(() => IG.parse('{"lumenImport":1}'), /no supplements or skincare/);
+  assert.throws(() => IG.parse('{"lumenImport":1}'), /no supplements, skincare products or routines/);
 });
 
 t('import adds items with the usual count as the one-tap dose, and adds routine steps only when asked', () => {

@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.42.1 · Rotating skincare routines (December 14)
+
+Shipped: `CR.rotation/setRotation/rotNight` (`S.care.skin.rot[when] = [{ name, steps }]`, tonight = logged today, else the one after the last logged in 21 days, else the first; `S.care.skin.pick = { day, when, i }` swaps one night); skin entry field `night`; reminders say tonight's night; Skincare screen picker chips and rotation editor (actions `fkrot*`); import `rotation` (merge-only). Tests: `test/rotation.test.js`.
+
 ## 0.42.0 · Health research batch, part 4 (December 14)
 
 Shipped: `js/meals.js` (`MQ.day/sum/mealNotes`, `mealCard(d)` in the food flow and the Log day); weekly review (`LB.week/lastSunday/changes/compare`, page `lastweek`, Today row Monday–Wednesday until `S.weekSeen` is that Sunday); `js/visit.js` (`VS.build` appointment summary from `visitData()`, Care page `visit`, actions `fkvshare`/`fkvcopy`, native `shareText`; supplement item field `doc`, `S.visit.note`; `VS.caffeineLeft` 5-hour half-life and `VS.nightsAfter` behind `drinkCards()` on Tonight). Tests: `test/review.test.js`. Not yet run on a phone. This finishes the 14-item research batch.

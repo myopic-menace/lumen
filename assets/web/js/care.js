@@ -57,6 +57,33 @@
     if (steps.length) S.care.skin[when] = steps; else delete S.care.skin[when];
     return steps;
   }
+  /* Rotating routines (skin cycling): S.care.skin.rot[when] = [{ name, steps }], 2 to 8 nights that take turns.
+     Tonight is the night logged today, else the one after the last night logged in the past three weeks (so a
+     skipped night doesn't skip a step of the cycle), else the first. S.care.skin.pick = { day, when, i } swaps
+     tonight for another night of the cycle. Entries keep the night's name in `night`. */
+  function rotation(S, when) { var r = S.care && S.care.skin && S.care.skin.rot && S.care.skin.rot[when]; return Array.isArray(r) && r.length >= 2 ? r : null; }
+  function setRotation(S, when, nights) {
+    var clean = (nights || []).map(function (n, i) { return { name: String(n && n.name || '').trim().slice(0, 30) || 'Night ' + (i + 1), steps: trimList(n && n.steps, 12) }; })
+      .filter(function (n) { return n.steps.length; }).slice(0, 8);
+    S.care = S.care || {}; S.care.skin = S.care.skin || {}; S.care.skin.rot = S.care.skin.rot || {};
+    if (clean.length >= 2) S.care.skin.rot[when] = clean; else delete S.care.skin.rot[when];
+    if (S.care.skin.pick && S.care.skin.pick.when === when) delete S.care.skin.pick;
+    return clean.length >= 2 ? clean : null;
+  }
+  function rotIndex(R, name) { var k = String(name || '').toLowerCase(); for (var i = 0; i < R.length; i++) if (R[i].name.toLowerCase() === k) return i; return -1; }
+  function rotNight(S, when, day, log) {
+    var R = rotation(S, when); if (!R) return null;
+    var pk = S.care.skin.pick;
+    if (pk && pk.day === day && pk.when === when && R[pk.i]) return { i: pk.i, night: R[pk.i], of: R.length, picked: true };
+    var from = addDay(day, -21), last = null;
+    (log || []).forEach(function (e) {
+      if (e.del || e.type !== 'skin' || e.routine !== when || !e.night || e.day > day || e.day < from) return;
+      if (!last || e.at > last.at) last = e;
+    });
+    var i = 0;
+    if (last) { var li = rotIndex(R, last.night); i = li < 0 ? 0 : last.day === day ? li : (li + 1) % R.length; }
+    return { i: i, night: R[i], of: R.length, logged: !!(last && last.day === day) };
+  }
   // What a session records: the steps done, and the steps of the routine that were left out this time.
   function skinEntry(steps, off) {
     var skipped = trimList(off), done = trimList(steps).filter(function (s) { return skipped.indexOf(s) < 0; });
@@ -64,7 +91,7 @@
   }
   function skinText(e) {
     var n = (e.steps || []).length, sk = e.skipped || [];
-    return cap(e.routine || 'routine') + ' routine · ' + n + (n === 1 ? ' step' : ' steps') + (sk.length ? ' · left out: ' + sk.join(', ').toLowerCase() : '');
+    return cap(e.routine || 'routine') + ' routine · ' + (e.night ? e.night + ' · ' : '') + n + (n === 1 ? ' step' : ' steps') + (sk.length ? ' · left out: ' + sk.join(', ').toLowerCase() : '');
   }
   function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -112,7 +139,7 @@
         var day = addDay(d0, i), p = day.split('-'), at = new Date(+p[0], +p[1] - 1, +p[2], Math.floor(min / 60), min % 60).getTime();
         if (at <= now) continue;
         if (i === 0 && (dayEntries(day) || []).some(function (e) { return !e.del && e.type === R[2] && (R[2] === 'oral' || e.routine === R[0]); })) continue;
-        out.push({ at: at, key: 'c:' + R[0] + ':' + day, act: R[0] === 'oral' ? 'careoral' : R[0] === 'morning' ? 'caream' : 'carepm', title: R[1], text: R[2] === 'oral' ? 'Tap to log a session' : 'Tap to log your routine' });
+        out.push({ at: at, key: 'c:' + R[0] + ':' + day, act: R[0] === 'oral' ? 'careoral' : R[0] === 'morning' ? 'caream' : 'carepm', title: R[1], text: R[2] === 'oral' ? 'Tap to log a session' : (function () { var rn = rotNight(S, R[0], day, S.log); return rn ? 'Tonight: ' + rn.night.name : 'Tap to log your routine'; })() });
       }
     });
     return out;
@@ -267,7 +294,7 @@
 
   var api = { ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
     word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, eyeText: eyeText, symptomText: symptomText,
-    routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, reminders: reminders,
+    rotation: rotation, setRotation: setRotation, rotNight: rotNight, routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, reminders: reminders,
     cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
     exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD, MARKERS: MARKERS, markers: markers };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCare = api;

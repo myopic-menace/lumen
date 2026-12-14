@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude;
-  var L = window.Lumen = { version: '0.42.0' };
+  var L = window.Lumen = { version: '0.42.1' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
@@ -4500,7 +4500,7 @@
     var P = igPending.plan, h = flowHead('Import supplements and skincare', null);
     var lab = { add: 'New', fill: 'Fills in', same: 'Already here' };
     h += '<div class="glass card"><p class="small muted" style="margin-top:0">From ' + esc(igPending.file) + '. ' + [P.adds ? P.adds + ' to add' : '', P.fills ? P.fills + ' to fill in' : '', P.same ? P.same + ' already here' : ''].filter(Boolean).join(', ') + '. Nothing is logged, and nothing you set up is changed.</p></div>';
-    [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products']].forEach(function (g) {
+    [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products'], ['rotation', 'Skincare rotations']].forEach(function (g) {
       var rows = P.rows.filter(function (r) { return r.kind === g[0]; });
       if (!rows.length) return;
       h += '<div class="glass card lines"><span class="kicker" style="margin:0">' + g[1] + '</span>' + rows.map(function (r) {
@@ -5047,13 +5047,28 @@
     }).join('') + '<button class="btn ghost" data-act="figpick">Import from a file</button></details></div>';
   }
   /* skincare: a routine saved once, all steps on, tap what was left out this time */
-  function skinSteps(when) { return CR.routine(S, when) || CR.SKIN_DEFAULT[when].slice(); }
+  function skinNight(when) { return CR.rotNight(S, when, LS.dayOf(S, flowStamp()), S.log); }
+  function skinSteps(when) { var rn = skinNight(when); return rn ? rn.night.steps.slice() : CR.routine(S, when) || CR.SKIN_DEFAULT[when].slice(); }
+  // The rotation editor: each night a name and its steps, one a line.
+  function rotEditor(x) {
+    var h = '<div class="kicker" style="margin-top:0">' + cap(x.when) + ' rotation</div><p class="small muted" style="margin:0 4px 10px">Nights take turns in this order. If you skip a night, the next one waits for you, so nothing in the cycle is missed.</p>';
+    h += x.rot.map(function (n, i) {
+      return '<div class="glass card"><div class="between"><span class="kicker" style="margin:0">Night ' + (i + 1) + '</span>' + (x.rot.length > 2 ? '<button class="linkbtn" data-act="fkrotdel" data-id="' + i + '">Remove</button>' : '') + '</div>' +
+        fld('Name', '<input id="rt-n' + i + '" autocomplete="off" maxlength="30" value="' + esc(n.name) + '" placeholder="e.g. Retinol night">') +
+        fld('Steps <i>one a line, in order</i>', '<textarea id="rt-s' + i + '" rows="4" placeholder="Cleanser\nRetinol\nMoisturizer">' + esc(n.text) + '</textarea>') + '</div>';
+    }).join('');
+    h += (x.rot.length < 8 ? '<button class="btn ghost" data-act="fkrotadd">Add a night</button>' : '') + '<div class="row2"><button class="btn" data-act="fkrotsave">Save rotation</button><button class="btn ghost" data-act="fkrotcancel">Cancel</button></div>' +
+      (CR.rotation(S, x.when) ? '<button class="btn danger" data-act="fkrotoff">Stop rotating, keep one routine</button>' : '');
+    return h + '<p class="small muted carefoot">Past entries keep the night and steps they were logged with.</p>';
+  }
+  function rotRead(x) { if (!x || !x.rot) return; x.rot.forEach(function (n, i) { var a = document.getElementById('rt-n' + i), b = document.getElementById('rt-s' + i); if (a) n.name = a.value; if (b) n.text = b.value; }); }
   function viewSkin() {
     var x = care;
     if (!x.when) x.when = +flowStamp().slice(11, 13) < 15 ? 'morning' : 'evening';
     x.off = x.off || [];
     var steps = x.edit ? x.all : skinSteps(x.when), saved = !!CR.routine(S, x.when);
-    var h = flowHead(x.edit ? 'Change entry' : 'Skincare', x.draft ? null : whenText());
+    var h = flowHead(x.edit ? 'Change entry' : 'Skincare', x.draft || x.rot ? null : whenText());
+    if (x.rot) return h + rotEditor(x);
     if (x.draft) {
       h += '<div class="glass card"><div class="kicker" style="margin:0 0 6px">' + cap(x.when) + ' routine</div>' +
         (x.draft.length ? x.draft.map(function (s, i) { return '<div class="erow"><span class="k"><b>' + esc(s) + '</b></span><button class="iconbtn sm" data-act="fkskdrop" data-id="' + i + '" aria-label="Remove ' + esc(s) + '">' + ic('close') + '</button></div>'; }).join('') : '<p class="small muted">No steps yet.</p>') +
@@ -5063,10 +5078,13 @@
       return h;
     }
     if (!x.edit) h += '<div class="seg" style="margin:0 0 12px">' + ['morning', 'evening'].map(function (w) { return '<button class="' + (x.when === w ? 'on' : '') + '" aria-pressed="' + (x.when === w) + '" data-act="fkskwhen" data-id="' + w + '">' + cap(w) + '</button>'; }).join('') + '</div>';
-    h += '<div class="glass card"><div class="between"><div class="kicker" style="margin:0 0 10px">' + cap(x.when) + ' routine</div>' + (x.edit ? '' : '<button class="linkbtn" data-act="fkskedit">Edit routine</button>') + '</div><div class="chips steps">' + steps.map(function (s, i) {
+    var rn = x.edit ? null : skinNight(x.when), R = rn ? CR.rotation(S, x.when) : null;
+    if (R) h += '<div class="chips rotpick" style="margin:0 0 12px">' + R.map(function (n, i) { return '<button class="chip' + (i === rn.i ? ' on' : '') + '" aria-pressed="' + (i === rn.i) + '" data-act="fkrotpick" data-id="' + i + '">' + esc(n.name) + '</button>'; }).join('') + '</div>';
+    h += '<div class="glass card"><div class="between"><div class="kicker" style="margin:0 0 10px">' + (rn ? esc(rn.night.name) + ' · ' + (rn.i + 1) + ' of ' + rn.of : cap(x.when) + ' routine') + '</div>' + (x.edit ? '' : '<button class="linkbtn" data-act="' + (R ? 'fkrotedit' : 'fkskedit') + '">' + (R ? 'Edit rotation' : 'Edit routine') + '</button>') + '</div><div class="chips steps">' + steps.map(function (s, i) {
       var on = !has(x.off, s);
       return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="fkskstep" data-id="' + i + '">' + (on ? ic('check') : '') + esc(s) + '</button>'; }).join('') + '</div>' +
-      '<p class="small muted" style="margin:10px 0 0">' + (x.edit ? 'Tap a step to mark it done or left out.' : saved ? 'Every step is on. Tap one you left out this time.' : 'A starting point. Use Edit routine to make it yours; it is kept for next time.') + '</p></div>';
+      '<p class="small muted" style="margin:10px 0 0">' + (x.edit ? 'Tap a step to mark it done or left out.' : R ? (rn.logged ? 'Logged tonight. Tomorrow is ' + R[(rn.i + 1) % R.length].name.toLowerCase() + '.' : 'Tonight\'s steps from your rotation. Tap one you left out; the chips above swap in another night.') : saved ? 'Every step is on. Tap one you left out this time.' : 'A starting point. Use Edit routine to make it yours; it is kept for next time.') + '</p></div>';
+    if (!x.edit && !R) h += '<button class="linkbtn rotlink" data-act="fkrotedit">Rotate between routines, like retinol and peptide nights</button>';
     h += careNote('Note, such as irritation', x.note);
     var done = steps.filter(function (s) { return !has(x.off, s); }).length;
     h += careEnd(x, 'Save ' + x.when + ' routine' + (x.off.length && done ? ' · ' + done + ' of ' + steps.length + ' steps' : ''), steps.length > 0 && done > 0);
@@ -5183,7 +5201,7 @@
     var x = { direct: direct, edit: e.id, note: e.note, up: care && !direct ? care.page : null };
     if (e.type === 'oral') { x.page = 'oral'; x.steps = CR.oralSteps(e.steps); }
     else if (e.type === 'eye') { x.page = 'eye'; x.kind = e.care; x.side = e.side || 'both'; }
-    else if (e.type === 'skin') { x.page = 'skin'; x.when = e.routine; x.off = (e.skipped || []).slice(); x.all = skinSteps(e.routine).filter(function (s) { return has(e.steps, s) || has(e.skipped, s); }); (e.steps || []).concat(e.skipped || []).forEach(function (s) { if (!has(x.all, s)) x.all.push(s); }); }
+    else if (e.type === 'skin') { x.page = 'skin'; x.when = e.routine; x.night = e.night; x.off = (e.skipped || []).slice(); x.all = skinSteps(e.routine).filter(function (s) { return has(e.steps, s) || has(e.skipped, s); }); (e.steps || []).concat(e.skipped || []).forEach(function (s) { if (!has(x.all, s)) x.all.push(s); }); }
     else if (e.type === 'symptom') { x.page = 'symptom'; x.name = e.name; x.area = e.area; x.side = e.side; x.severity = e.severity; }
     else { x.page = 'exam'; x.kind = e.kind; x.day = e.day; x.title = e.title; x.provider = e.provider; x.result = e.result; x.next = e.next; x.rx = e.rx ? JSON.parse(JSON.stringify(e.rx)) : null; }
     care = x;
@@ -5244,6 +5262,24 @@
       }
     }
     else if (a === 'fkskdrop') x.draft.splice(+id, 1);
+    else if (a === 'fkrotedit') {
+      var cr = CR.rotation(S, x.when), base = skinSteps(x.when);
+      x.rot = cr ? cr.map(function (n) { return { name: n.name, text: n.steps.join('\n') }; })
+        : [{ name: x.when === 'evening' ? 'Retinol night' : 'Day 1', text: (CR.routine(S, x.when) || base).join('\n') }, { name: x.when === 'evening' ? 'Peptide night' : 'Day 2', text: (CR.routine(S, x.when) || base).join('\n') }];
+    }
+    else if (a === 'fkrotadd') { rotRead(x); x.rot.push({ name: x.when === 'evening' ? 'Recovery night' : 'Day ' + (x.rot.length + 1), text: '' }); }
+    else if (a === 'fkrotdel') { rotRead(x); x.rot.splice(+id, 1); }
+    else if (a === 'fkrotcancel') x.rot = null;
+    else if (a === 'fkrotsave') {
+      rotRead(x);
+      var nights = x.rot.map(function (n) { return { name: n.name, steps: String(n.text || '').split('\n') }; });
+      if (nights.filter(function (n) { return n.steps.some(function (t) { return t.trim(); }); }).length < 2) { toast('Give at least two nights some steps'); return true; }
+      CR.setRotation(S, x.when, nights); x.rot = null; x.off = []; save(); haptic(); render(); toast(cap(x.when) + ' rotation saved'); return true;
+    }
+    else if (a === 'fkrotoff') {
+      var keep = skinSteps(x.when); CR.setRotation(S, x.when, []); CR.setRoutine(S, x.when, keep); x.rot = null; x.off = []; save(); render(); toast('One ' + x.when + ' routine again'); return true;
+    }
+    else if (a === 'fkrotpick') { S.care.skin.pick = { day: LS.dayOf(S, flowStamp()), when: x.when, i: +id }; x.off = []; save(); }
     else if (a === 'fkskcancel') x.draft = null;
     else if (a === 'fklabadd') { logAct('ladd', 'metric'); return true; }
     else if (a === 'fkmark') {
@@ -5264,7 +5300,8 @@
       else if (x.page === 'skin') {
         var all = x.edit ? x.all : skinSteps(x.when), se = CR.skinEntry(all, x.off);
         if (!se.steps.length) { toast('Leave at least one step on'); return true; }
-        careCommit('skin', { routine: x.when, steps: se.steps, skipped: se.skipped, note: x.note }, cap(x.when) + ' skincare logged');
+        var rnl = x.edit ? null : skinNight(x.when);
+        careCommit('skin', { routine: x.when, steps: se.steps, skipped: se.skipped, night: rnl ? rnl.night.name : x.night, note: x.note }, cap(x.when) + ' skincare logged' + (rnl ? ' · ' + rnl.night.name : ''));
       }
       else if (x.page === 'symptom') {
         var nm = x.typed || x.name; if (!nm) { toast('Pick or type what it is'); return true; }
@@ -5514,7 +5551,7 @@
       if (wn && w) w.note = wn.value;
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
       else if (a === 'fback' && igPending) igPending = null;
-      else if (a === 'fback') { if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
+      else if (a === 'fback') { if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
       else if (a === 'fmore') moreOpen = !moreOpen;
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }

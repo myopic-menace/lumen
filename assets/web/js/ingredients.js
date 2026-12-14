@@ -143,7 +143,15 @@
       if (x.addToRoutine === true) p.addToRoutine = true;
       out.skincare.push(p);
     });
-    if (!out.supplements.length && !out.skincare.length) throw new Error('The file has no supplements or skincare products in it');
+    // A rotating routine: { evening: [{ name, steps: [...] }, ...], morning: [...] }, 2 to 8 nights each.
+    out.rotation = {};
+    if (j.rotation && typeof j.rotation === 'object') ['morning', 'evening'].forEach(function (w) {
+      var L = (Array.isArray(j.rotation[w]) ? j.rotation[w] : []).map(function (n, i) {
+        return { name: str(n && n.name, 30) || 'Night ' + (i + 1), steps: (Array.isArray(n && n.steps) ? n.steps : []).map(function (t) { return str(t, 40); }).filter(Boolean).slice(0, 12) };
+      }).filter(function (n) { return n.steps.length; }).slice(0, 8);
+      if (L.length >= 2) out.rotation[w] = L; else if (j.rotation[w]) out.skipped.push('The ' + w + ' rotation needs at least two nights with steps');
+    });
+    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length) throw new Error('The file has no supplements, skincare products or routines in it');
     return out;
   }
 
@@ -189,6 +197,10 @@
       if (steps.length) what.push('added to your ' + steps.join(' and ') + (steps.length > 1 ? ' routines' : ' routine'));
       rows.push({ kind: 'skincare', name: it ? it.name : p.name, act: !it ? 'add' : what.length ? 'fill' : 'same', what: what, src: p, id: it && it.id, steps: steps });
     });
+    Object.keys(data.rotation || {}).forEach(function (w) {
+      var L = data.rotation[w], have = routine.rot && Array.isArray(routine.rot[w]) && routine.rot[w].length >= 2;
+      rows.push({ kind: 'rotation', name: (w === 'evening' ? 'Evening' : 'Morning') + ' rotation', act: have ? 'same' : 'add', what: have ? ['your rotation is kept'] : [L.map(function (n) { return n.name; }).join(', then ')], src: { when: w, nights: L } });
+    });
     var n = function (a) { return rows.filter(function (r) { return r.act === a; }).length; };
     return { rows: rows, adds: n('add'), fills: n('fill'), same: n('same'), skipped: data.skipped || [] };
   }
@@ -200,6 +212,11 @@
     P.rows.forEach(function (r) {
       if (r.act === 'same') return;
       var s = r.src, f;
+      if (r.kind === 'rotation') {
+        S.care = S.care || {}; S.care.skin = S.care.skin || {}; S.care.skin.rot = S.care.skin.rot || {};
+        if (!(Array.isArray(S.care.skin.rot[s.when]) && S.care.skin.rot[s.when].length >= 2)) { S.care.skin.rot[s.when] = s.nights; done.added++; }
+        return;
+      }
       if (r.kind === 'supplement') {
         if (r.act === 'add') {
           f = { name: s.name, dose: s.usual, unit: s.form ? (s.usual === 1 ? s.form : PLURAL[s.form] || s.form + 's') : undefined, ings: s.ings.length ? s.ings : undefined,
