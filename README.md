@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.37.0** · [Due now on Today, pick your Today buttons, tidier Log, one day that turns at 3 AM, phone font size, morning summary notification](releases/notes-0.37.0.md)
+
 **0.36.1** · [Fold the day's log, fixed-size Bathroom and Sexual health tiles, To-dos first with no habits](releases/notes-0.36.1.md)
 
 **0.36.0** · [Habits that check themselves, delete lists, bundled reminders, move nudges, morning ring read, heart rate zones, Health Connect writing, encrypted backup with the ring key](releases/notes-0.36.0.md)

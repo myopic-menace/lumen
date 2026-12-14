@@ -281,6 +281,19 @@
   function habitValues(S, id) { return index(S).hab[id] || {}; }
   function habitFirst(S, id) { return index(S).first[id] || ''; } // the first day a habit has anything logged
 
+  /* 0.37: one day boundary for the whole app. A Lumen day starts at S.plan.dayStart minutes after midnight (3 AM by
+     default, the same as Habits), so a snack at 1 AM belongs to the evening before. Stamps stay true wall-clock times;
+     only the day an entry counts for moves. */
+  function dayStartOf(S) { var p = S && S.plan; return p && typeof p.dayStart === 'number' && p.dayStart >= 0 && p.dayStart < 720 ? p.dayStart : 180; }
+  function dayOf(S, at) {
+    var d = String(at).slice(0, 10), m = +String(at).slice(11, 13) * 60 + +String(at).slice(14, 16);
+    return m < dayStartOf(S) ? addDaysIso(d, -1) : d;
+  }
+  // The stamp for a clock time on a Lumen day: 1:30 AM on Monday's day is early Tuesday by the calendar.
+  function stampFor(S, day, time) {
+    var m = +String(time).slice(0, 2) * 60 + +String(time).slice(3, 5);
+    return (m < dayStartOf(S) ? addDaysIso(day, 1) : day) + 'T' + String(time).slice(0, 5);
+  }
   function stampOk(at) {
     if (typeof at !== 'string' || !/^\d{4}-\d\d-\d\dT[0-2]\d:[0-5]\d$/.test(at) || +at.slice(11, 13) > 23) return false;
     // Round-trip as wall time, independent of the phone's current time zone.
@@ -299,7 +312,7 @@
     var now = opts.now || Date.now();
     var at = opts.at || localStamp(new Date(now));
     if (!stampOk(at)) throw new Error('Check the time');
-    var e = { id: opts.id || uid(now), type: type, at: at, day: at.slice(0, 10), mod: now, src: opts.src || 'lumen' };
+    var e = { id: opts.id || uid(now), type: type, at: at, day: dayOf(S, at), mod: now, src: opts.src || 'lumen' };
     Object.keys(c.value).forEach(function (k) { e[k] = c.value[k]; });
     if (type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     S.log.push(e); touch();
@@ -375,7 +388,7 @@
     if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
-    if (fields && fields.at) { e.at = fields.at; e.day = fields.at.slice(0, 10); }
+    if (fields && fields.at) { e.at = fields.at; e.day = dayOf(S, fields.at); }
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     e.mod = opts.now || Date.now(); touch();
     return e;
@@ -387,7 +400,7 @@
     if (!/^\d{4}-\d\d-\d\d$/.test(toDay || '')) throw new Error('Check the date');
     var list = (ids || []).map(function (id) { var e = find(S, id); if (!e || e.del) throw new Error('An entry is gone'); return e; });
     if (!list.length) throw new Error('Pick at least one entry');
-    var plan = list.map(function (e) { var at = toDay + 'T' + e.at.slice(11, 16); if (!stampOk(at)) throw new Error('Check the date'); return { e: e, at: at, from: e.at }; });
+    var plan = list.map(function (e) { var at = stampFor(S, toDay, e.at.slice(11, 16)); if (!stampOk(at)) throw new Error('Check the date'); return { e: e, at: at, from: e.at }; });
     var now = (opts && opts.now) || Date.now();
     plan.forEach(function (p) { update(S, p.e.id, { at: p.at }, { now: now }); });
     return plan.map(function (p) { return { id: p.e.id, from: p.from }; });
@@ -564,7 +577,7 @@
   }
   function setDayTag(S, name, status, day, at) {
     name = tagName(name);
-    if (!name || ['yes', 'no', 'clear'].indexOf(status) < 0 || !stampOk(at) || at.slice(0, 10) !== day) throw new Error('Check the tag and date');
+    if (!name || ['yes', 'no', 'clear'].indexOf(status) < 0 || !stampOk(at) || dayOf(S, at) !== day) throw new Error('Check the tag and date');
     var key = name.toLowerCase(), old = dayTag(S, day, key);
     if (status === 'clear') {
       forDay(S, day).forEach(function (e) { if (e.type === 'dailyTag' && tagName(e.name).toLowerCase() === key) remove(S, e.id); });
@@ -952,7 +965,7 @@
 
   var api = {
     awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
-    toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, uid: uid,
+    toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,

@@ -315,4 +315,25 @@ t('37.5 reunit reinterprets wrong-unit values, all or nothing, and undoes after 
   assert.strictEqual(LS.find(S, sip.id).ml, 473.18);
 });
 
+t('0.37: the day turns at 3 AM for every entry, and stamps stay true clock times', () => {
+  const S = LS.migrate({ days: {} });
+  const late = LS.add(S, 'food', { name: 'Toast' }, { at: '2026-12-14T01:30' });
+  assert.strictEqual(late.day, '2026-12-13');
+  assert.strictEqual(late.at, '2026-12-14T01:30');
+  assert.strictEqual(LS.add(S, 'water', { ml: 200 }, { at: '2026-12-14T03:00' }).day, '2026-12-14');
+  assert.deepStrictEqual(LS.forDay(S, '2026-12-13').map(e => e.id), [late.id]);
+  assert.strictEqual(LS.stampFor(S, '2026-12-13', '01:30'), '2026-12-14T01:30');
+  assert.strictEqual(LS.stampFor(S, '2026-12-13', '07:00'), '2026-12-13T07:00');
+  LS.update(S, late.id, { at: '2026-12-14T09:00' });
+  assert.strictEqual(LS.find(S, late.id).day, '2026-12-14');
+  // Moving a 1:30 AM entry to another day keeps it on that day, still at 1:30 AM after it.
+  LS.update(S, late.id, { at: '2026-12-14T01:30' });
+  LS.moveDay(S, [late.id], '2026-12-10');
+  assert.strictEqual(LS.find(S, late.id).at, '2026-12-11T01:30');
+  assert.strictEqual(LS.find(S, late.id).day, '2026-12-10');
+  // A different day start (Settings) is honored.
+  S.plan = { dayStart: 0 };
+  assert.strictEqual(LS.add(S, 'water', { ml: 100 }, { at: '2026-12-14T01:30' }).day, '2026-12-14');
+});
+
 console.log(n + ' store tests passed');

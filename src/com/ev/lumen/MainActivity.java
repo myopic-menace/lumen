@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
-        s.setTextZoom(100);
+        s.setTextZoom(textZoom(getResources().getConfiguration()));
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -165,9 +165,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        BgScore.appOnScreen = true;
         // Taps on the widget or a reminder's Done button while Lumen was in the background.
         if (booted && web != null) web.evaluateJavascript("window.Lumen && Lumen.resume && Lumen.resume()", null);
     }
+
+    @Override
+    protected void onPause() { super.onPause(); BgScore.appOnScreen = false; }
 
     @Override
     protected void onNewIntent(Intent intent) { super.onNewIntent(intent); handleIntent(intent); }
@@ -1131,5 +1135,19 @@ public class MainActivity extends Activity {
             }
         });
         return "{\"pending\":true}";
+    }
+
+    /* 0.37: follow the phone's font size (Settings → Display → Font size), the way other apps do. Capped at 160%
+       so the score tiles and tab bar still fit; below 100% it is left alone so nothing gets hard to read. */
+    static int textZoom(android.content.res.Configuration c) {
+        float f = c == null ? 1f : c.fontScale;
+        if (!(f > 0)) f = 1f;
+        return Math.round(Math.max(1f, Math.min(1.6f, f)) * 100);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (web != null) web.getSettings().setTextZoom(textZoom(c));
     }
 }

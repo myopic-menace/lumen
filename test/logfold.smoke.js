@@ -43,6 +43,7 @@ function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); if
 function html() { return els.view.innerHTML; }
 function st() { return JSON.parse(nat.state); }
 function item(kind, id) { return st().items[kind].filter(function (x) { return x.id === id; })[0]; }
+function count(re) { return (html().match(re) || []).length; }
 (async function () {
   ctx.__lumenBoot('T');
   tabTo('habits');
@@ -59,5 +60,20 @@ function item(kind, id) { return st().items[kind].filter(function (x) { return x
   check('the fold is remembered', st().logFold === true);
   click('lfold');
   check('opening it again shows the entries', /aria-expanded="true"/.test(html()) && /data-act="ledit"/.test(html()));
+  var S2 = st(); ['Oats', 'Eggs', 'Toast'].forEach(function (nm) { ctx.LumenStore.add(S2, 'food', { name: nm }); }); nat.state = JSON.stringify(S2);
+  ctx.__lumenBoot('T'); tabTo('log');
+  check('0.37: a long day shows the three newest and a Show all', /Show all 6 entries/.test(html()) && count(/data-act="ledit"/g) === 3 && !/Move several to another day/.test(html()));
+  click('lall');
+  check('Show all lists every entry and the tools to fix them', count(/data-act="ledit"/g) === 6 && /Move several to another day/.test(html()) && /Show fewer/.test(html()));
+  check('the day log sits above the tiles', html().indexOf('class="glass card dlog') < html().indexOf('class="tiles"'));
+  check('quick add is one row, and Water is not offered twice', /class="qrow"/.test(html()) && !/data-id="water-/.test(html()) && count(/data-id="water"/g) === 1);
+  tabTo('today');
+  check('0.37: Today has a Due now card with the to-do due today', /class="glass card duenow"/.test(html()) && /Call the bank/.test(html()));
+  var tid = (html().match(/data-act="bduetodo" data-id="([^"]+)"/) || [])[1];
+  click('bduetodo', tid);
+  await wait();
+  check('one tap finishes it and it leaves the card', !/data-act="bduetodo" data-id="' + tid + '"/.test(html()) && st().items.todo.some(function (t) { return t.id === tid && t.lastDone; }));
+  check('the four Today buttons are the usual ones until changed', count(/class="qs" data-act="bquick"/g) === 4);
+  check('no Your day tiles and no sync line when nothing is stale', !/class="dtiles"/.test(html()) && !/class="syncline/.test(html()));
   console.log(n + ' log fold and tab default checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

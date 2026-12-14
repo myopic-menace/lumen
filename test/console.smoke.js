@@ -161,8 +161,8 @@ check('movement opens score components directly', /class="sheet"/.test(A.html())
 A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
 check('one next step, then the roadmap in a line', /One next step/.test(A.text()) && /Roadmap Foundation · week 3 of 6/.test(A.text()), A);
-check('the line under it says how fresh the numbers are', /class="syncline" data-act="ringcard">Last night recorded · steps updated at 10:40 AM</.test(A.html()), A);
-check('the first screen comes in this order', ['class="pair"', 'class="glass card mvc"', 'class="quick"', 'class="glass card nstep"', 'class="glass card rmr"', 'class="syncline"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
+check('the first screen comes in this order', ['class="pair"', 'class="glass card mvc"', 'class="quick"', 'class="glass card nstep"', 'class="glass card rmr"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
@@ -183,7 +183,7 @@ check('no active calories yet: a dash, not zero, and nothing "to go" worked out 
 A.ring('activity');
 check('the missing score still opens an explanation', /Movement needs both steps/.test(A.text()), A);
 A.click('bclose');
-check('and the line under Today says so', /no steps yet today/.test(A.text()), A);
+check('and Today says so once, in the movement card, with no extra sync line', /No active calories yet today/.test(A.text()) && !/class="syncline/.test(A.html()), A);
 A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);
 S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
@@ -381,14 +381,17 @@ A.click('mopen', 'roadmap');
 check('and the Roadmap', /This week's focus/.test(A.text()) && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
-/* ---------- midnight: a new day starts unknown ---------- */
+/* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM, as in Habits) ---------- */
 var clock = { now: new Date(2026, 11, 13, 23, 58).getTime() };
 S = usual(); S.days[DAY].steps = 9100; S.stepsAt = DAY + 'T21:15';
 A = app(S, { clock: clock });
 check('two minutes to midnight: today is still Dec 13', /Lumen \/ Sunday, Dec 13/.test(A.text()) && /9,100 steps/.test(A.text()) && /<b class="scv">\d+<\/b>/.test(A.html()), A);
 clock.now = new Date(2026, 11, 14, 0, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
-check('two minutes past: Today is Dec 14', /Lumen \/ Monday, Dec 14/.test(A.text()), A);
+check('just after midnight it is still Dec 13, the same day as Habits', /Lumen \/ Sunday, Dec 13/.test(A.text()) && /9,100 steps/.test(A.text()), A);
+clock.now = new Date(2026, 11, 14, 3, 2).getTime();
+A.click('bsheet', 'mode'); A.click('bclose');
+check('two minutes past 3 AM: Today is Dec 14', /Lumen \/ Monday, Dec 14/.test(A.text()), A);
 check('the new day has no scores yet, not yesterday\'s', count(A, /<b class="scv">–<\/b>/g) === 3 && /The newest night is Yesterday/.test(A.text()), A);
 check('and no steps yet, not yesterday\'s 9,100', /No active calories yet today/.test(A.text()) && !/9,100/.test(A.text()) && !/steps updated at/.test(A.text()), A);
 A.click('prev');
@@ -400,7 +403,7 @@ clock = { now: new Date(2026, 11, 17, 23, 59).getTime() };
 S = usual(); S.weekFocus = { week: '2026-12-14', k: 'steps' }; // the same measure on both sides of midnight
 A = app(S, { clock: clock }); A.click('mopen', 'roadmap');
 var nextWk = (A.html().match(/<span>Next week<\/span><b>([\d,]+)<\/b>/) || [])[1];
-clock.now = new Date(2026, 11, 18, 0, 1).getTime();
+clock.now = new Date(2026, 11, 18, 3, 1).getTime();
 A.click('mrmphase', 0);
 check('at the end of the roadmap week, next week\'s planned target becomes this week\'s', !!nextWk && new RegExp('<span>This week</span><b>' + nextWk + '</b>').test(A.html()) && /this week is Dec 18–24/.test(A.text()) && /Week 4 of 6/.test(A.text()), A);
 
@@ -420,7 +423,7 @@ function old027() {
 var before = old027();
 A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
 check('a 0.27 state opens on the new Today', /class="pair"/.test(A.html()) && /5,420 steps/.test(A.text()) && clean(A), A);
-check('with no saved step time, the line simply leaves it out', /class="syncline/.test(A.html()) && !/steps updated at/.test(A.text()), A);
+check('with no saved step time, nothing claims when steps were updated', !/steps updated at/.test(A.text()), A);
 A.click('mopen', 'roadmap');
 check('its roadmap carries on in the same week', /Week 3 of 6/.test(A.text()) && A.st().roadmap.start === before.roadmap.start, A);
 A.click('mopen', 'rmfull');
@@ -473,7 +476,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
     check('and those exports are off after restoring', !got.exportAuto && !got.ghAuto, C);
   }
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
-  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && /steps updated at 10:40 AM/.test(C.text()) && clean(C), C);
+  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && clean(C), C);
   C.click('mopen', 'roadmap');
   check('the Roadmap is the restored one', /Foundation/.test(C.text()) && /Week 3 of 6/.test(C.text()), C);
   C.tab('trends');
@@ -494,7 +497,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   await D.cb(D.readId, { ok: true, steps: steps });
   check('new steps are saved with the time they arrived', D.st().days[DAY].steps === 4321 && D.st().stepsAt === DAY + 'T10:42', D);
   D.tab('today');
-  check('and Today shows both', /4,321 steps/.test(D.text()) && /steps updated at 10:42 AM/.test(D.text()), D);
+  check('and Today shows the new steps', /4,321 steps/.test(D.text()), D);
 
   /* ---------- 37.2 repeat from another day ---------- */
   var sb = fresh(), yd = ago(1), tap = function (X) { X.els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); X.flush(); };

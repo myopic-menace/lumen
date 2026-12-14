@@ -221,7 +221,7 @@ mid.now = new Date(2026, 11, 14, 0, 6).getTime();
 M.tab('today'); M.tab('trends'); M.click('vmoves');
 var after = /About (\dh \d\dm) asleep tonight/.exec(M.text());
 check('after midnight "tonight" is still that same night, not the one after', !!after && after[1] === before[1], M);
-check('and last night is not in yet, with nothing invented for it', clean(M) && /last night is not in yet/.test(M.text()) && /Patterns that held up/.test(M.text()), M);
+check('and it is still the same day until 3 AM, with nothing invented', clean(M) && !/last night is not in yet/.test(M.text()) && /Patterns that held up/.test(M.text()), M);
 
 (async function () {
   /* ---------- upgrade: a state saved by 0.29 ---------- */

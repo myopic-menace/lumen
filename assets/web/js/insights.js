@@ -22,7 +22,7 @@
     function inWindow(d) { return d >= start && d <= end; }
     var lastMeal = {}, lastCaff = {}, drinks = {}, energy = {}, mood = {};
     LS.ofType(S, 'food').forEach(function (e) {
-      var m = mins(e.at), d = e.day;
+      var m = mins(e.at), d = e.at.slice(0, 10); // the calendar date: e.day already moves entries before the day start
       if (m < 240) { m += 1440; d = addDays(d, -1); } // a 1 AM snack belongs to the evening before
       if (!inWindow(d)) return;
       if (lastMeal[d] === undefined || m > lastMeal[d]) lastMeal[d] = m;

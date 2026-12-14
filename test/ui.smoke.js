@@ -23,7 +23,9 @@ function click(attrs, on) { (on || els.view).handlers.click({ target: btn(attrs)
 var n = 0;
 function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); process.exitCode = 1; } else console.log('  ok ' + name); }
 function html() { return els.view.innerHTML; }
-function localToday() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+// The Lumen day: it starts at 3 AM, so between midnight and 3 AM it is still the day before.
+function calToday() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function localToday() { var d = new Date(Date.now() - 3 * 3600e3), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 
 check('empty state offers import and sample', /Import ring export/.test(html()) && /sample data/.test(html()));
 click({ 'data-act': 'sample' });
@@ -148,7 +150,7 @@ check('movement offers workout types to start, and strength', /data-act="fmstart
 click({ 'data-act': 'fmpast' });
 check('a workout already done can still be typed in', /data-act="ladd" data-id="cardio"/.test(html()) && /data-act="ladd" data-id="strength"/.test(html()));
 click({ 'data-act': 'ladd', 'data-id': 'cardio' });
-check('every form has a date and time set to today and now', new RegExp('id="lf-day" type="date" max="' + localToday() + '" value="' + localToday() + '"').test(html()) && /id="lf-at" type="time"/.test(html()));
+check('every form has a date and time set to today and now', new RegExp('id="lf-day" type="date" max="' + calToday() + '" value="' + calToday() + '"').test(html()) && /id="lf-at" type="time"/.test(html()));
 click({ 'data-act': 'lcancel' });
 click({ 'data-act': 'fback' });
 click({ 'data-act': 'ladd', 'data-id': 'weight' });
@@ -385,9 +387,9 @@ setImmediate(function () { setImmediate(function () {
   check('import replaces sample data', Object.keys(s2.days).length === 2 && !s2.sample && s2.imports.length === 1);
   check('after import, today shows the newest day', /Jan 3/.test(html()));
   click({ 'data-act': 'settings' });
-  check('settings is grouped and has no Data tab', /<h1[^>]*>Settings</.test(html()) && /Goals and units/.test(html()) && /US units|Metric/.test(html()) && /one-tap meal/.test(html()));
+  check('settings is grouped and has no Data tab', /<h1[^>]*>Settings</.test(html()) && /Goals and units/.test(html()) && /US units|Metric/.test(html()) && /\d+ usuals?</.test(html()));
   click({ 'data-act': 'xset', 'data-id': 'you' });
-  check('the one-tap window sits under More options', /<summary>More options<\/summary><div class="field"><span>One-tap foods and meals drop off after/.test(html()) && /US units/.test(html()));
+  check('the usuals window sits under More options', /<summary>More options<\/summary><div class="field"><span>Usuals drop off after/.test(html()) && /US units/.test(html()));
   click({ 'data-act': 'xquickdays', 'data-id': '60' });
   check('the one-tap window can be changed', JSON.parse(store['lumen.state']).quickDays === 60);
   click({ 'data-act': 'setback' });

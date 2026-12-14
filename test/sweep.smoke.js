@@ -268,7 +268,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('review keeps text and safely displays it',B.html().includes('Long day &lt;home&gt;'),B);
   B.click('qcomplete');
   B.click('qclose'); B.flush(); B.tab('today');
-  check('Later defers this review without writing answers',B.st().dismissedQuiz.evening===d && !B.st().quizDone?.evening && !reviewLogs().length && /Resume evening/.test(B.text()),B);
+  check('Later defers this review without writing answers',B.st().dismissedQuiz.evening===d && !B.st().quizDone?.evening && !reviewLogs().length && /Evening review\s*Resume/.test(B.text()),B);
   open();
   B.reject=raw=>JSON.parse(raw).quizDone?.evening===d;
   finish();
@@ -280,7 +280,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   open(); B.field('q-line','Edited'); B.field('q-people',''); B.click('qdemand','2'); finish();
   check('editing review updates original records in place',reviewLogs().length===2 && reviewLogs().find(e=>e.type==='note').text==='Edited' && reviewLogs().find(e=>e.type==='metric').value===2,B);
   B.click('mmode','rest'); B.flush();
-  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day/.test(B.text()) && /Today · change/.test(B.text()) && !/Next session/.test(B.text()),B);
+  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day/.test(B.text()) && (B.click('bsheet','move'), /Rest day today · change/.test(B.text())) && !/Next session/.test(B.text()),B);
   B.click('rest-toggle'); B.flush();
   check('resume restores regular goals',!B.st().restDays[day],B);
   B.click('qstart','morning'); B.click('feelsleep','4'); B.els.view.handlers.input({target:{id:'ci-energy',value:'3'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'3'}}); B.click('feelclear','stress'); B.click('qquick'); B.flush();
@@ -392,7 +392,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(s,'water',{ml:350},{at:ago(1)+'T10:00'});
   const coffee=LS.add(s,'caffeine',{name:'Coffee',mg:75},{at:ago(1)+'T11:00'});
   const B=app(s); B.tab('log');
-  check('drink amounts shown before repeat',B.html().includes('water-350') && B.text().includes('Coffee · 75 mg'),B);
+  check('0.37: the last coffee repeats in one tap, and Water is not shown twice',!B.html().includes('water-350') && B.text().includes('Coffee · 75 mg') && (B.html().match(/>Water</g)||[]).length===1,B);
   B.click('ldrink',coffee.id); B.flush();
   check('repeat creates a fresh dated caffeine entry',LS.summary(B.st(),day).caffeineMg===75,B);
   B.els.toast.onclick({target:btn({'data-undo':1})}); B.flush();
@@ -535,15 +535,15 @@ async function backupAndSync() {
   }
   {
     // 37.5: move several entries to another day, then undo.
-    const s = fresh(), w = LS.add(s, 'water', { ml: 250 }, { at: day + 'T00:20' }), c = LS.add(s, 'caffeine', { name: 'Coffee', mg: 95 }, { at: day + 'T00:40' });
+    const s = fresh(), w = LS.add(s, 'water', { ml: 250 }, { at: day + 'T03:20' }), c = LS.add(s, 'caffeine', { name: 'Coffee', mg: 95 }, { at: day + 'T03:40' });
     LS.add(s, 'water', { ml: 300 }, { at: day + 'T09:00' });
     const a = app(s); a.tab('log');
     a.click('lbulk'); a.click('lbulkpick', w.id); a.click('lbulkpick', c.id);
     a.field('lb-day', ago(1)); a.click('lbulkgo'); a.flush();
     const at = id => a.st().log.find(x => x.id === id).at;
-    check('the picked entries move to the day before, times kept, the rest stay', at(w.id) === ago(1) + 'T00:20' && at(c.id) === ago(1) + 'T00:40' && a.st().log.filter(x => x.day === day).length === 1, a);
+    check('the picked entries move to the day before, times kept, the rest stay', at(w.id) === ago(1) + 'T03:20' && at(c.id) === ago(1) + 'T03:40' && a.st().log.filter(x => x.day === day).length === 1, a);
     a.els.toast.onclick({ target: { getAttribute: () => '1' } }); a.flush();
-    check('undo moves them back', at(w.id) === day + 'T00:20' && at(c.id) === day + 'T00:40', a);
+    check('undo moves them back', at(w.id) === day + 'T03:20' && at(c.id) === day + 'T03:40', a);
     let threw = false; try { LS.moveDay(a.ctx.Lumen ? s : s, [w.id, 'missing'], ago(2)); } catch (e) { threw = true; }
     check('one missing entry moves nothing', threw && s.log.find(x => x.id === w.id).day === day);
   }

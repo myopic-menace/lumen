@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.37.0 · Everyday usability (December 14)
+
+Shipped: Due now on Today (`dueNow`/`dueCard`, actions `bdue*`); four Today buttons chosen in Settings (`S.todayBtns`, `TBTN`); Log with the day's entries first, a compact three-newest view with Show all (`logAll`) and a one-row quick add sorted by use; one day boundary for every entry (`LS.dayOf`/`LS.stampFor`, day starts at `S.plan.dayStart`, 3 AM by default; stamps stay wall-clock times); WebView text zoom follows the phone's font scale (capped at 160%) and no CSS text under 12 px; Morning/Evening share one row, Day mode in Settings and the Movement sheet, sync line only when stale; morning summary notification (`BgScore.java` runs the page headless after the morning ring read, `window.__lumenBg`, `morningSummary()`); wording (usuals, readiness band, kcal over). Tests: `test/logfold.smoke.js`, `test/summary.smoke.js`, store day-boundary test. Not yet run on a phone: the headless summary page and the font scale.
+
 ## 0.36.0 · Owner picks (December 14)
 
 Shipped: delete lists; self-checking habits (`js/autohabit.js`, `h.auto` + `h.nodata`); reminder bundling (Phone.java groups reminders due within `bundle` minutes); move nudges and the morning ring read (`Background.java`, settings in `S.bg`, handed over as `bg.json`); heart rate zones (`js/zones.js`, bins per Health Connect session from `HealthImport`); Health Connect writing for weight, body fat, water, food and workouts (`js/hcwrite.js`, `HealthWrite.syncAll`); encrypted backup with the ring key (`Vault.java`, `VaultCrypto.java`). Tests: `test/autohabit.test.js`, `test/zones.test.js`, `test/hcwrite.test.js`, `test/VaultTest.java`, new checks in `test/habits-ui.smoke.js`.

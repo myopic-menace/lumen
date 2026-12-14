@@ -212,6 +212,12 @@ public final class Background extends BroadcastReceiver {
                     RingLink.write(c, "bgRead", String.valueOf(System.currentTimeMillis()));
                 } catch (Exception e) { App.logError(c, "morning ring read: " + e.getMessage()); }
                 scheduleRing(c, !ok);
+                // 0.37: the morning summary, when it is on, once the read worked. The job stays open until it is posted.
+                JSONObject m2 = cfg(c).optJSONObject("morning");
+                if (ok && m2 != null && m2.optBoolean("summary")) {
+                    BgScore.run(c, new BgScore.Done() { @Override public void done() { jobFinished(p, false); } });
+                    return;
+                }
                 jobFinished(p, false);
             } }, "lumen-ring-job").start();
             return true;

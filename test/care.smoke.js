@@ -261,7 +261,7 @@ check('a record can be changed, and a cleared field is cleared', ex.note === 'Br
 A.click('fback'); A.click('fback');
 A.click('lday', ago(3));
 check('records stay out of the daily log', !/Flu shot/.test(A.text()), A);
-A.click('ltoday');
+A.click('ltoday'); A.click('lall');
 
 /* ---------- the daily log, Today and Trends ---------- */
 check('today\'s Log lists the care entries, each under its own name', /Oral care Brushing, String floss/.test(A.text()) && /Eye drops Both eyes/.test(A.text()) && /Skincare Morning routine · 4 steps/.test(A.text()) && /Headache/.test(A.text()), A);
@@ -285,13 +285,13 @@ var M = app(nights(fresh(), DAY, 10), { native: true, clock: mid });
 M.tab('log'); M.click('fopen', 'care'); M.click('fkgo', 'oral'); M.click('fksave');
 M.click('fkgo', 'eye'); M.click('fkeye', 'drops'); M.click('fback');
 check('late at night the entries land on that day', of(M, 'oral')[0].at === DAY + 'T23:58' && of(M, 'eye')[0].day === DAY, M);
-mid.now = new Date(2026, 11, 14, 0, 6).getTime();
+mid.now = new Date(2026, 11, 14, 3, 6).getTime();
 M.tab('today'); M.tab('log'); M.click('fopen', 'care');
-check('after midnight Care says when each was last logged, and nothing about the new day', /Oral care Last logged Dec 13/.test(M.text()) && /Vision care Last logged Dec 13/.test(M.text()) && !CLAIMS.test(M.text()) && clean(M), M);
+check('after the day turns at 3 AM Care says when each was last logged, and nothing about the new day', /Oral care Last logged Dec 13/.test(M.text()) && /Vision care Last logged Dec 13/.test(M.text()) && !CLAIMS.test(M.text()) && clean(M), M);
 M.click('fkgo', 'eye');
 check('the eye screen makes no claim about the new day either', /Tap to log/.test(M.text()) && /unknown, not symptom-free/.test(M.text()) && !/Logged today/.test(M.text()), M);
 M.click('fkeye', 'compress'); M.click('fback');
-check('an entry after midnight is on the new date', of(M, 'eye').some(function (e) { return e.at === '2026-12-14T00:06' && e.care === 'compress'; }), M);
+check('an entry after 3 AM is on the new date', of(M, 'eye').some(function (e) { return e.at === '2026-12-14T03:06' && e.day === '2026-12-14' && e.care === 'compress'; }), M);
 check('no entry was written for anything that was not logged', M.st().log.filter(function (e) { return CR.isCare(e); }).length === 3 && !M.st().log.some(function (e) { return e.type === 'skin' || e.type === 'symptom'; }), M);
 
 /* ---------- exports ---------- */
