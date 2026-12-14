@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal;
-  var L = window.Lumen = { version: '0.36.0' };
+  var L = window.Lumen = { version: '0.36.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -3055,6 +3055,7 @@
       else if (a === 'lbunpick' && bundle) { if (bundle.pick[id]) delete bundle.pick[id]; else bundle.pick[id] = 1; }
       else if (a === 'lbungo') { if (bundle) bundleSave(); return true; }
       else if (a === 'lbulkno') { bulk = null; }
+      else if (a === 'lfold') { S.logFold = !S.logFold; entMenu = null; save(); }
       else if (a === 'lbulkpick' && bulk) { var bv = val('lb-day'); if (bv) bulk.to = bv; bulk.ids = bulk.ids.indexOf(id) >= 0 ? bulk.ids.filter(function (x) { return x !== id; }) : bulk.ids.concat([id]); }
       else if (a === 'lbulkgo' && bulk) {
         var toD = val('lb-day') || bulk.to;
@@ -3588,7 +3589,11 @@
     }).join('') + '</div>';
 
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
-    h += '<div class="glass card"><div class="between"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' + (es.length ? '<span class="small muted">' + es.length + (es.length === 1 ? ' entry' : ' entries') + '</span>' : '') + '</div>';
+    // The day's log folds away; the choice is remembered. Picking entries to move keeps it open.
+    var folded = !!S.logFold && !bulk;
+    h += '<div class="glass card dlog' + (folded ? ' folded' : '') + '"><button class="dlogh" data-act="lfold" aria-expanded="' + !folded + '"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' +
+      '<span class="small muted">' + (es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') : 'Nothing yet') + '</span>' + ic(folded ? 'chev' : 'down') + '</button>';
+    if (folded) return h + '</div>';
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
     h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+foodCoverage(d,s)+gapCard(d);
     if (!es.length) h += '<p class="muted small">' + (d === today() ? 'Nothing logged yet today.' : 'Nothing logged that day.') + '</p>';
@@ -4032,12 +4037,8 @@
     '<path class="lq" d="M4 27c6-4 11-1 17-3s9-5 16-3 11 4 17 1 6 4 2 6-13 3-20 2-14 2-21 1-15-1-11-4z"/>'
   ];
   function bristolPic(n) { return '<svg class="bpic" viewBox="0 0 64 40" aria-hidden="true">' + BRISTOL_SVG[n - 1] + '</svg>'; }
-  function bathSub(d) {
-    var es = LS.forDay(S, d).filter(isBath);
-    if (!es.length) return 'Bowel movement or urination';
-    var st = es.filter(function (e) { return e.type === 'stool'; }).length, ur = es.length - st;
-    return [st ? st + (st === 1 ? ' bowel movement' : ' bowel movements') : '', ur ? ur + (ur === 1 ? ' urination' : ' urinations') : ''].filter(Boolean).join(' · ') + ' · last ' + clock(es[es.length - 1].at.slice(11));
-  }
+  // The tile keeps one fixed line; today's entries are listed in the day's log below.
+  function bathSub() { return 'Stool or urine'; }
   function bathDetail(e) {
     var bits = e.type === 'stool' ? ['Type ' + e.bristol + ', ' + BR.bristolWord(e.bristol).toLowerCase()] : ['Shade ' + e.color + ' of 8, ' + BR.urineWord(e.color).toLowerCase()];
     if (e.flags && e.flags.length) bits.push(e.flags.join(', ').toLowerCase());
@@ -4171,12 +4172,7 @@
   /* ----- sexual health: activity (with a partner or solo, protection), libido and morning erection ----- */
   // sx: { kind: 'sexual'|'libido', with, protection, libido, erection, edit: entry id when changing one }
   var sx = null;
-  function sexSub(d) {
-    var es = LS.forDay(S, d).filter(SX.isSexual);
-    if (!es.length) return 'Activity, libido, morning';
-    var n = es.filter(function (e) { return e.type === 'sexual'; }).length, c = es.length - n;
-    return [n ? n + (n === 1 ? ' activity' : ' activities') : '', c ? 'libido logged' : ''].filter(Boolean).join(' · ');
-  }
+  function sexSub() { return 'Activity or libido'; }
   function sexChips(act, list, cur) {
     return '<div class="chips">' + list.map(function (x) {
       var on = cur === x[0];
@@ -4911,7 +4907,7 @@
 
   /* The Habits tab has two halves, Habits and To-dos, and one floating action on both: "Pick one", the dice.
      A habit or a to-do opens on its own page; the long forms are behind the pencil there. */
-  var habSeg = 'habits', habOpen = null, todoOpen = null, dice = null, hTimer = null, todoLater = false;
+  var habSeg = null, habOpen = null, todoOpen = null, dice = null, hTimer = null, todoLater = false;
   function countsToday(x) { return !x.h.avoid && x.scheduled && !x.excused && !(x.week !== null && x.week >= 1 && !x.value); }
   function num1(v) { return String(Math.round(v * 10) / 10); }
   function pring(frac, cls) {
@@ -5072,9 +5068,11 @@
     var t = new Date(d + 'T12:00:00Z'), list = HB.habitsFor(S, d), T = HB.todosFor(S, d);
     var open = list.filter(countsToday), nOpen = T.overdue.length + T.today.length + T.anytime.filter(function (x) { return !x.quest; }).length;
     var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (d === td ? '' : ' · <button class="linkbtn" data-act="htoday">Back to today</button>') + '</span>Habits</h1>' + battPill() + gearBtn() + '</div>';
-    h += '<div class="seg hseg"><button data-act="hseg" data-id="habits"' + (habSeg === 'habits' ? ' class="on"' : '') + '>Habits <i>· ' + open.filter(function (x) { return x.done; }).length + ' of ' + open.length + '</i></button>' +
-      '<button data-act="hseg" data-id="todos"' + (habSeg === 'todos' ? ' class="on"' : '') + '>To-dos <i>· ' + nOpen + ' open</i></button></div>';
-    h += habSeg === 'todos' ? todosHalf(d, T) : habitsHalf(d, td, list);
+    // With no habits yet, To-dos opens first, until a side is picked.
+    var seg = habSeg || (list.length ? 'habits' : 'todos');
+    h += '<div class="seg hseg"><button data-act="hseg" data-id="habits"' + (seg === 'habits' ? ' class="on"' : '') + '>Habits <i>· ' + open.filter(function (x) { return x.done; }).length + ' of ' + open.length + '</i></button>' +
+      '<button data-act="hseg" data-id="todos"' + (seg === 'todos' ? ' class="on"' : '') + '>To-dos <i>· ' + nOpen + ' open</i></button></div>';
+    h += seg === 'todos' ? todosHalf(d, T) : habitsHalf(d, td, list);
     h += '<button class="fab" data-act="hdice" aria-label="Pick one for me">' + ic('dice') + 'Pick one</button>';
     if (dice) h += diceSheet();
     return h;
