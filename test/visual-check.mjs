@@ -96,6 +96,9 @@ try {
     assert.equal(mornings.length,1);
     assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score],[2,1,4]);
     await act('qstart','evening');
+    await capture('evening-quick-review');
+    assert.match(await page.locator('#view').innerText(), /Question 1 of /);
+    await act('qreviewmode');
     await capture('evening-review');
     assert.ok(await page.evaluate(()=>{
       const scroll=document.querySelector('#review-scroll'), actions=document.querySelector('.review-actions').getBoundingClientRect();

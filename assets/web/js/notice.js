@@ -83,7 +83,7 @@
   function gap(list) {
     var a = list.filter(function (o) { return o.on; }).map(function (o) { return o.y; }), b = list.filter(function (o) { return !o.on; }).map(function (o) { return o.y; });
     if (a.length < MIN_SIDE || b.length < MIN_SIDE) return { ok: false, on: a.length, off: b.length };
-    return { ok: true, on: a.length, off: b.length, diff: mean(a) - mean(b), se: Math.sqrt(sd(a) * sd(a) / a.length + sd(b) * sd(b) / b.length), from: list[0].d, to: list[list.length - 1].d };
+    return { ok: true, on: a.length, off: b.length, onMean: mean(a), offMean: mean(b), diff: mean(a) - mean(b), se: Math.sqrt(sd(a) * sd(a) / a.length + sd(b) * sd(b) / b.length), from: list[0].d, to: list[list.length - 1].d };
   }
   /* Every thing looked for, with what the earlier and the later nights show.
      status: 'held' (seen earlier, and clearly again in later nights it was not picked from), 'unclear' (enough nights,

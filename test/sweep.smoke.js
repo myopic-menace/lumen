@@ -62,6 +62,7 @@ function app(state, online, actions, storage, fault, opts = {}) {
   A.ctx = ctx;
   A.flush = function () { for (var i = 0; i < 20 && A.timers.length; i++) A.timers.splice(0).forEach(function (f) { f(); }); };
   A.click = function (act, id) { var a = { 'data-act': act }; if (id !== undefined) a['data-id'] = String(id); A.els.view.handlers.click({ target: btn(a) }); };
+  A.fullEvening = function () { if (A.html().includes('data-act="qreviewmode">Full review')) A.click('qreviewmode'); };
   A.tab = function (t) { A.els.tabs.handlers.click({ target: btn({ 'data-tab': t }) }); };
   A.html = function () { return A.els.view.innerHTML; };
   A.text = function () { return A.html().replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
@@ -192,15 +193,31 @@ A.click('hsave'); A.flush();
 var fl = A.st().items.habit.filter(function (x) { return x.name === 'Floss'; })[0];
 check('a reminder row left empty is not saved as a reminder', fl && (!fl.remind || !fl.remind.length), A);
 
+// Logging controls: a stable Add tags, persisted pins, and independent meal/time controls.
+A = app(fresh()); A.tab('log'); A.flush();
+A.click('lquickedit'); A.flush(); A.click('lquickpin', 'weight'); A.flush();
+check('Add tags leads Quick add and a pin comes immediately after it', /class="qrow"><button class="qpill" data-act="ltag"[\s\S]*?<\/button><button class="qpill" data-act="ladd" data-id="weight"/.test(A.html()), A);
+A=app(A.st()); A.tab('log'); A.flush();
+check('Log shortcut pins survive reopen', A.st().logQuickPins[0]==='weight' && /class="qrow"><button class="qpill" data-act="ltag"[\s\S]*?<\/button><button class="qpill" data-act="ladd" data-id="weight"/.test(A.html()), A);
+A.click('fopen','food'); A.flush();
+check('food shows independent Meal and Time controls', /data-act="ffmealtoggle"[^>]*>Meal:/.test(A.html()) && /data-act="fwhen"[^>]*>[\s\S]*?Time:/.test(A.html()), A);
+A.click('ffmealtoggle'); A.flush(); A.click('ffmeal', 'breakfast'); A.flush(); A.click('fwhen'); A.flush(); A.click('fwhennow'); A.flush();
+check('resetting time does not change the chosen meal', /Meal: Breakfast/.test(A.html()), A);
+A = app(fresh()); A.tab('log'); A.flush(); A.click('ltag'); A.flush();
+A.click('ltagpick','Earplugs'); A.flush(); A.field('tag-name','black'); A.click('ltagset','yes'); A.flush();
+check('search prefix does not become a tag alongside the picked tag', A.st().log.filter(e=>e.type==='dailyTag').map(e=>e.name).join(',')==='Earplugs', A);
+A.field('tag-name','another filter'); A.click('ltagset','no'); A.flush();
+check('filter only cannot be saved as a tag', A.st().log.filter(e=>e.type==='dailyTag').length===1, A);
+
 // 10. Daily tags from Log: saved for the day the Log shows, listed readably, editable, and compared on Trends.
 A = app(fresh()); A.tab('log'); A.flush(); A.click('ltag'); A.flush();
 check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.html()), A);
-A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
+A.field('tag-name', '  Quiet evening   circuit '); A.click('ltagcreate'); A.flush(); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
 var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
-check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
+check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Quiet evening circuit' && tg[0].status === 'yes' && tg[0].day === day, A);
 if (/data-act="lall">(Details and tools|More tools)/.test(A.html())) { A.click('lall'); A.flush(); }
-check('the Log lists it in words', /Evening walk/.test(A.text()) && /happened/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
-A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
+check('the Log lists it in words', /Quiet evening circuit/.test(A.text()) && /happened/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Quiet evening circuit'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
 tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('editing a tag changes its answer instead of adding another', tg.length === 1 && tg[0].status === 'no', A);
 A.tab('trends'); A.flush(); A.click('vgrp', 'food');
@@ -259,7 +276,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
     constructor(...args) { super(...(args.length ? args : [Evening.now()])); }
   }
   const B=app(reviewState,false,[],null,null,{Date:Evening});
-  const open=()=>B.click('qstart','evening');
+  const open=()=>{ B.click('qstart','evening'); B.fullEvening(); };
   const finish=()=>{ B.click('qnext'); B.flush(); };
   const reviewLogs=()=>B.st().log.filter(e=>!e.del && e.src==='review');
   open();
@@ -270,7 +287,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   B.field('q-line','Long day <home>');
   B.field('q-people','Sam, Sam');
   B.click('qcorrect');
-  check('return link after correcting a log',/Return to evening review/.test(B.text()),B);
+  check('return link after correcting a log',/Resume evening review/.test(B.text()),B);
   open();
   check('review keeps text and safely displays it',B.html().includes('Long day &lt;home&gt;'),B);
   B.click('qcomplete');
@@ -299,7 +316,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.saveItem(away,'supplement',{name:'Magnesium',doses:['morning','bedtime']});
   LS.add(away,'supplement',{name:'Magnesium',slot:'morning',skipped:true},{at:d+'T09:00'});
   LS.saveItem(away,'supplement',{name:'Paused item',paused:true});
-  const C=app(away); C.click('qstart','evening');
+  const C=app(away); C.click('qstart','evening'); C.fullEvening();
   check('away uses the right routine and excludes skipped and paused slots',/Away tonight/.test(C.text()) && /Magnesium · Bedtime/.test(C.text()) && !/Paused item|Magnesium · Morning|Weighted blanket/.test(C.text()),C);
   C.click('qusual'); C.click('qnext'); C.flush();
   check('confirm away never copies home tags',C.st().log.some(e=>e.type==='dailyTag' && e.name==='Away') && !C.st().log.some(e=>e.name==='Weighted blanket'),C);
@@ -309,7 +326,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const s=fresh(), d=HB.today(s);
   s.profile={people:['Jo','Sam'],pinnedPeople:['Sam']};
   const B=app(s);
-  B.click('qstart','evening');
+  B.click('qstart','evening'); B.fullEvening();
   check('pinned names are first and start unselected', B.html().indexOf('★ Sam')<B.html().indexOf('>Jo</button>') && /aria-pressed="false" data-act="qperson" data-id="Sam"/.test(B.html()),B);
   B.click('qperson','Sam'); B.click('qsocial','30'); B.click('qpinperson','Jo');
   B.click('qnext'); B.flush();
@@ -317,6 +334,32 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('pinning a friend does not mark them present',saved.people.join()==='Sam' && saved.socialMin===30 && B.st().profile.pinnedPeople.join()==='Sam,Jo',B);
   B.tab('trends'); B.click('vtab','targets');
   check('social time and attendance are separate in weekly trends',/People · last 7 days/.test(B.text()) && /30 min across 1 of 7/.test(B.text()),B);
+}
+
+// Quick evening review is the default and does not infer answers for skipped questions.
+{
+  const s=fresh(), d=HB.today(s);
+  s.profile={people:['River'],pinnedPeople:['River']};
+  s.tagUsuals=['Earplugs'];
+  LS.setDayTag(s,'Earplugs','yes',d,d+'T12:00');
+  LS.add(s,'mood',{energy:2},{at:d+'T12:00'});
+  const B=app(s);
+  B.click('qstart','evening');
+  check('quick evening starts with one question',/Question 1 of 3/.test(B.text()) && /How demanding/.test(B.text()) && !/spend time with/.test(B.text()),B);
+  B.click('qreviewnext');
+  check('logged energy is skipped, stress is still independent',/How calm or stressed/.test(B.text()) && !/How much energy/.test(B.text()),B);
+  B.click('qreviewfeel','stress:3');
+  B.click('qreviewnext');
+  check('quick evening offers pinned people with no preselection',/Who did you spend time with/.test(B.text()) && /aria-pressed="false" data-act="qperson" data-id="River"/.test(B.html()),B);
+  B.click('qperson','River'); B.click('qreviewnext'); B.click('qcorrect');
+  check('return to the same date after corrections',/Resume evening review/.test(B.text()),B);
+  B.click('qreview',d);
+  check('resuming a correction returns to the same step',/Ready to save/.test(B.text()),B);
+  B.click('qnext'); B.flush();
+  const es=LS.forDay(B.st(),d);
+  check('quick review saves selected answers and leaves skipped ones unknown',es.some(e=>e.src==='evening' && e.stress===3 && e.energy==null) &&
+    es.some(e=>e.src==='review' && e.people?.[0]==='River') && !es.some(e=>e.name==='Day demand') &&
+    es.filter(e=>e.type==='dailyTag' && e.name==='Earplugs').length===1,B);
 }
 
 // Every screen uses the same energy/stress axes. Neither implies mood.
@@ -345,10 +388,10 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   morning(); B.els.view.handlers.input({target:{id:'ci-energy',value:'4'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'4'}}); B.click('feelmood','4'); B.click('fcitag','Excited'); save();
   const edited=readings()[0];
   check('edit retains the morning ID and time',readings().length===1 && first.id===edited.id && first.at===edited.at && edited.stress===4 && edited.energy===4 && edited.score===4 && edited.tags[0]==='Excited',B);
-  B.click('qstart','evening'); B.els.view.handlers.input({target:{id:'ci-energy',value:'1'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'1'}}); B.click('feelmood','2'); B.click('qnext'); B.flush();
+  B.click('qstart','evening'); B.fullEvening(); B.els.view.handlers.input({target:{id:'ci-energy',value:'1'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'1'}}); B.click('feelmood','2'); B.click('qnext'); B.flush();
   const summary=LS.summary(B.st(),d);
   check('morning and evening are independent',summary.morningEnergy===4 && summary.morningStress===4 && summary.morningMood===4 && readings().some(x=>x.src==='evening' && x.energy===1 && x.score===2),B);
-  B.click('qstart','evening'); B.click('feelclear','energy'); B.click('feelclear','stress'); B.click('feelmood','2'); B.click('qnext'); B.flush();
+  B.click('qstart','evening'); B.fullEvening(); B.click('feelclear','energy'); B.click('feelclear','stress'); B.click('feelmood','2'); B.click('qnext'); B.flush();
   check('clearing an evening leaves morning untouched',readings().length===1 && readings()[0].id===first.id,B);
   B.tab('log'); B.click('fopen','checkin'); B.els.view.handlers.input({target:{id:'ci-energy',value:'4'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'1'}});
   B.els.view.handlers.input({target:{id:'ci-stress',value:'5'}});
@@ -366,10 +409,10 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   s.days[day]={steps:6000}; s.quizDone={evening:active};
   LS.add(s,'food',{name:'Toast',kcal:100},{at:past+'T07:00'});
   let B=app(s,false,[],storage);
-  B.click('qstart','evening'); B.click('qdemand','2'); B.click('qclose'); B.flush();
+  B.click('qstart','evening'); B.fullEvening(); B.click('qdemand','2'); B.click('qclose'); B.flush();
   B.tab('log'); B.click('lweek');
   check('history offers the last seven review dates', (B.html().match(/data-act="qreview"/g)||[]).length===7,B);
-  B.click('lday',past); B.click('qreview',past);
+  B.click('lday',past); B.click('qreview',past); B.fullEvening();
   check('historical review omits live tasks and wind-down',/Looking back/.test(B.text()) && !/Wind down|Habits and tasks|Supplements and medications/.test(B.text()),B);
   B.click('qcomplete'); B.click('qperson','Sam'); B.click('qsocial','60');
   B.field('q-line','Unfinished private text');
@@ -378,17 +421,17 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const changed=B.st();
   LS.add(changed,'food',{name:'Apple',kcal:90},{at:past+'T09:00'});
   changed.profile.pinnedPeople=['Sam'];
-  B=app(changed,false,[],storage); B.tab('log'); B.click('lweek'); B.click('qreview',past);
+  B=app(changed,false,[],storage); B.tab('log'); B.click('lweek'); B.click('qreview',past); B.fullEvening();
   check('cold start keeps text and selections but invalidates stale food confirmation',/Unfinished private text/.test(B.text()) && /60 min/.test(B.text()) && !/Food log confirmed/.test(B.text()),B);
   B.click('qnext'); B.flush();
   const saved=B.st(), notes=LS.forDay(saved,past).filter(e=>e.type==='note');
   check('backfill stays dated and never displaces current evening or newer pins',saved.quizDone.evening===active && saved.eveningReviews[past] && notes.length===1 && notes[0].backfilled && notes[0].people.join()==='Sam' && saved.profile.pinnedPeople.join()==='Sam' && !saved.foodComplete?.[past],B);
   check('finishing one day only clears its own draft',Object.keys(JSON.parse(store.get(key))).join()===active,B);
-  B.click('qreview',past); B.click('qnext'); B.flush();
+  B.click('qreview',past); B.fullEvening(); B.click('qnext'); B.flush();
   check('editing a backfill updates in place',LS.forDay(B.st(),past).filter(e=>e.type==='note').length===1,B);
-  B.click('qstart','evening'); B.click('qdiscard');
+  B.click('qstart','evening'); B.fullEvening(); B.click('qdiscard');
   check('discard leaves completed history intact',!store.has(key) && LS.forDay(B.st(),past).some(e=>e.type==='note'),B);
-  B.click('qstart','evening'); B.click('qdemand','5'); B.tab('data'); B.click('wipe'); B.flush();
+  B.click('qstart','evening'); B.fullEvening(); B.click('qdemand','5'); B.tab('data'); B.click('wipe'); B.flush();
   check('wipe clears drafts too',!store.has(key),B);
   store.set(key,'{bad');
   B=app(s,false,[],storage);

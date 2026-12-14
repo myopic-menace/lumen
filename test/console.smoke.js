@@ -407,6 +407,21 @@ clock.now = new Date(2026, 11, 18, 3, 1).getTime();
 A.click('mrmphase', 0);
 check('at the end of the roadmap week, next week\'s planned target becomes this week\'s', !!nextWk && new RegExp('<span>This week</span><b>' + nextWk + '</b>').test(A.html()) && /this week is Dec 18–24/.test(A.text()) && /Week 4 of 6/.test(A.text()), A);
 
+/* ---------- daily step focus: zero, unknown, and rest are different ---------- */
+{
+  const stepped=usual(); stepped.weekFocus={week:'2026-12-07',k:'steps'};
+  stepped.days[DAY].steps=0;
+  const render=()=>app(stepped,{native:true,clock:{now:NOON}});
+  let a=render();
+  check('active step focus shows a zero, a target and remaining steps', /0 \/ [\d,]+ steps · [\d,]+ left/.test(a.text()),a);
+  delete stepped.days[DAY].steps;
+  a=render();
+  check('no step reading is unknown, not zero', /No step reading yet · target [\d,]+ steps/.test(a.text()),a);
+  stepped.restDays={[DAY]:true};
+  a=render();
+  check('rest does not ask for step progress', /Rest day · no step target/.test(a.text()),a);
+}
+
 /* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
 function old027() {
   var S = usual(); delete S.stepsAt;
@@ -422,7 +437,7 @@ function old027() {
 }
 var before = old027();
 A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
-check('a 0.27 state opens on the new Today', /class="pair"/.test(A.html()) && /5,420 steps/.test(A.text()) && clean(A), A);
+check('a 0.27 state opens on the new Today', /class="pair"/.test(A.html()) && /5,420 \/ [\d,]+ steps · [\d,]+ left/.test(A.text()) && clean(A), A);
 check('with no saved step time, nothing claims when steps were updated', !/steps updated at/.test(A.text()), A);
 A.click('mopen', 'roadmap');
 check('its roadmap carries on in the same week', /Week 3 of 6/.test(A.text()) && A.st().roadmap.start === before.roadmap.start, A);
@@ -476,7 +491,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
     check('and those exports are off after restoring', !got.exportAuto && !got.ghAuto, C);
   }
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
-  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && clean(C), C);
+  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /5,420 \/ [\d,]+ steps · [\d,]+ left/.test(C.text()) && clean(C), C);
   C.click('mopen', 'roadmap');
   check('the Roadmap is the restored one', /Foundation/.test(C.text()) && /Week 3 of 6/.test(C.text()), C);
   C.tab('trends');
