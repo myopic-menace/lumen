@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods;
   var L = window.Lumen = { version: '0.37.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -2875,7 +2875,7 @@
     return h;
   }
   /* ---------- food search: your foods first, then USDA and Open Food Facts ---------- */
-  var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD'];
+  var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'];
   var fsearch = null;
   function foodSearchBox(pre) {
     return '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
@@ -2905,9 +2905,14 @@
     if (f.jump && f.jump.length) h += '<div class="kicker">Go to</div><div class="chips" style="margin-bottom:6px">' + f.jump.map(function (j) { return '<button class="chip" data-act="' + j.act + '" data-id="' + esc(j.id) + '">' + esc(j.label) + '</button>'; }).join('') + '</div>';
     if (f.types && f.types.length) h += '<div class="chips" style="margin-bottom:6px">' + f.types.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">Log ' + esc(LS.TYPES[t].label.toLowerCase()) + '</button>'; }).join('') + '</div>';
     if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + x.unit : '', x.kcal); }).join('');
+    if (f.basics && f.basics.length) h += '<div class="kicker">Common foods</div>' + f.basics.map(function (x) { return fsRow(x.id, x.name, x.qty + ' ' + x.unit, x.kcal, x.caffeine ? x.caffeine + ' mg caffeine' : ''); }).join('');
+    if (f.live) {
+      h += '<button class="chip aq" data-act="xfsearch">' + ic('search') + 'Search food databases for “' + esc(f.q) + '”</button><button class="chip" data-act="xfmanual">Type it in myself</button>';
+      return h + '</div>';
+    }
     if (f.busy) h += '<p class="small muted">Searching food databases…</p>';
     if (f.results && f.results.length) h += '<div class="kicker">Food databases</div>' + f.results.map(function (x, i) { return fsRow('r' + i, x.name, x.serving || (x.qty + ' ' + x.unit), x.kcal, x.db); }).join('');
-    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length && !(f.types || []).length && !(f.jump || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in and Lumen remembers it.</p>';
+    if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length && !(f.basics || []).length && !(f.types || []).length && !(f.jump || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in and Lumen remembers it.</p>';
     (f.notes || []).forEach(function (n) { h += '<p class="small muted">' + esc(n) + '</p>'; });
     h += '<button class="chip" data-act="xfmanual">Type it in myself</button><button class="chip" data-act="xfclear">Clear</button>';
     return h + '</div>';
@@ -2923,10 +2928,9 @@
   function searchOnline(q, voiceFirst) {
     var heard = voiceFirst ? VO.parse(q, S) : { items: [], unknown: [] }, parts = voiceFirst ? VO.pieces(q, []).length : 1;
     if (voiceFirst && heard.items.length >= 2 || heard.items.length && (heard.unknown.length || heard.items[0].type !== 'food') || parts >= 2 && heard.items.length) { voiceShow(q, heard); return; }
-    var words = q.toLowerCase().split(/\s+/);
-    var mine = LS.items(S, 'food').filter(function (x) { var n = String(x.name).toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); }).slice(0, 6);
+    var words = q.toLowerCase().split(/\s+/), sug = FD.suggest(q, LS.items(S, 'food'), 6);
     var types = LOG_ORDER.filter(function (t) { var l = LS.TYPES[t].label.toLowerCase(); return words.some(function (w) { return w.length > 2 && l.indexOf(w) === 0; }); });
-    fsearch = { q: q, mine: mine, types: types, jump: searchJumps(words), results: [], notes: [], busy: false, done: true };
+    fsearch = { q: q, mine: sug.mine, basics: sug.basics.slice(0, 3), types: types, jump: searchJumps(words), results: [], notes: [], busy: false, done: true };
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     if (!hasNative()) { keepInputs(); return; }
     if (!foodNet) { fsearch.notes = ['Online food search is off. You can turn it on in Settings.']; keepInputs(); return; }
@@ -2934,7 +2938,7 @@
     callAsync('foodSearch', { q: q }).then(function (o) {
       if (!fsearch || fsearch.q !== q) return;
       fsearch.busy = false;
-      if (o && o.ok) { fsearch.results = o.results || []; fsearch.notes = o.notes || []; }
+      if (o && o.ok) { fsearch.results = FD.rankOnline(q, o.results || []); fsearch.notes = o.notes || []; }
       else fsearch.notes = [(o && o.error) || 'Search failed'];
       keepInputs();
     });
@@ -2999,6 +3003,7 @@
   function foodPick(id) {
     var x = null;
     if (id.charAt(0) === 'm') LS.items(S, 'food').forEach(function (it) { if ('m' + it.id === id) x = it; });
+    else if (id.charAt(0) === 'b') x = FD.BASICS[+id.slice(1)];
     else x = fsearch && fsearch.results[+id.slice(1)];
     if (!x) return;
     var p = { name: x.name, meal: (logForm.pre || {}).meal, qty: x.qty, unit: x.serving ? 'serving (' + x.serving + ')' : x.unit };
@@ -3006,10 +3011,36 @@
     if (x.barcode) p.barcode = x.barcode;
     if (x.db) p.db = x.db;
     if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
+    if (id.charAt(0) !== 'm') cafFill(p);
     logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.editNums = false; logForm.fav = false;
     logForm.meal = LS.mealFor(new Date().getHours());
     logType = 'food'; logEdit = null; logForm.sets = null; logForm.mode = null;
     fsearch = null;
+  }
+  // A drink whose label gives no caffeine but whose name says it has some (an energy drink, a latte): a typical
+  // amount, marked as a guess. Only for one serving or one drink; per-100 g numbers can't take a per-can guess.
+  function cafFill(p) {
+    if (p.caffeine !== undefined || /^(g|ml|oz)$/i.test(String(p.unit || '')) || !(+p.qty > 0) || +p.qty > 3) return;
+    var g = FD.cafGuess(p.name);
+    if (g && g.mg > 0) { p.caffeine = Math.round(g.mg * +p.qty); p.cafGuess = true; }
+  }
+  // Suggestions while typing in the search box: your foods and the common foods list, no internet. The list is
+  // swapped in place so the keyboard stays up; Search or Enter still looks online.
+  var liveT = null;
+  function liveSuggest(el) {
+    clearTimeout(liveT);
+    liveT = setTimeout(function () {
+      var q = String(el.value || '').trim(), box = el.closest('.logsearch');
+      if (!box) return;
+      if (fsearch && !fsearch.live && fsearch.q === q) return;
+      var old = document.querySelector('#view .fsearch');
+      if (q.length < 2) { if (old) old.remove(); fsearch = null; return; }
+      var sug = FD.suggest(q, LS.items(S, 'food'), 7), w = q.toLowerCase().split(/\s+/);
+      fsearch = { q: q, mine: sug.mine, basics: sug.basics, types: [], jump: searchJumps(w).slice(0, 3), results: [], notes: [], live: true, done: true };
+      var html = searchResults();
+      if (old) old.outerHTML = html;
+      else { var nx = box.nextElementSibling, at = nx && nx.matches('p.small') ? nx : box; at.insertAdjacentHTML('afterend', html); }
+    }, 120);
   }
   // The picked-food screen: amount with - and +, the numbers scaled to it, meal, time, Log.
   function pickedMode() { return logType === 'food' && !logEdit && logForm.base && !logForm.editNums; }
@@ -3031,7 +3062,8 @@
     h += '<div class="stepper"><button class="iconbtn" data-act="lqty" data-id="-" aria-label="Less">−</button><div><b>' + esc(+q.toFixed(2)) + '</b><span>' + esc(unit) + '</span></div><button class="iconbtn" data-act="lqty" data-id="+" aria-label="More">+</button></div>';
     h += '<div class="macros">' + [['kcal', 'kcal', ''], ['protein', 'protein', ' g'], ['carbs', 'carbs', ' g'], ['fat', 'fat', ' g']].map(function (m) {
       return '<div class="m ' + m[0] + '"><b>' + (o[m[0]] === undefined ? '–' : esc(o[m[0]]) + m[2]) + '</b><span>' + m[1] + '</span></div>'; }).join('') + '</div>';
-    var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
+    if (o.caffeine > 0) h += '<p class="small cafline">' + ic('bolt') + 'Caffeine ' + esc(Math.round(o.caffeine)) + ' mg' + (b.cafGuess ? ', typical for this drink. Use Edit numbers if the label says otherwise.' : '.') + ' It counts as caffeine too.</p>';
+    var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat', 'caffeine'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
     if (more.length) h += '<details class="more"><summary>More nutrients</summary><p class="small">' + more.map(function (f) { return esc(f.label) + ' ' + esc(o[f.k]) + ' ' + esc(f.unit); }).join(' · ') + '</p></details>';
     h += '<div class="chips mealpick">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (logForm.meal === m ? ' on' : '') + '" data-act="lmeal" data-id="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>'; }).join('') + '</div>';
     h += whenField(flow === 'food' ? flowStamp() : nowAt(logDay));
@@ -6831,7 +6863,7 @@
       if (o && o.ok && o.found) {
         ['name', 'qty', 'unit'].concat(NUTR).forEach(function (k) { if (o[k] !== undefined) logForm.pre[k] = o[k]; });
         if (o.serving && o.unit === 'serving') logForm.pre.unit = 'serving (' + o.serving + ')';
-        logForm.pre.db = 'Open Food Facts'; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + o.name + (o.serving ? ', per serving (' + o.serving + ')' : ', per 100 g') + '. Check the numbers.'); }
+        logForm.pre.db = 'Open Food Facts'; cafFill(logForm.pre); logForm.base = Object.assign({}, logForm.pre); toast('Found ' + o.name + (o.serving ? ', per serving (' + o.serving + ')' : ', per 100 g') + '. Check the numbers.'); }
       else toast(o && o.ok ? 'Not in the food database. Type it in once and Lumen remembers it.' : (o && o.error) || 'Lookup failed');
       go('log');
     });
@@ -7240,6 +7272,7 @@
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value); }
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
+    if (e.target.id === 'lf-q') liveSuggest(e.target);
     // Searching the metric list redraws only the list, so the keyboard and the cursor stay put.
     if (e.target.id === 'tq') { tQ = e.target.value; var tl = document.getElementById('tlist'); if (tl) tl.innerHTML = metricList(trendEnd(dayList())); }
   });

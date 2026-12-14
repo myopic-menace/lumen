@@ -69,6 +69,9 @@ final class FoodLookup {
         put(o, "fiber", n, "fiber" + sfx, 1, 1);
         put(o, "sugar", n, "sugars" + sfx, 1, 1);
         put(o, "sodium", n, "sodium" + sfx, 1000, 0);
+        // Caffeine is kept in grams like the other nutrients; Lumen counts it in mg. A value past 2 g is a typo on the label.
+        put(o, "caffeine", n, "caffeine" + sfx, 1000, 0);
+        if (o.optDouble("caffeine", 0) > 2000) o.remove("caffeine");
         return o;
     }
 
@@ -186,7 +189,7 @@ final class FoodLookup {
     // Lumen field, USDA nutrient number, unit.
     static final String[][] N = { { "kcal", "208", "kcal" }, { "protein", "203", "g" }, { "carbs", "205", "g" }, { "fat", "204", "g" },
         { "fiber", "291", "g" }, { "sugar", "269", "g" }, { "sodium", "307", "mg" }, { "satFat", "606", "g" }, { "chol", "601", "mg" },
-        { "potassium", "306", "mg" }, { "calcium", "301", "mg" }, { "iron", "303", "mg" }, { "vitC", "401", "mg" }, { "vitD", "328", "mcg" } };
+        { "potassium", "306", "mg" }, { "calcium", "301", "mg" }, { "iron", "303", "mg" }, { "vitC", "401", "mg" }, { "vitD", "328", "mcg" }, { "caffeine", "262", "mg" } };
 
     static JSONArray parseOffSearch(JSONObject r) throws Exception {
         JSONArray out = new JSONArray(), ps = r.optJSONArray("products");

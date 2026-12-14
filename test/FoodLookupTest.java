@@ -19,6 +19,10 @@ public class FoodLookupTest {
         JSONObject h = FoodLookup.parse("123456", new JSONObject("{\"status\":1,\"product\":{\"product_name\":\"Oats\",\"nutriments\":{\"energy-kcal_100g\":379,\"fiber_100g\":10.1}}}"));
         ok("per 100 g", h.getString("unit").equals("g") && h.getInt("qty") == 100 && h.getDouble("kcal") == 379 && h.getDouble("fiber") == 10.1);
         ok("missing values left out", !h.has("fat"));
+        JSONObject cf = FoodLookup.parse("611269", new JSONObject("{\"status\":1,\"product\":{\"product_name\":\"Energy\",\"serving_quantity\":473,\"nutriments\":{\"energy-kcal_serving\":10,\"caffeine_serving\":0.2,\"caffeine_100g\":0.042}}}"));
+        ok("caffeine in mg", cf.optDouble("caffeine", -1) == 200);
+        JSONObject cx = FoodLookup.parse("611270", new JSONObject("{\"status\":1,\"product\":{\"product_name\":\"Odd\",\"nutriments\":{\"energy-kcal_100g\":10,\"caffeine_100g\":32}}}"));
+        ok("caffeine typo dropped", !cx.has("caffeine"));
         ok("not found", !FoodLookup.parse("123456", new JSONObject("{\"status\":0}")).getBoolean("found"));
         boolean threw = false; try { FoodLookup.lookup("12ab"); } catch (IllegalArgumentException e) { threw = true; }
         ok("bad code refused before any network", threw);

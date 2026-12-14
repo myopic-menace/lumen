@@ -33,6 +33,8 @@
       { k: 'iron', label: 'Iron', kind: 'n', min: 0, max: 5000, unit: 'mg', more: true },
       { k: 'vitC', label: 'Vitamin C', kind: 'n', min: 0, max: 50000, unit: 'mg', more: true },
       { k: 'vitD', label: 'Vitamin D', kind: 'n', min: 0, max: 5000, unit: 'mcg', more: true },
+      // Caffeine in this amount of the food or drink. Logging it also logs a caffeine entry tied to it (see cafSync).
+      { k: 'caffeine', label: 'Caffeine', kind: 'n', min: 0, max: 2000, unit: 'mg', more: true },
       { k: 'barcode', label: 'Barcode', kind: 't', hide: true },
       { k: 'db', label: 'Nutrition from', kind: 't', hide: true }] },
     supplement: { label: 'Supplement', title: 'name', fields: [
@@ -49,7 +51,9 @@
     water: { label: 'Water', fields: [{ k: 'ml', label: 'Amount', kind: 'n', req: true, min: 1, max: 10000, unit: 'ml' }] },
     caffeine: { label: 'Caffeine', fields: [
       { k: 'name', label: 'From', kind: 't', pick: 'caffeine' },
-      { k: 'mg', label: 'Caffeine', kind: 'n', req: true, min: 1, max: 2000, unit: 'mg' }] },
+      { k: 'mg', label: 'Caffeine', kind: 'n', req: true, min: 1, max: 2000, unit: 'mg' },
+      // The food entry this caffeine came from (a scanned energy drink, say). It follows that entry's time and amount.
+      { k: 'food', label: 'From food', kind: 't', hide: true }] },
     alcohol: { label: 'Alcohol', fields: [
       { k: 'drinks', label: 'Standard drinks (0 = none today)', kind: 'n', req: true, min: 0, max: 50 },
       { k: 'name', label: 'What', kind: 't', pick: 'alcohol' }] },
@@ -207,13 +211,13 @@
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
       { k: 'satFat', kind: 'n', min: 0, max: 2000 }, { k: 'chol', kind: 'n', min: 0, max: 20000 }, { k: 'potassium', kind: 'n', min: 0, max: 50000 },
       { k: 'calcium', kind: 'n', min: 0, max: 50000 }, { k: 'iron', kind: 'n', min: 0, max: 5000 }, { k: 'vitC', kind: 'n', min: 0, max: 50000 }, { k: 'vitD', kind: 'n', min: 0, max: 5000 },
-      { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
+      { k: 'caffeine', kind: 'n', min: 0, max: 2000 }, { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
       { k: 'portions', kind: 't' },
       // A household recipe: { ings: [{ name, qty, unit, f (share of that food's saved amount) }], yield, at }.
       // The food's numbers are one serving of it, so it logs like any other food.
       { k: 'recipe', kind: 'j' }]
   };
-  var FOOD_NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD'];
+  var FOOD_NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'];
 
   // Metric unit -> US unit and factor (US = metric * f).
   var US = { kg: ['lb', 2.2046226218], cm: ['in', 1 / 2.54], ml: ['fl oz', 1 / 29.5735295625], km: ['mi', 0.6213711922] };
@@ -329,7 +333,21 @@
     if (type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     S.log.push(e); touch();
     if (type === 'food' || type === 'supplement' && !e.skipped) remember(S, type, e, now);
+    if (type === 'food') cafSync(S, e, now);
     return e;
+  }
+  /* A food or drink with caffeine (a scanned energy drink, a coffee from the basics list) gets a caffeine entry of
+     its own, tied to it by `food`, so every caffeine view (last caffeine, the bedtime cut-off, Trends) sees it.
+     Changing the food's time or amount moves it along; deleting the food deletes it; no caffeine, no entry. */
+  function cafSync(S, food, now) {
+    var link = null;
+    for (var i = 0; i < S.log.length; i++) { var x = S.log[i]; if (x.type === 'caffeine' && !x.del && x.food === food.id) { link = x; break; } }
+    var mg = food.del ? 0 : Math.round(+food.caffeine || 0);
+    if (mg < 1) { if (link) remove(S, link.id, { now: now }); return null; }
+    if (!link) return add(S, 'caffeine', { name: String(food.name || 'Food').slice(0, 200), mg: Math.min(mg, 2000), food: food.id }, { at: food.at, now: now, src: food.src });
+    link.mg = Math.min(mg, 2000); link.at = food.at; link.day = food.day; link.name = String(food.name || 'Food').slice(0, 200); link.mod = now || Date.now();
+    touch();
+    return link;
   }
 
   function cleanSets(sets, mode) {
@@ -403,6 +421,7 @@
     if (fields && fields.at) { e.at = fields.at; e.day = dayOf(S, fields.at); }
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     e.mod = opts.now || Date.now(); touch();
+    if (e.type === 'food') cafSync(S, e, e.mod);
     return e;
   }
 
@@ -493,6 +512,7 @@
     Object.keys(copy).forEach(function (k) { e[k] = copy[k]; });
     e.mod = (opts && opts.now) || Date.now();
     touch();
+    if (e.type === 'food') cafSync(S, e, e.mod);
     return true;
   }
   function remove(S, id, opts) {
@@ -503,6 +523,7 @@
     Object.keys(e).forEach(function (k) { delete e[k]; });
     Object.keys(keep).forEach(function (k) { e[k] = keep[k]; });
     touch();
+    if (keep.type === 'food') cafSync(S, e, keep.mod);
     return true;
   }
 
@@ -805,7 +826,7 @@
       foods: food.length,
       // supp: the same nutrient from supplement doses logged that day (vitamin C from gummies, say), kept apart
       // so "every food had a value" still means foods. Intake is total + supp.
-      nutrients: TYPES.food.fields.filter(f => f.unit && f.k !== 'qty').map(f => {
+      nutrients: TYPES.food.fields.filter(f => f.unit && f.k !== 'qty' && f.k !== 'caffeine').map(f => {
         var n = food.filter(e => Number.isFinite(e[f.k])).length, o = { key:f.k, label:f.label, unit:f.unit, n:n, total:sum(food,f.k) };
         if (suppIng.nutr[f.k]) o.supp = suppIng.nutr[f.k];
         return o;
