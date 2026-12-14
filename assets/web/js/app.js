@@ -4637,6 +4637,21 @@
       '<p class="small muted carefoot">For your own record and for talking with a clinician. Lumen does not diagnose. ' + UNKNOWN + '</p>';
   }
 
+  /* Key markers: the common tests on file, and the ones not logged yet or gone a while. Tap one to add a result
+     with its name and usual unit filled in. Folded once most are on file. */
+  function markerCard() {
+    var K = CR.markers(S.log, today()), groups = [];
+    K.rows.forEach(function (r) { var g = groups.filter(function (x) { return x.name === r.m.group; })[0]; if (!g) groups.push(g = { name: r.m.group, rows: [] }); g.rows.push(r); });
+    var head = 'Key markers · ' + K.onFile + ' of ' + K.total + ' on file' + (K.due ? ' · ' + K.due + ' due' : '');
+    var body = groups.map(function (g) {
+      return '<div class="kicker" style="margin:12px 0 2px">' + esc(g.name) + '</div>' + g.rows.map(function (r) {
+        var e = r.latest, sub = !e ? 'Not logged yet' : CR.asEntered(e) + ' · ' + nice(e.day, true) + ' ' + e.day.slice(0, 4) + (r.status === 'due' ? ' · due for a recheck' : '');
+        return '<button class="erow mk' + (r.status === 'ok' ? '' : ' ' + r.status) + '" data-act="fkmark" data-id="' + esc(r.m.name) + '"><span class="k"><b>' + esc(r.m.name) + '</b><i>' + esc(sub) + '</i></span>' + (e ? CHEV : '<span class="t">Add</span>') + '</button>';
+      }).join('');
+    }).join('');
+    return '<div class="glass card fold1"><details class="more"' + (K.onFile < 6 ? ' open' : '') + '><summary>' + esc(head) + '</summary>' + body +
+      '<p class="small muted" style="margin-top:10px">A checklist of common tests, so gaps are easy to see. "Due" means older than a usual recheck interval (Lp(a) usually only needs one). Your clinician decides what to test and when.</p></details></div>';
+  }
   /* labs and measurements: every result as it was written; a change only against the same test in the same unit */
   function labLine(e) {
     return [nice(e.day, true), e.reference ? 'lab reference ' + e.reference : '', e.method || '', e.target ? 'your target ' + e.target : ''].filter(Boolean).join(' · ');
@@ -4644,7 +4659,7 @@
   function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n); }
   function viewLabs() {
     var G = CR.labs(S.log.filter(function (e) { return e.day <= today(); }));
-    var h = flowHead('Labs and measurements', null) + '<button class="btn caretop" data-act="fklabadd">Add a result</button>';
+    var h = flowHead('Labs and measurements', null) + '<button class="btn caretop" data-act="fklabadd">Add a result</button>' + markerCard();
     if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Add one with its value, unit, date and the reference range printed on the report.</p></div>';
     G.forEach(function (g, gi) {
       var e = g.latest, p = g.prev;
@@ -4770,6 +4785,12 @@
     else if (a === 'fkskdrop') x.draft.splice(+id, 1);
     else if (a === 'fkskcancel') x.draft = null;
     else if (a === 'fklabadd') { logAct('ladd', 'metric'); return true; }
+    else if (a === 'fkmark') {
+      var mk = CR.MARKERS.filter(function (m) { return m.name === id; })[0];
+      logAct('ladd', 'metric');
+      if (mk) { logForm.pre = { name: mk.name, unit: mk.unit }; render(); }
+      return true;
+    }
     else if (a === 'fkexamadd') care = { page: 'exam', up: 'exams', day: today(), kind: x.kind };
     else if (a === 'fkexkind') x.kind = id;
     else if (a === 'fkdel') {

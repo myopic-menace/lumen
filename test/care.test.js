@@ -202,4 +202,21 @@ test('routine reminders: local times, off when empty, quiet once logged today', 
   assert.ok(!CR.reminders(S, now, 3, days).some(r => r.key.startsWith('c:morning')));
 });
 
+test('key markers find results by their usual names, and say which are missing or due', () => {
+  const m = (name, value, unit, day) => ({ id: name + day, type: 'metric', name, value, unit, day, at: day + 'T08:00' });
+  const log = [m('LDL', 95, 'mg/dL', '2025-01-10'), m('Hemoglobin A1c', 5.2, '%', '2026-06-10'), m('Hemoglobin', 15.1, 'g/dL', '2026-06-10'),
+    m('Lp(a)', 40, 'nmol/L', '2019-03-01'), m('Vitamin D, 25-OH', 32, 'ng/mL', '2026-11-01'), { ...m('Mood', 4, '', '2026-11-01'), src: 'review' }];
+  const K = CR.markers(log, '2026-12-14'), by = k => K.rows.find(r => r.m.name === k);
+  assert.strictEqual(by('LDL-C').status, 'due');
+  assert.strictEqual(by('HbA1c').status, 'ok');
+  assert.strictEqual(by('HbA1c').latest.name, 'Hemoglobin A1c');
+  assert.strictEqual(by('Hemoglobin').latest.value, 15.1);
+  assert.strictEqual(by('Lp(a)').status, 'ok');          // once is usually enough
+  assert.strictEqual(by('Vitamin D (25-OH)').status, 'ok');
+  assert.strictEqual(by('ApoB').status, 'none');
+  assert.deepStrictEqual([K.onFile, K.due, K.total], [5, 1, CR.MARKERS.length]);
+  // A result dated after "today" is not counted yet.
+  assert.strictEqual(CR.markers([m('ApoB', 70, 'mg/dL', '2027-01-01')], '2026-12-14').onFile, 0);
+});
+
 console.log(n + ' care tests passed');

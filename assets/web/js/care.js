@@ -212,6 +212,44 @@
     return { labs: out, skipped: skipped };
   }
 
+  /* ---------- key markers: which common tests are on file, and which have gone a while ----------
+     A checklist, not a judgment: the newest result of each (by any of its usual names), shown as entered, and
+     "due" once it is older than a common recheck interval. every: months (0 = once is usually enough). */
+  var MARKERS = [
+    { name: 'Systolic BP', unit: 'mmHg', every: 6, group: 'Heart', re: /systolic|^sbp$/ },
+    { name: 'Diastolic BP', unit: 'mmHg', every: 6, group: 'Heart', re: /diastolic|^dbp$/ },
+    { name: 'ApoB', unit: 'mg/dL', every: 12, group: 'Heart', re: /^apo ?b\b|apolipoprotein b/ },
+    { name: 'Lp(a)', unit: 'nmol/L', every: 0, group: 'Heart', re: /lp\s*\(a\)|lipoprotein\s*\(?a\)?$|^lpa$/ },
+    { name: 'LDL-C', unit: 'mg/dL', every: 12, group: 'Heart', re: /^ldl(-?c| cholesterol)?$/ },
+    { name: 'HDL-C', unit: 'mg/dL', every: 12, group: 'Heart', re: /^hdl(-?c| cholesterol)?$/ },
+    { name: 'Triglycerides', unit: 'mg/dL', every: 12, group: 'Heart', re: /triglycer|^tg$/ },
+    { name: 'HbA1c', unit: '%', every: 12, group: 'Metabolic', re: /a1c/ },
+    { name: 'Fasting glucose', unit: 'mg/dL', every: 12, group: 'Metabolic', re: /glucose/ },
+    { name: 'Fasting insulin', unit: 'uIU/mL', every: 12, group: 'Metabolic', re: /insulin/ },
+    { name: 'hs-CRP', unit: 'mg/L', every: 12, group: 'Metabolic', re: /crp|c-reactive/ },
+    { name: 'eGFR', unit: 'mL/min/1.73m²', every: 12, group: 'Kidney and liver', re: /egfr|glomerular/ },
+    { name: 'ALT', unit: 'U/L', every: 12, group: 'Kidney and liver', re: /^alt\b|alanine/ },
+    { name: 'TSH', unit: 'mIU/L', every: 24, group: 'Other', re: /^tsh\b|thyroid.stimulating/ },
+    { name: 'Vitamin D (25-OH)', unit: 'ng/mL', every: 12, group: 'Other', re: /vitamin d|25.?oh|25.?hydroxy/ },
+    { name: 'Ferritin', unit: 'ng/mL', every: 12, group: 'Other', re: /ferritin/ },
+    { name: 'Hemoglobin', unit: 'g/dL', every: 12, group: 'Other', re: /^(ha?emoglobin|hgb|hb)$/ },
+    { name: 'Vitamin B12', unit: 'pg/mL', every: 24, group: 'Other', re: /b12|cobalamin/ }
+  ];
+  function monthsBetween(a, b) { return (Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / (864e5 * 30.44); }
+  // [{ m, latest (entry or null), status: 'none'|'due'|'ok', ago (months) }], plus counts.
+  function markers(log, today) {
+    var G = labs((log || []).filter(function (e) { return !today || e.day <= today; })), used = {};
+    var rows = MARKERS.map(function (m) {
+      var best = null;
+      G.forEach(function (g, i) { if (!used[i] && m.re.test(g.name.toLowerCase().trim()) && (!best || g.latest.at > best.g.latest.at)) best = { g: g, i: i }; });
+      if (best) used[best.i] = 1;
+      var e = best && best.g.latest, ago = e && today ? monthsBetween(e.day, today) : null;
+      return { m: m, latest: e || null, name: best ? best.g.name : m.name, ago: ago, status: !e ? 'none' : m.every && ago > m.every ? 'due' : 'ok' };
+    });
+    var c = { none: 0, due: 0, ok: 0 }; rows.forEach(function (r) { c[r.status]++; });
+    return { rows: rows, onFile: c.ok + c.due, due: c.due, none: c.none, total: rows.length };
+  }
+
   /* ---------- export: one row an entry, values as entered ---------- */
   function exportRows(log) {
     return (log || []).filter(function (e) { return !e.del && isCare(e); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }).map(function (e) {
@@ -231,6 +269,6 @@
     word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, eyeText: eyeText, symptomText: symptomText,
     routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, reminders: reminders,
     cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
-    exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD };
+    exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD, MARKERS: MARKERS, markers: markers };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCare = api;
 })(this);
