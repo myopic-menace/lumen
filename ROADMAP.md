@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.40.0 · Health research batch, part 2 (December 14)
+
+Shipped: wake anchor and CBT-I (`js/sleepcoach.js`: `SL.suggest/stats/tip`, `SL.firstWindow/review/due/windowOf`; `S.wakeAnchor` minutes, `S.cbti = { start, win, hist[], diary{day:{sol,waso}}, sleepy, done, stopped }`; pages `coach` and `cbti` under Tonight, actions `msc*` and `mcb*`; `QZ.windDown` takes the anchor as wake time and the window start as bed target; `bedNow()` follows the window). Readiness baseline across a ring switch (`SC.RING_FAMILY`, `SC.sameRing`, history bridges with ring-family nights while fewer than 7 exact-source nights) and `SC.illness` (two or more signs). Altitude (`js/altitude.js`: `AL.spo2Range/spo2Read/vo2Estimate/vo2Drop`; `S.altFt`, action `xalt`; metrics `spo2` and `vo2est`). Tests: `test/sleepcoach.test.js`, `test/readiness.test.js`, `test/altitude.test.js`. Not yet run on a phone. Next: movement budget and fitness trend, adaptive steps, strength workouts, minimum viable day.
+
 ## 0.39.0 · Cycle tracking and tag views (December 14)
 
 Shipped: cycle tracking (`js/cycle.js`: `CY.periods/status/byPhase/symptomCounts`; entry type `cycle` {flow, symptoms, ovTest, note}; `S.cycle = { on, asked }`, asked in setup step 4 of 5 and toggled with `xcycle`; flow `cycle`, actions `fy*`; Today line via `cycleLine()`; everything hidden when off, entries kept); tag library groups `Symptoms` and `Interventions` hold sub-groups (body area, kind) and the tag screen sorts by `az`, `groups`, `Symptoms` or `Interventions`. Tests: `test/cycle.test.js`, setup step in `test/ui.smoke.js`.

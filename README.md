@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.40.0** · [Sleep coach with a wake anchor, six-week CBT-I, readiness through a ring switch, illness flag, altitude-aware blood oxygen and cardio fitness](releases/notes-0.40.0.md)
+
 **0.39.0** · [Cycle tracking (off unless chosen), symptom and intervention tags with views by body area and kind](releases/notes-0.39.0.md)
 
 **0.38.0** · [Supplements with several ingredients, supplements and skincare import, food search as you type, caffeine from barcodes, careful bathroom photo, checked ring data, key lab markers](releases/notes-0.38.0.md)
