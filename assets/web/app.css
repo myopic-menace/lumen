@@ -1152,3 +1152,5 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 .cbtodo { margin: 8px 0 4px; padding-left: 20px; }
 .cbtodo li { margin: 4px 0; font-size: 14px; line-height: 1.45; color: var(--text2); }
 @media (max-width: 360px) { .bedbig { font-size: 34px; } }
+/* 0.41 movement sheet notes under the bars */
+.mvnote { margin: -2px 0 10px; }

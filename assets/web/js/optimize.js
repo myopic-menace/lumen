@@ -35,7 +35,10 @@
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();
     // The roadmap's current phase sets the daily targets while it is on (app.js keeps S.roadmap.daily current).
     const rm=S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.start<=d ? S.roadmap.daily : {};
-    const g=Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},rm,{rest:!!S.restDays?.[d]});
+    // The adaptive step goal (app.js moves it weekly in S.stepAuto) wins over a typed goal while it is on. The roadmap's
+    // own weekly ramp, when it sets steps, is already adaptive and comes first.
+    const auto=!rm.steps && S.stepAuto && S.stepAuto.on!==false && S.stepAuto.goal>0 ? {steps:S.stepAuto.goal} : {};
+    const g=Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},rm,auto,{rest:!!S.restDays?.[d]});
     // The day's mode scales the movement targets: Push asks a quarter more, a minimum viable day about 60%.
     const mode=g.rest ? 'rest' : S.gear && S.gear.day===d ? S.gear.mode : S.gearHistory?.[d] || 'focus';
     const f=mode==='push' ? 1.25 : mode==='mvd' ? 0.6 : 1;

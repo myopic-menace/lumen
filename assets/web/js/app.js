@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude;
-  var L = window.Lumen = { version: '0.40.0' };
+  var L = window.Lumen = { version: '0.41.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
@@ -376,6 +376,7 @@
     if (tab !== 'today' || overlay() || !days.length) sheet = null;
     if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
     if (autoHabits()) save();
+    stepAutoSync();
     var h = quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' && (days.length || hasLog()) ? viewTrends(days) : !days.length ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
@@ -1040,6 +1041,49 @@
   }
   // The movement sheet: the day's targets scaled by its mode, how far along the day and the week are, and the
   // way into the next session and the day's mode. A reading that is not there says so; it is never shown as zero.
+  /* ---------- 0.41: adaptive steps, the weekly movement budget, the fitness trend and the minimum viable day offer ---------- */
+  var MV = window.LumenMove;
+  function stepAutoOn() { return !(S.stepAuto && S.stepAuto.on === false); }
+  // Once a render: move the adaptive step goal along when a week has passed. Never in the sample.
+  function stepAutoSync() {
+    if (S.sample || !stepAutoOn()) return;
+    var A = S.stepAuto || {}, p = MV.stepGoal(function (d) { var r = S.days[d]; return r && r.steps != null && isFinite(r.steps) ? r.steps : null; }, today(), A.goal ? A : null, +S.hrAge || null);
+    if (p.goal && (p.goal !== A.goal || p.at !== A.at)) { S.stepAuto = { on: true, goal: p.goal, at: p.at, why: p.why, was: A.goal || null, hits: p.hits, of: p.of }; cache = {}; save(); }
+  }
+  function stepAutoText() {
+    var A = S.stepAuto || {};
+    if (!stepAutoOn()) return 'Adaptive goal is off';
+    if (S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.steps) return 'Set by your roadmap, which raises it as you meet it';
+    if (!A.goal) return 'Adapts once there are 7 days of steps';
+    var cap = MV.stepCap(+S.hrAge || null).toLocaleString('en-US');
+    return A.why === 'up' ? 'Up from ' + (A.was || 0).toLocaleString('en-US') + ': met on ' + A.hits + ' of ' + A.of + ' days' : A.why === 'ease' ? 'Eased back to something reachable, then it climbs again'
+      : A.why === 'cap' ? 'At ' + cap + ', where the benefit levels off' : 'Adapts weekly, up to ' + cap;
+  }
+  function weekBudget() {
+    var d = today(), idx = (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7, mins = [];
+    for (var i = idx; i >= 0; i--) mins.push(OP.collect(S, SC.addDays(d, -i), scores).cardio.reduce(function (a, c) { return a + c.min; }, 0));
+    return MV.budget(mins, OP.plan(S, d).aerobic || 150);
+  }
+  function budgetText(b) {
+    if (b.status === 'met') return 'Weekly target met: ' + b.done + ' of ' + b.goal + ' min.';
+    var days = b.daysLeft === 1 ? 'today' : 'a day for ' + b.daysLeft + ' days';
+    return b.realistic ? 'About ' + b.perDay + ' min ' + days + ' gets you to ' + b.goal + ' by Sunday.' : b.left + ' min left. Any amount still counts; ' + Math.min(60, b.perDay) + ' min ' + days + ' gets you most of the way.';
+  }
+  function fitTrend() {
+    var d = today(), list = spanDays(d, 100), out = [];
+    [['vo2est', 1, 'Cardio fitness', function (x) { return (x > 0 ? '+' : '−') + Math.abs(x).toFixed(1) + ' mL/kg/min'; }], ['rhr', -1, 'Resting heart rate', function (x) { return (x > 0 ? '+' : '−') + Math.abs(Math.round(x)) + ' bpm'; }]].forEach(function (k) {
+      var pts = list.map(function (x) { var v = TM[k[0]].get(x); return v === null || v === undefined || !isFinite(v) ? null : { d: x, v: v }; }).filter(Boolean), t = MV.trend(pts, d, k[1]);
+      if (t) out.push({ k: k[0], name: k[2], t: t, text: t.dir === 'flat' ? 'Steady over two months' : k[3](t.change) + ' over two months, ' + (t.dir === 'better' ? 'a good sign' : 'worth a look') });
+    });
+    return out;
+  }
+  function mvdOffer() {
+    var d = today(), g = OP.plan(S, d);
+    if (S.sample || g.mode !== 'focus' || nextSkipped({ act: 'mmode', id: 'mvd' })) return null;
+    var hr = new Date().getHours(); if (hr >= 14) return null;
+    var r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
+    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d).flag : false, energy: morning ? morning.energy : null });
+  }
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
     var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
@@ -1048,11 +1092,16 @@
       var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
       return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
     }
-    var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Steps', r.steps, g.steps, '') + bar('Active calories', cal, g.cal, 'kcal');
+    var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Steps', r.steps, g.steps, '') + '<p class="small muted mvnote">Step goal: ' + esc(lcFirst(stepAutoText())) + '.</p>' + bar('Active calories', cal, g.cal, 'kcal');
     var energy = energyNow(d).E;
     if (!rest && energy.known && energy.target !== null && !energy.met)
       h += '<p class="small muted">About a ' + energy.walk + ' min walk to the calorie target.</p>';
-    h += bar('Cardio this week', cardio, aer, 'min') + bar('Strength days this week', lifts, str, '') + '<div class="mvlines">';
+    var wb = weekBudget();
+    h += bar('Cardio this week', wb.done, wb.goal, 'min') + '<p class="small muted mvnote">' + esc((wb.status === 'behind' ? 'A little behind for ' + WD[new Date(d + 'T12:00:00Z').getUTCDay()] + '. ' : '') + budgetText(wb)) + ' Counted Monday to Sunday.</p>' +
+      bar('Strength days this week', lifts, str, '');
+    var ft = fitTrend();
+    if (ft.length) h += '<div class="kicker" style="margin-top:12px">Fitness trend</div>' + ft.map(function (x) { return '<button class="line" data-act="mopen" data-id="' + x.k + '">' + badge(x.k === 'rhr' ? 'heart' : 'pulse', x.t.dir === 'worse' ? 'rose' : 'teal', true) + '<span class="k"><b>' + esc(x.name) + '</b><i>' + esc(x.text) + '</i></span>' + CHEV + '</button>'; }).join('');
+    h += '<div class="mvlines">';
     if (sc !== null) h += '<button class="line" data-ring="activity">' + badge('walk', 'violet', true) + '<span class="k"><b>Activity score ' + sc + '</b><i>What went into it</i></span>' + CHEV + '</button>';
     if (tn && !rest) h += '<button class="line" data-act="bsheet" data-id="train">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
     return h + moreLine('bsheet', 'mode', MODES[g.mode][2], 'teal', 'Day mode: ' + MODES[g.mode][0], 'Change how hard today is') + '</div>';
@@ -1420,6 +1469,8 @@
       var rd = S.days[d] ? scores(d).readiness.score : null;
       if (rd !== null) return { text: rd >= 85 && g.mode !== 'push' ? 'There is room to push today.' : rd < 60 && g.mode === 'push' ? 'Push lightly today.' : rd < 60 ? 'Keep it easy and protect tonight\'s sleep.' : 'A full day fits.', sub: 'Readiness ' + rd + ' this morning.' };
     }
+    var wb = weekBudget();
+    if (wb.status === 'behind' && g.mode !== 'rest') return { text: 'Movement is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: budgetText(wb) };
     var left = r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
     if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.', why: noticeWhy('active') }
       : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.', why: noticeWhy('active') };
@@ -1524,6 +1575,9 @@
   function oneStep() {
     var issue = LS.summary(S, today()).issue, head = '<div class="glass card nstep"><span class="kicker">One next step</span>';
     if (issue) return head + '<b>' + esc(cap(issue)) + ' logged: progression is paused</b><div class="stepact"><button class="btn" data-act="tolog">Review check-in</button></div></div>';
+    var mo = mvdOffer();
+    if (mo) { nextShown = { key: 'mmode:mvd', text: 'Minimum viable day' }; return head + '<b>' + esc(mo.text) + '</b><i>' + esc(mo.sub) + '</i><div class="stepact"><button class="btn" data-act="mmode" data-id="mvd">Make it a minimum viable day</button>' +
+      '<button class="linkbtn" data-act="naskip" data-id="mmode:mvd">Not today</button></div></div>'; }
     var n = nextAction(), quiet = S.quizDone?.evening === HB.today(S) || S.restDays?.[today()];
     if (!n && quiet) return '';
     var tn = n ? null : trainingDue();
@@ -2232,6 +2286,7 @@
       fld(name,inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'))).join('');
     const weight=LS.ofType(S,'weight').filter(e=>e.day<=today()).pop();
     return '<div class="glass card"><h2>Performance goals</h2><p class="small muted">Personal targets apply from today. Blank optional goals stay off. The starting sleep, steps and energy values are editable planning defaults.</p>'+
+      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+MV.stepCap(+S.hrAge||null).toLocaleString('en-US')+'.')+
       inputs+'<button class="btn" data-act="plan-save">Save goals</button>'+
       line('Ring calorie estimate',weightLb()+' lb · '+(S.goals.weightLb ? S.weightDate || 'manual weight' : 'default weight'))+
       (weight?'<button class="btn ghost" data-act="use-weight">Use '+OP.round(weight.kg)+' kg from '+esc(weight.day)+'</button>':'')+'</div>';
@@ -2247,9 +2302,11 @@
       g[k]=+v;
     }
     (S.plans ||= {})[today()]=g;
+    const fixed=stepAutoOn() && S.stepAuto?.goal && g.steps!==S.stepAuto.goal;
+    if (fixed) S.stepAuto=Object.assign({},S.stepAuto,{on:false});
     const profile=QZ.profile(S);
     (profile.wind ||= {}).need=g.sleep*3600;
-    cache={}; if (saveNow()) { render(); toast('Goals saved from today'); }
+    cache={}; if (saveNow()) { render(); toast(fixed ? 'Goals saved. Your step goal is now fixed.' : 'Goals saved from today'); }
   }
   // Nutrients running short over the last four weeks of confirmed days. Shown once there is enough to say anything.
   function gapCard(d) {
@@ -5155,11 +5212,22 @@
       var l = lastCardio(c[0]);
       return '<button class="tile" data-act="fmstart" data-id="' + c[0] + '">' + badge(c[1], c[2]) + '<span><b>' + c[0] + '</b>' + (l ? '<i>Last: ' + Math.round(l.min) + ' min</i>' : '') + '</span></button>'; }).join('') + '</div>';
     var sd = strengthDays()[0];
-    h += '<button class="tile wide" data-act="fstr">' + badge('lift', 'violet') + '<span><b>Strength</b><i>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Sets and reps, one tap per set') + '</i></span>' + CHEV + '</button>';
+    h += '<button class="tile wide" data-act="fstr">' + badge('lift', 'violet') + '<span><b>Strength</b><i>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Push, pull, legs or full body, with weights or bodyweight') + '</i></span>' + CHEV + '</button>';
     h += '<div class="chips" style="margin-top:12px"><button class="chip' + (mvOther ? ' on' : '') + '" data-act="fmother">' + ic('plus') + 'Other type</button><button class="chip aq' + (mvPast ? ' on' : '') + '" data-act="fmpast">' + ic('clock') + 'Add one I already did</button></div>';
     if (mvOther) h += '<div class="glass card" style="margin-top:12px">' + fld('What are you doing?', inp('mv-name', '', ' placeholder="Pickleball, yoga, yard work"')) + '<button class="btn" data-act="fmgo">Start</button></div>';
     if (mvPast) h += '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div></div>';
     return h + '<p class="small muted" style="margin-top:12px">Tap a type and the timer starts after a 3 second countdown.</p>';
+  }
+  // 0.41 built-in workouts: push, pull, legs and full body, with weights or bodyweight picked here, at the start.
+  function wEquip() { return S.wEquip === 'bodyweight' ? 'bodyweight' : 'weights'; }
+  function builtInCard() {
+    var eq = wEquip(), str = LS.ofType(S, 'strength'), nx = MV.nextSplit(str);
+    return '<div class="kicker">Built-in workouts</div><div class="glass card"><div class="seg">' + [['weights', 'Weights'], ['bodyweight', 'Bodyweight']].map(function (o) {
+      return '<button data-act="fsequip" data-id="' + o[0] + '"' + (eq === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div><div class="lines" style="margin-top:8px">' +
+      ['push', 'pull', 'legs', 'full'].map(function (k) {
+        var L = MV.PROGRAMS[eq][k], ld = k === 'full' ? null : MV.lastDone(str, k);
+        return '<button class="line" data-act="fsprog" data-id="' + k + '"><span class="k"><b>' + esc(MV.NAMES[k]) + (k === nx ? ' <span class="pill ok">Next</span>' : '') + '</b><i>' + esc(MV.WHAT[k] + ' · ' + L.length + ' exercises' + (ld ? ' · last ' + nice(ld, true) : '')) + '</i></span>' + CHEV + '</button>';
+      }).join('') + '</div><p class="small muted" style="margin:8px 0 0">Push, pull and legs in turn, 2 to 3 times a week; full body when you only have one session. Lumen fills in last time\'s numbers and suggests when to add.</p></div>';
   }
   function strengthPick() {
     var days = strengthDays(), known = sPick.known, h = '<h1 class="ftitle">Strength</h1>';
@@ -5176,7 +5244,8 @@
       h = '<h1 class="ftitle">Strength</h1><div class="kicker">Your routines</div><div class="glass card lines">' + tpl.map(function (t) {
         return '<div class="line"><button class="k sbtn" data-act="fstpl" data-id="' + esc(t.id) + '"><span class="k"><b>' + esc(t.name) + '</b><i>' + esc(t.list.map(exName).join(', ')) + '</i></span></button><button class="x" data-act="fstpldel" data-id="' + esc(t.id) + '" aria-label="Remove ' + esc(t.name) + '">×</button></div>'; }).join('') + '</div>' + h.replace('<h1 class="ftitle">Strength</h1>', '');
     }
-    h += '<div class="kicker">' + (days.length || tpl.length ? 'Or pick exercises' : 'Pick exercises') + '</div><div class="glass card">';
+    h += builtInCard();
+    h += '<div class="kicker">Or pick exercises</div><div class="glass card">';
     if (known.length) h += '<div class="chips" style="margin-bottom:12px">' + known.map(function (x, i) { return '<button class="chip' + (sPick.sel.indexOf(i) >= 0 ? ' on' : '') + '" data-act="fsx" data-id="' + i + '">' + esc(exName(x)) + '</button>'; }).join('') + '</div>';
     h += '<div class="logsearch" style="margin:0"><input id="sx-name" autocomplete="off" placeholder="New exercise, e.g. Bench press"><button class="iconbtn sm" data-act="fsadd" aria-label="Add exercise">' + ic('plus') + '</button></div>';
     h += '<button class="btn" data-act="fsgo"' + (sPick.sel.length ? '' : ' disabled') + '>Start' + (sPick.sel.length ? ' with ' + sPick.sel.length + (sPick.sel.length === 1 ? ' exercise' : ' exercises') : '') + '</button>';
@@ -5199,7 +5268,8 @@
   function planFor(x) {
     var last = null, key = PR.keyOf({ type: 'strength', exercise: x.exercise, variant: x.variant, mode: x.mode || 'total' });
     LS.ofType(S, 'strength').forEach(function (e) { if (PR.keyOf(e) === key) last = e; });
-    var target = last ? last.sets.map(function (st) { var o = { reps: st.reps }; if (st.kg !== undefined) o.kg = st.kg; if (st.side) o.side = st.side; return o; }) : [{ reps: 8 }, { reps: 8 }, { reps: 8 }];
+    var target = last ? last.sets.map(function (st) { var o = { reps: st.reps }; if (st.kg !== undefined) o.kg = st.kg; if (st.side) o.side = st.side; return o; })
+      : Array.apply(null, Array(x.sets || 3)).map(function () { return { reps: x.reps || 8 }; });
     return { exercise: x.exercise, variant: x.variant || '', mode: x.mode || 'total', target: target, fresh: !last, done: [], cur: { reps: target[0].reps, kg: target[0].kg } };
   }
   function startStrength(list) {
@@ -5406,6 +5476,8 @@
       else if (a === 'fsx') { var si = sPick.sel.indexOf(+id); if (si >= 0) sPick.sel.splice(si, 1); else sPick.sel.push(+id); }
       else if (a === 'fsadd') { var nm = val('sx-name'); if (!nm) { toast('Type the exercise name first'); return true; } sPick.known.push({ exercise: cap(nm).slice(0, 80), mode: 'total' }); sPick.sel.push(sPick.known.length - 1); }
       else if (a === 'fsgo') startStrength(sPick.sel.map(function (i) { return sPick.known[i]; }));
+      else if (a === 'fsequip') { S.wEquip = id === 'bodyweight' ? 'bodyweight' : 'weights'; save(); }
+      else if (a === 'fsprog') { var pg = MV.PROGRAMS[wEquip()][id]; if (pg) startStrength(pg.map(function (x) { return { exercise: x.exercise, variant: '', mode: x.mode, reps: x.reps, sets: x.sets }; })); }
       // Routines: a named list of exercises in order. Starting one fills each set from last time, like any session.
       else if (a === 'fstpl') { var tp0 = (S.wTemplates || []).filter(function (t) { return t.id === id; })[0]; if (tp0) startStrength(tp0.list.map(function (x) { return { exercise: x.exercise, variant: x.variant, mode: x.mode }; })); }
       else if (a === 'fstsave') {
@@ -7347,6 +7419,15 @@
         var was = S.neverSuggest && S.neverSuggest[id];
         if (was) { delete S.neverSuggest[id]; save(); render(); toastUndo(was.label + ' can show again', function () { (S.neverSuggest = S.neverSuggest || {})[id] = was; save(); render(); }); }
         return true;
+      }
+      if (a === 'xstepauto') {
+        if (stepAutoOn() && S.stepAuto && S.stepAuto.goal) {
+          // Turning it off keeps today's goal as the fixed one.
+          var pk = Object.keys(S.plans || {}).filter(function (k) { return k <= today(); }).sort().pop();
+          (S.plans ||= {})[today()] = Object.assign({}, pk ? S.plans[pk] : {}, { steps: S.stepAuto.goal });
+        }
+        S.stepAuto = stepAutoOn() ? Object.assign({}, S.stepAuto, { on: false }) : {}; cache = {}; stepAutoSync(); save(); render();
+        toast(stepAutoOn() ? 'Step goal adapts weekly' : 'Step goal fixed at ' + OP.plan(S, today()).steps.toLocaleString('en-US')); return true;
       }
       if (a === 'xalt') {
         var af = String(val('alt-ft')).replace(/,/g, '');

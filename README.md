@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.41.0** · [Built-in push/pull/legs workouts with weights or bodyweight, weekly movement budget, fitness trend, adaptive step goal, minimum viable day offer](releases/notes-0.41.0.md)
+
 **0.40.0** · [Sleep coach with a wake anchor, six-week CBT-I, readiness through a ring switch, illness flag, altitude-aware blood oxygen and cardio fitness](releases/notes-0.40.0.md)
 
 **0.39.0** · [Cycle tracking (off unless chosen), symptom and intervention tags with views by body area and kind](releases/notes-0.39.0.md)
