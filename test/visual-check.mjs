@@ -43,7 +43,13 @@ try {
       assert.ok(dimensions.nav <= dimensions.width+2,name+' overflows the tab bar');
     }
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
-    const act = (name,id) => page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
+    // 0.37: Today shows the morning check-in or the evening review, whichever fits the hour, so a start that is not
+    // on screen right now is pressed the way the app's own button would be.
+    const act = async (name,id) => {
+      const l = page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first();
+      if (name === 'qstart' && !(await l.count())) return page.evaluate(([n,i]) => { const b = document.createElement('button'); b.dataset.act = n; if (i) b.dataset.id = i; document.getElementById('view').appendChild(b); b.click(); }, [name,id]);
+      return l.click();
+    };
     await capture('today');
     // Today at phone size: the three numbers share a row, the quick starts are on the first screen, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
@@ -125,8 +131,9 @@ try {
     assert.ok(state.log.some(e=>e.src==='evening' && e.stress===4 && e.energy===4 && e.score==null));
     assert.equal(review.socialMin,60);
     assert.deepEqual(state.profile.pinnedPeople,['Jo']);
-    await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
-    await act('bsheet','mode'); await act('mmode','focus');
+    // 0.37: Day mode lives in the Movement sheet (and Settings), no longer as a tile on Today.
+    await act('bsheet','move'); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
+    await act('bsheet','move'); await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
     await act('lweek');
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
