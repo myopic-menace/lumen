@@ -102,7 +102,10 @@
       { k: 'tags', label: 'Sleep factors', kind: 'l' }] },
     dailyTag: { label: 'Tag', title: 'name', hide: true, fields: [
       { k: 'name', label: 'Tag name', kind: 't', req: true },
-      { k: 'status', label: 'Did it happen?', kind: 'o', req: true, opts: ['yes', 'no'] }] },
+      { k: 'status', label: 'Did it happen?', kind: 'o', req: true, opts: ['yes', 'no'] },
+      // Timed tags: timed means the entry's time is when it happened (not just the day); min is how long it lasted.
+      { k: 'timed', label: 'At a set time', kind: 'b', hide: true },
+      { k: 'min', label: 'How long', kind: 'n', unit: 'min', min: 1, max: 1440 }] },
     // Bathroom log (Log > Bathroom). Kept off Today. via: 'photo' when the type or color came from the photo helper.
     stool: { label: 'Bowel movement', fields: [
       // No type or shade: logged without looking (a night trip, a run). Counted as a visit, never as a type or shade.
@@ -639,14 +642,35 @@
   function dayTag(S, day, name) {
     return forDay(S, day).filter(function (e) { return e.type === 'dailyTag' && tagName(e.name).toLowerCase() === name; }).sort(function (a,b) { return b.mod - a.mod; })[0];
   }
-  function setDayTag(S, name, status, day, at) {
-    name = tagName(name);
+  /* One answer per tag per day, except timed sessions: a tag that happened at 8 AM and again at 9 PM keeps both,
+     each with its own time and length. time = { timed, min, id }: timed puts the entry at `at` (the time it happened),
+     min is how long; id edits that one entry. Didn't happen replaces every entry of the tag that day. */
+  function setDayTag(S, name, status, day, at, time) {
+    name = tagName(name); time = time || {};
     if (!name || ['yes', 'no', 'clear'].indexOf(status) < 0 || !stampOk(at) || dayOf(S, at) !== day) throw new Error('Check the tag and date');
     var key = name.toLowerCase(), old = dayTag(S, day, key);
+    var all = forDay(S, day).filter(function (e) { return e.type === 'dailyTag' && tagName(e.name).toLowerCase() === key; });
+    var mins = time.min === undefined || time.min === null || time.min === '' ? undefined : Math.round(+time.min);
+    if (mins !== undefined && !(mins >= 1 && mins <= 1440)) throw new Error('Check how long');
+    var extra = status === 'yes' && time.timed ? { timed: true, min: mins } : { timed: undefined, min: undefined };
+    if (time.id) { var ed = find(S, time.id); if (ed && !ed.del && ed.type === 'dailyTag') old = ed; }
     if (status === 'clear') {
-      forDay(S, day).forEach(function (e) { if (e.type === 'dailyTag' && tagName(e.name).toLowerCase() === key) remove(S, e.id); });
-    } else if (!old) add(S, 'dailyTag', { name: name, status: status }, { at: at });
-    else if (old.status !== status) update(S, old.id, { status: status });
+      (time.id && old ? [old] : all).forEach(function (e) { remove(S, e.id); });
+      return null;
+    }
+    if (status === 'no') all.forEach(function (e) { if (!old || e.id !== old.id) remove(S, e.id); });
+    if (old && status === 'yes' && extra.timed && !time.id && old.timed && old.status === 'yes' && old.at !== at) old = null; // another session
+    if (old && status === 'yes' && !extra.timed && !time.id && old.status === 'yes') return old; // already happened; keep its times
+    if (!old) return add(S, 'dailyTag', Object.assign({ name: name, status: status }, extra.timed ? { timed: true, min: mins } : {}), { at: at });
+    var f = Object.assign({ status: status }, extra);
+    if (extra.timed) f.at = at;
+    return update(S, old.id, f);
+  }
+  // Total minutes logged for a tag on a day (timed sessions), or null when none has a length.
+  function tagMinutes(S, day, name) {
+    var key = tagName(name).toLowerCase(), n = null;
+    forDay(S, day).forEach(function (e) { if (e.type === 'dailyTag' && e.status === 'yes' && tagName(e.name).toLowerCase() === key && e.min) n = (n || 0) + e.min; });
+    return n;
   }
   function forDay(S, day) { return (index(S).byDay[day] || []).slice(); }
   function ofType(S, type) { return live(S.log).filter(function (e) { return e.type === type; }).sort(byTime); }
@@ -1033,7 +1057,7 @@
   }
 
   var api = {
-    awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,

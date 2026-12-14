@@ -1190,3 +1190,22 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @media (max-width: 360px) { .tl2 { gap: 10px; } .tl2 .tm { width: 62px; font-size: 13px; } .tl2 .chip { padding-left: 12px; padding-right: 12px; } }
 .kicker i { font-family: "Noto Sans", system-ui, sans-serif; font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); opacity: .85; }
 .hdr .sub.ck, .phpill { letter-spacing: .08em; }
+/* 0.43.0 tags: several at once, timing */
+.tagpicked { margin: 2px 0 12px; }
+.tphead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; } .tphead .kicker { margin: 0; color: var(--aqua); }
+.tagpicked .chips { gap: 8px; } .tagpicked p { margin: 8px 2px 0; }
+.chip.tpk { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.chip.tpk span { font-size: 16px; line-height: 1; opacity: .7; }
+.chip.tpk:disabled { opacity: 1; }
+.tagwhen { margin: 0 0 12px; } .tagwhen .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tagwhen .seg2 .chip { justify-content: center; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.tagwhen .when { margin-top: 12px; } .tagwhen .field i { font-style: normal; color: var(--muted); font-weight: 400; }
+.tagmins { margin: 10px 0 4px; gap: 6px; }
+.tagmore .chip { display: inline-flex; align-items: center; gap: 6px; }
+.tagrun .dnh { display: flex; align-items: center; justify-content: space-between; }
+.tagrun .dnrow .x { flex: none; width: 36px; height: 36px; border-radius: 12px; font-size: 20px; color: var(--muted); background: none; border: 0; }
+.tagrun .dnrow .chip { flex: none; }
+.tagmins { flex-wrap: nowrap; } .tagmins .chip { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; padding-left: 4px; padding-right: 4px; }
+.tagrun .dnrow b { white-space: normal; overflow: visible; display: block; overflow-wrap: break-word; }
+.tagrun .dnrow i { white-space: normal; }
+@media (max-width: 360px) { .tagrun .dnrow { gap: 8px; } .tagrun .dnrow .x { width: 28px; } }

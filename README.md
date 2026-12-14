@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.43.0** · [Pick several tags at once, give tags a time and length, or run a timer](releases/notes-0.43.0.md)
+
 **0.42.2** · [Bathroom visits without a type or shade, last night's trips from ring wake times, spacing fixes](releases/notes-0.42.2.md)
 
 **0.42.1** · [Rotating skincare routines (retinol night, peptide night…), in the import file too](releases/notes-0.42.1.md)

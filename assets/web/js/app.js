@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude;
-  var L = window.Lumen = { version: '0.42.2' };
+  var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
@@ -397,7 +397,7 @@
     if (fresh.length && window.getComputedStyle) getComputedStyle(fresh[0]).strokeDashoffset; // the transitions start from here
     requestAnimationFrame(function () { fresh.forEach(function (c) { c.style.strokeDashoffset = c.getAttribute('data-off'); }); });
     if (S.workout && !wTimer) wTimer = setInterval(wTick, 500);
-    if ((S.htimer || (dice && dice.t0)) && !hTimer) hTimer = setInterval(hTick, 1000);
+    if ((S.htimer || (dice && dice.t0) || tagRuns().length) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
     var app = document.getElementById('app'), sw = (sheet || dice) && $view.querySelector ? $view.querySelector('.sheetwrap') : null;
     if (app) app.classList.toggle('over', !!(sheet || dice || (tCmp && tab === 'trends' && tv && tv.area)));
@@ -423,7 +423,7 @@
   }
 
   function viewEmpty() {
-    return consoleHead(esc(dateKick(today())), 'Today') + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + dueCard() + (dayRow() ? '<div class="glass card lines">' + dayRow() + '</div>' : '') +
+    return consoleHead(esc(dateKick(today())), 'Today') + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + tagTimerCard() + dueCard() + (dayRow() ? '<div class="glass card lines">' + dayRow() + '</div>' : '') +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -1750,7 +1750,7 @@
     // The quick starts come straight after the numbers, so nothing you start needs a scroll.
     h += stale + moveConsole(cur, isToday) + '</div>';
     // 0.37: calmer bottom. Sync status only when it is out of date; Morning and Evening share one row below; Day mode is in Settings.
-    if (isToday) { var step = oneStep(); h += quickStarts() + step + dueCard() + (stale ? '' : note) + roadmapRow() + syncFoot(true); }
+    if (isToday) { var step = oneStep(); h += quickStarts() + step + tagTimerCard() + dueCard() + (stale ? '' : note) + roadmapRow() + syncFoot(true); }
     else h += note;
     var rows = isToday ? dayRow() : '';
     if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
@@ -3116,23 +3116,85 @@
      happen saves and stays here, so several tags go in one visit; Done goes back to Log. */
   var tagSort = 'az';
   function tagChip(name, d, key) {
-    var low = name.toLowerCase(), got = LS.dayTag(S, d.day, low), on = key === low;
+    var low = name.toLowerCase(), got = LS.dayTag(S, d.day, low), on = (d.sel || []).some(function (n) { return n.toLowerCase() === low; });
     return '<button class="chip tchip' + (on ? ' on' : '') + (got ? (got.status === 'yes' ? ' yes' : ' no') : '') + '" aria-pressed="' + on + '" data-act="ltagpick" data-id="' + esc(name) +
       '" data-n="' + esc(low) + '">' + (got ? '<em aria-label="' + (got.status === 'yes' ? 'happened' : 'didn’t happen') + '">' + (got.status === 'yes' ? '✓' : '✕') + '</em>' : '') + esc(name) + '</button>';
   }
+  /* Several at once: chips toggle into a picked set, and Happened, Didn't happen or Start timer answers all of them
+     (plus a typed new tag). Timing: Any time (the default, a day answer) or At a time with an optional length. */
+  function tagTargets() {
+    var d = tagDraft, out = (d.sel || []).slice(), typed = LS.tagName(d.name);
+    if (typed && !out.some(function (n) { return n.toLowerCase() === typed.toLowerCase(); })) out.push(typed);
+    return out;
+  }
+  function tagRuns() { return Array.isArray(S.tagTimers) ? S.tagTimers.filter(function (t) { return t && t.name && LS.stampOk(t.start); }) : []; }
+  function sinceMin(stamp) { return Math.max(0, Math.floor((Date.now() - new Date(stamp).getTime()) / 60000)); }
+  function minText(m) { return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
+  function tagTimeText(e, day) {
+    if (!e || !e.timed) return '';
+    return ', at ' + clock(e.at.slice(11, 16)) + (e.min ? ' for ' + minText(e.min) : '') + (e.day !== day ? '' : '');
+  }
+  function tagWhenBlock() {
+    var d = tagDraft, t = d.when === 'time';
+    var h = '<div class="tagwhen"><div class="chips seg2"><button class="chip' + (!t ? ' on' : '') + '" aria-pressed="' + !t + '" data-act="ltagwhen" data-id="day">Any time</button>' +
+      '<button class="chip' + (t ? ' on' : '') + '" aria-pressed="' + t + '" data-act="ltagwhen" data-id="time">' + ic('clock') + 'At a time</button></div>';
+    if (t) h += '<div class="when"><label class="field"><span>Started</span><input id="tag-at" type="time" value="' + esc(d.at || LS.localStamp(new Date()).slice(11, 16)) + '"></label>' +
+      '<label class="field"><span>How long <i>optional</i></span><input id="tag-min" type="number" inputmode="numeric" min="1" max="1440" placeholder="min" value="' + esc(d.min == null ? '' : d.min) + '"></label></div>' +
+      '<div class="chips tagmins">' + [15, 30, 45, 60].map(function (m) { return '<button class="chip sm' + (+d.min === m ? ' on' : '') + '" data-act="ltagmin" data-id="' + m + '">' + m + ' min</button>'; }).join('') + '</div>';
+    return h + '</div>';
+  }
+  // Keep what was typed in the time and length boxes across a re-render.
+  function tagReadTime() {
+    var t = document.getElementById('tag-at'), m = document.getElementById('tag-min');
+    if (t && /^\d\d:\d\d$/.test(t.value)) tagDraft.at = t.value;
+    if (m) tagDraft.min = m.value === '' ? null : +m.value;
+  }
+  /* Stop saves the tag as happened, at the time the timer started, for as long as it ran (a whole minute at least;
+     over a day is capped at 24 h). Undo puts the timer back. × discards it without logging anything. */
+  function tagStop(a, id) {
+    var runs = tagRuns(), pick = runs.filter(function (r) { return id === '*' || r.name === id; });
+    if (!pick.length) { render(); return; }
+    S.tagTimers = runs.filter(function (r) { return pick.indexOf(r) < 0; });
+    if (a === 'ltagdrop') { save(); toastUndo(pick[0].name + ' timer discarded', function () { S.tagTimers = tagRuns().concat(pick); save(); render(); }); render(); return; }
+    var made = [];
+    try {
+      pick.forEach(function (r) {
+        var m = Math.min(1440, Math.max(1, sinceMin(r.start)));
+        made.push(LS.setDayTag(S, r.name, 'yes', LS.dayOf(S, r.start), r.start, { timed: true, min: m }));
+      });
+    } catch (err) { S.tagTimers = runs; toast(err.message); return; }
+    save(); haptic();
+    toastUndo(pick.length > 1 ? pick.length + ' tags logged' : pick[0].name + ': ' + minText(made[0].min) + ' logged', function () {
+      made.forEach(function (e) { if (e && LS.find(S, e.id)) LS.remove(S, e.id); });
+      S.tagTimers = tagRuns().concat(pick); save(); render();
+    });
+    render();
+  }
+  function tagTimerCard() {
+    var runs = tagRuns(); if (!runs.length) return '';
+    return '<div class="glass card duenow tagrun"><div class="dnh"><span class="kicker">Timing</span>' + (runs.length > 1 ? '<button class="chip sm" data-act="ltagstop" data-id="*">Stop all</button>' : '') + '</div>' + runs.map(function (t) {
+      return '<div class="dnrow">' + badge('clock', 'aqua', true) + '<span class="k"><b>' + esc(t.name) + '</b><i>Since ' + esc(clock(t.start.slice(11, 16))) + ' · <span data-since="' + esc(t.start) + '">' + minText(sinceMin(t.start)) + '</span></i></span>' +
+        '<button class="chip aq" data-act="ltagstop" data-id="' + esc(t.name) + '">Stop</button><button class="x" data-act="ltagdrop" data-id="' + esc(t.name) + '" aria-label="' + esc('Discard the ' + t.name + ' timer') + '">×</button></div>';
+    }).join('') + '</div>';
+  }
   function viewTag() {
-    var d = tagDraft, key = LS.tagName(d.name).toLowerCase();
-    var current = key ? LS.dayTag(S, d.day, key) : null, usual = LS.usualTags(S, d.day), away = LS.awayOn(S, d.day);
+    var d = tagDraft, targets = tagTargets(), one = targets.length === 1 ? targets[0] : '', key = one.toLowerCase();
+    var current = key ? (d.edit ? LS.find(S, d.edit) : LS.dayTag(S, d.day, key)) : null, usual = LS.usualTags(S, d.day), away = LS.awayOn(S, d.day);
     var isUsual = usual.some(function (name) { return name.toLowerCase() === key; });
     var all = LS.allTags(S), recent = LS.tagNames(S).slice(0, 8), answered = LS.forDay(S, d.day).filter(function (e) { return e.type === 'dailyTag'; }).length;
     var h = '<div class="fhdr"><button class="iconbtn" data-act="ltagback" aria-label="Back to Log">' + ic('back') + '</button><h2>Add tags</h2>' +
       '<button class="chip aq tagdone" data-act="ltagback">Done</button></div>';
+    h += tagTimerCard();
     h += '<div class="glass card tagpick"><p class="small muted">For ' + esc(nice(d.day)) + ' · night ending ' + esc(nice(SC.addDays(d.day, 1))) + (answered ? ' · ' + answered + ' answered' : '') + '</p>' +
-      '<div class="logsearch tagsearch">' + ic('search') + '<input id="tag-name" aria-label="Search or create a tag" type="search" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="Search ' + all.length + ' tags or type a new one"></div>' +
-      (key ? '<div class="tagsel"><b>' + esc(LS.tagName(d.name)) + '</b>' + (current ? '<span class="small">' + (current.status === 'yes' ? 'Happened' : 'Didn’t happen') + '</span>' : '') + '</div>' : '') +
-      '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">Happened</button><button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
-      (key ? '<div class="chips tagmore">' + (current ? '<button class="chip" data-act="ltagset" data-id="clear">Clear answer</button>' : '') +
-        '<button class="chip" data-act="ltagroutine">' + (isUsual ? 'Unpin from usuals' : 'Pin as usual') + '</button></div>' : '') +
+      '<div class="logsearch tagsearch">' + ic('search') + '<input id="tag-name" aria-label="Search or create a tag" type="search" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="Search or type a new tag"></div>' +
+      (targets.length ? '<div class="tagpicked"><div class="tphead"><span class="kicker">' + (d.edit ? 'Editing' : targets.length > 1 ? targets.length + ' picked' : 'Picked') + '</span>' +
+        (targets.length > 1 && !d.edit ? '<button class="linkbtn" data-act="ltagunpick" data-id="*">Clear</button>' : '') + '</div><div class="chips">' + targets.map(function (n) {
+          return '<button class="chip on tpk" data-act="ltagunpick" data-id="' + esc(n) + '" aria-label="' + esc('Unpick ' + n) + '"' + (d.edit ? ' disabled' : '') + '>' + esc(n) + (d.edit ? '' : '<span aria-hidden="true">×</span>') + '</button>';
+        }).join('') + '</div>' + (current && !d.edit ? '<p class="small muted">Already answered: ' + (current.status === 'yes' ? 'happened' : 'didn’t happen') + tagTimeText(current, d.day) + '</p>' : '') + '</div>' : '') +
+      (targets.length ? tagWhenBlock() : '') +
+      '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">' + (targets.length > 1 ? 'Happened · ' + targets.length : 'Happened') + '</button><button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
+      '<div class="chips tagmore">' + (d.edit ? '' : '<button class="chip" data-act="ltagtimer">' + ic('clock') + 'Start a timer</button>') + (current ? '<button class="chip" data-act="ltagset" data-id="clear">' + (d.edit ? 'Delete this answer' : 'Clear answer') + '</button>' : '') +
+        (key && !d.edit ? '<button class="chip" data-act="ltagroutine">' + (isUsual ? 'Unpin from usuals' : 'Pin as usual') + '</button>' : '') + '</div>' +
       '<p class="small muted tagnew" id="tag-new" hidden>Not in the list yet. Happened or Didn’t happen saves it as your own tag.</p></div>';
     if (usual.length) h += '<div class="glass card"><div class="between"><h2>' + (away ? 'Usual while away' : 'Your usuals') + '</h2><button class="chip" data-act="ltagconfirm">Confirm the rest</button></div>' +
       '<p class="small muted">Shortcuts, not automatic entries. Mark what didn’t happen, then confirm the rest as happened.</p>' +
@@ -3492,28 +3554,65 @@
       }
       if (a === 'ltag') {
         var day = logDay || today(); // the day the Log screen shows (calendar day, as everywhere else)
-        flowReset(); flow = 'tag'; tagDraft = { day: day, name: id || '' }; render(true); return true;
+        flowReset(); flow = 'tag'; tagDraft = { day: day, name: '', sel: id ? [LS.tagName(id)] : [], when: 'day' }; render(true); return true;
       }
+      if (a === 'ltagstop' || a === 'ltagdrop') { tagStop(a, id); return true; }
       if (flow === 'tag' && a === 'ltagback') { flowReset(); tagDraft = null; render(true); return true; }
       if (flow === 'tag' && a === 'ltagpick') {
-        tagDraft.name = LS.tagName(id); tagDraft.typed = false; render(); return true;
+        if (tagDraft.edit) { toast('Save this one first, then pick more'); return true; }
+        tagReadTime();
+        var pn = LS.tagName(id), pl = pn.toLowerCase(), sel = tagDraft.sel || (tagDraft.sel = []);
+        var at0 = sel.findIndex(function (n) { return n.toLowerCase() === pl; });
+        if (at0 >= 0) sel.splice(at0, 1); else sel.push(pn);
+        tagDraft.name = ''; tagDraft.typed = false; render(); return true;
+      }
+      if (flow === 'tag' && a === 'ltagunpick') {
+        tagReadTime();
+        if (id === '*') { tagDraft.sel = []; tagDraft.name = ''; }
+        else { tagDraft.sel = (tagDraft.sel || []).filter(function (n) { return n !== id; }); if (LS.tagName(tagDraft.name) === id) tagDraft.name = ''; }
+        tagDraft.typed = false; render(); return true;
+      }
+      if (flow === 'tag' && a === 'ltagwhen') { tagReadTime(); tagDraft.when = id === 'time' ? 'time' : 'day'; render(); return true; }
+      if (flow === 'tag' && a === 'ltagmin') { tagReadTime(); tagDraft.min = +id; render(); return true; }
+      if (flow === 'tag' && a === 'ltagtimer') {
+        var tn = tagTargets(); if (!tn.length) { toast('Pick or type a tag first'); return true; }
+        if (tagDraft.day !== today()) { toast('A timer runs from now, so it logs for today'); return true; }
+        var runs = tagRuns(), stamp = LS.localStamp(new Date()), started = 0;
+        tn.forEach(function (n) { if (!runs.some(function (r) { return r.name.toLowerCase() === n.toLowerCase(); })) { runs.push({ name: n, start: stamp }); started++; } });
+        S.tagTimers = runs; save(); haptic();
+        tagDraft.sel = []; tagDraft.name = ''; tagDraft.typed = false;
+        toast(started ? 'Timing ' + (started === 1 ? tn[0] : started + ' tags') + '. Stop it from Log or Today.' : 'Already timing'); render(); return true;
       }
       if (flow === 'tag' && a === 'ltagsort') { tagSort = ['groups', 'Symptoms', 'Interventions'].indexOf(id) >= 0 ? id : 'az'; render(); return true; }
       if (flow === 'tag' && a === 'ltagusualpick') {
         tagDraft.name = LS.usualTags(S, tagDraft.day)[+id] || ''; render(); return true;
       }
-      if (flow === 'tag' && ['ltagset', 'ltagroutine', 'ltagabsent', 'ltagconfirm'].indexOf(a) >= 0) {
-        var name = a === 'ltagabsent' ? LS.usualTags(S, tagDraft.day)[+id] : LS.tagName(val('tag-name'));
+      if (flow === 'tag' && a === 'ltagset') {
+        tagDraft.name = val('tag-name') || ''; tagReadTime();
+        var names = tagDraft.edit ? (tagDraft.sel || []).slice(0, 1) : tagTargets(); if (!names.length) { toast('Type or choose a tag'); return true; }
+        var tday = tagDraft.day, tat = nowAt(tday), opt = { id: tagDraft.edit || undefined };
+        if (id === 'yes' && tagDraft.when === 'time') {
+          var hm = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(tagDraft.at || '') ? tagDraft.at : tat.slice(11, 16);
+          tat = LS.stampFor(S, tday, hm); opt.timed = true; opt.min = tagDraft.min;
+          if (tat > LS.localStamp(new Date())) { toast('That time hasn’t come yet'); return true; }
+        }
+        try { names.forEach(function (n) { LS.setDayTag(S, n, id, tday, tat, opt); }); } catch (err) { toast(err.message); return true; }
+        save(); haptic();
+        var tmsg = names.length > 1 ? names.length + ' tags: ' + (id === 'yes' ? 'happened' : id === 'no' ? 'didn’t happen' : 'cleared') : names[0] + (id === 'clear' ? ' cleared' : id === 'no' ? ': didn’t happen' : ': happened' + (opt.timed ? ' at ' + clock(tat.slice(11, 16)) + (opt.min ? ', ' + minText(+opt.min) : '') : ''));
+        if (tagDraft.edit) { flowReset(); tagDraft = null; toast(tmsg); render(true); return true; }
+        tagDraft.sel = []; tagDraft.name = ''; tagDraft.typed = false; tagDraft.min = null; tagDraft.when = 'day'; tagDraft.at = null; // ready for the next ones
+        toast(tmsg); render(); return true;
+      }
+      if (flow === 'tag' && ['ltagroutine', 'ltagabsent', 'ltagconfirm'].indexOf(a) >= 0) {
+        var name = a === 'ltagabsent' ? LS.usualTags(S, tagDraft.day)[+id] : tagTargets()[0];
         if (a !== 'ltagconfirm' && !name) { toast('Type or choose a tag'); return true; }
-        if (name) tagDraft.name = name;
         var msg, stay = true;
         var day = tagDraft.day, at = nowAt(day);
         if (a === 'ltagroutine') msg = LS.toggleUsualTag(S, name, day) ? 'Pinned as a usual tag' + (LS.awayOn(S, day) ? ' while away' : '') : 'Removed from usual tags';
         else if (a === 'ltagconfirm') { var added = LS.confirmUsualTags(S, day, at); msg = added ? 'Usual tags confirmed' : 'Usual tags already answered'; }
         else {
-          LS.setDayTag(S, name, a === 'ltagabsent' ? 'no' : id, day, at);
-          msg = id === 'clear' ? name + ' cleared' : name + (a === 'ltagabsent' || id === 'no' ? ': didn’t happen' : ': happened');
-          if (a === 'ltagset') { tagDraft.name = ''; tagDraft.typed = false; } // ready for the next one
+          LS.setDayTag(S, name, 'no', day, at);
+          msg = name + ': didn’t happen';
         }
         save();
         if (!stay) { flowReset(); tagDraft = null; }
@@ -3537,7 +3636,7 @@
       else if (a === 'lcancel') { clearLogDraft(); logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'dailyTag') {
         var tag = LS.find(S, id);
-        flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
+        flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: '', sel: [LS.tagName(tag.name)], edit: tag.id, when: tag.timed ? 'time' : 'day', at: tag.at.slice(11, 16), min: tag.min == null ? null : tag.min }; render(true); return true;
       }
       else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = bathNew(); bath.kind = be.type; bath.edit = be.id; bath.flags[be.type] = (be.flags || []).slice(); bath.pick[be.type] = be.type === 'stool' ? be.bristol : be.color; flowAt = be.at; }
       else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'cycle') { var ye = LS.find(S, id); flowReset(); flow = 'cycle'; cy = { edit: ye.id, flow: ye.flow, symptoms: (ye.symptoms || []).slice(), ovTest: ye.ovTest, note: ye.note }; flowAt = ye.at; }
@@ -4116,6 +4215,7 @@
         (reviewDrafts[d]?'Return to evening review':reviewDone(d)?'Edit evening review':'Review evening')+' · '+esc(nice(d,true))+'</button>';
     if (w) h += '<button class="glass card wbanner" data-act="fwshow">' + badge(w.kind === 'strength' ? 'lift' : cardioIcon(w.activity)[0], w.kind === 'strength' ? 'violet' : cardioIcon(w.activity)[1], true) +
       '<span class="k"><b>' + esc(w.kind === 'strength' ? 'Strength' : w.activity) + (w.endAt ? ' finished, not saved yet' : ' in progress') + '</b><i id="wtime">' + mmss(wElapsed(w, Date.now())) + '</i></span><em>Open</em></button>';
+    if (d === today()) h += tagTimerCard();
     h += '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
@@ -5791,9 +5891,10 @@
   }
   function hTick() {
     var el = document.getElementById('htime'), dt = document.getElementById('dtime'), now = Date.now();
-    if (!S.htimer && !(dice && dice.t0)) { clearInterval(hTimer); hTimer = null; return; }
+    if (!S.htimer && !(dice && dice.t0) && !tagRuns().length) { clearInterval(hTimer); hTimer = null; return; }
     if (el && S.htimer) el.textContent = mmss(now - S.htimer.t0);
     if (dt && dice && dice.t0) dt.textContent = mmss(now - dice.t0);
+    [].forEach.call(document.querySelectorAll('[data-since]'), function (x) { x.textContent = minText(sinceMin(x.getAttribute('data-since'))); });
   }
   function habitRow(x, d) {
     var H = x.h, id = esc(H.id), sub = [], right = '', lead, run = timerOn(H.id), dim = !H.avoid && (!x.scheduled || x.skipped || (x.excused && !x.value));
