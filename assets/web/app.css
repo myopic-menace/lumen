@@ -952,7 +952,7 @@ button.card.ntc { display: flex; align-items: center; gap: 10px; width: 100%; te
 .tagsel { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; } .tagsel b { font-size: 17px; min-width: 0; overflow-wrap: anywhere; } .tagsel span { color: var(--muted); }
 .tagmore { margin-top: 10px; } .tagnew { margin: 8px 2px 0; }
 .taglist .tgrp { margin-bottom: 10px; } .taglist .tgrp[hidden], .tchip[hidden] { display: none; }
-.tagsort { margin: 6px 0 4px; } .tsort { margin: 0; flex-wrap: nowrap; } .tsort .chip { padding: 6px 12px; font-size: 13px; }
+.tagsort { margin: 6px 0 4px; } .tagsort .kicker { margin-bottom: 6px; } .tsort { margin: 0; flex-wrap: wrap; } .tsort .chip { padding: 6px 12px; font-size: 13px; }
 .tletter { margin: 8px 2px 6px; }
 .tchip em { font-style: normal; font-weight: 700; margin-right: 5px; }
 .tchip { max-width: 100%; overflow-wrap: anywhere; text-align: left; } .line > .linkbtn { min-width: 0; overflow-wrap: anywhere; text-align: left; }

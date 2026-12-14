@@ -2787,14 +2787,17 @@
       }).join('') + '</div>';
     h += '<div class="glass card taglist">';
     if (recent.length) h += '<div class="tgrp" data-g="recent"><div class="kicker">Recent</div><div class="chips">' + recent.map(function (n) { return tagChip(n, d, key); }).join('') + '</div></div>';
-    h += '<div class="between tagsort"><div class="kicker">All tags</div><div class="chips tsort"><button class="chip' + (tagSort === 'az' ? ' on' : '') + '" data-act="ltagsort" data-id="az">A–Z</button>' +
-      '<button class="chip' + (tagSort === 'groups' ? ' on' : '') + '" data-act="ltagsort" data-id="groups">By group</button></div></div>';
-    var groups = [], by = {};
+    // A–Z, by group, or one kind on its own: symptoms by body area, interventions by type of help.
+    h += '<div class="tagsort"><div class="kicker">All tags</div><div class="chips tsort">' + [['az', 'A–Z'], ['groups', 'By group'], ['Symptoms', 'Symptoms'], ['Interventions', 'Interventions']].map(function (m) {
+      return '<button class="chip' + (tagSort === m[0] ? ' on' : '') + '" aria-pressed="' + (tagSort === m[0]) + '" data-act="ltagsort" data-id="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div></div>';
+    var groups = [], by = {}, kind = tagSort === 'Symptoms' || tagSort === 'Interventions';
     all.forEach(function (t) {
-      var g = tagSort === 'az' ? (/[a-z]/i.test(t.name.charAt(0)) ? t.name.charAt(0).toUpperCase() : '#') : t.group;
+      if (kind && t.group !== tagSort) return;
+      var g = tagSort === 'az' ? (/[a-z]/i.test(t.name.charAt(0)) ? t.name.charAt(0).toUpperCase() : '#') : kind ? t.sub : t.group;
       if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(t.name);
     });
     if (tagSort === 'groups') groups.sort(function (a, b) { return a === 'Yours' ? -1 : b === 'Yours' ? 1 : a.localeCompare(b); });
+    if (kind) { var subs = Object.keys(LS.TAG_LIB[tagSort]); groups.sort(function (a, b) { return subs.indexOf(a) - subs.indexOf(b); }); }
     h += groups.map(function (g) {
       return '<div class="tgrp"><div class="kicker tletter">' + esc(g) + '</div><div class="chips">' + by[g].map(function (n) { return tagChip(n, d, key); }).join('') + '</div></div>';
     }).join('');
@@ -3138,7 +3141,7 @@
       if (flow === 'tag' && a === 'ltagpick') {
         tagDraft.name = LS.tagName(id); tagDraft.typed = false; render(); return true;
       }
-      if (flow === 'tag' && a === 'ltagsort') { tagSort = id === 'groups' ? 'groups' : 'az'; render(); return true; }
+      if (flow === 'tag' && a === 'ltagsort') { tagSort = ['groups', 'Symptoms', 'Interventions'].indexOf(id) >= 0 ? id : 'az'; render(); return true; }
       if (flow === 'tag' && a === 'ltagusualpick') {
         tagDraft.name = LS.usualTags(S, tagDraft.day)[+id] || ''; render(); return true;
       }

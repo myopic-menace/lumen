@@ -536,27 +536,47 @@
     'Food and drink': ['Alcohol', 'Ate dessert', 'Ate late', 'Big dinner', 'Big lunch', 'Caffeine after 2 PM', 'Dairy', 'Decaf only', 'Eating out', 'Energy drink',
       'Fasting day', 'Fried food', 'Gluten', 'Heavy carbs', 'Herbal tea', 'High-protein day', 'Late snack', 'Lots of sugar', 'Plant-based day', 'Red meat',
       'Salty food', 'Second coffee', 'Skipped a meal', 'Skipped breakfast', 'Spicy food', 'Takeout', 'Under-hydrated'],
-    'Sleep and bedroom': ['AC on', 'Bath before bed', 'Bedroom too cold', 'Bedroom too warm', 'Blackout curtains', 'Early bedtime', 'Earplugs', 'Fan on',
-      'Hot shower before bed', 'Humidifier on', 'Late bedtime', 'Late nap', 'Mouth tape', 'Nap', 'New pillow or bedding', 'No alarm', 'Noise at night',
-      'Partner in bed', 'Pet in bed', 'Reading before bed', 'Screens in bed', 'Sleep mask', 'Slept alone', 'Slept in', 'Weighted blanket', 'White noise',
+    'Sleep and bedroom': ['AC on', 'Bath before bed', 'Bedroom too cold', 'Bedroom too warm', 'Early bedtime', 'Fan on',
+      'Hot shower before bed', 'Humidifier on', 'Late bedtime', 'Late nap', 'Nap', 'New pillow or bedding', 'No alarm', 'Noise at night',
+      'Partner in bed', 'Pet in bed', 'Reading before bed', 'Screens in bed', 'Slept alone', 'Slept in',
       'Window open', 'Woke to an alarm'],
     'Movement': ['Evening walk', 'Hard workout', 'Hike', 'Late workout', 'Long run', 'Mobility work', 'Morning walk', 'Rest day', 'Sat most of the day',
-      'Sore muscles', 'Sports', 'Stood most of the day', 'Stretching', 'Swim', 'Yard work', 'Yoga'],
+      'Sports', 'Stood most of the day', 'Stretching', 'Swim', 'Yard work', 'Yoga'],
     'Mind and mood': ['Anxious', 'Big deadline', 'Bored', 'Busy day', 'Calm day', 'Creative work', 'Deep work', 'Frustrated', 'Grateful', 'Happy', 'Irritable',
-      'Journaling', 'Lonely', 'Meditation', 'Overwhelmed', 'Productive', 'Racing thoughts at bedtime', 'Sad', 'Stressful day', 'Therapy'],
+      'Journaling', 'Lonely', 'Overwhelmed', 'Productive', 'Racing thoughts at bedtime', 'Sad', 'Stressful day', 'Therapy'],
     'People': ['Argument', 'Celebration', 'Date night', 'Family time', 'Friends over', 'Hosted guests', 'Kids up at night', 'Long phone call', 'Party',
       'Social event', 'Time alone', 'Visited family'],
-    'Light and outdoors': ['Afternoon sunlight', 'Beach', 'Cold day', 'Cold plunge', 'Hot day', 'Late sunlight', 'Morning sunlight', 'Poor air quality',
-      'Pollen high', 'Rainy day', 'Sauna', 'Snow', 'Thunderstorm', 'Time in nature'],
-    'Screens': ['Blue-light glasses', 'Doomscrolling', 'Gaming', 'Late screen time', 'Night mode on', 'Phone out of bedroom', 'TV in the evening'],
-    'Health': ['Allergies', 'Antihistamine', 'Bloated', 'Cold or flu', 'Congestion', 'Constipated', 'Dental visit', 'Doctor visit', 'Hangover', 'Headache',
-      'Heartburn', 'Injury', 'Pain', 'Pain reliever', 'Sick', 'Sleep aid', 'Upset stomach', 'Vaccine'],
+    'Light and outdoors': ['Afternoon sunlight', 'Beach', 'Cold day', 'Hot day', 'Late sunlight', 'Morning sunlight', 'Poor air quality',
+      'Pollen high', 'Rainy day', 'Snow', 'Thunderstorm', 'Time in nature'],
+    'Screens': ['Doomscrolling', 'Gaming', 'Late screen time', 'Night mode on', 'Phone out of bedroom', 'TV in the evening'],
+    // Symptoms and interventions are kept by kind (body area, type of help), so they can be seen together on their own.
+    'Symptoms': {
+      'Head': ['Brain fog', 'Dizzy', 'Eye strain', 'Headache', 'Migraine'],
+      'Nose, throat and chest': ['Allergies', 'Cold or flu', 'Congestion', 'Cough', 'Short of breath', 'Sore throat'],
+      'Stomach and gut': ['Bloated', 'Constipated', 'Diarrhea', 'Heartburn', 'Nausea', 'Upset stomach'],
+      'Pelvis': ['Cramps', 'Cyst pain', 'Pelvic pain'],
+      'Muscles and joints': ['Back pain', 'Joint pain', 'Muscle aches', 'Neck pain', 'Sore muscles', 'Stiffness'],
+      'Skin': ['Breakout', 'Itchy skin', 'Rash'],
+      'Whole body': ['Chills', 'Fatigue', 'Fever', 'Hangover', 'Hot flashes', 'Injury', 'Night sweats', 'Pain', 'Sick']
+    },
+    'Interventions': {
+      'Devices': ['Heating pad', 'Massage gun', 'Neuropod (vagus nerve stimulation)', 'Red light therapy', 'TENS machine use'],
+      'Sleep aids': ['Blackout curtains', 'Blue-light glasses', 'Earplugs', 'Mouth tape', 'Sleep mask', 'Weighted blanket', 'White noise'],
+      'Medicine': ['Antihistamine', 'Pain reliever', 'Sleep aid'],
+      'Hands-on and recovery': ['Acupuncture', 'Chiropractor', 'Cold plunge', 'Ice pack', 'Massage', 'Physical therapy', 'Sauna'],
+      'Mind': ['Breathwork', 'Meditation']
+    },
+    'Care visits': ['Dental visit', 'Doctor visit', 'Vaccine'],
     'Work and routine': ['Chores', 'Day off', 'Drill weekend', 'Early start', 'Errands', 'Holiday', 'Home', 'Hotel', 'Jet lag', 'Long commute', 'Long drive',
       'Moved house', 'Night shift', 'Office day', 'Overtime', 'Remote day', 'Time zone change', 'Travel', 'Travel day', 'Vacation', 'Weekend', 'Worked late']
   };
   function tagLib() {
     var out = [];
-    Object.keys(TAG_LIB).forEach(function (g) { TAG_LIB[g].forEach(function (n) { out.push({ name: n, group: g }); }); });
+    Object.keys(TAG_LIB).forEach(function (g) {
+      var v = TAG_LIB[g];
+      if (Array.isArray(v)) v.forEach(function (n) { out.push({ name: n, group: g }); });
+      else Object.keys(v).forEach(function (sub) { v[sub].forEach(function (n) { out.push({ name: n, group: g, sub: sub }); }); });
+    });
     return out;
   }
   function byName(a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); }
@@ -570,8 +590,8 @@
   // Every tag to choose from, A to Z: the library, your own tags and your usuals, once each. Own tags get group 'Yours'.
   function allTags(S) {
     var seen = Object.create(null), out = [];
-    function put(n, g) { n = tagName(n); var k = n.toLowerCase(); if (!k || seen[k]) return; seen[k] = true; out.push({ name: n, group: g }); }
-    tagLib().forEach(function (t) { put(t.name, t.group); });
+    function put(n, g, sub) { n = tagName(n); var k = n.toLowerCase(); if (!k || seen[k]) return; seen[k] = true; var o = { name: n, group: g }; if (sub) o.sub = sub; out.push(o); }
+    tagLib().forEach(function (t) { put(t.name, t.group, t.sub); });
     ofType(S, 'dailyTag').forEach(function (x) { put(x.name, 'Yours'); });
     (Array.isArray(S.tagUsuals) ? S.tagUsuals : []).forEach(function (n) { put(n, 'Yours'); });
     return out.sort(function (a, b) { return byName(a.name, b.name); });
