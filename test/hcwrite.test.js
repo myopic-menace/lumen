@@ -63,4 +63,36 @@ t('exercise names map to Health Connect types', () => {
   assert.strictEqual(HW.exType({ type: 'workout', name: 'Pickleball' }), 58);
 });
 
+t('the 300-record boundary never splits weight and fat', () => {
+  const S=fresh(), at='2026-12-13T09:00';
+  for(let i=0;i<299;i++) LS.add(S,'water',{ml:200},{at});
+  const w=LS.add(S,'weight',{kg:70,fatPct:20},{at});
+  const first=HW.plan(S,TODAY,300);
+  assert.strictEqual(first.put.length,299);
+  assert.ok(first.more && !(w.id in first.mark));
+  HW.done(S,HW.confirmed(first));
+  const second=HW.plan(S,TODAY,300);
+  assert.deepStrictEqual(second.put.map(x=>x.kind),['weight','fat']);
+  assert.deepStrictEqual(HW.confirmed(second,['fat']),{});
+  HW.done(S,HW.confirmed(second));
+  LS.remove(S,w.id);
+  const deleted=HW.plan(S,TODAY,300);
+  assert.strictEqual(deleted.del.length,2);
+  assert.deepStrictEqual(HW.confirmed(deleted,['fat']),{});
+  assert.strictEqual(HW.confirmed(deleted)[w.id],null);
+});
+t('denied writes do not block subsequent types or requeue completed deletes', () => {
+  const S=fresh(), at='2026-12-13T09:00';
+  const w=LS.add(S,'water',{ml:200},{at});
+  const f=LS.add(S,'food',{name:'Pear',kcal:50},{at});
+  const first=HW.plan(S,TODAY,1);
+  assert.deepStrictEqual(HW.confirmed(first,['water']),{});
+  assert.strictEqual(HW.plan(S,TODAY,1,['water']).put[0].id,f.id);
+  HW.done(S,HW.plan(S,TODAY).mark);
+  LS.update(S,f.id,{kcal:undefined},{now:f.mod+1});
+  const edit=HW.plan(S,TODAY);
+  assert.deepStrictEqual(edit.del,[{id:f.id,kind:'food'}]);
+  HW.done(S,HW.confirmed(edit));
+  assert.deepStrictEqual(HW.plan(S,TODAY).del,[]);
+});
 console.log(n + ' Health Connect write checks passed');

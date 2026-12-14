@@ -28,6 +28,7 @@ function app(state, online, actions, storage, fault, opts = {}) {
       case 'exportFolder': A.exports=(A.exports||[]).concat([a]); return '{"pending":true}';
       case 'openBackup': A.backupId=a.cb; return '{"pending":true}';
       case 'githubPush': A.pushes=(A.pushes||[]).concat([a]); return '{"pending":true}';
+      case 'hcWriteAll': (A.writes ||= []).push(a); return '{"pending":true}';
       case 'hcRead': A.readId=a.cb; return '{"pending":true}';
       case 'getState':
         if (fault && fault.active) {
@@ -403,6 +404,22 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('no instant repeats on a past date',!B.html().includes('data-act="ldrink"'),B);
 }
 async function backupAndSync() {
+  {
+    const S=fresh();
+    S.hcw={on:true,since:ago(1),done:{}};
+    const row=LS.add(S,'water',{ml:200},{at:day+'T10:00'});
+    const a=app(S,true);
+    if (!a.writes) a.ctx.Lumen.resume();
+    a.flush();
+    const saves=a.saves;
+    a.ctx.__lumenCb(a.writes[0].cb,{ok:true,skipped:['water']});
+    await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    check('denied write does not trigger a save and repeat sync',a.saves===saves && a.writes.length===1,a);
+    a.ctx.Lumen.resume(); a.flush();
+    a.ctx.__lumenCb(a.writes[1].cb,{ok:true,skipped:[]});
+    await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    check('permission recovery records receipt and stops',a.st().hcw.done[row.id]===row.mod && a.writes.length===2,a);
+  }
   for (const fault of [{throwRead:true}, {reply:{}}, {reply:{ok:false}}, {reply:{state:'{'}},
       {reply:{state:'{"days":{},"v":1000}'}}, {reply:{state:'{"days":{},"log":{}}'}}]) {
     const seed = fresh();

@@ -7504,21 +7504,21 @@
   }
   /* Optional write of weight, body fat, water, food and workouts (hcwrite.js plans it, HealthWrite.syncAll writes it). */
   var hcAllBusy = false;
-  function hcAllSync() {
-    if (!hasNative() || hcAllBusy || blocked || S.sample || !(S.hcw && S.hcw.on)) return;
-    var plan = HW.plan(S, today()); if (!plan.put.length && !plan.del.length) return;
-    // A few hundred at a time; the rest go on the next pass.
-    var put = plan.put.slice(0, 300), sent = {}; put.forEach(function (r) { sent[r.id.replace(/-fat$/, '')] = 1; });
-    var mark = {}; Object.keys(plan.mark).forEach(function (id) { if (sent[id] || plan.mark[id] === null) mark[id] = plan.mark[id]; });
+  function hcAllSync(skip = []) {
+    if (!hasNative() || hcAllBusy || blocked || S.sample || !S.hcw?.on) return;
+    const target = S.hcw, batch = HW.plan(S, today(), 300, skip);
+    if (!batch.put.length && !batch.del.length) return;
     hcAllBusy = true;
-    callAsync('hcWriteAll', { items: put, del: plan.del }).then(function (o) {
+    callAsync('hcWriteAll', {items:batch.put, del:batch.del}).then(function (o) {
       hcAllBusy = false;
-      if (!o || !o.ok) return;
-      var sk = o.skipped || [];
-      // A kind Health Connect wouldn't take stays unmarked, so it goes once permission is given.
-      if (sk.length) Object.keys(mark).forEach(function (id) { var e = S.log.filter(function (x) { return x.id === id; })[0]; if (e && sk.indexOf(e.type === 'weight' ? 'weight' : e.type === 'water' ? 'water' : e.type === 'food' ? 'food' : 'exercise') >= 0) delete mark[id]; });
-      HW.done(S, mark); save();
-      if (put.length < plan.put.length) setTimeout(hcAllSync, 500);
+      if (!o?.ok || S.hcw !== target || blocked) return;
+      const skipped = o.skipped || [], mark = HW.confirmed(batch, skipped);
+      // save() itself schedules syncPhone. Saving an empty receipt would
+      // repeat denied writes forever and rebuild every reminder on each pass.
+      if (Object.keys(mark).length) { HW.done(S, mark); save(); }
+      else if (batch.more && skipped.length) {
+        setTimeout(() => { if (S.hcw === target) hcAllSync(skip.concat(skipped)); }, 500);
+      }
     }, function () { hcAllBusy = false; });
   }
   function hcStatus() { try { return hasNative() ? call('hcStatus') : null; } catch (e) { return null; } }
