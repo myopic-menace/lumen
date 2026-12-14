@@ -1154,3 +1154,13 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 @media (max-width: 360px) { .bedbig { font-size: 34px; } }
 /* 0.41 movement sheet notes under the bars */
 .mvnote { margin: -2px 0 10px; }
+/* 0.42 food today: protein and fiber first, each meal, the rest folded */
+.mq .mqtop { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.mq .mqtop > div { background: #172136; border: 1px solid rgba(211,239,247,.10); border-radius: 14px; padding: 10px 12px; }
+.mq .mqtop b { display: block; font-size: 22px; font-weight: 700; }
+.mq .mqtop i { font-style: normal; font-size: 12px; color: var(--muted); }
+.mq .mqtop > div.low { border-color: rgba(239,168,200,.45); }
+.mq .mqtop .pill { margin-top: 6px; display: inline-block; }
+.mq .mqp { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pill.warn { background: rgba(239,168,200,.16); color: var(--rose); }
+.pill.flat { background: rgba(211,239,247,.08); color: var(--text2); }

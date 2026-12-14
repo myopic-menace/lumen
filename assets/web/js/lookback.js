@@ -71,6 +71,15 @@
      read: { sleep(d), readiness(d) } giving a score or null. */
   function month(S, mon, today, read) {
     var prevMon = shift(mon, -1), days = daysOf(mon, today), prevDays = daysOf(prevMon, today);
+    var C = compare(S, days, prevDays, read);
+    var ringDays = days.filter(function (d) { return S.days && S.days[d] && S.days[d].total !== undefined; }).length;
+    return {
+      mon: mon, name: name(mon), prevName: name(prevMon), soFar: !!today && monthOf(today) === mon, days: days.length, ringDays: ringDays,
+      rows: C.rows, lines: C.lines, best: C.best
+    };
+  }
+  // Two runs of days, the second the one before: rows of what changed, the top lines and the best night.
+  function compare(S, days, prevDays, read) {
     var rows = [];
     measures(S, read).forEach(function (m) {
       var a = roll(m, S, days), b = roll(m, S, prevDays);
@@ -97,16 +106,41 @@
     // Best night by sleep score, if there is one.
     var best = null;
     days.forEach(function (d) { var s = S.days && S.days[d] ? read.sleep(d) : null; if (s !== null && s !== undefined && (!best || s > best.v)) best = { d: d, v: s }; });
-    var ringDays = days.filter(function (d) { return S.days && S.days[d] && S.days[d].total !== undefined; }).length;
-    return {
-      mon: mon, name: name(mon), prevName: name(prevMon), soFar: !!today && monthOf(today) === mon, days: days.length, ringDays: ringDays,
-      rows: rows, lines: lines, best: best
-    };
+    return { rows: rows, lines: lines, best: best };
+  }
+
+  /* The weekly review: the last full week, Monday to Sunday, against the week before. end: that Sunday. */
+  function lastSunday(today) { var d = new Date(today + 'T12:00:00Z'), back = d.getUTCDay() || 7; return addDays(today, -back); }
+  function weekDays(end) { var out = []; for (var i = 6; i >= 0; i--) out.push(addDays(end, -i)); return out; }
+  function week(S, end, read) {
+    var days = weekDays(end), prev = weekDays(addDays(end, -7)), C = compare(S, days, prev, read);
+    return { end: end, start: days[0], rows: C.rows, lines: C.lines, best: C.best, changes: changes(S, days, prev),
+      ringDays: days.filter(function (d) { return S.days && S.days[d] && S.days[d].total !== undefined; }).length, logDays: days.filter(function (d) { return LS.forDay(S, d).length > 0; }).length };
+  }
+  // What changed in the log: supplements started or stopped, new tags and symptoms, the ones that came up most.
+  function changes(S, days, prev) {
+    var from = days[0], to = days[days.length - 1], pFrom = addDays(from, -28);
+    function names(type, a, b, pick) {
+      var m = {}; LS.ofType(S, type).forEach(function (e) { if (e.day < a || e.day > b) return; var k = pick(e); if (!k) return; k = String(k); var key = k.toLowerCase(); m[key] = m[key] || { name: k, days: {} }; m[key].days[e.day] = 1; });
+      Object.keys(m).forEach(function (k) { m[k].n = Object.keys(m[k].days).length; }); return m;
+    }
+    var supNow = names('supplement', from, to, function (e) { return e.name; }), supPrev = names('supplement', prev[0], prev[prev.length - 1], function (e) { return e.name; });
+    var supOld = names('supplement', pFrom, addDays(from, -1), function (e) { return e.name; });
+    var tag = function (e) { return e.status === 'yes' ? LS.tagName(e.name) : null; };
+    var tagNow = names('dailyTag', from, to, tag), tagOld = names('dailyTag', pFrom, addDays(from, -1), tag);
+    var symNow = names('symptom', from, to, function (e) { return e.name; }), symOld = names('symptom', pFrom, addDays(from, -1), function (e) { return e.name; });
+    var started = Object.keys(supNow).filter(function (k) { return !supOld[k]; }).map(function (k) { return supNow[k].name; });
+    var stopped = Object.keys(supPrev).filter(function (k) { return supPrev[k].n >= 3 && !supNow[k]; }).map(function (k) { return supPrev[k].name; });
+    var fresh = Object.keys(tagNow).filter(function (k) { return !tagOld[k]; }).map(function (k) { return tagNow[k].name; })
+      .concat(Object.keys(symNow).filter(function (k) { return !symOld[k] && !tagNow[k]; }).map(function (k) { return symNow[k].name; }));
+    var top = Object.keys(tagNow).map(function (k) { return tagNow[k]; }).concat(Object.keys(symNow).filter(function (k) { return !tagNow[k]; }).map(function (k) { return symNow[k]; }))
+      .filter(function (t) { return t.n >= 3; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3).map(function (t) { return t.name + ' on ' + t.n + ' days'; });
+    return { started: started, stopped: stopped, fresh: fresh.slice(0, 6), top: top };
   }
 
   // The month a look-back should open on: the one that just ended, for the first week of a month.
   function defaultMonth(today) { var m = monthOf(today); return +today.slice(8, 10) <= 7 ? shift(m, -1) : m; }
 
-  var api = { month: month, defaultMonth: defaultMonth, shift: shift, name: name, MIN_DAYS: MIN_DAYS };
+  var api = { week: week, lastSunday: lastSunday, changes: changes, compare: compare, month: month, defaultMonth: defaultMonth, shift: shift, name: name, MIN_DAYS: MIN_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenLookback = api;
 })(this);

@@ -207,7 +207,9 @@
       { k: 'doses', kind: 'j' }, { k: 'paused', kind: 'b' }, { k: 'stock', kind: 'n', min: 0, max: 1e6 }, { k: 'stockAt', kind: 't' }, { k: 'remind', kind: 'b' }, { k: 'lead', kind: 'n', min: 0, max: 240 },
       // A product with several ingredients: ings is what ONE unit holds ([{ n, a, u }]); serving is the label's
       // serving size in units, kept so the label can be shown as printed. brand, form and note come from an import or the form.
-      { k: 'ings', kind: 'j' }, { k: 'serving', kind: 'n', min: 0.01, max: 1000 }, { k: 'brand', kind: 't' }, { k: 'form', kind: 't' }, { k: 'note', kind: 't' }],
+      { k: 'ings', kind: 'j' }, { k: 'serving', kind: 'n', min: 0.01, max: 1000 }, { k: 'brand', kind: 't' }, { k: 'form', kind: 't' }, { k: 'note', kind: 't' },
+      // doc: a question or note for the doctor, shown in the appointment summary.
+      { k: 'doc', kind: 't' }],
     // Skincare products: what each routine step is. when: ['morning', 'evening']; actives: [{ n, a, u }].
     skincare: [{ k: 'name', kind: 't', req: true }, { k: 'brand', kind: 't' },
       { k: 'kind', kind: 'o', opts: ['cleanser', 'toner', 'serum', 'treatment', 'moisturizer', 'sunscreen', 'eye cream', 'mask', 'exfoliant', 'oil', 'other'] },

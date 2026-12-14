@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.42.0 · Health research batch, part 4 (December 14)
+
+Shipped: `js/meals.js` (`MQ.day/sum/mealNotes`, `mealCard(d)` in the food flow and the Log day); weekly review (`LB.week/lastSunday/changes/compare`, page `lastweek`, Today row Monday–Wednesday until `S.weekSeen` is that Sunday); `js/visit.js` (`VS.build` appointment summary from `visitData()`, Care page `visit`, actions `fkvshare`/`fkvcopy`, native `shareText`; supplement item field `doc`, `S.visit.note`; `VS.caffeineLeft` 5-hour half-life and `VS.nightsAfter` behind `drinkCards()` on Tonight). Tests: `test/review.test.js`. Not yet run on a phone. This finishes the 14-item research batch.
+
 ## 0.41.0 · Health research batch, part 3 (December 14)
 
 Shipped: `js/movement.js` (`MV.PROGRAMS` weights/bodyweight × push/pull/legs/full, `MV.nextSplit/lastDone`; `MV.stepGoal` with `S.stepAuto = { on, goal, at, why, was }`, synced once a render by `stepAutoSync()` and applied in `OP.plan` unless the roadmap sets steps; `MV.budget` Monday–Sunday cardio minutes, `weekBudget()`/`budgetText()` in the movement sheet and `coachText()`; `MV.trend` for `vo2est` and `rhr`; `MV.mvdReason` behind `mvdOffer()` in `oneStep()`, skip key `mmode:mvd`). Strength picker: `builtInCard()`, `S.wEquip`, actions `fsequip`/`fsprog`; `planFor` takes `reps`/`sets` defaults. Settings toggle `xstepauto`. Tests: `test/movement.test.js`. Not yet run on a phone. Next: meal quality and fiber, weekly what-changed review, supplement doctor notes and appointment summary, caffeine and alcohol cards.

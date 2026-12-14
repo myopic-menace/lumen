@@ -695,6 +695,19 @@ public class MainActivity extends Activity {
                 if (Secrets.has(this, RingLink.KEY)) throw new IllegalStateException("Lumen already has a key for a ring.");
                 return launch(a.getInt("cb"), REQ_KEYOPEN, open(false), null);
             }
+            case "shareText": {
+                // Plain text the owner chose to share (the appointment summary) goes to whichever app they pick.
+                String text = a.optString("text", "");
+                if (text.isEmpty()) throw new IllegalStateException("Nothing to share.");
+                if (text.length() > 60000) text = text.substring(0, 60000);
+                final Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject", "Lumen")).putExtra(Intent.EXTRA_TEXT, text);
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(Intent.createChooser(share, "Share")); }
+                    catch (Exception e) { App.logError(MainActivity.this, "share: " + e); }
+                } });
+                return "{\"ok\":true}";
+            }
             case "ringLogShare": {
                 // The ring log (steps, status codes, message kinds; no key, no readings) goes to whichever app the owner picks.
                 String log = RingLink.read(this, "trace.txt");
