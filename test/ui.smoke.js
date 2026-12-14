@@ -298,13 +298,16 @@ check('the strength session can be undone', logOf('strength').length === str0);
 
 // 0.6: setup and morning quizzes, the daily floor, breathing
 click({ 'data-act': 'qstart', 'data-id': 'setup' });
-check('setup quiz opens on goals', /Set up Lumen · 1 of 4/.test(html()) && /Sleep better/.test(html()));
+check('setup quiz opens on goals', /Set up Lumen · 1 of 5/.test(html()) && /Sleep better/.test(html()));
 click({ 'data-act': 'qset', 'data-id': 'goals:sleep' });
 click({ 'data-act': 'qnext' });
 check('floor step', /Your daily floor/.test(html()) && /chip on[^>]*>Log one meal/.test(html()));
 click({ 'data-act': 'qset', 'data-id': 'floor:breathe' });
-click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' });
+click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' });
+check('setup asks about cycle tracking, off unless turned on', /Anything else to track/.test(html()) && /Menstrual cycle/.test(html()) && !/class="tgl on" data-act="qtog" data-id="cycle"/.test(html()));
+click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' });
 var stq = JSON.parse(store['lumen.state']);
+check('cycle tracking stays off when not chosen', !(stq.cycle && stq.cycle.on) && stq.cycle.asked === true);
 check('setup saves goals and floor', stq.profile.goals.join() === 'sleep' && stq.profile.floor.indexOf('breathe') >= 0 && !!stq.profile.setupAt);
 click({ 'data-act': 'qstart', 'data-id': 'morning' });
 check('morning gives named choices and no generic grades',/Drained/.test(html()) && /Wired/.test(html()) && /Overwhelmed/.test(html()) && !/Awful|Poor|Good|Great|>OK</.test(html()));

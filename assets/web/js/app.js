@@ -1,8 +1,8 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources;
-  var L = window.Lumen = { version: '0.38.0' };
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle;
+  var L = window.Lumen = { version: '0.39.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -301,7 +301,7 @@
       else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', '4-7-8'); }
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
-      else if (a === 'flow' && /^(food|supp|checkin|move)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
+      else if (a === 'flow' && /^(food|supp|checkin|move|cycle)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
       // A care routine reminder opens that routine's page, ready to log.
       else if (a === 'careoral' || a === 'caream' || a === 'carepm') { openLogDay(today()); wHide = false; flowAct('fopen', 'care'); care = a === 'careoral' ? { page: 'oral' } : { page: 'skin', when: a === 'caream' ? 'morning' : 'evening' }; render(); }
       else go('today');
@@ -1416,13 +1416,14 @@
     var rows = isToday ? dayRow() : '';
     if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
     if (isToday) {
+      if (cycleOn()) { var cyl = cycleLine(); if (cyl) rows += moreLine('flow', 'cycle', 'drop', 'rose', 'Cycle', cyl); }
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       const quiet=S.restDays?.[today()] || S.quizDone?.evening===HB.today(S);
       var fs = quiet ? null : floorState();
       if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
         fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
     }
-    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
+    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
     rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
       es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     if (isToday && !S.sample) {
@@ -2566,6 +2567,7 @@
       h+=planCard();
       h += '<div class="glass card"><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run setup again to change your goals, daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
       h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces.');
+      h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
       var mx = ZN.maxHr(S);
       h += '<div class="glass card"><h2>Max heart rate</h2><p class="small muted">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="when">' + fld('Measured max <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '</div>' +
@@ -2749,6 +2751,7 @@
     if (flow === 'checkin') return viewCheckin();
     if (flow === 'bath') return viewBath();
     if (flow === 'sex') return viewSex();
+    if (flow === 'cycle') return cycleOn() ? viewCycle() : '';
     if (flow === 'care') return viewCare();
     if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
@@ -3183,6 +3186,7 @@
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: tag.name }; render(true); return true;
       }
       else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = bathNew(); bath.kind = be.type; bath.edit = be.id; bath.flags[be.type] = (be.flags || []).slice(); bath.pick[be.type] = be.type === 'stool' ? be.bristol : be.color; flowAt = be.at; }
+      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'cycle') { var ye = LS.find(S, id); flowReset(); flow = 'cycle'; cy = { edit: ye.id, flow: ye.flow, symptoms: (ye.symptoms || []).slice(), ovTest: ye.ovTest, note: ye.note }; flowAt = ye.at; }
       else if (a === 'ledit' && SX.isSexual(LS.find(S, id))) { var xe = LS.find(S, id); flowReset(); flow = 'sex'; sx = { kind: xe.type, edit: xe.id, with: xe.with, protection: xe.protection, libido: xe.libido, erection: xe.erection }; flowAt = xe.at; }
       else if (a === 'ledit' && CR.isCare(LS.find(S, id))) { var ce = LS.find(S, id), inCare = flow === 'care' && care; if (!inCare) flowReset(); flow = 'care'; careEdit(ce, !inCare); flowAt = ce.type === 'exam' ? null : ce.at; flowWhen = false; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
@@ -3623,7 +3627,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { bathCamStop(); bath = null; sx = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { bathCamStop(); bath = null; sx = null; cy = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
@@ -3769,6 +3773,7 @@
     h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
     // One row for everything under Care, so the six tiles stay as they are.
     h += '<button class="tile wide carerow" data-act="fopen" data-id="care">' + badge('care', 'aqua') + '<span><b>Care</b><i>' + esc(careSub(d)) + '</i></span>' + CHEV + '</button>';
+    if (cycleOn()) h += '<button class="tile wide carerow" data-act="fopen" data-id="cycle">' + badge('drop', 'rose') + '<span><b>Cycle</b><i>' + esc(cycleSub(d)) + '</i></span>' + CHEV + '</button>';
     // Quick add: one row, what you log most first. A repeat of your last coffee leads it, one tap.
     var use = {}, since = SC.addDays(today(), -30);
     S.log.forEach(function (e) { if (!e.del && e.day >= since) { var k = e.type === 'dailyTag' ? 'tag' : e.type; use[k] = (use[k] || 0) + 1; } });
@@ -3807,6 +3812,7 @@
       if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
       if (isBath(e)) f.detail = bathDetail(e);
       if (SX.isSexual(e)) f.detail = SX.detail(e);
+      if (e.type === 'cycle') f.detail = cycleDetail(e);
       if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
       h += '<div class="erow2"><button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>' +
         '<button class="iconbtn sm emore" data-act="lmenu" data-id="' + esc(e.id) + '" aria-label="More for ' + esc(f.name) + '" aria-expanded="' + (entMenu === e.id) + '">' + ic('dots') + '</button></div>';
@@ -4442,6 +4448,91 @@
       return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="' + act + '" data-id="' + esc(x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
   }
   function sexReady(x) { return x.kind === 'sexual' ? !!x.with : !!(x.libido || x.erection); }
+  /* ----- cycle tracking (cycle.js): only when S.cycle.on. Off means hidden everywhere; entries are kept. ----- */
+  var cy = null;
+  function cycleOn() { return !!(S.cycle && S.cycle.on); }
+  function cycleDetail(e) {
+    var f = CY.FLOW.filter(function (x) { return x[0] === e.flow; })[0];
+    return [f ? f[1] + (e.flow === 'spotting' ? '' : ' flow') : '', (e.symptoms || []).join(', '), e.ovTest ? 'ovulation test ' + e.ovTest : '', e.note || ''].filter(Boolean).join(' · ');
+  }
+  function cycleSub(d) {
+    var es = LS.forDay(S, d).filter(function (e) { return e.type === 'cycle'; });
+    if (es.length) return cycleDetail(es[es.length - 1]);
+    var st = CY.status(S.log, today());
+    return st.periods ? 'Day ' + st.day + ' · ' + CY.PHASE[st.phase] : 'Period days, symptoms, ovulation tests';
+  }
+  // One calm line for Today: cycle day, phase, and the next period's window once two cycles are known.
+  function cycleLine() {
+    var st = CY.status(S.log, today());
+    if (!st.periods) return 'Log your period to start';
+    if (st.day > 90) return 'Log your period to pick it back up';
+    var nx = st.enough && st.phase !== 'period' ? (st.phase === 'late' ? '' : st.next.inDays <= 0 ? ' · period due about now' : ' · period around ' + nice(st.next.day, true)) : '';
+    return 'Day ' + st.day + ' · ' + CY.PHASE[st.phase].replace(' (estimate)', '') + nx;
+  }
+  function viewCycle() {
+    if (!cy) {
+      cy = { symptoms: [] };
+      var had = LS.forDay(S, LS.dayOf(S, flowStamp())).filter(function (e) { return e.type === 'cycle'; }).pop();
+      if (had) { cy = { edit: had.id, flow: had.flow, symptoms: (had.symptoms || []).slice(), ovTest: had.ovTest, note: had.note }; flowAt = had.at; }
+    }
+    var x = cy, h = flowHead(x.edit ? 'Cycle · change entry' : 'Cycle', whenText()), st = CY.status(S.log, today());
+    if (st.periods) {
+      h += '<div class="glass card"><div class="kicker" style="margin:0 0 4px">Day ' + st.day + '</div><h2 style="margin:0">' + esc(CY.PHASE[st.phase]) + '</h2>' +
+        '<p class="small muted" style="margin:6px 0 0">' + (st.enough ? 'Usual cycle ' + st.avgLen + ' days, period ' + st.periodLen + ' days. Next period likely ' + esc(nice(st.next.from, true)) + ' to ' + esc(nice(st.next.to, true)) + '.'
+        : 'Estimates start after two full cycles' + (st.cycles ? ' (one so far)' : '') + '. Until then, phases assume a 28-day cycle.') + '</p></div>';
+    }
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Flow <i>optional</i></div>' + careChips('fyflow', CY.FLOW, x.flow) + '</div>';
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Symptoms <i>optional, any</i></div>' + careChips('fysym', CY.SYMPTOMS.map(function (n) { return [n, n]; }), x.symptoms, true) + '</div>';
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Ovulation test <i>optional</i></div>' + careChips('fyov', [['positive', 'Positive'], ['negative', 'Negative']], x.ovTest) + '</div>';
+    h += '<div class="glass card">' + fld('Note <i>optional</i>', '<input id="cy-note" autocomplete="off" maxlength="200" value="' + esc(x.note || '') + '">') + '</div>';
+    var ready = !!(x.flow || x.symptoms.length || x.ovTest || x.note);
+    h += '<button class="btn" data-act="fysave"' + (ready ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : 'Save') + '</button>';
+    if (x.edit) h += '<button class="btn ghost" data-act="fydel" style="margin-top:12px">Remove this entry</button>';
+    h += cycleHistory(st);
+    return h + '<p class="small muted carefoot">Private: on Today it is one line, and only while tracking is on. Estimates come from your own past cycles and are not a form of birth control.</p>';
+  }
+  // Past cycles and what the body did in each phase, folded.
+  function cycleHistory(st) {
+    var P = CY.periods(S.log, today()), out = '';
+    if (P.length) {
+      var rows = P.slice(-7).reverse().map(function (p, i, a) {
+        // The cycle that began with this period runs to the start of the next one (the row above).
+        var nx = i ? a[i - 1] : null, len = nx ? Math.round((Date.parse(nx.start) - Date.parse(p.start)) / 864e5) : null;
+        return line(nice(p.start, true) + ' ' + p.start.slice(0, 4), p.days + (p.days === 1 ? ' day' : ' days') + ' of bleeding' + (len ? ' · cycle ' + len + ' days' : ' · current cycle'));
+      }).join('');
+      out += '<div class="glass card fold1"><details class="more"><summary>Past periods · ' + P.length + '</summary>' + rows + '</details></div>';
+    }
+    var B = CY.byPhase(S.log, S.days, today());
+    if (B) {
+      var names = { period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal' };
+      out += '<div class="glass card fold1"><details class="more"><summary>Your body across the cycle</summary>' + ['period', 'follicular', 'fertile', 'luteal'].filter(function (k) { return B[k]; }).map(function (k) {
+        var b = B[k]; return line(names[k], [b.hrv !== undefined ? 'HRV ' + b.hrv + ' ms' : '', b.hrLow !== undefined ? 'lowest HR ' + b.hrLow : '', b.tempDev !== undefined ? 'temp ' + (b.tempDev > 0 ? '+' : '') + b.tempDev + ' °C' : '', b.total !== undefined ? 'sleep ' + Math.floor(b.total / 3600) + 'h ' + Math.round(b.total % 3600 / 60) + 'm' : ''].filter(Boolean).join(' · ') + ' · ' + b.n + ' nights');
+      }).join('') + '<p class="small muted" style="margin-top:10px">Averages over your complete past cycles. Temperature and resting heart rate often rise after ovulation; this shows what yours do.</p></details></div>';
+    }
+    var C = CY.symptomCounts(S.log, today()).slice(0, 6);
+    if (C.length) out += '<div class="glass card fold1"><details class="more"><summary>Symptoms you log most</summary>' + C.map(function (c) { return line(c.name, c.n + (c.n === 1 ? ' day' : ' days') + (c.phase ? ' · mostly ' + ({ period: 'during the period', follicular: 'in the follicular phase', fertile: 'around ovulation', luteal: 'in the luteal phase' })[c.phase] : '')); }).join('') + '</details></div>';
+    return out;
+  }
+  function cycAct(a, id) {
+    var x = cy || (cy = { symptoms: [] }), nt = document.getElementById('cy-note');
+    if (nt) x.note = nt.value;
+    if (a === 'fyflow') x.flow = x.flow === id ? undefined : id;
+    else if (a === 'fysym') { var i = x.symptoms.indexOf(id); if (i >= 0) x.symptoms.splice(i, 1); else x.symptoms.push(id); }
+    else if (a === 'fyov') x.ovTest = x.ovTest === id ? undefined : id;
+    else if (a === 'fydel') { var gone = LS.find(S, x.edit); if (gone) LS.remove(S, gone.id); flowReset(); save(); haptic(); render(); toast('Removed'); return true; }
+    else if (a === 'fysave') {
+      var f = { flow: x.flow || '', symptoms: x.symptoms.length ? x.symptoms.slice() : '', ovTest: x.ovTest || '', note: String(x.note || '').trim() };
+      if (!f.flow && !f.symptoms && !f.ovTest && !f.note) { toast('Pick flow, a symptom or a test first'); return true; }
+      if (x.edit) { var old = LS.find(S, x.edit); if (old) { f.at = flowAt || old.at; LS.update(S, x.edit, f); } flowReset(); save(); haptic(); render(); toast('Saved'); return true; }
+      Object.keys(f).forEach(function (k) { if (f[k] === '') delete f[k]; });
+      var e = LS.add(S, 'cycle', f, { at: flowStamp() });
+      flowReset(); save(); haptic(); render();
+      toastUndo('Cycle logged', function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      return true;
+    }
+    else return false;
+    haptic(); render(); return true;
+  }
   function viewSex() {
     if (!sx) sx = { kind: 'sexual' };
     var x = sx, act = x.kind === 'sexual';
@@ -5090,6 +5181,7 @@
       else if (a === 'fpresume') { LS.saveItem(S, 'supplement', { id: id, paused: false }); save(); toast('Back on your list'); }
       else if (/^fb/.test(a)) return bathAct(a, id);
       else if (/^fx/.test(a)) return sexAct(a, id);
+      else if (/^fy/.test(a)) return cycAct(a, id);
       else if (/^fk/.test(a)) return careAct(a, id);
       else if (a === 'fsuppedit') suppEdit = !suppEdit;
       else if (/^fp/.test(a)) {
@@ -6419,7 +6511,7 @@
 
   /* ---------- 0.6: quizzes, the daily floor, breathing, barcode scanning, Health Connect ---------- */
   var quiz = null, breath = null, scan = null, hcPending = null, hcBusy = false, hcMsg = '', foodNet = null;
-  var QSTEPS = { setup: 4, morning: 3, evening: 1 };
+  var QSTEPS = { setup: 5, morning: 3, evening: 1 };
   var QTITLE = { setup: 'Set up Lumen', morning: 'Morning check-in', evening: 'Evening review' };
   function overlay() { return quiz || breath || scan; }
   function closeOverlays() {
@@ -6625,6 +6717,8 @@
       if (q.step === 0) { h += 'What do you want most?'; body = '<p class="small muted">Pick any. Lumen puts those metrics first in your review.</p><div class="chips">' + QZ.GOALS.map(function (g) { return qChip('goals', g[0], g[1], has(a.goals, g[0])); }).join('') + '</div>'; }
       else if (q.step === 1) { h += 'Your daily floor'; body = '<p class="small muted">The few things that make even a hard day count. Two to four is plenty. On a minimum viable day, these are all Lumen asks for.</p><div class="chips">' + QZ.FLOOR.map(function (g) { return qChip('floor', g[0], g[1], has(a.floor, g[0])); }).join('') + '</div>'; }
       else if (q.step === 2) { h += 'Your sleep times'; body = '<p class="small muted">These times guide your check-in and evening review.</p>' + fld('Usual wake-up', '<input id="q-wake" type="time" value="' + esc(a.wake || '07:00') + '">') + fld('Usual bedtime', '<input id="q-bed" type="time" value="' + esc(a.bed || '22:30') + '">'); }
+      else if (q.step === 3) { h += 'Anything else to track?'; body = '<p class="small muted">Off unless you turn it on. What is off stays hidden everywhere in Lumen; change it any time in Settings → Goals and units.</p>' +
+        toggle('qtog', !!a.cycle, 'Menstrual cycle', 'Period days, symptoms and ovulation tests, with your cycle day and an estimate of the next period.').replace('data-act="qtog"', 'data-act="qtog" data-id="cycle"'); }
       else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     } else if (q.kind === 'morning') {
       if (q.step === 0) {
@@ -6661,7 +6755,7 @@
   function startQuiz(kind, requestedDay) {
     closeOverlays();
     var P = QZ.profile(S), a = {};
-    if (kind === 'setup') a = { goals: (P.goals || []).slice(), floor: (P.floor || ['meal', 'walk', 'gratitude']).slice(), wake: P.wake, bed: P.bed, remindMorning: P.remind ? P.remind.morning : true, remindEvening: P.remind ? P.remind.evening : true };
+    if (kind === 'setup') a = { goals: (P.goals || []).slice(), floor: (P.floor || ['meal', 'walk', 'gratitude']).slice(), wake: P.wake, bed: P.bed, remindMorning: P.remind ? P.remind.morning : true, remindEvening: P.remind ? P.remind.evening : true, cycle: cycleOn() };
     const day=requestedDay || HB.today(S);
     if (kind==='morning') {
       const old=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='morning');
@@ -6684,7 +6778,7 @@
   }
   function finishQuiz() {
     var q = quiz, d = q.day, a = q.a;
-    if (q.kind === 'setup') { QZ.saveSetup(S, a); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
+    if (q.kind === 'setup') { QZ.saveSetup(S, a); S.cycle = Object.assign({}, S.cycle, { on: !!a.cycle, asked: true }); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
     else if (q.kind==='morning') {
       if (needsWrite() && !saveNow()) return;
       const original=S;
@@ -7075,6 +7169,11 @@
       if (a === 'xunhide') {
         var was = S.neverSuggest && S.neverSuggest[id];
         if (was) { delete S.neverSuggest[id]; save(); render(); toastUndo(was.label + ' can show again', function () { (S.neverSuggest = S.neverSuggest || {})[id] = was; save(); render(); }); }
+        return true;
+      }
+      if (a === 'xcycle') {
+        S.cycle = Object.assign({}, S.cycle, { on: !cycleOn(), asked: true }); save(); render();
+        toast(cycleOn() ? 'Cycle tracking is on. Find it on Log.' : 'Cycle tracking is off and hidden');
         return true;
       }
       if (a === 'xhrmax') {

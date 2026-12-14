@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.39.0** · [Cycle tracking (off unless chosen), symptom and intervention tags with views by body area and kind](releases/notes-0.39.0.md)
+
 **0.38.0** · [Supplements with several ingredients, supplements and skincare import, food search as you type, caffeine from barcodes, careful bathroom photo, checked ring data, key lab markers](releases/notes-0.38.0.md)
 
 **0.37.1** · [Ready for the ring switch: syncs end while worn, raw readings kept, nights without stages, hand the ring back](releases/notes-0.37.1.md)

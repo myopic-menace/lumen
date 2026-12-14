@@ -115,6 +115,12 @@
       { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },
     // Sexual health log (Log > Sexual health). Kept off Today like the bathroom log.
+    // Cycle tracking (only when S.cycle.on): a bleeding day, symptoms and an ovulation test, any of them. See cycle.js.
+    cycle: { label: 'Cycle', fields: [
+      { k: 'flow', label: 'Flow', kind: 'o', opts: ['spotting', 'light', 'medium', 'heavy'] },
+      { k: 'symptoms', label: 'Symptoms', kind: 'l' },
+      { k: 'ovTest', label: 'Ovulation test', kind: 'o', opts: ['positive', 'negative'] },
+      { k: 'note', label: 'Note', kind: 't' }] },
     sexual: { label: 'Sexual activity', fields: [
       { k: 'with', label: 'With', kind: 'o', req: true, opts: ['partner', 'solo'] },
       { k: 'protection', label: 'Protection', kind: 'o', opts: ['condom', 'barrier', 'none'] },
