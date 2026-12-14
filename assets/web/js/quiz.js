@@ -199,6 +199,8 @@
     var fromRing = recent.length >= 5;
     var bed = fromRing ? Math.round(med(onsets)) : (function (b) { return b < 720 ? b + 1440 : b; })(hm(P.bed, 1350));
     var wake = fromRing ? Math.round(med(wakes)) : hm(P.wake, 420);
+    // A wake anchor from the sleep coach wins: bedtime is planned back from it.
+    if (S.wakeAnchor > 0) wake = S.wakeAnchor;
     var totals = keys.slice(-30).map(function (d) { return D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
     var effs = keys.slice(-30).map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
     var need = W.need > 0 ? W.need : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
@@ -209,6 +211,9 @@
     // The ideal bedtime Lumen worked out from the person's best nights (app.js keeps S.bedPlan current) wins when set.
     var bp = S.bedPlan;
     if (!raw && bp && bp.target > 0 && (!today || bp.day <= today)) target = bp.target;
+    // During the CBT-I program the sleep window sets bedtime: never earlier than the window allows.
+    var C = S.cbti;
+    if (!raw && C && C.start && C.win > 0 && !C.done && !C.stopped) target = wake + 1440 - C.win;
     var lead = [30, 45, 60, 90].indexOf(W.lead) >= 0 ? W.lead : 45;
     return { on: W.on !== false && (fromRing || setupDone(S)), fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
       windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, short: forNeed < bed };

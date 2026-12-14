@@ -1143,3 +1143,12 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 /* Caffeine that comes with a food or drink, under its numbers. */
 .cafline { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--text2); }
 .cafline .ic { width: 16px; height: 16px; flex: none; }
+
+/* 0.40 sleep coach: two weeks of mornings against the anchor, and the CBT-I lesson lists */
+.adots { display: flex; gap: 6px; margin: 4px 0 12px; }
+.adots i { flex: 1; height: 10px; border-radius: 5px; background: #172136; border: 1px solid rgba(211,239,247,.10); }
+.adots i.ok { background: var(--aqua); border-color: transparent; }
+.adots i.miss { background: #37485C; border-color: transparent; }
+.cbtodo { margin: 8px 0 4px; padding-left: 20px; }
+.cbtodo li { margin: 4px 0; font-size: 14px; line-height: 1.45; color: var(--text2); }
+@media (max-width: 360px) { .bedbig { font-size: 34px; } }

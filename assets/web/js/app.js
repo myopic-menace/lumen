@@ -742,6 +742,8 @@
     if (met.page === 'roadmap') return viewRoadmap();
     if (met.page === 'rmfull') return viewRoadmapFull();
     if (met.page === 'week') return viewWeek();
+    if (met.page === 'coach') return viewCoach();
+    if (met.page === 'cbti') return viewCbti();
     var k = met.k, m = TM[k], d = newestRing() || today(), n = met.range || 30, list = spanDays(d, n), a = tstat(k, list);
     var h = metricHead(m.name);
     var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
@@ -829,6 +831,9 @@
   function bedNow() {
     if (bedC && bedC.day === today() && bedC.n === Object.keys(S.days).length) return bedC.b;
     var b = BD.ideal(S.days, today(), function (d) { return scores(d).sleep.score; }, QZ.windDown(S, today(), true));
+    // During CBT-I the sleep window's start is tonight's bedtime: the plan, bedtime doses and the nudge all follow it.
+    var cw = cbWindow();
+    if (cw) b = Object.assign({}, b, { target: cw.start, start: cw.start, end: cw.start, cbti: true });
     bedC = { day: today(), n: Object.keys(S.days).length, b: b };
     S.bedPlan = { day: today(), target: b.target };
     return b;
@@ -840,10 +845,12 @@
   }
   function viewTonight() {
     var b = bedNow(), w = QZ.windDown(S, today()), on = (QZ.profile(S).wind || {}).on !== false;
-    var h = metricHead('Tonight');
-    h += '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).replace(/ [AP]M$/, '')) + '–' + esc(clockMin(b.end)) + '</div>' +
-      '<p class="small muted">In bed by ' + esc(clockMin(b.target)) + ' gives about ' + esc(SC.hm(b.asleep)) + ' asleep before your usual ' + esc(clockMin(b.wake)) + ' wake.</p></div>';
-    if (b.from === 'nights') {
+    var h = metricHead('Tonight'), cw = cbWindow();
+    if (cw) h += '<div class="glass card brief bedhero"><span class="kicker">Sleep window · CBT-I</span><div class="bedbig">' + esc(shortClock(cw.start)) + '–' + esc(clockMin(cw.end)) + '</div>' +
+      '<p class="small muted">In bed no earlier than ' + esc(clockMin(cw.start)) + ', and only once sleepy. Up at ' + esc(clockMin(cw.end)) + '.</p></div>';
+    else h += '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).replace(/ [AP]M$/, '')) + '–' + esc(clockMin(b.end)) + '</div>' +
+      '<p class="small muted">In bed by ' + esc(clockMin(b.target)) + ' gives about ' + esc(SC.hm(b.asleep)) + ' asleep before ' + (anchorNow() !== null ? 'your ' + esc(clockMin(b.wake)) + ' wake anchor' : 'your usual ' + esc(clockMin(b.wake)) + ' wake') + '.</p></div>';
+    if (!cw && b.from === 'nights') {
       var sc = b.buckets.filter(function (x) { return x.n >= 2; }), top = Math.max.apply(null, sc.map(function (x) { return x.score; })), bot = Math.min.apply(null, sc.map(function (x) { return x.score; }));
       h += '<div class="glass card"><h2>Why this window</h2><p class="small muted">Average sleep score by when you went to bed, last ' + b.nights + ' nights.</p><div class="bbars">' + sc.map(function (x) {
         var f = top - bot < 1 ? 0.7 : 0.25 + 0.75 * (x.score - bot) / (top - bot);
@@ -851,7 +858,8 @@
       }).join('') + '</div><p class="small">Your best nights started between ' + esc(clockMin(b.start)) + ' and ' + esc(clockMin(b.end)) + '.' +
         (b.late ? ' Nights after ' + esc(clockMin(b.late.after)) + ' averaged ' + b.late.score + ' points lower' + (b.late.hrv > 0 ? ' and ' + b.late.hrv + ' ms less HRV' : '') + '.' : '') +
         ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p></div>';
-    } else h += '<div class="glass card"><p class="small muted">' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.</p></div>';
+    } else if (!cw) h += '<div class="glass card"><p class="small muted">' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.</p></div>';
+    h += '<div class="glass card lines">' + coachRow() + '</div>';
     var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
     var taken = suppState(today()), caf = LS.forDay(S, today()).filter(function (e) { return e.type === 'caffeine'; }).pop();
     h += '<div class="glass card"><div class="between"><h2>Tonight\'s plan</h2></div>' + tonightRows().map(function (x) {
@@ -862,6 +870,147 @@
     }).join('') + toggle('xwind', on, 'Wind-down nudge', 'A notification at ' + clockMin(w.at) + ' that opens a breathing session.') + '</div>';
     h += '<button class="btn ghost" data-act="mopen" data-id="supps">When to take my supplements</button>';
     return h;
+  }
+  /* ---------- 0.40: the wake-anchor sleep coach and the CBT-I program ---------- */
+  var SL = window.LumenCoach, cbScr = false;
+  function anchorNow() { return S.wakeAnchor > 0 ? S.wakeAnchor : null; }
+  function anchorSuggest() { var m = /^(\d\d):(\d\d)$/.exec(QZ.profile(S).wake || ''); return SL.suggest(S.days, today(), m ? +m[1] * 60 + +m[2] : null); }
+  function cbOn() { return SL.active(S.cbti); }
+  function cbWindow() { return cbOn() ? SL.windowOf(S.cbti, anchorNow()) : null; }
+  function cbDiary() { S.cbti.diary ||= {}; return S.cbti.diary; }
+  function minsTxt(m) { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min'; }
+  function shortClock(m) { return clockMin(m).replace(/ [AP]M$/, ''); }
+  // The coach row for Tonight: what the anchor is, or an invitation to set one.
+  function coachRow() {
+    var an = anchorNow(), w = cbWindow();
+    return '<button class="line" data-act="mopen" data-id="coach">' + badge('sun', 'aqua', true) + '<span class="k"><b>Sleep coach</b><i>' +
+      esc(w ? 'CBT-I week ' + SL.week(S.cbti, today()) + ' of ' + SL.WEEKS_N + ' · up at ' + clockMin(an) : an !== null ? 'Up at ' + clockMin(an) + ' every day' : 'Pick one wake time to anchor your sleep') + '</i></span>' + CHEV + '</button>';
+  }
+  function viewCoach() {
+    var an = anchorNow(), sug = anchorSuggest(), h = metricHead('Sleep coach');
+    h += '<div class="glass card brief bedhero"><span class="kicker">Wake anchor</span><div class="bedbig">' + (an !== null ? esc(clockMin(an)) : 'Not set') + '</div>' +
+      '<p class="small muted">' + (an !== null ? 'The same wake time every day, weekends too. Tonight\'s bedtime and the wind-down nudge plan back from it.' :
+        'One wake time kept every day is the simplest strong lever on sleep: your body clock sets itself from it. Your usual weekday wake-up is ' + esc(clockMin(sug)) + '.') + '</p>' +
+      fld('Wake at', '<input id="sc-anchor" type="time" value="' + hm2(an !== null ? an : sug) + '">') + '<button class="btn' + (an !== null ? ' ghost' : '') + '" data-act="mscsave">' + (an !== null ? 'Save time' : 'Set anchor') + '</button>' +
+      (an !== null && !cbOn() ? '<button class="btn ghost" data-act="mscclear">Stop using an anchor</button>' : '') + '</div>';
+    if (an !== null) {
+      var st = SL.stats(S.days, today(), an), tp = SL.tip(st);
+      h += '<div class="glass card"><h2>Last two weeks</h2>';
+      if (st.n) {
+        var N = SL.nights(S.days, today(), 14), dots = [];
+        for (var i = 13; i >= 0; i--) {
+          var d = SC.addDays(today(), -i), n = N.filter(function (x) { return x.d === d; })[0], off = n ? n.wake - an : null;
+          dots.push('<i class="' + (n === undefined ? 'none' : Math.abs(off) <= SL.HIT ? 'ok' : 'miss') + '" title="' + esc(nice(d, true)) + '"></i>');
+        }
+        h += '<div class="adots" role="img" aria-label="' + st.hit + ' of ' + st.n + ' mornings within 30 minutes of the anchor">' + dots.join('') + '</div>' +
+          '<div class="stats"><div class="stat well"><div class="l">Within 30 min</div><div class="n">' + st.hit + ' <small>of ' + st.n + '</small></div></div>' +
+          '<div class="stat well"><div class="l">Usual wake</div><div class="n">' + (Math.abs(st.drift) < 5 ? 'On time' : Math.abs(st.drift) + ' <small>min ' + (st.drift > 0 ? 'late' : 'early') + '</small>') + '</div></div>' +
+          (st.gap !== null ? '<div class="stat well"><div class="l">Weekends</div><div class="n">' + (Math.abs(st.gap) < 15 ? 'Same' : Math.abs(st.gap) + ' <small>min ' + (st.gap > 0 ? 'later' : 'earlier') + '</small>') + '</div></div>' : '') + '</div>';
+      } else h += '<p class="small muted">No nights with a wake time yet. The ring fills this in.</p>';
+      h += '<div class="line srow">' + badge('sun', 'aqua', true) + '<span class="k"><b>' + esc(tp.title) + '</b><i>' + esc(tp.text) + '</i></span></div></div>';
+    }
+    var C = S.cbti || {};
+    if (cbOn()) {
+      var dw = SL.due(C, S.days, cbDiary(), today());
+      h += '<button class="glass card line" data-act="mopen" data-id="cbti">' + badge('moon', 'violet', true) + '<span class="k"><b>CBT-I · week ' + SL.week(C, today()) + ' of ' + SL.WEEKS_N + '</b><i>' +
+        esc(dw === 'set' ? 'Your sleep window is ready to set' : dw === 'review' ? 'This week\'s review is ready' : dw === 'finish' ? 'Six weeks done' : SL.WEEKS[Math.min(SL.WEEKS_N, SL.week(C, today())) - 1].t) + '</i></span>' + CHEV + '</button>';
+    } else {
+      h += '<div class="glass card"><h2>Trouble sleeping most nights?</h2><p class="small muted">CBT-I is the first recommended treatment for long-running insomnia, ahead of sleep pills. ' +
+        'Six weeks, a few minutes a day: a morning diary, a sleep window that grows as sleep firms up, and short lessons.' + (C.done ? ' You finished it on ' + esc(nice(C.done, true)) + '.' : '') + '</p>' +
+        '<button class="btn ghost" data-act="mopen" data-id="cbti">' + (C.done ? 'Look at it again' : 'See how it works') + '</button></div>';
+    }
+    return h;
+  }
+  function chipRow(act, vals, cur, fmt) {
+    return '<div class="chips">' + vals.map(function (v) { return '<button class="chip' + (cur === v ? ' on' : '') + '" data-act="' + act + '" data-id="' + v + '">' + esc(fmt(v)) + '</button>'; }).join('') + '</div>';
+  }
+  function lessonHtml(i, open) {
+    var L = SL.WEEKS[i];
+    return '<details class="more"' + (open ? ' open' : '') + '><summary>Week ' + (i + 1) + ': ' + esc(L.t) + '</summary>' + L.p.map(function (p) { return '<p class="small">' + esc(p) + '</p>'; }).join('') +
+      '<ul class="cbtodo">' + L.todo.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details>';
+  }
+  function viewCbti() {
+    var C = S.cbti || {}, an = anchorNow(), h = metricHead('CBT-I');
+    if (!cbOn()) {
+      h += '<div class="glass card brief bedhero"><span class="kicker">Six weeks</span><div class="bedbig">Sleep, retrained</div><p class="small muted">Cognitive behavioural therapy for insomnia works on the habits and thoughts that keep poor sleep going. It takes effort for a couple of weeks; most people sleep better by the end, and it tends to last.</p></div>';
+      h += '<div class="glass card"><h2>How it goes</h2><ul class="cbtodo"><li>Week 1: keep your routine and answer two questions each morning.</li><li>Week 2: a sleep window about as long as you actually sleep, ending at your wake anchor' + (an !== null ? ' (' + esc(clockMin(an)) + ')' : '') + '.</li>' +
+        '<li>Every week: the window grows 15 minutes when you sleep through most of it.</li><li>A short lesson each week: bed is for sleep, quieting a busy mind, wind-down, keeping it.</li></ul></div>';
+      h += '<div class="glass card"><h2>Check with a clinician first if</h2><ul class="cbtodo">' + SL.SCREEN.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+        toggle('mcbscr', cbScr, 'None of these apply, or a clinician said go ahead', 'This program is self-guided. It is not a diagnosis or a replacement for care.') +
+        '<button class="btn" data-act="mcbgo"' + (cbScr ? '' : ' disabled') + '>Start week 1</button></div>';
+      return h;
+    }
+    var wk = SL.week(C, today()), w = cbWindow(), dw = SL.due(C, S.days, cbDiary(), today()), q = cbDiary()[today()] || {};
+    h += '<div class="glass card brief bedhero"><span class="kicker">Week ' + Math.min(wk, SL.WEEKS_N) + ' of ' + SL.WEEKS_N + '</span>' +
+      (w ? '<div class="bedbig">' + esc(shortClock(w.start)) + '–' + esc(clockMin(w.end)) + '</div><p class="small muted">Your sleep window: ' + esc(minsTxt(w.len)) + '. In bed no earlier than ' + esc(clockMin(w.start)) + ', and up at ' + esc(clockMin(w.end)) + ' every day.</p>'
+        : wk >= 2 ? '<div class="bedbig">Diary done</div><p class="small muted">Your sleep window is ready to set from your diary week, below.</p>'
+      : '<div class="bedbig">Diary week</div><p class="small muted">Keep your usual routine and get up at ' + esc(clockMin(an)) + '. Your sleep window is set from this week\'s nights.</p>') + '</div>';
+    // This morning's diary: two quick answers about the night that ended today.
+    h += '<div class="glass card"><h2>Last night</h2><p class="small muted">Rough guesses are fine. Don\'t check the clock at night to answer these.</p>' +
+      '<div class="kicker">How long to fall asleep</div>' + chipRow('mcbsol', [5, 15, 30, 45, 60, 90], q.sol, function (v) { return v === 5 ? 'Under 10 min' : v === 90 ? '90+ min' : v + ' min'; }) +
+      '<div class="kicker" style="margin-top:10px">Awake in the night, in total</div>' + chipRow('mcbwaso', [0, 10, 20, 30, 60, 90], q.waso, function (v) { return v === 0 ? 'Hardly' : v === 90 ? '90+ min' : v + ' min'; }) + '</div>';
+    if (dw === 'set') {
+      var fw = SL.firstWindow(S.days, cbDiary(), C.start, today());
+      h += '<div class="glass card"><h2>Set your sleep window</h2>' + (fw ? '<p class="small">Over ' + fw.n + ' nights you slept about ' + esc(minsTxt(fw.asleep)) + ' a night, ' + fw.eff + '% of your time in bed. Your window: ' + esc(minsTxt(fw.win)) +
+        ', from ' + esc(clockMin(an + 1440 - fw.win)) + ' to ' + esc(clockMin(an)) + '.</p><button class="btn" data-act="mcbset">Start my sleep window</button>' : '<p class="small muted">Lumen needs 4 nights with a diary answer or ring sleep. Keep going a few more mornings.</p>') + '</div>';
+    } else if (dw === 'review') {
+      var rv = SL.review(C, S.days, cbDiary(), today());
+      h += '<div class="glass card"><h2>This week\'s review</h2>' + (rv.ready ? '<p class="small">You slept ' + rv.eff + '% of your time in bed over ' + rv.n + ' nights. ' +
+        (rv.change > 0 ? 'That\'s solid, so the window grows 15 minutes: bed at ' + esc(clockMin(an + 1440 - rv.win)) + '.' : rv.change < 0 ? 'Still quite a lot of time awake, so the window shrinks 15 minutes to build more sleep drive: bed at ' + esc(clockMin(an + 1440 - rv.win)) + '.' :
+          rv.held ? 'The window stays as it is: it is at its shortest, or you said daytime sleepiness is a problem.' : 'Good progress. The window stays as it is for another week.') + '</p><button class="btn" data-act="mcbrev">' + (rv.change ? 'Use the new window' : 'Keep this window') + '</button>'
+        : '<p class="small muted">' + rv.n + ' of 4 nights so far since the last change. Answer the diary each morning.</p>') + '</div>';
+    } else if (dw === 'finish') {
+      h += '<div class="glass card"><h2>Six weeks done</h2><p class="small">Keep your wake anchor. From here, go to bed when sleepy, no earlier than ' + (w ? esc(clockMin(w.start)) : 'your window') + '.</p><button class="btn" data-act="mcbfin">Finish the program</button></div>';
+    }
+    h += '<div class="glass card"><h2>This week</h2>' + lessonHtml(Math.min(wk, SL.WEEKS_N) - 1, true) + '</div>';
+    if (wk > 1) h += '<div class="glass card fold1"><details class="more"><summary>Earlier lessons</summary>' + SL.WEEKS.slice(0, Math.min(wk, SL.WEEKS_N) - 1).map(function (L, i) { return lessonHtml(i, false); }).join('') + '</details></div>';
+    if (C.hist && C.hist.length) h += '<div class="glass card"><h2>Window so far</h2>' + C.hist.map(function (x) {
+      return '<div class="line srow"><span class="k"><b>' + esc(minsTxt(x.win)) + '</b><i>' + esc(nice(x.day, true)) + (x.eff ? ' · slept ' + x.eff + '% of time in bed' : ' · first window') + '</i></span></div>';
+    }).join('') + '</div>';
+    h += '<div class="glass card">' + toggle('mcbsleepy', !!C.sleepy, 'Daytime sleepiness is a problem', 'The window then never shrinks. Don\'t drive drowsy, and talk to a clinician if it keeps up.') + '</div>';
+    h += '<button class="btn ghost" data-act="mcbstop">Stop the program</button>';
+    return h;
+  }
+  function coachAct(a, id) {
+    if (a === 'mscsave') {
+      var v = /^(\d\d):(\d\d)$/.exec(val('sc-anchor') || ''); if (!v) { toast('Pick a time'); return true; }
+      if (!(+v[1] * 60 + +v[2] >= 180 && +v[1] * 60 + +v[2] <= 720)) { toast('Pick a wake time between 3 AM and noon'); return true; }
+      S.wakeAnchor = +v[1] * 60 + +v[2];
+      bedC = null; save(); render(); toast('Up at ' + clockMin(S.wakeAnchor) + ' every day'); return true;
+    }
+    if (a === 'mscclear') { delete S.wakeAnchor; bedC = null; save(); render(); toast('Anchor cleared'); return true; }
+    if (a === 'mcbscr') { cbScr = !cbScr; render(); return true; }
+    if (a === 'mcbgo') {
+      if (!cbScr) return true;
+      if (anchorNow() === null) S.wakeAnchor = anchorSuggest();
+      S.cbti = { start: today(), diary: (S.cbti && S.cbti.diary) || {}, hist: [] }; cbScr = false;
+      save(); render(); toast('Week 1 started. Up at ' + clockMin(S.wakeAnchor) + ' every day.'); return true;
+    }
+    if (!cbOn()) return false;
+    var C = S.cbti;
+    if (a === 'mcbsol' || a === 'mcbwaso') {
+      var q = cbDiary()[today()] = Object.assign({}, cbDiary()[today()]), k = a === 'mcbsol' ? 'sol' : 'waso';
+      if (q[k] === +id) delete q[k]; else q[k] = +id;
+      if (q.sol === undefined && q.waso === undefined) delete cbDiary()[today()];
+      haptic(); save(); render(); return true;
+    }
+    if (a === 'mcbset') {
+      var fw = SL.firstWindow(S.days, cbDiary(), C.start, today()); if (!fw) return true;
+      C.win = fw.win; C.hist = [{ day: today(), win: fw.win }]; bedC = null; save(); render();
+      toast('Window set: bed at ' + clockMin(anchorNow() + 1440 - fw.win)); return true;
+    }
+    if (a === 'mcbrev') {
+      var rv = SL.review(C, S.days, cbDiary(), today()); if (!rv.ready) return true;
+      C.win = rv.win; C.hist.push({ day: today(), win: rv.win, eff: rv.eff }); bedC = null; save(); render();
+      toast(rv.change ? 'Bed at ' + clockMin(anchorNow() + 1440 - rv.win) + ' from tonight' : 'Same window for another week'); return true;
+    }
+    if (a === 'mcbsleepy') { C.sleepy = !C.sleepy; save(); render(); return true; }
+    if (a === 'mcbfin') { C.done = today(); bedC = null; save(); render(); toast('Program finished. Your anchor stays.'); return true; }
+    if (a === 'mcbstop') {
+      var was = Object.assign({}, C); C.stopped = today(); bedC = null; save(); met = { page: 'coach' }; render(true);
+      toastUndo('Program stopped', function () { S.cbti = was; save(); render(); }); return true;
+    }
+    return false;
   }
   function viewSuppTiming() {
     var b = bedNow(), list = suppActive(), h = metricHead('When to take them');
@@ -924,10 +1073,13 @@
   function metBack() { met = met && met.from ? { page: met.from } : null; tvPick = null; render(true); }
   function metAct(a, id) {
     if (rmAct(a, id)) return true;
+    if (coachAct(a, id)) return true;
     if (a === 'mopen') {
       // A page opened from the Roadmap goes back to the Roadmap.
       var from = met && (met.page === 'roadmap' || met.from === 'roadmap') && id !== 'roadmap' ? 'roadmap' : null;
-      met = /^(all|tonight|supps|roadmap|rmfull|week)$/.test(id) ? { page: id, from: from } : TM[id] ? { k: id, range: met && met.range || 30, from: from } : null;
+      if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
+      if (met && met.page === 'coach' && id === 'cbti') from = 'coach';
+      met = /^(all|tonight|supps|roadmap|rmfull|week|coach|cbti)$/.test(id) ? { page: id, from: from } : TM[id] ? { k: id, range: met && met.range || 30, from: from } : null;
       tvPick = null; sheet = null; haptic(); render(true); return true;
     }
     if (a === 'mback') { haptic(); metBack(); return true; }
@@ -1431,7 +1583,7 @@
     if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
     if (isToday) {
       if (cycleOn()) { var cyl = cycleLine(); if (cyl) rows += moreLine('flow', 'cycle', 'drop', 'rose', 'Cycle', cyl); }
-      if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
+      if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       const quiet=S.restDays?.[today()] || S.quizDone?.evening===HB.today(S);
       var fs = quiet ? null : floorState();
       if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
