@@ -77,6 +77,7 @@ node test/ingredients.test.js | tail -1
 node test/foods.test.js | tail -1
 TZ=America/Denver node test/sources.test.js | tail -1
 node test/cycle.test.js | tail -1
+TZ=America/Denver node test/readiness.test.js | tail -1
 TZ=America/Denver node test/notice.smoke.js | tail -1
 
 echo "▸ Ring protocol tests (Java)"

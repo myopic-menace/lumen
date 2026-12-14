@@ -35,10 +35,23 @@
   function source(r,f) {
     return (f === 'lnHrv' || f === 'hrv' ? r.hrvSource : r.hrSource) || r.src || 'legacy';
   }
-  function history(days, day, f, win) {
-    var out = [];
-    for (var i = 1; i <= win; i++) { var r = days[addDays(day, -i)]; if (r && days[day] && ['lnHrv','hrv','hrAvg'].includes(f) && source(r,f) !== source(days[day],f)) continue;
-      var v = r ? val(r, f) : null; if (v !== null && v !== undefined) out.push(v); }
+  /* Sources that measure the same thing the same way: the ring read by Lumen, the ring maker's own export and the
+     maker's app through Health Connect (registered with sameRing) are one ring, so after a switch from the maker's
+     app to Lumen, those nights carry the baseline until there are seven of Lumen's own. */
+  var RING_FAMILY = { ring: 1, export: 1, legacy: 1 };
+  function sameRing(pkg) { if (pkg) RING_FAMILY[pkg] = 1; }
+  function family(s) { return RING_FAMILY[s] ? 'ring' : s; }
+  var HEART = ['lnHrv', 'hrv', 'hrAvg'];
+  function history(days, day, f, win, info) {
+    var out = [], fam = [], heart = HEART.includes(f) && days[day], me = heart ? source(days[day], f) : null;
+    for (var i = 1; i <= win; i++) {
+      var r = days[addDays(day, -i)], v = r ? val(r, f) : null;
+      if (v === null || v === undefined) continue;
+      if (!heart || source(r, f) === me) out.push(v);
+      else if (family(source(r, f)) === family(me) && family(me) === 'ring') fam.push(v);
+    }
+    // The same source alone once it has a week; until then, the same ring through its other routes.
+    if (heart && out.length < 7 && fam.length) { if (info) info.bridged = true; return out.concat(fam); }
     return out;
   }
   function val(r, f) {
@@ -97,13 +110,27 @@
     return { score:score, parts:parts, notes:notes };
   }
 
+  /* Early illness signs: two or more of a raised temperature, faster breathing, a higher overnight heart rate and
+     a much lower HRV, each against your own last 30 nights (7 needed). One sign alone is ordinary variation. */
+  function illness(days, day) {
+    var r = days[day], signs = [];
+    if (!r) return { flag: false, signs: signs };
+    if (typeof r.tempDev === 'number' && r.tempDev >= 0.5) signs.push('temperature +' + r.tempDev.toFixed(1) + ' °C');
+    var rb = history(days, day, 'resp', 30);
+    if (typeof r.resp === 'number' && rb.length >= 7 && r.resp - mean(rb) >= 1) signs.push('breathing ' + (Math.round((r.resp - mean(rb)) * 10) / 10) + ' breaths/min faster');
+    var hb = history(days, day, 'hrAvg', 30), h = signal(r, 'hrAvg');
+    if (h && hb.length >= 7 && h - mean(hb) >= 3) signs.push('heart rate ' + Math.round(h - mean(hb)) + ' bpm higher');
+    var vb = history(days, day, 'lnHrv', 30);
+    if (signal(r, 'hrv') && vb.length >= 7) { var z = (Math.log(r.hrv) - mean(vb)) / Math.max(sd(vb) || 0, 0.05); if (z <= -1) signs.push('HRV well below normal'); }
+    return { flag: signs.length >= 2, signs: signs };
+  }
   function readiness(days, day, goals) {
     var r = days[day]; if (!r) return null;
-    var parts = [], notes = [];
+    var parts = [], notes = [], info = null;
     // HRV balance
     var hrvS = null, hrvV = '–';
     if (signal(r,'hrv')) {
-      var base = history(days, day, 'lnHrv', 60);
+      var info = {}, base = history(days, day, 'lnHrv', 60, info);
       hrvV = Math.round(r.hrv) + ' ms';
       if (base.length >= 7) {
         var m = mean(base), s = Math.max(sd(base) || 0, 0.05), z = (Math.log(r.hrv) - m) / s;
@@ -118,7 +145,7 @@
     var low = signal(r, 'hrAvg'), rhrS = null, rhrV = '–';
     if (low) {
       rhrV = Math.round(low) + ' bpm';
-      var hb = history(days, day, 'hrAvg', 60);
+      var hb = history(days, day, 'hrAvg', 60, info = info || {});
       if (hb.length >= 7) {
         var d = low - mean(hb);
         rhrS = clamp(d <= 0 ? 92 - 2 * d : 92 - 9 * d, 0, 100);
@@ -155,6 +182,9 @@
       return {score:null, parts:parts, notes:notes.concat('Readiness needs recorded sleep and seven prior comparable nights of HRV or mean heart rate.')};
     if (hrvS === null || rhrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
     if (ringHeart) notes.push('Partial estimate · the ring sent no sleep stages for this night, so sleep is not part of it.');
+    if (info && info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
+    var ill = illness(days, day);
+    if (ill.flag) notes.unshift('Possible early signs of illness: ' + ill.signs.join(' and ') + '. Take it easy, and watch for symptoms.');
     const value=combine(parts);
     return { score:value, parts, notes, partial:hrvS===null || rhrS===null || sl?.score==null };
   }
@@ -188,7 +218,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
+  var api = { illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);
