@@ -253,7 +253,12 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(reviewState,'caffeine',{mg:70},{at:d+'T10:30'});
   LS.add(reviewState,'cardio',{activity:'Walk',min:30},{at:d+'T16:00'});
   LS.setDayTag(reviewState,'Earplugs','no',d,d+'T19:00');
-  const B=app(reviewState);
+  // Today's day row offers the evening review only from noon, so run this at 8 PM on the review day.
+  class Evening extends Date {
+    static now() { return new Date(d+'T20:00').getTime(); }
+    constructor(...args) { super(...(args.length ? args : [Evening.now()])); }
+  }
+  const B=app(reviewState,false,[],null,null,{Date:Evening});
   const open=()=>B.click('qstart','evening');
   const finish=()=>{ B.click('qnext'); B.flush(); };
   const reviewLogs=()=>B.st().log.filter(e=>!e.del && e.src==='review');
@@ -540,7 +545,7 @@ async function backupAndSync() {
   {
     // 37.1: the ⋯ actions on a Log row.
     const s = fresh(), w = LS.add(s, 'water', { ml: 330 }, { at: day + 'T08:00' });
-    const a = app(s); a.tab('log');
+    const a = app(s); a.tab('log'); a.click('lall');
     a.click('lmenu', w.id);
     check('the row actions offer edit, log again and delete', /data-act="ldup"/.test(a.html()) && /data-act="ldelu"/.test(a.html()), a);
     a.click('ldup', w.id); a.flush();
