@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude;
   var L = window.Lumen = { version: '0.39.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -680,8 +680,8 @@
   var BD = window.LumenBed;
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
-  var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', activeCal: 'kcal', eff: '%' };
+  var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', activeCal: 'kcal', eff: '%' };
   var MEAN = {
     total: 'Time actually asleep, not time in bed.',
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
@@ -698,7 +698,7 @@
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
     steps: 'Steps for the day.', activeCal: 'Calories burned by movement, estimated.', weight: 'Your logged weight.'
   };
-  var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
+  var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'spo2', 'vo2est', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
   // Resting heart rate: a phone's resting value when there is one, else the lowest 5-minute average of the night, else the lowest reading.
   function restHR(r) {
     if (!r) return null;
@@ -756,6 +756,18 @@
       h += '<div class="stats">' + [['Resting', restHR(r)], ['Lowest reading', SC.val(r, 'hrLow')], ['Night average', SC.signal(r, 'hrAvg')]].filter(function (x, i) { return x[1] != null && (i !== 1 || x[1] < restHR(r)); })
         .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + Math.round(x[1]) + ' <small>bpm</small></div></div>'; }).join('') + '</div>';
       if (curve) h += hrCurve(r, curve);
+    }
+    if (k === 'spo2') {
+      var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
+      h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + Math.round(S.altFt).toLocaleString('en-US') + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
+        (rd === 'low' ? '. Last night was well under that; if it keeps happening, or you wake short of breath, talk to a clinician.' : rd === 'below' ? '. Last night was a little under that.' : '.') +
+        (S.altFt ? '' : ' Set your home altitude in Settings → Goals and units: higher up, healthy readings run lower.') + '</p>';
+    }
+    if (k === 'vo2est') {
+      var drop = AL.vo2Drop(S.altFt);
+      h += '<p class="small" style="margin:10px 0 0">Estimated from your max heart rate (' + (ZN.maxHr(S) || '–') + ' bpm) and your resting heart rate, a rough guide that follows the trend better than the number.' +
+        (drop ? ' At ' + Math.round(S.altFt).toLocaleString('en-US') + ' ft, a treadmill test reads about ' + Math.round(drop * 100) + '% lower than it would at sea level, so compare with tests taken at the same altitude.' : '') + '</p>';
+      if (!ZN.maxHr(S)) h += '<button class="btn ghost" data-act="xset" data-id="you">Set your max heart rate or age</button>';
     }
     if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
       var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
@@ -1540,6 +1552,11 @@
   // tv: null (overview), { area, m } (one area, one measure charted) or { moves: true }. tvPick: the day picked on the chart.
   var tv = null, tvPick = null, tvFind = null, sumC = {}, habC = {};
   function sumOf(d) { return sumC[d] || (sumC[d] = LS.summary(S, d)); }
+  function vo2On(d) {
+    var mx = ZN.maxHr(S); if (!mx) return null;
+    var rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); }
+    return AL.vo2Estimate(mx, rs);
+  }
   function ringV(k, scale) { return function (d) { var r = S.days[d]; if (r && ['hrv','activeCal'].includes(k)) return SC.val(r,k); return r && r[k] !== undefined && r[k] !== null ? r[k] / (scale || 1) : null; }; }
   function bedMins(d) {
     var m = /T(\d\d):(\d\d)/.exec((S.days[d] || {}).bedStart || ''); if (!m) return null;
@@ -1577,6 +1594,10 @@
     z45Min: { name: 'Zone 4–5 minutes', say: 'hard minutes', pl: true, unit: 'min on days with heart rate in a workout', tu: 'min', get: function (d) { var z = ZN.day(S, d); return z ? Math.round(z[4] + z[5]) : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     exMin: { name: 'Workout minutes', say: 'workout minutes', pl: true, unit: 'min on workout days', tu: 'min', get: function (d) { return sumOf(d).workoutMin || null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest' },
     tempDev: { name: 'Temperature', say: 'temperature', unit: '°C from usual', tu: '°C', get: ringV('tempDev'), fmt: function (v) { return (v > 0.04 ? '+' : v < -0.04 ? '−' : '') + Math.abs(v).toFixed(1); }, better: 0, pts: true, dec: 1, ptsUnit: ' °C', small: 0.15, zero: true, hi: 'Warmest', lo: 'Coolest' },
+    // Overnight blood oxygen, read against what is usual at your home altitude (altitude.js).
+    spo2: { name: 'Blood oxygen', say: 'blood oxygen', unit: '% overnight', tu: '%', get: ringV('spo2'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, ptsUnit: '%', small: 0.5, band: true, hi: 'Highest', lo: 'Lowest' },
+    // Cardio fitness, estimated from max heart rate and the median resting heart rate of the 14 nights to that day.
+    vo2est: { name: 'Cardio fitness', say: 'cardio fitness estimate', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: vo2On, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 },
     resp: { name: 'Breathing', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
     weight: { name: 'Weight', say: 'weight', unit: '', get: function (d) { return sumOf(d).weightKg; }, fmt: function (v) { return toShow({ unit: 'kg' }, v) + ' ' + LS.shownUnit('kg', S.units); }, better: 0, small: 0.3, pts: true, dec: 1, ptsUnit: ' kg' },
     habits: { name: 'Habits done', say: 'habits done', pl: true, unit: 'of those due', tu: 'done', get: habitPct, fmt: function (v) { return Math.round(v) + '%'; }, better: 1, pts: true, ptsUnit: ' points', small: 3, bar: true, hi: 'Best', lo: 'Lowest' },
@@ -1652,8 +1673,8 @@
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed', 'eff']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow', 'hrAvg']],
-    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'actScore', 'liftSets', 'liftVol']],
-    ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight', 'fatPct']],
+    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'vo2est', 'actScore', 'liftSets', 'liftVol']],
+    ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'spo2', 'weight', 'fatPct']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
     ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']],
@@ -2569,6 +2590,8 @@
       h+=planCard();
       h += '<div class="glass card"><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run setup again to change your goals, daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
       h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces.');
+      h += '<div class="glass card"><h2>Home altitude</h2><p class="small muted">Blood oxygen runs lower the higher you live, and so does cardio fitness on a test. Lumen reads both against your altitude.</p>' +
+        '<div class="when">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
       h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
       var mx = ZN.maxHr(S);
       h += '<div class="glass card"><h2>Max heart rate</h2><p class="small muted">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
@@ -7172,6 +7195,12 @@
         var was = S.neverSuggest && S.neverSuggest[id];
         if (was) { delete S.neverSuggest[id]; save(); render(); toastUndo(was.label + ' can show again', function () { (S.neverSuggest = S.neverSuggest || {})[id] = was; save(); render(); }); }
         return true;
+      }
+      if (a === 'xalt') {
+        var af = String(val('alt-ft')).replace(/,/g, '');
+        if (af && !(+af >= -1500 && +af <= 18000)) { toast('Altitude is between −1,500 and 18,000 ft'); return true; }
+        if (af) S.altFt = Math.round(+af); else delete S.altFt;
+        save(); render(); toast(af ? 'Altitude saved' : 'Altitude cleared'); return true;
       }
       if (a === 'xcycle') {
         S.cycle = Object.assign({}, S.cycle, { on: !cycleOn(), asked: true }); save(); render();
