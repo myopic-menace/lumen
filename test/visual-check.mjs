@@ -142,6 +142,7 @@ try {
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
     await act('lday',previous);
     await act('qreview',previous);
+    await act('qreviewmode');
     await capture('previous-evening');
     await page.locator('[data-review="duration"] summary').click();
     await act('qsocial','30'); await act('qnext');
