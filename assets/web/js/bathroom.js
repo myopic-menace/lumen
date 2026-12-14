@@ -258,14 +258,21 @@
   }
   // Urinations during the night that ends on `wake`: after bedtime the evening before, before getting up.
   // Without ring bed times: marked "Woke me up", or between midnight and 6 AM.
-  function nightTrips(evening, morning, bedStart, bedEnd) {
+  function nightTrips(evening, morning, bedStart, bedEnd, wakeDay) {
     var n = 0, any = false;
     evening.concat(morning).forEach(function (e) {
       if (e.type !== 'urine') return;
       any = true;
-      var night = (e.flags || []).indexOf('Woke me up') >= 0;
+      // Entries are grouped by configurable day start. Use calendar time for
+      // the overnight window so a flagged visit cannot spill into the next night.
+      const date = wakeDay || (bedEnd && bedEnd.slice(0, 10));
+      const hour = e.at.slice(11, 13);
+      const sameNight = date ? (e.at.slice(0,10) === date ? hour < '12' :
+        e.at.slice(0,10) < date && hour >= '12') :
+        (morning.includes(e) ? hour < '12' : hour >= '12');
+      var night = sameNight && (e.flags || []).includes('Woke me up');
       if (!night && bedStart && bedEnd) night = e.at >= bedStart.slice(0, 16) && e.at <= bedEnd.slice(0, 16);
-      else if (!night && !bedStart) night = morning.indexOf(e) >= 0 && e.at.slice(11, 13) < '06';
+      else if (!night && !bedStart) night = sameNight && hour < '06';
       if (night) n++;
     });
     return any ? n : null;

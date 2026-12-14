@@ -52,7 +52,7 @@ function app(state, online, actions, storage, fault, opts = {}) {
     }
   }, saveState: function (tok, s) { if (A.reject && A.reject(s)) return '{"ok":false}'; A.state = s; A.saves++; A.raw++; return '{"ok":true}'; } };
   var ctx = { window: null, document: doc, LumenNative: bridge, requestAnimationFrame: function (f) { A.timers.push(f); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) A.timers.push(f); return 1; }, clearTimeout: function () {},
-    setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: Date, confirm: function () { return true; }, Blob: function () {},
+    setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: opts.Date || Date, confirm: function () { return true; }, Blob: function () {},
     URL: { createObjectURL: function () { return ''; } }, fetch: function () { return Promise.resolve({ ok: false, text: function () { return Promise.resolve(''); } }); } };
   if (storage) ctx.localStorage=storage;
   ctx.window = ctx; ctx.addEventListener = function (name, fn) { if (name === 'pagehide') A.hide = fn; };
@@ -573,5 +573,21 @@ async function backupAndSync() {
   B.ctx.Lumen.back(); B.ctx.Lumen.back(); B.click('qclose'); B.flush();
   check('discard after refused write leaves gear history intact',B.st().dismissedQuiz?.morning===d &&
     JSON.stringify(B.st().gearHistory)===JSON.stringify(state.gearHistory),B);
+}
+{
+  class Morning extends Date {
+    static now() { return new Date('2026-12-14T09:00').getTime(); }
+    constructor(...args) { super(...(args.length ? args : [Morning.now()])); }
+  }
+  const S=fresh(), d='2026-12-14', at=d+'T02:00';
+  S.days[d]={bedStart:'2026-12-13T22:00',bedEnd:d+'T06:00',
+    wakes:[{at,min:3},{at:d+'T02:20',min:30}]};
+  const B=app(S,false,[],null,null,{Date:Morning});
+  B.tab('log'); B.click('fopen','bath');
+  check('both morning suggestions visible', (B.html().match(/data-act="fbnight"/g)||[]).length===2,B);
+  B.click('fbnight',at); B.flush();
+  check('one visit checks only its own wake', (B.html().match(/data-act="fbnight"[^>]*disabled/g)||[]).length===1,B);
+  B.click('fbnight',at); B.flush();
+  check('replayed tap cannot duplicate the visit',B.st().log.filter(e=>e.type==='urine').length===1,B);
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});
