@@ -52,27 +52,42 @@
   function kindsOf(e) { return e.type === 'weight' ? ['weight', 'fat'] : e.type === 'water' ? ['water'] : e.type === 'food' ? ['food'] : ['exercise']; }
 
   // What to send now: records to insert or replace, and records to delete. today: 'YYYY-MM-DD'.
-  function plan(S, today) {
+  function plan(S, today, limit = Infinity, skip = []) {
     var W = state(S), out = { put: [], del: [], mark: {} };
     if (!W.on) return out;
     var from = W.since || today, cut = new Date(Date.parse(today + 'T12:00:00Z') - KEEP * 864e5).toISOString().slice(0, 10);
     if (cut > from) from = cut;
-    (S.log || []).forEach(function (e) {
-      if (!e || !TYPES[e.type] || !e.day || e.day < from) return;
-      var had = W.done[e.id];
-      if (e.del) {
-        if (had !== undefined) { kindsOf(e).forEach(function (k, i) { out.del.push({ id: ids(e)[i], kind: k }); }); out.mark[e.id] = null; }
-        return;
+    for (const e of S.log || []) {
+      if (!e || !TYPES[e.type] || !e.day || e.day < from || e.src === 'hc') continue;
+      const had = W.done[e.id];
+      if (e.del ? had === undefined : had === e.mod) continue;
+      const put = e.del ? [] : records(e), del = [];
+      // Edits can drop a body-fat value or a workout length.
+      if (had !== undefined) kindsOf(e).forEach((kind,i) => {
+        const id = ids(e)[i];
+        if (!put.some(r => r.id === id)) del.push({id, kind});
+      });
+      // Keep all operations for an entry together, including paired deletes.
+      if (!put.length && !del.length) continue;
+      if (skip.length && put.concat(del).some(r => skip.includes(r.kind))) continue;
+      if (out.put.length + out.del.length + put.length + del.length > limit) {
+        out.more = true;
+        break;
       }
-      if (e.src === 'hc') return; // came from Health Connect: never written back
-      if (had === e.mod) return;
-      var R = records(e);
-      // An edit that dropped the body fat (or a workout's length) removes what was written before.
-      if (had !== undefined) kindsOf(e).forEach(function (k, i) { if (!R.some(function (r) { return r.id === ids(e)[i]; })) out.del.push({ id: ids(e)[i], kind: k }); });
-      out.put = out.put.concat(R);
-      out.mark[e.id] = e.mod;
-    });
+      out.put.push(...put);
+      out.del.push(...del);
+      out.mark[e.id] = e.del ? null : e.mod;
+    }
     return out;
+  }
+  // Android reports skipped record kinds, not entry types. Body fat has
+  // its own permission and its own record ID, but shares the weight receipt.
+  function confirmed(batch, skipped = []) {
+    const mark = {...batch.mark};
+    for (const op of batch.put.concat(batch.del)) {
+      if (skipped.includes(op.kind)) delete mark[op.kind === 'fat' ? op.id.slice(0,-4) : op.id];
+    }
+    return mark;
   }
   // After the phone confirms, remember what was written.
   function done(S, mark) {
@@ -80,6 +95,6 @@
     Object.keys(mark || {}).forEach(function (id) { if (mark[id] === null) delete W.done[id]; else W.done[id] = mark[id]; });
   }
 
-  var api = { plan: plan, done: done, records: records, exType: exType, state: state, KEEP: KEEP };
+  var api = { plan: plan, confirmed: confirmed, done: done, records: records, exType: exType, state: state, KEEP: KEEP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHCWrite = api;
 })(this);
