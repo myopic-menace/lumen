@@ -512,6 +512,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var E = app(sb, { clock: { now: NOON } }); E.tab('log');
   var todays = function () { return E.st().log.filter(function (x) { return !x.del && x.day === DAY; }); };
   var ticked = function () { return count(E, /aria-checked="true"/g); };
+  if (/data-act="lall">(Details and tools|More tools)/.test(E.html())) E.click('lall');
   check('Log offers Repeat from another day', /data-act="lbun"/.test(E.html()), E);
   E.click('lbun');
   check('the preview lists that day by meal, water and supplements, and leaves out a skipped dose', /Repeat from another day/.test(E.text()) && /Yesterday/.test(E.text()) && /Breakfast Oats/.test(E.text()) &&

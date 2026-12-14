@@ -198,6 +198,7 @@ check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.ht
 A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
 var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
+if (/data-act="lall">(Details and tools|More tools)/.test(A.html())) { A.click('lall'); A.flush(); }
 check('the Log lists it in words', /Evening walk/.test(A.text()) && /happened/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
 tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });

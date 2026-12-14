@@ -1,5 +1,6 @@
 /* Runs the real app.js against a tiny fake DOM (no browser here) and clicks through every screen. */
 'use strict';
+function logFull(h, c) { if (/data-act="lall">(Details and tools|More tools|Show all)/.test(h())) c({ 'data-act': 'lall' }); }
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
 function el(id) {
@@ -118,12 +119,14 @@ click({ 'data-act': 'fbflag', 'data-id': 'stool:Urgent' });
 click({ 'data-act': 'fbpick', 'data-id': 'stool:4' });
 check('one pick names what Save will log', /Save bowel movement/.test(html()));
 click({ 'data-act': 'fbsave' });
+logFull(html, click);
 check('a type 4 logs with its flag and goes back to Log', /Type 4, smooth, soft sausage · urgent/.test(html()) && /data-id="bath"[^>]*><span class="badge[^"]*">[\s\S]*?<i>Stool or urine<\/i>/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 click({ 'data-act': 'fbpick', 'data-id': 'stool:3' });
 click({ 'data-act': 'fbpick', 'data-id': 'urine:3' });
 check('picking both offers Save both', /Save both/.test(html()));
 click({ 'data-act': 'fbsave' });
+logFull(html, click);
 check('both log at once', /Shade 3 of 8, pale yellow/.test(html()) && /Type 3, sausage with surface cracks/.test(html()) && !/bowel movements/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'sex' });
 check('sexual health opens on activity with partner/solo and no save until picked', /data-act="fxwith" data-id="partner"/.test(html()) && /data-act="fxwith" data-id="solo"/.test(html()) && /data-act="fxsave" disabled/.test(html()) && !/data-act="fxprot"/.test(html()));
@@ -131,6 +134,7 @@ click({ 'data-act': 'fxwith', 'data-id': 'partner' });
 check('with a partner offers protection', /data-act="fxprot" data-id="condom"/.test(html()) && /data-act="fxprot" data-id="none"/.test(html()));
 click({ 'data-act': 'fxprot', 'data-id': 'condom' });
 click({ 'data-act': 'fxsave' });
+logFull(html, click);
 check('partnered activity logs with its protection', /With a partner · protection: condom/.test(html()) && /<i>Activity or libido<\/i>/.test(html()) && !/1 activity/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'sex' });
 click({ 'data-act': 'fxkind', 'data-id': 'libido' });
@@ -138,11 +142,13 @@ check('libido and morning shows five libido steps and three erection choices', (
 click({ 'data-act': 'fxlib', 'data-id': '4' });
 click({ 'data-act': 'fxerect', 'data-id': 'full' });
 click({ 'data-act': 'fxsave' });
+logFull(html, click);
 check('a libido check logs', /Libido high · morning erection full/.test(html()) && !/libido logged/.test(html()));
 var sxRow = (html().match(/data-act="ledit" data-id="([^"]+)"[^>]*>(?:(?!<\/button>)[\s\S])*With a partner/) || [])[1];
 click({ 'data-act': 'ledit', 'data-id': sxRow });
 click({ 'data-act': 'fxwith', 'data-id': 'solo' });
 click({ 'data-act': 'fxsave' });
+logFull(html, click);
 check('editing to solo drops the protection', !!sxRow && /<i>Solo<\/i>/.test(html()) && !/protection: condom/.test(html()));
 check('quick add shows all eight small things, breathing is gone', /Quick add/.test(html()) && ['water','caffeine','alcohol','weight','measure','note','metric'].every(function (t) { return new RegExp('data-act="ladd" data-id="' + t + '"').test(html()); }) && /data-act="ltag"/.test(html()) && !/data-id="breath"/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'move' });
@@ -257,6 +263,7 @@ els.view.handlers.input({ target: { id: 'ci-energy', value: '2' } }); els.view.h
 click({ 'data-act': 'fcitag', 'data-id': 'On edge' }); click({ 'data-act': 'fcitag', 'data-id': 'Worn out' });
 check('the sliders place you on the map in words', /Tired, stressed/.test(html()) && /chip on" data-act="fcitag" data-id="On edge"/.test(html()));
 click({ 'data-act': 'fcisave' });
+logFull(html, click);
 var ciE = logOf('mood').pop();
 check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /energy: low/.test(html()));
 check('the mood words read naturally', ctx.Lumen._moodWord(1, 1) === 'Drained but calm' && ctx.Lumen._moodWord(5, 5) === 'Wired and overwhelmed' && ctx.Lumen._moodWord(3, 3) === 'Steady, a little tense');

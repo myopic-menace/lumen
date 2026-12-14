@@ -3682,7 +3682,7 @@
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
-      else if (a === 'lbulk') { entMenu = null; bulk = { day: logDay || today(), ids: [], to: '', mode: id === 'unit' ? 'unit' : 'move' }; }
+      else if (a === 'lbulk') { entMenu = null; logAll = true; bulk = { day: logDay || today(), ids: [], to: '', mode: id === 'unit' ? 'unit' : 'move' }; }
       else if (a === 'lbulkunit' && bulk) { var bu = String(id).split(':'); bulk.unit = bu[0]; bulk.meant = bu[1]; }
       else if (a === 'lbulkfix' && bulk && bulk.mode === 'unit') {
         try {
@@ -4220,8 +4220,8 @@
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
-    // 0.37: the day's entries come straight under search; the tiles and quick add follow.
-    var topLen = h.length, drinks = d === today() && !fsearch && !voiceRes ? repeatDrinks().filter(function (x) { return x.type !== 'water'; }) : [];
+    // 0.44: everything you log comes first, straight under search; the day's entries follow, kept short.
+    var drinks = d === today() && !fsearch && !voiceRes ? repeatDrinks().filter(function (x) { return x.type !== 'water'; }) : [];
     var tiles = [['food', 'food', 'teal', 'Food', 'Usuals or scan'], ['supp', 'pill', 'peri', 'Supps & meds', sup.length ? taken + ' of ' + sup.length + ' taken' : 'Set up your list'],
       ['checkin', 'face', 'violet', 'Check-in', s.checkedIn ? (d===today()?'Done today':'Logged') : 'Energy and stress'], ['move', 'pulse', 'rose', 'Movement', w ? 'In progress' : 'Start a workout'], ['bath', 'loo', 'peri', 'Bathroom', bathSub(d)], ['sex', 'heart', 'rose', 'Sexual health', sexSub(d)]];
     h += '<div class="tiles">' + tiles.map(function (t) { return '<button class="tile" data-act="fopen" data-id="' + t[0] + '">' + badge(t[1], t[2]) + '<span><b>' + t[3] + '</b><i>' + esc(t[4]) + '</i></span></button>'; }).join('') + '</div>';
@@ -4236,23 +4236,23 @@
       qs.map(function (o) { var q = o.q;
         return '<button class="qpill" data-act="' + (q[0] === 'tag' ? 'ltag' : 'ladd') + '"' + (q[0] === 'tag' ? '' : ' data-id="' + q[0] + '"') + '>' + badge(q[1], q[2], true) + '<span>' + esc(q[3]) + '</span></button>';
       }).join('') + '</div>';
-    var mid = h.slice(topLen); h = h.slice(0, topLen);
 
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
     // The day's log folds away; the choice is remembered. Picking entries to move keeps it open.
-    var folded = !!S.logFold && !bulk;
-    h += '<div class="glass card dlog' + (folded ? ' folded' : '') + '"><button class="dlogh" data-act="lfold" aria-expanded="' + !folded + '"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' +
+    var folded = !!S.logFold && !bulk, full = logAll || !!bulk;
+    h += '<div class="glass card dlog' + (folded ? ' folded' : '') + (full ? '' : ' slim') + '"><button class="dlogh" data-act="lfold" aria-expanded="' + !folded + '"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' +
       '<span class="small muted">' + (es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') : 'Nothing yet') + '</span>' + ic(folded ? 'chev' : 'down') + '</button>';
-    if (folded) return h + '</div>' + mid;
-    // Long days show the newest few; Show all brings the rest and the tools for fixing them.
+    if (folded) return h + '</div>';
+    /* Long days show the newest few. Rows are name and time only; Details and tools (or Show all) brings each
+       entry's details, the food and nutrient cards, and the tools for fixing entries. */
     var compact = !logAll && !bulk && es.length > 4, allN = es.length;
     // The three logged most recently (just added is always in view), newest time first.
     if (compact) es = es.slice().sort(function (a, b) { return (b.mod || 0) - (a.mod || 0); }).slice(0, 3).sort(function (a, b) { return b.at < a.at ? -1 : b.at > a.at ? 1 : 0; });
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
-    if (!compact) h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+mealCard(d)+foodCoverage(d,s)+gapCard(d);
+    if (full && !bulk) h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+mealCard(d)+foodCoverage(d,s)+gapCard(d);
     if (!es.length) h += '<p class="muted small">' + (d === today() ? 'Nothing logged yet today.' : 'Nothing logged that day.') + '</p>';
     if (bulk && bulk.day !== d) bulk = null;
-    if (!bulk && !compact && (es.length > 1 || bundleDays(d).length)) h += '<div class="chips">' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
+    if (!bulk && full && (es.length > 1 || bundleDays(d).length)) h += '<div class="chips">' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
       (es.length > 1 ? '<button class="chip" data-act="lbulk">Move several to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
     if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
     es.forEach(function (e) {
@@ -4262,6 +4262,8 @@
         h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(f.name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
         return;
       }
+      // Short view: one tap opens the entry; no details and no menu button.
+      if (!full) { h += '<button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b></span><span class="t">' + esc(e.backfilled ? 'Review' : clock(e.at.slice(11))) + '</span></button>'; return; }
       if (e.type === 'food') f.detail = foodSub(e);
       if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
       if (isBath(e)) f.detail = bathDetail(e);
@@ -4281,15 +4283,16 @@
         '<p class="small muted">' + (bulk.ids.length ? bulk.ids.length + (bulk.ids.length === 1 ? ' entry moves' : ' entries move') + ' from ' + esc(nice(d, true)) + ' to the day above, each at its own time. Undo stays available for a few seconds.' : 'Nothing picked yet.') + '</p>' +
         '<button class="btn" data-act="lbulkgo"' + (bulk.ids.length ? '' : ' disabled') + '>Move ' + (bulk.ids.length || '') + '</button><button class="btn ghost" data-act="lbulkno">Cancel</button>';
     }
-    if (compact) return h + '<button class="linkbtn dlall" data-act="lall">Show all ' + allN + ' entries</button></div>' + mid;
-    if (logAll && allN > 4) h += '<button class="linkbtn dlall" data-act="lall">Show fewer</button>';
+    if (compact) return h + '<button class="linkbtn dlall" data-act="lall">Show all ' + allN + ' entries</button></div>';
+    if (!full) return h + '<button class="linkbtn dlall" data-act="lall">' + (allN ? 'Details and tools' : 'More tools') + '</button></div>';
+    if (logAll) h += '<button class="linkbtn dlall" data-act="lall">' + (allN > 4 ? 'Show fewer' : 'Hide details') + '</button>';
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
     ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
       var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
       if (names.length >= 2 && !LS.combos(S).some(function (c) { return c.name.indexOf(': ' + names.join(' + ')) > 0; }))
         h += '<button class="chip" style="margin-top:10px" data-act="lsavecombo" data-id="' + m + '">Save this ' + m + ' as a usual meal</button>';
     });
-    return h + '</div>' + mid;
+    return h + '</div>';
   }
 
   function rememberFood(entries) {

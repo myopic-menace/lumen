@@ -65,7 +65,9 @@ function count(re) { return (html().match(re) || []).length; }
   check('0.37: a long day shows the three newest and a Show all', /Show all 6 entries/.test(html()) && count(/data-act="ledit"/g) === 3 && !/Move several to another day/.test(html()));
   click('lall');
   check('Show all lists every entry and the tools to fix them', count(/data-act="ledit"/g) === 6 && /Move several to another day/.test(html()) && /Show fewer/.test(html()));
-  check('the day log sits above the tiles', html().indexOf('class="glass card dlog') < html().indexOf('class="tiles"'));
+  check('0.44: the tiles and quick add sit above the day log', html().indexOf('class="tiles"') < html().indexOf('class="qrow"') && html().indexOf('class="qrow"') < html().indexOf('class="glass card dlog'));
+  click('lall');
+  check('0.44: Show fewer goes back to short rows with no details or tools', count(/data-act="ledit"/g) === 3 && !/Move several to another day/.test(html()) && !/class="glass card mq"/.test(html()));
   check('quick add is one row, and Water is not offered twice', /class="qrow"/.test(html()) && !/data-id="water-/.test(html()) && count(/data-id="water"/g) === 1);
   tabTo('today');
   check('0.37: Today has a Due now card with the to-do due today', /class="glass card duenow"/.test(html()) && /Call the bank/.test(html()));
