@@ -194,7 +194,7 @@
     });
     return { rows: n, days: Object.keys(touched).filter(function (k) { return k.length === 10; }).length };
   }
-  function stripSleep(rec) { DUR.concat(['hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
+  function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
 
   function ingestJSON(days, data, name) {
     var res = { rows: 0, days: 0 };

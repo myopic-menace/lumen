@@ -39,4 +39,20 @@ t('a visit with no type or shade is a visit, not an average', () => {
   assert.strictEqual(BR.dayStats([a]).urine, null);
   assert.strictEqual(BR.nightTrips([], [a], '2026-12-13T22:00', '2026-12-14T06:30'), 1);
 });
+t('a flagged trip belongs to one night across different day boundaries', () => {
+  for (const dayStart of [0,180,300]) for (const time of ['02:00','04:00']) {
+    const S=LS.migrate({days:{},plan:{dayStart}});
+    LS.add(S,'urine',{flags:['Woke me up']},{at:'2026-12-14T'+time});
+    const night=(a,b)=>BR.nightTrips(LS.forDay(S,a),LS.forDay(S,b),a+'T22:00',b+'T06:00',b);
+    assert.equal(night('2026-12-13','2026-12-14'),1);
+    assert.ok(!night('2026-12-12','2026-12-13'));
+    assert.ok(!night('2026-12-14','2026-12-15'));
+  }
+});
+t('replacement sleep imports retire stale ring wakes', () => {
+  const d='2026-12-14', days={[d]:{wakes:[{at:d+'T02:00',min:3}],total:24000}};
+  require('../assets/web/js/parse.js').ingestFile(days,'sleep.csv','day,total_sleep_duration\n'+d+',27000\n');
+  assert.equal(days[d].total,27000);
+  assert.equal(days[d].wakes,undefined);
+});
 console.log('night wake tests: ' + pass + ' passed');

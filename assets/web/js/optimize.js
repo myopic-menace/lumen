@@ -175,7 +175,7 @@
       }
     }
     // Night pee trips in the night after day d, matched against the next day's sleep and recovery.
-    const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd);
+    const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd,nextDay);
     if (trips!=null) factors['Night urinations']=trips;
     if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
     return {d, data, factors, bedSource:S.days[nextDay]?.sleepSource||S.days[nextDay]?.src||'legacy', context:(g.rest?'rest · ':'')+context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};

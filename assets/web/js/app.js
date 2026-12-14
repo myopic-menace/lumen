@@ -4680,14 +4680,34 @@
   }
   function bathSaveBtn(b) { return '<button class="btn" data-act="fbsave"' + (b.edit || b.pick.stool || b.pick.urine ? '' : ' disabled') + '>' + esc(bathSaveLabel(b)) + '</button>'; }
   // The morning after: awake periods the ring saw last night, one tap each to log a bathroom trip at that time.
+  function bathWakes() {
+    const d=today(), r=S.days[d];
+    if (!r || !Array.isArray(r.wakes) || new Date().getHours()>=14 || (logDay && logDay!==d)) return [];
+    const minute=at=>Date.parse(at.slice(0,16)+':00Z')/60000;
+    const wakes=r.wakes.filter(w=>w && typeof w.at==='string' && LS.stampOk(w.at) &&
+      Number.isFinite(w.min) && w.min>0).map(w=>({...w,start:minute(w.at),done:false}));
+    if (!wakes.length) return wakes;
+    // Match each visit to just one closest interval. A long wake extends
+    // forward from its start, never backward over a previous wake.
+    for (const day of [SC.addDays(d,-1),d]) for (const e of LS.forDay(S,day)) {
+      if (e.type!=='urine') continue;
+      const t=minute(e.at);
+      let best, distance=Infinity;
+      for (const w of wakes) {
+        const gap=Math.max(w.start-t,t-w.start-w.min,0);
+        if (gap<=10 && gap<distance) { best=w; distance=gap; }
+      }
+      if (best) best.done=true;
+    }
+    return wakes;
+  }
   function bathNightCard() {
-    var d = today(), r = S.days[d], hr = new Date().getHours();
-    if (!r || !Array.isArray(r.wakes) || !r.wakes.length || hr >= 14 || (logDay && logDay !== d)) return '';
-    var logged = S.log.filter(function (e) { return !e.del && isBath(e) && r.bedStart && e.at >= r.bedStart.slice(0, 16) && e.at <= (r.bedEnd || '').slice(0, 16); });
+    const wakes=bathWakes();
+    if (!wakes.length) return '';
     return '<div class="glass card"><div class="kicker" style="margin:0 0 4px">Last night</div><p class="small muted" style="margin:0 0 10px">Times your ring saw you awake' +
-      (r.wakes.some(function (w) { return w.moved; }) ? ', and up and moving' : '') + '. Tap one that was a bathroom trip to log it at that time.</p><div class="chips">' + r.wakes.map(function (w, i) {
-        var done = logged.some(function (e) { return Math.abs(Date.parse(e.at.slice(0, 16) + ':00Z') - Date.parse(w.at + ':00Z')) <= (w.min + 10) * 60000; });
-        return '<button class="chip' + (done ? ' on' : '') + '" data-act="fbnight" data-id="' + i + '"' + (done ? ' aria-pressed="true"' : '') + '>' + (done ? ic('check') : '') + esc(clock(w.at.slice(11))) + ' · ' + w.min + ' min' + (w.moved ? ' · moving' : '') + '</button>';
+      (wakes.some(function (w) { return w.moved; }) ? ', and up and moving' : '') + '. Tap one that was a bathroom trip to log it at that time.</p><div class="chips">' + wakes.map(function (w) {
+        const done=w.done;
+        return '<button class="chip' + (done ? ' on' : '') + '" data-act="fbnight" data-id="' + esc(w.at) + '"' + (done ? ' disabled aria-pressed="true"' : '') + '>' + (done ? ic('check') : '') + esc(clock(w.at.slice(11))) + ' · ' + w.min + ' min' + (w.moved ? ' · moving' : '') + '</button>';
       }).join('') + '</div></div>';
   }
   function viewBath() {
@@ -4788,7 +4808,7 @@
       save(); haptic(); render(); toastUndo((id === 'stool' ? 'Bowel movement' : 'Urination') + ' logged', function () { LS.remove(S, qe.id); save(); render(); toast('Taken back'); }); return true;
     }
     else if (a === 'fbnight') {
-      var wk = ((S.days[today()] || {}).wakes || [])[+id]; if (!wk) return true;
+      const wk = bathWakes().find(w=>w.at===id); if (!wk || wk.done) return true;
       var ne = LS.add(S, 'urine', { via: 'tap', flags: ['Woke me up'] }, { at: wk.at });
       save(); haptic(); render(); toastUndo('Night trip logged at ' + clock(wk.at.slice(11)), function () { LS.remove(S, ne.id); save(); render(); toast('Taken back'); }); return true;
     }
