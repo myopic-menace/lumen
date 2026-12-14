@@ -105,12 +105,13 @@
       { k: 'status', label: 'Did it happen?', kind: 'o', req: true, opts: ['yes', 'no'] }] },
     // Bathroom log (Log > Bathroom). Kept off Today. via: 'photo' when the type or color came from the photo helper.
     stool: { label: 'Bowel movement', fields: [
-      { k: 'bristol', label: 'Type (1 hard lumps to 7 watery)', kind: 'n', req: true, min: 1, max: 7 },
+      // No type or shade: logged without looking (a night trip, a run). Counted as a visit, never as a type or shade.
+      { k: 'bristol', label: 'Type (1 hard lumps to 7 watery)', kind: 'n', min: 1, max: 7 },
       { k: 'flags', label: 'Also', kind: 'l' },
       { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },
     urine: { label: 'Urination', fields: [
-      { k: 'color', label: 'Color (1 almost clear to 8 dark amber)', kind: 'n', req: true, min: 1, max: 8 },
+      { k: 'color', label: 'Color (1 almost clear to 8 dark amber)', kind: 'n', min: 1, max: 8 },
       { k: 'flags', label: 'Also', kind: 'l' },
       { k: 'via', label: 'From', kind: 'o', opts: ['tap', 'photo'], hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },

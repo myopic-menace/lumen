@@ -163,6 +163,9 @@
       if (n.est) r.windowEstimated = true;
     }
 
+    r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
+    if (!r.wakes.length) delete r.wakes;
+
     var rm = [], hr = [], br = [], tc = [], curve = [];
     ev.forEach(function (e) {
       if (!inWin(e)) return;
@@ -185,6 +188,37 @@
     if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
     if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
     return r;
+  }
+
+  /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
+     falling asleep and before the final wake-up, merged when under 3 minutes apart. moved: the ring's activity
+     bins show movement (1.5 MET or more) around it. Without sleep stages, bursts of movement alone are used.
+     [{ at: local 'YYYY-MM-DDTHH:MM', min, moved }], at most 8. */
+  function wakeBouts(ev, n, ph) {
+    var len = n.e - n.s, toU = function (ts) { return n.s + (ts - n.start) / 10; }, mv = [];
+    ev.forEach(function (e) {
+      if (e.tag !== 0x50 || !e.met || e.ts < n.start || e.ts > n.end + 3000) return;
+      var u = toU(e.ts), bin = 60;
+      e.met.forEach(function (m, k) { var t = u - (e.met.length - k) * bin; if (t >= n.s && t <= n.e && m >= 1.5) mv.push(t); });
+    });
+    var runs = [];
+    if (ph) {
+      var ep = len / ph.length, i = 0, last = ph.length - 1;
+      while (i <= last && ph[i] === 'awake') i++;          // before falling asleep
+      while (last >= i && ph[last] === 'awake') last--;    // the final wake-up
+      for (var j = i; j <= last; j++) {
+        if (ph[j] !== 'awake') continue;
+        var k = j; while (k + 1 <= last && ph[k + 1] === 'awake') k++;
+        runs.push([n.s + j * ep, n.s + (k + 1) * ep]); j = k;
+      }
+    } else {
+      mv.forEach(function (t) { if (t > n.s + 1200 && t < n.e - 600) runs.push([t - 60, t]); });
+    }
+    var out = [];
+    runs.forEach(function (r) { var p = out[out.length - 1]; if (p && r[0] - p[1] < 180) p[1] = r[1]; else out.push([r[0], r[1]]); });
+    return out.filter(function (r) { return r[1] - r[0] >= 120; }).slice(0, 8).map(function (r) {
+      return { at: localIso(r[0]).slice(0, 16), min: Math.round((r[1] - r[0]) / 60), moved: mv.some(function (t) { return t >= r[0] - 120 && t <= r[1] + 120; }) };
+    });
   }
 
   /* ---------- activity ---------- */
@@ -240,7 +274,7 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','deep','rem','light','latency','efficiency','awake'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
@@ -257,7 +291,7 @@
     return n;
   }
 
-  var api = { parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso };
+  var api = { parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

@@ -1164,3 +1164,22 @@ div.sc { display: flex; flex-direction: column; align-items: flex-start; gap: 3p
 .mq .mqp { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pill.warn { background: rgba(239,168,200,.16); color: var(--rose); }
 .pill.flat { background: rgba(211,239,247,.08); color: var(--text2); }
+
+/* 0.42.2 spacing pass (Ev's screenshots): calmer caption labels, a scrim under the status bar, room above the
+   tab bar, bar labels that never run into the caption, and cards that are lines get their padding back. */
+.kicker, .stat .l { letter-spacing: .06em; line-height: 1.35; }
+.stat .l { overflow-wrap: anywhere; }
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: calc(var(--st) + 6px); z-index: 6; pointer-events: none;
+  background: linear-gradient(180deg, rgba(15, 22, 38, .96) 70%, rgba(15, 22, 38, 0)); }
+.view { padding-bottom: calc(var(--sb) + 132px); }
+.bbars { height: auto; min-height: 150px; margin: 18px 0 12px; }
+.bbars > div { justify-content: flex-end; }
+.bbars span, .bbars em { line-height: 1.3; text-align: center; }
+.bedbig { line-height: 1.1; overflow-wrap: anywhere; }
+.adots { flex-wrap: nowrap; }
+.tl2 { padding: 6px 0; }
+.tl2 .k b, .tl2 .k i { overflow-wrap: break-word; word-break: normal; }
+.tl2 .chip { flex: none; }
+@media (max-width: 360px) { .tl2 { gap: 10px; } .tl2 .tm { width: 62px; font-size: 13px; } .tl2 .chip { padding-left: 12px; padding-right: 12px; } }
+.kicker i { font-family: "Noto Sans", system-ui, sans-serif; font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); opacity: .85; }
+.hdr .sub.ck, .phpill { letter-spacing: .08em; }

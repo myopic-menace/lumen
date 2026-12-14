@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.42.2 · Bathroom quick log, night trips, spacing (December 14)
+
+Stool type and urine shade are optional; "Just went" quick log. ring.js `night()` now records `wakes` (awake bouts of 2+ min, merged under 3 min apart, `moved` from activity MET); the bathroom screen offers them the next morning (act `fbnight`). CSS spacing pass at the end of app.css. Test: test/nightwake.test.js.
+
 ## 0.42.1 · Rotating skincare routines (December 14)
 
 Shipped: `CR.rotation/setRotation/rotNight` (`S.care.skin.rot[when] = [{ name, steps }]`, tonight = logged today, else the one after the last logged in 21 days, else the first; `S.care.skin.pick = { day, when, i }` swaps one night); skin entry field `night`; reminders say tonight's night; Skincare screen picker chips and rotation editor (actions `fkrot*`); import `rotation` (merge-only). Tests: `test/rotation.test.js`.

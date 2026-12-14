@@ -252,7 +252,8 @@
   // Entries of one day: average stool type, number of bowel movements, average urine color, number of urinations.
   function dayStats(entries) {
     var st = entries.filter(function (e) { return e.type === 'stool'; }), ur = entries.filter(function (e) { return e.type === 'urine'; });
-    var avg = function (a, k) { return a.length ? Math.round(a.reduce(function (x, e) { return x + e[k]; }, 0) / a.length * 10) / 10 : null; };
+    // Visits logged without a type or shade count as visits, never toward the average.
+    var avg = function (a, k) { a = a.filter(function (e) { return e[k] > 0; }); return a.length ? Math.round(a.reduce(function (x, e) { return x + e[k]; }, 0) / a.length * 10) / 10 : null; };
     return { stool: avg(st, 'bristol'), bm: st.length || null, urine: avg(ur, 'color'), pee: ur.length || null };
   }
   // Urinations during the night that ends on `wake`: after bedtime the evening before, before getting up.

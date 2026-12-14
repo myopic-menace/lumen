@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude;
-  var L = window.Lumen = { version: '0.42.1' };
+  var L = window.Lumen = { version: '0.42.2' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
@@ -915,8 +915,8 @@
     var C = S.cbti || {};
     if (cbOn()) {
       var dw = SL.due(C, S.days, cbDiary(), today());
-      h += '<button class="glass card line" data-act="mopen" data-id="cbti">' + badge('moon', 'violet', true) + '<span class="k"><b>CBT-I · week ' + SL.week(C, today()) + ' of ' + SL.WEEKS_N + '</b><i>' +
-        esc(dw === 'set' ? 'Your sleep window is ready to set' : dw === 'review' ? 'This week\'s review is ready' : dw === 'finish' ? 'Six weeks done' : SL.WEEKS[Math.min(SL.WEEKS_N, SL.week(C, today())) - 1].t) + '</i></span>' + CHEV + '</button>';
+      h += '<div class="glass card lines"><button class="line" data-act="mopen" data-id="cbti">' + badge('moon', 'violet', true) + '<span class="k"><b>CBT-I · week ' + SL.week(C, today()) + ' of ' + SL.WEEKS_N + '</b><i>' +
+        esc(dw === 'set' ? 'Your sleep window is ready to set' : dw === 'review' ? 'This week\'s review is ready' : dw === 'finish' ? 'Six weeks done' : SL.WEEKS[Math.min(SL.WEEKS_N, SL.week(C, today())) - 1].t) + '</i></span>' + CHEV + '</button></div>';
     } else {
       h += '<div class="glass card"><h2>Trouble sleeping most nights?</h2><p class="small muted">CBT-I is the first recommended treatment for long-running insomnia, ahead of sleep pills. ' +
         'Six weeks, a few minutes a day: a morning diary, a sleep window that grows as sleep firms up, and short lessons.' + (C.done ? ' You finished it on ' + esc(nice(C.done, true)) + '.' : '') + '</p>' +
@@ -4666,7 +4666,7 @@
   // The tile keeps one fixed line; today's entries are listed in the day's log below.
   function bathSub() { return 'Stool or urine'; }
   function bathDetail(e) {
-    var bits = e.type === 'stool' ? ['Type ' + e.bristol + ', ' + BR.bristolWord(e.bristol).toLowerCase()] : ['Shade ' + e.color + ' of 8, ' + BR.urineWord(e.color).toLowerCase()];
+    var bits = e.type === 'stool' ? [e.bristol ? 'Type ' + e.bristol + ', ' + BR.bristolWord(e.bristol).toLowerCase() : 'No type noted'] : [e.color ? 'Shade ' + e.color + ' of 8, ' + BR.urineWord(e.color).toLowerCase() : 'No shade noted'];
     if (e.flags && e.flags.length) bits.push(e.flags.join(', ').toLowerCase());
     if (e.via === 'photo') bits.push('from photo');
     return bits.join(' · ');
@@ -4678,7 +4678,18 @@
     var st = b.pick.stool, ur = b.pick.urine;
     return st && ur ? 'Save both' : st ? 'Save bowel movement' : ur ? 'Save urination' : 'Pick a type or a shade';
   }
-  function bathSaveBtn(b) { return '<button class="btn" data-act="fbsave"' + (b.pick.stool || b.pick.urine ? '' : ' disabled') + '>' + esc(bathSaveLabel(b)) + '</button>'; }
+  function bathSaveBtn(b) { return '<button class="btn" data-act="fbsave"' + (b.edit || b.pick.stool || b.pick.urine ? '' : ' disabled') + '>' + esc(bathSaveLabel(b)) + '</button>'; }
+  // The morning after: awake periods the ring saw last night, one tap each to log a bathroom trip at that time.
+  function bathNightCard() {
+    var d = today(), r = S.days[d], hr = new Date().getHours();
+    if (!r || !Array.isArray(r.wakes) || !r.wakes.length || hr >= 14 || (logDay && logDay !== d)) return '';
+    var logged = S.log.filter(function (e) { return !e.del && isBath(e) && r.bedStart && e.at >= r.bedStart.slice(0, 16) && e.at <= (r.bedEnd || '').slice(0, 16); });
+    return '<div class="glass card"><div class="kicker" style="margin:0 0 4px">Last night</div><p class="small muted" style="margin:0 0 10px">Times your ring saw you awake' +
+      (r.wakes.some(function (w) { return w.moved; }) ? ', and up and moving' : '') + '. Tap one that was a bathroom trip to log it at that time.</p><div class="chips">' + r.wakes.map(function (w, i) {
+        var done = logged.some(function (e) { return Math.abs(Date.parse(e.at.slice(0, 16) + ':00Z') - Date.parse(w.at + ':00Z')) <= (w.min + 10) * 60000; });
+        return '<button class="chip' + (done ? ' on' : '') + '" data-act="fbnight" data-id="' + i + '"' + (done ? ' aria-pressed="true"' : '') + '>' + (done ? ic('check') : '') + esc(clock(w.at.slice(11))) + ' · ' + w.min + ' min' + (w.moved ? ' · moving' : '') + '</button>';
+      }).join('') + '</div></div>';
+  }
   function viewBath() {
     if (!bath) bath = bathNew();
     var b = bath, kinds = bathKinds(b), G = b.guess || {};
@@ -4694,6 +4705,8 @@
             (g.notes || []).map(function (n) { return '<p class="small muted" style="margin:2px 0 0">' + esc(n) + '</p>'; }).join('');
         }).join('') + '<p class="small muted" style="margin:8px 0 0">The photo is already gone: it was never saved or sent.</p></div>';
       }
+      h += bathNightCard() + '<div class="glass card"><h2 style="margin:0">Just went</h2><p class="small muted" style="margin:2px 0 10px">Log it now with no type or shade, for a night trip or a run.</p><div class="chips">' +
+        '<button class="chip" data-act="fbquick" data-id="urine">' + ic('plus') + 'Urination</button><button class="chip" data-act="fbquick" data-id="stool">' + ic('plus') + 'Bowel movement</button></div></div>';
       h += '<p class="small muted bathhint">' + (b.guess ? 'Urine is marked for you. A stool type is only marked if you tap it. Then save.' : 'Or pick by eye below. Pick one or both, then save once.') + '</p>';
     }
     kinds.forEach(function (k) {
@@ -4770,6 +4783,15 @@
     if (a === 'fbpick') { var n = +v; if (k === 'stool' || k === 'urine') b.pick[k] = b.pick[k] === n && !b.edit ? undefined : n; }
     else if (a === 'fbclear') { b.pick[id] = undefined; }
     else if (a === 'fbflag') { var fl = b.flags[k] || (b.flags[k] = []), i = fl.indexOf(v); if (i >= 0) fl.splice(i, 1); else fl.push(v); }
+    else if (a === 'fbquick') {
+      var qe = LS.add(S, id === 'stool' ? 'stool' : 'urine', { via: 'tap' }, { at: flowStamp() });
+      save(); haptic(); render(); toastUndo((id === 'stool' ? 'Bowel movement' : 'Urination') + ' logged', function () { LS.remove(S, qe.id); save(); render(); toast('Taken back'); }); return true;
+    }
+    else if (a === 'fbnight') {
+      var wk = ((S.days[today()] || {}).wakes || [])[+id]; if (!wk) return true;
+      var ne = LS.add(S, 'urine', { via: 'tap', flags: ['Woke me up'] }, { at: wk.at });
+      save(); haptic(); render(); toastUndo('Night trip logged at ' + clock(wk.at.slice(11)), function () { LS.remove(S, ne.id); save(); render(); toast('Taken back'); }); return true;
+    }
     else if (a === 'fbcam') { bathCamStart(); }
     else if (a === 'fbcamno') bathCamStop();
     else if (a === 'fbshot') bathShot();
@@ -4780,12 +4802,12 @@
     else if (a === 'fbsave') {
       var G = b.guess || {}, made = [], words = [];
       bathKinds(b).forEach(function (kind) {
-        var n = b.pick[kind]; if (!n) return;
+        var n = b.pick[kind]; if (!n && !b.edit) return;
         var fl = b.flags[kind] || [], f = { flags: fl.length ? fl.slice() : undefined, via: G[kind] && G[kind].suggest === n ? 'photo' : 'tap' };
-        f[kind === 'stool' ? 'bristol' : 'color'] = n;
+        if (n) f[kind === 'stool' ? 'bristol' : 'color'] = n;
         if (b.edit) { var old = LS.find(S, b.edit); if (old) { f.at = flowAt || old.at; if (old.via === 'photo' && !b.guess) f.via = 'photo'; LS.update(S, b.edit, f); } }
         else made.push(LS.add(S, kind, f, { at: flowStamp() }));
-        words.push(kind === 'stool' ? 'Type ' + n : 'Shade ' + n);
+        words.push(kind === 'stool' ? (n ? 'Type ' + n : 'Bowel movement') : (n ? 'Shade ' + n : 'Urination'));
       });
       if (!words.length) { toast('Pick a type or a shade first'); return true; }
       flowReset(); save(); haptic(); render();
