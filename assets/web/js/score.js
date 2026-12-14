@@ -89,10 +89,10 @@
     var dur = lerp(h, 4, 0, target, 100);
     parts.push({ k: 'Total sleep', w: 50, score: dur, v: hm(r.total) });
     if (h < target) notes.push(hm(target * 3600 - r.total) + ' short of your ' + hm(target * 3600) + ' sleep plan.');
-    var eff = r.efficiency !== undefined ? r.efficiency : null;
+    var eff = Number.isFinite(r.efficiency) && r.efficiency >= 0 && r.efficiency <= 100 ? r.efficiency : null;
     parts.push({ k: 'Efficiency', w: 15, score: eff === null ? null : lerp(eff, 65, 0, 90, 100), v: eff === null ? '–' : Math.round(eff) + '%' });
     if (eff !== null && eff < 85) notes.push('You were awake for more of the night than usual (' + Math.round(eff) + '% asleep).');
-    var lat = r.latency !== undefined ? r.latency / 60 : null;
+    var lat = Number.isFinite(r.latency) && r.latency >= 0 ? r.latency / 60 : null;
     parts.push({ k: 'Falling asleep', w: 10, score: lat === null ? null : lat <= 15 ? 100 : lat <= 30 ? lerp(lat, 15, 100, 30, 70) : lerp(lat, 30, 70, 60, 0), v: lat === null ? '–' : Math.round(lat) + ' min' });
     if (lat !== null && lat > 30) notes.push('It took ' + Math.round(lat) + ' minutes to fall asleep.');
     var mid = midpoint(r), mids = history(days, day, 'mid', 14), timing = null, tv = '–';
@@ -190,11 +190,11 @@
   }
 
   function activity(days, day, goals) {
-    var r = days[day]; if (!r || (r.steps === undefined && r.activeCal === undefined)) return null;
+    var r = days[day]; if (!r || (r.steps == null && r.activeCal == null)) return null;
     goals = goals || {}; var gs = goals.steps || 8000, gc = goals.cal || 400;
     var parts = [
-      { k: 'Steps', w: 60, score: r.steps === undefined ? null : clamp(100 * r.steps / gs, 0, 100), v: r.steps === undefined ? '–' : Math.round(r.steps).toLocaleString('en-US') },
-      { k: 'Active calories', w: 40, score: r.activeCal === undefined ? null : clamp(100 * r.activeCal / gc, 0, 100), v: r.activeCal === undefined ? '–' : Math.round(r.activeCal) + ' kcal' }
+      { k: 'Steps', w: 60, score: r.steps == null ? null : clamp(100 * r.steps / gs, 0, 100), v: r.steps == null ? '–' : Math.round(r.steps).toLocaleString('en-US') },
+      { k: 'Active calories', w: 40, score: r.activeCal == null ? null : clamp(100 * r.activeCal / gc, 0, 100), v: r.activeCal == null ? '–' : Math.round(r.activeCal) + ' kcal' }
     ];
     var notes = [];
     if (goals.rest) return {score:null,parts:parts.map(p=>({...p,score:null})),notes:['Rest day · activity goals paused. Measurements are still recorded.']};
