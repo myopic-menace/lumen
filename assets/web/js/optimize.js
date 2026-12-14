@@ -309,7 +309,7 @@
     const ds=days(end,n).filter(d=>S.foodComplete && S.foodComplete[d]), g=plan(S,end), out=[];
     const sums=ds.map(d=>LS.summary(S,d)).filter(s=>s.foods>0);
     for (const key of Object.keys(DV).concat(Object.keys(LIMIT))) {
-      const vals=sums.map(s=>{const x=s.nutrients.find(v=>v.key===key); return x && x.n===s.foods ? x.total : null;}).filter(v=>v!=null);
+      const vals=sums.map(s=>{const x=s.nutrients.find(v=>v.key===key); return x && x.n===s.foods ? Math.round((x.total+(x.supp||0))*10)/10 : null;}).filter(v=>v!=null);
       if (vals.length<3) continue;
       const lim=key in LIMIT, own=!lim && g[key]>0, ref=own ? g[key] : lim ? LIMIT[key] : DV[key], avg=mean(vals), pct=avg/ref;
       const f=LS.TYPES.food.fields.find(x=>x.k===key)||{label:key,unit:''};

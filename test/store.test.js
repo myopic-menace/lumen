@@ -12,7 +12,7 @@ t('migrate keeps ring days and adds the log', () => {
   assert.strictEqual(S.v, 2);
   assert.strictEqual(S.days['2026-12-01'].hrv, 50);
   assert.deepStrictEqual(S.log, []);
-  assert.deepStrictEqual(Object.keys(S.items).sort(), ['food', 'habit', 'list', 'supplement', 'todo']);
+  assert.deepStrictEqual(Object.keys(S.items).sort(), ['food', 'habit', 'list', 'skincare', 'supplement', 'todo']);
   assert.strictEqual(S.units, 'us');
   LS.migrate(S); // twice is harmless
   assert.strictEqual(S.v, 2);

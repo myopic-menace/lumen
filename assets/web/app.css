@@ -346,6 +346,10 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .card.evening-feel { padding-block: 4px; }
 .card.evening-feel > details.more { border: 0; margin: 0; }
 .card.evening-feel > details.more > summary { padding: 12px 0; overflow-wrap: anywhere; }
+/* A card that is only a folded section: no rule above its title. */
+.card.fold1 > details.more { border: 0; margin: 0; }
+.card.fold1 > details.more > summary { padding: 0; min-height: 24px; }
+.card.fold1 > details.more[open] > summary { padding-bottom: 8px; }
 .card .night-context summary { min-height: 44px; }
 @media (max-width: 360px) {
   .feel-options .chip { font-size: 13px; padding-inline: 9px; }

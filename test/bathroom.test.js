@@ -47,8 +47,20 @@ F = frame(160, 160, bowl); [[60, 70], [100, 90]].forEach(([cx, cy]) => paint(F, 
 assert.equal(BR.analyze('stool', F.px, F.w, F.h).suggest, 5, 'soft blobs');
 F = frame(160, 160, bowl);
 assert.equal(BR.analyze('stool', F.px, F.w, F.h).suggest, null);
+// 0.38: pale tan water could be dark urine, so it is not called watery stool; only clearly brown water is.
 F = frame(160, 160, bowl); paint(F, inBox(F), [190, 160, 120]);
-assert.equal(BR.analyze('stool', F.px, F.w, F.h).suggest, 7);
+assert.equal(BR.analyze('stool', F.px, F.w, F.h).suggest, null, 'tan water is not stool');
+F = frame(160, 160, bowl); paint(F, inBox(F), [150, 100, 60]);
+assert.equal(BR.analyze('stool', F.px, F.w, F.h).suggest, 7, 'clearly brown water');
+// A grey drain hole and a grey shadow in clear or yellow water are not stool.
+F = frame(160, 160, bowl); paint(F, inBox(F), [236, 237, 232]); paint(F, (x, y) => ((x - 80) / 14) ** 2 + ((y - 80) / 14) ** 2 <= 1, [70, 72, 74]);
+paint(F, (x, y) => x >= 44 && x < 60 && y >= 50 && y < 110, [150, 152, 150]);
+let none = BR.analyze('stool', F.px, F.w, F.h);
+assert.equal(none.suggest, null, 'drain hole and shadow are not stool'); assert.ok(none.none);
+F = frame(160, 160, bowl); paint(F, inBox(F), [240, 222, 140]); paint(F, (x, y) => ((x - 80) / 14) ** 2 + ((y - 80) / 14) ** 2 <= 1, [60, 60, 58]);
+let both = BR.analyzeBoth(F.px, F.w, F.h);
+assert.equal(both.stool.suggest, null, 'urine only: no stool suggested'); assert.ok(both.stool.none);
+assert.ok(both.urine.suggest >= 2, 'urine only: the shade is still read');
 console.log('Photo helper: urine shades, white balance, dim light, stool shapes passed');
 
 // Store: both types validate, flags are a list, out-of-range is refused.

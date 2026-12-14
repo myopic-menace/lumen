@@ -7,6 +7,8 @@
    of the data (phone and a backup, later another device) can be merged entry by entry. */
 (function (root) {
   'use strict';
+  // Products with several ingredients (optional: the day's totals leave them out if it isn't loaded).
+  var IG = root.LumenIngredients || (typeof require === 'function' ? require('./ingredients.js') : null);
 
   var SCHEMA = 2;
 
@@ -40,7 +42,10 @@
       // Which of the day's doses this is (a time of day), when the item is taken more than once a day.
       { k: 'slot', label: 'Dose', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'], hide: true },
       // A dose left out on purpose. Kept apart from "not logged": it never counts as taken.
-      { k: 'skipped', label: 'Skipped', kind: 'b', hide: true }] },
+      { k: 'skipped', label: 'Skipped', kind: 'b', hide: true },
+      // What one unit (one gummy, one capsule) holds, copied from the saved item when the dose is logged:
+      // [{ n: name, a: amount, u: unit }]. The day's totals are these times the dose.
+      { k: 'ings', label: 'Ingredients', kind: 'j', hide: true }] },
     water: { label: 'Water', fields: [{ k: 'ml', label: 'Amount', kind: 'n', req: true, min: 1, max: 10000, unit: 'ml' }] },
     caffeine: { label: 'Caffeine', fields: [
       { k: 'name', label: 'From', kind: 't', pick: 'caffeine' },
@@ -189,7 +194,14 @@
       { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
       // doses: times of day it is taken (two or more = a dose each); paused: off the list for now, nothing deleted;
       // stock: doses on hand when counted at stockAt; remind: a notification at each dose's time.
-      { k: 'doses', kind: 'j' }, { k: 'paused', kind: 'b' }, { k: 'stock', kind: 'n', min: 0, max: 1e6 }, { k: 'stockAt', kind: 't' }, { k: 'remind', kind: 'b' }, { k: 'lead', kind: 'n', min: 0, max: 240 }],
+      { k: 'doses', kind: 'j' }, { k: 'paused', kind: 'b' }, { k: 'stock', kind: 'n', min: 0, max: 1e6 }, { k: 'stockAt', kind: 't' }, { k: 'remind', kind: 'b' }, { k: 'lead', kind: 'n', min: 0, max: 240 },
+      // A product with several ingredients: ings is what ONE unit holds ([{ n, a, u }]); serving is the label's
+      // serving size in units, kept so the label can be shown as printed. brand, form and note come from an import or the form.
+      { k: 'ings', kind: 'j' }, { k: 'serving', kind: 'n', min: 0.01, max: 1000 }, { k: 'brand', kind: 't' }, { k: 'form', kind: 't' }, { k: 'note', kind: 't' }],
+    // Skincare products: what each routine step is. when: ['morning', 'evening']; actives: [{ n, a, u }].
+    skincare: [{ k: 'name', kind: 't', req: true }, { k: 'brand', kind: 't' },
+      { k: 'kind', kind: 'o', opts: ['cleanser', 'toner', 'serum', 'treatment', 'moisturizer', 'sunscreen', 'eye cream', 'mask', 'exfoliant', 'oil', 'other'] },
+      { k: 'when', kind: 'j' }, { k: 'actives', kind: 'j' }, { k: 'spf', kind: 'n', min: 1, max: 100 }, { k: 'note', kind: 't' }],
     food: [{ k: 'name', kind: 't', req: true }, { k: 'qty', kind: 'n', min: 0, max: 10000 }, { k: 'unit', kind: 't' }, { k: 'kcal', kind: 'n', min: 0, max: 20000 },
       { k: 'protein', kind: 'n', min: 0, max: 2000 }, { k: 'carbs', kind: 'n', min: 0, max: 2000 }, { k: 'fat', kind: 'n', min: 0, max: 2000 },
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
@@ -214,7 +226,7 @@
   var seq = 0;
   function uid(now) { seq = (seq + 1) % 1296; return (now || Date.now()).toString(36) + seq.toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  function blankLog() { return { log: [], items: { habit: [], todo: [], list: [], supplement: [], food: [] }, habitsApp: null, units: 'us', exportAuto: true }; }
+  function blankLog() { return { log: [], items: { habit: [], todo: [], list: [], supplement: [], food: [], skincare: [] }, habitsApp: null, units: 'us', exportAuto: true }; }
 
   /* Bring an older state (v1: ring days only) up to this schema. Safe to call more than once. */
   function migrate(S) {
@@ -783,6 +795,7 @@
     var ci = checkin(S, day) || {};
     var L = forDay(S, day), of = function (t) { return L.filter(function (e) { return e.type === t; }); };
     var food = of('food'), w = lastOf(of('weight')), moods = of('mood'), H = S.habitsApp;
+    var suppIng = IG ? IG.dayTotals(of('supplement')) : { list: [], nutr: {} };
     const waking=moods.filter(e=>e.src==='morning' ||
       ((!e.src || e.src==='lumen') && e.sleepFeel!=null));
     var scored = moods.filter(function (e) { return typeof e.score === 'number'; });   // a check-in can be energy and stress only
@@ -790,10 +803,14 @@
       day: day,
       kcal: sum(food, 'kcal'), protein: sum(food, 'protein'), carbs: sum(food, 'carbs'), fat: sum(food, 'fat'), fiber: sum(food, 'fiber'),
       foods: food.length,
+      // supp: the same nutrient from supplement doses logged that day (vitamin C from gummies, say), kept apart
+      // so "every food had a value" still means foods. Intake is total + supp.
       nutrients: TYPES.food.fields.filter(f => f.unit && f.k !== 'qty').map(f => {
-        var n = food.filter(e => Number.isFinite(e[f.k])).length;
-        return { key:f.k, label:f.label, unit:f.unit, n:n, total:sum(food,f.k) };
+        var n = food.filter(e => Number.isFinite(e[f.k])).length, o = { key:f.k, label:f.label, unit:f.unit, n:n, total:sum(food,f.k) };
+        if (suppIng.nutr[f.k]) o.supp = suppIng.nutr[f.k];
+        return o;
       }),
+      suppIngredients: suppIng.list,
       waterMl: sum(of('water'), 'ml'), caffeineMg: sum(of('caffeine'), 'mg'), alcohol: sum(of('alcohol'), 'drinks'),
       lastCaffeine: (lastOf(of('caffeine')) || {}).at || null,
       lastMeal: (lastOf(food) || {}).at || null,

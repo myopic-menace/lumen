@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients;
   var L = window.Lumen = { version: '0.37.1' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
@@ -2088,11 +2088,12 @@
   function foodCoverage(d,s) {
     if (!s.foods) return '';
     const done=!!S.foodComplete?.[d], g=OP.plan(S,d);
-    const rows=s.nutrients.filter(n=>n.n || g[n.key]).map(n=>{
-      const complete=done && n.n===s.foods;
+    const rows=s.nutrients.filter(n=>n.n || g[n.key] || n.supp).map(n=>{
+      const complete=done && n.n===s.foods, sp=n.supp||0, all=Math.round((n.total+sp)*10)/10;
       // With a target, say what is left instead of making you subtract. On a partial log it is "so far".
-      const t=g[n.key], rest=t && n.n ? Math.round((t-n.total)*10)/10 : null;
-      return line(n.label+' · '+(n.n ? n.total+' '+n.unit:'unknown'),n.n+'/'+s.foods+' foods'+
+      // Supplements count toward it, and say how much they gave.
+      const t=g[n.key], rest=t && (n.n || sp) ? Math.round((t-all)*10)/10 : null;
+      return line(n.label+' · '+(n.n || sp ? all+' '+n.unit:'unknown'),n.n+'/'+s.foods+' foods'+(sp?' · '+IG.fmtAmt(sp)+' '+n.unit+' from supplements':'')+
         (t?' · target '+t+' '+n.unit:'')+(rest===null?'':rest>0?' · '+rest+' '+n.unit+' to go':' · target met')+(!complete?' · partial'+(rest>0?', so far':''):''));
     });
     return detail('Nutrition · '+(done?'day confirmed':'partial log'),
@@ -3223,7 +3224,7 @@
       else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
       else if (a === 'lsupp') {
         var it = null; LS.items(S, 'supplement').forEach(function (x) { if (x.id === id) it = x; });
-        if (it) { LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit }, { at: nowAt(logDay) }); save(); toast(it.name + ' logged'); }
+        if (it) { LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit, ings: it.ings && it.ings.length ? it.ings : undefined }, { at: nowAt(logDay) }); save(); toast(it.name + ' logged'); }
       }
       else if (a === 'lhabit') {
         var on = LS.forDay(S, logDay).some(function (e) { return e.type === 'habit' && e.item === id; });
@@ -3767,7 +3768,7 @@
         return;
       }
       if (e.type === 'food') f.detail = foodSub(e);
-      if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '');
+      if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
       if (isBath(e)) f.detail = bathDetail(e);
       if (SX.isSexual(e)) f.detail = SX.detail(e);
       if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
@@ -3978,6 +3979,7 @@
   }
   function suppEntry(x, slot, extra) {
     var f = { name: x.name, dose: x.dose, unit: x.unit };
+    if (Array.isArray(x.ings) && x.ings.length) f.ings = x.ings;
     if (suppSlots(x).length > 1) f.slot = slot;
     Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; });
     return f;
@@ -4023,6 +4025,12 @@
     h += '<div class="field"><span>When you take it <i>pick each time of day for more than one dose</i></span><div class="chips">' + TOD.map(function (t) { return '<button class="chip' + (f.doses.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-act="fptod" data-id="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
     if (f.doses.some(function (k) { return todOf(k)[2]; })) h += toggle('fpremind', !!f.remind, 'Remind me at each dose', f.med ? 'A notification at ' + f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + '. For a medication it only opens Lumen; it never marks a dose.' : 'A notification at ' + f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + ', with a Taken button.');
     h += fld('On hand <i>optional, in doses; Lumen counts down as you take them</i>', inp('sf-stock', f.stock, ' type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 60"'));
+    // Several ingredients (a multivitamin, gummies): copied from the label, per serving. Folded away unless used.
+    var ingN = String(f.ingsText || '').trim() ? String(f.ingsText).trim().split('\n').length : 0;
+    h += '<details class="more"' + (ingN || f.ingsOpen ? ' open' : '') + '><summary>' + (ingN ? 'What is in it · ' + ingN + (ingN === 1 ? ' ingredient' : ' ingredients') : 'What is in it <i>optional, for multi-ingredient products</i>') + '</summary>' +
+      fld('Label serving size <i>how many make one serving on the label</i>', inp('sf-serv', f.serving, ' type="number" inputmode="decimal" min="0" step="any" placeholder="1"')) +
+      fld('Supplement Facts, per serving <i>one a line, like Vitamin C 750 mg</i>', '<textarea id="sf-ings" rows="5" placeholder="Vitamin C 750 mg\nZinc 8 mg\nVitamin D 25 mcg">' + esc(f.ingsText || '') + '</textarea>') +
+      '<p class="small muted">Lumen divides these by the serving size, so taking more or fewer counts the right amount of each. Vitamin C, D, calcium, iron, potassium and sodium also add to the day\'s nutrients.</p></details>';
     if (isNew) {
       var d = LS.dayOf(S, flowStamp());
       h += '<div class="field"><span>' + (d === today() ? 'Taken today already?' : 'Taken on ' + esc(nice(d, true)) + '?') + '</span><div class="chips">' +
@@ -4039,6 +4047,7 @@
   function suppFormRead() {
     if (!sForm || !document.getElementById('sf-name')) return;
     sForm.name = val('sf-name'); sForm.dose = val('sf-dose'); sForm.unit = val('sf-unit'); sForm.stock = val('sf-stock');
+    if (document.getElementById('sf-ings')) { sForm.ingsText = val('sf-ings'); sForm.serving = val('sf-serv'); }
     var at = val('sf-at'); if (at && at !== sForm.at) { sForm.at = at; sForm.atSet = true; }
   }
   function suppAtDefault(tod) {
@@ -4050,6 +4059,9 @@
     if (!name) { toast('Name it first'); return; }
     var same = LS.items(S, 'supplement').filter(function (x) { return String(x.name).toLowerCase() === name.toLowerCase() && x.id !== f.id; })[0];
     var stk = String(f.stock === undefined ? '' : f.stock).trim(), fields = { id: f.id || (same && same.id), name: name, dose: f.dose, unit: f.unit, tod: f.doses[0], doses: f.doses.length > 1 ? f.doses.slice() : '', med: !!f.med, remind: !!f.remind && f.doses.some(function (k) { return todOf(k)[2]; }) };
+    var serv = +f.serving > 0 ? +f.serving : 1, ip = IG.parseLines(f.ingsText, serv);
+    if (ip.bad.length) { toast('Check this ingredient line: ' + ip.bad[0]); return; }
+    if (f.ingsText !== undefined) { fields.ings = ip.ings.length ? ip.ings : ''; fields.serving = ip.ings.length && serv !== 1 ? serv : ''; }
     // A new count on hand starts the count-down from now; leaving it as it was keeps counting from the last count.
     if (stk === '') fields.stock = ''; else if (+stk !== f.stock0) { fields.stock = +stk; fields.stockAt = LS.localStamp(new Date()); }
     var it = LS.saveItem(S, 'supplement', fields);
@@ -4069,11 +4081,61 @@
     if (more) { var el = document.getElementById('sf-name'); if (el) el.focus(); }
     toast(msg);
   }
+  /* ----- import file: supplements with ingredients and skincare products (lumenImport: 1). Merge-only, with a preview. ----- */
+  var igPending = null, igUndo = null;
+  function igOpen(text, file) {
+    try {
+      var data = IG.parse(text), P = IG.plan(S, data);
+      openLogDay(today()); wHide = false; flowAct('fopen', 'supp');
+      igPending = { data: data, plan: P, file: file || 'import file' };
+      render(); window.scrollTo(0, 0);
+    } catch (e) { toast(e.message); }
+  }
+  function igPick() {
+    if (hasNative()) { callAsync('openBackup').then(function (o) { if (o && o.ok) igOpen(o.text, o.name); else if (o && !o.cancelled) toast(o.error || 'Could not open'); }); return; }
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = function () { var f = inp.files[0]; if (f) f.text().then(function (t) { igOpen(t, f.name); }); }; inp.click();
+  }
+  function igView() {
+    var P = igPending.plan, h = flowHead('Import supplements and skincare', null);
+    var lab = { add: 'New', fill: 'Fills in', same: 'Already here' };
+    h += '<div class="glass card"><p class="small muted" style="margin-top:0">From ' + esc(igPending.file) + '. ' + [P.adds ? P.adds + ' to add' : '', P.fills ? P.fills + ' to fill in' : '', P.same ? P.same + ' already here' : ''].filter(Boolean).join(', ') + '. Nothing is logged, and nothing you set up is changed.</p></div>';
+    [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products']].forEach(function (g) {
+      var rows = P.rows.filter(function (r) { return r.kind === g[0]; });
+      if (!rows.length) return;
+      h += '<div class="glass card lines"><span class="kicker" style="margin:0">' + g[1] + '</span>' + rows.map(function (r) {
+        return '<div class="line"><span class="k"><b>' + esc(r.name) + '</b><i>' + esc(r.what.join(' · ') || 'Nothing new') + '</i></span><span class="t' + (r.act === 'same' ? ' muted' : ' ok') + '">' + lab[r.act] + '</span></div>';
+      }).join('') + '</div>';
+    });
+    if (P.skipped.length) h += '<p class="note">Left out: ' + esc(P.skipped.join('; ')) + '</p>';
+    h += (P.adds || P.fills ? '<button class="btn" data-act="figok">' + (P.adds ? 'Add ' + P.adds + (P.fills ? ' and fill in ' + P.fills : '') : 'Fill in ' + P.fills) + '</button>' : '<p class="small muted">Everything in this file is already in Lumen.</p>') +
+      '<button class="btn ghost" data-act="figno">' + (P.adds || P.fills ? 'Cancel' : 'Close') + '</button>';
+    return h;
+  }
+  function igApply() {
+    var before = JSON.stringify({ s: S.items.supplement, k: S.items.skincare || [], c: S.care && S.care.skin || null });
+    var done = IG.apply(S, igPending.plan, LS);
+    igPending = null; save(); haptic(); render();
+    toastUndo([done.added ? done.added + ' added' : '', done.filled ? done.filled + ' filled in' : ''].filter(Boolean).join(', ') || 'Nothing changed', function () {
+      var b = JSON.parse(before); S.items.supplement = b.s; S.items.skincare = b.k;
+      S.care = S.care || {}; if (b.c) S.care.skin = b.c; else delete S.care.skin;
+      save(); render(); toast('Import undone');
+    });
+  }
+  // Today's ingredients from the doses taken: a folded card under the list.
+  function suppIngCard(d) {
+    var L = LS.summary(S, d).suppIngredients || [];
+    if (!L.length) return '';
+    return '<div class="glass card fold1"><details class="more"><summary>In today\'s doses · ' + L.length + (L.length === 1 ? ' ingredient' : ' ingredients') + '</summary>' +
+      L.map(function (g) { return line(g.name + ' · ' + IG.fmtAmt(g.total) + ' ' + g.unit, g.from.join(', ')); }).join('') +
+      '<p class="small muted">Counted from the doses marked taken. Vitamin C, D, calcium, iron, potassium and sodium also show in the day\'s nutrition.</p></details></div>';
+  }
   function viewSupp() {
+    if (igPending) return igView();
     if (sForm) return suppFormView();
     var d = LS.dayOf(S, flowStamp()), sup = LS.items(S, 'supplement'), tk = suppTaken(d), h = flowHead('Supplements & meds', null);
     if (!sup.length) return h + '<div class="glass card"><h2>Set up your list</h2><p class="small muted">Add the supplements and medications you take, with the dose and the time of day. Adding one does not log it. Once your list is set up, one tap marks a dose taken.</p>' +
-      '<button class="btn" data-act="fpnew">Add to my list</button><button class="btn ghost" data-act="ladd" data-id="supplement">Just log a one-off dose</button></div>';
+      '<button class="btn" data-act="fpnew">Add to my list</button><button class="btn ghost" data-act="figpick">Import a list from a file</button><button class="btn ghost" data-act="ladd" data-id="supplement">Just log a one-off dose</button></div>';
     if (!suppEdit) {
       var times = suppTimes(), cur = flowAt;
       h += '<div class="glass card"><div class="kicker" style="margin-top:0">Mark taken at</div><div class="chips">' +
@@ -4094,7 +4156,7 @@
       h += '<div class="glass card lines"><div class="between"><span class="kicker" style="margin:0">' + g + '</span>' + (suppEdit ? '' : !left.length ? '<span class="small ok">All done</span>' : left.length > 1 ? '<button class="chip aq" data-act="fsuppall" data-id="' + t[0] + '">Take all</button>' : '') + '</div>';
       rows.forEach(function (r) {
         var x = r.x, e = r.e, ds = doseText(x), n = suppSlots(x).length, k = suppStock(x);
-        var sub = [ds, n > 1 ? (suppEdit ? n + ' doses a day' : 'dose ' + (suppSlots(x).indexOf(r.sl) + 1) + ' of ' + n) : '', x.med ? 'medication' : '', k ? k.left + ' on hand' : '', x.remind ? 'reminder on' : ''].filter(Boolean).join(' · ');
+        var sub = [ds, x.ings && x.ings.length ? x.ings.length + (x.ings.length === 1 ? ' ingredient' : ' ingredients') : '', n > 1 ? (suppEdit ? n + ' doses a day' : 'dose ' + (suppSlots(x).indexOf(r.sl) + 1) + ' of ' + n) : '', x.med ? 'medication' : '', k ? k.left + ' on hand' : '', x.remind ? 'reminder on' : ''].filter(Boolean).join(' · ');
         var key = x.id + '|' + r.sl, skipped = e && e.skipped;
         h += '<div class="line sline"><button class="k sbtn" data-act="' + (suppEdit ? 'fpedit' : 'fsupp') + '" data-id="' + esc(suppEdit ? x.id : key) + '"><span class="tick' + (e && !suppEdit ? (skipped ? ' skip' : ' done') : '') + '">' + (suppEdit ? ic('pen') : e ? (skipped ? '–' : ic('check')) : '') + '</span><span class="k"><b>' + esc(x.name) + '</b>' +
           (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><span class="t' + (suppEdit || skipped ? '' : ' ok') + '">' + (suppEdit ? 'Edit' : e ? (skipped ? 'Skipped' : esc(clock(e.at.slice(11)))) : '') + '</span></button>' +
@@ -4105,8 +4167,9 @@
     var paused = sup.filter(function (x) { return x.paused; });
     if (paused.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Paused</span>' + paused.map(function (x) {
       return '<div class="line"><span class="k"><b>' + esc(x.name) + '</b><i>Off the list for now. Nothing is deleted.</i></span><button class="chip" data-act="fpresume" data-id="' + esc(x.id) + '">Resume</button></div>'; }).join('') + '</div>';
+    if (!suppEdit) h += suppIngCard(d);
     h += '<div class="chips"><button class="chip" data-act="fpnew">' + ic('plus') + 'Add to my list</button><button class="chip' + (suppEdit ? ' on' : '') + '" data-act="fsuppedit">' + (suppEdit ? 'Done editing' : 'Edit my list') + '</button>' +
-      (suppEdit ? '' : '<button class="chip" data-act="ladd" data-id="supplement">One-off dose</button>') + '</div>';
+      (suppEdit ? '<button class="chip" data-act="figpick">Import from a file</button>' : '<button class="chip" data-act="ladd" data-id="supplement">One-off dose</button>') + '</div>';
     h += '<p class="small muted" style="margin-top:12px">' + (suppEdit ? 'Tap one to change its dose, times, count on hand or reminders, to pause it or to remove it. What you already logged stays.' : 'One tap marks it taken ' + (flowAt ? 'at ' + esc(whenLabel(flowAt)) : 'right now') + '. Skip records that you left it out on purpose. Tap again to take either back.') + '</p>';
     return h;
   }
@@ -4227,11 +4290,11 @@
       if (b.guess) {
         h += '<div class="glass card guess"><div class="kicker" style="margin:0 0 6px">From the photo <i>suggestions, marked below</i></div>' + ['stool', 'urine'].map(function (k) {
           var g = G[k] || { notes: [] }, name = k === 'stool' ? 'Bowel movement' : 'Urination';
-          return '<p style="margin:6px 0 2px"><b>' + name + ': ' + (g.suggest ? (k === 'stool' ? 'type ' + g.suggest + ', ' + esc(BR.bristolWord(g.suggest).toLowerCase()) : 'shade ' + g.suggest + ', ' + esc(BR.urineWord(g.suggest).toLowerCase())) : 'not found') + '</b></p>' +
+          return '<p style="margin:6px 0 2px"><b>' + name + ': ' + (g.suggest ? (k === 'stool' ? 'maybe type ' + g.suggest + ', ' + esc(BR.bristolWord(g.suggest).toLowerCase()) + '. Tap it below if that is right' : 'shade ' + g.suggest + ', ' + esc(BR.urineWord(g.suggest).toLowerCase())) : 'not found') + '</b></p>' +
             (g.notes || []).map(function (n) { return '<p class="small muted" style="margin:2px 0 0">' + esc(n) + '</p>'; }).join('');
         }).join('') + '<p class="small muted" style="margin:8px 0 0">The photo is already gone: it was never saved or sent.</p></div>';
       }
-      h += '<p class="small muted bathhint">' + (b.guess ? 'Check what the photo marked, change anything that is off, then save.' : 'Or pick by eye below. Pick one or both, then save once.') + '</p>';
+      h += '<p class="small muted bathhint">' + (b.guess ? 'Urine is marked for you. A stool type is only marked if you tap it. Then save.' : 'Or pick by eye below. Pick one or both, then save once.') + '</p>';
     }
     kinds.forEach(function (k) {
       var st = k === 'stool', sel = b.pick[k], flags = st ? BR.STOOL_FLAGS : BR.URINE_FLAGS, fl = b.flags[k];
@@ -4296,7 +4359,8 @@
     bath.guess = res;
     ['stool', 'urine'].forEach(function (k) {
       var g = res[k] || {};
-      bath.pick[k] = g.suggest || undefined;
+      // 0.38: urine shade is picked for you; a stool type never is. It is only marked, for you to confirm with a tap.
+      bath.pick[k] = k === 'urine' ? g.suggest || undefined : undefined;
       (g.flags || []).forEach(function (f) { if (!has(bath.flags[k], f)) bath.flags[k].push(f); });
     });
   }
@@ -4486,6 +4550,15 @@
       '<p class="small muted carefoot">A day with no entry is unknown, not symptom-free. There is no vision score and no diagnosis here. Exam results and prescriptions are kept as dated records, apart from this log.</p>';
   }
 
+  // The products behind the steps, from an import file: folded, for reference.
+  function skinProducts(when) {
+    var all = LS.items(S, 'skincare'), list = all.filter(function (p) { return !p.when || !p.when.length || p.when.indexOf(when) >= 0; });
+    if (!all.length) return '';
+    return '<div class="glass card fold1"><details class="more"><summary>Your products · ' + list.length + ' for ' + when + '</summary>' + list.map(function (p) {
+      var sub = [p.kind ? cap(p.kind) : '', p.brand || '', (p.actives || []).map(function (g) { return g.n + ' ' + IG.fmtAmt(g.a) + (g.u === '%' ? '%' : ' ' + g.u); }).join(', '), p.spf ? 'SPF ' + p.spf : '', p.note || ''].filter(Boolean).join(' · ');
+      return line(p.name, sub || 'No details');
+    }).join('') + '<button class="btn ghost" data-act="figpick">Import from a file</button></details></div>';
+  }
   /* skincare: a routine saved once, all steps on, tap what was left out this time */
   function skinSteps(when) { return CR.routine(S, when) || CR.SKIN_DEFAULT[when].slice(); }
   function viewSkin() {
@@ -4510,7 +4583,7 @@
     h += careNote('Note, such as irritation', x.note);
     var done = steps.filter(function (s) { return !has(x.off, s); }).length;
     h += careEnd(x, 'Save ' + x.when + ' routine' + (x.off.length && done ? ' · ' + done + ' of ' + steps.length + ' steps' : ''), steps.length > 0 && done > 0);
-    return h + (x.edit ? '' : careToday(['skin'])) + '<p class="small muted carefoot">No score and no photo needed.</p>';
+    return h + (x.edit ? '' : careToday(['skin']) + skinProducts(x.when)) + '<p class="small muted carefoot">No score and no photo needed.</p>';
   }
 
   /* a symptom: what, when, and optionally how strong. A record for the person, not a diagnosis. */
@@ -4913,6 +4986,7 @@
       if (nt && ci) ci.note = nt.value;
       if (wn && w) w.note = wn.value;
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
+      else if (a === 'fback' && igPending) igPending = null;
       else if (a === 'fback') { if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
       else if (a === 'fmore') moreOpen = !moreOpen;
       else if (a === 'fwhen') flowWhen = !flowWhen;
@@ -4934,6 +5008,9 @@
           save(); break;
         }
       }
+      else if (a === 'figpick') { igPick(); return true; }
+      else if (a === 'figok') { if (igPending) igApply(); return true; }
+      else if (a === 'figno') { igPending = null; }
       else if (a === 'fsupp' || a === 'fsuppdrop' || a === 'fsuppall' || a === 'fsuppskip') {
         var at = flowStamp(), st = suppState(LS.dayOf(S, at)), sup = LS.items(S, 'supplement');
         if (a === 'fsuppall') {
@@ -4961,7 +5038,8 @@
       else if (/^fp/.test(a)) {
         suppFormRead();
         if (a === 'fpnew') sForm = { med: false, tod: 'morning', doses: ['morning'], unit: '', took: false, at: suppAtDefault('morning') };
-        else if (a === 'fpedit') { var pe = LS.items(S, 'supplement').filter(function (x) { return x.id === id; })[0]; if (pe) sForm = { id: pe.id, name0: pe.name, name: pe.name, dose: pe.dose, unit: pe.unit, tod: suppSlots(pe)[0], doses: suppSlots(pe).slice(), med: !!pe.med, remind: !!pe.remind, stock: pe.stock === undefined ? '' : suppStock(pe).left, stock0: pe.stock === undefined ? undefined : suppStock(pe).left }; }
+        else if (a === 'fpedit') { var pe = LS.items(S, 'supplement').filter(function (x) { return x.id === id; })[0]; if (pe) sForm = { id: pe.id, name0: pe.name, name: pe.name, dose: pe.dose, unit: pe.unit, tod: suppSlots(pe)[0], doses: suppSlots(pe).slice(), med: !!pe.med, remind: !!pe.remind, stock: pe.stock === undefined ? '' : suppStock(pe).left, stock0: pe.stock === undefined ? undefined : suppStock(pe).left,
+          ingsText: IG.toLines(pe.ings, pe.serving || 1), serving: pe.serving || '' }; }
         else if (a === 'fpmed') sForm.med = id === '1';
         else if (a === 'fpremind') sForm.remind = !sForm.remind;
         else if (a === 'fppause') { LS.saveItem(S, 'supplement', { id: sForm.id, paused: true }); save(); toast(sForm.name0 + ' paused. Resume it at the bottom of the list.'); sForm = null; }
@@ -6150,6 +6228,7 @@
     var res = { files: 0, rows: 0, days: 0, errors: [] };
     var habits = null;
     files = files.filter(function (f) {
+      if (/\.json$/i.test(f.name) && /"lumenImport"\s*:/.test(f.text)) { res.list = f; return false; }
       if (!/\.json$/i.test(f.name) || !/"todos"\s*:/.test(f.text)) return true;
       try { var o = JSON.parse(f.text); if (LS.isHabitsBackup(o)) { habits = { data: o, name: f.name }; return false; } } catch (e) { }
       return true;
@@ -6169,6 +6248,7 @@
     return res;
   }
   function report(res) {
+    if (res.list) { igOpen(res.list.text, res.list.name); if (!res.rows) return; }
     if (res.habits) habitsPreview(res.habits.data, res.habits.name);
     if (!res.rows && res.habits) return;
     if (!res.rows) { toast(res.errors.length ? 'Could not read that file' : 'No ring data found in that file'); return; }
@@ -6220,6 +6300,8 @@
     if (!!recovery !== blocked) return;
     try {
       const o=JSON.parse(t), state=o?.state;
+      // A supplements and skincare list picked here by mistake goes to its own preview, never over the records.
+      if (o && o.lumenImport !== undefined && !state) { if (!recovery) igOpen(o, 'that file'); return; }
       const validDate=d=>typeof d==='string' && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
         Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
       const object=x=>x && typeof x==='object' && !Array.isArray(x);

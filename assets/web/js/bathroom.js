@@ -153,15 +153,28 @@
     if (ln) notes.push(ln);
     var mask = new Uint8Array(bw * bh), area = 0;
     if (contrast > 0.18) L.forEach(function (v, i) { if (v <= t) { mask[i] = 1; area++; } });
+    // 0.38: only brown counts as stool. Shadows, the drain hole and the bowl's own curve are grey; urine is pale
+    // yellow. Dark pixels that are not brown are dropped, and if what is left is small, there is no stool.
+    var brownPx = 0;
+    if (area) L.forEach(function (v, i) {
+      if (!mask[i]) return;
+      var p = P[i];
+      if (p[0] > p[2] * 1.4 && p[0] >= p[1] && v < 160) brownPx++; else { mask[i] = 0; area--; }
+    });
     var frac = area / (bw * bh);
     if (out) { out.mask = mask; out.frac = frac; }
+    if (brownPx && frac < 0.02) {
+      if (out) { out.mask = new Uint8Array(bw * bh); out.frac = 0; }
+      return { kind: 'stool', suggest: null, none: true, notes: notes.concat(['Nothing in the box looks like stool. Dark spots that are grey, like shadows or the drain, are left out.']) };
+    }
     // Nothing solid: brown-tinted water reads as watery, clear water as nothing there.
     if (frac < 0.01) {
       var c = [0, 0, 0]; P.forEach(function (p) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; });
       c = c.map(function (v) { return v / P.length; });
-      var brown = c[0] > c[2] * 1.25 && lum(c[0], c[1], c[2]) < 215;
+      // Clearly brown water only: urine is yellow (red and green close), stool-tinted water is brown (green well below red).
+      var brown = c[0] > c[2] * 1.6 && c[1] < c[0] * 0.85 && lum(c[0], c[1], c[2]) < 170;
       if (brown) return { kind: 'stool', suggest: 7, notes: notes.concat(['No solid shapes, and the water looks brown.']), shaky: true };
-      return { kind: 'stool', suggest: null, notes: notes.concat(['Lumen could not find anything in the box. Try again closer, or pick by eye.']) };
+      return { kind: 'stool', suggest: null, none: true, notes: notes.concat(['No stool in the box.']) };
     }
     // Connected shapes (4-neighbour). Specks under 0.4% of the box are noise.
     var lab = new Int32Array(bw * bh), comps = [], minA = Math.max(4, bw * bh * 0.004);
@@ -191,7 +204,7 @@
       var ellP = Math.PI * (a + b) * (1 + 3 * hh / (10 + Math.sqrt(4 - 3 * hh)));
       return { a: c.a, elong: elong, smooth: Math.min(1.2, ellP / Math.max(1, c.per)), bump: bumps(lab, bw, bh, c.id, mx, my, 0.5 * Math.atan2(2 * vxy, vxx - vyy)) };
     }).sort(function (x, y) { return y.a - x.a; });
-    if (!big.length) return { kind: 'stool', suggest: null, notes: notes.concat(['Only specks in the box. Try again closer, or pick by eye.']) };
+    if (!big.length) return { kind: 'stool', suggest: null, none: true, notes: notes.concat(['Only specks in the box: no stool found.']) };
     var main = big[0], n = big.length, avgSmooth = big.reduce(function (x, c) { return x + c.smooth; }, 0) / n, small = main.a < bw * bh * 0.05, guess;
     if (contrast < 0.3 && avgSmooth < 0.75 || n >= 6 && contrast < 0.45) guess = 6;
     else if (n >= 4 && small) guess = 1;
@@ -231,7 +244,7 @@
       if (ur.suggest === 1) { ur.suggest = null; ur.clear = true; ur.notes = ['The water looks clear. If you urinated and it was very pale, pick shade 1 or 2 by eye.']; }
       else if (ur.suggest && out.frac >= 0.01) ur.notes = (ur.notes || []).filter(function (n) { return !/Bowl water/.test(n); }).concat(['Read from the water around the stool. Stool can tint it darker and bowl water dilutes it, so check it by eye.']);
     }
-    if (st.suggest === null && !st.notes.some(function (n) { return /light|bowl/.test(n); })) st = { kind: 'stool', suggest: null, notes: ['No stool found in the box.'] };
+    if (st.suggest === null && !st.notes.some(function (n) { return /light|bowl/.test(n); })) st = { kind: 'stool', suggest: null, none: true, notes: ['No stool found in the box, so none is suggested.'] };
     return { stool: st, urine: ur };
   }
 
