@@ -57,4 +57,21 @@ t('two signs together flag possible illness; one alone does not', () => {
   assert.ok(/^Possible early signs of illness/.test(SC.readiness(days, day(0)).notes[0]));
 });
 
+t('missing sleep latency cannot create a sleep score or inflate readiness', () => {
+  const days={};
+  for(let i=-8;i<0;i++) days[day(i)]=night('ring',{bedStart:null});
+  const r=days[day(0)]={total:28800,latency:null,hrv:50,hrvSource:'ring'};
+  assert.strictEqual(SC.sleepScore(days,day(0)).score,null);
+  assert.strictEqual(SC.readiness(days,day(0)).parts.find(p=>p.k.includes('sleep')).score,null);
+  r.latency=0;
+  assert.strictEqual(SC.sleepScore(days,day(0)).parts[2].score,100);
+});
+t('movement distinguishes missing observations from measured zero', () => {
+  for(const key of ['steps','activeCal']) {
+    const r={steps:0,activeCal:0,[key]:null};
+    const a=SC.activity({d:r},'d');
+    assert.strictEqual(a.score,null);
+    assert.deepStrictEqual(a.parts.map(p=>p.score),key==='steps'?[null,0]:[0,null]);
+  }
+});
 console.log(n + ' readiness tests passed');
