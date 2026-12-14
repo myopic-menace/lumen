@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.44.0}"
-CODE="${CODE:-63}"
+VERSION="${VERSION:-0.45.0}"
+CODE="${CODE:-64}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -86,6 +86,9 @@ node test/rotation.test.js | tail -1
 TZ=America/Denver node test/nightwake.test.js | tail -1
 TZ=America/Denver node test/tag-timing.test.js | tail -1
 TZ=America/Denver node test/notice.smoke.js | tail -1
+TZ=America/Denver node test/gadgetbridge.test.js | tail -1
+TZ=America/Denver node test/nextstep.test.js | tail -1
+TZ=America/Denver node test/nextstep.smoke.js | tail -1
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest

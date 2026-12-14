@@ -62,9 +62,12 @@
   // Values per day for one habit, from the log (one 'habit' entry per habit per day).
   // Read-only: this is the store's own index, shared by every caller until the log changes.
   function values(S, id) { return LS.habitValues(S, id); }
-  function complete(h, v) {
+  // day: when given, a day the person did the habit's small version (h.minis, from the one-next-step engine) counts
+  // in full: a minimum viable day keeps consistency, so one hard day never reads as a miss.
+  function complete(h, v, day) {
     v = v || 0;
     if (h.avoid) return v <= h.limit + EPS;
+    if (day && v > EPS && (h.minis || []).indexOf(day) >= 0) return true;
     if (h.sched === 'weekTotal') return v > EPS;
     return v >= dayTarget(h) - EPS;
   }
@@ -96,7 +99,7 @@
   }
 
   function weekSum(v, wk) { var s = 0; for (var i = 0; i < 7; i++) s += v[addDays(wk, i)] || 0; return s; }
-  function doneInWeek(h, v, wk) { var n = 0; for (var i = 0; i < 7; i++) if (complete(h, v[addDays(wk, i)])) n++; return n; }
+  function doneInWeek(h, v, wk) { var n = 0; for (var i = 0; i < 7; i++) { var d = addDays(wk, i); if (complete(h, v[d], d)) n++; } return n; }
   function weekProgress(S, h, day) {
     h = habit(h);
     var v = values(S, h.id), wk = weekOf(day, settings(S).weekStart);
@@ -125,7 +128,7 @@
     }
     for (var d = day; d >= floor; d = addDays(d, -1)) {
       if (!scheduled(h, d) || excused(S, h, d)) continue;
-      if (complete(h, v[d])) n++;
+      if (complete(h, v[d], d)) n++;
       else if (d === day && !h.avoid) continue;
       else break;
     }
@@ -145,7 +148,7 @@
     if (d > now) return 'future';
     if (d < floor || !scheduled(h, d)) return 'off';
     if (excused(S, h, d)) return 'skip';
-    if (complete(h, v[d])) return 'done';
+    if (complete(h, v[d], d)) return 'done';
     if (h.avoid) return 'miss';
     if ((v[d] || 0) > EPS) return d === now ? 'open' : 'part';
     return d === now ? 'open' : 'miss';
@@ -179,7 +182,7 @@
     return LS.items(S, 'habit').filter(function (h) { return !h.archived; }).map(function (x) {
       var h = habit(x), v = values(S, h.id)[day] || 0, f0 = LS.habitFirst(S, h.id), began = h.created && (!f0 || h.created < f0) ? h.created : f0;
       // began: false on days before the habit existed, so a look back doesn't count them as missed.
-      return { h: h, value: v, began: !began || day >= began, target: dayTarget(h), done: complete(h, v), scheduled: scheduled(h, day), skipped: (h.skips || []).indexOf(day) >= 0,
+      return { h: h, value: v, began: !began || day >= began, target: dayTarget(h), done: complete(h, v, day), scheduled: scheduled(h, day), skipped: (h.skips || []).indexOf(day) >= 0,
         excused: excused(S, h, day), week: weekly(h) ? weekProgress(S, h, day) : null, streak: lite ? 0 : streak(S, h, day) };
     }).sort(function (a, b) { return (order[a.h.tod] || 1) - (order[b.h.tod] || 1) || (a.h.order || 0) - (b.h.order || 0) || String(a.h.name).localeCompare(String(b.h.name)); });
   }

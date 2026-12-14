@@ -251,6 +251,15 @@ public class MainActivity extends Activity {
                         while ((e = z.getNextEntry()) != null) {
                             String n = e.getName();
                             String low = n.toLowerCase(Locale.ROOT);
+                            String base = low.substring(low.lastIndexOf('/') + 1);
+                            if (!e.isDirectory() && !n.contains("..") && (base.equals("gadgetbridge") || base.endsWith(".db"))) {
+                                // A Gadgetbridge export zip carries its database as one SQLite file.
+                                File db = new File(dir, "db-" + files.length() + "-" + System.nanoTime());
+                                try (OutputStream out = new FileOutputStream(db)) { total[0] += copy(z, out, MAX_TOTAL); }
+                                if (total[0] > MAX_TOTAL) throw new IOException("The export is too large");
+                                stageDb(files, dir, db);
+                                continue;
+                            }
                             if (e.isDirectory() || n.contains("..") || low.contains("__macosx") || !(low.endsWith(".csv") || low.endsWith(".json"))) continue;
                             File f = new File(dir, String.valueOf(files.length()));
                             try (OutputStream out = new FileOutputStream(f)) { total[0] += copy(z, out, MAX_FILE); }
@@ -259,6 +268,8 @@ public class MainActivity extends Activity {
                         }
                     }
                     tmp.delete();
+                } else if (GadgetbridgeDb.isSqlite(tmp)) {
+                    stageDb(files, dir, tmp);
                 } else {
                     File f = new File(dir, String.valueOf(files.length()));
                     if (!tmp.renameTo(f)) throw new IOException("Could not stage " + name);
@@ -272,6 +283,19 @@ public class MainActivity extends Activity {
             try { res.put("ok", false); res.put("error", "Could not read the file: " + e.getMessage()); } catch (Exception ignored) { }
         }
         return res;
+    }
+
+    /* A Gadgetbridge database: its sample rows become one JSON file for the import (GadgetbridgeDb, gadgetbridge.js).
+       Any other SQLite file has none of those tables and stages nothing. The database copy is deleted after. */
+    private static void stageDb(JSONArray files, File dir, File db) throws Exception {
+        try {
+            if (!GadgetbridgeDb.isSqlite(db)) return;
+            File f = new File(dir, String.valueOf(files.length()));
+            if (GadgetbridgeDb.dump(db, f) > 0) add(files, f, "gadgetbridge.json"); else f.delete();
+        } finally {
+            db.delete();
+            new File(db.getPath() + "-journal").delete();
+        }
     }
 
     private static void add(JSONArray files, File f, String name) throws Exception {

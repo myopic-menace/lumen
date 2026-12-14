@@ -911,6 +911,7 @@
           (st.gap !== null ? '<div class="stat well"><div class="l">Weekends</div><div class="n">' + (Math.abs(st.gap) < 15 ? 'Same' : Math.abs(st.gap) + ' <small>min ' + (st.gap > 0 ? 'later' : 'earlier') + '</small>') + '</div></div>' : '') + '</div>';
       } else h += '<p class="small muted">No nights with a wake time yet. The ring fills this in.</p>';
       h += '<div class="line srow">' + badge('sun', 'aqua', true) + '<span class="k"><b>' + esc(tp.title) + '</b><i>' + esc(tp.text) + '</i></span></div></div>';
+      h += regularityCard(st, an);
     }
     var C = S.cbti || {};
     if (cbOn()) {
@@ -923,6 +924,20 @@
         '<button class="btn ghost" data-act="mopen" data-id="cbti">' + (C.done ? 'Look at it again' : 'See how it works') + '</button></div>';
     }
     return h;
+  }
+  /* Regularity over four weeks (sleepcoach.js): the Sleep Regularity Index, how much the middle of sleep moves, and
+     lights-out for 7 hours asleep before the anchor. A trend, never a grade for one night. */
+  function regularityCard(st, an) {
+    var lo = SL.lightsOut(S.days, today(), an), h = '<div class="glass card"><h2>Regularity</h2>';
+    if (st.sri !== null) {
+      var word = st.sri >= SL.SRI_TOP ? 'Among the most regular sleepers' : st.sri >= SL.SRI_GOAL ? 'Regular' : 'Room to steady it';
+      h += '<div class="stats"><div class="stat well"><div class="l">Regularity index</div><div class="n">' + st.sri + ' <small>of 100</small></div></div>' +
+        (st.mid !== null ? '<div class="stat well"><div class="l">Sleep midpoint moves</div><div class="n">±' + st.mid + ' <small>min</small></div></div>' : '') + '</div>' +
+        '<p class="small muted">' + esc(word + '. Over the last ' + st.sriDays + ' days with nights in a row. Aim for ' + SL.SRI_GOAL + ' or more; ' + SL.SRI_TOP + '+ matches the most regular fifth in the large UK Biobank studies, where regular sleep predicted longer life better than sleep length did.') + '</p>';
+    } else h += '<p class="small muted">Needs about a week of nights in a row. Days without the ring are left out, never guessed.</p>';
+    if (lo) h += '<div class="line srow">' + badge('moon', 'violet', true) + '<span class="k"><b>Lights out by ' + esc(clockMin(lo.target)) + '</b><i>' +
+      esc('At the latest ' + clockMin(lo.latest) + ' for 7 hours asleep before ' + clockMin(an) + (lo.fromRing ? ', allowing your usual ' + lo.latency + ' min to fall asleep.' : '.') + ' Earlier is better.') + '</i></span></div>';
+    return h + '</div>';
   }
   function chipRow(act, vals, cur, fmt) {
     return '<div class="chips">' + vals.map(function (v) { return '<button class="chip' + (cur === v ? ' on' : '') + '" data-act="' + act + '" data-id="' + v + '">' + esc(fmt(v)) + '</button>'; }).join('') + '</div>';
@@ -1161,7 +1176,7 @@
   // The movement sheet: the day's targets scaled by its mode, how far along the day and the week are, and the
   // way into the next session and the day's mode. A reading that is not there says so; it is never shown as zero.
   /* ---------- 0.41: adaptive steps, the weekly movement budget, the fitness trend and the minimum viable day offer ---------- */
-  var MV = window.LumenMove;
+  var MV = window.LumenMove, NS = window.LumenNextStep;
   function stepAutoOn() { return !(S.stepAuto && S.stepAuto.on === false); }
   // Once a render: move the adaptive step goal along when a week has passed. Never in the sample.
   function stepAutoSync() {
@@ -1690,10 +1705,38 @@
     return isToday ? '<button class="glass card mvc" data-act="bsheet" data-id="move" aria-label="' + esc('Movement, ' + lead + (rest ? ', ' + rest : '') + (steps ? ', ' + steps : '') + ', open the detail') + '">' + body + '</button>'
       : '<div class="glass card mvc">' + body + '</div>';
   }
+  /* 0.45: the focus habit's step (nextstep.js), sized full or small from the day: a miss last time, an illness
+     flag, a minimum viable or rest day, or low readiness, sleep or energy (the same signals as the MVD offer). */
+  function nsCtx() {
+    var d = today(), r = S.days[d], g = OP.plan(S, d), morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
+    var low = S.sample ? null : MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: false, energy: morning ? morning.energy : null });
+    return { illness: r && !S.sample ? SC.illness(S.days, d).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
+  }
+  function focusStep() {
+    var d = HB.today(S), st = NS.step(S, d, nsCtx()), head = '<div class="glass card nstep"><span class="kicker">One next step' + (st && st.cue ? ' · ' + esc(st.cue) : '') + '</span>';
+    if (!st) return lightOffer(head);
+    if (!st.scheduled || st.done || nextSkipped({ act: 'nafocus', id: st.h.id })) return '';
+    var c = NS.consistency(S, st.h, d), small = st.size === 'small';
+    var sub = small ? st.why : c.pct !== null && c.n >= 5 ? 'Done on ' + c.pct + '% of days lately' + (c.week ? ', ' + c.week + ' this week' : '') + '. Small days count.' : 'Most habits take about two months to stick. Small days count in full.';
+    nextShown = { key: 'nafocus:' + st.h.id, text: st.h.name };
+    return head + '<b>' + esc(st.text) + '</b><i>' + esc(sub) + '</i><div class="stepact"><button class="btn" data-act="nafocus" data-id="' + (small ? 'small' : 'full') + '">Done</button>' +
+      '<button class="linkbtn" data-act="nafsize" data-id="' + (small ? 'full' : 'small') + '">' + (small ? 'Do the full version' : 'Small version today') + '</button>' +
+      '<button class="linkbtn" data-act="naskip" data-id="nafocus:' + esc(st.h.id) + '">Not today</button></div></div>';
+  }
+  // No focus habit yet: in the morning, with a wake anchor set, offer daylight soon after waking as the first one.
+  function lightOffer(head) {
+    if (S.sample || anchorNow() === null || new Date().getHours() >= 12 || nextSkipped({ act: 'nalight', id: '' })) return '';
+    if (LS.items(S, 'habit').some(function (h) { return !h.archived && /daylight|sunlight|outside/i.test(h.name || ''); })) return '';
+    nextShown = { key: 'nalight:', text: 'Morning daylight' };
+    return head + '<b>Daylight within 30 minutes of waking</b><i>Morning light sets your body clock to your ' + esc(clockMin(anchorNow())) + ' anchor and makes falling asleep at night easier. Outside works even when it\'s cloudy.</i>' +
+      '<div class="stepact"><button class="btn" data-act="nalight">Make it my focus habit</button><button class="linkbtn" data-act="naskip" data-id="nalight:">Not today</button></div></div>';
+  }
   // The one next step. Something late or due first, then the next training session, else one plain line of coaching.
   function oneStep() {
     var issue = LS.summary(S, today()).issue, head = '<div class="glass card nstep"><span class="kicker">One next step</span>';
     if (issue) return head + '<b>' + esc(cap(issue)) + ' logged: progression is paused</b><div class="stepact"><button class="btn" data-act="tolog">Review check-in</button></div></div>';
+    var fc = focusStep();
+    if (fc) return fc;
     var mo = mvdOffer();
     if (mo) { nextShown = { key: 'mmode:mvd', text: 'Minimum viable day' }; return head + '<b>' + esc(mo.text) + '</b><i>' + esc(mo.sub) + '</i><div class="stepact"><button class="btn" data-act="mmode" data-id="mvd">Make it a minimum viable day</button>' +
       '<button class="linkbtn" data-act="naskip" data-id="mmode:mvd">Not today</button></div></div>'; }
@@ -2958,7 +3001,9 @@
       h += '<details id="howto" class="more"><summary>How to get the export</summary><ol class="steps">' +
         '<li>In a browser, sign in to the ring maker\'s membership website.</li><li>Choose Export data, then Request.</li>' +
         '<li>They email a download link. It can take a few days.</li><li>Download the ZIP and open it with Lumen, or tap Import above.</li></ol>' +
-        '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details></div>';
+        '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details>' +
+        '<details class="more"><summary>From Gadgetbridge</summary><p class="small">In Gadgetbridge, open Data management from the menu and export the database (or the ZIP). Pick that file with Import above.</p>' +
+        '<p class="small muted">Lumen reads nights in bed, heart rate, HRV, blood oxygen and steps from the last 180 days. Sleep stages differ by device, so nights count as time in bed. A night Lumen read from the ring itself is never replaced.</p></details></div>';
     } else if (k === 'hc') h += hcCard();
     else if (k === 'food') {
       h += foodCard();
@@ -4066,6 +4111,13 @@
       if (a === 'natodo') { HB.finish(S, id, { day: d }); save(); toast('Done'); }
       else if (a === 'nafood') { logDay = today(); quickFood(id); return true; }
       else if (a === 'nahabit') { HB.tap(S, id, d); save(); }
+      else if (a === 'nafocus') { NS.done(S, d, id === 'small'); save(); toast(id === 'small' ? 'Small version done. That counts as a full day.' : 'Done'); }
+      else if (a === 'nafsize') { NS.choose(S, d, id); save(); }
+      else if (a === 'nalight') {
+        var Hl = LS.saveItem(S, 'habit', { name: 'Morning daylight', tod: 'morning', created: d, cue: 'Within 30 minutes of waking', small: 'Two minutes at an open door or window',
+          menu: ['Ten minutes outside', 'Coffee outdoors', 'A short walk round the block'] });
+        NS.setFocus(S, Hl.id); save(); toast('Morning daylight is your focus habit');
+      }
       else if (a === 'nacheck') { openLogDay(today()); flow = 'checkin'; render(); return true; }
       else if (a === 'nabreathe') { qAct('qbreathe', '4-7-8'); return true; }
       else if (a === 'nasupp') return metAct('msupp', id);
@@ -6224,6 +6276,15 @@
     h += toggle('hfavoid', habitForm.avoid === undefined ? H.avoid : habitForm.avoid, 'A habit to avoid', 'Tap when you slip. A clean day keeps the streak.');
     h += fld('Slips a day that still count as fine', inp('hf-limit', H.limit, ' type="number" inputmode="numeric"'));
     h += toggle('hfess', habitForm.ess === undefined ? H.essential : habitForm.ess, 'Essential', 'Still counts on gentle days.');
+    // One next step (nextstep.js): the focus habit Lumen offers each day, full or small.
+    var isFocus = habitForm.focus === undefined ? !!(S.focus && S.focus.id && S.focus.id === habEdit) : habitForm.focus;
+    h += '<div class="kicker" style="margin-top:14px">One next step</div>';
+    h += toggle('hffocus', isFocus, 'My focus habit', 'Today shows one step for it each day. Most habits take about two months to feel automatic, so one at a time.');
+    h += fld('Cue <i>optional</i>', inp('hf-cue', H.cue, ' placeholder="After my morning coffee"'));
+    h += fld('Small version <i>for hard days</i>', inp('hf-small', H.small, ' placeholder="' + esc(NS.smallText(HB.habit(Object.assign({}, H, { name: H.name || 'it', small: '' })))) + '"'));
+    h += fld('Small goal <i>for count and minutes</i>', inp('hf-smallgoal', H.smallGoal, ' type="number" inputmode="decimal" step="any"'));
+    h += fld('Ways to do it <i>up to three, one per line, optional</i>', '<textarea id="hf-menu" rows="3">' + esc((H.menu || []).join('\n')) + '</textarea>');
+    h += '<p class="small muted" style="margin:-4px 4px 12px">Doing the small version counts as a full day. After a missed day Lumen offers the small one, so one miss never turns into two.</p>';
     h += '<button class="btn" data-act="hsave">Save</button><button class="btn ghost" data-act="hcancel">Cancel</button>';
     if (habEdit !== 'new') {
       var sk = (H.skips || []).indexOf(habDay) >= 0;
@@ -6246,7 +6307,9 @@
       step: num('hf-step'), perDay: num('hf-perday'), sched: val('hf-sched') || 'daily', days: habitForm.mask === undefined ? (H.days || 127) : habitForm.mask || 127,
       perWeek: num('hf-perweek'), tod: val('hf-tod') || 'anytime', remind: readRem().filter(function (m, i, a) { return m >= 0 && a.indexOf(m) === i; }).sort(function (x, y) { return x - y; }),
       avoid: habitForm.avoid === undefined ? !!H.avoid : habitForm.avoid, limit: num('hf-limit'), essential: habitForm.ess === undefined ? !!H.essential : habitForm.ess,
-      created: H.created || HB.today(S), auto: readAuto() };
+      created: H.created || HB.today(S), auto: readAuto(),
+      cue: val('hf-cue').slice(0, 120), small: val('hf-small').slice(0, 160), smallGoal: num('hf-smallgoal'),
+      menu: val('hf-menu').split('\n').map(function (x) { return x.trim().slice(0, 160); }).filter(Boolean).slice(0, NS.MENU_MAX) };
   }
   function readAuto() {
     var k = val('hf-auto'); if (!k || !AH.RULES[k]) return null;
@@ -6290,7 +6353,7 @@
       subtasks: val('tf-subs').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return { text: x.slice(0, 300), done: !!old[x] }; }) };
   }
   function askNotify() { if (hasNative()) try { var st = call('notifyStatus'); if (st && !st.granted) call('notifyAsk'); } catch (e) { } }
-  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = habitForm.autoK = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
+  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = habitForm.autoK = habitForm.focus = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
 
   function habAct(a, id) {
     var d = habDay || HB.today(S), anim = false, it;
@@ -6365,6 +6428,10 @@
         else { var tm = todoForm.mask === undefined ? ((HB.findItem(S, 'todo', todoEdit) || {}).days || 127) : todoForm.mask; todoForm.mask = tm ^ bitn; }
         keepInputs(); return true;
       }
+      else if (a === 'hffocus') {
+        habitForm.focus = !(habitForm.focus === undefined ? !!(S.focus && S.focus.id && S.focus.id === habEdit) : habitForm.focus);
+        keepInputs(); return true;
+      }
       else if (a === 'hfavoid' || a === 'hfess') {
         var H0 = HB.findItem(S, 'habit', habEdit) || {}, k = a === 'hfavoid' ? 'avoid' : 'ess';
         habitForm[k] = !(habitForm[k] === undefined ? !!(k === 'avoid' ? H0.avoid : H0.essential) : habitForm[k]);
@@ -6376,7 +6443,9 @@
         if (val('hf-auto') && !f.auto) { toast('Check the number for “Checks itself”'); return true; }
         // A self-checking habit is a plain tick: done or not, once a day, never one to avoid.
         if (f.auto) { f.kind = 'check'; f.perDay = 1; f.avoid = false; } else f.nodata = null;
-        LS.saveItem(S, 'habit', f); resetForms(); autoHabits(); save(); toast('Habit saved');
+        var wantFocus = habitForm.focus, saved = LS.saveItem(S, 'habit', f);
+        if (wantFocus === true && !saved.avoid) NS.setFocus(S, saved.id); else if (wantFocus === false && S.focus && S.focus.id === saved.id) NS.setFocus(S, null);
+        resetForms(); autoHabits(); save(); toast('Habit saved');
         if (f.remind.length) askNotify();
       }
       else if (a === 'hskip') { var Hs = HB.habit(HB.findItem(S, 'habit', habEdit)); HB.skip(S, habEdit, d, (Hs.skips || []).indexOf(d) < 0); resetForms(); save(); }
@@ -6642,10 +6711,10 @@
   // the number of days updated. Shared by Sync now and the morning summary that runs without a screen.
   // Every batch of night and day numbers passes the same check before it is saved (sources.js): readings that
   // can't be real are left out and noted, never saved. The last 20 left out are kept for the sources card.
-  function srcCheck(days, from) {
+  function srcCheck(days, from, label) {
     var r = SR.check(days, from);
     if (r.dropped.length) {
-      S.srcDropped = (S.srcDropped || []).concat(r.dropped.map(function (x) { return { day: x.day, k: x.k, v: x.v, from: from || 'hc', at: LS.localStamp(new Date()) }; })).slice(-20);
+      S.srcDropped = (S.srcDropped || []).concat(r.dropped.map(function (x) { return { day: x.day, k: x.k, v: x.v, from: label || from || 'hc', at: LS.localStamp(new Date()) }; })).slice(-20);
     }
     return r.days;
   }
@@ -6660,7 +6729,18 @@
     }).join('');
     if (drop.length) body += '<p class="small muted" style="margin-top:10px">Left out in the last 2 weeks, because they can\'t be real: ' + esc(drop.slice(-4).map(function (x) { return (SR.FIELDS[x.k] ? SR.FIELDS[x.k][0].toLowerCase() : x.k) + ' ' + x.v + ' (' + nice(x.day, true) + ')'; }).join(', ')) + '.</p>';
     return '<div class="glass card fold1"><details class="more"><summary>Where the numbers come from · ' + esc(nice(d, true)) + '</summary>' + body +
-      '<p class="small muted" style="margin-top:10px">The ring read directly, Health Connect and imported files all arrive in the same shape and pass the same checks, so switching rings or apps keeps your history comparable.</p></details></div>';
+      tierNote(S.days[d]) +
+      '<p class="small muted" style="margin-top:10px">The ring read directly, Health Connect, the ring maker\'s export and a Gadgetbridge export all arrive in the same shape and pass the same checks, so switching rings or apps keeps your history comparable. Every score and suggestion is worked out on this phone; no reading is sent to an AI model.</p></details></div>';
+  }
+  // How far to trust each number the newest night holds (sources.js TIER): one line per tier that is present.
+  function tierNote(rec) {
+    var by = { act: [], trend: [], soft: [] };
+    SR.describe(rec).forEach(function (f) { by[f.tier].push(f.label.toLowerCase()); });
+    var names = { act: 'Act on', trend: 'Trends only', soft: 'Rough' };
+    var rows = ['act', 'trend', 'soft'].filter(function (t) { return by[t].length; }).map(function (t) {
+      return '<p class="small"><b>' + names[t] + ':</b> ' + esc(by[t].join(', ')) + '. <span class="muted">' + esc(SR.TIER_WORDS[t]) + '.</span></p>';
+    });
+    return rows.length ? '<div class="kicker" style="margin-top:12px">How far to trust them</div>' + rows.join('') : '';
   }
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
@@ -6971,11 +7051,17 @@
     });
     if (habits) res.habits = habits;
     if (files.length) dropSample();
+    var touched = {};
     files.forEach(function (f) {
       var r = P.ingestFile(S.days, f.name, f.text);
       if (r.error) res.errors.push(f.name + ': ' + r.error);
       if (r.rows) { res.files++; res.rows += r.rows; res.days = Math.max(res.days, r.days); }
+      (r.touched || []).forEach(function (d) { touched[d] = 1; });
     });
+    // Imported files pass the same check as the ring and Health Connect before they count (sources.js).
+    var batch = {};
+    Object.keys(touched).forEach(function (d) { if (S.days[d]) batch[d] = S.days[d]; });
+    if (Object.keys(batch).length) { var ok = srcCheck(batch, null, 'import'); Object.keys(ok).forEach(function (d) { S.days[d] = ok[d]; }); }
     if (res.rows) {
       S.imports.push({ at: new Date().toISOString(), files: res.files, rows: res.rows });
       if (S.imports.length > 20) S.imports = S.imports.slice(-20);

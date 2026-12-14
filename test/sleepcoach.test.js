@@ -61,4 +61,32 @@ t('the wind-down follows the anchor and the CBT-I window', () => {
   const w = QZ.windDown(S, today); assert.strictEqual(w.target, 390 + 1440 - 360);
   S.cbti.stopped = today; assert.notStrictEqual(QZ.windDown(S, today).target, 390 + 1440 - 360);
 });
+
+t('Sleep Regularity Index: 100 for the same times every day, lower when weekends shift, missing nights left out', () => {
+  const same = build(d => night(d, 1350, 400, 7.5, 7.8));
+  assert.strictEqual(SL.sri(same, today).sri, 100);
+  const shifted = build((d, wd) => wd === 0 || wd === 6 ? night(d, 1470, 540, 7.5, 7.8) : night(d, 1350, 400, 7.5, 7.8));
+  const r = SL.sri(shifted, today);
+  assert.ok(r.sri < 95 && r.sri > 80, 'a 2-hour weekend shift gives ' + r.sri); // about 520 of 10,080 minutes a week disagree
+  // Every other night missing (ring not worn): no pairs of recorded days, so no index rather than a guess.
+  const gappy = build((d, wd) => wd % 2 ? night(d, 1350, 400, 7.5, 7.8) : null);
+  Object.keys(gappy).forEach(k => { if (!gappy[k]) delete gappy[k]; });
+  assert.strictEqual(SL.sri(gappy, today).sri, null); // no two recorded days in a row, so nothing to compare
+  assert.strictEqual(SL.sri({}, today).sri, null);
+});
+t('regularity shows up in stats and drives the tip when it is low', () => {
+  const st = SL.stats(build((d, wd) => night(d, 1200 + (wd * 97) % 330, 395 + (wd * 17) % 50, 7, 8)), today, 420);
+  assert.ok(st.sri !== null && st.sri < SL.SRI_GOAL, 'sri ' + st.sri);
+  assert.strictEqual(SL.tip(st).k, 'regular');
+  assert.ok(st.mid > 15, 'midpoint spread ' + st.mid);
+  assert.strictEqual(SL.stats(build(d => night(d, 1350, 400, 7.5, 7.8)), today, 400).mid, 0);
+});
+t('lights-out allows 7 hours asleep before the anchor, after the usual time to fall asleep', () => {
+  const lo = SL.lightsOut({}, today, 400); // 6:40 anchor, no ring latency: 15 min
+  assert.strictEqual(lo.latest, 400 + 1440 - 420 - 15); // 11:25 PM
+  assert.strictEqual(lo.target, lo.latest - 30);
+  const D = build(d => Object.assign(night(d, 1350, 400, 7.5, 7.8), { latency: 1500 }));
+  assert.strictEqual(SL.lightsOut(D, today, 400).latency, 25);
+  assert.strictEqual(SL.lightsOut({}, today, null), null);
+});
 console.log('sleep coach tests: ' + pass + ' passed');

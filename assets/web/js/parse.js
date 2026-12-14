@@ -192,13 +192,17 @@
       cur.hrLowSeries = hr[d];
       touched[d] = 1; n++;
     });
-    return { rows: n, days: Object.keys(touched).filter(function (k) { return k.length === 10; }).length };
+    var td = Object.keys(touched).filter(function (k) { return k.length === 10; });
+    return { rows: n, days: td.length, touched: td };
   }
   function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
 
   function ingestJSON(days, data, name) {
-    var res = { rows: 0, days: 0 };
-    function add(r) { res.rows += r.rows; res.days = Math.max(res.days, r.days); }
+    var res = { rows: 0, days: 0, touched: [] };
+    function add(r) { res.rows += r.rows; res.days = Math.max(res.days, r.days); (r.touched || []).forEach(function (d) { if (res.touched.indexOf(d) < 0) res.touched.push(d); }); }
+    // A Gadgetbridge database, copied out by the phone (gadgetbridge.js).
+    var GB = root.LumenGadgetbridge || (typeof require === 'function' ? require('./gadgetbridge.js') : null);
+    if (GB && GB.isDump(data)) return GB.ingest(days, data);
     if (Array.isArray(data)) { add(ingestRows(days, data.filter(isObj), name)); return res; }
     if (!isObj(data)) return res;
     if (Array.isArray(data.data)) { add(ingestRows(days, data.data.filter(isObj), name)); return res; }
