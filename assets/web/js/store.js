@@ -174,7 +174,9 @@
       { k: 'goal', label: 'the goal', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'step', label: 'what each tap adds', kind: 'n', min: 0, max: 1e6 },
       { k: 'avoid', kind: 'b' }, { k: 'limit', label: 'slips a day (0 to 99)', kind: 'n', min: 0, max: 99 }, { k: 'tod', kind: 'o', opts: ['anytime', 'morning', 'afternoon', 'evening'] },
       { k: 'essential', kind: 'b' }, { k: 'remind', kind: 'j' }, { k: 'skips', kind: 'j' }, { k: 'created', kind: 'd' },
-      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
+      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
+      // auto: a rule Lumen checks itself (see autohabit.js); nodata: days that rule had nothing to go on.
+      { k: 'auto', kind: 'j' }, { k: 'nodata', kind: 'j' }],
     todo: [{ k: 'name', label: 'the to-do', kind: 't', req: true }, { k: 'notes', kind: 'x' }, { k: 'list', kind: 't' }, { k: 'due', label: 'the due date', kind: 'd' },
       { k: 'time', kind: 'n', min: -1, max: 1439 }, { k: 'remind', kind: 'b' },
       { k: 'repeat', kind: 'o', opts: ['none', 'days', 'weeks', 'months', 'years', 'weekdays', 'monthDays', 'quarter', 'year'] },

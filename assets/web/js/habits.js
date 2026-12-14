@@ -54,6 +54,7 @@
   function excused(S, h, day) {
     var P = settings(S);
     if ((h.skips || []).indexOf(day) >= 0) return true;
+    if (h.auto && (h.nodata || []).indexOf(day) >= 0) return true; // a self-checking habit with no data that day
     for (var i = 0; i < P.away.length; i++) if (day >= P.away[i].from && (!P.away[i].to || day <= P.away[i].to)) return true;
     return !h.essential && P.lowDays.indexOf(day) >= 0;
   }
@@ -81,6 +82,7 @@
     var x = findItem(S, 'habit', id);
     if (!x) throw new Error('That habit is gone');
     var h = habit(x), v = values(S, id)[day] || 0;
+    if (h.auto) return v; // self-checking: Lumen ticks it from the data, a tap changes nothing
     var next = h.avoid ? v + 1 : h.kind === 'check' ? (v >= dayTarget(h) ? 0 : v + 1) : v + (h.step || 1);
     setValue(S, id, day, next, opts);
     return next;

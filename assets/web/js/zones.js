@@ -1,0 +1,75 @@
+/* Lumen heart rate zones. Health Connect workouts come with the time spent in each 5-bpm band (worked out on the
+   phone from the heart rate samples recorded during the session). This turns those bands into five zones from the
+   person's own max heart rate: Zone 1 50-60%, 2 60-70%, 3 70-80%, 4 80-90%, 5 90% and up.
+   Zones are only shown where heart rate was actually recorded: never estimated from calories or minutes.
+   S.hrz holds one record per session: { at, min, name, o, bins: { "120": seconds, ... } }.
+   S.hrMax (bpm) or S.hrAge (years, max = 208 - 0.7 x age) set the max. Plain JS, no DOM. */
+(function (root) {
+  'use strict';
+  var EDGES = [0.5, 0.6, 0.7, 0.8, 0.9], KEEP = 400; // days of sessions kept
+  var NAMES = ['Zone 1 · easy', 'Zone 2 · steady', 'Zone 3 · moderate', 'Zone 4 · hard', 'Zone 5 · max'];
+
+  function maxHr(S) {
+    if (S.hrMax >= 120 && S.hrMax <= 230) return Math.round(S.hrMax);
+    if (S.hrAge >= 10 && S.hrAge <= 100) return Math.round(208 - 0.7 * S.hrAge);
+    return null;
+  }
+  function zoneOf(bpm, max) { var f = bpm / max, z = 0; for (var i = 0; i < EDGES.length; i++) if (f >= EDGES[i] - 1e-9) z = i + 1; return z; }
+  // Seconds in zones 1..5 (index 0 = below zone 1) for one session's bands. A band counts by its middle.
+  function split(bins, max) {
+    var out = [0, 0, 0, 0, 0, 0];
+    Object.keys(bins || {}).forEach(function (b) { var s = +bins[b]; if (s > 0) out[zoneOf(+b + 2.5, max)] += s; });
+    return out;
+  }
+  function stamp(ms, off) { var d = new Date(ms + (off || 0) * 1000); return d.toISOString().slice(0, 16); }
+  // Keep the bands from a Health Connect read. Returns how many sessions were new or changed.
+  function collect(S, raw, today) {
+    var n = 0, keep = today ? new Date(Date.parse(today + 'T12:00:00Z') - KEEP * 864e5).toISOString().slice(0, 10) : '';
+    if (!S.hrz || typeof S.hrz !== 'object' || Array.isArray(S.hrz)) S.hrz = {};
+    (raw && raw.ex || []).forEach(function (x) {
+      if (!x || !x.hrz || !Number.isFinite(x.s) || !(x.min > 0)) return;
+      var id = 'hc-' + String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60) + '-' + x.s, at = stamp(x.s, x.off || 0);
+      var rec = { at: at, min: Math.round(x.min), name: String(x.title || '').slice(0, 60), bins: x.hrz };
+      if (JSON.stringify(S.hrz[id]) !== JSON.stringify(rec)) { S.hrz[id] = rec; n++; }
+    });
+    if (keep) Object.keys(S.hrz).forEach(function (k) { if (!S.hrz[k] || !(S.hrz[k].at >= keep)) delete S.hrz[k]; });
+    return n;
+  }
+  // Minutes in each zone on one day (index 0 below zone 1), or null when no session that day had heart rate.
+  function day(S, d) {
+    var max = maxHr(S); if (!max || !S.hrz) return null;
+    var out = null;
+    Object.keys(S.hrz).forEach(function (k) {
+      var r = S.hrz[k]; if (!r || String(r.at).slice(0, 10) !== d) return;
+      var z = split(r.bins, max); out = out || [0, 0, 0, 0, 0, 0];
+      for (var i = 0; i < 6; i++) out[i] += z[i] / 60;
+    });
+    return out;
+  }
+  // The session that overlaps a logged workout (start within its span), for its own zone line.
+  function forEntry(S, e) {
+    var max = maxHr(S); if (!max || !S.hrz || !e || !e.at) return null;
+    var t = Date.parse(e.at.slice(0, 16) + ':00Z'), em = (e.min > 0 ? e.min : 30) * 60000, best = null;
+    Object.keys(S.hrz).forEach(function (k) {
+      var r = S.hrz[k], s = Date.parse(String(r.at).slice(0, 16) + ':00Z'), rm = r.min * 60000;
+      if (s < t + em && t < s + rm && (!best || Math.abs(s - t) < best.gap)) best = { gap: Math.abs(s - t), r: r };
+    });
+    if (!best) return null;
+    return split(best.r.bins, max).map(function (x) { return x / 60; });
+  }
+  // Totals over days from..to (inclusive): minutes per zone and how many sessions had heart rate.
+  function span(S, from, to) {
+    var max = maxHr(S), out = { mins: [0, 0, 0, 0, 0, 0], sessions: 0, max: max };
+    if (!max || !S.hrz) return out;
+    Object.keys(S.hrz).forEach(function (k) {
+      var r = S.hrz[k], d = String(r.at).slice(0, 10); if (d < from || d > to) return;
+      var z = split(r.bins, max); out.sessions++;
+      for (var i = 0; i < 6; i++) out.mins[i] += z[i] / 60;
+    });
+    return out;
+  }
+  function ranges(max) { return EDGES.map(function (e, i) { return [Math.round(max * e), i < 4 ? Math.round(max * EDGES[i + 1]) - 1 : null]; }); }
+
+  var api = { EDGES: EDGES, NAMES: NAMES, maxHr: maxHr, zoneOf: zoneOf, split: split, collect: collect, day: day, forEntry: forEntry, span: span, ranges: ranges };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenZones = api;
+})(this);

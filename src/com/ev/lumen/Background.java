@@ -1,0 +1,230 @@
+package com.ev.lumen;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Handler;
+import android.os.HandlerThread;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Calendar;
+
+/* What Lumen does on its own while closed, besides reminders (Phone):
+
+   Morning ring read: once a day after the chosen time, a background job reads the ring the same way Sync now does.
+   The readings wait in the ring files until Lumen next opens and turns them into days, so nothing is lost if the
+   phone is off or the ring is out of reach; the job tries again every 20 minutes until noon.
+
+   Move nudges: every 15 minutes inside the chosen hours, Lumen reads the phone's own step counter. When the steps over
+   the last stretch (60 minutes by default) stay under a small number, one notification suggests a short walk, then
+   none for another stretch. Nothing is logged from this.
+
+   Settings come from the app in bg.json: { move: { on, after, from, to, steps }, morning: { on, at }, busyUntil }. */
+public final class Background extends BroadcastReceiver {
+    static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK";
+    static final String CHANNEL_MOVE = "move";
+    static final int JOB_RING = 41;
+
+    static JSONObject cfg(Context c) { return Phone.readJson(c, "bg.json"); }
+
+    /* ---------- from the app ---------- */
+    static synchronized void set(Context c, JSONObject o) throws Exception {
+        Phone.writeJson(c, "bg.json", o);
+        scheduleMove(c);
+        scheduleRing(c, false);
+    }
+    static JSONObject status(Context c) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("stepSensor", stepSensor(c) != null);
+            o.put("activityPerm", c.checkSelfPermission("android.permission.ACTIVITY_RECOGNITION") == PackageManager.PERMISSION_GRANTED);
+            JSONObject m = Phone.readJson(c, "move.json");
+            if (m.has("lastNudge")) o.put("lastNudge", m.optLong("lastNudge"));
+            String r = RingLink.read(c, "bgRead");
+            if (r != null) o.put("lastMorning", r);
+        } catch (Exception ignored) { }
+        return o;
+    }
+
+    /* ---------- move nudges ---------- */
+    static Sensor stepSensor(Context c) {
+        SensorManager sm = c.getSystemService(SensorManager.class);
+        return sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+    }
+    static int minuteOfDay(long t) { Calendar k = Calendar.getInstance(); k.setTimeInMillis(t); return k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE); }
+    static boolean inHours(JSONObject mv, long t) {
+        int m = minuteOfDay(t), from = mv.optInt("from", 540), to = mv.optInt("to", 1260);
+        return from <= to ? m >= from && m < to : m >= from || m < to;
+    }
+    static void scheduleMove(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 7, new Intent(c, Background.class).setAction(ACT_MOVE), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        am.cancel(pi);
+        JSONObject mv = cfg(c).optJSONObject("move");
+        if (mv == null || !mv.optBoolean("on") || stepSensor(c) == null) return;
+        // Every 15 minutes inside the hours; outside them, at the next start. Inexact: Android may batch it a little.
+        long now = System.currentTimeMillis(), next = now + 15 * 60000L;
+        if (!inHours(mv, next)) {
+            Calendar k = Calendar.getInstance(); k.setTimeInMillis(now);
+            int from = mv.optInt("from", 540);
+            k.set(Calendar.HOUR_OF_DAY, from / 60); k.set(Calendar.MINUTE, from % 60); k.set(Calendar.SECOND, 0);
+            if (k.getTimeInMillis() <= now) k.add(Calendar.DAY_OF_MONTH, 1);
+            next = k.getTimeInMillis();
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+    }
+    /* Samples of the step counter [time, count] over the last three hours. A restart sets the counter back to zero,
+       so a count lower than the one before starts the list over. Returns steps since `since`, or -1 if unknown. */
+    static long stepsSince(JSONArray l, long since) throws Exception {
+        long base = -1, last = -1;
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray s = l.getJSONArray(i);
+            if (s.getLong(0) <= since) base = s.getLong(1);
+            last = s.getLong(1);
+        }
+        if (base < 0 || last < base) return -1;
+        return last - base;
+    }
+    static JSONArray addSample(JSONArray l, long t, long count) throws Exception {
+        JSONArray out = new JSONArray();
+        long prev = -1;
+        for (int i = 0; i < l.length(); i++) { JSONArray s = l.getJSONArray(i); if (s.getLong(0) >= t - 3 * 3600000L) { out.put(s); prev = s.getLong(1); } }
+        if (prev >= 0 && count < prev) out = new JSONArray(); // the phone restarted
+        out.put(new JSONArray().put(t).put(count));
+        return out;
+    }
+    static boolean shouldNudge(JSONObject mv, JSONObject state, long now, long busyUntil) throws Exception {
+        if (!mv.optBoolean("on") || !inHours(mv, now) || now < busyUntil) return false;
+        long after = Math.max(30, mv.optInt("after", 60)) * 60000L;
+        if (now - state.optLong("lastNudge", 0) < after) return false;
+        JSONArray l = state.optJSONArray("samples");
+        if (l == null) return false;
+        long steps = stepsSince(l, now - after);
+        return steps >= 0 && steps < Math.max(0, mv.optInt("steps", 50));
+    }
+    private void moveCheck(final Context c) {
+        final JSONObject all = cfg(c), mv = all.optJSONObject("move");
+        Sensor sn = stepSensor(c);
+        if (mv == null || !mv.optBoolean("on") || sn == null || c.checkSelfPermission("android.permission.ACTIVITY_RECOGNITION") != PackageManager.PERMISSION_GRANTED) return;
+        final PendingResult pr = goAsync();
+        final HandlerThread ht = new HandlerThread("lumen-steps"); ht.start();
+        final Handler h = new Handler(ht.getLooper());
+        final SensorManager sm = c.getSystemService(SensorManager.class);
+        final boolean[] done = { false };
+        final SensorEventListener[] lis = new SensorEventListener[1];
+        final Runnable finish = new Runnable() { @Override public void run() {
+            synchronized (done) { if (done[0]) return; done[0] = true; }
+            try { sm.unregisterListener(lis[0]); } catch (Exception ignored) { }
+            ht.quitSafely(); pr.finish();
+        } };
+        lis[0] = new SensorEventListener() {
+            @Override public void onSensorChanged(SensorEvent e) {
+                synchronized (done) { if (done[0]) return; }
+                try {
+                    long now = System.currentTimeMillis();
+                    JSONObject st = Phone.readJson(c, "move.json");
+                    st.put("samples", addSample(st.optJSONArray("samples") == null ? new JSONArray() : st.optJSONArray("samples"), now, (long) e.values[0]));
+                    if (shouldNudge(mv, st, now, all.optLong("busyUntil", 0))) { st.put("lastNudge", now); nudge(c, mv.optInt("after", 60)); }
+                    Phone.writeJson(c, "move.json", st);
+                } catch (Exception x) { App.logError(c, "move: " + x); }
+                finish.run();
+            }
+            @Override public void onAccuracyChanged(Sensor s, int a) { }
+        };
+        sm.registerListener(lis[0], sn, SensorManager.SENSOR_DELAY_NORMAL, h);
+        h.postDelayed(finish, 8000); // no reading in time: try again at the next check
+    }
+    static void nudge(Context c, int after) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_MOVE, "Move nudges", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("lumenAct", "flow").putExtra("lumenId", "move");
+        String span = after >= 120 ? (after / 60) + " hours" : after == 60 ? "an hour" : after + " minutes";
+        Notification n = new Notification.Builder(c, CHANNEL_MOVE)
+            .setSmallIcon(R.drawable.ic_mono)
+            .setContentTitle("Time to move")
+            .setContentText("Barely a step in " + span + ". A five-minute walk resets it.")
+            .setAutoCancel(true)
+            .setTimeoutAfter(30 * 60000L)
+            .setContentIntent(PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+            .build();
+        try { nm.notify(7007, n); } catch (SecurityException e) { App.logError(c, "move notify: " + e.getMessage()); }
+    }
+
+    /* ---------- morning ring read ---------- */
+    static long nextMorning(Context c, boolean retry) {
+        JSONObject mo = cfg(c).optJSONObject("morning");
+        if (mo == null || !mo.optBoolean("on")) return -1;
+        int at = mo.optInt("at", 450);
+        long now = System.currentTimeMillis();
+        Calendar k = Calendar.getInstance(); k.setTimeInMillis(now);
+        String today = String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+        boolean doneToday = today.equals(RingLink.read(c, "bgDay"));
+        k.set(Calendar.HOUR_OF_DAY, at / 60); k.set(Calendar.MINUTE, at % 60); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
+        long t = k.getTimeInMillis();
+        if (retry && !doneToday && minuteOfDay(now) < 720 && now >= t) return now + 20 * 60000L;
+        if (doneToday || now >= t + 5 * 3600000L || minuteOfDay(now) >= 720) { k.add(Calendar.DAY_OF_MONTH, 1); t = k.getTimeInMillis(); }
+        return Math.max(t, now + 60000L);
+    }
+    static void scheduleRing(Context c, boolean retry) {
+        JobScheduler js = c.getSystemService(JobScheduler.class);
+        long at = nextMorning(c, retry);
+        if (at < 0) { js.cancel(JOB_RING); return; }
+        long wait = Math.max(0, at - System.currentTimeMillis());
+        JobInfo j = new JobInfo.Builder(JOB_RING, new ComponentName(c, RingJob.class))
+            .setMinimumLatency(wait).setOverrideDeadline(wait + 30 * 60000L)
+            .setPersisted(true).build();
+        try { js.schedule(j); } catch (Exception e) { App.logError(c, "ring job: " + e); }
+    }
+
+    public static final class RingJob extends JobService {
+        @Override public boolean onStartJob(final JobParameters p) {
+            final Context c = getApplicationContext();
+            JSONObject mo = cfg(c).optJSONObject("morning");
+            if (mo == null || !mo.optBoolean("on") || !RingLink.paired(c)) return false;
+            new Thread(new Runnable() { @Override public void run() {
+                boolean ok = false;
+                try {
+                    // A sync in the last two hours (Lumen was opened) already has this morning's night.
+                    String last = RingLink.read(c, "lastSync");
+                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 2 * 3600000L)
+                        new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                    ok = true;
+                    Calendar k = Calendar.getInstance();
+                    RingLink.write(c, "bgDay", String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH)));
+                    RingLink.write(c, "bgRead", String.valueOf(System.currentTimeMillis()));
+                } catch (Exception e) { App.logError(c, "morning ring read: " + e.getMessage()); }
+                scheduleRing(c, !ok);
+                jobFinished(p, false);
+            } }, "lumen-ring-job").start();
+            return true;
+        }
+        @Override public boolean onStopJob(JobParameters p) { return false; }
+    }
+
+    @Override public void onReceive(Context c, Intent i) {
+        String a = i.getAction() == null ? "" : i.getAction();
+        try {
+            if (ACT_MOVE.equals(a)) moveCheck(c);
+            else { scheduleRing(c, false); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway
+        } catch (Exception e) { App.logError(c, "background " + a + ": " + e); }
+        scheduleMove(c);
+    }
+}

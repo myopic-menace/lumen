@@ -46,6 +46,8 @@ final class RingLink {
     interface Progress { void step(String msg); }
 
     static final String KEY = "ring_key";
+    // One ring conversation at a time across the app and the morning background read.
+    static final java.util.concurrent.atomic.AtomicBoolean BUSY = new java.util.concurrent.atomic.AtomicBoolean(false);
     static final long QUIET_MS = 1500, DRAIN_QUIET_MS = 6000;
 
     private final Context ctx;
@@ -439,6 +441,10 @@ final class RingLink {
     /* Read everything new from the ring. Events go to ring/events.txt; the cursor is
        saved after each batch, so a dropped link resumes where it stopped. */
     SyncResult sync() throws Exception {
+        if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
+        try { return syncLocked(); } finally { BUSY.set(false); }
+    }
+    private SyncResult syncLocked() throws Exception {
         if (!paired(ctx)) throw new Exception("Finish pairing the ring before syncing.");
         String hexKey = Secrets.get(ctx, KEY);
         if (hexKey == null) throw new Exception("No ring is paired.");

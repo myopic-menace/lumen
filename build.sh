@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.35.6}"
-CODE="${CODE:-50}"
+VERSION="${VERSION:-0.36.0}"
+CODE="${CODE:-51}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -43,6 +43,7 @@ node test/logic.test.js
 TZ=America/Denver node test/optimization.test.js
 node test/store.test.js | tail -1
 TZ=America/Denver node test/habits.test.js | tail -1
+TZ=America/Denver node test/autohabit.test.js | tail -1
 TZ=America/Denver node test/direction.test.js | tail -1
 node test/ui.smoke.js
 TZ=America/Denver node test/ring.test.js
@@ -52,6 +53,8 @@ TZ=America/Denver node test/habits-ui.smoke.js | tail -1
 TZ=America/Denver node test/sweep.smoke.js | tail -1
 TZ=America/Denver node test/quiz.test.js | tail -1
 TZ=America/Denver node test/hc.test.js | tail -1
+node test/zones.test.js | tail -1
+TZ=America/Denver node test/hcwrite.test.js | tail -1
 node test/voice.test.js | tail -1
 TZ=America/Denver node test/lookback.test.js | tail -1
 TZ=America/Denver node test/daily-tags.test.js | tail -1
@@ -81,6 +84,8 @@ javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/GitHubExport.java test/GitHub
 java -cp $B/gtest:$JC com.ev.lumen.GitHubExportTest 2>&1 | grep -v JAVA_TOOL | tail -1
 javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/FoodLookup.java test/FoodLookupTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 java -cp $B/gtest:$JC com.ev.lumen.FoodLookupTest 2>&1 | grep -v JAVA_TOOL | tail -1
+javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/VaultCrypto.java test/VaultTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
+java -cp $B/gtest:$JC com.ev.lumen.VaultTest 2>&1 | grep -v JAVA_TOOL | tail -1
 
 echo "▸ Resources"
 $AAPT2 compile --dir res -o $B/res/compiled.zip

@@ -49,10 +49,11 @@ public final class Phone extends BroadcastReceiver {
     }
 
     /* ---------- from the app ---------- */
-    static synchronized void setReminders(Context c, JSONArray items) throws Exception {
+    static synchronized void setReminders(Context c, JSONArray items, int bundle) throws Exception {
         if (takeActions(c).length() != 0) return;
         JSONObject o = readJson(c, "reminders.json");
         o.put("items", items);
+        o.put("bundle", Math.max(0, Math.min(30, bundle)));
         writeJson(c, "reminders.json", o);
         schedule(c);
     }
@@ -145,11 +146,16 @@ public final class Phone extends BroadcastReceiver {
         JSONObject o = readJson(c, "reminders.json");
         JSONArray l = o.optJSONArray("items"), keep = new JSONArray();
         long now = System.currentTimeMillis();
+        // Bundling: reminders due within the next few minutes come now, together, as one group with one sound.
+        long window = o.optInt("bundle", 5) * 60000L;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT));
+        java.util.ArrayList<Notification.Builder> out = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+        java.util.ArrayList<String> titles = new java.util.ArrayList<>();
         for (int i = 0; l != null && i < l.length(); i++) {
             JSONObject r = l.getJSONObject(i);
-            if (r.optLong("at") > now + 30000) { keep.put(r); continue; }
+            if (r.optLong("at") > now + Math.max(30000L, window)) { keep.put(r); continue; }
             if (now - r.optLong("at") > 6 * 3600000L) continue; // long missed (phone off): drop quietly
             String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
             String[] p = key.split(":");
@@ -176,7 +182,30 @@ public final class Phone extends BroadcastReceiver {
                 Intent took = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", "s").putExtra("id", p[1]).putExtra("day", p[2]).putExtra("slot", p[3]).putExtra("nid", nid);
                 b.addAction(new Notification.Action.Builder(null, "Taken", PendingIntent.getBroadcast(c, nid, took, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
             }
-            try { nm.notify(nid, b.build()); } catch (SecurityException e) { App.logError(c, "notify: " + e.getMessage()); }
+            out.add(b); ids.add(nid); titles.add(r.optString("title"));
+        }
+        String group = out.size() > 1 ? "lumen-" + (now / 60000L) : null;
+        for (int i = 0; i < out.size(); i++) {
+            Notification.Builder b = out.get(i);
+            // In a bundle only the summary makes a sound; each reminder keeps its own Done or Taken button inside it.
+            if (group != null) b.setGroup(group).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+            try { nm.notify(ids.get(i), b.build()); } catch (SecurityException e) { App.logError(c, "notify: " + e.getMessage()); }
+        }
+        if (group != null) {
+            Notification.InboxStyle inbox = new Notification.InboxStyle();
+            for (String t : titles) inbox.addLine(t);
+            String head = out.size() + " reminders";
+            inbox.setBigContentTitle(head);
+            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            Notification.Builder sum = new Notification.Builder(c, CHANNEL)
+                .setSmallIcon(R.drawable.ic_mono)
+                .setContentTitle(head)
+                .setContentText(String.join(" · ", titles))
+                .setStyle(inbox)
+                .setGroup(group).setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, group.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            try { nm.notify(group.hashCode(), sum.build()); } catch (SecurityException e) { App.logError(c, "notify: " + e.getMessage()); }
         }
         o.put("items", keep);
         writeJson(c, "reminders.json", o);

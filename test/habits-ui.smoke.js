@@ -10,7 +10,7 @@ function el(id) {
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
     addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {}, focus: function () {} };
 }
-var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew') };
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew'), tnewlist: el('tnewlist'), 'hf-name': el('hf-name'), 'hf-auto': el('hf-auto'), 'hf-auton': el('hf-auton') };
 els.view.querySelectorAll = function () { return []; };
 var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
 
@@ -180,5 +180,34 @@ function count(re) { return (html().match(re) || []).length; }
   check('saving the key ends setup', /Ring key saved/.test(html()) && !st().ringSetup && !/class="rsteps"/.test(html()));
   click('setback');
   check('Settings then shows the ring as paired', /Ring paired|Paired/.test(html()));
+  // Lists can be deleted; their to-dos move to the plain list and Undo puts both back.
+  tabTo('habits'); click('hseg', 'todos');
+  els.tnewlist.value = 'Groceries'; click('tnewlist');
+  var gl = st().items.list.filter(function (l) { return l.name === 'Groceries' && !l.del; })[0];
+  check('a list is added and selected', !!gl);
+  els.tquick.value = 'Oat milk'; click('tquick');
+  var milk = st().items.todo.filter(function (t) { return t.name === 'Oat milk'; })[0];
+  check('a to-do added there is on the list', milk && milk.list === gl.id);
+  check('the Lists panel offers to delete it', html().indexOf('data-act="tlistdel" data-id="' + gl.id + '"') >= 0);
+  click('tlistdel', gl.id);
+  var after = st();
+  check('deleting the list removes it but keeps its to-do on the plain list', after.items.list.filter(function (l) { return l.id === gl.id; })[0].del === true &&
+    after.items.todo.filter(function (t) { return t.id === milk.id; })[0].list === undefined && /Deleted Groceries/.test(els.toast.innerHTML));
+  els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+  after = st();
+  check('Undo brings the list and its to-do back', !after.items.list.filter(function (l) { return l.id === gl.id; })[0].del && after.items.todo.filter(function (t) { return t.id === milk.id; })[0].list === gl.id);
+  // A self-checking habit: chosen on the habit form, ticked from the data, and a tap leaves it alone.
+  click('hseg', 'habits'); click('hnew');
+  check('the habit form offers Checks itself', /id="hf-auto"/.test(html()) && /Steps reach/.test(html()));
+  els['hf-name'].value = 'Ten thousand'; els['hf-auto'].value = 'steps'; els['hf-auton'].value = '10000';
+  var S1 = JSON.parse(nat.state); S1.days[d] = { steps: 10400 }; nat.state = JSON.stringify(S1); ctx.__lumenBoot('T'); tabTo('habits'); click('hnew');
+  els['hf-name'].value = 'Ten thousand'; els['hf-auto'].value = 'steps'; els['hf-auton'].value = '10000';
+  click('hsave');
+  var ten = st().items.habit.filter(function (x) { return x.name === 'Ten thousand'; })[0];
+  check('it saves the rule as a plain daily tick', ten && ten.auto && ten.auto.k === 'steps' && ten.auto.n === 10000 && ten.kind === 'check');
+  check('it is ticked today from the steps', st().log.some(function (e) { return e.type === 'habit' && e.item === ten.id && e.day === d && !e.del; }));
+  check('the row says it checks itself', /10,000 steps · checks itself|10,000 steps/.test(html()));
+  click('htap', ten.id);
+  check('a tap does not untick it', st().log.some(function (e) { return e.type === 'habit' && e.item === ten.id && e.day === d && !e.del; }) && /ticks this one from your data/.test(els.toast.textContent));
   console.log(n + ' Habits and ring setup checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

@@ -54,7 +54,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29;
     static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
 
     private WebView web;
@@ -64,7 +64,8 @@ public class MainActivity extends Activity {
     private volatile boolean ringBusy = false;
     private Runnable afterPerm;
     private int permCb;
-    private int hcCb = -1;
+    private int hcCb = -1, moveCb = -1;
+    private volatile String vaultPass = null; // only while the restore file picker is open
     private android.webkit.PermissionRequest camReq;
     private JSONArray pendingExport;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -302,7 +303,8 @@ public class MainActivity extends Activity {
         final Integer cb = requestCb.remove(req);
         if (cb == null) return;
         if (code != RESULT_OK || data == null) {
-            if (req == REQ_KEYSAVE) pendingBackup = null; // don't keep the ring key in memory
+            if (req == REQ_KEYSAVE || req == REQ_SAVE) pendingBackup = null; // don't keep the ring key in memory
+            if (req == REQ_VOPEN) vaultPass = null;
             callback(cb, "{\"ok\":false,\"cancelled\":true}"); return;
         }
         final boolean keySave = req == REQ_KEYSAVE;
@@ -329,6 +331,19 @@ public class MainActivity extends Activity {
                         os.flush();
                         if (keySave) RingLink.write(MainActivity.this, "keySaved", String.valueOf(System.currentTimeMillis()));
                         callback(cb, "{\"ok\":true}");
+                    } catch (Exception e) { callback(cb, err(e)); }
+                }
+            });
+        } else if (req == REQ_VOPEN && uri != null) {
+            final String pass = vaultPass; vaultPass = null;
+            io.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        InputStream in = getContentResolver().openInputStream(uri);
+                        if (in == null) throw new IOException("Could not open the file");
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        try (InputStream i = in) { copy(i, bo, 200L * 1024 * 1024); }
+                        callback(cb, Vault.restore(MainActivity.this, new String(bo.toByteArray(), StandardCharsets.UTF_8), pass, ringBusy).toString());
                     } catch (Exception e) { callback(cb, err(e)); }
                 }
             });
@@ -578,7 +593,7 @@ public class MainActivity extends Activity {
                 o.put("paired", paired);
                 o.put("pendingPair", !paired && Secrets.has(this, RingLink.KEY));
                 o.put("keySaved", RingLink.read(this, "keySaved") != null);
-                o.put("busy", ringBusy);
+                o.put("busy", ringBusy || RingLink.BUSY.get());
                 String transfer = RingLink.read(this, "lastSync"), saved = RingLink.read(this, "savedSync");
                 String bt = RingLink.read(this, "battery");
                 if (saved != null) o.put("lastSync", Long.parseLong(saved));
@@ -635,7 +650,7 @@ public class MainActivity extends Activity {
                 // Only acknowledge the exact transfer the WebView has finished processing.
                 final String transfer = a.getString("transfer");
                 synchronized (this) {
-                    if (ringBusy || !transfer.equals(RingLink.read(this, "lastSync")))
+                    if (ringBusy || RingLink.BUSY.get() || !transfer.equals(RingLink.read(this, "lastSync")))
                         throw new IOException("Ring readings changed. Tap Sync now to retry.");
                     RingLink.write(this, "savedSync", transfer);
                     if (a.optBoolean("prune")) {
@@ -694,7 +709,7 @@ public class MainActivity extends Activity {
                 pendingExport = files;
                 return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
             }
-            case "setReminders": Phone.setReminders(this, a.getJSONArray("items")); return "{\"ok\":true}";
+            case "setReminders": Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5)); return "{\"ok\":true}";
             case "setWidget": Phone.setWidget(this, a.getJSONObject("data")); return "{\"ok\":true}";
             case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
             case "ackActions": Phone.ackActions(this, a.getJSONArray("ids")); return "{\"ok\":true}";
@@ -705,6 +720,35 @@ public class MainActivity extends Activity {
                         requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
                 } });
                 return "{\"ok\":true}";
+            }
+            case "vaultStatus": o.put("set", Vault.has(this)); return o.toString();
+            case "vaultSet": {
+                final int cb = a.getInt("cb"); final String pass = a.getString("pass");
+                io.execute(new Runnable() { @Override public void run() {
+                    try { Vault.setPass(MainActivity.this, pass); callback(cb, "{\"ok\":true}"); } catch (Exception e) { callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
+            case "vaultClear": Vault.clear(this); return "{\"ok\":true}";
+            case "vaultSave": {
+                pendingBackup = Vault.seal(this);
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/octet-stream");
+                i.putExtra(Intent.EXTRA_TITLE, Vault.NAME);
+                return launch(a.getInt("cb"), REQ_SAVE, i, null);
+            }
+            case "vaultOpen": {
+                vaultPass = a.getString("pass");
+                return launch(a.getInt("cb"), REQ_VOPEN, open(false), null);
+            }
+            case "bgSet": Background.set(this, a.getJSONObject("cfg")); return "{\"ok\":true}";
+            case "bgStatus": return Background.status(this).toString();
+            case "moveAsk": {
+                final int cb = a.getInt("cb");
+                if (checkSelfPermission("android.permission.ACTIVITY_RECOGNITION") == PackageManager.PERMISSION_GRANTED) { callback(cb, Background.status(this).put("ok", true).toString()); return "{\"pending\":true}"; }
+                ui.post(new Runnable() { @Override public void run() { moveCb = cb; requestPermissions(new String[]{ "android.permission.ACTIVITY_RECOGNITION" }, REQ_MOVE); } });
+                return "{\"pending\":true}";
             }
             case "habitsPick": return launch(a.getInt("cb"), REQ_HABITS, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
             case "habitsRead": {
@@ -782,6 +826,20 @@ public class MainActivity extends Activity {
                 final int cb = a.getInt("cb");
                 if (!HealthImport.available(this) || HealthWrite.allowed(this)) { callback(cb, HealthImport.status(this).put("ok", true).toString()); return "{\"pending\":true}"; }
                 ui.post(new Runnable() { @Override public void run() { hcCb = cb; requestPermissions(new String[]{ HealthWrite.PERM }, REQ_HC); } });
+                return "{\"pending\":true}";
+            }
+            case "hcWriteAllAsk": {
+                final int cb = a.getInt("cb");
+                if (!HealthImport.available(this)) { callback(cb, HealthImport.status(this).put("ok", true).toString()); return "{\"pending\":true}"; }
+                ui.post(new Runnable() { @Override public void run() { hcCb = cb; requestPermissions(HealthWrite.allPerms(), REQ_HC); } });
+                return "{\"pending\":true}";
+            }
+            case "hcWriteAll": {
+                final int cb = a.getInt("cb");
+                final JSONArray items = a.optJSONArray("items"), del = a.optJSONArray("del");
+                io.execute(new Runnable() { @Override public void run() {
+                    try { callback(cb, HealthWrite.syncAll(MainActivity.this, items, del).toString()); } catch (Exception e) { callback(cb, err(e)); }
+                } });
                 return "{\"pending\":true}";
             }
             case "hcWriteSync": {
@@ -956,6 +1014,11 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (req == REQ_MOVE) {
+            int cb = moveCb; moveCb = -1;
+            if (cb >= 0) { try { callback(cb, Background.status(this).put("ok", true).toString()); } catch (Exception e) { callback(cb, err(e)); } }
+            return;
+        }
         if (req == REQ_HC) {
             int cb = hcCb; hcCb = -1;
             if (cb >= 0) {
@@ -1036,6 +1099,16 @@ public class MainActivity extends Activity {
             }
             JSONObject res = new JSONObject();
             res.put("ok", true);
+            // The sealed copy rides along with every folder write once a passphrase is set.
+            if (Vault.has(this)) {
+                try {
+                    Uri doc = existing.get(Vault.NAME);
+                    if (doc == null) doc = DocumentsContract.createDocument(getContentResolver(), dirDoc, "application/octet-stream", Vault.NAME);
+                    if (doc == null) throw new IOException("Could not create " + Vault.NAME);
+                    try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) { os.write(Vault.seal(this).getBytes(StandardCharsets.UTF_8)); }
+                    res.put("vault", true);
+                } catch (Exception e) { App.logError(this, "vault: " + e); res.put("vaultError", e.getMessage()); }
+            }
             res.put("files", files.length());
             res.put("folder", settings().optString("treeName", "the folder"));
             callback(cb, res.toString());

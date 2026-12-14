@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.36.0** · [Habits that check themselves, delete lists, bundled reminders, move nudges, morning ring read, heart rate zones, Health Connect writing, encrypted backup with the ring key](releases/notes-0.36.0.md)
+
 **0.35.6** · [Optional: write sexual activity to Health Connect](releases/notes-0.35.6.md)
 
 **0.35.5** · [Repeat a day's entries, fix wrong units, hide suggestions for good, one thing to look at, fairer experiment reviews](releases/notes-0.35.5.md)
@@ -131,7 +133,7 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
   Data model and export layout: `docs/BACKEND.md`.
 - **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a
-  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect read access only (never write), asked when you tap it. Internet only for the GitHub
+  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect read access, asked when you tap it; write access only for what you switch on (sexual activity; weight, body fat, water, food and workouts). Physical activity (step counter) only for move nudges, asked when you switch them on. Internet only for the GitHub
   export (off until you turn it on) and food search and barcode lookup (on since 0.7, sends only the search words or
   barcode, can be turned off in the Data tab). On GrapheneOS you can also switch off
   Lumen's Network permission.

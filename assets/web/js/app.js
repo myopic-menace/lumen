@@ -1,8 +1,8 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal;
-  var L = window.Lumen = { version: '0.34.1' };
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal;
+  var L = window.Lumen = { version: '0.36.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -247,7 +247,9 @@
       try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       try { hcSexSync(); } catch (e) { }
-      call('setReminders', { items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
+      try { hcAllSync(); } catch (e) { }
+      call('setReminders', { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
+      try { call('bgSet', { cfg: bgConfig() }); } catch (e) { }
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
       if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
@@ -351,6 +353,7 @@
     if (!cur || (!S.days[cur] && cur !== today())) cur = today();
     if (tab !== 'today' || overlay() || !days.length) sheet = null;
     if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
+    if (autoHabits()) save();
     var h = quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' && (days.length || hasLog()) ? viewTrends(days) : !days.length ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
@@ -1441,6 +1444,8 @@
     hrLow: { name: 'Lowest heart rate', say: 'lowest heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.val(S.days[d], 'hrLow') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true },
     steps: { name: 'Steps', say: 'steps', pl: true, unit: 'a day', tu: 'steps', get: ringV('steps'), fmt: thousands, ax: function (v) { return v >= 1000 ? Math.round(v / 100) / 10 + 'k' : rnd(v); }, better: 0, bar: true, hi: 'Most', lo: 'Fewest' },
     activeCal: { name: 'Active calories', say: 'active calories', pl: true, unit: 'kcal a day', tu: 'kcal', get: ringV('activeCal'), fmt: thousands, better: 0, bar: true, hi: 'Most', lo: 'Fewest' },
+    z2Min: { name: 'Zone 2 minutes', say: 'zone 2 minutes', pl: true, unit: 'min on days with heart rate in a workout', tu: 'min', get: function (d) { var z = ZN.day(S, d); return z ? Math.round(z[2]) : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' },
+    z45Min: { name: 'Zone 4–5 minutes', say: 'hard minutes', pl: true, unit: 'min on days with heart rate in a workout', tu: 'min', get: function (d) { var z = ZN.day(S, d); return z ? Math.round(z[4] + z[5]) : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     exMin: { name: 'Workout minutes', say: 'workout minutes', pl: true, unit: 'min on workout days', tu: 'min', get: function (d) { return sumOf(d).workoutMin || null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest' },
     tempDev: { name: 'Temperature', say: 'temperature', unit: '°C from usual', tu: '°C', get: ringV('tempDev'), fmt: function (v) { return (v > 0.04 ? '+' : v < -0.04 ? '−' : '') + Math.abs(v).toFixed(1); }, better: 0, pts: true, dec: 1, ptsUnit: ' °C', small: 0.15, zero: true, hi: 'Warmest', lo: 'Coolest' },
     resp: { name: 'Breathing', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
@@ -1518,7 +1523,7 @@
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed', 'eff']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow', 'hrAvg']],
-    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'actScore', 'liftSets', 'liftVol']],
+    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'actScore', 'liftSets', 'liftVol']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'weight', 'fatPct']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
@@ -1831,6 +1836,17 @@
   }
   /* One metric, the same page for every one of them: the average and the change, the chart (touch a day, lay a second
      metric over it), how to read the comparison, the days worth a look, each recent reading and the weekdays. */
+  // Heart rate zones for the period on the chart: minutes in each zone, from workouts that recorded heart rate.
+  function zonesCard(end) {
+    var max = ZN.maxHr(S);
+    if (!max) return '<div class="glass card"><h2>Heart rate zones</h2><p class="small muted">Zones come from your max heart rate. Add your age or your measured max under Settings → Goals and units.</p><button class="btn ghost" data-act="xset" data-id="you">Set max heart rate</button></div>';
+    var from = SC.addDays(end, -(range - 1)), sp = ZN.span(S, from, end), R = ZN.ranges(max), tot = sp.mins.slice(1).reduce(function (x, y) { return x + y; }, 0);
+    var h = '<div class="glass card"><div class="between"><h2>Heart rate zones</h2><span class="small muted">Max ' + max + ' bpm</span></div>';
+    if (!sp.sessions) return h + '<p class="small muted">No workouts with heart rate in this period. Zones need a workout recorded in Health Connect with heart rate during it; Lumen never estimates them from calories.</p></div>';
+    h += '<div class="zbar" role="img" aria-label="' + ZN.NAMES.map(function (n, i) { return n + ' ' + Math.round(sp.mins[i + 1]) + ' minutes'; }).join(', ') + '">' + [1, 2, 3, 4, 5].map(function (i) { var w = tot ? sp.mins[i] / tot * 100 : 0; return w > 0 ? '<span class="z' + i + '" style="width:' + w.toFixed(1) + '%"></span>' : ''; }).join('') + '</div>';
+    h += '<div class="zlist">' + [5, 4, 3, 2, 1].map(function (i) { var r = R[i - 1]; return '<div class="zrow"><span class="zdot z' + i + '"></span><span class="k"><b>' + ZN.NAMES[i - 1] + '</b><i>' + r[0] + (r[1] ? '–' + r[1] : '+') + ' bpm</i></span><b>' + Math.round(sp.mins[i]) + ' min</b></div>'; }).join('') + '</div>';
+    return h + '<p class="small muted" style="margin-top:8px">' + sp.sessions + (sp.sessions === 1 ? ' workout' : ' workouts') + ' with heart rate, ' + esc(nice(from, true)) + ' to ' + esc(nice(end, true)) + '. Below zone 1: ' + Math.round(sp.mins[0]) + ' min.</p></div>';
+  }
   function viewArea(end) {
     var A = areaOf(tv.area) || AREAS[0], keys = areaKeys(A), k = TM[tv.m] ? tv.m : keys.filter(function (x) { return tstat(x, spanDays(end, range)).n >= MIN_T; })[0] || keys[0];
     if (!k) { tv = null; return viewTrends(dayList()); }
@@ -1839,6 +1855,7 @@
     var h = '<div class="fhdr onehd"><button class="iconbtn" data-act="vback" aria-label="Back to Trends">' + ic('back') + '</button><h2><span class="kicker">' + A[1] + '</span>' + esc(m.name) + '</h2>' +
       '<button class="iconbtn star' + (pinned ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Remove from the top of Trends' : 'Keep at the top of Trends') + '">' + ic('star') + '</button></div>' + rangeChips();
     h += L.html + L.chart;
+    if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
     if (!a.n) return h + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
     h += '<div class="row2 onebtn"><button class="btn ghost" data-act="vcmp">' + (tv.cmp && TM[tv.cmp] ? 'vs ' + esc(TM[tv.cmp].name) : 'Compare with…') + '</button><button class="btn ghost" data-act="vmoves">What moves it</button></div>';
@@ -2225,7 +2242,7 @@
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
+  var SETPAGES = { you: 'Goals and units', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
   // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
   function ringTop() {
     var r = ringInfo;
@@ -2251,6 +2268,7 @@
     var pool = HB.dicePool(S, HB.today(S)).length, nd = HB.settings(S).diceNudge;
     h += '<div class="glass card slist">' +
       srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
+      srow('alerts', 'Reminders and nudges', alertsText(), 'bell', 'aqua') +
       srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
       srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') +
       srow('away', 'Away', awayText() || 'Usual tags and quiet reminders for a trip or drill', 'flag', 'peri') + '</div>';
@@ -2323,6 +2341,75 @@
     } else return false;
     render(); return true;
   }
+  /* ----- Reminders and nudges: bundling, move nudges, the morning ring read. Handed to the phone by bgConfig(). ----- */
+  function bgS() {
+    var B = S.bg = S.bg && typeof S.bg === 'object' ? S.bg : {};
+    if (!B.move) B.move = { on: false, after: 60, from: 540, to: 1260, steps: 50 };
+    if (!B.morning) B.morning = { on: false, at: 450 };
+    if ([0, 5, 10, 15].indexOf(B.bundle) < 0) B.bundle = 5;
+    return B;
+  }
+  function bgConfig() {
+    var B = bgS(), busy = S.workout ? Date.now() + 4 * 3600e3 : 0;
+    // Away with reminders muted keeps move nudges quiet too.
+    var away = !!awayText() && S.away && (S.away.mute || []).length > 0 && S.away.from <= today();
+    return { move: { on: !!B.move.on && !away, after: B.move.after, from: B.move.from, to: B.move.to, steps: B.move.steps }, morning: { on: !!B.morning.on, at: B.morning.at }, busyUntil: busy };
+  }
+  function alertsText() {
+    var B = bgS(), p = [];
+    p.push(B.bundle ? 'Bundled within ' + B.bundle + ' min' : 'Not bundled');
+    if (B.move.on) p.push('move nudge after ' + (B.move.after === 60 ? 'an hour' : B.move.after + ' min'));
+    if (B.morning.on) p.push('ring read at ' + QZ.clock12(B.morning.at));
+    return p.join(' · ');
+  }
+  function alertsPage() {
+    var B = bgS(), st = {}; try { st = hasNative() ? call('bgStatus') || {} : {}; } catch (e) { st = {}; }
+    function seg(act, opts, cur) { return '<div class="seg" style="margin:10px 0 0">' + opts.map(function (o) { return '<button data-act="' + act + '" data-id="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
+    var h = '<div class="glass card"><h2>Bundle reminders</h2><p class="small muted">Reminders due within a few minutes of each other arrive together as one notification with one sound. Each one inside keeps its own Done or Taken button.</p>' +
+      seg('xalbundle', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']], B.bundle) + '</div>';
+    h += '<div class="glass card">' + toggle('xalmove', B.move.on, 'Nudge me after sitting still', 'Uses the phone\'s own step counter, checked every 15 minutes in the hours below. One nudge, then none for the same stretch again. Nothing is logged from it.');
+    if (B.move.on) {
+      h += '<div class="field"><span>After</span>' + seg('xalafter', [[45, '45 min'], [60, '1 hour'], [90, '90 min'], [120, '2 hours']], B.move.after) + '</div>';
+      h += '<div class="when">' + fld('From', '<input id="al-from" type="time" value="' + hm2(B.move.from) + '">') + fld('Until', '<input id="al-to" type="time" value="' + hm2(B.move.to) + '">') + '</div>';
+      h += '<button class="btn ghost" data-act="xalhours">Save hours</button>';
+      if (hasNative() && st.stepSensor === false) h += '<p class="small muted" style="margin-top:8px">This phone has no step counter, so nudges can\'t run.</p>';
+      else if (hasNative() && !st.activityPerm) h += '<p class="small muted" style="margin-top:8px">Needs Physical activity permission.</p><button class="btn ghost" data-act="xalmoveask">Allow</button>';
+      h += '<p class="small muted" style="margin-top:8px">Quiet during a workout you started in Lumen and while Away mutes reminders.</p>';
+    }
+    h += '</div>';
+    h += '<div class="glass card">' + toggle('xalmorning', B.morning.on, 'Read the ring each morning', 'A background read after the time below, so last night is waiting when you open Lumen. If the ring is out of reach it tries again every 20 minutes until noon. One short Bluetooth read a day.');
+    if (B.morning.on) {
+      h += fld('After', '<input id="al-morning" type="time" value="' + hm2(B.morning.at) + '">') + '<button class="btn ghost" data-act="xalmtime">Save time</button>';
+      if (st.lastMorning) h += '<p class="small muted" style="margin-top:8px">Last morning read ' + esc(nice(LS.localStamp(new Date(+st.lastMorning)).slice(0, 10), true)) + ' at ' + esc(clock(LS.localStamp(new Date(+st.lastMorning)).slice(11))) + '.</p>';
+      if (!(ringInfo && ringInfo.paired)) h += '<p class="small muted" style="margin-top:8px">Pair the ring first: until then there is nothing to read.</p>';
+    }
+    return h + '</div>';
+  }
+  function alertsAct(a, id) {
+    var B = bgS();
+    function t(idv) { var m = /^(\d\d):(\d\d)$/.exec(val(idv)); return m ? +m[1] * 60 + +m[2] : null; }
+    if (a === 'xalbundle') { B.bundle = [0, 5, 10, 15].indexOf(+id) >= 0 ? +id : 5; toast(B.bundle ? 'Reminders within ' + B.bundle + ' minutes come together' : 'Each reminder comes on its own'); }
+    else if (a === 'xalmove') {
+      B.move.on = !B.move.on;
+      if (B.move.on && hasNative()) callAsync('moveAsk', {}).then(function (o) { if (o && !o.activityPerm) toast('Move nudges need Physical activity permission'); syncPhone(); render(); });
+      toast(B.move.on ? 'Move nudges on' : 'Move nudges off');
+    }
+    else if (a === 'xalmoveask') { callAsync('moveAsk', {}).then(function () { syncPhone(); render(); }); return true; }
+    else if (a === 'xalafter') B.move.after = [45, 60, 90, 120].indexOf(+id) >= 0 ? +id : 60;
+    else if (a === 'xalhours') {
+      var f = t('al-from'), to = t('al-to');
+      if (f === null || to === null || f === to) { toast('Pick a start and an end'); return true; }
+      B.move.from = f; B.move.to = to; toast('Nudges between ' + QZ.clock12(f) + ' and ' + QZ.clock12(to));
+    }
+    else if (a === 'xalmorning') { B.morning.on = !B.morning.on; toast(B.morning.on ? 'The ring will be read each morning' : 'Morning ring read off'); }
+    else if (a === 'xalmtime') {
+      var m = t('al-morning');
+      if (m === null || m < 240 || m > 660) { toast('Pick a time between 4 and 11 AM'); return true; }
+      B.morning.at = m; toast('Ring read after ' + QZ.clock12(m));
+    }
+    else return false;
+    save(); syncPhone(); render(); return true;
+  }
   function dicePage() {
     var d = HB.today(S), pool = HB.dicePool(S, d), nd = HB.settings(S).diceNudge, inPool = {};
     pool.forEach(function (p) { inPool[p.id] = 1; });
@@ -2343,12 +2430,17 @@
       h+=planCard();
       h += '<div class="glass card"><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run setup again to change your goals, daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
       h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces.');
+      var mx = ZN.maxHr(S);
+      h += '<div class="glass card"><h2>Max heart rate</h2><p class="small muted">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
+        '<div class="when">' + fld('Measured max <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '</div>' +
+        '<button class="btn ghost" data-act="xhrmax">Save</button><p class="small muted" style="margin-top:8px">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet: zones stay hidden.') + '</p></div>';
       var qd = S.quickDays || 30;
       h += '<details class="more"><summary>More options</summary><div class="field"><span>One-tap foods and meals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
         return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
         '</div><p class="small muted">A food you have not logged in that long leaves the one-tap list. It stays in search.</p></div><p class="small muted">Lumen saves metric either way, so switching units changes nothing you logged.</p></details></div>';
     } else if (k === 'wind') h += windCard();
     else if (k === 'dice') h += dicePage();
+    else if (k === 'alerts') h += alertsPage();
     else if (k === 'away') h += awayPage();
     else if (k === 'ring') {
       h += ringCard();
@@ -2375,6 +2467,7 @@
       h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Everything in one file, to keep or to bring back.</p>' +
         '<div class="row2"><button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore</button></div>' +
         (days.length || S.log.length ? '<details class="more"><summary>Delete all data</summary><p class="small muted">Removes everything Lumen has on this phone. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all data</button></details>' : '') + '</div>';
+      h += vaultCard();
       h += exportCard();
     } else if (k === 'hidden') {
       var nk = neverKeys();
@@ -3343,6 +3436,7 @@
   function flowReset() { rcp = null; flowReset0(); }
   function flowReset0() { bathCamStop(); bath = null; sx = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
+    trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
     lungs: '<path d="M12 4v7M12 11c-1.5 1-2.5 1.2-3.5 1M12 11c1.5 1 2.5 1.2 3.5 1M8.5 7.5C6 8 4 12 4 16.5c0 1.6 1.4 2.5 3 2 2-.6 2.5-2.5 2.5-5V8.5M15.5 7.5C18 8 20 12 20 16.5c0 1.6-1.4 2.5-3 2-2-.6-2.5-2.5-2.5-5V8.5"/>',
@@ -3686,6 +3780,15 @@
   function suppSlots(x) {
     var d = Array.isArray(x.doses) ? x.doses.filter(function (k) { return todOf(k)[0] === k; }) : [];
     return d.length ? d : [x.tod || todKey(suppGroup(x))];
+  }
+  // Self-checking habits (autohabit.js): bring their ticks in line with the ring, phone and log. True when it changed any.
+  function autoHabits() {
+    if (!S.items || !(S.items.habit || []).some(function (x) { return x.auto && !x.del; })) return false;
+    return AH.sync(S, { today: HB.today(S), supps: function (d) {
+      var by = suppState(d), due = 0, taken = 0, skipped = 0;
+      suppActive().forEach(function (x) { suppSlots(x).forEach(function (sl) { due++; var e = by[x.id + '|' + sl]; if (e) { if (e.skipped) skipped++; else taken++; } }); });
+      return { due: due, taken: taken, skipped: skipped };
+    } });
   }
   function suppActive() { return LS.items(S, 'supplement').filter(function (x) { return !x.paused; }); }
   // Which logged entry answers which dose that day (taken or skipped). Entries that name their dose go there first;
@@ -4787,7 +4890,7 @@
   L._wShift = function (ms) { if (S.workout) S.workout.t0 -= ms; };
 
   /* ---------- habits and to-dos (tab "Habits") ---------- */
-  var habDay = null, habToday = null, habEdit = null, todoEdit = null, todoList = '';
+  var habDay = null, habToday = null, habEdit = null, todoEdit = null, todoList = '', listsOpen = false;
   var WDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   function hm2(min) { return (min < 600 ? '0' : '') + Math.floor(min / 60) + ':' + (min % 60 < 10 ? '0' : '') + (min % 60); }
   // Times typed by hand: 08:00, 20:30, 8pm, 5:30 pm, 7 am. A bare number with no colon and no am/pm is not a time.
@@ -4858,7 +4961,9 @@
         (done ? ic('check') : multi ? pring(frac, H.kind === 'timer' ? 'peri' : '') : '') + '</button>';
       if (x.skipped) sub.push('Skipped');
       else if (!x.scheduled) sub.push('Rest day');
+      else if (H.auto && (H.nodata || []).indexOf(d) >= 0) sub.push('No data, not counted');
       else if (x.excused && !x.value) sub.push('Day off');
+      else if (H.auto) sub.push(esc(AH.describe(H.auto)) + (done ? '' : ' · checks itself'));
       else if (goalWords(x)) sub.push(goalWords(x));
       if (x.week !== null) sub.push(H.sched === 'weekTotal' ? Math.round(x.week * 100) + '% of the week' : Math.round(x.week * H.perWeek) + ' of ' + H.perWeek + ' this week');
       else if (!sub.length) sub.push(esc(schedWords(H)));
@@ -4946,7 +5051,11 @@
     }
     if (!any) h += '<div class="glass card"><p class="muted small">' + (todoList ? 'Nothing on this list.' : 'No to-dos yet. Type one above and tap the plus.') + '</p></div>';
     h += '<div class="row2"><button class="btn ghost" data-act="tnew">' + ic('plus') + 'To-do with details</button></div>';
-    h += '<details class="more lists"><summary>Lists</summary>' + fld('New list', inp('tnewlist', '')) + '<div class="row2"><button class="btn ghost" data-act="tnewlist">Add list</button><button class="btn ghost" data-act="tnewcheck">Add checklist</button></div><p class="small muted" style="margin-top:10px">A checklist keeps ticked items until you untick them, like a shopping list.</p></details>';
+    var allTodos = LS.items(S, 'todo');
+    h += '<details class="more lists"' + (listsOpen ? ' open' : '') + '><summary>Lists</summary>' + (lists.length ? '<div class="glass card hlist">' + lists.map(function (l) {
+      var n = allTodos.filter(function (t) { return t.list === l.id; }).length;
+      return '<div class="hrow"><span class="k"><b>' + esc(l.name) + '</b><i>' + (l.type === 'checklist' ? 'Checklist' : 'List') + ' · ' + n + (n === 1 ? ' to-do' : ' to-dos') + '</i></span><button class="iconbtn sm" data-act="tlistdel" data-id="' + esc(l.id) + '" aria-label="Delete list ' + esc(l.name) + '">' + ic('trash') + '</button></div>';
+    }).join('') + '</div>' : '') + fld('New list', inp('tnewlist', '')) + '<div class="row2"><button class="btn ghost" data-act="tnewlist">Add list</button><button class="btn ghost" data-act="tnewcheck">Add checklist</button></div><p class="small muted" style="margin-top:10px">A checklist keeps ticked items until you untick them, like a shopping list.</p></details>';
     return h;
   }
   function viewHabits() {
@@ -5150,6 +5259,11 @@
     h += '<div class="field"><span>Weekdays (for "On some weekdays")</span>' + dayChips('h', mask) + '</div>';
     h += fld('Days a week (for "Some days a week")', inp('hf-perweek', H.perWeek, ' type="number" inputmode="numeric"'));
     h += fld('Time of day', sel('hf-tod', [['anytime', 'Anytime'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']], H.tod));
+    var au = H.auto || {}, auK = habitForm.autoK === undefined ? (au.k || '') : habitForm.autoK, R = AH.RULES[auK];
+    h += fld('Checks itself <i>optional</i>', sel('hf-auto', [['', 'No, I tick it']].concat(Object.keys(AH.RULES).map(function (k) { return [k, AH.RULES[k].label + (AH.RULES[k].unit && AH.RULES[k].unit !== 'time' ? ' (' + AH.RULES[k].unit + ')' : '')]; })), auK));
+    if (R && R.unit === 'time') h += fld('Time', '<input id="hf-autot" type="time" value="' + hm2(au.k === 'bed' ? au.t : R.def) + '">');
+    else if (R && R.unit) h += fld(cap(R.unit), inp('hf-auton', au.k === auK && au.n !== undefined ? au.n : R.def, ' type="number" inputmode="decimal" step="any"'));
+    if (R) h += '<p class="small muted" style="margin:-4px 4px 12px">Lumen ticks it from your ring, phone and log. A day with no data is left out, so it never breaks the streak.</p>';
     var rem = habitForm.rem === undefined ? (H.remind || []).slice() : habitForm.rem;
     h += '<div class="field"><span>Reminders <i>optional</i></span>' + rem.map(function (m, i) {
       return '<div class="remrow"><input id="hf-rem' + i + '" type="time" value="' + (m >= 0 ? hm2(m) : '') + '" aria-label="Reminder ' + (i + 1) + '"><button class="iconbtn sm" data-act="hremdel" data-id="' + i + '" aria-label="Remove reminder ' + (i + 1) + '">' + ic('close') + '</button></div>';
@@ -5179,7 +5293,12 @@
       step: num('hf-step'), perDay: num('hf-perday'), sched: val('hf-sched') || 'daily', days: habitForm.mask === undefined ? (H.days || 127) : habitForm.mask || 127,
       perWeek: num('hf-perweek'), tod: val('hf-tod') || 'anytime', remind: readRem().filter(function (m, i, a) { return m >= 0 && a.indexOf(m) === i; }).sort(function (x, y) { return x - y; }),
       avoid: habitForm.avoid === undefined ? !!H.avoid : habitForm.avoid, limit: num('hf-limit'), essential: habitForm.ess === undefined ? !!H.essential : habitForm.ess,
-      created: H.created || HB.today(S) };
+      created: H.created || HB.today(S), auto: readAuto() };
+  }
+  function readAuto() {
+    var k = val('hf-auto'); if (!k || !AH.RULES[k]) return null;
+    var m = /^(\d\d):(\d\d)$/.exec(val('hf-autot'));
+    return AH.valid({ k: k, n: val('hf-auton'), t: m ? +m[1] * 60 + +m[2] : undefined });
   }
 
   function todoForm() {
@@ -5218,21 +5337,21 @@
       subtasks: val('tf-subs').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return { text: x.slice(0, 300), done: !!old[x] }; }) };
   }
   function askNotify() { if (hasNative()) try { var st = call('notifyStatus'); if (st && !st.granted) call('notifyAsk'); } catch (e) { } }
-  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
+  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = habitForm.autoK = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
 
   function habAct(a, id) {
     var d = habDay || HB.today(S), anim = false, it;
     function nowPlus(ms) { return LS.localStamp(new Date(Date.now() + ms)); }
     try {
       if (/^hd[a-z]+$/.test(a) && a !== 'hdelete' && a !== 'hday' && a !== 'hdicex') diceAct(a, id);
-      else if (a === 'hseg') habSeg = id === 'todos' ? 'todos' : 'habits';
+      else if (a === 'hseg') { habSeg = id === 'todos' ? 'todos' : 'habits'; listsOpen = false; }
       else if (a === 'hday') { if (/^\d{4}-\d\d-\d\d$/.test(id) && id <= HB.today(S)) habDay = id; }
       else if (a === 'htoday') habDay = HB.today(S);
       else if (a === 'hopen') { if (HB.findItem(S, 'habit', id)) { habOpen = id; anim = true; } }
       else if (a === 'hback') { habOpen = null; anim = true; }
       else if (a === 'topen') { if (HB.findItem(S, 'todo', id)) { todoOpen = id; anim = true; } }
       else if (a === 'tback') { todoOpen = null; anim = true; }
-      else if (a === 'htap') { HB.tap(S, id, d); save(); }
+      else if (a === 'htap') { var Ht = HB.findItem(S, 'habit', id); if (Ht && Ht.auto) { toast('Lumen ticks this one from your data'); return true; } HB.tap(S, id, d); save(); }
       else if (a === 'htimer') {
         if (timerOn(id)) { var mins = timerStop(); save(); toast(mins > 0 ? 'Added ' + num1(mins) + ' min' : 'Timer stopped'); }
         else { timerStop(); S.htimer = { id: id, day: HB.today(S), t0: Date.now() }; save(); }
@@ -5301,13 +5420,26 @@
       else if (a === 'hsave') {
         var f = readHabitForm(); if (!f.name) { toast('Name the habit first'); return true; }
         if (!f.id) delete f.id;
-        LS.saveItem(S, 'habit', f); resetForms(); save(); toast('Habit saved');
+        if (val('hf-auto') && !f.auto) { toast('Check the number for “Checks itself”'); return true; }
+        // A self-checking habit is a plain tick: done or not, once a day, never one to avoid.
+        if (f.auto) { f.kind = 'check'; f.perDay = 1; f.avoid = false; } else f.nodata = null;
+        LS.saveItem(S, 'habit', f); resetForms(); autoHabits(); save(); toast('Habit saved');
         if (f.remind.length) askNotify();
       }
       else if (a === 'hskip') { var Hs = HB.habit(HB.findItem(S, 'habit', habEdit)); HB.skip(S, habEdit, d, (Hs.skips || []).indexOf(d) < 0); resetForms(); save(); }
       else if (a === 'harchive') { var Ha = HB.findItem(S, 'habit', habEdit); LS.saveItem(S, 'habit', { id: habEdit, archived: !Ha.archived }); resetForms(); save(); }
       else if (a === 'hdelete') { if (!confirm('Delete this habit? Its history stays in the log and the export.')) return true; if (timerOn(habEdit)) delete S.htimer; LS.dropItem(S, 'habit', habEdit); habOpen = null; resetForms(); save(); }
       else if (a === 'tlist') todoList = id || '';
+      else if (a === 'tlistdel') {
+        // Deleting a list never deletes its to-dos: they move to the plain To-do list, and Undo puts both back.
+        var Ld = HB.findItem(S, 'list', id); if (!Ld) return true;
+        var keep = JSON.parse(JSON.stringify(Ld)), moved = LS.items(S, 'todo').filter(function (t) { return t.list === id; }).map(function (t) { return t.id; });
+        moved.forEach(function (tid) { LS.saveItem(S, 'todo', { id: tid, list: '' }); });
+        LS.dropItem(S, 'list', id); if (todoList === id) todoList = ''; listsOpen = true; save();
+        toastUndo('Deleted ' + Ld.name + (moved.length ? ' · ' + moved.length + (moved.length === 1 ? ' to-do' : ' to-dos') + ' moved to To-do' : ''), function () {
+          LS.saveItem(S, 'list', keep); moved.forEach(function (tid) { if (HB.findItem(S, 'todo', tid)) LS.saveItem(S, 'todo', { id: tid, list: id }); }); save(); render();
+        });
+      }
       else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); if (t.done) HB.unfinish(S, id); else HB.finish(S, id, { day: d }); save(); }
       else if (a === 'tundo') { HB.unfinish(S, id); save(); }
       else if (a === 'tnew') { resetForms(); todoEdit = 'new'; }
@@ -5724,6 +5856,60 @@
       '<button class="btn" data-act="hbok">Bring it over</button><button class="btn ghost" data-act="hbno">Cancel</button></div>';
   }
   L.exportFiles = exportFiles;
+  /* The encrypted backup (Vault.java): the whole state plus the ring's key and sync files, under a passphrase. */
+  function vaultCard() {
+    var h = '<div class="glass card" id="vault"><h2>Encrypted backup</h2>';
+    if (!hasNative()) return h + '<p class="muted small">Available in the app on the phone.</p></div>';
+    var on = false; try { on = !!(call('vaultStatus') || {}).set; } catch (e) { on = false; }
+    h += '<p class="muted small">One file sealed with a passphrase you choose: all your data plus the ring\'s key, which the plain backup leaves out. On a new or wiped phone it brings everything back and Lumen keeps reading the same ring, no reset on the dock. Without the passphrase nobody can open it, you included: write it down somewhere safe.</p>';
+    if (on) {
+      h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder under Export to keep a sealed copy up to date by itself.') + '</p>';
+      h += '<button class="btn ghost" data-act="xvsave">' + ic('key') + 'Save an encrypted backup now</button>';
+      h += '<details class="more"><summary>Change the passphrase</summary>' + vaultPassFields() + '<button class="btn ghost" data-act="xvset">Use the new passphrase</button></details>';
+      h += '<button class="btn ghost" data-act="xvclear">Turn off</button>';
+    } else {
+      h += vaultPassFields() + '<button class="btn" data-act="xvset">' + ic('key') + 'Turn on encrypted backup</button>';
+    }
+    h += '<details class="more"><summary>Restore from an encrypted backup</summary><p class="small muted">You see a preview before anything changes, and can undo it. A ring key in the file is put back only if this phone has no ring paired.</p>' +
+      fld('Passphrase', '<input id="vb-open" type="password" autocomplete="off">') + '<button class="btn ghost" data-act="xvopen">Pick the file</button></details>';
+    return h + '</div>';
+  }
+  function vaultPassFields() {
+    return fld('Passphrase <i>8 characters or more</i>', '<input id="vb-pass" type="password" autocomplete="new-password">') + fld('Again', '<input id="vb-pass2" type="password" autocomplete="new-password">');
+  }
+  function vaultAct(a) {
+    if (a === 'xvset') {
+      var p1 = (document.getElementById('vb-pass') || {}).value || '', p2 = (document.getElementById('vb-pass2') || {}).value || '';
+      if (p1.length < 8) { toast('Use 8 characters or more'); return true; }
+      if (p1 !== p2) { toast('The two passphrases differ'); return true; }
+      toast('Sealing…');
+      callAsync('vaultSet', { pass: p1 }).then(function (o) {
+        if (!(o && o.ok)) { toast(o && o.error || 'Could not set the passphrase'); return; }
+        S.vaultOn = true; save(); render(); toast('Encrypted backup on');
+        if (gh && gh.folder) { written = {}; writeFolder(true); }
+      });
+      return true;
+    }
+    if (a === 'xvsave') {
+      if (!saveNow()) { toast('Could not save first. Try again.'); return true; }
+      callAsync('vaultSave', {}).then(function (o) { if (o && o.ok) toast('Encrypted backup saved'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save'); });
+      return true;
+    }
+    if (a === 'xvclear') { call('vaultClear'); S.vaultOn = false; save(); render(); toast('Encrypted backup off. Files already written stay where they are.'); return true; }
+    if (a === 'xvopen') {
+      var pw = (document.getElementById('vb-open') || {}).value || '';
+      if (!pw) { toast('Type the passphrase first'); return true; }
+      callAsync('vaultOpen', { pass: pw }).then(function (o) {
+        if (!(o && o.ok)) { if (!(o && o.cancelled)) toast(o && o.error || 'Could not open'); return; }
+        var st; try { st = JSON.parse(o.text); } catch (e) { toast('That backup is damaged'); return; }
+        if (o.ring === 'restored') toast('Ring key restored. Checking the data next.');
+        else if (o.ring === 'kept') toast('This phone already has a ring, so its key was kept.');
+        restoreText(JSON.stringify({ lumenBackup: 1, at: o.at, state: st }), false);
+      });
+      return true;
+    }
+    return false;
+  }
   function exportCard() {
     var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything as spreadsheets (CSV), a Markdown journal and one full data file.</p>';
     if (!hasNative()) return h + '<button class="btn ghost" data-act="dlcsv">Download CSV</button></div>';
@@ -6421,6 +6607,25 @@
       save();
     }, function () { hcSexBusy = false; });
   }
+  /* Optional write of weight, body fat, water, food and workouts (hcwrite.js plans it, HealthWrite.syncAll writes it). */
+  var hcAllBusy = false;
+  function hcAllSync() {
+    if (!hasNative() || hcAllBusy || blocked || S.sample || !(S.hcw && S.hcw.on)) return;
+    var plan = HW.plan(S, today()); if (!plan.put.length && !plan.del.length) return;
+    // A few hundred at a time; the rest go on the next pass.
+    var put = plan.put.slice(0, 300), sent = {}; put.forEach(function (r) { sent[r.id.replace(/-fat$/, '')] = 1; });
+    var mark = {}; Object.keys(plan.mark).forEach(function (id) { if (sent[id] || plan.mark[id] === null) mark[id] = plan.mark[id]; });
+    hcAllBusy = true;
+    callAsync('hcWriteAll', { items: put, del: plan.del }).then(function (o) {
+      hcAllBusy = false;
+      if (!o || !o.ok) return;
+      var sk = o.skipped || [];
+      // A kind Health Connect wouldn't take stays unmarked, so it goes once permission is given.
+      if (sk.length) Object.keys(mark).forEach(function (id) { var e = S.log.filter(function (x) { return x.id === id; })[0]; if (e && sk.indexOf(e.type === 'weight' ? 'weight' : e.type === 'water' ? 'water' : e.type === 'food' ? 'food' : 'exercise') >= 0) delete mark[id]; });
+      HW.done(S, mark); save();
+      if (put.length < plan.put.length) setTimeout(hcAllSync, 500);
+    }, function () { hcAllBusy = false; });
+  }
   function hcStatus() { try { return hasNative() ? call('hcStatus') : null; } catch (e) { return null; } }
   function hcCard() {
     var st = hcStatus();
@@ -6442,6 +6647,8 @@
       if (st.missing.length) h += '<p class="small muted">Not allowed yet: ' + esc(st.missing.map(function (x) { return x.replace(/^READ_/, '').toLowerCase().replace(/_/g, ' '); }).join(', ')) + '.</p><button class="btn ghost" data-act="xhcask">Allow the rest</button>';
     }
     if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last 7 days when Lumen opens.');
+    var wk = st.writeKinds || [];
+    h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Write what you log to Health Connect', 'Off unless you switch it on. Weight, body fat, water, food and workouts you log in Lumen go to Health Connect so other apps can use them. Edits and deletes follow. What came from Health Connect is never written back.' + (S.hcw && S.hcw.on && wk.length < 5 ? ' Not allowed yet: ' + ['weight', 'fat', 'water', 'food', 'exercise'].filter(function (k) { return wk.indexOf(k) < 0; }).join(', ') + '.' : ''));
     h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Write sexual activity to Health Connect', 'Off unless you switch it on. Only the time and whether protection was used go to Health Connect; partner or solo does not. Edits and deletes follow.');
     h += '<details class="more"><summary>More options</summary>';
     if (S.hcLast) h += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
@@ -6465,14 +6672,15 @@
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
       if (blocked || S.hcAuto === false || !o || !o.ok) return;
-      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = (S.days[today()] || {}).steps;
+      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = (S.days[today()] || {}).steps, zn = 0;
+      try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
       if (Object.keys(built.days).length && S.sample) dropSample();
       nights = HC.merge(S.days, built);
       stepsSeen(stepsWas);
       if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
       if (nights) { cache = {}; bedC = null; }
       if (backfill && nights) toast('Brought in ' + nights + ' days of history from Health Connect');
-      if (!plan.entries.length && !sd.length) { if (nights || backfill) { save(); render(); } else if (force) toast('Nothing new in Health Connect'); return; }
+      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else if (force) toast('Nothing new in Health Connect'); return; }
       if (S.sample) dropSample();
       var added = [];
       plan.entries.forEach(function (e) {
@@ -6502,6 +6710,8 @@
   function xAct(a, id) {
     try {
       if (a === 'xset') { openSet(id); return true; }
+      if (/^xal/.test(a) && alertsAct(a, id)) return true;
+      if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }
       if (a === 'xscanno') { stopScan(); render(true); return true; }
       if (a === 'xfsearch') { foodSearch(val('lf-q')); return true; }
@@ -6517,6 +6727,14 @@
         if (was) { delete S.neverSuggest[id]; save(); render(); toastUndo(was.label + ' can show again', function () { (S.neverSuggest = S.neverSuggest || {})[id] = was; save(); render(); }); }
         return true;
       }
+      if (a === 'xhrmax') {
+        var mxv = val('hr-max'), agv = val('hr-age');
+        if (mxv && !(+mxv >= 120 && +mxv <= 230)) { toast('Max heart rate is between 120 and 230'); return true; }
+        if (agv && !(+agv >= 10 && +agv <= 100)) { toast('Age is between 10 and 100'); return true; }
+        if (mxv) S.hrMax = Math.round(+mxv); else delete S.hrMax;
+        if (agv) S.hrAge = Math.round(+agv); else delete S.hrAge;
+        cache = {}; save(); render(); toast(ZN.maxHr(S) ? 'Zones use ' + ZN.maxHr(S) + ' bpm' : 'Max heart rate cleared'); return true;
+      }
       if (a === 'xquickdays') { S.quickDays = +id || 30; save(); render(); toast('One-tap list keeps ' + S.quickDays + ' days'); return true; }
       if (a === 'xcombodel') { if (LS.dropCombo(S, id)) { save(); render(); toast('Meal removed'); } return true; }
       if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }
@@ -6527,6 +6745,17 @@
       if (a === 'xhcask') { callAsync('hcAsk').then(function (o) { if (o && o.granted && o.granted.length) hcRead(); else { toast('Nothing allowed. You can allow it in Health Connect permissions.'); render(); } }); return true; }
       if (a === 'xhcread') { hcRead(); return true; }
       if (a === 'xhcauto') { S.hcAuto = S.hcAuto === false; save(); render(); toast(S.hcAuto ? 'Workouts and steps will log themselves' : 'Automatic logging off'); if (S.hcAuto) hcAuto(true); return true; }
+      if (a === 'xhcall') {
+        var W = HW.state(S);
+        if (W.on) { W.on = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
+        callAsync('hcWriteAllAsk', {}).then(function (o) {
+          if (o && (o.writeKinds || []).length) {
+            // From the last 30 days on, so the record other apps see starts with some history.
+            W.on = true; if (!W.since) W.since = SC.addDays(today(), -30); save(); render(); toast('What you log will be written to Health Connect'); hcAllSync();
+          } else { render(); toast('Health Connect did not allow writing'); }
+        });
+        return true;
+      }
       if (a === 'xhcsex') {
         if (S.hcWriteSex) { S.hcWriteSex = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
         callAsync('hcWriteAsk', {}).then(function (o) {
@@ -6732,6 +6961,11 @@
     if (e.target.id === 'tq') { tQ = e.target.value; var tl = document.getElementById('tlist'); if (tl) tl.innerHTML = metricList(trendEnd(dayList())); }
   });
   $view.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'hf-auto') {
+      var ak = e.target.value; habitForm.autoK = ak; keepInputs();
+      var an = document.getElementById('hf-auton'); if (an && AH.RULES[ak]) an.value = AH.RULES[ak].def;
+      return;
+    }
     if (e.target && e.target.id === 'trange') { range = +e.target.value; tvPick = null; haptic(); render(); return; }
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);

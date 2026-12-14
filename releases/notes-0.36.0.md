@@ -1,0 +1,13 @@
+# Lumen 0.36.0
+
+- **Delete a list.** Habits → To-dos → Lists now shows each list with a delete button. Its to-dos are kept and move to the plain To-do list; Undo puts the list and its to-dos back.
+- **Habits that check themselves.** On a habit's form, "Checks itself" ties it to data Lumen already has: steps, active calories, hours asleep, in bed by a time, last meal some hours before bed, a workout of some minutes, or every supplement dose taken. Lumen ticks it for you (a tap doesn't change it). A day with no data is left out and never breaks the streak; when the data arrives later, the day is filled in.
+- **Reminders and nudges** (new Settings page):
+  - Bundling: reminders due within 5 minutes (or 10 or 15, or off) arrive together as one notification with one sound; each one inside keeps its own Done or Taken button.
+  - Move nudges (off until you switch them on): the phone's own step counter is checked every 15 minutes in the hours you pick. After an hour (or 45, 90, 120 minutes) with barely a step, one nudge suggests a short walk. Quiet during a Lumen workout and while Away mutes reminders. Needs the Physical activity permission.
+  - Morning ring read (off until you switch it on): after the time you pick, Lumen reads the ring in the background so last night is ready when you open the app. It tries again every 20 minutes until noon if the ring is out of reach.
+- **Heart rate zones.** Workouts from Health Connect that recorded heart rate now carry the time spent in each zone. Trends → Movement has "Zone 2 minutes" and "Zone 4–5 minutes", with a zone breakdown for the period. Set your measured max heart rate or your age under Settings → Goals and units. Zones are never estimated from calories.
+- **Write what you log to Health Connect** (Settings → Health Connect, off until you switch it on): weight, body fat, water, food (calories and nutrients) and workouts logged in Lumen, from 30 days back. Edits and deletes follow. Nothing that came from Health Connect is written back; bathroom and care are never written; sexual activity keeps its own switch.
+- **Encrypted backup** (Settings → Export and backup): one file sealed with your passphrase (AES-256-GCM, PBKDF2 key) that holds all your data plus the ring's key and sync files. With a folder chosen, a fresh sealed copy is written there with every folder save. Restoring on a new or wiped phone brings the data back (with the usual preview and Undo) and lets Lumen keep reading the same ring without a reset. Without the passphrase the file can't be opened.
+
+Not yet tried on a phone: the move nudges, morning read, bundled notifications, Health Connect writes and restore from an encrypted backup were checked in tests and compile against Android 14+, but have not run on hardware.

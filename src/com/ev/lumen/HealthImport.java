@@ -83,6 +83,7 @@ final class HealthImport {
         o.put("missing", m);
         o.put("history", av && Build.VERSION.SDK_INT >= 35 && has(c, P + "READ_HEALTH_DATA_HISTORY"));
         o.put("writeSex", av && has(c, HealthWrite.PERM));
+        o.put("writeKinds", HealthWrite.grantedKinds(c));
         return o;
     }
 
@@ -164,6 +165,35 @@ final class HealthImport {
         }
     }
 
+    /* Workout sessions, so heart rate samples during each one can be counted into 5-bpm bins (seconds in each).
+       Lumen works out the zones from those bins and the person's own max heart rate. */
+    static final class Sessions {
+        final List<long[]> spans = new ArrayList<>();      // start, end, index
+        final List<List<long[]>> samples = new ArrayList<>(); // per session: [time, bpm]
+        int add(long s, long e) { spans.add(new long[]{ s, e, samples.size() }); samples.add(new ArrayList<long[]>()); return samples.size() - 1; }
+        void sort() { Collections.sort(spans, new Comparator<long[]>() { @Override public int compare(long[] a, long[] b) { return Long.compare(a[0], b[0]); } }); }
+        void sample(long t, long bpm) {
+            int lo = 0, hi = spans.size() - 1, best = -1;
+            while (lo <= hi) { int mid = (lo + hi) >>> 1; if (spans.get(mid)[0] <= t) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+            for (int i = best; i >= 0 && i > best - 4; i--) { long[] s = spans.get(i); if (t >= s[0] && t < s[1]) { samples.get((int) s[2]).add(new long[]{ t, bpm }); return; } }
+        }
+        // Seconds per 5-bpm bin. A gap between samples counts up to 60 s, so a dropped signal isn't filled in.
+        JSONObject bins(int i) throws Exception {
+            List<long[]> l = samples.get(i);
+            if (l.size() < 2) return null;
+            Collections.sort(l, new Comparator<long[]>() { @Override public int compare(long[] a, long[] b) { return Long.compare(a[0], b[0]); } });
+            Map<Long, Long> m = new TreeMap<>();
+            for (int k = 0; k < l.size(); k++) {
+                long dt = k + 1 < l.size() ? Math.min(60000, l.get(k + 1)[0] - l.get(k)[0]) : 5000;
+                long b = l.get(k)[1] / 5 * 5;
+                Long was = m.get(b); m.put(b, (was == null ? 0 : was) + dt);
+            }
+            JSONObject o = new JSONObject();
+            for (Map.Entry<Long, Long> e : m.entrySet()) { long sec = Math.round(e.getValue() / 1000.0); if (sec > 0) o.put(String.valueOf(e.getKey()), sec); }
+            return o.length() == 0 ? null : o;
+        }
+    }
+
     static JSONObject read(Context c, int years, Progress pr) throws Exception {
         return readSpan(c, 366L * 86400 * Math.max(1, years), pr);
     }
@@ -212,6 +242,30 @@ final class HealthImport {
         nights.sort();
         out.put("sleep", sleep);
 
+        final JSONArray ex = new JSONArray();
+        final Sessions sessions = new Sessions();
+        if (has(c, P + "READ_EXERCISE")) {
+            pr.say("Reading workouts");
+            counts.put("ex", readAll(m, ExerciseSessionRecord.class, from, to, new Sink<ExerciseSessionRecord>() {
+                @Override public void take(ExerciseSessionRecord r) {
+                    if (ex.length() >= 5000) return;
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("d", day(r.getStartTime(), r.getStartZoneOffset()));
+                        o.put("s", r.getStartTime().toEpochMilli());
+                        o.put("off", off(r.getStartZoneOffset(), r.getStartTime()).getTotalSeconds());
+                        o.put("min", Math.round((r.getEndTime().toEpochMilli() - r.getStartTime().toEpochMilli()) / 60000.0));
+                        o.put("type", r.getExerciseType());
+                        CharSequence title = r.getTitle();
+                        if (title != null && title.length() > 0) o.put("title", title.toString().length() > 60 ? title.toString().substring(0, 60) : title.toString());
+                        o.put("o", origin(r));
+                        o.put("i", sessions.add(r.getStartTime().toEpochMilli(), r.getEndTime().toEpochMilli()));
+                        ex.put(o);
+                    } catch (Exception ignored) { }
+                }
+            }));
+        }
+        sessions.sort();
         final Bucket hr = new Bucket(), hrN = new Bucket();
         if (has(c, P + "READ_HEART_RATE")) {
             pr.say("Reading heart rate");
@@ -224,12 +278,20 @@ final class HealthImport {
                         Instant t = x.getTime();
                         String n = nights.at(t.toEpochMilli());
                         if (n != null) hrN.add(n, o, bpm);
+                        sessions.sample(t.toEpochMilli(), bpm);
                         hr.add(day(t, r.getStartZoneOffset()), o, bpm);
                     }
                 }
             }));
         }
         out.put("hr", hr.json(true)); out.put("hrN", hrN.json(true));
+        for (int k = 0; k < ex.length(); k++) {
+            JSONObject o = ex.getJSONObject(k);
+            JSONObject b = sessions.bins(o.getInt("i"));
+            o.remove("i");
+            if (b != null) o.put("hrz", b);
+        }
+        out.put("ex", ex);
 
         final Bucket hrv = new Bucket(), hrvN = new Bucket();
         if (has(c, P + "READ_HEART_RATE_VARIABILITY")) {
@@ -311,28 +373,6 @@ final class HealthImport {
             out.put("temp", t.json(false));
         } else out.put("temp", new JSONObject());
 
-        final JSONArray ex = new JSONArray();
-        if (has(c, P + "READ_EXERCISE")) {
-            pr.say("Reading workouts");
-            counts.put("ex", readAll(m, ExerciseSessionRecord.class, from, to, new Sink<ExerciseSessionRecord>() {
-                @Override public void take(ExerciseSessionRecord r) {
-                    if (ex.length() >= 5000) return;
-                    try {
-                        JSONObject o = new JSONObject();
-                        o.put("d", day(r.getStartTime(), r.getStartZoneOffset()));
-                        o.put("s", r.getStartTime().toEpochMilli());
-                        o.put("off", off(r.getStartZoneOffset(), r.getStartTime()).getTotalSeconds());
-                        o.put("min", Math.round((r.getEndTime().toEpochMilli() - r.getStartTime().toEpochMilli()) / 60000.0));
-                        o.put("type", r.getExerciseType());
-                        CharSequence title = r.getTitle();
-                        if (title != null && title.length() > 0) o.put("title", title.toString().length() > 60 ? title.toString().substring(0, 60) : title.toString());
-                        o.put("o", origin(r));
-                        ex.put(o);
-                    } catch (Exception ignored) { }
-                }
-            }));
-        }
-        out.put("ex", ex);
         out.put("counts", counts);
         out.put("status", status(c));
         return out;
