@@ -96,6 +96,9 @@ try {
     assert.equal(mornings.length,1);
     assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score],[2,1,4]);
     await act('qstart','evening');
+    await capture('evening-quick-review');
+    assert.match(await page.locator('#view').innerText(), /Question 1 of /);
+    await act('qreviewmode');
     await capture('evening-review');
     assert.ok(await page.evaluate(()=>{
       const scroll=document.querySelector('#review-scroll'), actions=document.querySelector('.review-actions').getBoundingClientRect();
@@ -139,6 +142,7 @@ try {
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
     await act('lday',previous);
     await act('qreview',previous);
+    await act('qreviewmode');
     await capture('previous-evening');
     await page.locator('[data-review="duration"] summary').click();
     await act('qsocial','30'); await act('qnext');
@@ -209,6 +213,7 @@ try {
     await act('vtab','metrics'); await act('settings'); await act('setback');
     assert.equal(await page.locator('#tlist').count(),1,'Settings opened from Trends goes back to it');
     // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
+    await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
     await page.evaluate(() => {
       const d = new Date(), day = LumenStore.localStamp(d).slice(0,10), pad = x => (x<10?'0':'')+x;
       const S = LumenStore.migrate({days:{},imports:[],sample:false,goals:{steps:8000,cal:400}});
@@ -217,14 +222,24 @@ try {
       for (const k of Object.keys(S.days).sort()) {
         const off = r()<0.27, bed = 23*60+(off?80:0)+Math.round((r()-0.5)*12), late = bed>=1440, w = new Date(k+'T12:00:00Z').getUTCDay();
         S.days[k].bedStart = (late?k:LumenScore.addDays(k,-1))+'T'+pad(Math.floor((bed%1440)/60))+':'+pad(bed%60)+':00';
-        S.days[k].total = Math.round((6.9+(w===0||w===6?1.3:0)-(off?0.6:0)+(r()+r()+r()-1.5)*0.3)*3600);
+        S.days[k].total = Math.round((6.9+(w===0||w===6?1.3:0)-(off?1.1:0)+(r()+r()+r()-1.5)*0.3)*3600);
       }
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
     await tab('trends'); await capture('trends-pattern');
-    assert.ok(await page.evaluate(() => { const c = document.querySelector('.ntc'), t = [...document.querySelectorAll('.mgrp')].pop(); return !!c && !!t && c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom; }), 'the pattern card sits under the metric groups at '+width);
-    await act('vmoves'); await capture('patterns');
+    const spotlight = page.locator('.trend-spotlight');
+    assert.equal(await spotlight.count(),1,'exactly one observed pattern at '+width);
+    assert.ok(await page.evaluate(() => {
+      const c = document.querySelector('.trend-spotlight'), t = document.querySelector('.mgrp');
+      return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top;
+    }), 'the pattern sits above the metric groups at '+width);
+    assert.equal(await spotlight.locator('.bar').first().isVisible(),false,'chart is folded by default');
+    await spotlight.locator('summary').click();
+    assert.equal(await spotlight.locator('.bar:visible').count(),2,'one tap reveals both comparison bars');
+    assert.match(await spotlight.innerText(),/\d+ nights[\s\S]*First seen[\s\S]*checked on later nights[\s\S]*not proof/,'chart has dates, observation counts and a caution');
+    await capture('trends-pattern-evidence');
+    await act('vtab','patterns'); await capture('patterns');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.ntrows > div')].map(e => e.getBoundingClientRect()), box = document.querySelector('.ntf').getBoundingClientRect(); return c.length === 3 && c.every(r => r.right <= box.right && r.width >= 80); }), 'the three values fit their card at '+width);
     assert.equal(await page.locator('.nttip').count(),1,'one suggestion');
