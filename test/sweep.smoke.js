@@ -607,4 +607,18 @@ async function backupAndSync() {
   B.click('fbnight',at); B.flush();
   check('replayed tap cannot duplicate the visit',B.st().log.filter(e=>e.type==='urine').length===1,B);
 }
+{
+  const B=app(fresh());
+  B.tab('log');
+  check('food search has a persistent accessible name',B.html().includes('aria-label="Search foods"'),B);
+  B.click('fopen','bath'); B.click('fbflag','urine:Urgent');
+  check('details alone enable Save',B.text().includes('Save urination') && !B.html().includes('data-act="fbsave" disabled'),B);
+  B.click('fbpick','stool:4'); B.click('fbsave'); B.flush();
+  const rows=B.st().log, stool=rows.find(e=>e.type==='stool');
+  check('saving both preserves a detail with no shade',rows.some(e=>e.type==='urine' && !e.color && e.flags.includes('Urgent')),B);
+  B.click('ledit',stool.id);
+  check('edit can clear an optional value',B.html().includes('data-act="fbclear"'),B);
+  B.click('fbclear','stool'); B.click('fbsave'); B.flush();
+  check('clearing type preserves original visit',B.st().log.some(e=>e.id===stool.id && !e.del && !e.bristol),B);
+}
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

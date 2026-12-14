@@ -3128,7 +3128,7 @@
     var h = '<div class="fhdr"><button class="iconbtn" data-act="ltagback" aria-label="Back to Log">' + ic('back') + '</button><h2>Add tags</h2>' +
       '<button class="chip aq tagdone" data-act="ltagback">Done</button></div>';
     h += '<div class="glass card tagpick"><p class="small muted">For ' + esc(nice(d.day)) + ' · night ending ' + esc(nice(SC.addDays(d.day, 1))) + (answered ? ' · ' + answered + ' answered' : '') + '</p>' +
-      '<div class="logsearch tagsearch">' + ic('search') + '<input id="tag-name" type="search" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="Search ' + all.length + ' tags or type a new one"></div>' +
+      '<div class="logsearch tagsearch">' + ic('search') + '<input id="tag-name" aria-label="Search or create a tag" type="search" maxlength="40" autocomplete="off" value="' + esc(d.name) + '" placeholder="Search ' + all.length + ' tags or type a new one"></div>' +
       (key ? '<div class="tagsel"><b>' + esc(LS.tagName(d.name)) + '</b>' + (current ? '<span class="small">' + (current.status === 'yes' ? 'Happened' : 'Didn’t happen') + '</span>' : '') + '</div>' : '') +
       '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">Happened</button><button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
       (key ? '<div class="chips tagmore">' + (current ? '<button class="chip" data-act="ltagset" data-id="clear">Clear answer</button>' : '') +
@@ -3239,7 +3239,7 @@
   var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'];
   var fsearch = null;
   function foodSearchBox(pre) {
-    return '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+    return '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
       (pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
   }
@@ -4116,7 +4116,7 @@
         (reviewDrafts[d]?'Return to evening review':reviewDone(d)?'Edit evening review':'Review evening')+' · '+esc(nice(d,true))+'</button>';
     if (w) h += '<button class="glass card wbanner" data-act="fwshow">' + badge(w.kind === 'strength' ? 'lift' : cardioIcon(w.activity)[0], w.kind === 'strength' ? 'violet' : cardioIcon(w.activity)[1], true) +
       '<span class="k"><b>' + esc(w.kind === 'strength' ? 'Strength' : w.activity) + (w.endAt ? ' finished, not saved yet' : ' in progress') + '</b><i id="wtime">' + mmss(wElapsed(w, Date.now())) + '</i></span><em>Open</em></button>';
-    h += '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+    h += '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
@@ -4223,7 +4223,7 @@
     var added = foodAdded.map(function (id) { return LS.find(S, id); }), n = {}, kcal = 0;
     added.forEach(function (e) { var k = String(e.name).toLowerCase(); n[k] = (n[k] || 0) + 1; kcal += e.kcal || 0; });
     var h = flowHead('Food', cap(meal) + ' · ' + (flowAt ? whenLabel(flowAt) : (logDay || today()) === today() ? 'now' : nice(logDay, true)));
-    h += '<div class="logsearch"><input id="lf-q" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+    h += '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
@@ -4673,12 +4673,13 @@
   }
   function bathNew() { return { pick: {}, flags: { stool: [], urine: [] }, guess: null }; }
   function bathKinds(b) { return b.edit ? [b.kind] : ['urine', 'stool']; }
+  function bathSelected(b,k) { return !!b.pick[k] || b.flags[k].length > 0; }
   function bathSaveLabel(b) {
     if (b.edit) return 'Save changes';
-    var st = b.pick.stool, ur = b.pick.urine;
-    return st && ur ? 'Save both' : st ? 'Save bowel movement' : ur ? 'Save urination' : 'Pick a type or a shade';
+    var st = bathSelected(b,'stool'), ur = bathSelected(b,'urine');
+    return st && ur ? 'Save both' : st ? 'Save bowel movement' : ur ? 'Save urination' : 'Choose a type, shade or detail';
   }
-  function bathSaveBtn(b) { return '<button class="btn" data-act="fbsave"' + (b.edit || b.pick.stool || b.pick.urine ? '' : ' disabled') + '>' + esc(bathSaveLabel(b)) + '</button>'; }
+  function bathSaveBtn(b) { return '<button class="btn" data-act="fbsave"' + (b.edit || bathSelected(b,'stool') || bathSelected(b,'urine') ? '' : ' disabled') + '>' + esc(bathSaveLabel(b)) + '</button>'; }
   // The morning after: awake periods the ring saw last night, one tap each to log a bathroom trip at that time.
   function bathWakes() {
     const d=today(), r=S.days[d];
@@ -4727,12 +4728,12 @@
       }
       h += bathNightCard() + '<div class="glass card"><h2 style="margin:0">Just went</h2><p class="small muted" style="margin:2px 0 10px">Log it now with no type or shade, for a night trip or a run.</p><div class="chips">' +
         '<button class="chip" data-act="fbquick" data-id="urine">' + ic('plus') + 'Urination</button><button class="chip" data-act="fbquick" data-id="stool">' + ic('plus') + 'Bowel movement</button></div></div>';
-      h += '<p class="small muted bathhint">' + (b.guess ? 'Urine is marked for you. A stool type is only marked if you tap it. Then save.' : 'Or pick by eye below. Pick one or both, then save once.') + '</p>';
+      h += '<p class="small muted bathhint">' + (b.guess ? 'Urine is marked for you. Choose a stool type or detail to include a bowel movement. Then save.' : 'Or add details below. Type and shade are optional.') + '</p>';
     }
     kinds.forEach(function (k) {
       var st = k === 'stool', sel = b.pick[k], flags = st ? BR.STOOL_FLAGS : BR.URINE_FLAGS, fl = b.flags[k];
       h += '<div class="glass card bathcard' + (sel ? ' picked' : '') + '"><div class="between"><h2>' + (st ? 'Bowel movement' : 'Urination') + '</h2>' +
-        (sel && !b.edit ? '<button class="chip" data-act="fbclear" data-id="' + k + '">Clear</button>' : '<span class="small muted">' + (sel ? '' : 'not picked') + '</span>') + '</div>';
+        (sel ? '<button class="chip" data-act="fbclear" data-id="' + k + '">Clear</button>' : '<span class="small muted">' + (sel ? '' : 'not picked') + '</span>') + '</div>';
       if (st) h += BR.BRISTOL.map(function (x) {
         return '<button class="line bline' + (sel === x.n ? ' on' : '') + '" aria-pressed="' + (sel === x.n) + '" data-act="fbpick" data-id="stool:' + x.n + '">' + bristolPic(x.n) + '<span class="k"><b>' + x.n + ' · ' + esc(x.word) + '</b><i>' + esc(x.sub) +
           (G.stool && G.stool.suggest === x.n ? ' · from the photo' : '') + '</i></span></button>'; }).join('') +
@@ -4742,7 +4743,7 @@
         '<div class="between small muted" style="margin-top:8px"><span>Almost clear</span><span>Dark amber</span></div>' +
         '<p class="small muted" style="margin:10px 0 0">Pale usually means well hydrated; darker usually means drink more. B vitamins can make it bright yellow.</p>';
       h += '<div class="kicker" style="margin:12px 0 8px">Also <i>optional</i></div><div class="chips">' + flags.map(function (f) {
-        return '<button class="chip' + (has(fl, f) ? ' on' : '') + '" data-act="fbflag" data-id="' + esc(k + ':' + f) + '">' + esc(f) + '</button>'; }).join('') + '</div>' +
+        return '<button class="chip' + (has(fl, f) ? ' on' : '') + '" aria-pressed="' + has(fl, f) + '" data-act="fbflag" data-id="' + esc(k + ':' + f) + '">' + esc(f) + '</button>'; }).join('') + '</div>' +
         (fl.some(function (f) { return has(BR.WATCH, f); }) ? '<p class="small muted" style="margin:10px 0 0">If this keeps happening, it\'s worth asking a doctor. Lumen only keeps the record.</p>' : '') + '</div>';
     });
     h += bathSaveBtn(b);
@@ -4822,14 +4823,14 @@
     else if (a === 'fbsave') {
       var G = b.guess || {}, made = [], words = [];
       bathKinds(b).forEach(function (kind) {
-        var n = b.pick[kind]; if (!n && !b.edit) return;
+        var n = b.pick[kind]; if (!b.edit && !bathSelected(b,kind)) return;
         var fl = b.flags[kind] || [], f = { flags: fl.length ? fl.slice() : undefined, via: G[kind] && G[kind].suggest === n ? 'photo' : 'tap' };
-        if (n) f[kind === 'stool' ? 'bristol' : 'color'] = n;
+        f[kind === 'stool' ? 'bristol' : 'color'] = n || undefined;
         if (b.edit) { var old = LS.find(S, b.edit); if (old) { f.at = flowAt || old.at; if (old.via === 'photo' && !b.guess) f.via = 'photo'; LS.update(S, b.edit, f); } }
         else made.push(LS.add(S, kind, f, { at: flowStamp() }));
         words.push(kind === 'stool' ? (n ? 'Type ' + n : 'Bowel movement') : (n ? 'Shade ' + n : 'Urination'));
       });
-      if (!words.length) { toast('Pick a type or a shade first'); return true; }
+      if (!words.length) { toast('Choose a type, shade or detail first'); return true; }
       flowReset(); save(); haptic(); render();
       if (b.edit) toast('Saved');
       else toastUndo(words.join(' and ') + ' logged', function () { made.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
@@ -5458,10 +5459,10 @@
     h += builtInCard();
     h += '<div class="kicker">Or pick exercises</div><div class="glass card">';
     if (known.length) h += '<div class="chips" style="margin-bottom:12px">' + known.map(function (x, i) { return '<button class="chip' + (sPick.sel.indexOf(i) >= 0 ? ' on' : '') + '" data-act="fsx" data-id="' + i + '">' + esc(exName(x)) + '</button>'; }).join('') + '</div>';
-    h += '<div class="logsearch" style="margin:0"><input id="sx-name" autocomplete="off" placeholder="New exercise, e.g. Bench press"><button class="iconbtn sm" data-act="fsadd" aria-label="Add exercise">' + ic('plus') + '</button></div>';
+    h += '<div class="logsearch" style="margin:0"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="New exercise, e.g. Bench press"><button class="iconbtn sm" data-act="fsadd" aria-label="Add exercise">' + ic('plus') + '</button></div>';
     h += '<button class="btn" data-act="fsgo"' + (sPick.sel.length ? '' : ' disabled') + '>Start' + (sPick.sel.length ? ' with ' + sPick.sel.length + (sPick.sel.length === 1 ? ' exercise' : ' exercises') : '') + '</button>';
     if (sPick.sel.length > 1) h += '<details class="more"><summary>Save these as a routine</summary><p class="small muted">In the order you picked them: ' + esc(sPick.sel.map(function (i) { return exName(known[i]); }).join(', ')) + '.</p>' +
-      '<div class="logsearch" style="margin:0"><input id="st-name" autocomplete="off" maxlength="40" placeholder="Name, e.g. Push day"><button class="iconbtn sm" data-act="fstsave" aria-label="Save routine">' + ic('check') + '</button></div></details>';
+      '<div class="logsearch" style="margin:0"><input id="st-name" aria-label="Routine name" autocomplete="off" maxlength="40" placeholder="Name, e.g. Push day"><button class="iconbtn sm" data-act="fstsave" aria-label="Save routine">' + ic('check') + '</button></div></details>';
     h += '</div>';
     return h + '<p class="small muted">Each set is filled in from last time. You tap Set done, and change the numbers only when they changed.</p>';
   }
@@ -5553,7 +5554,7 @@
     }
     h += '<div class="chips"><button class="chip' + (w.addOpen ? ' on' : '') + '" data-act="fsaddopen">' + ic('plus') + 'Add exercise</button>' + (nx >= 0 && !full ? '<button class="chip" data-act="fsnext">Skip this one</button>' : '') +
       (x.mode !== 'bodyweight' ? '<button class="chip" data-act="fsmode">' + (x.mode === 'perHand' ? 'Counting per hand' : 'Counting total weight') + '</button>' : '') + '<button class="chip" data-act="fwhide">Log something else</button></div>';
-    if (w.addOpen) h += '<div class="logsearch" style="margin-top:12px"><input id="sx-name" autocomplete="off" placeholder="Exercise name"><button class="iconbtn sm" data-act="fsaddlive" aria-label="Add exercise">' + ic('plus') + '</button></div>';
+    if (w.addOpen) h += '<div class="logsearch" style="margin-top:12px"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="Exercise name"><button class="iconbtn sm" data-act="fsaddlive" aria-label="Add exercise">' + ic('plus') + '</button></div>';
     return h;
   }
   function wTick() {
