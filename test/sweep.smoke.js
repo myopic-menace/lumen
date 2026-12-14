@@ -560,4 +560,18 @@ async function backupAndSync() {
   }
   console.log(n + ' sweep checks run');
 }
+{
+  const state=fresh(), d=HB.today(state);
+  state.gearHistory={[HB.addDays(d,-1)]:'focus'};
+  const B=app(state);
+  B.click('qstart','morning'); B.click('qnext'); B.click('qnext');
+  B.click('qback');
+  check('on-screen Back returns from gear to gratitude',B.html().includes('q-g0'),B);
+  B.click('qnext'); B.click('qset','gear:mvd');
+  B.reject=raw=>JSON.parse(raw).quizDone?.morning===d;
+  B.click('qnext'); B.reject=null;
+  B.ctx.Lumen.back(); B.ctx.Lumen.back(); B.click('qclose'); B.flush();
+  check('discard after refused write leaves gear history intact',B.st().dismissedQuiz?.morning===d &&
+    JSON.stringify(B.st().gearHistory)===JSON.stringify(state.gearHistory),B);
+}
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

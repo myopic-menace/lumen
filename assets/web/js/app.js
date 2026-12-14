@@ -7222,7 +7222,7 @@
     else if (q.kind==='morning') {
       if (needsWrite() && !saveNow()) return;
       const original=S;
-      S={...original,log:original.log.map(e=>e.id===a.editId?{...e}:e),quizDone:{...original.quizDone}};
+      S={...original,gearHistory:{...original.gearHistory},log:original.log.map(e=>e.id===a.editId?{...e}:e),quizDone:{...original.quizDone}};
       try {
         QZ.saveMorning(S,a,d,nowAt(d));
         if (!saveNow(true)) { S=original; cache={}; return; }
@@ -7261,7 +7261,7 @@
       if (a === 'qstart') { startQuiz(id); return true; }
       if (a === 'qbreathe') { closeOverlays(); breath = { k: id || 'slow', min: 3 }; haptic(); render(true); return true; }
       if (a === 'qfloor') return floorAct(id);
-      if (/^qb/.test(a)) return breathAct(a, id);
+      if (a !== 'qback' && /^qb/.test(a)) return breathAct(a, id);
       if (!quiz) return false;
       if (a==='qclose') {
         keepQuiz(); rememberReview();
