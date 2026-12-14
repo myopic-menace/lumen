@@ -1,8 +1,8 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods;
-  var L = window.Lumen = { version: '0.37.1' };
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources;
+  var L = window.Lumen = { version: '0.38.0' };
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
@@ -2592,6 +2592,7 @@
     else if (k === 'ring') {
       h += ringCard();
       if (ringWizardOn() || ringBusy || (ringInfo && ringInfo.pendingPair)) return h;
+      h += sourcesCard();
       h += '<div class="glass card"><h2>Ring data export ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
       if (days.length) h += '<p class="muted small">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.' +
         (S.imports.length ? ' Last import ' + esc(S.imports[S.imports.length - 1].at.slice(0, 10)) + '.' : '') + '</p>';
@@ -5979,6 +5980,28 @@
   }
   // Turn a finished ring transfer into days and save them, then tell the phone it may drop the raw file. Resolves with
   // the number of days updated. Shared by Sync now and the morning summary that runs without a screen.
+  // Every batch of night and day numbers passes the same check before it is saved (sources.js): readings that
+  // can't be real are left out and noted, never saved. The last 20 left out are kept for the sources card.
+  function srcCheck(days, from) {
+    var r = SR.check(days, from);
+    if (r.dropped.length) {
+      S.srcDropped = (S.srcDropped || []).concat(r.dropped.map(function (x) { return { day: x.day, k: x.k, v: x.v, from: from || 'hc', at: LS.localStamp(new Date()) }; })).slice(-20);
+    }
+    return r.days;
+  }
+  // Ring page: where the newest night's numbers came from, by source, and any reading left out lately.
+  function sourcesCard() {
+    var ds = Object.keys(S.days || {}).filter(function (d) { return S.days[d] && (S.days[d].total !== undefined || S.days[d].hrv !== undefined); }).sort();
+    if (!ds.length) return '';
+    var d = ds[ds.length - 1], G = SR.bySource(S.days[d], HC.appName), drop = (S.srcDropped || []).filter(function (x) { return x.at >= LS.localStamp(new Date(Date.now() - 14 * 864e5)); });
+    var body = G.map(function (g) {
+      var t = g.fields.map(function (f, i) { var l = f.label + (f.estimated ? ' (time in bed only)' : ''); return i && /^[A-Z][a-z]/.test(l) ? l.charAt(0).toLowerCase() + l.slice(1) : l; }).join(', ');
+      return line(g.source, t);
+    }).join('');
+    if (drop.length) body += '<p class="small muted" style="margin-top:10px">Left out in the last 2 weeks, because they can\'t be real: ' + esc(drop.slice(-4).map(function (x) { return (SR.FIELDS[x.k] ? SR.FIELDS[x.k][0].toLowerCase() : x.k) + ' ' + x.v + ' (' + nice(x.day, true) + ')'; }).join(', ')) + '.</p>';
+    return '<div class="glass card fold1"><details class="more"><summary>Where the numbers come from · ' + esc(nice(d, true)) + '</summary>' + body +
+      '<p class="small muted" style="margin-top:10px">The ring read directly, Health Connect and imported files all arrive in the same shape and pass the same checks, so switching rings or apps keeps your history comparable.</p></details></div>';
+  }
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
@@ -5991,7 +6014,7 @@
           S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)) });
           dropSample();
           var stepsWas = (S.days[today()] || {}).steps;
-          n = RG.merge(S.days, out.days);
+          n = RG.merge(S.days, srcCheck(out.days, 'ring'));
           stepsSeen(stepsWas);
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           if (!saveNow()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
@@ -6990,6 +7013,7 @@
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = (S.days[today()] || {}).steps, zn = 0;
       try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
       if (Object.keys(built.days).length && S.sample) dropSample();
+      built.days = srcCheck(built.days, null);
       nights = HC.merge(S.days, built);
       stepsSeen(stepsWas);
       if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
@@ -7092,7 +7116,7 @@
       if (a === 'xhcok') {
         if (!hcPending) return true;
         dropSample();
-        var stepsWas = (S.days[today()] || {}).steps, n = HC.merge(S.days, hcPending.built);
+        var stepsWas = (S.days[today()] || {}).steps, n = (hcPending.built.days = srcCheck(hcPending.built.days, null), HC.merge(S.days, hcPending.built));
         stepsSeen(stepsWas);
         S.hcLast = { at: new Date().toISOString(), days: n };
         hcPending = null; cur = null; save();
