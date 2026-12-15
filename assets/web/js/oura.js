@@ -222,21 +222,7 @@
     return res;
   }
 
-  /* Tags from the maker's app only say when something happened, never that it didn't. Within the span you used a tag
-     (its first to last day), a day with ring data and no such tag counts as "didn't happen" for Patterns, the way the
-     maker's own Discoveries read them. Returns { 'tag · name': { from, to } } for tags that came from the export. */
-  function presence(S) {
-    var out = {};
-    (S.log || []).forEach(function (e) {
-      if (e.del || e.type !== 'dailyTag' || e.src !== 'oura' || e.status !== 'yes') return;
-      var k = 'Tag · ' + String(e.name).trim().toLowerCase(), o = out[k];
-      if (!o) out[k] = { from: e.day, to: e.day };
-      else { if (e.day < o.from) o.from = e.day; if (e.day > o.to) o.to = e.day; }
-    });
-    return out;
-  }
-
-  var api = { ingest: ingest, kind: kind, tagName: tagName, presence: presence, rowsOf: rowsOf };
+  var api = { ingest: ingest, kind: kind, tagName: tagName, rowsOf: rowsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenOura = api;
 })(this);

@@ -116,10 +116,35 @@ t('the API JSON shape imports the same way', () => {
   assert.strictEqual(LS.ofType(S, 'dailyTag')[0].name, 'Caffeine');
 });
 
-t('tags from the export count days without them as "no" inside the span they were used', () => {
-  const S = blank(); importAll(S);
-  const p = OX.presence(S);
-  assert.deepStrictEqual(p['Tag · sick'], { from: '2026-12-12', to: '2026-12-14' });
+t('Patterns counts imported tag entries and explicit no, not gaps in the export', () => {
+  const S = blank(), dates = Array.from({ length: 36 }, (_, i) => SC.addDays('2026-09-01', i));
+  for (const [i, d] of dates.entries()) S.days[d] = { hrv: i % 2 ? 70 : 40, steps: 6500 };
+  OX.ingest(S, LS, [{ name: 'enhanced_tag.json', text: JSON.stringify({
+    data: dates.filter((_, i) => i % 2 === 0).map(d => ({
+      id: 'ear-' + d, tag_type_code: 'custom', custom_name: 'Earplugs', start_day: d, start_time: d + 'T20:00:00-06:00'
+    }))
+  }) }]);
+
+  // Load the same way as the app, with the importer and analyzer on the same global.
+  const fs = require('node:fs'), vm = require('node:vm'), { createRequire } = require('node:module');
+  const path = require.resolve('../assets/web/js/optimize.js');
+  const web = { require: createRequire(path), LumenOura: OX, LumenStore: LS, LumenScore: SC };
+  vm.runInNewContext(fs.readFileSync(path, 'utf8'), web, { filename: path });
+  const A = web.LumenOptimize, read = () => ({ readiness: { score: null, parts: [] } });
+  const compare = () => A.patterns(dates.map(d => A.collect(S, d, read))).find(x => x.name === 'Tag · earplugs');
+
+  let p = compare();
+  assert.strictEqual(p.count, 18);
+  assert.strictEqual(p.other, 0);
+  assert.strictEqual(p.excluded, 17);
+  assert.strictEqual(p.results.length, 0, 'no HRV comparison without any observed no days');
+
+  LS.add(S, 'dailyTag', { name: 'Earplugs', status: 'no' }, { at: dates[1] + 'T20:00' });
+  p = compare();
+  assert.strictEqual(p.count, 18);
+  assert.strictEqual(p.other, 1);
+  assert.strictEqual(p.excluded, 16);
+  assert.strictEqual(p.results.length, 0, 'one observed no day is below the comparison threshold');
 });
 
 t('sleep debt: 14 nights against the goal, naps count, a long night pays back at most 2 hours', () => {
