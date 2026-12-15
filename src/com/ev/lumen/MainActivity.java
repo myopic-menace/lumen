@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         w.setNavigationBarContrastEnforced(false);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0B1421"));
+        web.setBackgroundColor(Color.parseColor("#0E1427"));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);

@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.47.0 · Northlight (December 15)
+
+Ev's finished look (design canvas Round 8). The "0.47 Northlight" block at the end of `app.css` sets the Blue surface family (`--base #0E1427`, glass `rgba(34,45,68,.65)` to `rgba(14,20,39,.65)` with backdrop blur on sheets, toast, save bar and Pick one), the soft teal accent `--au1 #8DE3D4`, and `aurora.webp` is the Northlight phone backdrop. The thick aurora (`--aurora`, ring `gGood`, stage colors, Today numbers) is back to full #5EE9D4 / #7AA7FF / #A78BFA. Native splash, accent and WebView base follow.
+
 ## 0.46.0 · Aurora look (December 15)
 
 Ev's approved "Your mix" from the Aurora design rounds (Open style plus Essentials, colored Lumen numbers). Pure restyle: the "0.46 Aurora" block at the end of `app.css` overrides the older rules, `aurora.webp` is the painted Afterglow backdrop (from the design canvas painter), fonts are bundled in `assets/web/fonts/` (Sora, Michroma, OFL). JS changes: `DEFS` ring gradients (good = teal-blue-violet), small dial stroke 6, sleep-stage colors as `--s-deep/--s-light/--s-rem/--s-awake`. Native: splash, accent and WebView base color. Today keeps its three-number row; the big readiness ring from the mock-up is not on Today.

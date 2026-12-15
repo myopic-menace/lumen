@@ -347,8 +347,8 @@
   function haptic() { if (hasNative()) try { call('haptic', {}); } catch (e) { } }
   function colorFor(s) { return s === null ? 'url(#gMute)' : s >= 70 ? 'url(#gGood)' : s >= 60 ? 'url(#gFair)' : 'url(#gLow)'; }
   // Aurora (0.46): a good score's ring is the thick teal-blue-violet arc; fair is blue to violet, low stays rose.
-  var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#86D9CB"/><stop offset=".5" stop-color="#97B3E8"/><stop offset="1" stop-color="#AC9FE0"/></linearGradient>' +
-    '<linearGradient id="gFair" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#97B3E8"/><stop offset="1" stop-color="#AC9FE0"/></linearGradient>' +
+  var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EE9D4"/><stop offset=".5" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
+    '<linearGradient id="gFair" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
     '<linearGradient id="gLow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EFA8C8"/><stop offset="1" stop-color="#C4BBE8"/></linearGradient>' +
     '<linearGradient id="gMute" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C3CEDF"/><stop offset="1" stop-color="#C3CEDF"/></linearGradient></defs>';
   var ICON = {
