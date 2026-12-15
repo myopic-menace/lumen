@@ -1212,3 +1212,177 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .tagrun .dnrow b { white-space: normal; overflow: visible; display: block; overflow-wrap: break-word; }
 .tagrun .dnrow i { white-space: normal; }
 @media (max-width: 360px) { .tagrun .dnrow { gap: 8px; } .tagrun .dnrow .x { width: 28px; } }
+
+/* ==========================================================================================================
+   0.46 Aurora (Ev's "Your mix", Dec 15 2026). Afterglow backdrop, the Open style (no boxes, bigger titles,
+   more air), and the thick teal-blue-violet aurora only on score rings, sliders and progress bars, and sleep
+   stages. The three Today numbers are colored. No wavy lines around rings: clean arcs only.
+   This layer sits last so it overrides the older Noctilucent rules above it.
+   ========================================================================================================== */
+@font-face { font-family: Sora; font-style: normal; font-weight: 300 700; font-display: swap; src: url(fonts/sora-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Sora; font-style: normal; font-weight: 300 700; font-display: swap; src: url(fonts/sora-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Michroma; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/michroma-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Michroma; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/michroma-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --base: #0B1421; --navy: #101C2A; --card: #14212E; --raised: #172636; --sunk: #0E1824; --well: rgba(6, 12, 20, .35);
+  --text: #EEF3FA; --text2: #C9D3E0; --muted: #A2AFC1;
+  --teal: #86D9CB; --aqua: #86D9CB; --sky: #97B3E8; --peri: #A6BFEA; --violet: #AC9FE0; --lav: #B9ADE4;
+  --au1: #86D9CB; --au2: #97B3E8; --au3: #AC9FE0;
+  --aurora: linear-gradient(90deg, var(--au1), var(--au2) 55%, var(--au3));
+  --s-deep: #7FCFC1; --s-light: #8FA9DE; --s-rem: #A698D8; --s-awake: #9AA3B2;
+  --line: rgba(255, 255, 255, .08); --edge: rgba(255, 255, 255, .14); --edge2: rgba(255, 255, 255, .09);
+  --on: rgba(134, 217, 203, .12); --onedge: rgba(134, 217, 203, .5);
+  --display: Michroma, "Eurostile", "Arial Black", sans-serif;
+}
+html, body { font-family: Sora, "Noto Sans", system-ui, sans-serif; background: var(--base); }
+.kicker i { font-family: Sora, "Noto Sans", system-ui, sans-serif; }
+
+/* Afterglow: the painted teal-slate glow, fixed behind everything */
+#bg { background: url(aurora.webp) center top / cover no-repeat, var(--base); }
+#bg::after { display: none; }
+body::before { background: linear-gradient(180deg, rgba(20, 34, 46, .9) 70%, rgba(20, 34, 46, 0)); }
+#fade { background: linear-gradient(180deg, rgba(11, 20, 33, 0), rgba(11, 20, 33, .9) 62%); }
+
+/* Open: no boxes. Sections are separated by air and a hairline, not by glass cards. */
+.glass, .view .glass.card, .tile, .area, .mini, .quick .qs, .stat.well, .macros .m { background: none; border: 0; box-shadow: none; border-radius: 0; }
+.card { padding: 20px 2px; margin-bottom: 4px; }
+.view > .card + .card, .view > .card + .stats, .view > .stats + .card { border-top: 1px solid var(--line); }
+.card.solo, .card.daily-summary { border-top: 0 !important; }
+.read::before { display: none; }
+
+/* Bigger, wide titles; the small caps line above and section labels in the wide face */
+.hdr h1, .chdr h1, .ftitle { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 25px; line-height: 1.25; letter-spacing: .14em; overflow-wrap: anywhere; }
+.chdr { border-bottom: 0; padding-bottom: 6px; margin-bottom: 18px; }
+.hdr .sub.ck, .phpill { font-family: var(--display); font-weight: 400; font-size: 10.5px; letter-spacing: .3em; color: var(--text); }
+.phpill { background: none; border: 0; padding: 6px 0; }
+.kicker, .stat .l, .setkick { font-family: var(--display); font-weight: 400; font-size: 10.5px; letter-spacing: .26em; color: #E3E9F2; }
+.kicker i { letter-spacing: 0; }
+.fhdr h2, .shead b, h2 { font-weight: 600; letter-spacing: -.005em; }
+@media (max-width: 360px) { .hdr h1, .chdr h1, .ftitle { font-size: 21px; letter-spacing: .1em; } .kicker, .stat .l { letter-spacing: .16em; } }
+
+/* Icon buttons: the icon alone */
+.iconbtn, .chdr .gear { background: none; border: 0; box-shadow: none; border-radius: 50%; }
+
+/* Today's three numbers: light figures in the aurora's three colors */
+.scv, .pair .scv { font-weight: 300; letter-spacing: -.02em; }
+.pair .sc .scv { color: var(--au1); text-shadow: 0 0 16px rgba(134, 217, 203, .27); }
+.pair .sc.ac .scv { color: #A6BFEA; text-shadow: 0 0 16px rgba(166, 191, 234, .27); }
+.pair .sc.sl .scv { color: #B9ADE4; text-shadow: 0 0 16px rgba(185, 173, 228, .27); }
+.pair .sc.none .scv { color: var(--muted); text-shadow: none; }
+.pair .sc .kicker, .sc.ac .kicker, .sc.sl .kicker { color: var(--text2); }
+.pair .sc { padding-left: 2px; padding-right: 2px; }
+
+/* Rings: thick aurora arc with a soft glow, faint track. No strands, no wavy lines. */
+.ring .trk, .mini .trk { stroke: rgba(255, 255, 255, .09); }
+svg.dial .rg, .ring.big .rg { filter: drop-shadow(0 0 5px rgba(151, 179, 232, .33)); }
+.ring.big text.num { font-weight: 300; }
+.ring.big text.cap { font-family: var(--display); font-weight: 400; font-size: 8px; letter-spacing: 2.6px; }
+.ring.tile, .ring.big { background: none; border: 0; }
+.ring.tile.on, .ring.big.on { background: none; }
+
+/* Progress bars and sliders: the thick aurora */
+.bar { height: 5px; border-radius: 2.5px; background: rgba(255, 255, 255, .12); overflow: visible; }
+.bar > i, .bar.done > i { border-radius: 2.5px; background: var(--aurora); background-size: 72px 100%; box-shadow: 0 0 12px rgba(151, 179, 232, .33); }
+.bar.wide > i, .bar.wide.done > i { background-size: auto; }
+.bar.wide, .mvc .bar.wide { height: 6px; border-radius: 3px; }
+.bar.low > i { background: linear-gradient(90deg, var(--rose), var(--lav)); box-shadow: 0 0 10px rgba(239, 168, 200, .27); }
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 44px; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--aurora); box-shadow: 0 0 12px rgba(151, 179, 232, .27); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--aurora); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; border: 0; background: #F2F0FA; box-shadow: 0 0 0 3px rgba(172, 159, 224, .21), 0 0 14px rgba(172, 159, 224, .48); }
+input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 0; background: #F2F0FA; box-shadow: 0 0 0 3px rgba(172, 159, 224, .21), 0 0 14px rgba(172, 159, 224, .48); }
+.sld input.unset { opacity: .4; }
+
+/* Sleep stages: deep teal, light blue, REM violet, awake grey, each with its own glow */
+.stages { height: 12px; gap: 3px; margin: 8px 0 12px; overflow: visible; }
+.stages i[style*="--s-deep"] { box-shadow: 0 0 10px rgba(127, 207, 193, .33); }
+.stages i[style*="--s-light"] { box-shadow: 0 0 10px rgba(143, 169, 222, .33); }
+.stages i[style*="--s-rem"] { box-shadow: 0 0 10px rgba(166, 152, 216, .33); }
+
+/* Buttons. Primary: a line of text over a teal rule with an arrow. Secondary: plain text. */
+.btn { justify-content: space-between; padding: 0 4px; border-radius: 0; color: var(--text); font-weight: 500; letter-spacing: .01em;
+  background: linear-gradient(90deg, rgba(134, 217, 203, .75), rgba(134, 217, 203, 0) 80%) left bottom / 100% 1.5px no-repeat; box-shadow: none; }
+.btn::after { content: "→"; color: var(--au1); font-size: 18px; text-shadow: 0 0 8px rgba(134, 217, 203, .36); }
+.btn.ghost { justify-content: center; background: none; border: 0; color: var(--text2); box-shadow: none; }
+.btn.ghost::after, .btn.danger::after { content: none; }
+.btn.danger { justify-content: center; background: none; border: 0; color: var(--rose); }
+.stepact .btn, .nextup .btn, .sbar .btn { padding: 0 6px; gap: 14px; justify-content: flex-start; }
+
+/* Chips and choice rows: hairline outlines, teal when chosen, no fills */
+.chip, .scale5 button, .daypills span, .logsearch, .bigadd button, .qsb, .stp button, .cnote, .onething, .nextup, .setbox, .addb { background: none; box-shadow: none; }
+.chip.on, .scale5 button.on { background: none; border-color: var(--onedge); color: var(--au1); box-shadow: 0 0 12px rgba(134, 217, 203, .07); }
+.qs.hot .qsb { background: none; box-shadow: 0 0 18px rgba(134, 217, 203, .11); }
+.nextup { border: 0; border-radius: 0; padding: 4px 0; }
+.cnote, .onething { border-radius: 0; border: 0; border-left: 2px solid rgba(134, 217, 203, .5); }
+.cnote.stale { background: none; border-left-color: var(--rose); }
+
+/* Segmented tabs and choosers: text, with a glowing rule under the chosen one */
+.seg, .seg.ttabs { background: none; border: 0; border-radius: 0; padding: 0; gap: 6px; border-bottom: 1px solid var(--line); }
+.seg button, .seg.ttabs button { border-radius: 0; color: var(--muted); background: none; }
+.seg button.on, .seg.ttabs button.on { background: linear-gradient(var(--au1), var(--au1)) center bottom / 26px 2.5px no-repeat; color: var(--text); box-shadow: none; font-weight: 600; }
+
+/* Inputs: an underline */
+.field input, .field select, .field textarea, .tfind .logsearch, .tfind select, .logsearch { border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; background-color: transparent; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--au1); box-shadow: 0 1px 0 var(--au1); }
+.logsearch { padding-left: 2px; }
+
+/* Checks and toggles: a teal check alone when done */
+.tick { border-width: 1.5px; border-color: rgba(255, 255, 255, .28); }
+.tick.done { background: none; border-color: transparent; color: var(--au1); filter: drop-shadow(0 0 5px rgba(134, 217, 203, .42)); }
+.tick.done .ic { width: 22px; height: 22px; stroke-width: 2; }
+.check { border-radius: 50%; border-color: rgba(255, 255, 255, .28); }
+.check.on { background: none; border-color: var(--au1); box-shadow: 0 0 10px rgba(134, 217, 203, .30); }
+.tgl.on em { background: rgba(134, 217, 203, .35); } .tgl.on em::after { background: var(--au1); }
+.vrow.on em { background: none; border-color: var(--au1); color: var(--au1); }
+.addb { border-color: rgba(134, 217, 203, .4); color: var(--au1); } .addb.done { background: none; color: var(--au1); border-color: var(--au1); }
+
+/* Tab bar: no pill. The chosen tab's icon is teal with a point of light under the word. */
+#tabs { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; }
+#tabs button { position: relative; border-radius: 0; color: #94A2B6; font-weight: 400; }
+#tabs button.on { background: none; box-shadow: none; color: #F4F7FB; font-weight: 600; }
+#tabs button.on svg { color: var(--au1); filter: drop-shadow(0 0 5px rgba(134, 217, 203, .36)); }
+#tabs button.on::after { content: ""; position: absolute; bottom: -3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--au1); box-shadow: 0 0 8px var(--au1); }
+
+/* Sheets and floating bits sit on the Afterglow window tone */
+.sheet { background: linear-gradient(160deg, #1B2E3A 0%, #142331 30%, #0E1926 70%, #0B1421 100%); border-top: 1px solid rgba(160, 210, 225, .16); }
+.dim { background: rgba(4, 8, 14, .66); }
+#toast, .sbar { background: rgba(20, 34, 46, .97); }
+.badge { background: none !important; }
+.ptile { background: none; border: 0; border-radius: 0; padding-left: 2px; padding-right: 2px; }
+.ptile > b { font-weight: 400; }
+.fab { background: rgba(20, 34, 46, .94); color: var(--text); border: 1px solid rgba(134, 217, 203, .45); box-shadow: 0 10px 26px rgba(3, 6, 16, .55), 0 0 18px rgba(134, 217, 203, .11); }
+.fab .ic { color: var(--au1); }
+/* The tab bar has no box, so the page fades out fully under it. */
+#fade { height: calc(var(--sb) + 132px); background: linear-gradient(180deg, rgba(11, 20, 33, 0), rgba(11, 20, 33, .92) 30%, #0B1421 50%); }
+.pair .sc .kicker { font-size: 9.5px; letter-spacing: .16em; white-space: nowrap; }
+@media (max-width: 360px) {
+  .pair .sc .kicker { font-size: 8px; letter-spacing: .06em; }
+  .hdr .sub.ck, .phpill { font-size: 9.5px; letter-spacing: .14em; }
+}
+/* Without its box a badge is just its icon, so it needs less room. */
+.tile { padding-left: 2px; padding-right: 2px; gap: 10px; } .tile .badge { width: 26px; height: 26px; }
+@media (max-width: 360px) { .tile b { font-size: 15px; } .tile { gap: 8px; } }
+.view .tiles .tile { padding-left: 2px; padding-right: 2px; } .view .tile .badge { width: 26px; height: 26px; }
+
+/* 0.46 readability (Ev, Dec 15: "text is a bit hard to read"). A light scrim over the backdrop's bright band,
+   brighter secondary text, and the wide face only where it is large enough to read easily. */
+#bg::after { display: block; content: ""; position: absolute; inset: 0; left: 0; right: 0; top: 0; bottom: 0; height: auto; transform: none; filter: none; opacity: 1;
+  background: linear-gradient(180deg, rgba(11, 20, 33, .18), rgba(11, 20, 33, .38) 45%, rgba(11, 20, 33, .2)); }
+:root { --text2: #DCE3EC; --muted: #BCC7D5; }
+.kicker, .stat .l, .setkick { font-size: 11.5px; letter-spacing: .18em; color: #EEF3FA; }
+.hdr .sub.ck, .phpill { font-size: 11px; letter-spacing: .2em; }
+.pair .sc .kicker { font-family: Sora, "Noto Sans", system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+.pair .sc > i, .tile i, .erow i, .line i, .srow i, .mvt em, .qs i { color: var(--muted); }
+.tile i { font-size: 13px; }
+#tabs button { color: #AEBACB; }
+.scv, .pair .scv, .ring.big text.num, .ptile > b { font-weight: 400; }
+@media (max-width: 360px) {
+  .kicker, .stat .l { letter-spacing: .12em; }
+  .pair .sc .kicker { font-size: 11px; letter-spacing: .03em; }
+  .hdr .sub.ck, .phpill { font-size: 10px; letter-spacing: .1em; }
+}

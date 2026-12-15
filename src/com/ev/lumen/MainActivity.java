@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         w.setNavigationBarContrastEnforced(false);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0F1626"));
+        web.setBackgroundColor(Color.parseColor("#0B1421"));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -539,6 +539,8 @@ public class MainActivity extends Activity {
         if (n.endsWith(".json")) return "application/json";
         if (n.endsWith(".svg")) return "image/svg+xml";
         if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".woff2")) return "font/woff2";
         if (n.endsWith(".txt") || n.endsWith(".csv")) return "text/plain";
         return "application/octet-stream";
     }
