@@ -10,7 +10,7 @@ function el(id) {
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
     addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {}, focus: function () {} };
 }
-var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew'), tnewlist: el('tnewlist'), hnotenew: el('hnotenew'), 'hf-name': el('hf-name'), 'hf-auto': el('hf-auto'), 'hf-auton': el('hf-auton') };
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew'), tnewlist: el('tnewlist'), hnotenew: el('hnotenew'), 'tf-name': el('tf-name'), 'tf-due': el('tf-due'), 'tf-time': el('tf-time'), 'tf-repeat': el('tf-repeat'), 'hf-sched': el('hf-sched'), 'hf-name': el('hf-name'), 'hf-auto': el('hf-auto'), 'hf-auton': el('hf-auton') };
 els.view.querySelectorAll = function () { return []; };
 var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
 
@@ -79,7 +79,7 @@ function count(re) { return (html().match(re) || []).length; }
 
   // A habit's own page
   click('hopen', water.id);
-  check('a habit opens its own page with numbers and choices', /class="glass card hhero/.test(html()) && /data-act="hback"/.test(html()) && /data-act="hdicex"/.test(html()) && /data-act="hedit"/.test(html()));
+  check('a habit opens its own page with numbers and choices', /class="glass card hhero/.test(html()) && /data-act="hback"/.test(html()) && /data-act="hdicex"/.test(html()) && /id="hf-name"/.test(html()) && !/data-act="hedit"/.test(html()));
   click('hplusfive', water.id);
   check('the page can add five at once', val(water.id) === 7);
   click('hminus', water.id);
@@ -240,5 +240,47 @@ function count(re) { return (html().match(re) || []).length; }
   check('archived habits are listed under Archived', /Archived · 1/.test(html()) && html().indexOf('data-act="hunarch" data-id="' + soda.id + '"') >= 0);
   click('hunarch', soda.id);
   check('Bring back puts it back on the list', !st().items.habit.filter(function (x) { return x.id === soda.id; })[0].archived && !/Archived · /.test(html()));
+  // 0.50: one tap opens a page where everything is done, editing included, and changes save as they're made.
+  function change(id, v) { els[id].value = v; els.view.handlers.change({ target: els[id] }); }
+  click('hseg', 'todos'); click('topen', bank.id);
+  check('a to-do page edits in place: name, notes, When, Delete, and no pencil', /id="tf-name"/.test(html()) && /id="tf-notes"/.test(html()) && /id="tf-due"/.test(html()) && /data-act="tdelete"/.test(html()) && !/data-act="tedit"/.test(html()));
+  els['tf-time'].value = ''; els['tf-repeat'].value = 'none'; els['tf-due'].value = d;
+  change('tf-name', 'Call the credit union');
+  check('changing the name saves it straight away', item('todo', bank.id).name === 'Call the credit union');
+  change('tf-due', HB.addDays(d, 3));
+  check('changing the date saves it', item('todo', bank.id).due === HB.addDays(d, 3));
+  change('tf-repeat', 'weeks');
+  check('picking a repeat saves it and shows N', item('todo', bank.id).repeat === 'weeks' && /id="tf-every"/.test(html()));
+  click('tback');
+  // Long press on a to-do row: a small menu with Edit, Tomorrow and Delete.
+  function longPress(kind, id) { var r = { getAttribute: function (a) { return a === 'data-press' ? kind : a === 'data-id' ? id : null; } }; els.view.handlers.contextmenu({ target: { closest: function (sel) { return sel === '[data-press]' ? r : null; } }, preventDefault: function () {} }); }
+  longPress('tpmore', sam.id);
+  check('a long press opens a small menu on that to-do', /class="chips emenu pmenu"/.test(html()) && html().indexOf('data-act="tdelete" data-id="' + sam.id + '"') >= 0 && html().indexOf('data-act="ttomorrow" data-id="' + sam.id + '"') >= 0 && html().indexOf('data-act="tedit" data-id="' + sam.id + '"') >= 0);
+  click('topen', sam.id);
+  check('the tap that ends the long press does not open the to-do', /class="seg hseg"/.test(html()) && !/id="tf-name"/.test(html()));
+  longPress('tpmore', sam.id); click('ttomorrow', sam.id);
+  check('Tomorrow moves it to tomorrow', item('todo', sam.id).due === HB.addDays(d, 1) && !/pmenu/.test(html()));
+  longPress('tpmore', sam.id); click('tdelete', sam.id);
+  check('Delete removes it with no question, and offers Undo', !HB.findItem(st(), 'todo', sam.id) && /Deleted Call Sam tomorrow 5pm/.test(els.toast.innerHTML));
+  els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+  check('Undo brings it back as it was', HB.findItem(st(), 'todo', sam.id) && HB.findItem(st(), 'todo', sam.id).due === HB.addDays(d, 1));
+  longPress('tpmore', sam.id); click('tedit', sam.id);
+  check('Edit in the menu opens its page', /id="tf-name"/.test(html()) && /Call Sam tomorrow 5pm/.test(html()));
+  click('tback');
+  // A habit's page carries its settings, saved as they change; a long press on a habit row opens the same small menu.
+  click('hseg', 'habits'); click('hopen', read.id);
+  els['hf-auto'].value = ''; els['hf-sched'].value = 'daily';
+  check('a habit page has its settings inline', /id="hf-sched"/.test(html()) && /id="hf-tod"/.test(html()) && /data-act="hdelete"/.test(html()));
+  change('hf-name', 'Read a book');
+  check('renaming a habit on its page saves it', item('habit', read.id).name === 'Read a book');
+  change('hf-sched', 'perWeek');
+  check('a schedule change saves and shows its own field', item('habit', read.id).sched === 'perWeek' && /id="hf-perweek"/.test(html()));
+  check('android back still leaves the page', ctx.window.Lumen.back() === true && /class="seg hseg"/.test(html()));
+  longPress('hpmore', read.id);
+  check('a long press on a habit opens Edit, Skip today and Delete', html().indexOf('data-act="hedit" data-id="' + read.id + '"') >= 0 && html().indexOf('data-act="hpskip" data-id="' + read.id + '"') >= 0 && html().indexOf('data-act="hdelete" data-id="' + read.id + '"') >= 0);
+  click('hdelete', read.id);
+  check('deleting a habit asks nothing and offers Undo', !HB.findItem(st(), 'habit', read.id) && /Read a book deleted/.test(els.toast.innerHTML));
+  els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+  check('Undo brings the habit back with its settings', HB.findItem(st(), 'habit', read.id) && item('habit', read.id).sched === 'perWeek');
   console.log(n + ' Habits and ring setup checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

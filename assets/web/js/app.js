@@ -69,8 +69,9 @@
     if (tab === 'log' && flow) { if (sPick) sPick = null; else flowReset(); render(); return true; }
     if (tab === 'log' && wHide && S.workout) { wHide = false; render(); return true; }
     if (tab === 'habits' && dice) { dice = null; render(); return true; }
-    if (tab === 'habits' && (habEdit || todoEdit)) { resetForms(); render(); return true; }
-    if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; render(true); return true; }
+    if (tab === 'habits' && press) { press = null; render(); return true; }
+    if (tab === 'habits' && (habEdit === 'new' || todoEdit === 'new')) { resetForms(); render(); return true; }
+    if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; resetForms(); render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab === 'data') { leaveSettings(); return true; }
     if (tab === 'today' && sheet) { sheet = null; render(); return true; }
@@ -363,7 +364,7 @@
   /* ---------- rendering ---------- */
   function go(t, trendView=null, page=null) {
     closeOverlays();
-    weekOpen=false; logAll = false; bulk = null; bundle = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; logAll = false; bulk = null; bundle = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; press = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -5914,7 +5915,18 @@
 
   /* The Habits tab has two halves, Habits and To-dos, and one floating action on both: "Pick one", the dice.
      A habit or a to-do opens on its own page; the long forms are behind the pencil there. */
-  var habSeg = null, habOpen = null, todoOpen = null, dice = null, hTimer = null, todoLater = false, archOpen = false;
+  var habSeg = null, habOpen = null, todoOpen = null, dice = null, hTimer = null, todoLater = false, archOpen = false, press = null;
+  // After a long press opens a row's menu, the tap that ends the press must not also open or tick the row.
+  function pressGuard() { if (!press) return false; var fresh = Date.now() - press.t < 700; press = null; return fresh; }
+  function pressMenu(kind, x) {
+    if (!press || press.kind !== kind || press.id !== x.id) return '';
+    var id = esc(x.id), b = [];
+    b.push('<button class="chip" data-act="' + kind + 'edit" data-id="' + id + '">' + ic('pen') + 'Edit</button>');
+    if (kind === 't' && !x.done && !x.quest) b.push('<button class="chip" data-act="ttomorrow" data-id="' + id + '">' + ic('moon') + 'Tomorrow</button>');
+    if (kind === 'h' && !x.avoid) b.push('<button class="chip" data-act="hpskip" data-id="' + id + '">' + ((x.skips || []).indexOf(habDay || HB.today(S)) >= 0 ? 'Unskip' : 'Skip today') + '</button>');
+    b.push('<button class="chip bad" data-act="' + kind + 'delete" data-id="' + id + '">' + ic('trash') + 'Delete</button>');
+    return '<div class="chips emenu pmenu" role="menu">' + b.join('') + '</div>';
+  }
   function countsToday(x) { return !x.h.avoid && x.scheduled && !x.excused && !(x.week !== null && x.week >= 1 && !x.value); }
   function num1(v) { return String(Math.round(v * 10) / 10); }
   function pring(frac, cls) {
@@ -5977,7 +5989,7 @@
       else if (H.kind === 'amount' && !done) right = '<button class="addb" data-act="htap" data-id="' + id + '" aria-label="Add ' + esc(num1(H.step || 1) + ' ' + (H.unit || '')) + '">' + ic('plus') + '</button>';
       else if (x.week !== null && x.week >= 1) right = tag('Week done', 'ok');
     }
-    return '<div class="hrow' + (dim ? ' dimmed' : '') + '">' + lead + '<button class="k" data-act="hopen" data-id="' + id + '"><b' + (done && !H.avoid ? ' class="struck"' : '') + '>' + esc((H.emoji ? H.emoji + ' ' : '') + H.name) + '</b><i>' + sub.join('<s></s>') + '</i></button>' + right + '</div>';
+    return '<div class="hrow' + (dim ? ' dimmed' : '') + '" data-press="hpmore" data-id="' + id + '">' + lead + '<button class="k" data-act="hopen" data-id="' + id + '"><b' + (done && !H.avoid ? ' class="struck"' : '') + '>' + esc((H.emoji ? H.emoji + ' ' : '') + H.name) + '</b><i>' + sub.join('<s></s>') + '</i></button>' + right + '</div>' + pressMenu('h', H);
   }
   function habitsHalf(d, td, list) {
     var open = list.filter(countsToday), n = open.length, dn = open.filter(function (x) { return x.done; }).length, h = '';
@@ -6039,8 +6051,8 @@
     else if (sec === 'later') right = '<button class="chip sm aq" data-act="tunsnz" data-id="' + id + '">Bring back</button>';
     else if (t.quest && t.lastDone === d && t.todayCount) right = '<button class="chip sm vio" data-act="tundo" data-id="' + id + '" aria-label="Take one back">×' + t.todayCount + ' ' + ic('undo') + '</button>';
     else if (subs.length && !t.done) right = pring(nd / subs.length);
-    return '<div class="hrow">' + (sec === 'later' ? '<span class="tick sq off">' + ic('moon') + '</span>' : '<button class="tick sq' + (t.done ? ' done' : '') + '" data-act="tdone" data-id="' + id + '" aria-label="' + esc((t.done ? 'Undo ' : 'Done: ') + t.name) + '">' + (t.done ? ic('check') : '') + '</button>') +
-      '<button class="k" data-act="topen" data-id="' + id + '"><b' + (t.done ? ' class="struck"' : '') + '>' + (t.flagged ? '<span class="bad flagi">' + ic('flag') + '</span>' : '') + esc(t.name) + '</b>' + (bits.length ? '<i>' + bits.join('<s></s>') + '</i>' : '') + '</button>' + right + '</div>';
+    return '<div class="hrow" data-press="tpmore" data-id="' + id + '">' + (sec === 'later' ? '<span class="tick sq off">' + ic('moon') + '</span>' : '<button class="tick sq' + (t.done ? ' done' : '') + '" data-act="tdone" data-id="' + id + '" aria-label="' + esc((t.done ? 'Undo ' : 'Done: ') + t.name) + '">' + (t.done ? ic('check') : '') + '</button>') +
+      '<button class="k" data-act="topen" data-id="' + id + '"><b' + (t.done ? ' class="struck"' : '') + '>' + (t.flagged ? '<span class="bad flagi">' + ic('flag') + '</span>' : '') + esc(t.name) + '</b>' + (bits.length ? '<i>' + bits.join('<s></s>') + '</i>' : '') + '</button>' + right + '</div>' + pressMenu('t', t);
   }
   function snoozed() { var now = LS.localStamp(new Date()); return LS.items(S, 'todo').filter(function (t) { return !t.done && t.snooze && t.snooze > now; }); }
   function todosHalf(d, T) {
@@ -6078,9 +6090,10 @@
     if (habToday !== td) { habToday = td; habDay = td; }
     var d = habDay || (habDay = td);
     if (d > td) d = habDay = td;
-    if (habEdit) return habitForm();
-    if (todoEdit) return todoForm();
-    if (habOpen && HB.findItem(S, 'habit', habOpen)) return habitPage(d, td);
+    if (habEdit === 'new') return habitForm();
+    if (todoEdit === 'new') return todoForm();
+    // 0.50: one tap opens an item's page, and everything, editing included, is done there. Changes save as they're made.
+    if (habOpen && HB.findItem(S, 'habit', habOpen)) { habEdit = habOpen; return habitPage(d, td); }
     if (todoOpen && HB.findItem(S, 'todo', todoOpen)) return todoPage(d);
     habOpen = todoOpen = null;
     var t = new Date(d + 'T12:00:00Z'), list = HB.habitsFor(S, d), T = HB.todosFor(S, d);
@@ -6102,7 +6115,7 @@
     HB.habitsFor(S, d).forEach(function (y) { if (y.h.id === H.id) x = y; });
     if (!x) x = { h: H, value: HB.values(S, H.id)[d] || 0, target: HB.dayTarget(H), done: false, scheduled: true, skipped: false, excused: false, week: null, streak: 0 };
     var wk = HB.weekOf(td, HB.settings(S).weekStart), st = HB.habitStats(S, H, td, HB.addDays(wk, -28), HB.addDays(wk, 6)), run = timerOn(H.id);
-    var h = '<div class="fhdr"><button class="iconbtn" data-act="hback" aria-label="Back">' + ic('back') + '</button><h2>' + esc((H.emoji ? H.emoji + ' ' : '') + H.name) + '</h2><button class="iconbtn" data-act="hedit" data-id="' + id + '" aria-label="Edit habit">' + ic('pen') + '</button></div>';
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="hback" aria-label="Back">' + ic('back') + '</button><input id="hf-name" class="ttlin h2" autocomplete="off" enterkeyhint="done" value="' + esc(H.name) + '" aria-label="Habit name"></div>';
     var dayName = d === td ? 'Today' : nice(d, true), big, status, main = '', chips = [];
     var done = x.done && (x.value > 0 || H.avoid), unit = H.unit || (H.kind === 'timer' ? 'min' : '');
     if (H.avoid) {
@@ -6144,9 +6157,10 @@
         return '<div class="hrow hnote"><span class="k"><i>' + esc(nice(e.day)) + '</i><b>' + esc(e.text).replace(/\n/g, '<br>') + '</b></span><button class="x" data-act="hnotedel" data-id="' + esc(e.id) + '" aria-label="Delete note">×</button></div>';
       }).join('') + '</div>' : '') +
       '<div class="logsearch tadd stepadd"><input id="hnotenew" autocomplete="off" enterkeyhint="done" placeholder="Add a note for ' + esc(d === td ? 'today' : nice(d, true)) + '" aria-label="Add a note"><button class="addb" data-act="hnote" aria-label="Save note">' + ic('plus') + '</button></div></div>';
-    h += '<div class="glass card slist">' + setLine('repeat', 'peri', schedWords(H), H.avoid ? 'A habit to stay away from' : H.kind === 'check' ? (x.target > 1 ? x.target + ' times a day' : 'Tick it off') : 'Counts ' + (unit || 'toward') + ' toward ' + num1(H.goal), 'hedit', H.id) +
-      setLine('bell', 'aqua', (H.remind || []).length ? 'Reminder at ' + H.remind.map(function (m) { return clock(hm2(m)); }).join(', ') : 'No reminder', (H.remind || []).length ? 'Only if not done yet' : 'Add one in Edit', 'hedit', H.id) +
+    h += '<div class="hsec"><span class="kicker">Settings</span><span>Saved as you change them</span></div><div class="glass card hset">' + habitFields(H, true) + '</div>';
+    h += '<div class="glass card slist">' +
       (H.avoid ? '' : setTog('dice', 'violet', 'In “Pick one for me”', H.dice ? (HB.inDice(H, false) ? 'The dice can land on this' : 'The dice never pick this') : H.kind === 'timer' || (H.remind || []).length ? 'Timed habits stay out unless you add them' : 'The dice can land on this', 'hdicex', H.id, HB.inDice(H, H.kind === 'timer' || (H.remind || []).length > 0))) + '</div>';
+    h += '<div class="row2 hend"><button class="btn ghost" data-act="harchive">' + (H.archived ? 'Bring back' : 'Archive') + '</button><button class="btn ghost danger" data-act="hdelete">' + ic('trash') + 'Delete</button></div>';
     return h;
   }
   // A settings-style row with an icon badge: opens something, or carries a switch.
@@ -6161,25 +6175,62 @@
   function todoPage(d) {
     var t = HB.findItem(S, 'todo', todoOpen), id = esc(t.id), L = t.list ? HB.findItem(S, 'list', t.list) : null, subs = t.subtasks || [], tags = [];
     var now = LS.localStamp(new Date()), hidden = !t.done && t.snooze && t.snooze > now;
-    var h = '<div class="fhdr"><button class="iconbtn" data-act="tback" aria-label="Back">' + ic('back') + '</button><h2>To-do</h2><button class="iconbtn' + (t.flagged ? ' flagged' : '') + '" data-act="tflagx" data-id="' + id + '" aria-label="' + (t.flagged ? 'Remove the flag' : 'Flag it') + '">' + ic('flag') + '</button>' +
-      '<button class="iconbtn" data-act="tedit" data-id="' + id + '" aria-label="Edit to-do">' + ic('pen') + '</button></div>';
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="tback" aria-label="Back">' + ic('back') + '</button><h2>To-do</h2><button class="iconbtn' + (t.flagged ? ' flagged' : '') + '" data-act="tflagx" data-id="' + id + '" aria-label="' + (t.flagged ? 'Remove the flag' : 'Flag it') + '">' + ic('flag') + '</button></div>';
     if (t.due) tags.push(tag((t.due === d ? 'Today' : t.due < d ? 'Was due ' + nice(t.due, true) : nice(t.due, true)) + (t.time >= 0 ? ', ' + clock(hm2(t.time)) : ''), t.due < d && !t.done ? 'rose' : 'aq', 'clock'));
     if (L) tags.push(tag(L.name, 'mut'));
     if (t.repeat && t.repeat !== 'none') tags.push(tag(repeatWords(t), 'mut', 'repeat'));
     if (t.quest) tags.push(tag('Side quest', 'vio', 'spark'));
     if (t.done) tags.push(tag('Done', 'ok', 'check'));
-    h += '<div class="ttitle"><h1>' + esc(t.name) + '</h1>' + (tags.length ? '<div class="tags">' + tags.join('') + '</div>' : '') + (t.notes ? '<p class="muted">' + esc(t.notes).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+    // The name and notes are edited right here; they save when you leave the box.
+    h += '<div class="ttitle"><textarea id="tf-name" class="ttlin h1" rows="1" enterkeyhint="done" aria-label="To-do">' + esc(t.name) + '</textarea>' + (tags.length ? '<div class="tags">' + tags.join('') + '</div>' : '') +
+      '<textarea id="tf-notes" class="ttlin notes" rows="' + Math.min(6, Math.max(1, String(t.notes || '').split('\n').length)) + '" placeholder="Add notes" aria-label="Notes">' + esc(t.notes || '') + '</textarea></div>';
     h += '<div class="glass card"><div class="between"><span class="kicker" style="margin:0">Steps</span><span class="small muted">' + (subs.length ? subs.filter(function (s) { return s.done; }).length + ' of ' + subs.length : 'None yet') + '</span></div><div class="hlist steps2">' +
       subs.map(function (s, i) { return '<div class="hrow"><button class="tick sq sm' + (s.done ? ' done' : '') + '" data-act="tstep" data-id="' + i + '" aria-label="' + esc((s.done ? 'Undo ' : 'Done: ') + s.text) + '">' + (s.done ? ic('check') : '') + '</button><span class="k"><b' + (s.done ? ' class="struck"' : '') + '>' + esc(s.text) + '</b></span><button class="x" data-act="tstepdel" data-id="' + i + '" aria-label="Remove step">×</button></div>'; }).join('') +
       '</div><div class="logsearch tadd stepadd"><input id="tstepnew" autocomplete="off" enterkeyhint="done" placeholder="Add a step" aria-label="Add a step"><button class="addb" data-act="taddstep" aria-label="Add step">' + ic('plus') + '</button></div></div>';
     if (!t.done) h += '<div class="glass card"><span class="kicker" style="margin:0 0 10px;display:block">Not now</span>' + (hidden ? '<p class="small muted">Hidden until ' + esc(whenLabel(t.snooze)) + '.</p><div class="chips"><button class="chip aq" data-act="tunsnz" data-id="' + id + '">Bring it back</button></div>' :
       '<div class="chips three"><button class="chip" data-act="tsnz" data-id="3h">' + ic('moon') + 'In 3 hours</button><button class="chip" data-act="tsnz" data-id="tom">Tomorrow</button><button class="chip" data-act="tsnz" data-id="week">Next week</button></div>') + '</div>';
     var timed = t.time >= 0;
+    h += '<div class="hsec"><span class="kicker">When</span><span>Saved as you change it</span></div><div class="glass card hset">' + todoWhen(t) + '</div>';
     h += '<div class="glass card slist">' + setTog('spark', 'violet', 'Side quest', 'Stays in Anytime, never late, can be done again', 'tquestx', t.id, !!t.quest) +
-      setTog('dice', 'aqua', 'In “Pick one for me”', HB.inDice(t, timed) ? 'The dice can land on this' : t.dice ? 'The dice never pick this' : 'To-dos with a time stay out unless you add them', 'tdicex', t.id, HB.inDice(t, timed)) +
-      setLine('bell', 'peri', t.remind && timed ? 'Reminder at ' + clock(hm2(t.time)) : 'No reminder', t.remind && timed ? '' : timed ? 'Turn it on in Edit' : 'Set a due time in Edit', 'tedit', t.id) + '</div>';
+      setTog('dice', 'aqua', 'In “Pick one for me”', HB.inDice(t, timed) ? 'The dice can land on this' : t.dice ? 'The dice never pick this' : 'To-dos with a time stay out unless you add them', 'tdicex', t.id, HB.inDice(t, timed)) + '</div>';
     h += '<button class="btn' + (t.done ? ' ghost' : '') + '" data-act="tdonex" data-id="' + id + '">' + (t.done ? 'Not done after all' : ic('check') + 'Mark done') + '</button>';
+    h += '<button class="btn ghost danger" data-act="tdelete" data-id="' + id + '">' + ic('trash') + 'Delete to-do</button>';
     return h;
+  }
+
+  // A to-do's list, date, time, reminder and repeat, on its own page. Only what applies shows: the N for "Every N",
+  // the weekdays for "On weekdays", the days of the month for "On days of the month".
+  function todoWhen(t) {
+    var lists = LS.items(S, 'list'), h = '', rp = t.repeat || 'none';
+    if (lists.length) h += fld('List', sel('tf-list', [['', 'To-do']].concat(lists.map(function (l) { return [l.id, l.name]; })), t.list || ''));
+    if (!t.quest) h += '<div class="row2 fl2">' + fld('Due', inp('tf-due', t.due, ' type="date"')) + fld('Time', inp('tf-time', t.time >= 0 ? hm2(t.time) : '', ' type="time"')) + '</div>';
+    if (!t.quest && t.time >= 0) h += toggle('tfremind', !!t.remind, 'Remind me at ' + clock(hm2(t.time)), '');
+    if (!t.quest) {
+      h += fld('Repeat', sel('tf-repeat', [['none', 'No'], ['days', 'Every N days'], ['weeks', 'Every N weeks'], ['months', 'Every N months'], ['years', 'Every N years'],
+        ['weekdays', 'On weekdays'], ['monthDays', 'On days of the month'], ['quarter', 'Each quarter'], ['year', 'Each year']], rp));
+      if (/^(days|weeks|months|years)$/.test(rp)) h += fld('N', inp('tf-every', t.every || 1, ' type="number" inputmode="numeric"')) + toggle('tffrom', !!t.fromCompletion, 'Count from when I finish it', 'Otherwise it keeps to its schedule.');
+      if (rp === 'weekdays') h += '<div class="field"><span>Weekdays</span>' + dayChips('t', t.days || 127) + '</div>';
+      if (rp === 'monthDays') { var md = t.monthDays || []; h += '<div class="field"><span>Days of the month</span><div class="chips mdays">' + Array.apply(null, Array(32)).map(function (_, i) {
+        var v = i === 31 ? 0 : i + 1; return '<button class="chip' + (md.indexOf(v) >= 0 ? ' on' : '') + '" data-act="tmday" data-id="' + v + '">' + (v ? v : 'Last') + '</button>'; }).join('') + '</div></div>'; }
+    } else h += '<p class="small muted">A side quest has no date. Turn Side quest off below to give it one.</p>';
+    return h;
+  }
+  // Saves what's on a to-do's page. rerender: redraw so fields that depend on it (repeat, time) show or hide.
+  function todoInlineSave() {
+    var t = HB.findItem(S, 'todo', todoOpen); if (!t) return false;
+    function has(id) { return !!document.getElementById(id); }
+    var f = { id: t.id };
+    if (has('tf-name')) { var nm = val('tf-name').replace(/\s*\n\s*/g, ' '); if (nm) f.name = nm.slice(0, 300); }
+    if (has('tf-notes')) f.notes = val('tf-notes');
+    if (has('tf-list')) f.list = val('tf-list');
+    if (has('tf-due')) f.due = val('tf-due');
+    if (has('tf-time')) { var tm = parseTimes(val('tf-time')); f.time = tm.length ? tm[0] : -1; if (f.time >= 0 && !(t.time >= 0)) f.remind = true; if (f.time < 0) f.remind = false; }
+    if (has('tf-repeat')) f.repeat = val('tf-repeat') || 'none';
+    if (has('tf-every')) f.every = val('tf-every') || t.every || 1;
+    if (!t.quest && ((f.repeat || t.repeat || 'none') !== 'none' || (f.time !== undefined ? f.time : t.time) >= 0) && !(f.due !== undefined ? f.due : t.due)) f.due = HB.today(S);
+    LS.saveItem(S, 'todo', f); save();
+    if (f.remind) askNotify();
+    return true;
   }
 
   /* ----- the dice: "Pick one for me" ----- */
@@ -6271,16 +6322,25 @@
   }
 
   function habitForm() {
-    var H = habEdit === 'new' ? HB.habit({ name: '' }) : HB.habit(HB.findItem(S, 'habit', habEdit) || {});
-    var mask = habitForm.mask === undefined ? H.days : habitForm.mask;
-    var h = '<div class="glass card"><h2>' + (habEdit === 'new' ? 'New habit' : 'Edit habit') + '</h2>';
-    h += fld('Name', inp('hf-name', H.name)) + fld('Emoji <i>optional</i>', inp('hf-emoji', H.emoji));
-    h += fld('Type', sel('hf-kind', [['check', 'Tick it off'], ['amount', 'Count toward a goal'], ['timer', 'Minutes toward a goal']], H.kind));
-    h += fld('Goal (for count and minutes)', inp('hf-goal', H.goal, ' type="number" inputmode="decimal" step="any"')) + fld('Unit <i>optional</i>', pickSel('hf-unit', PICKS.habitUnit, H.unit, true)) +
-      fld('Each tap adds', inp('hf-step', H.step, ' type="number" inputmode="decimal" step="any"')) + fld('Times a day (tick habits)', inp('hf-perday', H.perDay, ' type="number" inputmode="numeric"'));
-    h += fld('When', sel('hf-sched', [['daily', 'Every day'], ['days', 'On some weekdays'], ['perWeek', 'Some days a week'], ['weekTotal', 'Weekly total']], H.sched));
-    h += '<div class="field"><span>Weekdays (for "On some weekdays")</span>' + dayChips('h', mask) + '</div>';
-    h += fld('Days a week (for "Some days a week")', inp('hf-perweek', H.perWeek, ' type="number" inputmode="numeric"'));
+    var H = HB.habit({ name: '' });
+    var h = '<div class="glass card"><h2>New habit</h2>' + fld('Name', inp('hf-name', H.name)) + habitFields(H, false);
+    return h + '<button class="btn" data-act="hsave">Save</button><button class="btn ghost" data-act="hcancel">Cancel</button></div>';
+  }
+  // The habit's settings: on the New habit card, and inline on a habit's own page (inline: true), where each change saves.
+  // A field shows only when it applies (the goal for count and minutes, the weekdays for "On some weekdays"...).
+  function habitFields(H, inline) {
+    var mask = habitForm.mask === undefined ? H.days : habitForm.mask, h = '';
+    var kind = habitForm.kind || H.kind, sched = habitForm.sched || H.sched, avoid = habitForm.avoid === undefined ? !!H.avoid : habitForm.avoid;
+    h += fld('Emoji <i>optional</i>', inp('hf-emoji', H.emoji));
+    if (!avoid) {
+      h += fld('Type', sel('hf-kind', [['check', 'Tick it off'], ['amount', 'Count toward a goal'], ['timer', 'Minutes toward a goal']], kind));
+      if (kind !== 'check') h += fld('Goal', inp('hf-goal', H.goal, ' type="number" inputmode="decimal" step="any"')) + fld('Unit <i>optional</i>', pickSel('hf-unit', PICKS.habitUnit, H.unit, true)) +
+        fld('Each tap adds', inp('hf-step', H.step, ' type="number" inputmode="decimal" step="any"'));
+      else h += fld('Times a day', inp('hf-perday', H.perDay, ' type="number" inputmode="numeric"'));
+      h += fld('When', sel('hf-sched', [['daily', 'Every day'], ['days', 'On some weekdays'], ['perWeek', 'Some days a week'], ['weekTotal', 'Weekly total']], sched));
+      if (sched === 'days') h += '<div class="field"><span>Weekdays</span>' + dayChips('h', mask) + '</div>';
+      if (sched === 'perWeek') h += fld('Days a week', inp('hf-perweek', H.perWeek, ' type="number" inputmode="numeric"'));
+    }
     h += fld('Time of day', sel('hf-tod', [['anytime', 'Anytime'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']], H.tod));
     var au = H.auto || {}, auK = habitForm.autoK === undefined ? (au.k || '') : habitForm.autoK, R = AH.RULES[auK];
     h += fld('Checks itself <i>optional</i>', sel('hf-auto', [['', 'No, I tick it']].concat(Object.keys(AH.RULES).map(function (k) { return [k, AH.RULES[k].label + (AH.RULES[k].unit && AH.RULES[k].unit !== 'time' ? ' (' + AH.RULES[k].unit + ')' : '')]; })), auK));
@@ -6291,25 +6351,21 @@
     h += '<div class="field"><span>Reminders <i>optional</i></span>' + rem.map(function (m, i) {
       return '<div class="remrow"><input id="hf-rem' + i + '" type="time" value="' + (m >= 0 ? hm2(m) : '') + '" aria-label="Reminder ' + (i + 1) + '"><button class="iconbtn sm" data-act="hremdel" data-id="' + i + '" aria-label="Remove reminder ' + (i + 1) + '">' + ic('close') + '</button></div>';
     }).join('') + '<div class="chips"><button class="chip" data-act="hremadd">' + ic('plus') + (rem.length ? 'Add another time' : 'Add a reminder') + '</button></div></div>';
-    h += toggle('hfavoid', habitForm.avoid === undefined ? H.avoid : habitForm.avoid, 'A habit to avoid', 'Tap when you slip. A clean day keeps the streak.');
-    h += fld('Slips a day that still count as fine', inp('hf-limit', H.limit, ' type="number" inputmode="numeric"'));
+    h += toggle('hfavoid', avoid, 'A habit to avoid', 'Tap when you slip. A clean day keeps the streak.');
+    if (avoid) h += fld('Slips a day that still count as fine', inp('hf-limit', H.limit, ' type="number" inputmode="numeric"'));
     h += toggle('hfess', habitForm.ess === undefined ? H.essential : habitForm.ess, 'Essential', 'Still counts on gentle days.');
     // One next step (nextstep.js): the focus habit Lumen offers each day, full or small.
-    var isFocus = habitForm.focus === undefined ? !!(S.focus && S.focus.id && S.focus.id === habEdit) : habitForm.focus;
-    h += '<div class="kicker" style="margin-top:14px">One next step</div>';
+    var isFocus = habitForm.focus === undefined ? !!(S.focus && S.focus.id && S.focus.id === H.id) : habitForm.focus;
+    // Folded unless it's in use, so a habit's page stays short.
+    var nsUsed = isFocus || H.cue || H.small || (H.menu || []).length;
+    h += '<details class="more nsfold"' + (nsUsed ? ' open' : '') + '><summary>Focus habit, cue and small version</summary>';
     h += toggle('hffocus', isFocus, 'My focus habit', 'Today shows one step for it each day. Most habits take about two months to feel automatic, so one at a time.');
     h += fld('Cue <i>optional</i>', inp('hf-cue', H.cue, ' placeholder="After my morning coffee"'));
     h += fld('Small version <i>for hard days</i>', inp('hf-small', H.small, ' placeholder="' + esc(NS.smallText(HB.habit(Object.assign({}, H, { name: H.name || 'it', small: '' })))) + '"'));
-    h += fld('Small goal <i>for count and minutes</i>', inp('hf-smallgoal', H.smallGoal, ' type="number" inputmode="decimal" step="any"'));
+    if ((habitForm.kind || H.kind) !== 'check') h += fld('Small goal', inp('hf-smallgoal', H.smallGoal, ' type="number" inputmode="decimal" step="any"'));
     h += fld('Ways to do it <i>up to three, one per line, optional</i>', '<textarea id="hf-menu" rows="3">' + esc((H.menu || []).join('\n')) + '</textarea>');
-    h += '<p class="small muted" style="margin:-4px 4px 12px">Doing the small version counts as a full day. After a missed day Lumen offers the small one, so one miss never turns into two.</p>';
-    h += '<button class="btn" data-act="hsave">Save</button><button class="btn ghost" data-act="hcancel">Cancel</button>';
-    if (habEdit !== 'new') {
-      var sk = (H.skips || []).indexOf(habDay) >= 0;
-      h += '<button class="btn ghost" data-act="hskip">' + (sk ? 'Unskip ' : 'Skip ') + esc(nice(habDay).toLowerCase() === 'today' ? 'today' : nice(habDay, true)) + '</button>';
-      h += '<button class="btn ghost" data-act="harchive">' + (H.archived ? 'Bring back' : 'Archive') + '</button><button class="btn danger" data-act="hdelete">Delete habit</button>';
-    }
-    return h + '</div>';
+    h += '<p class="small muted" style="margin:-4px 4px 12px">Doing the small version counts as a full day. After a missed day Lumen offers the small one, so one miss never turns into two.</p></details>';
+    return h;
   }
   // Reminder rows on the habit form: one time picker each. -1 = a row left empty.
   function readRem() {
@@ -6320,14 +6376,31 @@
   function remRedraw() { keepInputs(); habitForm.rem.forEach(function (m, i) { var el = document.getElementById('hf-rem' + i); if (el) el.value = m >= 0 ? hm2(m) : ''; }); }
   function readHabitForm() {
     function num(id) { var v = val(id); return v === '' ? undefined : v; }
+    function has(id) { return !!document.getElementById(id); }
     var H = HB.findItem(S, 'habit', habEdit) || {};
-    return { id: habEdit === 'new' ? undefined : habEdit, name: val('hf-name'), emoji: val('hf-emoji'), kind: val('hf-kind') || 'check', goal: num('hf-goal'), unit: val('hf-unit'),
-      step: num('hf-step'), perDay: num('hf-perday'), sched: val('hf-sched') || 'daily', days: habitForm.mask === undefined ? (H.days || 127) : habitForm.mask || 127,
+    var avoidF = habitForm.avoid === undefined ? !!H.avoid : habitForm.avoid;
+    return { id: habEdit === 'new' ? undefined : habEdit, name: val('hf-name'), emoji: val('hf-emoji'), kind: has('hf-kind') ? val('hf-kind') || 'check' : H.kind || 'check', goal: num('hf-goal'), unit: val('hf-unit'),
+      step: num('hf-step'), perDay: num('hf-perday'), sched: has('hf-sched') ? val('hf-sched') || 'daily' : avoidF ? H.sched || 'daily' : 'daily', days: habitForm.mask === undefined ? (H.days || 127) : habitForm.mask || 127,
       perWeek: num('hf-perweek'), tod: val('hf-tod') || 'anytime', remind: readRem().filter(function (m, i, a) { return m >= 0 && a.indexOf(m) === i; }).sort(function (x, y) { return x - y; }),
-      avoid: habitForm.avoid === undefined ? !!H.avoid : habitForm.avoid, limit: num('hf-limit'), essential: habitForm.ess === undefined ? !!H.essential : habitForm.ess,
+      avoid: avoidF, limit: num('hf-limit'), essential: habitForm.ess === undefined ? !!H.essential : habitForm.ess,
       created: H.created || HB.today(S), auto: readAuto(),
       cue: val('hf-cue').slice(0, 120), small: val('hf-small').slice(0, 160), smallGoal: num('hf-smallgoal'),
       menu: val('hf-menu').split('\n').map(function (x) { return x.trim().slice(0, 160); }).filter(Boolean).slice(0, NS.MENU_MAX) };
+  }
+  // Saves the habit from what's on screen. inline: the habit's own page, where this runs on every change and stays quiet.
+  function habitSave(inline) {
+    var f = readHabitForm();
+    if (!f.name) { if (!inline) toast('Name the habit first'); return false; }
+    if (!f.id) delete f.id;
+    if (val('hf-auto') && !f.auto) { toast('Check the number for “Checks itself”'); return false; }
+    Object.keys(f).forEach(function (k) { if (f[k] === undefined) delete f[k]; }); // a field not on screen keeps its value
+    // A self-checking habit is a plain tick: done or not, once a day, never one to avoid.
+    if (f.auto) { f.kind = 'check'; f.perDay = 1; f.avoid = false; } else f.nodata = null;
+    var wantFocus = habitForm.focus, saved = LS.saveItem(S, 'habit', f);
+    if (wantFocus === true && !saved.avoid) NS.setFocus(S, saved.id); else if (wantFocus === false && S.focus && S.focus.id === saved.id) NS.setFocus(S, null);
+    autoHabits(); save();
+    if ((f.remind || []).length) askNotify();
+    return true;
   }
   function readAuto() {
     var k = val('hf-auto'); if (!k || !AH.RULES[k]) return null;
@@ -6371,7 +6444,7 @@
       subtasks: val('tf-subs').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return { text: x.slice(0, 300), done: !!old[x] }; }) };
   }
   function askNotify() { if (hasNative()) try { var st = call('notifyStatus'); if (st && !st.granted) call('notifyAsk'); } catch (e) { } }
-  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = habitForm.autoK = habitForm.focus = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
+  function resetForms() { habEdit = todoEdit = null; habitForm.mask = habitForm.avoid = habitForm.ess = habitForm.rem = habitForm.autoK = habitForm.focus = habitForm.kind = habitForm.sched = undefined; todoForm.mdays = undefined; todoForm.mask = undefined; todoForm.flags = null; }
 
   function habAct(a, id) {
     var d = habDay || HB.today(S), anim = false, it;
@@ -6381,10 +6454,11 @@
       else if (a === 'hseg') { habSeg = id === 'todos' ? 'todos' : 'habits'; listsOpen = false; }
       else if (a === 'hday') { if (/^\d{4}-\d\d-\d\d$/.test(id) && id <= HB.today(S)) habDay = id; }
       else if (a === 'htoday') habDay = HB.today(S);
-      else if (a === 'hopen') { if (HB.findItem(S, 'habit', id)) { habOpen = id; anim = true; } }
-      else if (a === 'hback') { habOpen = null; anim = true; }
-      else if (a === 'topen') { if (HB.findItem(S, 'todo', id)) { todoOpen = id; anim = true; } }
-      else if (a === 'tback') { todoOpen = null; anim = true; }
+      else if (a === 'hopen') { if (pressGuard()) return true; if (HB.findItem(S, 'habit', id)) { resetForms(); habOpen = id; anim = true; } }
+      else if (a === 'hback') { habOpen = null; resetForms(); anim = true; }
+      else if (a === 'topen') { if (pressGuard()) return true; if (HB.findItem(S, 'todo', id)) { resetForms(); todoOpen = id; anim = true; } }
+      else if (a === 'tback') { todoOpen = null; resetForms(); anim = true; }
+      else if (a === 'htap' && pressGuard()) return true;
       else if (a === 'htap') { var Ht = HB.findItem(S, 'habit', id); if (Ht && Ht.auto) { toast('Lumen ticks this one from your data'); return true; } HB.tap(S, id, d); save(); }
       else if (a === 'htimer') {
         if (timerOn(id)) { var mins = timerStop(); save(); toast(mins > 0 ? 'Added ' + num1(mins) + ' min' : 'Timer stopped'); }
@@ -6444,8 +6518,13 @@
         }
       }
       else if (a === 'hnew') { resetForms(); habEdit = 'new'; }
-      else if (a === 'hedit') { resetForms(); habEdit = id; }
+      else if (a === 'hedit') { if (HB.findItem(S, 'habit', id)) { resetForms(); press = null; todoOpen = null; habOpen = id; anim = true; } }
       else if (a === 'hcancel' || a === 'tcancel') resetForms();
+      else if (a === 'tmday' && todoOpen) {
+        var tmd = HB.findItem(S, 'todo', todoOpen); if (!tmd) return true;
+        var mdl = (tmd.monthDays || []).slice(), mix = mdl.indexOf(+id); if (mix >= 0) mdl.splice(mix, 1); else mdl.push(+id);
+        LS.saveItem(S, 'todo', { id: tmd.id, monthDays: mdl.sort(function (x, y) { return (x || 32) - (y || 32); }) }); save(); keepInputs(); return true;
+      }
       else if (a === 'tmday') {
         var md0 = todoForm.mdays === undefined ? ((HB.findItem(S, 'todo', todoEdit) || {}).monthDays || []).slice() : todoForm.mdays, mv = +id, mi = md0.indexOf(mv);
         if (mi >= 0) md0.splice(mi, 1); else md0.push(mv);
@@ -6455,37 +6534,40 @@
         var rr = readRem();
         if (a === 'hremdel') rr.splice(+id, 1);
         else { var lastR = rr.filter(function (m) { return m >= 0; }).pop(), todR = { morning: 480, afternoon: 780, evening: 1200 }[val('hf-tod')] || 540; rr.push(lastR === undefined ? todR : Math.min(1439, lastR + 120)); }
-        habitForm.rem = rr; remRedraw(); return true;
+        habitForm.rem = rr; remRedraw(); if (habOpen) habitSave(true); return true;
       }
       else if (a === 'hwday') {
         var bitn = 1 << +id.slice(1);
-        if (id[0] === 'h') { var hm = habitForm.mask === undefined ? HB.habit(HB.findItem(S, 'habit', habEdit) || {}).days : habitForm.mask; habitForm.mask = hm ^ bitn; }
+        if (id[0] === 'h') { var hm = habitForm.mask === undefined ? HB.habit(HB.findItem(S, 'habit', habEdit) || {}).days : habitForm.mask; habitForm.mask = hm ^ bitn; if (habOpen) habitSave(true); }
+        else if (todoOpen) { var tw = HB.findItem(S, 'todo', todoOpen); if (tw) { LS.saveItem(S, 'todo', { id: tw.id, days: ((tw.days || 127) ^ bitn) || 127 }); save(); } }
         else { var tm = todoForm.mask === undefined ? ((HB.findItem(S, 'todo', todoEdit) || {}).days || 127) : todoForm.mask; todoForm.mask = tm ^ bitn; }
         keepInputs(); return true;
       }
       else if (a === 'hffocus') {
         habitForm.focus = !(habitForm.focus === undefined ? !!(S.focus && S.focus.id && S.focus.id === habEdit) : habitForm.focus);
+        if (habOpen) habitSave(true);
         keepInputs(); return true;
       }
       else if (a === 'hfavoid' || a === 'hfess') {
         var H0 = HB.findItem(S, 'habit', habEdit) || {}, k = a === 'hfavoid' ? 'avoid' : 'ess';
         habitForm[k] = !(habitForm[k] === undefined ? !!(k === 'avoid' ? H0.avoid : H0.essential) : habitForm[k]);
+        if (habOpen) habitSave(true);
         keepInputs(); return true;
       }
-      else if (a === 'hsave') {
-        var f = readHabitForm(); if (!f.name) { toast('Name the habit first'); return true; }
-        if (!f.id) delete f.id;
-        if (val('hf-auto') && !f.auto) { toast('Check the number for “Checks itself”'); return true; }
-        // A self-checking habit is a plain tick: done or not, once a day, never one to avoid.
-        if (f.auto) { f.kind = 'check'; f.perDay = 1; f.avoid = false; } else f.nodata = null;
-        var wantFocus = habitForm.focus, saved = LS.saveItem(S, 'habit', f);
-        if (wantFocus === true && !saved.avoid) NS.setFocus(S, saved.id); else if (wantFocus === false && S.focus && S.focus.id === saved.id) NS.setFocus(S, null);
-        resetForms(); autoHabits(); save(); toast('Habit saved');
-        if (f.remind.length) askNotify();
+      else if (a === 'hsave') { if (!habitSave(false)) return true; resetForms(); toast('Habit saved'); }
+      else if (a === 'harchive') {
+        var hid = habEdit || id, Ha = HB.findItem(S, 'habit', hid); if (!Ha) return true;
+        LS.saveItem(S, 'habit', { id: hid, archived: !Ha.archived }); save();
+        if (!Ha.archived) { habOpen = null; resetForms(); anim = true; toastUndo(Ha.name + ' archived', function () { try { LS.saveItem(S, 'habit', { id: hid, archived: false }); save(); render(); } catch (e) { } }); }
       }
-      else if (a === 'hskip') { var Hs = HB.habit(HB.findItem(S, 'habit', habEdit)); HB.skip(S, habEdit, d, (Hs.skips || []).indexOf(d) < 0); resetForms(); save(); }
-      else if (a === 'harchive') { var Ha = HB.findItem(S, 'habit', habEdit); LS.saveItem(S, 'habit', { id: habEdit, archived: !Ha.archived }); resetForms(); save(); }
-      else if (a === 'hdelete') { if (!confirm('Delete this habit? Its history stays in the log and the export.')) return true; if (timerOn(habEdit)) delete S.htimer; LS.dropItem(S, 'habit', habEdit); habOpen = null; resetForms(); save(); }
+      else if (a === 'hdelete') {
+        // No "are you sure": Undo brings it back for a few seconds, and its history stays in the log either way.
+        var hdId = habEdit || id, Hd = HB.findItem(S, 'habit', hdId); if (!Hd) return true;
+        var keepH = JSON.parse(JSON.stringify(Hd)); delete keepH.mod;
+        if (timerOn(hdId)) delete S.htimer;
+        LS.dropItem(S, 'habit', hdId); if (habOpen === hdId) habOpen = null; resetForms(); press = null; save(); anim = true;
+        toastUndo(Hd.name + ' deleted', function () { try { LS.saveItem(S, 'habit', keepH); save(); render(); } catch (e) { } });
+      }
       else if (a === 'tlist') todoList = id || '';
       else if (a === 'tlistdel') {
         // Deleting a list never deletes its to-dos: they move to the plain To-do list, and Undo puts both back.
@@ -6497,10 +6579,11 @@
           LS.saveItem(S, 'list', keep); moved.forEach(function (tid) { if (HB.findItem(S, 'todo', tid)) LS.saveItem(S, 'todo', { id: tid, list: id }); }); save(); render();
         });
       }
+      else if (a === 'tdone' && pressGuard()) return true;
       else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); if (t.done) HB.unfinish(S, id); else HB.finish(S, id, { day: d }); save(); }
       else if (a === 'tundo') { HB.unfinish(S, id); save(); }
       else if (a === 'tnew') { resetForms(); todoEdit = 'new'; }
-      else if (a === 'tedit') { resetForms(); todoEdit = id; }
+      else if (a === 'tedit') { if (HB.findItem(S, 'todo', id)) { resetForms(); press = null; habOpen = null; todoOpen = id; anim = true; } }
       else if (a === 'tquick') {
         var q = val('tquick'); if (!q) { toast('Write the to-do first'); return true; }
         // "Call Sam tomorrow 5pm": the date and time at the end become the due date and a reminder.
@@ -6516,6 +6599,7 @@
       else if (a === 'tnewlist' || a === 'tnewcheck') { var ln = val('tnewlist'); if (!ln) { toast('Name the list first'); return true; } todoList = LS.saveItem(S, 'list', { name: ln, type: a === 'tnewcheck' ? 'checklist' : 'tasks' }).id; save(); }
       else if (a === 'tfremind' || a === 'tffrom' || a === 'tfquest' || a === 'tfflag') {
         var key = { tfremind: 'remind', tffrom: 'fromCompletion', tfquest: 'quest', tfflag: 'flagged' }[a];
+        if (todoOpen && todoEdit !== 'new') { var tt = HB.findItem(S, 'todo', todoOpen); if (tt) { var ch = { id: tt.id }; ch[key] = !tt[key]; LS.saveItem(S, 'todo', ch); save(); if (ch.remind) askNotify(); } keepInputs(); return true; }
         todoForm.flags[key] = !todoForm.flags[key]; keepInputs(); return true;
       }
       else if (a === 'tsave') {
@@ -6527,7 +6611,23 @@
         if (tf.remind) askNotify();
       }
       else if (a === 'tsnooze') { LS.saveItem(S, 'todo', { id: todoEdit, snooze: LS.localStamp(new Date(Date.now() + 3 * 3600e3)) }); resetForms(); save(); toast('Back in 3 hours'); }
-      else if (a === 'tdelete') { if (!confirm('Delete this to-do?')) return true; LS.dropItem(S, 'todo', todoEdit); todoOpen = null; resetForms(); save(); }
+      else if (a === 'tdelete') {
+        // No "are you sure": Undo brings it back for a few seconds.
+        var tdId = id || todoOpen || todoEdit, Td = HB.findItem(S, 'todo', tdId); if (!Td) return true;
+        var keepT = JSON.parse(JSON.stringify(Td)); delete keepT.mod;
+        LS.dropItem(S, 'todo', tdId); if (todoOpen === tdId) { todoOpen = null; anim = true; } resetForms(); press = null; save();
+        toastUndo('Deleted ' + Td.name, function () { try { LS.saveItem(S, 'todo', keepT); save(); render(); } catch (e) { } });
+      }
+      // The long-press menu on a row: Edit, Tomorrow (a to-do) or Skip today (a habit), Delete.
+      else if (a === 'tpmore' || a === 'hpmore') { press = { kind: a[0], id: id, t: Date.now() }; }
+      else if (a === 'tpclose') press = null;
+      else if (a === 'ttomorrow') {
+        var Tm = HB.findItem(S, 'todo', id); if (!Tm) return true;
+        var was0 = { due: Tm.due || '', snooze: Tm.snooze || '' }, tmr = HB.addDays(HB.today(S), 1);
+        LS.saveItem(S, 'todo', { id: id, due: tmr, snooze: '' }); press = null; save();
+        toastUndo('Moved to tomorrow', function () { try { LS.saveItem(S, 'todo', { id: id, due: was0.due, snooze: was0.snooze }); save(); render(); } catch (e) { } });
+      }
+      else if (a === 'hpskip') { var Hp = HB.habit(HB.findItem(S, 'habit', id)); HB.skip(S, id, d, (Hp.skips || []).indexOf(d) < 0); press = null; save(); }
       else return false;
     } catch (err) { toast(err.message); return true; }
     haptic(); render(anim); return true;
@@ -7958,6 +8058,9 @@
   });
   // A long press on a Log row opens its actions (Android sends contextmenu on long press).
   $view.addEventListener('contextmenu', function (e) {
+    // Habits tab: a long press on a habit or to-do row opens its small menu (Edit, Tomorrow or Skip, Delete).
+    var pr = !blocked && tab === 'habits' && e.target.closest && e.target.closest('[data-press]');
+    if (pr) { e.preventDefault(); habAct(pr.getAttribute('data-press'), pr.getAttribute('data-id')); return; }
     var r = e.target.closest && e.target.closest('.erow2 [data-act="ledit"]');
     if (!r || blocked) return;
     e.preventDefault(); entMenu = r.getAttribute('data-id'); haptic(); render();
@@ -7965,7 +8068,9 @@
   $view.addEventListener('click', function (e) {
     // Tapping the starting midpoint can leave the native range value unchanged.
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) { ciInput(e.target); return; }
-    var b = e.target.closest('[data-act],[data-ring],[data-range]'); if (!b) return;
+    var b = e.target.closest('[data-act],[data-ring],[data-range]');
+    // A tap anywhere else closes a row's long-press menu.
+    if (!b) { if (press && tab === 'habits' && !blocked) { press = null; render(); } return; }
     const feel=b.getAttribute('data-act');
     if (blocked) {
       if (feel === 'retry-load') boot();
@@ -8141,6 +8246,21 @@
     if (e.target && e.target.id === 'hf-auto') {
       var ak = e.target.value; habitForm.autoK = ak; keepInputs();
       var an = document.getElementById('hf-auton'); if (an && AH.RULES[ak]) an.value = AH.RULES[ak].def;
+      if (habOpen && tab === 'habits') try { habitSave(true); } catch (x) { toast(x.message); }
+      return;
+    }
+    // A habit's or a to-do's own page saves each change as it's made; a choice that shows or hides fields redraws.
+    var tid = e.target && e.target.id || '';
+    if (tab === 'habits' && habOpen && /^hf-/.test(tid)) {
+      if (tid === 'hf-kind') habitForm.kind = e.target.value;
+      if (tid === 'hf-sched') habitForm.sched = e.target.value;
+      try { habitSave(true); } catch (x) { toast(x.message); }
+      if (tid === 'hf-kind' || tid === 'hf-sched') keepInputs(true);
+      return;
+    }
+    if (tab === 'habits' && todoOpen && todoEdit !== 'new' && /^tf-/.test(tid)) {
+      try { todoInlineSave(); } catch (x) { toast(x.message); }
+      if (/^tf-(repeat|time|due|list)$/.test(tid)) keepInputs(true);
       return;
     }
     if (e.target && e.target.id === 'trange') { range = +e.target.value; tvPick = null; haptic(); render(); return; }
