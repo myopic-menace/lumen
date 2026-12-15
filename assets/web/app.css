@@ -1410,3 +1410,15 @@ body::before { background: linear-gradient(180deg, rgba(32, 45, 72, .9) 70%, rgb
 .dim { background: rgba(6, 9, 22, .5); }
 #toast, .sbar, .fab { background: var(--glass-nl); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
 .fab { border-color: rgba(141, 227, 212, .45); }
+
+/* 0.48 readability on Northlight (Ev on his phone, Dec 15: the teal glow makes some text hard to read, and some
+   grey text is too dark). The glow is dimmed where text sits, and no text is darker than --muted any more. */
+#bg::after { background: linear-gradient(180deg, rgba(14, 20, 39, .24) 0%, rgba(14, 20, 39, .5) 22%, rgba(14, 20, 39, .62) 38%, rgba(14, 20, 39, .56) 52%, rgba(14, 20, 39, .34) 70%, rgba(14, 20, 39, .2) 100%); }
+:root { --text2: #E2E8F0; --muted: #CDD5E1; --mist: #CDD5E1; }
+::placeholder { color: #B4BFCE; opacity: 1; }
+input::placeholder, textarea::placeholder { color: #B4BFCE; opacity: 1; }
+.tchart .ax { fill: var(--muted); } .wkd, .gd, .rsteps em { color: var(--muted); }
+.field span i, .kicker i, .hseg button i, .bbars em, .chip.tpk span { opacity: 1; }
+.chart .ax, .ax { fill: var(--muted); }
+#tabs button { color: #BAC5D4; }
+.tagk.fc { color: #C4B5FF; }
