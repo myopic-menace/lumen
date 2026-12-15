@@ -256,6 +256,29 @@
       { v: rest != null ? Math.round(rest) + ' bpm' : '–', l: r.hrRest !== undefined ? 'Resting HR' : 'Lowest HR' }],
       asof: d === today() ? 'Last night' + (ringInfo && ringInfo.lastSync ? ' · synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : '') : 'From ' + nice(d, true) + ', the newest day' };
   }
+  /* 0.51 widgets. "Today's scores": readiness, sleep and movement with a word each. "Activity": the movement score
+     and today's steps, active calories and cardio this week, each against its target. Read-only, like Health. */
+  function scoreCells() {
+    var d = today(), r = S.days[d] || {}, sc = scores(d), word = function (s) { return s === null ? '' : SC.band(s); };
+    if (S.sample) return { cells: [], asof: 'No ring data yet' };
+    return { cells: ['readiness', 'sleep', 'activity'].map(function (k) {
+      var s = sc[k].score;
+      return { v: s === null ? '–' : String(s), l: k === 'activity' ? 'Movement' : k === 'sleep' ? 'Sleep' : 'Readiness', w: k === 'sleep' && r.total ? SC.hm(SC.slept(r) || r.total) : word(s) };
+    }), asof: ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
+  }
+  function activityCells() {
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = scores(d).activity.score, cal = SC.val(r, 'activeCal'), wb = weekBudget();
+    var n = function (v) { return Math.round(v).toLocaleString('en-US'); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
+    var rest = g.mode === 'rest', rows = [];
+    if (!rest) {
+      rows.push({ l: 'Steps', v: r.steps != null ? n(r.steps) + ' of ' + n(g.steps) : 'of ' + n(g.steps), p: pct(r.steps, g.steps) });
+      rows.push({ l: 'Active', v: cal != null ? n(cal) + ' of ' + n(g.cal) + ' kcal' : 'of ' + n(g.cal) + ' kcal', p: pct(cal, g.cal) });
+    }
+    rows.push({ l: 'Cardio', v: n(wb.done || 0) + ' of ' + n(wb.goal) + ' min this week', p: pct(wb.done || 0, wb.goal) });
+    var mv = (r.moves || []).length;
+    return { score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + SC.band(sc), rows: rows,
+      asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
+  }
   var REMIND_DAYS = 28;
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
@@ -276,6 +299,8 @@
       if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
       var wday = HB.today(S); wd.water = { ml: usualWater(), day: wday, total: LS.summary(S, wday).waterMl || 0 };
       try { wd.health = healthCells(); } catch (e) { }
+      try { wd.scores = scoreCells(); } catch (e) { }
+      try { wd.activity = activityCells(); } catch (e) { }
       call('setWidget', { data: wd });
     } catch (e) { }
   }
@@ -425,7 +450,7 @@
   }
 
   function viewEmpty() {
-    return consoleHead(esc(dateKick(today())), 'Today') + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + tagTimerCard() + dueCard() + (dayRow() ? '<div class="glass card lines">' + dayRow() + '</div>' : '') +
+    return consoleHead(esc(dateKick(today())), 'Today') + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + tagTimerCard() + dueCard() + movesCard() + (dayRow() ? '<div class="glass card lines">' + dayRow() + '</div>' : '') +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -608,6 +633,47 @@
     });
     if (D.more) h += '<button class="linkbtn dnmore" data-act="bduemore">' + D.more + ' more in Habits</button>';
     return h + '</div>';
+  }
+  /* 0.51: workouts the ring noticed (DT.moves: 10+ minutes at brisk effort, day.moves). It doesn't guess the sport;
+     one tap logs a "Workout" with its minutes and calories, the other dismisses it. Nothing shows when a workout or
+     cardio entry already covers that time, or for the moves of a day before yesterday. */
+  function movesPending() {
+    var out = [], seen = S.moveSeen || {};
+    [SC.addDays(today(), -1), today()].forEach(function (d) {
+      var r = S.days[d]; if (!r || !r.moves) return;
+      r.moves.forEach(function (m) {
+        var id = 'ring-mv-' + m.start; if (seen[id] || LS.find(S, id)) return;
+        var s = Date.parse(m.start + ':00Z'), e = Date.parse(m.end + ':00Z');
+        var cover = S.log.some(function (x) {
+          if (x.del || ['workout', 'cardio', 'strength'].indexOf(x.type) < 0 || !x.at) return false;
+          var t = Date.parse(x.at + ':00Z'), span = Math.max(15, +x.min || 0) * 60000;
+          return t - span <= e + 15 * 60000 && t + span >= s - 15 * 60000;
+        });
+        if (!cover) out.push({ id: id, day: d, m: m });
+      });
+    });
+    return out;
+  }
+  function movesCard() {
+    var L = movesPending(); if (!L.length) return '';
+    var h = '<div class="glass card duenow"><div class="dnh"><span class="kicker">Workout noticed</span>' + (L.length > 1 ? '<span class="small muted">' + L.length + '</span>' : '') + '</div>';
+    L.slice(0, 3).forEach(function (o) {
+      h += '<div class="dnrow">' + badge('bolt', 'aqua', true) + '<span class="k"><b>' + esc((o.day === today() ? '' : 'Yesterday ') + clock(o.m.start.slice(11)) + ' · ' + o.m.min + ' min') + '</b><i>' + esc('Effort like a brisk workout' + (o.m.kcal ? ' · about ' + o.m.kcal + ' kcal' : '')) + '</i></span>' +
+        '<button class="chip dnall" data-act="mv-log" data-id="' + esc(o.id) + '">Log it</button><button class="chip" data-act="mv-no" data-id="' + esc(o.id) + '" aria-label="Not a workout">Not one</button></div>';
+    });
+    return h + '</div>';
+  }
+  function movesAct(a, id) {
+    var o = movesPending().filter(function (x) { return x.id === id; })[0];
+    S.moveSeen = S.moveSeen || {};
+    if (a === 'mv-log' && o) {
+      var f = { name: 'Workout', min: o.m.min }; if (o.m.kcal > 0) f.kcal = o.m.kcal;
+      try { LS.add(S, 'workout', f, { at: o.m.start, id: o.id, src: 'ring' }); toast('Logged a ' + o.m.min + ' min workout'); }
+      catch (e) { toast(e.message); }
+    } else if (a === 'mv-no') toast('Okay, not logged');
+    S.moveSeen[id] = Date.now();
+    var cut = Date.now() - 7 * 864e5; Object.keys(S.moveSeen).forEach(function (k) { if (S.moveSeen[k] < cut) delete S.moveSeen[k]; });
+    save(); haptic(); render();
   }
   function dueAct(a, id) {
     var d = today();
@@ -1816,7 +1882,7 @@
     // The quick starts come straight after the numbers, so nothing you start needs a scroll.
     h += stale + moveConsole(cur, isToday) + '</div>';
     // 0.37: calmer bottom. Sync status only when it is out of date; Morning and Evening share one row below; Day mode is in Settings.
-    if (isToday) { var step = oneStep(); h += quickStarts() + step + tagTimerCard() + dueCard() + (stale ? '' : note) + roadmapRow() + syncFoot(true); }
+    if (isToday) { var step = oneStep(); h += quickStarts() + step + tagTimerCard() + dueCard() + movesCard() + (stale ? '' : note) + roadmapRow() + syncFoot(true); }
     else h += note;
     var rows = isToday ? dayRow() : '';
     if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
@@ -8287,6 +8353,7 @@
     }
     else if (a === 'settings') toSettings();
     else if (a === 'totoday') { cur = null; haptic(); render(); }
+    else if (a === 'mv-log' || a === 'mv-no') movesAct(a, b.getAttribute('data-id'));
     else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = null; haptic(); render(true); } else leaveSettings(); }
     else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();

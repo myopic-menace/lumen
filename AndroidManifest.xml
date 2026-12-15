@@ -125,5 +125,17 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_health_info" />
         </receiver>
+        <receiver android:name=".ScoresWidget" android:exported="false" android:label="@string/scores_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_scores_info" />
+        </receiver>
+        <receiver android:name=".ActivityWidget" android:exported="false" android:label="@string/activity_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_activity_info" />
+        </receiver>
     </application>
 </manifest>

@@ -28,6 +28,8 @@ public final class Widget extends AppWidgetProvider {
             for (int id : ids) m.updateAppWidget(id, v);
         }
         HealthWidget.updateAll(c);
+        ScoresWidget.updateAll(c);
+        ActivityWidget.updateAll(c);
     }
 
     static RemoteViews render(Context c) {
