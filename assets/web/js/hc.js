@@ -1,7 +1,8 @@
 /* Lumen Health Connect import: turns the daily totals HealthImport.java reads from Health Connect
    into Lumen's day records, shows what would come in, and merges it. Plain JS, no DOM, so Node
    tests can run it. Data the ring sent Lumen directly, or a ring export, always wins: Health
-   Connect only fills fields a day doesn't have yet. */
+   Connect fills fields a day doesn't have yet, and keeps its own running totals (steps, active and
+   total calories, workouts) up to date as the day goes on. */
 (function (root) {
   'use strict';
 
@@ -82,7 +83,7 @@
     each('temp', function (d, p) { rec(d).tempDevSource = p.app; rec(d).tempDev = Math.round(avg(p) * 100) / 100; });
     each('steps', function (d, p) { rec(d).stepsSource = p.app; rec(d).steps = Math.round(sum(p)); });
     each('activeCal', function (d, p) { rec(d).activeCalSource = p.app; rec(d).activeCal = Math.round(sum(p)); });
-    each('totalCal', function (d, p) { rec(d).totalCal = Math.round(sum(p)); });
+    each('totalCal', function (d, p) { rec(d).totalCalSource = p.app; rec(d).totalCal = Math.round(sum(p)); });
     // Heart rate through the whole day: only the average, for days with no night value.
     each('hr', function (d, p) { var r = rec(d); r.hrDaySource = p.app; r.hrDay = r1(avg(p)); });
 
@@ -114,6 +115,29 @@
       return Object.keys(b).filter(k => !skip(k));
   }
 
+  /* Running totals keep growing through the day, so a value Health Connect gave earlier is replaced by the
+     newer one. Without this, the first read after midnight (often 1 or 2 kcal) stayed for the whole day.
+     Values from the ring itself, a ring export or a hand entry are never touched. */
+  var LIVE = { steps: 'stepsSource', activeCal: 'activeCalSource', totalCal: 'totalCalSource' };
+  function hcOwned(h, k) {
+    var src = h[LIVE[k]];
+    if (src === 'ring' || src === 'export' || src === 'legacy' || src === 'manual') return false;
+    if (k === 'activeCal' && h.activityHours !== undefined) return false;   // the ring's own estimate
+    if (k === 'steps') return h.stepsSrc === 'hc' || (!h.stepsSrc && (src !== undefined || h.src === 'hc'));
+    return src !== undefined || h.src === 'hc';
+  }
+  function refresh(h, b) {
+    var out = [];
+    if (!h) return out;
+    Object.keys(LIVE).forEach(function (k) {
+      if (b[k] === undefined || h[k] === undefined || h[k] === b[k] || !hcOwned(h, k)) return;
+      out.push(k);
+    });
+    // Workouts read from Health Connect: the day's list is rebuilt from the newest read.
+    if (h.hcWorkouts && b.hcWorkouts && JSON.stringify(h.hcWorkouts) !== JSON.stringify(b.hcWorkouts)) out.push('hcWorkouts');
+    return out;
+  }
+
   // What a merge would do, without changing anything.
   function preview(have, built) {
     var keys = Object.keys(built.days).sort(), p = { days: keys.length, newDays: 0, filledDays: 0, nights: 0, hrDays: 0, hrvDays: 0, stepDays: 0, tempDays: 0,
@@ -127,18 +151,23 @@
       if (b.steps !== undefined) p.stepDays++;
       if (b.tempDev !== undefined) p.tempDays++;
       if (!h) p.newDays++;
-      else if (missing(h,b).some(function (k) { return h[k] === undefined; })) p.filledDays++;
+      else if (missing(h,b).some(function (k) { return h[k] === undefined; }) || refresh(h, b).length) p.filledDays++;
     });
     p.changed = p.newDays + p.filledDays > 0;
     return p;
   }
 
-  // Fill only what a day doesn't have. Returns how many days gained something.
+  // Fill what a day doesn't have, and bring Health Connect's own running totals up to date. Returns how many days changed.
   function merge(have, built) {
     var n = 0;
     Object.keys(built.days).forEach(function (d) {
       var b = built.days[d], h = have[d], changed = false;
       if (!h) { h = have[d] = { src: 'hc' }; changed = true; }
+      refresh(h, b).forEach(function (k) {
+        if (k === 'hcWorkouts') { h.hcWorkouts = b.hcWorkouts; h.exMin = b.exMin; }
+        else { h[k] = b[k]; if (b[LIVE[k]]) h[LIVE[k]] = b[LIVE[k]]; if (k === 'steps') h.stepsSrc = 'hc'; }
+        changed = true;
+      });
       var fields = missing(h,b);
       fields.forEach(function (k) {
         if (h[k] !== undefined) return;
