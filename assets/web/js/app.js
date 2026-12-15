@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -3097,6 +3097,7 @@
       h += '<div class="glass card"><h2>Home altitude</h2><p class="small muted">Blood oxygen runs lower the higher you live, and so does cardio fitness on a test. Lumen reads both against your altitude.</p>' +
         '<div class="when">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
       h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
+      if (cycleOn()) h += '<div class="glass card"><h2>Stage</h2><p class="small muted">Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S)) + '</div>';
       var mx = ZN.maxHr(S);
       h += '<div class="glass card"><h2>Max heart rate</h2><p class="small muted">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="when">' + fld('Measured max <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '</div>' +
@@ -5164,20 +5165,42 @@
       if (had) { cy = { edit: had.id, flow: had.flow, symptoms: (had.symptoms || []).slice(), ovTest: had.ovTest, note: had.note }; flowAt = had.at; }
     }
     var x = cy, h = flowHead(x.edit ? 'Cycle · change entry' : 'Cycle', whenText()), st = CY.status(S.log, today());
-    if (st.periods) {
+    if (st.periods && MN.stage(S) !== 'post') {
       h += '<div class="glass card"><div class="kicker" style="margin:0 0 4px">Day ' + st.day + '</div><h2 style="margin:0">' + esc(CY.PHASE[st.phase]) + '</h2>' +
         '<p class="small muted" style="margin:6px 0 0">' + (st.enough ? 'Usual cycle ' + st.avgLen + ' days, period ' + st.periodLen + ' days. Next period likely ' + esc(nice(st.next.from, true)) + ' to ' + esc(nice(st.next.to, true)) + '.'
         : 'Estimates start after two full cycles' + (st.cycles ? ' (one so far)' : '') + '. Until then, phases assume a 28-day cycle.') + '</p></div>';
     }
     h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Flow <i>optional</i></div>' + careChips('fyflow', CY.FLOW, x.flow) + '</div>';
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Symptoms <i>optional, any</i></div>' + careChips('fysym', CY.SYMPTOMS.map(function (n) { return [n, n]; }), x.symptoms, true) + '</div>';
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Ovulation test <i>optional</i></div>' + careChips('fyov', [['positive', 'Positive'], ['negative', 'Negative']], x.ovTest) + '</div>';
+    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Symptoms <i>optional, any</i></div>' + careChips('fysym', cycleSymptoms().map(function (n) { return [n, n]; }), x.symptoms, true) + '</div>';
+    if (MN.stage(S) !== 'post') h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Ovulation test <i>optional</i></div>' + careChips('fyov', [['positive', 'Positive'], ['negative', 'Negative']], x.ovTest) + '</div>';
     h += '<div class="glass card">' + fld('Note <i>optional</i>', '<input id="cy-note" autocomplete="off" maxlength="200" value="' + esc(x.note || '') + '">') + '</div>';
     var ready = !!(x.flow || x.symptoms.length || x.ovTest || x.note);
     h += '<button class="btn" data-act="fysave"' + (ready ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : 'Save') + '</button>';
     if (x.edit) h += '<button class="btn ghost" data-act="fydel" style="margin-top:12px">Remove this entry</button>';
-    h += cycleHistory(st);
+    h += menoCard() + cycleHistory(st);
     return h + '<p class="small muted carefoot">Private: on Today it is one line, and only while tracking is on. Estimates come from your own past cycles and are not a form of birth control.</p>';
+  }
+  // 0.51: menopause symptoms first while a menopause stage is chosen, then the rest of the cycle list.
+  function cycleSymptoms() {
+    if (MN.stage(S) === 'cycling') return CY.SYMPTOMS;
+    var out = MN.SYMPTOMS.slice(); CY.SYMPTOMS.forEach(function (n) { if (out.indexOf(n) < 0 && !(MN.stage(S) === 'post' && /^(Cramps|Cyst pain)$/.test(n))) out.push(n); });
+    return out;
+  }
+  // Menopause insights: cycle signs, how symptoms are trending, and what nights with hot flashes look like. No treatment advice.
+  function menoCard() {
+    var stg = MN.stage(S); if (stg === 'cycling') return '';
+    var sg = MN.signs(CY.periods(S.log, today()), today()), tr = MN.symptomTrend(S.log, today()).filter(function (x) { return x.now || x.before; }).slice(0, 6), nt = MN.nightText(MN.nights(S.log, S.days, today()));
+    var h = '<div class="glass card"><div class="kicker" style="margin:0 0 6px">Menopause insights</div>';
+    var body = '';
+    if (sg && sg.text.length) body += sg.text.map(function (t) { return '<p class="small" style="margin:6px 0 0">' + esc(t) + '</p>'; }).join('');
+    if (tr.length) body += '<div class="lines" style="margin-top:8px">' + tr.map(function (x) {
+      return line(x.name, x.now + (x.now === 1 ? ' day' : ' days') + ' in the last 30' + (x.trend === 'more' ? ', up from ' + x.before : x.trend === 'fewer' ? ', down from ' + x.before : ''));
+    }).join('') + '</div>';
+    if (nt) body += '<p class="small" style="margin:10px 0 0">' + esc(nt) + '</p>';
+    if (!body) body = '<p class="small muted" style="margin:0">Log symptoms here on the days they show up' + (stg === 'peri' ? ' and keep logging periods' : '') + '. After a few weeks this shows how often each one comes, whether it is changing, and how nights with hot flashes or night sweats compare with other nights on the ring.</p>';
+    if (stg === 'post' && LS.ofType(S, 'cycle').some(function (e) { return !e.del && e.day >= SC.addDays(today(), -30) && /light|medium|heavy/.test(e.flow || ''); }))
+      body += '<p class="small" style="margin:10px 0 0">Bleeding after menopause is worth mentioning to a clinician.</p>';
+    return h + body + '<p class="small muted" style="margin:10px 0 0">For what can help, talk with a clinician. Good reading: ' + MN.READ.map(function (r) { return esc(r[0]); }).join(' and ') + '.</p></div>';
   }
   // Past cycles and what the body did in each phase, folded.
   function cycleHistory(st) {
@@ -8198,6 +8221,11 @@
         if (af && !(+af >= -1500 && +af <= 18000)) { toast('Altitude is between −1,500 and 18,000 ft'); return true; }
         if (af) S.altFt = Math.round(+af); else delete S.altFt;
         save(); render(); toast(af ? 'Altitude saved' : 'Altitude cleared'); return true;
+      }
+      if (a === 'xmstage') {
+        S.cycle = Object.assign({}, S.cycle, { stage: id }); save(); render();
+        toast(id === 'cycling' ? 'Regular cycle tracking' : id === 'peri' ? 'Perimenopause: menopause symptoms and insights are in Cycle' : 'After menopause: symptoms and insights are in Cycle');
+        return true;
       }
       if (a === 'xcycle') {
         S.cycle = Object.assign({}, S.cycle, { on: !cycleOn(), asked: true }); save(); render();
