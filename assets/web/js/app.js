@@ -346,8 +346,9 @@
   }
   function haptic() { if (hasNative()) try { call('haptic', {}); } catch (e) { } }
   function colorFor(s) { return s === null ? 'url(#gMute)' : s >= 70 ? 'url(#gGood)' : s >= 60 ? 'url(#gFair)' : 'url(#gLow)'; }
-  var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86DCCB"/><stop offset="1" stop-color="#A8E4F2"/></linearGradient>' +
-    '<linearGradient id="gFair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BFD2FF"/><stop offset="1" stop-color="#B3A4E8"/></linearGradient>' +
+  // Aurora (0.46): a good score's ring is the thick teal-blue-violet arc; fair is blue to violet, low stays rose.
+  var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EE9D4"/><stop offset=".5" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
+    '<linearGradient id="gFair" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
     '<linearGradient id="gLow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EFA8C8"/><stop offset="1" stop-color="#C4BBE8"/></linearGradient>' +
     '<linearGradient id="gMute" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C3CEDF"/><stop offset="1" stop-color="#C3CEDF"/></linearGradient></defs>';
   var ICON = {
@@ -437,7 +438,7 @@
   function bandCls(sc) { return sc === null || sc === undefined ? 'none' : sc >= 70 ? 'good' : sc >= 60 ? 'fair' : 'low'; }
   // One score dial. big: the readiness hero (136 px, caption inside). Otherwise a 46 px dial for a tile.
   function dial(sc, big, cap) {
-    var S0 = big ? 136 : 46, R = big ? 56 : 19, W = big ? 11 : 5, c = S0 / 2, C = 2 * Math.PI * R, off = sc === null ? C : C * (1 - sc / 100);
+    var S0 = big ? 136 : 46, R = big ? 56 : 19, W = big ? 11 : 6, c = S0 / 2, C = 2 * Math.PI * R, off = sc === null ? C : C * (1 - sc / 100);
     return '<svg class="dial" viewBox="0 0 ' + S0 + ' ' + S0 + '" aria-hidden="true">' + DEFS +
       '<circle class="trk" cx="' + c + '" cy="' + c + '" r="' + R + '" fill="none" stroke-width="' + W + '"/>' +
       '<circle class="rg" cx="' + c + '" cy="' + c + '" r="' + R + '" fill="none" stroke="' + colorFor(sc) + '" stroke-width="' + W + '" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '" data-off="' + off.toFixed(1) + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>' +
@@ -775,7 +776,7 @@
     }
     if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
       var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
-      var st = [['Deep', r.deep || 0, 'var(--violet)'], ['REM', r.rem || 0, 'var(--peri)'], ['Light', light, 'var(--aqua)'], ['Awake', awake, 'var(--rose)']];
+      var st = [['Deep', r.deep || 0, 'var(--s-deep)'], ['REM', r.rem || 0, 'var(--s-rem)'], ['Light', light, 'var(--s-light)'], ['Awake', awake, 'var(--s-awake)']];
       h += '<div class="stages" role="img" aria-label="Sleep stages">' + st.map(function (x) { return x[1] > 0 ? '<i style="flex:' + Math.round(x[1] / 60) + ';background:' + x[2] + '"></i>' : ''; }).join('') + '</div>' +
         '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>' +
         '<button class="line" data-ring="sleep">' + badge('moon', 'violet', true) + '<span class="k"><b>Sleep score ' + (scores(d).sleep.score ?? '–') + '</b><i>What went into it</i></span>' + CHEV + '</button>';
@@ -1838,7 +1839,7 @@
       if (ringSel === 'sleep' && r.total !== undefined && (r.deep !== undefined || r.rem !== undefined)) {
         var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0;
         var light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
-        var st = [['Deep', r.deep || 0, 'var(--violet)'], ['REM', r.rem || 0, 'var(--peri)'], ['Light', light, 'var(--aqua)'], ['Awake', awake, 'var(--rose)']];
+        var st = [['Deep', r.deep || 0, 'var(--s-deep)'], ['REM', r.rem || 0, 'var(--s-rem)'], ['Light', light, 'var(--s-light)'], ['Awake', awake, 'var(--s-awake)']];
         h += '<div class="stages" role="img" aria-label="Sleep stages">' + st.map(function (x) { return x[1] > 0 ? '<i style="flex:' + Math.round(x[1] / 60) + ';background:' + x[2] + '"></i>' : ''; }).join('') + '</div>' +
           '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>';
       }

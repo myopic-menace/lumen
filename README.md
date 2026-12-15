@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.46.0** · [The Aurora look: Afterglow backdrop, open layout without boxes, aurora gradient on rings, bars and sleep stages](releases/notes-0.46.0.md)
+
 **0.45.0** · [One next step for a focus habit with a small version that counts, sleep regularity and lights-out in the sleep coach, Gadgetbridge import and how far to trust each number](releases/notes-0.45.0.md)
 
 **0.43.0** · [Pick several tags at once, give tags a time and length, or run a timer](releases/notes-0.43.0.md)
