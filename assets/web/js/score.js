@@ -12,6 +12,8 @@
     { k: 'Mean overnight heart rate', w: 'Readiness 25%', t: 'Overnight mean against the prior 60 days from the same source. Legacy minima are shown for context only.', src: 'Buchheit, 2014 (monitoring with HR and HRV)' },
     { k: 'Body temperature', w: 'Readiness 15%', t: 'Night skin temperature difference from your normal; more than about 0.5 °C is flagged.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
     { k: 'Last night\'s sleep', w: 'Readiness 20%', t: 'The sleep score above feeds readiness.', src: 'Lumen' },
+    { k: 'Sleep balance', w: 'Readiness 10%', t: 'Your last 14 nights, naps included, against your sleep goal. Recent nights count most; a long night pays back at most 2 hours. Under 30 minutes of debt is full marks, 5 hours is half.', src: 'Sleep debt and recovery research (Van Dongen et al., 2003; Banks et al., 2010)' },
+    { k: 'Recovery index', w: 'Readiness 5%', t: 'When overnight heart rate reached its lowest. In the first half of the night is full marks.', src: 'Lumen, from the ring\'s 5-minute heart rate' },
     { k: 'Recovery from activity', w: 'Readiness 10%', t: 'Yesterday\'s active calories against your 2-week typical day.', src: 'Training load ratio idea (Gabbett, 2016)' },
     { k: 'Steps', w: 'Activity 60%', t: 'Personal goal, initially 8,000. A score needs both activity measures.', src: 'Paluch et al., Lancet Public Health 2022' },
     { k: 'Active calories', w: 'Activity 40%', t: 'Personal goal, initially 400. Ring estimates need 16 hours of coverage.', src: 'Lumen default' }
@@ -176,6 +178,13 @@
       }
     }
     parts.push({ k: 'Recovery from activity', w: 10, score: loadS, v: loadV });
+    // Sleep balance: the last two weeks of sleep, naps included, against your sleep goal.
+    var db = debt(days, day, goals && goals.sleep);
+    parts.push({ k: 'Sleep balance', w: 10, score: db ? db.score : null, v: db ? (db.min < 30 ? 'No debt' : hm(db.min * 60) + ' debt') : '–' });
+    if (db && db.min >= 300) notes.push('You are about ' + Math.round(db.min / 60) + ' hours short over the last two weeks. An earlier night or a nap helps more than a lie-in.');
+    // Recovery index: how early in the night heart rate reached its lowest.
+    var ri = recoveryIndex(r);
+    parts.push({ k: 'Recovery index', w: 5, score: ri ? ri.score : null, v: ri ? ri.text : '–' });
     // A ring night without stages still has the ring's own overnight heart readings: score it from those, as partial.
     var ringHeart = r.stagesMissing && r.timeInBed > 3 * 3600 && (r.hrvSource === 'ring' || r.hrSource === 'ring');
     if ((hrvS === null && rhrS === null) || !r.total || (r.sleepEstimated && !ringHeart))
@@ -204,6 +213,40 @@
     return { score: combine(parts), parts: parts, notes: notes };
   }
 
+  /* Sleep you got on a day, in minutes: the measured night plus naps. Null when the night was not measured. */
+  function slept(r) {
+    if (!r || !(r.total > 0) || r.sleepEstimated) return null;
+    return r.total / 60 + (r.napMin > 0 ? r.napMin : 0);
+  }
+  /* Sleep debt over the 14 nights up to `day`: each night's shortfall against your goal (needH hours, 8 by default),
+     the most recent nights counting most (weights 1 down to about 0.5). A long night pays back at most 2 hours, so one
+     lie-in never wipes out two weeks. Unmeasured nights are left out; it needs 7 measured nights.
+     { min, level: none|low|moderate|high, score 0-100 for readiness, nights, avg } or null. */
+  function debt(days, day, needH) {
+    var need = (needH > 0 ? needH : 8) * 60, sum = 0, n = 0, all = [];
+    for (var i = 0; i < 14; i++) {
+      var s = slept(days[addDays(day, -i)]);
+      if (s === null) continue;
+      n++; all.push(s);
+      sum += (1 - i / 28) * Math.max(need - s, -120);
+    }
+    if (n < 7) return null;
+    var min = Math.max(0, Math.round(sum));
+    return { min: min, level: min < 30 ? 'none' : min < 120 ? 'low' : min < 300 ? 'moderate' : 'high', score: Math.round(clamp(100 - min / 6, 0, 100)), nights: n, avg: mean(all), need: need };
+  }
+  /* Recovery index: when heart rate reached its lowest, as a share of the night (from the ring's 5-minute heart rate).
+     Lowest in the first half means the body settled early; a low point near morning often follows a late meal,
+     alcohol or a hard evening workout. { at (0-1), afterMin, score, text } or null. */
+  function recoveryIndex(r) {
+    var c = r && r.hrNight;
+    if (!Array.isArray(c) || c.length < 12 || !(r.timeInBed > 3 * 3600)) return null;
+    var lo = Infinity; c.forEach(function (p) { if (p[1] < lo) lo = p[1]; });
+    var first = null; c.forEach(function (p) { if (first === null && p[1] <= lo + 1) first = p[0]; });
+    var at = first / 1000, after = Math.round(at * r.timeInBed / 60);
+    var score = Math.round(at <= 0.5 ? 100 : lerp(at, 0.5, 100, 0.85, 35));
+    return { at: at, afterMin: after, score: score, text: 'lowest ' + hm(after * 60) + ' in' };
+  }
+
   function band(s) { return s === null || s === undefined ? '' : s >= 85 ? 'High' : s >= 70 ? 'Good' : s >= 60 ? 'Fair' : 'Pay attention'; }
   function hm(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm'; }
 
@@ -218,7 +261,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
+  var api = { debt: debt, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

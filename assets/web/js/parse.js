@@ -168,6 +168,7 @@
       var g = group[day] || (group[day] = { other: {}, sleep: null });
       if (rec.total !== undefined) {
         var slp = {}; DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { if (rec[k] !== undefined) { slp[k] = rec[k]; delete rec[k]; } });
+        (g.periods = g.periods || []).push({ type: type, slp: slp });
         var better = !g.sleep || (type === 'long_sleep' && g.type !== 'long_sleep') || (g.type !== 'long_sleep' || type === 'long_sleep') && slp.total > g.sleep.total;
         if (better) { g.sleep = slp; g.type = type; }
       }
@@ -175,6 +176,8 @@
     });
     Object.keys(group).forEach(function (d) {
       var g = group[d], cur = days[d] || (days[d] = {});
+      var naps = napsOf(g);
+      if (naps.length) { mergeNaps(cur, naps, 'export'); touched[d] = 1; }
       if (g.sleep) { stripSleep(cur); cur.sleepSource = 'export'; Object.keys(g.sleep).forEach(function (k) { cur[k] = g.sleep[k];
         if (k === 'hrv') cur.hrvSource='export';
         if (k === 'hrAvg') cur.hrSource='export';
@@ -194,6 +197,29 @@
     });
     var td = Object.keys(touched).filter(function (k) { return k.length === 10; });
     return { rows: n, days: td.length, touched: td };
+  }
+  /* Naps: every sleep period of the day besides the main one, from 10 minutes to 4 hours. The maker marks them
+     'sleep' or 'late_nap'; 'rest' (lying still awake) and 'deleted' periods are not sleep. */
+  function napsOf(g) {
+    return (g.periods || []).filter(function (p) {
+      return p.slp !== g.sleep && !/^(deleted|rest|long_sleep)$/.test(p.type) && p.slp.total >= 600 && p.slp.total <= 4 * 3600 && p.slp.bedStart;
+    }).map(function (p) {
+      return { start: String(p.slp.bedStart).slice(0, 16), end: p.slp.bedEnd ? String(p.slp.bedEnd).slice(0, 16) : null, min: Math.round(p.slp.total / 60) };
+    });
+  }
+  /* day.naps = [{ start, end, min, src }] ('YYYY-MM-DDTHH:MM' wall times). Naps from one source replace that source's
+     naps for the day; a nap from another source that overlaps one already there is the same nap and is left out. */
+  function mergeNaps(rec, list, src) {
+    var keep = (rec.naps || []).filter(function (n) { return n.src !== src; });
+    list.forEach(function (n) {
+      var s = Date.parse(n.start + ':00Z'), e = n.end ? Date.parse(n.end + ':00Z') : s + n.min * 60000;
+      var dup = keep.some(function (k) { var ks = Date.parse(k.start + ':00Z'), ke = k.end ? Date.parse(k.end + ':00Z') : ks + k.min * 60000; return s < ke && e > ks; });
+      if (!dup) keep.push({ start: n.start, end: n.end, min: n.min, src: src });
+    });
+    keep.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    if (keep.length) rec.naps = keep; else delete rec.naps;
+    rec.napMin = keep.reduce(function (t, n) { return t + n.min; }, 0) || undefined;
+    if (!rec.napMin) delete rec.napMin;
   }
   function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
 
@@ -231,7 +257,7 @@
     return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
   }
 
-  var api = { parseCSV: parseCSV, ingestFile: ingestFile, ingestRows: ingestRows, num: num, dayOf: dayOf, norm: norm, median: median };
+  var api = { mergeNaps: mergeNaps, parseCSV: parseCSV, ingestFile: ingestFile, ingestRows: ingestRows, num: num, dayOf: dayOf, norm: norm, median: median };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenParse = api;
 })(this);

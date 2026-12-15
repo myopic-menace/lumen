@@ -221,6 +221,36 @@
     });
   }
 
+  /* ---------- naps ----------
+     Sleep outside the main night: a bedtime period the ring reports during the day, or else a daytime run of its
+     5-minute HRV blocks (it writes those only while it sees sleep), 10 minutes to 4 hours long, starting between
+     9 AM and 9 PM and not inside the night. { day: [{ start, end, min }] } in local wall time. */
+  function naps(ev, toUnix, ns, firstUnix) {
+    var cand = [], out = {};
+    ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end }); });
+    var pts = [];
+    ev.forEach(function (e) { if (e.tag !== 0x5d) return; for (var i = 0; i < e.hr.length; i++) if (e.hr[i] > 0 || e.rmssd[i] > 0) pts.push(e.ts - (e.hr.length - 1 - i) * 3000); });
+    pts.sort(function (a, b) { return a - b; });
+    var cur = null;
+    pts.forEach(function (t) { if (!cur || t - cur.end > 6000) { cur = { start: t - 3000, end: t, hrv: true }; cand.push(cur); } else cur.end = t; });
+    var nights = Object.keys(ns).map(function (d) { return [ns[d].s, ns[d].e]; });
+    var seen = [];
+    cand.forEach(function (c) {
+      var s = toUnix(c.start), e = toUnix(c.end);
+      if (s === null || e === null || s < firstUnix) return;
+      var len = e - s;
+      if (len < 600 || len > 4 * 3600) return;
+      if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
+      var h = new Date(s * 1000).getHours();
+      if (h < 9 || h >= 21) return;
+      if (seen.some(function (x) { return s < x[1] && e > x[0]; })) return;
+      seen.push([s, e]);
+      var day = localDay(e);
+      (out[day] = out[day] || []).push({ start: localIso(s).slice(0, 16), end: localIso(e).slice(0, 16), min: Math.round(len / 60) });
+    });
+    return out;
+  }
+
   /* ---------- activity ---------- */
   // Active calories from MET levels: (MET - 1) x weight x hours, counting only time above 1.5 MET.
   function activity(ev, toUnix, kg, firstUnix) {
@@ -255,6 +285,8 @@
       var nt = night(P.events, ns[d]);
       if (nt) res[d] = nt;
     });
+    var nap = naps(P.events, toUnix, ns, first);
+    Object.keys(nap).forEach(function (d) { (res[d] = res[d] || {}).ringNaps = nap[d]; });
     var act = activity(P.events, toUnix, weightKg || 75, first);
     Object.keys(act).forEach(function (d) {
       if (act[d].secs < 4 * 3600) return;  // too little of the day to count
@@ -278,8 +310,9 @@
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
-      Object.keys(r).forEach(function (k) { rec[k] = r[k]; });
-      rec.src = 'ring';
+      Object.keys(r).forEach(function (k) { if (k !== 'ringNaps') rec[k] = r[k]; });
+      if (r.ringNaps) { var PZ = root.LumenParse || (typeof require === 'function' ? require('./parse.js') : null); if (PZ) PZ.mergeNaps(rec, r.ringNaps, 'ring'); }
+      if (Object.keys(r).some(function (k) { return k !== 'ringNaps'; })) rec.src = 'ring';
       if (r.tempC !== undefined) {
         var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined; }).sort().slice(-14)
           .map(function (k) { return days[k].tempC; });
@@ -291,7 +324,7 @@
     return n;
   }
 
-  var api = { parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

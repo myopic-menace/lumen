@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude, OX = window.LumenOura;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -639,11 +639,15 @@
     if (!r || !(r.total > 0)) return { title: 'Last night is not in yet', text: 'The ring read worked, but no night was found. Open Lumen to sync again.' };
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
-    bits.push(r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep');
+    bits.push((r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep') + napTxt(r));
+    var db = SC.debt(S.days, d, OP.plan(S, d).sleep);
+    if (db && db.level !== 'none') bits.push(SC.hm(db.min * 60) + ' sleep debt');
     var n = null; try { n = nextAction(); } catch (e) { n = null; }
     if (n && n.text) bits.push('Next: ' + n.text);
     return { title: title, text: bits.join(' · ') };
   }
+  // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
+  function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
   // Morning check-in before noon, the evening review after: one row, and only when it is not already the next step.
   function dayRow() {
     if (S.sample) return '';
@@ -687,6 +691,14 @@
   var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', activeCal: 'kcal', eff: '%' };
   var MEAN = {
     total: 'Time actually asleep, not time in bed.',
+    sleep24: 'The night plus any naps. Naps count toward this and toward sleep debt, but not toward the sleep score.',
+    napMin: 'Sleep found outside your main night, from the ring or the maker\'s export.',
+    debt: 'How far short of your sleep goal the last 14 nights were, naps included, with recent nights counting most. A long night pays back at most 2 hours.',
+    recIdx: 'How far into the night your heart rate reached its lowest. In the first half usually means your body settled early; late in the night often follows a late meal, alcohol or a hard evening workout.',
+    stressMin: 'Daytime minutes when your heart rate was high and HRV low while you were sitting still. Movement is left out.',
+    restoreMin: 'Daytime minutes when your heart rate was low and HRV high while you were still: rest, a calm walk, breathing.',
+    resil: 'How well you bounce back from stress over the last two weeks: sleep recovery, daytime recovery and stress load together.',
+    bdi: 'Dips in blood oxygen an hour asleep. It is read against your own usual, never a sea-level norm. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
     rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
     eff: 'The share of time in bed spent asleep.',
@@ -1676,7 +1688,7 @@
     } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? 'Building your baseline' : waitText(isToday);
     else {
       // A ring night with no stages: the time in bed is what the ring measured, so say that instead of a sleep total.
-      var asleep = night ? r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep' : '';
+      var asleep = night ? (r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep') + napTxt(r) : '';
       sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing ? ' · no sleep stages from the ring' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
@@ -1997,6 +2009,18 @@
   TM.rhr = { name: 'Resting heart rate', say: 'resting heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? restHR(S.days[d]) : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
   TM.hrAvg = { name: 'Night average heart rate', say: 'night average heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.signal(S.days[d], 'hrAvg') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true };
   TM.eff = { name: 'Sleep efficiency', say: 'sleep efficiency', unit: '%', get: function (d) { var r = S.days[d]; return r && r.efficiency > 0 && r.efficiency <= 100 ? r.efficiency : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
+  // 0.51: naps, sleep debt and the recovery index; daytime stress, restorative time and resilience; breathing regularity.
+  TM.sleep24 = { name: 'Sleep with naps', say: 'sleep with naps', unit: 'a day', get: function (d) { var v = SC.slept(S.days[d]); return v === null ? null : v / 60; }, fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: 0, diff: minDiff, small: 0.08, bar: true, hi: 'Longest', lo: 'Shortest' };
+  TM.napMin = { name: 'Naps', say: 'naps', pl: true, unit: 'min on days with a nap', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.napMin > 0 ? r.napMin : null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest', small: 3 };
+  TM.debt = { name: 'Sleep debt', say: 'sleep debt', unit: 'over 14 nights', tu: 'h', get: function (d) { if (!S.days[d]) return null; var x = SC.debt(S.days, d, OP.plan(S, d).sleep); return x ? x.min / 60 : null; }, fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: -1, diff: minDiff, small: 0.15 };
+  TM.recIdx = { name: 'Recovery index', say: 'recovery index', unit: '% of the night before heart rate bottomed out', tu: '%', get: function (d) { var x = SC.recoveryIndex(S.days[d]); return x ? Math.round(x.at * 100) : null; }, fmt: rnd, better: -1, pts: true, ptsUnit: ' points', small: 3 };
+  TM.stressMin = { name: 'Stressed time', say: 'time stressed', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  var RES_LV = ['limited', 'adequate', 'solid', 'strong', 'exceptional'];
+  TM.resil = { name: 'Resilience', say: 'resilience', unit: '1 limited to 5 exceptional', tu: 'of 5', get: function (d) { var r = S.days[d]; var i = r ? RES_LV.indexOf(r.resilience) : -1; return i < 0 ? null : i + 1; }, fmt: function (v) { return RES_LV[Math.max(0, Math.min(4, Math.round(v) - 1))]; }, better: 1, pts: true, small: 0.3 };
+  TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: ringV('bdi'), fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
+  TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
+  TM.cvAge = { name: 'Cardiovascular age (imported)', say: 'imported cardiovascular age', unit: 'years', tu: 'years', get: ringV('cvAge'), fmt: rnd, better: -1, pts: true, small: 1 };
   // 0.31: the rest of what a day holds, so every number has a place in Trends.
   TM.actScore = { name: 'Activity score', say: 'activity score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, small: 1.5 };
   TM.fatPct = { name: 'Body fat', say: 'body fat', unit: '%', get: function (d) { return sumOf(d).fatPct; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, ptsUnit: ' points', small: 0.3 };
@@ -2042,10 +2066,11 @@
   function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
   function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
   var AREAS = [
-    ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep', 'deep', 'rem', 'bed', 'eff']],
-    ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'hrLow', 'hrAvg']],
-    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'vo2est', 'actScore', 'liftSets', 'liftVol']],
-    ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'spo2', 'weight', 'fatPct']],
+    ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep24', 'napMin', 'debt', 'sleep', 'deep', 'rem', 'bed', 'eff']],
+    ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'recIdx', 'hrLow', 'hrAvg']],
+    ['stress', 'Stress and resilience', 'pulse', 'violet', ['stressMin', 'restoreMin', 'resil']],
+    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'vo2est', 'vo2maker', 'actScore', 'liftSets', 'liftVol']],
+    ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'spo2', 'bdi', 'cvAge', 'weight', 'fatPct']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
     ['gut', 'Bathroom', 'loo', 'peri', ['stool', 'bm', 'urine', 'pee']],
@@ -7204,6 +7229,12 @@
       if (r.rows) { res.files++; res.rows += r.rows; res.days = Math.max(res.days, r.days); }
       (r.touched || []).forEach(function (d) { touched[d] = 1; });
     });
+    // 0.51: tags, workouts, sessions, stress, resilience and blood oxygen from the same export (oura.js).
+    if (files.length && OX) {
+      var ox = OX.ingest(S, LS, files);
+      ox.touched.forEach(function (d) { touched[d] = 1; });
+      if (ox.entries || ox.touched.length) { res.rows += ox.entries + ox.touched.length; res.extra = ox; }
+    }
     // Imported files pass the same check as the ring and Health Connect before they count (sources.js).
     var batch = {};
     Object.keys(touched).forEach(function (d) { if (S.days[d]) batch[d] = S.days[d]; });
@@ -7220,7 +7251,8 @@
     if (res.habits) habitsPreview(res.habits.data, res.habits.name);
     if (!res.rows && res.habits) return;
     if (!res.rows) { toast(res.errors.length ? 'Could not read that file' : 'No ring data found in that file'); return; }
-    toast('Imported ' + res.rows.toLocaleString('en-US') + ' rows covering ' + dayList().length + ' days');
+    var ex = res.extra, also = ex ? [ex.tags ? ex.tags + ' tags' : '', ex.workouts ? ex.workouts + ' workouts' : '', ex.sessions ? ex.sessions + ' sessions' : ''].filter(Boolean).join(', ') : '';
+    toast('Imported ' + res.rows.toLocaleString('en-US') + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : ''));
     if (!hbPending) go('today');
   }
   function finishImport(o) {
