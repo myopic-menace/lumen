@@ -8,9 +8,6 @@
   const days = (end,n) => Array.from({length:n},(_,i)=>SC.addDays(end,i+1-n));
   const mean = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
   const round = v => Math.round(v*100)/100;
-  // Spans of tags brought in from the maker's export, worked out once per change of the log.
-  let presC=null, presK=null;
-  const presenceOf = (S,OX) => { const k=LS.revision()+':'+S.log.length; if (presK!==k || !presC) { presC=OX.presence(S); presK=k; } return presC; };
   const median = a => {
     const b=a.slice().sort((x,y)=>x-y), m=b.length>>1;
     return b.length%2 ? b[m] : (b[m-1]+b[m])/2;
@@ -165,9 +162,7 @@
       }
       if (e.type==='dailyTag') factors['Tag · '+e.name.trim().toLowerCase()]=e.status==='yes'?1:0;
     }
-    // Tags from the maker's app only mark days they happened: inside the span a tag was used, a day without it is a no.
-    const OX=root.LumenOura;
-    if (OX && r && Object.keys(r).length) for (const [k,span] of Object.entries(presenceOf(S,OX))) if (!(k in factors) && d>=span.from && d<=span.to) factors[k]=0;
+    // A missing imported tag is unknown, even on days with wearable data.
     Object.assign(factors,timing(S,d).factors);
     if (s.alcohol!=null) factors.Alcohol=+(s.alcohol>0);
     if (s.workoutMin>0) factors['Movement minutes']=s.workoutMin;
