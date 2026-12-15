@@ -1,0 +1,117 @@
+package com.ev.lumen;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/* A workout or breathing session in progress (0.51): the ongoing notification with its running timer (the "live
+   activity" on the lock screen), and live heart rate from the ring while it lasts. Samples are kept here, one every
+   2 seconds at most, so a page paused behind the lock screen loses nothing: it takes them when it comes back and
+   when the session is saved. Nothing is written to disk; closing Lumen ends the stream (the timer in the saved
+   workout carries on). */
+final class Live {
+    private Live() { }
+    static final String CHANNEL = "workout";
+    static final int ID = 7010;
+    static final long MAX_MS = 4 * 3600000L;
+
+    private static final List<long[]> samples = new ArrayList<long[]>(); // [unix ms, bpm]
+    private static volatile AtomicBoolean stop = null;
+    private static volatile String title = "", state = "off";
+    private static volatile long t0 = 0, lastNote = 0;
+    private static volatile int bpm = 0;
+
+    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr) {
+        stopStream();
+        synchronized (samples) { samples.clear(); }
+        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off";
+        note(c);
+        if (hr) {
+            final AtomicBoolean s = new AtomicBoolean(false);
+            stop = s;
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).live(new RingLink.Beat() {
+                        long lastAt = 0;
+                        @Override public void beat(int b, int ibi) {
+                            long now = System.currentTimeMillis();
+                            bpm = b;
+                            if (now - lastAt >= 2000) { lastAt = now; synchronized (samples) { if (samples.size() < 8000) samples.add(new long[]{ now, b }); } }
+                            if (now - lastNote >= 10000) note(c);
+                        }
+                        @Override public void state(String st) { state = st; }
+                    }, s, MAX_MS);
+                    if (stop == s) state = "ended";
+                } catch (Exception e) {
+                    App.logError(c, "live hr: " + e.getMessage());
+                    if (stop == s) state = "error: " + (e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+            } }, "lumen-live-hr").start();
+        }
+        return take(0);
+    }
+
+    static void stopStream() { AtomicBoolean s = stop; stop = null; if (s != null) s.set(true); }
+
+    static synchronized JSONObject end(Context c) {
+        stopStream();
+        JSONObject o = take(0);
+        state = "off"; bpm = 0;
+        try { c.getSystemService(NotificationManager.class).cancel(ID); } catch (Exception ignored) { }
+        synchronized (samples) { samples.clear(); }
+        return o;
+    }
+
+    /* The newest heart rate, the stream's state, and the samples from index `from` on. */
+    static JSONObject take(int from) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("bpm", bpm); o.put("state", state);
+            JSONArray a = new JSONArray();
+            synchronized (samples) {
+                for (int i = Math.max(0, from); i < samples.size(); i++) a.put(new JSONArray().put(samples.get(i)[0]).put(samples.get(i)[1]));
+                o.put("n", samples.size());
+            }
+            o.put("samples", a);
+        } catch (Exception ignored) { }
+        return o;
+    }
+
+    /* Paused: the notification's timer stops and says so; resumed: it runs again from the right start. */
+    static void pause(Context c, boolean paused, long startMs) { t0 = startMs; pausedNow = paused; note(c); }
+    private static volatile boolean pausedNow = false;
+
+    static void note(Context c) {
+        try {
+            lastNote = System.currentTimeMillis();
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_LOW);
+            ch.setShowBadge(false);
+            nm.createNotificationChannel(ch);
+            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            String text = pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
+            Notification.Builder b = new Notification.Builder(c, CHANNEL)
+                .setSmallIcon(R.drawable.ic_mono)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setCategory(Notification.CATEGORY_PROGRESS)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setTimeoutAfter(MAX_MS)
+                .setContentIntent(PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            if (!pausedNow && t0 > 0) b.setWhen(t0).setUsesChronometer(true).setShowWhen(true);
+            nm.notify(ID, b.build());
+        } catch (Exception e) { App.logError(c, "live note: " + e.getMessage()); }
+    }
+}

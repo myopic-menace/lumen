@@ -32,6 +32,33 @@
       if (b.length < 10 || b[6] >= 120 || b[7] > 2) return null;
       return { hr: b[0] * 0.5, breath: b[4] / 8 };
     },
+    0x80: function (b) {                                                                         // green IBI + quality (Ring 5)
+      if (b.length < 2 || b.length % 2) return null;
+      var ibi = []; for (var i = 0; i < b.length; i += 2) { var v = (b[i + 1] & 7) | (b[i] << 3), q = (b[i + 1] >> 3) & 3; ibi.push(q === 1 && v >= 300 && v <= 2000 ? v : 0); }
+      return { ibi: ibi };
+    },
+    0x60: function (b) {                                                                         // IBI and amplitude (older rings)
+      if (b.length !== 14) return null;
+      var v = [
+        (b[6] & 1) | (b[0] << 3) | ((b[12] >> 5) & 6), (b[7] & 1) | (b[1] << 3) | ((b[12] >> 3) & 6), (b[8] & 1) | (b[2] << 3) | ((b[12] >> 1) & 6),
+        (b[9] & 1) | (b[3] << 3) | ((b[12] & 3) << 1), (b[10] & 1) | (b[4] << 3) | ((b[13] >> 5) & 6), (b[11] & 1) | (b[5] << 3) | ((b[13] >> 3) & 6)];
+      return { ibi: v.map(function (x) { return x >= 300 && x <= 2000 ? x : 0; }), raw: true };
+    },
+    0x6f: function (b) {                                                                         // SpO2 % per second
+      if (b.length < 2) return null;
+      var end = b[b.length - 1] === 0xff ? b.length - 1 : b.length, v = [];
+      for (var i = 1; i < end; i++) if (b[i] >= 50 && b[i] <= 100) v.push(b[i]);
+      return v.length ? { spo2: v } : null;
+    },
+    0x8b: function (b) {                                                                         // SpO2 R-ratio + perfusion (Ring 5)
+      if (b.length < 4 || (b.length - 1) % 3) return null;
+      var v = [];
+      for (var o = 1; o + 3 <= b.length; o += 3) {
+        var r = ((b[o] << 8) | b[o + 1]) / 16384, pct = -13.4 * r * r - 5.1 * r + 105.2;  // the "SpO2 simple" curve, gen4 constants
+        if (r > 0.2 && r < 2) v.push(Math.max(85, Math.min(100, pct)));
+      }
+      return v.length ? { spo2: v, est: true } : null;
+    },
     0x50: function (b) {                                                                         // activity: state + MET bins
       if (b.length < 2) return null;
       return { met: b.slice(1).map(function (x) { return x < 0x80 ? x * 0.1 : 12.8 + (x - 128) * 0.2; }) };
@@ -184,10 +211,36 @@
     if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm)); }
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
+    var ox = oxygen(ev, n);
+    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; } }
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
     if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
     return r;
+  }
+
+  /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
+     dips of 3 points or more below the 2 minutes before, lasting 10 seconds, an hour asleep (an oxygen desaturation
+     index). Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+  function oxygen(ev, n) {
+    var pct = [], est = [];
+    ev.forEach(function (e) {
+      if (!e.spo2 || e.ts < n.start || e.ts > n.end) return;
+      var arr = e.est ? est : pct;
+      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i]]);
+    });
+    var s = pct.length >= 600 ? pct : est;
+    if (s.length < 600) return null;  // under 10 minutes of readings
+    s.sort(function (a, b) { return a[0] - b[0]; });
+    var vals = s.map(function (x) { return x[1]; }), avg = Math.round(mean(vals) * 10) / 10, dips = 0;
+    for (var i = 120; i < vals.length; i++) {
+      var base = mean(vals.slice(i - 120, i - 10));
+      if (vals[i] > base - 3) continue;
+      var k = i; while (k < vals.length && vals[k] <= base - 2) k++;
+      if (k - i >= 10) { dips++; i = k; }
+    }
+    var hours = (s[s.length - 1][0] - s[0][0]) / 36000;
+    return { spo2: avg, bdi: hours >= 2 ? Math.round(dips / hours * 10) / 10 : null };
   }
 
   /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
@@ -287,6 +340,17 @@
     });
     var nap = naps(P.events, toUnix, ns, first);
     Object.keys(nap).forEach(function (d) { (res[d] = res[d] || {}).ringNaps = nap[d]; });
+    // Daytime heart rate in 5-minute bins and workouts from movement (daytime.js). The day the kept readings start
+    // in is partial, so it is left as it was saved.
+    var DT = root.LumenDaytime || (typeof require === 'function' ? require('./daytime.js') : null);
+    if (DT) {
+      var asleep = Object.keys(ns).map(function (d) { return [ns[d].s, ns[d].e]; });
+      Object.keys(nap).forEach(function (d) { nap[d].forEach(function (x) { asleep.push([Date.parse(x.start) / 1000, Date.parse(x.end) / 1000]); }); });
+      var part = first ? localDay(first) : null;
+      var bins = DT.bins(P.events, toUnix, asleep, first), mv = DT.moves(P.events, toUnix, first, weightKg || 75);
+      Object.keys(bins).forEach(function (d) { if (d !== part) (res[d] = res[d] || {}).hrDay = bins[d]; });
+      Object.keys(mv).forEach(function (d) { if (d !== part) (res[d] = res[d] || {}).moves = mv[d]; });
+    }
     var act = activity(P.events, toUnix, weightKg || 75, first);
     Object.keys(act).forEach(function (d) {
       if (act[d].secs < 4 * 3600) return;  // too little of the day to count
@@ -312,7 +376,7 @@
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
       Object.keys(r).forEach(function (k) { if (k !== 'ringNaps') rec[k] = r[k]; });
       if (r.ringNaps) { var PZ = root.LumenParse || (typeof require === 'function' ? require('./parse.js') : null); if (PZ) PZ.mergeNaps(rec, r.ringNaps, 'ring'); }
-      if (Object.keys(r).some(function (k) { return k !== 'ringNaps'; })) rec.src = 'ring';
+      if (Object.keys(r).some(function (k) { return ['ringNaps', 'hrDay', 'moves'].indexOf(k) < 0; })) rec.src = 'ring';
       if (r.tempC !== undefined) {
         var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined; }).sort().slice(-14)
           .map(function (k) { return days[k].tempC; });

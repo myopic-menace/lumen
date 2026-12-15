@@ -94,6 +94,8 @@ echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest
 javac -nowarn -d $B/ptest src/com/ev/lumen/RingProto.java test/RingProtoTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ptest RingProtoTest 2>&1 | grep -v JAVA_TOOL
+javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr.java test/DayHrTest.java 2>&1 | grep -v JAVA_TOOL || true
+java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 
 echo "▸ GitHub export tests (Java, needs org.json classes: JSON-java compiled into \$JC)"
 mkdir -p $B/gtest
