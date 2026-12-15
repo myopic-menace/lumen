@@ -5,7 +5,18 @@
    heart rate of 4, 30 hours of sleep, stages that add up to more than the time in bed) is left out instead of
    saved, and counted, so one bad reading can't move a baseline. Nothing is converted or invented.
 
-   A new ring or app plugs in by producing these fields; the screens and scores never need to know which. */
+   A new ring or app plugs in by producing these fields; the screens and scores never need to know which.
+   Sources today: Lumen's own Bluetooth read of the ring, Health Connect, the ring maker's data export (CSV or
+   JSON, which is also the shape its cloud API answers in) and a Gadgetbridge database export (gadgetbridge.js).
+   Everything that scores or picks a step from these numbers is plain local code: no reading is ever sent to an
+   AI model or any other service.
+
+   Trust tiers (TIER), from how well a ring agrees with lab equipment:
+     act    nightly resting heart rate and HRV (RMSSD) deviations from your own baseline: safe to act on;
+     trend  total sleep, timing, efficiency, latency, temperature change, steps: read as trends, not single nights;
+     soft   deep, REM and light minutes, absolute blood oxygen and breathing rate: shown quietly, never alarmed on.
+   sleepSpan(rec) gives a night's minute-level sleep onset and offset with the awake bouts cut out, for the Sleep
+   Regularity Index. A night that isn't there is missing, never assumed. */
 (function (root) {
   'use strict';
 
@@ -32,10 +43,15 @@
     activeCal: ['Active calories', 'kcal', 0, 8000, 'activeCalSource']
   };
   var ORDER = Object.keys(F);
+  var TIER = { hrv: 'act', hrLow: 'act', hrRest: 'act', hrAvg: 'act',
+    total: 'trend', timeInBed: 'trend', efficiency: 'trend', latency: 'trend', awake: 'trend', tempC: 'trend', tempDev: 'trend', steps: 'trend', activeCal: 'trend',
+    deep: 'soft', rem: 'soft', light: 'soft', spo2: 'soft', resp: 'soft' };
+  function tier(k) { return TIER[k] || 'trend'; }
+  var TIER_WORDS = { act: 'Reliable night to night against your own baseline', trend: 'Good for trends over a week or more, not single nights', soft: 'A rough estimate: rings can be several points off, so it is never alarmed on' };
   var STAGES = ['deep', 'rem', 'light'];
 
   // Where a value came from, in words. Anything else is an app's package name (Health Connect names the app).
-  var NAMES = { ring: 'Your ring, read by Lumen', hc: 'Health Connect', csv: 'An imported file', file: 'An imported file', json: 'An imported file', export: 'An imported file', import: 'An imported file',
+  var NAMES = { ring: 'Your ring, read by Lumen', gadgetbridge: 'A Gadgetbridge export', hc: 'Health Connect', csv: 'An imported file', file: 'An imported file', json: 'An imported file', export: 'An imported file', import: 'An imported file',
     sample: 'Sample data', legacy: 'An earlier import', manual: 'You', phone: 'This phone' };
   function sourceName(s, appName) {
     if (!s) return 'Not recorded';
@@ -86,7 +102,7 @@
     return ORDER.filter(function (k) { return rec[k] !== undefined && rec[k] !== null; }).map(function (k) {
       var v = rec[k], u = F[k][1];
       return { k: k, label: F[k][0], value: v, unit: u, source: sourceName(sourceOf(rec, k), appName),
-        estimated: (k === 'total' && !!rec.sleepEstimated) || (STAGES.indexOf(k) >= 0 && !!rec.stagesMissing) };
+        tier: tier(k), estimated: (k === 'total' && !!rec.sleepEstimated) || (STAGES.indexOf(k) >= 0 && !!rec.stagesMissing) };
     });
   }
   // For the card: the fields grouped by source, so "Your ring: sleep, HRV, heart rate · Health Connect: steps" reads in one line each.
@@ -96,7 +112,29 @@
     return order.map(function (s) { return { source: s, fields: g[s] }; });
   }
 
-  var api = { FIELDS: F, ORDER: ORDER, check: check, describe: describe, bySource: bySource, sourceName: sourceName, sourceOf: sourceOf };
+  /* A night's sleep as wall-clock minutes (minutes since 1970 of the local date and time written in bedStart/bedEnd,
+     ignoring the offset, so a night reads the way the clock on the wall did). on: fell asleep (bedStart plus the
+     time to fall asleep, when known); off: final wake-up; gaps: [[from, to]] awake bouts inside it; est: the ring
+     sent no sleep stages, so the span is time in bed. null when the night has no usable times. */
+  function wallMin(iso) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(iso || '');
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000 : null;
+  }
+  function sleepSpan(rec) {
+    if (!rec || !rec.bedStart || !rec.bedEnd) return null;
+    var a = wallMin(rec.bedStart), b = wallMin(rec.bedEnd);
+    if (a === null || b === null || b <= a || b - a > 20 * 60) return null;
+    var lat = rec.latency > 0 && !rec.sleepEstimated ? Math.round(rec.latency / 60) : 0, on = Math.min(b, a + lat), gaps = [];
+    (Array.isArray(rec.wakes) ? rec.wakes : []).forEach(function (w) {
+      var s = wallMin(w && w.at), n = Math.round(+(w && w.min) || 0);
+      if (s === null || n <= 0) return;
+      s = Math.max(on, s); var e = Math.min(b, s + n);
+      if (e > s) gaps.push([s, e]);
+    });
+    return { on: on, off: b, gaps: gaps, est: !!rec.sleepEstimated };
+  }
+
+  var api = { FIELDS: F, ORDER: ORDER, TIER: TIER, TIER_WORDS: TIER_WORDS, tier: tier, wallMin: wallMin, sleepSpan: sleepSpan, check: check, describe: describe, bySource: bySource, sourceName: sourceName, sourceOf: sourceOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSources = api;
 })(this);

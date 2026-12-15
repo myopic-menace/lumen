@@ -94,8 +94,8 @@
   /* x: { readiness, sleepSec, illness (bool), energy (1-5 morning answer) }. A reason to offer a minimum viable day, or null. */
   function mvdReason(x) {
     if (x.illness) return { k: 'ill', text: 'Signs your body is fighting something', sub: 'A minimum viable day keeps you moving forward without adding strain.' };
-    if (x.readiness !== null && x.readiness !== undefined && x.readiness < 55) return { k: 'ready', text: 'Readiness ' + x.readiness + ' this morning', sub: 'A minimum viable day keeps the streak alive and lets you recover.' };
-    if (x.sleepSec > 0 && x.sleepSec < 5.5 * 3600) { var m = Math.round(x.sleepSec / 60); return { k: 'sleep', text: 'Short night: ' + Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm asleep', sub: 'A minimum viable day keeps the streak without the strain.' }; }
+    if (x.readiness !== null && x.readiness !== undefined && x.readiness < 55) return { k: 'ready', text: 'Readiness ' + x.readiness + ' this morning', sub: 'A minimum viable day keeps you going and lets you recover.' };
+    if (x.sleepSec > 0 && x.sleepSec < 5.5 * 3600) { var m = Math.round(x.sleepSec / 60); return { k: 'sleep', text: 'Short night: ' + Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm asleep', sub: 'A minimum viable day keeps you going without the strain.' }; }
     if (x.energy === 1) return { k: 'energy', text: 'Running on empty this morning', sub: 'A minimum viable day still counts.' };
     return null;
   }

@@ -209,6 +209,8 @@ try {
     await act('vtab','metrics'); await act('settings'); await act('setback');
     assert.equal(await page.locator('#tlist').count(),1,'Settings opened from Trends goes back to it');
     // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
+    // A fixed clock, so the planted nights (and whether the pattern holds up) don't change with the day CI runs.
+    await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
     await page.evaluate(() => {
       const d = new Date(), day = LumenStore.localStamp(d).slice(0,10), pad = x => (x<10?'0':'')+x;
       const S = LumenStore.migrate({days:{},imports:[],sample:false,goals:{steps:8000,cal:400}});
