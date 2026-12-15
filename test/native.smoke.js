@@ -147,7 +147,7 @@ flush(function () {
               click({ 'data-act': 'htap', 'data-id': 'hb-h1' });
               check('tapping a habit ticks it for the day', JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del && e.src === 'lumen'; }));
               click({ 'data-act': 'hnew' });
-              check('new habit form', /id="hf-name"/.test(html()) && /data-act="hwday"/.test(html()));
+              check('new habit form', /id="hf-name"/.test(html()) && /id="hf-sched"/.test(html()));
               click({ 'data-act': 'hcancel' });
               click({ 'data-act': 'tnew' });
               check('new to-do form', /id="tf-repeat"/.test(html()) && /Side quest/.test(html()));

@@ -1433,3 +1433,22 @@ input::placeholder, textarea::placeholder { color: #B4BFCE; opacity: 1; }
 .hrow.hnote .k i { margin: 0 0 3px; font-size: 12px; }
 .hrow.hnote .k b { font-size: 15px; font-weight: 400; color: var(--text2); }
 details.more.harch { margin-top: 14px; }
+
+/* 0.50 one tap does everything: a habit's or a to-do's name and notes are edited in place (plain text that shows a
+   hairline when focused, no box), its settings sit on the same page, and a long press on a row opens a small menu. */
+.ttlin { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 4px 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0;
+  background: transparent; color: var(--text); font: inherit; resize: none; outline: none; user-select: text; -webkit-user-select: text; }
+.ttlin:focus { border-bottom-color: var(--onedge); }
+.fhdr .ttlin.h2 { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; letter-spacing: -.005em; }
+.ttitle .ttlin.h1 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; field-sizing: content; overflow: hidden; }
+.ttitle .ttlin.notes { margin-top: 10px; font-size: 15px; line-height: 1.4; color: var(--text2); field-sizing: content; min-height: 28px; }
+.ttitle .ttlin.notes::placeholder { color: #B4BFCE; }
+.hset .field:last-child, .hset .tgl:last-child { margin-bottom: 0; }
+.hset .fl2 { gap: 10px; } .hset .fl2 .field { flex: 1; min-width: 0; margin-bottom: 12px; }
+.hend { margin-top: 4px; }
+.btn.danger.ghost, .btn.ghost.danger { color: var(--rose); }
+[data-press] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pmenu { margin: 2px 0 10px; }
+details.more.nsfold { margin: 6px 0 0; }
+.pmenu .chip.bad { color: var(--rose); }
+.pmenu .chip .ic { width: 14px; height: 14px; }
