@@ -1422,3 +1422,14 @@ input::placeholder, textarea::placeholder { color: #B4BFCE; opacity: 1; }
 .chart .ax, .ax { fill: var(--muted); }
 #tabs button { color: #BAC5D4; }
 .tagk.fc { color: #C4B5FF; }
+
+/* 0.49 habits and to-dos: gentle days, notes on a habit, archived habits. Quiet text, no new boxes or bars. */
+.hsum .hgentle { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 32px; font-size: 13px; color: var(--muted); text-decoration: none; text-align: left; }
+.hsum .hgentle .ic { width: 14px; height: 14px; stroke-width: 2; flex: none; }
+.hsum .hgentle.on { color: var(--aqua); }
+.hnotes .hlist { padding: 0; margin-top: 6px; }
+.hrow.hnote { min-height: 0; padding: 10px 0; align-items: flex-start; }
+.hrow.hnote .k { min-height: 0; padding: 0; }
+.hrow.hnote .k i { margin: 0 0 3px; font-size: 12px; }
+.hrow.hnote .k b { font-size: 15px; font-weight: 400; color: var(--text2); }
+details.more.harch { margin-top: 14px; }

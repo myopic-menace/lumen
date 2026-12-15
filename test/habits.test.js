@@ -375,4 +375,51 @@ t('34.5 a to-do finished between midnight and 3 AM lands at the end of the day i
   assert.strictEqual(done(new Date(2026, 11, 12, 23, 58).getTime()).at, '2026-12-12T23:58');
 });
 
+t('0.49 quick add reads a date and time off the end only', () => {
+  const q = (x) => HB.parseQuick(x, '2026-12-15'); // a Tuesday
+  assert.deepStrictEqual(q('Call Sam tomorrow 5pm'), { name: 'Call Sam', due: '2026-12-16', time: 1020 });
+  assert.deepStrictEqual(q('Call Sam at 5:30 p.m. tomorrow'), { name: 'Call Sam', due: '2026-12-16', time: 1050 });
+  assert.deepStrictEqual(q('Meet 17:30'), { name: 'Meet', due: '2026-12-15', time: 1050 });
+  assert.deepStrictEqual(q('Water plants friday'), { name: 'Water plants', due: '2026-12-18', time: -1 });
+  assert.strictEqual(q('Haircut tues').due, '2026-12-22'); // the same weekday means next week
+  assert.strictEqual(q('Pay rent jan 3').due, '2027-01-03');
+  assert.strictEqual(q('Dentist 12/20').due, '2026-12-20');
+  assert.strictEqual(q('Mow in 3 days').due, '2026-12-18');
+  assert.strictEqual(q('Plan trip next week').due, '2026-12-21');
+  // Left alone: words in the middle, a short weekday with no "on", a bare number, and a to-do that is only a date.
+  assert.deepStrictEqual(q('Buy sun hat'), { name: 'Buy sun hat', due: '', time: -1 });
+  assert.strictEqual(q('Buy sun hat on sat').due, '2026-12-19');
+  assert.deepStrictEqual(q('Take 5'), { name: 'Take 5', due: '', time: -1 });
+  assert.deepStrictEqual(q('Friday'), { name: 'Friday', due: '', time: -1 });
+  assert.strictEqual(q('Dentist 13/40').due, '');
+});
+
+t('0.49 a gentle day rests the non-essential habits without breaking their streaks', () => {
+  const S = fresh();
+  const a = LS.saveItem(S, 'habit', { name: 'Stretch', created: '2026-12-01' });
+  const b = LS.saveItem(S, 'habit', { name: 'Meds', essential: true, created: '2026-12-01' });
+  ['2026-12-09', '2026-12-10', '2026-12-12'].forEach(d => { HB.tap(S, a.id, d); HB.tap(S, b.id, d); });
+  HB.setGentle(S, '2026-12-11', true);
+  assert.strictEqual(HB.gentle(S, '2026-12-11'), true);
+  assert.strictEqual(HB.streak(S, a, '2026-12-12'), 3); // the gentle day is passed over
+  assert.strictEqual(HB.streak(S, b, '2026-12-12'), 1); // an essential habit still counted that day
+  HB.setGentle(S, '2026-12-11', false);
+  assert.strictEqual(HB.gentle(S, '2026-12-11'), false);
+  assert.strictEqual(HB.streak(S, a, '2026-12-12'), 1);
+});
+
+t('0.49 notes on a habit, including the Habits app journal', () => {
+  const S = fresh();
+  const h = LS.saveItem(S, 'habit', { id: 'hb-7', name: 'Run', created: '2026-12-01' });
+  HB.addHabitNote(S, h.id, '2026-12-10', 'Knee felt fine', { now: T0 });
+  HB.addHabitNote(S, h.id, '2026-12-12', 'Short one', { now: T0 });
+  LS.add(S, 'note', { kind: 'note', text: 'Old journal line' }, { id: 'hb-7-j-2026-11-30', at: '2026-11-30T21:00' });
+  LS.add(S, 'note', { kind: 'note', text: 'Not about running' }, { at: '2026-12-12T09:00' });
+  const ns = HB.habitNotes(S, h.id);
+  assert.deepStrictEqual(ns.map(e => e.text), ['Short one', 'Knee felt fine', 'Old journal line']);
+  assert.strictEqual(ns[0].at, '2026-12-12T15:00'); // today: the real time
+  assert.strictEqual(ns[1].at, '2026-12-10T21:00'); // an earlier day: that evening
+  assert.throws(() => HB.addHabitNote(S, h.id, '2026-12-12', '  '));
+});
+
 console.log(n + ' habits tests passed');

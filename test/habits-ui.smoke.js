@@ -10,7 +10,7 @@ function el(id) {
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
     addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {}, focus: function () {} };
 }
-var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew'), tnewlist: el('tnewlist'), 'hf-name': el('hf-name'), 'hf-auto': el('hf-auto'), 'hf-auton': el('hf-auton') };
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew'), tnewlist: el('tnewlist'), hnotenew: el('hnotenew'), 'hf-name': el('hf-name'), 'hf-auto': el('hf-auto'), 'hf-auton': el('hf-auton') };
 els.view.querySelectorAll = function () { return []; };
 var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
 
@@ -209,5 +209,36 @@ function count(re) { return (html().match(re) || []).length; }
   check('the row says it checks itself', /10,000 steps · checks itself|10,000 steps/.test(html()));
   click('htap', ten.id);
   check('a tap does not untick it', st().log.some(function (e) { return e.type === 'habit' && e.item === ten.id && e.day === d && !e.del; }) && /ticks this one from your data/.test(els.toast.textContent));
+  // 0.49: quick add reads a date and time off the end.
+  click('hseg', 'todos'); click('tlist', '');
+  els.tquick.value = 'Call Sam tomorrow 5pm'; click('tquick');
+  var sam = st().items.todo.filter(function (t) { return t.name === 'Call Sam' && !t.del; })[0];
+  check('quick add turns "tomorrow 5pm" into a due date and a reminder', sam && sam.due === HB.addDays(d, 1) && sam.time === 1020 && sam.remind === true && /Added for tomorrow, 5:00 PM/.test(els.toast.innerHTML));
+  els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+  sam = st().items.todo.filter(function (t) { return t.id === sam.id; })[0];
+  check('"Keep as typed" undoes the reading', sam.name === 'Call Sam tomorrow 5pm' && !sam.due && !(sam.time >= 0));
+  // Gentle day: only essentials count, and nothing reads as missed.
+  click('hseg', 'habits');
+  check('the Habits summary offers a gentle day', /data-act="hgentle"/.test(html()) && /Make today a gentle day/.test(html()));
+  click('hgentle');
+  check('a gentle day is saved and shown', (st().plan.lowDays || []).indexOf(d) >= 0 && /Gentle day · Undo/.test(html()) && /Resting, gentle day/.test(html()));
+  click('hgentle');
+  check('and undone', (st().plan.lowDays || []).indexOf(d) < 0);
+  // Notes on a habit.
+  click('hopen', read.id);
+  check('a habit page has a Notes box', /id="hnotenew"/.test(html()) && /Add a note for today/.test(html()));
+  els.hnotenew.value = 'Ten pages before bed'; click('hnote');
+  var note = st().log.filter(function (e) { return e.type === 'note' && e.habit === read.id && !e.del; })[0];
+  check('the note is saved with the habit and shown', note && note.text === 'Ten pages before bed' && note.day === d && html().indexOf('Ten pages before bed') >= 0);
+  click('hnotedel', note.id);
+  check('a note can be deleted', html().indexOf('Ten pages before bed') < 0);
+  els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+  check('and brought back', html().indexOf('Ten pages before bed') >= 0);
+  click('hback');
+  // Archived habits can be found and brought back.
+  var S2 = st(); S2.items.habit.forEach(function (x) { if (x.id === soda.id) x.archived = true; }); nat.state = JSON.stringify(S2); ctx.__lumenBoot('T'); tabTo('habits'); click('hseg', 'habits');
+  check('archived habits are listed under Archived', /Archived · 1/.test(html()) && html().indexOf('data-act="hunarch" data-id="' + soda.id + '"') >= 0);
+  click('hunarch', soda.id);
+  check('Bring back puts it back on the list', !st().items.habit.filter(function (x) { return x.id === soda.id; })[0].archived && !/Archived · /.test(html()));
   console.log(n + ' Habits and ring setup checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });
