@@ -120,7 +120,7 @@
     put('Active energy',SC.val(r,'activeCal'),'kcal',r.activeCalSource||r.src||'legacy');
     put('Resting heart rate',r.hrRest,'bpm',r.hrRestSource||'legacy');
     put('Daytime HRV',r.hrvDay,'ms',r.hrvDaySource||'legacy');
-    put('Daytime heart rate',r.hrDay,'bpm',r.hrDaySource||'legacy');
+    put('Daytime heart rate',r.hrDayAvg!=null?r.hrDayAvg:typeof r.hrDay==='number'?r.hrDay:null,'bpm',r.hrDaySource||'legacy');
     put('Habits',s.habitsDone.length||null,'logged');
     put('Weight',s.weightKg,'kg'); put('Body fat',s.fatPct,'%');
     Object.keys(s.measures).forEach(k=>put(k,s.measures[k],'cm'));

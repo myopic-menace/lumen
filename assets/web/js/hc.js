@@ -85,7 +85,7 @@
     each('activeCal', function (d, p) { rec(d).activeCalSource = p.app; rec(d).activeCal = Math.round(sum(p)); });
     each('totalCal', function (d, p) { rec(d).totalCalSource = p.app; rec(d).totalCal = Math.round(sum(p)); });
     // Heart rate through the whole day: only the average, for days with no night value.
-    each('hr', function (d, p) { var r = rec(d); r.hrDaySource = p.app; r.hrDay = r1(avg(p)); });
+    each('hr', function (d, p) { var r = rec(d); r.hrDaySource = p.app; r.hrDayAvg = r1(avg(p)); });
 
     var workouts = 0, sessions = new Set();
     (raw.ex || []).forEach(function (x) {
@@ -104,43 +104,64 @@
 
     // Drop days that ended up with nothing worth keeping.
     Object.keys(days).forEach(function (d) { if (!/^\d{4}-\d\d-\d\d$/.test(d) || !Object.keys(days[d]).length) delete days[d]; });
-    return { days: days, apps: apps, workouts: workouts };
+    return { days: days, apps: apps, workouts: workouts, firstDay: firstOf(raw) };
   }
 
   function missing(h,b) {
       // Attach metadata only to measurements imported in the same operation.
-      var skip = key => (key.endsWith('Source') && h[key.slice(0,-6)] !== undefined) || (h.total !== undefined && /^(total|sleepSource|sleepEstimated|bedStart|bedEnd|timeInBed|deep|rem|light|unclassified|awake|efficiency)$/.test(key)) ||
+      var skip = key => (key === 'hrDaySource' ? h.hrDayAvg !== undefined : key.endsWith('Source') && h[key.slice(0,-6)] !== undefined) || (h.total !== undefined && /^(total|sleepSource|sleepEstimated|bedStart|bedEnd|timeInBed|deep|rem|light|unclassified|awake|efficiency)$/.test(key)) ||
         (h.hrv !== undefined && /^hrv(Source|Count)$/.test(key)) ||
         (h.hrAvg !== undefined && /^hr(Source|Count)$/.test(key));
       return Object.keys(b).filter(k => !skip(k));
   }
 
-  /* Running totals keep growing through the day, so a value Health Connect gave earlier is replaced by the
-     newer one. Without this, the first read after midnight (often 1 or 2 kcal) stayed for the whole day.
-     Values from the ring itself, a ring export or a hand entry are never touched. */
-  var LIVE = { steps: 'stepsSource', activeCal: 'activeCalSource', totalCal: 'totalCalSource' };
-  function hcOwned(h, k) {
-    var src = h[LIVE[k]];
-    if (src === 'ring' || src === 'export' || src === 'legacy' || src === 'manual') return false;
+  /* Health Connect keeps changing after Lumen first reads it: running totals grow through the day, the ring
+     maker's app writes a night or a resting heart rate later, and the first read of a night can come before
+     the sleep session that sorts its heart rate into "night". So a value that came from Health Connect is
+     replaced by the newer read, a whole group at a time. Without this, the first read after midnight (about
+     1 kcal) stayed as the day's active calories. Values from the ring itself, an export, Gadgetbridge or a
+     hand entry are never touched. The oldest two days of a short read can start partway through, so they
+     only fill gaps. */
+  var GROUPS = [
+    ['stepsSource', ['steps']], ['activeCalSource', ['activeCal']], ['totalCalSource', ['totalCal']],
+    ['sleepSource', ['bedStart', 'bedEnd', 'timeInBed', 'total', 'deep', 'rem', 'light', 'unclassified', 'awake', 'efficiency', 'sleepEstimated']],
+    ['hrSource', ['hrAvg', 'hrLow', 'hrCount']], ['hrRestSource', ['hrRest']], ['hrvSource', ['hrv', 'hrvCount']],
+    ['hrvDaySource', ['hrvDay']], ['respSource', ['resp']], ['spo2Source', ['spo2']], ['tempDevSource', ['tempDev']],
+    ['hrDaySource', ['hrDayAvg']]
+  ];
+  // Health Connect sources are app package names; Lumen's own are plain words (ring, export, gadgetbridge, legacy).
+  function hcApp(src) { return typeof src === 'string' && (src.indexOf('.') > 0 || src === 'android' || src === 'unknown'); }
+  function owned(h, g) {
+    var src = h[g[0]], k = g[1][0];
     if (k === 'activeCal' && h.activityHours !== undefined) return false;   // the ring's own estimate
-    if (k === 'steps') return h.stepsSrc === 'hc' || (!h.stepsSrc && (src !== undefined || h.src === 'hc'));
-    return src !== undefined || h.src === 'hc';
+    if (k === 'steps') return src !== 'export' && src !== 'ring' && src !== 'gadgetbridge' && (h.stepsSrc === 'hc' || (!h.stepsSrc && (hcApp(src) || h.src === 'hc')));
+    if (hcApp(src)) return true;
+    // Saved before sources were kept: only the day totals of a day that came from Health Connect.
+    return src === undefined && h.src === 'hc' && (k === 'activeCal' || k === 'totalCal');
   }
-  function refresh(h, b) {
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function refresh(h, b, d, firstDay) {
     var out = [];
-    if (!h) return out;
-    Object.keys(LIVE).forEach(function (k) {
-      if (b[k] === undefined || h[k] === undefined || h[k] === b[k] || !hcOwned(h, k)) return;
-      out.push(k);
+    if (!h || (firstDay && d <= firstDay)) return out;   // merge skips these days too
+    GROUPS.forEach(function (g) {
+      if (b[g[1][0]] === undefined || h[g[1][0]] === undefined || !owned(h, g)) return;
+      if (g[1].concat(g[0]).some(function (k) { return b[k] !== undefined && !same(h[k], b[k]); }) ||
+          g[1].some(function (k) { return h[k] !== undefined && b[k] === undefined; })) out.push(g);
     });
     // Workouts read from Health Connect: the day's list is rebuilt from the newest read.
-    if (h.hcWorkouts && b.hcWorkouts && JSON.stringify(h.hcWorkouts) !== JSON.stringify(b.hcWorkouts)) out.push('hcWorkouts');
+    if (h.hcWorkouts && b.hcWorkouts && !same(h.hcWorkouts, b.hcWorkouts)) out.push(['', ['hcWorkouts', 'exMin']]);
     return out;
+  }
+  // The local day before the read's first day: that day and the next can be partial.
+  function firstOf(raw) {
+    if (!raw || !Number.isFinite(raw.from)) return null;
+    var t = new Date(raw.from + 86400000);
+    return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
   }
 
   // What a merge would do, without changing anything.
   function preview(have, built) {
-    var keys = Object.keys(built.days).sort(), p = { days: keys.length, newDays: 0, filledDays: 0, nights: 0, hrDays: 0, hrvDays: 0, stepDays: 0, tempDays: 0,
+    var keys = Object.keys(built.days).filter(function (d) { return !(built.firstDay && d <= built.firstDay); }).sort(), p = { days: keys.length, newDays: 0, filledDays: 0, nights: 0, hrDays: 0, hrvDays: 0, stepDays: 0, tempDays: 0,
       workouts: built.workouts, first: keys[0] || null, last: keys[keys.length - 1] || null,
       apps: Object.keys(built.apps).sort(function (a, b) { return built.apps[b] - built.apps[a]; }).map(appName) };
     keys.forEach(function (d) {
@@ -151,7 +172,7 @@
       if (b.steps !== undefined) p.stepDays++;
       if (b.tempDev !== undefined) p.tempDays++;
       if (!h) p.newDays++;
-      else if (missing(h,b).some(function (k) { return h[k] === undefined; }) || refresh(h, b).length) p.filledDays++;
+      else if (missing(h,b).some(function (k) { return h[k] === undefined; }) || refresh(h, b, d, built.firstDay).length) p.filledDays++;
     });
     p.changed = p.newDays + p.filledDays > 0;
     return p;
@@ -162,10 +183,14 @@
     var n = 0;
     Object.keys(built.days).forEach(function (d) {
       var b = built.days[d], h = have[d], changed = false;
+      if (built.firstDay && d <= built.firstDay) return;   // partial: an earlier read had the whole day
       if (!h) { h = have[d] = { src: 'hc' }; changed = true; }
-      refresh(h, b).forEach(function (k) {
-        if (k === 'hcWorkouts') { h.hcWorkouts = b.hcWorkouts; h.exMin = b.exMin; }
-        else { h[k] = b[k]; if (b[LIVE[k]]) h[LIVE[k]] = b[LIVE[k]]; if (k === 'steps') h.stepsSrc = 'hc'; }
+      // An older Lumen kept Health Connect's daytime heart rate average where the ring's 5-minute bins now go.
+      if (typeof h.hrDay === 'number') { if (h.hrDayAvg === undefined) h.hrDayAvg = h.hrDay; delete h.hrDay; changed = true; }
+      refresh(h, b, d, built.firstDay).forEach(function (g) {
+        g[1].forEach(function (k) { if (b[k] === undefined) delete h[k]; else h[k] = b[k]; });
+        if (g[0]) h[g[0]] = b[g[0]];
+        if (g[1][0] === 'steps') h.stepsSrc = 'hc';
         changed = true;
       });
       var fields = missing(h,b);
@@ -211,14 +236,14 @@
         : { id: id, type: 'workout', at: at, fields: { name: name, min: min } };
       ids[id] = 1; out.entries.push(e);
     });
-    var built = build({ steps: raw.steps || {} });
+    var built = build({ steps: raw.steps || {}, from: raw.from });
     Object.keys(built.days).forEach(function (d) {
       var n = built.days[d].steps, h = days[d];
       if (n === undefined || !(n > 0)) return;
+      // The oldest days of a short read start partway through: a lower count there isn't the day's.
+      if (built.firstDay && d <= built.firstDay) return;
       // Field provenance wins over the day label (a day can mix ring and phone readings).
-      var owned = h && !['export','ring'].includes(h.stepsSource) &&
-        (h.stepsSrc === 'hc' || (!h.stepsSrc && h.src === 'hc'));
-      if (!h || h.steps === undefined || (owned && h.steps !== n)) out.steps[d] = n;
+      if (!h || h.steps === undefined || (owned(h, GROUPS[0]) && h.steps !== n)) out.steps[d] = n;
     });
     return out;
   }

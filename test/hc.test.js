@@ -43,7 +43,7 @@ t('build: daytime readings stay separate from overnight values', () => {
   const b = HC.build(raw()), d = b.days['2026-12-11'], y = b.days['2026-12-10'];
   assert.strictEqual(d.hrAvg, 56); assert.strictEqual(d.hrLow, 48); assert.strictEqual(d.hrRest, 52);
   assert.strictEqual(d.hrv, 45); assert.strictEqual(d.resp, 15); assert.strictEqual(d.tempDev, -0.2);
-  assert.strictEqual(d.hrDay, 70);
+  assert.strictEqual(d.hrDayAvg, 70);
   assert.strictEqual(y.hrRest,54); assert.strictEqual(y.hrvDay,40); assert.strictEqual(y.hrLow,undefined); assert.strictEqual(y.hrv,undefined);
 });
 
@@ -174,6 +174,52 @@ t('workouts read from Health Connect are rebuilt as more arrive', () => {
   assert.equal(days[d].exMin, 30);
   HC.merge(days, HC.build({ ex: [x, { ...x, s: bed + H, min: 20 }] }));
   assert.equal(days[d].exMin, 50); assert.equal(days[d].hcWorkouts.length, 2);
+});
+
+t('a night, heart rate and HRV from Health Connect are replaced when a later read differs', () => {
+  const d = '2026-12-11', days = {};
+  const early = { sleep: [{ d, s: bed, e: bed + 3 * H, off: OFF, o: RING, deep: 3000, rem: 2000, light: 5000, asleep: 0, awake: 800, out: 0, stages: 10 }],
+    hrvN: { [d]: { [RING]: [100, 4] } }, rhr: { [d]: { [RING]: [56, 1, 56] } } };
+  const late = { sleep: [{ d, s: bed, e: bed + 8 * H, off: OFF, o: RING, deep: 5400, rem: 6000, light: 12600, asleep: 0, awake: 2400, out: 0, stages: 30 }],
+    hrvN: { [d]: { [RING]: [450, 10] } }, rhr: { [d]: { [RING]: [52, 1, 52] } } };
+  HC.merge(days, HC.build(early));
+  assert.equal(days[d].total, 10000);
+  assert.equal(HC.merge(days, HC.build(late)), 1);
+  assert.equal(days[d].total, 24000); assert.equal(days[d].hrv, 45); assert.equal(days[d].hrRest, 52);
+  assert.equal(days[d].bedEnd, HC.iso(bed + 8 * H, OFF));
+  // The ring's own night is never replaced.
+  const ring = { [d]: { src: 'ring', sleepSource: 'ring', total: 25000, hrv: 44, hrvSource: 'ring' } };
+  assert.equal(HC.merge(ring, HC.build(late)), 1);   // fills the resting heart rate only
+  assert.equal(ring[d].total, 25000); assert.equal(ring[d].hrv, 44); assert.equal(ring[d].hrRest, 52);
+});
+
+t('the oldest days of a short read are partial, so they change nothing', () => {
+  const from = Date.UTC(2026, 11, 8, 23, 32);   // 4:32 PM Dec 8 in Denver: Dec 8 and Dec 9 are left alone
+  const read = { from, steps: { '2026-12-08': { [FIT]: [900, 3] }, '2026-12-09': { [FIT]: [4000, 3] }, '2026-12-10': { [FIT]: [7000, 3] } },
+    activeCal: { '2026-12-09': { [RING]: [50, 3] } } };
+  const days = { '2026-12-08': { src: 'hc', steps: 9100, stepsSrc: 'hc', stepsSource: FIT }, '2026-12-09': { src: 'hc', activeCal: 310, activeCalSource: RING } };
+  const b = HC.build(read);
+  assert.equal(b.firstDay, '2026-12-09');
+  HC.merge(days, b);
+  assert.equal(days['2026-12-08'].steps, 9100); assert.equal(days['2026-12-09'].activeCal, 310); assert.equal(days['2026-12-09'].steps, undefined);
+  assert.equal(days['2026-12-10'].steps, 7000);
+  assert.deepEqual(Object.keys(HC.auto(read, { days: { '2026-12-08': days['2026-12-08'] } }).steps), ['2026-12-10']);
+});
+
+t('daytime heart rate average no longer lands where the ring keeps its 5-minute bins', () => {
+  const d = '2026-12-11', bins = [[600, 70, 30, 10, -1]];
+  const days = { [d]: { src: 'ring', hrDay: bins }, '2026-12-10': { src: 'hc', hrDay: 68, hrDaySource: RING } };
+  HC.merge(days, HC.build({ hr: { [d]: { [RING]: [7000, 100, 45] }, '2026-12-10': { [RING]: [6800, 100, 45] } } }));
+  assert.deepEqual(days[d].hrDay, bins); assert.equal(days[d].hrDayAvg, 70);
+  assert.equal(days['2026-12-10'].hrDay, undefined); assert.equal(days['2026-12-10'].hrDayAvg, 68);
+  const DT = require('../assets/web/js/daytime.js');
+  assert.doesNotThrow(() => DT.apply({ '2026-12-10': { hrDay: 68 }, [d]: { hrDay: bins } }, d));
+});
+
+t('Gadgetbridge steps are not replaced by Health Connect', () => {
+  const d = '2026-12-11', days = { [d]: { src: 'hc', steps: 5000, stepsSource: 'gadgetbridge' } };
+  assert.deepEqual(HC.auto({ steps: { [d]: { [FIT]: [300, 3] } } }, { days }).steps, {});
+  assert.equal(HC.merge(days, HC.build({ steps: { [d]: { [FIT]: [300, 3] } } })), 0);
 });
 
 t('sleep preserves both offsets, elapsed duration and wake date', () => {

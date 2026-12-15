@@ -104,7 +104,7 @@
   function baseline(days, day) {
     var hr = [], rm = [];
     for (var i = 0; i <= 14; i++) {
-      var r = days[addDays(day, -i)]; if (!r || !r.hrDay) continue;
+      var r = days[addDays(day, -i)]; if (!r || !Array.isArray(r.hrDay)) continue;
       if (i === 0 && hr.length >= 40) break;
       r.hrDay.forEach(function (b) { if (still(b)) { hr.push(b[1]); if (b[2] > 0) rm.push(b[2]); } });
     }
@@ -118,7 +118,7 @@
      bins for the day's word. { stressMin, restoreMin, stressDay, covered } or null. */
   function classify(days, day) {
     var r = days[day], B = baseline(days, day);
-    if (!r || !r.hrDay || !B) return null;
+    if (!r || !Array.isArray(r.hrDay) || !B) return null;
     var st = 0, rs = 0;
     r.hrDay.forEach(function (b) {
       if (!still(b)) return;
@@ -140,7 +140,12 @@
       if (r.stressSource !== 'ring') { r.stressSource = 'ring'; changed = true; }
     }
     var cut = addDays(day, -KEEP_DAYS);
-    Object.keys(days).forEach(function (k) { if (k < cut && days[k] && days[k].hrDay) { delete days[k].hrDay; changed = true; } });
+    Object.keys(days).forEach(function (k) {
+      var x = days[k]; if (!x || x.hrDay === undefined) return;
+      // A number here is an older Health Connect daytime average, not bins: keep it under its own name.
+      if (typeof x.hrDay === 'number') { if (x.hrDayAvg === undefined) x.hrDayAvg = x.hrDay; delete x.hrDay; changed = true; }
+      else if (k < cut) { delete x.hrDay; changed = true; }
+    });
     return changed;
   }
 

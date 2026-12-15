@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.51.2** · [Health Connect nights and heart numbers keep updating, week-old days no longer shrink, daytime stress works with Health Connect days](releases/notes-0.51.2.md)
+
 **0.51.1** · [Active calories from Health Connect keep updating through the day instead of sticking at the first reading](releases/notes-0.51.1.md)
 
 **0.51.0** · [More from the Oura export (naps, tags, workouts, stress, SpO2), sleep debt, daytime stress, live heart rate, workouts noticed, two widgets, menopause insights](releases/notes-0.51.0.md)
