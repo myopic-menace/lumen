@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.51.0** · [More from the Oura export (naps, tags, workouts, stress, SpO2), sleep debt, daytime stress, live heart rate, workouts noticed, two widgets, menopause insights](releases/notes-0.51.0.md)
+
 **0.48.0** · [Easier to read: a dimmer teal glow behind text and no more dark grey text](releases/notes-0.48.0.md)
 
 **0.47.0** · [Northlight: blue frosted glass, a softer teal accent, full-color aurora on rings, bars and sleep stages](releases/notes-0.47.0.md)

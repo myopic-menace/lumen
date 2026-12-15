@@ -182,6 +182,7 @@ public class MainActivity extends Activity {
         if (web != null) { web.removeJavascriptInterface("LumenNative"); web.destroy(); }
         io.shutdown();
         ringExec.shutdown();
+        Live.stopStream();
         net.shutdown();
         super.onDestroy();
     }
@@ -678,6 +679,14 @@ public class MainActivity extends Activity {
             }
             case "ringPair": return ring(a.getInt("cb"), RING_PAIR);
             case "ringSync": return ring(a.getInt("cb"), RING_SYNC);
+            // 0.51: a workout or breathing session in progress, with live heart rate from the ring.
+            case "liveStart": {
+                boolean hr = a.optBoolean("hr") && RingLink.paired(this) && hasRingPermissions() && !ringBusy;
+                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr).toString();
+            }
+            case "liveTake": return Live.take(a.optInt("from", 0)).toString();
+            case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
+            case "liveEnd": return Live.end(getApplicationContext()).toString();
             case "ringHandBack": return ring(a.getInt("cb"), RING_HANDBACK);
             case "ringSaved": {
                 // Only acknowledge the exact transfer the WebView has finished processing.

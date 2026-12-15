@@ -40,12 +40,17 @@
     tempC: ['Skin temperature', '°C', 30, 40, null],
     tempDev: ['Temperature change', '°C', -5, 5, 'tempDevSource'],
     steps: ['Steps', '', 0, 150000, 'stepsSource'],
-    activeCal: ['Active calories', 'kcal', 0, 8000, 'activeCalSource']
+    activeCal: ['Active calories', 'kcal', 0, 8000, 'activeCalSource'],
+    // 0.51: naps, daytime stress and restorative time (minutes), breathing disturbances an hour.
+    napMin: ['Naps', 'min', 0, 600, null],
+    stressMin: ['Stressed time', 'min', 0, 1440, 'stressSource'],
+    restoreMin: ['Restorative time', 'min', 0, 1440, 'stressSource'],
+    bdi: ['Breathing disturbances', '/h', 0, 150, 'bdiSource']
   };
   var ORDER = Object.keys(F);
   var TIER = { hrv: 'act', hrLow: 'act', hrRest: 'act', hrAvg: 'act',
     total: 'trend', timeInBed: 'trend', efficiency: 'trend', latency: 'trend', awake: 'trend', tempC: 'trend', tempDev: 'trend', steps: 'trend', activeCal: 'trend',
-    deep: 'soft', rem: 'soft', light: 'soft', spo2: 'soft', resp: 'soft' };
+    deep: 'soft', rem: 'soft', light: 'soft', spo2: 'soft', resp: 'soft', bdi: 'soft', stressMin: 'soft', restoreMin: 'soft' };
   function tier(k) { return TIER[k] || 'trend'; }
   var TIER_WORDS = { act: 'Reliable night to night against your own baseline', trend: 'Good for trends over a week or more, not single nights', soft: 'A rough estimate: rings can be several points off, so it is never alarmed on' };
   var STAGES = ['deep', 'rem', 'light'];

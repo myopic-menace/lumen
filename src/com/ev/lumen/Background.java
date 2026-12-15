@@ -40,7 +40,8 @@ import java.util.Calendar;
 public final class Background extends BroadcastReceiver {
     static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK";
     static final String CHANNEL_MOVE = "move";
-    static final int JOB_RING = 41;
+    static final int JOB_RING = 41, JOB_DAY = 43;
+    static final String CHANNEL_HR = "hr";
 
     static JSONObject cfg(Context c) { return Phone.readJson(c, "bg.json"); }
 
@@ -49,6 +50,7 @@ public final class Background extends BroadcastReceiver {
         Phone.writeJson(c, "bg.json", o);
         scheduleMove(c);
         scheduleRing(c, false);
+        scheduleDay(c);
     }
     static JSONObject status(Context c) {
         JSONObject o = new JSONObject();
@@ -228,11 +230,76 @@ public final class Background extends BroadcastReceiver {
         @Override public boolean onStopJob(JobParameters p) { return false; }
     }
 
+    /* ---------- daytime ring reads and the heart-rate-at-rest nudge (0.51) ----------
+       Every 30 minutes between the hours the app set: a short ring read, then DayHr looks at the last 20 minutes. When
+       heart rate stayed at or above the app's threshold while the ring saw no movement, one notification offers slow
+       breathing, at most once every two hours, never during a workout started in Lumen. */
+    static void scheduleDay(Context c) {
+        JobScheduler js = c.getSystemService(JobScheduler.class);
+        JSONObject hr = cfg(c).optJSONObject("hr");
+        if (hr == null || !hr.optBoolean("on")) { js.cancel(JOB_DAY); return; }
+        long now = System.currentTimeMillis(), wait = 30 * 60000L;
+        int m = minuteOfDay(now), from = hr.optInt("from", 480), to = hr.optInt("to", 1260);
+        if (m < from) wait = (from - m) * 60000L;
+        else if (m + 30 >= to) wait = (24 * 60 - m + from) * 60000L;
+        JobInfo j = new JobInfo.Builder(JOB_DAY, new ComponentName(c, DayJob.class))
+            .setMinimumLatency(wait).setOverrideDeadline(wait + 10 * 60000L).setPersisted(true).build();
+        try { js.schedule(j); } catch (Exception e) { App.logError(c, "day job: " + e); }
+    }
+
+    public static final class DayJob extends JobService {
+        @Override public boolean onStartJob(final JobParameters p) {
+            final Context c = getApplicationContext();
+            final JSONObject hr = cfg(c).optJSONObject("hr");
+            if (hr == null || !hr.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) { scheduleDay(c); return false; }
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    if (inHours(hr, System.currentTimeMillis()) && !BgScore.appOnScreen) {
+                        String last = RingLink.read(c, "lastSync");
+                        if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 10 * 60000L)
+                            new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                        checkHr(c, hr);
+                    }
+                } catch (Exception e) { App.logError(c, "day ring read: " + e.getMessage()); }
+                scheduleDay(c);
+                jobFinished(p, false);
+            } }, "lumen-day-job").start();
+            return true;
+        }
+        @Override public boolean onStopJob(JobParameters p) { return false; }
+    }
+
+    static void checkHr(Context c, JSONObject hr) {
+        int bpm = hr.optInt("bpm", 0);
+        if (!hr.optBoolean("alert") || bpm <= 0) return;
+        long now = System.currentTimeMillis();
+        if (cfg(c).optLong("busyUntil", 0) > now) return;
+        JSONObject st = Phone.readJson(c, "hralert.json");
+        if (now - st.optLong("last", 0) < 2 * 3600000L) return;
+        int seen = DayHr.check(App.readFile(RingLink.eventsFile(c)), now / 1000, bpm);
+        if (seen < 0) return;
+        try { st.put("last", now); st.put("bpm", seen); Phone.writeJson(c, "hralert.json", st); } catch (Exception ignored) { }
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_HR, "Heart rate at rest", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("lumenAct", "breathe").putExtra("lumenId", "slow");
+        Notification n = new Notification.Builder(c, CHANNEL_HR)
+            .setSmallIcon(R.drawable.ic_mono)
+            .setContentTitle("Heart rate up while you're still")
+            .setContentText("About " + seen + " bpm for the last 20 minutes without moving. Two minutes of slow breathing?")
+            .setStyle(new Notification.BigTextStyle().bigText("About " + seen + " bpm for the last 20 minutes without moving, higher than your usual when still. Two minutes of slow breathing can help it settle. If you also feel chest pain, faintness or unusual breathlessness, get care."))
+            .setAutoCancel(true)
+            .setTimeoutAfter(45 * 60000L)
+            .setContentIntent(PendingIntent.getActivity(c, 9, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+            .build();
+        try { nm.notify(7009, n); } catch (SecurityException e) { App.logError(c, "hr notify: " + e.getMessage()); }
+    }
+
     @Override public void onReceive(Context c, Intent i) {
         String a = i.getAction() == null ? "" : i.getAction();
         try {
             if (ACT_MOVE.equals(a)) moveCheck(c);
-            else { scheduleRing(c, false); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway
+            else { scheduleRing(c, false); scheduleDay(c); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway
         } catch (Exception e) { App.logError(c, "background " + a + ": " + e); }
         scheduleMove(c);
     }

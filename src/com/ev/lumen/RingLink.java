@@ -638,6 +638,44 @@ final class RingLink {
         } finally { close(); }
     }
 
+    /* Live heart rate while a workout or a breathing session is open (0.51). Holds the ring until stop is set or maxMs
+       passes, then puts daytime heart rate back to automatic. Beats go to the listener as they come. */
+    interface Beat { void beat(int bpm, int ibi); void state(String s); }
+    void live(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long maxMs) throws Exception {
+        if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
+        try {
+            if (!paired(ctx)) throw new Exception("Pair the ring first.");
+            String hexKey = Secrets.get(ctx, KEY);
+            if (hexKey == null) throw new Exception("No ring is paired.");
+            openPaired(RingProto.unhex(hexKey));
+            out.state("live");
+            notes.clear();
+            send(RingProto.reqStreamSubscribe());
+            send(RingProto.reqSetNotification(0xbf));
+            long end = SystemClock.elapsedRealtime() + maxMs, next = 0;
+            while (!stop.get() && SystemClock.elapsedRealtime() < end) {
+                if (SystemClock.elapsedRealtime() >= next) {
+                    send(RingProto.reqSetFeatureMode(RingProto.FEATURE_DAYTIME_HR, RingProto.MODE_LIVE));
+                    send(RingProto.reqSetFeatureSubscription(RingProto.FEATURE_DAYTIME_HR, RingProto.SUB_LATEST));
+                    next = SystemClock.elapsedRealtime() + RingProto.LIVE_BURST_MS;
+                }
+                byte[] n = notes.poll(1000, TimeUnit.MILLISECONDS);
+                if (disconnected) throw linkLost();
+                if (n == null) continue;
+                for (RingProto.Packet p : RingProto.parseMany(n)) { int[] b = RingProto.liveBeat(p); if (b != null) out.beat(b[0], b[1]); }
+            }
+        } finally {
+            try {
+                if (gatt != null && !disconnected) {
+                    send(RingProto.reqSetFeatureMode(RingProto.FEATURE_DAYTIME_HR, RingProto.MODE_AUTOMATIC));
+                    send(RingProto.reqSetFeatureSubscription(RingProto.FEATURE_DAYTIME_HR, RingProto.SUB_OFF));
+                }
+            } catch (Exception ignored) { }
+            close();
+            BUSY.set(false);
+        }
+    }
+
     /* Connect to the paired ring, by its saved address or else by looking for it, and sign in. */
     private void openPaired(byte[] key) throws Exception {
         BluetoothDevice d = null;

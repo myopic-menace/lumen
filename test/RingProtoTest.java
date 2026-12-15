@@ -29,6 +29,13 @@ public class RingProtoTest {
         eq("subscribe", "1803280009", RingProto.hex(RingProto.reqEventSubscribe(0x28, 0x0900)));
         eq("feature", "2f03220b01", RingProto.hex(RingProto.reqSetFeatureMode(0x0b, 1)));
         eq("flush", "280100", RingProto.hex(RingProto.reqDataFlush()));
+        // live heart rate (0.51): feature mode, subscription, and one beat frame 2f 08 28 02 status state t t lo hi
+        eq("live mode", "2f03220203", RingProto.hex(RingProto.reqSetFeatureMode(RingProto.FEATURE_DAYTIME_HR, RingProto.MODE_LIVE)));
+        eq("live subscribe", "2f03260202", RingProto.hex(RingProto.reqSetFeatureSubscription(RingProto.FEATURE_DAYTIME_HR, RingProto.SUB_LATEST)));
+        int[] beat = RingProto.liveBeat(ps("2f0828020001000058" + "12").get(0));
+        eq("live beat ibi", 600, beat[1]);
+        eq("live beat bpm", 100, beat[0]);
+        eq("live beat invalid", null, RingProto.liveBeat(ps("2f0828020001000058" + "22").get(0)) == null ? null : "beat");
         eq("battery", "0c00", RingProto.hex(RingProto.reqBattery()));
         // Ring 5 packs several frames in one notification
         List<RingProto.Packet> many = RingProto.parseMany(RingProto.unhex("0d01591302aabb2f022e00ff"));

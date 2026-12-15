@@ -14,4 +14,8 @@
     <string name="sc_move_long">Start a workout</string>
     <string name="health_title">Health at a glance</string>
     <string name="health_desc">Readiness, sleep, HRV and resting heart rate from the ring, with the day they are from. Read only.</string>
+    <string name="scores_title">Today\'s scores</string>
+    <string name="scores_desc">Readiness, sleep and movement scores for today. Read only.</string>
+    <string name="activity_title">Activity</string>
+    <string name="activity_desc">Movement score, steps, active calories and cardio this week against your targets. Read only.</string>
 </resources>

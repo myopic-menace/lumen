@@ -1,0 +1,174 @@
+/* The ring maker's export beyond daily summaries: naps, tags, workouts, sessions, daily stress, resilience and blood
+   oxygen (oura.js, parse.js), and the sleep debt, sleep balance and recovery index built on them (score.js). */
+'use strict';
+process.env.TZ = process.env.TZ || 'America/Denver';
+const assert = require('assert');
+const P = require('../assets/web/js/parse.js');
+global.LumenParse = P;
+const OX = require('../assets/web/js/oura.js');
+const LS = require('../assets/web/js/store.js');
+const SC = require('../assets/web/js/score.js');
+const RG = require('../assets/web/js/ring.js');
+
+let n = 0;
+function t(name, f) { f(); n++; console.log('  ok ' + name); }
+function blank() { const S = LS.blankLog(); S.days = {}; S.plan = { dayStart: 180 }; return S; }
+const q = o => '"' + JSON.stringify(o).replace(/"/g, '""') + '"';
+
+// The current export: one CSV per model, ';' between columns, nested values as JSON in a cell.
+const sleepmodel = [
+  'id;day;type;bedtime_start;bedtime_end;total_sleep_duration;time_in_bed;deep_sleep_duration;rem_sleep_duration;light_sleep_duration;average_hrv;lowest_heart_rate;readiness',
+  'n1;2026-12-10;long_sleep;2026-12-09T22:40:00-07:00;2026-12-10T06:40:00-07:00;26400;28800;4800;6000;15600;48;52;' + q({ score: 80 }),
+  'n2;2026-12-10;sleep;2026-12-10T14:05:00-07:00;2026-12-10T14:40:00-07:00;1800;2100;0;300;1500;;;',
+  'n3;2026-12-10;rest;2026-12-10T16:00:00-07:00;2026-12-10T16:30:00-07:00;1200;1800;;;;;;',
+  'n4;2026-12-10;deleted;2026-12-10T18:00:00-07:00;2026-12-10T18:40:00-07:00;2000;2400;;;;;;'
+].join('\n');
+const tags = [
+  'id;tag_type_code;start_time;end_time;start_day;end_day;comment;custom_name',
+  't1;tag_generic_alcohol;2026-12-10T19:30:00-07:00;;2026-12-10;;two beers;',
+  't2;tag_generic_sauna;2026-12-11T17:00:00-07:00;2026-12-11T17:25:00-07:00;2026-12-11;2026-12-11;;',
+  't3;tag_generic_sick;;;2026-12-12;2026-12-14;;',
+  't4;custom;2026-12-11T08:00:00-07:00;;2026-12-11;;;Cold shower'
+].join('\n');
+const workouts = [
+  'id;activity;calories;day;distance;end_datetime;intensity;label;source;start_datetime',
+  'w1;walking;180;2026-12-11;3200;2026-12-11T07:45:00-07:00;moderate;;autodetected;2026-12-11T07:10:00-07:00',
+  'w2;strength_training;220;2026-12-12;;2026-12-12T18:50:00-07:00;hard;Push day;manual;2026-12-12T18:05:00-07:00'
+].join('\n');
+const sessions = [
+  'id;day;start_datetime;end_datetime;type;mood',
+  's1;2026-12-11;2026-12-11T21:00:00-07:00;2026-12-11T21:10:00-07:00;breathing;',
+  's2;2026-12-12;2026-12-12T06:50:00-07:00;2026-12-12T07:05:00-07:00;meditation;good'
+].join('\n');
+const spo2 = 'id;day;spo2_percentage;breathing_disturbance_index\nx;2026-12-10;' + q({ average: 93.4 }) + ';6\ny;2026-12-11;;';
+const stress = 'id;day;stress_high;recovery_high;day_summary\nz;2026-12-10;5400;3600;stressful';
+const resil = 'id;day;contributors;level\nr;2026-12-10;' + q({ sleep_recovery: 70, daytime_recovery: 50, stress: 60 }) + ';solid';
+
+function importAll(S) {
+  const files = [
+    { name: 'sleepmodel.csv', text: sleepmodel }, { name: 'enhancedtag.csv', text: tags }, { name: 'workout.csv', text: workouts },
+    { name: 'session.csv', text: sessions }, { name: 'dailyspo2.csv', text: spo2 }, { name: 'dailystress.csv', text: stress },
+    { name: 'dailyresilience.csv', text: resil }
+  ];
+  files.forEach(f => P.ingestFile(S.days, f.name, f.text));
+  return OX.ingest(S, LS, files);
+}
+
+t('naps come in with the night; rest and deleted periods are not sleep', () => {
+  const S = blank(); importAll(S);
+  const d = S.days['2026-12-10'];
+  assert.strictEqual(d.total, 26400, 'the long sleep stays the night');
+  assert.deepStrictEqual(d.naps, [{ start: '2026-12-10T14:05', end: '2026-12-10T14:40', min: 30, src: 'export' }]);
+  assert.strictEqual(d.napMin, 30);
+  assert.strictEqual(SC.slept(d), 440 + 30, 'sleep with naps');
+});
+
+t('tags land on the log as tags, timed when they have a start and end, kept over several days, comments as notes', () => {
+  const S = blank(); const r = importAll(S);
+  const tg = LS.ofType(S, 'dailyTag');
+  const by = name => tg.filter(e => e.name === name);
+  assert.strictEqual(by('Alcohol').length, 1);
+  assert.strictEqual(by('Alcohol')[0].day, '2026-12-10');
+  assert.strictEqual(by('Sauna')[0].timed, true);
+  assert.strictEqual(by('Sauna')[0].min, 25);
+  assert.deepStrictEqual(by('Sick').map(e => e.day), ['2026-12-12', '2026-12-13', '2026-12-14']);
+  assert.strictEqual(by('Cold shower').length, 1, 'custom names are kept');
+  assert.ok(LS.ofType(S, 'note').some(e => e.text === 'Alcohol: two beers'));
+  assert.ok(tg.every(e => e.src === 'oura' && e.status === 'yes'));
+  assert.ok(r.tags >= 4);
+});
+
+t('workouts and sessions become entries; importing twice adds nothing; a deleted entry stays deleted', () => {
+  const S = blank(); importAll(S);
+  const wo = LS.ofType(S, 'workout');
+  assert.deepStrictEqual(wo.map(e => [e.name, e.min, e.kcal]), [['Walking', 35, 180], ['Push day', 45, 220]]);
+  assert.strictEqual(LS.ofType(S, 'breath').length, 1);
+  assert.ok(LS.ofType(S, 'dailyTag').some(e => e.name === 'Meditation' && e.min === 15));
+  const before = S.log.length;
+  importAll(S);
+  assert.strictEqual(S.log.length, before, 'second import adds nothing');
+  LS.remove(S, wo[0].id);
+  importAll(S);
+  assert.strictEqual(LS.ofType(S, 'workout').length, 1, 'deleted workout not brought back');
+});
+
+t('a workout already logged near the same time is not doubled', () => {
+  const S = blank();
+  LS.add(S, 'workout', { name: 'Walk', min: 30 }, { at: '2026-12-11T07:15', src: 'hc' });
+  OX.ingest(S, LS, [{ name: 'workout.csv', text: workouts }]);
+  assert.strictEqual(LS.ofType(S, 'workout').length, 2);
+});
+
+t('daily blood oxygen, breathing disturbances, stress and resilience go on the day; ring readings win', () => {
+  const S = blank();
+  S.days['2026-12-11'] = { spo2: 95, spo2Source: 'ring' };
+  OX.ingest(S, LS, [{ name: 'dailyspo2.csv', text: spo2.replace('2026-12-11;;', '2026-12-11;' + q({ average: 90 }) + ';3') }, { name: 'dailystress.csv', text: stress }, { name: 'dailyresilience.csv', text: resil }]);
+  const d = S.days['2026-12-10'];
+  assert.strictEqual(d.spo2, 93.4); assert.strictEqual(d.bdi, 6);
+  assert.strictEqual(d.stressMin, 90); assert.strictEqual(d.restoreMin, 60); assert.strictEqual(d.stressDay, 'stressful');
+  assert.strictEqual(d.resilience, 'solid');
+  assert.strictEqual(S.days['2026-12-11'].spo2, 95, 'ring reading kept');
+});
+
+t('the API JSON shape imports the same way', () => {
+  const S = blank();
+  OX.ingest(S, LS, [{ name: 'enhanced_tag.json', text: JSON.stringify({ data: [{ id: 'j1', tag_type_code: 'tag_generic_caffeine', start_time: '2026-12-10T15:00:00-07:00', start_day: '2026-12-10' }] }) }]);
+  assert.strictEqual(LS.ofType(S, 'dailyTag')[0].name, 'Caffeine');
+});
+
+t('tags from the export count days without them as "no" inside the span they were used', () => {
+  const S = blank(); importAll(S);
+  const p = OX.presence(S);
+  assert.deepStrictEqual(p['Tag · sick'], { from: '2026-12-12', to: '2026-12-14' });
+});
+
+t('sleep debt: 14 nights against the goal, naps count, a long night pays back at most 2 hours', () => {
+  const days = {};
+  for (let i = 0; i < 14; i++) { const d = SC.addDays('2026-12-14', -i); days[d] = { total: 7 * 3600 }; }
+  let x = SC.debt(days, '2026-12-14', 8);
+  assert.ok(x.min > 600 && x.min < 840, 'about an hour short a night, recent nights weigh most: ' + x.min);
+  assert.strictEqual(x.level, 'high');
+  days['2026-12-14'].napMin = 60;
+  assert.ok(SC.debt(days, '2026-12-14', 8).min < x.min, 'a nap lowers the debt');
+  days['2026-12-13'].total = 14 * 3600;
+  const y = SC.debt(days, '2026-12-14', 8);
+  assert.ok(y.min > 400, 'one 14-hour night does not wipe out two weeks: ' + y.min);
+  assert.strictEqual(SC.debt({ '2026-12-14': { total: 1 } }, '2026-12-14', 8), null, 'needs 7 measured nights');
+});
+
+t('recovery index: lowest heart rate early in the night scores well, late scores lower', () => {
+  const curve = lowAt => Array.from({ length: 20 }, (_, i) => [i * 50, i * 50 === lowAt ? 48 : 56]);
+  const early = SC.recoveryIndex({ hrNight: curve(300), timeInBed: 8 * 3600 });
+  const late = SC.recoveryIndex({ hrNight: curve(900), timeInBed: 8 * 3600 });
+  assert.strictEqual(early.score, 100);
+  assert.ok(late.score < 50);
+  assert.strictEqual(early.afterMin, 144);
+});
+
+t('readiness gains sleep balance and recovery index parts', () => {
+  const days = {};
+  for (let i = 0; i < 20; i++) days[SC.addDays('2026-12-14', -i)] = { total: 8 * 3600, timeInBed: 8.5 * 3600, efficiency: 94, latency: 600, hrv: 50, hrvSource: 'ring', hrAvg: 55, hrSource: 'ring', bedStart: '2026-12-01T22:40:00-07:00', bedEnd: '2026-12-02T06:40:00-07:00' };
+  const r = SC.readiness(days, '2026-12-14', { sleep: 8 });
+  const ks = r.parts.map(p => p.k);
+  assert.ok(ks.includes('Sleep balance') && ks.includes('Recovery index'));
+  assert.strictEqual(r.parts.find(p => p.k === 'Sleep balance').score, 100);
+});
+
+t('the ring: a daytime run of sleep readings outside the night is a nap', () => {
+  // Night 22:40 to 06:40 (bedtime period), then HRV blocks from 14:00 to 14:40.
+  const base = Date.parse('2026-12-09T22:40:00-07:00') / 1000;
+  const lines = ['A 0 ' + base];
+  lines.push('E 76 0 ' + [0, 8 * 36000].map(v => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b.toString('hex'); }).join(''));
+  for (let k = 0; k < 96; k++) lines.push('E 5d ' + (k * 3000) + ' 3430');
+  const nap0 = (15 * 3600 + 20 * 60) * 10; // 14:00 is 15h20m after 22:40
+  for (let k = 0; k < 9; k++) lines.push('E 5d ' + (nap0 + k * 3000) + ' 3a28');
+  const out = RG.build(lines.join('\n'), 75);
+  const day = out.days['2026-12-10'];
+  assert.ok(day && day.ringNaps && day.ringNaps.length === 1, JSON.stringify(day && day.ringNaps));
+  assert.strictEqual(day.ringNaps[0].start, '2026-12-10T13:55');
+  const days = {}; RG.merge(days, out.days);
+  assert.strictEqual(days['2026-12-10'].napMin, 45);
+  assert.strictEqual(days['2026-12-10'].naps[0].src, 'ring');
+});
+
+console.log(n + ' Oura import tests passed');

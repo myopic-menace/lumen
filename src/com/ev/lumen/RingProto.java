@@ -42,6 +42,10 @@ public final class RingProto {
             case 0x76: // bedtime period
             case 0x6a: // sleep period info (breathing)
             case 0x50: // activity (MET)
+            case 0x80: // green IBI + quality: daytime heart rate beat by beat (Ring 5)
+            case 0x60: // IBI and amplitude: the same on older rings
+            case 0x6f: // SpO2 percent, once a second overnight
+            case 0x8b: // SpO2 R-ratio and perfusion (Ring 5)
                 return true;
             default:
                 return false;
@@ -102,6 +106,19 @@ public final class RingProto {
     }
     public static byte[] reqParamRead(int id) { return new byte[]{ 0x2f, 0x02, 0x20, (byte) id }; }
     public static byte[] reqSetFeatureMode(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x22, (byte) feature, (byte) mode }; }
+    public static byte[] reqSetFeatureSubscription(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x26, (byte) feature, (byte) mode }; }
+    /* Live heart rate (0.51): daytime HR switched to "connected live" and subscribed, re-sent every 15 seconds because
+       the ring drops back after about 20; it then sends one 2f .. 28 02 frame per beat (reference project
+       live_heart_rate). */
+    public static final int FEATURE_DAYTIME_HR = 0x02, MODE_AUTOMATIC = 1, MODE_LIVE = 3, SUB_OFF = 0, SUB_LATEST = 2;
+    public static final long LIVE_BURST_MS = 15000;
+    /* One live beat: { bpm, ibi ms }, or null when the packet is something else or the beat isn't valid. */
+    public static int[] liveBeat(Packet p) {
+        if (p.tag != 0x2f || p.payload.length < 8 || (p.payload[0] & 0xff) != 0x28 || (p.payload[1] & 0xff) != FEATURE_DAYTIME_HR) return null;
+        int lo = p.payload[6] & 0xff, hi = p.payload[7] & 0xff, ibi = ((hi & 0x0f) << 8) | lo;
+        if (((hi >> 4) & 0x0f) != 1 || ibi < 300 || ibi > 2000) return null;
+        return new int[]{ Math.round(60000f / ibi), ibi };
+    }
     public static byte[] reqDataFlush() { return new byte[]{ 0x28, 0x01, 0x00 }; }
     /* Wipes the ring back to its factory state: key, Bluetooth pairings and stored readings.
        Only for the owner's explicit "hand the ring back" action. The ring usually resets without answering. */

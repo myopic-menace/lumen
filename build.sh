@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.50.0}"
-CODE="${CODE:-69}"
+VERSION="${VERSION:-0.51.0}"
+CODE="${CODE:-70}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -94,6 +94,8 @@ echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest
 javac -nowarn -d $B/ptest src/com/ev/lumen/RingProto.java test/RingProtoTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ptest RingProtoTest 2>&1 | grep -v JAVA_TOOL
+javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr.java test/DayHrTest.java 2>&1 | grep -v JAVA_TOOL || true
+java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 
 echo "▸ GitHub export tests (Java, needs org.json classes: JSON-java compiled into \$JC)"
 mkdir -p $B/gtest
