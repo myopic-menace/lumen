@@ -99,7 +99,9 @@
       { k: 'text', label: 'Text', kind: 'x', req: true },
       { k: 'people', label: 'With', kind: 'l' },
       { k: 'socialMin', label: 'Total time with others', kind: 'n', unit: 'min', min: 0, max: 1440 },
-      { k: 'tags', label: 'Sleep factors', kind: 'l' }] },
+      { k: 'tags', label: 'Sleep factors', kind: 'l' },
+      // habit: the habit this note is about (a note written on a habit's own page).
+      { k: 'habit', label: 'Habit', kind: 't', hide: true }] },
     dailyTag: { label: 'Tag', title: 'name', hide: true, fields: [
       { k: 'name', label: 'Tag name', kind: 't', req: true },
       { k: 'status', label: 'Did it happen?', kind: 'o', req: true, opts: ['yes', 'no'] },

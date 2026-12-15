@@ -290,6 +290,78 @@
     return out;
   }
 
+  /* ---------- gentle days ----------
+     A gentle day: only habits marked Essential count, the rest rest without breaking a streak. */
+  function gentle(S, day) { return settings(S).lowDays.indexOf(day) >= 0; }
+  function setGentle(S, day, on) {
+    var P = settings(S), l = P.lowDays.filter(function (d) { return d !== day; });
+    if (on) l.push(day);
+    P.lowDays = l.sort();
+  }
+
+  /* ---------- notes on a habit ----------
+     A short note on a habit's day ("knee felt fine", "only 10 min, busy"). It is a Journal note in the log with
+     habit set, so it shows in the log and the export too. Notes from the Habits app's habit journal count as well. */
+  function habitNotes(S, id) {
+    var pre = id + '-j-';
+    return S.log.filter(function (e) { return e && !e.del && e.type === 'note' && (e.habit === id || String(e.id).indexOf(pre) === 0); })
+      .sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : String(b.at).localeCompare(String(a.at)); });
+  }
+  function addHabitNote(S, id, day, text, opts) {
+    opts = opts || {};
+    var h = findItem(S, 'habit', id);
+    if (!h) throw new Error('That habit is gone');
+    text = String(text || '').trim().slice(0, 2000);
+    if (!text) throw new Error('Write the note first');
+    var now = opts.now || Date.now(), stamp = LS.localStamp(new Date(now));
+    // On today the note gets the real time; on an earlier day, the evening of that day.
+    var at = LS.dayOf(S, stamp) === day ? stamp : day + 'T21:00';
+    return LS.add(S, 'note', { kind: 'note', text: text, habit: id }, { now: now, at: at });
+  }
+
+  /* ---------- quick add: "Call Sam tomorrow 5pm" ----------
+     Reads a date and a time off the end of what was typed, the way people write them, and leaves the rest as the
+     to-do. Only the end is read, so a word like "sun" or "may" in the middle of a to-do stays put. Returns
+     { name, due ('' when none), time (-1 when none) }. */
+  var WDN = [['monday', 'mon'], ['tuesday', 'tue', 'tues'], ['wednesday', 'wed'], ['thursday', 'thu', 'thur', 'thurs'], ['friday', 'fri'], ['saturday', 'sat'], ['sunday', 'sun']];
+  var MONS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function wdIndex(w) { for (var i = 0; i < 7; i++) if (WDN[i].indexOf(w) >= 0) return i; return -1; }
+  function monIndex(w) { w = w.replace(/\.$/, ''); if (w === 'sept') return 8; var i = MONS.indexOf(w.slice(0, 3)); return i >= 0 && (w.length === 3 || 'january february march april may june july august september october november december'.split(' ')[i] === w) ? i : -1; }
+  function parseQuick(text, day) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim(), due = '', time = -1, m, guard = 0;
+    function cut(re) { var r = re.exec(s); if (!r) return null; var rest = s.slice(0, r.index).replace(/[\s,;:-]+$/, ''); if (!rest) return null; s = rest; return r; }
+    while (guard++ < 3) {
+      var hit = false;
+      if (time < 0) {
+        // 5pm, 5 pm, 5:30 p.m., 5p (a lone letter only right after the number)
+        if ((m = cut(/(?:^|\s)(?:at\s+|@\s*)?(1[0-2]|0?[1-9])(?::([0-5]\d))?(?:\s*([ap])\.?m\.?|([ap]))$/i))) {
+          time = (+m[1] % 12 + ((m[3] || m[4]).toLowerCase() === 'p' ? 12 : 0)) * 60 + (+m[2] || 0); hit = true;
+        } else if ((m = cut(/(?:^|\s)(?:at\s+|@\s*)?([01]?\d|2[0-3]):([0-5]\d)$/i))) { time = +m[1] * 60 + +m[2]; hit = true; }
+        else if ((m = cut(/(?:^|\s)(?:at\s+)?(noon|midday)$/i))) { time = 720; hit = true; }
+      }
+      if (!due && !hit) {
+        if ((m = cut(/(?:^|\s)(today|tonight|tod|tomorrow|tmrw|tmr)$/i))) { due = /^to(day|night|d)$/i.test(m[1]) ? day : addDays(day, 1); hit = true; }
+        else if ((m = cut(/(?:^|\s)in\s+(\d{1,3})\s+(day|days|week|weeks)$/i))) { due = addDays(day, +m[1] * (/week/i.test(m[2]) ? 7 : 1)); hit = true; }
+        else if ((m = cut(/(?:^|\s)next\s+week$/i))) { due = addDays(weekOf(day, 'monday'), 7); hit = true; }
+        else if ((m = /(?:^|\s)(?:(on|next|this|by)\s+)?([a-z]+)\.?$/i.exec(s)) && wdIndex(m[2].toLowerCase()) >= 0 && (m[1] || m[2].length > 4 || ['mon', 'tue', 'tues', 'wed', 'thu', 'thur', 'thurs', 'fri'].indexOf(m[2].toLowerCase()) >= 0)) {
+          var wi = wdIndex(m[2].toLowerCase());
+          if (cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'))) { var ahead = (wi - dow(day) + 7) % 7 || 7; due = addDays(day, ahead); hit = true; }
+        }
+        else if ((m = /(?:^|\s)(?:on\s+)?([a-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?$/i.exec(s)) && monIndex(m[1].toLowerCase()) >= 0) {
+          var mi = monIndex(m[1].toLowerCase()), dd = +m[2], p = parts(day);
+          if (dd >= 1 && dd <= daysIn(p[0], mi + 1) && cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'))) { due = fmt(p[0], mi + 1, dd); if (due < day) due = fmt(p[0] + 1, mi + 1, Math.min(dd, daysIn(p[0] + 1, mi + 1))); hit = true; }
+        }
+        else if ((m = /(?:^|\s)(?:on\s+)?(\d{1,2})\/(\d{1,2})$/.exec(s))) {
+          var q = parts(day), mo = +m[1], da = +m[2];
+          if (mo >= 1 && mo <= 12 && da >= 1 && da <= daysIn(q[0], mo) && cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$'))) { due = fmt(q[0], mo, da); if (due < day) due = fmt(q[0] + 1, mo, Math.min(da, daysIn(q[0] + 1, mo))); hit = true; }
+        }
+      }
+      if (!hit) break;
+    }
+    if (time >= 0 && !due) due = day;
+    return { name: s, due: due, time: time };
+  }
+
   /* ---------- "Pick one for me": the dice ----------
      What the dice can land on today: habits still open (never ones to avoid, done, excused or off-schedule ones)
      and to-dos that are late, due today or have no date. dice: 'in' or 'out' is the person's choice for that
@@ -452,7 +524,7 @@
       var vals = h.values || h.counts || {};
       Object.keys(vals).forEach(function (d) { var v = +vals[d]; if (v > 0) entry(id + '-' + d, 'habit', d, { item: id, name: txt(h.name, 120), value: kind === 'timer' ? Math.round(v / 60 * 10) / 10 : v }); });
       var je = h.entries || {};
-      Object.keys(je).forEach(function (d) { var x = je[d] || {}, lines = (x.lines || []).map(function (s) { return txt(s); }).filter(Boolean); if (lines.length) entry(id + '-j-' + d, 'note', d, { kind: 'note', text: (x.prompt ? txt(x.prompt) + '\n' : '') + lines.join('\n') }, '21:00'); });
+      Object.keys(je).forEach(function (d) { var x = je[d] || {}, lines = (x.lines || []).map(function (s) { return txt(s); }).filter(Boolean); if (lines.length) entry(id + '-j-' + d, 'note', d, { kind: 'note', habit: id, text: (x.prompt ? txt(x.prompt) + '\n' : '') + lines.join('\n') }, '21:00'); });
     });
     o.todos.forEach(function (t, i) {
       if (!t || !t.id) return;
@@ -542,7 +614,7 @@
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
     matches: matches, nextDue: nextDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
-    habitStats: habitStats, inDice: inDice, dicePool: dicePool, rollDice: rollDice, previewHabits: previewHabits, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
+    habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, inDice: inDice, dicePool: dicePool, rollDice: rollDice, previewHabits: previewHabits, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;
 })(this);
