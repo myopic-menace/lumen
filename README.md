@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.48.0** · [Easier to read: a dimmer teal glow behind text and no more dark grey text](releases/notes-0.48.0.md)
+
 **0.47.0** · [Northlight: blue frosted glass, a softer teal accent, full-color aurora on rings, bars and sleep stages](releases/notes-0.47.0.md)
 
 **0.46.0** · [The Aurora look: Afterglow backdrop, open layout without boxes, aurora gradient on rings, bars and sleep stages](releases/notes-0.46.0.md)
