@@ -146,6 +146,36 @@ t('only refresh steps owned by Health Connect, including mixed ring days', () =>
   assert.equal(HC.auto(read(500), {days}).steps[d],500);
 });
 
+t('active calories keep updating through the day instead of freezing at the first read', () => {
+  const d = '2026-12-15', days = {};
+  const read = (cal, steps, tot) => ({ activeCal: { [d]: { [RING]: [cal, 3] } }, totalCal: { [d]: { [RING]: [tot, 3] } }, steps: { [d]: { [RING]: [steps, 5] } } });
+  HC.merge(days, HC.build(read(1, 40, 1700)));            // just after midnight
+  assert.equal(days[d].activeCal, 1);
+  assert.ok(HC.preview(days, HC.build(read(201, 2449, 2100))).changed);
+  assert.equal(HC.merge(days, HC.build(read(201, 2449, 2100))), 1);   // the afternoon read
+  assert.equal(days[d].activeCal, 201); assert.equal(days[d].totalCal, 2100); assert.equal(days[d].steps, 2449);
+  assert.equal(days[d].activeCalSource, RING); assert.equal(days[d].totalCalSource, RING);
+  assert.equal(HC.merge(days, HC.build(read(201, 2449, 2100))), 0);   // nothing new
+});
+
+t('running totals from the ring itself, an export or a pre-source day on another source stay put', () => {
+  const d = '2026-12-15', b = HC.build({ activeCal: { [d]: { [RING]: [300, 3] } }, steps: { [d]: { [FIT]: [900, 5] } } });
+  const ring = { [d]: { src: 'ring', activeCal: 150, activeCalSource: 'ring', activityHours: 17, steps: 5000, stepsSource: 'ring' } };
+  assert.equal(HC.merge(ring, b), 0); assert.equal(ring[d].activeCal, 150); assert.equal(ring[d].steps, 5000);
+  const exp = { [d]: { src: 'export', activeCal: 150, activeCalSource: 'export', steps: 5000, stepsSource: 'export' } };
+  assert.equal(HC.merge(exp, b), 0); assert.equal(exp[d].activeCal, 150);
+  const old = { [d]: { src: 'ring', activeCal: 150, steps: 5000 } };           // saved before sources were kept
+  assert.equal(HC.merge(old, b), 0); assert.equal(old[d].activeCal, 150);
+});
+
+t('workouts read from Health Connect are rebuilt as more arrive', () => {
+  const d = '2026-12-11', x = { d, s: bed, off: OFF, min: 30, type: 53, o: FIT }, days = {};
+  HC.merge(days, HC.build({ ex: [x] }));
+  assert.equal(days[d].exMin, 30);
+  HC.merge(days, HC.build({ ex: [x, { ...x, s: bed + H, min: 20 }] }));
+  assert.equal(days[d].exMin, 50); assert.equal(days[d].hcWorkouts.length, 2);
+});
+
 t('sleep preserves both offsets, elapsed duration and wake date', () => {
   for (const [start, from, to, hours] of [
     ['2026-03-07T23:00:00-07:00', -7, -6, 7],
