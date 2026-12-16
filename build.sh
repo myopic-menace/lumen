@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.54.0}"
-CODE="${CODE:-76}"
+VERSION="${VERSION:-0.55.0}"
+CODE="${CODE:-77}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -104,7 +104,7 @@ echo "▸ GitHub export tests (Java, needs org.json classes: JSON-java compiled 
 mkdir -p $B/gtest
 javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/GitHubExport.java test/GitHubExportTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 java -cp $B/gtest:$JC com.ev.lumen.GitHubExportTest 2>&1 | grep -v JAVA_TOOL | tail -1
-javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/FoodLookup.java test/FoodLookupTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
+javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/FoodLookup.java src/com/ev/lumen/FatSecret.java test/FoodLookupTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 java -cp $B/gtest:$JC com.ev.lumen.FoodLookupTest 2>&1 | grep -v JAVA_TOOL | tail -1
 javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/VaultCrypto.java test/VaultTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 java -cp $B/gtest:$JC com.ev.lumen.VaultTest 2>&1 | grep -v JAVA_TOOL | tail -1

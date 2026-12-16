@@ -44,9 +44,13 @@ var bridge = {
       case 'hcAsk': nat.hc.granted = ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS']; nat.hc.missing = ['READ_SKIN_TEMPERATURE']; pending.push([a.cb, nat.hc]); return '{"pending":true}';
       case 'hcRead': pending.push([a.cb, HCRAW]); return '{"pending":true}';
       case 'hcOpen': return '{"ok":true}';
-      case 'foodGet': return JSON.stringify({ net: nat.foodNet });
-      case 'foodSet': nat.foodNet = !!a.net; return '{"ok":true}';
-      case 'foodSearch': nat.searched = a.q; pending.push([a.cb, { ok: true, notes: [], results: [{ name: 'Taco Bell, Original Taco with beef, cheese and lettuce', qty: 1, unit: 'serving', serving: '1 taco, 78 g', kcal: 176, protein: 8, sodium: 310, iron: 0.9, db: 'USDA' }] }]); return '{"pending":true}';
+      case 'foodGet': return JSON.stringify({ net: nat.foodNet, ownKey: !!nat.fdcKey, fatsecret: !!nat.fsKey });
+      case 'foodSet': if ('net' in a) nat.foodNet = !!a.net; if ('fsKey' in a) { nat.fsKey = a.fsKey; nat.fsSecret = a.fsSecret; } if ('fdcKey' in a) nat.fdcKey = a.fdcKey; return '{"ok":true}';
+      case 'foodDetail': nat.detail = a; pending.push([a.cb, { ok: true, fiber: 3, sodium: 1010, sugar: 9 }]); return '{"pending":true}';
+      case 'foodSearch': nat.searched = a.q; if (/big mac/.test(a.q)) { pending.push([a.cb, { ok: true, notes: [], fatsecret: true, results: [
+        { name: "McDonald's, Big Mac", db: 'USDA', kind: 'SR Legacy', named: true, qty: 1, unit: 'serving', serving: '1 item, 219 g', kcal: 563 },
+        { id: 'fs:1', fsId: '1', fsServing: '1 sandwich', name: "McDonald's Big Mac", brand: "McDonald's", db: 'FatSecret', kind: 'Branded', qty: 1, unit: 'serving', serving: '1 sandwich', kcal: 590, protein: 25, carbs: 46, fat: 34 }] }]); return '{"pending":true}'; }
+      pending.push([a.cb, { ok: true, notes: [], results: [{ name: 'Taco Bell, Original Taco with beef, cheese and lettuce', qty: 1, unit: 'serving', serving: '1 taco, 78 g', kcal: 176, protein: 8, sodium: 310, iron: 0.9, db: 'USDA' }] }]); return '{"pending":true}';
       case 'voiceListen': nat.listened = (nat.listened || 0) + 1; pending.push([a.cb, nat.voice || { ok: true, text: 'two Original Tacos and a large water' }]); return '{"pending":true}';
       case 'foodLookup': pending.push([a.cb, { ok: true, found: true, name: 'Acme Oats', kcal: 150, protein: 5, qty: 40, unit: 'g', serving: '40 g' }]); return '{"pending":true}';
       default: return null;
@@ -167,6 +171,15 @@ flush(function () {
                 var setList = html();
                 click({ 'data-act': 'xset', 'data-id': 'food' });
                 check('food search starts on and says so', /Search food databases online/.test(html()) && /internet on only for .*food search/.test(setList) && /Food<\/b><i>Online search on/.test(setList));
+                // 0.55: your own free FatSecret and USDA keys
+                check('Food search offers your own free keys, FatSecret first', /Your own free keys/.test(html()) && /id="fs-key"/.test(html()) && /id="fs-sec"/.test(html()) && /id="fdc-key"/.test(html()) && /Searching USDA, Open Food Facts\./.test(html()));
+                els['fs-key'] = { value: 'abc123' }; els['fs-sec'] = { value: '' }; els['fdc-key'] = { value: '' };
+                click({ 'data-act': 'xfoodkeys' });
+                check('FatSecret needs both halves of the key', !nat.fsKey && /both/.test(toast()));
+                els['fs-sec'].value = 'sec456';
+                click({ 'data-act': 'xfoodkeys' });
+                check('saving keys keeps search on and says FatSecret is searched', nat.fsKey === 'abc123' && nat.fsSecret === 'sec456' && nat.foodNet !== false && /Searching USDA, Open Food Facts, FatSecret\./.test(html()) && /Powered by fatsecret/.test(html()));
+                delete els['fs-key']; delete els['fs-sec']; delete els['fdc-key'];
                 // 0.7: food search with restaurant items
                 click({ 'data-tab': 'log' }, els.tabs);
                 click({ 'data-act': 'ladd', 'data-id': 'food' });
@@ -182,6 +195,17 @@ flush(function () {
                   check('plus makes it two tacos and doubles every number', /<b>2<\/b>/.test(html()) && /<b>352<\/b><span>kcal/.test(html()) && /Iron 1\.8/.test(html()));
                   click({ 'data-act': 'lnums' });
                   check('Edit numbers opens the full form with the scaled numbers', /value="352"/.test(html()) && /value="1.8"/.test(html()) && /Nutrition from USDA/.test(html()));
+                  click({ 'data-act': 'lcancel' });
+                  els['lf-q'].value = 'big mac';
+                  click({ 'data-act': 'xfsearch' });
+                  flush(function () {
+                  var bm = html(), fsAt = bm.indexOf('McDonald&#39;s Big Mac'), usAt = bm.indexOf('McDonald&#39;s, Big Mac');
+                  check('a current FatSecret menu item comes before USDA\'s 2019 entry, with attribution', fsAt >= 0 && usAt > fsAt && /590 kcal · FatSecret/.test(bm) && /Powered by fatsecret/.test(bm));
+                  click({ 'data-act': 'xfpick', 'data-id': 'r0' });
+                  check('picking it asks FatSecret for the rest of the nutrients of that serving', nat.detail && nat.detail.id === '1' && nat.detail.serving === '1 sandwich');
+                  flush(function () {
+                  click({ 'data-act': 'lnums' });
+                  check('fiber and sodium fill in without touching the calories', /value="590"/.test(html()) && /value="1010"/.test(html()) && /value="3"/.test(html()));
                   click({ 'data-act': 'lcancel' });
                   els['lf-q'].value = 'taco bell taco';
                   click({ 'data-act': 'xfsearch' });
@@ -227,6 +251,8 @@ flush(function () {
                   var s6 = JSON.parse(nat.state);
                   check('a second look adds no copies and updates the steps', s6.log.filter(function (e) { return e.src === 'hc'; }).length === 2 && s6.days['2026-12-12'].steps === 6000);
                   console.log('\n' + n + ' phone-bridge checks run');
+                  });
+                  });
                   });
                   });
                   });

@@ -958,20 +958,34 @@ public class MainActivity extends Activity {
                 if (vi.resolveActivity(getPackageManager()) == null) { callback(a.getInt("cb"), "{\"ok\":false,\"error\":\"none\"}"); return "{\"pending\":true}"; }
                 return launch(a.getInt("cb"), REQ_VOICE, vi, null);
             }
-            case "foodGet": { JSONObject st = settings(); o.put("net", st.optBoolean("foodNet", true)); o.put("ownKey", st.optString("fdcKey", "").length() > 0); return o.toString(); }
+            case "foodGet": { JSONObject st = settings(); o.put("net", st.optBoolean("foodNet", true)); o.put("ownKey", st.optString("fdcKey", "").length() > 0);
+                o.put("fatsecret", st.optString("fsKey", "").length() > 0 && st.optString("fsSecret", "").length() > 0); return o.toString(); }
             case "foodSet": {
                 JSONObject st = settings();
                 if (a.has("net")) st.put("foodNet", a.getBoolean("net"));
                 if (a.has("fdcKey")) { String k = a.getString("fdcKey").trim(); if (!k.matches("[A-Za-z0-9]{0,64}")) throw new IllegalArgumentException("That key doesn't look right."); st.put("fdcKey", k); }
+                for (String f : new String[] { "fsKey", "fsSecret" }) if (a.has(f)) { String k = a.getString(f).trim(); if (!k.matches("[A-Za-z0-9]{0,64}")) throw new IllegalArgumentException("That key doesn't look right."); st.put(f, k); }
                 saveSettings(st); return "{\"ok\":true}";
             }
             case "foodSearch": {
                 if (!settings().optBoolean("foodNet", true)) throw new IllegalStateException("Online food lookup is off.");
-                final String q = a.getString("q"), key = settings().optString("fdcKey", "");
+                final String q = a.getString("q");
+                final FoodLookup.Keys keys = foodKeys();
                 final int cb = a.getInt("cb");
                 net.execute(new Runnable() { @Override public void run() {
-                    try { callback(cb, FoodLookup.search(q, key).toString()); }
+                    try { callback(cb, FoodLookup.search(q, keys).toString()); }
                     catch (Exception e) { App.logError(MainActivity.this, "food search: " + e.getMessage()); callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
+            case "foodDetail": {
+                if (!settings().optBoolean("foodNet", true)) throw new IllegalStateException("Online food lookup is off.");
+                final String id = a.getString("id"), serving = a.optString("serving", "");
+                final FoodLookup.Keys keys = foodKeys();
+                final int cb = a.getInt("cb");
+                net.execute(new Runnable() { @Override public void run() {
+                    try { callback(cb, FoodLookup.detail(id, keys, serving).toString()); }
+                    catch (Exception e) { App.logError(MainActivity.this, "food detail: " + e.getMessage()); callback(cb, err(e)); }
                 } });
                 return "{\"pending\":true}";
             }
@@ -992,6 +1006,10 @@ public class MainActivity extends Activity {
 
     /* ---------- settings (plain, no secrets) ---------- */
     private File settingsFile() { return new File(getFilesDir(), "settings.json"); }
+    private FoodLookup.Keys foodKeys() {
+        JSONObject st = settings();
+        return new FoodLookup.Keys(st.optString("fdcKey", ""), st.optString("fsKey", ""), st.optString("fsSecret", ""));
+    }
     private synchronized JSONObject settings() {
         try { String t = App.readFile(settingsFile()); return t == null ? new JSONObject() : new JSONObject(t); } catch (Exception e) { return new JSONObject(); }
     }
