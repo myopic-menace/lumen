@@ -1796,3 +1796,44 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 
 /* 0.62 Health: the other areas under the weekly overview. */
 .week-view .health-more { margin:26px 0 4px; }
+
+/* One weekly focus. Secondary controls share the spacing of Day details. */
+.week-entry {
+  width:calc(100% - 12px); margin:0 6px; min-height:60px; padding:0;
+  border-top:1px solid var(--edge); display:flex; align-items:center; gap:10px;
+  color:var(--text); font-size:17px; text-align:left;
+}
+.week-entry span { flex:1; }
+.week-entry small { color:var(--au1); font-size:13px; }
+.one-goal { margin:clamp(22px,4vh,42px) 2px 12px; text-align:center; }
+.one-goal .kicker { display:block; color:var(--au1); font-size:13px; letter-spacing:.16em; margin:0; }
+.one-goal .ic.goal-icon { display:block; color:var(--au1); width:46px; height:46px; stroke-width:1.6; margin:20px auto 12px; }
+.one-goal h2 { font:650 clamp(23px,7vw,32px)/1.25 Sora, sans-serif; letter-spacing:-.03em; margin:8px auto; text-wrap:balance; }
+.one-goal p { color:var(--text2); margin:6px 0 12px; line-height:1.45; font-size:16px; text-wrap:balance; }
+.one-goal .goal-progress { margin:22px 0 16px; padding-top:16px; border-top:1px solid var(--edge); }
+.one-goal p.goal-finished { color:var(--au1); font-weight:600; }
+.goal-finished .ic { vertical-align:middle; margin-right:6px; }
+.one-goal .btn { font-size:clamp(15px,4.5vw,18px); min-height:56px; padding:12px; margin:12px 0 6px; }
+.one-goal .linkbtn, .goal-choices .linkbtn {
+  display:block; width:100%; padding:10px 2px; min-height:46px; font-size:15px;
+  font-weight:550; text-decoration:none; color:var(--text); margin:0; text-align:center;
+}
+.one-goal .goal-mark { font-size:14px; color:var(--text2); }
+.goal-links { margin:10px 2px 0; }
+.goal-links > details.more, .goal-links > .simple-row { border-top:1px solid var(--edge); margin:0; }
+.goal-links > details.more > summary, .goal-links .simple-row b { font-size:16px; font-weight:500; color:var(--text); }
+.goal-links > details.more > summary { min-height:54px; }
+.goal-links p { font-size:15px; line-height:1.5; color:var(--text2); }
+.review-choice { margin-top:18px; }
+.review-choice h3 { font:600 18px/1.4 Sora,sans-serif; margin:0 0 6px; }
+.review-choice p { font-size:15px; }
+.review-goal + .week-panel .between { flex-wrap:wrap; }
+.review-goal + .week-panel .between b { white-space:normal; }
+@media (max-width:360px), (max-height:720px) {
+  .one-goal { margin-top:16px; }
+  .one-goal .ic.goal-icon { margin:12px auto; height:34px; width:34px; }
+  .one-goal .goal-progress { margin:12px 0; padding-top:12px; }
+  .one-goal p { font-size:14px; }
+  .one-goal .btn { min-height:50px; }
+  .view .trend-head:has(+ .review-goal) h1 { font-size:21px; }
+}
