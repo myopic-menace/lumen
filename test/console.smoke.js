@@ -152,7 +152,7 @@ function usual() {
   const a = app(s, { clock: { now: NOON } });
   check('only the morning action leads', /class="today-action" data-act="qstart" data-id="morning"/.test(a.html()) &&
     !/class="quick"|class="nstep"/.test(a.html()), a);
-  check('the bar reflects active calories against the calorie goal, and steps stay in Day details', /260 active kcal 400 kcal goal/.test(a.text()) &&
+  check('the bar reflects active calories against the calorie goal, and steps stay in Day details', /260 \/ 400 active kcal 140 left/.test(a.text()) &&
     /cal-progress[^]*?width:65%/.test(a.html()) && !/cal-progress[^]*?steps[^]*?<\/button>/.test(a.html().match(/<button class="mvc cal-progress"[^]*?<\/button>/)[0]) && /Day details[^]*?5,420 steps/.test(a.text()), a);
   check('both folds start closed', count(a, /<details class="today-fold" data-fold="(day|roadmap)">/g) === 2, a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
@@ -164,7 +164,7 @@ function usual() {
   const reviewed = a.st();
   reviewed.quizDone.evening = DAY;
   const c = app(reviewed, { clock: { now: evening } });
-  check('after review the primary slot stays quiet', !/class="today-action"/.test(c.html()), c);
+  check('after review the primary slot says the day is done, with nothing to tap', !/class="today-action"/.test(c.html()) && /class="today-done"[^>]*>.*?Done for today/.test(c.html()), c);
   delete s.days[DAY].activeCal;
   const missing = app(s, { clock: { now: NOON } });
   check('a missing calorie count is not zero', /No active calories yet/.test(missing.text()) &&
@@ -182,7 +182,7 @@ function usual() {
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
 check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Lumen \/ Sunday, Dec 13<\/span>Today<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
-check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="activity".*?Movement<.*?class="scv">\d+<.*?data-ring="sleep"/.test(A.html()), A);
+check('the three score buttons stay ordered and show the weighted movement score', /data-ring="sleep".*?data-ring="readiness".*?data-ring="activity".*?Movement<.*?class="scv">\d+</.test(A.html()), A);
 {
   // 0.58: at noon Movement counts the last 24 hours, so half of yesterday's steps and calories are still in it.
   const mv = +A.html().match(/data-ring="activity".*?class="scv">(\d+)</)[1];
@@ -590,7 +590,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   await E5.cb(E5.readId, { ok: true, activeCal: kc });
   E5.tab('today');
   check('active calories from Health Connect fill the Today bar and stamp their time', E5.st().days[DAY].activeCal === 187 && E5.st().calAt === DAY + 'T10:42' &&
-    /187 active kcal/.test(E5.html().match(/<button class="mvc cal-progress"[^]*?<\/button>/)[0]), E5);
+    /187 \/ [\d,]+ active kcal/.test(E5.html().match(/<button class="mvc cal-progress"[^]*?<\/button>/)[0]), E5);
 
   /* ---------- 37.2 repeat from another day ---------- */
   var sb = fresh(), yd = ago(1), tap = function (X) { X.els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); X.flush(); };

@@ -1788,8 +1788,11 @@
   function calProgress(d, r) {
     const g = OP.plan(S, d), cal = calNow(r, d), known = Number.isFinite(cal) && cal >= 0;
     const target = g.mode !== 'rest' && g.cal > 0;
-    const count = known ? num(cal) + ' active kcal' : 'No active calories yet';
-    const label = target ? num(g.cal) + ' kcal goal' : g.mode === 'rest' ? 'Rest day' : '';
+    const count = known ? num(cal) + (target ? ' / ' + num(g.cal) : '') + ' active kcal' : 'No active calories yet';
+    // What is left is said in the goal's own unit. A rest day has no goal and nothing is ever "behind".
+    const left = known && target ? Math.round(g.cal - cal) : null;
+    const label = !target ? (g.mode === 'rest' ? 'Rest day · no goal' : '') : !known ? num(g.cal) + ' kcal goal' :
+      left > 0 ? num(left) + ' left' : left < 0 ? 'Goal met · ' + num(-left) + ' over' : 'Goal met';
     const pct = known && target ? Math.min(100, cal * 100 / g.cal) : null;
     return '<button class="mvc cal-progress" data-act="bsheet" data-id="move" aria-label="' + esc(count + ', ' + label + ', open movement details') + '">' +
       '<span class="mvt"><b>' + esc(count) + '</b><em>' + esc(label) + '</em></span>' +
@@ -1853,7 +1856,8 @@
       return '<button class="today-action" data-act="qstart" data-id="' + due + '">' + ic(due === 'morning' ? 'sunrise' : 'moon') + esc(title) + '</button>';
     }
     if (issue) return stepPanel(cap(issue) + ' logged: progression is paused', '', '<button class="btn" data-act="tolog">Review check-in</button>');
-    if (S.quizDone?.evening === day) return '';
+    // After the evening review the day is finished: say so, and offer nothing more to do.
+    if (S.quizDone?.evening === day) return '<div class="today-done" role="status">' + ic('check') + '<span><b>Done for today</b><small>Evening review saved. Nothing else is needed tonight.</small></span></div>';
     const quiet = S.restDays?.[day];
     if (!quiet) {
       const fc = focusStep();
@@ -1917,7 +1921,8 @@
     if (isToday) logDay = logDay || today();
 
     // Use the actual activity score, including missing and rest states.
-    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('activity', cur, r, sc, isToday) + scoreTile('sleep', cur, r, sc, isToday) + '</div>';
+    // Sleep, Readiness, Movement: the order Everett asked for (Dec 16), the same order as the ring's own app.
+    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('sleep', cur, r, sc, isToday) + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('activity', cur, r, sc, isToday) + '</div>';
     // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
