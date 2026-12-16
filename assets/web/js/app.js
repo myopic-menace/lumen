@@ -4708,7 +4708,7 @@
     if (!rcp.form) {
       var l = recipes();
       h += l.length ? '<div class="glass card lines">' + l.map(function (x) {
-        return '<div class="line"><button class="k sbtn" data-act="fredit" data-id="' + esc(x.id) + '"><span class="k"><b>' + esc(x.name) + '</b><i>' + esc(foodSub(x) + ' a serving · makes ' + x.recipe.yield) + '</i></span></button><button class="addb" data-act="lfood" data-id="' + esc(x.id) + '" aria-label="Log a serving of ' + esc(x.name) + '">' + ic('plus') + '</button></div>'; }).join('') + '</div>'
+        return '<div class="line"><button class="k sbtn" data-act="fqedit" data-id="' + esc(x.id) + '"><span class="k"><b>' + esc(x.name) + '</b><i>' + esc(foodSub(x) + ' a serving · makes ' + x.recipe.yield) + '</i></span></button><button class="addb" data-act="lfood" data-id="' + esc(x.id) + '" aria-label="Log a serving of ' + esc(x.name) + '">' + ic('plus') + '</button></div>'; }).join('') + '</div>'
         : '<div class="glass card"><p class="small muted">Enter a dish you cook once, with what goes in and how many servings it makes. Then it logs by the serving like any other food, and you can change the amount to half or two servings.</p></div>';
       return h + '<button class="btn" data-act="frnew">New recipe</button>';
     }
@@ -4731,7 +4731,7 @@
     rcpRead();
     if (a === 'frlist') rcp = { form: null };
     else if (a === 'frnew') rcp.form = { name: '', yield: '', ings: [] };
-    else if (a === 'fredit') {
+    else if (a === 'fqedit') {
       var x = LS.items(S, 'food').filter(function (i) { return i.id === id; })[0]; if (!x || !x.recipe) return true;
       rcp.form = { id: x.id, name: x.name, yield: x.recipe.yield, ings: x.recipe.ings.map(function (g) { var it = LS.items(S, 'food').filter(function (i) { return i.id === g.id || String(i.name).toLowerCase() === String(g.name).toLowerCase(); })[0]; return { id: it ? it.id : g.id, qty: g.qty, name: g.name, snap: g.snap }; }) };
     }
@@ -6038,10 +6038,11 @@
       h0 += '<div class="glass card lines">' + (rows.length ? rows.map(function (x) { return '<div class="line"><span class="k"><b>' + esc(exName(x)) + '</b><i>' + esc(setsText({ sets: x.done, mode: x.mode })) + '</i></span></div>'; }).join('') : '<p class="small muted">No sets done, so there is nothing to save yet.</p>') + '</div>';
       return h0 + finishTail(w, 'Save workout');
     }
+    if (w.rest) return restView(w, now, el);
     var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = t && t.reps === c.reps && t.kg === c.kg, nx = nextOpen(w);
     var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
       (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
-    h += '<div class="glass card"><div class="between"><h2 style="margin:0">' + esc(exName(x)) + '</h2>' + (w.lastSet ? '<button class="chip restchip' + (now - w.lastSet >= restSec() * 1000 ? ' up' : '') + '" data-act="fsrest" aria-label="Rest timer, ' + restSec() + ' seconds. Tap to change">Rest <b id="wrest">' + (now - w.lastSet < restSec() * 1000 ? mmss(restSec() * 1000 - (now - w.lastSet)) : '+' + mmss(now - w.lastSet - restSec() * 1000)) + '</b><i>of ' + mmss(restSec() * 1000) + '</i></button>' : '') + '</div>' +
+    h += '<div class="glass card"><div class="between"><h2 style="margin:0">' + esc(exName(x)) + '</h2></div>' +
       '<p class="small muted" style="margin:4px 0 8px">' + (x.fresh ? 'First time logging this. Set the numbers once and Lumen remembers them.' : 'Last time: ' + esc(setsText({ sets: x.target, mode: x.mode }))) + '</p>';
     x.done.forEach(function (st, i) {
       h += '<button class="line setrow" data-act="fsundo" data-id="' + i + '" aria-label="Take back set ' + (i + 1) + '"><span class="t">Set ' + (i + 1) + '</span><span class="k"><b>' + (st.kg !== undefined ? toShow({ unit: 'kg' }, st.kg) + ' ' + LS.shownUnit('kg', S.units) + ' × ' : '') + st.reps + '</b></span><span class="tick done">' + ic('check') + '</span></button>';
@@ -6064,6 +6065,94 @@
     if (w.addOpen) h += '<div class="logsearch" style="margin-top:12px"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="Exercise name"><button class="iconbtn sm" data-act="fsaddlive" aria-label="Add exercise">' + ic('plus') + '</button></div>';
     return h;
   }
+
+  /* ----- 0.60 rest between sets (Ev, Dec 16: "the timer is so small", and it should be plain when the next set
+     starts). After Set done the rest fills the screen with a big countdown; at 0:00 it turns into "Lift now" with the
+     next set's numbers, a big Set done button and the time gone past the rest. On the phone the rest end is an alarm
+     (Rest.java): it buzzes and chimes with the screen off, and the notification has +15 s, Skip rest and Set done. ----- */
+  function setDesc(x, st) {
+    if (!st) return '';
+    return (st.kg !== undefined && x.mode !== 'bodyweight' ? toShow({ unit: 'kg' }, st.kg) + ' ' + LS.shownUnit('kg', S.units) + (x.mode === 'perHand' ? ' each hand' : '') + ' × ' : '') + st.reps + (st.kg !== undefined && x.mode !== 'bodyweight' ? '' : ' reps');
+  }
+  // The sets still to do, in the order they come: the rest of this exercise, then the others after it.
+  function upcoming(w) {
+    var out = [];
+    for (var k = 0; k < w.ex.length; k++) {
+      var j = (w.i + k) % w.ex.length, e = w.ex[j];
+      for (var m = e.done.length; m < e.target.length; m++) out.push({ j: j, k: m, st: j === w.i && m === e.done.length ? e.cur : e.target[m] });
+    }
+    return out;
+  }
+  function upTitle(w, u) { var e = w.ex[u.j]; return u.j === w.i && w.ex[u.j].done.length ? 'Lift set ' + (u.k + 1) : 'Lift: ' + exName(e); }
+  function upText(w, u) { var e = w.ex[u.j]; return exName(e) + ' · set ' + (u.k + 1) + ' of ' + e.target.length + ' · ' + setDesc(e, u.st); }
+  function restSync(w) {
+    if (!hasNative()) return;
+    var r = w && !w.endAt && w.rest, up = r ? upcoming(w) : [];
+    try {
+      if (!r || !up.length) call('restSet', { end: 0 });
+      else call('restSet', { end: r.at + r.len, len: r.len, nextTitle: upTitle(w, up[0]), next: upText(w, up[0]), thenTitle: up[1] ? upTitle(w, up[1]) : '', then: up[1] ? upText(w, up[1]) : '', chime: S.restChime !== false });
+    } catch (e) { }
+  }
+  // A set is done (in Lumen or from the notification): log it, move on to the next exercise once this one is full,
+  // and start the rest if there is anything left to lift.
+  function doneSet(w, t) {
+    var x = w.ex[w.i], o = { reps: x.cur.reps };
+    if (x.mode !== 'bodyweight' && x.cur.kg !== undefined) o.kg = x.cur.kg;
+    x.done.push(o); w.lastSet = t;
+    if (x.done.length < x.target.length) { var tp = x.target[x.done.length - 1], nc = curSet(x); if (tp && o.kg !== undefined && o.kg !== tp.kg) nc.kg = o.kg; x.cur = nc; }
+    else { var nx = nextOpen(w); if (nx >= 0) w.i = nx; }
+    w.rest = upcoming(w).length ? { at: t, len: restSec() * 1000 } : null;
+    w.restEdit = false;
+    restSync(w);
+  }
+  // Taps on the notification's buttons while Lumen was behind the lock screen, in the order they came.
+  function restActs(w) {
+    if (!hasNative() || !w || w.kind !== 'strength' || w.endAt) return false;
+    var l = null; try { l = call('restActs'); } catch (e) { l = null; }
+    if (!l || !l.length) return false;
+    l.forEach(function (a) {
+      if (a.a === 'done') doneSet(w, a.t || Date.now());
+      else if (a.a === 'skip') { w.rest = null; restSync(w); }
+      else if (a.a === 'plus' && w.rest) { w.rest.len += 15000; restSync(w); }
+    });
+    save(); return true;
+  }
+  var RING_C = 2 * Math.PI * 108;
+  function restView(w, now, el) {
+    var r = w.rest, left = r.at + r.len - now, go = left <= 0, up = upcoming(w), u = up[0], x = w.ex[w.i], c = x.cur;
+    if (!u) { w.rest = null; restSync(w); return viewWorkout(); }
+    var h = '<div class="wrest' + (go ? ' go' : '') + '"><div class="whead"><span class="k"><b>' + esc(exName(x)) + '</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
+      (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
+    var setNo = 'Set ' + (u.k + 1) + ' of ' + x.target.length;
+    if (!go) {
+      var frac = Math.max(0, Math.min(1, left / r.len));
+      h += '<div class="rkick">Rest</div><div class="rring"><svg viewBox="0 0 240 240" aria-hidden="true"><defs><linearGradient id="rgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee9d4"/><stop offset=".55" stop-color="#7aa7ff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>' +
+        '<circle cx="120" cy="120" r="108" class="trk"/><circle id="wring" cx="120" cy="120" r="108" class="arc" stroke-dasharray="' + RING_C.toFixed(1) + '" stroke-dashoffset="' + (RING_C * (1 - frac)).toFixed(1) + '" transform="rotate(-90 120 120)"/></svg>' +
+        '<div class="rnum"><b id="wrest" role="timer" aria-label="Rest left">' + mmss(left + 999) + '</b><button class="rof" data-act="fsrest" aria-label="Rest length ' + mmss(r.len) + '. Tap to change">left of ' + mmss(r.len) + '</button></div></div>' +
+        '<div class="radj"><button class="chip" data-act="fqminus">−15 s</button><button class="chip" data-act="fqplus">+15 s</button></div>';
+      h += '<div class="glass card rnext"><div class="kicker">Up next · ' + esc(u.j === w.i ? setNo : exName(x)) + '</div><div class="between"><b class="rset">' + esc(setDesc(x, c)) + '</b><button class="linkbtn" data-act="fqedit">' + (w.restEdit ? 'Done' : 'Change') + '</button></div>' +
+        '<p class="small muted">' + esc(x.fresh && !x.done.length ? 'First time logging this exercise' : u.k < x.target.length && x.target[u.k] && x.target[u.k].reps === c.reps && x.target[u.k].kg === c.kg ? 'Same as last time' : 'Last time: ' + setsText({ sets: x.target, mode: x.mode })) + '</p>' +
+        (w.restEdit ? steppers(x, c) : '') + '</div>';
+      h += '<button class="btn ghost rskip" data-act="fqskip">Skip rest, I\'m lifting</button>';
+    } else {
+      h += '<div class="rgo"><div class="rkick">Rest is over</div><div class="rnow">Lift now</div><div class="rsub">' + esc(u.j === w.i ? setNo : exName(x)) + '</div>' +
+        '<div class="rover"><i></i><span><b id="wover">+' + mmss(-left) + '</b> past your ' + mmss(r.len) + ' rest</span></div></div>';
+      h += '<div class="rstrip">' + x.target.concat(x.done.slice(x.target.length)).map(function (t0, i) {
+        var d = x.done[i], cur = i === x.done.length;
+        return '<span class="' + (d ? 'done' : cur ? 'cur' : '') + '"><i>Set ' + (i + 1) + (d ? ' ✓' : cur ? ' · now' : '') + '</i><b>' + esc(d ? (d.kg !== undefined ? toShow({ unit: 'kg' }, d.kg) + ' × ' : '') + d.reps : setDesc(x, cur ? c : t0).replace(/ (lb|kg)( each hand)? × /, ' × ')) + '</b></span>';
+      }).join('') + '</div>';
+      h += '<div class="glass card rgocard">' + steppers(x, c) + '<button class="btn rdone" data-act="fsdone">' + ic('check') + 'Set ' + (u.k + 1) + ' done</button></div>';
+      h += '<button class="linkbtn rall" data-act="fqskip">Show all exercises</button>';
+    }
+    var dn = x.done.length ? x.done : [];
+    h += '<div class="rfoot2"><span>' + (dn.length && !go ? esc(dn.map(function (d, i) { return 'Set ' + (i + 1) + ' · ' + (d.kg !== undefined ? toShow({ unit: 'kg' }, d.kg) + ' × ' : '') + d.reps + ' ✓'; }).slice(-2).join('   ')) : '') + '</span>' +
+      (hasNative() ? '<button class="chip' + (S.restChime !== false ? ' on' : '') + '" data-act="fqchime" aria-pressed="' + (S.restChime !== false) + '">' + (S.restChime !== false ? 'Chime on' : 'Chime off') + '</button>' : '') + '<button class="chip" data-act="fwhide">Log something else</button></div>';
+    return h + '</div>';
+  }
+  function steppers(x, c) {
+    return '<div class="stp2">' + (x.mode === 'bodyweight' ? '' : '<div class="stp"><button data-act="fskg" data-id="-" aria-label="Less weight">−</button><span><b>' + (c.kg !== undefined ? toShow({ unit: 'kg' }, c.kg) : '–') + '</b><i>' + esc(loadUnit(x)) + '</i></span><button data-act="fskg" data-id="+" aria-label="More weight">+</button></div>') +
+      '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>';
+  }
   function hrLine(w) {
     var x = hrSummary(w.hr); if (!x) return '';
     var max = ZN.maxHr(S), z = max ? ZN.split(hrBands(w.hr), max) : null, zt = '';
@@ -6077,10 +6166,12 @@
     var now = Date.now(), c = document.getElementById('wcount'), t = document.getElementById('wtime'), r = document.getElementById('wrest');
     if (c) { if (now >= w.t0) { haptic(); render(); } else c.textContent = Math.ceil((w.t0 - now) / 1000); return; }
     if (t) t.textContent = mmss(wElapsed(w, now));
-    if (r && w.lastSet) {
-      var rs = restSec() * 1000, gone = now - w.lastSet;
-      r.textContent = gone < rs ? mmss(rs - gone) : '+' + mmss(gone - rs);
-      if (gone >= rs && w.buzzed !== w.lastSet) { w.buzzed = w.lastSet; if (hasNative()) try { call('buzz', {}); } catch (e) { } var rc = r.parentNode; if (rc && rc.classList) rc.classList.add('up'); }
+    if (w.kind === 'strength' && !w.endAt && restActs(w)) { render(); return; }
+    if (w.rest && !w.endAt && (r || document.getElementById('wover'))) {
+      var left = w.rest.at + w.rest.len - now;
+      if (left <= 0 && r) { render(); return; }
+      if (r) { r.textContent = mmss(left + 999); var rg = document.getElementById('wring'); if (rg) rg.setAttribute('stroke-dashoffset', (RING_C * (1 - Math.max(0, Math.min(1, left / w.rest.len)))).toFixed(1)); }
+      var ov = document.getElementById('wover'); if (ov) ov.textContent = '+' + mmss(-left);
     }
   }
   function now0() { return Date.now(); }
@@ -6228,7 +6319,7 @@
       }
       else if (a === 'fwpause') { w.pauseAt = now; save(); if (hasNative()) try { call('livePause', { paused: true, t0: now - wElapsed(w, now) }); } catch (e) { } }
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); if (hasNative()) try { call('livePause', { paused: false, t0: now - wElapsed(w, now) }); } catch (e) { } }
-      else if (a === 'fwend') { wStop(w, 'endAt', now); liveTake(w); save(); if (hasNative()) try { call('livePause', { paused: true, t0: w.t0 }); } catch (e) { } }
+      else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); if (hasNative()) try { call('livePause', { paused: true, t0: w.t0 }); } catch (e) { } }
       else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; w.endAt = null; w.retype = false; save(); }
       else if (a === 'fweffort') { w.effort = w.effort === id ? undefined : id; save(); keepInputs(); return true; }
       else if (a === 'fwnote') { w.noteOpen = !w.noteOpen; save(); keepInputs(); return true; }
@@ -6240,9 +6331,13 @@
         var x = w.ex[w.i];
         if (a === 'fskg') { var st = kgStep(x), kg = (x.cur.kg || 0) + (id === '+' ? st : -st); x.cur.kg = kg > 0.01 ? Math.round(kg * 1000) / 1000 : undefined; }
         else if (a === 'fsreps') x.cur.reps = Math.max(1, Math.min(200, x.cur.reps + (id === '+' ? 1 : -1)));
-        else if (a === 'fsdone') { var o = { reps: x.cur.reps }; if (x.mode !== 'bodyweight' && x.cur.kg !== undefined) o.kg = x.cur.kg; x.done.push(o); w.lastSet = now; if (x.done.length < x.target.length) { var tp = x.target[x.done.length - 1], nc = curSet(x); if (tp && o.kg !== undefined && o.kg !== tp.kg) nc.kg = o.kg; x.cur = nc; } }
+        else if (a === 'fsdone') doneSet(w, now);
         else if (a === 'fsundo') { x.done.splice(+id, 1); }
-        else if (a === 'fsrest') { S.restSec = RESTS[(RESTS.indexOf(restSec()) + 1) % RESTS.length]; w.buzzed = (now - (w.lastSet || 0) >= S.restSec * 1000) ? w.lastSet : null; toast('Rest ' + mmss(S.restSec * 1000) + ' between sets'); }
+        else if (a === 'fsrest') { S.restSec = RESTS[(RESTS.indexOf(restSec()) + 1) % RESTS.length]; if (w.rest) { w.rest.len = S.restSec * 1000; restSync(w); } toast('Rest ' + mmss(S.restSec * 1000) + ' between sets'); }
+        else if (a === 'fqplus' || a === 'fqminus') { if (w.rest) { w.rest.len = Math.max(15000, w.rest.len + (a === 'fqplus' ? 15000 : -15000)); restSync(w); } }
+        else if (a === 'fqskip') { w.rest = null; restSync(w); }
+        else if (a === 'fqedit') w.restEdit = !w.restEdit;
+        else if (a === 'fqchime') { S.restChime = S.restChime === false; restSync(w); }
         else if (a === 'fsnext') { var nx = nextOpen(w); if (nx >= 0) w.i = nx; }
         else if (a === 'fsjump') { if (w.ex[+id]) w.i = +id; }
         else if (a === 'fsmode') x.mode = x.mode === 'perHand' ? 'total' : 'perHand';
@@ -6255,6 +6350,8 @@
     haptic(); render(); return true;
   }
   L._wShift = function (ms) { if (S.workout) S.workout.t0 -= ms; };
+  L._restShift = function (ms) { if (S.workout && S.workout.rest) { S.workout.rest.at -= ms; render(); } };
+  L._wTick = function () { if (S.workout) wTick(); };
 
   /* ---------- habits and to-dos (tab "Habits") ---------- */
   var habDay = null, habToday = null, habEdit = null, todoEdit = null, todoList = '', listsOpen = false;

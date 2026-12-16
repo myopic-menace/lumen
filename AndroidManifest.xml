@@ -3,7 +3,7 @@
      Internet: only for the GitHub export, which stays off until you turn it on in Data.
      On GrapheneOS you can also switch off Lumen's Network permission in system settings.
      Notifications, exact alarms and boot: only for the habit, to-do and quiz reminders you set.
-     Camera: only while you scan a food barcode or ask for a bathroom photo suggestion. Vibrate: the rest timer. Internet for food search and barcode lookup is a separate switch.
+     Camera: only while you scan a food barcode or ask for a bathroom photo suggestion. Vibrate and exact alarms also serve the strength rest timer, so it buzzes and chimes with the screen off. Internet for food search and barcode lookup is a separate switch.
      Voice logging: no microphone permission; the phone's own speech input app listens and hands back the words.
      Health Connect: read only, to bring in history other apps saved there. Lumen never writes to it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -105,6 +105,8 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- The strength rest timer: its alarm and the notification's +15 s, Skip rest and Set done buttons. -->
+        <receiver android:name=".Rest" android:exported="false" />
         <receiver android:name=".Background" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

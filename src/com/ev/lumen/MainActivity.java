@@ -676,6 +676,9 @@ public class MainActivity extends Activity {
             case "liveTake": return Live.take(a.optInt("from", 0)).toString();
             case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
             case "liveEnd": return Live.end(getApplicationContext()).toString();
+            // 0.60: the rest between strength sets, kept as an alarm so it buzzes with the screen off.
+            case "restSet": Rest.set(getApplicationContext(), a); return null;
+            case "restActs": return Rest.takeActs(getApplicationContext()).toString();
             case "ringHandBack": return ring(a.getInt("cb"), RING_HANDBACK);
             case "ringSaved": {
                 // Only acknowledge the exact transfer the WebView has finished processing.

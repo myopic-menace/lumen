@@ -30,11 +30,12 @@ final class Live {
     private static volatile String title = "", state = "off";
     private static volatile long t0 = 0, lastNote = 0;
     private static volatile int bpm = 0;
+    private static volatile boolean active = false;
 
     static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr) {
         stopStream();
         synchronized (samples) { samples.clear(); }
-        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off";
+        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; active = true;
         note(c);
         if (hr) {
             final AtomicBoolean s = new AtomicBoolean(false);
@@ -66,7 +67,8 @@ final class Live {
     static synchronized JSONObject end(Context c) {
         stopStream();
         JSONObject o = take(0);
-        state = "off"; bpm = 0;
+        state = "off"; bpm = 0; active = false;
+        Rest.clear(c);
         try { c.getSystemService(NotificationManager.class).cancel(ID); } catch (Exception ignored) { }
         synchronized (samples) { samples.clear(); }
         return o;
@@ -91,7 +93,37 @@ final class Live {
     static void pause(Context c, boolean paused, long startMs) { t0 = startMs; pausedNow = paused; note(c); }
     private static volatile boolean pausedNow = false;
 
+    /* The rest is up (0.60): the same notification, on the rest timer's channel, says which set to lift, counts the
+       time gone past the rest, and has a Set done button. `alert` lets it buzz and chime; updates stay quiet. */
+    static void goNote(Context c, boolean alert) {
+        if (!active) return;
+        try {
+            lastNote = System.currentTimeMillis();
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            Rest.channels(nm);
+            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            String t = Rest.str(c, "nextTitle"), n = Rest.str(c, "next");
+            Notification.Builder b = new Notification.Builder(c, Rest.chime(c) ? Rest.CH_LOUD : Rest.CH_QUIET)
+                .setSmallIcon(R.drawable.ic_mono)
+                .setContentTitle(t.isEmpty() ? "Rest is over: lift now" : t)
+                .setContentText(n.isEmpty() ? "Rest is over" : "Rest is over · " + n)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setOngoing(true)
+                .setOnlyAlertOnce(!alert)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setTimeoutAfter(MAX_MS)
+                .setWhen(Rest.end(c)).setUsesChronometer(true).setShowWhen(true)
+                .addAction(Rest.action(c, Rest.A_DONE, "Set done", 73))
+                .setContentIntent(PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            // A notification that changes channel only alerts when it is posted fresh.
+            if (alert) nm.cancel(ID);
+            nm.notify(ID, b.build());
+        } catch (Exception e) { App.logError(c, "rest note: " + e.getMessage()); }
+    }
+
     static void note(Context c) {
+        if (!active) return;
+        if (Rest.going(c)) { goNote(c, false); return; }
         try {
             lastNote = System.currentTimeMillis();
             NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -110,7 +142,14 @@ final class Live {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setTimeoutAfter(MAX_MS)
                 .setContentIntent(PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-            if (!pausedNow && t0 > 0) b.setWhen(t0).setUsesChronometer(true).setShowWhen(true);
+            long rest = Rest.end(c);
+            if (rest > System.currentTimeMillis()) {
+                // Resting (0.60): the notification counts down to the next set and offers +15 s and Skip rest.
+                b.setContentTitle("Rest · " + title + (bpm > 0 ? " · " + bpm + " bpm" : ""))
+                    .setContentText(Rest.str(c, "next").isEmpty() ? "Next set" : "Next: " + Rest.str(c, "next"))
+                    .setWhen(rest).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
+                    .addAction(Rest.action(c, Rest.A_PLUS, "+15 s", 71)).addAction(Rest.action(c, Rest.A_SKIP, "Skip rest", 72));
+            } else if (!pausedNow && t0 > 0) b.setWhen(t0).setUsesChronometer(true).setShowWhen(true);
             nm.notify(ID, b.build());
         } catch (Exception e) { App.logError(c, "live note: " + e.getMessage()); }
     }
