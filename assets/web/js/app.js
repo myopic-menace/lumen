@@ -3596,7 +3596,7 @@
   }
   /* ---------- food search: your foods first, then USDA and Open Food Facts ---------- */
   var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'];
-  var fsearch = null;
+  var fsearch = null, foodCache = {};
   function foodSearchBox(pre) {
     return '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
@@ -3634,6 +3634,7 @@
     if (f.results && f.results.length) h += '<div class="kicker">Food databases</div>' + f.results.map(function (x, i) { return fsRow('r' + i, x.name, x.serving || (x.qty + ' ' + x.unit), x.kcal, x.db); }).join('');
     if (f.done && !f.busy && !(f.results || []).length && !(f.mine || []).length && !(f.basics || []).length && !(f.types || []).length && !(f.jump || []).length) h += '<p class="small muted">Nothing found. Try fewer words, or type it in and Lumen remembers it.</p>';
     (f.notes || []).forEach(function (n) { h += '<p class="small muted">' + esc(n) + '</p>'; });
+    if (f.fs && (f.results || []).length) h += '<p class="small muted">Powered by fatsecret</p>';
     h += '<button class="chip" data-act="xfmanual">Type it in myself</button><button class="chip" data-act="xfclear">Clear</button>';
     return h + '</div>';
   }
@@ -3654,11 +3655,20 @@
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     if (!hasNative()) { keepInputs(); return; }
     if (!foodNet) { fsearch.notes = ['Online food search is off. You can turn it on in Settings.']; keepInputs(); return; }
+    // The same words again within 30 minutes (going back and forth while logging) reuse the answer.
+    var ck = q.toLowerCase(), hit = foodCache[ck];
+    if (hit && Date.now() - hit.t < 30 * 60000) { fsearch.results = hit.results; fsearch.notes = hit.notes; fsearch.fs = hit.fs; keepInputs(); return; }
     fsearch.busy = true; keepInputs();
     callAsync('foodSearch', { q: q }).then(function (o) {
       if (!fsearch || fsearch.q !== q) return;
       fsearch.busy = false;
-      if (o && o.ok) { fsearch.results = FD.rankOnline(q, o.results || []); fsearch.notes = o.notes || []; }
+      if (o && o.ok) {
+        fsearch.results = FD.rankOnline(q, o.results || []); fsearch.notes = o.notes || []; fsearch.fs = !!o.fatsecret;
+        if (fsearch.results.length) {
+          var ks = Object.keys(foodCache); if (ks.length >= 30) delete foodCache[ks[0]];
+          foodCache[ck] = { t: Date.now(), results: fsearch.results, notes: fsearch.notes, fs: fsearch.fs };
+        }
+      }
       else fsearch.notes = [(o && o.error) || 'Search failed'];
       keepInputs();
     });
@@ -3736,6 +3746,19 @@
     logForm.meal = LS.mealFor(new Date().getHours());
     logType = 'food'; logEdit = null; logForm.sets = null; logForm.mode = null;
     fsearch = null;
+    if (x.fsId && hasNative()) fsDetail(x, p);
+  }
+  // FatSecret's search gives calories and macros only; fetch fiber, sugar, sodium and the rest for the picked food
+  // and fill them in if the form still shows it. Nothing the person typed is overwritten.
+  function fsDetail(x, p) {
+    callAsync('foodDetail', { id: String(x.fsId), serving: x.fsServing || '' }).then(function (d) {
+      if (!d || !d.ok || logType !== 'food' || logForm.pre !== p) return;
+      var changed = false;
+      ['fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium'].forEach(function (k) {
+        if (d[k] !== undefined && p[k] === undefined) { p[k] = d[k]; logForm.base[k] = d[k]; changed = true; }
+      });
+      if (changed) keepInputs(true);
+    });
   }
   // A drink whose label gives no caffeine but whose name says it has some (an energy drink, a latte): a typical
   // amount, marked as a guess. Only for one serving or one drink; per-100 g numbers can't take a per-can guess.
@@ -8166,10 +8189,31 @@
       go('log');
     });
   }
+  /* 0.55: your own free keys. A USDA key lifts the shared DEMO_KEY limit (often used up); a FatSecret key adds
+     current restaurant menus and newer branded foods. Both stay in the phone's settings file, never in the
+     exported data, and go only to their own service. */
+  var foodKeys = null;
+  function foodKeyInfo() {
+    if (foodKeys === null) try { var g = call('foodGet'); foodKeys = { usda: !!g.ownKey, fs: !!g.fatsecret }; } catch (e) { foodKeys = { usda: false, fs: false }; }
+    return foodKeys;
+  }
   function foodCard() {
     if (!hasNative()) return '';
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
-    return kick('Food search') + '<div class="glass card">' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.') + '<details class="more how"><summary>About food data</summary><p class="small muted">Search and new barcodes look in USDA FoodData Central and Open Food Facts, two free databases, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; and Open Food Facts contributors (ODbL).</p></details></div>';
+    var k = foodKeyInfo(), keyIn = function (id, saved, ph) {
+      return '<input id="' + id + '" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="' + (saved ? '•••••••• saved' : ph) + '">';
+    };
+    var h = kick('Food search') + '<div class="glass card">' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.');
+    h += '<p class="small muted">Searching ' + ['USDA' + (k.usda ? ' (your key)' : ''), 'Open Food Facts', k.fs ? 'FatSecret' : ''].filter(Boolean).join(', ') + '.' +
+      (k.fs ? '' : ' Add a free FatSecret key below for current restaurant menus and newer packaged foods.') + '</p>';
+    h += '<details class="more how"' + (k.fs && k.usda ? '' : ' open') + '><summary>Your own free keys</summary>' +
+      '<p class="small muted"><b>FatSecret</b> has today\'s chain menus and new products. Sign up free at platform.fatsecret.com (Basic plan), open Manage API Keys, and copy the <b>REST API OAuth 1.0</b> Consumer Key and Consumer Secret.</p>' +
+      fld('FatSecret Consumer Key', keyIn('fs-key', k.fs, 'Consumer Key')) + fld('FatSecret Consumer Secret', keyIn('fs-sec', k.fs, 'Consumer Secret')) +
+      '<p class="small muted"><b>USDA</b> without a key shares one small public limit with everyone, so searches can stop for an hour. A free key from api.data.gov/signup takes a minute.</p>' +
+      fld('USDA key', keyIn('fdc-key', k.usda, 'api.data.gov key')) +
+      '<div class="row2"><button class="btn" data-act="xfoodkeys">Save keys</button>' + (k.fs || k.usda ? '<button class="btn ghost" data-act="xfoodkeysclear">Remove keys</button>' : '') + '</div></details>';
+    h += '<details class="more how"><summary>About food data</summary><p class="small muted">Search looks in USDA FoodData Central, Open Food Facts and, with your key, FatSecret. New barcodes look in Open Food Facts. Only your search words or the barcode number are sent, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; Open Food Facts contributors (ODbL); and Powered by fatsecret.</p></details></div>';
+    return h;
   }
 
   /* ---------- Health Connect ---------- */
@@ -8365,8 +8409,21 @@
       if (a === 'xquickdays') { S.quickDays = +id || 30; save(); render(); toast('One-tap list keeps ' + S.quickDays + ' days'); return true; }
       if (a === 'xcombodel') { if (LS.dropCombo(S, id)) { save(); render(); toast('Meal removed'); } return true; }
       if (a === 'xfpick') { foodPick(id); haptic(); render(); var lf = document.getElementById('logform'); if (lf && lf.scrollIntoView) lf.scrollIntoView(); return true; }
+      if (a === 'xfoodkeys' || a === 'xfoodkeysclear') {
+        var kv = a === 'xfoodkeys' ? { fsKey: val('fs-key').trim(), fsSecret: val('fs-sec').trim(), fdcKey: val('fdc-key').trim() } : { fsKey: '', fsSecret: '', fdcKey: '' };
+        if (a === 'xfoodkeys') {
+          if (!kv.fsKey !== !kv.fsSecret) { toast('FatSecret needs both the Consumer Key and the Consumer Secret'); return true; }
+          if (!kv.fsKey) { delete kv.fsKey; delete kv.fsSecret; }
+          if (!kv.fdcKey) delete kv.fdcKey;
+          if (!Object.keys(kv).length) { toast('Type a key first'); return true; }
+        }
+        var fr; try { fr = call('foodSet', kv); } catch (e) { fr = { ok: false, error: e.message }; }
+        if (fr && fr.ok === false) { toast(fr.error || 'That key doesn\'t look right'); return true; }
+        foodKeys = null; foodCache = {}; render();
+        toast(a === 'xfoodkeys' ? 'Saved. Search the Log to try it.' : 'Keys removed'); return true;
+      }
       if (a === 'xfoodnet') {
-        if (!foodNet && !confirm('Search food databases online?\n\nLumen sends only your search words or the barcode number to USDA and Open Food Facts.')) return true;
+        if (!foodNet && !confirm('Search food databases online?\n\nLumen sends only your search words or the barcode number to USDA, Open Food Facts and, if you add a key, FatSecret.')) return true;
         call('foodSet', { net: !foodNet }); foodNet = !foodNet; render(); return true;
       }
       if (a === 'xhcask') { callAsync('hcAsk').then(function (o) { if (o && o.granted && o.granted.length) hcRead(); else { toast('Nothing allowed. You can allow it in Health Connect permissions.'); render(); } }); return true; }

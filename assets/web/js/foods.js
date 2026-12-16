@@ -191,13 +191,53 @@
     return out;
   }
 
-  // Online results, best answer first: names that hold every typed word, the plain food (USDA) before branded
-  // ones, closer names before longer ones. Stable for ties.
+  // Online results, best answer first. Names that hold every typed word come first. Then:
+  // - a plain food ("banana", "greek yogurt") puts the generic entry (USDA, FatSecret generic) first;
+  // - a brand or chain in the words ("chobani", "mcdonalds big mac") puts that brand's current items first,
+  //   ahead of USDA's 2019-era restaurant list (SR Legacy);
+  // - FatSecret (current menus) and recent USDA branded labels get a small lift, Open Food Facts products by how
+  //   often people scan them, US products over imported ones. Closer, shorter names beat long ones; ties keep order.
+  function key(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function brandHit(qw, brand) {
+    var b = key(brand);
+    if (b.length < 3) return false;
+    return qw.some(function (w) { w = key(w); return w.length >= 3 && (b.indexOf(w) === 0 || w.indexOf(b) === 0); });
+  }
+  // Branded items are scored on their name without the brand in front. When the words name the brand
+  // ("taco bell crunchwrap"), the rest of the words are matched against the rest of the name; FatSecret's menu
+  // items ("McDonald's Big Mac") are matched without the chain's name, so "big mac" finds them as exact answers.
+  function nameScore(q, x) {
+    var full = score(q, x.name, x.brand);
+    if (!full) return 0;
+    var n = String(x.name || ''), b = String(x.brand || '');
+    if (!b || n.toLowerCase().indexOf(b.toLowerCase()) !== 0 || n.length <= b.length + 1) return full;
+    var rest = n.slice(b.length).replace(/^[\s,:-]+/, ''), qw = words(q), left = qw.filter(function (w) { return !brandHit([w], b); });
+    if (left.length < qw.length) return left.length ? Math.max(full, score(left.join(' '), rest, b) + 10) : full;
+    return /fatsecret/i.test(x.db || '') ? Math.max(full, score(q, rest, b)) : full;
+  }
   function rankOnline(q, list) {
-    return (list || []).map(function (x, i) {
-      var s = score(q, x.name) || 0, generic = /usda/i.test(x.db || '') && !/,.*\b(brand|inc\.?)\b/i.test(x.name);
-      return { x: x, s: s + (s && generic ? 15 : 0) + (x.kcal !== undefined ? 2 : 0), i: i };
-    }).sort(function (a, b) { return (b.s > 0) - (a.s > 0) || b.s - a.s || a.i - b.i; }).map(function (o) { return o.x; });
+    list = list || [];
+    var qw = words(q), branded = list.some(function (x) { return x.brand && brandHit(qw, x.brand); });
+    // A current branded or restaurant item that answers every word: then USDA's old named entries go after it.
+    var current = list.some(function (x) {
+      var now = x.brand && !/usda/i.test(x.db || '') || /fatsecret/i.test(x.db || '') && x.kind === 'Branded';
+      return now && nameScore(q, x) > 0;
+    });
+    var newest = new Date().getFullYear();
+    return list.map(function (x, i) {
+      var s = nameScore(q, x), b = 0, db = String(x.db || ''), kind = String(x.kind || '');
+      if (s) {
+        var plain = /usda/i.test(db) && kind !== 'Branded' && !x.named && !/,.*\b(brand|inc\.?)\b/i.test(x.name) || /fatsecret/i.test(db) && kind === 'Generic';
+        if (branded) {
+          if (x.brand && brandHit(qw, x.brand)) b += 20;
+          if (/usda/i.test(db) && kind === 'SR Legacy') b -= 10;
+        } else if (plain) b += 15;
+        if (/fatsecret/i.test(db)) b += 6;
+        if (/usda/i.test(db) && kind === 'Branded' && x.year >= newest - 3) b += 4;
+        if (/open food facts/i.test(db)) b += Math.min(8, Math.log(1 + (x.scans || 0)) / Math.LN2 * 1.5) + (x.us ? 4 : x.scans ? 0 : -4);
+      }
+      return { x: x, s: s ? Math.max(1, s + b + (x.kcal !== undefined ? 2 : 0)) : 0, old: x.named && current ? 1 : 0, i: i };
+    }).sort(function (a, b) { return (b.s > 0) - (a.s > 0) || a.old - b.old || b.s - a.s || a.i - b.i; }).map(function (o) { return o.x; });
   }
 
   var api = { BASICS: BASICS, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };

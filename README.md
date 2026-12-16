@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.55.0** · [Food search finds newer foods: FatSecret with your free key for current menus, your own USDA key, faster Open Food Facts, brand-aware order](releases/notes-0.55.0.md)
+
 **0.54.0** · [A visual clean-up of the whole app: real buttons, one-line titles, visible fields, and a reworked Settings and ring setup](releases/notes-0.54.0.md)
 
 **0.53.0** · [Calmer Today with one main button, and a Trends page that starts with your pinned metrics](releases/notes-0.53.0.md)

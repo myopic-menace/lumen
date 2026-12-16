@@ -72,6 +72,14 @@ jobs:
           java -cp verify/dtest com.ev.lumen.DayHrTest
           javac -d verify/ftest src/com/ev/lumen/Fired.java test/FiredTest.java
           java -cp verify/ftest com.ev.lumen.FiredTest
+      - name: Test food search parsing, ranking and FatSecret signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p verify/json verify/food
+          curl -fsSL -o verify/json/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          javac -cp verify/json/json.jar -d verify/food src/com/ev/lumen/FoodLookup.java src/com/ev/lumen/FatSecret.java test/FoodLookupTest.java
+          java -cp verify/food:verify/json/json.jar com.ev.lumen.FoodLookupTest
 
   visual:
     runs-on: ubuntu-24.04

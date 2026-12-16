@@ -39,6 +39,33 @@ t('online results put the plain food and full matches first', () => {
   assert.strictEqual(r[2].name, 'Frozen dessert');
 });
 
+t('a current restaurant item beats USDA\'s older named entries', () => {
+  const r = FD.rankOnline('big mac', [
+    { name: "McDonald's, Big Mac", db: 'USDA', kind: 'SR Legacy', named: true, kcal: 540 },
+    { name: 'Big Mac (McDonalds)', db: 'USDA', kind: 'Survey (FNDDS)', named: true, kcal: 560 },
+    { name: "McDonald's Big Mac", db: 'FatSecret', kind: 'Branded', brand: "McDonald's", kcal: 590 }]);
+  assert.strictEqual(r[0].db, 'FatSecret');
+  const u = FD.rankOnline('big mac', [{ name: "McDonald's, Big Mac", db: 'USDA', kind: 'SR Legacy', named: true, kcal: 540 }, { name: 'Mac and cheese', db: 'USDA', kind: 'SR Legacy', kcal: 300 }]);
+  assert.strictEqual(u[0].name, "McDonald's, Big Mac", 'without a current item the USDA entry still answers');
+});
+
+t('a brand in the words puts that brand first, popular US products before rare ones', () => {
+  const r = FD.rankOnline('chobani flip', [
+    { name: 'Flip Flop Candy', db: 'Open Food Facts', kcal: 90, scans: 2000, us: true },
+    { name: 'Chobani Flip Rare', db: 'Open Food Facts', brand: 'Chobani', scans: 1, kcal: 180 },
+    { name: 'Chobani Flip Key Lime', db: 'Open Food Facts', brand: 'Chobani', scans: 400, us: true, kcal: 180 }]);
+  assert.strictEqual(r[0].name, 'Chobani Flip Key Lime');
+  assert.strictEqual(r[1].name, 'Chobani Flip Rare');
+  assert.strictEqual(r[2].name, 'Flip Flop Candy');
+});
+
+t('a plain food stays first for a plain search', () => {
+  const r = FD.rankOnline('banana', [
+    { name: 'Banana Chips', db: 'Open Food Facts', scans: 900, us: true, kcal: 500 },
+    { name: 'Bananas, raw', db: 'USDA', kind: 'SR Legacy', kcal: 89 }]);
+  assert.strictEqual(r[0].db, 'USDA');
+});
+
 t('caffeine is guessed by drink name, and decaf or herbal is none', () => {
   assert.strictEqual(FD.cafGuess('Monster Energy Ultra').mg, 160);
   assert.strictEqual(FD.cafGuess('Celsius Sparkling Orange').mg, 200);
