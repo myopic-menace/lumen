@@ -1308,10 +1308,9 @@
       var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
       return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
     }
-    var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Steps', r.steps, g.steps, '') + '<p class="small muted mvnote">Step goal: ' + esc(lcFirst(stepAutoText())) + '.</p>' + bar('Active calories', cal, g.cal, 'kcal');
-    var energy = energyNow(d).E;
-    if (!rest && energy.known && energy.target !== null && !energy.met)
-      h += '<p class="small muted">About a ' + energy.walk + ' min walk to the calorie target.</p>';
+    // Active calories lead, as on Today's bar; steps follow with their own goal.
+    var energy = energyNow(d).E, walk = !rest && energy.known && energy.target !== null && !energy.met ? '<p class="small muted mvnote">About a ' + energy.walk + ' min walk to the calorie target.</p>' : '';
+    var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Active calories', cal, g.cal, 'kcal') + walk + bar('Steps', r.steps, g.steps, '') + '<p class="small muted mvnote">Step goal: ' + esc(lcFirst(stepAutoText())) + '.</p>';
     var wb = weekBudget();
     h += bar('Cardio this week', wb.done, wb.goal, 'min') + '<p class="small muted mvnote">' + esc((wb.status === 'behind' ? 'A little behind for ' + WD[new Date(d + 'T12:00:00Z').getUTCDay()] + '. ' : '') + budgetText(wb)) + ' Counted Monday to Sunday.</p>' +
       bar('Strength days this week', lifts, str, '');
@@ -1687,9 +1686,9 @@
     }
     var wb = weekBudget();
     if (wb.status === 'behind' && g.mode !== 'rest') return { text: 'Movement is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: budgetText(wb) };
-    var left = r.steps !== null && r.steps !== undefined ? g.steps - r.steps : 0;
-    if (left > 0) return left <= 2500 ? { text: 'Take a short walk on your next break.', sub: 'About ' + Math.max(5, Math.round(left / 500) * 5) + ' minutes covers the ' + n(left) + ' steps left.', why: noticeWhy('active') }
-      : { text: 'Fit in a 20-minute walk.', sub: 'It takes about 2,000 off the ' + n(left) + ' steps left today.', why: noticeWhy('active') };
+    var E = energyNow(d).E;
+    if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes of brisk walking covers the ' + n(E.left) + ' active kcal left.', why: noticeWhy('active') }
+      : { text: 'Fit in a 20-minute walk.', sub: 'It takes about ' + n(E.left * 20 / E.walk) + ' off the ' + n(E.left) + ' active kcal left today.', why: noticeWhy('active') };
     var R = roadmap(); if (!R) return null;
     var F = RM.focus(R, focusKey());
     if (F) return { text: focusTip(F.m) + '.', sub: 'This week\'s focus: ' + lcFirst(F.title) + '.' };
@@ -1733,7 +1732,7 @@
     if (a === 'mrmphase' && met) { met.ph = +id; haptic(); render(); return true; }
     return false;
   }
-  /* ---------- Today: the Clear Console. Readiness and Sleep Score side by side, steps against today's target, one
+  /* ---------- Today: the Clear Console. Readiness and Sleep Score side by side, active calories against today's target, one
      next step, the roadmap, and how fresh the numbers are. Everything else is one tap down. ---------- */
   // The header of the three main screens: a small line above the title, and Settings as a gear at the right.
   function consoleHead(kick, title, extra) {
@@ -1781,15 +1780,17 @@
     var g = OP.plan(S, d), r = S.days[d] || {}, w = tstat('weight', spanDays(d, 60)).pts.slice(-1)[0];
     return { g: g, r: r, E: CL.energy(calNow(r, d), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
   }
-  function stepProgress(d, r) {
-    const g = OP.plan(S, d), known = Number.isFinite(r.steps) && r.steps >= 0;
-    const target = g.mode !== 'rest' && g.steps > 0;
-    const count = known ? num(r.steps) + ' steps' : 'No steps yet';
-    const label = target ? num(g.steps) + ' goal' : g.mode === 'rest' ? 'Rest day' : '';
-    const pct = known && target ? Math.min(100, r.steps * 100 / g.steps) : null;
-    return '<button class="mvc step-progress" data-act="bsheet" data-id="move" aria-label="' + esc(count + ', ' + label + ', open movement details') + '">' +
+  // Today's bar: active calories so far against the day's calorie target (Settings › Goals and units). Steps stay in
+  // Day details and the movement sheet. No reading yet says so in words, with no bar.
+  function calProgress(d, r) {
+    const g = OP.plan(S, d), cal = calNow(r, d), known = Number.isFinite(cal) && cal >= 0;
+    const target = g.mode !== 'rest' && g.cal > 0;
+    const count = known ? num(cal) + ' active kcal' : 'No active calories yet';
+    const label = target ? num(g.cal) + ' kcal goal' : g.mode === 'rest' ? 'Rest day' : '';
+    const pct = known && target ? Math.min(100, cal * 100 / g.cal) : null;
+    return '<button class="mvc cal-progress" data-act="bsheet" data-id="move" aria-label="' + esc(count + ', ' + label + ', open movement details') + '">' +
       '<span class="mvt"><b>' + esc(count) + '</b><em>' + esc(label) + '</em></span>' +
-      (pct === null ? '' : '<span class="bar wide"><i style="width:' + pct + '%"></i></span>') + '</button>';
+      (pct === null ? '' : '<span class="bar wide' + (pct >= 100 ? ' done' : '') + '"><i style="width:' + pct + '%"></i></span>') + '</button>';
   }
   function moveConsole(d, isToday) {
     var X = energyNow(d), E = X.E, g = X.g, r = X.r, steps = r.steps !== null && r.steps !== undefined && isFinite(r.steps) ? num(r.steps) + ' steps' : '';
@@ -1883,12 +1884,18 @@
     return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">' + esc(label) + '</span><i>' + esc(detail) + '</i></span>' +
       (weekDue() ? '<span class="pill ok">Weekly review</span>' : '') + CHEV + '</button>';
   }
-  // When today's step count last changed, for the line under Today. Kept in the saved state.
-  function stepsSeen(was) { var now = (S.days[today()] || {}).steps; if (now !== null && now !== undefined && now !== was) S.stepsAt = LS.localStamp(new Date()); }
+  // When today's step count and active calories last changed, for the line under Today. Kept in the saved state.
+  // was: { steps, cal } from movedNow() before the read.
+  function movedNow() { var r = S.days[today()] || {}; return { steps: r.steps, cal: r.activeCal }; }
+  function stepsSeen(was) {
+    var r = S.days[today()] || {}, at = LS.localStamp(new Date());
+    if (r.steps !== null && r.steps !== undefined && r.steps !== was.steps) S.stepsAt = at;
+    if (r.activeCal !== null && r.activeCal !== undefined && r.activeCal !== was.cal) S.calAt = at;
+  }
   function syncFoot(onlyStale) {
     var r = ringInfo || {}, d = today(), b = r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
     var X = CL.syncLine({ today: d, sample: S.sample, paired: !!r.paired, busy: ringBusy, pending: !!r.pendingTransfer, error: !!ringError, lastSync: r.lastSync || 0, battery: b,
-      steps: (S.days[d] || {}).steps, stepsAt: S.stepsAt, newest: lastNight(SC.addDays(d, 1)), clock: clock, nice: function (x) { return nice(x, true); } });
+      cal: calNow(S.days[d], d), calAt: S.calAt, newest: lastNight(SC.addDays(d, 1)), clock: clock, nice: function (x) { return nice(x, true); } });
     if (r.paired && b !== null && b >= 20) X.parts.splice(1, 0, 'battery ' + b + '%');
     if (onlyStale && !X.stale && !S.sample && !(r.paired && b !== null && b < 20)) return ''; // sample data and a low ring battery still show
     return '<button class="syncline' + (X.stale ? ' stale' : '') + '" data-act="' + (S.sample ? 'settings' : 'ringcard') + '">' + esc(X.parts.join(' · ')) + '</button>';
@@ -1912,7 +1919,7 @@
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
 
-    h += stale + (isToday ? stepProgress(cur, r) : moveConsole(cur, false)) + '</div>';
+    h += stale + (isToday ? calProgress(cur, r) : moveConsole(cur, false)) + '</div>';
     if (isToday) h += todayAction() + tagTimerCard() + syncFoot(true);
     else h += note;
     var rows = isToday ? dayRow() : '';
@@ -2641,8 +2648,8 @@
     const g=OP.plan(S,today());
     // Label and unit are one string in OP.goals ("Sleep · hours"); the unit is shown quieter beside the label.
     const field=k=>{ const [name,lo,hi]=OP.goals[k], p=name.split(' · ');
-      return fld(esc(p[0].replace('Estimated activity','Activity'))+(p[1]?' <i>'+esc(p[1])+'</i>':''),inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'+(OP.goals[k][3]?'':' placeholder="Off"'))); };
-    const daily=['sleep','steps','cal'], rest=Object.keys(OP.goals).filter(k=>!daily.includes(k));
+      return fld(esc(p[0].replace('Active calories','Active'))+(p[1]?' <i>'+esc(p[1])+'</i>':''),inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'+(OP.goals[k][3]?'':' placeholder="Off"'))); };
+    const daily=['sleep','cal','steps'], rest=Object.keys(OP.goals).filter(k=>!daily.includes(k));
     const weight=LS.ofType(S,'weight').filter(e=>e.day<=today()).pop();
     return kick('Daily targets')+'<div class="glass card"><div class="grid3">'+daily.map(field).join('')+'</div>'+
       toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+MV.stepCap(+S.hrAge||null).toLocaleString('en-US')+'.')+'</div>'+
@@ -4355,8 +4362,8 @@
     if (S.restDays?.[today()]) return null;
     var mode = dayMode(), tnx = mode === 'push' ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
-    var pg = OP.plan(S, d), stp = (S.days[d] || {}).steps;
-    if (mode !== 'mvd' && hr >= 15 && hr < 21 && stp != null && stp < pg.steps * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.steps - stp).toLocaleString('en-US') + ' steps to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
+    if (mode !== 'mvd' && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.cal - kc).toLocaleString('en-US') + ' active kcal to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
@@ -7261,7 +7268,7 @@
           var original = S;
           S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)) });
           dropSample();
-          var stepsWas = (S.days[today()] || {}).steps;
+          var stepsWas = movedNow();
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
           // 0.51: daytime stress and restorative time against your own still daytime normal (daytime.js).
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
@@ -8317,7 +8324,7 @@
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
       if (blocked || S.hcAuto === false || !o || !o.ok) return;
-      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = (S.days[today()] || {}).steps, zn = 0;
+      var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = movedNow(), zn = 0;
       try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
       if (Object.keys(built.days).length && S.sample) dropSample();
       built.days = srcCheck(built.days, null);
@@ -8453,7 +8460,7 @@
       if (a === 'xhcok') {
         if (!hcPending) return true;
         dropSample();
-        var stepsWas = (S.days[today()] || {}).steps, n = (hcPending.built.days = srcCheck(hcPending.built.days, null), HC.merge(S.days, hcPending.built));
+        var stepsWas = movedNow(), n = (hcPending.built.days = srcCheck(hcPending.built.days, null), HC.merge(S.days, hcPending.built));
         stepsSeen(stepsWas);
         S.hcLast = { at: new Date().toISOString(), days: n };
         hcPending = null; cur = null; save();

@@ -33,10 +33,10 @@ t('a rest day has no step target', () => {
 
 /* ---------- Today: how fresh the numbers are ---------- */
 const at = (d, h, mi) => new Date(d + 'T' + h + ':' + mi + ':00').getTime();
-const base = { today: '2026-12-13', paired: true, lastSync: at('2026-12-13', '10', '31'), battery: 64, steps: 5420, stepsAt: '2026-12-13T10:40', clock: x => x, nice: x => 'on ' + x };
-t('synced today: the time of the sync and of the last step count', () => {
+const base = { today: '2026-12-13', paired: true, lastSync: at('2026-12-13', '10', '31'), battery: 64, cal: 260, calAt: '2026-12-13T10:40', clock: x => x, nice: x => 'on ' + x };
+t('synced today: the time of the sync and of the last active-calorie reading', () => {
   const s = CL.syncLine(base);
-  assert.deepEqual(s.parts, ['Ring synced at 10:31', 'steps updated at 10:40']); assert.equal(s.stale, false);
+  assert.deepEqual(s.parts, ['Ring synced at 10:31', 'calories updated at 10:40']); assert.equal(s.stale, false);
 });
 t('a sync from yesterday or before is called old', () => {
   let s = CL.syncLine(Object.assign({}, base, { lastSync: at('2026-12-12', '22', '05') }));
@@ -55,10 +55,10 @@ t('a low ring battery is said, a fine one is not', () => {
   assert.ok(CL.syncLine(Object.assign({}, base, { battery: 12 })).parts.indexOf('ring battery 12%') >= 0);
   assert.ok(!CL.syncLine(base).parts.some(p => /battery/.test(p)));
 });
-t('steps from another day are not passed off as today\'s time', () => {
-  const s = CL.syncLine(Object.assign({}, base, { stepsAt: '2026-12-12T21:00' }));
+t('calories from another day are not passed off as today\'s time', () => {
+  const s = CL.syncLine(Object.assign({}, base, { calAt: '2026-12-12T21:00' }));
   assert.deepEqual(s.parts, ['Ring synced at 10:31']);
-  assert.deepEqual(CL.syncLine(Object.assign({}, base, { steps: null })).parts, ['Ring synced at 10:31', 'no steps yet today']);
+  assert.deepEqual(CL.syncLine(Object.assign({}, base, { cal: null })).parts, ['Ring synced at 10:31', 'no active calories yet today']);
 });
 t('no ring paired: says which night is the newest one', () => {
   let s = CL.syncLine({ today: '2026-12-13', paired: false, newest: '2026-12-13', steps: 100, nice: x => x });

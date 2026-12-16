@@ -35,7 +35,7 @@ check('sample loads 90 days and is marked as sample', Object.keys(st.days).lengt
 check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
   /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
 check("last night's other numbers are one row away", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
-check('today leads with scores and step progress, with details folded and no personal roadmap in sample mode', /class="pair".*class="mvc step-progress".*data-fold="day"/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
+check('today leads with scores and active-calorie progress, with details folded and no personal roadmap in sample mode', /class="pair".*class="mvc cal-progress".*data-fold="day"/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
   /Sample score/.test(html()) && !/class="quick"|class="sheet"|HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and mean overnight HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Mean overnight heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
