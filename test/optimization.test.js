@@ -44,9 +44,9 @@ const w=QZ.windDown(S,d);
 assert.deepEqual([w.target,w.wake,w.need,w.expected],[1380,360,25200,22680]);
 assert.ok(SC.readiness(S.days,d).score>0);
 S.days[d].hrvSource='B';
-assert.equal(SC.readiness(S.days,d).score,null);
+{const r=SC.readiness(S.days,d);assert.ok(r.score===null||(r.early&&r.parts[0].score===null&&r.parts[1].score===null));}
 S.days[d].hrvSource='A'; S.days[d].hrvCount=1;
-assert.equal(SC.readiness(S.days,d).score,null);
+{const r=SC.readiness(S.days,d);assert.ok(r.score===null||(r.early&&r.parts[0].score===null&&r.parts[1].score===null));}
 for(let i=1;i<=3;i++) LS.add(S,'mood',{score:4},{at:'2026-11-0'+i+'T08:00'});
 assert.ok(!LB.month(S,'2026-11',d,{}).rows.some(r=>r.k==='active'));
 S.plans={[d]:{sleep:8.5}};

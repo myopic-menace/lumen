@@ -714,7 +714,7 @@
   // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
   /* How long the night was, said the way it was measured: stages from the ring or an app, an estimate from the ring's
      heart readings and movement when no stages came (0.65), or only the time in bed. */
-  function nightText(r) { return r.stagesMissing && r.sleepFrom !== 'heart' ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated || r.sleepFrom === 'heart' ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
+  function nightText(r) { var est = r.sleepFrom === 'heart' || r.sleepFrom === 'motion'; return r.stagesMissing && !est ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated || est ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
   function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
   // Keep both reviews accessible for editing without repeating the primary action.
   function dayRow() {
@@ -1983,7 +1983,7 @@
       name = 'Movement';
       var cal = calNow(r, d);
       sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : s !== null && sc.activity.live ? 'From yesterday so far' : 'Awaiting data') : num(cal) + ' active kcal';
-    } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
+    } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · baseline ' + Math.min(sc.readiness.have, 6) + ' of 7') : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
     else {
       // A ring night with no stages: the time in bed is what the ring measured, so say that instead of a sleep total.
       var asleep = night ? nightText(r) + napTxt(r) : '';
@@ -2200,7 +2200,9 @@
       if (ringSel === 'activity' && s === null && !sel.notes.length)
         h += '<div class="note">Movement needs both steps and active calories. Check sync for new readings.</div>';
       if (ringSel==='sleep' && r.unclassified) h+=line('Unclassified sleep',SC.hm(r.unclassified));
-      if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. ' + (r.sleepFrom === 'heart' ? 'Time asleep is worked out from when the ring recorded sleeping heart readings and no movement.' : 'It sent too few overnight heart readings to tell sleep from time in bed.') + ' Heart rate, HRV and temperature are measured.</div>';
+      if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. ' + (r.sleepFrom === 'heart' ? 'Time asleep is worked out from when the ring recorded sleeping heart readings and no movement.' : r.sleepFrom === 'motion' ? 'It sent too few overnight heart readings, so time asleep is worked out from the minutes you lay still.' : 'It sent too few overnight heart readings or movement readings to tell sleep from time in bed.') + ' Heart rate, HRV and temperature are measured.</div>';
+      // 0.67: what the ring actually sent for this night, so a blank or rough score can be traced.
+      if (ringSel === 'sleep' && r.ringSent) h += line('From the ring', (r.ringSent.window === 'ring' ? 'Sleep window' : 'No sleep window (taken from readings)') + ' · ' + r.ringSent.heart + ' heart blocks · ' + r.ringSent.samples + ' sleep samples · ' + (r.ringSent.stages ? 'stages' : 'no stages'));
       if (ringSel==='sleep' && r.total) h+=line('Personal plan',SC.hm(OP.plan(S,cur).sleep*3600)+' · '+(r.sleepSource||r.src||'source unknown'));
       if (ringSel==='readiness') h+=line('Heart signals','HRV · '+(r.hrvSource||'source unknown')+' · '+(r.hrvCount??'unknown')+' samples. HR · '+(r.hrSource||'source unknown')+' · '+(r.hrCount??'unknown')+' samples.');
       if (ringSel === 'sleep' && r.total !== undefined && (r.deep !== undefined || r.rem !== undefined)) {

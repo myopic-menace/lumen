@@ -30,7 +30,7 @@
     0x76: function (b) { return b.length >= 8 ? { start: u32(b, 0), end: u32(b, 4) } : null; },  // bedtime period
     0x6a: function (b) {                                                                         // sleep period info
       if (b.length < 10 || b[6] >= 120 || b[7] > 2) return null;
-      return { hr: b[0] * 0.5, breath: b[4] / 8 };
+      return { hr: b[0] * 0.5, breath: b[4] / 8, motion: b[6], state: b[7] };
     },
     0x80: function (b) {                                                                         // green IBI + quality (Ring 5)
       if (b.length < 2 || b.length % 2) return null;
@@ -150,7 +150,7 @@
     // A ring that leaves sleep analysis to the phone may send no bedtime period for a night. Its 5-minute HRV blocks
     // are written while it sees sleep, so a long unbroken run of them still marks the night well enough to date its
     // heart rate, HRV and temperature. Only for days with no bedtime period, and always flagged as estimated.
-    hrvRuns(ev).forEach(function (p) {
+    sleepRuns(ev).forEach(function (p) {
       var s = toUnix(p.start), en = toUnix(p.end);
       if (s === null) return;
       var day = localDay(en);
@@ -159,16 +159,23 @@
     });
     return best;
   }
-  /* Runs of 5-minute HRV blocks with no gap over 20 minutes, 3 to 16 hours long. Ring time, deciseconds. */
-  function hrvRuns(ev) {
-    var pts = [], runs = [], cur = null;
+  /* The moments the ring itself marked as asleep, in ring time (deciseconds): the end of each 5-minute heart block
+     (0x5d) with a reading in it, each sleep-period sample (0x6a) and each sleep temperature (0x75). The ring writes
+     these only while it sees sleep. 0.67: the 0x6a and 0x75 samples count too, so a night whose heart blocks have
+     gaps (a failed HRV reading writes zeros) is still found. */
+  function sleepPoints(ev) {
+    var pts = [];
     ev.forEach(function (e) {
-      if (e.tag !== 0x5d) return;
-      for (var i = 0; i < e.hr.length; i++) if (e.hr[i] > 0 || e.rmssd[i] > 0) pts.push(e.ts - (e.hr.length - 1 - i) * 3000);
+      if (e.tag === 0x5d) { for (var i = 0; i < e.hr.length; i++) if (e.hr[i] > 0 || e.rmssd[i] > 0) pts.push(e.ts - (e.hr.length - 1 - i) * 3000); }
+      else if (e.tag === 0x6a || e.tag === 0x75) pts.push(e.ts);
     });
-    pts.sort(function (a, b) { return a - b; });
-    pts.forEach(function (t) {
-      if (!cur || t - cur.end > 12000) { cur = { start: t - 3000, end: t }; runs.push(cur); } else cur.end = t;
+    return pts.sort(function (a, b) { return a - b; });
+  }
+  /* Runs of those moments with no gap over 45 minutes (a spell awake in the night), 3 to 16 hours long. */
+  function sleepRuns(ev) {
+    var runs = [], cur = null;
+    sleepPoints(ev).forEach(function (t) {
+      if (!cur || t - cur.end > 27000) { cur = { start: t - 3000, end: t }; runs.push(cur); } else cur.end = t;
     });
     return runs.filter(function (r) { var len = r.end - r.start; return len >= 3 * 36000 && len <= 16 * 36000; });
   }
@@ -207,9 +214,9 @@
       // since the maker works stages out in its own app). How long you slept is still measured: see heartSleep.
       r.stagesMissing = true;
       if (n.est) r.windowEstimated = true;
-      var hs = heartSleep(ev, n);
+      var hs = heartSleep(ev, n) || motionSleep(ev, n);
       if (hs) {
-        r.total = hs.total; r.efficiency = Math.min(100, Math.round(100 * hs.total / r.timeInBed)); r.sleepFrom = 'heart';
+        r.total = hs.total; r.efficiency = Math.min(100, Math.round(100 * hs.total / r.timeInBed)); r.sleepFrom = hs.from;
         if (!n.est && hs.latency !== null) r.latency = hs.latency;
       } else { r.total = r.timeInBed; r.sleepEstimated = true; }
     }
@@ -217,18 +224,26 @@
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
     if (!r.wakes.length) delete r.wakes;
 
-    var rm = [], hr = [], br = [], tc = [], curve = [];
+    var rm = [], hr = [], br = [], tc = [], curve = [], hr6 = [], curve6 = [], sent = { window: n.est ? 'estimated' : 'ring', heart: 0, samples: 0, stages: ph.length >= 20 };
     ev.forEach(function (e) {
       if (!inWin(e)) return;
       if (e.tag === 0x5d) {
+        sent.heart++;
         e.rmssd.forEach(function (x) { if (x > 0 && x < 250) rm.push(x); });
         var h5 = e.hr.filter(function (x) { return x >= 25 && x <= 150; });
         h5.forEach(function (x) { hr.push(x); });
         // Heart rate through the night: each 5-minute block as [position 0 to 1000 across the night, mean bpm].
         if (h5.length && n.end > n.start) curve.push([Math.round(1000 * (e.ts - n.start) / (n.end - n.start)), Math.round(mean(h5))]);
-      } else if (e.tag === 0x6a && e.breath >= 4 && e.breath <= 40) br.push(e.breath);
+      } else if (e.tag === 0x6a) {
+        sent.samples++;
+        if (e.breath >= 4 && e.breath <= 40) br.push(e.breath);
+        // The sample's average heart rate: used only when no heart blocks came (0.67).
+        if (e.hr >= 25 && e.hr <= 150) { hr6.push(e.hr); if (n.end > n.start) curve6.push([Math.round(1000 * (e.ts - n.start) / (n.end - n.start)), Math.round(e.hr)]); }
+      }
       else if (e.temps) e.temps.forEach(function (t) { if (t >= 30 && t <= 40) tc.push(t); });
     });
+    if (!hr.length && hr6.length >= 6) { hr = hr6; curve = curve6; }
+    r.ringSent = sent;
     if (r.total) r.sleepSource = 'ring';
     // An estimated window with no heart readings inside it is not a night.
     if (n.est && !rm.length && !hr.length) return null;
@@ -274,7 +289,31 @@
       if (cov[x] && !moved[x]) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
     }
     if (asleep < 180 || covered < mins / 3) return null;
-    return { total: asleep * 60, latency: onset < 0 ? null : onset * 60 };
+    return { total: asleep * 60, latency: onset < 0 ? null : onset * 60, from: 'heart' };
+  }
+  /* 0.67: when the heart blocks are too few to go on, the ring's activity bins alone (0x50, one per minute) still tell
+     still minutes from moving ones, the way a wrist actigraph does. A minute is asleep when a bin covers it and
+     shows under 1.5 MET; the bins must cover at least half the window and give 3 hours asleep. Rougher than
+     heartSleep (lying still awake counts as asleep), so it is flagged 'motion' and only used as a fallback. */
+  function motionSleep(ev, n) {
+    var mins = Math.round((n.end - n.start) / 600);
+    if (!(mins > 0) || mins > 20 * 60) return null;
+    var seen = new Uint8Array(mins), moved = new Uint8Array(mins), at = function (ts) { return Math.floor((ts - n.start) / 600); };
+    ev.forEach(function (e) {
+      if (e.tag !== 0x50 || !e.met || e.ts < n.start || e.ts > n.end + 20 * 600) return;
+      for (var k = 0; k < e.met.length; k++) {
+        var t = at(e.ts - (e.met.length - k) * 600);
+        if (t < 0 || t >= mins) continue;
+        seen[t] = 1; if (e.met[k] >= 1.5) moved[t] = 1;
+      }
+    });
+    var asleep = 0, covered = 0, run = 0, onset = -1;
+    for (var x = 0; x < mins; x++) {
+      if (seen[x]) covered++;
+      if (seen[x] && !moved[x]) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
+    }
+    if (asleep < 180 || covered < mins / 2) return null;
+    return { total: asleep * 60, latency: onset < 0 ? null : onset * 60, from: 'motion' };
   }
 
   /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
@@ -431,7 +470,7 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';

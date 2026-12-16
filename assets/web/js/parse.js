@@ -232,7 +232,7 @@
     rec.napMin = keep.reduce(function (t, n) { return t + n.min; }, 0) || undefined;
     if (!rec.napMin) delete rec.napMin;
   }
-  function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','sleepFrom','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
+  function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','sleepFrom','ringSent','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
 
   var TOTALS = ['steps', 'activeCal', 'totalCal'];
   function ingestJSON(days, data, name, opts) {

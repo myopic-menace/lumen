@@ -146,4 +146,35 @@ after.forEach(function (d) { eq('incremental: ' + d + ' matches', JSON.stringify
 eq('incremental: nothing before the cut day', [], Object.keys(part.days).filter(function (d) { return d < R.localDay(cut); }));
 eq('incremental: newest reading is reported', true, part.newest > cut && Math.abs(part.newest - full.newest) < 1);
 
+// 8. 0.67: real nights are messier. No bedtime period, heart blocks with a 35-minute hole in the middle (awake, or
+// failed HRV readings): one night is still found, not two short runs that are each thrown away.
+var A8 = 'A ' + S + ' ' + (Date.UTC(2026, 11, 11, 5, 30) / 1000), L8 = [A8];
+for (var t8 = S + 3000; t8 <= S + 8 * 36000; t8 += 3000) if (t8 < S + 4 * 36000 || t8 > S + 4 * 36000 + 21000) L8.push('E 5d ' + t8 + ' ' + hx([52, 40]));
+var n8 = R.build(L8.join('\n') + '\n', 80).days['2026-12-11'];
+eq('gappy heart blocks: one night found', true, !!n8 && n8.windowEstimated === true);
+near('gappy heart blocks: about 8 h window', 8 * 3600, n8.timeInBed, 900);
+eq('gappy heart blocks: what the ring sent is kept', [true, 'estimated'], [n8.ringSent.heart > 80, n8.ringSent.window]);
+
+// 9. 0.67: a bedtime period, too few heart blocks, but the ring's activity bins cover the night: time asleep from
+// stillness, flagged 'motion', and it scores.
+var L9 = ['A ' + S + ' ' + (Date.UTC(2026, 11, 11, 5, 30) / 1000), 'E 76 ' + (S + 8 * 36000 + 50) + ' ' + le32(S) + le32(S + 8 * 36000)];
+for (var b9 = S + 3000; b9 <= S + 36000; b9 += 3000) L9.push('E 5d ' + b9 + ' ' + hx([52, 40]));  // only the first hour
+for (var a9 = S + 13 * 600; a9 <= S + 8 * 36000; a9 += 13 * 600) {
+  var mets = []; for (var k9 = 0; k9 < 13; k9++) mets.push(a9 < S + 20 * 600 ? 30 : 9);  // moving the first 20 min, then still
+  L9.push('E 50 ' + a9 + ' ' + hx([1].concat(mets)));
+}
+var n9 = R.build(L9.join('\n') + '\n', 80).days['2026-12-11'];
+eq('still night: from motion', ['motion', true, undefined], [n9.sleepFrom, n9.stagesMissing, n9.sleepEstimated]);
+near('still night: about 7 h 40 min asleep', 7 * 3600 + 40 * 60, n9.total, 15 * 60);
+var SC9 = require('../assets/web/js/score.js'), d9 = { '2026-12-11': n9 };
+eq('still night: sleep scores and says how', [true, true], [typeof SC9.sleepScore(d9, '2026-12-11', {}).score === 'number', SC9.sleepScore(d9, '2026-12-11', {}).notes.some(function (x) { return /how still you were/.test(x); })]);
+var m9 = { '2026-12-11': { sleepFrom: 'motion', ringSent: {} } }; R.merge(m9, out.days);
+eq('stages replace the motion estimate', [undefined, true], [m9['2026-12-11'].sleepFrom, m9['2026-12-11'].ringSent.stages]);
+
+// 10. 0.67: no heart blocks at all, but sleep-period samples (0x6a) carry the heart rate: the night has a heart rate.
+var L10 = [A8];
+for (var t10 = S + 3000; t10 <= S + 7 * 36000; t10 += 3000) L10.push('E 6a ' + t10 + ' ' + hx([108, 0, 0, 0, 112, 0, 3, 1, 0, 0]));
+var n10 = R.build(L10.join('\n') + '\n', 80).days['2026-12-11'];
+eq('sleep samples only: night found with a heart rate', [true, 54, 'ring'], [!!n10, n10 && n10.hrAvg, n10 && n10.hrSource]);
+
 console.log(n + ' ring tests passed');

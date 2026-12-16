@@ -107,6 +107,7 @@
     parts.push({ k: 'Timing', w: 25, score: timing, v: tv });
     var score = combine(parts);
     if (r.sleepFrom === 'heart') notes.push('Estimated from the ring\'s heart readings and movement: the ring sends no sleep stages to Lumen.');
+    if (r.sleepFrom === 'motion') notes.push('Estimated from how still you were: the ring sent no sleep stages and too few heart readings, so lying awake but still counts as asleep.');
     if (r.sleepEstimated || (eff === null && lat === null && timing === null) || (r.unclassified && lat===null && timing===null)) {
       notes.push('Sleep quality needs more than a time window or duration.'); score = null;
     } else score = Math.min(score, h < 7 ? 69 : 100, Math.round(dur + 10));
@@ -192,6 +193,22 @@
       // 0.65: say exactly what is missing, so a blank score is never a mystery.
       var why = !r.total ? 'night' : (r.sleepEstimated && !ringHeart) ? 'sleep' : !signal(r, 'hrv') && !signal(r, 'hrAvg') ? 'heart' : 'baseline';
       var have = Math.max(signal(r, 'hrv') ? history(days, day, 'lnHrv', 60).length : 0, signal(r, 'hrAvg') ? history(days, day, 'hrAvg', 60).length : 0);
+      // 0.67: while the heart baseline is still filling (or the ring sent no usable heart readings), give an early
+      // estimate from what does not need a baseline: last night's sleep, sleep balance, temperature, the recovery
+      // index, yesterday's load, and heart readings against the 3+ nights there are. Clearly marked as an estimate.
+      if (why === 'baseline' || why === 'heart') {
+        var early = parts.map(function (p) { return Object.assign({}, p); }), hp = early[0], rp = early[1];
+        if (why === 'baseline' && have >= 3) {
+          if (signal(r, 'hrv')) { var eb = history(days, day, 'lnHrv', 60); if (eb.length >= 3) { var ez = (Math.log(r.hrv) - mean(eb)) / Math.max(sd(eb) || 0, 0.15); hp.score = ez >= 0 ? clamp(88 + 12 * ez, 0, 100) : clamp(88 + 30 * ez, 0, 100); } }
+          if (signal(r, 'hrAvg')) { var ehb = history(days, day, 'hrAvg', 60); if (ehb.length >= 3) { var ed = signal(r, 'hrAvg') - mean(ehb); rp.score = clamp(ed <= 0 ? 92 - 2 * ed : 92 - 9 * ed, 0, 100); } }
+        }
+        var sleepIn = sl && sl.score !== null, got = early.filter(function (p) { return p.score !== null; }).length;
+        if (sleepIn && got >= 1) {
+          var est = why === 'heart' ? 'Estimate · no usable heart readings came in for this night, so this leans on sleep, temperature and activity.' :
+            'Estimate · readiness compares your heart readings with your own normal, which needs 7 nights and has ' + have + ' so far. Until then this leans on sleep, temperature and activity' + (have >= 3 ? ', with heart readings against the nights there are.' : '.');
+          return { score: combine(early), parts: early, notes: notes.concat(est), partial: true, early: true, why: why, have: have, need: 7 };
+        }
+      }
       var said = why === 'night' ? 'No night is recorded for this day yet.' :
         why === 'sleep' ? 'This night is only a time window, with no heart readings from the ring to go on.' :
         why === 'heart' ? 'No usable overnight heart rate or HRV came in for this night.' :
