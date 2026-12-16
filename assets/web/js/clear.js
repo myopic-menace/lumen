@@ -47,8 +47,8 @@
     return { state: now >= pace * 0.9 ? 'pace' : 'behind', pct: pct, left: left };
   }
 
-  /* The line under Today: when the ring last synced and when the steps last changed, and whether that is old.
-     x: { now, today, sample, paired, busy, pending, error, lastSync (ms), battery, steps, stepsAt ('YYYY-MM-DDTHH:MM'),
+  /* The line under Today: when the ring last synced and when today's active calories last changed, and whether that is old.
+     x: { now, today, sample, paired, busy, pending, error, lastSync (ms), battery, cal, calAt ('YYYY-MM-DDTHH:MM'),
      newest (newest ring day), clock(hh:mm) -> text, nice(day) -> text }. Returns { parts: [text], stale }. */
   function syncLine(x) {
     var parts = [], stale = false, clock = x.clock || function (t) { return t; }, nice = x.nice || function (d) { return d; };
@@ -67,8 +67,8 @@
       if (x.newest >= x.today) parts.push('Last night recorded');
       else { stale = true; parts.push('Newest night on this phone: ' + nice(x.newest)); }
     } else parts.push('No ring data yet');
-    if (!known(x.steps)) parts.push('no steps yet today');
-    else if (x.stepsAt && String(x.stepsAt).slice(0, 10) === x.today) parts.push('steps updated at ' + clock(String(x.stepsAt).slice(11, 16)));
+    if (!known(x.cal)) parts.push('no active calories yet today');
+    else if (x.calAt && String(x.calAt).slice(0, 10) === x.today) parts.push('calories updated at ' + clock(String(x.calAt).slice(11, 16)));
     return { parts: parts, stale: stale };
   }
 

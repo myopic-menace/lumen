@@ -92,7 +92,7 @@ function nights(S, end, len) { P.ingestFile(S.days, 'sample.json', JSON.stringif
 function usual() {
   var S = nights(fresh(), DAY, 70);
   [5, 6, 17, 29, 41].forEach(function (k) { delete S.days[ago(k)]; });
-  S.days[DAY].steps = 5420; S.days[DAY].activeCal = 260; S.stepsAt = DAY + 'T10:40';
+  S.days[DAY].steps = 5420; S.days[DAY].activeCal = 260; S.stepsAt = S.calAt = DAY + 'T10:40';
   S.roadmap = { on: true, start: ago(16), base: { sleep: 6.9, reg: 45, rhr: 58, hrv: 42, steps: 6000 }, nights: 54 };
   return S;
 }
@@ -152,8 +152,8 @@ function usual() {
   const a = app(s, { clock: { now: NOON } });
   check('only the morning action leads', /class="today-action" data-act="qstart" data-id="morning"/.test(a.html()) &&
     !/class="quick"|class="nstep"/.test(a.html()), a);
-  check('the bar reflects steps against the roadmap goal', /5,420 steps 7,000 goal/.test(a.text()) &&
-    /step-progress[^]*?width:77\.4/.test(a.html()), a);
+  check('the bar reflects active calories against the calorie goal, and steps stay in Day details', /260 active kcal 400 kcal goal/.test(a.text()) &&
+    /cal-progress[^]*?width:65%/.test(a.html()) && !/cal-progress[^]*?steps[^]*?<\/button>/.test(a.html().match(/<button class="mvc cal-progress"[^]*?<\/button>/)[0]) && /Day details[^]*?5,420 steps/.test(a.text()), a);
   check('both folds start closed', count(a, /<details class="today-fold" data-fold="(day|roadmap)">/g) === 2, a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
   check('saving brings back the personalized step and leaves edit in Day details', /One next step Walk for 10 minutes/.test(a.text()) &&
@@ -165,10 +165,10 @@ function usual() {
   reviewed.quizDone.evening = DAY;
   const c = app(reviewed, { clock: { now: evening } });
   check('after review the primary slot stays quiet', !/class="today-action"/.test(c.html()), c);
-  delete s.days[DAY].steps;
+  delete s.days[DAY].activeCal;
   const missing = app(s, { clock: { now: NOON } });
-  check('a missing count is not zero', /No steps yet/.test(missing.text()) &&
-    !/bar wide/.test(missing.html().split('step-progress')[1].split('</button>')[0]), missing);
+  check('a missing calorie count is not zero', /No active calories yet/.test(missing.text()) &&
+    !/bar wide/.test(missing.html().split('cal-progress')[1].split('</button>')[0]), missing);
 }
 /* ---------- Today: the first screen ---------- */
 // Owner preference: the score summary scrolls with Today rather than remaining pinned.
@@ -191,7 +191,7 @@ A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
 check('one next step, then the roadmap in a line', /One next step/.test(A.text()) && /Roadmap Foundation · week 3 of 6/.test(A.text()), A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
-check('the first screen comes in this order', ['class="pair"', 'class="mvc step-progress"', 'class="nstep"', 'data-fold="day"', 'data-fold="roadmap"', 'class="glass card rmr"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('the first screen comes in this order', ['class="pair"', 'class="mvc cal-progress"', 'class="nstep"', 'data-fold="day"', 'data-fold="roadmap"', 'class="glass card rmr"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
@@ -241,7 +241,7 @@ check('sample data is labelled as sample on every number', /Sample data/.test(A.
 /* ---------- stale data: an old sync says it is old ---------- */
 S = nights(fresh(), ago(3), 40);
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
-check('a ring last synced three days ago: Today says when, and marks it', /class="syncline stale" data-act="ringcard">Ring last synced Dec 10 · battery 64% · no steps yet today</.test(A.html()), A);
+check('a ring last synced three days ago: Today says when, and marks it', /class="syncline stale" data-act="ringcard">Ring last synced Dec 10 · battery 64% · no active calories yet today</.test(A.html()), A);
 check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="scv">–<\/b>/g) === 3 && /After the next sync/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
 A.click('vday', ago(3));
 check('the older night opens as its own day, with a way back to today', /Thursday/.test(A.text()) && /<b class="scv">\d+<\/b>/.test(A.html()) && /data-act="totoday"/.test(A.html()) && !/class="syncline/.test(A.html()), A);
@@ -463,7 +463,7 @@ clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Lumen \/ Monday, Dec 14/.test(A.text()), A);
 check('the new day has no scores yet, not yesterday\'s', count(A, /<b class="scv">–<\/b>/g) === 3 && /The newest night is Yesterday/.test(A.text()), A);
-check('and no steps yet, not yesterday\'s 9,100', /No active calories yet today/.test(A.text()) && !/9,100/.test(A.text()) && !/steps updated at/.test(A.text()), A);
+check('and no steps yet, not yesterday\'s 9,100', /No active calories yet today/.test(A.text()) && !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 steps/.test(A.text()), A);
 A.tab('trends'); A.click('vopen', 'activity:steps');
@@ -479,7 +479,7 @@ check('at the end of the roadmap week, next week\'s planned target becomes this 
 
 /* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
 function old027() {
-  var S = usual(); delete S.stepsAt;
+  var S = usual(); delete S.stepsAt; delete S.calAt;
   S.roadmap.daily = { steps: 6500, sleep: 7 }; S.weekFocus = { week: '2026-12-07', k: 'steps' }; S.gear = { day: ago(1), mode: 'push' }; S.restDays = {}; S.restDays[ago(4)] = true;
   S.goals.weightLb = 170; S.units = 'us';
   LS.saveItem(S, 'habit', { name: 'Evening walk' }); LS.saveItem(S, 'supplement', { name: 'Example supplement', tod: 'morning', dose: 1, unit: 'tablet' });
@@ -493,7 +493,7 @@ function old027() {
 var before = old027();
 A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
 check('a 0.27 state opens on the new Today', /class="pair"/.test(A.html()) && /5,420 steps/.test(A.text()) && clean(A), A);
-check('with no saved step time, nothing claims when steps were updated', !/steps updated at/.test(A.text()), A);
+check('with no saved calorie time, nothing claims when calories were updated', !/calories updated at/.test(A.text()), A);
 A.click('mopen', 'roadmap');
 check('its roadmap carries on in the same week', /Week 3 of 6/.test(A.text()) && A.st().roadmap.start === before.roadmap.start, A);
 A.click('mopen', 'rmfull');
@@ -568,6 +568,13 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('new steps are saved with the time they arrived', D.st().days[DAY].steps === 4321 && D.st().stepsAt === DAY + 'T10:42', D);
   D.tab('today');
   check('and Today shows the new steps', /4,321 steps/.test(D.text()), D);
+  var s5 = nights(fresh(), DAY, 20); delete s5.days[DAY].activeCal; delete s5.days[DAY].steps;
+  var E5 = app(s5, { native: true, hc: true, clock: { now: NOON } });
+  var kc = {}; kc[DAY] = { 'com.ouraring.oura': [187.4, 3] };
+  await E5.cb(E5.readId, { ok: true, activeCal: kc });
+  E5.tab('today');
+  check('active calories from Health Connect fill the Today bar and stamp their time', E5.st().days[DAY].activeCal === 187 && E5.st().calAt === DAY + 'T10:42' &&
+    /187 active kcal/.test(E5.html().match(/<button class="mvc cal-progress"[^]*?<\/button>/)[0]), E5);
 
   /* ---------- 37.2 repeat from another day ---------- */
   var sb = fresh(), yd = ago(1), tap = function (X) { X.els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); X.flush(); };

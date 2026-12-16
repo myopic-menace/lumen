@@ -13,7 +13,7 @@
     return b.length%2 ? b[m] : (b[m-1]+b[m])/2;
   };
   const goals = {
-    sleep:['Sleep · hours',7,9,8], steps:['Steps',1,100000,8000], cal:['Estimated activity · kcal',1,10000,400],
+    sleep:['Sleep · hours',7,9,8], steps:['Steps',1,100000,8000], cal:['Active calories · kcal',1,10000,400],
     protein:['Protein · g',1,2000], fiber:['Fiber · g',1,500], aerobic:['Weekly cardio · min',1,10080],
     strength:['Weekly strength days',1,7], focus:['Focus · 1–5',1,5], energy:['Energy · 1–5',1,5]
   };
