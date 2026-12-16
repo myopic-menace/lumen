@@ -52,7 +52,13 @@ public final class Phone extends BroadcastReceiver {
     static synchronized void setReminders(Context c, JSONArray items, int bundle) throws Exception {
         if (takeActions(c).length() != 0) return;
         JSONObject o = readJson(c, "reminders.json");
-        o.put("items", items);
+        java.util.Map<String, Long> fired = firedOf(o);
+        JSONArray fresh = new JSONArray();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject r = items.optJSONObject(i);
+            if (r != null && !Fired.shown(fired, r.optString("key"), r.optLong("at"))) fresh.put(r);
+        }
+        o.put("items", fresh);
         o.put("bundle", Math.max(0, Math.min(30, bundle)));
         writeJson(c, "reminders.json", o);
         schedule(c);
@@ -145,8 +151,16 @@ public final class Phone extends BroadcastReceiver {
         } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi); }
     }
 
+    static java.util.Map<String, Long> firedOf(JSONObject o) {
+        java.util.Map<String, Long> m = new java.util.HashMap<>();
+        JSONObject f = o.optJSONObject("fired");
+        if (f != null) for (java.util.Iterator<String> it = f.keys(); it.hasNext(); ) { String k = it.next(); m.put(k, f.optLong(k)); }
+        Fired.prune(m, System.currentTimeMillis());
+        return m;
+    }
     private static void fire(Context c) throws Exception {
         JSONObject o = readJson(c, "reminders.json");
+        java.util.Map<String, Long> fired = firedOf(o);
         JSONArray l = o.optJSONArray("items"), keep = new JSONArray();
         long now = System.currentTimeMillis();
         // Bundling: reminders due within the next few minutes come now, together, as one group with one sound.
@@ -161,6 +175,8 @@ public final class Phone extends BroadcastReceiver {
             if (r.optLong("at") > now + Math.max(30000L, window)) { keep.put(r); continue; }
             if (now - r.optLong("at") > 6 * 3600000L) continue; // long missed (phone off): drop quietly
             String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
+            if (Fired.shown(fired, key, r.optLong("at"))) continue;
+            if (!key.isEmpty()) fired.put(key, r.optLong("at"));
             String[] p = key.split(":");
             boolean item = p.length >= 3 && ("h".equals(p[0]) || "t".equals(p[0]));
             if (item && (doneInWidget(c, p[0], p[1], p[2]) ||
@@ -211,6 +227,7 @@ public final class Phone extends BroadcastReceiver {
             try { nm.notify(group.hashCode(), sum.build()); } catch (SecurityException e) { App.logError(c, "notify: " + e.getMessage()); }
         }
         o.put("items", keep);
+        o.put("fired", new JSONObject(fired));
         writeJson(c, "reminders.json", o);
     }
 

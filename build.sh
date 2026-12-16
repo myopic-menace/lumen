@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.51.3}"
-CODE="${CODE:-73}"
+VERSION="${VERSION:-0.52.0}"
+CODE="${CODE:-74}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -52,6 +52,7 @@ TZ=America/Denver node test/ring-onboarding.smoke.js | tail -1
 TZ=America/Denver node test/habits-ui.smoke.js | tail -1
 node test/logfold.smoke.js | tail -1
 node test/summary.smoke.js | tail -1
+node test/resume.smoke.js | tail -1
 TZ=America/Denver node test/sweep.smoke.js | tail -1
 TZ=America/Denver node test/quiz.test.js | tail -1
 TZ=America/Denver node test/hc.test.js | tail -1
@@ -96,6 +97,8 @@ javac -nowarn -d $B/ptest src/com/ev/lumen/RingProto.java test/RingProtoTest.jav
 java -cp $B/ptest RingProtoTest 2>&1 | grep -v JAVA_TOOL
 javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr.java test/DayHrTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
+javac -nowarn -d $B/ftest src/com/ev/lumen/Fired.java test/FiredTest.java 2>&1 | grep -v JAVA_TOOL || true
+java -cp $B/ftest com.ev.lumen.FiredTest 2>&1 | grep -v JAVA_TOOL
 
 echo "▸ GitHub export tests (Java, needs org.json classes: JSON-java compiled into \$JC)"
 mkdir -p $B/gtest

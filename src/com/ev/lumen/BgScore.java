@@ -37,6 +37,9 @@ final class BgScore {
     static final String CHANNEL = "summary";
     static final int ID = 7008;
     static volatile boolean appOnScreen = false;
+    /* When this page last saved the records (0: never in this process). Lumen's own page may be alive but hidden
+       meanwhile; it reads this through ringStatus and loads the file again before it saves over it. */
+    static volatile long savedAt = 0;
 
     interface Done { void done(); }
 
@@ -118,7 +121,7 @@ final class BgScore {
                         if (a.optBoolean("prune")) { try { RingLink.pruneSyncedEvents(c); } catch (Exception e) { App.logError(c, "summary ring cleanup: " + e.getMessage()); } }
                         return "{\"ok\":true}";
                     }
-                    case "saveState": new StateDisk(c.getFilesDir()).write(a.getString("state")); return "{\"ok\":true}";
+                    case "saveState": new StateDisk(c.getFilesDir()).write(a.getString("state")); savedAt = System.currentTimeMillis(); return "{\"ok\":true}";
                     case "summaryDone": reply.reply(a); return "{\"ok\":true}";
                     case "logError": App.logError(c, "summary js: " + a.optString("msg")); return null;
                     default: return null;
@@ -132,7 +135,7 @@ final class BgScore {
         @JavascriptInterface
         public String saveState(String tok, String state) {
             if (!ok(tok)) return null;
-            try { if (state == null || state.isEmpty()) throw new Exception("Nothing to save"); new StateDisk(c.getFilesDir()).write(state); return "{\"ok\":true}"; }
+            try { if (state == null || state.isEmpty()) throw new Exception("Nothing to save"); new StateDisk(c.getFilesDir()).write(state); savedAt = System.currentTimeMillis(); return "{\"ok\":true}"; }
             catch (Exception e) { App.logError(c, "summary saveState: " + e); return "{\"ok\":false}"; }
         }
     }

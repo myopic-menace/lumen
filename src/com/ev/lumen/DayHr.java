@@ -14,6 +14,11 @@ final class DayHr {
 
     static final int WINDOW_S = 20 * 60, STILL_S = 35 * 60;
 
+    /* 0.52: minutes until the next daytime ring read. Every 30 minutes while the ring answers. When it doesn't (on the
+       charger in another room, left on the nightstand) each try costs up to a minute of Bluetooth scanning, so after
+       one miss wait an hour, after two or more wait two, until a read works again. */
+    static int waitMinutes(int misses) { return misses <= 0 ? 30 : misses == 1 ? 60 : 120; }
+
     /* Returns the median heart rate of the window when it is at or above bpm while still, else -1. */
     static int check(String events, long nowUnix, int bpm) {
         if (events == null || bpm <= 0) return -1;

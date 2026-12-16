@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.52.0** · [Morning summary keeps last night, no duplicate reminders, less battery when the ring is out of reach, lost Health Connect access shown](releases/notes-0.52.0.md)
+
 **0.51.3** · [Ring calories show during the day, widgets notice a new day, an Oura export no longer freezes today, Gadgetbridge steps are not doubled](releases/notes-0.51.3.md)
 
 **0.51.2** · [Health Connect nights and heart numbers keep updating, week-old days no longer shrink, daytime stress works with Health Connect days](releases/notes-0.51.2.md)
