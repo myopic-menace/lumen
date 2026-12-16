@@ -118,7 +118,7 @@ function usual() {
   const s = usual();
   s.weekFocus = { week: ago(6), k: 'steps' };
   const a = app(s, { clock: { now: NOON } });
-  check('Today keeps the chosen focus visible alongside the target', /Roadmap · Steps a day Recent [0-9,]+ · Target [0-9,]+/.test(a.text()), a);
+  check('This week opens in one tap without showing the numeric target', /class="week-entry" data-act="mopen" data-id="roadmap"/.test(a.html()) && !/Roadmap · Steps a day/.test(a.text()),a);
   check('no shortcut row is rendered', !/class="quick"/.test(a.html()), a);
 }
 
@@ -154,7 +154,7 @@ function usual() {
     !/class="quick"|class="nstep"/.test(a.html()), a);
   check('the bar reflects active calories against the calorie goal, and steps stay in Day details', /260 \/ 400 active kcal 140 left/.test(a.text()) &&
     /cal-progress[^]*?width:65%/.test(a.html()) && !/cal-progress[^]*?steps[^]*?<\/button>/.test(a.html().match(/<button class="mvc cal-progress"[^]*?<\/button>/)[0]) && /Day details[^]*?5,420 steps/.test(a.text()), a);
-  check('both folds start closed', count(a, /<details class="today-fold" data-fold="(day|roadmap)">/g) === 2, a);
+  check('Day details starts closed and This week opens directly',count(a, /<details class="today-fold" data-fold="day">/g) === 1 && /class="week-entry"/.test(a.html()),a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
   check('saving brings back the personalized step and leaves edit in Day details', /One next step Walk for 10 minutes/.test(a.text()) &&
     /Day details.*Morning check-in Done.*Edit/.test(a.text()), a);
@@ -194,9 +194,9 @@ A.ring('activity');
 check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
 A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
-check('one next step, then the roadmap in a line', /One next step/.test(A.text()) && /Roadmap Foundation · week 3 of 6/.test(A.text()), A);
+check('one next step and a single This week row', /One next step/.test(A.text()) && /This week Review ready/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
-check('the first screen comes in this order', ['class="pair"', 'class="mvc cal-progress"', 'class="nstep"', 'data-fold="day"', 'data-fold="roadmap"', 'class="glass card rmr"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('the first screen comes in this order', ['class="pair"', 'class="mvc cal-progress"', 'class="nstep"', 'data-fold="day"', 'class="week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
@@ -259,18 +259,21 @@ check('synced this morning with a low battery', /Ring synced at 10:31 AM · ring
 /* ---------- Roadmap: this week first ---------- */
 A = app(usual(), { clock: { now: NOON } });
 A.click('mopen', 'roadmap');
-check('Roadmap opens from Today with its own header, a way back and the gear', /Lumen \/ <button class="ckback" data-act="mback"/.test(A.html()) && /<\/span>Roadmap<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && clean(A), A);
-check('it leads with the phase and week, then this week\'s focus', /class="phpill"><b>Foundation<\/b><i>Week 3 of 6<\/i>/.test(A.html()) && A.html().indexOf('class="phpill"') < A.html().indexOf('This week\'s focus') && /This week's focus Build a daily walking base/.test(A.text()), A);
+check('This week has a back button and settings', /<h1>This week<\/h1>/.test(A.html()) && /data-act="mback"/.test(A.html()) && /data-act="settings"/.test(A.html()) && clean(A), A);
+check('one action is suggested from the walking target', /One focus Walk after lunch/.test(A.text()) && /Why this goal/.test(A.text()) && /data-act="mgoalstart"/.test(A.html()), A);
+check('no scores, phase labels or projections on the action screen', !/Foundation|What changes next|Peak score|Next phase|tricols/.test(A.html()) && /Full plan/.test(A.text()), A);
+A.click('mopen','rmfull');
+check('Full plan still leads with the phase and week', /class="phpill"><b>Foundation<\/b><i>Week 3 of 6<\/i>/.test(A.html()),A);
 check('measured, this week and next week are three labelled numbers', /class="tricols"><div><span>Last (7|14) days<\/span><b>[\d,]+<\/b><\/div><div class="now"><span>This week<\/span><b>7,000<\/b><\/div><div><span>Next week<\/span><b>[\d,]+<\/b><\/div>/.test(A.html()), A);
 check('and the card says which is measured and which is planned', /Average measured · targets planned · this week is Dec 11–17/.test(A.text()), A);
 check('what changes next is dated and called a plan, not a prediction', /What changes next (From Friday, Dec 18|Every target holds next week)/.test(A.text()) && /Planned targets, not predictions\./.test(A.text()), A);
-check('behind the target: one small thing today, and the why is one tap away', /class="onething">.*?One small thing today: a 15-minute walk after each meal\./.test(A.html()) && /<details class="more"><summary>Why this focus<\/summary>/.test(A.html()), A);
-check('the four phases are chips and the full plan is a link, not the first screen', count(A, /data-act="mrmphase"/g) === 4 && /chip on" data-act="mrmphase" data-id="0"[^>]*>Foundation</.test(A.html()) && /data-act="mopen" data-id="rmfull"/.test(A.html()) && !/Peak score/.test(A.text()) && !/ApoB/.test(A.text()), A);
+check('the focus details are reachable in the full plan', /Steps a day/.test(A.text()),A);
+check('the four phases can still be inspected', count(A,/data-act="mrmphase"/g)===4 && /chip on" data-act="mrmphase" data-id="0"/.test(A.html()),A);
 A.click('mrmphase', 2);
 check('a phase chip shows that phase\'s dates and what it is about', /Raise the ceiling · planned/.test(A.text()) && /One hard interval session a week/.test(A.text()), A);
-A.click('mopen', 'rmfull');
-check('the full plan keeps every target, the Peak score and Labs', /Full plan/.test(A.text()) && /Peak score/.test(A.text()) && /ApoB/.test(A.text()) && /next week/.test(A.text()) && /aria-label="Back to Roadmap"/.test(A.html()), A);
-check('back from the full plan is the Roadmap, and back again is Today', A.back() === true && /This week's focus/.test(A.text()) && A.back() === true && /class="pair"/.test(A.html()), A);
+
+check('the full plan keeps every target, the Peak score and Labs', /Full plan/.test(A.text()) && /Peak score/.test(A.text()) && /ApoB/.test(A.text()) && /next week/.test(A.text()) && /aria-label="Back to This week"/.test(A.html()), A);
+check('back from the full plan is the Roadmap, and back again is Today', A.back() === true && /One focus/.test(A.text()) && A.back() === true && /class="pair"/.test(A.html()), A);
 A.click('mopen', 'roadmap'); A.click('mopen', 'week');
 check('the weekly review opens from the Roadmap', /Weekly review/.test(A.text()) && /One focus for the week/.test(A.text()), A);
 A.click('mweekfocus', 'sleep');
@@ -344,12 +347,14 @@ check('picking the running focus again keeps its start, its answers and its id',
   B.click('mopen', 'roadmap');
   check('a paused experiment does not restart by itself in a later week', !B.st().weekFocus.trial && !/Did it today\?/.test(B.text()) && B.st().trials[B.st().trials.length - 1].status === 'paused', B);
 })();
-check('picking a focus returns to the Roadmap and leads with it', /This week's focus Give sleep its full window/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
+check('an experiment chosen in advanced review keeps its focus', /Wind down before bed/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
 A.click('mback');
 S = nights(fresh(), DAY, 9);
 A = app(S, { clock: { now: NOON } });
-check('too few nights: Today says what the roadmap needs', /Roadmap Needs 14 nights, has 9/.test(A.text()), A);
+check('This week is available while collecting night readings', /This week/.test(A.text()), A);
 A.click('mopen', 'roadmap');
+check('the starter goal needs no ring baseline', /Walk after lunch/.test(A.text()) && !/14 nights/.test(A.text()), A);
+A.click('mopen','rmfull');
 check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 nights or more\. It has 9\./.test(A.text()) && !/class="tricols"/.test(A.html()) && !A.st().roadmap, A);
 
 /* ---------- Trends: one change and its chart ---------- */
@@ -454,7 +459,7 @@ A.click('setback');
 check('its back button returns to Today', /class="pair"/.test(A.html()), A);
 A.click('mopen', 'roadmap'); A.click('settings'); A.click('xset', 'you');
 check('a Settings page opened from the Roadmap', /Goals and units/.test(A.text()), A);
-check('Android back: the Settings list, then the Roadmap again', A.back() === true && /Export and backup/.test(A.text()) && A.back() === true && /This week's focus/.test(A.text()), A);
+check('Android back: the Settings list, then the Roadmap again', A.back() === true && /Export and backup/.test(A.text()) && A.back() === true && /One focus/.test(A.text()), A);
 A.tab('trends'); A.click('settings');
 check('from Settings, back returns to the Trends overview', A.back() === true && /Last 7 days/.test(A.text()), A);
 A.click('settings'); A.tab('today');
@@ -466,7 +471,7 @@ check('the freshness line opens the ring page, and back returns to Today', /Ring
 A = app(usual(), { native: true, clock: { now: NOON } });
 ['today', 'log', 'habits', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
 A.click('mopen', 'roadmap');
-check('and the Roadmap', /This week's focus/.test(A.text()) && clean(A), A);
+check('and the Roadmap', /One focus/.test(A.text()) && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
 /* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM, as in Habits) ---------- */
@@ -490,11 +495,61 @@ check('after midnight, yesterday counts as a full day in Trends', /Last 30 days 
 // The roadmap's week turns over on its own day.
 clock = { now: new Date(2026, 11, 17, 23, 59).getTime() };
 S = usual(); S.weekFocus = { week: '2026-12-14', k: 'steps' }; // the same measure on both sides of midnight
-A = app(S, { clock: clock }); A.click('mopen', 'roadmap');
+A = app(S, { clock: clock }); A.click('mopen', 'roadmap'); A.click('mopen','rmfull');
 var nextWk = (A.html().match(/<span>Next week<\/span><b>([\d,]+)<\/b>/) || [])[1];
 clock.now = new Date(2026, 11, 18, 3, 1).getTime();
 A.click('mrmphase', 0);
 check('at the end of the roadmap week, next week\'s planned target becomes this week\'s', !!nextWk && new RegExp('<span>This week</span><b>' + nextWk + '</b>').test(A.html()) && /this week is Dec 18–24/.test(A.text()) && /Week 4 of 6/.test(A.text()), A);
+
+/* The Sunday review belongs to the ending week. Next week's choice is scheduled. */
+{
+  const s = usual(), start = ago(6), next = HB.addDays(DAY,1);
+  s.weeklyGoals = {[start]:{key:'walk'},[ago(13)]:{key:'walk'}};
+  for (const i of [1,2,7,8]) LS.add(s,'cardio',{activity:'Walk',min:15},{at:ago(i)+'T12:30'});
+  const a=app(s,{clock:{now:NOON}});
+  a.click('mopen','roadmap');
+  check('two saved walking days, no competing projections',/2 of 3 walks done/.test(a.text()) && !/Peak|phase|Next week/.test(a.text()),a);
+  a.click('mgoalsize','small');
+  check('a lighter day offers five minutes with no workout logged',/Start 5-minute walk/.test(a.text()) && !a.st().workout,a);
+  a.click('mgoalmark');
+  check('manually finishing adds a day, not a workout',/Goal met for the week/.test(a.text()) && !LS.forDay(a.st(),DAY).length,a);
+  a.click('mgoalmark');
+  check('undo removes only the checkmark',/2 of 3/.test(a.text()),a);
+  a.click('mgoalstart');
+  check('the real walk timer opens with the selected goal',a.st().workout?.goalMin===5 && a.st().workout.activity==='Walk',a);
+  a.ctx.Lumen._wShift(310000); a.click('fwend'); a.click('fwsave');
+  a.tab('today'); a.click('mopen','roadmap');
+  check('a completed short walk counts in full',/3 of 3 walks done/.test(a.text()) && /Counted from your log/.test(a.text()),a);
+  a.click('mopen','week');
+  check('review uses distinct days from the two calendar weeks', /You did all 3 walks/.test(a.text()) && /1 more than the week before/.test(a.text()) && /Keep the same goal/.test(a.text()),a);
+  a.click('mgoalkeep');
+  check('keep schedules the same focus for Monday',a.st().weeklyGoals[next].key==='walk' && !a.st().weeklyGoals[next].done,a);
+  a.click('mgoalchange'); a.click('mgoalchoose','protein');
+  check('switching next week leaves this week intact',a.st().weeklyGoals[next].key==='protein' && a.st().weeklyGoals[start].key==='walk' && /You did all 3 walks/.test(a.text()),a);
+  const b=app(a.st(),{clock:{now:NOON+86400000}});
+  b.click('mopen','roadmap');
+  check('Monday brings the new goal and a fresh tally',/Add protein at breakfast/.test(b.text()) && /0 of 3 days done/.test(b.text()),b);
+  b.click('mopen','week');
+  check('Monday review still looks at Sunday and shows the scheduled choice',/You did all 3 walks/.test(b.text()) && /This week Add protein at breakfast/.test(b.text()),b);
+  b.back(); b.click('mgoalstart');
+  check('breakfast shortcut opens the diary for breakfast',/Add breakfast/.test(b.text()),b);
+}
+{
+  const s=fresh();
+  const a=app(s,{clock:{now:NOON}});
+  a.click('mopen','roadmap'); a.click('mgoalchange');
+  check('Back closes the chooser before leaving This week',a.back() && /One focus/.test(a.text()),a);
+  a.click('mopen','week');
+  check('missing readings produce no invented change',count(a,/More data needed/g)===2 && !/You did all/.test(a.text()),a);
+  const light=usual(); light.gear={day:DAY,mode:'mvd'}; light.weeklyGoals={[ago(6)]:{key:'walk'}};
+  const b=app(light,{clock:{now:NOON}}); b.click('mopen','roadmap');
+  check('a low energy day defaults to the shorter version',/Start 5-minute walk/.test(b.text()),b);
+  b.click('mgoalsize','full');
+  check('choosing the full version still works',/Start 10-minute walk/.test(b.text()),b);
+  light.restDays={[DAY]:true};
+  const c=app(light,{clock:{now:NOON}}); c.click('mopen','roadmap');
+  check('a rest day never prompts a workout',/Taking a break/.test(c.text()) && !/mgoalstart/.test(c.html()),c);
+}
 
 /* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
 function old027() {
@@ -513,7 +568,7 @@ var before = old027();
 A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
 check('a 0.27 state opens on the new Today', /class="pair"/.test(A.html()) && /5,420 steps/.test(A.text()) && clean(A), A);
 check('with no saved calorie time, nothing claims when calories were updated', !/calories updated at/.test(A.text()), A);
-A.click('mopen', 'roadmap');
+A.click('mopen', 'roadmap'); A.click('mopen','rmfull');
 check('its roadmap carries on in the same week', /Week 3 of 6/.test(A.text()) && A.st().roadmap.start === before.roadmap.start, A);
 A.click('mopen', 'rmfull');
 check('and its lab result is still in Labs with its value and unit', /ApoB · 82 mg\/dL/.test(A.text()), A);
@@ -530,6 +585,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
 (async function () {
   var src = old027();
   src.gearHistory = {[ago(1)]:'push',[ago(3)]:'mvd'};
+  src.weeklyGoals = {[ago(6)]:{key:"walk",done:{walk:{[ago(2)]:true}}}};
   src.foodComplete = {[ago(1)]:true};
   src.weekFocus.trial = {k:'steps',start:ago(6),text:'Walk after lunch'};
   const removed=LS.add(src,'water',{ml:123},{at:ago(2)+'T12:00'});
@@ -566,7 +622,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   }
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
   check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && clean(C), C);
-  C.click('mopen', 'roadmap');
+  C.click('mopen', 'roadmap'); C.click('mopen','rmfull');
   check('the Roadmap is the restored one', /Foundation/.test(C.text()) && /Week 3 of 6/.test(C.text()), C);
   C.tab('trends');
   C.click('vopen', 'sleep:total');

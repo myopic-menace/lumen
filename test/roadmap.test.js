@@ -107,4 +107,36 @@ t('38.4 a target that has not moved says how many weeks it has held', () => {
   assert.equal(R.metrics[0].held, 0, 'a met week moves the target, and the count starts again');
   assert.equal(RM.build({ start: '2026-11-01', base: { steps: 6000 }, progress: { steps: { level: 1, week: 2, target: 6500 } } }, { steps: 6000 }, Object.assign(x('2026-11-22'), { review: review(6000) })).metrics[0].held, 3, 'a plan saved before this still counts from its level');
 });
+t('calendar weeks and Sunday decisions span the year boundary', () => {
+  const dates = {start:'2026-12-28',end:'2027-01-03',next:'2027-01-04',due:true};
+  assert.deepEqual(RM.reviewDates('2027-01-03'),dates);
+  assert.deepEqual(RM.reviewDates('2027-01-04'),dates);
+  assert.equal(RM.reviewDates('2027-01-05').due,false);
+});
+t('progress counts one day per action, honors the small version and follows corrections', () => {
+  const mon='2026-12-07', tue='2026-12-08', wed='2026-12-09';
+  const plan={key:'walk',size:{walk:{[tue]:'small'}},done:{walk:{[mon]:true}}};
+  const days={
+    [mon]:[{type:'cardio',activity:'Treadmill',min:12},{type:'workout',name:'Walking',min:20}],
+    [tue]:[{type:'cardio',activity:'Walk',min:5}],
+    [wed]:[{type:'cardio',activity:'Run',min:35},{type:'workout',name:'Walk',min:5}]
+  };
+  const count=()=>RM.progress(plan,mon,wed,d=>days[d]).count;
+  assert.equal(count(),2);
+  days[tue][0].del=true;
+  assert.equal(count(),1);
+  days[wed][1].min=10;
+  assert.equal(count(),2);
+  plan.key='protein';
+  assert.equal(count(),0);
+  days[tue].push({type:'food',meal:'breakfast',protein:20},{type:'food',meal:'breakfast',protein:5});
+  days[wed].push({type:'food',meal:'lunch',protein:35});
+  assert.equal(count(),1);
+  plan.key='fiber';
+  assert.equal(count(),0);
+  plan.key='quiet'; days[wed].push({type:'breath',min:5});
+  assert.equal(count(),1);
+  plan.key='strength'; days[mon].push({type:'strength',sets:[{}]});
+  assert.equal(count(),1);
+});
 console.log(n + ' roadmap tests passed');

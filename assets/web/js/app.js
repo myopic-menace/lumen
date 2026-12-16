@@ -441,7 +441,7 @@
     if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
     if (autoHabits()) save();
     stepAutoSync();
-    var h = quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length ? viewEmpty() : viewToday(navDays());
+    var h = quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length && !met ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
     $view.classList.remove('enter');
@@ -497,7 +497,7 @@
 
   function viewEmpty() {
     return consoleHead(esc(dateKick(today())), 'Today') + todayAction() + tagTimerCard() +
-      todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) +
+      todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -820,7 +820,7 @@
   function lastNightLine(d) {
     return cap(NIGHTLY.map(function (t) { var v = TM[t[0]].get(d); return v === null || v === undefined || !isFinite(v) ? '' : t[1] + ' ' + mval(t[0], v) + (MUNIT[t[0]] ? ' ' + MUNIT[t[0]] : ''); }).filter(Boolean).join(' · '));
   }
-  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to ' + (met && met.from === 'roadmap' ? 'Roadmap' : 'Today') + '">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
+  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to ' + (met && met.from === 'roadmap' ? 'This week' : 'Today') + '">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
   function viewMetric() {
     if (met.page === 'all') return viewAllMetrics();
     if (met.page === 'tonight') return viewTonight();
@@ -1337,11 +1337,22 @@
     if (rd === null) return '';
     return rd >= 85 ? 'Readiness ' + rd + ': a good day to push if you feel like it.' : rd < 60 ? 'Readiness ' + rd + ': a minimum viable day or rest may fit better today.' : 'Readiness ' + rd + ': a normal day fits.';
   }
-  function metBack() { met = met && met.from ? { page: met.from } : null; tvPick = null; render(true); }
+  function metBack() {
+    if (met?.choosing) { met.choosing = false; render(true); return; }
+    met = met?.from ? {page:met.from} : null;
+    tvPick = null; render(true);
+  }
   function metAct(a, id) {
     if (rmAct(a, id)) return true;
     if (coachAct(a, id)) return true;
     if (a === 'mopen') {
+      if (!S.sample && id==='roadmap') {
+        const p = focusToday();
+        const first = !S.weeklyGoals?.[p.start];
+        const lighter = !p.paused && p.size==='small' && !p.plan.size?.[p.plan.key]?.[p.day];
+        if (lighter) setGoalSize(p,'small');
+        if (first || lighter) saveWeek(p.start,p.plan);
+      }
       // A page opened from the Roadmap goes back to the Roadmap.
       var from = met && (met.page === 'roadmap' || met.from === 'roadmap') && id !== 'roadmap' ? 'roadmap' : null;
       if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
@@ -1471,36 +1482,205 @@
     if (m.k === 'reg') return '±' + Math.round(v);
     return m.dec ? (Math.round(v * 10) / 10).toString() : Math.round(v).toLocaleString('en-US');
   }
-  /* The Roadmap opens on the week, not the whole plan: this week's focus, the current target between the last
-     measured average and next week's planned target, and what changes next. A measured number and a planned one
-     are always labelled as such. The four phases and every other target are one tap further in. */
+  // Store the week's choice separately from the existing targets and experiments.
+  // Opening This week pins the suggestion. New readings won't move it midweek.
+  function weekPlan(start = RM.weekOf(today())) {
+    const saved = S.weeklyGoals?.[start];
+    if (saved && Object.prototype.hasOwnProperty.call(RM.actions,saved.key)) return saved;
+    const R = roadmap(), F = R && RM.focus(R,focusKey());
+    const metric = F?.m.k;
+    return { key:RM.actionFor(metric), metric, reason:F?.m.status };
+  }
+  function saveWeek(start, plan) {
+    (S.weeklyGoals ||= {})[start] = plan;
+    save();
+  }
+  function setGoalSize({plan,day},size) {
+    const sizes = (plan.size ||= {});
+    (sizes[plan.key] ||= {})[day] = size;
+  }
+  function weeklyProgress(plan, start, end) {
+    return RM.progress(plan,start,end,d=>LS.forDay(S,d));
+  }
+  function focusToday() {
+    const day = today(), start = RM.weekOf(day), plan = weekPlan(start);
+    const goal = RM.actions[plan.key], context = nsCtx();
+    const paused = !!LS.summary(S,day).issue || context.mode === 'rest' ||
+      (context.illness && ['walk','strength'].includes(plan.key));
+    const size = RM.sizeFor(plan,day,context.low || context.mode === 'mvd');
+    const progress = weeklyProgress(plan,start,day), current = progress.days[progress.days.length-1];
+    const amount = goal[size], timed = typeof amount === 'number';
+    const label = timed ? amount+' minute'+(amount===1?'':'s') : amount;
+    const button = plan.key === 'walk' ? 'Start '+amount+'-minute walk' :
+      plan.key === 'quiet' ? 'Start '+amount+'-minute break' :
+      plan.key === 'strength' ? 'Choose exercises' : 'Log breakfast';
+    return {day,start,plan,goal,paused,size,progress,current,amount,label,button};
+  }
+  function goalWhy(plan) {
+    if (plan.chosen) return 'You chose this focus.';
+    const metric = RM.METRICS.find(m=>m.k===plan.metric);
+    if (!metric || !plan.reason) return 'A simple place to start while Lumen learns your routine.';
+    return metric.name+' was '+(plan.reason==='on'?'on track':'outside your target')+' when Lumen suggested this focus.';
+  }
+  function goalProgressText(p) {
+    const count = p.progress.count, target = p.progress.target;
+    return count+' of '+target+(p.plan.key==='walk'?' walks':' days')+' done';
+  }
+  function goalControls(p) {
+    const {goal,current,progress,size,button,paused} = p;
+    if (current.done || progress.count>=progress.target) {
+      const message = progress.count>=progress.target ? 'Goal met for the week' : 'Done for today';
+      return '<p class="goal-finished">'+ic('check')+message+'</p>'+
+        (current.logged ? '<p class="muted small">Counted from your log.</p>' : current.manual ?
+          '<button class="linkbtn" data-act="mgoalmark">Undo today’s checkmark</button>' : '');
+    }
+    if (paused) return '<p class="muted">Taking a break today. Your progress is saved.</p>';
+    const small = size==='small', other = goal[small?'full':'small'];
+    const toggle = typeof other === 'number' ? 'Make it '+other+' minute'+(other===1?'':'s')+' today' :
+      small ? 'Use the full version' : 'Make it smaller today';
+    return '<button class="btn" data-act="mgoalstart">'+(S.workout ? 'Return to workout' : button)+'</button>'+
+      '<button class="linkbtn" data-act="mgoalsize" data-id="'+(small?'full':'small')+'">'+toggle+'</button>'+
+      '<button class="linkbtn goal-mark" data-act="mgoalmark">I already did this</button>';
+  }
+  function weeklyHead(title) {
+    return '<div class="trend-head"><button class="iconbtn" data-act="mback" aria-label="Back">'+ic('back')+
+      '</button><h1>'+title+'</h1>'+gearBtn()+'</div>';
+  }
+  function focusChoices(start, current) {
+    return '<div class="goal-choices"><h2>'+ (start > today() ? 'Next week' : 'This week')+'</h2>'+
+      Object.entries(RM.actions).map(([key,g])=>weekLink('mgoalchoose',key,g.title,
+        (key===current?'Selected · ':'')+g.days+' days a week',badge(g.icon,'teal'))).join('')+
+      '<button class="linkbtn" data-act="mgoalclose">Cancel</button></div>';
+  }
   function viewRoadmap() {
+    if (S.sample) return planHistory();
+    const p = focusToday(), {plan,goal,day,start} = p;
+    const head = weeklyHead('This week');
+    if (met.choosing) return head+focusChoices(start,plan.key);
+    const hint = p.size==='small' ? 'Small version today' : goal.days+' days this week';
+    const dates = RM.reviewDates(day), upcoming = S.weeklyGoals?.[dates.next];
+    const trial = S.weekFocus?.trial;
+    return head+'<section class="one-goal"><div class="kicker">One focus</div>'+ic(goal.icon,'goal-icon')+
+      '<h2>'+esc(goal.title)+'</h2><p>'+esc(p.label)+' · '+hint+'</p>'+
+      '<p class="goal-progress">'+goalProgressText(p)+'</p>'+goalControls(p)+'</section>'+
+      '<div class="goal-links">'+detail('Why this goal?', '<p>'+esc(goalWhy(plan))+' '+esc(goal.why)+'</p>'+
+        '<p class="small muted">One checkmark per day. Smaller versions count, too.</p>')+
+      (dates.due || S.weeklyGoals?.[dates.start] || trial || S.trials?.length ? weekLink('mopen','week','Weekly review',
+        dates.next>day && upcoming?.chosen ? 'Next week · '+RM.actions[upcoming.key]?.title : dspan(dates.start,dates.end)) : '')+
+      weekLink('mgoalchange','','Change focus')+weekLink('mopen','rmfull','Full plan')+
+      (trial ? detail('Your experiment','<p>'+esc(trial.text)+'</p>'+didRow(trial)) : '')+'</div>';
+  }
+
+  // Compare Monday through Sunday with the preceding week and keep each
+  // signal on a single source. Sparse data is shown as unknown.
+  function weeklyChanges(end) {
+    const recent = spanDays(end,7), before = spanDays(SC.addDays(end,-7),7);
+    function change(k) {
+      const {a,b} = CL.compare(tpoints(k,recent),tpoints(k,before));
+      return tchange(k,a,b);
+    }
+    const sleep = change('total'), hrv = change('hrv'), pulse = change('rhr');
+    const sleepText = !sleep ? 'More data needed' : sleep.steady ? 'Steady' : sleep.text+(sleep.up?' longer':' shorter');
+    let recovery = 'More data needed';
+    if (hrv && pulse) {
+      const changes = [];
+      if (!hrv.steady) changes.push(hrv.up?'HRV up':'HRV down');
+      if (!pulse.steady) changes.push(pulse.up?'pulse up':'pulse down');
+      recovery = changes.length ? cap(changes.join(', ')) : 'Steady';
+    }
+    return '<div class="glass card week-panel"><p class="between">Sleep<b>'+esc(sleepText)+'</b></p>'+
+      '<p class="between">Recovery<b>'+recovery+'</b></p><small>Compared with the previous week</small></div>';
+  }
+  function viewWeek() {
+    const {start,end,next} = RM.reviewDates(today());
+    const plan = weekPlan(start), goal = RM.actions[plan.key], existing = S.weeklyGoals?.[next];
+    const head = weeklyHead('Weekly review');
+    if (met.choosing) return head+focusChoices(next,existing?.key || plan.key);
+    const p = weeklyProgress(plan,start,end);
+    const prev = SC.addDays(start,-7), old = S.weeklyGoals?.[prev];
+    const prior = old?.key===plan.key ? weeklyProgress(old,prev,SC.addDays(start,-1)) : null;
+    const hasGoal = !!S.weeklyGoals?.[start];
+    const change = prior ? p.count-prior.count : null, unit = plan.key==='walk'?'walks':'days';
+    const hit = p.count>=p.target;
+    const title = !hasGoal ? 'Your week in review' :
+      !p.count ? 'No checkmarks recorded' : p.count===p.target ? 'You did all '+p.target+' '+unit+'.' :
+      p.count+' '+(p.count===1?unit.slice(0,-1):unit)+' recorded';
+    const comparison = !hasGoal || !prior?.count || !p.count ?
+      dspan(start,end) : change===0 ? 'Same count as the week before' : Math.abs(change)+(change>0?' more':' fewer')+' than the week before';
+    const planned = existing?.chosen && (existing.reviewed === start || next < today()) && RM.actions[existing.key];
+    const recommendation = !hasGoal ? goal.title+'.' :
+      hit ? 'Keep this routine for another week.' :
+      p.count ? 'Try the smaller version on busy days.' : 'Keep this goal or choose a better fit.';
+    return head+'<section class="one-goal review-goal"><div class="kicker">'+(hasGoal?esc(goal.title):'Weekly progress')+'</div>'+
+      ic(hit && hasGoal?'check':'spark','goal-icon')+'<h2>'+esc(title)+'</h2><p>'+esc(comparison)+'</p></section>'+
+      weeklyChanges(end)+'<div class="one-goal review-choice"><h3>'+(next>today()?'Next week':'This week')+'</h3>'+
+      (planned ? '<p>'+esc(RM.actions[existing.key].title)+'</p>' :
+        '<p>'+esc(recommendation)+'</p><button class="btn" data-act="mgoalkeep">'+(hasGoal?'Keep the same goal':'Use this goal')+'</button>')+
+      '<button class="linkbtn" data-act="mgoalchange">Change focus</button></div>'+
+      (roadmap()?detail('Targets and experiments',reviewDetails()):'');
+  }
+  function weeklyAct(a,id) {
+    const reviewing = met?.page==='week', dates = RM.reviewDates(today());
+    const start = reviewing ? dates.next : RM.weekOf(today());
+    if (a==='mgoalchange' || a==='mgoalclose') {
+      met.choosing = a==='mgoalchange'; haptic(); render(true); return true;
+    }
+    if (a==='mgoalkeep' || a==='mgoalchoose') {
+      const key = a==='mgoalkeep' ? weekPlan(dates.start).key : id;
+      if (!Object.prototype.hasOwnProperty.call(RM.actions,key)) return true;
+      const plan = {...S.weeklyGoals?.[start], key, chosen:true};
+      if (reviewing) plan.reviewed = dates.start;
+      saveWeek(start,plan);
+      met.choosing = false; haptic(); render(true);
+      toast(start>today()?'Saved for Monday':'Focus saved'); return true;
+    }
+    const p = focusToday(), {plan,day,current} = p;
+    if (a==='mgoalmark') {
+      if (current.logged || p.paused && !current.manual) return true;
+      const marks = ((plan.done ||= {})[plan.key] ||= {});
+      if (marks[day]) delete marks[day]; else marks[day] = true;
+      saveWeek(p.start,plan); haptic(); render(); return true;
+    }
+    if (p.paused || current.done || p.progress.count>=p.progress.target) return true;
+    if (a!=='mgoalstart' && a!=='mgoalsize') return false;
+    setGoalSize(p,a==='mgoalsize' ? id : p.size);
+    saveWeek(p.start,plan);
+    if (a==='mgoalsize') { haptic(); render(); return true; }
+    if (S.workout) { openLogDay(day); wHide = false; render(true); return true; }
+    if (plan.key==='quiet') {
+      closeOverlays(); breath = {k:'slow',min:p.amount};
+      return breathAct('qbgo');
+    }
+    openLogDay(day);
+    if (plan.key==='walk') {
+      startCardio('Walk',p.amount); render(true); return true;
+    }
+    if (plan.key==='strength') {
+      flowAct('fopen','move'); return flowAct('fstr');
+    }
+    logPane = 'food';
+    return logAct('lmealadd','breakfast');
+  }
+
+  // The original phase projections and measurements live only in Full plan.
+  function planHistory() {
     var R = roadmap(), st = hcStatus();
-    var h = consoleHead('Lumen / <button class="ckback" data-act="mback" aria-label="Back to Today">' + ic('back') + 'Today</button>', 'Roadmap');
+    var h = metricHead('Full plan');
     var hist = st && st.available && st.sdk >= 35 && !st.history ? '<div class="glass card"><p class="small">Allow Lumen to read past data in Health Connect so it can use your whole history, not only the last 30 days.</p><button class="btn ghost" data-act="xhcask">Allow past data</button></div>' : '';
     if (!R) return h + '<div class="glass card"><h2>Built from your own history</h2><p class="small muted">' + (S.sample ? 'The roadmap is built from your own nights, so it stays off while sample data is showing.' : 'Lumen builds your roadmap from 14 nights or more. It has ' + nightCount() + '. Health Connect already holds what the ring\'s app recorded, so bringing it in builds the roadmap right away.') + '</p>' +
       (S.sample ? '' : st && st.available ? '<button class="btn" data-act="xhcread">Bring in Health Connect history</button>' : '<p class="small muted">Sync the ring for a few more nights.</p>') + '</div>' + hist;
     var P = R.phases[R.phase], F = RM.focus(R, focusKey()), nextDay = SC.addDays(R.weekEnd, 1);
     h += '<div class="phpill"><b>' + esc(P.short) + '</b><i>Week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</i></div>';
-    if (weekDue()) h += '<button class="cnote" data-act="mopen" data-id="week"><span>Your weekly review is ready: last week against its targets, and one focus to pick.</span>' + CHEV + '</button>';
-
     if (F) {
       var m = F.m, w7 = reviewValues(SC.addDays(today(), -1))[m.k], meas = w7 !== undefined ? w7 : m.now, lab = w7 !== undefined ? 'Last 7 days' : 'Last 14 days';
-      var has = meas !== undefined && meas !== null, hit = has && (m.better > 0 ? meas >= m.target : meas <= m.target), behind = m.status === 'behind' || m.status === 'close';
-      var trial = F.picked && S.weekFocus?.trial;
-      var sub = m.held >= 2 && m.reason === 'Hold until the target is met' ? 'Held for ' + m.held + ' weeks: the target stays where it is until a week\'s average meets it.' : m.reason ? m.reason + '.' : R.done ? 'The plan has reached its peak targets. Hold them.' : m.next === m.target ? 'Keep the target steady through ' + wdName(R.weekEnd) + '.' : 'This week\'s target runs through ' + wdName(R.weekEnd) + ', then moves one small step.';
-      var why = (F.picked ? 'You picked this in the weekly review.' : behind ? 'Of your targets, this is the one furthest from where the plan is this week.' : 'Every target with a recent measurement is on track, so this is the first one to keep steady.') +
-        (has ? ' Your ' + lab.toLowerCase() + ' averaged ' + rmFmt(m, meas) + ' against this week\'s target of ' + rmFmt(m, m.target) + '.' : ' There is no recent measurement of it yet.');
-      h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>' + esc(F.title) + '</b>' +
-        (trial ? '<p class="onething">' + esc((trial.evidence ? 'Observed pattern · ' : 'Experiment · ') + trial.text) + '</p>' + didRow(trial) : hit ? '' : '<p class="onething">' + ic('spark') + '<span>One small thing today: ' + esc(lcFirst(focusTip(m))) + '.</span></p>') + '<i>' + esc(sub) + '</i>' +
-        '<details class="more"><summary>Why this focus</summary><p class="small muted">' + esc(why + (trial?.evidence ? ' ' + trial.evidence + ' Other factors may explain this.' : '')) + '</p></details></div>';
+      var has = meas !== undefined && meas !== null;
       var unit = m.k === 'sleep' || !m.unit ? '' : m.k === 'reg' ? ' · minutes' : ' · ' + m.unit;
       h += '<div class="glass card tri"><span class="kicker">' + esc(m.name + unit) + '</span><div class="tricols">' +
         '<div><span>' + lab + '</span><b>' + esc(has ? rmNum(m, meas) : '–') + '</b></div>' +
         '<div class="now"><span>This week</span><b>' + esc(rmNum(m, m.target)) + '</b></div>' +
         '<div><span>Next week</span><b>' + esc(rmNum(m, m.next)) + '</b></div></div>' +
         '<p class="cfoot">' + (has ? 'Average measured' : 'Nothing measured lately') + ' · targets planned · this week is ' + esc(dspan(R.weekStart, R.weekEnd)) + '</p></div>';
-    } else h += '<div class="glass card wfocus"><span class="kicker">This week\'s focus</span><b>No recent measurements</b><i>Sync the ring or bring in Health Connect, and this week\'s focus and target show here.</i></div>';
+    }
 
     var ch = RM.changes(R);
     h += '<div class="glass card nextwk"><span class="kicker">What changes next</span>';
@@ -1517,17 +1697,15 @@
     var sel = met && met.ph !== undefined && R.phases[met.ph] ? met.ph : R.phase, SP = R.phases[sel];
     h += '<div class="kicker">The four phases</div><div class="chips phchips">' + R.phases.map(function (p, i) { return '<button class="chip' + (i === sel ? ' on' : '') + '" data-act="mrmphase" data-id="' + i + '" aria-pressed="' + (i === sel) + '">' + esc(p.short) + '</button>'; }).join('') + '</div>' +
       '<div class="glass card phd"><span class="kicker">' + esc(SP.name) + ' · ' + (sel === R.phase ? 'now' : sel < R.phase ? 'done' : 'planned') + '</span><i>' + esc(dspan(SP.from, SP.to)) + '</i><ul class="rmfocus">' + SP.focus.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>' +
-      '<button class="morelink" data-act="mopen" data-id="rmfull">Full targets and phase details' + ic('chev') + '</button>';
+      '<button class="morelink" data-act="mopen" data-id="week">Weekly review' + ic('chev') + '</button>';
     return h + hist;
   }
   // The whole plan: the Peak score, every target against its phase, labs, and the rebuild.
   function viewRoadmapFull() {
     var R = roadmap();
-    if (!R) return viewRoadmap();
-    var h = metricHead('Full plan'), P = R.phases[R.phase];
+    if (!R) return planHistory();
+    var h = planHistory(), P = R.phases[R.phase];
     h += '<div class="glass card brief rmhero"><div class="row">' + '<span class="ring big flat">' + dial(R.peak, true, 'Peak') + '</span><span class="k"><span class="kicker">Phase ' + (R.phase + 1) + ' of 4 · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks + '</span><b>' + esc(P.name) + '</b><i>' + R.on + ' of ' + R.rated + ' targets on track. The Peak score is how close your numbers are to the peak targets, 0 to 100. It is not a biological age.</i></span></div></div>';
-    h += '<div class="glass card"><div class="phases">' + R.phases.map(function (p, i) { return '<div class="ph' + (i === R.phase ? ' on' : i < R.phase ? ' done' : '') + '"><i></i><b>' + esc(p.name) + '</b><span>' + esc(nice(p.from, true)) + '</span></div>'; }).join('') + '</div>' +
-      '<div class="kicker" style="margin:14px 0 6px">This phase</div><ul class="rmfocus">' + P.focus.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
     ['Sleep', 'Heart', 'Fitness', 'Food'].forEach(function (pl) {
       var ms = R.metrics.filter(function (m) { return m.pillar === pl; }); if (!ms.length) return;
       h += '<div class="kicker">' + pl + '</div><div class="glass card lines">' + ms.map(function (m) {
@@ -1546,7 +1724,6 @@
   }
   // The weekly review: last 7 days against the phase targets, and one focus for the week ahead.
   function weekKey() { var t = today(), wd = new Date(t + 'T12:00:00Z').getUTCDay(); return RM.weekOf(wd === 0 ? RM.addDays(t, 1) : t); }
-  function weekDue() { var wd = new Date(today() + 'T12:00:00Z').getUTCDay(); return !!roadmap() && (wd === 0 || wd === 1) && (!S.weekFocus || S.weekFocus.week !== weekKey()); }
   function trialFor(m, alternative) {
     var N = ['sleep','hrv'].includes(m.k) && notice(), tip = N && NT.suggestion(Object.assign({}, N.P, {
       held: N.P.held.filter(p => p.outcome === m.k && (p.factor !== 'active' || !S.restDays?.[today()]))
@@ -1641,9 +1818,9 @@
     }).join('') + '<p class="small muted">Kept for reference; nothing here restarts on its own.</p>') + '</div>';
     return h;
   }
-  function viewWeek() {
-    var R = roadmap(), h = metricHead('Weekly review');
-    if (!R) return h + '<div class="glass card"><p class="muted">The weekly review starts once your roadmap is built.</p></div>';
+  function reviewDetails() {
+    var R = roadmap(), h = '';
+    if (!R) return '';
     h += trialReview(R);
     var wk = reviewValues(SC.addDays(today(), -1)), lst = reviewValues(SC.addDays(today(), -8));
     h += '<div class="glass card lines"><div class="kicker" style="margin:0 0 6px">Last 7 days against this week\'s targets</div>' + R.metrics.map(function (m) {
@@ -1699,6 +1876,7 @@
     return { text: P.focus[Math.floor(now.getDate() / 3) % P.focus.length] + '.', sub: P.name };
   }
   function rmAct(a, id) {
+    if (a.startsWith('mgoal')) return weeklyAct(a,id);
     if (a === 'mrmrebuild') { if (!confirm('Rebuild the roadmap from your latest 30 days? Phase 1 starts again today.')) return true; S.roadmap = null; S.weekFocus = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); return true; }
     if (a === 'mweekfocus' || a === 'mtrial') {
       var old = S.weekFocus?.trial, k = a === 'mweekfocus' ? id : old?.k;
@@ -1716,6 +1894,10 @@
       if (a === 'mweekfocus' && old && (!trial || trial.text !== old.text || trial.k !== old.k)) trialEnd(old, 'replaced', oldM);
       if (trial) trialId(trial);
       S.weekFocus = { week: weekKey(), k: trial ? k : null, trial: trial };
+      if (trial && a==='mweekfocus') {
+        const start = RM.weekOf(today());
+        (S.weeklyGoals ||= {})[start] = {...S.weeklyGoals[start],key:RM.actionFor(k),metric:k,chosen:true};
+      }
       save(); metBack(); toast(trial ? 'Focus set for the week' : id === 'Pause' ? 'Experiment paused' : 'Experiment dropped'); return true;
     }
     if (a === 'mtrialdid') {
@@ -1818,7 +2000,7 @@
   }
   function focusStep() {
     var d = HB.today(S), st = NS.step(S, d, nsCtx());
-    if (!st) return lightOffer();
+    if (!st) return S.weeklyGoals?.[RM.weekOf(d)] ? '' : lightOffer();
     if (!st.scheduled || st.done || nextSkipped({ act: 'nafocus', id: st.h.id })) return '';
     var c = NS.consistency(S, st.h, d), small = st.size === 'small';
     var sub = small ? st.why : c.pct !== null && c.n >= 5 ? 'Done on ' + c.pct + '% of days lately' + (c.week ? ', ' + c.week + ' this week' : '') + '. Small days count.' : 'Most habits take about two months to stick. Small days count in full.';
@@ -1868,7 +2050,7 @@
         return stepPanel(mo.text, mo.sub, '<button class="btn" data-act="mmode" data-id="mvd">Make it a minimum viable day</button>' + skipStep());
       }
     }
-    let n = nextAction();
+    let n = nextAction(true);
     if (!n && quiet) return '';
     const tn = n ? null : trainingDue();
     if (tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
@@ -1880,16 +2062,11 @@
     return c ? stepPanel(c.text, c.sub, c.why ? '<button class="linkbtn why" data-act="vmoves">' + esc(c.why) + '</button>' : '') : '';
   }
   function roadmapRow() {
-    var R = roadmap();
-    if (!R) return S.sample ? '' : '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">Roadmap</span><i>Needs 14 nights, has ' + nightCount() + '</i></span>' + CHEV + '</button>';
-    var F = RM.focus(R, focusKey()), label = 'Roadmap', detail = R.phases[R.phase].name + ' · week ' + Math.min(R.week, R.weeks) + ' of ' + R.weeks;
-    if (S.roadmap.on && F && F.picked) {
-      var m = F.m;
-      label = 'Roadmap · ' + m.name;
-      detail = (m.now == null ? 'No recent data' : 'Recent ' + rmFmt(m, m.now)) + ' · Target ' + rmFmt(m, m.target);
-    }
-    return '<button class="glass card rmr" data-act="mopen" data-id="roadmap"><span class="k"><span class="kicker">' + esc(label) + '</span><i>' + esc(detail) + '</i></span>' +
-      (weekDue() ? '<span class="pill ok">Weekly review</span>' : '') + CHEV + '</button>';
+    if (S.sample) return '';
+    const dates = RM.reviewDates(today());
+    const due = dates.due && S.weeklyGoals?.[dates.next]?.reviewed !== dates.start;
+    return '<button class="week-entry" data-act="mopen" data-id="roadmap"><span>This week</span>'+
+      (due ? '<small>Review ready</small>' : '')+CHEV+'</button>';
   }
   // When today's step count and active calories last changed, for the line under Today. Kept in the saved state.
   // was: { steps, cal } from movedNow() before the read.
@@ -1958,7 +2135,7 @@
     const details = '<div class="glass card lines">' + rows + '</div>' + dayNav(days, i, isToday);
     if (isToday) {
       h += todayFold('day', 'Day details', dueCard() + movesCard() + moveConsole(cur, true) + (stale ? '' : note) + details);
-      h += todayFold('roadmap', 'Roadmap', roadmapRow());
+      h += roadmapRow();
     } else h += details;
     if (sheet) h += sheetHtml(r, sc, isToday);
     return h;
@@ -4502,7 +4679,7 @@
   }
   function neverKeys() { return Object.keys(S.neverSuggest || {}).filter(function (k) { return neverCan(k) && S.neverSuggest[k] && typeof S.neverSuggest[k].at === 'string'; }).sort(function (a, b) { return S.neverSuggest[b].at.localeCompare(S.neverSuggest[a].at) || a.localeCompare(b); }); }
   function neverTips() { var o = {}; neverKeys().forEach(function (k) { if (k.indexOf('tip:') === 0) o[k.slice(4)] = 1; }); return o; }
-  function nextAction() {
+  function nextAction(onToday) {
     var o, ok = function (x) { return !nextSkipped(x); };
     var d = HB.today(S), hr = new Date().getHours(), T = HB.todosFor(S, d);
     if (LS.checkin(S,today())?.issue) if (ok(o = {text:'Progression paused',sub:'Review today’s symptoms',act:'nacheck',id:'',btn:'Review'})) return o;
@@ -4522,6 +4699,13 @@
       if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
     } catch (e) { }
     if (S.restDays?.[today()]) return null;
+    // The weekly action comes after time-sensitive prompts. Opening it never
+    // logs a workout or marks the goal done.
+    if (onToday && !S.sample && (S.weeklyGoals?.[RM.weekOf(d)] || S.roadmap?.on) && !S.workout && hr>=6 && hr<21) {
+      const p = focusToday();
+      if (!p.paused && !p.current.done && p.progress.count<p.progress.target &&
+          ok(o = {text:p.goal.title, sub:p.label+' · '+goalProgressText(p), act:'mopen', id:'roadmap', btn:'View goal'})) return o;
+    }
     var mode = dayMode(), tnx = mode === 'push' ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
@@ -6178,11 +6362,12 @@
   /* ----- a workout in progress: kept in the saved state, so it survives the screen turning off or Lumen closing ----- */
   function wElapsed(w, now) { return Math.max(0, (w.endAt || w.pauseAt || now) - w.t0 - (w.paused || 0)); }
   function wStop(w, key, now) { if (w.pauseAt) { w.paused = (w.paused || 0) + now - w.pauseAt; w.pauseAt = null; } w[key] = now; }
-  function startCardio(name) {
+  function startCardio(name,goalMin) {
     name = String(name || '').trim().slice(0, 60);
     if (!name) { toast('Name the workout first'); return; }
     if (S.workout) { toast('Finish the workout in progress first'); return; }
     S.workout = { kind: 'cardio', activity: cap(name), t0: Date.now() + 3000 };
+    if (goalMin) S.workout.goalMin = goalMin;
     liveBegin(cap(name), S.workout.t0);
     flowReset(); wHide = false; save();
   }
@@ -6266,6 +6451,9 @@
     if (w.noteOpen) h += '<label class="field" style="margin-top:12px"><span>Note</span><textarea id="wf-note" rows="2">' + esc(w.note || '') + '</textarea></label>';
     return h + '<button class="btn" data-act="fwsave">' + label + '</button><button class="btn danger" data-act="fwdrop">Discard</button>';
   }
+  function walkTarget(w,elapsed) {
+    return elapsed>=w.goalMin*60000 ? 'Goal reached · End and save when you’re ready' : 'Goal · '+w.goalMin+' minutes';
+  }
   function viewWorkout() {
     var w = S.workout, now = Date.now(), el = wElapsed(w, now), cio = w.kind === 'strength' ? ['lift', 'violet'] : cardioIcon(w.activity), name = w.kind === 'strength' ? 'Strength' : w.activity;
     if (now < w.t0) return '<div class="wlive"><div class="whead">' + badge(cio[0], cio[1]) + '<span class="k"><b>' + esc(name) + '</b><i>Get ready</i></span></div><div class="bigtime count" id="wcount">' + Math.ceil((w.t0 - now) / 1000) + '</div>' +
@@ -6279,7 +6467,8 @@
           finishTail(w, 'Save workout');
       }
       return '<div class="wlive"><div class="whead">' + badge(cio[0], cio[1]) + '<span class="k"><b>' + esc(name) + '</b><i>Started ' + esc(clock(start.slice(11))) + '</i></span><span class="chip rec' + (w.pauseAt ? ' off' : '') + '"><i></i>' + (w.pauseAt ? 'Paused' : 'Recording') + '</span></div>' +
-        '<div class="bigtime" id="wtime">' + mmss(el) + '</div><p class="small muted" style="text-align:center">elapsed</p>' +
+        '<div class="bigtime" id="wtime">' + mmss(el) + '</div><p class="small muted" style="text-align:center">'+
+          (w.goalMin ? '<span id="walk-target">'+walkTarget(w,el)+'</span>' : 'elapsed')+'</p>' +
         (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '') +
         '<div class="wbtns"><button data-act="' + (w.pauseAt ? 'fwgo' : 'fwpause') + '"><span class="rbtn aq">' + ic(w.pauseAt ? 'play' : 'pause') + '</span>' + (w.pauseAt ? 'Resume' : 'Pause') + '</button>' +
         '<button data-act="fwend"><span class="rbtn rose">' + ic('stop') + '</span>End</button></div>' +
@@ -6420,6 +6609,8 @@
     var now = Date.now(), c = document.getElementById('wcount'), t = document.getElementById('wtime'), r = document.getElementById('wrest');
     if (c) { if (now >= w.t0) { haptic(); render(); } else c.textContent = Math.ceil((w.t0 - now) / 1000); return; }
     if (t) t.textContent = mmss(wElapsed(w, now));
+    const target = w.goalMin && document.getElementById('walk-target');
+    if (target) target.textContent = walkTarget(w,wElapsed(w,now));
     if (w.kind === 'strength' && !w.endAt && restActs(w)) { render(); return; }
     if (w.rest && !w.endAt && (r || document.getElementById('wover'))) {
       var left = w.rest.at + w.rest.len - now;
