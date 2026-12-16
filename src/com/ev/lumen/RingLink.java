@@ -405,7 +405,11 @@ final class RingLink {
 
     /* Which ring this is: firmware versions and hardware name, for the ring log only. Best effort. */
     private void describe() {
+        // Only for the ring log: once a day is plenty (0.65), not two extra round trips on every sync.
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        if (today.equals(read(ctx, "describedOn"))) return;
         try {
+            write(ctx, "describedOn", today);
             RingProto.Packet f = RingProto.find(request(RingProto.reqFirmware(), tag(0x09), QUIET_MS), 0x09);
             if (f != null && f.payload.length >= 12) {
                 StringBuilder v = new StringBuilder();
@@ -451,12 +455,18 @@ final class RingLink {
         request(RingProto.reqSyncTime(now / 1000, tz), tag(0x13), QUIET_MS);
     }
 
-    /* Ring 5 setup the official app runs after signing in. Best effort: a refusal only costs speed. */
+    /* Ring 5 setup the official app runs after signing in. Best effort: a refusal only costs speed.
+       0.65: a ring that doesn't answer it (older rings) used to cost 1.5 seconds of silence for each of its 14
+       requests on every sync. Now the first unanswered request ends it, and a ring that never answers is
+       remembered so later syncs skip it. */
     void setupStream() {
+        if ("1".equals(read(ctx, "streamQuiet"))) return;
         try {
-            request(RingProto.reqStreamSubscribe(), tag(0x17), QUIET_MS);
-            for (int[] s : RingProto.RING5_SUBSCRIPTIONS) request(RingProto.reqEventSubscribe(s[0], s[1]), tag(0x19), QUIET_MS);
-            for (int id : new int[]{ 0x02, 0x04, 0x0b, 0x0d, 0x03, 0x0b, 0x10 }) request(RingProto.reqParamRead(id), ext(0x21), QUIET_MS);
+            if (RingProto.find(request(RingProto.reqStreamSubscribe(), tag(0x17), QUIET_MS), 0x17) == null) { write(ctx, "streamQuiet", "1"); t("stream setup: no answer, skipped from now on"); return; }
+            for (int[] s : RingProto.RING5_SUBSCRIPTIONS)
+                if (RingProto.find(request(RingProto.reqEventSubscribe(s[0], s[1]), tag(0x19), QUIET_MS), 0x19) == null) { t("stream setup: subscription not answered"); return; }
+            for (int id : new int[]{ 0x02, 0x04, 0x0b, 0x0d, 0x03, 0x10 })
+                if (RingProto.findExt(request(RingProto.reqParamRead(id), ext(0x21), QUIET_MS), 0x21) == null) { t("stream setup: parameter read not answered"); return; }
         } catch (Exception e) { App.logError(ctx, "ring setup: " + e.getMessage()); }
     }
 
@@ -586,12 +596,14 @@ final class RingLink {
             res.battery = battery();
             write(ctx, "battery", String.valueOf(res.battery));
             long cur = cursor(ctx), newest = -1;
+            int pct = 0;
             boolean flush = true, complete = false;
             int tailPasses = 0;
+            long startLeft = -1;
             rawPrune(ctx);
             File ef = eventsFile(ctx);
             for (int i = 0; i < 5000; i++) {
-                progress.step("Reading the ring: " + res.events + " new readings");
+                progress.step(startLeft > 0 ? "Reading the ring · " + Math.max(0, Math.min(99, pct)) + "%" : "Reading the ring");
                 List<RingProto.Packet> ps = new ArrayList<RingProto.Packet>();
                 if (flush) ps.addAll(request(RingProto.reqDataFlush(), tag(0x29), QUIET_MS));
                 ps.addAll(request(RingProto.reqGetEvent(cur, 255), tag(0x11), DRAIN_QUIET_MS));
@@ -612,6 +624,9 @@ final class RingLink {
                 if (sb.length() > 0) {
                     try (FileOutputStream o = new FileOutputStream(ef, true)) { o.write(sb.toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
                 }
+                // Real progress: the ring says how many bytes it still holds after each batch (0.65).
+                if (startLeft < 0 && b.bytesLeft > 0) startLeft = b.bytesLeft;
+                if (startLeft > 0) pct = (int) (100 - 100 * Math.min(b.bytesLeft, startLeft) / startLeft);
                 boolean progressed = b.progressed(cur), tail = b.tail(cur);
                 if (progressed) { cur = b.nextCursor; write(ctx, "cursor", String.valueOf(cur)); }
                 flush = b.bytesLeft == 0;

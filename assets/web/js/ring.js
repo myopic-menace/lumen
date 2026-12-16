@@ -75,24 +75,43 @@
     return { header: b[0], phases: p };
   }
 
-  /* ---------- reading the file ---------- */
-  function parse(text) {
-    var ev = [], anchors = [], seen = {}, windowDs = 0;
-    String(text || '').split('\n').forEach(function (line) {
+  /* ---------- reading the file ----------
+     since (unix seconds, optional): only events from then on are decoded; older lines are skipped after a quick look
+     at their time. Clock anchors are always read, so every kept event still gets a date. */
+  function parse(text, since) {
+    var ev = [], anchors = [], seen = {}, windowDs = 0, lines = String(text || '').split('\n'), later = [];
+    var now = Date.now() / 1000 + 86400;
+    function anchorOk(a) { return a.unix > 1577836800 && a.unix < now; }
+    // Pass 1: anchors only (the 'A' lines and the ring's own clock events), so the cut can be put in ring time.
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.charCodeAt(0) === 65) { var a = line.trim().split(' '); if (a.length >= 3) anchors.push({ ds: +a[1], unix: +a[2] }); }
+      else if (line.charCodeAt(0) === 87) { var w = line.trim().split(' '); if (w.length >= 2) windowDs = Math.max(windowDs, +w[1]); }
+      else if (line.charCodeAt(0) === 69) later.push(line);
+    }
+    var cutDs = -Infinity;
+    if (since > 0) {
+      var good = anchors.filter(anchorOk);
+      later.forEach(function (l) { if (/^E (42|85) /.test(l)) { var f = l.trim().split(' '), d = decode[parseInt(f[1], 16)](bytes(f[3] || '')); if (d && anchorOk({ unix: d.unix })) good.push({ ds: +f[2], unix: d.unix }); } });
+      if (good.length) {
+        var best = good[0]; good.forEach(function (g) { if (Math.abs(g.unix - since) < Math.abs(best.unix - since)) best = g; });
+        cutDs = best.ds + (since - best.unix) * 10;
+        windowDs = Math.max(windowDs, Math.round(cutDs));
+      }
+    }
+    later.forEach(function (line) {
       var f = line.trim().split(' ');
-      if (f[0] === 'E' && f.length >= 3) {
-        var key = f[1] + ' ' + f[2] + ' ' + (f[3] || '');
-        if (seen[key]) return; seen[key] = 1;  // the same event can arrive twice after a dropped link
-        var tag = parseInt(f[1], 16), ts = +f[2], body = bytes(f[3] || '');
-        var d = decode[tag] ? decode[tag](body) : null;
-        if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
-      } else if (f[0] === 'A' && f.length >= 3) anchors.push({ ds: +f[1], unix: +f[2] });
-      else if (f[0] === 'W' && f.length >= 2) windowDs = Math.max(windowDs, +f[1]);
+      if (f.length < 3) return;
+      var ts = +f[2], tag = parseInt(f[1], 16);
+      if (ts < cutDs && tag !== 0x42 && tag !== 0x85) return;
+      var key = f[1] + ' ' + f[2] + ' ' + (f[3] || '');
+      if (seen[key]) return; seen[key] = 1;  // the same event can arrive twice after a dropped link
+      var d = decode[tag] ? decode[tag](bytes(f[3] || '')) : null;
+      if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
     });
     ev.sort(function (a, b) { return a.ts - b.ts; });
-    var now = Date.now() / 1000 + 86400;
     ev.forEach(function (e) { if ((e.tag === 0x42 || e.tag === 0x85) && e.unix > 1577836800 && e.unix < now) anchors.push({ ds: e.ts, unix: e.unix }); });
-    anchors = anchors.filter(function (a) { return a.unix > 1577836800 && a.unix < now; }).sort(function (a, b) { return a.ds - b.ds; });
+    anchors = anchors.filter(anchorOk).sort(function (a, b) { return a.ds - b.ds; });
     return { events: ev, anchors: anchors, windowDs: windowDs };
   }
 
@@ -365,10 +384,13 @@
     return out;
   }
 
-  /* Build day records from the events file. weightKg is for calorie estimates. */
-  function build(text, weightKg) {
-    var P = parse(text), toUnix = clock(P.anchors), res = {};
+  /* Build day records from the events file. weightKg is for calorie estimates. since (unix seconds, optional, 0.65):
+     the days before it were built and saved by an earlier sync, so only the readings from then on are read; Lumen
+     passes the local midnight a day before the newest reading it saved last time. Without it the whole file is read. */
+  function build(text, weightKg, since) {
+    var P = parse(text, since), toUnix = clock(P.anchors), res = {};
     if (!P.anchors.length) return { days: res, events: P.events.length, dated: false };
+    var last = P.events.length ? toUnix(P.events[P.events.length - 1].ts) : null;
     // Days that started before the oldest kept event are already saved in full, so leave them be.
     var first = P.windowDs ? toUnix(P.windowDs) : 0;
     var ns = nights(P.events, toUnix);
@@ -399,7 +421,7 @@
       a.activeCalSource='ring';
       a.activityWeightKg = weightKg || 75;
     });
-    return { days: res, events: P.events.length, dated: true };
+    return { days: res, events: P.events.length, dated: true, newest: last };
   }
 
   /* Put ring days into the saved days. Ring values replace the same fields; temperature

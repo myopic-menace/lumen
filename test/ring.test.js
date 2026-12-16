@@ -136,4 +136,14 @@ eq('short baseline: note names the count', true, r6.notes.some(function (x) { re
 var rn = { '2026-12-04': { steps: 4000 } };
 eq('no night: why', 'night', SC.readiness(rn, '2026-12-04', {}).why);
 
+// 7. 0.65: an incremental build (since) gives the same days as reading the whole file, for every day after the cut.
+var many = require('./ring-days.fixture.js')(6, false), full = R.build(many, 80);
+var lastDay = Object.keys(full.days).sort().pop(), pl = lastDay.split('-');
+var cut = new Date(+pl[0], +pl[1] - 1, +pl[2] - 2).getTime() / 1000, part = R.build(many, 80, cut);
+var after = Object.keys(full.days).filter(function (d) { return d > R.localDay(cut); }).sort();
+eq('incremental: same later days', after, Object.keys(part.days).filter(function (d) { return d > R.localDay(cut); }).sort());
+after.forEach(function (d) { eq('incremental: ' + d + ' matches', JSON.stringify(full.days[d]), JSON.stringify(part.days[d])); });
+eq('incremental: nothing before the cut day', [], Object.keys(part.days).filter(function (d) { return d < R.localDay(cut); }));
+eq('incremental: newest reading is reported', true, part.newest > cut && Math.abs(part.newest - full.newest) < 1);
+
 console.log(n + ' ring tests passed');

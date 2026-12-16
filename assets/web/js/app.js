@@ -7844,7 +7844,11 @@
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
         return r.text();
       }).then(function (t) {
-        var out = RG.build(t, weightLb() * 0.4536), n = 0, committed = false;
+        // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
+        // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
+        var since = 0, b = +S.ringBuiltTo || 0;
+        if (b > 0) { var bd = new Date(b * 1000); since = new Date(bd.getFullYear(), bd.getMonth(), bd.getDate() - 1).getTime() / 1000; }
+        var out = RG.build(t, weightLb() * 0.4536, since), n = 0, committed = false;
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
@@ -7856,6 +7860,7 @@
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
           stepsSeen(stepsWas);
           S.ringSyncs = (S.ringSyncs || 0) + 1;
+          if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           if (!saveNow()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
         }
