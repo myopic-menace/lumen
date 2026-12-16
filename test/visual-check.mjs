@@ -56,7 +56,7 @@ try {
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
-      return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && a.right <= b.left && b.right <= c.left && c.right <= v.right, action: !!q && q.top >= m.bottom && q.bottom <= t.top && !box('.quick'),
+      return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && c.right <= a.left && a.right <= b.left && b.right <= v.right, action: !!q && q.top >= m.bottom && q.bottom <= t.top && !box('.quick'),
         folded: document.querySelectorAll('.today-fold:not([open])').length === 2 && box('[data-fold="roadmap"]').bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
@@ -158,7 +158,13 @@ try {
     await page.locator('[data-review="duration"] summary').click();
     await act('qsocial','30'); await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
-    await act('ltoday');
+    // With the evening review saved, Today says the day is done and keeps the scores and progress above it.
+    await tab('today'); await capture('today-done');
+    assert.match(await page.locator('.today-done').innerText(), /Done for today/);
+    assert.equal(await page.locator('.today-action').count(),0);
+    assert.match(await page.locator('.cal-progress').innerText(), /active kcal/);
+    await tab('log');
+    if (await page.locator('#view [data-act="ltoday"]').count()) await act('ltoday');
     await act('lpane','food'); await capture('food-diary');
     assert.match(await page.locator('.diary-totals').innerText(), /400 kcal/);
     assert.equal(await page.locator('.diary-meal [data-act="lmealadd"]').count(),4);

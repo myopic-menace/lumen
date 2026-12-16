@@ -1787,3 +1787,9 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
   .simple-row .badge { width:26px; }
   .week-view .tgh { flex-wrap:wrap; }
 }
+
+/* 0.61 Today: the finished day, said quietly in place of the primary action. */
+.today-done { display:flex; align-items:center; gap:14px; margin:16px 0 8px; padding:16px 18px; border:1px solid var(--line); border-radius:22px; }
+.today-done .ic { width:26px; height:26px; flex:none; color:var(--au1); }
+.today-done b { display:block; font-size:17px; font-weight:650; color:var(--text); }
+.today-done small { display:block; margin-top:3px; font-size:14px; line-height:1.4; color:var(--muted); }
