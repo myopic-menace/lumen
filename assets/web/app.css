@@ -1882,3 +1882,21 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 .today-list .line.week-entry { display: flex; justify-content: flex-start; text-align: left; padding: 9px 0; min-height: 62px; border-top: 1px solid var(--line); font-size: inherit; gap: 14px; }
 .today-list .line.week-entry .k { flex: 1; min-width: 0; text-align: left; }
 .today-list .line.week-entry { width: 100%; margin: 0; } .today-list .line.week-entry .badge { flex: none; }
+/* Today: the next step and what else is due, as one section. */
+.today-next > .glass.card.duenow { margin: 14px 6px 0; padding: 0; border: 0; background: none; }
+.today-next .duenow .dnh { min-height: 30px; margin: 0 0 2px; }
+.today-next .duenow .dnrow { min-height: 56px; }
+.today-next + .today-list, .today-home .syncline + .today-list { margin-top: calc(var(--air) * .5); }
+.sheet .sheet-more { margin-top: 10px; border-top: 1px solid var(--line); }
+.logstats.n1 { justify-content: center; } .logstats.n1 > div { display: flex; align-items: baseline; justify-content: center; gap: 8px; } .logstats.n1 span { margin: 0; font-size: 15px; }
+/* Messages never cover a bottom action bar or the Pick one button. */
+body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb) + 176px); }
+.today-action:active { opacity: 1; transform: scale(.985); } .today-action { transition: transform .12s ease; }
+.tl-row, .simple-row, .today-list .line { transition: background-color .15s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .view.enter .cal-progress .bar i { transform-origin: left center; animation: barin .7s cubic-bezier(.2,.7,.2,1) both; }
+  .view.enter .logstats > div, .view.enter .tl-row { animation: risein .35s ease both; }
+  .view.enter .tl-row:nth-child(n+3) { animation-delay: .04s; } .view.enter .tl-row:nth-child(n+5) { animation-delay: .08s; }
+}
+@keyframes barin { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes risein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
