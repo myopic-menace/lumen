@@ -2201,6 +2201,7 @@
         h += '<div class="note">Movement needs both steps and active calories. Check sync for new readings.</div>';
       if (ringSel==='sleep' && r.unclassified) h+=line('Unclassified sleep',SC.hm(r.unclassified));
       if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. ' + (r.sleepFrom === 'heart' ? 'Time asleep is worked out from when the ring recorded sleeping heart readings and no movement.' : r.sleepFrom === 'motion' ? 'It sent too few overnight heart readings, so time asleep is worked out from the minutes you lay still.' : 'It sent too few overnight heart readings or movement readings to tell sleep from time in bed.') + ' Heart rate, HRV and temperature are measured.</div>';
+      if (ringSel === 'sleep' && r.ringSent && r.ringSent.heart <= 3 && !r.ringSent.stages && r.sleepEstimated) h += '<div class="note">The ring sent almost no readings from this night (' + r.ringSent.heart + ' heart ' + (r.ringSent.heart === 1 ? 'block' : 'blocks') + '), so Lumen can\'t score it. Was the ring on and charged? If it was, share the ring log from Settings › Ring so the cause can be found.</div>';
       // 0.67: what the ring actually sent for this night, so a blank or rough score can be traced.
       if (ringSel === 'sleep' && r.ringSent) h += line('From the ring', (r.ringSent.window === 'ring' ? 'Sleep window' : 'No sleep window (taken from readings)') + ' · ' + r.ringSent.heart + ' heart blocks · ' + r.ringSent.samples + ' sleep samples · ' + (r.ringSent.stages ? 'stages' : 'no stages'));
       if (ringSel==='sleep' && r.total) h+=line('Personal plan',SC.hm(OP.plan(S,cur).sleep*3600)+' · '+(r.sleepSource||r.src||'source unknown'));
@@ -9183,7 +9184,12 @@
       refreshNative(); toast('Key restored. Checking it with the ring.'); startPair();
     });
     else if (a === 'ringsync') ringSync(false);
-    else if (a === 'ringlog') { var lg = null; try { lg = call('ringLogShare'); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.'); }
+    else if (a === 'ringlog') {
+      // 0.68: the log goes out with a summary of what the ring sent over the last two days (counts and sleep windows).
+      var shareLog = function (extra) { var lg = null; try { lg = call('ringLogShare', { extra: extra || '' }); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.'); };
+      fetch((ringInfo && ringInfo.eventsUrl) || '/ring/events', { cache: 'no-store' }).then(function (r) { return r.ok === false ? '' : r.text(); })
+        .then(function (t) { var x = ''; try { x = t ? RG.summary(t, 48) : ''; } catch (e) { x = 'Summary failed: ' + e.message; } shareLog(x); }, function () { shareLog(''); });
+    }
     else if (a === 'ringhandback') {
       if (ringBusy) return;
       if (confirm('Hand the ring back to the maker\'s app?\n\nLumen reads the ring one last time, then factory resets it. That erases Lumen\'s key and everything stored on the ring, and the ring stops working with Lumen. Your saved days stay.\n\nThis reset is proven on Ring 4, not yet on Ring 5. If it doesn\'t take, Lumen still reaches the ring and nothing is lost.\n\nPut the ring on its charger next to this phone first.')) {

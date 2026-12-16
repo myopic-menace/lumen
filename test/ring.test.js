@@ -177,4 +177,18 @@ for (var t10 = S + 3000; t10 <= S + 7 * 36000; t10 += 3000) L10.push('E 6a ' + t
 var n10 = R.build(L10.join('\n') + '\n', 80).days['2026-12-11'];
 eq('sleep samples only: night found with a heart rate', [true, 54, 'ring'], [!!n10, n10 && n10.hrAvg, n10 && n10.hrSource]);
 
+// 11. 0.68: Everett's real night: the ring sent a 1 h 16 m afternoon window with one heart block. That is a rest, not
+// the night: no night for the day (it shows as a nap), and a fuller saved night is never replaced by it.
+var A11 = 'A ' + S + ' ' + (Date.UTC(2026, 11, 16, 20, 0) / 1000);  // 1 PM MST
+var L11 = [A11, 'E 76 ' + (S + 46000) + ' ' + le32(S) + le32(S + 45600), 'E 5d ' + (S + 20000) + ' ' + hx([112, 20])];
+var o11 = R.build(L11.join('\n') + '\n', 80).days['2026-12-16'];
+eq('short afternoon window: not a night', true, !o11 || o11.total === undefined);
+var sum11 = R.summary(L11.join('\n') + '\n', 48);
+eq('summary lists the window and its heart block', true, /Sleep windows sent by the ring:\n  2026-12-16T13:00 to 2026-12-16T14:16 \(76 min\) · heart blocks 1, median HR 112/.test(sum11));
+var keep = { '2026-12-11': { src: 'ring', sleepSource: 'ring', total: 25000, timeInBed: 28000, stagesMissing: true, sleepFrom: 'heart' } };
+R.merge(keep, { '2026-12-11': { total: 4560, timeInBed: 4560, stagesMissing: true, sleepEstimated: true, hrAvg: 112, activeCal: 300 } });
+eq('a shorter night never replaces a fuller one', [25000, 'heart', undefined, 300], [keep['2026-12-11'].total, keep['2026-12-11'].sleepFrom, keep['2026-12-11'].hrAvg, keep['2026-12-11'].activeCal]);
+var LS11 = require('../assets/web/js/store.js'), st = LS11.migrate({ days: { '2026-12-16': { src: 'ring', sleepSource: 'ring', total: 4560, timeInBed: 4560, stagesMissing: true, sleepEstimated: true, hrAvg: 112, activeCal: 120 } } });
+eq('a saved short ring night is taken back out on load', [undefined, undefined, 120], [st.days['2026-12-16'].total, st.days['2026-12-16'].hrAvg, st.days['2026-12-16'].activeCal]);
+
 console.log(n + ' ring tests passed');

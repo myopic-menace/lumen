@@ -738,8 +738,13 @@ public class MainActivity extends Activity {
             case "ringLogShare": {
                 // The ring log (steps, status codes, message kinds; no key, no readings) goes to whichever app the owner picks.
                 String log = RingLink.read(this, "trace.txt");
-                if (log == null || log.isEmpty()) throw new IllegalStateException("The ring log is empty so far.");
+                // 0.68: the page adds a summary of what the ring sent hour by hour (counts and sleep windows only).
+                String extra = a.optString("extra", "");
+                if ((log == null || log.isEmpty()) && extra.isEmpty()) throw new IllegalStateException("The ring log is empty so far.");
+                if (log == null) log = "";
                 if (log.length() > 60000) log = log.substring(log.length() - 60000);
+                if (extra.length() > 40000) extra = extra.substring(0, 40000);
+                if (!extra.isEmpty()) log = extra + "\n\n" + log;
                 final Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_SUBJECT, "Lumen ring log").putExtra(Intent.EXTRA_TEXT, "Lumen " + BuildConfig.VERSION + " ring log\n" + log);
                 ui.post(new Runnable() { @Override public void run() {

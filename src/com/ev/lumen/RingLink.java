@@ -455,6 +455,23 @@ final class RingLink {
         request(RingProto.reqSyncTime(now / 1000, tz), tag(0x13), QUIET_MS);
     }
 
+    /* 0.68: pairing turns the ring's measurements on once (finishPair). A live heart rate session that was cut off can
+       leave daytime heart rate in live mode, and a ring may drop a mode, so once a day each sync puts them back to
+       automatic and logs what the ring answered. Best effort. */
+    private void ensureFeatures() {
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        if (today.equals(read(ctx, "featuresOn"))) return;
+        StringBuilder sb = new StringBuilder();
+        for (int f : RingProto.CAPTURE_FEATURES) {
+            try {
+                RingProto.Packet p = RingProto.findExt(request(RingProto.reqSetFeatureMode(f, RingProto.MODE_AUTOMATIC), ext(0x23), QUIET_MS), 0x23);
+                sb.append(' ').append(Integer.toHexString(f)).append('=').append(p == null ? "none" : p.payload.length > 2 ? String.valueOf(p.u8(2)) : "?");
+            } catch (Exception e) { if (disconnected) return; sb.append(' ').append(Integer.toHexString(f)).append("=err"); }
+        }
+        try { write(ctx, "featuresOn", today); } catch (Exception ignored) { }
+        t("measurements set to automatic:" + sb);
+    }
+
     /* Ring 5 setup the official app runs after signing in. Best effort: a refusal only costs speed.
        0.65: a ring that doesn't answer it (older rings) used to cost 1.5 seconds of silence for each of its 14
        requests on every sync. Now the first unanswered request ends it, and a ring that never answers is
@@ -592,6 +609,7 @@ final class RingLink {
             new File(dir(ctx), "handback").delete();
             describe();
             setupStream();
+            ensureFeatures();
             syncTime();
             res.battery = battery();
             write(ctx, "battery", String.valueOf(res.battery));

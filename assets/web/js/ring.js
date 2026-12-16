@@ -137,7 +137,9 @@
   function nights(ev, toUnix) {
     var byStart = {};
     ev.forEach(function (e) {
-      if (e.tag !== 0x76 || !(e.end > e.start) || e.end - e.start > 20 * 36000) return;
+      // 0.68: a window under 3 hours is a nap or a rest, never the night (naps() picks it up). Everett's ring sent a
+      // 1 h 16 m afternoon window that stood in for his night, with one heart block in it.
+      if (e.tag !== 0x76 || !(e.end - e.start >= 3 * 36000) || e.end - e.start > 20 * 36000) return;
       if (!byStart[e.start] || byStart[e.start].end < e.end) byStart[e.start] = e;  // the ring can re-send a longer window
     });
     var best = {};
@@ -423,6 +425,35 @@
     return out;
   }
 
+  /* 0.68: what the ring sent, for the ring log Everett can share: per local hour over the last two days, how many
+     readings of each kind, plus every sleep window and each night's heart block count with its median heart rate and
+     HRV. Counts and windows only, no beat-by-beat contents. */
+  var NAMES = { 0x5d: 'heart', 0x76: 'window', 0x6a: 'sleep', 0x75: 'sleepTemp', 0x46: 'temp', 0x50: 'activity', 0x60: 'beats', 0x80: 'beats5', 0x6f: 'spo2', 0x8b: 'spo2r', 0x4b: 'stages', 0x4e: 'stages', 0x5a: 'stages', 0x42: 'clock', 0x85: 'clock' };
+  function summary(text, hours) {
+    var P = parse(text), toUnix = clock(P.anchors), out = [];
+    out.push('Ring readings summary · ' + P.events.length + ' readings · ' + P.anchors.length + ' clock anchors');
+    if (!P.anchors.length) return out.join('\n') + '\nNo clock anchors: readings cannot be dated.';
+    var last = toUnix(P.events.length ? P.events[P.events.length - 1].ts : P.anchors[P.anchors.length - 1].ds), from = last - (hours || 48) * 3600, by = {};
+    P.events.forEach(function (e) {
+      var u = toUnix(e.ts); if (u === null || u < from) return;
+      var h = localIso(Math.floor(u / 3600) * 3600).slice(0, 13), k = NAMES[e.tag] || ('x' + e.tag.toString(16));
+      var row = by[h] = by[h] || {}; row[k] = (row[k] || 0) + 1;
+    });
+    Object.keys(by).sort().forEach(function (h) { out.push(h.replace('T', ' ') + 'h  ' + Object.keys(by[h]).sort().map(function (k) { return k + ' ' + by[h][k]; }).join(', ')); });
+    out.push('Sleep windows sent by the ring:');
+    var any = false;
+    P.events.forEach(function (e) {
+      if (e.tag !== 0x76) return; any = true;
+      var s = toUnix(e.start), en = toUnix(e.end), hr = [], rm = [];
+      P.events.forEach(function (x) { if (x.tag === 0x5d && x.ts >= e.start && x.ts <= e.end) { x.hr.forEach(function (v) { if (v > 0) hr.push(v); }); x.rmssd.forEach(function (v) { if (v > 0) rm.push(v); }); } });
+      out.push('  ' + (s === null ? '?' : localIso(s).slice(0, 16)) + ' to ' + (en === null ? '?' : localIso(en).slice(0, 16)) + ' (' + Math.round((e.end - e.start) / 600) + ' min) · heart blocks ' + hr.length + (hr.length ? ', median HR ' + median(hr) + ', median HRV ' + (median(rm) || '–') : ''));
+    });
+    if (!any) out.push('  none');
+    var runs = sleepRuns(P.events);
+    out.push('Overnight runs found from heart and sleep readings: ' + (runs.length ? runs.map(function (r) { var a = toUnix(r.start), b = toUnix(r.end); return (a === null ? '?' : localIso(a).slice(0, 16)) + ' to ' + (b === null ? '?' : localIso(b).slice(11, 16)); }).join('; ') : 'none'));
+    return out.join('\n');
+  }
+
   /* Build day records from the events file. weightKg is for calorie estimates. since (unix seconds, optional, 0.65):
      the days before it were built and saved by an earlier sync, so only the readings from then on are read; Lumen
      passes the local midnight a day before the newest reading it saved last time. Without it the whole file is read. */
@@ -469,6 +500,11 @@
     var n = 0;
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
+      // 0.68: a later sync that only finds a shorter, rougher night for a day never replaces a fuller one already saved.
+      if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && !(r.timeInBed >= rec.timeInBed * 0.6) && !(r.deep !== undefined && rec.deep === undefined)) {
+        r = Object.assign({}, r);
+        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','bdi','bdiSource','resp','respSource','tempC','sleepSource'].forEach(function (k) { delete r[k]; });
+      }
       if (r.total !== undefined) {
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
       }
@@ -488,7 +524,7 @@
     return n;
   }
 
-  var api = { naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);
