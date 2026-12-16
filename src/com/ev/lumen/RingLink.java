@@ -468,7 +468,7 @@ final class RingLink {
                 sb.append(' ').append(Integer.toHexString(f)).append('=').append(p == null ? "none" : p.payload.length > 2 ? String.valueOf(p.u8(2)) : "?");
             } catch (Exception e) { if (disconnected) return; sb.append(' ').append(Integer.toHexString(f)).append("=err"); }
         }
-        write(ctx, "featuresOn", today);
+        try { write(ctx, "featuresOn", today); } catch (Exception ignored) { }
         t("measurements set to automatic:" + sb);
     }
 
