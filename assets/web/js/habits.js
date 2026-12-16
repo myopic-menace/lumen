@@ -1,5 +1,5 @@
 /* Lumen habits and to-dos: schedules, goals, streaks, repeating to-dos, side quests, lists,
-   reminders, and a one-time import of the Habits app's full history. Builds on LumenStore
+   reminders. Builds on LumenStore
    (items live in S.items.habit / todo / list, ticks are 'habit' and 'todo' log entries).
    Plain JS, no DOM, so Node tests can run it. Days are "YYYY-MM-DD"; weekday masks use bit 0
    for Monday through bit 6 for Sunday, the same as the Habits app. */
@@ -479,129 +479,6 @@
     return n;
   }
 
-  /* ---------- the Habits app's backup, all of it, once ----------
-     Ids are derived from the Habits ids, and imported things carry an old change time, so
-     importing a newer backup again only adds what's new and never undoes changes made in Lumen. */
-  var REPEAT = { NONE: 'none', DAYS: 'days', WEEKS: 'weeks', MONTHS: 'months', YEARS: 'years', WEEKDAYS: 'weekdays', MONTH_DAYS: 'monthDays', QUARTER: 'quarter', YEAR: 'year' };
-  var TOD = ['anytime', 'morning', 'afternoon', 'evening'];
-  var JOURNAL_TEXT = [['pleasure', 'Enjoyed'], ['laughed', 'Laughed at'], ['kindTo', 'Kind to'], ['kindBy', 'Kindness from'], ['goodTalk', 'Good talk'], ['wife', 'Partner'], ['learnNote', 'Learned'], ['notes', 'Notes']];
-
-  function importHabits(S, o, opts) {
-    opts = opts || {};
-    if (!LS.isHabitsBackup(o)) throw new Error('That is not a Habits backup');
-    var OLD = 1, D = /^\d{4}-\d\d-\d\d$/, n = { habits: 0, todos: 0, lists: 0, entries: 0, moved: 0 };
-    // opts.fresh (a day): habits start new streaks that day, and repeating chores that were past due move to their
-    // next date on or after it, keeping their done count and last-done day. Nothing is marked done that wasn't.
-    var fresh = D.test(opts.fresh || '') ? opts.fresh : '';
-    var frag = LS.migrate({ days: {} }), seen = {}, people = [];
-    function txt(v, max) { return typeof v === 'string' ? v.trim().slice(0, max || 2000) : ''; }
-    function entry(id, type, day, f, time) {
-      if (!D.test(day) || seen[id]) return;
-      seen[id] = 1;
-      var e = { id: id, type: type, at: day + 'T' + (time || '12:00'), day: day, mod: OLD, src: 'habits' };
-      Object.keys(f).forEach(function (k) { if (f[k] !== undefined && f[k] !== '' && !(Array.isArray(f[k]) && !f[k].length)) e[k] = f[k]; });
-      frag.log.push(e); n.entries++;
-    }
-    var P = settings(S), st = o.settings || {};
-    if (st.weekStart === 'SUNDAY') P.weekStart = 'sunday';
-    if (typeof st.dayStart === 'number' && st.dayStart >= 0 && st.dayStart < 720) P.dayStart = st.dayStart;
-    (Array.isArray(st.vacations) ? st.vacations : []).forEach(function (v) { if (v && D.test(v.from) && !P.away.some(function (a) { return a.from === v.from; })) P.away.push({ from: v.from, to: D.test(v.to) ? v.to : '' }); });
-    (Array.isArray(o.lowDays) ? o.lowDays : []).forEach(function (d) { if (D.test(d) && P.lowDays.indexOf(d) < 0) P.lowDays.push(d); });
-
-    (Array.isArray(o.lists) ? o.lists : []).forEach(function (l, i) {
-      if (!l || !l.id) return;
-      frag.items.list.push({ id: 'hb-' + l.id, name: txt(l.name, 80) || 'List', type: l.type === 1 || l.type === 'checklist' ? 'checklist' : 'tasks', color: l.color, order: typeof l.sort === 'number' ? l.sort : i, mod: OLD }); n.lists++;
-    });
-    o.habits.forEach(function (h, i) {
-      if (!h || !h.id) return;
-      var id = 'hb-' + h.id, kind = ['check', 'amount', 'timer'][h.kind] || 'check';
-      frag.items.habit.push({ id: id, name: txt(h.name, 120) || 'Habit', emoji: txt(h.emoji, 16), icon: txt(h.icon, 40), kind: kind,
-        sched: ['daily', 'days', 'perWeek', 'weekTotal'][h.sched] || 'daily', days: h.dayMask || 127, perWeek: h.perWeek || 3, perDay: h.perDay || 1,
-        goal: isFinite(+h.goal) && +h.goal > 0 ? +h.goal : 1, unit: kind === 'timer' ? 'min' : txt(h.unit, 30), step: +h.step > 0 ? +h.step : 1,
-        avoid: !!h.avoid, limit: h.limit || 0, tod: TOD[h.tod] || 'anytime', essential: !!h.essential, remind: (h.reminders || []).filter(function (m) { return m >= 0 && m < 1440; }),
-        dice: h.dice === 1 ? 'in' : h.dice === 2 ? 'out' : undefined, skips: (h.skips || []).filter(function (d) { return D.test(d); }), created: D.test(h.created) ? h.created : undefined, fresh: fresh || undefined, order: i, mod: OLD });
-      n.habits++;
-      var vals = h.values || h.counts || {};
-      Object.keys(vals).forEach(function (d) { var v = +vals[d]; if (v > 0) entry(id + '-' + d, 'habit', d, { item: id, name: txt(h.name, 120), value: kind === 'timer' ? Math.round(v / 60 * 10) / 10 : v }); });
-      var je = h.entries || {};
-      Object.keys(je).forEach(function (d) { var x = je[d] || {}, lines = (x.lines || []).map(function (s) { return txt(s); }).filter(Boolean); if (lines.length) entry(id + '-j-' + d, 'note', d, { kind: 'note', habit: id, text: (x.prompt ? txt(x.prompt) + '\n' : '') + lines.join('\n') }, '21:00'); });
-    });
-    o.todos.forEach(function (t, i) {
-      if (!t || !t.id) return;
-      var mdays = []; var m = +t.monthDays || 0; for (var b = 0; b <= 31; b++) if (Math.floor(m / Math.pow(2, b)) % 2) mdays.push(b);
-      frag.items.todo.push({ id: 'hb-' + t.id, name: txt(t.title, 300) || 'To-do', notes: txt(t.notes), list: t.listId ? 'hb-' + t.listId : '',
-        repeat: REPEAT[t.repeat] || 'none', every: t.every || 1, days: t.dayMask || 127, monthDays: mdays, fromCompletion: !!t.fromCompletion,
-        due: D.test(t.due) ? t.due : '', time: t.time >= 0 ? t.time : -1, remind: t.time >= 0, flagged: !!t.flagged, quest: !!t.quest,
-        dice: t.dice === 1 ? 'in' : t.dice === 2 ? 'out' : undefined, subtasks: (t.subtasks || []).map(function (x) { return { text: txt(x.text, 300), done: !!x.done }; }), done: !!t.checked,
-        lastDone: D.test(t.lastDone) ? t.lastDone : '', doneCount: t.doneCount || 0, todayCount: t.todayCount || 0, order: typeof t.order === 'number' ? t.order : i, mod: OLD });
-      n.todos++;
-      var td = frag.items.todo[frag.items.todo.length - 1];
-      if (fresh && !td.done && td.repeat !== 'none' && td.due && td.due < fresh) { td.wasDue = td.due; td.due = rollTo(td, fresh); n.moved++; }
-    });
-    (Array.isArray(o.log) ? o.log : []).forEach(function (l, i) { if (l && D.test(l.d)) entry('hb-done-' + l.d + '-' + i, 'todo', l.d, { item: '', name: txt(l.t, 300), list: txt(l.l, 80) }, '18:00'); });
-    Object.keys(o.moods || {}).forEach(function (d) {
-      var x = o.moods[d]; if (!x || !(x.score >= 1)) return;
-      entry('hb-mood-' + d, 'mood', d, { score: Math.min(5, Math.max(1, Math.round(x.score))), tags: (x.tags || []).map(function (s) { return txt(s, 40); }).filter(Boolean), note: txt(x.note) }, '20:00');
-    });
-    (Array.isArray(o.wins) ? o.wins : []).forEach(function (w, i) { if (w && txt(w.text)) entry('hb-win-' + (w.id || i), 'note', w.date, { kind: 'win', text: txt(w.text) }, '20:30'); });
-    Object.keys(o.journal || {}).forEach(function (d) {
-      var j = o.journal[d] || {};
-      var g = j.gratitude && Array.isArray(j.gratitude.lines) ? j.gratitude.lines.map(function (s) { return txt(s); }).filter(Boolean) : [];
-      if (g.length) entry('hb-grat-' + d, 'note', d, { kind: 'gratitude', text: g.join('\n') }, '08:00');
-      [['breakfast', '08:30'], ['lunch', '12:30'], ['dinner', '18:30'], ['snacks', '15:30']].forEach(function (m) {
-        if (txt(j[m[0]])) entry('hb-' + m[0] + '-' + d, 'food', d, { name: txt(j[m[0]], 200), meal: m[0] === 'snacks' ? 'snack' : m[0] }, m[1]);
-      });
-      if (txt(j.drinks)) entry('hb-drinks-' + d, 'food', d, { name: txt(j.drinks, 200), meal: 'snack' }, '16:00');
-      if (j.caffeine >= 0) entry('hb-caff-' + d, 'metric', d, { name: 'Caffeinated drinks', value: j.caffeine, unit: 'drinks' }, '16:30');
-      (Array.isArray(j.meds) ? j.meds : []).forEach(function (s, k) { if (txt(s)) entry('hb-med-' + d + '-' + k, 'supplement', d, { name: txt(s, 200) }, '09:00'); });
-      if (txt(j.workout)) entry('hb-wk-' + d, 'workout', d, { name: txt(j.workout, 200) }, '17:00');
-      var lines = [];
-      if (j.sleep > 0) lines.push('Sleep: ' + j.sleep + '/5');
-      if (j.outside >= 0) lines.push('Outside: ' + j.outside + ' min');
-      (Array.isArray(j.moves) ? j.moves : []).forEach(function (s) { if (txt(s)) lines.push('Moved: ' + txt(s)); });
-      (Array.isArray(j.wins) ? j.wins : []).forEach(function (s) { if (txt(s)) lines.push('Win: ' + txt(s)); });
-      (Array.isArray(j.people) ? j.people : []).forEach(function (s) { if (txt(s)) lines.push('Saw: ' + txt(s)); });
-      (Array.isArray(j.learning) ? j.learning : []).forEach(function (s) { if (txt(s)) lines.push('Learning: ' + txt(s)); });
-      if (j.learnMin > 0) lines.push('Learning time: ' + j.learnMin + ' min');
-      if (j.cooked > 0) lines.push('Meals cooked: ' + j.cooked);
-      if (j.caffeineLast >= 0 && j.caffeineLast < 1440) lines.push('Last caffeine: ' + Math.floor(j.caffeineLast / 60) + ':' + (j.caffeineLast % 60 < 10 ? '0' : '') + j.caffeineLast % 60);
-      if (txt(j.favMeal)) lines.push('Favorite meal: ' + txt(j.favMeal, 200));
-      if (txt(j.veganNote)) lines.push('Vegan note: ' + txt(j.veganNote));
-      (Array.isArray(j.people) ? j.people : []).forEach(function (s) { if (txt(s, 60)) people.push(txt(s, 60)); });
-      JOURNAL_TEXT.forEach(function (f) { if (txt(j[f[0]])) lines.push(f[1] + ': ' + txt(j[f[0]])); });
-      if (lines.length) entry('hb-eve-' + d, 'note', d, { kind: 'evening', text: lines.join('\n') }, '21:30');
-    });
-    // The people he picks from in the Habits app become the evening quiz's quick picks (most used first).
-    var chips = o.chips && Array.isArray(o.chips.people) ? o.chips.people : [];
-    chips.forEach(function (s) { if (txt(s, 60)) people.push(txt(s, 60)); });
-    if (people.length) {
-      if (!S.profile || typeof S.profile !== 'object') S.profile = {};
-      var cnt = {}, low = function (x) { return x.toLowerCase(); };
-      people.forEach(function (x) { cnt[low(x)] = (cnt[low(x)] || 0) + 1; });
-      var have = (S.profile.people || []).slice(), hl = have.map(low);
-      Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).forEach(function (k) {
-        if (hl.indexOf(k) < 0) { have.push(people.filter(function (x) { return low(x) === k; })[0]); hl.push(k); }
-      });
-      S.profile.people = have.slice(0, 30);
-    }
-    var changed = LS.merge(S, frag);
-    S.habitsApp = null; // the full copy replaces the old read-only mirror
-    S.habitsImported = { file: String(opts.file || '').slice(0, 80), at: opts.now || Date.now(), habits: n.habits, todos: n.todos, entries: n.entries };
-    n.changed = changed;
-    return n;
-  }
-
-  /* What an import would do, without writing anything: counts of new and already-present things. */
-  function previewHabits(S, o, opts) {
-    var copy = LS.migrate(JSON.parse(JSON.stringify(S)));
-    var before = { habits: (copy.items.habit || []).length, todos: (copy.items.todo || []).length, lists: (copy.items.list || []).length, log: copy.log.length };
-    var r = importHabits(copy, o, opts || {});
-    return { habits: r.habits, todos: r.todos, lists: r.lists, entries: r.entries, moved: r.moved,
-      newHabits: copy.items.habit.length - before.habits, newTodos: copy.items.todo.length - before.todos, newLists: copy.items.list.length - before.lists,
-      newEntries: copy.log.length - before.log, changed: r.changed,
-      first: Object.keys(o.habits.reduce(function (m, h) { Object.keys(h.values || {}).forEach(function (d) { m[d] = 1; }); return m; }, {})).sort()[0] || null };
-  }
-
   function findItem(S, kind, id) {
     if (!id) return null;
     var l = (S.items && S.items[kind]) || [];
@@ -614,7 +491,7 @@
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
     matches: matches, nextDue: nextDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
-    habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, inDice: inDice, dicePool: dicePool, rollDice: rollDice, previewHabits: previewHabits, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, importHabits: importHabits, findItem: findItem
+    habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, inDice: inDice, dicePool: dicePool, rollDice: rollDice, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;
 })(this);

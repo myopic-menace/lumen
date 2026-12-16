@@ -18,7 +18,6 @@ nat.foodNet = true; // on by default since 0.7
 var RINGAPP = ['com', 'o' + 'uraring', 'o' + 'ura'].join('.');
 var HCB = Date.UTC(2026, 10, 2, 5, 30), HCRAW = { ok: true, sleep: [{ d: '2026-11-02', s: HCB, e: HCB + 8 * 3600e3, off: -25200, o: RINGAPP, deep: 5000, rem: 6000, light: 14000, asleep: 0, awake: 3000, out: 0, stages: 20 }],
   hrN: { '2026-11-02': { [RINGAPP]: [5500, 100, 47] } }, steps: { '2026-11-02': { [RINGAPP]: [7000, 10] }, '2026-12-11': { [RINGAPP]: [9999, 10] } }, ex: [] };
-var HABITS = { v: 4, habits: [{ id: 'h1', name: 'Stretch', values: { '2026-12-12': 1 } }], todos: [{ id: 't1', title: 'Call the bank', checked: false }], moods: {}, journal: {}, log: [] };
 var bridge = {
   call: function (tok, m, json) {
     var a = JSON.parse(json); nat.calls.push(m);
@@ -35,11 +34,9 @@ var bridge = {
       case 'ringForget': nat.lastSync = nat.savedSync = undefined; nat.paired = false; nat.pendingPair = false; nat.keySaved = false; return '{"ok":true}';
       case 'ringKeySave': nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringKeyRestore': if (nat.badKeyFile) { pending.push([a.cb, { ok: false, error: 'That file is not a Lumen ring key.' }]); return '{"pending":true}'; } nat.pendingPair = true; nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
-      case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
+      case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '' });
       case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';
       case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'owner/health' }]); return '{"pending":true}';
-      case 'habitsPick': case 'habitsRead': nat.habitsFolder = 'Documents/Habits'; pending.push([a.cb, { ok: true, name: 'habits-backup-2026-12-12.json', text: JSON.stringify(HABITS) }]); return '{"pending":true}';
-      case 'habitsForget': nat.habitsFolder = ''; return '{"ok":true}';
       case 'exportFolder': nat.exportCalls = (nat.exportCalls || []).concat([{ auto: !!a.auto, names: a.files.map(function (f) { return f.name; }) }]); nat.exported = a.files; nat.folder = 'Documents/Lumen'; pending.push([a.cb, { ok: true, files: a.files.length, folder: 'Documents/Lumen' }]); return '{"pending":true}';
       case 'hcStatus': return JSON.stringify(nat.hc);
       case 'hcAsk': nat.hc.granted = ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS']; nat.hc.missing = ['READ_SKIN_TEMPERATURE']; pending.push([a.cb, nat.hc]); return '{"pending":true}';

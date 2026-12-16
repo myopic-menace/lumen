@@ -54,7 +54,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_HABITS = 15, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29;
     static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
 
     private WebView web;
@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        dropHabitsFolder();
         density = getResources().getDisplayMetrics().density;
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
@@ -418,19 +419,6 @@ public class MainActivity extends Activity {
             } catch (Exception e) { App.logError(this, "tree: " + e); }
             final JSONArray files = pendingExport; pendingExport = null;
             io.execute(new Runnable() { @Override public void run() { writeExport(cb, uri, files); } });
-        } else if (req == REQ_HABITS && uri != null) {
-            try {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                JSONObject st = settings();
-                String old = st.optString("habitsTree", "");
-                if (!old.isEmpty() && !old.equals(uri.toString()) && !old.equals(st.optString("tree", ""))) {
-                    try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
-                }
-                st.put("habitsTree", uri.toString());
-                st.put("habitsName", treeName(uri));
-                saveSettings(st);
-            } catch (Exception e) { App.logError(this, "habits tree: " + e); }
-            io.execute(new Runnable() { @Override public void run() { callback(cb, readHabits(uri)); } });
         } else callback(cb, "{\"ok\":false,\"cancelled\":true}");
     }
 
@@ -819,25 +807,6 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() { @Override public void run() { moveCb = cb; requestPermissions(new String[]{ "android.permission.ACTIVITY_RECOGNITION" }, REQ_MOVE); } });
                 return "{\"pending\":true}";
             }
-            case "habitsPick": return launch(a.getInt("cb"), REQ_HABITS, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
-            case "habitsRead": {
-                final int cb = a.getInt("cb");
-                String tree = settings().optString("habitsTree", "");
-                if (tree.isEmpty() || !hasTreeAccess(Uri.parse(tree), false)) { callback(cb, "{\"ok\":false,\"noFolder\":true}"); return "{\"pending\":true}"; }
-                final Uri t = Uri.parse(tree);
-                io.execute(new Runnable() { @Override public void run() { callback(cb, readHabits(t)); } });
-                return "{\"pending\":true}";
-            }
-            case "habitsForget": {
-                JSONObject st = settings();
-                String old = st.optString("habitsTree", "");
-                if (!old.isEmpty() && !old.equals(st.optString("tree", ""))) {
-                    try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
-                }
-                st.remove("habitsTree"); st.remove("habitsName");
-                saveSettings(st);
-                return "{\"ok\":true}";
-            }
             case "githubGet": {
                 JSONObject st = settings();
                 o.put("net", st.optBoolean("net", false));
@@ -847,7 +816,6 @@ public class MainActivity extends Activity {
                 o.put("dir", st.optString("ghDir", "lumen"));
                 o.put("hasToken", Secrets.has(this, "github_token"));
                 o.put("folder", st.optString("treeName", ""));
-                o.put("habitsFolder", st.optString("habitsName", ""));
                 return o.toString();
             }
             case "githubSet": {
@@ -1129,38 +1097,24 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /* 0.59 removed the old Habits app import. Let go of the folder it was allowed to read, once. */
+    private void dropHabitsFolder() {
+        try {
+            JSONObject st = settings();
+            if (!st.has("habitsTree") && !st.has("habitsName")) return;
+            String old = st.optString("habitsTree", "");
+            if (!old.isEmpty() && !old.equals(st.optString("tree", ""))) {
+                try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+            }
+            st.remove("habitsTree"); st.remove("habitsName");
+            saveSettings(st);
+        } catch (Exception e) { App.logError(this, "habits folder: " + e); }
+    }
+
     private static String treeName(Uri tree) {
         String tid = DocumentsContract.getTreeDocumentId(tree);
         String n = tid.contains(":") ? tid.substring(tid.indexOf(':') + 1) : tid;
         return n.isEmpty() ? "Internal storage" : n;
-    }
-
-    /* Reads the newest habits-backup-YYYY-MM-DD.json from the Habits app's auto-backup folder. */
-    static final String HABITS_FILE = "habits-backup-\\d{4}-\\d{2}-\\d{2}( \\(\\d+\\))?\\.json";
-    private String readHabits(Uri tree) {
-        try {
-            String tid = DocumentsContract.getTreeDocumentId(tree), bestName = null, bestId = null;
-            Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, tid);
-            try (android.database.Cursor c = getContentResolver().query(kids, new String[]{ DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
-                while (c != null && c.moveToNext()) {
-                    String n = c.getString(1);
-                    if (n != null && n.matches(HABITS_FILE) && (bestName == null || n.compareTo(bestName) > 0)) { bestName = n; bestId = c.getString(0); }
-                }
-            }
-            if (bestName == null) throw new IOException("No Habits backup in that folder. In Habits, turn on the daily auto-backup to a folder, then pick that folder here.");
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            try (InputStream in = getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, bestId))) {
-                if (in == null) throw new IOException("Could not open " + bestName);
-                copy(in, bo, 50L * 1024 * 1024);
-            }
-            JSONObject o = new JSONObject();
-            o.put("ok", true);
-            o.put("name", bestName);
-            o.put("text", new String(bo.toByteArray(), StandardCharsets.UTF_8));
-            return o.toString();
-        } catch (SecurityException e) {
-            return "{\"ok\":false,\"error\":\"Lumen lost access to the Habits folder. Pick it again.\"}";
-        } catch (Exception e) { App.logError(this, "habits read: " + e); return err(e); }
     }
 
     private void writeExport(int cb, Uri tree, JSONArray files) {

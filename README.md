@@ -111,8 +111,8 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
 - **Log (0.3.0):** food with macros, supplements (tap when taken), water, caffeine, alcohol, weight, body
   measurements, workouts, mood, journal notes and any other number.
 - **Habits and to-dos (0.4.0):** schedules, goals, avoid habits, streaks, repeating to-dos, lists,
-  side quests, reminders and a home-screen widget. Brings over everything from the Habits app
-  (app.personal.habits) from its backup, history included.
+  side quests, reminders and a home-screen widget. (Until 0.58 it could also bring over the old
+  Habits app's backup; that import is gone since 0.59.)
 - **0.5.0:** one-tap repeat food with Undo (favorites and recent first), a quick check-in (feel, energy,
   soreness, pain or illness), strength sets (per hand, total or bodyweight) and cardio, a next-session
   suggestion (repeat, progress, ease back or hold; rules and limits in `docs/PROGRESSION.md`), a few

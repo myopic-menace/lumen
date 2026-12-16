@@ -20,7 +20,6 @@ var HCB = Date.UTC(2026, 10, 2, 5, 30), HCRAW = { ok: true, sleep: [{ d: '2026-1
   hrN: { '2026-11-02': { [RINGAPP]: [5500, 100, 47] } }, steps: { '2026-11-02': { [RINGAPP]: [7000, 10] }, '2026-12-11': { [RINGAPP]: [9999, 10] } }, ex: [] };
 // The habit tab edits the active habit day, which can differ from the calendar date.
 const habitDay = require('../assets/web/js/habits.js').today({});
-var HABITS = { v: 4, habits: [{ id: 'h1', name: 'Stretch', values: { [habitDay]: 1 } }], todos: [{ id: 't1', title: 'Call the bank', checked: false }], moods: {}, journal: {}, log: [] };
 var bridge = {
   call: function (tok, m, json) {
     var a = JSON.parse(json); nat.calls.push(m);
@@ -34,11 +33,9 @@ var bridge = {
       case 'ringSaved': if (a.transfer !== nat.transfer) return '{"ok":false}'; nat.savedSync = +nat.transfer; nat.transfer = undefined; return '{"ok":true}';
       case 'ringSync': nat.transfer = String(Date.now()); pending.push([a.cb, { ok: true, events: 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
       case 'ringForget': nat.paired = false; return '{"ok":true}';
-      case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '', habitsFolder: nat.habitsFolder || '' });
+      case 'githubGet': return JSON.stringify({ net: nat.net, owner: nat.settings.owner, repo: nat.settings.repo, branch: 'main', dir: 'lumen', hasToken: nat.token, folder: nat.folder || '' });
       case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';
       case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'owner/health' }]); return '{"pending":true}';
-      case 'habitsPick': case 'habitsRead': nat.habitsFolder = 'Documents/Habits'; pending.push([a.cb, { ok: true, name: 'habits-backup-2026-12-12.json', text: JSON.stringify(HABITS) }]); return '{"pending":true}';
-      case 'habitsForget': nat.habitsFolder = ''; return '{"ok":true}';
       case 'exportFolder': nat.exportCalls = (nat.exportCalls || []).concat([{ auto: !!a.auto, names: a.files.map(function (f) { return f.name; }) }]); nat.exported = a.files; nat.folder = 'Documents/Lumen'; pending.push([a.cb, { ok: true, files: a.files.length, folder: 'Documents/Lumen' }]); return '{"pending":true}';
       case 'hcStatus': return JSON.stringify(nat.hc);
       case 'hcAsk': nat.hc.granted = ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS']; nat.hc.missing = ['READ_SKIN_TEMPERATURE']; pending.push([a.cb, nat.hc]); return '{"pending":true}';
@@ -127,26 +124,24 @@ flush(function () {
           check('log shows the weight in pounds', /180 lb/.test(html()));
           var c = nat.exportCalls[nat.exportCalls.length - 1];
           check('automatic folder write sends only changed files', c && c.auto && c.names.indexOf('lumen-body.csv') >= 0 && c.names.indexOf('lumen-food.csv') < 0);
-          // Habits app link
+          // Habits and to-dos made in Lumen (the old Habits app import is gone)
           click({ 'data-tab': 'data' }, els.tabs);
-          click({ 'data-act': 'hbpick' });
+          check('Settings has no Habits app import', !/Habits app|hbpick|Bring over the Habits/.test(html()));
+          var S0 = JSON.parse(nat.state);
+          S0.items.habit.push({ id: 'hb-h1', name: 'Stretch', kind: 'check', sched: 'daily', days: 127, goal: 1, perDay: 1, created: '2026-12-01', mod: 1 });
+          S0.items.todo.push({ id: 'hb-t1', name: 'Call the bank', repeat: 'none', due: '', mod: 1 });
+          S0.log.push({ id: 'hb-h1-' + habitDay, type: 'habit', item: 'hb-h1', name: 'Stretch', value: 1, day: habitDay, at: habitDay + 'T12:00', mod: 1, src: 'habits' });
+          nat.state = JSON.stringify(S0); ctx.__lumenBoot('T');
           flush(function () {
-            check('Habits backup shows a preview first and writes nothing', /Ready to bring over/.test(html()) && /Fresh start/.test(html()) && /1 new habit|new habits/.test(html()) && !JSON.parse(nat.state).items.habit.some(function (h) { return h.id === 'hb-h1'; }));
-            click({ 'data-act': 'hbok' });
-            var st2 = JSON.parse(nat.state);
-            check('Habits backup is brought over into Lumen', st2.items.habit.some(function (h) { return h.id === 'hb-h1' && h.name === 'Stretch'; }) && /Brought over habits-backup-2026-12-12\.json/.test(toast()));
-            check('Habits card shows the folder', /newest backup in Documents\/Habits/.test(html()));
             click({ 'data-tab': 'habits' }, els.tabs);
             check('Habits tab lists the habits', /Stretch/.test(html()) && !/Call the bank/.test(html()));
             click({ 'data-act': 'hseg', 'data-id': 'todos' });
             check('and the to-dos on the other half', /Call the bank/.test(html()));
-            click({ 'data-act': 'hbread' });
             flush(function () {
-              check('bringing it over again adds nothing', /already has everything/.test(toast()));
               click({ 'data-act': 'tdone', 'data-id': 'hb-t1' });
               var st3 = JSON.parse(nat.state);
               check('finishing a to-do from the Habits tab', st3.items.todo.filter(function (t) { return t.id === 'hb-t1'; })[0].done === true);
-              click({ 'data-act': 'htap', 'data-id': 'hb-h1' }); // was done in the backup: untick
+              click({ 'data-act': 'htap', 'data-id': 'hb-h1' }); // was done already: untick
               check('tapping a done habit unticks it', !JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del; }));
               click({ 'data-act': 'htap', 'data-id': 'hb-h1' });
               check('tapping a habit ticks it for the day', JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del && e.src === 'lumen'; }));

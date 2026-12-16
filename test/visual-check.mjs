@@ -74,7 +74,7 @@ try {
     await act('mopen','rmfull'); await capture('roadmap-full');
     await act('mback'); await act('settings'); await capture('settings');
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
-    for (const k of ['you','mode','away','alerts','wind','dice','ring','food','habits','export','hidden','about']) {
+    for (const k of ['you','mode','away','alerts','wind','dice','ring','food','export','hidden','about']) {
       await act('xset',k); await capture('settings-'+k);
       assert.ok(await page.evaluate(() => { const h = document.querySelector('.sethdr h1'); return !!h && h.getBoundingClientRect().height <= parseFloat(getComputedStyle(h).lineHeight) * 1.5; }), 'the '+k+' Settings title fits on one line at '+width);
       await act('setback');

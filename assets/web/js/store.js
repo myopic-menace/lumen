@@ -811,40 +811,8 @@
     return t;
   }
 
-  /* ---------- the Habits app's backup (habits-backup-YYYY-MM-DD.json, format v4) ---------- */
-  function isHabitsBackup(o) { return !!(o && typeof o === 'object' && Array.isArray(o.habits) && Array.isArray(o.todos) && typeof o.v === 'number'); }
-
-  // Keeps only what Lumen shows or exports: habit values per day, open and finished to-dos, mood scores
-  // and the food and caffeine lines of the evening journal. Re-reading a newer backup replaces it.
-  function readHabits(o, fileName, now) {
-    if (!isHabitsBackup(o)) return null;
-    var D = /^\d{4}-\d\d-\d\d$/;
-    function txt(v, n) { return typeof v === 'string' ? v.slice(0, n || 400) : ''; }
-    var out = { file: String(fileName || '').slice(0, 80), readAt: now || Date.now(), v: o.v, habits: [], todos: [], done: [], moods: {}, food: {} };
-    o.habits.forEach(function (h) {
-      if (!h || !h.id) return;
-      var vals = {};
-      if (h.values && typeof h.values === 'object') Object.keys(h.values).forEach(function (d) { var v = +h.values[d]; if (D.test(d) && isFinite(v) && v > 0) vals[d] = v; });
-      out.habits.push({ id: String(h.id), name: txt(h.name, 120), emoji: txt(h.emoji, 16), avoid: !!h.avoid, goal: isFinite(+h.goal) ? +h.goal : 1, unit: txt(h.unit, 30), values: vals });
-    });
-    o.todos.forEach(function (t) {
-      if (!t || !t.id) return;
-      out.todos.push({ id: String(t.id), name: txt(t.title, 200), due: D.test(t.due) ? t.due : '', checked: !!t.checked, repeat: txt(t.repeat, 20), quest: !!t.quest });
-    });
-    (Array.isArray(o.log) ? o.log : []).forEach(function (l) { if (l && D.test(l.d)) out.done.push({ day: l.d, name: txt(l.t, 200) }); });
-    if (o.moods && typeof o.moods === 'object') Object.keys(o.moods).forEach(function (d) {
-      var m = o.moods[d]; if (D.test(d) && m && isFinite(+m.score) && +m.score > 0) out.moods[d] = { score: +m.score, tags: Array.isArray(m.tags) ? m.tags.slice(0, 20).map(function (x) { return txt(x, 40); }) : [] };
-    });
-    if (o.journal && typeof o.journal === 'object') Object.keys(o.journal).forEach(function (d) {
-      var j = o.journal[d]; if (!D.test(d) || !j) return;
-      var f = {};
-      ['breakfast', 'lunch', 'dinner', 'snacks', 'drinks'].forEach(function (k) { if (txt(j[k])) f[k] = txt(j[k]); });
-      if (isFinite(+j.caffeine) && +j.caffeine >= 0) f.caffeineCups = +j.caffeine;
-      if (Object.keys(f).length) out.food[d] = f;
-    });
-    return out;
-  }
-
+  /* ---------- S.habitsApp: what early Lumen kept from the old Habits app's backup ----------
+     Nothing writes it any more (the import is gone since 0.59), but a phone that has it still shows and exports it. */
   function habitsDays(S) {
     var H = S.habitsApp, seen = {};
     if (!H) return [];
@@ -1067,7 +1035,7 @@
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
-    isHabitsBackup: isHabitsBackup, readHabits: readHabits, merge: merge, purge: purge, files: files, csv: csv
+    merge: merge, purge: purge, files: files, csv: csv
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenStore = api;
 })(this);

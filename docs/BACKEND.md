@@ -14,7 +14,7 @@ can't do (Bluetooth, files, network). All data logic is plain JS with no DOM, so
 | `js/ring.js` | Turns raw ring events (Bluetooth sync) into nights and activity |
 | `js/score.js` | Sleep, readiness and activity scores from published research |
 | `js/store.js` | Everything logged by hand, merge, export files |
-| `js/habits.js` | Habit schedules and streaks, repeating to-dos, reminders, widget rows, Habits app import (with a preview) |
+| `js/habits.js` | Habit schedules and streaks, repeating to-dos, reminders, widget rows |
 | `js/progress.js` | Next-session suggestion for strength and cardio: repeat, progress, ease back or hold (`docs/PROGRESSION.md`) |
 | `js/insights.js` | A few transparent comparisons (late meals, caffeine, alcohol, sleep and mood) |
 | `Phone.java`, `Widget.java` | Reminders and the home-screen widget while the app is closed |
@@ -79,12 +79,9 @@ newest `mod` wins, without bringing deleted things back. Tombstones older than 9
   `checklist`), flags, steps, snooze, and repeats: every N days/weeks/months/years (from the due date
   or from completion), on weekdays, on days of the month (0 = last day), each quarter, each year.
   Side quests have no due date and can be done any number of times. Each finish is a `todo` log entry.
-- Bringing over the Habits app: Data tab, from its auto-backup folder or an imported
-  `habits-backup-*.json` (format v4). Everything comes over: habits with their history, skips and
-  reminders, to-dos and lists, moods, wins, gratitude, journal-habit entries, and the evening
-  journal (meals become food entries, meds supplements, workout a workout, the rest an evening
-  note). Ids come from the Habits ids and imported things carry an old change time, so running it
-  again only adds what is new and never undoes a change made in Lumen.
+- The old Habits app import (0.4 to 0.58) is gone since 0.59: everything came over long ago. What it
+  brought in stays as ordinary Lumen habits, to-dos and log entries (ids starting `hb-`, a habit's
+  `fresh` day still sets where its streak starts), and an old `S.habitsApp` mirror still shows and exports.
 - While the app is closed (`Phone.java`, `Widget.java`): after every change the app hands the phone
   the next 7 days of reminders (`reminders.json`) and the widget's rows for today and tomorrow
   (`widget.json`). Alarms are exact (`USE_EXACT_ALARM`) and set again after a reboot or time change;
@@ -141,10 +138,7 @@ breathing rate and MET activity. Lumen works out the scores itself. Still to do:
   use. Chips show favorites first, then the most recent. A tap logs the food at the time of the tap with
   a meal guessed from the hour; an Undo button stays up for six seconds. Time, serving and meal can be
   edited afterwards but are never required.
-- **Imports are previewed and repeatable.** The Habits backup shows what would come over (new habits,
-  to-dos, lists, history entries) and writes nothing until confirmed. Import ids are deterministic, so
-  the same backup twice adds nothing. Lumen no longer re-reads the backup on its own when it opens, so
-  there are never two apps writing the same habits; the Habits app stays installed as a fallback.
+- **Imports are previewed and repeatable.** Import ids are deterministic, so the same file twice adds nothing.
 - **A blank day is not a zero.** A day without a check-in, meals, alcohol or workouts is "not logged".
   Alcohol "none" is an explicit 0. Comparisons leave unlogged days out.
 - **Comparisons** (Trends tab, `insights.js`): split at your own median, sleep counted to the night

@@ -41,7 +41,7 @@ function app(state, online, actions, storage, fault, opts = {}) {
         A.preserved = A.state; return '{"ok":true}';
       case 'saveState': if (fault) fault.active=false; A.state = a.state; A.saves++; return '{"ok":true}';
       case 'ringStatus': return JSON.stringify({ paired: false, pendingPair: false, keySaved: false, busy: false });
-      case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: opts.folder || '', habitsFolder: '' });
+      case 'githubGet': return JSON.stringify({ net: !!online, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: !!online, folder: opts.folder || '' });
       case 'hcStatus': return JSON.stringify({ available: !!online, granted:['READ_STEPS'] });
       case 'foodGet': return JSON.stringify({ net: !!opts.foodNet });
       case 'foodLookup': A.lookup={id:a.cb,code:a.code}; return '{"pending":true}';
