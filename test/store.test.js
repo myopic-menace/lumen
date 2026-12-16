@@ -103,31 +103,23 @@ t('habits tick on and off once per day, to-dos finish and reopen', () => {
   assert.deepStrictEqual(LS.summary(S, '2026-12-12').todosDone, []);
 });
 
-const HABITS = {
-  v: 4,
+// The shape early Lumen stored in S.habitsApp from the old Habits app's backup. Nothing writes it now,
+// but a phone that still has it keeps showing and exporting it.
+const HABITS_APP = {
+  file: 'habits-backup-2026-12-12.json', readAt: T0, v: 4,
   habits: [
-    { id: 'h1', name: 'Stretch', emoji: '', avoid: false, goal: 1, unit: '', values: { '2026-12-11': 1, '2026-12-12': 1, bad: 3 } },
-    { id: 'h2', name: 'Doomscroll', avoid: true, values: { '2026-12-12': 1 } }],
-  todos: [{ id: 't1', title: 'Renew passport', due: '2026-12-20', checked: false, repeat: 'NONE' }],
-  lists: [],
-  moods: { '2026-12-12': { score: 4, tags: ['calm'], note: 'private note', auto: [] } },
-  journal: { '2026-12-12': { breakfast: 'Oats', lunch: 'Soup', caffeine: 2, notes: 'kept out', gratitude: { lines: ['x'] } } },
-  log: [{ d: '2026-12-12', t: 'Take out trash', l: 'Home' }],
-  settings: {}
+    { id: 'h1', name: 'Stretch', emoji: '', avoid: false, goal: 1, unit: '', values: { '2026-12-11': 1, '2026-12-12': 1 } },
+    { id: 'h2', name: 'Doomscroll', emoji: '', avoid: true, goal: 1, unit: '', values: { '2026-12-12': 1 } }],
+  todos: [{ id: 't1', name: 'Renew passport', due: '2026-12-20', checked: false, repeat: 'NONE', quest: false }],
+  done: [{ day: '2026-12-12', name: 'Take out trash' }],
+  moods: { '2026-12-12': { score: 4, tags: ['calm'] } },
+  food: { '2026-12-12': { breakfast: 'Oats', lunch: 'Soup', caffeineCups: 2 } }
 };
 
-t('reads a Habits app backup without its private journal text', () => {
-  assert.ok(!LS.isHabitsBackup({ days: {} }));
-  const H = LS.readHabits(HABITS, 'habits-backup-2026-12-12.json', T0);
-  assert.strictEqual(H.habits.length, 2);
-  assert.deepStrictEqual(H.habits[0].values, { '2026-12-11': 1, '2026-12-12': 1 });
-  assert.strictEqual(H.todos[0].name, 'Renew passport');
-  assert.deepStrictEqual(H.done, [{ day: '2026-12-12', name: 'Take out trash' }]);
-  assert.strictEqual(H.moods['2026-12-12'].score, 4);
-  assert.strictEqual(H.moods['2026-12-12'].note, undefined);
-  assert.deepStrictEqual(H.food['2026-12-12'], { breakfast: 'Oats', lunch: 'Soup', caffeineCups: 2 });
-  assert.ok(!/kept out|private note/.test(JSON.stringify(H)));
-  const S = fresh(); S.habitsApp = H;
+t('an old Habits app mirror already on the phone still shows in the summary', () => {
+  assert.strictEqual(LS.isHabitsBackup, undefined);
+  assert.strictEqual(LS.readHabits, undefined);
+  const S = fresh(); S.habitsApp = JSON.parse(JSON.stringify(HABITS_APP));
   const s = LS.summary(S, '2026-12-12');
   assert.deepStrictEqual(s.habitsDone, ['Stretch']); // avoid-habits are not "done"
   assert.deepStrictEqual(s.todosDone, ['Take out trash']);
@@ -137,7 +129,7 @@ t('reads a Habits app backup without its private journal text', () => {
 
 t('export files: one per area, CSV quoting, US units next to metric', () => {
   const S = fresh(), d = '2026-12-12';
-  S.habitsApp = LS.readHabits(HABITS, 'b.json', T0);
+  S.habitsApp = JSON.parse(JSON.stringify(HABITS_APP));
   LS.add(S, 'food', { name: 'Chili, "hot"', kcal: 500, meal: 'dinner' }, { at: d + 'T18:00' });
   LS.add(S, 'weight', { kg: 80 }, { at: d + 'T07:00' });
   LS.add(S, 'measure', { site: 'waist', cm: 86.36 }, { at: d + 'T07:01' });

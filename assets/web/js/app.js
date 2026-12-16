@@ -516,24 +516,6 @@
     if (big) return open + dial(sc, true, label) + '<span class="bd ' + bandCls(sc) + '">' + esc(bd) + '</span></button>';
     return open + dial(sc, false) + '<span class="tx"><span class="lbl">' + label + '</span><span class="bd ' + bandCls(sc) + '">' + esc(bd) + '</span></span>' + CHEV + '</button>';
   }
-  function agoShort(ms) {
-    var m = Math.round((Date.now() - ms) / 60000);
-    if (m < 2) return 'just now'; if (m < 60) return m + 'm ago';
-    var h = Math.round(m / 60); if (h < 36) return h + 'h ago';
-    return Math.round(h / 24) + 'd ago';
-  }
-  // The ring's battery, top right of Today: the glyph's fill follows the charge and turns rose under 20%.
-  function battPill() {
-    if (S.sample) return '<span class="pill">Sample data</span>';
-    var r = ringInfo; if (!r || !r.paired) return '';
-    var b = r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null, low = b !== null && b < 20;
-    var line = ringBusy ? 'Syncing…' : r.pendingTransfer ? 'Save pending' : ringError ? 'Check ring' : low ? 'Charge soon' : r.lastSync ? 'Synced ' + agoShort(r.lastSync) : 'Not synced yet';
-    var c1 = low ? '#EFA8C8' : '#86DCCB', c2 = low ? '#EFA8C8' : '#A8E4F2';
-    var svg = b === null ? '' : '<svg viewBox="0 0 40 22" aria-hidden="true"><defs><linearGradient id="gBatt" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
-      '<rect x="1" y="2" width="33" height="18" rx="6.5" fill="rgba(255,255,255,.05)" stroke="rgba(211,239,247,.6)" stroke-width="1.3"/><rect x="36" y="7.5" width="3" height="7" rx="1.5" fill="rgba(211,239,247,.6)"/>' +
-      '<rect x="4" y="5" width="' + Math.max(4, 26 * b / 100).toFixed(1) + '" height="12" rx="3.8" fill="url(#gBatt)"/></svg>';
-    return '<button class="batt' + (low ? ' low' : '') + '" data-act="ringcard" aria-label="Ring' + (b === null ? '' : ' battery ' + b + ' percent') + ', ' + esc(line) + '">' + svg + '<span><b>' + (b === null ? 'Ring' : b + '%') + '</b><i>' + esc(line) + '</i></span></button>';
-  }
   // How a number compares with the average of the 14 days before it (needs at least 5 of them).
   function usual(d, get) {
     var vs = [];
@@ -3009,7 +2991,7 @@
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
+  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
   // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
   function ringTop() {
     var r = ringInfo;
@@ -3051,7 +3033,7 @@
     var foodS = (hasNative() ? (foodNet ? 'Online search on' : 'Offline only') + ' · ' : '') + (function (n) { return n + (n === 1 ? ' usual' : ' usuals'); })(LS.quick(S, 'food', 500).length + cs.length);
     var exS = [gh && gh.folder ? (S.exportAuto ? 'Folder kept up to date' : 'Folder chosen') : '', gh && gh.net ? 'GitHub on' : ''].filter(Boolean).join(' · ') || 'Save a backup or export';
     h += '<div class="glass card slist">' + srow('ring', 'Ring', ringS, 'ringi', 'aqua') + (st ? srow('hc', 'Health Connect', hcS, 'heart', 'rose') : '') + srow('food', 'Food', foodS, 'food', 'teal') +
-      srow('habits', 'Habits app', S.habitsImported ? 'Brought over' : 'Not brought over', 'check', 'peri') + srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
+      srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
 
     h += kick('About');
     var nh = neverKeys().length;
@@ -3283,8 +3265,7 @@
       h += kick('Usual meals') + '<div class="glass card">' + (cs.length ? cs.map(function (c) {
         return '<div class="row"><span class="k entry"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods' + (c.uses ? ', logged ' + c.uses + (c.uses === 1 ? ' time' : ' times') : '') + '</i></span><button class="x" data-act="xcombodel" data-id="' + esc(c.id) + '" aria-label="Remove">×</button></div>';
       }).join('') : '<p class="hint first">None yet. On the Log, a meal with two foods or more can be saved, and then one tap logs it all.</p>') + '</div>';
-    } else if (k === 'habits') h += habitsCard();
-    else if (k === 'export') {
+    } else if (k === 'export') {
       h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Everything in one file, to keep or to bring back.</p>' +
         '<div class="row2"><button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore</button></div>' +
         (days.length || S.log.length ? '<details class="more"><summary>Delete all data</summary><p class="small muted">Removes everything Lumen has on this phone. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all data</button></details>' : '') + '</div>';
@@ -3626,7 +3607,7 @@
      Private areas (bathroom, sexual health) are never offered here. */
   var SET_SYN = { you: 'goals units metric imperial lb kg profile', wind: 'bedtime wind down sleep nudge reminder', dice: 'dice random pick',
     away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', hc: 'health connect sync steps import', food: 'food lookup barcode online',
-    habits: 'habits import', export: 'export backup restore github folder csv', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
+    export: 'export backup restore github folder csv', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
     words = words.filter(function (w) { return w.length > 2; });
     if (!words.length) return [];
@@ -6480,7 +6461,7 @@
     habOpen = todoOpen = null;
     var t = new Date(d + 'T12:00:00Z'), list = HB.habitsFor(S, d), T = HB.todosFor(S, d);
     var open = list.filter(countsToday), nOpen = T.overdue.length + T.today.length + T.anytime.filter(function (x) { return !x.quest; }).length;
-    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (d === td ? '' : ' · <button class="linkbtn" data-act="htoday">Back to today</button>') + '</span>Habits</h1>' + battPill() + gearBtn() + '</div>';
+    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (d === td ? '' : ' · <button class="linkbtn" data-act="htoday">Back to today</button>') + '</span>Habits</h1>' + gearBtn() + '</div>';
     // With no habits yet, To-dos opens first, until a side is picked.
     var seg = habSeg || (list.length ? 'habits' : 'todos');
     h += '<div class="seg hseg"><button data-act="hseg" data-id="habits"' + (seg === 'habits' ? ' class="on"' : '') + '>Habits <i>· ' + open.filter(function (x) { return x.done; }).length + ' of ' + open.length + '</i></button>' +
@@ -7423,44 +7404,6 @@
     }).catch(function(){ ghBusy=false; S.ghError='GitHub push failed'; save(); });
   }
 
-  /* ---------- the Habits app's backup folder ---------- */
-  function habitsRefresh(quiet) {
-    if (!hasNative() || !(gh && gh.habitsFolder)) return;
-    callAsync('habitsRead').then(function (o) { habitsGot(o, quiet); });
-  }
-  var hbPending = null; // { data, name, p }: a backup read but not yet brought over
-  function habitsGot(o, quiet) {
-    if (!o || o.cancelled) return;
-    if (!o.ok) { if (!quiet || !o.noFolder) toast(o.error || 'Could not read the Habits backup'); refreshNative(); render(); return; }
-    var data = null;
-    try { data = JSON.parse(o.text); if (!LS.isHabitsBackup(data)) throw new Error('not a Habits backup'); } catch (e) { toast(o.name + ': ' + e.message); return; }
-    habitsPreview(data, o.name);
-    refreshNative();
-  }
-  function habitsPreview(data, name) {
-    var p = HB.previewHabits(S, data, { fresh: HB.today(S) });
-    if (!p.changed) { hbPending = null; toast('Lumen already has everything in ' + name); render(); return; }
-    hbPending = { data: data, name: name, p: p };
-    openSet('habits');
-    var el = document.getElementById('habitsapp'); if (el && el.scrollIntoView) el.scrollIntoView();
-  }
-  function habitsCommit() {
-    if (!hbPending) return;
-    var r = HB.importHabits(S, hbPending.data, { file: hbPending.name, fresh: HB.today(S) }), name = hbPending.name;
-    hbPending = null;
-    if (r.changed) save();
-    toast(r.changed ? 'Brought over ' + name + ': ' + r.habits + ' habits, ' + r.todos + ' to-dos, ' + r.entries + ' days of history' : 'Lumen already has everything in ' + name);
-    render();
-  }
-  function previewBox() {
-    var p = hbPending.p, n = function (k, w) { return p[k] + ' new ' + w + (p[k] === 1 ? '' : 's'); };
-    return '<div class="glass card" style="margin:10px 0"><b>Ready to bring over ' + esc(hbPending.name) + '</b>' +
-      '<p class="small muted">' + [n('newHabits', 'habit'), n('newTodos', 'to-do'), n('newLists', 'list'), n('newEntries', 'history entry').replace('entrys', 'entries')].join(', ') +
-      (p.first ? ', history from ' + esc(p.first) : '') + '.</p>' +
-      '<p class="small"><b>Fresh start.</b> Habits start new streaks today, and the old ticks stay as history. Chores keep their done count and last-done day' +
-      (p.moved ? '; ' + p.moved + ' repeating chore' + (p.moved === 1 ? '' : 's') + ' that were past due move to their next date instead of showing as late' : '') + '.</p><p class="small muted">Nothing is written until you confirm. Changes you made in Lumen are kept, and running it again never makes duplicates.</p>' +
-      '<button class="btn" data-act="hbok">Bring it over</button><button class="btn ghost" data-act="hbno">Cancel</button></div>';
-  }
   L.exportFiles = exportFiles;
   /* The encrypted backup (Vault.java): the whole state plus the ring's key and sync files and the food search keys,
      under a passphrase. */
@@ -7554,17 +7497,6 @@
   function toggle(act, on, label, help) {
     return '<button class="tgl' + (on ? ' on' : '') + '" data-act="' + act + '"><span><b>' + esc(label) + '</b>' + (help ? '<i>' + esc(help) + '</i>' : '') + '</span><em></em></button>';
   }
-  function habitsCard() {
-    var I = S.habitsImported, h = '<div class="glass card" id="habitsapp"><h2>Bring over the Habits app ' + (I ? '<span class="pill ok">Done</span>' : '') + '</h2>';
-    h += '<p class="muted small">Copies your habits and their history, to-dos, moods and journal into Lumen. You see a preview first.</p>';
-    if (hbPending) h += previewBox();
-    if (I) h += '<p class="small muted">Last: ' + esc(I.file || 'backup') + ', ' + I.habits + ' habits, ' + I.todos + ' to-dos, ' + I.entries + ' history entries.</p>';
-    if (hasNative()) {
-      if (gh && gh.habitsFolder) h += '<button class="btn ghost" data-act="hbread">Bring over the newest backup in ' + esc(gh.habitsFolder) + '</button><details class="more"><summary>More options</summary><button class="btn ghost" data-act="hbpick">Choose another folder</button><button class="btn danger" data-act="hbforget">Forget the folder</button></details>';
-      else h += '<button class="btn ghost" data-act="hbpick">Choose the Habits backup folder</button><p class="small muted" style="margin-top:8px">In Habits: Settings, Auto-backup, pick a folder. Then pick the same folder here. Or use Import with a habits-backup file.</p>';
-    } else h += '<p class="small muted">Use Import on the Ring page with a habits-backup file.</p>';
-    return h + '<details class="more"><summary>How it works</summary><p class="small muted">Run it again any time: it only adds what is new and never undoes changes made in Lumen. The Habits app is not changed, so it stays as a fallback, but keep logging in one app only.</p></details></div>';
-  }
   function ghSave(extra) {
     var o = { owner: val('gho'), repo: val('ghr'), branch: val('ghb') || 'main', dir: val('ghd') };
     var t = val('ght'); if (t) o.token = t;
@@ -7578,14 +7510,10 @@
   /* ---------- import ---------- */
   function importFiles(files) { // [{name, text}]
     var res = { files: 0, rows: 0, days: 0, errors: [] };
-    var habits = null;
     files = files.filter(function (f) {
       if (/\.json$/i.test(f.name) && /"lumenImport"\s*:/.test(f.text)) { res.list = f; return false; }
-      if (!/\.json$/i.test(f.name) || !/"todos"\s*:/.test(f.text)) return true;
-      try { var o = JSON.parse(f.text); if (LS.isHabitsBackup(o)) { habits = { data: o, name: f.name }; return false; } } catch (e) { }
       return true;
     });
-    if (habits) res.habits = habits;
     if (files.length) dropSample();
     var touched = {};
     files.forEach(function (f) {
@@ -7613,12 +7541,10 @@
   }
   function report(res) {
     if (res.list) { igOpen(res.list.text, res.list.name); if (!res.rows) return; }
-    if (res.habits) habitsPreview(res.habits.data, res.habits.name);
-    if (!res.rows && res.habits) return;
     if (!res.rows) { toast(res.errors.length ? 'Could not read that file' : 'No ring data found in that file'); return; }
     var ex = res.extra, also = ex ? [ex.tags ? ex.tags + ' tags' : '', ex.workouts ? ex.workouts + ' workouts' : '', ex.sessions ? ex.sessions + ' sessions' : ''].filter(Boolean).join(', ') : '';
     toast('Imported ' + res.rows.toLocaleString('en-US') + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : ''));
-    if (!hbPending) go('today');
+    go('today');
   }
   function finishImport(o) {
     if (!o || o.cancelled) return;
@@ -8664,13 +8590,6 @@
     }
     else if (a === 'ghauto') { S.ghAuto = !S.ghAuto; save(); render(); if (S.ghAuto) autoGitHub(); }
     else if (a === 'units') { S.units = S.units === 'us' ? 'metric' : 'us'; save(); render(); }
-    else if (a === 'hbpick') callAsync('habitsPick').then(function (o) { refreshNative(); habitsGot(o, false); });
-    else if (a === 'hbread') habitsRefresh(false);
-    else if (a === 'hbok') habitsCommit();
-    else if (a === 'hbno') { hbPending = null; render(); }
-    else if (a === 'hbforget') {
-      if (confirm('Forget the Habits backup folder? What Lumen already brought over stays.')) { call('habitsForget'); refreshNative(); render(); }
-    }
     else if (a === 'restore') restore();
     else if (a==='restore-undo' && undoRestore && confirm('Return to the pre-restore records and discard later edits?')) {
       if (replaceState(undoRestore)) { undoRestore=null; toast('Previous records restored. Automatic exports paused.'); }

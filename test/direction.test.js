@@ -38,23 +38,6 @@ t('favorites come first, then the most recent', () => {
   assert.deepStrictEqual(LS.recent(S, 'food').map(x => x.name), ['Toast', 'Soup', 'Apple']);
 });
 
-const BACKUP = { v: 4, habits: [{ id: 'x1', name: 'Walk', values: { '2026-12-10': 1, '2026-12-11': 1 } }], todos: [{ id: 'y1', title: 'Renew library card', repeat: 'NONE' }],
-  lists: [{ id: 'z1', name: 'Errands', type: 0 }], moods: {}, journal: {}, log: [], settings: {} };
-
-t('import preview writes nothing; importing the same backup twice adds nothing', () => {
-  const S = fresh();
-  const p = HB.previewHabits(S, BACKUP);
-  assert.deepStrictEqual([p.newHabits, p.newTodos, p.newLists, p.newEntries], [1, 1, 1, 2]);
-  assert.strictEqual(p.first, '2026-12-10');
-  assert.strictEqual(S.items.habit.length + S.items.todo.length + S.log.length, 0);
-  HB.importHabits(S, BACKUP, {});
-  const snap = JSON.stringify([S.items, S.log]);
-  const p2 = HB.previewHabits(S, BACKUP);
-  assert.deepStrictEqual([p2.newHabits, p2.newTodos, p2.newLists, p2.newEntries, p2.changed], [0, 0, 0, 0, 0]);
-  HB.importHabits(S, BACKUP, {});
-  assert.strictEqual(JSON.stringify([S.items, S.log]), snap);
-});
-
 t('bodyweight and per-hand lifts do not inflate volume', () => {
   const S = fresh();
   const pu = LS.add(S, 'strength', { exercise: 'Push-up', variant: 'incline', mode: 'bodyweight', sets: [{ reps: 12, kg: 80 }, { reps: 10 }] }, { at: '2026-12-12T18:00' });

@@ -31,7 +31,7 @@ var bridge = { call: function (tok, m, json) {
     case 'ringSync': pending.push([a.cb, { ok: false, error: 'Ring not in range' }]); return '{"pending":true}';
     case 'ringKeySave': nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
     case 'ringForget': nat.paired = false; nat.keySaved = false; return '{"ok":true}';
-    case 'githubGet': return JSON.stringify({ net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: '', habitsFolder: '' });
+    case 'githubGet': return JSON.stringify({ net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: '' });
     case 'hcStatus': return JSON.stringify({ available: false });
     case 'foodGet': return JSON.stringify({ net: true });
     default: return null;
