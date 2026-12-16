@@ -25,7 +25,9 @@ public final class RingProto {
     /* A worn ring keeps writing a few new events on every pass, even after it reports nothing left,
        so "read until a pass is empty" may never end. After this many small passes the read is done;
        the cursor is saved, so the next sync carries on (reference project drain_events). */
-    public static final int MAX_TAIL_PASSES = 3, TAIL_BATCH_EVENTS = 32;
+    /* A small batch after the ring said nothing is left is its live tail. One such pass ends the sync (0.65): the ring
+       has just said it holds nothing more, and each extra pass was another flush and read round trip. */
+    public static final int MAX_TAIL_PASSES = 1, TAIL_BATCH_EVENTS = 32;
     /* The maker's Bluetooth company number, and the service its charging case advertises. */
     public static final int MAKER_COMPANY = 0x02b2;
     public static final String CASE_SERVICE = "8bc5888f-c577-4f5d-857f-377354093f13";

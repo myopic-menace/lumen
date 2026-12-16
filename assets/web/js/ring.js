@@ -75,24 +75,43 @@
     return { header: b[0], phases: p };
   }
 
-  /* ---------- reading the file ---------- */
-  function parse(text) {
-    var ev = [], anchors = [], seen = {}, windowDs = 0;
-    String(text || '').split('\n').forEach(function (line) {
+  /* ---------- reading the file ----------
+     since (unix seconds, optional): only events from then on are decoded; older lines are skipped after a quick look
+     at their time. Clock anchors are always read, so every kept event still gets a date. */
+  function parse(text, since) {
+    var ev = [], anchors = [], seen = {}, windowDs = 0, lines = String(text || '').split('\n'), later = [];
+    var now = Date.now() / 1000 + 86400;
+    function anchorOk(a) { return a.unix > 1577836800 && a.unix < now; }
+    // Pass 1: anchors only (the 'A' lines and the ring's own clock events), so the cut can be put in ring time.
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.charCodeAt(0) === 65) { var a = line.trim().split(' '); if (a.length >= 3) anchors.push({ ds: +a[1], unix: +a[2] }); }
+      else if (line.charCodeAt(0) === 87) { var w = line.trim().split(' '); if (w.length >= 2) windowDs = Math.max(windowDs, +w[1]); }
+      else if (line.charCodeAt(0) === 69) later.push(line);
+    }
+    var cutDs = -Infinity;
+    if (since > 0) {
+      var good = anchors.filter(anchorOk);
+      later.forEach(function (l) { if (/^E (42|85) /.test(l)) { var f = l.trim().split(' '), d = decode[parseInt(f[1], 16)](bytes(f[3] || '')); if (d && anchorOk({ unix: d.unix })) good.push({ ds: +f[2], unix: d.unix }); } });
+      if (good.length) {
+        var best = good[0]; good.forEach(function (g) { if (Math.abs(g.unix - since) < Math.abs(best.unix - since)) best = g; });
+        cutDs = best.ds + (since - best.unix) * 10;
+        windowDs = Math.max(windowDs, Math.round(cutDs));
+      }
+    }
+    later.forEach(function (line) {
       var f = line.trim().split(' ');
-      if (f[0] === 'E' && f.length >= 3) {
-        var key = f[1] + ' ' + f[2] + ' ' + (f[3] || '');
-        if (seen[key]) return; seen[key] = 1;  // the same event can arrive twice after a dropped link
-        var tag = parseInt(f[1], 16), ts = +f[2], body = bytes(f[3] || '');
-        var d = decode[tag] ? decode[tag](body) : null;
-        if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
-      } else if (f[0] === 'A' && f.length >= 3) anchors.push({ ds: +f[1], unix: +f[2] });
-      else if (f[0] === 'W' && f.length >= 2) windowDs = Math.max(windowDs, +f[1]);
+      if (f.length < 3) return;
+      var ts = +f[2], tag = parseInt(f[1], 16);
+      if (ts < cutDs && tag !== 0x42 && tag !== 0x85) return;
+      var key = f[1] + ' ' + f[2] + ' ' + (f[3] || '');
+      if (seen[key]) return; seen[key] = 1;  // the same event can arrive twice after a dropped link
+      var d = decode[tag] ? decode[tag](bytes(f[3] || '')) : null;
+      if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
     });
     ev.sort(function (a, b) { return a.ts - b.ts; });
-    var now = Date.now() / 1000 + 86400;
     ev.forEach(function (e) { if ((e.tag === 0x42 || e.tag === 0x85) && e.unix > 1577836800 && e.unix < now) anchors.push({ ds: e.ts, unix: e.unix }); });
-    anchors = anchors.filter(function (a) { return a.unix > 1577836800 && a.unix < now; }).sort(function (a, b) { return a.ds - b.ds; });
+    anchors = anchors.filter(anchorOk).sort(function (a, b) { return a.ds - b.ds; });
     return { events: ev, anchors: anchors, windowDs: windowDs };
   }
 
@@ -184,10 +203,15 @@
       if (onset < 0) { onset = 0; while (onset < ph.length && ph[onset] === 'awake') onset++; }
       r.latency = Math.round(onset * ep);
     } else {
-      // No sleep stages came from the ring for this night. The time in bed is real; how much of it was sleep is not
-      // known, so the total is marked as an estimate and nothing downstream scores it as measured sleep.
-      r.total = r.timeInBed; r.sleepEstimated = true; r.stagesMissing = true;
+      // No sleep stages came from the ring for this night (0.65: the usual case once the ring is paired with Lumen,
+      // since the maker works stages out in its own app). How long you slept is still measured: see heartSleep.
+      r.stagesMissing = true;
       if (n.est) r.windowEstimated = true;
+      var hs = heartSleep(ev, n);
+      if (hs) {
+        r.total = hs.total; r.efficiency = Math.min(100, Math.round(100 * hs.total / r.timeInBed)); r.sleepFrom = 'heart';
+        if (!n.est && hs.latency !== null) r.latency = hs.latency;
+      } else { r.total = r.timeInBed; r.sleepEstimated = true; }
     }
 
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
@@ -217,6 +241,40 @@
     if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
     if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
     return r;
+  }
+
+  /* Sleep without stages, from what the ring itself measured: it writes a 5-minute heart block (0x5d) only while it
+     sees you asleep, and its activity bins (0x50) show when you moved. Each minute of the window is asleep when a
+     heart block covers it and no movement of 1.5 MET or more was counted in it. Latency is the time to the first
+     10 asleep minutes in a row. Under 3 hours asleep, or heart blocks over under a third of the window, is not
+     enough to call it a night: null, and the night keeps its time in bed only. */
+  function heartSleep(ev, n) {
+    var mins = Math.round((n.end - n.start) / 600);
+    if (!(mins > 0) || mins > 20 * 60) return null;
+    var cov = new Uint8Array(mins), moved = new Uint8Array(mins), at = function (ts) { return Math.floor((ts - n.start) / 600); };
+    ev.forEach(function (e) {
+      if (e.ts < n.start - 3000 || e.ts > n.end + 6000) return;
+      if (e.tag === 0x5d) {
+        for (var i = 0; i < e.hr.length; i++) {
+          if (!(e.hr[i] > 0 || e.rmssd[i] > 0)) continue;
+          var end = e.ts - (e.hr.length - 1 - i) * 3000;
+          for (var m = at(end - 3000); m < at(end); m++) if (m >= 0 && m < mins) cov[m] = 1;
+        }
+      } else if (e.tag === 0x50 && e.met) {
+        for (var k = 0; k < e.met.length; k++) {
+          if (e.met[k] < 1.5) continue;
+          var t = at(e.ts - (e.met.length - k) * 600);
+          if (t >= 0 && t < mins) moved[t] = 1;
+        }
+      }
+    });
+    var asleep = 0, covered = 0, run = 0, onset = -1;
+    for (var x = 0; x < mins; x++) {
+      if (cov[x]) covered++;
+      if (cov[x] && !moved[x]) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
+    }
+    if (asleep < 180 || covered < mins / 3) return null;
+    return { total: asleep * 60, latency: onset < 0 ? null : onset * 60 };
   }
 
   /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
@@ -326,10 +384,13 @@
     return out;
   }
 
-  /* Build day records from the events file. weightKg is for calorie estimates. */
-  function build(text, weightKg) {
-    var P = parse(text), toUnix = clock(P.anchors), res = {};
+  /* Build day records from the events file. weightKg is for calorie estimates. since (unix seconds, optional, 0.65):
+     the days before it were built and saved by an earlier sync, so only the readings from then on are read; Lumen
+     passes the local midnight a day before the newest reading it saved last time. Without it the whole file is read. */
+  function build(text, weightKg, since) {
+    var P = parse(text, since), toUnix = clock(P.anchors), res = {};
     if (!P.anchors.length) return { days: res, events: P.events.length, dated: false };
+    var last = P.events.length ? toUnix(P.events[P.events.length - 1].ts) : null;
     // Days that started before the oldest kept event are already saved in full, so leave them be.
     var first = P.windowDs ? toUnix(P.windowDs) : 0;
     var ns = nights(P.events, toUnix);
@@ -360,7 +421,7 @@
       a.activeCalSource='ring';
       a.activityWeightKg = weightKg || 75;
     });
-    return { days: res, events: P.events.length, dated: true };
+    return { days: res, events: P.events.length, dated: true, newest: last };
   }
 
   /* Put ring days into the saved days. Ring values replace the same fields; temperature
@@ -370,7 +431,7 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';

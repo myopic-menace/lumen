@@ -80,7 +80,9 @@ L2.push('E 75 ' + (S + 90000) + ' ' + hx([0x48, 0x0d]));
 L2.push('E 5d ' + (S + 600000) + ' ' + hx([70, 30]));  // a lone daytime block is not a night
 var fb = R.build(L2.join('\n') + '\n', 80).days;
 eq('fallback: one night', ['2026-12-11'], Object.keys(fb));
-eq('fallback: flags', [true, true, true], [fb['2026-12-11'].sleepEstimated, fb['2026-12-11'].stagesMissing, fb['2026-12-11'].windowEstimated]);
+// 0.65: the heart blocks cover the whole window, so time asleep comes from them instead of staying unknown.
+eq('fallback: flags', [undefined, true, true, 'heart'], [fb['2026-12-11'].sleepEstimated, fb['2026-12-11'].stagesMissing, fb['2026-12-11'].windowEstimated, fb['2026-12-11'].sleepFrom]);
+eq('fallback: no latency for a window taken from the heart blocks', undefined, fb['2026-12-11'].latency);
 near('fallback: about 7.5 h in bed', 7.5 * 3600, fb['2026-12-11'].timeInBed, 600);
 eq('fallback: hrv', 44, fb['2026-12-11'].hrv);
 eq('fallback: lowest hr', 50, fb['2026-12-11'].hrLow);
@@ -103,5 +105,45 @@ eq('stage-less night: readiness is partial', true, rs.readiness.partial);
 eq('stage-less night: no sleep score', null, rs.sleep.score);
 var hcEst = JSON.parse(JSON.stringify(rd)); Object.keys(hcEst).forEach(function (k) { delete hcEst[k].stagesMissing; });
 eq('other estimated nights still give no readiness', null, SC.day(hcEst, '2026-12-09', {}).readiness.score);
+
+// 5. 0.65: a ring night with a bedtime period and heart blocks but no stages. Asleep = minutes covered by heart
+// blocks with no movement; latency = first 10 such minutes in a row. Sleep then scores.
+var L5 = ['A ' + S + ' ' + (Date.UTC(2026, 11, 11, 5, 30) / 1000), 'E 76 ' + (S + 8 * 36000 + 50) + ' ' + le32(S) + le32(S + 8 * 36000)];
+// heart blocks from 30 min in (bed at 10:30, asleep about 11:00) to the end, one block per event
+for (var b5 = S + 18000 + 3000; b5 <= S + 8 * 36000; b5 += 3000) L5.push('E 5d ' + b5 + ' ' + hx([52, 40]));
+// a 20-minute gap at 3 AM (awake) and 4 minutes of movement inside covered time
+var L5b = L5.filter(function (l) { var m = /^E 5d (\d+)/.exec(l); return !m || +m[1] < S + 4.5 * 36000 || +m[1] > S + 4.5 * 36000 + 12000; });
+L5b.push('E 50 ' + (S + 6 * 36000) + ' ' + hx([1, 30, 30, 30, 30, 12, 12]));
+var hn = R.build(L5b.join('\n') + '\n', 80).days['2026-12-11'];
+eq('heart night: flagged as from heart, not estimated', ['heart', true, undefined], [hn.sleepFrom, hn.stagesMissing, hn.sleepEstimated]);
+near('heart night: about 7 h 6 min asleep (8 h - 30 min - 20 min gap - 4 min moving)', 7 * 3600 + 6 * 60, hn.total, 360);
+near('heart night: latency about 30 min', 30 * 60, hn.latency, 120);
+near('heart night: efficiency', Math.round(100 * hn.total / hn.timeInBed), hn.efficiency, 0.5);
+var hd = {}; hd['2026-12-11'] = hn;
+eq('heart night: sleep scores', true, typeof SC.sleepScore(hd, '2026-12-11', {}).score === 'number');
+eq('heart night: the score says it is an estimate', true, SC.sleepScore(hd, '2026-12-11', {}).notes.some(function (x) { return /heart readings and movement/.test(x); }));
+// too little heart data: still only time in bed
+eq('sparse heart blocks stay unscored', true, R.build(L5.slice(0, 20).join('\n') + '\n', 80).days['2026-12-11'].sleepEstimated);
+// a later sync that brings stages clears sleepFrom
+var mh = { '2026-12-11': {} }; R.merge(mh, { '2026-12-11': hn }); R.merge(mh, out.days);
+eq('stages replace the heart estimate', undefined, mh['2026-12-11'].sleepFrom);
+
+// 6. 0.65: a blank readiness says why, with how many baseline nights it has.
+var rw = {}; for (var z6 = 1; z6 <= 4; z6++) rw['2026-12-0' + z6] = JSON.parse(JSON.stringify(rd['2026-12-0' + z6]));
+var r6 = SC.readiness(rw, '2026-12-04', {});
+eq('short baseline: no score, why and count', [null, 'baseline', 3], [r6.score, r6.why, r6.have]);
+eq('short baseline: note names the count', true, r6.notes.some(function (x) { return /has 3 so far/.test(x); }));
+var rn = { '2026-12-04': { steps: 4000 } };
+eq('no night: why', 'night', SC.readiness(rn, '2026-12-04', {}).why);
+
+// 7. 0.65: an incremental build (since) gives the same days as reading the whole file, for every day after the cut.
+var many = require('./ring-days.fixture.js')(6, false), full = R.build(many, 80);
+var lastDay = Object.keys(full.days).sort().pop(), pl = lastDay.split('-');
+var cut = new Date(+pl[0], +pl[1] - 1, +pl[2] - 2).getTime() / 1000, part = R.build(many, 80, cut);
+var after = Object.keys(full.days).filter(function (d) { return d > R.localDay(cut); }).sort();
+eq('incremental: same later days', after, Object.keys(part.days).filter(function (d) { return d > R.localDay(cut); }).sort());
+after.forEach(function (d) { eq('incremental: ' + d + ' matches', JSON.stringify(full.days[d]), JSON.stringify(part.days[d])); });
+eq('incremental: nothing before the cut day', [], Object.keys(part.days).filter(function (d) { return d < R.localDay(cut); }));
+eq('incremental: newest reading is reported', true, part.newest > cut && Math.abs(part.newest - full.newest) < 1);
 
 console.log(n + ' ring tests passed');

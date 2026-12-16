@@ -695,7 +695,7 @@
     if (!r || !(r.total > 0)) return { title: 'Last night is not in yet', text: 'The ring read worked, but no night was found. Open Lumen to sync again.' };
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
-    bits.push((r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep') + napTxt(r));
+    bits.push(nightText(r) + napTxt(r));
     var db = SC.debt(S.days, d, OP.plan(S, d).sleep);
     if (db && db.level !== 'none') bits.push(SC.hm(db.min * 60) + ' sleep debt');
     var n = null; try { n = nextAction(); } catch (e) { n = null; }
@@ -712,6 +712,9 @@
   }
   function resilienceOf(d) { return DT ? DT.resilience(S.days, d, function (k) { return S.days[k] ? scores(k).readiness.score : null; }) : null; }
   // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
+  /* How long the night was, said the way it was measured: stages from the ring or an app, an estimate from the ring's
+     heart readings and movement when no stages came (0.65), or only the time in bed. */
+  function nightText(r) { return r.stagesMissing && r.sleepFrom !== 'heart' ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated || r.sleepFrom === 'heart' ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
   function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
   // Keep both reviews accessible for editing without repeating the primary action.
   function dayRow() {
@@ -1944,7 +1947,30 @@
   function samplePill() { return S.sample ? '<span class="pill">Sample data</span>' : ''; }
   // The newest day before `before` that has a night in it.
   function lastNight(before) { var l = dayList(); for (var i = l.length - 1; i >= 0; i--) if (l[i] < before && S.days[l[i]].total > 0) return l[i]; return null; }
-  function waitText(isToday) { return !isToday ? 'No night recorded' : ringBusy ? 'Syncing now' : ringInfo && ringInfo.paired ? 'After the next sync' : 'No night yet today'; }
+  /* Why a day has no night, said as exactly as Lumen knows it (0.65). Today with the ring paired: whether a sync has
+     run since you woke (the night is read from the ring then), or the last one did not finish or found no night. */
+  function waitText(isToday) {
+    if (!isToday) return 'No night recorded';
+    if (ringBusy) return 'Syncing now';
+    var ri = ringInfo || {};
+    if (ri.paired) {
+      if (ringError) return 'Last sync didn\'t finish';
+      var wake = wakeMs(today());
+      return ri.lastSync > wake ? 'Ring sent no night yet' : 'Sync to bring in last night';
+    }
+    return hcWasOn() ? 'Not in Health Connect yet' : 'No night yet today';
+  }
+  // Today's usual wake-up as a time, from the wake time in the profile (6:30 when there is none).
+  function wakeMs(d) {
+    var m = /^(\d\d):(\d\d)$/.exec(QZ.profile(S).wake || ''), w = m ? [m[1], m[2]] : ['06', '30'], p = d.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2], +w[0] || 6, +w[1] || 0).getTime();
+  }
+  function readyWhy(rd) {
+    if (rd.why === 'baseline') return 'Baseline ' + Math.min(rd.have, 6) + ' of 7 nights';
+    if (rd.why === 'heart') return 'No heart readings';
+    if (rd.why === 'sleep') return 'Not enough from the ring';
+    return 'Building your baseline';
+  }
   // One score, said honestly: the number when Lumen has one and a dash when it does not, and under it what the
   // number is (Lumen's own score, a partial estimate, sample data) or why there is none. Never a zero, never
   // an older day's number standing in for today's.
@@ -1954,11 +1980,11 @@
       name = 'Movement';
       var cal = calNow(r, d);
       sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : s !== null && sc.activity.live ? 'From yesterday so far' : 'Awaiting data') : num(cal) + ' active kcal';
-    } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? 'Building your baseline' : waitText(isToday);
+    } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
     else {
       // A ring night with no stages: the time in bed is what the ring measured, so say that instead of a sleep total.
-      var asleep = night ? (r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep') + napTxt(r) : '';
-      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing ? ' · no sleep stages from the ring' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
+      var asleep = night ? nightText(r) + napTxt(r) : '';
+      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
     const warn = k === 'readiness' && sc.readiness.partial || k === 'sleep' && (r.stagesMissing || r.sleepEstimated);
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
@@ -2161,13 +2187,13 @@
     var names = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Movement' }, h = '', head = '', trend = null;
     if (sheet === 'score') {
       var sel = sc[ringSel], s = sel.score, maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
-      var extra = ringSel === 'sleep' && r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : ringSel === 'sleep' && r.total !== undefined ? SC.hm(r.total) + ' asleep' : ringSel === 'activity' && r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') + ' steps' : '';
+      var extra = ringSel === 'sleep' && r.total !== undefined ? nightText(r) : ringSel === 'activity' && r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') + ' steps' : '';
       head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([SC.band(s) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
       (ringSel === 'readiness' ? dayNotes(sc) : sel.notes).slice(0, 4).forEach(function (n) { h += '<div class="note">' + esc(n) + '</div>'; });
       if (ringSel === 'activity' && s === null && !sel.notes.length)
         h += '<div class="note">Movement needs both steps and active calories. Check sync for new readings.</div>';
       if (ringSel==='sleep' && r.unclassified) h+=line('Unclassified sleep',SC.hm(r.unclassified));
-      if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. Heart rate, HRV and temperature are measured. The full readings are kept on this phone so stages can be worked out later.</div>';
+      if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. ' + (r.sleepFrom === 'heart' ? 'Time asleep is worked out from when the ring recorded sleeping heart readings and no movement.' : 'It sent too few overnight heart readings to tell sleep from time in bed.') + ' Heart rate, HRV and temperature are measured.</div>';
       if (ringSel==='sleep' && r.total) h+=line('Personal plan',SC.hm(OP.plan(S,cur).sleep*3600)+' · '+(r.sleepSource||r.src||'source unknown'));
       if (ringSel==='readiness') h+=line('Heart signals','HRV · '+(r.hrvSource||'source unknown')+' · '+(r.hrvCount??'unknown')+' samples. HR · '+(r.hrSource||'source unknown')+' · '+(r.hrCount??'unknown')+' samples.');
       if (ringSel === 'sleep' && r.total !== undefined && (r.deep !== undefined || r.rem !== undefined)) {
@@ -7818,7 +7844,11 @@
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
         return r.text();
       }).then(function (t) {
-        var out = RG.build(t, weightLb() * 0.4536), n = 0, committed = false;
+        // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
+        // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
+        var since = 0, b = +S.ringBuiltTo || 0;
+        if (b > 0) { var bd = new Date(b * 1000); since = new Date(bd.getFullYear(), bd.getMonth(), bd.getDate() - 1).getTime() / 1000; }
+        var out = RG.build(t, weightLb() * 0.4536, since), n = 0, committed = false;
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
@@ -7830,6 +7860,7 @@
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
           stepsSeen(stepsWas);
           S.ringSyncs = (S.ringSyncs || 0) + 1;
+          if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           if (!saveNow()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
         }

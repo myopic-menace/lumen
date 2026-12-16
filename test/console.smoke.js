@@ -238,7 +238,7 @@ A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);
 S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
 A = app(S, { clock: { now: NOON } });
-check('one night only: readiness has no score yet and says why', /<span class="kicker">Readiness<\/span><b class="scv">–<\/b><i>Building your baseline<\/i>/.test(A.html()) && clean(A), A);
+check('one night only: readiness has no score yet and says why', /<span class="kicker">Readiness<\/span><b class="scv">–<\/b><i>Baseline 0 of 7 nights<\/i>/.test(A.html()) && clean(A), A);
 A = app(fresh(), { clock: { now: NOON } });
 check('nothing at all: the first screen offers the import and Settings, no made-up numbers', /Import ring export/.test(A.text()) && /data-act="settings"/.test(A.html()) && !/class="scv"/.test(A.html()), A);
 A = app(null, { clock: { now: NOON } }); A.click('sample');
@@ -248,7 +248,11 @@ check('sample data is labelled as sample on every number', /Sample data/.test(A.
 S = nights(fresh(), ago(3), 40);
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
 check('a ring last synced three days ago: Today says when, and marks it', /class="syncline stale" data-act="ringcard">Ring last synced Dec 10 · battery 64% · no active calories yet today</.test(A.html()), A);
-check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="scv">–<\/b>/g) === 3 && /After the next sync/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
+check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="scv">–<\/b>/g) === 3 && /Sync to bring in last night/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
+// 0.65: synced after waking and still no night: say the ring sent none, not "after the next sync".
+A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: NOON - 3600e3, battery: 64 } });
+check('synced since waking with no night: the tiles say the ring sent none', (A.text().match(/Ring sent no night yet/g) || []).length === 2, A);
+A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
 A.click('vday', ago(3));
 check('the older night opens as its own day, with a way back to today', /Thursday/.test(A.text()) && /<b class="scv">\d+<\/b>/.test(A.html()) && /data-act="totoday"/.test(A.html()) && !/class="syncline/.test(A.html()), A);
 A.click('totoday');

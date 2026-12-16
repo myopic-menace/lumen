@@ -106,6 +106,7 @@
     }
     parts.push({ k: 'Timing', w: 25, score: timing, v: tv });
     var score = combine(parts);
+    if (r.sleepFrom === 'heart') notes.push('Estimated from the ring\'s heart readings and movement: the ring sends no sleep stages to Lumen.');
     if (r.sleepEstimated || (eff === null && lat === null && timing === null) || (r.unclassified && lat===null && timing===null)) {
       notes.push('Sleep quality needs more than a time window or duration.'); score = null;
     } else score = Math.min(score, h < 7 ? 69 : 100, Math.round(dur + 10));
@@ -187,10 +188,18 @@
     parts.push({ k: 'Recovery index', w: 5, score: ri ? ri.score : null, v: ri ? ri.text : '–' });
     // A ring night without stages still has the ring's own overnight heart readings: score it from those, as partial.
     var ringHeart = r.stagesMissing && r.timeInBed > 3 * 3600 && (r.hrvSource === 'ring' || r.hrSource === 'ring');
-    if ((hrvS === null && rhrS === null) || !r.total || (r.sleepEstimated && !ringHeart))
-      return {score:null, parts:parts, notes:notes.concat('Readiness needs recorded sleep and seven prior comparable nights of HRV or mean heart rate.')};
+    if ((hrvS === null && rhrS === null) || !r.total || (r.sleepEstimated && !ringHeart)) {
+      // 0.65: say exactly what is missing, so a blank score is never a mystery.
+      var why = !r.total ? 'night' : (r.sleepEstimated && !ringHeart) ? 'sleep' : !signal(r, 'hrv') && !signal(r, 'hrAvg') ? 'heart' : 'baseline';
+      var have = Math.max(signal(r, 'hrv') ? history(days, day, 'lnHrv', 60).length : 0, signal(r, 'hrAvg') ? history(days, day, 'hrAvg', 60).length : 0);
+      var said = why === 'night' ? 'No night is recorded for this day yet.' :
+        why === 'sleep' ? 'This night is only a time window, with no heart readings from the ring to go on.' :
+        why === 'heart' ? 'No usable overnight heart rate or HRV came in for this night.' :
+        'Readiness compares tonight\'s heart readings with your own normal. It needs 7 earlier nights of them and has ' + have + ' so far.';
+      return { score: null, parts: parts, notes: notes.concat(said), why: why, have: have, need: 7 };
+    }
     if (hrvS === null || rhrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
-    if (ringHeart) notes.push('Partial estimate · the ring sent no sleep stages for this night, so sleep is not part of it.');
+    if (ringHeart && r.sleepEstimated) notes.push('Partial estimate · the ring sent no sleep stages for this night, so sleep is not part of it.');
     if (info && info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
     var ill = illness(days, day);
     if (ill.flag) notes.unshift('Possible early signs of illness: ' + ill.signs.join(' and ') + '. Take it easy, and watch for symptoms.');
