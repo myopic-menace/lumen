@@ -1668,3 +1668,43 @@ ol.steps { padding-left: 20px; line-height: 1.5; color: var(--text2); } ol.steps
 .keys > .row2 { margin-top: 16px; padding-bottom: 6px; }
 label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 16px; }
 .hint + .grid2, .hint + .grid3, .hint + .inrow, .hint + .pairrow { margin-top: 8px; }
+
+/* 0.60 rest between sets (Ev picked mockup A, Dec 16 2026): the rest fills the screen with a big countdown ring,
+   then turns teal with "Lift now", the time gone past the rest, and a big Set done button. */
+.wrest { isolation: isolate; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+.wrest .whead { margin: 0; }
+.wrest .rkick { font: 400 12px/1.3 Michroma, Sora, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8de3d4; text-align: center; }
+.rring { position: relative; width: min(64vw, 260px); aspect-ratio: 1; margin: -4px auto 0; }
+.rring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rring .trk { fill: none; stroke: rgba(211, 239, 247, .12); stroke-width: 11; }
+.rring .arc { fill: none; stroke: url(#rgrad); stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+.rnum { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.rnum b { font-size: clamp(60px, 20vw, 84px); font-weight: 600; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.rof { background: none; border: 0; color: var(--text2); font: inherit; font-size: 15px; min-height: 44px; padding: 0 10px; text-decoration: underline dotted rgba(205, 213, 225, .5); text-underline-offset: 4px; }
+.radj { display: flex; justify-content: center; gap: 12px; } .radj .chip { min-height: 44px; min-width: 86px; font-size: 15px; }
+.view .glass.card.rnext, .view .glass.card.rgocard { margin: 0; padding: 16px 18px; border-radius: 20px; background: var(--glass-nl, rgba(34, 45, 68, .7)); border: 1px solid rgba(173, 205, 252, .22); }
+.rnext .kicker { margin: 0 0 4px; color: var(--text2); }
+.rnext .rset { font-size: 28px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rnext .linkbtn { min-height: 44px; padding: 0 4px; font-size: 15px; color: #8de3d4; }
+.rnext p { margin: 2px 0 0; } .rnext .stp2 { margin-top: 12px; }
+.view .btn.ghost.rskip { margin: 0; color: #8de3d4; border-color: rgba(141, 227, 212, .55); min-height: 54px; font-size: 16px; }
+.rfoot2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: auto; padding: 4px 2px 0; font-size: 14px; color: var(--text2); }
+.rfoot2 > span { flex: 1 1 100%; } .rfoot2 > span:empty { display: none; }
+.rfoot2 .chip.on { color: #8de3d4; border-color: rgba(141, 227, 212, .5); }
+.rgo { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; text-align: center; }
+.rnow { font-size: clamp(48px, 16vw, 64px); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
+.rsub { font-size: 21px; font-weight: 500; }
+.rover { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px; padding: 0 16px; border-radius: 999px; background: rgba(239, 168, 200, .14); border: 1px solid rgba(239, 168, 200, .5); color: #F6C9DD; font-size: 15.5px; }
+.rover i { width: 8px; height: 8px; border-radius: 50%; background: var(--rose); } .rover b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: auto; }
+.rstrip span { display: flex; flex-direction: column; align-items: center; padding: 9px 6px; border-radius: 16px; border: 1px solid rgba(211, 239, 247, .16); }
+.rstrip i { font-style: normal; font-size: 13px; color: var(--text2); } .rstrip b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rstrip .cur { border: 2px solid #8de3d4; background: rgba(141, 227, 212, .12); } .rstrip .cur i { color: #8de3d4; }
+.view .glass.card.rgocard { border-color: rgba(141, 227, 212, .55); background: rgba(15, 22, 41, .55); }
+.rgocard .stp2 { margin: 0 0 14px; } .rgocard .stp { gap: 4px; } .rgocard .stp b { font-size: 24px; }
+.btn.rdone { min-height: 68px; font-size: 20px; font-weight: 700; margin: 0; box-shadow: 0 0 0 6px rgba(141, 227, 212, .18), 0 10px 36px rgba(94, 233, 212, .3); }
+.rall { align-self: center; min-height: 44px; color: #8de3d4; font-size: 15px; }
+.wrest { position: relative; }
+.wrest.go::before { content: ""; position: absolute; top: calc(-14px - var(--st)); left: -16px; right: -16px; height: 75vh; z-index: -1; pointer-events: none; background: radial-gradient(110% 70% at 50% 24%, rgba(94, 233, 212, .32), rgba(94, 233, 212, 0) 66%); }
+.wrest.go .rfoot2 { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .rring .arc { transition: none; } }

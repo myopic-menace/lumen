@@ -47,6 +47,8 @@ var bridge = { call: function (tok, m, json) {
     case 'takeActions': return JSON.stringify({ items: nat.actions || [] });
     case 'ackActions': if (nat.noAck) return '{"ok":false}'; nat.acked = (nat.acked || []).concat(a.ids); nat.actions = (nat.actions || []).filter(function (x) { return a.ids.indexOf(x.actionId) < 0; }); return '{"ok":true}';
     case 'buzz': nat.buzz = (nat.buzz || 0) + 1; return null;
+    case 'restSet': nat.rest = a; return null;
+    case 'restActs': var ra = nat.acts || []; nat.acts = []; return JSON.stringify(ra);
     default: return null;
   }
 } };
@@ -163,8 +165,24 @@ function sitem(n) { return st().items.supplement.filter(function (x) { return !x
   click('fstpl', st().wTemplates[0].id);
   check('one tap starts it', st().workout && st().workout.ex.length === 2 && st().workout.ex[0].exercise === 'Bench press');
   click('fsdone');
-  check('after a set the rest counts down from 1:30', /Rest 1:30 of 1:30|Rest 1:29 of 1:30/.test(text()));
+  check('after a set the rest fills the screen and counts down from 1:30', /Rest/.test(text()) && /1:(30|29)/.test(text()) && /left of 1:30/.test(text()) && /Skip rest, I'm lifting/.test(text()) && st().workout.rest && st().workout.rest.len === 90000);
   click('fsrest');
-  check('tapping the rest timer changes its length', st().restSec === 120 && /of 2:00/.test(text()));
+  check('tapping the rest length changes it', st().restSec === 120 && /left of 2:00/.test(text()) && st().workout.rest.len === 120000);
+  click('fqplus');
+  check('+15 s adds to this rest only', st().workout.rest.len === 135000 && st().restSec === 120);
+  click('fqminus');
+  check('-15 s takes it off again', st().workout.rest.len === 120000);
+  check('the phone gets the rest end and the next set for its alarm', nat.rest && nat.rest.end === st().workout.rest.at + 120000 && nat.rest.nextTitle === 'Lift set 2' && /Bench press · set 2 of/.test(nat.rest.next) && nat.rest.chime === true);
+  ctx.Lumen._restShift(200000); ctx.Lumen._wTick();
+  check('when the rest is up it says Lift now, with the time past it and a big Set done', /Lift now/.test(text()) && /Rest is over/.test(text()) && /past your 2:00 rest/.test(text()) && /Set 2 done/.test(text()));
+  click('fqchime');
+  check('the chime can be turned off', st().restChime === false && nat.rest.chime === false && /Chime off/.test(text()));
+  click('fqchime');
+  nat.acts = [{ a: 'done', t: Date.now() }]; ctx.Lumen._wTick();
+  check('Set done from the notification logs the set and starts the next rest', st().workout.ex[0].done.length === 2 && st().workout.rest && !/Lift now/.test(text()));
+  click('fqskip');
+  check('skipping the rest goes back to the set screen', !st().workout.rest && /Set done/.test(text()));
+  click('fsdone');
+  check('once an exercise is full the rest leads into the next one', st().workout.i === 1 && st().workout.rest && /Row/.test(text()));
   console.log(n + ' second-batch checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });
