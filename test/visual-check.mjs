@@ -73,6 +73,12 @@ try {
     await act('mrmphase','1'); await capture('roadmap-phase');
     await act('mopen','rmfull'); await capture('roadmap-full');
     await act('mback'); await act('settings'); await capture('settings');
+    // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
+    for (const k of ['you','mode','away','alerts','wind','dice','ring','food','habits','export','hidden','about']) {
+      await act('xset',k); await capture('settings-'+k);
+      assert.ok(await page.evaluate(() => { const h = document.querySelector('.sethdr h1'); return !!h && h.getBoundingClientRect().height <= parseFloat(getComputedStyle(h).lineHeight) * 1.5; }), 'the '+k+' Settings title fits on one line at '+width);
+      await act('setback');
+    }
     await act('setback');
     assert.equal(await page.locator('.phpill').count(),1,'Settings opened from the Roadmap goes back to it');
     await act('mback');
