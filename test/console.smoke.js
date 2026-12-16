@@ -355,7 +355,10 @@ check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 n
 /* ---------- Trends: one change and its chart ---------- */
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
-check('Trends starts with the overview and navigation', /<h1>Trends<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /Last 7 days/.test(A.text()) && ['targets','patterns','metrics'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && clean(A), A);
+check('Trends starts with the overview and navigation', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /Last 7 days/.test(A.text()) && ['targets','patterns','metrics'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && clean(A), A);
+check('Health lists the other areas and says plainly what has no readings yet', /Other areas/.test(A.text()) &&
+  /Cardio fitness/.test(A.text()) && /Strength No lifting logged yet/.test(A.text()) && /Nutrition No meals logged this week/.test(A.text()) &&
+  /Bloodwork No lab results logged/.test(A.text()) && /data-act="measure-open"/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
 A.click('vweek','total');
 check('Sleep distinguishes usual sleep from a goal', /Previous 28 nights/.test(A.text()) && /Your target/.test(A.text()), A);
 A.click('vopen','sleep:total');
@@ -385,7 +388,7 @@ A.click('vopen', 'sleep:total'); A.range(7);
 check('7 days: the same view over a week', /Last 7 days · Dec 7–13/.test(A.text()) && /vs previous 7 days|the previous 7 days/.test(A.text()), A);
 A.range(30);
 A.click('vopen', 'sleep:total');
-check('More in Sleep offers its other measures', /More in Sleep/.test(A.text()) && /data-act="vmeasure" data-id="sleep"/.test(A.html()) && /aria-label="Back to Trends"/.test(A.html()), A);
+check('More in Sleep offers its other measures', /More in Sleep/.test(A.text()) && /data-act="vmeasure" data-id="sleep"/.test(A.html()) && /aria-label="Back to Health"/.test(A.html()), A);
 A.click('vstar', 'total');
 check('the star takes a metric off the top of Trends', A.st().trendPins.join() === 'hrv,activeCal' && /data-act="vstar" data-id="total" aria-pressed="false"/.test(A.html()), A);
 A.click('vstar', 'total');

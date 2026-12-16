@@ -163,7 +163,7 @@ NV = app(Sn, { native: true, clock: { now: new Date(2026, 11, 13, 10, 0).getTime
 NV.tab('trends'); NV.click('vmoves');
 check('it stays away after the two weeks would have ended, and the observation stays', !/class="glass card nttip"/.test(NV.html()) && /A steady bedtime and time asleep/.test(NV.text()), NV);
 NV.click('xset', 'hidden');
-check('Settings, Hidden suggestions lists it', /Hidden suggestions/.test(NV.text()) && /A steady bedtime and time asleep Trends, Patterns · hidden/.test(NV.text()), NV);
+check('Settings, Hidden suggestions lists it', /Hidden suggestions/.test(NV.text()) && /A steady bedtime and time asleep Health, Patterns · hidden/.test(NV.text()), NV);
 NV.click('xunhide', 'tip:steady-sleep'); NV.tab('trends'); NV.click('vmoves');
 check('Show again brings the suggestion back', /class="glass card nttip"/.test(NV.html()), NV);
 
