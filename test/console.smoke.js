@@ -182,7 +182,12 @@ function usual() {
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="pair"/.test(A.html()) && clean(A), A);
 check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Lumen \/ Sunday, Dec 13<\/span>Today<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
-check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="activity".*?Movement<.*?class="scv">72<.*?data-ring="sleep"/.test(A.html()), A);
+check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="activity".*?Movement<.*?class="scv">\d+<.*?data-ring="sleep"/.test(A.html()), A);
+{
+  // 0.58: at noon Movement counts the last 24 hours, so half of yesterday's steps and calories are still in it.
+  const mv = +A.html().match(/data-ring="activity".*?class="scv">(\d+)</)[1];
+  check('the movement score at noon is above the day\'s own 72, with yesterday half faded', mv > 72 && mv <= 100, A);
+}
 check('time asleep is under the sleep score, not a headline of its own', /<span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(A.html()), A);
 check('the score keeps its calorie context and the goal row stays compact', /260 active kcal/.test(A.text()) && /140 kcal to go 5,420 steps/.test(A.text()) && !/min walk/.test(A.text()), A);
 A.ring('activity');
@@ -218,14 +223,15 @@ A.click('bclose');
 /* ---------- missing data: unknown is said, never filled with zero ---------- */
 var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
 A = app(S, { clock: { now: NOON } });
-check('no night yet today: both scores are dashes with the reason', count(A, /<b class="scv">–<\/b>/g) === 3 && (A.text().match(/No night yet today/g) || []).length === 2 && !/<b class="scv">0<\/b>/.test(A.html()) && clean(A), A);
+// 0.58: Movement is not a dash here: yesterday's steps and calories carry into today's rolling 24 hours.
+check('no night yet today: both scores are dashes with the reason', count(A, /<b class="scv">–<\/b>/g) === 2 && /Movement<.*?class="scv">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/<b class="scv">0<\/b>/.test(A.html()) && clean(A), A);
 check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is Yesterday: readiness \d+, sleep score \d+\./.test(A.text()), A);
 check('steps that are there still count', /No active calories yet today 500 steps/.test(A.text()), A);
 S = nights(fresh(), DAY, 40); delete S.days[DAY].steps; delete S.days[DAY].activeCal;
 A = app(S, { clock: { now: NOON } });
-check('no active calories yet: a dash, not zero, and nothing "to go" worked out from nothing', /Movement<.*?class="scv">–<.*?Awaiting data/.test(A.html()) && /No active calories yet today/.test(A.text()) && !/kcal to go/.test(A.text()) && /class="bar wide off"/.test(A.html()), A);
+check('no active calories yet: yesterday carries the score, not zero, and nothing "to go" worked out from nothing', /Movement<.*?class="scv">\d+<.*?From yesterday so far/.test(A.html()) && /No active calories yet today/.test(A.text()) && !/kcal to go/.test(A.text()) && /class="bar wide off"/.test(A.html()), A);
 A.ring('activity');
-check('the missing score still opens an explanation', /Movement needs both steps/.test(A.text()), A);
+check('the carried score opens an explanation', /No readings yet today, so this is yesterday's carry-over only/.test(A.text()) && /last 24 hours/.test(A.text()), A);
 A.click('bclose');
 check('and Today says so once, in the movement card, with no extra sync line', /No active calories yet today/.test(A.text()) && !/class="syncline/.test(A.html()), A);
 A.click('bsheet', 'move');
@@ -462,7 +468,8 @@ check('just after midnight it is still Dec 13, the same day as Habits', /Lumen \
 clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Lumen \/ Monday, Dec 14/.test(A.text()), A);
-check('the new day has no scores yet, not yesterday\'s', count(A, /<b class="scv">–<\/b>/g) === 3 && /The newest night is Yesterday/.test(A.text()), A);
+// 0.58: readiness and sleep wait for the night; Movement carries most of yesterday into the new day's rolling 24 hours.
+check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', count(A, /<b class="scv">–<\/b>/g) === 2 && /Movement<.*?class="scv">\d+<.*?From yesterday so far/.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
 check('and no steps yet, not yesterday\'s 9,100', /No active calories yet today/.test(A.text()) && !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 steps/.test(A.text()), A);

@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.58.0** · [Food search keys ride in the encrypted backup, and Movement counts the last 24 hours](releases/notes-0.58.0.md)
+
 **0.57.0** · [Cleaner spacing in Settings, starting with the food search keys](releases/notes-0.57.0.md)
 
 **0.56.0** · [Today tracks active calories against a daily goal instead of steps](releases/notes-0.56.0.md)

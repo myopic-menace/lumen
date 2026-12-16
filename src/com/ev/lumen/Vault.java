@@ -21,7 +21,7 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /* The encrypted backup: everything Lumen keeps (the whole saved state) plus what the plain backup leaves out on
-   purpose, the ring's key and its sync files, sealed with a passphrase the owner chooses. With it a new or wiped
+   purpose, the ring's key and its sync files and the food search keys (USDA, FatSecret), sealed with a passphrase the owner chooses. With it a new or wiped
    phone gets everything back and goes on reading the same ring, with no reset on the dock.
 
    File: "LUMENVAULT1\n" + one line of JSON { kdf, iter, salt, iv } + "\n" + base64 of AES-256-GCM over gzip(JSON).
@@ -31,6 +31,7 @@ import javax.crypto.spec.SecretKeySpec;
 final class Vault {
     static final String SECRET = "vault_key", NAME = "lumen-encrypted-backup.lumenvault";
     static final int ITER = 210000;
+    static final String[] FOOD_KEYS = { "fdcKey", "fsKey", "fsSecret" };
     private static final SecureRandom RNG = new SecureRandom();
 
 
@@ -50,6 +51,9 @@ final class Vault {
         String state = new StateDisk(c.getFilesDir()).read();
         if (state == null) throw new IOException("Nothing saved yet.");
         JSONObject o = new JSONObject().put("lumenVault", 1).put("at", App.stamp()).put("version", BuildConfig.VERSION).put("state", state);
+        JSONObject st = App.settings(c), food = new JSONObject();
+        for (String f : FOOD_KEYS) { String v = st.optString(f, ""); if (!v.isEmpty()) food.put(f, v); }
+        if (food.length() > 0) o.put("food", food);
         String ringKey = Secrets.get(c, RingLink.KEY);
         if (ringKey != null) {
             JSONObject files = new JSONObject();
@@ -87,6 +91,25 @@ final class Vault {
                 ringNote = "restored";
             }
         }
+        out.put("food", restoreFood(c, o.optJSONObject("food")));
         return out.put("ring", ringNote);
+    }
+
+    /* Food keys come back at once, each only where this phone has none of its own. "none", "restored" or "kept". */
+    private static String restoreFood(Context c, JSONObject food) throws IOException {
+        if (food == null) return "none";
+        synchronized (Vault.class) {
+            JSONObject st = App.settings(c);
+            int put = 0, kept = 0;
+            try {
+                for (String f : FOOD_KEYS) {
+                    String v = food.optString(f, "").trim();
+                    if (!v.matches("[A-Za-z0-9]{1,64}")) continue;
+                    if (st.optString(f, "").isEmpty()) { st.put(f, v); put++; } else kept++;
+                }
+            } catch (org.json.JSONException e) { throw new IOException(e.getMessage()); }
+            if (put > 0) App.saveSettings(c, st);
+            return put > 0 ? "restored" : kept > 0 ? "kept" : "none";
+        }
     }
 }
