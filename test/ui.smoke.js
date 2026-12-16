@@ -1,6 +1,6 @@
 /* Runs the real app.js against a tiny fake DOM (no browser here) and clicks through every screen. */
 'use strict';
-function logFull(h, c) { if (/data-act="lall">(Details and tools|More tools|Show all)/.test(h())) c({ 'data-act': 'lall' }); }
+function logFull(h, c) { if (/data-act="lall"[^>]*aria-expanded="false"/.test(h())) c({ 'data-act': 'lall' }); }
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
 function el(id) {
@@ -34,8 +34,11 @@ var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
 check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /class="pair">.*?<button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
   /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
-check("last night's other numbers are one row away", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
-check('today leads with scores and active-calorie progress, with details folded and no personal roadmap in sample mode', /class="pair".*class="mvc cal-progress".*data-fold="day"/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
+check("last night's other numbers are not a row on Today", !/data-act="mopen" data-id="all"/.test(html()));
+click({ 'data-ring': 'sleep' });
+check("they open from the Sleep score", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
+click({ 'data-act': 'bclose' });
+check('today leads with scores and active-calorie progress, with no Day details fold and no personal roadmap in sample mode', /class="pair".*class="mvc cal-progress"/.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
   /Sample score/.test(html()) && !/class="quick"|class="sheet"|HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and mean overnight HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Mean overnight heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
@@ -56,7 +59,7 @@ check('All metrics groups sleep, heart, body and activity', /All metrics/.test(h
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="glass card mvc" data-act="bsheet" data-id="move"/.test(html()) && /<span class="kicker">Movement<\/span><b class="scv">\d+<\/b><i>[\d,]+ active kcal<\/i>/.test(html()) && /<span class="mvt"><span><b>([\d,]+ kcal to go|Target met)<\/b>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="mvc cal-progress" data-act="bsheet" data-id="move"/.test(html()) && !/class="glass card mvc"/.test(html()) && /<span class="kicker">Movement<\/span><b class="scv">\d+<\/b><i>[\d,]+ active kcal<\/i>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
 check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
 click({ 'data-act': 'bclose' });
@@ -116,7 +119,7 @@ click({ 'data-tab': 'log' }, els.tabs);
 check('log tab works in a browser too', /Nothing logged yet today/.test(html()));
 check('log has no day arrows', !/data-act="lprev"|data-act="lnext"/.test(html()) && /<h1>Log<\/h1>/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'events' });
-check('Add event has exactly six Browse actions in order', Array.from(html().split('>Browse</div>')[1].matchAll(/<b>([^<]+)<\/b>/g), m=>m[1]).join('|') === 'Supplements / Meds|Check In|Movement|Bathroom|Tags|Other');
+check('Add event has exactly seven Browse actions in order', Array.from(html().split('>Browse</div>')[1].matchAll(/<b>([^<]+)<\/b>/g), m=>m[1]).join('|') === 'Supplements / Meds|Check In|Movement|Breathe|Bathroom|Tags|Other');
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 check('bathroom opens on the quick photo, with both cards on one screen', /data-act="fbcam"/.test(html()) && /One photo reads both/.test(html()) && (html().match(/data-act="fbpick" data-id="stool:/g) || []).length === 7 && (html().match(/data-act="fbpick" data-id="urine:/g) || []).length === 8 && /never saved or sent/i.test(html()) && /data-act="fbsave" disabled/.test(html()));
 click({ 'data-act': 'fbflag', 'data-id': 'stool:Urgent' });
@@ -153,7 +156,7 @@ click({ 'data-act': 'ledit', 'data-id': sxRow });
 click({ 'data-act': 'fxwith', 'data-id': 'solo' });
 click({ 'data-act': 'fxsave' });
 logFull(html, click);
-check('editing to solo drops the protection', !!sxRow && /<i>Solo<\/i>/.test(html()) && !/protection: condom/.test(html()));
+check('editing to solo drops the protection', !!sxRow && /<small>Solo<\/small>/.test(html()) && !/protection: condom/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'events' });
 click({ 'data-act': 'fopen', 'data-id': 'other' });
 check('Other includes every secondary log', ['water','caffeine','alcohol','weight','measure','note','metric','food','sex','care'].every(t=>html().includes('data-id="'+t+'"')) && !/data-id="breath"/.test(html()));
@@ -272,7 +275,7 @@ check('the sliders place you on the map in words', /Tired, stressed/.test(html()
 click({ 'data-act': 'fcisave' });
 logFull(html, click);
 var ciE = logOf('mood').pop();
-check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /energy: low/.test(html()));
+check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /<small>[^<]*Low[^<]*<\/small>/.test(html()));
 check('the mood words read naturally', ctx.Lumen._moodWord(1, 1) === 'Drained but calm' && ctx.Lumen._moodWord(5, 5) === 'Wired and overwhelmed' && ctx.Lumen._moodWord(3, 3) === 'Steady, a little tense');
 undoToast();
 // a cardio workout: pick a type, timer, end, save

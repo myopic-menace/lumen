@@ -19,7 +19,7 @@ try {
       const d = new Date(), day = LumenStore.localStamp(d).slice(0,10);
       const S = LumenStore.migrate({days:{},imports:[],sample:false,goals:{steps:8000,cal:400}});
       LumenParse.ingestFile(S.days, 'sample.json', JSON.stringify(LumenSample.make(day,40)));
-      S.profile = {setupAt:d.toISOString(), wake:'07:00', bed:'22:30'};
+      S.profile = {setupAt:d.toISOString(), wake:'07:00', bed:'22:30', floor:['meal','walk','breathe']};
       LumenStore.saveItem(S,'food',{name:'Overnight oats',qty:1,unit:'serving',kcal:380,protein:24,fav:true});
       LumenStore.saveItem(S,'supplement',{name:'Example supplement',tod:'morning',dose:1,unit:'tablet'});
       LumenStore.saveItem(S,'habit',{name:'Evening walk'});
@@ -48,7 +48,6 @@ try {
     const fold = key => page.locator('[data-fold="'+key+'"] > summary').click();
     const act = async (name,id) => {
       const l = page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first();
-      if (name === 'qstart' && !await l.isVisible()) await fold('day');
       return l.click();
     };
     await capture('today');
@@ -57,7 +56,7 @@ try {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
       return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && c.right <= a.left && a.right <= b.left && b.right <= v.right, action: !!q && q.top >= m.bottom && q.bottom <= t.top && !box('.quick'),
-        folded: document.querySelectorAll('.today-fold:not([open])').length === 1 && box('.week-entry').bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
+        folded: document.querySelectorAll('.today-fold, [data-fold="day"]').length === 0 && !!box('.today-list .week-entry'), gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
@@ -79,7 +78,7 @@ try {
     await act('mrmphase','1'); await capture('roadmap-phase');
     await act('mback'); await act('settings'); await capture('settings');
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
-    for (const k of ['you','mode','away','alerts','wind','dice','ring','food','export','hidden','about']) {
+    for (const k of ['you','mode','floor','away','alerts','wind','dice','ring','food','export','hidden','about']) {
       await act('xset',k); await capture('settings-'+k);
       assert.ok(await page.evaluate(() => { const h = document.querySelector('.sethdr h1'); return !!h && h.getBoundingClientRect().height <= parseFloat(getComputedStyle(h).lineHeight) * 1.5; }), 'the '+k+' Settings title fits on one line at '+width);
       await act('setback');
@@ -87,10 +86,13 @@ try {
     await act('setback');
     assert.equal(await page.locator('.one-goal').count(),1,'Settings returns to This week');
     await act('mback');
-    await fold('day');
-    await page.locator('.night-context summary').click();
+    // Last night's numbers open from the Sleep score, and the night's timing sits with them.
+    await page.locator('.pair [data-ring="sleep"]').click(); await capture('sleep-sheet');
+    await act('mopen','all'); await page.locator('.night-context summary').click(); await capture('last-night');
     await act('vmoves'); await capture('compare-nights');
     await act('vback');
+    assert.equal(await page.locator('.night-context').count(),1,'comparing nights returns to the night\'s numbers');
+    await act('mback');
     await act('qstart','morning');
     await capture('morning');
     assert.equal(await page.locator('[data-act="feelpair"]').count(),0);
@@ -107,7 +109,9 @@ try {
     await page.locator('.nstep > summary').click();
     assert.ok(await page.locator('.nstep .stepact').isVisible());
     await page.locator('.nstep > summary').click();
-    await act('qstart','morning');
+    // A saved check-in is edited from its Log entry.
+    await tab('log');
+    await page.locator('.tl-row').filter({hasText:'Check-in'}).first().click();
     assert.equal(await page.locator('#ci-energy').inputValue(),'1');
     await page.locator('#ci-energy').press('ArrowRight');
     assert.equal(await page.locator('#ci-word').textContent(),'Tired but calm');
@@ -115,7 +119,11 @@ try {
     const mornings=await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='morning'));
     assert.equal(mornings.length,1);
     assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score],[2,1,4]);
-    await act('qstart','evening');
+    // Before its hour the evening review is not on Today. Recent days starts it early.
+    await tab('today');
+    assert.equal(await page.locator('#view [data-act="qstart"]').count(),0,'no check-in or review rows on Today once the morning is done');
+    await tab('log'); await act('lweek');
+    await act('qreview',await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state')))));
     await capture('evening-review');
     assert.ok(await page.evaluate(()=>{
       const scroll=document.querySelector('#review-scroll'), actions=document.querySelector('.review-actions').getBoundingClientRect();
