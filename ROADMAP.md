@@ -13,6 +13,10 @@ Updated 2026-12-13 · Last published baseline [0.34.0, Android build 41](https:/
 | 0.37 logging | 37.1 to 37.5 shipped (0.35.1, 0.35.4, 0.35.5) | Check the repeat preview, the unit fix and long-press on a physical phone with TalkBack. |
 | 0.38 experiments | 38.1 to 38.4 shipped (0.35.2, 0.35.3, 0.35.5) | See how the weekday-matched review reads after a few real weeks. |
 
+## 0.57.0 · Settings spacing (December 16)
+
+Everett said the spacing around the USDA key in Settings > Food was rough: the USDA help paragraph sat directly on the Consumer Secret field. `foodCard` now wraps each key in `.keygrp` (inside `details.keys`) with a divider between groups and an even gap above Save keys; the source line is `p.foodsrc`. A "0.57 spacing" block at the end of `app.css` also gives any paragraph after a field (`label.field`, `.inrow`, `.pairrow`, `.grid2/3`) a 16px gap, and a `.hint` before a field group 8px more. Checked by walking every Settings page with a fake phone bridge and measuring sibling gaps. Not yet tried on a phone.
+
 ## 0.56.0 · Active calories on Today (December 16)
 
 Everett asked to track active calories on Today instead of steps. `stepProgress` became `calProgress` (`.cal-progress` in `app.css`): `calNow()` against `OP.plan().cal`, the existing goal (default 400, renamed "Active calories · kcal" in `OP.goals`, shown as "Active kcal" and moved beside Sleep in `planCard`). The 3–9 PM walk nudge in `nextAction` and the walk tip in `coachText` count active kcal left (`CL.energy` walk minutes). The sync line says when calories last changed: `stepsSeen` now also saves `S.calAt`, and `CL.syncLine` takes `cal`/`calAt`. `S.stepsAt` is still kept. The Movement sheet lists active calories first. Steps remain in Day details, the Movement sheet and Trends; the adaptive step goal is unchanged. Not yet tried on a phone.
