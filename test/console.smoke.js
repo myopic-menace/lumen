@@ -238,7 +238,7 @@ A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);
 S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
 A = app(S, { clock: { now: NOON } });
-check('one night only: readiness has no score yet and says why', /<span class="kicker">Readiness<\/span><b class="scv">–<\/b><i>Baseline 0 of 7 nights<\/i>/.test(A.html()) && clean(A), A);
+check('one night only: readiness is an early estimate and says so (0.67)', /<span class="kicker">Readiness<\/span><b class="scv">\d+<\/b><i>Estimate · baseline 0 of 7<\/i>/.test(A.html()) && /class="glass card sc estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
 A = app(fresh(), { clock: { now: NOON } });
 check('nothing at all: the first screen offers the import and Settings, no made-up numbers', /Import ring export/.test(A.text()) && /data-act="settings"/.test(A.html()) && !/class="scv"/.test(A.html()), A);
 A = app(null, { clock: { now: NOON } }); A.click('sample');

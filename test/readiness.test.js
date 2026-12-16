@@ -34,7 +34,7 @@ t('the maker app through Health Connect joins once registered', () => {
   const days = {};
   for (let i = -20; i < 0; i++) days[day(i)] = night('com.example.ringapp');
   days[day(0)] = night('ring');
-  assert.strictEqual(SC.readiness(days, day(0)).score, null);
+  { const r = SC.readiness(days, day(0)); assert.ok(r.score === null || (r.early && r.parts[0].score === null && r.parts[1].score === null), 'no heart baseline is mixed in; at most an early estimate'); }
   SC.sameRing('com.example.ringapp');
   assert.ok(SC.readiness(days, day(0)).score !== null);
 });
@@ -43,7 +43,7 @@ t('another app is never mixed in', () => {
   const days = {};
   for (let i = -20; i < 0; i++) days[day(i)] = night('com.other.watch');
   days[day(0)] = night('ring');
-  assert.strictEqual(SC.readiness(days, day(0)).score, null);
+  { const r = SC.readiness(days, day(0)); assert.ok(r.score === null || (r.early && r.parts[0].score === null && r.parts[1].score === null), 'no heart baseline is mixed in; at most an early estimate'); }
 });
 
 t('two signs together flag possible illness; one alone does not', () => {
@@ -73,5 +73,19 @@ t('movement distinguishes missing observations from measured zero', () => {
     assert.strictEqual(a.score,null);
     assert.deepStrictEqual(a.parts.map(p=>p.score),key==='steps'?[null,0]:[0,null]);
   }
+});
+
+t('0.67: a few nights in, readiness is an early estimate, marked so, with heart readings against the nights there are', () => {
+  const days = {};
+  for (let i = -2; i < 0; i++) days[day(i)] = night('ring', { stagesMissing: true, sleepFrom: 'heart' });
+  days[day(0)] = night('ring', { stagesMissing: true, sleepFrom: 'heart' });
+  const two = SC.readiness(days, day(0));
+  assert.ok(two.score > 0 && two.early && two.partial && two.have === 2);
+  assert.strictEqual(two.parts[0].score, null);
+  assert.ok(two.notes.some(x => /^Estimate · .*has 2 so far/.test(x)));
+  days[day(-3)] = night('ring');
+  const three = SC.readiness(days, day(0));
+  assert.ok(three.early && three.have === 3 && three.parts[0].score !== null && three.parts[1].score !== null);
+  assert.strictEqual(SC.readiness({ [day(0)]: { steps: 10 } }, day(0)).score, null);
 });
 console.log(n + ' readiness tests passed');
