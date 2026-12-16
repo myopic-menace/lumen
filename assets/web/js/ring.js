@@ -184,10 +184,15 @@
       if (onset < 0) { onset = 0; while (onset < ph.length && ph[onset] === 'awake') onset++; }
       r.latency = Math.round(onset * ep);
     } else {
-      // No sleep stages came from the ring for this night. The time in bed is real; how much of it was sleep is not
-      // known, so the total is marked as an estimate and nothing downstream scores it as measured sleep.
-      r.total = r.timeInBed; r.sleepEstimated = true; r.stagesMissing = true;
+      // No sleep stages came from the ring for this night (0.65: the usual case once the ring is paired with Lumen,
+      // since the maker works stages out in its own app). How long you slept is still measured: see heartSleep.
+      r.stagesMissing = true;
       if (n.est) r.windowEstimated = true;
+      var hs = heartSleep(ev, n);
+      if (hs) {
+        r.total = hs.total; r.efficiency = Math.min(100, Math.round(100 * hs.total / r.timeInBed)); r.sleepFrom = 'heart';
+        if (!n.est && hs.latency !== null) r.latency = hs.latency;
+      } else { r.total = r.timeInBed; r.sleepEstimated = true; }
     }
 
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
@@ -217,6 +222,40 @@
     if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
     if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
     return r;
+  }
+
+  /* Sleep without stages, from what the ring itself measured: it writes a 5-minute heart block (0x5d) only while it
+     sees you asleep, and its activity bins (0x50) show when you moved. Each minute of the window is asleep when a
+     heart block covers it and no movement of 1.5 MET or more was counted in it. Latency is the time to the first
+     10 asleep minutes in a row. Under 3 hours asleep, or heart blocks over under a third of the window, is not
+     enough to call it a night: null, and the night keeps its time in bed only. */
+  function heartSleep(ev, n) {
+    var mins = Math.round((n.end - n.start) / 600);
+    if (!(mins > 0) || mins > 20 * 60) return null;
+    var cov = new Uint8Array(mins), moved = new Uint8Array(mins), at = function (ts) { return Math.floor((ts - n.start) / 600); };
+    ev.forEach(function (e) {
+      if (e.ts < n.start - 3000 || e.ts > n.end + 6000) return;
+      if (e.tag === 0x5d) {
+        for (var i = 0; i < e.hr.length; i++) {
+          if (!(e.hr[i] > 0 || e.rmssd[i] > 0)) continue;
+          var end = e.ts - (e.hr.length - 1 - i) * 3000;
+          for (var m = at(end - 3000); m < at(end); m++) if (m >= 0 && m < mins) cov[m] = 1;
+        }
+      } else if (e.tag === 0x50 && e.met) {
+        for (var k = 0; k < e.met.length; k++) {
+          if (e.met[k] < 1.5) continue;
+          var t = at(e.ts - (e.met.length - k) * 600);
+          if (t >= 0 && t < mins) moved[t] = 1;
+        }
+      }
+    });
+    var asleep = 0, covered = 0, run = 0, onset = -1;
+    for (var x = 0; x < mins; x++) {
+      if (cov[x]) covered++;
+      if (cov[x] && !moved[x]) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
+    }
+    if (asleep < 180 || covered < mins / 3) return null;
+    return { total: asleep * 60, latency: onset < 0 ? null : onset * 60 };
   }
 
   /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
@@ -370,7 +409,7 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
