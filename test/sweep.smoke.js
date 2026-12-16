@@ -90,7 +90,7 @@ A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
 check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
 check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="scv">–<\/b>/g) || []).length === 3 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
-check('and still offers the quick starts', /bquick/.test(A.html()), A);
+check('and still offers Breathe under Day details', /Day details.*data-act="bquick" data-id="breathe"/.test(A.html()), A);
 A.click('prev'); A.flush();
 check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 

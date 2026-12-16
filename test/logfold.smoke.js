@@ -75,7 +75,7 @@ function count(re) { return (html().match(re) || []).length; }
   click('bduetodo', tid);
   await wait();
   check('one tap finishes it and it leaves the card', !/data-act="bduetodo" data-id="' + tid + '"/.test(html()) && st().items.todo.some(function (t) { return t.id === tid && t.lastDone; }));
-  check('the four Today buttons are the usual ones until changed', count(/class="qs" data-act="bquick"/g) === 4);
+  check('Today leaves logging shortcuts on Log', !/class="quick"/.test(html()));
   check('no Your day tiles and no sync line when nothing is stale', !/class="dtiles"/.test(html()) && !/class="syncline/.test(html()));
   console.log(n + ' log fold and tab default checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

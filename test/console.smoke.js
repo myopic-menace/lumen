@@ -119,7 +119,7 @@ function usual() {
   s.weekFocus = { week: ago(6), k: 'steps' };
   const a = app(s, { clock: { now: NOON } });
   check('Today keeps the chosen focus visible alongside the target', /Roadmap · Steps a day Recent [0-9,]+ · Target [0-9,]+/.test(a.text()), a);
-  check('the four quick starts remain available', count(a, /class="qs"/g) === 4, a);
+  check('no shortcut row is rendered', !/class="quick"/.test(a.html()), a);
 }
 
 {
@@ -142,6 +142,34 @@ function usual() {
   const a=app(s,{clock:{now:NOON}}); a.tab('trends'); a.click('vtab','targets');
   check('targets exclude partial days and missing nutrient fields independently', /80 g a day of 80 g 1 complete day/.test(a.text()) && /20 g a day of 20 g 2 complete days/.test(a.text()),a);
 }
+// Morning and evening take precedence over a focus habit. Opening details must still allow edits.
+{
+  const s = usual();
+  s.profile = { setupAt: new Date(NOON).toISOString(), wake: '07:00', bed: '22:30' };
+  s.todayBtns = ['food', 'move', 'tag'];
+  const habit = LS.saveItem(s, 'habit', { name: 'Walk for 10 minutes', small: 'Walk for two' });
+  s.focus = { id: habit.id };
+  const a = app(s, { clock: { now: NOON } });
+  check('only the morning action leads', /class="today-action" data-act="qstart" data-id="morning"/.test(a.html()) &&
+    !/class="quick"|class="nstep"/.test(a.html()), a);
+  check('the bar reflects steps against the roadmap goal', /5,420 steps 7,000 goal/.test(a.text()) &&
+    /step-progress[^]*?width:77\.4/.test(a.html()), a);
+  check('both folds start closed', count(a, /<details class="today-fold" data-fold="(day|roadmap)">/g) === 2, a);
+  a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
+  check('saving brings back the personalized step and leaves edit in Day details', /One next step Walk for 10 minutes/.test(a.text()) &&
+    /Day details.*Morning check-in Done.*Edit/.test(a.text()), a);
+  const evening = new Date(2026, 11, 13, 21).getTime();
+  const b = app(a.st(), { clock: { now: evening } });
+  check('the evening review replaces a pending step', /class="today-action" data-act="qstart" data-id="evening"/.test(b.html()) && !/class="nstep"/.test(b.html()), b);
+  const reviewed = a.st();
+  reviewed.quizDone.evening = DAY;
+  const c = app(reviewed, { clock: { now: evening } });
+  check('after review the primary slot stays quiet', !/class="today-action"/.test(c.html()), c);
+  delete s.days[DAY].steps;
+  const missing = app(s, { clock: { now: NOON } });
+  check('a missing count is not zero', /No steps yet/.test(missing.text()) &&
+    !/bar wide/.test(missing.html().split('step-progress')[1].split('</button>')[0]), missing);
+}
 /* ---------- Today: the first screen ---------- */
 // Owner preference: the score summary scrolls with Today rather than remaining pinned.
 {
@@ -163,7 +191,7 @@ A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
 check('one next step, then the roadmap in a line', /One next step/.test(A.text()) && /Roadmap Foundation · week 3 of 6/.test(A.text()), A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
-check('the first screen comes in this order', ['class="pair"', 'class="glass card mvc"', 'class="quick"', 'class="glass card nstep"', 'class="glass card rmr"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('the first screen comes in this order', ['class="pair"', 'class="mvc step-progress"', 'class="nstep"', 'data-fold="day"', 'data-fold="roadmap"', 'class="glass card rmr"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
