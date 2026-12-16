@@ -2639,14 +2639,17 @@
   }
   function planCard() {
     const g=OP.plan(S,today());
-    const inputs=Object.entries(OP.goals).map(([k,[name,lo,hi]])=>
-      fld(name,inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'))).join('');
+    // Label and unit are one string in OP.goals ("Sleep · hours"); the unit is shown quieter beside the label.
+    const field=k=>{ const [name,lo,hi]=OP.goals[k], p=name.split(' · ');
+      return fld(esc(p[0].replace('Estimated activity','Activity'))+(p[1]?' <i>'+esc(p[1])+'</i>':''),inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'+(OP.goals[k][3]?'':' placeholder="Off"'))); };
+    const daily=['sleep','steps','cal'], rest=Object.keys(OP.goals).filter(k=>!daily.includes(k));
     const weight=LS.ofType(S,'weight').filter(e=>e.day<=today()).pop();
-    return '<div class="glass card"><h2>Performance goals</h2><p class="small muted">Personal targets apply from today. Blank optional goals stay off. The starting sleep, steps and energy values are editable planning defaults.</p>'+
-      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+MV.stepCap(+S.hrAge||null).toLocaleString('en-US')+'.')+
-      inputs+'<button class="btn" data-act="plan-save">Save goals</button>'+
-      line('Ring calorie estimate',weightLb()+' lb · '+(S.goals.weightLb ? S.weightDate || 'manual weight' : 'default weight'))+
-      (weight?'<button class="btn ghost" data-act="use-weight">Use '+OP.round(weight.kg)+' kg from '+esc(weight.day)+'</button>':'')+'</div>';
+    return kick('Daily targets')+'<div class="glass card"><div class="grid3">'+daily.map(field).join('')+'</div>'+
+      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+MV.stepCap(+S.hrAge||null).toLocaleString('en-US')+'.')+'</div>'+
+      kick('Optional targets')+'<div class="glass card"><p class="hint first">Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>'+
+      '<button class="btn" data-act="plan-save">Save goals</button><p class="hint center">Changes apply from today.</p></div>'+
+      kick('Body')+'<div class="glass card">'+line('Weight for ring calories',weightLb()+' lb · '+(S.goals.weightLb ? S.weightDate || 'manual weight' : 'default weight'))+
+      (weight?'<button class="btn ghost" data-act="use-weight">Use '+OP.round(weight.kg)+' kg from '+esc(weight.day)+'</button>':'');
   }
   function planSave() {
     const g={};
@@ -2964,15 +2967,15 @@
   // The wind-down nudge: times from the person's own nights.
   function windCard() {
     var w = QZ.windDown(S, today()), W = QZ.profile(S).wind || {}, on = W.on !== false;
-    var h = '<div class="glass card" id="wind"><h2>Wind-down nudge</h2>';
-    h += toggle('xwind', on, 'A nudge each evening to start winding down', 'Tapping it opens a 4-7-8 breathing session.');
-    if (!w.fromRing && !QZ.setupDone(S)) return h + '<p class="small muted">Lumen times it from your nights once it has 5 nights of ring data, or from the bedtime you give in setup.</p></div>';
+    var h = '<div class="glass card solo" id="wind">';
+    h += toggle('xwind', on, 'Nudge me to start winding down', 'One notification each evening. Tapping it opens a 4-7-8 breathing session.');
+    if (!w.fromRing && !QZ.setupDone(S)) return h + '<p class="hint">Lumen times it from your nights once it has 5 nights of ring data, or from the bedtime you give in setup.</p></div>';
     if (on) {
-      h += '<p class="small">At <b>' + esc(QZ.clock12(w.at)) + '</b>, for bed by ' + esc(QZ.clock12(w.target)) + '.</p>';
-      h += '<details class="more"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your sleep plan is ' + QZ.hmLen(w.need) + '. Estimated sleep in this window is '+QZ.hmLen(w.expected)+'.'
-        : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.short ? ' That is more than your usual bedtime allows, so Lumen aims a little earlier, an hour at most.' : '') + '</p></details>';
+      h += '<div class="bigline"><b>' + esc(QZ.clock12(w.at)) + '</b><i>for bed by ' + esc(QZ.clock12(w.target)) + '</i></div>';
       h += '<div class="field"><span>How long before bed</span><div class="chips">' + [30, 45, 60, 90].map(function (n) {
         return '<button class="chip' + (w.lead === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + n + ' min</button>'; }).join('') + '</div></div>';
+      h += '<details class="more how"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your sleep plan is ' + QZ.hmLen(w.need) + '. Estimated sleep in this window is '+QZ.hmLen(w.expected)+'.'
+        : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.short ? ' That is more than your usual bedtime allows, so Lumen aims a little earlier, an hour at most.' : '') + '</p></details>';
     }
     return h + '</div>';
   }
@@ -2992,19 +2995,19 @@
     var r = ringInfo;
     if (!hasNative() || S.sample) return '';
     var b = r && r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
-    if (r && r.paired) return '<div class="glass card rtop"><div class="hrow"><button class="k rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring ' + tag('Paired', 'ok') + '</b><i>' +
-      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? 'Last sync did not finish' : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span></button>' + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</div>' +
+    if (r && r.paired) return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
+      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? 'Last sync did not finish' : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + tag('Paired', 'ok') + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
       '<div class="row2"><button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>' +
       (r.keySaved ? '<button class="btn ghost" data-act="xset" data-id="ring">' + ic('key') + 'Key saved</button>' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
     var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
-    return '<div class="glass card rtop"><div class="hrow"><button class="k rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring ' + tag(paused ? 'Setup paused' : 'Not paired', paused ? 'peri' : 'mut') + '</b><i>' +
-      (paused ? 'Pick up at step 4, pairing' : st > 0 ? 'Setup is at step ' + Math.min(st, 4) + ' of 5' : 'Five short steps, about five minutes') + '</i></span></button></div>' +
+    return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
+      (paused ? 'Pick up at step 4, pairing' : st > 0 ? 'Setup is at step ' + Math.min(st, 4) + ' of 5' : 'Five short steps, about five minutes') + '</i></span>' + tag(paused ? 'Setup paused' : 'Not paired', paused ? 'peri' : 'mut') + '</button>' +
       '<button class="btn" data-act="xset" data-id="ring">' + (paused ? 'Resume setup' : st > 0 ? 'Continue setup' : 'Set up the ring') + '</button></div>';
   }
   function viewData(days) {
     if (setSub && SETPAGES[setSub]) return viewSetPage(setSub, days);
     setSub = null;
-    var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back">' + ICON.prev + '</button><h1 style="text-align:center">Settings</h1><span style="width:40px"></span></div>';
+    var h = '<div class="hdr sethdr"><button class="iconbtn" data-act="setback" aria-label="Back">' + ICON.prev + '</button><h1>Settings</h1></div>';
     var P = QZ.profile(S), w = QZ.windDown(S, today()), wOn = (P.wind || {}).on !== false;
     if (undoRestore) h+='<button class="btn ghost" data-act="restore-undo">Undo restore</button>';
     h += ringTop();
@@ -3012,11 +3015,13 @@
     var pool = HB.dicePool(S, HB.today(S)).length, nd = HB.settings(S).diceNudge;
     h += '<div class="glass card slist">' +
       srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
-      srow('mode', 'Day mode', MODES[dayMode()][0] + ' today', MODES[dayMode()][2], dayMode() === 'push' ? 'rose' : dayMode() === 'mvd' ? 'aqua' : dayMode() === 'rest' ? 'peri' : 'teal') +
+      srow('mode', 'Day mode', MODES[dayMode()][0] + ' today', dayMode() === 'focus' ? 'sun' : MODES[dayMode()][2], dayMode() === 'push' ? 'rose' : dayMode() === 'mvd' ? 'aqua' : dayMode() === 'rest' ? 'peri' : 'teal') +
+      srow('away', 'Away', awayText() || 'Off · for a trip or a drill weekend', 'flag', 'peri') + '</div>';
+    h += kick('Reminders');
+    h += '<div class="glass card slist">' +
       srow('alerts', 'Reminders and nudges', alertsText(), 'bell', 'aqua') +
       srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
-      srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') +
-      srow('away', 'Away', awayText() || 'Usual tags and quiet reminders for a trip or drill', 'flag', 'peri') + '</div>';
+      srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') + '</div>';
 
     h += kick('Data');
     var r = ringInfo, st = hcStatus(), cs = LS.combos(S);
@@ -3043,9 +3048,9 @@
   var awayDraft = null;
   function awayPage() {
     var a = S.away || {}, t = today(), on = !!awayText(), f = awayDraft || { from: on ? a.from : t, to: on ? a.to || '' : '' };
-    var h = '<div class="glass card"><p class="small muted">For a trip, a drill weekend or a stretch away from home. While it is on, the tag screen offers your away usuals instead of your home ones, and the reminders you pick below stay quiet. Nothing is logged for you: you still confirm tags yourself.</p>';
-    if (on) h += '<p><b>' + esc(awayText()) + '</b></p>';
-    h += '<div class="when">' + fld('From', '<input id="aw-from" type="date" value="' + esc(f.from) + '">') + fld('Until <i>optional</i>', '<input id="aw-to" type="date" value="' + esc(f.to) + '">') + '</div>';
+    var h = '<div class="glass card solo"><p class="hint first">For a trip or a drill weekend. While it is on, the tag screen offers your away usuals and the reminders you pick below stay quiet. Nothing is logged for you.</p>';
+    if (on) h += '<p class="awon">' + ic('flag') + '<b>' + esc(awayText()) + '</b></p>';
+    h += '<div class="pairrow">' + fld('From', '<input id="aw-from" type="date" value="' + esc(f.from) + '">') + fld('Until <i>optional</i>', '<input id="aw-to" type="date" value="' + esc(f.to) + '">') + '</div>';
     h += '<button class="btn" data-act="awsave">' + (on ? 'Save dates' : 'Start away') + '</button>';
     if (on) h += '<button class="btn ghost" data-act="awback">I\'m back home</button>';
     h += '</div>';
@@ -3054,11 +3059,11 @@
     h += '<div class="glass card"><div class="chips">' + names.map(function (n, i) {
       var sel = tags.some(function (x) { return x.toLowerCase() === n.toLowerCase(); });
       return '<button class="chip' + (sel ? ' on' : '') + '" aria-pressed="' + sel + '" data-act="awtag" data-id="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
-      '<div class="row2">' + '<input id="aw-tag" maxlength="40" autocomplete="off" placeholder="Another tag">' + '<button class="btn ghost" data-act="awtagadd">Add</button></div></div>';
+      '<div class="inrow">' + '<input id="aw-tag" class="inbox" maxlength="40" autocomplete="off" placeholder="Another tag" aria-label="Another tag">' + '<button class="btn ghost" data-act="awtagadd">Add</button></div></div>';
     var mute = a.mute || [], rows = [];
     LS.items(S, 'habit').filter(function (x) { return !x.archived && (x.remind || []).length; }).forEach(function (x) { rows.push([x.id, (x.emoji ? x.emoji + ' ' : '') + x.name, 'Habit reminder', 'check']); });
     LS.items(S, 'supplement').filter(function (x) { return x.remind && !x.paused; }).forEach(function (x) { rows.push([x.id, x.name, x.med ? 'Medication reminder' : 'Supplement reminder', 'pill']); });
-    h += '<div class="hsec"><span class="kicker">Quiet while away</span><span>' + (rows.length ? 'Switched on = no reminder on away days' : '') + '</span></div>';
+    h += '<div class="hsec"><span class="kicker">Quiet while away</span><span>' + (rows.length ? 'Switch one on and it stays quiet on away days' : '') + '</span></div>';
     h += rows.length ? '<div class="glass card slist">' + rows.map(function (r) { var q = mute.indexOf(r[0]) >= 0; return setTog(r[3], q ? 'peri' : 'aqua', r[1], q ? 'Quiet while away' : r[2] + ', as usual', 'awmute', r[0], q); }).join('') + '</div>'
       : '<div class="glass card"><p class="muted small">No habits or supplements have reminders yet.</p></div>';
     return h;
@@ -3122,36 +3127,37 @@
   }
   function alertsPage() {
     var B = bgS(), st = {}; try { st = hasNative() ? call('bgStatus') || {} : {}; } catch (e) { st = {}; }
-    function seg(act, opts, cur) { return '<div class="seg" style="margin:10px 0 0">' + opts.map(function (o) { return '<button data-act="' + act + '" data-id="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
-    var h = '<div class="glass card"><h2>Bundle reminders</h2><p class="small muted">Reminders due within a few minutes of each other arrive together as one notification with one sound. Each one inside keeps its own Done or Taken button.</p>' +
-      seg('xalbundle', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']], B.bundle) + '</div>';
-    h += '<div class="glass card">' + toggle('xalmove', B.move.on, 'Nudge me after sitting still', 'Uses the phone\'s own step counter, checked every 15 minutes in the hours below. One nudge, then none for the same stretch again. Nothing is logged from it.');
+    function seg(act, opts, cur) { return '<div class="seg">' + opts.map(function (o) { return '<button data-act="' + act + '" data-id="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
+    function how(text) { return '<details class="more how"><summary>How it works</summary><p class="hint first">' + text + '</p></details>'; }
+    var paired = !!(ringInfo && ringInfo.paired), needRing = '<p class="hint warn">' + ic('info') + 'Pair the ring first. Until then there is nothing to read.</p>';
+    var h = kick('All reminders') + '<div class="glass card"><div class="field first"><span>Bundle reminders that are due close together</span>' +
+      seg('xalbundle', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']], B.bundle) + '</div>' +
+      '<p class="hint">' + (B.bundle ? 'Reminders due within ' + B.bundle + ' minutes of each other arrive as one notification with one sound. Each keeps its own Done or Taken button.' : 'Every reminder arrives on its own.') + '</p></div>';
+    h += kick('Movement') + '<div class="glass card">' + toggle('xalmove', B.move.on, 'Nudge me after sitting still', 'One nudge when you have not moved for a while.');
     if (B.move.on) {
       h += '<div class="field"><span>After</span>' + seg('xalafter', [[45, '45 min'], [60, '1 hour'], [90, '90 min'], [120, '2 hours']], B.move.after) + '</div>';
-      h += '<div class="when">' + fld('From', '<input id="al-from" type="time" value="' + hm2(B.move.from) + '">') + fld('Until', '<input id="al-to" type="time" value="' + hm2(B.move.to) + '">') + '</div>';
-      h += '<button class="btn ghost" data-act="xalhours">Save hours</button>';
-      if (hasNative() && st.stepSensor === false) h += '<p class="small muted" style="margin-top:8px">This phone has no step counter, so nudges can\'t run.</p>';
-      else if (hasNative() && !st.activityPerm) h += '<p class="small muted" style="margin-top:8px">Needs Physical activity permission.</p><button class="btn ghost" data-act="xalmoveask">Allow</button>';
-      h += '<p class="small muted" style="margin-top:8px">Quiet during a workout you started in Lumen and while Away mutes reminders.</p>';
+      h += '<div class="pairrow">' + fld('From', '<input id="al-from" type="time" value="' + hm2(B.move.from) + '">') + fld('Until', '<input id="al-to" type="time" value="' + hm2(B.move.to) + '">') + '</div><button class="btn ghost slim" data-act="xalhours">Save hours</button>';
+      if (hasNative() && st.stepSensor === false) h += '<p class="hint warn">' + ic('info') + 'This phone has no step counter, so nudges can\'t run.</p>';
+      else if (hasNative() && !st.activityPerm) h += '<p class="hint warn">' + ic('info') + 'Needs Physical activity permission.</p><button class="btn ghost" data-act="xalmoveask">Allow</button>';
     }
-    h += '</div>';
-    h += '<div class="glass card">' + toggle('xalmorning', B.morning.on, 'Read the ring each morning', 'A background read after the time below, so last night is waiting when you open Lumen. If the ring is out of reach it tries again every 20 minutes until noon. One short Bluetooth read a day.');
+    h += how('Uses the phone\'s own step counter, checked every 15 minutes in the hours you set. One nudge, then none for the same stretch again. Nothing is logged from it. Quiet during a workout you started in Lumen and while Away mutes reminders.') + '</div>';
+    h += kick('Morning') + '<div class="glass card">' + toggle('xalmorning', B.morning.on, 'Read the ring each morning', 'Last night is waiting when you open Lumen.');
     if (B.morning.on) {
-      h += fld('After', '<input id="al-morning" type="time" value="' + hm2(B.morning.at) + '">') + '<button class="btn ghost" data-act="xalmtime">Save time</button>';
-      if (st.lastMorning) h += '<p class="small muted" style="margin-top:8px">Last morning read ' + esc(nice(LS.localStamp(new Date(+st.lastMorning)).slice(0, 10), true)) + ' at ' + esc(clock(LS.localStamp(new Date(+st.lastMorning)).slice(11))) + '.</p>';
-      if (!(ringInfo && ringInfo.paired)) h += '<p class="small muted" style="margin-top:8px">Pair the ring first: until then there is nothing to read.</p>';
+      h += '<div class="inrow">' + fld('After', '<input id="al-morning" type="time" value="' + hm2(B.morning.at) + '">') + '<button class="btn ghost" data-act="xalmtime" aria-label="Save time">Save</button></div>';
+      if (st.lastMorning) h += '<p class="hint">Last morning read ' + esc(nice(LS.localStamp(new Date(+st.lastMorning)).slice(0, 10), true)) + ' at ' + esc(clock(LS.localStamp(new Date(+st.lastMorning)).slice(11))) + '.</p>';
+      if (!paired) h += needRing;
     }
     // 0.37: one notification after the morning read with sleep, readiness and the next step. Off until switched on.
-    h += '</div><div class="glass card">' + toggle('xalhr', !!B.hr.on, 'Heart rate up while sitting still', 'A short ring read every 30 minutes between the hours below. When your heart rate has stayed well above your own still normal for 15 minutes or more while you weren\'t moving, one notification offers two minutes of slow breathing. At most once every two hours. The same reads give daytime stress and restorative time.');
+    h += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary notification', 'Sleep, readiness and your one next step, after the morning read.');
+    h += how('The morning read is one short Bluetooth read a day, after the time you set. If the ring is out of reach it tries again every 20 minutes until noon. The summary is worked out on this phone the same way as Today. Turning the summary on also turns on the morning read.') + '</div>';
+    h += kick('Heart rate') + '<div class="glass card">' + toggle('xalhr', !!B.hr.on, 'Heart rate up while sitting still', 'Offers two minutes of slow breathing when it stays high.');
     if (B.hr.on) {
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
-      h += '<p class="small muted" style="margin-top:8px">' + (thr ? 'Right now that means about ' + thr + ' bpm or more while still, from your own readings. It moves as your normal changes.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>';
-      h += '<div class="when">' + fld('From', '<input id="al-hfrom" type="time" value="' + hm2(B.hr.from) + '">') + fld('Until', '<input id="al-hto" type="time" value="' + hm2(B.hr.to) + '">') + '</div>';
-      h += '<button class="btn ghost" data-act="xalhrhours">Save hours</button>';
-      if (!(ringInfo && ringInfo.paired)) h += '<p class="small muted" style="margin-top:8px">Pair the ring first: until then there is nothing to read.</p>';
+      h += '<p class="hint">' + (thr ? 'Right now that means about ' + thr + ' bpm or more while still, from your own readings. It moves as your normal changes.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>';
+      h += '<div class="pairrow">' + fld('From', '<input id="al-hfrom" type="time" value="' + hm2(B.hr.from) + '">') + fld('Until', '<input id="al-hto" type="time" value="' + hm2(B.hr.to) + '">') + '</div><button class="btn ghost slim" data-act="xalhrhours">Save hours</button>';
+      if (!paired) h += needRing;
     }
-    h += '</div><div class="glass card">';
-    h += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary notification', 'After the morning read, one notification with last night\'s sleep, your readiness and the one next step, worked out on this phone the same way as Today. Turning it on also turns on the morning read.');
+    h += how('A short ring read every 30 minutes between the hours you set. When your heart rate has stayed well above your own still normal for 15 minutes or more while you weren\'t moving, one notification offers two minutes of slow breathing. At most once every two hours. The same reads give daytime stress and restorative time.');
     return h + '</div>';
   }
   function alertsAct(a, id) {
@@ -3193,9 +3199,9 @@
   function dicePage() {
     var d = HB.today(S), pool = HB.dicePool(S, d), nd = HB.settings(S).diceNudge, inPool = {};
     pool.forEach(function (p) { inPool[p.id] = 1; });
-    var h = '<div class="glass card"><p class="muted small">Tap <b>Pick one</b> on the Habits tab and the dice land on one thing to do next: a to-do that is late, due today or has no date, or a habit still open today. Do it, then go back to your break.</p>' +
-      '<div class="nudgel" style="margin-top:14px">' + ic('bell') + '<span><b>Nudge me to roll again</b></span></div><div class="seg" style="margin:10px 0 0">' + [[0, 'Off'], [15, '15 min'], [30, '30 min'], [60, '1 hour']].map(function (o) { return '<button data-act="hdnudge" data-id="' + o[0] + '"' + (nd === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="muted small" style="margin-top:10px">' + (nd ? 'After “Back to my break”, Lumen sends one reminder ' + (nd === 60 ? 'an hour' : nd + ' minutes') + ' later.' : 'Off: Lumen never reminds you to roll.') + '</p></div>';
+    var h = '<div class="glass card solo"><p class="hint first">Tap <b>Pick one</b> on the Habits tab and the dice land on one thing to do next: a to-do that is late, due today or has no date, or a habit still open today.</p>' +
+      '<div class="field"><span>Nudge me to roll again</span><div class="seg">' + [[0, 'Off'], [15, '15 min'], [30, '30 min'], [60, '1 hour']].map(function (o) { return '<button data-act="hdnudge" data-id="' + o[0] + '"' + (nd === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
+      '</div><p class="hint">' + (nd ? 'After “Back to my break”, Lumen sends one reminder ' + (nd === 60 ? 'an hour' : nd + ' minutes') + ' later.' : 'Off: Lumen never reminds you to roll.') + '</p></div>';
     var hs = LS.items(S, 'habit').filter(function (x) { return !x.archived && !x.avoid; }).map(function (x) { return HB.habit(x); });
     h += '<div class="hsec"><span class="kicker">Habits the dice may pick</span><span>' + pool.length + ' things in the dice today</span></div>';
     h += hs.length ? '<div class="glass card slist">' + hs.map(function (H) {
@@ -3205,23 +3211,25 @@
     return h + '<p class="small muted setfoot">Each to-do has the same switch on its own page. To-dos with a set time and habits to stay away from start out of the dice.</p>';
   }
   function viewSetPage(k, days) {
-    var h = '<div class="hdr"><button class="iconbtn" data-act="setback" aria-label="Back to Settings">' + ICON.prev + '</button><h1 style="text-align:center">' + esc(SETPAGES[k]) + '</h1><span style="width:40px"></span></div>';
+    var h = '<div class="hdr sethdr"><button class="iconbtn" data-act="setback" aria-label="Back to Settings">' + ICON.prev + '</button><h1>' + esc(SETPAGES[k]) + '</h1></div>';
     if (k === 'you') {
-      h+=planCard();
-      h += '<div class="glass card"><p class="muted small">' + (QZ.setupDone(S) ? 'Set ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run setup again to change your goals, daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
-      h += toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces.');
-      h += '<div class="glass card"><h2>Home altitude</h2><p class="small muted">Blood oxygen runs lower the higher you live, and so does cardio fitness on a test. Lumen reads both against your altitude.</p>' +
-        '<div class="when">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
-      h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
-      if (cycleOn()) h += '<div class="glass card"><h2>Stage</h2><p class="small muted">Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S)) + '</div>';
+      // Daily targets, optional targets and the start of Body come from planCard(); Body carries on here.
+      h += planCard();
       var mx = ZN.maxHr(S);
-      h += '<div class="glass card"><h2>Max heart rate</h2><p class="small muted">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
-        '<div class="when">' + fld('Measured max <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '</div>' +
-        '<button class="btn ghost" data-act="xhrmax">Save</button><p class="small muted" style="margin-top:8px">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet: zones stay hidden.') + '</p></div>';
+      h += '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
+        '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
+      h += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
+        '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
+        '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div></div>';
+      h += kick('Units and cycle') + '<div class="glass card">' + toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Lumen saves metric either way, so switching changes nothing you logged.');
+      h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
+      if (cycleOn()) h += '<div class="subsec"><h2>Stage</h2><p class="hint first">Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S)) + '</div>';
+      h += '</div>';
+      h += kick('Setup') + '<div class="glass card"><p class="hint first">' + (QZ.setupDone(S) ? 'Last run ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run it again to change your daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
       var qd = S.quickDays || 30;
       h += '<details class="more"><summary>More options</summary><div class="field"><span>Usuals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
         return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
-        '</div><p class="small muted">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div><p class="small muted">Lumen saves metric either way, so switching units changes nothing you logged.</p></details></div>';
+        '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div></details></div>';
     } else if (k === 'wind') h += windCard();
     else if (k === 'dice') h += dicePage();
     else if (k === 'alerts') h += alertsPage();
@@ -3234,7 +3242,7 @@
     else if (k === 'ring') {
       h += ringCard();
       if (ringWizardOn() || ringBusy || (ringInfo && ringInfo.pendingPair)) return h;
-      h += sourcesCard();
+      h += kick('Ring data from a file');
       h += '<div class="glass card"><h2>Ring data export ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
       if (days.length) h += '<p class="muted small">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.' +
         (S.imports.length ? ' Last import ' + esc(S.imports[S.imports.length - 1].at.slice(0, 10)) + '.' : '') + '</p>';
@@ -3247,13 +3255,14 @@
         '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details>' +
         '<details class="more"><summary>From Gadgetbridge</summary><p class="small">In Gadgetbridge, open Data management from the menu and export the database (or the ZIP). Pick that file with Import above.</p>' +
         '<p class="small muted">Lumen reads nights in bed, heart rate, HRV, blood oxygen and steps from the last 180 days. Sleep stages differ by device, so nights count as time in bed. A night Lumen read from the ring itself is never replaced.</p></details></div>';
+      h += sourcesCard();
     } else if (k === 'hc') h += hcCard();
     else if (k === 'food') {
       h += foodCard();
       var cs = LS.combos(S);
-      h += '<div class="glass card"><h2>Usual meals</h2>' + (cs.length ? cs.map(function (c) {
+      h += kick('Usual meals') + '<div class="glass card">' + (cs.length ? cs.map(function (c) {
         return '<div class="row"><span class="k entry"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods' + (c.uses ? ', logged ' + c.uses + (c.uses === 1 ? ' time' : ' times') : '') + '</i></span><button class="x" data-act="xcombodel" data-id="' + esc(c.id) + '" aria-label="Remove">×</button></div>';
-      }).join('') : '<p class="muted small">None yet. On the Log, a meal with two foods or more can be saved, and then one tap logs it all.</p>') + '</div>';
+      }).join('') : '<p class="hint first">None yet. On the Log, a meal with two foods or more can be saved, and then one tap logs it all.</p>') + '</div>';
     } else if (k === 'habits') h += habitsCard();
     else if (k === 'export') {
       h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Everything in one file, to keep or to bring back.</p>' +
@@ -4906,7 +4915,7 @@
         return '<div class="line"><span class="k"><b>' + esc(r.name) + '</b><i>' + esc(r.what.join(' · ') || 'Nothing new') + '</i></span><span class="t' + (r.act === 'same' ? ' muted' : ' ok') + '">' + lab[r.act] + '</span></div>';
       }).join('') + '</div>';
     });
-    if (P.skipped.length) h += '<p class="note">Left out: ' + esc(P.skipped.join('; ')) + '</p>';
+    if (P.skipped.length) h += '<p class="hint">Left out: ' + esc(P.skipped.join('; ')) + '</p>';
     h += (P.adds || P.fills ? '<button class="btn" data-act="figok">' + (P.adds ? 'Add ' + P.adds + (P.fills ? ' and fill in ' + P.fills : '') : 'Fill in ' + P.fills) + '</button>' : '<p class="small muted">Everything in this file is already in Lumen.</p>') +
       '<button class="btn ghost" data-act="figno">' + (P.adds || P.fills ? 'Cancel' : 'Close') + '</button>';
     return h;
@@ -4946,7 +4955,7 @@
     }
     var st = suppState(d), act = sup.filter(function (x) { return !x.paused; }), low = [];
     act.forEach(function (x) { var k = suppStock(x); if (k && k.days <= 7) low.push(x.name + (k.left ? ' (about ' + k.days + (k.days === 1 ? ' day' : ' days') + ' left)' : ' (out)')); });
-    if (low.length && !suppEdit) h += '<p class="note">Running low: ' + esc(low.join(', ')) + '. Edit an item to enter the new count after a refill.</p>';
+    if (low.length && !suppEdit) h += '<p class="hint">Running low: ' + esc(low.join(', ')) + '. Edit an item to enter the new count after a refill.</p>';
     TOD.forEach(function (t) {
       var rows = [];
       act.forEach(function (x) { if (suppEdit ? suppSlots(x)[0] === t[0] : suppSlots(x).indexOf(t[0]) >= 0) rows.push({ x: x, sl: t[0], e: st[x.id + '|' + t[0]] }); });
@@ -7069,12 +7078,12 @@
       } else {
         h += '<div class="glass card slist">' + setLine('key', 'teal', 'Ring key saved', 'Keep that file private. Tap to save it again.', 'ringkeysave') + '</div>';
       }
-      h += '<div class="glass card"><details class="more" style="margin:0;border:0"><summary style="padding-top:0">More options</summary><label class="field"><span>Your weight for calorie estimates (lb)</span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
-        '<p class="muted small" style="margin-top:10px">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>' +
-        '<p class="muted small" style="margin-top:14px"><b>Going back to the maker\'s app?</b> Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here.</p>' +
-        '<button class="linkbtn rback" data-act="ringlog">Share the ring log</button>' +
+      h += '<div class="glass card fold1"><details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
+        '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>' +
+        '<button class="btn ghost" data-act="ringlog">Share the ring log</button>' +
+        '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here.</p>' +
         '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
-        '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></details></div>';
+        '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></div></details></div>';
       return h + '</div>';
     }
     var ck = ringChecks();
@@ -7093,11 +7102,11 @@
     var rs = rsetup(), st = rs.step > 4 ? 4 : rs.step;
     if (st === 0) {
       h += rhero('ringi', 'aqua') + '<div class="rtext center"><h2>Pair your ring with Lumen</h2><p class="muted">Lumen reads the ring directly over Bluetooth, with no maker account. Five short steps, about five minutes.</p></div>' +
-        '<div class="glass card hlist"><div class="kicker" style="margin:10px 0 2px">Do these two first</div>' +
+        '<div class="kicker rkick">Do these two first</div><div class="glass card hlist">' +
         [['One last sync, then ask for your data export', 'Sync in the maker\'s app. The export is requested on the maker\'s website and can take days to arrive; Lumen can import it later.'], ['Factory reset the ring', 'In the maker\'s app, while it is still connected to the ring and before you forget anything in Bluetooth. Don\'t set the ring up there again.']].map(function (x, i) {
           return '<button class="hrow asbtn" data-act="rspre" data-id="' + i + '" role="checkbox" aria-checked="' + (rs.pre[i] ? 'true' : 'false') + '"><span class="tick sq' + (rs.pre[i] ? ' done' : '') + '">' + (rs.pre[i] ? ic('check') : '') + '</span><span class="k"><b>' + x[0] + '</b><i>' + x[1] + '</i></span></button>'; }).join('') + '</div>' +
         '<div class="rnote">' + ic('info') + '<p>After this the ring works with Lumen <b>instead of</b> the maker\'s app. The maker\'s terms don\'t allow it, so it may affect the warranty.</p></div>' +
-        (rs.pre[0] && rs.pre[1] ? '' : '<p class="small muted rfoot">Tick both to start.</p>') + '<button class="btn" data-act="rsstart"' + (rs.pre[0] && rs.pre[1] ? '' : ' disabled') + '>Start setup</button>' +
+        '<button class="btn" data-act="rsstart"' + (rs.pre[0] && rs.pre[1] ? '' : ' disabled') + '>Start setup</button>' + (rs.pre[0] && rs.pre[1] ? '' : '<p class="small muted rfoot">Tick both boxes above to start.</p>') +
         '<details class="more rmore"><summary>Paired this ring with Lumen before?</summary><p class="muted small">If you saved the ring\'s key to a file, restore it here. The ring does not need a reset. Put it on its charger next to the phone first.</p><button class="btn ghost" data-act="ringkeyrestore"' + (ringBusy ? ' disabled' : '') + '>Restore ring key</button></details>';
       return h + '</div>';
     }
@@ -7112,8 +7121,8 @@
         '<button class="btn" data-act="rsbt">' + ic('bt') + 'Open Bluetooth settings</button><button class="btn ghost" data-act="rsnext">' + (ck.bonded > 0 ? 'It\'s forgotten, next step' : 'Done, next step') + '</button>' + back;
     } else if (st === 2) {
       h += stepper(2) + rhero('stop', 'rose') + rhead(2, 'Force stop the maker\'s app', 'If it is running, it takes the ring\'s connection before Lumen can. Open its App info and tap Force stop. Don\'t open it again until setup is finished.') +
-        '<div class="rnote">' + ic('info') + '<p>Lumen can\'t tell whether another app is running, so this one is on you. If you already uninstalled the maker\'s app, go straight on.</p></div>' +
-        '<div class="rnote">' + ic('info') + '<p>To keep it from reaching for the ring later, also turn off its <b>Nearby devices</b> permission on the same screen, or disable the app.</p></div>' +
+        '<div class="rnote">' + ic('info') + '<div><p>Lumen can\'t tell whether another app is running, so this one is on you. Already uninstalled it? Go straight on.</p>' +
+        '<p>To keep it from reaching for the ring later, also turn off its <b>Nearby devices</b> permission on the same screen, or disable the app.</p></div></div>' +
         '<button class="btn" data-act="rsapp">Open the maker\'s App info</button><button class="btn ghost" data-act="rsnext">Done, next step</button>' + back;
     } else if (st === 3) {
       h += stepper(3) + chargerArt() + rhead(3, 'Put the ring on its charger', 'Plug the charger in and set the ring on it, right next to this phone. The charger light should come on. Leave it there until setup is finished.') +
@@ -7414,12 +7423,13 @@
     var h = '<div class="glass card" id="vault"><h2>Encrypted backup</h2>';
     if (!hasNative()) return h + '<p class="muted small">Available in the app on the phone.</p></div>';
     var on = false; try { on = !!(call('vaultStatus') || {}).set; } catch (e) { on = false; }
-    h += '<p class="muted small">One file sealed with a passphrase you choose: all your data plus the ring\'s key, which the plain backup leaves out. On a new or wiped phone it brings everything back and Lumen keeps reading the same ring, no reset on the dock. Without the passphrase nobody can open it, you included: write it down somewhere safe.</p>';
+    h += '<p class="muted small">One file sealed with a passphrase you choose: all your data plus the ring\'s key, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset.</p>' +
+      '<div class="rnote warn">' + ic('alert') + '<p>Without the passphrase nobody can open it, you included. Write it down somewhere safe.</p></div>';
     if (on) {
       h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder under Export to keep a sealed copy up to date by itself.') + '</p>';
       h += '<button class="btn ghost" data-act="xvsave">' + ic('key') + 'Save an encrypted backup now</button>';
       h += '<details class="more"><summary>Change the passphrase</summary>' + vaultPassFields() + '<button class="btn ghost" data-act="xvset">Use the new passphrase</button></details>';
-      h += '<button class="btn ghost" data-act="xvclear">Turn off</button>';
+      h += '<button class="btn ghost" data-act="xvclear">Turn off encrypted backup</button>';
     } else {
       h += vaultPassFields() + '<button class="btn" data-act="xvset">' + ic('key') + 'Turn on encrypted backup</button>';
     }
@@ -7470,22 +7480,22 @@
     if (gh && gh.folder) {
       h += '<button class="btn ghost" data-act="exfolderpick">Choose another folder</button>';
       h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Rewrites the files after each change.');
-      if (S.exportError) h += '<p class="small" style="color:var(--rose)">Last automatic save failed: ' + esc(S.exportError) + '</p>';
+      if (S.exportError) h += '<p class="hint bad">Last automatic save failed: ' + esc(S.exportError) + '</p>';
     }
     var on = gh && gh.net;
-    h += '</div><div class="glass card"><details class="more"' + (on ? ' open' : '') + '><summary>GitHub <span class="pill' + (on ? ' ok">On' : '">Off') + '</span></summary>';
+    h += '</div><div class="glass card fold1"><details class="more"' + (on ? ' open' : '') + '><summary>GitHub <span class="pill' + (on ? ' ok">On' : '">Off') + '</span></summary>';
     h += '<p class="muted small">Pushes the same two files to a private repository you choose. This is the only time Lumen uses the internet, and only while this is on.</p>';
     h += '<label class="field"><span>Owner</span><input id="gho" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.owner : '') + '" placeholder="your GitHub name"></label>';
     h += '<label class="field"><span>Private repository</span><input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.repo : '') + '" placeholder="health-data"></label>';
     h += '<label class="field"><span>Branch</span><input id="ghb" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.branch : 'main') + '"></label>';
     h += '<label class="field"><span>Folder in the repository</span><input id="ghd" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.dir : 'lumen') + '"></label>';
-    h += '<label class="field"><span>Token' + (gh && gh.hasToken ? ' (saved, type a new one to replace it)' : '') + '</span><input id="ght" type="password" autocomplete="off" spellcheck="false" placeholder="' + (gh && gh.hasToken ? '••••••••' : 'github_pat_…') + '"></label>';
+    h += '<label class="field"><span>Token' + (gh && gh.hasToken ? ' <i>saved, type a new one to replace it</i>' : '') + '</span><input id="ght" type="password" autocomplete="off" spellcheck="false" placeholder="' + (gh && gh.hasToken ? '••••••••' : 'github_pat_…') + '"></label>';
     h += '<button class="btn ghost" data-act="ghsave">Save GitHub settings</button>';
     h += '<button class="btn ghost" data-act="ghnet">' + (on ? 'Turn internet off' : 'Turn internet on for GitHub') + '</button>';
     if (on) {
       h += '<button class="btn" data-act="ghpush">Push to GitHub now</button>';
       h += toggle('ghauto', S.ghAuto, 'Push once a day', 'When you open Lumen and it has not pushed yet today. All files go in as one commit.' + (S.ghLast ? ' Last push ' + S.ghLast + '.' : ''));
-      if (S.ghError) h += '<p class="small" style="color:var(--rose)">Last daily push failed: ' + esc(S.ghError) + '</p>';
+      if (S.ghError) h += '<p class="hint bad">Last daily push failed: ' + esc(S.ghError) + '</p>';
     }
     h += '<details><summary>How to make the token</summary><ol class="steps small"><li>On github.com, create a private repository.</li>' +
       '<li>Settings, Developer settings, Fine-grained tokens, Generate new token.</li>' +
@@ -7875,7 +7885,7 @@
     if (a.editId) return h+'<button class="btn ghost" data-act="qclose">Cancel</button>';
     var last = q.step === n - 1;
     h += '<div class="qnav">' + (q.step ? '<button class="btn ghost" data-act="qback">Back</button>' : '<button class="btn ghost" data-act="qclose">Not now</button>') +
-      '<button class="btn" data-act="qnext">' + (last ? 'Done' : q.kind==='morning' && !q.step?'More options':'Next') + '</button></div>';
+      '<button class="btn' + (!last && q.kind==='morning' && !q.step ? ' ghost' : '') + '" data-act="qnext">' + (last ? 'Done' : q.kind==='morning' && !q.step?'More options':'Next') + '</button></div>';
     return h;
   }
   function keepQuiz() {
@@ -8159,7 +8169,7 @@
   function foodCard() {
     if (!hasNative()) return '';
     if (foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
-    return '<div class="glass card"><h2>Food search</h2>' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.') + '<details class="more"><summary>About food data</summary><p class="small muted">Search and new barcodes look in USDA FoodData Central and Open Food Facts, two free databases, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; and Open Food Facts contributors (ODbL).</p></details></div>';
+    return kick('Food search') + '<div class="glass card">' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.') + '<details class="more how"><summary>About food data</summary><p class="small muted">Search and new barcodes look in USDA FoodData Central and Open Food Facts, two free databases, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; and Open Food Facts contributors (ODbL).</p></details></div>';
   }
 
   /* ---------- Health Connect ---------- */
@@ -8212,9 +8222,9 @@
   function hcCard() {
     var st = hcStatus();
     if (!st) return '';
-    var h = '<div class="glass card" id="hc"><h2>Health Connect ' + (S.hcLast ? '<span class="pill ok">Imported</span>' : '') + '</h2>';
-    if (!st.available) return h + '<p class="muted small">Health Connect needs Android 14 or later.</p></div>';
-    h += '<p class="muted small">Brings in history other apps saved, like sleep, heart rate, steps and workouts. Read only.</p><details class="more"><summary>What it brings in</summary><p class="muted small">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. Read only, and it stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details>';
+    var h = kick('Read from Health Connect') + '<div class="glass card" id="hc">';
+    if (!st.available) return h + '<p class="hint first">Health Connect needs Android 14 or later.</p></div>';
+    h += '<p class="hint first">' + (S.hcLast ? '<span class="pill ok">Imported</span> ' : '') + 'Brings in what other apps saved: sleep, heart rate, steps and workouts. Lumen only reads it.</p>';
     if (hcPending) {
       var p = hcPending.p;
       h += '<div class="glass card" style="margin:10px 0"><b>Ready to bring in ' + p.days + ' days</b><p class="small muted">' + esc((p.first || '') + ' to ' + (p.last || '')) + ', from ' + esc(p.apps.join(', ') || 'no app') + '. ' +
@@ -8224,15 +8234,18 @@
     }
     if (hcBusy) h += '<p class="small" id="hcmsg">' + esc(hcMsg || 'Reading…') + '</p>';
     else if (st.missing.length && !st.granted.length) h += '<button class="btn" data-act="xhcask">Allow reading Health Connect</button>';
+    else if (st.missing.length) h += '<button class="btn' + (hcPending ? ' ghost' : '') + '" data-act="xhcread">Read Health Connect now</button><div class="inrow hcrest"><p class="hint">Not allowed yet: ' + esc(st.missing.map(function (x) { return x.replace(/^READ_/, '').toLowerCase().replace(/_/g, ' '); }).join(', ')) + '.</p><button class="btn ghost slim" data-act="xhcask">Allow the rest</button></div>';
     else {
       h += '<button class="btn' + (hcPending ? ' ghost' : '') + '" data-act="xhcread">Read Health Connect now</button>';
-      if (st.missing.length) h += '<p class="small muted">Not allowed yet: ' + esc(st.missing.map(function (x) { return x.replace(/^READ_/, '').toLowerCase().replace(/_/g, ' '); }).join(', ')) + '.</p><button class="btn ghost" data-act="xhcask">Allow the rest</button>';
     }
     if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last 7 days when Lumen opens.');
+    h += '<details class="more how"><summary>What it brings in</summary><p class="hint first">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. It stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details></div>';
     var wk = st.writeKinds || [];
-    h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Write what you log to Health Connect', 'Off unless you switch it on. Weight, body fat, water, food and workouts you log in Lumen go to Health Connect so other apps can use them. Edits and deletes follow. What came from Health Connect is never written back.' + (S.hcw && S.hcw.on && wk.length < 5 ? ' Not allowed yet: ' + ['weight', 'fat', 'water', 'food', 'exercise'].filter(function (k) { return wk.indexOf(k) < 0; }).join(', ') + '.' : ''));
-    h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Write sexual activity to Health Connect', 'Off unless you switch it on. Only the time and whether protection was used go to Health Connect; partner or solo does not. Edits and deletes follow.');
-    h += '<details class="more"><summary>More options</summary>';
+    h += kick('Write to Health Connect') + '<div class="glass card">';
+    h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Share what you log', 'Weight, body fat, water, food and workouts you log in Lumen, so other apps can use them.' + (S.hcw && S.hcw.on && wk.length < 5 ? ' Not allowed yet: ' + ['weight', 'fat', 'water', 'food', 'exercise'].filter(function (k) { return wk.indexOf(k) < 0; }).join(', ') + '.' : ''));
+    h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Share sexual activity', 'Only the time and whether protection was used. Partner or solo is never shared.');
+    h += '<p class="hint">Both stay off unless you switch them on. Edits and deletes follow. What came from Health Connect is never written back.</p>';
+    h += '<details class="more how"><summary>More options</summary>';
     if (S.hcLast) h += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
     if (st.granted.length) h += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
     if (st.granted.length && !st.history && st.sdk >= 35) h += '<p class="small muted">Without "past data" access, Health Connect only shares the last 30 days.</p>';

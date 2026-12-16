@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.54.0** · [A visual clean-up of the whole app: real buttons, one-line titles, visible fields, and a reworked Settings and ring setup](releases/notes-0.54.0.md)
+
 **0.53.0** · [Calmer Today with one main button, and a Trends page that starts with your pinned metrics](releases/notes-0.53.0.md)
 
 **0.52.0** · [Morning summary keeps last night, no duplicate reminders, less battery when the ring is out of reach, lost Health Connect access shown](releases/notes-0.52.0.md)

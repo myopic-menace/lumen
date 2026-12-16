@@ -1517,3 +1517,151 @@ summary.today-action { justify-content: space-between; }
 body:has(.today-home) #tabs { background: var(--glass-nl); border: 1px solid var(--edge); border-radius: 22px; backdrop-filter: blur(20px); padding: 4px; height: 70px; }
 body:has(.today-home) #tabs button.on { background: var(--on); color: var(--au1); border-radius: 18px; }
 body:has(.today-home) #tabs button.on::after { display: none; }
+
+/* ==========================================================================================================
+   0.54 polish (Ev, Dec 16 2026: "a good number of portions of the app don't look great... really work in
+   settings"). One set of controls for the whole app, taken from the Today and Trends screens he approved:
+   sentence-case Sora titles that fit on one line, a filled teal button for the one main action, an outlined
+   button for the others, fields you can see before you type in them, and the glass tab bar on every screen.
+   The wide Michroma face stays for the small section labels. No text here is below 4.5:1 on the backdrop.
+   ========================================================================================================== */
+/* Titles */
+.hdr h1, .chdr h1 { font: 650 32px/1.2 Sora, "Noto Sans", system-ui, sans-serif; text-transform: none; letter-spacing: -.025em; overflow-wrap: break-word; }
+.ftitle { font: 650 26px/1.2 Sora, "Noto Sans", system-ui, sans-serif; text-transform: none; letter-spacing: -.02em; margin: 4px 2px 16px; }
+.hdr .sub, .hdr .sub.ck { display: block; min-height: 0; margin: 0 0 6px; font: 500 12px/1.4 Sora, "Noto Sans", system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; color: var(--au1); }
+.hdr .sub .linkbtn { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.hdr { margin: 6px 4px 18px; }
+.sethdr { gap: 4px; margin: 2px 0 14px -8px; }
+.sethdr h1 { font-size: 24px; letter-spacing: -.02em; }
+@media (max-width: 360px) { .hdr h1, .chdr h1 { font-size: 26px; letter-spacing: -.025em; } .sethdr h1 { font-size: 21px; } .ftitle { font-size: 23px; } .hdr .sub, .hdr .sub.ck { font-size: 11px; letter-spacing: .08em; } }
+
+/* Buttons: the main action is filled, the others are outlined. No arrows, no underlines. */
+.btn { justify-content: center; gap: 10px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 16px; color: var(--ink); font-weight: 650; font-size: 16px; letter-spacing: -.005em;
+  background: linear-gradient(110deg, #8debd8, #a1f3dc); box-shadow: none; }
+.btn::after { content: none; }
+.btn .ic { width: 20px; height: 20px; flex: none; }
+.btn.ghost { background: rgba(173, 205, 252, .07); border: 1px solid rgba(173, 205, 252, .3); color: var(--text); font-weight: 550; }
+.btn.danger, .btn.danger.ghost, .btn.ghost.danger { background: rgba(239, 168, 200, .08); border: 1px solid rgba(239, 168, 200, .42); color: var(--rose); font-weight: 550; }
+.btn.warnb { border-color: rgba(141, 227, 212, .55); color: var(--au1); }
+.btn[disabled], .chip[disabled] { opacity: 1; background: rgba(173, 205, 252, .1); color: #B4BFCE; border: 1px solid rgba(173, 205, 252, .16); }
+.stepact .btn, .sbar .btn { padding: 0 20px; gap: 8px; justify-content: center; }
+.row2 { gap: 10px; } .row2 .btn { margin-top: 0; }
+.linkbtn { color: var(--au1); text-underline-offset: 3px; text-decoration-color: rgba(141, 227, 212, .5); }
+
+/* Fields: a soft well with an edge, so an empty one still reads as a place to type */
+.field { margin: 14px 0 0; }
+.field span { font-size: 13px; font-weight: 500; color: var(--text2); margin: 0 0 6px 2px; }
+.field span i { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.field input, .field select, .field textarea, input.inbox { min-height: 48px; padding: 11px 13px; border: 1px solid rgba(173, 205, 252, .24); border-radius: 12px; background-color: rgba(8, 12, 26, .38); color: var(--text); font: inherit; font-size: 16px; box-sizing: border-box; width: 100%; }
+.field input:focus, .field select:focus, .field textarea:focus, input.inbox:focus { border-color: var(--au1); box-shadow: 0 0 0 3px rgba(141, 227, 212, .14); outline: none; }
+.field input[type=range] { min-height: 0; padding: 0; border: 0; background: transparent; }
+.field input[type=checkbox], .field input[type=radio] { min-height: 0; width: auto; }
+
+/* The tab bar is the same glass bar on every screen */
+#tabs { background: var(--glass-nl); border: 1px solid var(--edge); border-radius: 22px; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); padding: 4px; height: 70px; }
+#tabs button.on { background: var(--on); color: var(--au1); border-radius: 18px; }
+#tabs button.on::after { display: none; }
+
+/* Sections: one hairline between cards, a label above each group */
+.card { padding: 18px 2px; }
+.card h2 { margin-bottom: 6px; }
+.card > p.small.muted, .card > p.muted.small { line-height: 1.5; }
+.setkick { margin: 26px 4px 2px; color: var(--au1); }
+.setkick + .card { padding-top: 6px; border-top: 0 !important; }
+.hsec { flex-direction: column; align-items: flex-start; gap: 4px; margin: 22px 0 4px; padding: 0 4px; font-size: 13px; line-height: 1.4; }
+.hsec.asbtn, .hsec.row { flex-direction: row; align-items: center; }
+.hsec + .card { padding-top: 8px; border-top: 0 !important; }
+details.more > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+details.more > summary::after { flex: none; white-space: nowrap; }
+.card details.more > summary { padding: 6px 0; color: var(--text); font-weight: 500; }
+.card details.more[open] > summary { padding-bottom: 6px; }
+.tgl { padding: 14px 0; gap: 14px; } .tgl b { font-size: 16px; line-height: 1.3; } .tgl i { margin-top: 3px; font-size: 13.5px; line-height: 1.45; }
+.card > .tgl:first-child { border-top: 0; padding-top: 2px; margin-top: 0; }
+.tgl em, .tgl2 em { background: rgba(173, 205, 252, .2); box-shadow: inset 0 0 0 1px rgba(173, 205, 252, .22); }
+.tgl.on em, .tgl2.on em { background: rgba(141, 227, 212, .38); box-shadow: inset 0 0 0 1px rgba(141, 227, 212, .5); } .tgl.on em::after, .tgl2.on em::after { background: var(--au1); }
+.seg button { min-height: 44px; font-size: 14.5px; }
+.hint { margin: 12px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.setfoot { margin: 22px 8px 0; line-height: 1.5; }
+
+/* Settings list: icon, name, one line of status, chevron centered on the row */
+.slist { padding: 0 2px; }
+.srow { align-items: center; min-height: 64px; padding: 11px 2px; gap: 14px; }
+.srow b { font-size: 16px; line-height: 1.3; } .srow i { font-size: 13.5px; line-height: 1.4; margin-top: 2px; }
+.srow .badge { width: 30px; height: 30px; } .srow .badge .ic { width: 21px; height: 21px; }
+.srow .chev { width: 16px; height: 16px; opacity: .8; }
+/* The ring's state is the one boxed thing on Settings: it is a status, not a row. */
+.view .glass.card.rtop { margin: 0 0 4px; padding: 16px; border-radius: 20px; background: var(--glass-nl); border: 1px solid rgba(173, 205, 252, .2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+.rtop .rk { width: 100%; text-align: left; color: var(--text); }
+.rtop .rk > span:not(.badge):not(.tag) { flex: 1; min-width: 0; }
+.rtop .row2, .rtop > .btn { margin-top: 14px; } .rtop .row2 .btn, .rtop > .btn { min-height: 48px; }
+.rtop .rk { display: flex; align-items: center; gap: 12px; padding: 0; background: none; border: 0; font: inherit; }
+.rtop .rk .badge { width: 36px; height: 36px; }
+.rtop .rk > span:not(.tag):not(.badge) b { display: block; font-size: 17px; font-weight: 600; } .rtop .rk > span:not(.tag):not(.badge) i { display: block; font-style: normal; font-size: 13.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.rtop .rk .tag { flex: none; } .tag.mut { background: rgba(173, 205, 252, .12); color: var(--text2); }
+/* Goals and units: number boxes side by side, small sections under one label */
+.grid2, .grid3 { display: grid; gap: 0 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid2 .field, .grid3 .field { min-width: 0; margin-top: 12px; } .grid3 .field:first-child, .grid3 .field:nth-child(2), .grid3 .field:nth-child(3), .grid2 .field:first-child, .grid2 .field:nth-child(2) { margin-top: 4px; }
+.grid2 .field span, .grid3 .field span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid3 + .tgl { margin-top: 16px; }
+.hint.first { margin-top: 0; } .hint.center { text-align: center; }
+.card > .hint.first + .btn { margin-top: 12px; }
+.subsec { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } .subsec h2 { font-size: 17px; margin-bottom: 6px; }
+.inrow { display: flex; align-items: flex-end; gap: 10px; } .inrow .field { flex: 1; min-width: 0; margin-top: 10px; } .inrow .btn { width: auto; flex: none; min-width: 84px; min-height: 48px; margin: 0; }
+.card > .line.observation:first-child { border-top: 0; padding-top: 0; }
+@media (max-width: 340px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid3 .field:nth-child(3) { margin-top: 12px; } }
+/* Reminders: a switch with one line, the settings it opens, and the long explanation folded away */
+.field.first { margin-top: 0; } .field .seg { margin: 2px 0 0; }
+.hint.warn { display: flex; gap: 8px; align-items: flex-start; color: var(--text2); } .hint.warn .ic { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--peri); }
+.card details.more.how { margin-top: 12px; } .card details.more.how > summary { font-size: 14px; color: var(--text2); min-height: 40px; }
+.card .tgl + .tgl { margin-top: 0; }
+.inrow input[type=time], .inrow input[type=date], .when input[type=date], .when input[type=time] { padding-inline: 10px; }
+.pairrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .pairrow .field { min-width: 0; } .pairrow input { min-width: 0; max-width: 100%; }
+.btn.slim { min-height: 44px; font-size: 15px; margin-top: 10px; }
+.inrow > input.inbox { flex: 1; min-width: 0; }
+.awon { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--au1); } .awon .ic { width: 18px; height: 18px; } .awon b { font-weight: 600; }
+.card .chips + .inrow { margin-top: 12px; }
+.bigline { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; } .bigline b { font-size: 30px; font-weight: 600; letter-spacing: -.02em; color: var(--au1); } .bigline i { font-style: normal; font-size: 15px; color: var(--text2); }
+/* Ring setup */
+.rwrap > .glass.card { margin-top: 10px; } .rwrap .hlist { padding: 0 2px; }
+.rkick { display: block; margin: 24px 4px 0; color: var(--au1); }
+.rsteps { margin: 0 0 18px; } .rsteps em { font-size: 12px; color: var(--muted); }
+.rhero { width: 84px; height: 84px; border-radius: 26px; margin: 4px auto 6px; background: rgba(173, 205, 252, .06); border-color: rgba(173, 205, 252, .22); }
+.rtext { margin: 14px 4px 0; } .rtext h2 { font-size: 24px; font-weight: 650; } .rtext p { font-size: 15.5px; line-height: 1.5; color: var(--text2); }
+.rtext .kicker { color: var(--au1); } .rtext .kicker.bad { color: var(--rose); }
+.rnote { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: rgba(173, 205, 252, .07); border-color: rgba(173, 205, 252, .24); }
+.rnote > div p + p { margin-top: 10px; }
+.rnote.warn { background: rgba(239, 168, 200, .08); } .rnote.good { background: rgba(141, 227, 212, .07); border-color: rgba(141, 227, 212, .32); }
+.rwrap > .btn { margin-top: 18px; } .rwrap > .btn + .btn { margin-top: 10px; }
+.rwrap .hrow.asbtn { align-items: flex-start; padding: 14px 0; gap: 14px; } .rwrap .hrow.asbtn .tick { margin-top: 2px; }
+.rwrap .hrow.asbtn .k b { font-size: 16px; font-weight: 600; } .rwrap .hrow.asbtn .k i { display: block; font-size: 13.5px; line-height: 1.45; margin-top: 4px; }
+.tick.sq { border-radius: 8px; width: 26px; height: 26px; flex: none; border-color: rgba(173, 205, 252, .5); }
+.tick.sq.done { background: var(--au1); border-color: var(--au1); color: var(--ink); filter: none; } .tick.sq.done .ic { width: 16px; height: 16px; stroke-width: 2.8; }
+.rlive .k i { font-size: 13.5px; } .rlive.todo .k b { color: var(--text2); }
+.rback { margin-top: 10px; color: var(--text2); text-decoration: none; }
+.rfoot { margin-top: 10px; }
+.rmore { margin: 18px 2px 0; border-top: 1px solid var(--line); }
+.view .glass.card.rpaired { margin: 0 0 4px; padding: 16px; border-radius: 20px; background: var(--glass-nl); border: 1px solid rgba(141, 227, 212, .3); }
+.rpaired .btn { margin-top: 14px; }
+.rlook { padding: 14px 2px; } .rdev { border-radius: 14px; background: rgba(8, 12, 26, .38); border-color: rgba(173, 205, 252, .24); color: var(--text2); }
+details.more > summary .pill { margin: 0 auto 0 8px; }
+.hint.bad { color: var(--rose); } .hint .pill { vertical-align: 1px; margin-right: 4px; }
+.hcrest { align-items: center; margin-top: 10px; } .hcrest .hint { flex: 1; margin: 0; } .hcrest .btn { margin: 0; min-width: 0; padding: 0 14px; }
+.card.fold1 > details.more[open] > summary { padding-bottom: 4px; }
+.card > .rnote { margin-bottom: 4px; }
+ol.steps { padding-left: 20px; line-height: 1.5; color: var(--text2); } ol.steps li { margin: 6px 0; }
+.method { padding: 14px 0; font-size: 14.5px; line-height: 1.5; color: var(--text2); } .method b { color: var(--text); margin-bottom: 2px; } .method i { margin-top: 4px; }
+.modeopt { min-height: 68px; }
+.rsteps .err b { color: #F8C9DE; } .rsteps .hold b { color: #D5E2FF; }
+/* Folds that carry their own chevron don't also say Show or Hide */
+.today-fold > summary::after, .today-fold[open] > summary::after, .nstep > summary::after, .nstep[open] > summary::after, .trend-links > summary::after, .trend-links[open] > summary::after { content: none; }
+/* Small stat labels: plain text that fits three across */
+.stat .l { font: 500 12.5px/1.35 Sora, "Noto Sans", system-ui, sans-serif; letter-spacing: .02em; text-transform: none; color: var(--text2); overflow-wrap: normal; }
+.stat.well { padding: 12px 6px; } .stat .n { font-weight: 600; }
+.today-fold .linkbtn { display: inline-block; margin: 6px 0 10px; }
+.rtop .rk { flex-wrap: wrap; } .rtop .rk > span:not(.badge):not(.tag) { flex: 1 1 150px; }
+.row2 .btn { padding: 0 10px; }
+@media (max-width: 360px) {
+  .btn { font-size: 15px; padding: 0 12px; } .row2 .btn .ic { width: 17px; height: 17px; } .row2 .btn { gap: 6px; font-size: 14.5px; }
+  .pairrow:has(input[type=date]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rtext h2 { font-size: 21px; }
+}
