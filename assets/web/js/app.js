@@ -2393,10 +2393,10 @@
   function trendHeader(chart) {
     const search = chart || tTab === 'overview' || tTab === 'metrics' ? '<button class="iconbtn" data-act="vsearch" aria-label="' +
       (!chart && tSearch ? 'Close search' : 'Search metrics') + '">' + ic(!chart && tSearch ? 'close' : 'search') + '</button>' : '';
-    return '<div class="trend-head">' + (chart ? '<button class="iconbtn" data-act="vback" aria-label="Back to Trends">' + ic('back') + '</button>' :
+    return '<div class="trend-head">' + (chart ? '<button class="iconbtn" data-act="vback" aria-label="Back to Health">' + ic('back') + '</button>' :
       tv?.pattern ? '<button class="iconbtn" data-act="vback" aria-label="Back to weekly detail">'+ic('back')+'</button>' :
       tTab === 'overview' ? '' : '<button class="iconbtn" data-act="vtab" data-id="overview" aria-label="Back to overview">'+ic('back')+'</button>') +
-      '<h1>Trends</h1>' + samplePill() + search + (chart ? '' : gearBtn()) + '</div>' + (!chart && tTab === 'overview' ? '' : trendTabs(chart ? 'metrics' : tTab));
+      '<h1>Health</h1>' + samplePill() + search + (chart ? '' : gearBtn()) + '</div>' + (!chart && tTab === 'overview' ? '' : trendTabs(chart ? 'metrics' : tTab));
   }
   function trendTabs(active) { return '<div class="seg ttabs">' + [['targets', 'Targets'], ['patterns', 'Patterns'], ['metrics', 'Metrics']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === active) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
   // Keep the two periods disjoint. Only compare readings from the same source,
@@ -2433,8 +2433,36 @@
       weekLink('vweek','total','Sleep',summary(sleep),badge('moon','violet'))+
       weekLink('vweek','hrv','Recovery',steady?'HRV and resting pulse steady':recovery||'Waiting for readings',badge('heart','teal'))+
       weekLink('vweek','activeCal','Movement',summary(move),badge('flame','peri'))+
+      healthAreas()+
       '<div class="week-links">'+weekLink('vtab','targets','Targets')+weekLink('vtab','patterns','Patterns')+
       weekLink('vtab','metrics','Metrics','Pinned readings and charts')+'</div></div>';
+  }
+  /* 0.62 Health: the areas the ring scores don't cover, each with its latest reading, its direction where there are
+     enough readings, and plainly "nothing yet" where there are none. No combined score, and a gap is never read as
+     poor health. Each row opens the existing chart or list. */
+  function newestPoint(k, n) { const p = tstat(k, spanDays(today(), n || 90)).pts; return p.length ? p[p.length-1] : null; }
+  function healthAreas() {
+    const rows = [], t = today();
+    // Cardio fitness: the estimate moves slowly, so say the newest value and when it was, plus its direction if known.
+    const vo = newestPoint('vo2est'), voX = weekReading('vo2est');
+    rows.push(weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? 'No estimate yet' :
+      TM.vo2est.fmt(vo.v)+' mL/kg/min · '+(voX.change ? voX.delta : vo.d === t ? 'today' : 'last '+nice(vo.d,true)), badge('heart','rose')));
+    // Strength: lifting days this week against the usual week (the previous four).
+    const lift7 = tstat('liftSets', spanDays(t,7)).n, lift28 = tstat('liftSets', spanDays(SC.addDays(t,-7),28)).n, lastLift = newestPoint('liftSets');
+    const usual = Math.round(lift28/4*10)/10;
+    rows.push(weekLink('vopen','activity:liftSets','Strength', !lastLift ? 'No lifting logged yet' :
+      (lift7 ? lift7+' lifting day'+(lift7===1?'':'s')+' this week' : 'None this week · last '+nice(lastLift.d,true))+(lift28 ? ' · usually '+usual+' a week' : ''), badge('lift','teal')));
+    // Nutrition: what the food log holds this week. Days without a log are unknown, not zero.
+    const pr = tstat('protein', spanDays(t,7)), kc = tstat('kcal', spanDays(t,7));
+    rows.push(weekLink('vopen','food:'+(pr.n ? 'protein' : 'kcal'),'Nutrition', !kc.n ? 'No meals logged this week' :
+      (pr.n ? 'Protein '+Math.round(pr.avg)+' g a day · ' : '')+kc.n+' of 7 days logged', badge('food','teal')));
+    // Bloodwork and other lab results, newest first.
+    const L = CR.labs(S.log), lk = L.length ? areaKeys(areaOf('labs')) : [];
+    const newest = L.slice().sort((a,b)=>a.latest.at < b.latest.at ? 1 : -1)[0];
+    const nk = newest && (lk.includes(xkey(newest.name, String(newest.latest.unit || '').trim())) ? xkey(newest.name, String(newest.latest.unit || '').trim()) : lk[0]);
+    rows.push(nk ? weekLink('vopen','labs:'+nk,'Bloodwork', L.length+' result'+(L.length===1?'':'s')+' · newest '+newest.name+', '+nice(newest.latest.day,true), badge('flask','aqua')) :
+      weekLink('measure-open','','Bloodwork','No lab results logged', badge('flask','aqua')));
+    return '<div class="kicker health-more">Other areas</div>'+rows.join('');
   }
   function weekDetail(k) {
     const x = weekReading(k), sleep = k === 'total', recovery = k === 'hrv';
@@ -2446,7 +2474,7 @@
       line('Last 7'+unit,y.now)+line('Previous 28'+unit,y.before)+
       (sleep ? line('Your target',hrs(OP.plan(S,today()).sleep)) : '')+
       '<small>'+y.a.n+' of 7 and '+y.b.n+' of 28 readings'+(y.src ? ' · '+esc(srcName(y.src)) : '')+'</small></div>';
-    let h = '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Trends">'+ic('back')+'</button><h2>'+title+'</h2></div>'+
+    let h = '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">'+ic('back')+'</button><h2>'+title+'</h2></div>'+
       '<div class="week-view"><div class="kicker">'+label+'</div><strong class="week-value">'+esc(x.now)+'</strong>'+
       '<p>'+esc(x.delta)+(x.change && !x.change.steady ? ' than usual' : '')+'</p>'+panel(x);
     if (!x.change) h += '<p class="small muted">A comparison needs 3 readings from the same source in each period.</p>';
@@ -2959,7 +2987,7 @@
       (linkedTiming(r)||'<p class="small muted">Both periods agree. Other differences between days could explain the pattern.</p>')+'</div>';
   }
   function viewMoves() {
-    let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Trends')+'">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
+    let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Health')+'">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
       '<p class="small muted">What your own nights and days show. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
     return h+movesBody();
   }
@@ -3039,7 +3067,7 @@
     }
     if (a === 'vtab') { tTab = id; tv = tvPick = null; tQ = ''; tSearch = tAll = false; haptic(); render(true); return true; }
     if (a === 'vgrp') { tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
-    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Removed from the top of Trends' : 'Kept at the top of Trends'); return true; }
+    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Removed from the top of Health' : 'Kept at the top of Health'); return true; }
     if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
     if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
     if (a === 'vlimitoff') {
@@ -3381,7 +3409,7 @@
       h += '<div class="glass card lines"><p class="small muted">Suggestions you chose never to see again. “Not today” and “Not now” hide one for a while; “Never suggest” in the message that follows puts it here. Your data is not changed either way.</p>';
       if (!nk.length) h += '<p class="muted">Nothing is hidden.</p>';
       nk.forEach(function (key) {
-        var v = S.neverSuggest[key], where = key.indexOf('tip:') === 0 || key.indexOf('limit:') === 0 ? 'Trends, Patterns' : 'Today, Next';
+        var v = S.neverSuggest[key], where = key.indexOf('tip:') === 0 || key.indexOf('limit:') === 0 ? 'Health, Patterns' : 'Today, Next';
         h += '<div class="line"><span class="k"><b>' + esc(v.label) + '</b><i>' + where + ' · hidden ' + esc(nice(v.at, true)) + '</i></span><button class="chip" data-act="xunhide" data-id="' + esc(key) + '">Show again</button></div>';
       });
       h += '</div>';
@@ -3721,7 +3749,7 @@
     Object.keys(SETPAGES).forEach(function (k) { if (hit(SETPAGES[k] + ' ' + (SET_SYN[k] || ''))) out.push({ act: 'xset', id: k, label: 'Settings · ' + SETPAGES[k] }); });
     AREAS.forEach(function (A) {
       if (A[0] === 'sexual' || A[0] === 'gut') return;
-      areaKeys(A).forEach(function (k) { var m = TM[k]; if (m && hit(m.name + ' ' + (m.say || ''))) out.push({ act: 'vopen', id: A[0] + ':' + k, label: 'Trends · ' + m.name }); });
+      areaKeys(A).forEach(function (k) { var m = TM[k]; if (m && hit(m.name + ' ' + (m.say || ''))) out.push({ act: 'vopen', id: A[0] + ':' + k, label: 'Health · ' + m.name }); });
     });
     // Exact names first, then the rest, at most six.
     var q = words.join(' ');
@@ -5630,7 +5658,7 @@
         '<p class="small muted" style="margin:10px 0 0">On waking. It tends to track sleep, recovery and circulation.</p></div>';
     }
     h += '<button class="btn" data-act="fxsave"' + (sexReady(x) ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : 'Save') + '</button>' +
-      '<p class="small muted" style="text-align:center;margin:6px 0 0">Private: kept off Today. It shows on Log and in Trends.</p>';
+      '<p class="small muted" style="text-align:center;margin:6px 0 0">Private: kept off Today. It shows on Log and in Health.</p>';
     if (x.edit) h += '<button class="btn ghost" data-act="fxdel" style="margin-top:12px">Remove this entry</button>';
     return h;
   }
