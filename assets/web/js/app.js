@@ -2104,6 +2104,12 @@
     const c = coachText();
     return c ? stepPanel(c.text, c.sub, c.why ? '<button class="linkbtn why" data-act="vmoves">' + esc(c.why) + '</button>' : '') : '';
   }
+  function weekLine() {
+    if (S.sample) return '';
+    const dates = RM.reviewDates(today()), due = dates.due && S.weeklyGoals?.[dates.next]?.reviewed !== dates.start;
+    let name = ''; try { const wp = weekPlan(), wg = RM.actions[wp.key]; name = wg ? wg.title : ''; } catch (e) { name = ''; }
+    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>This week</b><i>' + esc(due ? 'Weekly review is ready' : name ? 'Focus · ' + name : 'Your one focus and the plan') + '</i></span>' + CHEV + '</button>';
+  }
   function roadmapRow() {
     if (S.sample) return '';
     const dates = RM.reviewDates(today());
@@ -2150,36 +2156,29 @@
     h += stale + (isToday ? calProgress(cur, r) : moveConsole(cur, false)) + '</div>';
     if (isToday) h += todayAction() + tagTimerCard() + syncFoot(true);
     else h += note;
-    var rows = isToday ? dayRow() : '';
-    if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
+    var rows = '';
+    if (isToday) {
+      // 0.65: Today's lower half is one short list, in the same rows as Health. Each row is the only way to its page.
+      var D = dueNow();
+      if (D) { var dn = D.supps.map(function (g) { return g.label === 'Any time' ? 'Supplements' : g.label + ' supplements'; }).concat(D.rows.map(function (x) { return x.name; })), dc = D.supps.length + D.rows.length + D.more;
+        rows += moreLine('bsheet', 'due', 'check', 'teal', 'Due now', dc + (dc === 1 ? ' thing' : ' things') + ' · ' + dn.slice(0, 2).join(', ') + (dc > 2 ? ' +' + (dc - 2) : '')); }
+    }
+    if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night' : 'That night\'s numbers', ln); }
     if (isToday) {
       if (cycleOn()) { var cyl = cycleLine(); if (cyl) rows += moreLine('flow', 'cycle', 'drop', 'rose', 'Cycle', cyl); }
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       var stl = stressLine(cur); if (stl) rows += moreLine('mopen', 'stressMin', 'pulse', 'violet', 'Stress and recovery', stl);
       var dbt = SC.debt(S.days, cur, OP.plan(S, cur).sleep); if (dbt && (dbt.level === 'moderate' || dbt.level === 'high')) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' over two weeks · an earlier night or a short nap pays it back');
       if (weekRowDue()) rows += moreLine('mopen', 'lastweek', 'spark', 'aqua', 'Last week', 'What changed, Monday to Sunday');
-      const quiet=S.restDays?.[today()] || S.quizDone?.evening===HB.today(S);
-      var fs = quiet ? null : floorState();
-      if (fs) rows += moreLine('bsheet', 'floor', 'check', 'aqua', fs.gear === 'mvd' ? 'Minimum viable day' : fs.gear === 'push' ? 'Daily floor · push day' : 'Daily floor',
-        fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left: ' + fs.left.slice(0, 2).map(function (x) { return x.label.toLowerCase(); }).join(', ') : 'Floor done. That\'s a win.');
+      rows += weekLine();
+    } else {
+      var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
+      rows += moreLine('tolog', '', 'pen', 'peri', 'Log for this day',
+        es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     }
-    var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
-    rows += moreLine('tolog', '', 'pen', 'peri', isToday ? 'Today\'s log' : 'Log for this day',
-      es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
-    if (isToday && !S.sample) {
-      const morning=LS.forDay(S,cur).find(e=>e.type==='mood' && e.src==='morning');
-      if (morning) {
-        const words=[morning.energy || morning.stress?moodWord(morning.energy,morning.stress):'',
-          CHECKIN.score.steps[morning.score-1],CHECKIN.sleepFeel.steps[morning.sleepFeel-1],...(morning.tags||[])].filter(Boolean);
-        if (words.length) rows+=line('This morning',words.join(' · '));
-      }
-      if (has) rows+=nightContext(cur,r);
-    }
-    const details = '<div class="glass card lines">' + rows + '</div>' + dayNav(days, i, isToday);
-    if (isToday) {
-      h += todayFold('day', 'Day details', dueCard() + movesCard() + moveConsole(cur, true) + (stale ? '' : note) + details);
-      h += roadmapRow();
-    } else h += details;
+    const details = '<div class="glass card lines' + (isToday ? ' today-list' : '') + '">' + rows + '</div>' + dayNav(days, i, isToday);
+    if (isToday) h += movesCard() + (stale ? '' : note) + details;
+    else h += details;
     if (sheet) h += sheetHtml(r, sc, isToday);
     return h;
   }
@@ -2221,6 +2220,10 @@
       head = badge('check', 'aqua') + '<span class="k"><b>' + (fs.gear === 'mvd' ? 'Minimum viable day' : 'Daily floor') + '</b><i>' + (fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left' : 'Floor done. That\'s a win.') + '</i></span>';
       h += '<div class="floor">' + fs.F.map(function (x) { return '<button class="chip' + (x.done ? ' on' : '') + '" data-act="qfloor" data-id="' + x.k + '">' + esc(x.label) + '</button>'; }).join('') + '</div>' +
         '<p class="small muted" style="margin-top:12px">Tap one to do it now.</p>';
+    } else if (sheet === 'due') {
+      var dq = dueNow();
+      head = badge('check', 'teal') + '<span class="k"><b>Due now</b><i>' + (dq ? 'One tap each. Undo stays for a few seconds.' : 'Nothing is due right now.') + '</i></span>';
+      h += dueCard();
     } else if (sheet === 'train') {
       head = badge('lift', 'violet') + '<span class="k"><b>Next session</b><i>One suggestion for each exercise you did lately</i></span>';
       h += trainingCard() + '<button class="btn" data-act="bquick" data-id="move">Start a workout</button>';
@@ -2228,8 +2231,6 @@
       var g0 = OP.plan(S, today());
       head = badge('walk', 'violet') + '<span class="k"><b>Movement</b><i>' + esc(MODES[g0.mode][0] + (g0.mode === 'focus' ? ' day' : '') + (S.roadmap && S.roadmap.on ? ' · targets from this week of your roadmap' : ' · targets from your goals')) + '</i></span>';
       h += moveDetail();
-      // 0.37: Day mode lives here and in Settings, no longer as a tile on Today.
-      h += '<div class="lines">' + moreLine('bsheet', 'mode', MODES[g0.mode][2], g0.mode === 'push' ? 'rose' : g0.mode === 'mvd' ? 'aqua' : g0.mode === 'rest' ? 'peri' : 'teal', 'Day mode', MODES[g0.mode][0] + ' today · change') + '</div>';
       trend = ['activity', 'steps', 'Movement trends'];
     } else if (sheet === 'mode') {
       var md = dayMode();
@@ -3344,7 +3345,7 @@
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
+  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', floor: 'Daily floor', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
   // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
   function ringTop() {
     var r = ringInfo;
@@ -3371,6 +3372,7 @@
     h += '<div class="glass card slist">' +
       srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
       srow('mode', 'Day mode', MODES[dayMode()][0] + ' today', dayMode() === 'focus' ? 'sun' : MODES[dayMode()][2], dayMode() === 'push' ? 'rose' : dayMode() === 'mvd' ? 'aqua' : dayMode() === 'rest' ? 'peri' : 'teal') +
+      (function () { var fs = floorState(); return fs ? srow('floor', 'Daily floor', fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left today' : 'Done today. That\'s a win.', 'check', 'aqua') : QZ.setupDone(S) ? '' : srow('floor', 'Daily floor', 'Not set up yet', 'check', 'aqua'); })() +
       srow('away', 'Away', awayText() || 'Off · for a trip or a drill weekend', 'flag', 'peri') + '</div>';
     h += kick('Reminders');
     h += '<div class="glass card slist">' +
@@ -3567,6 +3569,13 @@
   }
   function viewSetPage(k, days) {
     var h = '<div class="hdr sethdr"><button class="iconbtn" data-act="setback" aria-label="Back to Settings">' + ICON.prev + '</button><h1>' + esc(SETPAGES[k]) + '</h1></div>';
+    if (k === 'floor') {
+      var fs = floorState();
+      h += '<div class="glass card"><p class="hint first">Your floor is the few things that make a hard day still count. Lumen ticks them off from what you log.</p>';
+      if (fs) h += '<div class="subsec"><h2>' + (fs.left.length ? 'Today · ' + fs.left.length + ' of ' + fs.F.length + ' left' : 'Today · done') + '</h2><div class="floor">' + fs.F.map(function (x) { return '<button class="chip' + (x.done ? ' on' : '') + '" data-act="qfloor" data-id="' + x.k + '">' + esc(x.label) + '</button>'; }).join('') + '</div><p class="hint">Tap one to do it now.</p></div>';
+      h += '<div class="subsec"><h2>What is in it</h2><p class="hint first">' + (QZ.setupDone(S) ? 'Chosen in setup. Run it again to change your floor.' : 'Setup picks your floor. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Change my floor' : 'Set up') + '</button></div></div>';
+      return h;
+    }
     if (k === 'you') {
       // Daily targets, optional targets and the start of Body come from planCard(); Body carries on here.
       h += planCard();
@@ -3706,7 +3715,7 @@
       var v = e[f.k];
       if (v === undefined || f.k === T.title || f.hide || f.k === 'item' || f.kind === 'j' || f.k === 'variant' || f.k === 'mode') return;
       if (f.kind === 'n') bits.push(f.unit === 'g' || f.unit === 'mg' && e.type === 'food' ? f.label.toLowerCase() + ' ' + v + ' ' + f.unit
-        : e.type === 'mood' && (f.k === 'energy' || f.k === 'stress') && CHECKIN[f.k].steps[v - 1] ? (f.k === 'energy' ? 'energy: ' : 'stress: ') + CHECKIN[f.k].steps[v - 1].toLowerCase()
+        : e.type === 'mood' && (f.k === 'energy' || f.k === 'stress') && CHECKIN[f.k].steps[v - 1] ? CHECKIN[f.k].steps[v - 1]
         : e.type==='mood' && CHECKIN[f.k]?.steps?.[v-1] ? CHECKIN[f.k].label+': '+CHECKIN[f.k].steps[v-1].toLowerCase()
         : e.type === 'mood' && f.k === 'sore' && CHECKIN.sore[v - 1] ? 'soreness: ' + CHECKIN.sore[v - 1].toLowerCase()
         : toShow(f, v) + (shown(f) ? ' ' + shown(f) : f.k === 'score' || f.k === 'energy' || f.k === 'stress' ? '/5 ' + f.k : ''));
@@ -3723,7 +3732,7 @@
     const days=reviewDays();
     // Before day start the calendar log also has a new date, separate from the active evening.
     if (today()!==days[0]) days.unshift(today());
-    return '<div class="hdr"><h1>Recent days</h1><button class="chip" data-act="lweek">Close</button></div>'+
+    return '<div class="hdr sethdr"><button class="iconbtn" data-act="lweek" aria-label="Back to Log">' + ICON.prev + '</button><h1>Recent days</h1></div>'+
       '<div class="glass card"><p class="muted small">Choose a day to check your log or finish a review.</p>'+
       days.map(day=>{
         const s=LS.summary(S,day), entries=LS.forDay(S,day);
@@ -4978,6 +4987,7 @@
       ['supp','pill','peri','Supplements / Meds',suppActive().length ? '' : 'Set up your list','medicine vitamins medication'],
       ['checkin','face','violet','Check In','','check-in mood energy stress'],
       ['move','pulse','rose','Movement','','workout strength cardio run treadmill walk exercise'],
+      ['breathe','wind','teal','Breathe','','breathing breath calm relax 4-7-8 box slow sigh wind down'],
       ['bath','loo','peri','Bathroom','','urine stool'],
       ['tag','flag','aqua','Tags','','daily tag'],
       ['other','grid','teal','Other']
@@ -4989,7 +4999,7 @@
     other.push(...QUICK.filter(q => q[0] !== 'tag'));
     const row = ([id,icon,tone,title,sub,keywords,action]) => {
       if (term && ![title,sub,keywords].join(' ').toLowerCase().includes(term)) return '';
-      const act = action || (id === 'tag' ? 'ltag' : QUICK.some(q => q[0] === id) ? 'ladd' : 'fopen');
+      const act = action || (id === 'breathe' ? 'bquick' : id === 'tag' ? 'ltag' : QUICK.some(q => q[0] === id) ? 'ladd' : 'fopen');
       return '<button class="simple-row" data-act="'+act+'"'+(act === 'ltag' ? '' : ' data-id="'+esc(id)+'"')+'>'+
         badge(icon,tone,true)+'<span><b>'+esc(title)+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+
         '</span>'+(action ? '<span class="quick-plus">'+ic('plus')+'</span>' : CHEV)+'</button>';
@@ -5024,10 +5034,21 @@
       (rows ? '<div class="kicker">Browse</div>'+rows : picks ? '' : '<p class="muted">No matching events</p>');
   }
 
+  // The day at a glance above the timeline: only what has something in it.
+  function logStats(s) {
+    var st = [];
+    if (s.kcal > 0) st.push([num(s.kcal), 'kcal']);
+    if (s.protein > 0) st.push([num(s.protein) + ' g', 'protein']);
+    if (s.waterMl > 0) st.push(S.units === 'us' ? [num(s.waterMl / 29.5735) + ' oz', 'water'] : [num(s.waterMl) + ' ml', 'water']);
+    if (s.caffeineMg > 0) st.push([num(s.caffeineMg) + ' mg', 'caffeine']);
+    if (s.workoutMin > 0) st.push([num(s.workoutMin) + ' min', 'moving']);
+    if (st.length < 2) return '';
+    return '<div class="logstats" role="group" aria-label="Logged so far">' + st.slice(0, 4).map(function (x) { return '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+  }
   function logHome(d, s) {
     const w = S.workout;
     let h = '<div class="trend-head"><h1>Log</h1><button class="chip" data-act="lweek" aria-label="Recent days">'+
-      esc(nice(d,true))+ic('down')+'</button></div>';
+      esc(d===today()?'Today':nice(d,true))+ic('down')+'</button></div>';
     if (!bulk) h += '<div class="seg ttabs">'+['all','food'].map(k =>
       '<button data-act="lpane" data-id="'+k+'" aria-pressed="'+(logPane===k)+'"'+(logPane===k?' class="on"':'')+'>'+cap(k)+'</button>').join('')+'</div>';
     if (d!==today()) h+='<button class="linkbtn" data-act="ltoday">Back to today</button>';
@@ -5043,19 +5064,19 @@
     if (fsearch) h += searchResults();
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
     // The day's log folds away; the choice is remembered. Picking entries to move keeps it open.
-    var folded = !!S.logFold && !bulk, full = logAll || !!bulk;
-    h += '<div class="glass card dlog' + (folded ? ' folded' : '') + (full ? '' : ' slim') + '"><button class="dlogh" data-act="lfold" aria-expanded="' + !folded + '"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' +
-      '<span class="small muted">' + (es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') : 'Nothing yet') + '</span>' + ic(folded ? 'chev' : 'down') + '</button>';
-    if (folded) return h + '</div>';
+    var folded = false, full = !!bulk;
+    if (!bulk) h += logStats(s);
+    h += '<div class="glass card dlog' + (full ? '' : ' slim') + '"><div class="dlogh"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' +
+      '<span class="small muted">' + (es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') : '') + '</span>' +
+      (bulk ? '' : '<button class="iconbtn sm" data-act="lall" aria-label="Log tools" aria-expanded="' + !!logAll + '">' + ic('dots') + '</button>') + '</div>';
     // forDay is chronological. Reverse the copy so every entry is visible, newest first.
     es.reverse();
     const allN = es.length;
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
-    if (full && !bulk) h+='<div class="chips"><button class="chip" data-act="night-tag">Tag last night</button></div>'+mealCard(d)+foodCoverage(d,s)+gapCard(d);
-    if (!es.length) h += '<p class="muted small">' + (d === today() ? 'Nothing logged yet today.' : 'Nothing logged that day.') + '</p>';
     if (bulk && bulk.day !== d) bulk = null;
-    if (!bulk && full && (es.length > 1 || bundleDays(d).length)) h += '<div class="chips">' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
-      (es.length > 1 ? '<button class="chip" data-act="lbulk">Move several to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
+    if (logAll && !bulk) h += '<div class="chips logtools"><button class="chip" data-act="night-tag">' + ic('moon') + 'Tag last night</button>' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
+      (es.length > 1 ? '<button class="chip" data-act="lbulk">Move to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
+    if (!es.length) h += '<div class="empty-log">' + ic('pen') + '<b>' + (d === today() ? 'Nothing logged yet today' : 'Nothing logged that day') + '</b><span>Add event has your usual foods and drinks one tap away.</span></div>';
     if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
     es.forEach(function (e) {
       var f = fmtEntry(e);
@@ -5072,9 +5093,9 @@
       if (e.type === 'cycle') f.detail = cycleDetail(e);
       if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
       if (!full) {
-        h += '<button class="simple-row" data-act="ledit" data-id="'+esc(e.id)+'">'+entryBadge(e)+
-          '<span><b>'+esc(f.name)+'</b>'+(f.detail ? '<small>'+esc(f.detail)+'</small>' : '')+
-          '</span><time>'+esc(e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? 'All day' : clock(e.at.slice(11)))+'</time></button>';
+        var tm = e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? 'All day' : clock(e.at.slice(11));
+        h += '<button class="tl-row" data-act="ledit" data-id="'+esc(e.id)+'"><time>'+esc(tm.replace(/ [AP]M$/,''))+(/ [AP]M$/.test(tm)?'<small>'+tm.slice(-2)+'</small>':'')+'</time>'+entryBadge(e)+
+          '<span><b>'+esc(f.name)+'</b>'+(f.detail ? '<small>'+esc(f.detail)+'</small>' : '')+'</span></button>';
         return;
       }
       h += '<div class="erow2"><button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>' +
@@ -5090,8 +5111,7 @@
         '<p class="small muted">' + (bulk.ids.length ? bulk.ids.length + (bulk.ids.length === 1 ? ' entry moves' : ' entries move') + ' from ' + esc(nice(d, true)) + ' to the day above, each at its own time. Undo stays available for a few seconds.' : 'Nothing picked yet.') + '</p>' +
         '<button class="btn" data-act="lbulkgo"' + (bulk.ids.length ? '' : ' disabled') + '>Move ' + (bulk.ids.length || '') + '</button><button class="btn ghost" data-act="lbulkno">Cancel</button>';
     }
-    if (!full) return h + '<button class="linkbtn dlall" data-act="lall">' + (allN ? 'Details and tools' : 'More tools') + '</button></div>';
-    if (logAll) h += '<button class="linkbtn dlall" data-act="lall">Hide details</button>';
+    if (!full) return h + '</div>';
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
     ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
       var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
