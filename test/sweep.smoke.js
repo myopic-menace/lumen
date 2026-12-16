@@ -99,7 +99,7 @@ S = fresh();
 var read = LS.saveItem(S, 'habit', { name: 'Read', created: ago(9) });
 for (var i = 0; i < 10; i++) { HB.tap(S, read.id, ago(i)); LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
 A = app(S);
-A.tab('trends'); A.flush(); A.click('vall'); A.click('vgrp', 'food'); A.click('vgrp', 'habits');
+A.tab('trends'); A.click('vtab','metrics'); A.flush(); A.click('vall'); A.click('vgrp', 'food'); A.click('vgrp', 'habits');
 check('Trends opens from logged days alone', /Habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
 check('a habit done every day since it began reads 100%', /100% done/.test(A.text()) && !/habits done are up/.test(A.text()), A);
 check('habitsFor marks days before the habit began', HB.habitsFor(S, ago(20), true)[0].began === false && HB.habitsFor(S, ago(3), true)[0].began === true);
@@ -399,15 +399,42 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(s,'water',{ml:350},{at:ago(1)+'T10:00'});
   const coffee=LS.add(s,'caffeine',{name:'Coffee',mg:75},{at:ago(1)+'T11:00'});
   const B=app(s); B.tab('log');
-  check('0.37: the last coffee repeats in one tap, and Water is not shown twice',!B.html().includes('water-350') && B.text().includes('Coffee · 75 mg') && (B.html().match(/>Water</g)||[]).length===1,B);
+  B.click('fopen','events');
+  check('Quick add offers one water and the last coffee',B.html().includes('water-350') && /Coffee.*75 mg/.test(B.text()) && (B.html().match(/>Water</g)||[]).length===1,B);
   B.click('ldrink',coffee.id); B.flush();
   check('repeat creates a fresh dated caffeine entry',LS.summary(B.st(),day).caffeineMg===75,B);
   B.els.toast.onclick({target:btn({'data-undo':1})}); B.flush();
   check('undo leaves original intact',!LS.summary(B.st(),day).caffeineMg && LS.summary(B.st(),ago(1)).caffeineMg===75,B);
-  B.click('ldrink','water-350'); B.flush();
+  B.click('fopen','events'); B.click('ldrink','water-350'); B.flush();
   check('water repeat retains milliliters',LS.summary(B.st(),day).waterMl===350,B);
   B.click('lweek'); B.click('lday',ago(1));
+  B.click('fopen','events');
   check('no instant repeats on a past date',!B.html().includes('data-act="ldrink"'),B);
+}
+{
+  const s = fresh();
+  const lunch = LS.add(s,'food',{name:'Lunch bowl',meal:'lunch',kcal:620,protein:32},{at:day+'T12:35'});
+  LS.add(s,'food',{name:'Huel',meal:'breakfast',kcal:400,protein:40},{at:day+'T08:10'});
+  const tag = LS.add(s,'dailyTag',{name:'Neuropod',status:'yes',timed:true,min:20},{at:ago(1)+'T16:00'});
+  const a = app(s); a.tab('log');
+  check('timeline sorts by event time even after a late breakfast entry', a.text().indexOf('Lunch bowl') < a.text().indexOf('Huel') && /Breakfast · 400 kcal/.test(a.text()),a);
+  a.click('fopen','events');
+  check('recent timed tags can be repeated',a.html().includes('data-act="lquicktag" data-id="'+tag.id+'"'),a);
+  a.field('event-options','');
+  a.els.view.handlers.input({target:{id:'event-search',value:'huel'}});
+  check('search finds a saved food and filters the categories', /lpickfood/.test(a.els['event-options'].innerHTML) && !/Bathroom/.test(a.els['event-options'].innerHTML),a);
+  a.click('lquicktag',tag.id); a.flush();
+  check('repeat creates one timed session',LS.tagMinutes(a.st(),day,'Neuropod')===20,a);
+  a.click('fopen','events');
+  check('repeat never overwrites an existing answer',!a.html().includes('lquicktag'),a);
+  a.click('fback'); a.click('lpane','food');
+  check('diary totals include only food, ordered by meal', /1,020 kcal/.test(a.text()) && /72 g/.test(a.text()) && a.text().indexOf('Huel')<a.text().indexOf('Lunch bowl') && !/Neuropod/.test(a.text()),a);
+  a.click('ledit',lunch.id);
+  check('the diary opens the existing entry',/Edit food/i.test(a.text()) && /Lunch bowl/.test(a.html()),a);
+  a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
+  check('manual entry keeps the selected meal', /<option selected>dinner/.test(a.html()),a);
+  a.click('lcancel'); a.click('fback');
+  check('food back path reaches the diary, then All', /Calories logged/.test(a.text()) && a.ctx.Lumen.back() && /Add event/.test(a.text()),a);
 }
 async function backupAndSync() {
   {
@@ -525,9 +552,12 @@ async function backupAndSync() {
     a.ctx.ZXing={DecodeHintType:{},BarcodeFormat:{},BrowserMultiFormatReader:function(){
       this.reset=()=>{}; this.decodeFromVideoDevice=(_device,_view,decoded)=>{decoded({getText:()=>code});return Promise.resolve();};
     }};
-    a.tab('log'); a.click('fopen','food'); a.click('xscan');
+    a.tab('log'); a.click('lpane','food'); a.click('lmealadd','dinner'); a.click('xscan');
     await new Promise(resolve=>setImmediate(resolve)); a.flush();
     check('first barcode scan honors persisted online lookup preference',a.lookup?.code===code,a);
+    a.ctx.__lumenCb(a.lookup.id,{ok:true,found:true,name:'Scanned food',qty:1,unit:'serving',kcal:300});
+    await new Promise(resolve=>setImmediate(resolve)); a.flush();
+    check('scan preserves the selected meal and waits for confirmation', /class="chip on" data-act="lmeal" data-id="dinner"/.test(a.html()) && !a.st().log.length,a);
   }
   {
     // 34.6: saving an edit in US units without touching a number keeps the stored metric value.
@@ -616,6 +646,7 @@ async function backupAndSync() {
 {
   const B=app(fresh());
   B.tab('log');
+  B.click('lpane','food'); B.click('lmealadd','dinner');
   check('food search has a persistent accessible name',B.html().includes('aria-label="Search foods"'),B);
   B.click('fopen','bath'); B.click('fbflag','urine:Urgent');
   check('details alone enable Save',B.text().includes('Save urination') && !B.html().includes('data-act="fbsave" disabled'),B);

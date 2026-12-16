@@ -62,7 +62,8 @@ function supps() { return st().items.supplement.filter(function (x) { return !x.
 (async function () {
   ctx.__lumenBoot('T');
   tabTo('log');
-  check('the Log tile invites setting up the list', /Supps &amp; meds|Supps & meds/.test(html()) && /Set up your list/.test(html()));
+  click('fopen','events');
+  check('Browse invites setting up the list', /Supplements \/ Meds/.test(html()) && /Set up your list/.test(html()));
   click('fopen', 'supp');
   check('an empty list explains that adding does not log', /Set up your list/.test(html()) && /does not log it/.test(html()) && /data-act="fpnew"/.test(html()));
   click('fpnew');
