@@ -1,4 +1,4 @@
-/* 0.36.1: the day's log folds and remembers it, the Bathroom and Sexual health tiles keep a fixed line, and To-dos opens first when there are no habits. */
+/* Timeline, Browse and tab defaults. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var LS = require('../assets/web/js/store.js');
@@ -51,8 +51,8 @@ function count(re) { return (html().match(re) || []).length; }
   click('hseg', 'habits');
   check('picking Habits sticks', /data-id="habits" class="on"/.test(html()));
   tabTo('log');
-  check('the Bathroom tile does not list today', /<i>Stool or urine<\/i>/.test(html()) && !/bowel movement/.test(html()));
-  check('the Sexual health tile does not list today', /<i>Activity or libido<\/i>/.test(html()) && !/1 activity/.test(html()));
+  check('Log keeps the event list behind Add event', /Add event/.test(html()) && !/data-id="bath"/.test(html()));
+  check('the timeline has no separate sexual health tile', !/data-id="sex"/.test(html()));
   check('the day log starts open with its entries', /data-act="lfold" aria-expanded="true"/.test(html()) && /3 entries/.test(html()) && /data-act="ledit"/.test(html()));
   click('lfold');
   check('folding hides the entries but keeps the count', /aria-expanded="false"/.test(html()) && /3 entries/.test(html()) && !/data-act="ledit"/.test(html()) && !/Tag last night/.test(html()));
@@ -62,13 +62,26 @@ function count(re) { return (html().match(re) || []).length; }
   check('opening it again shows the entries', /aria-expanded="true"/.test(html()) && /data-act="ledit"/.test(html()));
   var S2 = st(); ['Oats', 'Eggs', 'Toast'].forEach(function (nm) { ctx.LumenStore.add(S2, 'food', { name: nm }); }); nat.state = JSON.stringify(S2);
   ctx.__lumenBoot('T'); tabTo('log');
-  check('0.37: a long day shows the three newest and a Show all', /Show all 6 entries/.test(html()) && count(/data-act="ledit"/g) === 3 && !/Move several to another day/.test(html()));
+  check('a long day lists every entry without tools', count(/data-act="ledit"/g) === 6 && !/Move several to another day/.test(html()));
   click('lall');
-  check('Show all lists every entry and the tools to fix them', count(/data-act="ledit"/g) === 6 && /Move several to another day/.test(html()) && /Show fewer/.test(html()));
-  check('0.44: the tiles and quick add sit above the day log', html().indexOf('class="tiles"') < html().indexOf('class="qrow"') && html().indexOf('class="qrow"') < html().indexOf('class="glass card dlog'));
+  check('details keep every entry and add correction tools', count(/data-act="ledit"/g) === 6 && /Move several to another day/.test(html()) && /Hide details/.test(html()));
+  check('Add event appears above the timeline', html().indexOf('>Add event') < html().indexOf('class="glass card dlog'));
   click('lall');
-  check('0.44: Show fewer goes back to short rows with no details or tools', count(/data-act="ledit"/g) === 3 && !/Move several to another day/.test(html()) && !/class="glass card mq"/.test(html()));
-  check('quick add is one row, and Water is not offered twice', /class="qrow"/.test(html()) && !/data-id="water-/.test(html()) && count(/data-id="water"/g) === 1);
+  check('closing tools keeps every row', count(/data-act="ledit"/g) === 6 && !/Move several to another day/.test(html()));
+  click('fopen','events');
+  check('one quick water repeat', count(/data-act="ldrink" data-id="water-/g) === 1);
+  click('fback');
+  click('lpane','food');
+  check('meal picker handles missing calories', /– kcal/.test(html()) && /Oats/.test(html()) && count(/data-act="lmealadd"/g)===4);
+  click('lmealadd','dinner');
+  check('dinner has text-only Recent, Saved and Recipes', /Add dinner/.test(html()) && count(/data-act="fflist"/g)===3 && !/<img/.test(html()));
+  click('fflist','saved');
+  const food = html().match(/data-act="lfood" data-id="([^"]+)"/)[1];
+  click('lfood',food);
+  await wait();
+  check('adding a saved food keeps the meal', st().log.filter(x=>!x.del && x.meal==='dinner').length===1);
+  click('ffundo'); click('fback'); await wait();
+  check('Undo returns to the diary without the extra serving', !st().log.some(x=>!x.del && x.meal==='dinner') && /Calories logged/.test(html()));
   tabTo('today');
   check('0.37: Today has a Due now card with the to-do due today', /class="glass card duenow"/.test(html()) && /Call the bank/.test(html()));
   var tid = (html().match(/data-act="bduetodo" data-id="([^"]+)"/) || [])[1];

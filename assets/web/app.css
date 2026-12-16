@@ -1708,3 +1708,82 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 .wrest.go::before { content: ""; position: absolute; top: calc(-14px - var(--st)); left: -16px; right: -16px; height: 75vh; z-index: -1; pointer-events: none; background: radial-gradient(110% 70% at 50% 24%, rgba(94, 233, 212, .32), rgba(94, 233, 212, 0) 66%); }
 .wrest.go .rfoot2 { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .rring .arc { transition: none; } }
+
+/* Log, meal diary and weekly overview. Keep names flexible and amounts aligned. */
+.view .trend-head + .seg.ttabs {
+  display:flex; gap:3px; padding:4px; border:1px solid var(--edge);
+  border-radius:24px; background:var(--glass-nl); margin:0 0 20px;
+}
+.view .trend-head + .seg.ttabs button {
+  flex:1; min-width:0; min-height:44px; border-radius:21px; padding:0 4px;
+  color:var(--text); font-size:clamp(13px,4vw,16px);
+}
+.view .trend-head + .seg.ttabs button.on { background:var(--au1); color:var(--ink); font-weight:650; }
+.view .btn.event-add { min-height:58px; font-size:19px; margin:0 0 12px; gap:8px; }
+.view .glass.card.dlog { margin:0; padding:0; border:0; background:none; }
+.dlogh h2, #event-options .kicker, .week-view .kicker { color:var(--au1); font-size:13px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; }
+#event-options .kicker { margin:20px 0 6px; }
+.simple-row {
+  display:flex; width:100%; text-align:left; align-items:center; gap:12px;
+  padding:14px 2px; min-height:54px; font:inherit; color:var(--text);
+}
+.simple-row + .simple-row { border-top:1px solid var(--line); }
+.simple-row > span:not(.badge):first-child, .simple-row > .badge + span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.simple-row b, .food-picks b { font-size:17px; font-weight:600; line-height:1.4; }
+.simple-row small, .food-picks .k i {
+  display:block; margin-top:2px; color:var(--text2); font-size:14px; line-height:1.4;
+}
+.dlog .simple-row small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.simple-row time { font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.simple-row .badge { flex:none; width:38px; height:38px; }
+.simple-row .badge .ic { width:25px; height:25px; }
+.simple-row:active { background:var(--on); }
+#event-options .simple-row { padding-block:10px; }
+.quick-plus, .diary-meal .addb {
+  flex:none; width:32px; height:32px; border-radius:50%; background:var(--au1);
+  display:grid; place-items:center; color:var(--ink);
+}
+.diary-meal .addb { width:44px; height:44px; border:5px solid transparent; background-clip:padding-box; }
+.quick-plus .ic, .diary-meal .addb .ic { width:20px; height:20px; }
+.diary-totals { display:flex; justify-content:space-between; gap:10px; margin:24px 2px 20px; flex-wrap:wrap; }
+.diary-totals strong, .week-value { display:block; font-size:clamp(24px,7vw,34px); font-weight:650; letter-spacing:-.03em; line-height:1.35; }
+.diary-totals div:first-child strong { color:var(--au1); }
+.diary-totals div:last-child { text-align:right; }
+.diary-meal { border-bottom:1px solid var(--line); padding:8px 0; }
+.diary-meal h2 { margin:0; font-size:22px; }
+.diary-meal p { margin:5px 0 12px; }
+.diary-meal .simple-row { padding-block:8px; }
+.diary-meal .simple-row b { font-weight:500; }
+.diary-meal .simple-row > span:last-child { white-space:nowrap; }
+.food-tabs { margin:14px 0 8px; }
+.food-tabs button { min-height:46px; }
+.food-picks .line { padding:14px 0; }
+.food-picks .line .k { overflow-wrap:anywhere; text-align:left; }
+.view .glass.card.repeat-meal, .view .glass.card.week-panel {
+  background:var(--glass-nl); border-radius:22px; border:1px solid var(--edge);
+  padding:18px; margin:18px 0; overflow-wrap:anywhere;
+}
+.repeat-meal h2 { margin:8px 0 0; }
+.repeat-meal p { margin:4px 0 12px; }
+.week-view { margin:24px 2px; }
+.week-view .week-lead { font-size:clamp(22px,6.6vw,32px); line-height:1.25; margin:12px 0; letter-spacing:-.025em; }
+.week-view > p { font-size:15px; line-height:1.45; margin:6px 0 18px; }
+.week-links { margin-top:18px; }
+.week-links .simple-row b { font-weight:500; }
+.week-value { font-size:clamp(36px,11vw,56px); color:var(--lav); }
+.week-panel .week-value { color:var(--au1); }
+.week-panel .between { padding:13px 0; margin:0; font-size:15px; gap:10px; }
+.week-panel .between + .between { border-top:1px solid var(--line); }
+.week-panel .between b { white-space:nowrap; }
+.week-panel small { color:var(--muted); }
+.week-view .tgrow { padding:16px 0; }
+.week-view .tgh b { font-size:17px; }
+.week-view .tgv { flex-wrap:wrap; gap:3px 10px; font-size:14px; }
+.week-view .tgp { font-size:14px; padding:2px 0; background:none; }
+@media (max-width:360px) {
+  .simple-row { gap:8px; }
+  .simple-row b, .food-picks b { font-size:15px; }
+  .simple-row small, .simple-row time { font-size:13px; }
+  .simple-row .badge { width:26px; }
+  .week-view .tgh { flex-wrap:wrap; }
+}

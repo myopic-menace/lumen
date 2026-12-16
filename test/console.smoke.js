@@ -355,7 +355,12 @@ check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 n
 /* ---------- Trends: one change and its chart ---------- */
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
-check('Trends opens with the header, the gear and Metrics, Targets, Patterns', /<h1>Trends<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /data-act="vtab" data-id="metrics" class="on"[^>]*>Metrics<\/button><button data-act="vtab" data-id="targets"[^>]*>Targets<\/button><button data-act="vtab" data-id="patterns"[^>]*>Patterns</.test(A.html()) && clean(A), A);
+check('Trends starts with the overview and navigation', /<h1>Trends<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /Last 7 days/.test(A.text()) && ['targets','patterns','metrics'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && clean(A), A);
+A.click('vweek','total');
+check('Sleep distinguishes usual sleep from a goal', /Previous 28 nights/.test(A.text()) && /Your target/.test(A.text()), A);
+A.click('vopen','sleep:total');
+check('back from the chart goes to sleep, then the overview', A.back() && /Previous 28 nights/.test(A.text()) && A.back() && /Last 7 days/.test(A.text()),A);
+A.click('vtab','metrics');
 check('Metrics opens on the starred list with search available and groups closed', /data-act="vsearch"/.test(A.html()) && count(A, /class="ptile"/g) === 3 && ['sleep', 'recovery', 'activity', 'body', 'habits', 'food', 'gut', 'sexual'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && /id="metric-groups" hidden/.test(A.html()) && !/data-id="sleep:eff"/.test(A.html()), A);
 A.click('vall');
 check('All metrics shows groups with no group preselected', !/id="metric-groups" hidden/.test(A.html()) && !/class="trow"/.test(A.html()), A);
@@ -413,23 +418,27 @@ check('calorie comparisons use the calorie source even when steps came from Fit'
   });
   const a = app(s, { clock: { now: NOON } });
   a.tab('trends');
+  check('overview leaves out the partial day and other source', /420 kcal/.test(a.text()),a);
+  a.click('vtab','metrics');
   check('pinned calories omit today and other sources', /Active calories<b>420 kcal/.test(a.html()), a);
   a.click('vopen', 'activity:activeCal');
   check('the detailed average agrees', /420 kcal avg/.test(a.text()), a);
   a.click('vcmp');
   check('Back dismisses comparison before leaving the chart', a.back() && /class="tchart"/.test(a.html()) && !/role="dialog"/.test(a.html()), a);
   s.trendPins = [];
-  const b = app(s, { clock: { now: NOON } }); b.tab('trends');
+  const b = app(s, { clock: { now: NOON } }); b.tab('trends'); b.click('vtab','metrics');
   check('removing every pin offers a way back without silently restoring defaults', /tap its star/.test(b.text()) && /data-act="vall"/.test(b.html()) && !/class="ptile"/.test(b.html()), b);
 }
 // Thin data.
 A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends');
+check('two readings do not produce a weekly change',/Building your baseline/.test(A.text()),A);
+A.click('vtab','metrics');
 check('sparse readings are dated instead of charted as an average', /Latest ·/.test(A.text()) && !/class="pin-chart"/.test(A.html()), A);
 A.click('vopen', 'sleep:total');
 check('two nights are not a trend: it says so instead of drawing one', /Only 2 time asleep readings in these 30 days yet\. A measure needs at least 3 to show\./.test(A.text()) && count(A, /class="tchart"/g) === 0 && clean(A), A);
 // Logged days only, no ring.
 S = fresh(); for (var i = 0; i < 6; i++) LS.add(S, 'food', { name: 'Oats', kcal: 300 }, { at: ago(i) + 'T08:00' });
-A = app(S, { clock: { now: NOON } }); A.tab('trends');
+A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vtab','metrics');
 check('no ring at all: Trends still opens and the other areas are there', /data-id="sleep:total"/.test(A.html()) && /Food/.test(A.text()) && clean(A), A);
 A.click('vall'); A.click('vgrp', 'food');
 check('and what was logged has its numbers', /data-act="vopen" data-id="food:kcal"><span class="tn">Calories<\/span>.*?<b class="tvv">300/.test(A.html()), A);
@@ -444,7 +453,7 @@ A.click('mopen', 'roadmap'); A.click('settings'); A.click('xset', 'you');
 check('a Settings page opened from the Roadmap', /Goals and units/.test(A.text()), A);
 check('Android back: the Settings list, then the Roadmap again', A.back() === true && /Export and backup/.test(A.text()) && A.back() === true && /This week's focus/.test(A.text()), A);
 A.tab('trends'); A.click('settings');
-check('from Trends, back returns to Trends', A.back() === true && /id="tlist"/.test(A.html()), A);
+check('from Settings, back returns to the Trends overview', A.back() === true && /Last 7 days/.test(A.text()), A);
 A.click('settings'); A.tab('today');
 check('a tab tap from Settings just goes to that tab', /class="pair"/.test(A.html()), A);
 A.click('ringcard');

@@ -96,7 +96,8 @@ var CLAIMS = /not done|didn.t|skipped today|missed|symptom-free today|no symptom
 var A = app(nights(fresh(), DAY, 30), { native: true, clock: { now: NOON } });
 check('Today has nothing about care', !/Oral care|Vision care|Skincare|Care history/.test(A.text()) && clean(A), A);
 A.tab('log');
-check('Log has one Care row under the six tiles', (A.html().match(/data-act="fopen" data-id="(\w+)"/g) || []).length === 7 && /class="tile wide carerow" data-act="fopen" data-id="care"/.test(A.html()) && /Care Teeth, eyes, skin, symptoms, labs/.test(A.text()), A);
+A.click('fopen','events'); A.click('fopen','other');
+check('Other has one Care row', (A.html().match(/data-act="fopen" data-id="care"/g) || []).length === 1 && /Care Teeth, eyes, skin, symptoms, labs/.test(A.text()), A);
 A.click('fopen', 'care');
 check('Care lists the four logs and the two kinds of record', ['Oral care', 'Vision care', 'Skincare', 'Symptom', 'Labs and measurements', 'Care history'].every(function (w) { return A.text().indexOf(w) >= 0; }) && clean(A), A);
 check('an empty day is called unknown, and nothing claims it did not happen', /A day with no entry is unknown/.test(A.text()) && !CLAIMS.test(A.text()), A);
@@ -265,7 +266,9 @@ A.click('ltoday'); A.click('lall');
 
 /* ---------- the daily log, Today and Trends ---------- */
 check('today\'s Log lists the care entries, each under its own name', /Oral care Brushing, String floss/.test(A.text()) && /Eye drops Both eyes/.test(A.text()) && /Skincare Morning routine · 4 steps/.test(A.text()) && /Headache/.test(A.text()), A);
+A.click('fopen','events'); A.click('fopen','other');
 check('and the Care row sums up the day', /Care Oral care · Eye care ×2 · Skincare · 3 symptoms/.test(A.text()), A);
+A.tab('log');
 var one = of(A, 'oral').filter(function (e) { return e.day === DAY; })[0];
 A.click('ledit', one.id);
 check('a care entry opens from the Log list', /Change session/.test(A.text()) && /Remove this entry/.test(A.text()), A);
@@ -276,7 +279,7 @@ check('removing it leaves a tombstone, not a hole', A.st().log.some(function (e)
 A.tab('today');
 check('Today still shows nothing about care', !/Oral care|Eye drops|Skincare|Headache|Flu shot/.test(A.text()) && clean(A), A);
 check('and its log count leaves care out', /Today.s log Nothing logged yet/.test(A.text()), A);
-A.tab('trends');
+A.tab('trends'); A.click('vtab','metrics');
 check('Trends opens, and the labs that were logged are metrics there', /id="tlist"/.test(A.html()) && /data-act="vgrp" data-id="labs"/.test(A.html()) && /ApoB/.test(A.text()) && clean(A), A);
 
 /* ---------- a day with no entry is unknown ---------- */

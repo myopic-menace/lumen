@@ -159,19 +159,33 @@ try {
     await act('qsocial','30'); await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
     await act('ltoday');
-    await act('fopen','food'); await capture('food');
-    await act('fback'); await act('fopen','supp'); await capture('supplements');
+    await act('lpane','food'); await capture('food-diary');
+    assert.match(await page.locator('.diary-totals').innerText(), /400 kcal/);
+    assert.equal(await page.locator('.diary-meal [data-act="lmealadd"]').count(),4);
+    await act('lmealadd','lunch'); await capture('food');
+    await act('fflist','saved');
+    assert.equal(await page.locator('.food-picks img').count(),0);
+    await page.getByRole('button',{name:'Add Overnight oats',exact:true}).click();
+    await act('ffundo');
+    await act('fback'); await act('lpane','all');
+    const addEvent = () => act('fopen','events');
+    await addEvent(); await capture('add-event');
+    assert.deepEqual(await page.locator('#event-options [data-act="fopen"] b, #event-options [data-act="ltag"] b').allTextContents(),
+      ['Supplements / Meds','Check In','Movement','Bathroom','Tags','Other']);
+    await act('fopen','other'); await capture('other-events');
+    await act('fopen','food'); await capture('food-from-other');
+    await act('fback'); await addEvent(); await act('fopen','supp'); await capture('supplements');
     await act('fwhen');
     assert.equal(await page.locator('#lf-day').count(),1,'supplement date picker duplicated');
     assert.equal(await page.locator('#lf-at').count(),1,'supplement time picker duplicated');
     await capture('supplement-time');
-    await act('fback'); await act('fopen','checkin'); await capture('checkin');
+    await act('fback'); await addEvent(); await act('fopen','checkin'); await capture('checkin');
     await act('fcisore','3'); await act('fcisave');
     await page.waitForTimeout(450);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.some(e=>e.type==='mood'&&e.sore===3)),'standalone soreness was not saved');
-    await act('fopen','move'); await capture('movement');
-    // Care, through its one row on Log, with real taps and typing at phone size.
-    await act('fback'); await act('fopen','care'); await capture('care');
+    await addEvent(); await act('fopen','move'); await capture('movement');
+    // Care, through Add event and Other, with real taps and typing at phone size.
+    await act('fback'); await addEvent(); await act('fopen','other'); await act('fopen','care'); await capture('care');
     await act('fkgo','oral'); await act('fkostep','floss'); await page.locator('#ck-note').fill('Synthetic note'); await capture('care-oral');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.chips.steps .chip')].every(e => e.getBoundingClientRect().height >= 44)), 'oral-care steps are full-size touch targets at '+width);
     await act('fksave');
@@ -206,6 +220,12 @@ try {
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector('#view').innerText)), 'nothing from Care is on Today at '+width);
     await tab('habits'); await capture('habits');
     await tab('trends'); await capture('trends');
+    for (const key of ['total','hrv','activeCal']) {
+      await act('vweek',key); await capture('week-'+key);
+      assert.match(await page.locator('.week-panel').first().innerText(), /Previous 28/);
+      await act('vback');
+    }
+    await act('vtab','metrics'); await capture('trends-metrics');
     // Exercise visible controls, including search, the first collapsed list, and the chart's return path.
     assert.ok(await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.ptile')].map(e => e.getBoundingClientRect());
@@ -213,7 +233,7 @@ try {
       return rows.length === 3 && rows.every((r,i) => !i || r.top >= rows[i-1].bottom - 1) &&
         all.getBoundingClientRect().bottom <= document.querySelector('#tabs').getBoundingClientRect().top &&
         all.getAttribute('aria-expanded') === 'false' && !document.querySelector('#metric-groups').offsetHeight &&
-        [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Metrics,Targets,Patterns';
+        [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Targets,Patterns,Metrics';
     }), 'three pinned rows and a closed All metrics fit above the dock at '+width);
     await act('vsearch');
     assert.ok(await page.locator('#tq').evaluate(el => document.activeElement === el));
@@ -241,6 +261,8 @@ try {
     await act('vcmpset','total'); await capture('trends-compare');
     assert.equal(await page.locator('.tchart path.over').count() >= 1, true, 'the second metric is drawn at '+width);
     await act('vback'); await act('vtab','targets'); await capture('trends-targets');
+    await page.getByText('All targets',{exact:true}).click();
+    await capture('trends-all-targets');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.tgrow')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1 && e.querySelector('.tgp').getBoundingClientRect().right <= e.getBoundingClientRect().right+1); }), 'each target is one row with its standing at '+width);
     await act('vtab','metrics'); await act('settings'); await act('setback');
     assert.equal(await page.locator('#tlist').count(),1,'Settings opened from Trends goes back to it');
@@ -260,9 +282,11 @@ try {
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
-    await tab('trends'); await act('vall'); await capture('trends-pattern');
+    await tab('trends'); await act('vtab','metrics'); await act('vall'); await capture('trends-pattern');
     assert.ok(await page.evaluate(() => { const c = document.querySelector('.ntc'), t = [...document.querySelectorAll('.mgrp')].pop(); return !!c && !!t && c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom; }), 'the pattern card sits under the metric groups at '+width);
     await act('vmoves'); await capture('patterns');
+    assert.equal(await page.locator('.week-panel .between').count(),2);
+    await page.locator('#more-patterns > summary').click();
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.ntrows > div')].map(e => e.getBoundingClientRect()), box = document.querySelector('.ntf').getBoundingClientRect(); return c.length === 3 && c.every(r => r.right <= box.right && r.width >= 80); }), 'the three values fit their card at '+width);
     assert.equal(await page.locator('.nttip').count(),1,'one suggestion');

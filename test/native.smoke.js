@@ -112,6 +112,8 @@ flush(function () {
         check('folder card offers to keep the folder up to date', /Keep the folder up to date/.test(html()) && /class="tgl on" data-act="exauto"/.test(html()));
         nat.exportCalls = [];
         click({ 'data-tab': 'log' }, els.tabs);
+        click({ 'data-act': 'fopen', 'data-id': 'events' });
+        click({ 'data-act': 'fopen', 'data-id': 'other' });
         check('log tab shows add choices', /data-act="ladd" data-id="weight"/.test(html()));
         click({ 'data-act': 'ladd', 'data-id': 'weight' });
         check('weight form asks in pounds', /Weight \(lb\)/.test(html()));
