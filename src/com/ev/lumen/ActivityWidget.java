@@ -36,6 +36,9 @@ public final class ActivityWidget extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_activity);
         v.setOnClickPendingIntent(R.id.a_root, PendingIntent.getActivity(c, 12, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
         JSONObject a = Phone.readJson(c, "widget.json").optJSONObject("activity");
+        // Drawn again while Lumen is closed: after the day rolls over, yesterday's steps are not today's.
+        boolean old = a != null && Phone.isOldDay(c, a.optString("day", ""));
+        if (old) a = null;
         v.setTextViewText(R.id.a_score, a == null ? "–" : a.optString("score", "–"));
         v.setTextViewText(R.id.a_word, a == null ? "Movement" : a.optString("word", "Movement"));
         JSONArray rows = a == null ? null : a.optJSONArray("rows");
@@ -48,7 +51,7 @@ public final class ActivityWidget extends AppWidgetProvider {
             v.setTextViewText(VAL[i], x.optString("v", ""));
             v.setProgressBar(BAR[i], 100, Math.max(0, Math.min(100, x.optInt("p", 0))), false);
         }
-        String asof = a == null ? "Open Lumen to fill this in" : a.optString("asof", "");
+        String asof = old ? "Open Lumen for today's numbers" : a == null ? "Open Lumen to fill this in" : a.optString("asof", "");
         v.setTextViewText(R.id.a_asof, asof);
         v.setViewVisibility(R.id.a_asof, asof.isEmpty() ? View.GONE : View.VISIBLE);
         return v;

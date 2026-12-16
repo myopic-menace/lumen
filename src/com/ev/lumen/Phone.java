@@ -117,6 +117,9 @@ public final class Phone extends BroadcastReceiver {
         return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
     }
 
+    /* A widget's numbers were written for `day`, and Lumen's day has moved on since. No day (an older Lumen): not old. */
+    static boolean isOldDay(Context c, String day) { return day != null && !day.isEmpty() && !day.equals(today(c)); }
+
     /* Is this habit or to-do already done for that day, as far as the widget knows? */
     static boolean doneInWidget(Context c, String kind, String id, String day) {
         JSONObject d = readJson(c, "widget.json").optJSONObject("days");

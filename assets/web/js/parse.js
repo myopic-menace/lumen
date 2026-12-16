@@ -131,7 +131,8 @@
 
   /* ---------- import into the day store ---------- */
   // days: { 'YYYY-MM-DD': { total, deep, ..., src } }, returns a summary
-  function ingestRows(days, rows, name) {
+  function ingestRows(days, rows, name, opts) {
+    var open = opts && opts.today ? String(opts.today) : null;
     var hint = hintOf(name);
     var mapped = rows.map(function (r) { return mapRow(r, hint); });
     // duration unit for this file, judged from the typical total sleep value
@@ -182,8 +183,18 @@
         if (k === 'hrv') cur.hrvSource='export';
         if (k === 'hrAvg') cur.hrSource='export';
         if (k === 'resp') cur.respSource='export'; }); }
-      Object.keys(g.other).forEach(function (k) { cur[k] = g.other[k];
-        if (['steps','tempDev','resp','activeCal'].includes(k)) cur[k+'Source']='export';
+      // A day still under way (opts.today and later) has only part of its running totals in the export: it fills a total
+      // that is missing and leaves a newer one (Health Connect, the ring) alone, and Health Connect may replace it later
+      // (exportOpen, hc.js). Without this, an export taken at noon kept today's steps and calories at noon's numbers.
+      var live = open && d >= open;
+      if (!live) delete cur.exportOpen;
+      Object.keys(g.other).forEach(function (k) {
+        if (live && TOTALS.indexOf(k) >= 0) {
+          if (cur[k] !== undefined && cur[k + 'Source'] !== 'export') return;
+          cur.exportOpen = 1;
+        }
+        cur[k] = g.other[k];
+        if (['steps','tempDev','resp','activeCal','totalCal'].includes(k)) cur[k+'Source']='export';
         if (k === 'steps') delete cur.stepsSrc;
         if (k === 'hrv') { cur.hrvSource = 'export'; delete cur.hrvCount; }
         if (k === 'hrAvg') { cur.hrSource = 'export'; delete cur.hrCount; }
@@ -223,32 +234,33 @@
   }
   function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
 
-  function ingestJSON(days, data, name) {
+  var TOTALS = ['steps', 'activeCal', 'totalCal'];
+  function ingestJSON(days, data, name, opts) {
     var res = { rows: 0, days: 0, touched: [] };
     function add(r) { res.rows += r.rows; res.days = Math.max(res.days, r.days); (r.touched || []).forEach(function (d) { if (res.touched.indexOf(d) < 0) res.touched.push(d); }); }
     // A Gadgetbridge database, copied out by the phone (gadgetbridge.js).
     var GB = root.LumenGadgetbridge || (typeof require === 'function' ? require('./gadgetbridge.js') : null);
     if (GB && GB.isDump(data)) return GB.ingest(days, data);
-    if (Array.isArray(data)) { add(ingestRows(days, data.filter(isObj), name)); return res; }
+    if (Array.isArray(data)) { add(ingestRows(days, data.filter(isObj), name, opts)); return res; }
     if (!isObj(data)) return res;
-    if (Array.isArray(data.data)) { add(ingestRows(days, data.data.filter(isObj), name)); return res; }
+    if (Array.isArray(data.data)) { add(ingestRows(days, data.data.filter(isObj), name, opts)); return res; }
     Object.keys(data).forEach(function (k) {
       var v = data[k];
-      if (Array.isArray(v) && v.length && isObj(v[0])) add(ingestRows(days, v, k + ' ' + name));
-      else if (isObj(v) && Array.isArray(v.data)) add(ingestRows(days, v.data, k + ' ' + name));
+      if (Array.isArray(v) && v.length && isObj(v[0])) add(ingestRows(days, v, k + ' ' + name, opts));
+      else if (isObj(v) && Array.isArray(v.data)) add(ingestRows(days, v.data, k + ' ' + name, opts));
     });
     return res;
   }
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
 
-  /* one file: { name, text } */
-  function ingestFile(days, name, text) {
+  /* one file: { name, text }. opts.today: the day still under way (see ingestRows). */
+  function ingestFile(days, name, text, opts) {
     var t = String(text).trim();
     if (!t) return { rows: 0, days: 0 };
     if (t[0] === '{' || t[0] === '[') {
-      try { return ingestJSON(days, JSON.parse(t), name); } catch (e) { return { rows: 0, days: 0, error: 'not valid JSON' }; }
+      try { return ingestJSON(days, JSON.parse(t), name, opts); } catch (e) { return { rows: 0, days: 0, error: 'not valid JSON' }; }
     }
-    return ingestRows(days, parseCSV(t), name);
+    return ingestRows(days, parseCSV(t), name, opts);
   }
 
   function median(a) {

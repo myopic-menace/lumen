@@ -45,6 +45,7 @@ function app(state, o) {
       case 'hcRead': A.readId = a.cb; return '{"pending":true}';
       case 'foodGet': return JSON.stringify({ net: false });
       case 'takeActions': return JSON.stringify({ items: [] });
+      case 'setWidget': A.widget = a.data; return '{"ok":true}';
       case 'saveBackup': A.backup = a.text; A.backupCb = a.cb; return '{"pending":true}';
       case 'openBackup': A.openCb = a.cb; return '{"pending":true}';
       default: return null;
@@ -170,6 +171,21 @@ A.click('bclose');
 A.click('bsheet', 'move');
 check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of 7,000/.test(A.text()) && /min walk/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
 A.click('bclose');
+
+/* ---------- a day still under way: the ring's running total counts, and the widgets say which day they are ---------- */
+{
+  // 2 PM: the ring has covered 14 hours of today and counted 300 active kcal. Only the score waits for a fuller day.
+  const s = nights(fresh(), DAY, 40);
+  Object.assign(s.days[DAY], { steps: 6000, activeCal: 300, activityHours: 14, activeCalSource: 'ring', activityWeightKg: 80 });
+  const a = app(s, { native: true, clock: { now: new Date(2026, 11, 13, 14, 0).getTime() } });
+  check('ring calories so far show on Today instead of "No active calories yet"', /300 active kcal/.test(a.text()) && !/No active calories yet today/.test(a.text()) && /kcal to go|Target met/.test(a.text()), a);
+  check('and on the Activity widget', a.widget && a.widget.activity && /^300 of /.test(a.widget.activity.rows.filter(r => r.l === 'Active')[0].v), a);
+  check('each health widget says which day its numbers are for', a.widget.activity.day === DAY && a.widget.scores.day === DAY && a.widget.health.day === DAY && /^From /.test(a.widget.health.later), a);
+  // A night with a resting heart rate only in the overnight readings: the widget and Trends agree.
+  const s2 = nights(fresh(), DAY, 40); delete s2.days[DAY].hrRest; s2.days[DAY].hrLow = 55; s2.days[DAY].hrNight = [['01:00', 51], ['01:05', 50], ['01:10', 52], ['01:15', 53], ['01:20', 54], ['01:25', 55]];
+  const b = app(s2, { native: true, clock: { now: NOON } });
+  check('the health widget\'s resting heart rate is the one Trends uses', b.widget.health.cells[3].v === '50 bpm', b);
+}
 
 /* ---------- missing data: unknown is said, never filled with zero ---------- */
 var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, stepsSrc: 'hc' };

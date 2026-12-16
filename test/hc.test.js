@@ -239,4 +239,24 @@ t('sleep preserves both offsets, elapsed duration and wake date', () => {
   }
 });
 
+t('an export taken partway through today does not freeze today: later Health Connect reads keep counting', () => {
+  const P = require('../assets/web/js/parse.js');
+  const csv = 'day;steps;active_calories;total_calories\n2026-12-12;9100;380;2500\n2026-12-13;4200;150;1300\n';
+  // 9 AM: Health Connect already had 2,000 steps; noon: the export (today's row is a half day); 6 PM: Health Connect again.
+  const days = { '2026-12-13': { src: 'hc', steps: 2000, stepsSource: RING, stepsSrc: 'hc' } };
+  P.ingestFile(days, 'dailyactivity.csv', csv, { today: '2026-12-13' });
+  assert.strictEqual(days['2026-12-13'].steps, 2000, 'a half-day export row does not replace a newer running total');
+  assert.strictEqual(days['2026-12-13'].activeCal, 150, 'but fills one that is missing');
+  assert.strictEqual(days['2026-12-12'].steps, 9100, 'finished days come from the export as before');
+  const r = { from: Date.UTC(2026, 11, 10, 7), steps: { '2026-12-13': { [RING]: [11000, 50] } }, activeCal: { '2026-12-13': { [RING]: [520, 40] } }, totalCal: {} };
+  HC.merge(days, HC.build(r));
+  assert.strictEqual(days['2026-12-13'].steps, 11000);
+  assert.strictEqual(days['2026-12-13'].activeCal, 520, 'the export\'s half-day calories are replaced by the newer read');
+  // The day after, a new export has the whole day: it is the export's again, and Health Connect leaves it be.
+  P.ingestFile(days, 'dailyactivity.csv', csv.replace('4200;150;1300', '12000;560;2700'), { today: '2026-12-14' });
+  assert.strictEqual(days['2026-12-13'].activeCal, 560);
+  HC.merge(days, HC.build({ from: Date.UTC(2026, 11, 10, 7), steps: {}, activeCal: { '2026-12-13': { [RING]: [530, 40] } }, totalCal: {} }));
+  assert.strictEqual(days['2026-12-13'].activeCal, 560);
+});
+
 console.log('\n' + n + ' Health Connect tests passed');

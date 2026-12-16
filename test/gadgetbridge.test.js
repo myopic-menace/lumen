@@ -85,4 +85,17 @@ t('a sleep span starts when sleep began and cuts out the awake bouts', () => {
   assert.strictEqual(e.off - e.on, 475); assert.strictEqual(e.est, true);
 });
 
+t('two devices in one database: the day\'s steps are one device\'s count, not both added together', () => {
+  // A band and a ring worn the same morning, each in its own table, and the ring again under a second device id
+  // after re-pairing. Every device counted the same 12,000 steps.
+  const walk = (dev) => { const out = []; for (let i = 0; i < 300; i++) out.push([wake / 1000 + 3600 + i * 60, 90, 40, dev]); return out; };
+  const d = { gadgetbridge: 1, tables: {
+    MI_BAND_ACTIVITY_SAMPLE: { cols: ['TIMESTAMP', 'HEART_RATE', 'STEPS', 'DEVICE_ID'], rows: walk(1) },
+    COLMI_ACTIVITY_SAMPLE: { cols: ['TIMESTAMP', 'HEART_RATE', 'STEPS', 'DEVICE_ID'], rows: walk(2).concat(walk(3).map(r => [r[0] + 30, r[1], 10, 3])) }
+  } };
+  assert.strictEqual(GB.toDays(d).days['2026-12-13'].steps, 12000);
+  // One device with no DEVICE_ID column still adds up its own minutes.
+  assert.strictEqual(GB.toDays(dump()).days['2026-12-13'].steps, 12000);
+});
+
 console.log('gadgetbridge.test.js: ' + n + ' passed');

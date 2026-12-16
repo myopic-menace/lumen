@@ -134,6 +134,8 @@
   function owned(h, g) {
     var src = h[g[0]], k = g[1][0];
     if (k === 'activeCal' && h.activityHours !== undefined) return false;   // the ring's own estimate
+    // A running total from an export taken while the day was still under way (parse.js): a newer read replaces it.
+    if (h.exportOpen && src === 'export' && (k === 'steps' || k === 'activeCal' || k === 'totalCal')) return true;
     if (k === 'steps') return src !== 'export' && src !== 'ring' && src !== 'gadgetbridge' && (h.stepsSrc === 'hc' || (!h.stepsSrc && (hcApp(src) || h.src === 'hc')));
     if (hcApp(src)) return true;
     // Saved before sources were kept: only the day totals of a day that came from Health Connect.
