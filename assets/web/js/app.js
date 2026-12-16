@@ -1489,8 +1489,10 @@
     if (saved && Object.prototype.hasOwnProperty.call(RM.actions,saved.key)) return saved;
     const R = roadmap(), F = R && RM.focus(R,focusKey());
     const metric = F?.m.k;
-    return { key:RM.actionFor(metric), metric, reason:F?.m.status };
+    return { key:RM.actionFor(metric, activeNow()), metric, reason:F?.m.status };
   }
+  // Already doing regular cardio (last 28 days)? Then the week's movement focus keeps it going instead of a starter walk.
+  function activeNow() { return !S.sample && RM.isActive(spanDays(today(),28).flatMap(d=>LS.forDay(S,d))); }
   function saveWeek(start, plan) {
     (S.weeklyGoals ||= {})[start] = plan;
     save();
@@ -1506,17 +1508,19 @@
     const day = today(), start = RM.weekOf(day), plan = weekPlan(start);
     const goal = RM.actions[plan.key], context = nsCtx();
     const paused = !!LS.summary(S,day).issue || context.mode === 'rest' ||
-      (context.illness && ['walk','strength'].includes(plan.key));
+      (context.illness && ['walk','cardio','strength'].includes(plan.key));
     const size = RM.sizeFor(plan,day,context.low || context.mode === 'mvd');
     const progress = weeklyProgress(plan,start,day), current = progress.days[progress.days.length-1];
     const amount = goal[size], timed = typeof amount === 'number';
     const label = timed ? amount+' minute'+(amount===1?'':'s') : amount;
     const button = plan.key === 'walk' ? 'Start '+amount+'-minute walk' :
       plan.key === 'quiet' ? 'Start '+amount+'-minute break' :
+      plan.key === 'cardio' ? 'Choose a '+amount+'-minute session' :
       plan.key === 'strength' ? 'Choose exercises' : 'Log breakfast';
     return {day,start,plan,goal,paused,size,progress,current,amount,label,button};
   }
   function goalWhy(plan) {
+    if (plan.light) return 'You chose a lighter week. The small version is the default; a full day still counts.';
     if (plan.chosen) return 'You chose this focus.';
     const metric = RM.METRICS.find(m=>m.k===plan.metric);
     if (!metric || !plan.reason) return 'A simple place to start while Lumen learns your routine.';
@@ -1524,7 +1528,7 @@
   }
   function goalProgressText(p) {
     const count = p.progress.count, target = p.progress.target;
-    return count+' of '+target+(p.plan.key==='walk'?' walks':' days')+' done';
+    return count+' of '+target+(p.plan.key==='walk'?' walks':p.plan.key==='cardio'?' sessions':' days')+' done';
   }
   function goalControls(p) {
     const {goal,current,progress,size,button,paused} = p;
@@ -1573,13 +1577,16 @@
 
   // Compare Monday through Sunday with the preceding week and keep each
   // signal on a single source. Sparse data is shown as unknown.
-  function weeklyChanges(end) {
+  function weekSignals(end) {
     const recent = spanDays(end,7), before = spanDays(SC.addDays(end,-7),7);
     function change(k) {
       const {a,b} = CL.compare(tpoints(k,recent),tpoints(k,before));
       return tchange(k,a,b);
     }
-    const sleep = change('total'), hrv = change('hrv'), pulse = change('rhr');
+    return { sleep:change('total'), hrv:change('hrv'), pulse:change('rhr') };
+  }
+  function weeklyChanges(end) {
+    const {sleep,hrv,pulse} = weekSignals(end);
     const sleepText = !sleep ? 'More data needed' : sleep.steady ? 'Steady' : sleep.text+(sleep.up?' longer':' shorter');
     let recovery = 'More data needed';
     if (hrv && pulse) {
@@ -1600,7 +1607,7 @@
     const prev = SC.addDays(start,-7), old = S.weeklyGoals?.[prev];
     const prior = old?.key===plan.key ? weeklyProgress(old,prev,SC.addDays(start,-1)) : null;
     const hasGoal = !!S.weeklyGoals?.[start];
-    const change = prior ? p.count-prior.count : null, unit = plan.key==='walk'?'walks':'days';
+    const change = prior ? p.count-prior.count : null, unit = plan.key==='walk'?'walks':plan.key==='cardio'?'sessions':'days';
     const hit = p.count>=p.target;
     const title = !hasGoal ? 'Your week in review' :
       !p.count ? 'No checkmarks recorded' : p.count===p.target ? 'You did all '+p.target+' '+unit+'.' :
@@ -1608,14 +1615,21 @@
     const comparison = !hasGoal || !prior?.count || !p.count ?
       dspan(start,end) : change===0 ? 'Same count as the week before' : Math.abs(change)+(change>0?' more':' fewer')+' than the week before';
     const planned = existing?.chosen && (existing.reviewed === start || next < today()) && RM.actions[existing.key];
+    // Adherence (the count above) and outcomes (sleep and recovery below) are kept apart. A dip is only named when
+    // both HRV and resting pulse had enough readings, and it is offered as a reason to go lighter, not as a cause.
+    const sig = weekSignals(end), dip = !!(sig.hrv && sig.pulse && !sig.hrv.steady && !sig.hrv.up && !sig.pulse.steady && sig.pulse.up);
     const recommendation = !hasGoal ? goal.title+'.' :
-      hit ? 'Keep this routine for another week.' :
-      p.count ? 'Try the smaller version on busy days.' : 'Keep this goal or choose a better fit.';
+      hit && !dip ? 'Keep this routine for another week.' :
+      dip ? 'HRV fell and resting pulse rose this week. A lighter week may fit better; it still counts.' :
+      p.count ? 'Keep it, or make next week lighter so busy days still count.' : 'Keep this goal, go lighter, or choose a better fit.';
     return head+'<section class="one-goal review-goal"><div class="kicker">'+(hasGoal?esc(goal.title):'Weekly progress')+'</div>'+
       ic(hit && hasGoal?'check':'spark','goal-icon')+'<h2>'+esc(title)+'</h2><p>'+esc(comparison)+'</p></section>'+
       weeklyChanges(end)+'<div class="one-goal review-choice"><h3>'+(next>today()?'Next week':'This week')+'</h3>'+
-      (planned ? '<p>'+esc(RM.actions[existing.key].title)+'</p>' :
-        '<p>'+esc(recommendation)+'</p><button class="btn" data-act="mgoalkeep">'+(hasGoal?'Keep the same goal':'Use this goal')+'</button>')+
+      (planned ? '<p>'+esc(RM.actions[existing.key].title+(existing.light?' · lighter week':''))+'</p>' :
+        '<p>'+esc(recommendation)+'</p>'+(dip && hasGoal ?
+          '<button class="btn" data-act="mgoallight">Take a lighter week</button><button class="linkbtn" data-act="mgoalkeep">Keep the same goal</button>' :
+          '<button class="btn" data-act="mgoalkeep">'+(hasGoal?'Keep the same goal':'Use this goal')+'</button>'+
+          (hasGoal ? '<button class="linkbtn" data-act="mgoallight">Take a lighter week</button>' : '')))+
       '<button class="linkbtn" data-act="mgoalchange">Change focus</button></div>'+
       (roadmap()?detail('Targets and experiments',reviewDetails()):'');
   }
@@ -1625,14 +1639,16 @@
     if (a==='mgoalchange' || a==='mgoalclose') {
       met.choosing = a==='mgoalchange'; haptic(); render(true); return true;
     }
-    if (a==='mgoalkeep' || a==='mgoalchoose') {
-      const key = a==='mgoalkeep' ? weekPlan(dates.start).key : id;
+    if (a==='mgoalkeep' || a==='mgoalchoose' || a==='mgoallight') {
+      const key = a==='mgoalchoose' ? id : weekPlan(dates.start).key;
       if (!Object.prototype.hasOwnProperty.call(RM.actions,key)) return true;
       const plan = {...S.weeklyGoals?.[start], key, chosen:true};
+      // Keep and Change set a normal week; only "Take a lighter week" makes the small version the default.
+      if (a==='mgoallight') plan.light = true; else delete plan.light;
       if (reviewing) plan.reviewed = dates.start;
       saveWeek(start,plan);
       met.choosing = false; haptic(); render(true);
-      toast(start>today()?'Saved for Monday':'Focus saved'); return true;
+      toast(a==='mgoallight' ? (start>today()?'Lighter week saved for Monday':'Lighter week saved') : start>today()?'Saved for Monday':'Focus saved'); return true;
     }
     const p = focusToday(), {plan,day,current} = p;
     if (a==='mgoalmark') {
@@ -1655,6 +1671,7 @@
     if (plan.key==='walk') {
       startCardio('Walk',p.amount); render(true); return true;
     }
+    if (plan.key==='cardio') return flowAct('fopen','move');
     if (plan.key==='strength') {
       flowAct('fopen','move'); return flowAct('fstr');
     }
@@ -1896,7 +1913,7 @@
       S.weekFocus = { week: weekKey(), k: trial ? k : null, trial: trial };
       if (trial && a==='mweekfocus') {
         const start = RM.weekOf(today());
-        (S.weeklyGoals ||= {})[start] = {...S.weeklyGoals[start],key:RM.actionFor(k),metric:k,chosen:true};
+        (S.weeklyGoals ||= {})[start] = {...S.weeklyGoals[start],key:RM.actionFor(k, activeNow()),metric:k,chosen:true};
       }
       save(); metBack(); toast(trial ? 'Focus set for the week' : id === 'Pause' ? 'Experiment paused' : 'Experiment dropped'); return true;
     }

@@ -139,4 +139,25 @@ t('progress counts one day per action, honors the small version and follows corr
   plan.key='strength'; days[mon].push({type:'strength',sets:[{}]});
   assert.equal(count(),1);
 });
+t('someone already doing cardio keeps it going instead of a starter walk', () => {
+  const regular = Array.from({length:6},()=>({type:'cardio',activity:'Stairs',min:30}));
+  assert.equal(RM.isActive(regular), true);
+  assert.equal(RM.isActive(regular.slice(0,5)), false);
+  assert.equal(RM.isActive(regular.map(e=>({...e,min:15}))), false, 'short sessions alone are not regular cardio');
+  assert.equal(RM.isActive(regular.map((e,i)=>i?e:{...e,del:true})), false, 'a deleted entry does not count');
+  assert.equal(RM.actionFor('steps', true), 'cardio');
+  assert.equal(RM.actionFor('steps', false), 'walk');
+  assert.equal(RM.actionFor('hrv', true), 'quiet');
+  assert.equal(RM.actionFor('strength', true), 'strength');
+  const mon='2026-12-07', plan={key:'cardio'};
+  const days={[mon]:[{type:'cardio',activity:'Stairs',min:25}],'2026-12-08':[{type:'cardio',activity:'Bike',min:32}]};
+  assert.equal(RM.progress(plan,mon,'2026-12-08',d=>days[d]||[]).count, 1, 'a full cardio day needs 30 minutes of any activity');
+  assert.equal(RM.progress({...plan,light:true},mon,'2026-12-08',d=>days[d]||[]).count, 2, 'a lighter week counts the 15-minute version');
+});
+t('a lighter week makes the small version the default, and a chosen full day still wins', () => {
+  const d='2026-12-09';
+  assert.equal(RM.sizeFor({key:'walk',light:true},d,false),'small');
+  assert.equal(RM.sizeFor({key:'walk',light:true,size:{walk:{[d]:'full'}}},d,false),'full');
+  assert.equal(RM.sizeFor({key:'walk'},d,false),'full');
+});
 console.log(n + ' roadmap tests passed');

@@ -179,19 +179,28 @@
     fiber: { title:'Add fiber at breakfast', icon:'food', days:3,
       full:'Include fruit or whole grains', small:'Try a few bites of fruit',
       why:'Breakfast entries with fiber count automatically. You can also check it off without logging food.' },
+    // For someone already doing regular cardio: keep it going rather than restart at a 10-minute walk.
+    cardio: { title:'Keep your cardio going', icon:'walk', days:3, full:30, small:15,
+      why:'You already do regular cardio, so this keeps it steady. Any logged cardio session of this length counts: walk, treadmill, stairs, bike.' },
     strength: { title:'Make time for strength', icon:'lift', days:2,
       full:'Do a familiar routine', small:'One set is enough today',
       why:'A saved strength session counts once, however many exercises you log.' }
   };
 
-  function actionFor(metric) {
+  // active: the person already logs regular cardio (see isActive), so a walking start would be a step backwards.
+  function actionFor(metric, active) {
     if (['protein','fiber','strength'].includes(metric)) return metric;
-    return ['sleep','reg','hrv','rhr'].includes(metric) ? 'quiet' : 'walk';
+    return ['sleep','reg','hrv','rhr'].includes(metric) ? 'quiet' : active ? 'cardio' : 'walk';
+  }
+  // Regular cardio: 6 or more sessions of 20 minutes or longer across the last 28 days (about 1.5 a week).
+  function isActive(entries) {
+    return entries.filter(e => !e.del && ['cardio','workout'].includes(e.type) && e.min >= 20).length >= 6;
   }
 
+  // A lighter week (chosen in the Sunday review) makes the small version the default every day; a full day still counts.
   function sizeFor(plan, day, low) {
     const choice = plan.size?.[plan.key]?.[day];
-    return choice === 'small' || (choice !== 'full' && !!low) ? 'small' : 'full';
+    return choice === 'small' || (choice !== 'full' && (!!low || !!plan.light)) ? 'small' : 'full';
   }
 
   // Re-read live entries so a correction, deletion or Undo updates the count.
@@ -206,6 +215,7 @@
         if (e.del) return false;
         if (key === 'walk') return ['cardio','workout'].includes(e.type) &&
           /\b(walk|walking|treadmill)\b/i.test(e.activity || e.name) && e.min >= required;
+        if (key === 'cardio') return ['cardio','workout'].includes(e.type) && e.min >= required;
         if (key === 'quiet') return e.type === 'breath' && e.min >= required;
         if (key === 'strength') return e.type === 'strength' && e.sets?.length > 0;
         return e.type === 'food' && e.meal === 'breakfast' && e[key] > 0;
@@ -223,6 +233,6 @@
     return { start:addDays(end,-6), end, next:addDays(end,1), due:wd===6 || wd===0 };
   }
 
-  var api = { actions, actionFor, sizeFor, progress, reviewDates, compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  var api = { actions, actionFor, isActive, sizeFor, progress, reviewDates, compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
 })(this);
