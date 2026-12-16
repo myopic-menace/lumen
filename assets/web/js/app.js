@@ -121,7 +121,7 @@
     cache = {}; rmC = null;
     readReviewDrafts();
     var logDraftVals = readLogDraft();
-    if (hasNative()) { refreshNative(); takeActions(); }
+    if (hasNative()) { refreshNative(); bgSeen = ringInfo && +ringInfo.bgSaved || 0; takeActions(); }
     render(!hasNative());
     if (logDraftVals) fillLogDraft(logDraftVals);
     if (hasNative()) { autoSync(); hcAuto(); autoGitHub(); }
@@ -312,7 +312,24 @@
     if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
-  L.resume = function () { if (blocked) return; refreshNative(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  L.resume = function () { if (blocked) return; refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  /* 0.52: the morning summary runs Lumen's page a second time in the background and saves what it read from the ring.
+     When this page was only hidden (not closed) at the time, what it holds is older than the saved file, and its next
+     save would put last night back out of the records. So coming back, it reads the file again first. */
+  var bgSeen = 0;
+  function bgNewer() { var t = ringInfo && +ringInfo.bgSaved || 0; return t > bgSeen && !needsWrite(); }
+  function reloadState() {
+    bgSeen = ringInfo && +ringInfo.bgSaved || 0;
+    try {
+      var reply = call('getState');
+      if (!reply || !reply.state) return false;
+      var o = JSON.parse(reply.state); validateShape(o);
+      S = LS.migrate(Object.assign(blank(), o));
+      cache = {}; rmC = null; bedC = null;
+      render();
+      return true;
+    } catch (e) { try { call('logError', { msg: 'reload after summary: ' + e.message }); } catch (x) { } return false; }
+  }
   // The widget's Next box opens Lumen at a step. Only these steps, and a food opens ready to log, not logged.
   L.runAction = function (a, id) {
     if (blocked) return;
@@ -2911,7 +2928,7 @@
     h += kick('Data');
     var r = ringInfo, st = hcStatus(), cs = LS.combos(S);
     var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.pendingTransfer ? ', save pending' : r.lastSync ? ', synced ' + ago(r.lastSync) : '') : r && r.pendingPair ? 'Setup paused' : days.length ? days.length + ' days from an export' : 'Not set up yet';
-    var hcS = !st ? '' : !st.available ? 'Needs Android 14' : !st.granted.length ? 'Not allowed yet' : (S.hcLast ? 'Imported ' + nice(S.hcLast.at.slice(0, 10), true) : 'Allowed') + (S.hcAuto !== false ? ' · logs workouts and steps' : '');
+    var hcS = !st ? '' : !st.available ? 'Needs Android 14' : !st.granted.length ? (hcWasOn() ? 'Access turned off · tap to allow again' : 'Not allowed yet') : (S.hcLast ? 'Imported ' + nice(S.hcLast.at.slice(0, 10), true) : 'Allowed') + (S.hcAuto !== false ? ' · logs workouts and steps' : '');
     if (hasNative() && foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     var foodS = (hasNative() ? (foodNet ? 'Online search on' : 'Offline only') + ' · ' : '') + (function (n) { return n + (n === 1 ? ' usual' : ' usuals'); })(LS.quick(S, 'food', 500).length + cs.length);
     var exS = [gh && gh.folder ? (S.exportAuto ? 'Folder kept up to date' : 'Folder chosen') : '', gh && gh.net ? 'GitHub on' : ''].filter(Boolean).join(' · ') || 'Save a backup or export';
@@ -8137,12 +8154,18 @@
   L.hcProgress = function (m) { hcMsg = m; var el = document.getElementById('hcmsg'); if (el) el.textContent = m; };
   // The quiet check on open: new workouts and steps from the last week log themselves.
   var hcAutoAt = 0, hcReading = false;
+  function hcWasOn() { return !!(S.hcBackfill || S.hcLast); }
   function hcAuto(force) {
     if (blocked) return false;
     if (!hasNative() || S.hcAuto === false || hcBusy || hcReading) return;
     if (!force && Date.now() - hcAutoAt < 15 * 60e3) return;
     var st = hcStatus();
-    if (!st || !st.available || !st.granted || !['READ_EXERCISE', 'READ_STEPS', 'READ_SLEEP', 'READ_HEART_RATE', 'READ_HEART_RATE_VARIABILITY'].some(function (k) { return st.granted.indexOf(k) >= 0; })) return;
+    if (!st || !st.available || !st.granted || !['READ_EXERCISE', 'READ_STEPS', 'READ_SLEEP', 'READ_HEART_RATE', 'READ_HEART_RATE_VARIABILITY'].some(function (k) { return st.granted.indexOf(k) >= 0; })) {
+      // 0.52: access was taken away (Health Connect's own settings, a phone reset, an app update) after Lumen had been
+      // reading it. Without a word, steps and workouts just stop coming. Say so once a day.
+      if (st && st.available && st.granted && hcWasOn() && S.hcLostSeen !== today()) { S.hcLostSeen = today(); save(); toast('Lumen can\'t read Health Connect anymore, so steps and workouts stopped coming in. Allow it again in Settings › Health Connect.'); }
+      return;
+    }
     hcAutoAt = Date.now(); hcReading = true;
     // The whole history once (and again when the past-data permission is newly allowed), so the baseline and
     // the roadmap start from months of nights instead of waiting weeks. It only fills what a day doesn't have.

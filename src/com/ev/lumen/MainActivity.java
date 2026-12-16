@@ -633,6 +633,7 @@ public class MainActivity extends Activity {
                 String hb = RingLink.read(this, "handback");
                 if (hb != null) o.put("handback", Long.parseLong(hb));
                 o.put("eventsUrl", ORIGIN + "/ring/events");
+                if (BgScore.savedAt > 0) o.put("bgSaved", BgScore.savedAt);
                 return o.toString();
             }
             case "ringChecks": {

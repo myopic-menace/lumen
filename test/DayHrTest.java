@@ -28,6 +28,10 @@ public class DayHrTest {
         eq("no anchor", -1, DayHr.check("E 80 10 4b08\n", NOW, 95));
         eq("no movement data", -1, DayHr.check("A 0 1700000000\n", NOW, 95));
         eq("green quality", 0, DayHr.green(new byte[]{ 75, 0x10 })[0]);
+        eq("ring answering: every 30 minutes", 30, DayHr.waitMinutes(0));
+        eq("one miss: an hour", 60, DayHr.waitMinutes(1));
+        eq("two misses: two hours", 120, DayHr.waitMinutes(2));
+        eq("many misses: still two hours", 120, DayHr.waitMinutes(9));
         System.out.println("DayHr: " + n + " checks passed");
     }
 }

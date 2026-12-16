@@ -36,6 +36,9 @@ import java.util.Calendar;
    the last stretch (60 minutes by default) stay under a small number, one notification suggests a short walk, then
    none for another stretch. Nothing is logged from this.
 
+   Daytime ring reads (0.51): every 30 minutes in the chosen hours; after reads that miss the ring, every hour, then
+   every two hours, until one works (DayHr.waitMinutes).
+
    Settings come from the app in bg.json: { move: { on, after, from, to, steps }, morning: { on, at }, busyUntil }. */
 public final class Background extends BroadcastReceiver {
     static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK";
@@ -47,10 +50,15 @@ public final class Background extends BroadcastReceiver {
 
     /* ---------- from the app ---------- */
     static synchronized void set(Context c, JSONObject o) throws Exception {
+        // The app hands this over on every save. Scheduling a job again stops it if it is running right then (a ring
+        // read, the morning summary) and pushes the next daytime read back, so the jobs are only set again when the
+        // settings changed or a job is missing (after a force stop).
+        boolean same = cfg(c).toString().equals(o.toString());
         Phone.writeJson(c, "bg.json", o);
         scheduleMove(c);
-        scheduleRing(c, false);
-        scheduleDay(c);
+        JobScheduler js = c.getSystemService(JobScheduler.class);
+        if (!same || js.getPendingJob(JOB_RING) == null) scheduleRing(c, false);
+        if (!same || js.getPendingJob(JOB_DAY) == null) scheduleDay(c);
     }
     static JSONObject status(Context c) {
         JSONObject o = new JSONObject();
@@ -216,14 +224,16 @@ public final class Background extends BroadcastReceiver {
                     RingLink.write(c, "bgDay", String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH)));
                     RingLink.write(c, "bgRead", String.valueOf(System.currentTimeMillis()));
                 } catch (Exception e) { App.logError(c, "morning ring read: " + e.getMessage()); RingLink.trace(c, "FAILED: " + e.getMessage()); }
-                scheduleRing(c, !ok);
                 // 0.37: the morning summary, when it is on, once the read worked. The job stays open until it is posted.
+                // 0.52: the next morning is set only after this job has finished: scheduling the same job while it
+                // runs stops it, and the summary then lost the job's hold on the phone and could come late or not at all.
                 JSONObject m2 = cfg(c).optJSONObject("morning");
                 if (ok && m2 != null && m2.optBoolean("summary")) {
-                    BgScore.run(c, new BgScore.Done() { @Override public void done() { jobFinished(p, false); } });
+                    BgScore.run(c, new BgScore.Done() { @Override public void done() { jobFinished(p, false); scheduleRing(c, false); } });
                     return;
                 }
                 jobFinished(p, false);
+                scheduleRing(c, !ok);
             } }, "lumen-ring-job").start();
             return true;
         }
@@ -238,10 +248,11 @@ public final class Background extends BroadcastReceiver {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         JSONObject hr = cfg(c).optJSONObject("hr");
         if (hr == null || !hr.optBoolean("on")) { js.cancel(JOB_DAY); return; }
-        long now = System.currentTimeMillis(), wait = 30 * 60000L;
+        int step = DayHr.waitMinutes(Phone.readJson(c, "dayjob.json").optInt("misses", 0));
+        long now = System.currentTimeMillis(), wait = step * 60000L;
         int m = minuteOfDay(now), from = hr.optInt("from", 480), to = hr.optInt("to", 1260);
         if (m < from) wait = (from - m) * 60000L;
-        else if (m + 30 >= to) wait = (24 * 60 - m + from) * 60000L;
+        else if (m + step >= to) wait = (24 * 60 - m + from) * 60000L;
         JobInfo j = new JobInfo.Builder(JOB_DAY, new ComponentName(c, DayJob.class))
             .setMinimumLatency(wait).setOverrideDeadline(wait + 10 * 60000L).setPersisted(true).build();
         try { js.schedule(j); } catch (Exception e) { App.logError(c, "day job: " + e); }
@@ -253,16 +264,22 @@ public final class Background extends BroadcastReceiver {
             final JSONObject hr = cfg(c).optJSONObject("hr");
             if (hr == null || !hr.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) { scheduleDay(c); return false; }
             new Thread(new Runnable() { @Override public void run() {
+                int misses = Phone.readJson(c, "dayjob.json").optInt("misses", 0), was = misses;
                 try {
                     if (inHours(hr, System.currentTimeMillis()) && !BgScore.appOnScreen) {
                         String last = RingLink.read(c, "lastSync");
-                        if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 10 * 60000L)
-                            new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                        if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 10 * 60000L) {
+                            if (!RingLink.BUSY.get()) {
+                                new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                                misses = 0;
+                            }
+                        } else misses = 0; // read recently (Lumen open, Sync now): the ring is in reach
                         checkHr(c, hr);
                     }
-                } catch (Exception e) { App.logError(c, "day ring read: " + e.getMessage()); }
-                scheduleDay(c);
+                } catch (Exception e) { misses = Math.min(misses + 1, 9); App.logError(c, "day ring read: " + e.getMessage()); }
+                if (misses != was) { try { Phone.writeJson(c, "dayjob.json", new JSONObject().put("misses", misses)); } catch (Exception ignored) { } }
                 jobFinished(p, false);
+                scheduleDay(c);
             } }, "lumen-day-job").start();
             return true;
         }

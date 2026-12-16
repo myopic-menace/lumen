@@ -70,6 +70,8 @@ jobs:
           java -cp verify/ptest RingProtoTest
           javac -d verify/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr.java test/DayHrTest.java
           java -cp verify/dtest com.ev.lumen.DayHrTest
+          javac -d verify/ftest src/com/ev/lumen/Fired.java test/FiredTest.java
+          java -cp verify/ftest com.ev.lumen.FiredTest
 
   visual:
     runs-on: ubuntu-24.04
