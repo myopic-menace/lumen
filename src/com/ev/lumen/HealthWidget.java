@@ -40,7 +40,8 @@ public final class HealthWidget extends AppWidgetProvider {
             v.setTextViewText(VAL[i], x == null ? "–" : x.optString("v", "–"));
             v.setTextViewText(LAB[i], x == null ? "" : x.optString("l", ""));
         }
-        String asof = h == null ? "Open Lumen to fill this in" : h.optString("asof", "");
+        // The numbers are dated, so they stay after the day rolls over, but "Last night" no longer is.
+        String asof = h == null ? "Open Lumen to fill this in" : Phone.isOldDay(c, h.optString("day", "")) && h.has("later") ? h.optString("later") : h.optString("asof", "");
         v.setTextViewText(R.id.h_asof, asof);
         v.setViewVisibility(R.id.h_asof, asof.isEmpty() ? View.GONE : View.VISIBLE);
         return v;

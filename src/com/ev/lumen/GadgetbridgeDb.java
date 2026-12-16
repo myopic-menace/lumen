@@ -28,7 +28,7 @@ final class GadgetbridgeDb {
 
     static final int ROW_CAP = 300_000;
     private static final long DAYS = 180;
-    private static final List<String> WANT = Arrays.asList("TIMESTAMP", "WAKEUP_TIME", "HEART_RATE", "STEPS", "VALUE", "SPO2");
+    private static final List<String> WANT = Arrays.asList("TIMESTAMP", "WAKEUP_TIME", "HEART_RATE", "STEPS", "VALUE", "SPO2", "DEVICE_ID");
     private static final String[] TABLES = { "SLEEP_SESSION_SAMPLE", "ACTIVITY_SAMPLE", "HEART_RATE_SAMPLE", "HRV_VALUE_SAMPLE", "SPO2_SAMPLE" };
 
     static boolean isSqlite(File f) {

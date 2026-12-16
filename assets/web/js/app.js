@@ -248,13 +248,15 @@
   function healthCells() {
     var l = dayList(), d = l[l.length - 1];
     if (!d || S.sample) return { cells: [], asof: 'No ring data yet' };
-    var r = S.days[d] || {}, sc = scores(d), hrv = SC.signal(r, 'hrv'), rest = r.hrRest !== undefined ? r.hrRest : SC.val(r, 'hrLow');
+    var r = S.days[d] || {}, sc = scores(d), hrv = SC.signal(r, 'hrv'), rest = restHR(r);
     return { cells: [
       { v: sc.readiness.score === null ? '–' : String(sc.readiness.score), l: 'Readiness' },
       { v: r.total ? SC.hm(r.total) : '–', l: 'Sleep' },
       { v: hrv != null ? Math.round(hrv) + ' ms' : '–', l: 'HRV' },
       { v: rest != null ? Math.round(rest) + ' bpm' : '–', l: r.hrRest !== undefined ? 'Resting HR' : 'Lowest HR' }],
-      asof: d === today() ? 'Last night' + (ringInfo && ringInfo.lastSync ? ' · synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : '') : 'From ' + nice(d, true) + ', the newest day' };
+      asof: d === today() ? 'Last night' + (ringInfo && ringInfo.lastSync ? ' · synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : '') : 'From ' + nice(d, true) + ', the newest day',
+      // The widget is drawn again while Lumen is closed: once the day has moved on, "Last night" would be wrong.
+      day: today(), later: 'From ' + nice(d, true) + ' · open Lumen for newer' };
   }
   /* 0.51 widgets. "Today's scores": readiness, sleep and movement with a word each. "Activity": the movement score
      and today's steps, active calories and cardio this week, each against its target. Read-only, like Health. */
@@ -264,10 +266,10 @@
     return { cells: ['readiness', 'sleep', 'activity'].map(function (k) {
       var s = sc[k].score;
       return { v: s === null ? '–' : String(s), l: k === 'activity' ? 'Movement' : k === 'sleep' ? 'Sleep' : 'Readiness', w: k === 'sleep' && r.total ? SC.hm(SC.slept(r) || r.total) : word(s) };
-    }), asof: ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
+    }), day: d, asof: ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
   }
   function activityCells() {
-    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = scores(d).activity.score, cal = SC.val(r, 'activeCal'), wb = weekBudget();
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = scores(d).activity.score, cal = calNow(r, d), wb = weekBudget();
     var n = function (v) { return Math.round(v).toLocaleString('en-US'); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
     var rest = g.mode === 'rest', rows = [];
     if (!rest) {
@@ -276,7 +278,7 @@
     }
     rows.push({ l: 'Cardio', v: n(wb.done || 0) + ' of ' + n(wb.goal) + ' min this week', p: pct(wb.done || 0, wb.goal) });
     var mv = (r.moves || []).length;
-    return { score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + SC.band(sc), rows: rows,
+    return { day: d, score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + SC.band(sc), rows: rows,
       asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
   }
   var REMIND_DAYS = 28;
@@ -1310,7 +1312,7 @@
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
     var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
-    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = SC.val(r, 'activeCal'), sc = scores(d).activity.score;
+    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = scores(d).activity.score;
     function bar(label, now, goal, unit) {
       var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
       return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
@@ -1758,7 +1760,7 @@
     var s = sc[k].score, night = r.total > 0, sub, name = k === 'sleep' ? 'Sleep' : 'Readiness';
     if (k === 'activity') {
       name = 'Movement';
-      var cal = SC.val(r, 'activeCal');
+      var cal = calNow(r, d);
       sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : 'Awaiting data') : num(cal) + ' active kcal';
     } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? 'Building your baseline' : waitText(isToday);
     else {
@@ -1779,9 +1781,13 @@
   // Active calories are the day's movement number: done and left against the day's own target (the roadmap's target,
   // scaled by the day's mode). Steps ride along as a side note. No reading yet is a dash, never zero.
   function num(v) { return Math.round(v).toLocaleString('en-US'); }
+  /* Active calories so far. A finished day needs most of it covered (SC.val leaves out a ring day worn under 16 hours),
+     but today is still under way: what the ring has counted by now is the running total, not a missing reading.
+     Without this, a ring day said "No active calories yet today" until late afternoon. The score still waits. */
+  function calNow(r, d) { return d === today() && r && typeof r.activeCal === 'number' && isFinite(r.activeCal) ? r.activeCal : SC.val(r || {}, 'activeCal'); }
   function energyNow(d) {
     var g = OP.plan(S, d), r = S.days[d] || {}, w = tstat('weight', spanDays(d, 60)).pts.slice(-1)[0];
-    return { g: g, r: r, E: CL.energy(SC.val(r, 'activeCal'), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
+    return { g: g, r: r, E: CL.energy(calNow(r, d), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
   }
   function moveConsole(d, isToday) {
     var X = energyNow(d), E = X.E, g = X.g, r = X.r, steps = r.steps !== null && r.steps !== undefined && isFinite(r.steps) ? num(r.steps) + ' steps' : '';
@@ -7421,7 +7427,7 @@
     if (files.length) dropSample();
     var touched = {};
     files.forEach(function (f) {
-      var r = P.ingestFile(S.days, f.name, f.text);
+      var r = P.ingestFile(S.days, f.name, f.text, { today: today() });
       if (r.error) res.errors.push(f.name + ': ' + r.error);
       if (r.rows) { res.files++; res.rows += r.rows; res.days = Math.max(res.days, r.days); }
       (r.touched || []).forEach(function (d) { touched[d] = 1; });

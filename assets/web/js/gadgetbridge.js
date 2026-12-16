@@ -35,7 +35,7 @@
     Object.keys(dump.tables).forEach(function (name) {
       if (!re.test(name)) return;
       var t = dump.tables[name], cols = (t.cols || []).map(function (c) { return String(c).toLowerCase(); });
-      (t.rows || []).forEach(function (r) { var o = {}; cols.forEach(function (c, i) { o[c] = r[i]; }); out.push(o); });
+      (t.rows || []).forEach(function (r) { var o = {}; cols.forEach(function (c, i) { o[c] = r[i]; }); o._dev = name + '#' + (o.device_id === undefined ? '' : o.device_id); out.push(o); });
     });
     return out;
   }
@@ -83,9 +83,11 @@
       nights++;
     });
 
-    // Steps: summed per local day.
-    var steps = {};
-    act.forEach(function (r) { var t = toMs(r.timestamp), s = +r.steps; if (t === null || !isFinite(s) || s <= 0 || s > 5000) return; var d = localDay(t); steps[d] = (steps[d] || 0) + s; });
+    // Steps: summed per local day for each device (a table, and a device id inside it), then the device that counted
+    // the most that day. Two bands worn together, or one ring paired twice, count the same steps: adding them doubles.
+    var perDev = {}, steps = {};
+    act.forEach(function (r) { var t = toMs(r.timestamp), s = +r.steps; if (t === null || !isFinite(s) || s <= 0 || s > 5000) return; var k = localDay(t) + '|' + r._dev; perDev[k] = (perDev[k] || 0) + s; });
+    Object.keys(perDev).forEach(function (k) { var d = k.slice(0, 10); if (!(steps[d] >= perDev[k])) steps[d] = perDev[k]; });
     Object.keys(steps).forEach(function (d) { var rec = days[d] || (days[d] = {}); rec.steps = Math.round(steps[d]); rec.stepsSource = 'gadgetbridge'; stepDays++; });
     return { days: days, nights: nights, stepDays: stepDays };
   }

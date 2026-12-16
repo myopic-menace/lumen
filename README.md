@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.51.3** · [Ring calories show during the day, widgets notice a new day, an Oura export no longer freezes today, Gadgetbridge steps are not doubled](releases/notes-0.51.3.md)
+
 **0.51.2** · [Health Connect nights and heart numbers keep updating, week-old days no longer shrink, daytime stress works with Health Connect days](releases/notes-0.51.2.md)
 
 **0.51.1** · [Active calories from Health Connect keep updating through the day instead of sticking at the first reading](releases/notes-0.51.1.md)
