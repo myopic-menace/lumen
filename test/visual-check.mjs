@@ -200,16 +200,37 @@ try {
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector('#view').innerText)), 'nothing from Care is on Today at '+width);
     await tab('habits'); await capture('habits');
     await tab('trends'); await capture('trends');
-    // Trends at phone size: Metrics, Targets, Patterns; the search box, the starred metrics and the first group are on the first screen.
-    assert.ok(await page.evaluate(() => { const q = document.querySelector('#tq'), p = [...document.querySelectorAll('.ptile')].map(e => e.getBoundingClientRect()), g = document.querySelector('.mgrp'); return !!q && p.length === 3 && p.every(r => Math.abs(r.top-p[0].top) < 2) && !!g && g.getBoundingClientRect().top < innerHeight && [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Metrics,Targets,Patterns'; }), 'the metric list opens on search, starred metrics and a group at '+width);
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .ptile, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
+    // Exercise visible controls, including search, the first collapsed list, and the chart's return path.
+    assert.ok(await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.ptile')].map(e => e.getBoundingClientRect());
+      const all = document.querySelector('[data-act="vall"]');
+      return rows.length === 3 && rows.every((r,i) => !i || r.top >= rows[i-1].bottom - 1) &&
+        all.getBoundingClientRect().bottom <= document.querySelector('#tabs').getBoundingClientRect().top &&
+        all.getAttribute('aria-expanded') === 'false' && !document.querySelector('#metric-groups').offsetHeight &&
+        [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Metrics,Targets,Patterns';
+    }), 'three pinned rows and a closed All metrics fit above the dock at '+width);
+    await act('vsearch');
+    assert.ok(await page.locator('#tq').evaluate(el => document.activeElement === el));
     await page.locator('#tq').fill('heart'); await capture('trends-search');
     assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'tq' && document.querySelectorAll('#tlist .trow').length >= 2 && !document.querySelector('#tlist .ptile')), 'search keeps the cursor and narrows the list at '+width);
-    await page.locator('#tq').fill('');
-    await act('vgrp','activity'); await act('vopen','activity:steps'); await capture('trends-movement');
+    await act('vopen','recovery:rhr'); await act('vback');
+    assert.equal(await page.locator('#tq').inputValue(), 'heart');
+    await act('vsearch');
+    await act('vall'); await act('vgrp','activity'); await capture('trends-browse');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .ptile, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
+    await act('vopen','activity:steps'); await capture('trends-movement');
+    await page.locator('#trange').selectOption('7');
     await act('vback');
-    await act('vopen','recovery:hrv'); await capture('trends-area');
-    assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().top < innerHeight; }), 'the change and the top of its chart are on the first screen at '+width);
+    assert.equal(await page.locator('#trange').inputValue(), '7');
+    await page.locator('#trange').selectOption('30');
+    await act('vall');
+    await page.locator('.ptile[data-id="recovery:hrv"]').click(); await capture('trends-area');
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().bottom < document.querySelector('#tabs').getBoundingClientRect().top; }), 'the change and the entire chart fit on screen at '+width);
+    await page.locator('.trend-links > summary').first().click();
+    await page.locator('.trend-links [data-id="sleep:total"]').click();
+    assert.equal(await page.locator('.metric-title h2').innerText(), 'Time asleep');
+    await act('vbrowse'); await act('vgrp','recovery');
+    await page.locator('#metric-groups [data-id="recovery:hrv"]').click();
     await act('vcmp'); await capture('trends-compare-sheet');
     await act('vcmpset','total'); await capture('trends-compare');
     assert.equal(await page.locator('.tchart path.over').count() >= 1, true, 'the second metric is drawn at '+width);
@@ -233,7 +254,7 @@ try {
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
-    await tab('trends'); await capture('trends-pattern');
+    await tab('trends'); await act('vall'); await capture('trends-pattern');
     assert.ok(await page.evaluate(() => { const c = document.querySelector('.ntc'), t = [...document.querySelectorAll('.mgrp')].pop(); return !!c && !!t && c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom; }), 'the pattern card sits under the metric groups at '+width);
     await act('vmoves'); await capture('patterns');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);

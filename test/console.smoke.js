@@ -349,13 +349,17 @@ check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 n
 /* ---------- Trends: one change and its chart ---------- */
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
-check('Trends opens with the header, the gear and Metrics, Targets, Patterns', /<\/span>Trends<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /data-act="vtab" data-id="metrics" class="on"[^>]*>Metrics<\/button><button data-act="vtab" data-id="targets"[^>]*>Targets<\/button><button data-act="vtab" data-id="patterns"[^>]*>Patterns</.test(A.html()) && clean(A), A);
-check('Metrics lists every area, with a search box and the starred ones on top', /id="tq"/.test(A.html()) && count(A, /class="ptile"/g) === 3 && ['sleep', 'recovery', 'activity', 'body', 'habits', 'food', 'gut', 'sexual'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && /data-act="vopen" data-id="sleep:eff"/.test(A.html()), A);
+check('Trends opens with the header, the gear and Metrics, Targets, Patterns', /<h1>Trends<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && /data-act="vtab" data-id="metrics" class="on"[^>]*>Metrics<\/button><button data-act="vtab" data-id="targets"[^>]*>Targets<\/button><button data-act="vtab" data-id="patterns"[^>]*>Patterns</.test(A.html()) && clean(A), A);
+check('Metrics opens on the starred list with search available and groups closed', /data-act="vsearch"/.test(A.html()) && count(A, /class="ptile"/g) === 3 && ['sleep', 'recovery', 'activity', 'body', 'habits', 'food', 'gut', 'sexual'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && /id="metric-groups" hidden/.test(A.html()) && !/data-id="sleep:eff"/.test(A.html()), A);
+A.click('vall');
+check('All metrics shows groups with no group preselected', !/id="metric-groups" hidden/.test(A.html()) && !/class="trow"/.test(A.html()), A);
 A.click('vgrp', 'recovery');
 check('a group opens to its metrics, each a row with its average', /data-act="vopen" data-id="recovery:hrv"><span class="tn">HRV<\/span>.*?<b class="tvv">\d+ <small>ms<\/small><\/b>/.test(A.html()) && /data-id="recovery:hrAvg"/.test(A.html()), A);
+A.click('vsearch');
 A.type('tq', 'heart');
 check('search narrows the list to the matches, across areas', /data-id="recovery:rhr"/.test(A.els.tlist.innerHTML) && !/data-id="sleep:total"/.test(A.els.tlist.innerHTML) && !/class="ptile"/.test(A.els.tlist.innerHTML), A);
 A.type('tq', '');
+A.click('vsearch');
 A.click('vopen', 'sleep:total');
 check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m avg (↑|↓) \d+ min vs previous 30 days|Last 30 days · Nov 14–Dec 13 \d+h \d+m avg About the same as the previous 30 days\./.test(A.text()), A);
 check('its chart is the first and only chart, with missing nights left as gaps', count(A, /class="tchart"/g) === 1 && count(A, /<path class="run"/g) >= 3 && /26 of 30 nights recorded · a gap is a night with no reading/.test(A.text()), A);
@@ -372,7 +376,7 @@ A.range(30);
 A.click('vopen', 'sleep:total');
 check('More in Sleep offers its other measures', /More in Sleep/.test(A.text()) && /data-act="vmeasure" data-id="sleep"/.test(A.html()) && /aria-label="Back to Trends"/.test(A.html()), A);
 A.click('vstar', 'total');
-check('the star takes a metric off the top of Trends', A.st().trendPins.join() === 'hrv,activeCal' && /aria-pressed="false"/.test(A.html()), A);
+check('the star takes a metric off the top of Trends', A.st().trendPins.join() === 'hrv,activeCal' && /data-act="vstar" data-id="total" aria-pressed="false"/.test(A.html()), A);
 A.click('vstar', 'total');
 check('and puts it back', A.st().trendPins[0] === 'total', A);
 A.click('vcmp'); A.click('vcmpset', 'hrv');
@@ -393,13 +397,35 @@ S = usual();
 Object.values(S.days).forEach(r => { r.stepsSource='com.google.android.apps.fitness'; r.activeCalSource='ring'; r.activeCal=300; });
 A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vopen','activity:activeCal');
 check('calorie comparisons use the calorie source even when steps came from Fit', /Both periods use only days from the ring\./.test(A.text()), A);
+// The overview and the opened chart must agree even after a change of source or a partial day.
+{
+  const s = usual();
+  Object.keys(s.days).forEach(d => {
+    const r = s.days[d], other = d === ago(1) || d === ago(2);
+    r.activeCalSource = other ? 'hc' : 'ring';
+    r.activeCal = d === DAY ? 20 : other ? 990 : 420;
+  });
+  const a = app(s, { clock: { now: NOON } });
+  a.tab('trends');
+  check('pinned calories omit today and other sources', /Active calories<b>420 kcal/.test(a.html()), a);
+  a.click('vopen', 'activity:activeCal');
+  check('the detailed average agrees', /420 kcal avg/.test(a.text()), a);
+  a.click('vcmp');
+  check('Back dismisses comparison before leaving the chart', a.back() && /class="tchart"/.test(a.html()) && !/role="dialog"/.test(a.html()), a);
+  s.trendPins = [];
+  const b = app(s, { clock: { now: NOON } }); b.tab('trends');
+  check('removing every pin offers a way back without silently restoring defaults', /tap its star/.test(b.text()) && /data-act="vall"/.test(b.html()) && !/class="ptile"/.test(b.html()), b);
+}
 // Thin data.
-A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends'); A.click('vopen', 'sleep:total');
+A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends');
+check('sparse readings are dated instead of charted as an average', /Latest ·/.test(A.text()) && !/class="pin-chart"/.test(A.html()), A);
+A.click('vopen', 'sleep:total');
 check('two nights are not a trend: it says so instead of drawing one', /Only 2 time asleep readings in these 30 days yet\. A measure needs at least 3 to show\./.test(A.text()) && count(A, /class="tchart"/g) === 0 && clean(A), A);
 // Logged days only, no ring.
 S = fresh(); for (var i = 0; i < 6; i++) LS.add(S, 'food', { name: 'Oats', kcal: 300 }, { at: ago(i) + 'T08:00' });
 A = app(S, { clock: { now: NOON } }); A.tab('trends');
 check('no ring at all: Trends still opens and the other areas are there', /data-id="sleep:total"/.test(A.html()) && /Food/.test(A.text()) && clean(A), A);
+A.click('vall'); A.click('vgrp', 'food');
 check('and what was logged has its numbers', /data-act="vopen" data-id="food:kcal"><span class="tn">Calories<\/span>.*?<b class="tvv">300/.test(A.html()), A);
 
 /* ---------- Settings: a header button, and back goes where you came from ---------- */

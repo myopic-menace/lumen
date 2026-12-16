@@ -76,7 +76,9 @@
     if (tab === 'data') { leaveSettings(); return true; }
     if (tab === 'today' && sheet) { sheet = null; render(); return true; }
     if (tab === 'today' && met) { metBack(); return true; }
+    if (tab === 'trends' && tCmp && tv?.area) return trendAct('vcmpset', '');
     if (tab === 'trends' && tv) return trendAct('vback');
+    if (tab === 'trends' && tTab === 'metrics' && tSearch && range !== 'month') return trendAct('vsearch');
     if (tab !== 'today') { go('today'); return true; }
     return false;
   };
@@ -2237,7 +2239,7 @@
      one measure, this period against the one before it with both sets of dates named, and the chart under it.
      A night with no reading is a gap in the line and is left out of the average; it is never counted as zero.
      Both periods use readings from one source only, so a change of device does not read as a change in the person. */
-  var tTab = 'metrics', tOpen = null, tQ = '', tCmp = false;
+  var tTab = 'metrics', tOpen = {}, tQ = '', tCmp = false, tSearch = false, tAll = false;
   var NIGHTK = ['total', 'deep', 'rem', 'bed', 'eff', 'sleep', 'readiness', 'tempDev', 'resp', 'hrv', 'rhr', 'hrAvg', 'hrLow'];
   var DAYK = ['steps', 'activeCal', 'exMin']; // a day's running total: today is left out until the day is over
   // Where a day's reading came from.
@@ -2262,22 +2264,21 @@
      comparison. A day's running total (steps, calories) leaves today out until the day is over.
      Returns { html: the average card, chart: the chart card, cmp: the comparison card, a, list }. */
   function changeLead(k, end, A) {
-    var col = A[3], e2 = DAYK.indexOf(k) >= 0 && end === today() ? SC.addDays(end, -1) : end, list = spanDays(e2, range), before = spanDays(SC.addDays(e2, -range), range);
-    var C = CL.compare(tpoints(k, list), tpoints(k, before), { median: !!TM[k].median });
+    const { list, before, C, e2 } = metricPeriod(k, end), col = A[3];
     var kick = '<span class="kicker">' + (range === 365 ? 'Last year' : 'Last ' + range + ' days') + ' · ' + esc(dspan(list[0], list[list.length - 1])) + '</span>';
     if (C.a.n < (TM[k].x ? 1 : MIN_T)) {
-      var lt = latestOf(k, end), nn = C.a.n;
-      return { a: CL.stat([]), list: list, chart: '', cmp: '', html: '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">' + (nn ? 'Only ' + nn + ' ' + esc(TM[k].say) + (nn === 1 ? ' reading' : ' readings') : 'No ' + esc(TM[k].say) + ' readings') + ' in these ' + range + ' days yet. A measure needs at least ' + MIN_T + ' to show.' +
+      var lt = latestOf(k, e2), nn = C.a.n;
+      return { a: CL.stat([]), list: list, chart: '', cmp: '', html: '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">' + (nn ? 'Only ' + nn + ' ' + esc(TM[k].say) + (nn === 1 ? ' reading' : ' readings') : 'No ' + esc(TM[k].say) + ' readings') + ' in these ' + range + ' days yet.' + (TM[k].x ? '' : ' A measure needs at least ' + MIN_T + ' to show.') +
         (lt ? ' The newest is ' + esc(TM[k].fmt(lt.v)) + (unitOf(k) ? ' ' + esc(unitOf(k)) : '') + ' on ' + esc(nice(lt.d, true)) + '.' + (range < 365 ? ' Try a longer range.' : '') : '') + '</p></div>' };
     }
     var m = TM[k], a = C.a, b = C.b, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line, tone = 'flat';
     if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
     else if (ch.steady) line = 'About the same as the previous ' + range + ' days.';
     else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + ' vs previous ' + range + ' days'; tone = ch.tone; }
-    var unit = MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''), val = function (v) { return m.fmt(v) + (unit ? ' ' + unit : ''); };
+    var unit = unitOf(k), val = function (v) { return m.fmt(v) + (unit ? ' ' + unit : ''); };
     var h = '<div class="glass card chg">' + kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + ' <small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'avg')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p></div>';
     var ov = tv && tv.cmp && TM[tv.cmp] && tv.cmp !== k ? tstat(tv.cmp, list) : null; if (ov && ov.n < 2) ov = null;
-    var chart = '<div class="glass card tcard tfirst"><span class="kicker">' + esc(k === 'total' ? 'Sleep duration' : m.name) + '</span>' + tchart(k, a, list, col, { line: true, left: true, over: ov }) +
+    var chart = '<div class="glass card tcard tfirst"><span class="kicker">' + esc(k === 'total' ? 'Sleep duration' : m.name) + '</span>' + tchart(k, a, list, col, { line: true, left: true, over: ov, area: true }) +
       (ov ? '<p class="cfoot ovkey"><span><i class="k1"></i>' + esc(m.name) + '</span><span><i class="k2"></i>' + esc(TM[tv.cmp].name) + ' · ' + esc(TM[tv.cmp].fmt(ov.avg)) + ' avg, on its own scale</span></p>' : '') +
       '<p class="cfoot">' + (m.x ? a.n + (a.n === 1 ? ' reading' : ' readings') + ' in these ' + list.length + ' days' : a.n + ' of ' + list.length + ' ' + U + ' recorded' + (a.n < list.length ? ' · a gap is a ' + unitWord(k, 1) + ' with no reading' : '')) + ' · touch the chart to pick one' + (m.band && a.n >= 7 ? '. The band is your usual range.' : '') + '</p></div>';
     var pspan = dspan(before[0], before[before.length - 1]), out = C.out.cur + C.out.prev, notes = [];
@@ -2295,14 +2296,23 @@
     return end || t0;
   }
   var RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']];
-  function rangeChips() { return '<div class="seg rseg">' + RANGES.map(function (r) { return '<button data-range="' + r[0] + '"' + (r[0] === range ? ' class="on"' : '') + '>' + r[1] + '</button>'; }).join('') + '</div>'; }
-  function pins() { return (Array.isArray(S.trendPins) ? S.trendPins : ['hrv', 'total', 'activeCal']).filter(function (k) { return TM[k]; }); }
-  function unitOf(k) { var m = TM[k]; return MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''); }
-  // One measure for the list: this period's average, the change against the period before, and its shape.
-  function mstat(k, list, before) {
-    var a = tstat(k, list), c = a.n >= MIN_T ? tchange(k, a, tstat(k, before)) : null;
-    var ok = a.n >= (TM[k].x ? 1 : MIN_T);
-    return { k: k, a: ok ? a : CL.stat([]), c: c, lt: ok ? null : latestOf(k, list[list.length - 1]) };
+  function rangeSelect() {
+    return '<select id="trange" aria-label="Range">' + RANGES.map(function (r) {
+      return '<option value="' + r[0] + '"' + (r[0] === range ? ' selected' : '') + '>' + r[1] + '</option>';
+    }).join('') + '</select>';
+  }
+  function pins() { return (Array.isArray(S.trendPins) ? S.trendPins : ['hrv', 'total', 'activeCal']).filter(function (k) { return TM[k] && areaFor(k); }).slice(0, 6); }
+  function unitOf(k) { var m = TM[k]; return m.fmt === hrs ? '' : MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''); }
+  // Use the chart's exact days and source for every list entry too. A partial day can skew movement totals.
+  function metricPeriod(k, end) {
+    const e2 = DAYK.includes(k) && end === today() ? SC.addDays(end, -1) : end;
+    const list = spanDays(e2, range), before = spanDays(SC.addDays(e2, -range), range);
+    const C = CL.compare(tpoints(k, list), tpoints(k, before), { median: !!TM[k].median });
+    return { list, before, C, e2 };
+  }
+  function mstat(k, end) {
+    const { C, e2 } = metricPeriod(k, end), ok = C.a.n >= (TM[k].x ? 1 : MIN_T);
+    return { k, a: ok ? C.a : CL.stat([]), c: tchange(k, C.a, C.b), lt: ok ? null : latestOf(k, e2) };
   }
   function deltaText(c) { return !c ? '' : '<em class="dx ' + c.tone + '">' + (c.steady ? 'steady' : (c.up ? '↑ ' : '↓ ') + esc(c.text)) + '</em>'; }
   function metricRow(A, X) {
@@ -2312,26 +2322,50 @@
       '<b class="tvv">' + esc(val) + (u && val !== '–' ? ' <small>' + esc(u) + '</small>' : '') + '</b>' + tail;
     return has || X.lt ? '<button class="trow" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '">' + body + '</button>' : '<div class="trow off">' + body + '</div>';
   }
-  // Every measure Lumen has, grouped by area. With a search it is one flat list of the matches.
+  // Draw the actual readings at their positions in the period. Never bridge missing days.
+  function pinChart(pts, color) {
+    const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs);
+    const x = p => (4 + 152 * p.i / (range - 1)).toFixed(1);
+    const y = p => hi === lo ? 24 : (42 - 36 * (p.v - lo) / (hi - lo)).toFixed(1);
+    return '<svg class="pin-chart" viewBox="0 0 160 48" aria-hidden="true" style="color:var(--' + color + ')">' +
+      CL.segments(pts).map(run => run.length === 1
+        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2" fill="currentColor"/>'
+        : '<polyline points="' + run.map(p => x(p) + ',' + y(p)).join(' ') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+      ).join('') + '</svg>';
+  }
+  function pinnedList(end) {
+    const P = pins();
+    if (!P.length) return '<p class="pin-empty">Open a metric below and tap its star to pin it here.</p>';
+    return '<div class="pin-list">' + P.map(k => {
+      const A = areaFor(k), m = TM[k], X = mstat(k, end), unit = unitOf(k);
+      const value = X.a.n ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : null;
+      const note = X.lt ? 'Latest · ' + nice(X.lt.d, true) : !X.a.n ? 'No readings' : m.median ? 'Median' : X.a.n === 1 ? 'One reading' : '';
+      return '<button class="ptile" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span>' + esc(m.name) +
+        '<b>' + (value === null ? '–' : esc(value) + (unit ? ' ' + esc(unit) : '')) + '</b>' +
+        (note ? '<small>' + esc(note) + '</small>' : '') + '</span>' +
+        (X.a.n > 1 ? pinChart(X.a.pts, A[3]) : CHEV) + '</button>';
+    }).join('') + '</div>';
+  }
   function metricList(end) {
-    var list = spanDays(end, range), before = spanDays(SC.addDays(end, -range), range), q = tQ.trim().toLowerCase(), h = '', hits = 0;
-    // The first time, the first area that has anything in it is open.
-    if (!tOpen) { tOpen = {}; var first = AREAS.filter(function (A) { return areaKeys(A).some(function (k) { return tstat(k, list).n > 0; }); })[0]; tOpen[first ? first[0] : 'sleep'] = true; }
+    const q = tQ.trim().toLowerCase();
+    let h = '', hits = 0;
     if (!q) {
-      var P = pins().slice(0, 6);
-      if (P.length) h += '<div class="ptiles">' + P.map(function (k) {
-        var A = areaFor(k) || AREAS[0], X = mstat(k, list, before), m = TM[k], u = unitOf(k);
-        return '<button class="ptile" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span class="pn"><span>' + esc(m.name) + '</span>' + ic('star') + '</span><b>' + esc(X.a.n ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : '–') + (u && (X.a.n || X.lt) ? ' <small>' + esc(u) + '</small>' : '') + '</b>' +
-          '<span class="pb">' + (X.a.n > 1 ? sparkline(X.a.pts, X.a.pts[X.a.pts.length - 1].i + 1, A[3]) : '<span class="spark"></span>') + deltaText(X.c) + '</span></button>';
-      }).join('') + '</div>';
+      h += pinnedList(end);
+      h += '<button class="trend-fold" data-act="vall" aria-expanded="' + tAll + '" aria-controls="metric-groups">All metrics' + ic('down') + '</button>';
     }
+    h += '<div id="metric-groups"' + (!q && !tAll ? ' hidden' : '') + '>';
     AREAS.forEach(function (A) {
       var keys = areaKeys(A).filter(function (k) { return !q || TM[k].name.toLowerCase().indexOf(q) >= 0 || A[1].toLowerCase().indexOf(q) >= 0; });
       if (!keys.length) { if (!q && A[0] === 'labs') h += '<button class="glass card mgrp" data-act="measure-open"><span class="mgh">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b><i>Log a lab result, a test or a body measurement and it shows here</i>' + CHEV + '</span></button>'; return; }
       hits += keys.length;
-      var open = !!q || !!tOpen[A[0]];
+      if (q) {
+        h += '<div class="glass card mgrp open"><h3 class="match-area">' + esc(A[1]) + '</h3>' +
+          keys.map(k => metricRow(A, mstat(k, end))).join('') + '</div>';
+        return;
+      }
+      var open = !!tOpen[A[0]];
       h += '<div class="glass card mgrp' + (open ? ' open' : '') + '"><button class="mgh" data-act="vgrp" data-id="' + A[0] + '" aria-expanded="' + open + '">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b><i>' + (open ? '' : esc(keys.slice(0, 3).map(function (k) { return TM[k].name; }).join(', ') + (keys.length > 3 ? '…' : ''))) + '</i><em>' + keys.length + '</em>' + ic(open ? 'down' : 'chev') + '</button>' +
-        (open ? keys.map(function (k) { return metricRow(A, mstat(k, list, before)); }).join('') : '') + '</div>';
+        (open ? keys.map(function (k) { return metricRow(A, mstat(k, end)); }).join('') : '') + '</div>';
     });
     if (q && !hits) h += '<div class="glass card"><p class="muted">Nothing called "' + esc(tQ.trim()) + '". Try a shorter word, or log it as a number under Log and it will show here.</p></div>';
     if (!q) {
@@ -2339,22 +2373,30 @@
       if (top) { var td = NT.describe(top); h += '<button class="glass card ntc" data-act="vmoves"><span class="k"><span class="kicker"><em class="tagk obs">Observed</em> a pattern that held up</span><b>' + esc(td.text) + '</b><i>' + esc(td.size) + (N.tip ? ' Worth repeating: ' + esc(lcFirst(N.tip.text)) : '') + '</i></span>' + CHEV + '</button>'; }
     }
     if (!q) h += '<button class="glass card rmr" data-range="month"><span class="k"><b>Month look-back</b><i>One month against the one before</i></span>' + CHEV + '</button>';
-    return h;
+    return h + '</div>';
   }
-  function trendTabs() { return '<div class="seg ttabs">' + [['metrics', 'Metrics'], ['targets', 'Targets'], ['patterns', 'Patterns']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === tTab ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === tTab) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
+  function trendHeader(chart) {
+    const search = chart || tTab === 'metrics' ? '<button class="iconbtn" data-act="vsearch" aria-label="' +
+      (!chart && tSearch ? 'Close search' : 'Search metrics') + '">' + ic(!chart && tSearch ? 'close' : 'search') + '</button>' : '';
+    return '<div class="trend-head">' + (chart ? '<button class="iconbtn" data-act="vback" aria-label="Back to Trends">' + ic('back') + '</button>' : '') +
+      '<h1>Trends</h1>' + samplePill() + search + (chart ? '' : gearBtn()) + '</div>' + trendTabs(chart ? 'metrics' : tTab);
+  }
+  function trendTabs(active) { return '<div class="seg ttabs">' + [['metrics', 'Metrics'], ['targets', 'Targets'], ['patterns', 'Patterns']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === active) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
   function viewTrends(days) {
     if (range === 'month' && !tv) return viewMonth();
     if (range === 'month') range = 30;
     sumC = {}; habC = {};
     xmeasures();
-    var end = trendEnd(days), t0 = today();
+    var end = trendEnd(days);
     if (tv && tv.moves) return viewMoves();
     if (tv && tv.area) return viewArea(end);
-    var h = consoleHead(esc(dateKick(t0)), 'Trends', samplePill()) + trendTabs();
+    var h = trendHeader(false);
     if (tTab === 'targets') return h + viewTargets();
     if (tTab === 'patterns') return h + '<p class="small muted tintro">What your own nights and days show. Associations are not proof of cause.</p>' + movesBody();
-    h += '<div class="tfind"><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search any metric" aria-label="Search any metric" value="' + esc(tQ) + '"></label>' +
-      '<select id="trange" aria-label="Range">' + RANGES.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === range ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>';
+    const subtitle = end !== today() ? 'Through ' + nice(end, true) : 'Daily averages';
+    h += '<div class="tfind">' + (tSearch
+      ? '<label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find a metric" aria-label="Search any metric" value="' + esc(tQ) + '"></label>'
+      : '<div><h2>Pinned</h2><span>' + esc(subtitle) + '</span></div>') + rangeSelect() + '</div>';
     return h + '<div id="tlist">' + metricList(end) + '</div>';
   }
 
@@ -2449,6 +2491,7 @@
     function x(i) { return X0 + (bars ? PW * (i + 0.5) / list.length : 5 + (PW - 10) * i / n); }
     function y(v) { return 8 + (H - 34) * (1 - (v - lo) / (hi - lo)); }
     var svg = '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.name) + ' over ' + list.length + ' days, ' + a.n + ' recorded">' + DEFS;
+    if (o.area) svg += '<defs><linearGradient id="trend-fill" x2="0" y2="1"><stop stop-color="var(--' + color + ')" stop-opacity=".25"/><stop offset="1" stop-color="var(--' + color + ')" stop-opacity="0"/></linearGradient></defs>';
     if (o.left) axisTicks(k, lo, hi).forEach(function (g) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(axisText(k, g)) + '</text>'; });
     else [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
     if (m.band && a.n >= 7) {
@@ -2463,7 +2506,11 @@
       // Each run of consecutive days is its own line, so a day with no reading shows as a gap.
       var runs = CL.segments(a.pts), dots = list.length <= 31 && !o.left;
       runs.forEach(function (run) {
-        if (run.length > 1) svg += '<path class="run" d="' + run.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') + '" fill="none" stroke="url(#gGood)" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
+        if (run.length > 1) {
+          const path = run.map((p, j) => (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1)).join('');
+          if (o.area) svg += '<path d="' + path + 'V' + (H - 26) + 'H' + x(run[0].i).toFixed(1) + 'Z" fill="url(#trend-fill)"/>';
+          svg += '<path class="run" d="' + path + '" fill="none" stroke="' + (o.area ? 'var(--' + color + ')' : 'url(#gGood)') + '" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
+        }
         run.forEach(function (p) { if (p !== pk && (dots || run.length === 1)) svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.2" fill="#D3EFF7"/>'; });
       });
       if (o.left && a.pts.length) { var lp = a.pts[a.pts.length - 1]; svg += '<circle cx="' + x(lp.i).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2" fill="#A8E4F2"/>'; }
@@ -2503,16 +2550,24 @@
     h += '<div class="zlist">' + [5, 4, 3, 2, 1].map(function (i) { var r = R[i - 1]; return '<div class="zrow"><span class="zdot z' + i + '"></span><span class="k"><b>' + ZN.NAMES[i - 1] + '</b><i>' + r[0] + (r[1] ? '–' + r[1] : '+') + ' bpm</i></span><b>' + Math.round(sp.mins[i]) + ' min</b></div>'; }).join('') + '</div>';
     return h + '<p class="small muted" style="margin-top:8px">' + sp.sessions + (sp.sessions === 1 ? ' workout' : ' workouts') + ' with heart rate, ' + esc(nice(from, true)) + ' to ' + esc(nice(end, true)) + '. Below zone 1: ' + Math.round(sp.mins[0]) + ' min.</p></div>';
   }
+  function chartLinks() {
+    const choices = pins();
+    const links = choices.map(k => '<button class="line" data-act="vopen" data-id="' + esc(areaFor(k)[0] + ':' + k) + '">' +
+      '<span class="k">' + esc(TM[k].name) + '</span>' + (tv.m === k ? ic('check') : CHEV) + '</button>').join('');
+    return (links ? '<details class="trend-links"><summary>Pinned metrics' + ic('down') + '</summary>' + links + '</details>' : '') +
+      '<button class="trend-fold" data-act="vbrowse">All metrics' + CHEV + '</button>';
+  }
   function viewArea(end) {
     var A = areaOf(tv.area) || AREAS[0], keys = areaKeys(A), k = TM[tv.m] ? tv.m : keys.filter(function (x) { return tstat(x, spanDays(end, range)).n >= MIN_T; })[0] || keys[0];
     if (!k) { tv = null; return viewTrends(dayList()); }
     tv.m = k;
     var m = TM[k], pinned = pins().indexOf(k) >= 0, L = changeLead(k, end, A), a = L.a, list = L.list;
-    var h = '<div class="fhdr onehd"><button class="iconbtn" data-act="vback" aria-label="Back to Trends">' + ic('back') + '</button><h2><span class="kicker">' + A[1] + '</span>' + esc(m.name) + '</h2>' +
-      '<button class="iconbtn star' + (pinned ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Remove from the top of Trends' : 'Keep at the top of Trends') + '">' + ic('star') + '</button></div>' + rangeChips();
+    let h = trendHeader(true);
+    h += '<div class="tfind metric-title"><h2>' + esc(m.name) + '</h2>' +
+      '<button class="iconbtn star' + (pinned ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button>' + rangeSelect() + '</div>';
     h += L.html + L.chart;
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
-    if (!a.n) return h + moreIn(A, k, end);
+    if (!a.n) return h + chartLinks() + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
     h += '<div class="row2 onebtn"><button class="btn ghost" data-act="vcmp">' + (tv.cmp && TM[tv.cmp] ? 'vs ' + esc(TM[tv.cmp].name) : 'Compare with…') + '</button><button class="btn ghost" data-act="vmoves">What moves it</button></div>';
 
@@ -2527,6 +2582,8 @@
           : '<p class="small muted" style="margin-top:10px">Nothing was logged that day.</p>') + '</div>';
     }
 
+    h += chartLinks();
+    h += '<details class="trend-links"' + (tvPick ? ' open' : '') + '><summary>Reading details' + ic('down') + '</summary>';
     // Worth a look: the ends of the range and any weekday pattern. Each line picks its day on the chart.
     var top = a.pts.slice().sort(function (p, q) { return q.v - p.v; }), W = byWeekday(a), full = W.filter(function (w) { return w.n >= 2; });
     var looks = '<button class="line" data-act="vpick" data-id="' + top[0].d + '"><span class="ldot ok"></span><span class="k"><b>' + (m.hi || 'Highest') + ': ' + esc(m.fmt(top[0].v)) + '</b><i>' + esc(nice(top[0].d)) + '</i></span>' + CHEV + '</button>';
@@ -2550,7 +2607,7 @@
       var w = sd !== null && m.band ? (p.v > a.avg + sd ? ['above usual', 'flat'] : p.v < a.avg - sd ? ['below usual', 'flat'] : ['in range', '']) : ['', ''], t = new Date(p.d + 'T12:00:00Z');
       return '<button class="trow day' + (p.d === tvPick ? ' on' : '') + '" data-act="vpick" data-id="' + p.d + '"><span class="tn">' + WD[t.getUTCDay()].slice(0, 3) + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><em class="dx ' + w[1] + '">' + w[0] + '</em><b class="tvv">' + esc(m.fmt(p.v)) + (unitOf(k) ? ' <small>' + esc(unitOf(k)) + '</small>' : '') + '</b></button>';
     }).join('') + '</div>';
-    h += L.cmp + moreIn(A, k, end);
+    h += L.cmp + moreIn(A, k, end) + '</details>';
     if (tCmp) h += cmpSheet(k, list);
     return h;
   }
@@ -2846,9 +2903,36 @@
     return h;
   }
   function trendAct(a, id) {
-    if (a === 'vopen') { var ix = String(id).indexOf(':'), p = [String(id).slice(0, ix), String(id).slice(ix + 1)]; sheet = null; if (tab !== 'trends') go('trends'); if (range === 'month') range = 30; xmeasures(); tv = { area: p[0], m: p[1] }; tvPick = null; tCmp = false; if (TM[p[1]] && TM[p[1]].x && range < 365) range = 365; haptic(); render(true); return true; }
-    if (a === 'vtab') { tTab = id; tv = null; haptic(); render(true); return true; }
-    if (a === 'vgrp') { tOpen = tOpen || {}; tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
+    if (a === 'vsearch') {
+      tSearch = !!tv || !tSearch;
+      tv = tvPick = null; tTab = 'metrics'; tQ = '';
+      haptic(); render(true);
+      if (tSearch) document.getElementById('tq')?.focus?.();
+      return true;
+    }
+    if (a === 'vall') {
+      tAll = !tAll; haptic(); render();
+      if (tAll) document.getElementById('metric-groups')?.scrollIntoView?.({block:'start'});
+      return true;
+    }
+    if (a === 'vbrowse') {
+      tv = tvPick = null; tTab = 'metrics'; tSearch = false; tQ = ''; tAll = true;
+      haptic(); render(true);
+      document.getElementById('metric-groups')?.scrollIntoView?.({block:'start'});
+      return true;
+    }
+    if (a === 'vopen') {
+      const ix = id.indexOf(':'), area = id.slice(0, ix), m = id.slice(ix + 1);
+      sheet = null;
+      if (tab !== 'trends') go('trends');
+      if (range === 'month') range = 30;
+      xmeasures();
+      tv = { area, m }; tvPick = null; tCmp = false;
+      // Keep the selected window, including for pinned measurements and labs.
+      haptic(); render(true); return true;
+    }
+    if (a === 'vtab') { tTab = id; tv = tvPick = null; tQ = ''; tSearch = tAll = false; haptic(); render(true); return true; }
+    if (a === 'vgrp') { tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
     if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Removed from the top of Trends' : 'Kept at the top of Trends'); return true; }
     if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
     if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
@@ -2868,7 +2952,7 @@
     if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
     if (a === 'vmoves') { tv = null; tTab = 'patterns'; tvFind = null; haptic(); render(true); return true; }
     if (a==='vback' && tv?.fromToday) { go('today'); return true; }
-    if (a === 'vback') { tv = null; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'vback') { tv = null; tvPick = null; tCmp = false; haptic(); render(true); return true; }
     if (a === 'vmeasure') { tv.m = id; delete tv.cmp; tvPick = null; haptic(); render(true); return true; }
     if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
@@ -8321,6 +8405,7 @@
   $view.addEventListener('keydown', function (e) {
     if (e.key==='Enter' && e.target?.id==='q-people') { e.preventDefault(); qAct('qaddperson'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
+    if (e.key === 'Escape' && e.target?.id === 'tq') { e.preventDefault(); trendAct('vsearch'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'tquick') { e.preventDefault(); habAct('tquick', ''); var tq = document.getElementById('tquick'); if (tq && tq.focus) tq.focus(); }
     if (e.key === 'Enter' && e.target && e.target.id === 'hnotenew') { e.preventDefault(); habAct('hnote', ''); }
     if (e.key === 'Enter' && e.target && e.target.id === 'tstepnew') { e.preventDefault(); habAct('taddstep', ''); var ts = document.getElementById('tstepnew'); if (ts && ts.focus) ts.focus(); }

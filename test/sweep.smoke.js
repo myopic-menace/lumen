@@ -99,7 +99,7 @@ S = fresh();
 var read = LS.saveItem(S, 'habit', { name: 'Read', created: ago(9) });
 for (var i = 0; i < 10; i++) { HB.tap(S, read.id, ago(i)); LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
 A = app(S);
-A.tab('trends'); A.flush(); A.click('vgrp', 'food');
+A.tab('trends'); A.flush(); A.click('vall'); A.click('vgrp', 'food'); A.click('vgrp', 'habits');
 check('Trends opens from logged days alone', /Habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
 check('a habit done every day since it began reads 100%', /100% done/.test(A.text()) && !/habits done are up/.test(A.text()), A);
 check('habitsFor marks days before the habit began', HB.habitsFor(S, ago(20), true)[0].began === false && HB.habitsFor(S, ago(3), true)[0].began === true);
