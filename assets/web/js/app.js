@@ -2111,7 +2111,7 @@
     if (S.sample) return '';
     const dates = RM.reviewDates(today()), due = dates.due && S.weeklyGoals?.[dates.next]?.reviewed !== dates.start;
     let name = ''; try { const wp = weekPlan(), wg = RM.actions[wp.key]; name = wg ? wg.title : ''; } catch (e) { name = ''; }
-    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>This week</b><i>' + esc(due ? 'Weekly review is ready' : name ? 'Focus · ' + name : 'Your one focus and the plan') + '</i></span>' + CHEV + '</button>';
+    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>This week</b><i>' + esc(due ? 'Review ready' : name ? 'Focus · ' + name : 'Your one focus and the plan') + '</i></span>' + CHEV + '</button>';
   }
   /* One changing section: the morning check-in first and alone; after it the one next step with whatever else is
      due right now under it, one tap each. After the evening review the day is done and nothing more is asked. */
@@ -2176,13 +2176,15 @@
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       var stl = stressLine(cur); if (stl) rows += moreLine('mopen', 'stressMin', 'pulse', 'violet', 'Stress and recovery', stl);
       var dbt = SC.debt(S.days, cur, OP.plan(S, cur).sleep); if (dbt && (dbt.level === 'moderate' || dbt.level === 'high')) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' over two weeks · an earlier night or a short nap pays it back');
+      // A review put off with Later keeps one quiet way back while its draft waits.
+      if (!S.sample && reviewDrafts[HB.today(S)] && nextShown?.key !== 'qstart:evening' && S.quizDone?.evening !== HB.today(S)) rows += moreLine('qstart', 'evening', 'moon', 'violet', 'Evening review', 'Resume where you left off');
       rows += weekLine();
     } else {
       var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
       rows += moreLine('tolog', '', 'pen', 'peri', 'Log for this day',
         es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     }
-    const details = '<div class="glass card lines' + (isToday ? ' today-list' : '') + '">' + rows + '</div>' + dayNav(days, i, isToday);
+    const details = (rows ? '<div class="glass card lines' + (isToday ? ' today-list' : '') + '">' + rows + '</div>' : '') + dayNav(days, i, isToday);
     if (isToday) h += movesCard() + (stale ? '' : note) + details;
     else h += details;
     if (sheet) h += sheetHtml(r, sc, isToday);
@@ -2215,7 +2217,7 @@
       });
       h += '</div>';
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
-      if (ringSel === 'sleep' && r.total > 0) { var lnl = lastNightLine(cur); if (lnl) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lnl) + '</div>'; }
+      if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
       trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', 'steps', 'Activity trends'];
     } else if (sheet === 'body') {
       head = badge('pulse', 'teal') + '<span class="k"><b>Body signals</b><i>' + (isToday ? 'Last night' : 'That night') + ', against your last two weeks</i></span>';
@@ -3308,9 +3310,9 @@
     }
     if (a === 'vtipwind') { openSet('wind'); return true; }
     if (a === 'vpout') { pOut = id; haptic(); render(); return true; }
-    if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true}); return true; }
+    if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true,page:met && met.page==='all' ? {page:'all'} : null}); return true; }
     if (a === 'vmoves') { tv = null; tTab = 'patterns'; tvFind = null; haptic(); render(true); return true; }
-    if (a==='vback' && tv?.fromToday) { go('today'); return true; }
+    if (a==='vback' && tv?.fromToday) { go('today', null, tv.page || null); return true; }
     if (a === 'vback') {
       tv = tv?.parent || null;
       if (tv?.week) tTab = 'overview';
@@ -4355,6 +4357,8 @@
       else if (a === 'lfood') { quickFood(id); return true; }
       else if (a === 'lwset') { var wi = document.getElementById('lf-ml'); if (wi) { wi.value = id; wi.focus(); } return true; }
       else if (a === 'lcancel') { clearLogDraft(); logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
+      // Today's morning check-in is edited where it was made, since Today no longer keeps a second row for it.
+      else if (a === 'ledit' && (function (e) { return e.type === 'mood' && e.src === 'morning' && LS.dayOf(S, e.at) === HB.today(S); })(LS.find(S, id) || {})) return qAct('qstart', 'morning');
       else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'dailyTag') {
         var tag = LS.find(S, id);
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: '', sel: [LS.tagName(tag.name)], edit: tag.id, when: tag.timed ? 'time' : 'day', at: tag.at.slice(11, 16), min: tag.min == null ? null : tag.min }; render(true); return true;
@@ -5109,6 +5113,10 @@
         var tm = e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? 'All day' : clock(e.at.slice(11));
         h += '<button class="tl-row" data-act="ledit" data-id="'+esc(e.id)+'"><time>'+esc(tm.replace(/ [AP]M$/,''))+(/ [AP]M$/.test(tm)?'<small>'+tm.slice(-2)+'</small>':'')+'</time>'+entryBadge(e)+
           '<span><b>'+esc(f.name)+'</b>'+(f.detail ? '<small>'+esc(f.detail)+'</small>' : '')+'</span></button>';
+        // Long press: the row's small menu, as on Habits.
+        if (entMenu === e.id) h += '<div class="chips emenu tl-menu"><button class="chip" data-act="ledit" data-id="' + esc(e.id) + '">Edit</button>' +
+          (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + esc(e.id) + '">Log again now</button>' : '') +
+          '<button class="chip" data-act="ldelu" data-id="' + esc(e.id) + '">Delete</button></div>';
         return;
       }
       h += '<div class="erow2"><button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>' +
@@ -9070,7 +9078,7 @@
     // Habits tab: a long press on a habit or to-do row opens its small menu (Edit, Tomorrow or Skip, Delete).
     var pr = !blocked && tab === 'habits' && e.target.closest && e.target.closest('[data-press]');
     if (pr) { e.preventDefault(); habAct(pr.getAttribute('data-press'), pr.getAttribute('data-id')); return; }
-    var r = e.target.closest && e.target.closest('.erow2 [data-act="ledit"]');
+    var r = e.target.closest && e.target.closest('.erow2 [data-act="ledit"], .tl-row[data-act="ledit"]');
     if (!r || blocked) return;
     e.preventDefault(); entMenu = r.getAttribute('data-id'); haptic(); render();
   });

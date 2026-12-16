@@ -278,7 +278,7 @@ A.click('ledit', one.id); A.click('fkdel');
 check('removing it leaves a tombstone, not a hole', A.st().log.some(function (e) { return e.id === one.id && e.del; }) && of(A, 'oral').length === 1, A);
 A.tab('today');
 check('Today still shows nothing about care', !/Oral care|Eye drops|Skincare|Headache|Flu shot/.test(A.text()) && clean(A), A);
-check('and its log count leaves care out', /Today.s log Nothing logged yet/.test(A.text()), A);
+check('and Today has no second way into the Log', !/Today.s log/.test(A.text()) && !/data-act="tolog"/.test(A.html()), A);
 A.tab('trends');
 check('the Health overview names the newest lab result and opens it', /Bloodwork 3 results · newest LDL-C, Dec 8/.test(A.text()) && /data-act="vopen" data-id="labs:[^"]*ldl/i.test(A.html()), A);
 A.click('vtab','metrics');

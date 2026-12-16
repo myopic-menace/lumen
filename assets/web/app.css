@@ -1900,3 +1900,5 @@ body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb)
 }
 @keyframes barin { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes risein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tl-menu { margin: 0 0 10px 108px; } @media (max-width: 350px) { .tl-menu { margin-left: 0; } }
+.tl-menu + .tl-row::before { display: none; }

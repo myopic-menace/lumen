@@ -82,8 +82,8 @@ function foods(day) { return st().log.filter(function (e) { return e.type === 'f
   check('Undo last takes back the whole repeated meal', foods(d).length === 0);
   check('and the offer is back', /Same as yesterday/.test(html()));
   click('ffyest'); click('fback');
-  if (/data-act="lall">(Details and tools|More tools)/.test(html())) click('lall');
-  check('the day shows what is left of the protein target', /22 g 2\/2 foods · target 150 g · 128 g to go · partial, so far/.test(html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')));
+  click('lpane', 'food');
+  check('the Food view shows what is left of the protein target', /22 g 2\/2 foods · target 150 g · 128 g to go · partial, so far/.test(html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')));
   click('food-complete');
   check('a confirmed day drops "so far"', / target 150 g · 128 g to go(?! · partial)/.test(html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')));
 

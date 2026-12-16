@@ -140,7 +140,7 @@ function sitem(n) { return st().items.supplement.filter(function (x) { return !x
 
   // ---- nutrient gaps
   ctx.Lumen.runAction('flow', 'food'); click('fback');
-  if (/data-act="lall">(Details and tools|More tools)/.test(html())) click('lall');
+  click('lpane', 'food');
   check('low fiber and high sodium show from confirmed days', /Low: Fiber/.test(text()) && /Over: Sodium/.test(text()) && /3 days/.test(text()) && /only a blood test shows a deficiency/.test(text()));
 
   // ---- recipes

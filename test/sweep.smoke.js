@@ -90,7 +90,7 @@ A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
 check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
 check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="scv">–<\/b>/g) || []).length === 3 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
-check('and still offers Breathe under Day details', /Day details.*data-act="bquick" data-id="breathe"/.test(A.html()), A);
+check('and Breathe is no longer on Today', !/data-act="bquick" data-id="breathe"/.test(A.html()) && !/Day details/.test(A.text()), A);
 A.click('prev'); A.flush();
 check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 
@@ -198,7 +198,7 @@ check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.ht
 A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
 var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
-if (/data-act="lall">(Details and tools|More tools)/.test(A.html())) { A.click('lall'); A.flush(); }
+if (/data-act="lall"[^>]*aria-expanded="false"/.test(A.html())) { A.click('lall'); A.flush(); }
 check('the Log lists it in words', /Evening walk/.test(A.text()) && /happened/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
 tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
@@ -287,7 +287,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   open(); B.field('q-line','Edited'); B.field('q-people',''); B.click('qdemand','2'); finish();
   check('editing review updates original records in place',reviewLogs().length===2 && reviewLogs().find(e=>e.type==='note').text==='Edited' && reviewLogs().find(e=>e.type==='metric').value===2,B);
   B.click('mmode','rest'); B.flush();
-  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day/.test(B.text()) && (B.click('bsheet','move'), /Rest day today · change/.test(B.text())) && !/Next session/.test(B.text()),B);
+  check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day/.test(B.text()) && (B.click('bsheet','move'), /Day mode: Rest day/.test(B.text())) && !/Next session/.test(B.text()),B);
   B.click('rest-toggle'); B.flush();
   check('resume restores regular goals',!B.st().restDays[day],B);
   B.click('qstart','morning'); B.click('feelsleep','4'); B.els.view.handlers.input({target:{id:'ci-energy',value:'3'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'3'}}); B.click('feelclear','stress'); B.click('qquick'); B.flush();
@@ -325,11 +325,13 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   s.days[day]={total:27000,bedStart:ago(1)+'T22:00'};
   LS.add(s,'food',{name:'Soup',meal:'dinner'},{at:ago(1)+'T18:30'});
   const B=app(s);
-  check('home summarizes last night without waiting for a comparison',B.text().includes('3h 30m before bed'),B);
+  B.click('mopen','all');
+  check('the night\'s numbers page summarizes last night without waiting for a comparison',B.text().includes('3h 30m before bed'),B);
   B.click('vmoves');
-  check('one tap from home shows coverage',B.text().includes('Building your history'),B);
+  check('one tap from there shows coverage',B.text().includes('Building your history'),B);
   B.ctx.Lumen.back();
-  check('back returns to home',/Last night in context/.test(B.text()),B);
+  check('back returns to the night\'s numbers',/Last night in context/.test(B.text()),B);
+  B.click('mback');
   const morning=()=>B.click('qstart','morning'), save=()=>{B.click('qquick');B.flush();};
   const readings=()=>LS.forDay(B.st(),d).filter(e=>e.type==='mood');
   morning();
