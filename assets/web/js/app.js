@@ -8211,13 +8211,13 @@
       return '<input id="' + id + '" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="' + (saved ? '•••••••• saved' : ph) + '">';
     };
     var h = kick('Food search') + '<div class="glass card">' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.');
-    h += '<p class="small muted">Searching ' + ['USDA' + (k.usda ? ' (your key)' : ''), 'Open Food Facts', k.fs ? 'FatSecret' : ''].filter(Boolean).join(', ') + '.' +
+    h += '<p class="small muted foodsrc">Searching ' + ['USDA' + (k.usda ? ' (your key)' : ''), 'Open Food Facts', k.fs ? 'FatSecret' : ''].filter(Boolean).join(', ') + '.' +
       (k.fs ? '' : ' Add a free FatSecret key below for current restaurant menus and newer packaged foods.') + '</p>';
-    h += '<details class="more how"' + (k.fs && k.usda ? '' : ' open') + '><summary>Your own free keys</summary>' +
-      '<p class="small muted"><b>FatSecret</b> has today\'s chain menus and new products. Sign up free at platform.fatsecret.com (Basic plan), open Manage API Keys, and copy the <b>REST API OAuth 1.0</b> Consumer Key and Consumer Secret.</p>' +
-      fld('FatSecret Consumer Key', keyIn('fs-key', k.fs, 'Consumer Key')) + fld('FatSecret Consumer Secret', keyIn('fs-sec', k.fs, 'Consumer Secret')) +
-      '<p class="small muted"><b>USDA</b> without a key shares one small public limit with everyone, so searches can stop for an hour. A free key from api.data.gov/signup takes a minute.</p>' +
-      fld('USDA key', keyIn('fdc-key', k.usda, 'api.data.gov key')) +
+    h += '<details class="more how keys"' + (k.fs && k.usda ? '' : ' open') + '><summary>Your own free keys</summary>' +
+      '<div class="keygrp"><p class="small muted"><b>FatSecret</b> has today\'s chain menus and new products. Sign up free at platform.fatsecret.com (Basic plan), open Manage API Keys, and copy the <b>REST API OAuth 1.0</b> Consumer Key and Consumer Secret.</p>' +
+      fld('FatSecret Consumer Key', keyIn('fs-key', k.fs, 'Consumer Key')) + fld('FatSecret Consumer Secret', keyIn('fs-sec', k.fs, 'Consumer Secret')) + '</div>' +
+      '<div class="keygrp"><p class="small muted"><b>USDA</b> without a key shares one small public limit with everyone, so searches can stop for an hour. A free key from api.data.gov/signup takes a minute.</p>' +
+      fld('USDA key', keyIn('fdc-key', k.usda, 'api.data.gov key')) + '</div>' +
       '<div class="row2"><button class="btn" data-act="xfoodkeys">Save keys</button>' + (k.fs || k.usda ? '<button class="btn ghost" data-act="xfoodkeysclear">Remove keys</button>' : '') + '</div></details>';
     h += '<details class="more how"><summary>About food data</summary><p class="small muted">Search looks in USDA FoodData Central, Open Food Facts and, with your key, FatSecret. New barcodes look in Open Food Facts. Only your search words or the barcode number are sent, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; Open Food Facts contributors (ODbL); and Powered by fatsecret.</p></details></div>';
     return h;

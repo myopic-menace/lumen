@@ -1665,3 +1665,14 @@ ol.steps { padding-left: 20px; line-height: 1.5; color: var(--text2); } ol.steps
   .pairrow:has(input[type=date]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rtext h2 { font-size: 21px; }
 }
+
+/* 0.57 spacing (Ev, Dec 16 2026: "The spacing here is rough for USDA"). Help text never sits right on a field,
+   each group of keys is separated, and short help lines get a real gap before the field under them. */
+.card > p.foodsrc { margin: 12px 0 0; }
+.card details.keys[open] > summary { padding-bottom: 4px; }
+.keys .keygrp > p { margin: 0; line-height: 1.5; }
+.keys .keygrp .field { margin-top: 14px; }
+.keys .keygrp + .keygrp { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.keys > .row2 { margin-top: 16px; padding-bottom: 6px; }
+label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 16px; }
+.hint + .grid2, .hint + .grid3, .hint + .inrow, .hint + .pairrow { margin-top: 8px; }
