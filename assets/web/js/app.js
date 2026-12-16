@@ -3762,8 +3762,10 @@
     if (repeatTime && repeatTime.day === d) return hdr + repeatTimeForm();
     if (bundle && bundle.to !== d) bundle = null;
     if (bundle) return bundleForm();
-    if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') return hdr + strengthForm();
-    if (logType || logEdit) return hdr + logForm();
+    // Forms are pages you went into: a back arrow, like every other page under Log.
+    var fhd = '<div class="fhdr"><button class="iconbtn" data-act="lcancel" aria-label="Back to Log">' + ic('back') + '</button><h2>Log</h2></div>';
+    if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') return fhd + strengthForm();
+    if (logType || logEdit) return fhd + logForm();
     if (flow === 'tag') return viewTag();
     if (S.workout && !wHide) return viewWorkout();
     if (flow === 'events' || flow === 'other') return eventPicker(d);

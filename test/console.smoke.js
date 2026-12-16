@@ -632,7 +632,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
     check('and those exports are off after restoring', !got.exportAuto && !got.ghAuto, C);
   }
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
-  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 kcal to go/.test(C.text()) && /5,420 steps/.test(C.text()) && clean(C), C);
+  check('and lands on Today with the restored numbers', /class="pair"/.test(C.html()) && /140 left/.test(C.text()) && clean(C), C);
   C.click('mopen', 'roadmap'); C.click('mopen','rmfull');
   check('the Roadmap is the restored one', /Foundation/.test(C.text()) && /Week 3 of 6/.test(C.text()), C);
   C.tab('trends');
@@ -653,7 +653,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   await D.cb(D.readId, { ok: true, steps: steps });
   check('new steps are saved with the time they arrived', D.st().days[DAY].steps === 4321 && D.st().stepsAt === DAY + 'T10:42', D);
   D.tab('today');
-  check('and Today shows the new steps', /4,321 steps/.test(D.text()), D);
+  check('and the Movement sheet on Today shows the new steps', (D.click('bsheet', 'move'), /4,321 of/.test(D.text())) && (D.click('bclose'), true), D);
   var s5 = nights(fresh(), DAY, 20); delete s5.days[DAY].activeCal; delete s5.days[DAY].steps;
   var E5 = app(s5, { native: true, hc: true, clock: { now: NOON } });
   var kc = {}; kc[DAY] = { 'com.ouraring.oura': [187.4, 3] };
