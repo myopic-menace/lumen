@@ -11,6 +11,7 @@ await mkdir('verify/visual', {recursive:true});
 try {
   for (const width of [320, 393]) {
     const page = await browser.newPage({viewport:{width,height:width===320?720:852},isMobile:true,deviceScaleFactor:1,hasTouch:true});
+    await page.clock.setFixedTime(new Date(2026, 11, 16, 8, 15));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://127.0.0.1:8765/', {waitUntil:'networkidle'});
@@ -18,6 +19,7 @@ try {
       const d = new Date(), day = LumenStore.localStamp(d).slice(0,10);
       const S = LumenStore.migrate({days:{},imports:[],sample:false,goals:{steps:8000,cal:400}});
       LumenParse.ingestFile(S.days, 'sample.json', JSON.stringify(LumenSample.make(day,40)));
+      S.profile = {setupAt:d.toISOString(), wake:'07:00', bed:'22:30'};
       LumenStore.saveItem(S,'food',{name:'Overnight oats',qty:1,unit:'serving',kcal:380,protein:24,fav:true});
       LumenStore.saveItem(S,'supplement',{name:'Example supplement',tod:'morning',dose:1,unit:'tablet'});
       LumenStore.saveItem(S,'habit',{name:'Evening walk'});
@@ -43,28 +45,29 @@ try {
       assert.ok(dimensions.nav <= dimensions.width+2,name+' overflows the tab bar');
     }
     const tab = name => page.locator('#tabs [data-tab="'+name+'"]').click();
-    // 0.37: Today shows the morning check-in or the evening review, whichever fits the hour, so a start that is not
-    // on screen right now is pressed the way the app's own button would be.
+    const fold = key => page.locator('[data-fold="'+key+'"] > summary').click();
     const act = async (name,id) => {
       const l = page.locator('#view [data-act="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first();
-      if (name === 'qstart' && !(await l.count())) return page.evaluate(([n,i]) => { const b = document.createElement('button'); b.dataset.act = n; if (i) b.dataset.id = i; document.getElementById('view').appendChild(b); b.click(); }, [name,id]);
+      if (name === 'qstart' && !await l.isVisible()) await fold('day');
       return l.click();
     };
     await capture('today');
-    // Today at phone size: the three numbers share a row, the quick starts are on the first screen, Settings is a header button, and there are four tabs.
+    // Today at phone size: the three numbers share a row, the check-in and both folds fit above the tabs, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.quick'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
-      return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && a.right <= b.left && b.right <= c.left && c.right <= v.right, quick: !!q && q.top >= m.bottom && q.bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
+      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
+      return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && a.right <= b.left && b.right <= c.left && c.right <= v.right, action: !!q && q.top >= m.bottom && q.bottom <= t.top && !box('.quick'),
+        folded: document.querySelectorAll('.today-fold:not([open])').length === 2 && box('[data-fold="roadmap"]').bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
-    assert.deepEqual(first, {sameRow:true, quick:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
     await page.locator('.pair [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
+    await fold('roadmap');
     await act('mopen','roadmap'); await capture('roadmap');
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.tricols > div')].map(e => e.getBoundingClientRect()); return c.length === 3 && c.every(r => Math.abs(r.top-c[0].top) < 2) && c[2].right <= document.querySelector('.tri').getBoundingClientRect().right; }), 'measured, this week and next week sit in one row at '+width);
     await act('mrmphase','1'); await capture('roadmap-phase');
@@ -73,6 +76,7 @@ try {
     await act('setback');
     assert.equal(await page.locator('.phpill').count(),1,'Settings opened from the Roadmap goes back to it');
     await act('mback');
+    await fold('day');
     await page.locator('.night-context summary').click();
     await act('vmoves'); await capture('compare-nights');
     await act('vback');
@@ -87,6 +91,11 @@ try {
     await act('feelmood','4'); await act('fcitag','Content');
     await capture('morning-words');
     await act('qquick');
+    await capture('today-after-morning');
+    assert.equal(await page.locator('.nstep > summary').count(), 1);
+    await page.locator('.nstep > summary').click();
+    assert.ok(await page.locator('.nstep .stepact').isVisible());
+    await page.locator('.nstep > summary').click();
     await act('qstart','morning');
     assert.equal(await page.locator('#ci-energy').inputValue(),'1');
     await page.locator('#ci-energy').press('ArrowRight');

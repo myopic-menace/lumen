@@ -35,8 +35,8 @@ check('sample loads 90 days and is marked as sample', Object.keys(st.days).lengt
 check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /class="pair"><button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
   /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
 check("last night's other numbers are one row away", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
-check('today leads with the scores and movement, then quick starts, and no detail until asked', html().indexOf('class="pair"') < html().indexOf('class="glass card mvc"') && html().indexOf('class="glass card mvc"') < html().indexOf('class="quick"') && html().indexOf('class="quick"') < html().indexOf('class="glass card nstep"') && /Sample score/.test(html()) &&
-  (html().match(/data-act="bquick" data-id="(\w+)"/g) || []).map(function (x) { return x.split('"')[3]; }).join().indexOf('breathe,move,checkin,food') === 0 && !/class="sheet"/.test(html()) && !/HRV balance/.test(html()));
+check('today leads with scores and step progress, with details folded and no personal roadmap in sample mode', /class="pair".*class="mvc step-progress".*data-fold="day"/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
+  /Sample score/.test(html()) && !/class="quick"|class="sheet"|HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and mean overnight HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Mean overnight heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
 check('android back closes the sheet and stays on Today', ctx.window.Lumen.back() === true && !/class="sheet"/.test(html()) && /class="pair"/.test(html()));
@@ -329,7 +329,7 @@ stq = JSON.parse(store['lumen.state']);
 check('morning quiz saves mood, sleep feel and gratitude', stq.log.some(function (e) { return e.type === 'mood' && e.sleepFeel === 4 && e.score === 4 && e.energy===4 && e.stress===1; }) && stq.log.some(function (e) { return e.type === 'note' && e.kind === 'gratitude' && /Hot coffee/.test(e.text); }) && stq.gear.mode === 'mvd');
 click({ 'data-tab': 'today' }, els.tabs);
 for (var j = 0; j < 12; j++) click({ 'data-act': 'next' });
-check('today has the quick starts and a settings gear', /data-act="bquick" data-id="breathe"/.test(html()) && /data-act="bquick" data-id="move"/.test(html()) && /data-act="settings"/.test(html()));
+check('today has a settings gear without logging shortcuts', !/class="quick"/.test(html()) && /data-act="settings"/.test(html()));
 click({ 'data-tab': 'log' }, els.tabs);
 check('log has one search and the big buttons', /id="lf-q"/.test(html()) && /class="tiles"/.test(html()) && /data-act="ladd" data-id="water"/.test(html()) && !/Morning quiz/.test(html()));
 click({ 'data-tab': 'today' }, els.tabs);

@@ -416,7 +416,7 @@
     if (blocked) return false;
     var days = dayList();
     newDay();
-    // Today means today. Before the ring has synced it says so and still offers the next thing and the quick starts;
+    // Today means today. Before the ring has synced it says so and still offers the next thing;
     // it used to fall back to the newest ring day, which showed yesterday under the Today tab with nothing to tap.
     if (!cur || (!S.days[cur] && cur !== today())) cur = today();
     if (tab !== 'today' || overlay() || !days.length) sheet = null;
@@ -463,13 +463,18 @@
     if (!tpl.content) { $view.innerHTML = h; return; }
     tpl.innerHTML = h;
     var nu = [].slice.call(tpl.content.children), old = [].slice.call($view.children);
-    nu.forEach(function (n) { n._src = n.outerHTML; });
+    // A sync or a tap inside an expanded section should not close it. A different next step starts closed.
+    nu.forEach(function (n) {
+      n._src = n.outerHTML;
+      if (keep && n.dataset.fold && old.some(o => o.open && o.dataset.fold === n.dataset.fold)) n.open = true;
+    });
     if (!keep || nu.length !== old.length || tpl.content.childNodes.length !== nu.length) { $view.textContent = ''; $view.appendChild(tpl.content); return; }
     nu.forEach(function (n, i) { if (old[i]._src !== n._src) $view.replaceChild(n, old[i]); });
   }
 
   function viewEmpty() {
-    return consoleHead(esc(dateKick(today())), 'Today') + (nextUp() ? '<div class="glass card solo">' + nextUp() + '</div>' : '') + quickStarts() + tagTimerCard() + dueCard() + movesCard() + (dayRow() ? '<div class="glass card lines">' + dayRow() + '</div>' : '') +
+    return consoleHead(esc(dateKick(today())), 'Today') + todayAction() + tagTimerCard() +
+      todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
@@ -564,45 +569,6 @@
     if (S.workout || dayMode() === 'mvd' || S.quizDone?.evening === HB.today(S)) return null;
     var log = LS.summary(S, today());
     return log.workoutMin || log.strength.length ? null : trainingNext();
-  }
-  function nextUp() {
-    var n = nextAction(), tn = n ? null : trainingDue();
-    if (!n && tn && !nextSkipped({act:'bquick',id:'move'})) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
-    nextShown = n ? { key: n.act + ':' + (n.id || ''), text: n.text } : null;
-    return !n ? '' : '<div class="nextup"><span class="k"><span class="kicker">Next up</span><b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i></span>' +
-      '<span class="nxbtns"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button><button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></span></div>';
-  }
-  function dayControls() {
-    if (S.sample) return '';
-    const day=HB.today(S), rest=!!S.restDays?.[today()];
-    const done=S.quizDone?.evening===day;
-    const resume=!!reviewDrafts[day];
-    const morning=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='morning');
-    const review=resume?'Resume evening':done?'Edit evening':'Evening review';
-    const first=nextAction();
-    const showReview=first?.id!=='evening' || first.act!=='qstart' || LS.checkin(S,today())?.issue;
-    return '<div class="day-controls">'+
-      (morning?'<button class="linkbtn" data-act="qstart" data-id="morning">Edit morning</button>':
-        first?.id!=='morning'?'<button class="linkbtn" data-act="qstart" data-id="morning">Morning check-in</button>':'')+
-      (showReview?'<button class="linkbtn" data-act="qstart" data-id="evening">'+review+'</button>':'')+
-      '<button class="linkbtn" data-act="rest-toggle" aria-pressed="'+rest+'">'+(rest?'Rest day · Resume':'Rest today')+'</button></div>';
-  }
-  /* 0.37: the four Today buttons are yours to pick (Settings → Today buttons). */
-  var TBTN = { breathe: ['wind', 'teal', 'Breathe'], move: ['lift', 'violet', 'Workout'], checkin: ['face', 'aqua', 'Check-in'], food: ['food', 'rose', 'Food'],
-    supp: ['pill', 'peri', 'Supps'], water: ['drop', 'aqua', 'Water'], caffeine: ['bolt', 'peri', 'Caffeine'], weight: ['scale', 'teal', 'Weight'],
-    tag: ['flag', 'aqua', 'Tag'], note: ['pen', 'violet', 'Journal'], bath: ['loo', 'peri', 'Bathroom'], care: ['care', 'aqua', 'Care'] };
-  var TBTN_DEF = ['breathe', 'move', 'checkin', 'food'];
-  function todayBtns() {
-    var l = Array.isArray(S.todayBtns) ? S.todayBtns.filter(function (k, i, a) { return TBTN[k] && a.indexOf(k) === i; }).slice(0, 4) : [];
-    return l.length ? l : TBTN_DEF.slice();
-  }
-  function quickStarts() {
-    var w = S.workout;
-    var tb = todayBtns();
-    return '<div class="quick"' + (tb.length < 4 ? ' style="grid-template-columns:repeat(' + tb.length + ',minmax(0,1fr))"' : '') + '>' + tb.map(function (k) {
-      var x = TBTN[k], busy = w && k === 'move';
-      return '<button class="qs" data-act="bquick" data-id="' + k + '" aria-label="' + esc(x[2] + (busy ? ', in progress' : '')) + '">' + badge(x[0], x[1], true) + '<b>' + x[2] + '</b>' + (busy ? '<i>In progress</i>' : '') + '</button>';
-    }).join('') + '</div>';
   }
   /* 0.37: Due now. Only what is due at this hour: supplement doses whose time has come, habits for this part of the
      day, and to-dos due today or late. One tap each, with Undo. Nothing due, no card. Never more than four rows. */
@@ -742,16 +708,22 @@
   function resilienceOf(d) { return DT ? DT.resilience(S.days, d, function (k) { return S.days[k] ? scores(k).readiness.score : null; }) : null; }
   // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
   function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
-  // Morning check-in before noon, the evening review after: one row, and only when it is not already the next step.
+  // Keep both reviews accessible for editing without repeating the primary action.
   function dayRow() {
-    if (S.sample) return '';
-    var day = HB.today(S), hr = new Date().getHours(), done = S.quizDone?.evening === day, resume = !!reviewDrafts[day];
-    var morning = LS.forDay(S, day).find(function (e) { return e.type === 'mood' && e.src === 'morning'; });
-    var eve = (hr >= 12 || hr < 3) && (morning || hr >= 15 || hr < 3);
-    var id = eve ? 'evening' : 'morning';
-    if (nextShown && nextShown.key === 'qstart:' + id) return '';
-    if (!eve) return moreLine('qstart', 'morning', 'sun', 'teal', 'Morning check-in', morning ? 'Done ' + clock(morning.at.slice(11)) + ' · Edit' : 'Sleep, energy and stress in three taps');
-    return moreLine('qstart', 'evening', 'moon', 'violet', 'Evening review', resume ? 'Resume where you left off' : done ? 'Done · Edit' : 'Wrap up the day');
+    const day = HB.today(S);
+    let rows = moreLine('bquick', 'breathe', 'wind', 'teal', 'Breathe', 'Guided breathing');
+    if (S.sample) return rows;
+    const morning = LS.forDay(S, day).find(e => e.type === 'mood' && e.src === 'morning');
+    const evening = reviewDrafts[day] ? 'Resume where you left off' : S.quizDone?.evening === day ? 'Done · Edit' : 'Wrap up the day';
+    for (const id of ['morning', 'evening']) {
+      if (nextShown?.key === 'qstart:' + id) {
+        rows += '<button class="linkbtn" data-act="naskip" data-id="qstart:' + id + '">Skip ' + (id === 'morning' ? 'morning check-in' : 'evening review') + ' today</button>';
+      } else {
+        rows += id === 'morning' ? moreLine('qstart', id, 'sun', 'teal', 'Morning check-in', morning ? 'Done ' + clock(morning.at.slice(11)) + ' · Edit' : 'Sleep, energy and stress in three taps')
+          : moreLine('qstart', id, 'moon', 'violet', 'Evening review', evening);
+      }
+    }
+    return rows;
   }
   // One night is useful immediately. Save the expensive matching for an explicit tap.
   function nightContext(d,r) {
@@ -1785,7 +1757,8 @@
       var asleep = night ? (r.stagesMissing ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated ? 'About ' : '') + SC.hm(r.total) + ' asleep') + napTxt(r) : '';
       sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing ? ' · no sleep stages from the ring' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
-    return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
+    const warn = k === 'readiness' && sc.readiness.partial || k === 'sleep' && (r.stagesMissing || r.sleepEstimated);
+    return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
   }
   // Today has no night yet: say which night is the newest one and offer it, instead of showing it as today's.
@@ -1806,6 +1779,16 @@
     var g = OP.plan(S, d), r = S.days[d] || {}, w = tstat('weight', spanDays(d, 60)).pts.slice(-1)[0];
     return { g: g, r: r, E: CL.energy(calNow(r, d), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
   }
+  function stepProgress(d, r) {
+    const g = OP.plan(S, d), known = Number.isFinite(r.steps) && r.steps >= 0;
+    const target = g.mode !== 'rest' && g.steps > 0;
+    const count = known ? num(r.steps) + ' steps' : 'No steps yet';
+    const label = target ? num(g.steps) + ' goal' : g.mode === 'rest' ? 'Rest day' : '';
+    const pct = known && target ? Math.min(100, r.steps * 100 / g.steps) : null;
+    return '<button class="mvc step-progress" data-act="bsheet" data-id="move" aria-label="' + esc(count + ', ' + label + ', open movement details') + '">' +
+      '<span class="mvt"><b>' + esc(count) + '</b><em>' + esc(label) + '</em></span>' +
+      (pct === null ? '' : '<span class="bar wide"><i style="width:' + pct + '%"></i></span>') + '</button>';
+  }
   function moveConsole(d, isToday) {
     var X = energyNow(d), E = X.E, g = X.g, r = X.r, steps = r.steps !== null && r.steps !== undefined && isFinite(r.steps) ? num(r.steps) + ' steps' : '';
     var lead = E.rest ? 'Rest day' : !E.known ? (isToday ? 'No active calories yet today' : 'No active calories that day')
@@ -1825,42 +1808,66 @@
     return { illness: r && !S.sample ? SC.illness(S.days, d).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
   }
   function focusStep() {
-    var d = HB.today(S), st = NS.step(S, d, nsCtx()), head = '<div class="glass card nstep"><span class="kicker">One next step' + (st && st.cue ? ' · ' + esc(st.cue) : '') + '</span>';
-    if (!st) return lightOffer(head);
+    var d = HB.today(S), st = NS.step(S, d, nsCtx());
+    if (!st) return lightOffer();
     if (!st.scheduled || st.done || nextSkipped({ act: 'nafocus', id: st.h.id })) return '';
     var c = NS.consistency(S, st.h, d), small = st.size === 'small';
     var sub = small ? st.why : c.pct !== null && c.n >= 5 ? 'Done on ' + c.pct + '% of days lately' + (c.week ? ', ' + c.week + ' this week' : '') + '. Small days count.' : 'Most habits take about two months to stick. Small days count in full.';
     nextShown = { key: 'nafocus:' + st.h.id, text: st.h.name };
-    return head + '<b>' + esc(st.text) + '</b><i>' + esc(sub) + '</i><div class="stepact"><button class="btn" data-act="nafocus" data-id="' + (small ? 'small' : 'full') + '">Done</button>' +
+    return stepPanel(st.text, sub, '<button class="btn" data-act="nafocus" data-id="' + (small ? 'small' : 'full') + '">Done</button>' +
       '<button class="linkbtn" data-act="nafsize" data-id="' + (small ? 'full' : 'small') + '">' + (small ? 'Do the full version' : 'Small version today') + '</button>' +
-      '<button class="linkbtn" data-act="naskip" data-id="nafocus:' + esc(st.h.id) + '">Not today</button></div></div>';
+      skipStep(), st.cue);
   }
-  // No focus habit yet: in the morning, with a wake anchor set, offer daylight soon after waking as the first one.
-  function lightOffer(head) {
+  function skipStep() {
+    return '<button class="linkbtn" data-act="naskip" data-id="' + esc(nextShown.key) + '">Not today</button>';
+  }
+  function lightOffer() {
     if (S.sample || anchorNow() === null || new Date().getHours() >= 12 || nextSkipped({ act: 'nalight', id: '' })) return '';
     if (LS.items(S, 'habit').some(function (h) { return !h.archived && /daylight|sunlight|outside/i.test(h.name || ''); })) return '';
     nextShown = { key: 'nalight:', text: 'Morning daylight' };
-    return head + '<b>Daylight within 30 minutes of waking</b><i>Morning light sets your body clock to your ' + esc(clockMin(anchorNow())) + ' anchor and makes falling asleep at night easier. Outside works even when it\'s cloudy.</i>' +
-      '<div class="stepact"><button class="btn" data-act="nalight">Make it my focus habit</button><button class="linkbtn" data-act="naskip" data-id="nalight:">Not today</button></div></div>';
+    return stepPanel('Daylight within 30 minutes of waking', 'Morning light sets your body clock to your ' + clockMin(anchorNow()) + ' anchor and makes falling asleep at night easier. Outside works even when it’s cloudy.',
+      '<button class="btn" data-act="nalight">Make it my focus habit</button>' + skipStep());
   }
-  // The one next step. Something late or due first, then the next training session, else one plain line of coaching.
-  function oneStep() {
-    var issue = LS.summary(S, today()).issue, head = '<div class="glass card nstep"><span class="kicker">One next step</span>';
-    if (issue) return head + '<b>' + esc(cap(issue)) + ' logged: progression is paused</b><div class="stepact"><button class="btn" data-act="tolog">Review check-in</button></div></div>';
-    var fc = focusStep();
-    if (fc) return fc;
-    var mo = mvdOffer();
-    if (mo) { nextShown = { key: 'mmode:mvd', text: 'Minimum viable day' }; return head + '<b>' + esc(mo.text) + '</b><i>' + esc(mo.sub) + '</i><div class="stepact"><button class="btn" data-act="mmode" data-id="mvd">Make it a minimum viable day</button>' +
-      '<button class="linkbtn" data-act="naskip" data-id="mmode:mvd">Not today</button></div></div>'; }
-    var n = nextAction(), quiet = S.quizDone?.evening === HB.today(S) || S.restDays?.[today()];
+  function todayFold(key, label, body) {
+    return body ? '<details class="today-fold" data-fold="' + key + '"><summary>' + label + ic('down') + '</summary>' + body + '</details>' : '';
+  }
+  // Expanding the suggestion never records a dose, habit or task without an explicit second tap.
+  function stepPanel(title, sub, actions, cue) {
+    return '<details class="nstep" data-fold="step:' + esc(nextShown?.key || title) + '"><summary class="today-action"><span><small>One next step</small><b>' + esc(title) + '</b></span>' + CHEV + '</summary>' +
+      (cue ? '<span class="kicker">' + esc(cue) + '</span>' : '') + (sub ? '<i>' + esc(sub) + '</i>' : '') +
+      (actions ? '<div class="stepact">' + actions + '</div>' : '') + '</details>';
+  }
+  function todayAction() {
+    nextShown = null;
+    const day = HB.today(S), issue = LS.summary(S, day).issue;
+    const due = S.sample ? null : QZ.due(S, day);
+    if ((due === 'morning' || due === 'evening') && !nextSkipped({ act: 'qstart', id: due })) {
+      const title = due === 'morning' ? 'Morning check-in' : reviewDrafts[day] ? 'Resume evening review' : 'Evening review';
+      nextShown = { key: 'qstart:' + due, text: title };
+      return '<button class="today-action" data-act="qstart" data-id="' + due + '">' + ic(due === 'morning' ? 'sunrise' : 'moon') + esc(title) + '</button>';
+    }
+    if (issue) return stepPanel(cap(issue) + ' logged: progression is paused', '', '<button class="btn" data-act="tolog">Review check-in</button>');
+    if (S.quizDone?.evening === day) return '';
+    const quiet = S.restDays?.[day];
+    if (!quiet) {
+      const fc = focusStep();
+      if (fc) return fc;
+      const mo = mvdOffer();
+      if (mo) {
+        nextShown = { key: 'mmode:mvd', text: 'Minimum viable day' };
+        return stepPanel(mo.text, mo.sub, '<button class="btn" data-act="mmode" data-id="mvd">Make it a minimum viable day</button>' + skipStep());
+      }
+    }
+    let n = nextAction();
     if (!n && quiet) return '';
-    var tn = n ? null : trainingDue();
-    if (!n && tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
-    nextShown = n ? { key: n.act + ':' + (n.id || ''), text: n.text } : null;
-    if (n) return head + '<b>' + esc(n.text) + '</b><i>' + esc(n.sub) + '</i><div class="stepact"><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' +
-      '<button class="linkbtn" data-act="naskip" data-id="' + esc(n.act + ':' + (n.id || '')) + '">Not today</button></div></div>';
-    var c = coachText();
-    return c ? head + '<b>' + esc(c.text) + '</b>' + (c.sub ? '<i>' + esc(c.sub) + '</i>' : '') + (c.why ? '<button class="linkbtn why" data-act="vmoves">' + esc(c.why) + '</button>' : '') + '</div>' : '';
+    const tn = n ? null : trainingDue();
+    if (tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
+    if (n) {
+      nextShown = { key: n.act + ':' + (n.id || ''), text: n.text };
+      return stepPanel(n.text, n.sub, '<button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' + skipStep());
+    }
+    const c = coachText();
+    return c ? stepPanel(c.text, c.sub, c.why ? '<button class="linkbtn why" data-act="vmoves">' + esc(c.why) + '</button>' : '') : '';
   }
   function roadmapRow() {
     var R = roadmap();
@@ -1902,10 +1909,9 @@
     // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
-    // The quick starts come straight after the numbers, so nothing you start needs a scroll.
-    h += stale + moveConsole(cur, isToday) + '</div>';
-    // 0.37: calmer bottom. Sync status only when it is out of date; Morning and Evening share one row below; Day mode is in Settings.
-    if (isToday) { var step = oneStep(); h += quickStarts() + step + tagTimerCard() + dueCard() + movesCard() + (stale ? '' : note) + roadmapRow() + syncFoot(true); }
+
+    h += stale + (isToday ? stepProgress(cur, r) : moveConsole(cur, false)) + '</div>';
+    if (isToday) h += todayAction() + tagTimerCard() + syncFoot(true);
     else h += note;
     var rows = isToday ? dayRow() : '';
     if (has) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', ln); }
@@ -1932,7 +1938,11 @@
       }
       if (has) rows+=nightContext(cur,r);
     }
-    h += '<div class="glass card lines">' + rows + '</div>' + dayNav(days, i, isToday);
+    const details = '<div class="glass card lines">' + rows + '</div>' + dayNav(days, i, isToday);
+    if (isToday) {
+      h += todayFold('day', 'Day details', dueCard() + movesCard() + moveConsole(cur, true) + (stale ? '' : note) + details);
+      h += todayFold('roadmap', 'Roadmap', roadmapRow());
+    } else h += details;
     if (sheet) h += sheetHtml(r, sc, isToday);
     return h;
   }
@@ -2892,7 +2902,7 @@
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', today: 'Today buttons', mode: 'Day mode', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
+  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', habits: 'Habits app', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work' };
   // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
   function ringTop() {
     var r = ringInfo;
@@ -2918,7 +2928,6 @@
     var pool = HB.dicePool(S, HB.today(S)).length, nd = HB.settings(S).diceNudge;
     h += '<div class="glass card slist">' +
       srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
-      srow('today', 'Today buttons', todayBtns().map(function (k) { return TBTN[k][2]; }).join(', '), 'grid', 'peri') +
       srow('mode', 'Day mode', MODES[dayMode()][0] + ' today', MODES[dayMode()][2], dayMode() === 'push' ? 'rose' : dayMode() === 'mvd' ? 'aqua' : dayMode() === 'rest' ? 'peri' : 'teal') +
       srow('alerts', 'Reminders and nudges', alertsText(), 'bell', 'aqua') +
       srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
@@ -3132,12 +3141,6 @@
     } else if (k === 'wind') h += windCard();
     else if (k === 'dice') h += dicePage();
     else if (k === 'alerts') h += alertsPage();
-    else if (k === 'today') {
-      var tb = todayBtns();
-      h += '<div class="glass card"><p class="small muted">Pick up to four buttons for the row under your scores. Tap one to add or remove it; they show in the order you pick them.</p><div class="tbpick">' +
-        Object.keys(TBTN).map(function (key) { var x = TBTN[key], i = tb.indexOf(key); return '<button class="tbopt' + (i >= 0 ? ' on' : '') + '" data-act="xtbtn" data-id="' + key + '" aria-pressed="' + (i >= 0) + '">' + badge(x[0], x[1], true) + '<b>' + x[2] + '</b>' + (i >= 0 ? '<em>' + (i + 1) + '</em>' : '') + '</button>'; }).join('') +
-        '</div>' + (Array.isArray(S.todayBtns) ? '<button class="btn ghost" data-act="xtbtn" data-id="reset">Reset to the usual four</button>' : '') + '</div>';
-    }
     else if (k === 'mode') {
       var md = dayMode();
       h += '<div class="glass card lines"><p class="small muted" style="margin:4px 0 6px">' + esc(modeHint() || 'How hard today? It sets the movement target and what Lumen suggests. It goes back to Normal tomorrow.') + '</p>' +
@@ -4292,6 +4295,7 @@
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
+    sunrise: '<path d="M3 18h18M1 21h22M6 18a6 6 0 0 1 12 0M12 4v4M3 8l3 3M21 8l-3 3"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
     lungs: '<path d="M12 4v7M12 11c-1.5 1-2.5 1.2-3.5 1M12 11c1.5 1 2.5 1.2 3.5 1M8.5 7.5C6 8 4 12 4 16.5c0 1.6 1.4 2.5 3 2 2-.6 2.5-2.5 2.5-5V8.5M15.5 7.5C18 8 20 12 20 16.5c0 1.6-1.4 2.5-3 2-2-.6-2.5-2.5-2.5-5V8.5"/>',
     food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9.5 7.5c0-1.6 1.2-1.6 1.2-3.2M14 7.5c0-1.6 1.2-1.6 1.2-3.2"/>',
@@ -8211,14 +8215,6 @@
   function xAct(a, id) {
     try {
       if (a === 'xset') { openSet(id); return true; }
-      if (a === 'xtbtn') {
-        if (id === 'reset') { delete S.todayBtns; save(); render(); toast('Today buttons reset'); return true; }
-        var tl = todayBtns().slice(), at0 = tl.indexOf(id);
-        if (at0 >= 0) { if (tl.length === 1) { toast('Keep at least one'); return true; } tl.splice(at0, 1); }
-        else if (tl.length >= 4) { toast('Four at most: remove one first'); return true; }
-        else if (TBTN[id]) tl.push(id);
-        S.todayBtns = tl; save(); haptic(); render(); return true;
-      }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
       if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }

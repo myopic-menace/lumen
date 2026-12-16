@@ -92,7 +92,7 @@ check('with an anchor and no focus habit, the morning offers daylight', /One nex
 A.click('nalight');
 var st = A.st(), H = st.items.habit.find(function (h) { return h.name === 'Morning daylight' && !h.del; });
 check('it becomes the focus habit, with a cue, a small version and three ways to do it', H && st.focus.id === H.id && H.cue && H.small && H.menu.length === 3, A);
-check('Today now shows its step, sized full, with the cue', /One next step · Within 30 minutes of waking/.test(A.text()) && H.menu.some(function (m) { return A.text().indexOf(m) >= 0; }) && /Small version today/.test(A.text()), A);
+check('Today now shows its step, sized full, with the cue', /One next step .*Within 30 minutes of waking/.test(A.text()) && H.menu.some(function (m) { return A.text().indexOf(m) >= 0; }) && /Small version today/.test(A.text()), A);
 A.click('nafsize', 'small');
 check('switching to the small version shows it', /Two minutes at an open door or window/.test(A.text()) && /Do the full version/.test(A.text()) && /You picked the small version today/.test(A.text()), A);
 A.click('nafocus', 'small');
