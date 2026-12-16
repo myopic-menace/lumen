@@ -67,7 +67,7 @@ for (var i = 0; i < 10; i++) click({ 'data-act': 'prev' });
 click({ 'data-ring': 'readiness' });
 check('a sick day explains why readiness is low', /class="note"/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
-check('trends opens on Metrics: every area, a search box and three starred metrics, Settings a gear', /data-act="vtab" data-id="metrics" class="on"/.test(html()) && /id="tq"/.test(html()) && (html().match(/class="ptile"/g) || []).length === 3 && (html().match(/data-act="vgrp"/g) || []).length >= 8 && /data-id="sleep:total"/.test(html()) && /data-act="settings"/.test(html()));
+check('trends opens on Metrics: all areas, a search button and three starred metrics, Settings a gear', /data-act="vtab" data-id="metrics" class="on"/.test(html()) && /data-act="vsearch"/.test(html()) && (html().match(/class="ptile"/g) || []).length === 3 && (html().match(/data-act="vgrp"/g) || []).length >= 8 && /data-id="sleep:total"/.test(html()) && /data-act="settings"/.test(html()));
 click({ 'data-act': 'vopen', 'data-id': 'activity:steps' });
 check('Movement compares full days of steps and says today is left out', /<small>steps avg<\/small>/.test(html()) && /Today is left out until the day is over\./.test(html()) && /not counted as zero/.test(html()));
 click({ 'data-act': 'vback' });
@@ -76,7 +76,7 @@ check('one metric opens on its change and chart, with named dates and the compar
   /Sleep duration/.test(html()) && /\d+ of 30 nights recorded/.test(html()) && /Read the comparison/.test(html()) && /Previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
 check('the metric page has one chart, a star, and the other measures of its area', (html().match(/class="tchart"/g) || []).length === 1 && /data-act="vstar" data-id="total"/.test(html()) && /data-act="vmeasure" data-id="sleep"/.test(html()) && /Worth a look/.test(html()) && /Longest: /.test(html()));
 click({ 'data-act': 'vmeasure', 'data-id': 'deep' });
-check('a chip switches the measure, still one chart', (html().match(/class="tchart"/g) || []).length === 1 && /<\/span>Deep sleep<\/h2>/.test(html()));
+check('a chip switches the measure, still one chart', (html().match(/class="tchart"/g) || []).length === 1 && /<h2>Deep sleep<\/h2>/.test(html()));
 var pickDay = (html().match(/class="hit" data-act="vpick" data-id="([\d-]+)"/) || [])[1];
 click({ 'data-act': 'vpick', 'data-id': pickDay });
 check('touching the chart picks a day and offers to open it', !!pickDay && /class="glass card pick"/.test(html()) && new RegExp('data-act="vday" data-id="' + pickDay + '"').test(html()));
