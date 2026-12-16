@@ -1010,14 +1010,8 @@ public class MainActivity extends Activity {
         JSONObject st = settings();
         return new FoodLookup.Keys(st.optString("fdcKey", ""), st.optString("fsKey", ""), st.optString("fsSecret", ""));
     }
-    private synchronized JSONObject settings() {
-        try { String t = App.readFile(settingsFile()); return t == null ? new JSONObject() : new JSONObject(t); } catch (Exception e) { return new JSONObject(); }
-    }
-    private synchronized void saveSettings(JSONObject o) throws IOException {
-        File tmp = new File(getFilesDir(), "settings.json.tmp");
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(o.toString()); }
-        if (!tmp.renameTo(settingsFile())) throw new IOException("Could not save settings");
-    }
+    private JSONObject settings() { return App.settings(this); }
+    private void saveSettings(JSONObject o) throws IOException { App.saveSettings(this, o); }
 
     /* ---------- ring ---------- */
     private static final int RING_SYNC = 0, RING_PAIR = 1, RING_HANDBACK = 2;

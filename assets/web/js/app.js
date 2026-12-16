@@ -263,7 +263,7 @@
   /* 0.51 widgets. "Today's scores": readiness, sleep and movement with a word each. "Activity": the movement score
      and today's steps, active calories and cardio this week, each against its target. Read-only, like Health. */
   function scoreCells() {
-    var d = today(), r = S.days[d] || {}, sc = scores(d), word = function (s) { return s === null ? '' : SC.band(s); };
+    var d = today(), r = S.days[d] || {}, sc = liveScores(d), word = function (s) { return s === null ? '' : SC.band(s); };
     if (S.sample) return { cells: [], asof: 'No ring data yet' };
     return { cells: ['readiness', 'sleep', 'activity'].map(function (k) {
       var s = sc[k].score;
@@ -271,7 +271,7 @@
     }), day: d, asof: ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
   }
   function activityCells() {
-    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = scores(d).activity.score, cal = calNow(r, d), wb = weekBudget();
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = liveScores(d).activity.score, cal = calNow(r, d), wb = weekBudget();
     var n = function (v) { return Math.round(v).toLocaleString('en-US'); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
     var rest = g.mode === 'rest', rows = [];
     if (!rest) {
@@ -381,6 +381,19 @@
       cache[d] = { sleep: s.sleep || none(), readiness: s.readiness || none(), activity: s.activity || none() };
     }
     return cache[d];
+  }
+  /* 0.58: Today's scores while today is still going. Movement counts the last 24 hours (SC.activityLive): yesterday's
+     steps and active calories fade out across the day, so the morning doesn't start at zero. Every other day, and
+     Trends, history, exports and the day's stored score, use scores(d) as before. */
+  function dayFrac(d) {
+    var p = d.split('-'), start = new Date(+p[0], +p[1] - 1, +p[2]).getTime();
+    return Math.max(0, Math.min(1, (Date.now() - start) / 864e5));
+  }
+  function liveScores(d) {
+    var sc = scores(d);
+    if (d !== today() || S.sample) return sc;
+    var a = SC.activityLive(S.days, d, OP.plan(S, d), dayFrac(d));
+    return a ? { sleep: sc.sleep, readiness: sc.readiness, activity: a } : sc;
   }
   // The days Today can step through: every ring day, and today itself even before the ring has anything for it.
   function navDays() { var l = dayList(), t = today(); if (l.indexOf(t) < 0) { l.push(t); l.sort(); } return l; }
@@ -881,7 +894,7 @@
       }).join('') + '</div>';
     }
     h += '<button class="btn ghost" data-act="vmoves">What moves your numbers</button>';
-    if (sheet) h += sheetHtml(S.days[d] || {}, scores(d), d === today());
+    if (sheet) h += sheetHtml(S.days[d] || {}, d === today() ? liveScores(d) : scores(d), d === today());
     return h;
   }
   // Heart rate through the night, with the lowest point marked.
@@ -1303,7 +1316,7 @@
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
     var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
-    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = scores(d).activity.score;
+    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = liveScores(d).activity.score;
     function bar(label, now, goal, unit) {
       var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
       return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
@@ -1751,7 +1764,7 @@
     if (k === 'activity') {
       name = 'Movement';
       var cal = calNow(r, d);
-      sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : 'Awaiting data') : num(cal) + ' active kcal';
+      sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : s !== null && sc.activity.live ? 'From yesterday so far' : 'Awaiting data') : num(cal) + ' active kcal';
     } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? 'Building your baseline' : waitText(isToday);
     else {
       // A ring night with no stages: the time in bed is what the ring measured, so say that instead of a sleep total.
@@ -1908,7 +1921,7 @@
   function viewToday(days) {
     if (met) return viewMetric();
     roadmap(); // first, so the day's targets are this week's before anything is measured against them
-    var has = !!S.days[cur], r = S.days[cur] || {}, sc = scores(cur), i = days.indexOf(cur), isToday = cur === today();
+    var has = !!S.days[cur], r = S.days[cur] || {}, isToday = cur === today(), sc = isToday ? liveScores(cur) : scores(cur), i = days.indexOf(cur);
     var t = new Date(cur + 'T12:00:00Z');
     var h = consoleHead(esc(dateKick(cur)), isToday ? 'Today' : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
     if (isToday) logDay = logDay || today();
@@ -7111,7 +7124,7 @@
       h += '<div class="glass card fold1"><details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
         '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>' +
         '<button class="btn ghost" data-act="ringlog">Share the ring log</button>' +
-        '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here.</p>' +
+        '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here. The reset is proven on Ring 4, not yet on Ring 5: if the maker\'s app still can\'t find a Ring 5 afterwards, contact Oura support.</p>' +
         '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
         '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></div></details></div>';
       return h + '</div>';
@@ -7136,6 +7149,7 @@
         [['One last sync, then ask for your data export', 'Sync in the maker\'s app. The export is requested on the maker\'s website and can take days to arrive; Lumen can import it later.'], ['Factory reset the ring', 'In the maker\'s app, while it is still connected to the ring and before you forget anything in Bluetooth. Don\'t set the ring up there again.']].map(function (x, i) {
           return '<button class="hrow asbtn" data-act="rspre" data-id="' + i + '" role="checkbox" aria-checked="' + (rs.pre[i] ? 'true' : 'false') + '"><span class="tick sq' + (rs.pre[i] ? ' done' : '') + '">' + (rs.pre[i] ? ic('check') : '') + '</span><span class="k"><b>' + x[0] + '</b><i>' + x[1] + '</i></span></button>'; }).join('') + '</div>' +
         '<div class="rnote">' + ic('info') + '<p>After this the ring works with Lumen <b>instead of</b> the maker\'s app. The maker\'s terms don\'t allow it, so it may affect the warranty.</p></div>' +
+        '<div class="rnote warn">' + ic('alert') + '<p><b>Going back later:</b> Lumen can factory reset the ring for you (Hand the ring back, under More options). That reset is proven on Ring 4 but not yet on Ring 5. If it doesn\'t take on a Ring 5, only Oura support can reset it, because the maker\'s app can\'t reach a ring that holds Lumen\'s key.</p></div>' +
         '<button class="btn" data-act="rsstart"' + (rs.pre[0] && rs.pre[1] ? '' : ' disabled') + '>Start setup</button>' + (rs.pre[0] && rs.pre[1] ? '' : '<p class="small muted rfoot">Tick both boxes above to start.</p>') +
         '<details class="more rmore"><summary>Paired this ring with Lumen before?</summary><p class="muted small">If you saved the ring\'s key to a file, restore it here. The ring does not need a reset. Put it on its charger next to the phone first.</p><button class="btn ghost" data-act="ringkeyrestore"' + (ringBusy ? ' disabled' : '') + '>Restore ring key</button></details>';
       return h + '</div>';
@@ -7448,12 +7462,13 @@
       '<button class="btn" data-act="hbok">Bring it over</button><button class="btn ghost" data-act="hbno">Cancel</button></div>';
   }
   L.exportFiles = exportFiles;
-  /* The encrypted backup (Vault.java): the whole state plus the ring's key and sync files, under a passphrase. */
+  /* The encrypted backup (Vault.java): the whole state plus the ring's key and sync files and the food search keys,
+     under a passphrase. */
   function vaultCard() {
     var h = '<div class="glass card" id="vault"><h2>Encrypted backup</h2>';
     if (!hasNative()) return h + '<p class="muted small">Available in the app on the phone.</p></div>';
     var on = false; try { on = !!(call('vaultStatus') || {}).set; } catch (e) { on = false; }
-    h += '<p class="muted small">One file sealed with a passphrase you choose: all your data plus the ring\'s key, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset.</p>' +
+    h += '<p class="muted small">One file sealed with a passphrase you choose: all your data plus the ring\'s key and your USDA and FatSecret keys, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset.</p>' +
       '<div class="rnote warn">' + ic('alert') + '<p>Without the passphrase nobody can open it, you included. Write it down somewhere safe.</p></div>';
     if (on) {
       h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder under Export to keep a sealed copy up to date by itself.') + '</p>';
@@ -7463,7 +7478,7 @@
     } else {
       h += vaultPassFields() + '<button class="btn" data-act="xvset">' + ic('key') + 'Turn on encrypted backup</button>';
     }
-    h += '<details class="more"><summary>Restore from an encrypted backup</summary><p class="small muted">You see a preview before anything changes, and can undo it. A ring key in the file is put back only if this phone has no ring paired.</p>' +
+    h += '<details class="more"><summary>Restore from an encrypted backup</summary><p class="small muted">You see a preview before anything changes, and can undo it. A ring key in the file is put back only if this phone has no ring paired. Food search keys come back right away, wherever this phone has none of its own.</p>' +
       fld('Passphrase', '<input id="vb-open" type="password" autocomplete="off">') + '<button class="btn ghost" data-act="xvopen">Pick the file</button></details>';
     return h + '</div>';
   }
@@ -7497,6 +7512,8 @@
         var st; try { st = JSON.parse(o.text); } catch (e) { toast('That backup is damaged'); return; }
         if (o.ring === 'restored') toast('Ring key restored. Checking the data next.');
         else if (o.ring === 'kept') toast('This phone already has a ring, so its key was kept.');
+        else if (o.food === 'restored') toast('Food search keys restored.');
+        if (o.food === 'restored') foodKeys = null;
         restoreText(JSON.stringify({ lumenBackup: 1, at: o.at, state: st }), false);
       });
       return true;
@@ -8596,7 +8613,7 @@
     else if (a === 'ringlog') { var lg = null; try { lg = call('ringLogShare'); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.'); }
     else if (a === 'ringhandback') {
       if (ringBusy) return;
-      if (confirm('Hand the ring back to the maker\'s app?\n\nLumen reads the ring one last time, then factory resets it. That erases Lumen\'s key and everything stored on the ring, and the ring stops working with Lumen. Your saved days stay.\n\nPut the ring on its charger next to this phone first.')) {
+      if (confirm('Hand the ring back to the maker\'s app?\n\nLumen reads the ring one last time, then factory resets it. That erases Lumen\'s key and everything stored on the ring, and the ring stops working with Lumen. Your saved days stay.\n\nThis reset is proven on Ring 4, not yet on Ring 5. If it doesn\'t take, Lumen still reaches the ring and nothing is lost.\n\nPut the ring on its charger next to this phone first.')) {
         ringBusy = true; ringError = ''; ringMsg = 'Reading the ring one last time'; render();
         ringRequest('ringHandBack').then(function (o) {
           if (!o || !o.ok) { ringFailure(o && o.error ? o.error + ' The ring was not reset.' : 'The ring was not reset. Try again.', false); return; }

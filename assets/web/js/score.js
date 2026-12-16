@@ -213,6 +213,35 @@
     return { score: combine(parts), parts: parts, notes: notes };
   }
 
+  /* Today's movement while the day is still going: a rolling 24 hours, so the morning doesn't open at zero.
+     Yesterday's steps and active calories carry over at (1 - frac), frac being the share of today gone by (0 at
+     midnight, 1 at the end of the day), and are added to today's so far. By midnight only today counts, and the day's
+     own score (activity above) is what Trends, history and exports keep. Today's running totals are used as they
+     stand (no 16-hour rule: the day isn't over). A measure with no reading today counts as 0 so far; with no reading
+     on either day it is left out. Null when neither day has anything. */
+  function activityLive(days, day, goals, frac) {
+    var r = days[day] || {}, y = days[addDays(day, -1)] || {};
+    goals = goals || {}; frac = clamp(isFinite(frac) ? frac : 1, 0, 1);
+    var gs = goals.steps || 8000, gc = goals.cal || 400, carry = 1 - frac;
+    var num = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; };
+    var ts = num(r.steps), tc = num(r.activeCal), ys = num(y.steps), yc = num(y.activeCal);
+    if (ts === null && tc === null && ys === null && yc === null) return null;
+    function part(k, w, t, yv, goal, fmt) {
+      if (t === null && yv === null) return { k: k, w: w, score: null, v: '–' };
+      var from = yv === null ? 0 : yv * carry, total = (t || 0) + from;
+      return { k: k, w: w, score: clamp(100 * total / goal, 0, 100), v: fmt(t || 0) + (from >= 1 ? ' + ' + fmt(from) + ' from yesterday' : ''), today: t, carried: from };
+    }
+    var n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    var parts = [part('Steps', 60, ts, ys, gs, n), part('Active calories', 40, tc, yc, gc, function (v) { return n(v) + ' kcal'; })];
+    if (goals.rest) return { score: null, parts: parts.map(function (p) { return Object.assign({}, p, { score: null }); }), notes: ['Rest day · activity goals paused. Measurements are still recorded.'], live: true, carry: carry };
+    var notes = [];
+    var pct = Math.round(carry * 100);
+    if (pct > 0 && (ys !== null || yc !== null)) notes.push('Counts the last 24 hours: today so far plus ' + pct + '% of yesterday\'s steps and active calories. Yesterday\'s share fades through the day and is gone by midnight.');
+    if (ts === null && tc === null) notes.push('No readings yet today, so this is yesterday\'s carry-over only.');
+    if (ts !== null && ts < gs && frac > 0.5) notes.push((gs - Math.round(ts)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + ' today.');
+    return { score: combine(parts), parts: parts, notes: notes, live: true, carry: carry };
+  }
+
   /* Sleep you got on a day, in minutes: the measured night plus naps. Null when the night was not measured. */
   function slept(r) {
     if (!r || !(r.total > 0) || r.sleepEstimated) return null;
@@ -261,7 +290,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { debt: debt, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
+  var api = { debt: debt, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

@@ -40,6 +40,23 @@ public class App extends Application {
         } catch (IOException ignored) { }
     }
 
+    /* settings.json: the phone's own settings, kept out of the saved state and so out of every plain export. The food
+       keys live here; only the encrypted backup carries them (Vault). One lock for every reader and writer. */
+    private static final Object SETTINGS = new Object();
+    static org.json.JSONObject settings(Context c) {
+        synchronized (SETTINGS) {
+            try { String t = readFile(new File(c.getFilesDir(), "settings.json")); return t == null ? new org.json.JSONObject() : new org.json.JSONObject(t); }
+            catch (Exception e) { return new org.json.JSONObject(); }
+        }
+    }
+    static void saveSettings(Context c, org.json.JSONObject o) throws IOException {
+        synchronized (SETTINGS) {
+            File tmp = new File(c.getFilesDir(), "settings.json.tmp");
+            try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) { w.write(o.toString()); }
+            if (!tmp.renameTo(new File(c.getFilesDir(), "settings.json"))) throw new IOException("Could not save settings");
+        }
+    }
+
     static String readFile(File f) {
         if (!f.exists()) return null;
         try { return new String(readAll(new FileInputStream(f)), StandardCharsets.UTF_8); } catch (IOException e) { return null; }
