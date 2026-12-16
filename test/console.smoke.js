@@ -546,6 +546,13 @@ check('at the end of the roadmap week, next week\'s planned target becomes this 
   check('a low energy day defaults to the shorter version',/Start 5-minute walk/.test(b.text()),b);
   b.click('mgoalsize','full');
   check('choosing the full version still works',/Start 10-minute walk/.test(b.text()),b);
+  // Already active: six 30-minute stair sessions in the last four weeks, and no saved week yet.
+  const fit=usual(); for (const i of [2,5,9,12,16,20]) LS.add(fit,'cardio',{activity:'Stairs',min:30},{at:ago(i)+'T17:00'});
+  const f=app(fit,{clock:{now:NOON}}); f.click('mopen','roadmap');
+  check('an active person is not sent back to a 10-minute walk',/Keep your cardio going/.test(f.text()) && !/Walk after lunch/.test(f.text()) && /Choose a 30-minute session/.test(f.text()),f);
+  f.click('mopen','week'); f.click('mgoallight');
+  const nx=f.st().weeklyGoals[HB.addDays(DAY,1)] ;
+  check('the review can choose a lighter week, saved with the same focus',!!nx && nx.light===true && nx.chosen===true,f);
   light.restDays={[DAY]:true};
   const c=app(light,{clock:{now:NOON}}); c.click('mopen','roadmap');
   check('a rest day never prompts a workout',/Taking a break/.test(c.text()) && !/mgoalstart/.test(c.html()),c);
