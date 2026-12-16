@@ -166,6 +166,63 @@
   // Monday of the week a day falls in: the weekly review's key.
   function weekOf(d) { var t = new Date(d + 'T12:00:00Z'), w = (t.getUTCDay() + 6) % 7; return addDays(d, -w); }
 
-  var api = { compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  // Everyday actions use calendar weeks. The long-term plan still advances on
+  // its own anniversary. A small day and a full day each count once.
+  const actions = {
+    walk: { title:'Walk after lunch', icon:'walk', days:3, full:10, small:5,
+      why:'Lunch is a reminder. A walk or treadmill session at any time counts.' },
+    quiet: { title:'Wind down before bed', icon:'moon', days:3, full:5, small:1,
+      why:'Try a quiet break before bed. A breathing session in Lumen counts automatically.' },
+    protein: { title:'Add protein at breakfast', icon:'food', days:3,
+      full:'Include a familiar protein source', small:'Start with a few bites',
+      why:'Breakfast entries with protein count automatically. You can also check it off without logging food.' },
+    fiber: { title:'Add fiber at breakfast', icon:'food', days:3,
+      full:'Include fruit or whole grains', small:'Try a few bites of fruit',
+      why:'Breakfast entries with fiber count automatically. You can also check it off without logging food.' },
+    strength: { title:'Make time for strength', icon:'lift', days:2,
+      full:'Do a familiar routine', small:'One set is enough today',
+      why:'A saved strength session counts once, however many exercises you log.' }
+  };
+
+  function actionFor(metric) {
+    if (['protein','fiber','strength'].includes(metric)) return metric;
+    return ['sleep','reg','hrv','rhr'].includes(metric) ? 'quiet' : 'walk';
+  }
+
+  function sizeFor(plan, day, low) {
+    const choice = plan.size?.[plan.key]?.[day];
+    return choice === 'small' || (choice !== 'full' && !!low) ? 'small' : 'full';
+  }
+
+  // Re-read live entries so a correction, deletion or Undo updates the count.
+  // Manual checkmarks belong to the goal, never to food or workout history.
+  function progress(plan, start, until, entriesForDay) {
+    const key = plan.key, goal = actions[key], days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(start,i);
+      if (d > until) break;
+      const required = goal[sizeFor(plan,d)];
+      const logged = entriesForDay(d).some(e => {
+        if (e.del) return false;
+        if (key === 'walk') return ['cardio','workout'].includes(e.type) &&
+          /\b(walk|walking|treadmill)\b/i.test(e.activity || e.name) && e.min >= required;
+        if (key === 'quiet') return e.type === 'breath' && e.min >= required;
+        if (key === 'strength') return e.type === 'strength' && e.sets?.length > 0;
+        return e.type === 'food' && e.meal === 'breakfast' && e[key] > 0;
+      });
+      const manual = !!plan.done?.[key]?.[d];
+      days.push({ day:d, logged, manual, done:logged || manual });
+    }
+    return { days, count:days.filter(x=>x.done).length, target:goal.days };
+  }
+
+  // Sunday plans the upcoming week. Monday can catch up on the same review.
+  function reviewDates(day) {
+    const start = weekOf(day), wd = daysBetween(start,day);
+    const end = wd === 6 ? day : addDays(start,-1);
+    return { start:addDays(end,-6), end, next:addDays(end,1), due:wd===6 || wd===0 };
+  }
+
+  var api = { actions, actionFor, sizeFor, progress, reviewDates, compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
 })(this);

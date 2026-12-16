@@ -52,12 +52,12 @@ try {
       return l.click();
     };
     await capture('today');
-    // Today at phone size: the three numbers share a row, the check-in and both folds fit above the tabs, Settings is a header button, and there are four tabs.
+    // Today at phone size: the three numbers share a row, the check-in and both navigation rows fit above the tabs, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
       return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && a.right <= b.left && b.right <= c.left && c.right <= v.right, action: !!q && q.top >= m.bottom && q.bottom <= t.top && !box('.quick'),
-        folded: document.querySelectorAll('.today-fold:not([open])').length === 2 && box('[data-fold="roadmap"]').bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
+        folded: document.querySelectorAll('.today-fold:not([open])').length === 1 && box('.week-entry').bottom <= t.top, gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
@@ -67,11 +67,16 @@ try {
     await page.locator('#view .shead [data-act="bclose"]').click();
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
-    await fold('roadmap');
-    await act('mopen','roadmap'); await capture('roadmap');
+    await page.locator('.week-entry').click(); await capture('this-week');
+    assert.equal(await page.locator('.phpill,.tricols,.rmhero').count(),0);
+    await act('mgoalchange'); await capture('choose-focus');
+    await act('mgoalchoose','walk');
+    if (await page.locator('[data-act="mgoalsize"][data-id="small"]').count()) await act('mgoalsize','small');
+    assert.match(await page.locator('[data-act="mgoalstart"]').innerText(),/5-minute walk/);
+    await capture('short-walk');
+    await act('mopen','rmfull'); await capture('roadmap-full');
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.tricols > div')].map(e => e.getBoundingClientRect()); return c.length === 3 && c.every(r => Math.abs(r.top-c[0].top) < 2) && c[2].right <= document.querySelector('.tri').getBoundingClientRect().right; }), 'measured, this week and next week sit in one row at '+width);
     await act('mrmphase','1'); await capture('roadmap-phase');
-    await act('mopen','rmfull'); await capture('roadmap-full');
     await act('mback'); await act('settings'); await capture('settings');
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
     for (const k of ['you','mode','away','alerts','wind','dice','ring','food','export','hidden','about']) {
@@ -80,7 +85,7 @@ try {
       await act('setback');
     }
     await act('setback');
-    assert.equal(await page.locator('.phpill').count(),1,'Settings opened from the Roadmap goes back to it');
+    assert.equal(await page.locator('.one-goal').count(),1,'Settings returns to This week');
     await act('mback');
     await fold('day');
     await page.locator('.night-context summary').click();
@@ -295,6 +300,10 @@ try {
     await act('vtipoff');
     assert.equal(await page.locator('.nttip').count(),0,'Not now puts the suggestion away');
     assert.equal(await page.locator('.ntp').count(),1,'the observation stays');
+    await tab('today'); await page.locator('.week-entry').click();
+    await act('mopen','week'); await capture('weekly-review');
+    await act('mgoalkeep'); await capture('weekly-review-saved');
+    assert.equal(await page.locator('[data-act="mgoalkeep"]').count(),0);
     assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);
     await page.close();
   }
