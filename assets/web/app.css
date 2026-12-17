@@ -1949,7 +1949,7 @@ progress::-webkit-progress-value { border-radius:20px; background:linear-gradien
 .dawn-art > .ic { width:46px; height:46px; position:absolute; left:15%; top:6%; filter:drop-shadow(0 0 10px #85ffeeaa) }
 .dawn-art svg:last-child { position:absolute; width:100%; height:80%; bottom:0; left:0; fill:none; stroke:currentColor; stroke-width:.8; mask-image:linear-gradient(95deg,#fff3,#fff 70%) }
 .dawn-art path:nth-child(even) { stroke:var(--lav) }
-.night-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:7px; align-items:end; min-height:126px; margin:15px 0; text-align:center }
+.night-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px; align-items:end; min-height:126px; margin:15px 0; text-align:center }
 .night-bars i { display:block; max-width:36px; margin:0 auto 6px; background:linear-gradient(var(--au1),#4baabb); border-radius:8px }
 .sleep-chart .line { display:flex; align-items:center; justify-content:space-between }
 .sleep-chart .line .k { display:flex; width:100%; justify-content:space-between; align-items:center; gap:6px }

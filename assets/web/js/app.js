@@ -2667,7 +2667,7 @@
     const bars=w.dates.map(d=>{
       const p=w.a.pts.find(x=>x.d===d);
       const day=WD[new Date(d+'T12:00:00Z').getUTCDay()];
-      return '<div aria-label="'+esc(nice(d,true)+' '+(p?hrs(p.v):'No reading'))+'"><i style="height:'+(p?Math.round(p.v/peak*100):0)+'px"></i><small>'+(p?day:'–')+'</small></div>';
+      return '<div role="img" aria-label="'+esc(day+' '+nice(d,true)+' '+(p?hrs(p.v):'No reading'))+'"><i style="height:'+(p?Math.round(p.v/peak*100):0)+'px"></i><small>'+(p?day[0]:'–')+'</small></div>';
     }).join('');
     function meanTime(pts,wake) {
       const times=pts.map(p=>{
