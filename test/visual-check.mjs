@@ -132,9 +132,12 @@ try {
       return scroll.getBoundingClientRect().bottom<=actions.top+1 && actions.bottom<=document.querySelector('#tabs').getBoundingClientRect().top &&
         scroll.scrollWidth<=scroll.clientWidth+2;
     }), 'review fields must not overlap the footer or the navigation');
+    await act('qadvance'); await capture('review-demand');
     await page.locator('[data-review="feeling"] > summary').click();
     await page.locator('#ci-energy').fill('4'); await page.locator('#ci-stress').fill('4'); await capture('evening-feelings');
-    await act('qdemand','4');
+    await act('qdayword','Steady');
+    await page.locator('[data-review="demand"] summary').click();
+    await act('qdemand','4'); await act('qadvance');
     await page.locator('#q-people').fill('Sam, Jo, sam');
     await act('qaddperson');
     await page.locator('[data-review="pins"] summary').click();
@@ -143,8 +146,10 @@ try {
     await act('qsocial','60');
     await capture('evening-people');
     assert.equal(await page.locator('[data-act="qperson"]').count(),2);
+    await act('qadvance');
     await page.locator('[data-review="journal"] summary').click();
     await page.locator('#q-line').fill('A busy day');
+    for (let i=0;i<3;i++) await act('qprevpage');
     await act('qcorrect');
     assert.equal(await page.locator('[data-act="qreview"]').count(),1);
     await page.reload({waitUntil:'networkidle'});
@@ -152,6 +157,7 @@ try {
     await capture('recent-days');
     const active=await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state'))));
     await act('qreview',active);
+    for (let i=0;i<3;i++) await act('qadvance');
     assert.equal(await page.locator('#q-line').inputValue(),'A busy day');
     await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='review' && e.type==='note').length),1);
@@ -182,9 +188,9 @@ try {
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
     await act('lday',previous);
     await act('qreview',previous);
-    await capture('previous-evening');
+    await capture('previous-evening'); await act('qadvance'); await act('qadvance');
     await page.locator('[data-review="duration"] summary').click();
-    await act('qsocial','30'); await act('qnext');
+    await act('qsocial','30'); await act('qadvance'); await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
     // With the evening review saved, Today says the day is done and keeps the scores and progress above it.
     await tab('today'); await capture('today-done');
@@ -198,6 +204,8 @@ try {
     assert.equal(await page.locator('.diary-meal [data-act="lmealadd"]').count(),4);
     await act('lmealadd','lunch'); await capture('food');
     await act('fflist','saved');
+    await act('ffedit'); await capture('edit-food-favorites');
+    await act('ffstar'); await act('ffstar'); await act('ffedit');
     assert.equal(await page.locator('.food-picks img').count(),0);
     await page.getByRole('button',{name:'Add Overnight oats',exact:true}).click();
     await act('ffundo');

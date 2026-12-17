@@ -1936,3 +1936,38 @@ body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb)
 .rule-row > :first-child { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere; min-height:44px }
 .rule-row small,.rule-options small { display:block; color:var(--text2) }
 .rule-options { margin:12px 0; padding:12px 0; border-block:1px solid var(--edge) }
+
+/* Shared progress and aurora artwork on the daily screens */
+.daily-meter { margin:16px 0; font-size:1.2rem }
+.daily-meter progress, #review-scroll progress { display:block; appearance:none; width:100%; height:9px; margin:10px 0 18px; border:0; background:var(--well); border-radius:20px }
+progress::-webkit-progress-bar { border-radius:20px; background:var(--well) }
+progress::-webkit-progress-value { border-radius:20px; background:linear-gradient(100deg,var(--au1),#75ddf2) }
+.dawn-hero { text-align:left; overflow:hidden; overflow-wrap:anywhere }
+.dawn-hero strong,.focus-name { display:block; margin:10px 0; font-size:clamp(22px,6.6vw,32px); font-weight:650; letter-spacing:-.025em; line-height:1.2; text-align:left }
+.dawn-hero .chip { display:flex; width:max-content; margin-top:14px; color:var(--au1); border-color:currentColor }
+.dawn-art { position:relative; margin:0 -16px 8px; height:84px; background:radial-gradient(ellipse at 25% 52%,#65ffea21,transparent 60%); color:var(--au1) }
+.dawn-art > .ic { width:46px; height:46px; position:absolute; left:15%; top:6%; filter:drop-shadow(0 0 10px #85ffeeaa) }
+.dawn-art svg:last-child { position:absolute; width:100%; height:80%; bottom:0; left:0; fill:none; stroke:currentColor; stroke-width:.8; mask-image:linear-gradient(95deg,#fff3,#fff 70%) }
+.dawn-art path:nth-child(even) { stroke:var(--lav) }
+.night-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:7px; align-items:end; min-height:126px; margin:15px 0; text-align:center }
+.night-bars i { display:block; max-width:36px; margin:0 auto 6px; background:linear-gradient(var(--au1),#4baabb); border-radius:8px }
+.sleep-chart .line { display:flex; align-items:center; justify-content:space-between }
+.sleep-chart .line .k { display:flex; width:100%; justify-content:space-between; align-items:center; gap:6px }
+.sleep-chart .line .k i { color:var(--text2); font-style:normal }
+.dose-list .sbtn .t { white-space:normal; text-align:right; max-width:38%; line-height:1.3 }
+.dose-list .between { min-height:44px; margin:0 0 6px }
+.dose-list .kicker { margin:0 }
+.food-picks .k b,.repeat-meal h2,.focus-name { overflow-wrap:anywhere }
+#review-scroll .review-pane[hidden],.review-actions .btn[hidden] { display:none }
+.review-pane .dawn-art { height:clamp(70px,15vh,150px) }
+.review-pane .dawn-art .ic { left:calc(50% - 23px) }
+.demand-choices { display:grid; gap:8px; margin-top:12px }
+.demand-choices .chip { min-height:48px; justify-content:space-between; padding-inline:16px; border-radius:15px; font-size:1rem }
+.demand-choices .chip::after { content:''; width:16px; height:16px; border-radius:50%; border:2px solid currentColor }
+.demand-choices .chip.on::after { background:currentColor; box-shadow:inset 0 0 0 3px var(--card) }
+.review-actions .linkbtn { padding:0 8px; min-height:44px }
+@media (max-width:350px) {
+ .dose-list .sline { flex-wrap:wrap }
+ .dose-list .sbtn { min-width:170px }
+ .review-actions { margin-inline:8px; gap:5px }
+}

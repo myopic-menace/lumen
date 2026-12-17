@@ -58,6 +58,7 @@
   };
   L.back = function () {
     if (breath && breath.running) { endBreath(false); return true; }
+    if (quiz?.kind==='evening' && quiz.page>0) return qAct('qprevpage');
     if (quiz && quiz.step) { keepQuiz(); quiz.step--; render(true); return true; }
     if (overlay()) { closeOverlays(); render(true); return true; }
     if (tab==='log' && weekOpen) { weekOpen=false; render(); return true; }
@@ -2643,27 +2644,62 @@
     return '<button class="simple-row" data-act="'+act+'" data-id="'+id+'">'+(icon || '')+
       '<span><b>'+esc(title)+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</span>'+CHEV+'</button>';
   }
+  function auroraArt(icon) {
+    return '<div class="dawn-art" aria-hidden="true">'+ic(icon)+
+      '<svg viewBox="0 0 320 68" preserveAspectRatio="none">'+Array.from({length:10},(_,i)=>
+        '<path opacity="'+(0.15+i*.06)+'" d="M-5 '+(25+i*2)+' C95 '+(94-i*4)+' 142 '+(4+i*4)+' 226 35 S290 16 332 '+(8+i*2)+'"/>').join('')+'</svg></div>';
+  }
+  function completionMeter(n,total,label) {
+    if (!total) return '';
+    return '<div class="daily-meter"><b>'+n+' of '+total+' '+label+'</b><progress aria-label="'+label+'" value="'+n+'" max="'+total+'"></progress></div>';
+  }
+  function sleepWeek() {
+    const dates=spanDays(today(),7);
+    const c=CL.compare(tpoints('total',dates),tpoints('total',spanDays(SC.addDays(today(),-7),7)));
+    const minutes=c.a.n>=MIN_T && c.b.n>=MIN_T ? Math.round(c.a.avg*60)-Math.round(c.b.avg*60) : null;
+    const headline=minutes===null?'Sleep this week':minutes===0?'Sleep held steady':
+      'You slept '+Math.abs(minutes)+' min '+(minutes>0?'longer':'less');
+    const caption=c.a.n>=MIN_T ? hrs(c.a.avg)+' a night'+(minutes===null?' · '+c.a.n+' nights':', vs '+hrs(c.b.avg)+' last week') : 'Building your baseline';
+    return {...c,dates,headline,caption,minutes};
+  }
+  function sleepPanel() {
+    const w=sleepWeek(), peak=Math.max(1,...w.a.pts.map(p=>p.v));
+    const bars=w.dates.map(d=>{
+      const p=w.a.pts.find(x=>x.d===d);
+      const day=WD[new Date(d+'T12:00:00Z').getUTCDay()];
+      return '<div aria-label="'+esc(nice(d,true)+' '+(p?hrs(p.v):'No reading'))+'"><i style="height:'+(p?Math.round(p.v/peak*100):0)+'px"></i><small>'+(p?day:'–')+'</small></div>';
+    }).join('');
+    function meanTime(pts,wake) {
+      const times=pts.map(p=>{
+        if (!wake) return bedMins(p.d);
+        const t=BD.clockMin(S.days[p.d]?.bedEnd);
+        return t==null ? null : t>=1080?t-1440:t;
+      }).filter(Number.isFinite);
+      return times.length>=MIN_T?Math.round(OP.mean(times)):null;
+    }
+    const bed=meanTime(w.a.pts,false), prior=meanTime(w.b.pts,false), wake=meanTime(w.a.pts,true);
+    const delta=bed!=null && prior!=null ? bed-prior : null;
+    return '<div class="glass card sleep-chart"><b>'+esc(w.caption)+'</b><div class="night-bars">'+bars+'</div>'+
+      line('Bedtime',bed==null?'–':clockMin(bed))+line('Wake time',wake==null?'–':clockMin(wake))+
+      '<small>Last 7 nights · '+w.a.n+' readings</small></div>'+
+      '<div class="glass card"><h2>What changed?</h2><p>'+esc(w.minutes==null?'A comparison needs three nights from the same source in each week':w.headline+(w.minutes?' than last week':''))+
+      (delta==null?'':delta===0?'. Your average bedtime stayed the same.':'. Your bedtime averaged '+Math.abs(delta)+' min '+(delta<0?'earlier':'later')+' than last week.')+
+      '</p><button class="btn ghost" data-act="vtab" data-id="patterns">Explore patterns</button></div>';
+  }
   function weekOverview() {
-    const sleep = weekReading('total'), hrv = weekReading('hrv'), pulse = weekReading('rhr'), move = weekReading('activeCal');
-    const lines = [];
-    if (sleep.change) lines.push(sleep.change.steady ? 'Sleep held steady.' : sleep.change.up ? 'You slept longer.' : 'You slept less.');
-    const steady = hrv.change?.steady && pulse.change?.steady;
-    if (steady) lines.push('Recovery held steady.');
-    if (move.change && !move.change.steady) lines.push(move.change.up ? 'You moved more.' : 'You moved less.');
-    if (!steady && hrv.change) lines.push('HRV '+(hrv.change.steady ? 'held steady.' : hrv.change.up ? 'rose.' : 'fell.'));
-    if (!steady && pulse.change) lines.push('Resting pulse '+(pulse.change.steady ? 'held steady.' : pulse.change.up ? 'rose.' : 'fell.'));
-    if (!lines.length && move.change) lines.push('Movement held steady.');
-    const summary = x => x.a.n < MIN_T ? 'Waiting for readings' : x.now+' · '+x.delta;
-    const recovery = [hrv,pulse].filter(x=>x.a.n>=MIN_T).map(x=>(x.k==='hrv'?'HRV ':'Pulse ')+x.now).join(' · ');
-    return '<div class="week-view"><div class="kicker">Last 7 days</div><h2 class="week-lead">'+
-      (lines.slice(0,2).join('<br>') || 'Building your baseline')+'</h2><p class="muted">'+
-      (lines.length ? 'Compared with your previous 4 weeks' : 'Comparisons need at least 3 readings from the same source in each period.')+'</p>'+
-      weekLink('vweek','total','Sleep',summary(sleep),badge('moon','violet'))+
+    const hrv = weekReading('hrv'), pulse = weekReading('rhr'), move = weekReading('activeCal');
+    const steady=hrv.change?.steady && pulse.change?.steady;
+    const summary=x=>x.a.n<MIN_T?'Waiting for readings':x.now+' · '+x.delta;
+    const recovery=[hrv,pulse].filter(x=>x.a.n>=MIN_T).map(x=>(x.k==='hrv'?'HRV ':'Pulse ')+x.now).join(' · ');
+    const week=sleepWeek();
+    return '<div class="week-view"><button class="glass card dawn-hero" data-act="vweek" data-id="total">'+auroraArt('moon')+
+      '<span class="kicker">Sleep · Last 7 days</span><strong>'+esc(week.headline)+'</strong><span>'+esc(week.caption)+'</span><span class="chip">View sleep</span></button>'+
+      '<div class="kicker">This week</div>'+
       weekLink('vweek','hrv','Recovery',steady?'HRV and resting pulse steady':recovery||'Waiting for readings',badge('heart','teal'))+
       weekLink('vweek','activeCal','Movement',summary(move),badge('flame','peri'))+
       healthAreas()+
       '<div class="week-links">'+(Object.keys(S.days).length >= 10 && !S.sample ? weekLink('vlastweek','','Last week','What changed, Monday to Sunday') : '')+weekLink('vtab','targets','Targets')+weekLink('vtab','patterns','Patterns')+
-      weekLink('vtab','metrics','Metrics','Pinned readings and charts')+'</div></div>';
+      weekLink('vtab','metrics','All metrics','Pinned readings and charts')+'</div></div>';
   }
   /* 0.62 Health: the areas the ring scores don't cover, each with its latest reading, its direction where there are
      enough readings, and plainly "nothing yet" where there are none. No combined score, and a gap is never read as
@@ -2704,7 +2740,7 @@
       '<small>'+y.a.n+' of 7 and '+y.b.n+' of 28 readings'+(y.src ? ' · '+esc(srcName(y.src)) : '')+'</small></div>';
     let h = '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">'+ic('back')+'</button><h2>'+title+'</h2></div>'+
       '<div class="week-view"><div class="kicker">'+label+'</div><strong class="week-value">'+esc(x.now)+'</strong>'+
-      '<p>'+esc(x.delta)+(x.change && !x.change.steady ? ' than usual' : '')+'</p>'+panel(x);
+      (sleep?sleepPanel():'')+'<p>'+esc(x.delta)+(x.change && !x.change.steady ? ' than usual' : '')+'</p>'+panel(x);
     if (!x.change) h += '<p class="small muted">A comparison needs 3 readings from the same source in each period.</p>';
     if (recovery) {
       const pulse = weekReading('rhr');
@@ -5010,7 +5046,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'recent'; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
@@ -5135,7 +5171,7 @@
       label:last.name+' · '+last.mg+' mg'});
     return drinks;
   }
-  var logPane = 'all', foodList = 'recent';
+  var logPane = 'all', foodList = 'saved', foodEdit=false;
   const MEALS = ['breakfast','lunch','dinner','snack'];
   function foodAmount(e) {
     return [e.qty != null ? num1(e.qty) : '', e.unit].filter(Boolean).join(' ');
@@ -5370,24 +5406,30 @@
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
     if (!fsearch && !voiceRes) {
-      h += '<div id="food-lists"><div class="seg food-tabs">'+['recent','saved','recipes'].map(k =>
-        '<button data-act="fflist" data-id="'+k+'" aria-pressed="'+(k===foodList)+'"'+(k===foodList?' class="on"':'')+'>'+cap(k)+'</button>').join('')+'</div>';
+      h += '<div id="food-lists"><div class="seg food-tabs">'+['saved','recent','recipes'].map(k =>
+        '<button data-act="fflist" data-id="'+k+'" aria-pressed="'+(k===foodList)+'"'+(k===foodList?' class="on"':'')+'>'+(k==='saved'?'Favorites':cap(k))+'</button>').join('')+'</div>';
       const foods = saved ? LS.items(S,'food').slice().sort((a,b)=>Number(!!b.fav)-Number(!!a.fav) || a.name.localeCompare(b.name)) :
         foodList === 'recipes' ? recipes() : LS.items(S,'food').filter(x => x.lastUsed)
           .sort((a,b)=>String(b.lastUsed).localeCompare(String(a.lastUsed))).slice(0,12);
+      if (saved) h+='<div class="pin-head"><span class="kicker">My usuals</span><button class="chip" data-act="ffedit">'+(foodEdit?'Done':'Edit')+'</button></div>';
       const row = x => {
+        if (saved && foodEdit) return '<button class="simple-row" data-act="ffstar" data-id="'+esc(x.id)+'" aria-pressed="'+!!x.fav+'"><span><b>'+esc(x.name)+'</b><small>'+esc(foodPortion(x))+'</small></span>'+(x.fav?'★ Remove':'☆ Add')+'</button>';
         const c = n[String(x.name).toLowerCase()];
         return '<div class="line"><button class="k" data-act="ffopen" data-id="'+esc(x.id)+'"><b>'+(x.fav?'★ ':'')+esc(x.name)+
           '</b><i>'+esc(foodPortion(x))+(c>1?' · added '+c+' times':'')+'</i></button>'+
           '<button class="addb'+(c?' done':'')+'" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Add '+esc(x.name)+'">'+ic(c?'check':'plus')+'</button></div>';
       };
-      h += '<div class="lines food-picks">'+foods.slice(0,3).map(row).join('')+'</div>';
-      if (yest.length && foodList === 'recent') {
+      if (saved && foodEdit) return h+'<p>Tap to add or remove favorites.</p>'+foods.map(row).join('')+'</div>';
+      const main=saved?foods.filter(x=>x.fav):foods.slice(0,3);
+      const rest=saved?foods.filter(x=>!x.fav):foods.slice(3);
+      if (saved && !main.length && rest.length) h+='<p class="muted">Tap Edit to choose your favorites.</p>';
+      h += '<div class="lines food-picks">'+main.map(row).join('')+'</div>';
+      if (yest.length && foodList !== 'recipes') {
         const names = yest.map(e=>e.name+(foodAmount(e)?' ('+foodAmount(e)+')':'')).join(' + ');
         h += '<div class="glass card repeat-meal"><span class="kicker">Same as yesterday</span><h2>'+esc(names)+'</h2>'+
           '<p>'+foodNumbers(yest,'kcal')+' kcal</p><button class="btn" data-act="ffyest">Repeat '+meal+'</button></div>';
       }
-      if (foods.length > 3) h += '<div class="lines food-picks">'+foods.slice(3).map(row).join('')+'</div>';
+      if (rest.length) h += (saved?'<div class="kicker">Saved foods</div>':'')+'<div class="lines food-picks">'+rest.map(row).join('')+'</div>';
       if (foodList === 'recipes') h += '<button class="btn ghost" data-act="frlist">Manage recipes</button>';
       else {
         if (!foods.length) h += '<p class="muted">No '+foodList+' foods yet. Search or scan a barcode to add one.</p>';
@@ -5690,6 +5732,9 @@
     if (!sup.length) return h + '<div class="glass card"><h2>Set up your list</h2><p class="small muted">Add the supplements and medications you take, with the dose and the time of day. Adding one does not log it. Once your list is set up, one tap marks a dose taken.</p>' +
       '<button class="btn" data-act="fpnew">Add to my list</button><button class="btn ghost" data-act="figpick">Import a list from a file</button><button class="btn ghost" data-act="ladd" data-id="supplement">Just log a one-off dose</button></div>';
     if (!suppEdit) {
+      const state=suppState(d);
+      const doses=sup.filter(x=>!x.paused).flatMap(x=>suppSlots(x).map(slot=>state[x.id+'|'+slot]));
+      h+=completionMeter(doses.filter(e=>e && !e.skipped).length,doses.length,'taken');
       var times = suppTimes(), cur = flowAt;
       h += '<div class="glass card"><div class="kicker" style="margin-top:0">Mark taken at</div><div class="chips">' +
         '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fwhennow">Now</button>' +
@@ -5706,22 +5751,24 @@
       act.forEach(function (x) { if (suppEdit ? suppSlots(x)[0] === t[0] : suppSlots(x).indexOf(t[0]) >= 0) rows.push({ x: x, sl: t[0], e: st[x.id + '|' + t[0]] }); });
       if (!rows.length) return;
       var left = rows.filter(function (r) { return !r.e; }), g = t[1];
-      h += '<div class="glass card lines"><div class="between"><span class="kicker" style="margin:0">' + g + '</span>' + (suppEdit ? '' : !left.length ? '<span class="small ok">All done</span>' : left.length > 1 ? '<button class="chip aq" data-act="fsuppall" data-id="' + t[0] + '">Take all</button>' : '') + '</div>';
+      h+='<div class="glass card lines dose-list"><div class="between"><span class="kicker">'+g+'</span>'+
+        (suppEdit?'':left.length?'<button class="chip" data-act="fsuppedit">Edit</button>':'<span class="small">'+(rows.some(r=>r.e.skipped)?'Recorded':'All done')+'</span>')+'</div>';
       rows.forEach(function (r) {
         var x = r.x, e = r.e, ds = doseText(x), n = suppSlots(x).length, k = suppStock(x);
         var sub = [ds, x.ings && x.ings.length ? x.ings.length + (x.ings.length === 1 ? ' ingredient' : ' ingredients') : '', n > 1 ? (suppEdit ? n + ' doses a day' : 'dose ' + (suppSlots(x).indexOf(r.sl) + 1) + ' of ' + n) : '', x.med ? 'medication' : '', k ? k.left + ' on hand' : '', x.remind ? 'reminder on' : ''].filter(Boolean).join(' · ');
         var key = x.id + '|' + r.sl, skipped = e && e.skipped;
         h += '<div class="line sline"><button class="k sbtn" data-act="' + (suppEdit ? 'fpedit' : 'fsupp') + '" data-id="' + esc(suppEdit ? x.id : key) + '"><span class="tick' + (e && !suppEdit ? (skipped ? ' skip' : ' done') : '') + '">' + (suppEdit ? ic('pen') : e ? (skipped ? '–' : ic('check')) : '') + '</span><span class="k"><b>' + esc(x.name) + '</b>' +
-          (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><span class="t' + (suppEdit || skipped ? '' : ' ok') + '">' + (suppEdit ? 'Edit' : e ? (skipped ? 'Skipped' : esc(clock(e.at.slice(11)))) : '') + '</span></button>' +
+          (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><span class="t' + (suppEdit || skipped ? '' : ' ok') + '">' + (suppEdit ? 'Edit' : e ? (skipped ? 'Skipped' : 'Taken · '+esc(clock(e.at.slice(11)))) : 'Take') + '</span></button>' +
           (!suppEdit && !e ? '<button class="chip sm" data-act="fsuppskip" data-id="' + esc(key) + '" aria-label="Skip ' + esc(x.name) + ' this time">Skip</button>' : '') + '</div>';
       });
+      if (!suppEdit && left.length>1) h+='<button class="btn" data-act="fsuppall" data-id="'+t[0]+'">Mark '+(left.length===2?'both':left.length)+' taken</button>';
       h += '</div>';
     });
     var paused = sup.filter(function (x) { return x.paused; });
     if (paused.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Paused</span>' + paused.map(function (x) {
       return '<div class="line"><span class="k"><b>' + esc(x.name) + '</b><i>Off the list for now. Nothing is deleted.</i></span><button class="chip" data-act="fpresume" data-id="' + esc(x.id) + '">Resume</button></div>'; }).join('') + '</div>';
     if (!suppEdit) h += suppIngCard(d);
-    h += '<div class="chips"><button class="chip" data-act="fpnew">' + ic('plus') + 'Add to my list</button><button class="chip' + (suppEdit ? ' on' : '') + '" data-act="fsuppedit">' + (suppEdit ? 'Done editing' : 'Edit my list') + '</button>' +
+    h += '<div class="chips"><button class="chip" data-act="fpnew">' + ic('plus') + 'Add to my list</button><button class="chip' + (suppEdit ? ' on' : '') + '" data-act="fsuppedit">' + (suppEdit ? 'Done editing' : 'Manage supplements') + '</button>' +
       (suppEdit ? '<button class="chip" data-act="figpick">Import from a file</button>' : '<button class="chip" data-act="ladd" data-id="supplement">One-off dose</button>') + '</div>';
     h += '<p class="small muted" style="margin-top:12px">' + (suppEdit ? 'Tap one to change its dose, times, count on hand or reminders, to pause it or to remove it. What you already logged stays.' : 'One tap marks it taken ' + (flowAt ? 'at ' + esc(whenLabel(flowAt)) : 'right now') + '. Skip records that you left it out on purpose. Tap again to take either back.') + '</p>';
     return h;
@@ -6994,7 +7041,12 @@
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }
       else if (a === 'fwhennow') { flowAt = null; flowWhen = false; }
-      else if (a === 'fflist') { foodList = id; fsearch = null; }
+      else if (a==='ffedit') foodEdit=!foodEdit;
+      else if (a==='ffstar') {
+        const f=LS.items(S,'food').find(x=>x.id===id);
+        if (f) { LS.saveItem(S,'food',{id,fav:!f.fav}); save(); }
+      }
+      else if (a === 'fflist') { foodEdit=false; foodList = id; fsearch = null; }
       else if (a === 'ffmeal') { foodMeal = id; keepInputs(); return true; }
       else if (/^fr[a-z]+$/.test(a)) return recipeAct(a, id);
       else if (a === 'ffopen') openSavedFood(id);
@@ -7246,19 +7298,31 @@
       return '<button class="wkd' + (day === d ? ' on' : '') + '" data-act="hday" data-id="' + day + '"' + (day > td ? ' disabled' : '') + ' aria-label="' + wd + (pct === null ? '' : ', ' + Math.round(pct) + ' percent done') + '"><span><i style="height:' + (pct === null ? 0 : Math.max(pct ? 12 : 0, pct)) + '%"' + (pct === 100 ? ' class="full"' : '') + '></i></span><b>' + wd[0] + '</b></button>';
     }).join('');
     var soft = HB.gentle(S, d), dayW = d === td ? 'today' : 'this day';
+    if (list.length) h+='<details class="more"><summary>Week and gentle day</summary>';
     h += '<div class="glass card hsum"><div class="k"><b>' + (n ? dn + ' of ' + n + ' done' : list.length ? 'Nothing scheduled' : 'No habits yet') + '</b><i>' +
       (n && dn === n ? (soft ? 'That\'s enough for a gentle day.' : 'All done. Nice.') : n ? (n - dn) + ' left' + (d === td ? ' today' : '') : soft && list.length ? 'A gentle day. Everything else can rest.' : list.length ? 'A rest day for every habit' : 'Add one below, or bring yours over in Settings') + '</i>' +
       (top ? '<span class="tag rose">' + ic('flame') + top.streak + '-day streak</span>' : '') +
       // A gentle day (sick, traveling, worn out): only Essential habits count and no streak breaks.
       (list.length ? '<button class="linkbtn hgentle' + (soft ? ' on' : '') + '" data-act="hgentle" aria-pressed="' + soft + '">' + ic('moon') + (soft ? 'Gentle day · Undo' : 'Make ' + dayW + ' a gentle day') + '</button>' : '') +
       '</div><div class="wk">' + bars + '</div></div>';
+    if (list.length) h+='</details>';
+    const completed=open.filter(x=>x.done && !timerOn(x.h.id));
+    const focus=d===td && open.find(x=>!x.done && !x.skipped && !x.h.auto && x.h.kind==='check' && x.target===1);
+    h+=completionMeter(dn,n,'done');
+    if (focus) {
+      const id=esc(focus.h.id);
+      h+='<section class="glass card dawn-hero"><div class="kicker">Up next</div>'+auroraArt('walk')+
+        '<button class="focus-name" data-act="hopen" data-id="'+id+'">'+esc(focus.h.name)+'</button>'+
+        '<p class="muted">'+esc(cap(focus.h.tod || 'anytime'))+'</p><button class="btn" data-act="htap" data-id="'+id+'">'+ic('check')+'Mark done</button></section>';
+    }
     var groups = [['morning', 'Morning'], ['anytime', 'Anytime'], ['afternoon', 'Afternoon'], ['evening', 'Evening']];
     groups.forEach(function (g) {
-      var rows = list.filter(function (x) { return !x.h.avoid && (x.h.tod || 'anytime') === g[0]; });
+      var rows = list.filter(function (x) { return x!==focus && !completed.includes(x) && !x.h.avoid && (x.h.tod || 'anytime') === g[0]; });
       if (!rows.length) return;
       var c = rows.filter(countsToday);
       h += '<div class="hsec"><span class="kicker">' + g[1] + '</span><span>' + (c.length ? c.filter(function (x) { return x.done; }).length + ' of ' + c.length : '') + '</span></div><div class="glass card hlist">' + rows.map(function (x) { return habitRow(x, d); }).join('') + '</div>';
     });
+    if (completed.length) h+='<details class="more glass card" id="done-habits"'+(document.getElementById('done-habits')?.open?' open':'')+'><summary>Completed · '+completed.length+'</summary>'+completed.map(x=>habitRow(x,d)).join('')+'</details>';
     var av = list.filter(function (x) { return x.h.avoid; });
     if (av.length) h += '<div class="hsec"><span class="kicker">Staying away from</span><span>' + av.filter(function (x) { return x.done; }).length + ' of ' + av.length + '</span></div><div class="glass card hlist">' + av.map(function (x) { return habitRow(x, d); }).join('') + '</div>';
     h += '<button class="btn ghost" data-act="hnew">' + ic('plus') + 'New habit</button>';
@@ -8658,6 +8722,7 @@
       '<p class="small muted">Count shared time once. Leave blank if unknown.</p>';
     return h+reviewSection('duration',!Number.isFinite(duration)?'Time together · optional':'Time together · '+duration+' min',time)+'</div>';
   }
+  const dayWords=['Draining','Steady','Energizing'];
   function eveningReview(q) {
     const d=q.day, a=q.a, s=LS.summary(S,d), events=LS.forDay(S,d);
     const w=QZ.windDown(S,d), tasks=HB.todosFor(S,d);
@@ -8681,21 +8746,27 @@
     const away=LS.awayOn(S,d);
     const selected=a.complete??!!S.foodComplete?.[d];
     const editing=reviewDone(d), past=d!==HB.today(S);
-    let h='<div class="hdr"><h1><span class="sub">Evening review · '+esc(nice(d,true))+'</span>'+(past?'Looking back':'Wrap up your day')+'</h1></div>';
+    const page=Number.isInteger(q.page) && q.page>=0 && q.page<4?q.page:0;
+    const panel=i=>'<section class="review-pane"'+(page===i?'':' hidden')+'>';
+    let h='<div class="between"><button class="chip" data-act="qclose">Later</button><span>'+ (page+1)+' of 4</span></div>'+
+      '<progress aria-label="Review progress" value="'+(page+1)+'" max="4"></progress>'+panel(0)+
+      '<div class="hdr"><h1><span class="sub">Evening review · '+esc(nice(d,true))+'</span>'+(past?'Looking back':'Wrap up your day')+'</h1></div>';
     h+='<div class="glass card"><div class="kicker">From your log</div><p>'+esc(details.join(' · '))+'</p>';
     if (!past && w.on) h+='<p class="small muted">Wind down '+QZ.clock12(w.at)+' · bed '+QZ.clock12(w.target)+' · wake '+QZ.clock12(w.wake)+'</p>';
     if (food.length) h+=reviewSection('meals',food.length+' food entries',food.map(e=>line(e.name,clock(e.at.slice(11))+' · '+foodSub(e))).join(''));
     if (food.length) h+=reviewButton('qcomplete',selected?'Food log confirmed':'All food logged',selected,'');
     h+=' <button class="linkbtn" data-act="qcorrect">Review or add entries</button></div>';
-    h+='<div class="glass card"><h2>How demanding was '+(past?'that day':'today')+'?</h2>'+
-      '<div class="demand">'+[1,2,3,4,5].map(v=>reviewButton('qdemand',v,a.load===v,v)).join('')+'</div>'+
-      '<div class="between small muted"><span>Easy</span><span>Exhausting</span></div></div>';
+    h+='</section>'+panel(1)+auroraArt('moon');
+    h+='<div class="glass card"><h2>How did '+(past?'that day':'today')+' feel?</h2>'+
+      '<div class="demand-choices">'+dayWords.map(word=>reviewButton('qdayword',word,a.feeling?.tags?.includes(word),word)).join('')+'</div>'+
+      reviewSection('demand','How demanding was it?', '<div class="demand">'+[1,2,3,4,5].map(v=>reviewButton('qdemand',v,a.load===v,v)).join('')+'</div>'+
+        '<div class="between small muted"><span>Easy</span><span>Exhausting</span></div>')+'</div>';
     if (!past) {
       const feeling=a.feeling ||= {};
       const word=feelingSummary(feeling);
       h+='<div class="glass card evening-feel">'+reviewSection('feeling','How you feel now · '+word,feelingPicker(feeling))+'</div>';
     }
-    h+=peopleCard(a);
+    h+='</section>'+panel(2)+peopleCard(a)+'</section>'+panel(3);
     h+='<div class="glass card"><h2>'+(past?'That evening’s routine':away?'Away tonight':'Tonight’s routine')+'</h2><p class="small muted">Blank answers follow your tag preferences. Unspecified tags stay unknown.</p>';
     const current=k=>a.answers?.[k] ?? LS.dayTag(S,d,k.toLowerCase())?.status;
     const rules=LS.tagRules(S,d);
@@ -8715,7 +8786,12 @@
     if (!past && supp.length) extras+=reviewSection('supp','Supplements and medications','<p class="small muted">No entry for '+esc(supp.join(', '))+'. Use Log to record what you took and when.</p><button class="btn ghost" data-act="qcorrect" data-id="supp">Open log</button>');
     extras+=reviewSection('journal','Journal',fld(past?'What stood out that day?':'What stood out today?', '<textarea id="q-line" rows="2">'+esc(a.line||'')+'</textarea>'));
     if (reviewDrafts[d]) extras+='<button class="linkbtn" data-act="qdiscard">Discard draft</button>';
-    return '<div id="review-scroll">'+h+'<div class="glass card">'+extras+'</div></div><div class="qnav review-actions"><button class="btn ghost" data-act="qclose">Later</button><button class="btn" data-act="qnext">'+(editing?'Save changes':past?'Save review':'Finish day')+'</button></div>';
+    h+='<div class="glass card">'+extras+'</div></section>';
+    const finalPage=page===3;
+    return '<div id="review-scroll">'+h+'</div><div class="qnav review-actions">'+
+      (page?'<button class="btn ghost" data-act="qprevpage">Back</button>':'')+
+      (!finalPage?'<button class="linkbtn" data-act="qadvance">Skip</button><button class="btn" data-act="qadvance">Continue</button>':'')+
+      '<button class="btn" data-act="qnext"'+(finalPage?'':' hidden')+'>'+(editing?'Save changes':past?'Save review':'Finish day')+'</button></div>';
   }
 
   function viewQuiz() {
@@ -8849,6 +8925,10 @@
         d=quiz.day;
       }
       keepQuiz();
+      if (quiz.kind==='evening' && (a==='qadvance' || a==='qprevpage')) {
+        quiz.page=Math.min(3,Math.max(0,(quiz.page||0)+(a==='qadvance'?1:-1)));
+        rememberReview(); haptic(); render(true); return true;
+      }
       if (a==='qnext') rememberReview();
       if (a==='qquick' && quiz.kind==='morning') { if (quiz.a.slept || hasFeeling(quiz.a)) finishQuiz(); return true; }
       if (a==='qcorrect') {
@@ -8875,6 +8955,13 @@
         }
         if ((a==='qperson'||a==='qaddperson') && draft.people.length && String(draft.socialMin)==='0') draft.socialMin='';
         rememberReview(); haptic(); render(); return true;
+      }
+      if (a==='qdayword' && quiz.kind==='evening' && dayWords.includes(id)) {
+        const feeling=quiz.a.feeling ||= {}, old=feeling.tags||[];
+        feeling.tags=old.filter(t=>!dayWords.includes(t));
+        if (!old.includes(id)) feeling.tags.push(id);
+        feeling.changed=true;
+        rememberReview(); keepInputs(); return true;
       }
       if (a==='qdemand') { quiz.a.load=quiz.a.load===+id?null:+id; rememberReview(); keepInputs(); return true; }
       if (a==='qcomplete') { quiz.a.complete=!(quiz.a.complete??S.foodComplete?.[d]); quiz.foodRevision=foodRevision(d); rememberReview(); keepInputs(); return true; }

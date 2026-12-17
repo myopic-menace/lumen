@@ -77,6 +77,30 @@ var now = new Date(), day = now.getFullYear() + '-' + pad(now.getMonth() + 1) + 
 function ago(k) { return HB.addDays(day, -k); }
 function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
 
+// Daily screens use real entries and preserve unknown states.
+{
+  const data=fresh();
+  const food=LS.saveItem(data,'food',{name:'Usual lunch',qty:1,kcal:250});
+  const habit=LS.saveItem(data,'habit',{name:'Walk outside'});
+  const morning=LS.saveItem(data,'supplement',{name:'Example morning',tod:'morning'});
+  LS.saveItem(data,'supplement',{name:'Second morning',tod:'morning'});
+  const t=app(data);
+  t.tab('log'); t.click('lmealadd','lunch'); t.click('ffedit'); t.click('ffstar',food.id); t.flush();
+  check('editing a favorite never logs lunch',t.st().items.food[0].fav && !t.st().log.length,t);
+  t.click('ffedit'); t.click('fback'); t.click('fopen','supp');
+  check('unlogged doses are pending',/0 of 2 taken/.test(t.text()),t);
+  t.click('fsuppskip',morning.id+'|morning'); t.click('fsuppall','morning'); t.flush();
+  check('group completion leaves skipped doses alone',/1 of 2 taken/.test(t.text()) && t.st().log.filter(e=>!e.del && e.skipped).length===1,t);
+  t.tab('habits');
+  check('next habit has a direct action',/Mark done/.test(t.text()),t);
+  t.click('htap',habit.id); t.flush();
+  check('completed habits remain reachable',/Completed · 1/.test(t.text()) && !/Mark done/.test(t.text()),t);
+  const h=fresh();
+  for (let i=0;i<14;i++) if (i!==2) h.days[ago(i)]={total:(i<7?8:7)*3600,sleepSource:'ring'};
+  const u=app(h); u.tab('trends'); u.click('vweek','total');
+  check('seven night chart preserves a missing night',/night-bars/.test(u.html()) && /No reading/.test(u.html()) && !/NaN|undefined/.test(u.text()),u);
+}
+
 // 1. Today with steps from the phone and nothing from the ring.
 var S = fresh(); S.days[day] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
 var A = app(S);
