@@ -436,7 +436,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
   check('manual entry keeps the selected meal', /<option selected>dinner/.test(a.html()),a);
   a.click('lcancel'); a.click('fback');
-  check('food back path reaches the diary, then All', /Calories logged/.test(a.text()) && a.ctx.Lumen.back() && /Add event/.test(a.text()),a);
+  check('food back path reaches the diary, then All', /Calories logged/.test(a.text()) && a.ctx.Lumen.back() && /Browse/.test(a.text()),a);
 }
 async function backupAndSync() {
   {

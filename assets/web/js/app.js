@@ -67,7 +67,6 @@
     if (tab === 'log' && (logType || logEdit)) { logType = null; logEdit = null; render(); return true; }
     if (tab === 'log' && (voiceRes || fsearch)) { voiceRes = null; fsearch = null; render(); return true; }
     if (tab === 'log' && rcp) return flowAct('fback');
-    if (tab === 'log' && flow === 'other') return flowAct('fopen', 'events');
     if (tab === 'log' && !flow && logPane === 'food') return logAct('lpane', 'all');
     if (tab === 'log' && flow) { if (sPick) sPick = null; else flowReset(); render(true); return true; }
     if (tab === 'log' && wHide && S.workout) { wHide = false; render(); return true; }
@@ -3761,6 +3760,7 @@
   function viewLog() {
     if (!logDay) logDay = today();
     var d = logDay, hdr = '<div class="hdr"><h1>Log</h1></div>';
+    if (flow==='pins') return pinEditor();
     if (weekOpen) return logWeek(d);
     if (repeatTime && repeatTime.day === d) return hdr + repeatTimeForm();
     if (bundle && bundle.to !== d) bundle = null;
@@ -4243,8 +4243,135 @@
     }
     return { fields: o, at: readWhen(e) };
   }
+  // Pins are explicit presets. Food references stay linked to the user's saved
+  // food, while amounts are stored separately in canonical units.
+  let pinDraft = [], pinOptions = [], pinQuery = '';
+  function savedPins() {
+    return Array.isArray(S.logPins) ? S.logPins.filter(p => p && typeof p.name === 'string' &&
+      ['food','water','caffeine','cardio','tag'].includes(p.type)) : [];
+  }
+  function pinKey(p) { return p.type + ':' + (p.food || p.name.toLowerCase()); }
+  function pinCatalog() {
+    const list = [{type:'water',name:'Water',amount:S.units==='us' ? LS.fromUS(16,'ml') : 500}];
+    for (const f of LS.items(S,'food')) list.push({type:'food',food:f.id,name:f.name,amount:f.qty || 1,unit:f.unit || 'serving'});
+    for (const e of LS.ofType(S,'caffeine').slice().reverse()) {
+      if (e.name && e.mg > 0 && !e.food) list.push({type:'caffeine',name:e.name,amount:e.mg});
+    }
+    const activities=new Map(['Treadmill','StairMaster',...CARDIO.map(c=>c[0])].map(name=>[name,20]));
+    for (const e of LS.ofType(S,'cardio')) if (e.activity && e.min) activities.set(e.activity,e.min);
+    for (const [name,amount] of activities) list.push({type:'cardio',name,amount});
+    for (const t of LS.allTags(S)) list.push({type:'tag',name:t.name,amount:0});
+    const seen = new Set();
+    return list.filter(p=>{ const k=pinKey(p); if(seen.has(k)) return false; seen.add(k); return true; });
+  }
+  function pinUnit(p) {
+    if (p.type==='water') return LS.shownUnit('ml',S.units);
+    if (p.type==='food') return p.unit || 'serving';
+    return p.type==='caffeine' ? 'mg' : 'min';
+  }
+  function pinValue(p) { return p.type==='water' ? toShow({unit:'ml'},p.amount) : p.amount; }
+  function pinIcon(p) {
+    return p.type==='cardio' ? cardioIcon(p.name)[0] :
+      ({water:'drop',food:'food',tag:'flag',caffeine:'bolt'})[p.type];
+  }
+  function pinLabel(p) { return p.amount ? pinValue(p)+' '+pinUnit(p) : 'Tag'; }
+  function pinStrip() {
+    const pins = savedPins();
+    return '<div class="pin-head"><span class="kicker">Pinned</span><button class="chip" data-act="lpins">'+
+      (pins.length ? 'Edit' : 'Choose pins')+'</button></div>'+
+      (pins.length ? '<div class="pin-strip">'+pins.map((p,i)=>
+        '<button class="glass pin-tile" data-act="lpinlog" data-id="'+i+'"><span>'+ic(pinIcon(p))+ic('plus')+
+        '</span><b>'+esc(p.name)+'</b><small>'+esc(pinLabel(p))+'</small></button>').join('')+'</div>' : '');
+  }
+  function availablePins() {
+    const used = new Set(pinDraft.map(pinKey));
+    return pinOptions.map((p,i)=>used.has(pinKey(p)) || !p.name.toLowerCase().includes(pinQuery.trim().toLowerCase()) ? '' :
+      '<button class="simple-row" data-act="lpinadd" data-id="'+i+'">'+badge(pinIcon(p),'aqua',true)+
+      '<span><b>'+esc(p.name)+'</b><small>'+esc(pinLabel(p))+'</small></span>'+ic('plus')+'</button>').join('') ||
+      '<p class="muted">No matches. Save a food or log a new tag first.</p>';
+  }
+  function pinEditor() {
+    return '<div class="trend-head"><h1>Edit pins</h1><button class="chip" data-act="fback">Cancel</button></div>'+
+      '<p class="muted">Drag to reorder. Use 0 minutes for an untimed tag.</p>'+
+      pinDraft.map((p,i)=>'<div class="pin-edit glass" data-pin="'+i+'">'+
+        '<button class="pin-grip" data-act="lpinup" data-id="'+i+'" aria-label="Move '+esc(p.name)+' up, or drag to reorder">⠿</button>'+
+        '<label><b>'+esc(p.name)+'</b><span><input type="number" inputmode="decimal" step="any" data-amount="'+i+'" value="'+esc(String(pinValue(p)))+'"> '+esc(pinUnit(p))+'</span></label>'+
+        '<button class="iconbtn" data-act="lpinremove" data-id="'+i+'" aria-label="Remove '+esc(p.name)+'">'+ic('close')+'</button></div>').join('')+
+      '<button class="btn" data-act="lpinsave">Save pins</button><div class="kicker">Add a pin</div>'+
+      '<label class="logsearch">'+ic('search')+'<input id="pin-search" type="search" aria-label="Search events and foods" placeholder="Search events and foods" value="'+esc(pinQuery)+'"></label>'+
+      '<div id="pin-results">'+availablePins()+'</div>';
+  }
+  function checkPin(p) {
+    const n=p.amount, max={food:10000,water:10000,cardio:1440,tag:1440,caffeine:2000}[p.type];
+    if (!Number.isFinite(n) || n>(max || 0) || (p.type==='tag' ? n<0 : n<=0) ||
+        (['tag','cardio'].includes(p.type) && !Number.isInteger(n)) || (p.type==='water' && n<1))
+      throw new Error('Check the amount for '+p.name);
+  }
+  function logPin(p) {
+    checkPin(p);
+    if (logDay!==today()) { openLogDay(today()); toast('Check the date and tap again'); return; }
+    const at=nowAt(logDay);
+    let e;
+    if (p.type==='food') {
+      const f=LS.items(S,'food').find(x=>x.id===p.food);
+      if (!f || f.name!==p.name || (f.unit || 'serving')!==p.unit) throw new Error('Food changed. Remove and re-pin it.');
+      const fields=scaledFood(f,p.amount);
+      fields.meal=LS.mealFor(+at.slice(11,13));
+      e=LS.add(S,'food',fields,{at});
+    } else if (p.type==='tag') {
+      if (LS.dayTag(S,logDay,p.name.toLowerCase())) { toast('Already recorded. Edit it in Today so far.'); return; }
+      e=LS.setDayTag(S,p.name,'yes',logDay,at,{timed:p.amount>0,min:p.amount || undefined});
+    } else if (p.type==='cardio') e=LS.add(S,'cardio',{activity:p.name,min:p.amount},{at});
+    else if (p.type==='water') e=LS.add(S,'water',{ml:p.amount},{at});
+    else e=LS.add(S,'caffeine',{name:p.name,mg:p.amount},{at});
+    haptic(); save(); render();
+    toastUndo(p.name+' logged',()=>{ LS.remove(S,e.id); save(); render(); });
+  }
+  function movePin(from,to) {
+    if (from!==to && pinDraft[to]) pinDraft.splice(to,0,pinDraft.splice(from,1)[0]);
+  }
+  let pinDrag;
+  $view.addEventListener('pointerdown',e=>{
+    const grip=e.target.closest('.pin-grip');
+    if (!grip) return;
+    grip.setPointerCapture(e.pointerId);
+    pinDrag={grip,from:+grip.dataset.id,y:e.clientY};
+  });
+  $view.addEventListener('pointermove',e=>{
+    if (!pinDrag) return;
+    const dy=e.clientY-pinDrag.y;
+    if (Math.abs(dy)>5) {
+      pinDrag.moved=true;
+      pinDrag.grip.parentNode.style.transform='translateY('+dy+'px)';
+    }
+  });
+  $view.addEventListener('pointercancel',()=>{ if(pinDrag) pinDrag.grip.parentNode.style.transform=''; pinDrag=null; });
+  $view.addEventListener('pointerup',e=>{
+    const drag=pinDrag; pinDrag=null;
+    if (!drag || !drag.moved || flow!=='pins') return;
+    drag.grip.parentNode.style.transform='';
+    const rows=Array.from($view.querySelectorAll('[data-pin]'));
+    const to=rows.findIndex(row=>row.getBoundingClientRect().bottom>=e.clientY);
+    movePin(drag.from,to<0 ? rows.length-1 : to);
+    render();
+  });
+
   function logAct(a, id) {
     try {
+      if (a==='lpins') {
+        flowReset(); flow='pins'; pinDraft=savedPins().map(p=>({...p}));
+        pinQuery=''; pinOptions=pinCatalog(); render(true); return true;
+      }
+      if (a==='lpinlog') { logPin(savedPins()[+id]); return true; }
+      if (flow==='pins' && a.startsWith('lpin')) {
+        if (a==='lpinsave') {
+          pinDraft.forEach(checkPin); S.logPins=pinDraft; flowReset(); save(); render(true); return true;
+        }
+        if (a==='lpinadd') { pinDraft.push({...pinOptions[+id]}); pinQuery=''; }
+        if (a==='lpinremove') pinDraft.splice(+id,1);
+        if (a==='lpinup') movePin(+id,+id-1);
+        render(a==='lpinadd'); return true;
+      }
       if (a === 'lpane') {
         logPane = id; bulk = entMenu = null; logAll = false;
         fsearch = voiceRes = null; haptic(); render(true); return true;
@@ -4430,7 +4557,6 @@
       else if (a === 'lbungo') { if (bundle) bundleSave(); return true; }
       else if (a === 'lbulkno') { bulk = null; }
       else if (a === 'lall') { logAll = !logAll; entMenu = null; }
-      else if (a === 'lfold') { S.logFold = !S.logFold; entMenu = null; save(); }
       else if (a === 'lbulkpick' && bulk) { var bv = val('lb-day'); if (bv) bulk.to = bv; bulk.ids = bulk.ids.indexOf(id) >= 0 ? bulk.ids.filter(function (x) { return x !== id; }) : bulk.ids.concat([id]); }
       else if (a === 'lbulkgo' && bulk) {
         var toD = val('lb-day') || bulk.to;
@@ -4987,25 +5113,25 @@
   }
 
   function eventPicker(d) {
-    if (flow === 'other') return '<div class="fhdr"><button class="iconbtn" data-act="fopen" data-id="events" aria-label="Back to Add event">'+
+    if (flow === 'other') return '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Back to Log">'+
       ic('back')+'</button><h2>Other</h2></div>'+eventOptions(d,'');
     return '<div class="trend-head"><h1>Add event</h1><button class="iconbtn" data-act="fback" aria-label="Close">'+ic('close')+'</button></div>'+
       (d !== today() ? '<p class="muted">'+esc(nice(d,true))+'</p>' : '')+
       '<label class="logsearch">'+ic('search')+'<input id="event-search" type="search" placeholder="Find an event" aria-label="Find an event" autocomplete="off"></label>'+
       '<div id="event-options">'+eventOptions(d,'')+'</div>';
   }
-  function eventOptions(d, query) {
+  function eventOptions(d, query, inline=false) {
     const term = query.trim().toLowerCase();
     const browse = [
       ['supp','pill','peri','Supplements / Meds',suppActive().length ? '' : 'Set up your list','medicine vitamins medication'],
       ['checkin','face','violet','Check In','','check-in mood energy stress'],
       ['move','pulse','rose','Movement','','workout strength cardio run treadmill walk exercise'],
-      ['breathe','wind','teal','Breathe','','breathing breath calm relax 4-7-8 box slow sigh wind down'],
       ['bath','loo','peri','Bathroom','','urine stool'],
       ['tag','flag','aqua','Tags','','daily tag'],
       ['other','grid','teal','Other']
     ];
-    const other = [['food','food','teal','Food','','meals breakfast dinner lunch snack barcode'],
+    const other = [['breathe','wind','teal','Breathe','','breathing breath calm relax 4-7-8 box slow sigh wind down'],
+      ['food','food','teal','Food','','meals breakfast dinner lunch snack barcode'],
       ['care','care','aqua','Care',careSub(d),'labs oral teeth skin'],
       ['sex','heart','rose','Sexual health','','libido']];
     if (cycleOn()) other.push(['cycle','drop','rose','Cycle',cycleSub(d)]);
@@ -5017,6 +5143,7 @@
         badge(icon,tone,true)+'<span><b>'+esc(title)+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+
         '</span>'+(action ? '<span class="quick-plus">'+ic('plus')+'</span>' : CHEV)+'</button>';
     };
+    if (inline) return browse.map(row).join('');
     if (flow === 'other') return other.map(row).join('');
     const quick = [];
     if (d === today()) {
@@ -5073,7 +5200,7 @@
       '<button data-act="lpane" data-id="'+k+'" aria-pressed="'+(logPane===k)+'"'+(logPane===k?' class="on"':'')+'>'+cap(k)+'</button>').join('')+'</div>';
     if (d!==today()) h+='<button class="linkbtn" data-act="ltoday">Back to today</button>';
     if (logPane === 'food' && !bulk) return h + foodDiary(d,s);
-    if (!bulk) h += '<button class="btn event-add" data-act="fopen" data-id="events">'+ic('plus')+'Add event</button>';
+
     if (!S.sample && reviewDays().includes(d) && (reviewDrafts[d] || d!==today()))
       h+='<button class="btn ghost" data-act="qreview" data-id="'+d+'">'+
         (reviewDrafts[d]?'Return to evening review':reviewDone(d)?'Edit evening review':'Review evening')+' · '+esc(nice(d,true))+'</button>';
@@ -5083,20 +5210,28 @@
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
-    // The day's log folds away; the choice is remembered. Picking entries to move keeps it open.
-    var folded = false, full = !!bulk;
-    if (!bulk) h += logStats(d, s);
-    h += '<div class="glass card dlog' + (full ? '' : ' slim') + '"><div class="dlogh"><h2>' + (d === today() ? 'Today so far' : esc(nice(d))) + '</h2>' +
-      '<span class="small muted">' + (es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') : '') + '</span>' +
+    if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
+    const full=!!bulk;
+    if (!bulk) {
+      if (d===today()) h+=pinStrip();
+      h+='<div class="pin-head"><span class="kicker">Browse</span>'+
+        '<button class="iconbtn" data-act="fopen" data-id="events" aria-label="Search events">'+ic('search')+'</button>'+
+        (d===today() ? '<button class="iconbtn" data-act="xvoice" aria-label="Say it">'+ICON.mic+'</button>' : '')+
+        '</div><div class="glass pin-browse">'+eventOptions(d,'',true)+'</div>';
+      const open=d!==today() || logAll || entMenu || document.getElementById('log-history')?.open;
+      h+='<details class="pin-history" id="log-history"'+(open?' open':'')+'><summary class="glass"><b>'+
+        (d===today()?'Today so far':esc(nice(d)))+'</b><span>'+es.length+(es.length===1?' entry':' entries')+'</span>'+ic('down')+'</summary>'+
+        logStats(d,s);
+    }
+    h += '<div class="glass card dlog' + (full ? '' : ' slim') + '"><div class="dlogh"><h2>Entries</h2>' +
       (bulk ? '' : '<button class="iconbtn sm" data-act="lall" aria-label="Log tools" aria-expanded="' + !!logAll + '">' + ic('dots') + '</button>') + '</div>';
     // forDay is chronological. Reverse the copy so every entry is visible, newest first.
     es.reverse();
     const allN = es.length;
-    if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
     if (bulk && bulk.day !== d) bulk = null;
     if (logAll && !bulk) h += '<div class="chips logtools"><button class="chip" data-act="night-tag">' + ic('moon') + 'Tag last night</button>' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
       (es.length > 1 ? '<button class="chip" data-act="lbulk">Move to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
-    if (!es.length) h += '<div class="empty-log">' + ic('pen') + '<b>' + (d === today() ? 'Nothing logged yet today' : 'Nothing logged that day') + '</b><span>Add event has your usual foods and drinks one tap away.</span></div>';
+    if (!es.length) h += '<div class="empty-log">' + ic('pen') + '<b>' + (d === today() ? 'Nothing logged yet today' : 'Nothing logged that day') + '</b><span>Choose a category above to log your first entry.</span></div>';
     if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
     es.forEach(function (e) {
       var f = fmtEntry(e);
@@ -5137,7 +5272,7 @@
         '<p class="small muted">' + (bulk.ids.length ? bulk.ids.length + (bulk.ids.length === 1 ? ' entry moves' : ' entries move') + ' from ' + esc(nice(d, true)) + ' to the day above, each at its own time. Undo stays available for a few seconds.' : 'Nothing picked yet.') + '</p>' +
         '<button class="btn" data-act="lbulkgo"' + (bulk.ids.length ? '' : ' disabled') + '>Move ' + (bulk.ids.length || '') + '</button><button class="btn ghost" data-act="lbulkno">Cancel</button>';
     }
-    if (!full) return h + '</div>';
+    if (!full) return h + '</div></details>';
     // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
     ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
       var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
@@ -9259,6 +9394,15 @@
     if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value); }
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
     if (e.target.id === 'vs-note') { S.visit = Object.assign({}, S.visit, { note: String(e.target.value).slice(0, 2000) }); save(); }
+    if (flow==='pins' && e.target.id==='pin-search') {
+      pinQuery=e.target.value;
+      document.getElementById('pin-results').innerHTML=availablePins(); return;
+    }
+    if (flow==='pins' && e.target.dataset?.amount!=null) {
+      const p=pinDraft[+e.target.dataset.amount], n=e.target.valueAsNumber;
+      p.amount=p.type==='water' && S.units==='us' ? LS.fromUS(n,'ml') : n;
+      return;
+    }
     if (e.target.id === 'event-search') {
       document.getElementById('event-options').innerHTML = eventOptions(logDay, e.target.value);
       return;

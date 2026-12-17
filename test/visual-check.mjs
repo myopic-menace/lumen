@@ -111,6 +111,8 @@ try {
     await page.locator('.nstep > summary').click();
     // A saved check-in is edited from its Log entry.
     await tab('log');
+    assert.equal(await page.locator('#log-history').evaluate(el=>el.open),false);
+    await page.locator('#log-history summary').click();
     await page.locator('.tl-row').filter({hasText:'Check-in'}).first().click();
     assert.equal(await page.locator('#ci-energy').inputValue(),'1');
     await page.locator('#ci-energy').press('ArrowRight');
@@ -163,6 +165,19 @@ try {
     await act('bsheet','move'); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
     await act('bsheet','move'); await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
+    assert.deepEqual(await page.locator('.pin-browse b').allTextContents(),
+      ['Supplements / Meds','Check In','Movement','Bathroom','Tags','Other']);
+    await act('lpins');
+    for (const term of ['Water','Overnight oats','Treadmill','Coffee']) {
+      await page.locator('#pin-search').fill(term);
+      await page.locator('#pin-results button').filter({hasText:term}).first().click();
+    }
+    await page.locator('[data-amount="0"]').fill('12');
+    await capture('pin-editor');
+    await page.locator('.pin-grip').first().dragTo(page.locator('.pin-grip').nth(1));
+    await act('lpinsave'); await capture('log-pinned');
+    assert.deepEqual(await page.locator('.pin-tile b').allTextContents(),['Overnight oats','Water','Treadmill','Coffee']);
+    assert.match(await page.locator('.pin-tile').nth(1).innerText(),/12 fl oz/);
     await act('lweek');
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
     await act('lday',previous);
