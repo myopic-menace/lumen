@@ -1903,3 +1903,26 @@ body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb)
 .tl-menu { margin: 0 0 10px 108px; } @media (max-width: 350px) { .tl-menu { margin-left: 0; } }
 .tl-menu + .tl-row::before { display: none; }
 .floor .chip.on::before { margin-right: 4px; }
+
+/* Log shortcuts and collapsed history */
+.pin-head,.pin-history summary,.pin-edit,.pin-tile span { display:flex; align-items:center; gap:8px }
+.pin-head { margin:6px 0; min-height:44px }
+.pin-head .kicker,.pin-history b { margin:0 auto 0 0 }
+.pin-strip { display:flex; overflow-x:auto; gap:8px; scroll-snap-type:x proximity }
+.pin-tile { flex:0 0 calc((100% - 16px)/3); min-width:96px; padding:10px 8px; border-radius:16px; text-align:left; scroll-snap-align:start }
+.pin-tile span { justify-content:space-between; color:var(--teal); margin-bottom:6px }
+.pin-tile span svg:last-child { border-radius:50%; background:var(--teal); color:var(--ink); padding:3px }
+.pin-tile b,.pin-tile small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.pin-tile small,.pin-history span { color:var(--text2); font-size:.86rem }
+.pin-browse { padding:0 12px; border-radius:18px }
+.pin-browse .simple-row { min-height:48px; padding-block:5px }
+.pin-history summary { padding:12px; border-radius:16px; margin:12px 0; cursor:pointer; list-style:none }
+.pin-history summary::-webkit-details-marker { display:none }
+.pin-history[open] summary svg { transform:rotate(180deg) }
+.pin-edit { padding:8px; margin:8px 0; border-radius:16px }
+.pin-edit label { flex:1; min-width:0; overflow-wrap:anywhere }
+.pin-edit label span { display:block }
+.pin-edit input { width:6rem; padding:6px; margin:4px 0; min-height:44px }
+.pin-edit .iconbtn { color:var(--rose) }
+.pin-grip { touch-action:none; width:44px; min-height:60px; color:var(--teal); font-size:26px; cursor:grab }
+.pin-edit:has(.pin-grip:active) { z-index:3; position:relative; background:var(--raised) }
