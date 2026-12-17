@@ -614,10 +614,31 @@
     }).slice(0, 10);
   }
   // Every tag to choose from, A to Z: the library, your own tags and your usuals, once each. Own tags get group 'Yours'.
+  // Preferences start on the day chosen. A shortcut, import or log never creates a rule.
+  function tagRules(S, day) {
+    const active = new Map();
+    for (const r of Array.isArray(S.tagRules) ? S.tagRules : []) {
+      if (!r || !r.name || !r.from || r.from > day) continue;
+      const key = tagName(r.name).toLowerCase();
+      if (!active.has(key) || active.get(key).from <= r.from) active.set(key,r);
+    }
+    for (const [key,r] of active) if (!['recurring','occasional'].includes(r.mode)) active.delete(key);
+    return active;
+  }
+  function setTagRule(S, name, mode, from) {
+    name = tagName(name);
+    if (!name || !['recurring','occasional','unspecified'].includes(mode) || !stampOk(from+'T12:00'))
+      throw new Error('Choose a tag and a valid preference');
+    const key=name.toLowerCase();
+    const prior=Array.isArray(S.tagRules) ? S.tagRules : [];
+    S.tagRules=prior.filter(r=>r && !(r.from===from && tagName(r.name).toLowerCase()===key));
+    S.tagRules.push({name,mode,from});
+  }
   function allTags(S) {
     var seen = Object.create(null), out = [];
     function put(n, g, sub) { n = tagName(n); var k = n.toLowerCase(); if (!k || seen[k]) return; seen[k] = true; var o = { name: n, group: g }; if (sub) o.sub = sub; out.push(o); }
     tagLib().forEach(function (t) { put(t.name, t.group, t.sub); });
+    for (const r of Array.isArray(S.tagRules) ? S.tagRules : []) if (r && r.name) put(r.name,'Yours');
     ofType(S, 'dailyTag').forEach(function (x) { put(x.name, 'Yours'); });
     (Array.isArray(S.tagUsuals) ? S.tagUsuals : []).forEach(function (n) { put(n, 'Yours'); });
     return out.sort(function (a, b) { return byName(a.name, b.name); });
@@ -1037,7 +1058,7 @@
   }
 
   var api = {
-    awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,

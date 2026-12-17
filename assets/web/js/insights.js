@@ -56,11 +56,18 @@
       var prior = factors[k].days[e.day];
       if (!prior || (e.mod || 0) >= (prior.mod || 0)) factors[k].days[e.day] = e;
     });
+    for (let day=start; day<=end; day=addDays(day,1)) {
+      for (const [key,rule] of LS.tagRules(S,day)) {
+        if (!factors[key]) factors[key]={name:rule.name,days:Object.create(null)};
+        if (!factors[key].days[day]) factors[key].days[day]={status:rule.mode==='recurring'?'yes':'no',assumed:true};
+      }
+    }
     Object.keys(factors).forEach(function (k) {
       var t = factors[k];
+      const assumed=d=>!!t.days[d]?.assumed;
       function group(d) { var e = t.days[d]; return e ? (e.status === 'yes' ? 'a' : 'b') : null; }
-      Q.push({ id: 'tagHrv:' + k, question: t.name + ': Overnight HRV', a: 'Happened', b: 'Didn’t happen', unit: ' ms', group: group, outcome: hrvAfter, observational: true });
-      Q.push({ id: 'tagSleep:' + k, question: t.name + ': Sleep score', a: 'Happened', b: 'Didn’t happen', unit: '', group: group, outcome: sleepAfter, observational: true });
+      Q.push({ id: 'tagHrv:' + k, question: t.name + ': Overnight HRV', a: 'Happened', b: 'Didn’t happen', unit: ' ms', group: group, outcome: hrvAfter, assumed, observational: true });
+      Q.push({ id: 'tagSleep:' + k, question: t.name + ': Sleep score', a: 'Happened', b: 'Didn’t happen', unit: '', group: group, outcome: sleepAfter, assumed, observational: true });
     });
     var sleepDays = [];
     Object.keys(S.days || {}).forEach(function (d) { if (!inWindow(d)) return; var v = read.sleep(d); if (v !== null && v !== undefined) sleepDays.push(v); });
@@ -76,19 +83,20 @@
     period = period || 90;
     var start = addDays(end, -(period - 1)), out = [];
     questions(S, read, start, end).forEach(function (q) {
-      var A = [], B = [], logged = 0;
+      var A = [], B = [], logged = 0, inferred=0;
       for (var d = start; d <= end; d = addDays(d, 1)) {
         var g = q.group(d);
         if (!g) continue;
         logged++;
         var v = q.outcome(d);
         if (v === null || v === undefined || !isFinite(v)) continue;
+        if (q.assumed && q.assumed(d)) inferred++;
         (g === 'a' ? A : B).push(v);
       }
       var r = { id: q.id, question: q.question, period: { from: start, to: end, days: period },
         groups: [{ label: q.a, n: A.length, mean: mean(A) }, { label: q.b, n: B.length, mean: mean(B) }],
         logged: logged, used: A.length + B.length, unit: q.unit };
-      if (q.observational) r.observational = true;
+      if (q.observational) { r.observational = true; r.assumed=inferred; }
       if (A.length < MIN_N || B.length < MIN_N) r.suppressed = 'Not enough yet: each side needs ' + MIN_N + ' days with both things logged (now ' + A.length + ' and ' + B.length + ').';
       else {
         r.diff = r.groups[0].mean - r.groups[1].mean;
