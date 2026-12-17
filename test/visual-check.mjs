@@ -217,7 +217,17 @@ try {
     await act('fcisore','3'); await act('fcisave');
     await page.waitForTimeout(450);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.some(e=>e.type==='mood'&&e.sore===3)),'standalone soreness was not saved');
+    await act('ltag');
+    await page.locator('#tag-name').fill('Earplugs');
+    await act('ltagrule','recurring');
+    await act('ltagunpick','Earplugs');
+    await capture('tag-rules');
+    await act('ltagexception','Earplugs');
+    await act('ltagexception','Earplugs');
+    await act('ltagback');
     await addEvent(); await act('fopen','move'); await capture('movement');
+    await act('fmedit'); await capture('movement-edit'); await act('fmedit');
+    await act('fmpast'); await capture('movement-past'); await act('fmnow');
     // Care, through Add event and Other, with real taps and typing at phone size.
     await act('fback'); await addEvent(); await act('fopen','other'); await act('fopen','care'); await capture('care');
     await act('fkgo','oral'); await act('fkostep','floss'); await page.locator('#ck-note').fill('Synthetic note'); await capture('care-oral');

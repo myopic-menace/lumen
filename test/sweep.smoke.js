@@ -192,6 +192,35 @@ A.click('hsave'); A.flush();
 var fl = A.st().items.habit.filter(function (x) { return x.name === 'Floss'; })[0];
 check('a reminder row left empty is not saved as a reminder', fl && (!fl.remind || !fl.remind.length), A);
 
+{
+  const state=fresh();
+  state.tagUsuals=['Earplugs'];
+  const t=app(state);
+  t.tab('log'); t.click('ltag'); t.click('ltagpick','Earplugs'); t.flush();
+  check('a shortcut does not set recurrence', /data-id="unspecified" aria-pressed="true"/.test(t.html()),t);
+  t.click('ltagrule','recurring'); t.flush();
+  check('a recurring preference creates no log entry', /Assumed yes/.test(t.text()) && !t.st().log.length,t);
+  t.click('ltagexception','Earplugs'); t.flush();
+  check('one skip overrides the preference', t.st().log.some(e=>e.status==='no' && !e.del),t);
+  t.click('ltagexception','Earplugs'); t.flush();
+  check('undo restores the assumption without an entry', !t.st().log.some(e=>!e.del) && /Assumed yes/.test(t.text()),t);
+  const s=t.st(), store=t.ctx.LumenStore, op=t.ctx.LumenOptimize;
+  store.setTagRule(s,'Hot bath','occasional',day);
+  const row=d=>op.collect(s,d,()=>({}));
+  const old=row(t.ctx.LumenScore.addDays(day,-1));
+  check('preferences never fill earlier days', old.factors['Tag · earplugs']===undefined,t);
+  const now=row(day);
+  check('both assumption directions retain provenance', now.factors['Tag · earplugs']===1 && now.factors['Tag · hot bath']===0 && now.assumedTags.length===2,t);
+  store.setDayTag(s,'Hot bath','yes',day,day+'T12:00');
+  check('explicit yes overrides occasional',row(day).factors['Tag · hot bath']===1 && row(day).assumedTags.length===1,t);
+  store.setTagRule(s,'EARPLUGS','unspecified',day);
+  check('unspecified removes inference',row(day).factors['Tag · earplugs']===undefined,t);
+  const m=app(fresh()); m.tab('log'); m.click('fopen','move'); m.click('fmminutes','15'); m.flush();
+  check('changing a duration never starts the timer',m.st().movementFavorites[0].min===15 && !m.st().workout,m);
+  m.click('fmedit'); m.click('fmfirst',1); m.click('fmedit'); m.click('fmfavorite',0); m.flush();
+  check('favorite starts the chosen timed activity',m.st().workout?.activity==='StairMaster' && m.st().workout.goalMin===15,m);
+}
+
 // 10. Daily tags from Log: saved for the day the Log shows, listed readably, editable, and compared on Trends.
 A = app(fresh()); A.tab('log'); A.flush(); A.click('ltag'); A.flush();
 check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.html()), A);

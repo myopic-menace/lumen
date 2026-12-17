@@ -1926,3 +1926,13 @@ body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb)
 .pin-edit .iconbtn { color:var(--rose) }
 .pin-grip { touch-action:none; width:44px; min-height:60px; color:var(--teal); font-size:26px; cursor:grab }
 .pin-edit:has(.pin-grip:active) { z-index:3; position:relative; background:var(--raised) }
+
+.move-main { background:radial-gradient(ellipse at top right,rgba(70,210,195,.18),transparent 65%),var(--glass); overflow-wrap:anywhere }
+.move-main > .ic { width:44px; height:44px; color:var(--teal) }
+.move-main h2 { font-size:1.55rem }
+.move-main .chips,.rule-options .chips { margin:12px 0 }
+.rule-row { display:flex; align-items:center; gap:8px; padding:8px 0 }
+.rule-row + .rule-row { border-top:1px solid var(--edge) }
+.rule-row > :first-child { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere; min-height:44px }
+.rule-row small,.rule-options small { display:block; color:var(--text2) }
+.rule-options { margin:12px 0; padding:12px 0; border-block:1px solid var(--edge) }

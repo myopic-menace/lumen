@@ -162,7 +162,13 @@
       }
       if (e.type==='dailyTag') factors['Tag · '+e.name.trim().toLowerCase()]=e.status==='yes'?1:0;
     }
-    // A missing imported tag is unknown, even on days with wearable data.
+    const assumedTags=[];
+    for (const [key,r] of LS.tagRules(S,d)) {
+      const factor='Tag · '+key;
+      if (factors[factor]!==undefined) continue;
+      factors[factor]=r.mode==='recurring'?1:0;
+      assumedTags.push(factor);
+    }
     Object.assign(factors,timing(S,d).factors);
     if (s.alcohol!=null) factors.Alcohol=+(s.alcohol>0);
     if (s.workoutMin>0) factors['Movement minutes']=s.workoutMin;
@@ -182,7 +188,7 @@
     const nextDay=SC.addDays(d,1), trips=BR.nightTrips(entries,LS.forDay(S,nextDay),S.days[nextDay]?.bedStart,S.days[nextDay]?.bedEnd,nextDay);
     if (trips!=null) factors['Night urinations']=trips;
     if (data.Sleep) factors['Previous sleep']=data.Sleep.v;
-    return {d, data, factors, bedSource:S.days[nextDay]?.sleepSource||S.days[nextDay]?.src||'legacy', context:(g.rest?'rest · ':'')+context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
+    return {d, data, factors, assumedTags, bedSource:S.days[nextDay]?.sleepSource||S.days[nextDay]?.src||'legacy', context:(g.rest?'rest · ':'')+context(entries), issue:entries.some(e=>e.type==='mood' && e.issue && e.issue!=='resolved'), lifts,cardio, g};
   }
 
   // Flag other choices that shifted with the highlighted factor in the
@@ -226,7 +232,8 @@
       const count=obs.filter(high).length;
       const gap=Object.values(gapNames).includes(name);
       const item={name,cut,binary,count,other:obs.length-count,results:[],excluded:cases.length-obs.length,gap};
-      if (binary && count && item.other) {
+      item.assumed=obs.filter(r=>r.assumedTags?.includes(name)).length;
+      if (binary && count && item.other && !item.assumed) {
         const key=obs.map(r=>r.i+'-'+Number(high(r))).join(',');
         if (bundles.has(key)) { bundles.get(key).name+=' + '+name; continue; }
         bundles.set(key,item);

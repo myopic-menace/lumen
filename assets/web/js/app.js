@@ -3135,7 +3135,13 @@
       (src ? 'One source only (' + esc(String(src.source)) + ')' + (excl ? '; ' + excl + ' mornings from other sources left out' : '') + '. ' : '') +
       'Days with a symptom flagged are skipped. Other things can explain a link: weekends, travel, illness, a new device. This is what went together for you. It is not proof of what caused it, and not a medical target.</p>');
     h += '</div>';
-    var D = PE.delayed(rows, O.k);
+    // Delayed associations describe explicit answers only.
+    var D = PE.delayed(rows.map(r=>{
+      if (!r.assumedTags?.length) return r;
+      const factors={...r.factors};
+      for (const key of r.assumedTags) delete factors[key];
+      return {...r,factors};
+    }), O.k);
     h += '<div class="kicker">A few days later</div><div class="glass card">';
     if (D.status !== 'ok') h += '<p class="small muted">Needs about 24 mornings with ' + esc(O.say) + ' and the day\'s steps, workouts, caffeine or alcohol.</p>';
     else {
@@ -3188,6 +3194,9 @@
     const text=r.linked.map(x=>x.label+' was logged at least 30 minutes '+x.direction+
       ' in '+x.n+' of '+r.n+' pairs.').join(' ');
     return '<p class="small muted">'+esc(text)+' These comparisons can’t tell which change mattered.</p>';
+  }
+  function assumptionNote(item) {
+    return item.assumed ? ' · '+item.assumed+' assumed, '+(item.count+item.other-item.assumed)+' logged' : '';
   }
   function patternSummary(items) {
     const best=OP.highlight(items,QZ.profile(S).goals);
@@ -3244,7 +3253,7 @@
     const summary = patternSummary(items);
     if (!hero) hero = summary || '<h2>Building your history</h2><p class="muted">No consistent pattern yet.</p>';
     else h += summary;
-    h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Missing logs and flagged symptom days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
+    h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Only tags you set to recurring or occasional use assumptions. Explicit answers take priority. Unknown and flagged days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
     if (!items.length) h += '<p>Waiting for comparable days.</p>';
     const pending=items.filter(x=>!x.results.length);
     for (const item of items.filter(x=>x.results.length)) {
@@ -3257,9 +3266,9 @@
         r.a+' vs '+r.b+' · '+r.n+' pairs · spread '+r.spread+' · '+(r.repeated?'repeated across both periods':'inconclusive'))).join('');
       const timingNote=item.gap?'<p class="small muted">The gap can change because bedtime moved, the log moved, or both. Times use the local clock.</p>':'';
       h+='<div class="glass card">'+detail(item.name+' · '+item.results.length+' comparisons',
-        line(split,item.count+' vs '+item.other+' days · '+item.excluded+' skipped')+timingNote+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
+        line(split,item.count+' vs '+item.other+' days · '+item.excluded+' skipped'+assumptionNote(item))+timingNote+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
     }
-    if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+' vs '+x.other+' days.')).join(''))+'</div>';
+    if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+' vs '+x.other+' days.'+assumptionNote(x))).join(''))+'</div>';
     return hero + '<details class="more" id="more-patterns"><summary>More patterns</summary>'+h+'</details>';
   }
   function trendAct(a, id) {
@@ -3849,6 +3858,30 @@
         '<button class="chip aq" data-act="ltagstop" data-id="' + esc(t.name) + '">Stop</button><button class="x" data-act="ltagdrop" data-id="' + esc(t.name) + '" aria-label="' + esc('Discard the ' + t.name + ' timer') + '">×</button></div>';
     }).join('') + '</div>';
   }
+  function tagPreference() {
+    const names=tagTargets();
+    if (names.length!==1 || tagDraft.edit) return '';
+    const mode=LS.tagRules(S,today()).get(names[0].toLowerCase())?.mode || 'unspecified';
+    return '<div class="rule-options"><b>When left blank</b><div class="chips">'+
+      ['recurring','occasional','unspecified'].map(m=>'<button class="chip'+(m===mode?' on':'')+'" data-act="ltagrule" data-id="'+m+'" aria-pressed="'+(m===mode)+'">'+cap(m)+'</button>').join('')+
+      '</div><small>Recurring assumes yes. Occasional assumes no. Unspecified stays unknown. Changes apply from today.</small></div>';
+  }
+  function ruleRows(day) {
+    const rules=Array.from(LS.tagRules(S,day).values());
+    if (!rules.length) return '<p class="small muted">Choose a tag to set how it repeats. Blank days stay unknown until you choose.</p>';
+    return ['recurring','occasional'].map(mode=>{
+      const rows=rules.filter(r=>r.mode===mode);
+      if (!rows.length) return '';
+      const usual=mode==='recurring';
+      return '<section class="glass card"><h2>'+cap(mode)+'</h2>'+rows.map(r=>{
+        const e=LS.dayTag(S,day,r.name.toLowerCase());
+        const status=e ? (e.status==='yes'?'Logged'+tagTimeText(e,day):'Skipped') : usual?'Assumed yes':'Assumed no';
+        const action=e ? (e.status==='no'?'Undo':'Details') : usual?'Skip':'Add';
+        return '<div class="rule-row"><button data-act="ltagfocus" data-id="'+esc(r.name)+'"><b>'+esc(r.name)+'</b><small>'+esc(status)+'</small></button>'+
+          '<button class="chip" data-act="'+(action==='Details'?'ltagfocus':'ltagexception')+'" data-id="'+esc(r.name)+'">'+action+'</button></div>';
+      }).join('')+'</section>';
+    }).join('');
+  }
   function viewTag() {
     var d = tagDraft, targets = tagTargets(), one = targets.length === 1 ? targets[0] : '', key = one.toLowerCase();
     var current = key ? (d.edit ? LS.find(S, d.edit) : LS.dayTag(S, d.day, key)) : null, usual = LS.usualTags(S, d.day), away = LS.awayOn(S, d.day);
@@ -3863,19 +3896,21 @@
         (targets.length > 1 && !d.edit ? '<button class="linkbtn" data-act="ltagunpick" data-id="*">Clear</button>' : '') + '</div><div class="chips">' + targets.map(function (n) {
           return '<button class="chip on tpk" data-act="ltagunpick" data-id="' + esc(n) + '" aria-label="' + esc('Unpick ' + n) + '"' + (d.edit ? ' disabled' : '') + '>' + esc(n) + (d.edit ? '' : '<span aria-hidden="true">×</span>') + '</button>';
         }).join('') + '</div>' + (current && !d.edit ? '<p class="small muted">Already answered: ' + (current.status === 'yes' ? 'happened' : 'didn’t happen') + tagTimeText(current, d.day) + '</p>' : '') + '</div>' : '') +
+      '<div id="tag-controls"'+(targets.length?'':' hidden')+'><div id="tag-pref">'+tagPreference()+'</div>'+
       (targets.length ? tagWhenBlock() : '') +
       '<div class="row2"><button class="btn" data-act="ltagset" data-id="yes">' + (targets.length > 1 ? 'Happened · ' + targets.length : 'Happened') + '</button><button class="btn ghost" data-act="ltagset" data-id="no">Didn’t happen</button></div>' +
       '<div class="chips tagmore">' + (d.edit ? '' : '<button class="chip" data-act="ltagtimer">' + ic('clock') + 'Start a timer</button>') + (current ? '<button class="chip" data-act="ltagset" data-id="clear">' + (d.edit ? 'Delete this answer' : 'Clear answer') + '</button>' : '') +
         (key && !d.edit ? '<button class="chip" data-act="ltagroutine">' + (isUsual ? 'Unpin from usuals' : 'Pin as usual') + '</button>' : '') + '</div>' +
-      '<p class="small muted tagnew" id="tag-new" hidden>Not in the list yet. Happened or Didn’t happen saves it as your own tag.</p></div>';
-    if (usual.length) h += '<div class="glass card"><div class="between"><h2>' + (away ? 'Usual while away' : 'Your usuals') + '</h2><button class="chip" data-act="ltagconfirm">Confirm the rest</button></div>' +
-      '<p class="small muted">Shortcuts, not automatic entries. Mark what didn’t happen, then confirm the rest as happened.</p>' +
+      '<p class="small muted tagnew" id="tag-new" hidden>Not in the list yet. Happened or Didn’t happen saves it as your own tag.</p></div></div>';
+    if (!d.edit) h+='<div id="tag-groups"'+(d.typed && d.name?' hidden':'')+'>'+ruleRows(d.day)+'</div>';
+    if (usual.length) h += '<details class="glass card more"><summary>Saved shortcuts</summary><div class="between"><h2>' + (away ? 'Usual while away' : 'Your usuals') + '</h2><button class="chip" data-act="ltagconfirm">Confirm the rest</button></div>' +
+      '<p class="small muted">Confirm only if every remaining shortcut happened. This records an explicit answer for each one.</p>' +
       usual.map(function (name, i) {
         var found = LS.dayTag(S, d.day, name.toLowerCase());
         return '<div class="line"><button class="linkbtn" data-act="ltagusualpick" data-id="' + i + '">' + (found ? (found.status === 'yes' ? '✓ ' : '✕ ') : '') + esc(name) + '</button>' +
           '<button class="chip' + (found && found.status === 'no' ? ' on' : '') + '" aria-pressed="' + !!(found && found.status === 'no') +
           '" aria-label="' + esc(name + ' didn’t happen') + '" data-act="ltagabsent" data-id="' + i + '">Didn’t happen</button></div>';
-      }).join('') + '</div>';
+      }).join('') + '</details>';
     h += '<div class="glass card taglist">';
     if (recent.length) h += '<div class="tgrp" data-g="recent"><div class="kicker">Recent</div><div class="chips">' + recent.map(function (n) { return tagChip(n, d, key); }).join('') + '</div></div>';
     // A–Z, by group, or one kind on its own: symptoms by body area, interventions by type of help.
@@ -3893,11 +3928,12 @@
       return '<div class="tgrp"><div class="kicker tletter">' + esc(g) + '</div><div class="chips">' + by[g].map(function (n) { return tagChip(n, d, key); }).join('') + '</div></div>';
     }).join('');
     h += '<p class="small muted" id="tag-none" hidden>No tag matches. Happened or Didn’t happen above saves it as a new tag.</p>';
-    return h + '<p class="small muted">No answer means unknown, not “didn’t happen.” Lumen compares days you marked happened with days you marked didn’t.</p></div>';
+    return h + '<p class="small muted">An explicit answer always overrides your preference. Only logged answers appear in history.</p></div>';
   }
   // Live filter for the tag list as you type (no re-render, so the keyboard stays up).
   function tagFilter(q) {
     q = String(q || '').trim().toLowerCase();
+    const groups=document.getElementById('tag-groups'); if (groups) groups.hidden=!!q;
     var list = document.querySelector('.taglist'); if (!list) return;
     var any = false, exact = false;
     [].forEach.call(list.querySelectorAll('.tgrp'), function (g) {
@@ -4413,6 +4449,29 @@
       }
       if (a === 'ltagstop' || a === 'ltagdrop') { tagStop(a, id); return true; }
       if (flow === 'tag' && a === 'ltagback') { flowReset(); tagDraft = null; render(true); return true; }
+      if (flow==='tag' && a==='ltagrule') {
+        const names=tagTargets();
+        if (names.length!==1 || tagDraft.edit) return true;
+        tagReadTime();
+        LS.setTagRule(S,names[0],id,today());
+        tagDraft.sel=[names[0]]; tagDraft.name=''; tagDraft.typed=false;
+        save(); render(); toast('Preference saved for '+names[0]); return true;
+      }
+      if (flow==='tag' && a==='ltagfocus') {
+        tagDraft.sel=[id]; tagDraft.name=''; tagDraft.typed=false;
+        tagDraft.when='day'; tagDraft.min=null; tagDraft.at=null;
+        render(true); return true;
+      }
+      if (flow==='tag' && a==='ltagexception') {
+        const day=tagDraft.day, key=id.toLowerCase(), rule=LS.tagRules(S,day).get(key);
+        const existing=LS.dayTag(S,day,key);
+        if (!rule || existing?.status==='yes') return true;
+        const status=existing?'clear':rule.mode==='recurring'?'no':'yes';
+        const entry=LS.setDayTag(S,id,status,day,nowAt(day));
+        save(); render();
+        if (entry) toastUndo(id+(status==='yes'?' logged':' skipped'),()=>{ LS.remove(S,entry.id); save(); render(); });
+        return true;
+      }
       if (flow === 'tag' && a === 'ltagpick') {
         if (tagDraft.edit) { toast('Save this one first, then pick more'); return true; }
         tagReadTime();
@@ -4951,7 +5010,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { bathCamStop(); bath = null; sx = null; cy = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'recent'; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'recent'; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
@@ -6533,17 +6592,72 @@
     return out;
   }
   function exName(x) { return x.exercise + (x.variant ? ' (' + x.variant + ')' : ''); }
+  let moveEdit=false, moveCustom=false;
+  function movementFavorites() {
+    const list=Array.isArray(S.movementFavorites) ? S.movementFavorites :
+      [{name:'Treadmill',min:25},{name:'StairMaster',min:15}];
+    return list.filter(f=>f && typeof f.name==='string' && f.name.trim() && Number.isInteger(f.min) && f.min>0 && f.min<=1440);
+  }
+  function favoritePanel() {
+    const list=movementFavorites();
+    let h='<div class="pin-head"><span class="kicker">Your favorites</span><button class="chip" data-act="fmedit">'+(moveEdit?'Done':'Edit')+'</button></div>';
+    if (moveEdit) {
+      return h+list.map((f,i)=>'<div class="rule-row"><span>'+esc(f.name)+' · '+f.min+' min</span>'+
+        (i?'<button class="chip" data-act="fmfirst" data-id="'+i+'">Move up</button>':'')+
+        '<button class="chip" data-act="fmremove" data-id="'+i+'">Remove</button></div>').join('')+
+        '<div class="glass card">'+fld('Activity',inp('fav-name','',' maxlength="60" list="cardio-options" placeholder="Treadmill"'))+
+        '<datalist id="cardio-options">'+[...new Set(['Treadmill','StairMaster',...CARDIO.map(c=>c[0]),...LS.ofType(S,'cardio').map(e=>e.activity)])].map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist>'+
+        fld('Minutes',inp('fav-min','20',' type="number" min="1" max="1440"'))+
+        '<button class="btn" data-act="fmadd">Add or update favorite</button></div>';
+    }
+    if (!list.length) return h+'<button class="btn ghost" data-act="fmedit">Choose favorites</button>';
+    const main=list[0], last=lastCardio(main.name);
+    const options=[...new Set([15,25,main.min])];
+    return h+'<section class="glass card move-main">'+ic(cardioIcon(main.name)[0])+
+      '<h2>'+esc(main.name)+'</h2>'+(last?'<p class="muted">Last session · '+last.min+' min</p>':'')+
+      '<div class="chips">'+options.map(m=>'<button class="chip'+(main.min===m && !moveCustom?' on':'')+'" aria-pressed="'+(main.min===m && !moveCustom)+'" data-act="fmminutes" data-id="'+m+'">'+m+' min</button>').join('')+
+      '<button class="chip" data-act="fmcustom">Custom</button></div>'+
+      (moveCustom?fld('Minutes',inp('move-min',main.min,' type="number" min="1" max="1440"')):'')+
+      '<button class="btn" data-act="fmfavorite" data-id="0">'+ic('play')+(moveCustom?'Start workout':'Start '+main.min+' min session')+'</button></section>'+
+      list.slice(1).map((f,i)=>'<button class="simple-row" data-act="fmfavorite" data-id="'+(i+1)+'">'+badge(cardioIcon(f.name)[0],'teal',true)+'<span><b>'+esc(f.name)+'</b><small>'+f.min+' min</small></span>Start '+ic('play')+'</button>').join('');
+  }
+  function changeFavorite(action,id) {
+    const list=movementFavorites().map(f=>({...f}));
+    const i=+id;
+    if (action==='fmedit') { moveEdit=!moveEdit; moveCustom=false; return; }
+    if (action==='fmcustom') { moveCustom=!moveCustom; return; }
+    if (action==='fmfirst') list.splice(i-1,0,list.splice(i,1)[0]);
+    if (action==='fmremove') list.splice(i,1);
+    if (action==='fmadd' || action==='fmminutes' || action==='fmfavorite') {
+      const add=action==='fmadd', start=action==='fmfavorite';
+      const min=add ? +val('fav-min') : !start ? i : !i && moveCustom ? +val('move-min') : list[i].min;
+      if (!Number.isInteger(min) || min<1 || min>1440) throw new Error('Choose 1 to 1440 whole minutes');
+      if (add) {
+        const name=val('fav-name').trim().slice(0,60);
+        if (!name) throw new Error('Enter an activity');
+        const f=list.find(x=>x.name.toLowerCase()===name.toLowerCase());
+        if (f) f.min=min; else list.push({name,min});
+      } else list[start?i:0].min=min;
+      moveCustom=false;
+      if (start) startCardio(list[i].name,min);
+    }
+    S.movementFavorites=list; save();
+  }
   function viewMove() {
     var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Close">' + ic(sPick ? 'back' : 'close') + '</button><h2>Movement</h2></div>';
     if (sPick) return h + strengthPick();
-    h += '<h1 class="ftitle">Start a workout</h1><div class="tiles">' + CARDIO.map(function (c) {
+    h+='<div class="seg ttabs"><button class="'+(!mvPast?'on':'')+'" data-act="fmnow">Start now</button><button class="'+(mvPast?'on':'')+'" data-act="fmpast">Log past</button></div>';
+    if (mvPast) return h + '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div></div>';
+    h+=favoritePanel();
+    if (moveEdit) return h;
+    h+='<details class="more"'+(mvOther?' open':'')+'><summary>All cardio</summary><div class="tiles">'+CARDIO.map(function (c) {
       var l = lastCardio(c[0]);
       return '<button class="tile" data-act="fmstart" data-id="' + c[0] + '">' + badge(c[1], c[2]) + '<span><b>' + c[0] + '</b>' + (l ? '<i>Last: ' + Math.round(l.min) + ' min</i>' : '') + '</span></button>'; }).join('') + '</div>';
+    h+='<button class="chip" data-act="fmother">Other type</button>';
+    if (mvOther) h += '<div class="glass card" style="margin-top:12px">' + fld('What are you doing?', inp('mv-name', '', ' placeholder="Pickleball, yoga, yard work"')) + '<button class="btn" data-act="fmgo">Start</button></div>';
+    h+='</details>';
     var sd = strengthDays()[0];
     h += '<button class="tile wide" data-act="fstr">' + badge('lift', 'violet') + '<span><b>Strength</b><i>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Push, pull, legs or full body, with weights or bodyweight') + '</i></span>' + CHEV + '</button>';
-    h += '<div class="chips" style="margin-top:12px"><button class="chip' + (mvOther ? ' on' : '') + '" data-act="fmother">' + ic('plus') + 'Other type</button><button class="chip aq' + (mvPast ? ' on' : '') + '" data-act="fmpast">' + ic('clock') + 'Add one I already did</button></div>';
-    if (mvOther) h += '<div class="glass card" style="margin-top:12px">' + fld('What are you doing?', inp('mv-name', '', ' placeholder="Pickleball, yoga, yard work"')) + '<button class="btn" data-act="fmgo">Start</button></div>';
-    if (mvPast) h += '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div></div>';
     return h + '<p class="small muted" style="margin-top:12px">Tap a type and the timer starts after a 3 second countdown.</p>';
   }
   // 0.41 built-in workouts: push, pull, legs and full body, with weights or bodyweight picked here, at the start.
@@ -6961,9 +7075,10 @@
         toastUndo(loggedText(me), function () { LS.remove(S, me.id); save(); render(); toast('Taken back'); });
         return true;
       }
+      else if (['fmedit','fmfirst','fmremove','fmminutes','fmfavorite','fmadd','fmcustom'].includes(a)) changeFavorite(a,id);
+      else if (a === 'fmnow' || a === 'fmpast') { mvPast=a==='fmpast'; moveEdit=moveCustom=mvOther=false; }
       else if (a === 'fmstart') startCardio(id);
       else if (a === 'fmother') { mvOther = !mvOther; mvPast = false; }
-      else if (a === 'fmpast') { mvPast = !mvPast; mvOther = false; }
       else if (a === 'fmgo') startCardio(val('mv-name'));
       else if (a === 'fstr') sPick = { known: knownExercises(), sel: [] };
       else if (a === 'fsstart') { var sd = sPick && sPick.days && sPick.days[+id]; if (sd) startStrength(sd.list); }
@@ -8581,16 +8696,17 @@
       h+='<div class="glass card evening-feel">'+reviewSection('feeling','How you feel now · '+word,feelingPicker(feeling))+'</div>';
     }
     h+=peopleCard(a);
-    h+='<div class="glass card"><h2>'+(past?'That evening’s routine':away?'Away tonight':'Tonight’s routine')+'</h2><p class="small muted">Optional. Blank answers stay unknown.</p>';
+    h+='<div class="glass card"><h2>'+(past?'That evening’s routine':away?'Away tonight':'Tonight’s routine')+'</h2><p class="small muted">Blank answers follow your tag preferences. Unspecified tags stay unknown.</p>';
     const current=k=>a.answers?.[k] ?? LS.dayTag(S,d,k.toLowerCase())?.status;
-    const usual=LS.usualTags(S,d);
+    const rules=LS.tagRules(S,d);
+    const usual=LS.usualTags(S,d).filter(k=>!rules.has(k.toLowerCase()));
     const remaining=usual.filter(k=>!current(k));
     if (remaining.length) h+='<button class="btn ghost" data-act="qusual">Confirm '+esc(remaining.join(', '))+'</button>';
-    const answer=k=>'<div class="review-answer" role="group" aria-label="'+esc(k)+'"><span>'+esc(k)+'</span>'+
+    const answer=k=>'<div class="review-answer" role="group" aria-label="'+esc(k)+'"><span>'+esc(k)+(!['yes','no'].includes(current(k)) && rules.has(k.toLowerCase()) ? '<small> · assumed '+(rules.get(k.toLowerCase()).mode==='recurring'?'yes':'no')+'</small>' : '')+'</span>'+
       ['yes','no'].map(v=>reviewButton('qanswer',cap(v),current(k)===v,v+':'+k)).join('')+'</div>';
     const extrasList=['Travel','Drill weekend','Nap','Screens late','Stressful day','Late meal','Late workout','Late caffeine','Alcohol']
-      .filter(k=>!usual.some(x=>x.toLowerCase()===k.toLowerCase()) && !(k==='Alcohol' && s.alcohol!=null));
-    h+=usual.map(answer).join('');
+      .filter(k=>!rules.has(k.toLowerCase()) && !usual.some(x=>x.toLowerCase()===k.toLowerCase()) && !(k==='Alcohol' && s.alcohol!=null));
+    h+=Array.from(rules.values(),r=>answer(r.name)).join('')+usual.map(answer).join('');
     if (extrasList.length) h+=reviewSection('context','Other sleep factors',extrasList.map(answer).join(''));
     h+='</div>';
     const chips=(action,list)=>'<div class="chips">'+list.map(x=>reviewButton(action,x.name,false,x.id)).join('')+'</div>';
@@ -8765,7 +8881,7 @@
       if (a==='qanswer' || a==='qusual') {
         const answers=quiz.a.answers ||= Object.create(null);
         if (a==='qusual') {
-          for (const k of LS.usualTags(S,d)) if (!answers[k] && !LS.dayTag(S,d,k.toLowerCase())) answers[k]='yes';
+          for (const k of LS.usualTags(S,d)) if (!LS.tagRules(S,d).has(k.toLowerCase()) && !answers[k] && !LS.dayTag(S,d,k.toLowerCase())) answers[k]='yes';
         } else {
           const i=id.indexOf(':'), name=id.slice(i+1), v=id.slice(0,i);
           const status=answers[name] || LS.dayTag(S,d,name.toLowerCase())?.status;
@@ -9391,7 +9507,9 @@
     if (!e.target) return;
     if (quiz?.kind==='evening' && ['q-line','q-people','q-social'].includes(e.target.id)) { keepQuiz(); rememberReview(); }
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
-    if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value); }
+    if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value);
+      const controls=document.getElementById('tag-controls'); if (controls) controls.hidden=!tagTargets().length;
+      const pref=document.getElementById('tag-pref'); if (pref) pref.innerHTML=tagPreference(); }
     if (e.target.id === 'wf-note' && S.workout) { S.workout.note = e.target.value; save(); }
     if (e.target.id === 'vs-note') { S.visit = Object.assign({}, S.visit, { note: String(e.target.value).slice(0, 2000) }); save(); }
     if (flow==='pins' && e.target.id==='pin-search') {
