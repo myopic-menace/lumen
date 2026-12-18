@@ -51,7 +51,7 @@ try {
       return l.click();
     };
     await capture('today');
-    // Today at phone size: the three numbers share a row, the check-in and both navigation rows fit above the tabs, Settings is a header button, and there are four tabs.
+    // Today at phone size: the three numbers share a row, the check-in and both navigation rows fit above the tabs, Settings is a header button, and there are five tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
@@ -60,7 +60,13 @@ try {
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
-    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends,data', small:true}, 'Today first screen at '+width);
+    await act('au-edit'); await capture('customize-today'); await act('au-close');
+    await act('au-time'); await capture('timeline'); await act('au-close');
+    await page.locator('#tabs [data-tab="log"]').click({delay:550});
+    await capture('quick-log'); assert.equal(await page.locator('.au-quick').count(),1);
+    await tab('trends'); await act('au-discover'); await capture('discoveries'); await act('au-close');
+    await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.pair [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
     await page.locator('#view .shead [data-act="bclose"]').click();

@@ -2,6 +2,10 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.71.0** · [Adapt Today, review your timeline and explore tag comparisons](releases/notes-0.71.0.md)
+
+**0.70.0** · [Easier workouts, logging and evening reviews](releases/notes-0.70.0.md)
+
 **0.58.0** · [Food search keys ride in the encrypted backup, and Movement counts the last 24 hours](releases/notes-0.58.0.md)
 
 **0.57.0** · [Cleaner spacing in Settings, starting with the food search keys](releases/notes-0.57.0.md)

@@ -10,6 +10,9 @@ name: Build and sign release
 # Never replace them with a new key: build.sh refuses any key whose certificate
 # doesn't match signing-cert.sha256, and so does the publish workflow.
 on:
+  push:
+    branches: [main]
+    paths: ['releases/notes-0.71.0.md']
   workflow_dispatch:
     inputs:
       dry_run:
