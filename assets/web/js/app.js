@@ -4570,9 +4570,16 @@
       throw new Error('Check the amount for '+p.name);
   }
   function logPin(p) {
+    if (!p) { render(); toast('That pin changed. Check your pins and tap again.'); return; }
     checkPin(p);
     if (logDay!==today()) { openLogDay(today()); toast('Check the date and tap again'); return; }
-    const at=nowAt(logDay);
+    let at=nowAt(logDay);
+    // A pinned workout is one just finished. Cardio entries are stamped at their start (as a timed workout is), so
+    // logging it "now" would put it in the future and read as a later workout than it was. Stay on the same day.
+    if (p.type==='cardio') {
+      const start=LS.localStamp(new Date(Date.now()-p.amount*60000));
+      if (LS.dayOf(S,start)===logDay) at=start;
+    }
     let e;
     if (p.type==='food') {
       const f=LS.items(S,'food').find(x=>x.id===p.food);

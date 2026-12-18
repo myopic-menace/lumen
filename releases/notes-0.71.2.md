@@ -1,0 +1,1 @@
+A pinned workout from Log (for example Treadmill · 20 min) is now saved as one you just finished: it starts 20 minutes ago instead of right now, so it no longer sits in the future or counts as a later workout than it was. A pin that changed since the screen was drawn now says so instead of showing an error.

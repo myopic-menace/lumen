@@ -4,6 +4,8 @@
 
 **0.72.0** · [Easier reading over the sky, tidier controls](releases/notes-0.72.0.md)
 
+**0.71.2** · [Pinned workouts log as just finished](releases/notes-0.71.2.md)
+
 **0.71.1** · [Four bottom tabs, with Settings in the header](releases/notes-0.71.1.md)
 
 **0.71.0** · [Adapt Today, review your timeline and explore tag comparisons](releases/notes-0.71.0.md)
