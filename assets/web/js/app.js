@@ -5416,7 +5416,7 @@
       ic('back')+'</button><h2>Other</h2></div>'+eventOptions(d,'');
     return '<div class="trend-head"><h1>Add event</h1><button class="iconbtn" data-act="fback" aria-label="Close">'+ic('close')+'</button></div>'+
       (d !== today() ? '<p class="muted">'+esc(nice(d,true))+'</p>' : '')+
-      '<label class="logsearch">'+ic('search')+'<input id="event-search" type="search" placeholder="Find an event" aria-label="Find an event" autocomplete="off"></label>'+
+      '<label class="logsearch">'+ic('search')+'<input id="event-search" type="search" placeholder="Events, saved foods, tags" aria-label="Search events, saved foods and tags" autocomplete="off"></label>'+
       '<div id="event-options">'+eventOptions(d,'')+'</div>';
   }
   function eventOptions(d, query, inline=false) {
@@ -5460,17 +5460,20 @@
       foods.forEach(pushFood);
     }
     const picks = quick.map(row).filter(Boolean).slice(0,3).join('');
-    let rows = (term ? browse.concat(other) : browse).map(row).join('');
+    const group = (title, rows) => rows ? '<section><div class="kicker" role="heading" aria-level="2">'+title+'</div>'+
+      '<div class="glass pin-browse">'+rows+'</div></section>' : '';
+    let groups = group('Quick add', picks) +
+      group(term ? 'Events' : 'Browse', (term ? browse.concat(other) : browse).map(row).join(''));
     if (term.length >= 2) {
       // Search can jump straight to a saved food or preselect a tag. Neither writes a record.
       const match = x => x.name.toLowerCase().includes(term);
       const result = (act,id,title,sub) => '<button class="simple-row" data-act="'+act+'" data-id="'+esc(id)+
-        '"><span><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></span>'+CHEV+'</button>';
-      rows += LS.items(S,'food').filter(match).slice(0,5).map(f=>result('lpickfood',f.id,f.name,foodPortion(f))).join('');
-      rows += LS.allTags(S).filter(match).slice(0,5).map(t=>result('ltag',t.name,t.name,'Tag')).join('');
+        '">'+(act === 'ltag' ? badge('flag','aqua',true) : badge('food','violet',true))+
+        '<span><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></span>'+CHEV+'</button>';
+      groups += group('Saved foods', LS.items(S,'food').filter(match).slice(0,5).map(f=>result('lpickfood',f.id,f.name,foodPortion(f))).join(''));
+      groups += group('Tags', LS.allTags(S).filter(match).slice(0,5).map(t=>result('ltag',t.name,t.name,'Tag')).join(''));
     }
-    return (picks ? '<div class="kicker">Quick add</div>'+picks : '')+
-      (rows ? '<div class="kicker">Browse</div>'+rows : picks ? '' : '<p class="muted">No matching events</p>');
+    return groups || '<p role="status" class="muted">No matching events, saved foods or tags.</p>';
   }
 
   /* The day at a glance above the timeline. Calories always lead. The rest are only the things this person actually
@@ -7389,7 +7392,9 @@
         save();
       }
     } catch (err) { toast(err.message); return true; }
-    haptic(); render(arriving); return true;
+    haptic(); render(arriving);
+    if (a === 'fopen' && id === 'events') document.getElementById('event-search')?.focus?.();
+    return true;
   }
   L._wShift = function (ms) { if (S.workout) S.workout.t0 -= ms; };
   L._restShift = function (ms) { if (S.workout && S.workout.rest) { S.workout.rest.at -= ms; render(); } };
