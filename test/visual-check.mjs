@@ -51,7 +51,7 @@ try {
       return l.click();
     };
     await capture('today');
-    // Today at phone size: the three numbers share a row, the check-in and both navigation rows fit above the tabs, Settings is a header button, and there are five tabs.
+    // Today at phone size: the three numbers share a row, the check-in and both navigation rows fit above the tabs, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
@@ -60,7 +60,7 @@ try {
         moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
-    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends,data', small:true}, 'Today first screen at '+width);
+    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
     await act('au-edit'); await capture('customize-today'); await act('au-close');
     await act('au-time'); await capture('timeline'); await act('au-close');
     await page.locator('#tabs [data-tab="log"]').click({delay:550});
