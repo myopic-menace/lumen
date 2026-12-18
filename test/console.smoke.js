@@ -88,6 +88,32 @@ function ago(k) { return HB.addDays(DAY, -k); }
 function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
 // Made-up nights from the sample generator, as the person's own data (not sample mode), ending on `end`.
 function nights(S, end, len) { P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(end, len))); return S; }
+{
+  const s=nights(fresh(),DAY,40);
+  LS.add(s,'cardio',{activity:'Treadmill',min:22,km:2},{at:DAY+'T13:00'});
+  LS.add(s,'cardio',{activity:'StairMaster',min:12},{at:'2026-12-04T13:00'});
+  LS.add(s,'cardio',{activity:'StairMaster',min:10},{at:'2026-11-27T13:00'});
+  LS.setTagRule(s,'Bath','occasional','2026-11-20');
+  for(let i=1;i<=7;i++) {
+    const d='2026-12-0'+i;
+    LS.setDayTag(s,'Bath','yes',d,d+'T19:00');
+  }
+  const a=app(s,{clock:{now:NOON}});
+  a.click('au-edit'); a.click('au-add','steps'); a.click('au-up',2); a.click('au-hour',21);
+  check('Today saves custom order and night hour',a.st().homePins.join()==='total,steps,hrv' && a.st().nightHour===21,a);
+  a.back(); a.click('au-time');
+  check('timeline includes recorded activities without inferred tags',/Treadmill/.test(a.text()) && !/Bath/.test(a.text()),a);
+  a.click('au-prev'); a.click('au-next'); a.back(); a.click('bsheet','move');
+  check('movement shows logged workouts',/Treadmill/.test(a.text()) && /Weekly recap/.test(a.text()),a);
+  a.click('au-week');
+  check('recap uses the last complete week',/12 min/.test(a.text()) && /Personal best/.test(a.text()) && clean(a),a);
+  a.click('au-older'); check('prior week excludes later records',!/Personal best/.test(a.text()),a);
+  a.tab('trends'); a.click('au-discover');
+  check('Discoveries distinguishes defaults and explicit logs',/Happened · 7 nights/.test(a.text()) && /16 from tag defaults/.test(a.text()) && clean(a),a);
+  a.click('au-metric','hrv'); a.click('au-period',30);
+  check('tag comparisons never change log entries',a.st().log.length===s.log.length && clean(a),a);
+  a.click('au-tags'); check('manage tags opens tag editor',/Add tags.*Occasional/.test(a.text()),a);
+}
 // The usual fixture: 70 nights up to today, a few of them missing, steps so far today, and a roadmap in week 3.
 function usual() {
   var S = nights(fresh(), DAY, 70);
@@ -197,7 +223,7 @@ check('the target is this week\'s roadmap target, not the old default', !/8,000/
 check('one next step and a single This week row', /One next step/.test(A.text()) && /This week Review ready/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
 check('the first screen comes in this order', ['class="pair"', 'class="mvc cal-progress"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
-check('Settings is not a tab', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
+check('The shared dock ends with Settings', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends",data-tab="data"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
 A.click('bclose');
