@@ -97,7 +97,18 @@ function count(re) { return (html().match(re) || []).length; }
   ctx.__lumenBoot('T'); tabTo('log');
   click('lpinlog',0); await wait();
   check('one tap logs the chosen amount after restart', st().log.filter(x=>!x.del && x.type==='water' && Math.abs(x.ml-355)<1).length===1);
-  click('lpins'); click('lpinremove',0); click('lpinsave'); await wait();
+  click('lpinlog',5); await wait();
+  check('a stale pin tap does nothing and logs nothing', st().log.filter(x=>!x.del && x.type==='water').length===2);
+  click('lpins');
+  const tread=(html().match(/data-act="lpinadd" data-id="(\d+)"(?:(?!<\/button>).)*<b>Treadmill<\/b>/)||[])[1];
+  click('lpinadd',tread); click('lpinsave'); await wait();
+  const before=Date.now();
+  click('lpinlog',1); await wait();
+  const run=st().log.filter(x=>!x.del && x.type==='cardio' && x.activity==='Treadmill').pop();
+  const startMs=run && new Date(run.at).getTime();
+  check('a pinned workout is logged as just finished, starting its length ago',
+    !!run && run.min===20 && (Math.abs(before-20*60000-startMs) < 2*60000 || Math.abs(before-startMs) < 2*60000 && new Date(before).getHours()*60+new Date(before).getMinutes() < 200));
+  click('lpins'); click('lpinremove',1); click('lpinremove',0); click('lpinsave'); await wait();
   check('unpinning leaves an empty strip and keeps history', !st().logPins.length && !/class="glass pin-tile"/.test(html()) && st().log.filter(x=>!x.del && x.type==='water').length===2);
   console.log(n + ' log fold and tab default checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });
