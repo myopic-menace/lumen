@@ -10,6 +10,8 @@
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
+  // The sky dims once a page is scrolled, so text passing under the header stays readable.
+  $view.addEventListener('scroll', function (e) { var t = e.target === $view ? $view : document.getElementById('review-scroll'); if (t && (e.target === $view || e.target === t)) document.documentElement.classList.toggle('scrolled', t.scrollTop > 6); }, {capture: true, passive: true});
 
   function blank() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.

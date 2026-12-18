@@ -1,0 +1,1 @@
+Text is easier to read over the sky: away from Today the sky settles into navy before the first line, and it dims once you scroll. Pin amounts, the day-word choices, page titles, links and empty progress bars are tidied, and rows answer a touch.
