@@ -110,5 +110,26 @@ function count(re) { return (html().match(re) || []).length; }
     !!run && run.min===20 && (Math.abs(before-20*60000-startMs) < 2*60000 || Math.abs(before-startMs) < 2*60000 && new Date(before).getHours()*60+new Date(before).getMinutes() < 200));
   click('lpins'); click('lpinremove',1); click('lpinremove',0); click('lpinsave'); await wait();
   check('unpinning leaves an empty strip and keeps history', !st().logPins.length && !/class="glass pin-tile"/.test(html()) && st().log.filter(x=>!x.del && x.type==='water').length===2);
+  const seed = st();
+  LS.saveItem(seed, 'food', {name:'Mint shake', kcal:200});
+  LS.add(seed, 'dailyTag', {name:'Mint tea', status:'yes'});
+  nat.state = JSON.stringify(seed);
+  ctx.__lumenBoot('T'); tabTo('log');
+  const q = els['event-search'] = el('event-search');
+  const results = els['event-options'] = el('event-options');
+  let focused = false;
+  q.focus = () => { focused = true; };
+  click('fopen','events');
+  check('Search events focuses the input on entry', focused);
+  const beforeSearch = st().log.length;
+  function search(value) {
+    q.value = value;
+    els.view.handlers.input({target:q});
+    return results.innerHTML;
+  }
+  check('separate saved food and tag results', /Saved foods.*lpickfood.*Mint shake.*>Tags<.*ltag.*Mint tea/.test(search('mint')));
+  check('a workout synonym finds Movement', /Movement/.test(search('treadmill')));
+  check('empty results have a status message', /role="status"/.test(search('zzzzz')));
+  check('clearing restores Browse without logging', /Browse/.test(search('')) && st().log.length === beforeSearch);
   console.log(n + ' log fold and tab default checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });
