@@ -2026,7 +2026,8 @@ progress::-webkit-progress-value { border-radius:20px; background:linear-gradien
 }
 .au-greeting { font-size:18px; font-weight:550; margin:-6px 0 14px; text-shadow:0 1px 4px #050b21; }
 #bg::after { background:linear-gradient(180deg,#070f2633,#0a103e55 11%,#08142a 25%,transparent 55%); }
-.au-quick.glass.card { margin-top:max(0px,calc(100dvh - 620px)); padding:18px; background:#16263ef5; border:1px solid #a6caff44; border-radius:26px; }
+.view:has(> .au-quick) { display:flex; flex-direction:column; }
+.au-quick.glass.card { margin-top:auto; flex-shrink:0; padding:18px; background:#16263ef5; border:1px solid #a6caff44; border-radius:26px; }
 .au-options { display:flex; justify-content:space-around; margin:16px 0; }
 .au-options button { display:grid; justify-items:center; gap:6px; font-size:13px; }
 .au-result .bar { display:block; height:8px; background:#b4dcfe2b; border-radius:10px; }

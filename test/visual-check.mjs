@@ -61,6 +61,12 @@ try {
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends,data', small:true}, 'Today first screen at '+width);
+    await act('au-edit'); await capture('customize-today'); await act('au-close');
+    await act('au-time'); await capture('timeline'); await act('au-close');
+    await page.locator('#tabs [data-tab="log"]').click({delay:550});
+    await capture('quick-log'); assert.equal(await page.locator('.au-quick').count(),1);
+    await tab('trends'); await act('au-discover'); await capture('discoveries'); await act('au-close');
+    await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.pair [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
     await page.locator('#view .shead [data-act="bclose"]').click();

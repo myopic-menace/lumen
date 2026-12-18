@@ -319,7 +319,7 @@
     if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
-  L.resume = function () { if (blocked) return; refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  L.resume = function () { if (blocked) return; updateSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
   /* 0.52: the morning summary runs Lumen's page a second time in the background and saves what it read from the ring.
      When this page was only hidden (not closed) at the time, what it holds is older than the saved file, and its next
      save would put last night back out of the records. So coming back, it reads the file again first. */
@@ -443,8 +443,7 @@
     if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
     if (autoHabits()) save();
     stepAutoSync();
-    document.documentElement.classList.toggle('au-night',sky()==='night');
-    document.documentElement.classList.toggle('au-dawn',sky()==='dawn');
+    updateSky();
     var h = panel ? showPanel() : quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length && !met ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
@@ -2163,6 +2162,11 @@
     const hour=new Date().getHours(), start=S.nightHour??20;
     return hour>=start || hour<5 ? 'night' : hour<11 ? 'dawn' : 'day';
   }
+  function updateSky() {
+    const phase=sky();
+    document.documentElement.classList.toggle('au-night',phase==='night');
+    document.documentElement.classList.toggle('au-dawn',phase==='dawn');
+  }
   function panelHead(title) {
     return '<div class="fhdr"><button class="iconbtn" data-act="au-close" aria-label="Back">'+ic('back')+'</button><h2>'+title+'</h2></div>';
   }
@@ -2300,18 +2304,30 @@
     sheet=null; haptic(); render(!['add','remove','hour'].includes(a));
   }
   const dock=document.getElementById('tabs');
-  let longLog=false;
-  dock.addEventListener('contextmenu',e=>{
-    if(blocked||overlay()||!e.target.closest('[data-tab="log"]')) return;
-    e.preventDefault(); longLog=true; setTimeout(()=>{longLog=false;},650);
+  // Some WebViews never send a context menu for a button.
+  let longLog=false, holdTimer;
+  function openQuickLog() {
+    clearTimeout(holdTimer);
+    if(blocked||overlay()||panel==='quick') return;
+    longLog=true;
     openLogDay(today()); panel='quick'; render(true);
+  }
+  dock.addEventListener('pointerdown',e=>{
+    longLog=false;
+    if(e.target.closest('[data-tab="log"]')) holdTimer=setTimeout(openQuickLog,480);
   });
-  let swipeX;
-  $view.addEventListener('touchstart',e=>{swipeX=panel==='week'?e.touches[0].clientX:null;});
+  for(const event of ['pointercancel','pointerup','pointerleave'])
+    dock.addEventListener(event,()=>clearTimeout(holdTimer));
+  dock.addEventListener('contextmenu',e=>{
+    if(!e.target.closest('[data-tab="log"]')) return;
+    e.preventDefault(); openQuickLog();
+  });
+  let swipeX, swipeY;
+  $view.addEventListener('touchstart',e=>{swipeY=e.touches[0].clientY; swipeX=panel==='week'?e.touches[0].clientX:null;});
   $view.addEventListener('touchend',e=>{
     if(panel!=='week'||swipeX==null) return;
     const dx=e.changedTouches[0].clientX-swipeX;
-    if(Math.abs(dx)>85) auroraAction(dx>0?'older':'newer');
+    if(Math.abs(dx)>85 && Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-swipeY)) auroraAction(dx>0?'older':'newer');
     swipeX=null;
   });
   function viewToday(days) {
@@ -9613,7 +9629,10 @@
     if (!b) { if (press && tab === 'habits' && !blocked) { press = null; render(); } return; }
     const feel=b.getAttribute('data-act');
     if(!blocked && feel?.startsWith('au-')) { auroraAction(feel.slice(3),b.getAttribute('data-id')); return; }
-    if(panel==='quick' && ['lpins','lpinlog','fopen','ltag'].includes(feel)) panel='';
+    if(panel==='quick' && ['lpins','lpinlog','fopen','ltag'].includes(feel)) {
+      panel='';
+      if(logDay!==today()) { openLogDay(today()); toast('The day changed. Check the date and tap again.'); return; }
+    }
     if (blocked) {
       if (feel === 'retry-load') boot();
       if (feel === 'recover-backup') restore(true);
