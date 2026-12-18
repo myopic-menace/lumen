@@ -2042,3 +2042,35 @@ progress::-webkit-progress-value { border-radius:20px; background:linear-gradien
   .enter .pair .scv::before,.au-gauge::before { animation:au-fill .6s ease-out; }
   @keyframes au-fill { from { --fill:0%; } }
 }
+
+/* ---------- 0.72 polish: readable text over the sky, tidier controls, touch feedback ---------- */
+/* Away from Today the sky stays behind the title and settles into navy before the first line of content. */
+html:has(#view:not(.today-home)) #bg::after { background:linear-gradient(180deg,#070f2640 0,#08142a80 52px,#08142ad1 84px,#08142af2 128px,#08142a 170px,#08142a 25%,transparent 55%); }
+/* Once a page is scrolled, a veil dims the sky so lines passing under the header keep their contrast. */
+#bg::before { content:""; position:absolute; inset:0 0 auto; height:clamp(190px,30vh,300px); z-index:1; opacity:0; transition:opacity .28s var(--ease); background:linear-gradient(180deg,#08142ae0,#08142ae0 55%,transparent); }
+html.scrolled #bg::before { opacity:1; }
+
+/* Sub-page titles share one size with the Settings pages. */
+.fhdr h2, .fhdr .ttlin.h2 { font-size:clamp(20px,5.7vw,23px); font-weight:650; letter-spacing:-.015em; }
+
+/* Text links: a thinner, lower underline. */
+.linkbtn { text-decoration-thickness:1px; text-underline-offset:4px; text-decoration-color:rgba(141,227,212,.5); }
+
+/* Pin amounts use the same soft well as every other field. */
+.pin-edit input { min-height:44px; padding:8px 12px; border:1px solid rgba(173,205,252,.24); border-radius:12px; background:rgba(8,12,26,.38); color:var(--text); font:inherit; font-size:16px; }
+.pin-edit input:focus { border-color:var(--au1); box-shadow:0 0 0 3px rgba(141,227,212,.14); outline:none; }
+
+/* Day-word choices: the name on the left, a round marker on the right. */
+.demand-choices .chip { display:flex; width:100%; justify-content:space-between; text-align:left; }
+.demand-choices .chip::after { flex:none; box-sizing:border-box; display:block; }
+
+/* Empty progress tracks were nearly invisible on navy. */
+.daily-meter progress, #review-scroll progress, progress::-webkit-progress-bar { background:rgba(173,205,252,.16); }
+
+/* Rows answer a touch with a soft teal wash. */
+@media (prefers-reduced-motion:no-preference) {
+  .erow, .line, .srow, .tl-row, .week-entry, .au-pin, .iconbtn, .linkbtn { transition:background-color .15s var(--ease), box-shadow .15s var(--ease), opacity .15s var(--ease), transform .12s var(--ease); }
+}
+button.erow:active, button.line:active, .srow:active, .tl-row:active { background-color:rgba(141,227,212,.07); box-shadow:0 0 0 8px rgba(141,227,212,.07); border-radius:10px; }
+.iconbtn:active { background-color:rgba(173,205,252,.14); }
+.linkbtn:active { opacity:.6; }
