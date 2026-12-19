@@ -2143,3 +2143,11 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 .week-view .kicker i { color: var(--text2); font-family: Sora, sans-serif; font-size: 13px; }
 .view .pat-frame { margin: 0 4px 16px; font-size: 15px; line-height: 1.45; color: var(--text2); }
 .pat-links { margin: 6px 2px 10px; }
+
+/* ===== 0.78 fixes and clearer wording ===== */
+/* A Today row's second line may wrap once instead of ending in "…": Sleep debt, Tonight and This week were cut off
+   on narrow phones and at larger font sizes. Rows only grow when the words need it. */
+.today-list .line .k i { -webkit-line-clamp: 2; }
+/* Before bed sits on the Today sky without a card behind it, so the card's own top and bottom padding read as two
+   empty bands. The list starts right under its heading, like Due now. */
+.today-home .au-bed { padding-top: 0; padding-bottom: 0; }

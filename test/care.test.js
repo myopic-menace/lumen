@@ -123,6 +123,33 @@ test('a lab is compared only with an earlier result of the same test in the same
   assert.ok(CR.sameUnit('mg/dL', ' MG/dl ') && CR.sameUnit('µmol/L', 'umol/l') && !CR.sameUnit('mg/dL', 'mmol/L'));
 });
 
+test('0.78: a result counts for a range under any of the test\'s usual names', () => {
+  const m = (name, value, unit, day) => ({ type: 'metric', name, value, unit, day, at: day + 'T08:00' });
+  const log = [m('LDL cholesterol', 96, 'mg/dL', '2026-11-01'), m('Blood pressure systolic', 118, 'mmHg', '2026-12-10'), m('Hemoglobin A1c', 5.2, '%', '2026-11-01'),
+    m('apob', 74, 'mg/dL', '2026-11-01'), m('Glucose', 132, 'mg/dL', '2026-11-01'), m('HDL', 61, 'mg/dL', '2026-11-01'), m('TG', 80, 'mg/dL', '2026-11-01'), m('Weight', 80, 'kg', '2026-11-01')];
+  const r = CR.forRanges(log, RM.LABS, '2026-12-13');
+  assert.deepStrictEqual(r.labs['LDL-C'], { value: 96, day: '2026-11-01', unit: 'mg/dL' });
+  assert.strictEqual(r.labs['Systolic BP'].value, 118);
+  assert.strictEqual(r.labs.HbA1c.value, 5.2);
+  assert.strictEqual(r.labs.ApoB.value, 74);
+  assert.strictEqual(r.labs['HDL-C'].value, 61);
+  assert.strictEqual(r.labs.Triglycerides.value, 80);
+  // A glucose result that does not say it was fasting is never held against the fasting range.
+  assert.strictEqual(r.labs['Fasting glucose'], undefined);
+  assert.strictEqual(r.labs.Glucose.value, 132);
+  assert.strictEqual(CR.forRanges([m('Fasting blood glucose', 84, 'mg/dL', '2026-11-01')], RM.LABS, '2026-12-13').labs['Fasting glucose'].value, 84);
+  // The roadmap then shows them instead of "not logged yet".
+  const R = RM.build({ on: true, start: '2026-12-01', base: {} }, {}, { today: '2026-12-13', labs: r.labs });
+  assert.strictEqual(R.labs.find(l => l.name === 'LDL-C').ok, true);
+  assert.strictEqual(R.labs.find(l => l.name === 'Systolic BP').value, 118);
+  // The newest wins whatever it is called; on the same day the exact name does.
+  const two = CR.forRanges([m('LDL', 130, 'mg/dL', '2026-06-01'), m('LDL-C', 99, 'mg/dL', '2026-09-01'), m('LDL', 101, 'mg/dL', '2026-09-01')], RM.LABS, '2026-12-13');
+  assert.strictEqual(two.labs['LDL-C'].value, 99);
+  // Another unit under another spelling is reported as skipped under the range's name, not judged.
+  const mm = CR.forRanges([m('LDL cholesterol', 2.9, 'mmol/L', '2026-12-01')], RM.LABS, '2026-12-13');
+  assert.strictEqual(mm.labs['LDL-C'], undefined); assert.strictEqual(mm.skipped['LDL-C'].unit, 'mmol/L');
+});
+
 test('a result is judged against a range only in the unit the range is written in', () => {
   const S = labs(), r = CR.forRanges(S.log, RM.LABS, '2026-12-13');
   assert.deepStrictEqual(r.labs.ApoB, { value: 82, day: '2026-12-01', unit: 'mg/dL' });

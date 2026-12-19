@@ -556,6 +556,20 @@
   function live(list) { return list.filter(function (e) { return !e.del; }); }
   function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
   function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
+  /* A dose in words: "2 capsules", "1 tablet", "2,000 IU". Counted units agree with the number, whichever form was
+     saved (the form offers "capsule", an imported list says "capsules"); measures like mg never change. */
+  var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges' };
+  var ONE_OF = {}; Object.keys(COUNTED).forEach(function (k) { ONE_OF[COUNTED[k]] = k; });
+  function doseUnit(dose, unit) {
+    var u = String(unit || ''), low = u.toLowerCase(), one = +dose === 1;
+    if (!u || dose === undefined || dose === null || dose === '' || !isFinite(+dose)) return u;
+    return one ? (ONE_OF[low] || u) : (COUNTED[low] || u);
+  }
+  function doseWords(dose, unit) {
+    if (dose === undefined || dose === null || dose === '') return '';
+    var n = +dose, shown = isFinite(n) && n >= 1000 ? n.toLocaleString('en-US') : String(dose);
+    return shown + (unit ? ' ' + doseUnit(dose, unit) : '');
+  }
   /* Built-in tag library for Log > Add tag, by group. Shown A to Z or by group, and searchable. Your own tags
      (anything you have typed) join the list. A tag is only ever recorded when you answer it for a day. */
   var TAG_LIB = {
@@ -1057,7 +1071,7 @@
     return out;
   }
 
-  var api = {
+  var api = { doseUnit: doseUnit, doseWords: doseWords,
     tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,

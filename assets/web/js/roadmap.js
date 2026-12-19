@@ -15,17 +15,18 @@
     { key: 'peak', name: 'Peak and hold', short: 'Hold', focus: ['Hold every target with fewer misses', 'Fine-tune with labs and what moves your numbers', 'Keep the minimum viable day for rough days'] }
   ];
   // k: measure; better 1 up, -1 down; ideal: peak target (a number or a function of the baseline); poor: the low end of the scale.
+  // near: a gap this small is the ordinary wobble of a two-week average, so it reads Close and never Behind.
   var M = [
-    { k: 'sleep', name: 'Sleep', unit: 'h', better: 1, ideal: function (b, x) { return Math.max(8, x.need || 8); }, poor: 6, dec: 1, pillar: 'Sleep' },
-    { k: 'reg', name: 'Bedtime consistency', unit: 'min ±', better: -1, ideal: 20, poor: 75, pillar: 'Sleep' },
-    { k: 'rhr', name: 'Resting heart rate', unit: 'bpm', better: -1, ideal: function (b) { return Math.max(45, Math.min(52, b - 6)); }, poor: 75, pillar: 'Heart' },
-    { k: 'hrv', name: 'HRV', unit: 'ms', better: 1, ideal: function (b) { return Math.round(b * 1.2); }, poor: function (b) { return Math.round(b * 0.7); }, pillar: 'Heart' },
-    { k: 'vo2', name: 'VO2 max', unit: 'mL/kg/min', better: 1, ideal: function (b) { return Math.max(50, b + 5); }, poor: 30, dec: 1, pillar: 'Fitness' },
-    { k: 'steps', name: 'Steps a day', unit: '', better: 1, ideal: 12000, poor: 3000, round: 500, pillar: 'Fitness' },
-    { k: 'cardio', name: 'Cardio a week', unit: 'min', better: 1, ideal: 300, poor: 0, round: 10, pillar: 'Fitness' },
+    { k: 'sleep', near: 0.25, name: 'Sleep', unit: 'h', better: 1, ideal: function (b, x) { return Math.max(8, x.need || 8); }, poor: 6, dec: 1, pillar: 'Sleep' },
+    { k: 'reg', near: 5, name: 'Bedtime consistency', unit: 'min ±', better: -1, ideal: 20, poor: 75, pillar: 'Sleep' },
+    { k: 'rhr', near: 2, name: 'Resting heart rate', unit: 'bpm', better: -1, ideal: function (b) { return Math.max(45, Math.min(52, b - 6)); }, poor: 75, pillar: 'Heart' },
+    { k: 'hrv', near: 3, name: 'HRV', unit: 'ms', better: 1, ideal: function (b) { return Math.round(b * 1.2); }, poor: function (b) { return Math.round(b * 0.7); }, pillar: 'Heart' },
+    { k: 'vo2', near: 1, name: 'VO2 max', unit: 'mL/kg/min', better: 1, ideal: function (b) { return Math.max(50, b + 5); }, poor: 30, dec: 1, pillar: 'Fitness' },
+    { k: 'steps', near: 500, name: 'Steps a day', unit: '', better: 1, ideal: 12000, poor: 3000, round: 500, pillar: 'Fitness' },
+    { k: 'cardio', near: 20, name: 'Cardio a week', unit: 'min', better: 1, ideal: 300, poor: 0, round: 10, pillar: 'Fitness' },
     { k: 'strength', name: 'Strength days a week', unit: '', better: 1, ideal: 3, poor: 0, round: 1, pillar: 'Fitness' },
-    { k: 'protein', name: 'Protein a day', unit: 'g', better: 1, ideal: function (b, x) { return x.weightKg ? Math.round(x.weightKg * 1.6) : 140; }, poor: 40, round: 5, pillar: 'Food' },
-    { k: 'fiber', name: 'Fiber a day', unit: 'g', better: 1, ideal: 35, poor: 10, round: 1, pillar: 'Food' }
+    { k: 'protein', near: 5, name: 'Protein a day', unit: 'g', better: 1, ideal: function (b, x) { return x.weightKg ? Math.round(x.weightKg * 1.6) : 140; }, poor: 40, round: 5, pillar: 'Food' },
+    { k: 'fiber', near: 2, name: 'Fiber a day', unit: 'g', better: 1, ideal: 35, poor: 10, round: 1, pillar: 'Food' }
   ];
   var LABS = [
     { name: 'ApoB', unit: 'mg/dL', hi: 80, note: 'under 80; some aim under 60' },
@@ -112,8 +113,12 @@
       var phaseEnd = behindIdeal ? rnd(m, b + (ideal - b) * frac) : rnd(m, b);
       var status = null, pct = null;
       if (n !== undefined && n !== null) {
-        var step = Math.abs(ideal - b) / total || 1, gap = m.better > 0 ? target - n : n - target;
-        status = gap <= 0 ? 'on' : gap <= step * 1.5 ? 'close' : 'behind';
+        // 0.78: Close is within a week and a half of the ramp, or within the measure's own wobble when that is bigger.
+        // Near the peak one week's step is tiny, so a resting heart rate 1 bpm over its target used to read Behind;
+        // and a measure already at its peak had a step of "1" in its own unit, so sleep 90 minutes down read Close.
+        var step = Math.abs(ideal - b) / total, gap = m.better > 0 ? target - n : n - target;
+        var tol = Math.max(step * 1.5, m.near !== undefined ? m.near : step ? 0 : 1.5);
+        status = gap <= 0 ? 'on' : gap <= tol + 1e-9 ? 'close' : 'behind';
         pct = Math.max(0, Math.min(100, Math.round(100 * (n - poor) / (ideal - poor))));
         score.push(pct);
       }

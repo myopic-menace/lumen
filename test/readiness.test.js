@@ -75,6 +75,24 @@ t('movement distinguishes missing observations from measured zero', () => {
   }
 });
 
+t('0.78: a day the ring covered without a step count is scored on active calories, and says so', () => {
+  // A ring that Lumen reads itself sends active calories and no steps, so past days never had a Movement score.
+  const ring = SC.activity({ d: { activeCal: 300, activityHours: 17, activityWeightKg: 80 } }, 'd', { cal: 400 });
+  assert.strictEqual(ring.score, 75);
+  assert.ok(ring.notes.some(n => /Scored on active calories alone/.test(n)), ring.notes.join(' | '));
+  assert.deepStrictEqual(ring.parts.map(p => p.score), [null, 75]);
+  // Part of a day is still not a score, and neither is a lone measure from anywhere else (an unfinished sync).
+  const part = SC.activity({ d: { activeCal: 300, activityHours: 9, activityWeightKg: 80 } }, 'd', { cal: 400 });
+  assert.strictEqual(part.score, null);
+  assert.ok(part.notes.some(n => /covered 9 of the 16 hours/.test(n)), part.notes.join(' | '));
+  assert.strictEqual(SC.activity({ d: { activeCal: 300 } }, 'd', { cal: 400 }).score, null);
+  assert.strictEqual(SC.activity({ d: { steps: 9000 } }, 'd').score, null);
+  // With both measures nothing changes.
+  const both = SC.activity({ d: { steps: 8000, activeCal: 200, activityHours: 17 } }, 'd', { steps: 8000, cal: 400 });
+  assert.strictEqual(both.score, 80);
+  assert.ok(!both.notes.some(n => /alone/.test(n)));
+});
+
 t('0.67: a few nights in, readiness is an early estimate, marked so, with heart readings against the nights there are', () => {
   const days = {};
   for (let i = -2; i < 0; i++) days[day(i)] = night('ring', { stagesMissing: true, sleepFrom: 'heart' });

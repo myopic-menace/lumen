@@ -817,5 +817,46 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var G3 = app(ssafe, { clock: { now: NOON } }); G3.tab('today');
   check('a paused-progression prompt still shows', /progression is paused/.test(G3.text()), G3);
 
+  /* ---------- 0.78: fixes and clearer wording ---------- */
+  // Heart readings with a known spread: 44 to 56 ms, the same every five nights, so "normal range" is something the test controls.
+  function steadyHeart(s, lastWeek) {
+    for (var i = 0; i < 80; i++) { var r = s.days[ago(i)]; if (!r) continue; r.hrv = 50 + ((i % 5) - 2) * 3 + (i < 7 ? lastWeek : 0); }
+    return s;
+  }
+  var W1 = app(steadyHeart(nights(fresh(), DAY, 80), -2), { clock: { now: NOON } }); W1.tab('trends');
+  check('0.78: a dip of a few ms in HRV is not flagged on the Trends overview', !/Worth a look/.test(W1.text()) && !/HRV lower/.test(W1.text()) && clean(W1), W1);
+  W1.click('vweek', 'hrv');
+  check('0.78: the week page still says it, as within the normal range, in the neutral colour', /[2-4] ms lower than your usual, within your normal range/.test(W1.text()) && /class="verdict flat"/.test(W1.html()), W1);
+  var W2 = app(steadyHeart(nights(fresh(), DAY, 80), -12), { clock: { now: NOON } }); W2.tab('trends');
+  check('0.78: a drop of 12 ms or so is outside it, and leads the page', /Worth a look/.test(W2.text()) && /HRV lower/.test(W2.text()), W2);
+  W2.click('vweek', 'hrv');
+  check('0.78: and its week page says so plainly', /1[2-4] ms lower than your usual(?!, within)/.test(W2.text()) && /class="verdict dn"/.test(W2.html()), W2);
+
+  // Sleep debt against the person's own usual night, raised on Today only from 3 hours.
+  function sleepOf(s, usualH, lastH) { for (var i = 0; i < 80; i++) { var r = s.days[ago(i)]; if (r) { r.total = (i < 14 ? lastH : usualH) * 3600; r.timeInBed = r.total + 1800; delete r.napMin; } } return s; }
+  var D1 = app(sleepOf(nights(fresh(), DAY, 80), 7.5, 7.4), { clock: { now: NOON } }); D1.tab('today');
+  check('0.78: two ordinary weeks are not a Sleep debt row on Today', !/Sleep debt/.test(D1.text()) && clean(D1), D1);
+  var D2 = app(sleepOf(nights(fresh(), DAY, 80), 7.5, 6.5), { clock: { now: NOON } }); D2.tab('today');
+  check('0.78: two short weeks are, in words that fit', /Sleep debt \d+h \d\dm short over two weeks · an earlier night or a nap pays it back/.test(D2.text()), D2);
+  var D3s = sleepOf(nights(fresh(), DAY, 80), 8.6, 8.3); D3s.roadmap = undefined;
+  var D3 = app(D3s, { clock: { now: NOON } }); D3.tab('today');
+  check('0.78: a long sleeper a little under their usual is not in debt', !/Sleep debt/.test(D3.text()), D3);
+
+  // The score sheets: Readiness keeps Movement's note out and both say where readings came from in words.
+  var H1 = app(nights(fresh(), DAY, 40), { clock: { now: NOON } }); H1.tab('today');
+  H1.ring('activity');
+  check('0.78: the Movement sheet explains the rolling 24 hours', /Counts the last 24 hours/.test(H1.text()), H1);
+  H1.ring('readiness');
+  check('0.78: the Readiness sheet does not', !/Counts the last 24 hours/.test(H1.text()) && /Heart readings HRV from the ring export\. Heart rate from the ring export\./.test(H1.text()) && !/unknown samples|source unknown/.test(H1.text()), H1);
+  H1.ring('sleep');
+  check('0.78: the Sleep sheet gives the goal and the source as two plain lines', /Sleep goal \d+h \d\dm/.test(H1.text()) && /Measured by The ring export/.test(H1.text()) && !/Personal plan/.test(H1.text()), H1);
+
+  // Doses agree with the number wherever they are shown.
+  check('0.78: doses agree with the number', LS.doseWords(2, 'capsule') === '2 capsules' && LS.doseWords(1, 'capsules') === '1 capsule' && LS.doseWords(1, 'tablet') === '1 tablet' && LS.doseWords(2, 'gummy') === '2 gummies' &&
+    LS.doseWords(400, 'mg') === '400 mg' && LS.doseWords(2000, 'IU') === '2,000 IU' && LS.doseWords(undefined, 'mg') === '' && LS.doseWords(3, '') === '3');
+  var P1s = nights(fresh(), DAY, 20); LS.saveItem(P1s, 'supplement', { name: 'Example capsules', tod: 'morning', dose: 2, unit: 'capsule' });
+  var P1 = app(P1s, { clock: { now: NOON } }); P1.tab('log'); P1.click('fopen', 'events'); P1.click('fopen', 'supp');
+  check('0.78: the supplement list says 2 capsules', /2 capsules/.test(P1.text()) && !/2 capsule(?!s)/.test(P1.text()), P1);
+
   console.log(n + ' clear console checks run');
 })().catch(function (e) { console.error(e); process.exit(1); });

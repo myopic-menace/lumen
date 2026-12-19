@@ -12,10 +12,10 @@
     { k: 'Mean overnight heart rate', w: 'Readiness 25%', t: 'Overnight mean against the prior 60 days from the same source. Legacy minima are shown for context only.', src: 'Buchheit, 2014 (monitoring with HR and HRV)' },
     { k: 'Body temperature', w: 'Readiness 15%', t: 'Night skin temperature difference from your normal; more than about 0.5 °C is flagged.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
     { k: 'Last night\'s sleep', w: 'Readiness 20%', t: 'The sleep score above feeds readiness.', src: 'Lumen' },
-    { k: 'Sleep balance', w: 'Readiness 10%', t: 'Your last 14 nights, naps included, against your sleep goal. Recent nights count most; a long night pays back at most 2 hours. Under 30 minutes of debt is full marks, 5 hours is half.', src: 'Sleep debt and recovery research (Van Dongen et al., 2003; Banks et al., 2010)' },
+    { k: 'Sleep balance', w: 'Readiness 10%', t: 'Your last 14 nights, naps included, against your sleep need: your average night over the 8 weeks before, kept between 7 and 8 hours. Recent nights count most; a long night pays back at most 2 hours. Under 30 minutes of debt is full marks, 5 hours is half.', src: 'Sleep debt and recovery research (Van Dongen et al., 2003; Banks et al., 2010)' },
     { k: 'Recovery index', w: 'Readiness 5%', t: 'When overnight heart rate reached its lowest. In the first half of the night is full marks.', src: 'Lumen, from the ring\'s 5-minute heart rate' },
     { k: 'Recovery from activity', w: 'Readiness 10%', t: 'Yesterday\'s active calories against your 2-week typical day.', src: 'Training load ratio idea (Gabbett, 2016)' },
-    { k: 'Steps', w: 'Activity 60%', t: 'Personal goal, initially 8,000. A score needs both activity measures.', src: 'Paluch et al., Lancet Public Health 2022' },
+    { k: 'Steps', w: 'Activity 60%', t: 'Personal goal, initially 8,000. A score needs both activity measures, except on days your ring covered without a step count: those are scored on active calories.', src: 'Paluch et al., Lancet Public Health 2022' },
     { k: 'Active calories', w: 'Activity 40%', t: 'Personal goal, initially 400. Ring estimates need 16 hours of coverage.', src: 'Lumen default' }
   ];
 
@@ -197,8 +197,8 @@
       }
     }
     parts.push({ k: 'Recovery from activity', w: 10, score: loadS, v: loadV });
-    // Sleep balance: the last two weeks of sleep, naps included, against your sleep goal.
-    var db = debt(days, day, goals && goals.sleep);
+    // Sleep balance: the last two weeks of sleep, naps included, against your sleep need.
+    var db = debt(days, day, sleepNeed(days, day, goals && goals.sleep));
     parts.push({ k: 'Sleep balance', w: 10, score: db ? db.score : null, v: db ? (db.min < 30 ? 'No debt' : hm(db.min * 60) + ' debt') : '–' });
     if (db && db.min >= 300) notes.push('You are about ' + Math.round(db.min / 60) + ' hours short over the last two weeks. An earlier night or a nap helps more than a lie-in.');
     // Recovery index: how early in the night heart rate reached its lowest.
@@ -251,8 +251,16 @@
     var notes = [];
     if (goals.rest) return {score:null,parts:parts.map(p=>({...p,score:null})),notes:['Rest day · activity goals paused. Measurements are still recorded.']};
     if (r.activityHours != null) notes.push('Ring estimate · ' + r.activityHours + ' h covered at ' + Number(r.activityWeightKg||75).toFixed(1) + ' kg.');
-    if (r.steps == null || r.activeCal == null || r.activityHours < 16) return { score:null, parts:parts, notes:notes.concat('Partial activity · both steps and active calories are needed.') };
-    if (r.steps !== undefined && r.steps < gs) notes.push((gs - Math.round(r.steps)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + '.');
+    // A ring estimate that covers under 16 hours is part of a day, and part of a day is not scored.
+    if (r.activeCal != null && r.activityHours < 16) return { score:null, parts:parts, notes:notes.concat('Part of a day · the ring covered ' + r.activityHours + ' of the 16 hours a score needs.') };
+    /* 0.78: a ring that Lumen reads itself sends no step count, so every past day was "partial" and Movement stayed
+       blank in history, while today's live score (activityLive, which leaves a missing measure out) showed a number
+       that vanished at midnight. When the ring's own estimate covers the day (16 hours or more), the day is scored on
+       active calories alone and says so. Any other day with one measure missing is still not scored: there a missing
+       reading usually means a sync that has not finished. */
+    if (r.steps == null && r.activeCal != null && r.activityHours >= 16) notes.push('Scored on active calories alone · the ring sends no step count.');
+    else if (r.steps == null || r.activeCal == null) return { score:null, parts:parts, notes:notes.concat('Partial activity · both steps and active calories are needed.') };
+    if (r.steps != null && r.steps < gs) notes.push((gs - Math.round(r.steps)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + '.');
     return { score: combine(parts), parts: parts, notes: notes };
   }
 
@@ -290,7 +298,20 @@
     if (!r || !(r.total > 0) || r.sleepEstimated) return null;
     return r.total / 60 + (r.napMin > 0 ? r.napMin : 0);
   }
-  /* Sleep debt over the 14 nights up to `day`: each night's shortfall against your goal (needH hours, 8 by default),
+  /* The sleep a person needs, in hours, for sleep debt: their average night over the 8 weeks before the two weeks
+     being judged (naps included), kept between 7 and 8 hours. It comes from their own nights and not from a goal: a
+     goal is something to grow toward (the roadmap raises it a little every week), so anyone following one would always
+     look in debt to it, and a short sleeper whose target starts near their own average would look like they had none.
+     The average, not the middle night: a few bad nights pull the average under the middle, and debt counted against
+     the middle never reaches zero. 7 hours is the least adults are advised to get, so less than that always counts;
+     over 8, a slightly shorter spell is not treated as debt. Until there are 14 such nights it is the goal that was
+     set (fallbackH), or 8, inside the same limits. */
+  function sleepNeed(days, day, fallbackH) {
+    var v = [];
+    for (var i = 14; i < 70; i++) { var s = slept(days[addDays(day, -i)]); if (s !== null) v.push(s); }
+    return clamp(v.length >= 14 ? mean(v) / 60 : fallbackH > 0 ? fallbackH : 8, 7, 8);
+  }
+  /* Sleep debt over the 14 nights up to `day`: each night's shortfall against your need (needH hours, 8 by default),
      the most recent nights counting most (weights 1 down to about 0.5). A long night pays back at most 2 hours, so one
      lie-in never wipes out two weeks. Unmeasured nights are left out; it needs 7 measured nights.
      { min, level: none|low|moderate|high, score 0-100 for readiness, nights, avg } or null. */
@@ -333,7 +354,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { debt: debt, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
+  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

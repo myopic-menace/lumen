@@ -582,11 +582,20 @@
   // What is open in the sheet over Today: 'score' (the dial in ringSel), 'move', 'body', 'floor', 'train' or 'mode'.
   var sheet = null, sheetIn = false;
   var UP = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>';
+  // The notes under a readiness score: its own, then the night's, because readiness is built on that night. Movement's
+  // notes stay on the Movement sheet (0.78: "Counts the last 24 hours..." was showing under Readiness).
   function dayNotes(sc) {
     var notes = [];
-    ['readiness', 'sleep', 'activity'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); });
+    ['readiness', 'sleep'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); });
     return notes;
   }
+  // What sleep debt is measured against on a day, in hours: the person's own usual sleep (SC.sleepNeed), not the
+  // roadmap's weekly target.
+  function sleepNeedH(d) { return SC.sleepNeed(S.days, d, OP.plan(S, d).sleep); }
+  /* Sleep debt is brought up unasked (the Today row, the morning summary) from 3 hours. Against a need taken from the
+     person's own nights, two ordinary weeks land a couple of hours either side of zero by chance, so anything smaller
+     would come and go for no reason. It still counts in readiness and has its own chart. */
+  var DEBT_SAY = 180;
   function vitals(r, d) {
     var vit = [], low = SC.val(r, 'hrLow');
     if (SC.signal(r,'hrv')!=null) vit.push(['HRV', Math.round(r.hrv), 'ms', versus(r.hrv, usual(d, function (p) { return SC.source(r,'hrv')===SC.source(p,'hrv') ? SC.signal(p,'hrv') : null; }), 1, '', true)]);
@@ -744,8 +753,8 @@
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
     bits.push(nightText(r) + napTxt(r));
-    var db = SC.debt(S.days, d, OP.plan(S, d).sleep);
-    if (db && db.level !== 'none') bits.push(SC.hm(db.min * 60) + ' sleep debt');
+    var db = SC.debt(S.days, d, sleepNeedH(d));
+    if (db && db.min >= DEBT_SAY) bits.push(SC.hm(db.min * 60) + ' sleep debt');
     var n = null; try { n = nextAction(); } catch (e) { n = null; }
     if (n && n.text) bits.push('Next: ' + n.text);
     return { title: title, text: bits.join(' · ') };
@@ -815,7 +824,7 @@
     total: 'Time actually asleep, not time in bed.',
     sleep24: 'The night plus any naps. Naps count toward this and toward sleep debt, but not toward the sleep score.',
     napMin: 'Sleep found outside your main night, from the ring or the maker\'s export.',
-    debt: 'How far short of your sleep goal the last 14 nights were, naps included, with recent nights counting most. A long night pays back at most 2 hours.',
+    debt: 'How far short of your sleep need the last 14 nights were, naps included, with recent nights counting most. Your need is your average night over the 8 weeks before, kept between 7 and 8 hours. A long night pays back at most 2 hours.',
     recIdx: 'How far into the night your heart rate reached its lowest. In the first half usually means your body settled early; late in the night often follows a late meal, alcohol or a hard evening workout.',
     stressMin: 'Daytime minutes when your heart rate was high and HRV low while you were sitting still. Movement is left out.',
     restoreMin: 'Daytime minutes when your heart rate was low and HRV high while you were still: rest, a calm walk, breathing.',
@@ -2478,7 +2487,7 @@
       if (cycleOn()) { var cyl = cycleLine(); if (cyl) rows += moreLine('flow', 'cycle', 'drop', 'rose', 'Cycle', cyl); }
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       var stl = stressLine(cur); if (stl) rows += moreLine('mopen', 'stressMin', 'pulse', 'violet', 'Stress and recovery', stl);
-      var dbt = SC.debt(S.days, cur, OP.plan(S, cur).sleep); if (dbt && (dbt.level === 'moderate' || dbt.level === 'high')) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' over two weeks · an earlier night or a short nap pays it back');
+      var dbt = SC.debt(S.days, cur, sleepNeedH(cur)); if (dbt && dbt.min >= DEBT_SAY) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' short over two weeks · an earlier night or a nap pays it back');
       // A review put off with Later keeps one quiet way back while its draft waits.
       if (!S.sample && reviewDrafts[HB.today(S)] && nextShown?.key !== 'qstart:evening' && S.quizDone?.evening !== HB.today(S)) rows += moreLine('qstart', 'evening', 'moon', 'violet', 'Evening review', 'Resume where you left off');
       rows += weekLine();
@@ -2509,8 +2518,9 @@
       if (ringSel === 'sleep' && r.ringSent && r.ringSent.heart <= 3 && !r.ringSent.stages && r.sleepEstimated) h += '<div class="note">The ring sent almost no readings from this night (' + r.ringSent.heart + ' heart ' + (r.ringSent.heart === 1 ? 'block' : 'blocks') + '), so Lumen can\'t score it. Was the ring on and charged? If it was, share the ring log from Settings › Ring so the cause can be found.</div>';
       // 0.67: what the ring actually sent for this night, so a blank or rough score can be traced.
       if (ringSel === 'sleep' && r.ringSent) h += line('From the ring', (r.ringSent.window === 'ring' ? 'Sleep window' : 'No sleep window (taken from readings)') + ' · ' + r.ringSent.heart + ' heart blocks · ' + r.ringSent.samples + ' sleep samples · ' + (r.ringSent.stages ? 'stages' : 'no stages'));
-      if (ringSel==='sleep' && r.total) h+=line('Personal plan',SC.hm(OP.plan(S,cur).sleep*3600)+' · '+(r.sleepSource||r.src||'source unknown'));
-      if (ringSel==='readiness') h+=line('Heart signals','HRV · '+(r.hrvSource||'source unknown')+' · '+(r.hrvCount??'unknown')+' samples. HR · '+(r.hrSource||'source unknown')+' · '+(r.hrCount??'unknown')+' samples.');
+      // 0.78: the goal and where the night came from are two lines, in words ("export" and "unknown samples" told nobody anything).
+      if (ringSel==='sleep' && r.total) h+=line('Sleep goal',SC.hm(OP.plan(S,cur).sleep*3600)+(S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.sleep && S.roadmap.start<=cur ? ' · this week\'s step on your roadmap' : ''))+line('Measured by',cap(srcName(r.sleepSource||r.src||'legacy')));
+      if (ringSel==='readiness' && (r.hrv>0 || r.hrAvg>0 || r.hrLow>0)) h+=line('Heart readings',[r.hrv>0 ? 'HRV from '+readFrom(r.hrvSource||r.src,r.hrvCount) : 'No HRV for this night',r.hrAvg>0 || r.hrLow>0 ? 'Heart rate from '+readFrom(r.hrSource||r.src,r.hrCount) : 'No heart rate for this night'].join('. ')+'.');
       if (ringSel === 'sleep' && r.total !== undefined && (r.deep !== undefined || r.rem !== undefined)) {
         var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0;
         var light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
@@ -2673,7 +2683,7 @@
   // 0.51: naps, sleep debt and the recovery index; daytime stress, restorative time and resilience; breathing regularity.
   TM.sleep24 = { name: 'Sleep with naps', say: 'sleep with naps', unit: 'a day', get: function (d) { var v = SC.slept(S.days[d]); return v === null ? null : v / 60; }, fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: 0, diff: minDiff, small: 0.08, bar: true, hi: 'Longest', lo: 'Shortest' };
   TM.napMin = { name: 'Naps', say: 'naps', pl: true, unit: 'min on days with a nap', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.napMin > 0 ? r.napMin : null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest', small: 3 };
-  TM.debt = { name: 'Sleep debt', say: 'sleep debt', unit: 'over 14 nights', tu: 'h', get: function (d) { if (!S.days[d]) return null; var x = SC.debt(S.days, d, OP.plan(S, d).sleep); return x ? x.min / 60 : null; }, fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: -1, diff: minDiff, small: 0.15 };
+  TM.debt = { name: 'Sleep debt', say: 'sleep debt', unit: 'over 14 nights', tu: 'h', get: function (d) { if (!S.days[d]) return null; var x = SC.debt(S.days, d, sleepNeedH(d)); return x ? x.min / 60 : null; }, fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: -1, diff: minDiff, small: 0.15 };
   TM.recIdx = { name: 'Recovery index', say: 'recovery index', unit: '% of the night before heart rate bottomed out', tu: '%', get: function (d) { var x = SC.recoveryIndex(S.days[d]); return x ? Math.round(x.at * 100) : null; }, fmt: rnd, better: -1, pts: true, ptsUnit: ' points', small: 3 };
   TM.stressMin = { name: 'Stressed time', say: 'time stressed', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
@@ -2802,6 +2812,8 @@
     return r.sleepSource || r.src || 'legacy';
   }
   function srcName(s) { return { ring: 'the ring', 'export': 'the ring export', hc: 'Health Connect', legacy: 'an earlier import', log: 'your log' }[s] || HC.appName(s); }
+  // "the ring (212 readings)": where a night's heart readings came from and how many stand behind the number, when known.
+  function readFrom(src, count) { return srcName(src || 'legacy') + (count > 0 ? ' (' + Math.round(count).toLocaleString('en-US') + (count === 1 ? ' reading' : ' readings') + ')' : ''); }
   function tpoints(k, list) { return tstat(k, list).pts.map(function (p) { return { d: p.d, i: p.i, v: p.v, src: srcOf(k, p.d) }; }); }
   function unitWord(k, n) { return (NIGHTK.indexOf(k) >= 0 ? 'night' : 'day') + (n === 1 ? '' : 's'); }
   // How big a change is, in the measure's own units ("22 min", "3 ms", "640 steps").
@@ -2954,10 +2966,19 @@
     const dir = !change ? 'none' : change.steady ? 'same' : change.up ? 'up' : 'down';
     const amount = dir === 'up' || dir === 'down' ? changeText(k,C.a.avg-C.b.avg) : '';
     const word = moreLess(k,dir === 'up');
+    /* 0.78: a difference only counts as a change when it is outside the person's own ordinary week-to-week wobble.
+       How far a 7-day average lands from the usual by chance follows from how spread out the usual readings are
+       (their standard deviation, over the two sample sizes); the bar is twice that. A smaller difference is still
+       said in words, in the neutral colour and as "within your normal range", and is never flagged: 2 ms of HRV
+       was leading the page under "Worth a look". Fewer than 7 usual readings cannot say what normal is. */
+    const usual = C.b.pts.map(p => p.v), mid = usual.length ? OP.mean(usual) : 0;
+    const spread = usual.length >= 7 ? Math.sqrt(usual.reduce((t,v) => t+(v-mid)*(v-mid),0)/(usual.length-1)) : null;
+    const moved = dir === 'up' || dir === 'down';
+    const beyond = moved && spread !== null && Math.abs(C.a.avg-C.b.avg) > 2*spread*Math.sqrt(1/C.a.n+1/C.b.n);
     const verdict = dir === 'none' ? (C.a.n >= MIN_T ? 'Still learning your usual' : 'Not enough readings this week yet') :
-      dir === 'same' ? 'About the same as your usual' : amount+' '+word+' than your usual';
-    const flag = k === 'rhr' ? dir === 'up' : dir === 'down';
-    return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b), dates, dir, amount, word, verdict, flag, tone:dir === 'none' || dir === 'same' ? 'flat' : flag ? 'dn' : 'up' };
+      dir === 'same' ? 'About the same as your usual' : amount+' '+word+' than your usual'+(beyond ? '' : ', within your normal range');
+    const flag = beyond && (k === 'rhr' ? dir === 'up' : dir === 'down');
+    return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b), dates, dir, amount, word, verdict, flag, beyond, tone:!beyond ? 'flat' : flag ? 'dn' : 'up' };
   }
   function verdictLine(x) {
     return '<p class="verdict '+x.tone+'">'+(x.dir === 'up' ? ic('arrowup') : x.dir === 'down' ? ic('arrowdn') : '')+esc(x.verdict)+'</p>';
@@ -3014,19 +3035,20 @@
   }
   function weekOverview() {
     const sleep = weekReading('total'), hrv = weekReading('hrv'), pulse = weekReading('rhr'), move = weekReading('activeCal');
-    const ok = x => x.a.n >= MIN_T, moved = x => x.dir === 'up' || x.dir === 'down';
+    // 0.78: "moved" means outside the person's normal week-to-week range (weekReading().beyond); less than that is "about the same".
+    const ok = x => x.a.n >= MIN_T, moved = x => !!x.beyond, same = x => x.dir === 'same' || ((x.dir === 'up' || x.dir === 'down') && !x.beyond);
     // Sleep leads, as one sentence.
-    const head = !ok(sleep) || sleep.dir === 'none' ? 'Sleep this week' : sleep.dir === 'same' ? 'Your sleep is about the same as usual' :
+    const head = !ok(sleep) || sleep.dir === 'none' ? 'Sleep this week' : same(sleep) ? 'Your sleep is about the same as usual' :
       'You slept '+sleep.amount+' '+sleep.word+' than usual';
     const caption = !ok(sleep) ? (sleep.a.n ? sleep.a.n+(sleep.a.n === 1 ? ' night' : ' nights')+' recorded so far. An average needs 3.' : 'No nights recorded in the last 7 days.') :
       sleep.now+' a night. '+(sleep.dir === 'none' ? 'Still learning your usual.' : 'Your usual is '+sleep.before+'.');
     // Recovery: say the reading that moved in full, and the other one briefly.
     const said = (x,name) => name+' '+x.now+(moved(x) ? ', '+x.amount+' '+x.word+' than usual' : '');
     const recovery = !ok(hrv) && !ok(pulse) ? 'Waiting for readings' :
-      ok(hrv) && ok(pulse) && hrv.dir === 'same' && pulse.dir === 'same' ? 'HRV '+hrv.now+' and resting heart rate '+pulse.now+', both about the same as usual' :
-      [ok(hrv) ? said(hrv,'HRV') : '', ok(pulse) ? (moved(pulse) || !ok(hrv) ? said(pulse,'Resting heart rate') : pulse.dir === 'same' ? 'resting heart rate steady' : '') : ''].filter(Boolean).join(' · ');
+      ok(hrv) && ok(pulse) && same(hrv) && same(pulse) ? 'HRV '+hrv.now+' and resting heart rate '+pulse.now+', both about the same as usual' :
+      [ok(hrv) ? said(hrv,'HRV') : '', ok(pulse) ? (moved(pulse) || !ok(hrv) ? said(pulse,'Resting heart rate') : same(pulse) ? 'resting heart rate steady' : '') : ''].filter(Boolean).join(' · ');
     const movement = !ok(move) ? 'Waiting for readings' : move.now.replace(' kcal',' active calories')+' a day'+
-      (move.dir === 'none' ? '' : move.dir === 'same' ? ', about the same as usual' : ', '+move.amount+' '+move.word+' than usual');
+      (move.dir === 'none' ? '' : same(move) ? ', about the same as usual' : ', '+move.amount+' '+move.word+' than usual');
     /* 0.73: a reading that moved the wrong way against its usual (HRV or movement lower, resting heart rate higher)
        leads the list under "Worth a look". Steady, better or still-building readings keep their place. */
     const recFlag = hrv.flag ? 'HRV lower' : pulse.flag ? 'Heart rate higher' : '';
@@ -3053,7 +3075,7 @@
     const put = (empty, title, html) => (empty ? idle : rows).push(empty ? { title, html } : html);
     // Cardio fitness: the estimate moves slowly, so say the newest value and when it was, plus its direction if known.
     const vo = newestPoint('vo2est'), voX = weekReading('vo2est');
-    put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? 'No estimate yet' :
+    put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? (ZN.maxHr(S) ? 'No estimate yet · it needs resting heart rate readings' : 'Add your age or max heart rate to see it') :
       TM.vo2est.fmt(vo.v)+' mL/kg/min · '+(voX.change ? voX.delta : vo.d === t ? 'today' : 'last '+nice(vo.d,true)), badge('heart','rose')));
     // Strength: lifting days this week against the usual week (the previous four).
     const lift7 = tstat('liftSets', spanDays(t,7)).n, lift28 = tstat('liftSets', spanDays(SC.addDays(t,-7),28)).n, lastLift = newestPoint('liftSets');
@@ -5243,7 +5265,7 @@
       h += '<div class="glass card bunlist"><div class="kicker">' + g[1] + '</div>' + (g[0] === 'supplement' ? '<p class="small muted">Not ticked for you. Tick a dose only if you took it.</p>' : '');
       list.forEach(function (e) {
         var f = fmtEntry(e), late = bundleLate(e), on = !!b.pick[e.id] && !late;
-        var detail = late ? 'Later than now' : e.type === 'food' ? foodSub(e) : e.type === 'supplement' ? (e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') : f.detail;
+        var detail = late ? 'Later than now' : e.type === 'food' ? foodSub(e) : e.type === 'supplement' ? LS.doseWords(e.dose, e.unit) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') : f.detail;
         h += '<button class="erow' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '"' + (late ? ' disabled' : '') + ' data-act="lbunpick" data-id="' + esc(e.id) + '">' + '<span class="tickbox' + (on ? ' on' : '') + '">' + (on ? ic('check') : '') + '</span>' +
           '<span class="k"><b>' + esc(f.name) + '</b>' + (detail ? '<i>' + esc(detail) + '</i>' : '') + '</span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
       });
@@ -5725,7 +5747,7 @@
       }
       if (e.type === 'food') f.detail = [e.meal && cap(e.meal), full ? foodSub(e) :
         Number.isFinite(e.kcal) ? num(e.kcal)+' kcal' : foodAmount(e)].filter(Boolean).join(' · ');
-      if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : e.dose !== undefined ? e.dose + ' ' + (e.unit || '') : '') + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
+      if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
       if (isBath(e)) f.detail = bathDetail(e);
       if (SX.isSexual(e)) f.detail = SX.detail(e);
       if (e.type === 'cycle') f.detail = cycleDetail(e);
@@ -5988,7 +6010,7 @@
     if (sl !== 'bedtime') return todOf(sl)[2];
     try { var m = ((BD.doseAt(bedNow().target, x) % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } catch (e) { return todOf(sl)[2]; }
   }
-  function doseText(x) { return x.dose !== undefined ? x.dose + (x.unit ? ' ' + x.unit : '') : x.unit ? '1 ' + x.unit : ''; }
+  function doseText(x) { return x.dose !== undefined ? LS.doseWords(x.dose, x.unit) : x.unit ? '1 ' + LS.doseUnit(1, x.unit) : ''; }
   // Quick "taken at" times. On today only the ones already past are offered.
   function suppTimes() {
     var d = LS.dayOf(S, flowStamp()), nowS = LS.localStamp(new Date()), nowT = d !== today() ? '24:00' : nowS.slice(0, 10) === d ? nowS.slice(11) : '24:00';

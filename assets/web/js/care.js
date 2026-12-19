@@ -227,13 +227,28 @@
   }
   // The newest result of each name that is in the unit a range is written in: { name: { value, day, unit } }.
   // A result in another unit is reported in skipped: { name: unit } and never judged against the range.
+  /* 0.78: a result counts for a range under any of the test's usual names ("LDL cholesterol", "LDL", "Blood pressure
+     systolic"), the same names the key-marker list accepts; before, only the exact spelling did, so the roadmap said
+     "not logged yet" about a result that was on file. Glucose is the exception: only a result named as fasting is held
+     against the fasting range. The exact name wins when both are on file under different spellings on the same day. */
+  var RANGE_ALIAS = { 'Fasting glucose': /^fasting (blood |plasma )?glucose$|^glucose,? ?\(?fasting\)?$|^f[bp]g$/ };
+  function rangeFor(ranges, name) {
+    var low = String(name).toLowerCase().trim(), hit = null;
+    (ranges || []).forEach(function (x) { if (x.name === name) hit = x; });
+    (ranges || []).forEach(function (x) {
+      if (hit) return;
+      var m = MARKERS.filter(function (k) { return k.name === x.name; })[0], re = RANGE_ALIAS[x.name] || (m && m.re);
+      if (re && re.test(low)) hit = x;
+    });
+    return hit;
+  }
   function forRanges(log, ranges, upTo) {
-    var out = {}, skipped = {};
+    var out = {}, skipped = {}, spelled = {};
     (log || []).forEach(function (e) {
       if (e.del || e.type !== 'metric' || !e.name || (upTo && e.day > upTo)) return;
-      var r = null; (ranges || []).forEach(function (x) { if (x.name === e.name) r = x; });
-      if (r && (!sameUnit(r.unit, e.unit) || bounded(e))) { if (!skipped[e.name] || skipped[e.name].day <= e.day) skipped[e.name] = { unit: e.unit || '', day: e.day, entered: asEntered(e) }; return; }
-      if (!out[e.name] || out[e.name].day <= e.day) out[e.name] = { value: +e.value, day: e.day, unit: e.unit || '' };
+      var r = rangeFor(ranges, e.name), key = r ? r.name : e.name, exact = !r || r.name === e.name;
+      if (r && (!sameUnit(r.unit, e.unit) || bounded(e))) { if (!skipped[key] || skipped[key].day <= e.day) skipped[key] = { unit: e.unit || '', day: e.day, entered: asEntered(e) }; return; }
+      if (!out[key] || out[key].day < e.day || (out[key].day === e.day && (exact || !spelled[key]))) { out[key] = { value: +e.value, day: e.day, unit: e.unit || '' }; spelled[key] = exact; }
     });
     Object.keys(skipped).forEach(function (n) { if (out[n] && out[n].day >= skipped[n].day) delete skipped[n]; });
     return { labs: out, skipped: skipped };
