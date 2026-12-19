@@ -1,0 +1,8 @@
+{"dayStart":180,"made":0,"days":{"__TODAY__":{"habits":[
+ {"id":"h1","name":"💊 Take the evening supplements with a full glass of water","sub":"85% of the week · 3 weeks","kind":"count","value":2.5,"target":10,"step":0.5,"avoid":false,"limit":0,"done":false},
+ {"id":"h2","name":"No screens after nine","sub":"","kind":"check","value":0,"target":1,"step":1,"avoid":true,"limit":0,"done":true}
+ ],"todos":[]}},
+ "next":{"day":"__TODAY__","text":"Morning check-in, then plan the rest of a very full day","sub":"One minute: energy, stress and how you slept last night","act":"checkin","id":"","btn":"Start"},
+ "health":{"cells":[{"v":"–","l":"Readiness"},{"v":"10h 05m","l":"Sleep"},{"v":"112 ms","l":"HRV"},{"v":"48 bpm","l":"Lowest HR"}],"asof":"From Fri, Dec 18, the newest day","day":"__TODAY__","later":"From Fri, Dec 18 · open Lumen for newer"},
+ "scores":{"cells":[{"v":"–","l":"Readiness","w":""},{"v":"100","l":"Sleep","w":"10h 05m"},{"v":"58","l":"Movement","w":"Pay attention"}],"day":"__TODAY__","asof":"Today"},
+ "activity":{"day":"__TODAY__","score":"–","word":"Rest day","rows":[{"l":"Cardio","v":"0 of 150 min this week","p":0}],"asof":"2 workouts noticed today"}}

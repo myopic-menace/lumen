@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widgets' colors: Northlight, the same ones the app's own screens use (app.css). -->
+<resources>
+    <color name="w_text">#F0F4FA</color>
+    <color name="w_sub">#CDD5E1</color>
+    <color name="w_mute">#B4C0D1</color>
+    <color name="w_teal">#8DE3D4</color>
+    <color name="w_ink">#0E1427</color>
+    <color name="w_readiness">#5EE9D4</color>
+    <color name="w_sleep">#B49CFB</color>
+    <color name="w_move">#8DB4FF</color>
+    <color name="w_heart">#EFA8C8</color>
+    <color name="w_line">#29ADCDFC</color>
+</resources>

@@ -100,10 +100,24 @@ public final class Widget extends AppWidgetProvider {
             JSONObject r = rows.optJSONObject(i);
             if (r == null || r.optBoolean("blocked")) continue;
             RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
-            row.setTextViewText(R.id.mark, mark(r));
+            // The mark is drawn: an open circle or a filled tick. A count ("5/20", "×2") stays text in the same spot.
+            String mk = mark(r);
+            boolean done = r.optBoolean("done"), tick = "✓".equals(mk), icon = tick || "○".equals(mk);
+            row.setViewVisibility(R.id.mark_ic, icon ? View.VISIBLE : View.GONE);
+            row.setViewVisibility(R.id.mark, icon ? View.GONE : View.VISIBLE);
+            if (icon) {
+                row.setImageViewResource(R.id.mark_ic, tick ? R.drawable.widget_check : R.drawable.widget_ring);
+                row.setContentDescription(R.id.mark_ic, tick ? "Done" : "Not done");
+            } else {
+                row.setTextViewText(R.id.mark, mk);
+                // Over the limit of a habit to keep down: rose, like a warning in the app. Any other count is teal.
+                row.setTextColor(R.id.mark, c.getColor(r.optBoolean("avoid") && !done ? R.color.w_heart : R.color.w_teal));
+            }
             row.setTextViewText(R.id.name, r.optString("name"));
+            row.setTextColor(R.id.name, c.getColor(done ? R.color.w_mute : R.color.w_text)); // done steps back, without fading
             String sub = r.optString("sub");
             row.setTextViewText(R.id.sub, sub);
+            row.setTextColor(R.id.sub, c.getColor(done ? R.color.w_mute : R.color.w_sub));
             row.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
             row.setOnClickFillInIntent(R.id.row, new Intent().putExtra("kind", kind).putExtra("id", r.optString("id")).putExtra("day", day)
                 .putExtra("occurrence", r.optString("due", "")));

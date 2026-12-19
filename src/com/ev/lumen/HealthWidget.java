@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -30,6 +33,19 @@ public final class HealthWidget extends AppWidgetProvider {
         for (int id : ids) m.updateAppWidget(id, v);
     }
 
+    /* "46 ms", "7h 32m": the number stays big and the unit letters are set smaller, as on the app's own screens. */
+    static CharSequence units(String s) {
+        SpannableString out = new SpannableString(s);
+        for (int i = 0, n = s.length(); i < n; i++) {
+            if (!Character.isLetter(s.charAt(i))) continue;
+            int j = i;
+            while (j < n && Character.isLetter(s.charAt(j))) j++;
+            out.setSpan(new RelativeSizeSpan(0.62f), i, j, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            i = j;
+        }
+        return out;
+    }
+
     static RemoteViews render(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_health);
         v.setOnClickPendingIntent(R.id.h_root, PendingIntent.getActivity(c, 6, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
@@ -37,7 +53,7 @@ public final class HealthWidget extends AppWidgetProvider {
         JSONArray cells = h == null ? null : h.optJSONArray("cells");
         for (int i = 0; i < 4; i++) {
             JSONObject x = cells == null ? null : cells.optJSONObject(i);
-            v.setTextViewText(VAL[i], x == null ? "–" : x.optString("v", "–"));
+            v.setTextViewText(VAL[i], x == null ? "–" : units(x.optString("v", "–")));
             v.setTextViewText(LAB[i], x == null ? "" : x.optString("l", ""));
         }
         // The numbers are dated, so they stay after the day rolls over, but "Last night" no longer is.

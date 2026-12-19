@@ -36,3 +36,5 @@ Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Unmod
 assets/web/fonts/sora-*.woff2 (Sora, Copyright 2019 The Sora Project Authors, https://github.com/sora-xor/sora-font) and
 assets/web/fonts/michroma-*.woff2 (Michroma, Copyright 2011 Vernon Adams) are licensed under the SIL Open Font License,
 Version 1.1 (https://openfontlicense.org). Latin and Latin Extended subsets as served by Google Fonts. Unmodified.
+res/font/sora.ttf (the variable font) and res/font/michroma.ttf are the same two families, as published in
+https://github.com/google/fonts (ofl/sora, ofl/michroma), for the home-screen widgets. Unmodified.

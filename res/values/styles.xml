@@ -11,4 +11,55 @@
         <item name="android:windowSplashScreenBackground">#0E1427</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg</item>
     </style>
+
+    <!-- Widget type (0.76): Sora for words and numbers, Michroma for the small section labels, as in the app.
+         Sora is one variable file, so each style names its weight. -->
+    <style name="W">
+        <item name="android:fontFamily">@font/sora</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/w_text</item>
+    </style>
+    <style name="W.Title">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontVariationSettings">\'wght\' 650</item>
+    </style>
+    <style name="W.Kicker">
+        <item name="android:fontFamily">@font/michroma</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.14</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/w_teal</item>
+    </style>
+    <style name="W.Name">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontVariationSettings">\'wght\' 500</item>
+    </style>
+    <style name="W.Strong">
+        <item name="android:textSize">13.5sp</item>
+        <item name="android:fontVariationSettings">\'wght\' 620</item>
+    </style>
+    <style name="W.Label">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontVariationSettings">\'wght\' 600</item>
+    </style>
+    <style name="W.Sub">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/w_sub</item>
+    </style>
+    <style name="W.Foot">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/w_mute</item>
+    </style>
+    <style name="W.Num">
+        <item name="android:textSize">26sp</item>
+        <item name="android:fontVariationSettings">\'wght\' 500</item>
+        <item name="android:ellipsize">none</item>
+    </style>
+    <style name="W.Btn">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontVariationSettings">\'wght\' 650</item>
+        <item name="android:textColor">@color/w_ink</item>
+    </style>
 </resources>
