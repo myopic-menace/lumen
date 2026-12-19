@@ -72,6 +72,14 @@ jobs:
           java -cp verify/dtest com.ev.lumen.DayHrTest
           javac -d verify/ftest src/com/ev/lumen/Fired.java test/FiredTest.java
           java -cp verify/ftest com.ev.lumen.FiredTest
+      - name: Pair and sync with a simulated ring
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The real RingLink against a pretend radio and pretend rings (test/ringsim). About two minutes.
+          mkdir -p verify/rsim
+          javac -nowarn -d verify/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java
+          java -cp verify/rsim com.ev.lumen.RingLinkSim
       - name: Test food search parsing, ranking and FatSecret signing
         shell: bash
         run: |

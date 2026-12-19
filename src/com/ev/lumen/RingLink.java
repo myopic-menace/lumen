@@ -50,6 +50,10 @@ final class RingLink {
     // One ring conversation at a time across the app and the morning background read.
     static final java.util.concurrent.atomic.AtomicBoolean BUSY = new java.util.concurrent.atomic.AtomicBoolean(false);
     static final long QUIET_MS = 1500, DRAIN_QUIET_MS = 6000;
+    /* How long one connection attempt may stay unanswered, how long a search for a ring Lumen has paired runs
+       (25 seconds for a new one), and how long a search keeps looking after the first ring it sees, so a second ring
+       nearby still shows up before anything is set up. Not final: the simulated ring test shortens them. */
+    static long CONNECT_MS = 20000, FIND_MS = 20000, NEW_FIND_MS = 25000, SCAN_SETTLE_MS = 1600;
 
     private final Context ctx;
     private final Progress progress;
@@ -57,6 +61,7 @@ final class RingLink {
     private volatile boolean disconnected;
     private volatile int connectionAttempt;
     private BluetoothGattCharacteristic writeChar;
+    private volatile boolean signedIn;
     private final LinkedBlockingQueue<byte[]> notes = new LinkedBlockingQueue<byte[]>();
     private final LinkedBlockingQueue<int[]> ops = new LinkedBlockingQueue<int[]>();
     private static final int OP_CONN = 1, OP_MTU = 2, OP_SVC = 3, OP_DESC = 4, OP_WRITE = 5;
@@ -95,6 +100,39 @@ final class RingLink {
         return k;
     }
 
+    /* 0.75: how long each part of a pairing or sync took, as one line of the ring log ("timing: find 2.1 s, connect
+       1.3 s, ..."), so a slow one can be told from the log instead of guessed at. */
+    private long lapFrom, lapAt;
+    private final StringBuilder laps = new StringBuilder();
+    private void lapStart() { lapFrom = lapAt = SystemClock.elapsedRealtime(); laps.setLength(0); }
+    private void lap(String what) {
+        long now = SystemClock.elapsedRealtime();
+        laps.append(laps.length() > 0 ? ", " : "").append(what).append(' ').append(RingProto.secs(now - lapAt));
+        lapAt = now;
+    }
+    private void lapEnd() {
+        if (lapFrom == 0) return;
+        t("timing: " + (laps.length() > 0 ? laps + ", " : "") + "total " + RingProto.secs(SystemClock.elapsedRealtime() - lapFrom));
+        lapFrom = 0;
+    }
+
+    /* 0.75: the link a pairing has just built is kept for the sync that follows it. Closing it and connecting again
+       a moment later cost several seconds, and a ring that has only just let go often misses that first attempt.
+       Only a link that is still up and signed in is handed on; MainActivity closes one nobody took. */
+    private static RingLink warm;
+    private boolean ready() { return gatt != null && !disconnected && signedIn; }
+    static RingLink takeWarm() {
+        RingLink w;
+        synchronized (RingLink.class) { w = warm; warm = null; }
+        if (w != null && !w.ready()) { w.close(); w = null; }
+        return w;
+    }
+    static void dropWarm() {
+        RingLink w;
+        synchronized (RingLink.class) { w = warm; warm = null; }
+        if (w != null) { trace(w.ctx, "  link from pairing closed unused"); w.close(); }
+    }
+
     /* ---------- files kept for the ring ---------- */
     static File dir(Context c) { File d = new File(c.getFilesDir(), "ring"); d.mkdirs(); return d; }
     static File eventsFile(Context c) { return new File(dir(c), "events.txt"); }
@@ -112,6 +150,7 @@ final class RingLink {
     }
 
     static void forget(Context c) throws Exception {
+        dropWarm();
         Secrets.put(c, KEY, null);
         File[] l = dir(c).listFiles();
         // The raw archive is the owner's readings, not pairing state: its folder is left alone.
@@ -211,55 +250,50 @@ final class RingLink {
         }
     }
 
-    /* The ring normally advertises its service. Should a scan for that find nothing, look once more for the
-       maker's company number instead, leaving out the charging case, which advertises a service of its own. */
-    BluetoothDevice scan(long ms) throws Exception {
-        BluetoothDevice d = scan(ms, false);
-        if (d == null) { say("Still looking for the ring"); d = scan(Math.min(ms, 12000), true); }
-        return d;
-    }
-
-    private BluetoothDevice scan(long ms, final boolean byMaker) throws Exception {
+    /* One search that knows the ring either way it shows itself: by its service, or by the maker's company number
+       when the advertisement leaves the service out. The charging case carries that number too, with a service of
+       its own, and is left out. 0.75: both in one pass. Before, the second way was only tried after the first had
+       found nothing for the whole search, 25 seconds while pairing.
+       want is the address of the ring Lumen already knows, or null: seeing that ring ends the search at once.
+       Otherwise the search runs a moment longer after the first ring, and never guesses between two. */
+    BluetoothDevice scan(long ms, final String want) throws Exception {
         BluetoothLeScanner sc = adapter().getBluetoothLeScanner();
         if (sc == null) throw new Exception("Bluetooth is off. Turn it on, then try again.");
         final Map<String, BluetoothDevice> found = new LinkedHashMap<String, BluetoothDevice>();
         final AtomicInteger failure = new AtomicInteger(-1);
-        final CountDownLatch observed = new CountDownLatch(1);
+        final CountDownLatch observed = new CountDownLatch(1), known = new CountDownLatch(1);
         ScanCallback scb = new ScanCallback() {
             @Override public void onScanResult(int type, ScanResult r) {
                 BluetoothDevice d = r.getDevice();
-                if (byMaker && d != null) {
-                    android.bluetooth.le.ScanRecord rec = r.getScanRecord();
-                    List<ParcelUuid> us = rec == null ? null : rec.getServiceUuids();
-                    String nm = rec == null || rec.getDeviceName() == null ? "" : rec.getDeviceName().toLowerCase(java.util.Locale.ROOT);
-                    if ((us != null && us.contains(ParcelUuid.fromString(RingProto.CASE_SERVICE))) || nm.contains("case")) return;
-                }
-                if (d != null) {
-                    synchronized (found) { found.put(d.getAddress(), d); }
-                    observed.countDown();
-                }
+                if (d == null) return;
+                android.bluetooth.le.ScanRecord rec = r.getScanRecord();
+                List<ParcelUuid> us = rec == null ? null : rec.getServiceUuids();
+                if (RingProto.isCase(us != null && us.contains(ParcelUuid.fromString(RingProto.CASE_SERVICE)), rec == null ? null : rec.getDeviceName())) return;
+                synchronized (found) { found.put(d.getAddress(), d); }
+                if (want != null && want.equalsIgnoreCase(d.getAddress())) known.countDown();
+                observed.countDown();
             }
-            @Override public void onScanFailed(int code) { failure.set(code); observed.countDown(); }
+            @Override public void onScanFailed(int code) { failure.set(code); known.countDown(); observed.countDown(); }
         };
-        List<ScanFilter> f = Collections.singletonList(byMaker
-            ? new ScanFilter.Builder().setManufacturerData(RingProto.MAKER_COMPANY, new byte[0]).build()
-            : new ScanFilter.Builder().setServiceUuid(ParcelUuid.fromString(RingProto.SERVICE)).build());
+        List<ScanFilter> f = new ArrayList<ScanFilter>();
+        f.add(new ScanFilter.Builder().setServiceUuid(ParcelUuid.fromString(RingProto.SERVICE)).build());
+        f.add(new ScanFilter.Builder().setManufacturerData(RingProto.MAKER_COMPANY, new byte[0]).build());
+        long began = SystemClock.elapsedRealtime();
         sc.startScan(f, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scb);
         try {
             if (observed.await(ms, TimeUnit.MILLISECONDS) && failure.get() < 0) {
                 // Give a second nearby ring time to appear; never guess which to configure.
-                Thread.sleep(1600);
+                known.await(SCAN_SETTLE_MS, TimeUnit.MILLISECONDS);
             }
         } finally { try { sc.stopScan(scb); } catch (Exception ignored) { } }
         if (failure.get() == 6) // ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
             throw new Exception("Android paused Bluetooth scanning after several tries. Wait a minute, then try again.");
         if (failure.get() >= 0)
             throw new Exception("Android couldn't scan for the ring (code " + failure.get() + "). Check Bluetooth and Nearby devices, then retry.");
-        t("scan " + (byMaker ? "by maker number" : "by service") + ": " + found.size() + " found, failure " + failure.get());
         synchronized (found) {
-            if (found.size() > 1)
-                throw new Exception("More than one ring was found. Move other rings away, then try again.");
-            return found.isEmpty() ? null : found.values().iterator().next();
+            String pick = RingProto.choose(found.keySet(), want);
+            t("search: " + found.size() + " found in " + RingProto.secs(SystemClock.elapsedRealtime() - began) + (want == null ? "" : pick != null && pick.equalsIgnoreCase(want) ? ", the known ring among them" : ", the known ring not among them"));
+            return pick == null ? null : found.get(pick);
         }
     }
 
@@ -268,21 +302,35 @@ final class RingLink {
         disconnected = false;
         gatt = d.connectGatt(ctx, false, callbacks(++connectionAttempt), BluetoothDevice.TRANSPORT_LE);
         if (gatt == null) throw new Exception("Android couldn't start a connection. Turn Bluetooth off and back on, then retry.");
-        int[] c = waitOp(OP_CONN, 20000);
-        if (c == null || c[1] != BluetoothGatt.GATT_SUCCESS || c[2] != BluetoothProfile.STATE_CONNECTED)
+        int[] c = waitOp(OP_CONN, CONNECT_MS);
+        if (c == null) throw new NoAnswer();
+        if (c[1] != BluetoothGatt.GATT_SUCCESS || c[2] != BluetoothProfile.STATE_CONNECTED)
             throw new Exception("Could not connect to the ring. Put it on its charger next to the phone and try again.");
     }
 
-    void connect(BluetoothDevice d) throws Exception {
+    /* The whole wait went by without Android reporting anything: the ring isn't answering at this address. */
+    private static final class NoAnswer extends Exception {
+        NoAnswer() { super("Could not connect to the ring. Put it on its charger next to the phone and try again."); }
+    }
+
+    void connect(BluetoothDevice d) throws Exception { connect(d, true); }
+
+    /* again: whether silence is worth a second wait. It is for a ring a search has just seen. For a saved address
+       it is not (0.75): the caller looks for the ring instead, which used to start only after two silent waits. */
+    private void connect(BluetoothDevice d, boolean again) throws Exception {
         say("Connecting to the ring");
         try { open(d); }
         catch (Exception first) {
-            // Android often fails the first attempt to a device it has just seen; one more try usually works.
             close();
+            boolean silent = first instanceof NoAnswer;
+            t("first connection " + (silent ? "not answered" : "refused"));
+            if (silent && !again) throw first;
+            // Android often fails the first attempt to a device it has just seen; one more try usually works.
             say("Connecting to the ring again");
             Thread.sleep(1200);
             open(d);
         }
+        lap("connect");
 
         // Pair at the Bluetooth level before anything else: a reset ring refuses requests on a plain link.
         t("phone pairing state " + d.getBondState() + " (12 = paired, 10 = none)");
@@ -299,7 +347,7 @@ final class RingLink {
                 int state = d.getBondState();
                 if (state == BluetoothDevice.BOND_BONDING) sawPrompt = true;
                 if (state == BluetoothDevice.BOND_NONE && (sawPrompt || SystemClock.elapsedRealtime() - started > 10000)) break;
-                Thread.sleep(250);
+                Thread.sleep(100);
             }
             t("phone pairing ended in state " + d.getBondState() + (sawPrompt ? ", prompt seen" : ", no prompt seen"));
             if (d.getBondState() != BluetoothDevice.BOND_BONDED)
@@ -307,6 +355,7 @@ final class RingLink {
             // Let Android finish encrypting the link before the next request.
             Thread.sleep(600);
             if (disconnected) throw linkLost();
+            lap("phone pairing");
         }
         gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
         // A missing answer here only costs speed, so carry on with the default packet size.
@@ -353,6 +402,7 @@ final class RingLink {
             if (main) listening = true;
         }
         if (!listening) throw new Exception("This ring did not expose a reply channel Lumen can use.");
+        lap("services");
     }
 
     @SuppressWarnings("deprecation")
@@ -427,7 +477,7 @@ final class RingLink {
 
     void close() {
         connectionAttempt++;
-        BluetoothGatt g = gatt; gatt = null; writeChar = null;
+        BluetoothGatt g = gatt; gatt = null; writeChar = null; signedIn = false;
         if (g != null) { try { g.disconnect(); } catch (Exception ignored) { } try { g.close(); } catch (Exception ignored) { } }
     }
 
@@ -436,7 +486,9 @@ final class RingLink {
         say("Signing in to the ring");
         byte[] nonce = RingProto.findNonce(request(RingProto.reqAuthNonce(), ext(0x2c), QUIET_MS));
         if (nonce == null) throw new Exception("The ring did not answer. Keep it close to the phone and try again.");
-        return RingProto.findAuthResult(request(RingProto.reqAuthenticate(RingProto.encryptNonce(key, nonce)), ext(0x2e), QUIET_MS));
+        int r = RingProto.findAuthResult(request(RingProto.reqAuthenticate(RingProto.encryptNonce(key, nonce)), ext(0x2e), QUIET_MS));
+        signedIn = r == 0;
+        return r;
     }
 
     void authenticate(byte[] key) throws Exception {
@@ -478,12 +530,16 @@ final class RingLink {
        remembered so later syncs skip it. */
     void setupStream() {
         if ("1".equals(read(ctx, "streamQuiet"))) return;
+        // 0.75: a ring that takes the first request and leaves a later one unanswered cost those 1.5 seconds on every
+        // sync. The rest is now left out for the remainder of that day, and tried again the next.
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
         try {
             if (RingProto.find(request(RingProto.reqStreamSubscribe(), tag(0x17), QUIET_MS), 0x17) == null) { write(ctx, "streamQuiet", "1"); t("stream setup: no answer, skipped from now on"); return; }
+            if (today.equals(read(ctx, "streamPartOn"))) return;
             for (int[] s : RingProto.RING5_SUBSCRIPTIONS)
-                if (RingProto.find(request(RingProto.reqEventSubscribe(s[0], s[1]), tag(0x19), QUIET_MS), 0x19) == null) { t("stream setup: subscription not answered"); return; }
+                if (RingProto.find(request(RingProto.reqEventSubscribe(s[0], s[1]), tag(0x19), QUIET_MS), 0x19) == null) { write(ctx, "streamPartOn", today); t("stream setup: subscription not answered, left out until tomorrow"); return; }
             for (int id : new int[]{ 0x02, 0x04, 0x0b, 0x0d, 0x03, 0x10 })
-                if (RingProto.findExt(request(RingProto.reqParamRead(id), ext(0x21), QUIET_MS), 0x21) == null) { t("stream setup: parameter read not answered"); return; }
+                if (RingProto.findExt(request(RingProto.reqParamRead(id), ext(0x21), QUIET_MS), 0x21) == null) { write(ctx, "streamPartOn", today); t("stream setup: parameter read not answered, left out until tomorrow"); return; }
         } catch (Exception e) { App.logError(ctx, "ring setup: " + e.getMessage()); }
     }
 
@@ -493,12 +549,25 @@ final class RingLink {
        crash halfway never leaves the ring with a key Lumen has lost. */
     int pair() throws Exception {
         if (paired(ctx)) throw new Exception("The ring is already paired. Use Sync now.");
-        if (Secrets.has(ctx, KEY)) return resumePair();
+        dropWarm();
+        lapStart();
+        try { return Secrets.has(ctx, KEY) ? resumePair() : newPair(); }
+        finally { lapEnd(); }
+    }
+
+    /* After a pairing that worked, the link stays up for the sync that follows (see takeWarm); otherwise it closes. */
+    private void closeOrKeep(boolean worked) {
+        if (worked && ready()) synchronized (RingLink.class) { warm = this; }
+        else close();
+    }
+
+    private int newPair() throws Exception {
         say("Looking for the ring. Keep it on its charger next to the phone.");
-        BluetoothDevice d = scan(25000);
+        BluetoothDevice d = scan(NEW_FIND_MS, null);
+        lap("find");
         if (d == null) throw new Exception("No ring found. Put it on its charger next to the phone and try again.");
         // A bond the phone kept from before the reset no longer matches the ring, and Android won't replace it by itself.
-        boolean remembered = d.getBondState() == BluetoothDevice.BOND_BONDED;
+        boolean remembered = d.getBondState() == BluetoothDevice.BOND_BONDED, worked = false;
         try {
             try { connect(d); }
             catch (Exception e) {
@@ -521,8 +590,11 @@ final class RingLink {
             }
             if (result == 2) throw new Exception("The ring didn't keep Lumen's key. Tap Resume pairing to try again.");
             if (result != 0) throw new Exception(RingProto.authMessage(result));
-            return finishPair();
-        } finally { close(); }
+            lap("key and sign-in");
+            int b = finishPair();
+            worked = true;
+            return b;
+        } finally { closeOrKeep(worked); }
     }
 
     private void installSavedKey(byte[] key, boolean newPair) throws Exception {
@@ -540,21 +612,12 @@ final class RingLink {
         if (hex == null || !hex.matches("[0-9a-f]{32}"))
             throw new Exception("Lumen couldn't read the key it saved for this ring. If you saved the ring key to a file, start setup over and restore it.");
         say("Resuming setup for this ring");
+        boolean worked = false;
         try {
-            BluetoothAdapter bt = adapter();
-            BluetoothDevice d = null;
-            if (addr != null && BluetoothAdapter.checkBluetoothAddress(addr)) {
-                d = bt.getRemoteDevice(addr);
-                try { connect(d); } catch (Exception e) { close(); d = null; }
-            }
-            if (d == null) {
-                // No saved address (a restored key), or it went stale: look for the ring instead.
-                // Its answer to the saved key below still decides whether anything is written to it.
-                say("Looking for the ring");
-                d = scan(20000);
-                if (d == null) throw new Exception("No ring found. Put it on its charger next to the phone and try again.");
-                connect(d);
-            }
+            // With no saved address (a restored key), or one that went stale, this looks for the ring instead.
+            // Its answer to the saved key below still decides whether anything is written to it.
+            BluetoothDevice d = reach(addr);
+            if (d == null) throw new Exception("No ring found. Put it on its charger next to the phone and try again.");
             write(ctx, "address", d.getAddress());
             describe();
             byte[] key = RingProto.unhex(hex);
@@ -566,26 +629,57 @@ final class RingLink {
                 installSavedKey(key, false);
                 authenticate(key);
             } else if (result != 0) throw new Exception(RingProto.authMessage(result));
-            return finishPair();
-        } finally { close(); }
+            lap("key and sign-in");
+            int b = finishPair();
+            worked = true;
+            return b;
+        } finally { closeOrKeep(worked); }
+    }
+
+    /* Connect to the ring Lumen has a saved address for, and return it; null when it can't be found.
+       Straight to the address when the phone still holds its pairing with the ring, which needs no search and is
+       the usual case. 0.75 changed what happens otherwise. Silence there is followed by a search, not by a second
+       20 second wait. And with no pairing on the phone the address is only where the ring was once seen (rings
+       change the address they show), so the search comes first and the address is the last thing tried. */
+    private BluetoothDevice reach(String addr) throws Exception {
+        BluetoothDevice known = addr != null && BluetoothAdapter.checkBluetoothAddress(addr) ? adapter().getRemoteDevice(addr) : null;
+        boolean bonded = known != null && known.getBondState() == BluetoothDevice.BOND_BONDED;
+        if (bonded) {
+            try { connect(known, false); return known; }
+            catch (Exception e) { close(); lap("saved address didn't work"); }
+        } else if (known != null) t("the phone holds no pairing for the saved address, searching first");
+        say("Looking for the ring");
+        BluetoothDevice s = null;
+        Exception why = null;
+        try { s = scan(FIND_MS, addr); } catch (Exception e) { why = e; }
+        lap("find");
+        if (s != null) { connect(s); return s; }
+        if (known != null && !bonded) { connect(known, false); return known; }
+        if (why != null) throw why;
+        return null;
     }
 
     private int finishPair() throws Exception {
         say("Turning on ring measurements");
         // The key is on the ring by now. These extras are repeated or retried by every sync,
         // so only a lost link stops the pairing here.
-        try { request(RingProto.reqSetNotification(0xbf), null, QUIET_MS); }
+        // 0.75: the ring confirms this one with a 0x1d. Waiting for that, not for 1.5 seconds of silence, ends it at once.
+        try { request(RingProto.reqSetNotification(0xbf), tag(0x1d), QUIET_MS); }
         catch (Exception e) { if (disconnected) throw e; App.logError(ctx, "ring notifications: " + e.getMessage()); }
+        boolean all = true;
         for (int f : RingProto.CAPTURE_FEATURES) {
-            try { request(RingProto.reqSetFeatureMode(f, 1), ext(0x23), QUIET_MS); }
-            catch (Exception e) { if (disconnected) throw e; App.logError(ctx, "feature " + f + ": " + e.getMessage()); }
+            try { if (RingProto.findExt(request(RingProto.reqSetFeatureMode(f, RingProto.MODE_AUTOMATIC), ext(0x23), QUIET_MS), 0x23) == null) all = false; }
+            catch (Exception e) { if (disconnected) throw e; all = false; App.logError(ctx, "feature " + f + ": " + e.getMessage()); }
         }
         try { syncTime(); }
         catch (Exception e) { if (disconnected) throw e; App.logError(ctx, "ring clock: " + e.getMessage()); }
         int b = battery();
+        lap("measurements");
         trace(ctx, "Pairing finished, battery " + b);
         write(ctx, "paired", "1");
         write(ctx, "battery", String.valueOf(b));
+        // The sync that follows would set the same four measurements again; today's are done when the ring answered each.
+        if (all) try { write(ctx, "featuresOn", new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date())); } catch (Exception ignored) { }
         return b;
     }
 
@@ -594,8 +688,8 @@ final class RingLink {
     /* Read everything new from the ring. Events go to ring/events.txt; the cursor is
        saved after each batch, so a dropped link resumes where it stopped. */
     SyncResult sync() throws Exception {
-        if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
-        try { return syncLocked(); } finally { BUSY.set(false); }
+        if (!BUSY.compareAndSet(false, true)) { if (ready()) close(); throw new Exception("The ring is busy. Try again in a moment."); }
+        try { if (!ready()) dropWarm(); return syncLocked(); } finally { BUSY.set(false); }
     }
     private SyncResult syncLocked() throws Exception {
         if (!paired(ctx)) throw new Exception("Finish pairing the ring before syncing.");
@@ -603,8 +697,12 @@ final class RingLink {
         if (hexKey == null) throw new Exception("No ring is paired.");
         byte[] key = RingProto.unhex(hexKey);
         SyncResult res = new SyncResult();
+        int batches = 0;
+        lapStart();
         try {
-            openPaired(key);
+            // A link handed on from pairing is already connected and signed in (takeWarm).
+            if (ready()) t("carrying on over the link from pairing");
+            else openPaired(key);
             // The ring answered to Lumen's key, so an earlier hand-back reset did not happen.
             new File(dir(ctx), "handback").delete();
             describe();
@@ -613,6 +711,7 @@ final class RingLink {
             syncTime();
             res.battery = battery();
             write(ctx, "battery", String.valueOf(res.battery));
+            lap("setup");
             long cur = cursor(ctx), newest = -1;
             int pct = 0;
             boolean flush = true, complete = false;
@@ -626,6 +725,7 @@ final class RingLink {
                 if (flush) ps.addAll(request(RingProto.reqDataFlush(), tag(0x29), QUIET_MS));
                 ps.addAll(request(RingProto.reqGetEvent(cur, 255), tag(0x11), DRAIN_QUIET_MS));
                 RingProto.Batch b = RingProto.decodeBatch(ps, cur);
+                batches++;
                 t("batch from " + cur + ": " + b.events.size() + " readings, " + b.bytesLeft + " bytes left, " + b.rejected + " rejected, " + b.replayed + " replayed, " + ps.size() + " packets");
                 if (b.bytesLeft < 0) throw new Exception("The link dropped while reading. Sync again to carry on.");
                 StringBuilder sb = new StringBuilder(), raw = new StringBuilder();
@@ -668,7 +768,7 @@ final class RingLink {
             write(ctx, "lastSync", String.valueOf(System.currentTimeMillis()));
             trace(ctx, "Sync finished: " + res.events + " kept readings, battery " + res.battery + ", cursor " + cur);
             return res;
-        } finally { close(); }
+        } finally { if (batches > 0) lap("read, " + batches + (batches == 1 ? " batch" : " batches")); lapEnd(); close(); }
     }
 
     /* Live heart rate while a workout or a breathing session is open (0.51). Holds the ring until stop is set or maxMs
@@ -677,6 +777,7 @@ final class RingLink {
     void live(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long maxMs) throws Exception {
         if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
         try {
+            dropWarm();
             if (!paired(ctx)) throw new Exception("Pair the ring first.");
             String hexKey = Secrets.get(ctx, KEY);
             if (hexKey == null) throw new Exception("No ring is paired.");
@@ -711,20 +812,11 @@ final class RingLink {
 
     /* Connect to the paired ring, by its saved address or else by looking for it, and sign in. */
     private void openPaired(byte[] key) throws Exception {
-        BluetoothDevice d = null;
         String addr = read(ctx, "address");
-        if (addr != null && BluetoothAdapter.checkBluetoothAddress(addr)) d = adapter().getRemoteDevice(addr);
-        if (d == null) d = need(scan(20000));
-        try { connect(d); }
-        catch (Exception e) {
-            close();
-            say("Looking for the ring");
-            BluetoothDevice s = need(scan(20000));
-            connect(s);
-            d = s;
-        }
+        BluetoothDevice d = need(reach(addr));
         authenticate(key);
-        write(ctx, "address", d.getAddress());
+        lap("sign-in");
+        if (!d.getAddress().equalsIgnoreCase(addr)) write(ctx, "address", d.getAddress());
     }
 
     /* Hand the ring back: factory reset it, so the maker's app can set it up again. Only the owner's explicit,
@@ -734,6 +826,7 @@ final class RingLink {
     void handBack() throws Exception {
         if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
         try {
+            dropWarm();
             if (!paired(ctx)) throw new Exception("No ring is paired.");
             String hexKey = Secrets.get(ctx, KEY);
             if (hexKey == null || !hexKey.matches("[0-9a-f]{32}")) throw new Exception("Lumen couldn't read its key for this ring.");
