@@ -161,8 +161,8 @@
   }
 
   function dailyRow(S, k, r, res, touched) {
+    var d = P.dayOf(r.day || r.timestamp), had = !!(d && S.days[d]);
     var rec = dayRec(S.days, r); if (!rec) { res.skipped++; return; }
-    var d = P.dayOf(r.day || r.timestamp);
     if (k === 'spo2') {
       var sp = num(r.spo2_percentage);
       if (sp !== null && sp >= 70 && sp <= 100) dayVal(rec, 'spo2', Math.round(sp * 10) / 10, 'spo2Source', touched, d);
@@ -184,6 +184,9 @@
       var a = num(r.vascular_age);
       if (a !== null && a >= 15 && a <= 110) { rec.cvAge = Math.round(a); touched[d] = 1; }
     }
+    // A row that gave the day nothing (the export's minute-by-minute stress file has no daily values, a reading out of
+    // range is left out) must not leave an empty record behind for a day Lumen knew nothing about.
+    if (!had && !Object.keys(rec).length) { delete S.days[d]; res.skipped++; return; }
     res.days++;
   }
 
