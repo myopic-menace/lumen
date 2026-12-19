@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A progress bar in the aurora stroke (teal, blue, violet) with round ends, on a faint track. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <solid android:color="#2EFFFFFF" />
+            <corners android:radius="99dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <scale android:scaleWidth="100%" android:scaleGravity="start">
+            <shape android:shape="rectangle">
+                <gradient android:angle="0" android:startColor="#5EE9D4" android:centerColor="#7AA7FF" android:endColor="#A78BFA" android:centerX="0.55" />
+                <corners android:radius="99dp" />
+            </shape>
+        </scale>
+    </item>
+</layer-list>

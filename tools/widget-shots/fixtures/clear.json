@@ -1,0 +1,4 @@
+{"dayStart":180,"made":0,"days":{"__TODAY__":{"habits":[],"todos":[]}},
+ "scores":{"cells":[{"v":"84","l":"Readiness","w":"Good"},{"v":"91","l":"Sleep","w":"7h 32m"},{"v":"72","l":"Movement","w":"Good"}],"day":"2000-01-01","asof":"Synced 7:05 AM"},
+ "health":{"cells":[{"v":"84","l":"Readiness"},{"v":"7h 32m","l":"Sleep"},{"v":"46 ms","l":"HRV"},{"v":"52 bpm","l":"Resting HR"}],"asof":"Last night · synced 7:05 AM","day":"2000-01-01","later":"From Sat, Dec 19 · open Lumen for newer"},
+ "activity":{"day":"__TODAY__","score":"100","word":"Movement · High","rows":[{"l":"Steps","v":"12,480 of 8,000","p":100},{"l":"Active","v":"1,012 of 400 kcal","p":100},{"l":"Cardio","v":"150 of 150 min this week","p":100}],"asof":"Synced 9:41 PM"}}

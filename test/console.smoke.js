@@ -415,7 +415,7 @@ delete A.els.jlist;
 A.tab('trends');
 A.click('vweek','total');
 check('Sleep distinguishes usual sleep from a goal', /Your usual, \d+h \d+m/.test(A.text()) && /Your target/.test(A.text()), A);
-check('0.76: the week page says what is compared, in words, and draws the seven nights', /Your last 7 nights, compared with your usual\./.test(A.text()) && /(less|more) than your usual|About the same as your usual/.test(A.text()) && count(A, /class="wkb-plot"/g) === 1 && /Your usual is your average over the 4 weeks before\./.test(A.text()) && clean(A), A);
+check('0.77: the week page says what is compared, in words, and draws the seven nights', /Your last 7 nights, compared with your usual\./.test(A.text()) && /(less|more) than your usual|About the same as your usual/.test(A.text()) && count(A, /class="wkb-plot"/g) === 1 && /Your usual is your average over the 4 weeks before\./.test(A.text()) && clean(A), A);
 A.click('vopen','sleep:total');
 check('back from the chart goes to sleep, then the overview', A.back() && /Your usual, \d+h \d+m/.test(A.text()) && A.back() && /Last 7 days/.test(A.text()),A);
 A.click('vtab','metrics');

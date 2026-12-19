@@ -834,7 +834,7 @@
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
     steps: 'Steps for the day.', activeCal: 'Calories burned by movement, estimated.', weight: 'Your logged weight.',
-    // 0.76: the rest of what Trends charts most, so each chart can say what its number is.
+    // 0.77: the rest of what Trends charts most, so each chart can say what its number is.
     exMin: 'Minutes of cardio and workouts, on the days you did any.',
     z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
     z45Min: 'Minutes of hard effort (zones 4 and 5), where talking is difficult.',
@@ -2927,7 +2927,7 @@
     if (!q) h += '<button class="glass card rmr" data-range="month"><span class="k"><b>Month look-back</b><i>One month against the one before</i></span>' + CHEV + '</button>';
     return h + '</div>';
   }
-  /* 0.76: the four parts of Trends sit in one row under the title on every screen, the overview included, so there is
+  /* 0.77: the four parts of Trends sit in one row under the title on every screen, the overview included, so there is
      one way to each and you can always see where you are. */
   function trendHeader(chart) {
     const search = !chart && tTab === 'overview' ? findBtn() : chart || tTab === 'metrics' ? '<button class="iconbtn" data-act="vsearch" aria-label="' +
@@ -2937,7 +2937,7 @@
       '<h1>Health</h1>' + samplePill() + search + (chart ? '' : gearBtn()) + '</div>' + trendTabs(chart ? 'metrics' : tTab);
   }
   function trendTabs(active) { return '<div class="seg ttabs">' + [['overview', 'Overview'], ['targets', 'Targets'], ['patterns', 'Patterns'], ['metrics', 'Metrics']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === active) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
-  /* 0.76: the first two levels of Trends make one comparison and say it one way: the last 7 days against "your usual",
+  /* 0.77: the first two levels of Trends make one comparison and say it one way: the last 7 days against "your usual",
      the average of the 4 weeks before. The two periods never overlap, only readings from the same source are compared,
      and today's unfinished movement total is left out of both. Besides the numbers this returns the plain words:
      dir ('up', 'down', 'same', or 'none' while there is too little to compare), amount ("35 min"), verdict

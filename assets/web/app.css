@@ -2110,7 +2110,7 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
    the whole page sideways (chips with an icon do not wrap on their own). */
 .fsearch > .chip, .chip[data-act="fradd"] { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 
-/* ---------- 0.76 clearer Trends ----------
+/* ---------- 0.77 clearer Trends ----------
    One comparison (this week against your usual) said in words, the same week page for sleep, recovery and movement
    with seven bars and the usual drawn across them, and the four parts of Trends in one row on every screen. */
 .view .trend-head + .seg.ttabs { margin-bottom: 14px; }
