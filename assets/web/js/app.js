@@ -547,7 +547,7 @@
       todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
-      '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and activity scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
+      '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
       '<button class="btn" data-act="import">Import ring export</button>' +
       '<button class="btn ghost" data-act="sample">Try it with sample data</button>' +
       '<button class="btn ghost" data-act="howto">How to get the export</button></div>';
@@ -824,7 +824,7 @@
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
   var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', activeCal: 'kcal', eff: '%' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g' };
   var MEAN = {
     total: 'Time actually asleep, not time in bed.',
     sleep24: 'The night plus any naps. Naps count toward this and toward sleep debt, but not toward the sleep score.',
@@ -838,7 +838,7 @@
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
     rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
     eff: 'The share of time in bed spent asleep.',
-    sleep: 'Lumen\'s own sleep score from duration, stages, efficiency and timing.',
+    sleep: 'Lumen\'s own sleep score from how long you slept, how much of your time in bed was sleep, how fast you fell asleep and how regular the timing was.',
     readiness: 'Lumen\'s readiness estimate from sleep, HRV, heart rate and temperature against your own baseline.',
     hrv: 'Heart rate variability while asleep. Compare it only with your own usual: higher than usual for you is generally a sign of good recovery.',
     rhr: 'Your lowest settled heart rate overnight. Lower than usual for you tends to go with good recovery; a jump can follow alcohol, a late meal, illness or a hard day.',
@@ -976,7 +976,7 @@
       '<path d="' + path + '" fill="none" stroke="var(--rose)" stroke-width="2" stroke-linejoin="round"/><circle cx="' + x(curve[mi][0]).toFixed(1) + '" cy="' + y(curve[mi][1]).toFixed(1) + '" r="5" fill="#A8E4F2" stroke="#0F1626" stroke-width="2"/>' +
       (bs !== null ? '<text class="ax" x="0" y="' + (H - 4) + '">' + esc(clockMin(bs)) + '</text>' : '') + (be !== null ? '<text class="ax" x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + esc(clockMin(be)) + '</text>' : '') + '</svg>';
   }
-  var ALLM = [['Sleep', ['total', 'deep', 'rem', 'eff', 'bed', 'sleep']], ['Heart', ['hrv', 'rhr', 'hrAvg', 'readiness']], ['Body', ['tempDev', 'resp', 'weight']], ['Activity', ['steps', 'activeCal']]];
+  var ALLM = [['Sleep', ['total', 'deep', 'rem', 'eff', 'bed', 'sleep']], ['Heart', ['hrv', 'rhr', 'hrAvg', 'readiness']], ['Body', ['tempDev', 'resp', 'weight']], ['Movement', ['steps', 'activeCal']]];
   function viewAllMetrics() {
     var d = newestRing() || today(), h = metricHead('All metrics') + '<p class="small muted" style="margin:0 4px 4px">Every number from the ring and your log, against your usual. Tap one for its history.</p>';
     ALLM.forEach(function (g) {
@@ -1402,7 +1402,7 @@
     var ft = fitTrend();
     if (ft.length) h += '<div class="kicker" style="margin-top:12px">Fitness trend</div>' + ft.map(function (x) { return '<button class="line" data-act="mopen" data-id="' + x.k + '">' + badge(x.k === 'rhr' ? 'heart' : 'pulse', x.t.dir === 'worse' ? 'rose' : 'teal', true) + '<span class="k"><b>' + esc(x.name) + '</b><i>' + esc(x.text) + '</i></span>' + CHEV + '</button>'; }).join('');
     h += '<div class="mvlines">';
-    if (sc !== null) h += '<button class="line" data-ring="activity">' + badge('walk', 'violet', true) + '<span class="k"><b>Activity score ' + sc + '</b><i>What went into it</i></span>' + CHEV + '</button>';
+    if (sc !== null) h += '<button class="line" data-ring="activity">' + badge('walk', 'violet', true) + '<span class="k"><b>Movement score ' + sc + '</b><i>What went into it</i></span>' + CHEV + '</button>';
     if (tn && !rest) h += '<button class="line" data-act="bsheet" data-id="train">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
     return h + moreLine('bsheet', 'mode', MODES[g.mode][2], 'teal', 'Day mode: ' + MODES[g.mode][0], 'Change how hard today is') + '</div>';
   }
@@ -2289,7 +2289,7 @@
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
     const list=LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle')
-      .map(e=>({...fmtEntry(e),at:e.at,icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
+      .map(e=>({...entryShown(e,false),at:e.at,icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
     if(night?.total>0) list.push({name:'Sleep',detail:nightText(night),icon:'moon',at:wake==null?'':d+'T'+hm2(wake%1440)});
     list.sort((a,b)=>a.at.localeCompare(b.at));
     return panelHead('Daily timeline')+'<div class="between"><button class="chip" data-act="au-prev" aria-label="Previous day">←</button>'+nice(d,true)+
@@ -2546,7 +2546,7 @@
       h += '</div>';
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
       if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
-      trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', 'steps', 'Activity trends'];
+      trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', 'steps', 'Movement trends'];
     } else if (sheet === 'body') {
       head = badge('pulse', 'teal') + '<span class="k"><b>Body signals</b><i>' + (isToday ? 'Last night' : 'That night') + ', against your last two weeks</i></span>';
       h += '<div class="stats">' + vitals(r, cur).map(function (v) { return '<div class="stat well"><div class="l">' + esc(v[0]) + '</div><div class="n">' + esc(v[1]) + (v[2] ? ' <small>' + esc(v[2]) + '</small>' : '') + '</div><div class="d ' + v[3][1] + '">' + esc(v[3][0]) + '</div></div>'; }).join('') + '</div>';
@@ -2645,12 +2645,12 @@
      0 neither), and when a change is too small to call. say: how it reads in a sentence; pl: it takes "are". */
   var TM = {
     total: { name: 'Time asleep', say: 'time asleep', unit: 'a night', get: ringV('total', 3600), fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: 0, diff: minDiff, small: 0.08, bar: true, hi: 'Longest', lo: 'Shortest' },
-    sleep: { name: 'Sleep score', say: 'sleep score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).sleep.score : null; }, fmt: rnd, better: 1, pts: true, small: 1.5 },
+    sleep: { name: 'Sleep score', say: 'sleep score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).sleep.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 },
     deep: { name: 'Deep sleep', say: 'deep sleep', unit: 'a night', get: ringV('deep', 3600), fmt: hrs, ax: function (v) { return Math.round(v * 60) + ' m'; }, better: 1, diff: minDiff, small: 0.05, bar: true, hi: 'Most', lo: 'Least' },
     rem: { name: 'REM sleep', say: 'REM sleep', unit: 'a night', get: ringV('rem', 3600), fmt: hrs, ax: function (v) { return Math.round(v * 60) + ' m'; }, better: 1, diff: minDiff, small: 0.05, bar: true, hi: 'Most', lo: 'Least' },
     bed: { name: 'Bedtime', say: 'bedtime', unit: 'usual', get: bedMins, fmt: clockMin, better: 0, median: true, diff: function (x) { return Math.round(Math.abs(x)) + ' min ' + (x > 0 ? 'later' : 'earlier'); }, small: 10, hi: 'Latest', lo: 'Earliest' },
     hrv: { name: 'HRV', say: 'HRV', unit: 'ms', tu: 'ms HRV', get: ringV('hrv'), fmt: rnd, better: 0, pts: true, ptsUnit: ' ms', small: 1.5, band: true },
-    readiness: { name: 'Readiness', say: 'readiness', unit: 'score', get: function (d) { return S.days[d] ? scores(d).readiness.score : null; }, fmt: rnd, better: 1, pts: true, small: 1.5 },
+    readiness: { name: 'Readiness', say: 'readiness', unit: 'score', get: function (d) { return S.days[d] ? scores(d).readiness.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 },
     hrLow: { name: 'Lowest heart rate', say: 'lowest heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.val(S.days[d], 'hrLow') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true },
     steps: { name: 'Steps', say: 'steps', pl: true, unit: 'a day', tu: 'steps', get: ringV('steps'), fmt: thousands, ax: function (v) { return v >= 1000 ? Math.round(v / 100) / 10 + 'k' : rnd(v); }, better: 0, bar: true, hi: 'Most', lo: 'Fewest' },
     activeCal: { name: 'Active calories', say: 'active calories', pl: true, unit: 'kcal a day', tu: 'kcal', get: ringV('activeCal'), fmt: thousands, better: 0, bar: true, hi: 'Most', lo: 'Fewest' },
@@ -2663,7 +2663,8 @@
     // Cardio fitness, estimated from max heart rate and the median resting heart rate of the 14 nights to that day.
     vo2est: { name: 'Cardio fitness', say: 'cardio fitness estimate', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: vo2On, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 },
     resp: { name: 'Breathing', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
-    weight: { name: 'Weight', say: 'weight', unit: '', get: function (d) { return sumOf(d).weightKg; }, fmt: function (v) { return toShow({ unit: 'kg' }, v) + ' ' + LS.shownUnit('kg', S.units); }, better: 0, small: 0.3, pts: true, dec: 1, ptsUnit: ' kg' },
+    weight: { name: 'Weight', say: 'weight', unit: '', get: function (d) { return sumOf(d).weightKg; }, fmt: function (v) { return toShow({ unit: 'kg' }, v) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return String(toShow({ unit: 'kg' }, v)); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); },
+      chg: function (x) { return toShow({ unit: 'kg' }, x) + ' ' + LS.shownUnit('kg', S.units); }, better: 0, small: 0.3, pts: true, dec: 1 },
     habits: { name: 'Habits done', say: 'habits done', pl: true, unit: 'of those due', tu: 'done', get: habitPct, fmt: function (v) { return Math.round(v) + '%'; }, better: 1, pts: true, ptsUnit: ' points', small: 3, bar: true, hi: 'Best', lo: 'Lowest' },
     energy: { name: 'Energy', say: 'energy at check-in', unit: 'of 5', tu: 'of 5 energy', get: function (d) { return sumOf(d).energy; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 1, pts: true, dec: 1, small: 0.25 },
     stress: { name: 'Stress', say: 'stress at check-in', unit: 'of 5', get: function (d) { return sumOf(d).stress; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: -1, pts: true, dec: 1, small: 0.25 },
@@ -2695,7 +2696,7 @@
   TM.napMin = { name: 'Naps', say: 'naps', pl: true, unit: 'min on days with a nap', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.napMin > 0 ? r.napMin : null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest', small: 3 };
   TM.debt = { name: 'Sleep debt', say: 'sleep debt', unit: 'over 14 nights', tu: 'h', get: function (d) { if (!S.days[d]) return null; var x = SC.debt(S.days, d, sleepNeedH(d)); return x ? x.min / 60 : null; }, fmt: hrs, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: -1, diff: minDiff, small: 0.15 };
   TM.recIdx = { name: 'Recovery index', say: 'recovery index', unit: '% of the night before heart rate bottomed out', tu: '%', get: function (d) { var x = SC.recoveryIndex(S.days[d]); return x ? Math.round(x.at * 100) : null; }, fmt: rnd, better: -1, pts: true, ptsUnit: ' points', small: 3 };
-  TM.stressMin = { name: 'Stressed time', say: 'time stressed', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   var RES_LV = ['limited', 'adequate', 'solid', 'strong', 'exceptional'];
   TM.resil = { name: 'Resilience', say: 'resilience', unit: '1 limited to 5 exceptional', tu: 'of 5', get: function (d) { if (!S.days[d]) return null; var x = resilienceOf(d), i = x ? RES_LV.indexOf(x.level) : -1; return i < 0 ? null : i + 1; }, fmt: function (v) { return RES_LV[Math.max(0, Math.min(4, Math.round(v) - 1))]; }, better: 1, pts: true, small: 0.3 };
@@ -2703,7 +2704,7 @@
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   TM.cvAge = { name: 'Cardiovascular age (imported)', say: 'imported cardiovascular age', unit: 'years', tu: 'years', get: ringV('cvAge'), fmt: rnd, better: -1, pts: true, small: 1 };
   // 0.31: the rest of what a day holds, so every number has a place in Trends.
-  TM.actScore = { name: 'Activity score', say: 'activity score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, small: 1.5 };
+  TM.actScore = { name: 'Movement score', say: 'movement score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
   TM.fatPct = { name: 'Body fat', say: 'body fat', unit: '%', get: function (d) { return sumOf(d).fatPct; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, ptsUnit: ' points', small: 0.3 };
   ['carbs', 'fat', 'fiber'].forEach(function (k) {
     TM[k] = { name: cap(k), say: k, unit: 'g recorded · partial logs included', tu: 'g', get: function (d) { var x = sumOf(d); return x.foods && x[k] !== null && x[k] !== undefined ? x[k] : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' };
@@ -2780,14 +2781,31 @@
     return { k: k, pts: pts, n: pts.length, avg: !pts.length ? null : m.median ? medianOf(vals) : vals.reduce(function (a, b) { return a + b; }, 0) / vals.length };
   }
   // This period against the one before: null when either is too thin to say.
-  function tchange(k, a, b) {
+  /* How far apart two averages land by chance alone: twice the standard error of their difference, from how spread
+     out the readings on both sides are. Null when they can't say (too few readings, or no spread at all). */
+  function chanceGap(a, b) {
+    if (a.n < 2 || b.n < 2 || a.n + b.n < 6) return null;
+    var ss = 0;
+    [a, b].forEach(function (s) { var mean = s.pts.reduce(function (t, p) { return t + p.v; }, 0) / s.n; s.pts.forEach(function (p) { ss += (p.v - mean) * (p.v - mean); }); });
+    var sd = Math.sqrt(ss / (a.n + b.n - 2));
+    return sd > 0 ? 2 * sd * Math.sqrt(1 / a.n + 1 / b.n) : null;
+  }
+  /* This period against the one before. 0.80: a difference smaller than chance alone produces is not called a change.
+     It reads steady, with no arrow, colour, "better" or "worse", and keeps its size in `near` for the one place with
+     room to say "2 ms lower, within your normal range" (the chart page). Before, 2 ms of HRV between two months got an
+     arrow and the weekly review said "HRV fell". raw: skip that test (the week pages do their own against the usual). */
+  function tchange(k, a, b, raw) {
     var m = TM[k];
     if (a.n < MIN_T || b.n < MIN_T) return null;
     var x = a.avg - b.avg, rel = b.avg ? Math.abs(x / b.avg) : 0;
     if (m.small !== undefined ? Math.abs(x) < m.small : rel < 0.03) return { steady: true, tone: 'flat', text: 'Steady', size: 0 };
-    var text = m.diff ? m.diff(x) : m.pts ? (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || '') : Math.round(rel * 100) + '%';
+    var text = m.diff ? m.diff(x) : m.pts ? ptsText(m, x) : Math.round(rel * 100) + '%';
+    var gap = raw ? null : chanceGap(a, b);
+    if (gap !== null && Math.abs(x) <= gap) return { steady: true, tone: 'flat', text: 'Steady', size: 0, near: { up: x > 0, x: x } };
     return { up: x > 0, tone: !m.better ? 'flat' : (x > 0) === (m.better > 0) ? 'up' : 'dn', text: text, size: m.small !== undefined ? Math.abs(x) / m.small / 10 : rel };
   }
+  // A difference in a level's own units: "3 ms", "0.4 °C", "6 points", and weight in the units the person reads.
+  function ptsText(m, x) { return m.chg ? m.chg(Math.abs(x)) : (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || ''); }
   function deltaChip(c) {
     if (!c) return '';
     return '<span class="delta ' + c.tone + '">' + (c.steady ? '' : ic(c.up ? 'arrowup' : 'arrowdn')) + esc(c.text) + '</span>';
@@ -2829,7 +2847,7 @@
   // How big a change is, in the measure's own units ("22 min", "3 ms", "640 steps").
   function changeText(k, x) {
     var m = TM[k];
-    return m.diff ? m.diff(x) : m.pts ? (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || '') : m.fmt(Math.abs(x)) + (m.tu ? ' ' + m.tu : '');
+    return m.diff ? m.diff(x) : m.pts ? ptsText(m, x) : m.fmt(Math.abs(x)) + (m.tu ? ' ' + m.tu : '');
   }
   // "more" and "less" for amounts (time asleep, steps, calories); "higher" and "lower" for levels (HRV, heart rate, scores).
   function moreLess(k, up) { var m = TM[k]; return m.diff === minDiff || (m.bar && !m.pts) ? (up ? 'more' : 'less') : up ? 'higher' : 'lower'; }
@@ -2842,11 +2860,12 @@
     var kick = '<span class="kicker">' + (range === 365 ? 'Last year' : 'Last ' + range + ' days') + ' · ' + esc(dspan(list[0], list[list.length - 1])) + '</span>';
     if (C.a.n < (TM[k].x ? 1 : MIN_T)) {
       var lt = latestOf(k, e2), nn = C.a.n;
-      return { a: CL.stat([]), list: list, chart: '', cmp: '', html: '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">' + (nn ? 'Only ' + nn + ' ' + esc(TM[k].say) + (nn === 1 ? ' reading' : ' readings') : 'No ' + esc(TM[k].say) + ' readings') + ' in these ' + range + ' days yet.' + (TM[k].x ? '' : ' A measure needs at least ' + MIN_T + ' to show.') +
+      return { a: CL.stat([]), list: list, chart: '', cmp: '', html: '<div class="glass card chg">' + kick + '<b class="chgv none">–</b><p class="chgline">' + (nn ? 'Only ' + nn + ' ' + unitWord(k, nn) + ' with ' + esc(TM[k].say) + ' recorded' : 'No ' + esc(TM[k].say) + ' recorded') + ' in these ' + range + ' days yet.' + (TM[k].x ? '' : ' A chart needs at least ' + MIN_T + '.') +
         (lt ? ' The newest is ' + esc(TM[k].fmt(lt.v)) + (unitOf(k) ? ' ' + esc(unitOf(k)) : '') + ' on ' + esc(nice(lt.d, true)) + '.' + (range < 365 ? ' Try a longer range.' : '') : '') + '</p></div>' };
     }
     var m = TM[k], a = C.a, b = C.b, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line, tone = 'flat';
     if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
+    else if (ch.near) line = changeText(k, ch.near.x) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, ch.near.up)) + ' than ' + beforeWords() + ', within your normal range';
     else if (ch.steady) line = 'About the same as ' + beforeWords() + '.';
     else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, ch.up)) + ' than ' + beforeWords(); tone = ch.tone; }
     var unit = unitOf(k), val = function (v) { return m.fmt(v) + (unit ? ' ' + unit : ''); };
@@ -2970,7 +2989,7 @@
     const C = CL.compare(tpoints(k,dates),tpoints(k,spanDays(SC.addDays(end,-7),28)));
     const unit = unitOf(k);
     const fmt = x => x.n >= MIN_T ? TM[k].fmt(x.avg)+(unit?' '+unit:'') : '–';
-    const change = tchange(k,C.a,C.b);
+    const change = tchange(k,C.a,C.b,true);
     const delta = !change ? 'Building history' : change.steady ? 'Steady' :
       change.text+' '+(k === 'total' ? change.up ? 'longer' : 'shorter' : change.up ? 'higher' : 'lower');
     const dir = !change ? 'none' : change.steady ? 'same' : change.up ? 'up' : 'down';
@@ -3187,7 +3206,7 @@
         if (!future.rest) goal += future[x[1]];
       }
       if (!goal) return;
-      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? 'about ' + num(done / n) + ' a day' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
+      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? 'averaging ' + num(done / n) + ' a day' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
     });
     if (!S.sample) {
       var rs = wk.map(function (d) { return OP.collect(S, d, scores); }), cardio = rs.reduce(function (a, r) { return a + r.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = rs.filter(function (r) { return r.lifts.length; }).length;
@@ -3234,12 +3253,21 @@
   }
 
   // Round steps for the left-hand axis of the first chart (8h, 7h, 6h rather than 7.3 h).
+  /* Round numbers down the side of a chart. A measure kept in one unit and read in another (weight: kilograms kept,
+     pounds shown) gets its lines at round numbers of the unit on the labels, so the axis reads 178, 179, 180 lb and
+     not 178.6, 179, 179.5. */
   function axisTicks(k, lo, hi) {
+    var sc = TM[k].axScale ? TM[k].axScale() : 1; lo *= sc; hi *= sc;
     var span = hi - lo, cands = k === 'bed' ? [15, 30, 60, 120, 240] : ['total', 'deep', 'rem'].indexOf(k) >= 0 ? [0.25, 0.5, 1, 2, 4] : null, step, out = [];
     if (cands) step = cands.filter(function (c) { return span / c <= 4; })[0] || cands[cands.length - 1];
     else { var p = Math.pow(10, Math.floor(Math.log(span / 3) / Math.LN10)), f = span / 3 / p; step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-    for (var v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
+    for (var v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push((Math.round(v * 1e6) / 1e6 + 0) / sc); // + 0: never "-0"
     return out;
+  }
+  // The labels for those lines. When one of them needs a decimal, they all carry it: "178.5, 179.0, 179.5".
+  function axisLabels(k, ticks) {
+    var t = ticks.map(function (g) { return axisText(k, g); });
+    return t.some(function (x) { return /^-?\d+\.\d$/.test(x); }) ? t.map(function (x) { return /^-?\d+$/.test(x) ? x + '.0' : x; }) : t;
   }
   function axisText(k, v) {
     var m = TM[k];
@@ -3257,12 +3285,13 @@
     if (bars) lo = Math.min(lo, hi * 0.5);
     if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
     var pad0 = (hi - lo) * 0.12; hi += pad0; if (!bars) lo -= pad0;
+    if (!m.zero && lo < 0 && Math.min.apply(null, vals) >= 0) lo = 0; // only temperature goes below zero: no "-1 h" of sleep debt
     var W = 328, H = 170, X0 = o.left ? 40 : 0, X1 = o.left ? W - 2 : W - 44, PW = X1 - X0, n = Math.max(list.length - 1, 1), bw = Math.max(2, PW / list.length - (list.length > 40 ? 1 : 2.4));
     function x(i) { return X0 + (bars ? PW * (i + 0.5) / list.length : 5 + (PW - 10) * i / n); }
     function y(v) { return 8 + (H - 34) * (1 - (v - lo) / (hi - lo)); }
     var svg = '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.name) + ' over ' + list.length + ' days, ' + a.n + ' recorded">' + DEFS;
     if (o.area) svg += '<defs><linearGradient id="trend-fill" x2="0" y2="1"><stop stop-color="var(--' + color + ')" stop-opacity=".25"/><stop offset="1" stop-color="var(--' + color + ')" stop-opacity="0"/></linearGradient></defs>';
-    if (o.left) axisTicks(k, lo, hi).forEach(function (g) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(axisText(k, g)) + '</text>'; });
+    if (o.left) { var ticks = axisTicks(k, lo, hi), tl = axisLabels(k, ticks); ticks.forEach(function (g, gi) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(tl[gi]) + '</text>'; }); }
     else [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
     if (m.band && a.n >= 7) {
       var sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - a.avg) * (v - a.avg); }, 0) / (a.n - 1));
@@ -3398,9 +3427,13 @@
   }
 
   // What moves your numbers: one line a finding, opened to see the two sides. The wording stays careful on purpose.
+  /* One row per day, kept until the next save (save() empties the cache): Patterns asks for 56, 91 and 120 days of the
+     same rows in one draw, and building a row reads that day's whole log and its scores. Nothing changes a row once made. */
   function historyRows(n) {
-    return OP.days(today(),n).map(d=>OP.collect(S,d,scores));
+    return OP.days(today(),n).map(d=>cache['row:'+d] || (cache['row:'+d]=OP.collect(S,d,scores)));
   }
+  // The day-pair comparisons behind Patterns, worked out once per save and day (the slowest thing Trends draws).
+  function patternItems() { const k='pat:'+today(); return cache[k] || (cache[k]=OP.patterns(historyRows(91))); }
   function detail(title, body) {
     return '<details class="more"><summary>'+esc(title)+'</summary>'+body+'</details>';
   }
@@ -3418,8 +3451,8 @@
       toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+MV.stepCap(+S.hrAge||null).toLocaleString('en-US')+'.')+'</div>'+
       kick('Optional targets')+'<div class="glass card"><p class="hint first">Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>'+
       '<button class="btn" data-act="plan-save">Save goals</button><p class="hint center">Changes apply from today.</p></div>'+
-      kick('Body')+'<div class="glass card">'+line('Weight for ring calories',weightLb()+' lb · '+(S.goals.weightLb ? S.weightDate || 'manual weight' : 'default weight'))+
-      (weight?'<button class="btn ghost" data-act="use-weight">Use '+OP.round(weight.kg)+' kg from '+esc(weight.day)+'</button>':'');
+      kick('Body')+'<div class="glass card">'+line('Weight for ring calories',wShown(weightLb()*0.4536)+' · '+(S.goals.weightLb ? (S.weightDate ? 'from your log, '+nice(S.weightDate,true) : 'manual weight') : 'default weight'))+
+      (weight && !(S.goals.weightLb && S.weightDate===weight.day && S.goals.weightLb===OP.round(weight.kg/0.4536))?'<button class="btn ghost" data-act="use-weight">Use '+wShown(weight.kg)+' from '+esc(nice(weight.day,true))+'</button>':'');
   }
   function planSave() {
     const g={};
@@ -3541,14 +3574,16 @@
     var rows = historyRows(120), O = PE.OUTCOMES.filter(function (o) { return o.k === pOut; })[0] || PE.OUTCOMES[0];
     var h = '<div class="kicker">Your ranges</div><div class="glass card"><div class="seg" style="margin:0 0 10px">' + PE.OUTCOMES.map(function (o) {
       return '<button class="' + (o.k === O.k ? 'on' : '') + '" aria-pressed="' + (o.k === O.k) + '" data-act="vpout" data-id="' + o.k + '">' + esc(o.name.replace('Overnight ', '').replace('Morning energy', 'Energy')) + '</button>'; }).join('') + '</div>';
-    var R = PE.ranges(rows, O.k), found = R.filter(function (r) { return r.status === 'range' || r.status === 'plateau'; }), rest = R.filter(function (r) { return found.indexOf(r) < 0; });
+    // Worked out once per save and day, like the rows they come from: the page redraws on every fold and outcome tap.
+    var pk0 = 'pe:' + O.k + ':' + today(), R = cache[pk0] || (cache[pk0] = PE.ranges(rows, O.k));
+    var found = R.filter(function (r) { return r.status === 'range' || r.status === 'plateau'; }), rest = R.filter(function (r) { return found.indexOf(r) < 0; });
     h += found.length ? found.map(function (r) {
       if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going further higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
       return line(r.exposure.name + ': ' + PE.rangeText(r), O.name + ' averaged ' + outFmt(O, r.bins[r.best].mean) + ' vs ' + outFmt(O, r.rest) + ' otherwise · ' + r.bins[r.best].n + ' of ' + r.n + ' mornings · ' + span(r.from, r.to));
     }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
     // 35.3 / 35.5 One thing that looks like it is holding this outcome back, with how it was chosen. Never a list.
     var hid = {}; neverKeys().forEach(function (k) { var m = /^limit:([a-z]+):([a-z]+)$/.exec(k); if (m && m[1] === O.k) hid[m[2]] = 1; });
-    var BN = PE.bottleneck(rows, O.k, { paused: !!((LS.checkin(S, today()) || {}).issue || (S.restDays || {})[today()]), never: hid });
+    var BN = cache[pk0 + ':bn'] || (cache[pk0 + ':bn'] = PE.bottleneck(rows, O.k, { paused: !!((LS.checkin(S, today()) || {}).issue || (S.restDays || {})[today()]), never: hid }));
     if (BN.status === 'one' || BN.reason !== 'weak') h += '<div class="kicker" style="margin-top:14px">One thing to look at</div>';
     if (BN.status === 'one') {
       var bt = PE.bottleneckText(BN), pk = BN.pick, pct = function (v) { return Math.round(v * 100) + '%'; };
@@ -3682,7 +3717,7 @@
     h+=noticeSection(N);
     h+=personalSection();
     h+='<div class="kicker">Everything Lumen compared</div>';
-    const items=OP.patterns(historyRows(91));
+    const items=patternItems();
     const summary = patternSummary(items);
     if (!hero) hero = summary || '<h2>Building your history</h2><p class="muted">No consistent pattern yet.</p>';
     else h += summary;
@@ -4097,6 +4132,7 @@
       h += '</div>';
     } else if (k === 'about') {
       h += '<div class="glass card"><p class="small muted">Lumen\'s scores follow published sleep and recovery research. They are close to the ring maker\'s idea but not the same numbers. They are for your own tracking, not medical advice.</p>';
+      h += '<p class="small muted">Each part\'s share of its score is shown beside it. A part with no reading that night is left out, and the others share its weight.</p>';
       SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
       h += '</div>';
     }
@@ -4179,6 +4215,22 @@
     if (e.type === 'strength') bits.unshift(setsText(e));
     var name = T.title ? e[T.title] + (e.variant ? ' (' + e.variant + ')' : '') : e.type === 'note' ? (e.text || '').slice(0, 80) : T.label;
     return { name: name || T.label, detail: bits.join(' · ') };
+  }
+  /* An entry's name and one line about it, as the Log and the Daily timeline show it: a food by its meal and calories
+     (full: with protein), a dose in words, a rating as "4 of 5". fmtEntry alone lists every field one by one, which
+     read "170 · g" on the timeline. */
+  function entryShown(e, full) {
+    var f = fmtEntry(e);
+    if (e.type === 'food') f.detail = [e.meal && cap(e.meal), full ? foodSub(e) :
+      Number.isFinite(e.kcal) ? num(e.kcal)+' kcal' : foodAmount(e)].filter(Boolean).join(' · ');
+    if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
+    if (isBath(e)) f.detail = bathDetail(e);
+    if (SX.isSexual(e)) f.detail = SX.detail(e);
+    if (e.type === 'cycle') f.detail = cycleDetail(e);
+    if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
+    // A rating out of five reads "4 of 5", not "4 · /5".
+    if (e.type === 'metric' && !CR.isResult(e) && /^\/\d+$/.test(e.unit || '') && e.value != null) f.detail = e.value + ' of ' + e.unit.slice(1);
+    return f;
   }
   var weekOpen=false;
   function logWeek(d) {
@@ -5751,21 +5803,12 @@
     if (!es.length) h += '<div class="empty-log">' + ic('pen') + '<b>' + (d === today() ? 'Nothing logged yet today' : 'Nothing logged that day') + '</b><span>Choose a category above to log your first entry.</span></div>';
     if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
     es.forEach(function (e) {
-      var f = fmtEntry(e);
+      var f = bulk ? fmtEntry(e) : entryShown(e, full);
       if (bulk) {
         var on = bulk.ids.indexOf(e.id) >= 0;
         h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(f.name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
         return;
       }
-      if (e.type === 'food') f.detail = [e.meal && cap(e.meal), full ? foodSub(e) :
-        Number.isFinite(e.kcal) ? num(e.kcal)+' kcal' : foodAmount(e)].filter(Boolean).join(' · ');
-      if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
-      if (isBath(e)) f.detail = bathDetail(e);
-      if (SX.isSexual(e)) f.detail = SX.detail(e);
-      if (e.type === 'cycle') f.detail = cycleDetail(e);
-      if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
-      // A rating out of five reads "4 of 5", not "4 · /5".
-      if (e.type === 'metric' && !CR.isResult(e) && /^\/\d+$/.test(e.unit || '') && e.value != null) f.detail = e.value + ' of ' + e.unit.slice(1);
       if (!full) {
         var tm = e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? 'All day' : clock(e.at.slice(11));
         h += '<button class="tl-row" data-act="ledit" data-id="'+esc(e.id)+'"><time>'+esc(tm.replace(/ [AP]M$/,''))+(/ [AP]M$/.test(tm)?'<small>'+tm.slice(-2)+'</small>':'')+'</time>'+entryBadge(e)+
@@ -8386,6 +8429,8 @@
     try { gh = call('githubGet'); } catch (e) { gh = null; }
   }
   function weightLb() { return S.goals.weightLb || 165; }
+  // A weight in the units the person reads: "179.4 lb" or "81.4 kg".
+  function wShown(kg) { return toShow({ unit: 'kg' }, kg) + ' ' + LS.shownUnit('kg', S.units); }
   function ago(ms) {
     var m = Math.round((Date.now() - ms) / 60000);
     if (m < 2) return 'just now'; if (m < 60) return m + ' minutes ago';

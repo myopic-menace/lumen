@@ -430,7 +430,7 @@ check('search narrows the list to the matches, across areas', /data-id="recovery
 A.type('tq', '');
 A.click('vsearch');
 A.click('vopen', 'sleep:total');
-check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m average (↑|↓) \d+ min (more|less) than the 30 days before|Last 30 days · Nov 14–Dec 13 \d+h \d+m average About the same as the 30 days before\./.test(A.text()), A);
+check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m average (↑|↓) \d+ min (more|less) than the 30 days before|Last 30 days · Nov 14–Dec 13 \d+h \d+m average \d+ min (more|less) than the 30 days before, within your normal range|Last 30 days · Nov 14–Dec 13 \d+h \d+m average About the same as the 30 days before\./.test(A.text()), A);
 check('its chart is the first and only chart, with missing nights left as gaps', count(A, /class="tchart"/g) === 1 && count(A, /<path class="run"/g) >= 3 && /26 of 30 nights recorded · a gap is a night with no reading/.test(A.text()), A);
 check('the comparison is spelled out, with the previous dates and how many nights', /Read the comparison Previous 30 days \(Oct 15–Nov 13\) averaged \d+h \d+m over 29 nights\./.test(A.text()) && /Nights with no reading are left out, not counted as zero\./.test(A.text()), A);
 check('and it says which source both periods use', /Both periods use only nights from the ring export\./.test(A.text()), A);
@@ -493,7 +493,7 @@ check('two readings do not produce a weekly change',/2 nights recorded so far\. 
 A.click('vtab','metrics');
 check('sparse readings are dated instead of charted as an average', /Latest ·/.test(A.text()) && !/class="pin-chart"/.test(A.html()), A);
 A.click('vopen', 'sleep:total');
-check('two nights are not a trend: it says so instead of drawing one', /Only 2 time asleep readings in these 30 days yet\. A measure needs at least 3 to show\./.test(A.text()) && count(A, /class="tchart"/g) === 0 && clean(A), A);
+check('two nights are not a trend: it says so instead of drawing one', /Only 2 nights with time asleep recorded in these 30 days yet\. A chart needs at least 3\./.test(A.text()) && count(A, /class="tchart"/g) === 0 && clean(A), A);
 // Logged days only, no ring.
 S = fresh(); for (var i = 0; i < 6; i++) LS.add(S, 'food', { name: 'Oats', kcal: 300 }, { at: ago(i) + 'T08:00' });
 A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vtab','metrics');
@@ -943,6 +943,88 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var drank = roughNight(); LS.add(drank, 'alcohol', { drinks: 3 }, { at: ago(1) + 'T20:30' });
   var I1 = app(drank, { clock: { now: NOON } }); I1.tab('today'); I1.ring('readiness');
   check('0.79: the same night after drinks does not, and says why', /You logged drinks the evening before, which usually does this/.test(I1.text()) && !/Possible early signs of illness/.test(I1.text()) && !/Signs your body is fighting something/.test(I1.text()), I1);
+
+  /* ---------- 0.80: a difference smaller than chance is not called a change; units and names as the person reads them ---------- */
+  // Sixty nights of HRV with the same night-to-night swings (they average out to 45), the newest thirty moved by `shift`.
+  function hrvShift(shift) {
+    var s = nights(fresh(), DAY, 62), W = [-6, 4, 0, 7, -3, -5, 3, 6, -4, -2];
+    for (var i = 0; i < 60; i++) s.days[ago(i)].hrv = 45 + W[i % 10] + (i < 30 ? shift : 0);
+    return s;
+  }
+  var hrvRow = function (A) { return (/<button class="trow" data-act="vopen" data-id="recovery:hrv">(?:(?!<\/button>).)*<\/button>/.exec(A.html()) || [''])[0]; };
+  var C1 = app(hrvShift(-2), { clock: { now: NOON } }); C1.tab('trends'); C1.click('vtab', 'metrics'); C1.click('vall'); C1.click('vgrp', 'recovery');
+  check('0.80: HRV 2 ms lower over a month, when single nights swing by more, reads steady on Metrics', /<b class="tvv">43 <small>ms<\/small><\/b><em class="dx flat">steady<\/em>/.test(hrvRow(C1)) && !/↓|↑/.test(hrvRow(C1)), C1);
+  C1.click('vopen', 'recovery:hrv');
+  check('0.80: its chart page gives the size and says it is within the normal range, with no arrow', /43 ms average 2 ms lower than the 30 days before, within your normal range/.test(C1.text()) && !/[↓↑] 2 ms/.test(C1.text()) && /class="chgline flat"/.test(C1.html()) && clean(C1), C1);
+  var C2 = app(hrvShift(-6), { clock: { now: NOON } }); C2.tab('trends'); C2.click('vtab', 'metrics'); C2.click('vall'); C2.click('vgrp', 'recovery');
+  check('0.80: a drop bigger than the nightly swings is still called a drop', /<em class="dx [a-z]+">↓ 6 ms<\/em>/.test(hrvRow(C2)), C2);
+  C2.click('vopen', 'recovery:hrv');
+  check('0.80: and its chart page says so with the arrow', /39 ms average ↓ 6 ms lower than the 30 days before/.test(C2.text()) && !/within your normal range/.test(C2.text()), C2);
+
+  // The weekly review: this week against the week before, with a focus saved for the week.
+  function weekOf(hrv, pulse) {
+    var s = nights(fresh(), DAY, 30), W = [-6, 4, 0, 7, -3, -5, 3], Q = [-2, 1, 0, 3, -1, -2, 1];
+    for (var i = 0; i < 14; i++) { var r = s.days[ago(i)]; delete r.hrRest; delete r.hrNight; r.hrv = 45 + W[i % 7] + (i < 7 ? hrv : 0); r.hrLow = 55 + Q[i % 7] + (i < 7 ? pulse : 0); }
+    s.weeklyGoals = {}; s.weeklyGoals[ago(6)] = { key: 'walk' };
+    return s;
+  }
+  var W1 = app(weekOf(-2, 1), { clock: { now: NOON } }); W1.click('mopen', 'roadmap'); W1.click('mopen', 'week');
+  check('0.80: a week 2 ms and 1 bpm off the last one, inside the nightly swings, is a steady week', /Weekly review/.test(W1.text()) && /Recovery Steady/.test(W1.text()) && !/HRV fell|HRV down|pulse up/.test(W1.text()) && !/<button class="btn" data-act="mgoallight"/.test(W1.html()) && clean(W1), W1);
+  var W2 = app(weekOf(-9, 5), { clock: { now: NOON } }); W2.click('mopen', 'roadmap'); W2.click('mopen', 'week');
+  check('0.80: a real dip is still named, and a lighter week is offered first', /Recovery HRV down, pulse up/.test(W2.text()) && /HRV fell and resting pulse rose this week\./.test(W2.text()) && /<button class="btn" data-act="mgoallight"/.test(W2.html()), W2);
+  var W3 = app(weekOf(-9, 1), { clock: { now: NOON } }); W3.click('mopen', 'roadmap'); W3.click('mopen', 'week');
+  check('0.80: HRV alone is reported but is not a reason to go lighter', /Recovery HRV down/.test(W3.text()) && !/pulse up/.test(W3.text()) && !/HRV fell and resting pulse rose/.test(W3.text()), W3);
+
+  // Weight is kept in kilograms and read in pounds (the default units): the chart, its axis and its change all say pounds.
+  function weighed(units) {
+    var s = nights(fresh(), DAY, 62), W = [0.3, -0.2, 0, 0.2, -0.3];
+    for (var i = 0; i < 60; i++) LS.add(s, 'weight', { kg: (i < 30 ? 81 : 82) + W[i % 5] }, { at: ago(i) + 'T07:00' });
+    if (units) s.units = units;
+    return s;
+  }
+  var axis = function (A) { var out = [], re = /<text class="ax" x="0" y="[\d.]+">([^<]*)<\/text>/g, m; while ((m = re.exec(A.html()))) out.push(m[1]); return out; };
+  var G1 = app(weighed(), { clock: { now: NOON } }); G1.tab('trends'); G1.click('vopen', 'body:weight');
+  check('0.80: the weight chart reads in pounds: the average and the change', /178\.6 lb average/.test(G1.text()) && /↓ 2\.2 lb lower than the 30 days before/.test(G1.text()) && !/\bkg\b/.test(G1.text()) && clean(G1), G1);
+  check('0.80: and so does its axis, at round pounds with the same decimals on every line', axis(G1).length >= 2 && axis(G1).every(function (t) { return +t > 170 && +t < 190 && Math.abs(+t * 2 - Math.round(+t * 2)) < 1e-9; }) &&
+    (axis(G1).every(function (t) { return /^\d+$/.test(t); }) || axis(G1).every(function (t) { return /^\d+\.\d$/.test(t); })), G1);
+  var G2 = app(weighed('metric'), { clock: { now: NOON } }); G2.tab('trends'); G2.click('vopen', 'body:weight');
+  check('0.80: in metric units it all stays in kilograms', /81 kg average/.test(G2.text()) && /↓ 1 kg lower than the 30 days before/.test(G2.text()) && !/\blb\b/.test(G2.text()) && axis(G2).every(function (t) { return +t > 79 && +t < 84; }), G2);
+
+  // Food charts: protein carries its unit, and a chart of amounts never drops below zero.
+  var fd = nights(fresh(), DAY, 20);
+  [100, 2000, 1800, 1900, 2100, 1700].forEach(function (kc, i) { LS.add(fd, 'food', { name: 'Example meal', meal: 'dinner', kcal: kc, protein: 60 + i * 10 }, { at: ago(i + 1) + 'T18:00' }); });
+  LS.add(fd, 'food', { name: 'Example yogurt', meal: 'breakfast', kcal: 120, qty: 170, unit: 'g' }, { at: DAY + 'T08:00' });
+  var F1 = app(fd, { clock: { now: NOON } }); F1.tab('trends'); F1.click('vopen', 'food:protein');
+  check('0.80: the protein average says grams', /Protein .*85 g average/.test(F1.text()) && clean(F1), F1);
+  F1.click('vopen', 'food:kcal');
+  check('0.80: the calories axis starts at a plain 0', axis(F1).length >= 2 && axis(F1)[axis(F1).length - 1] !== undefined && axis(F1).indexOf('0') >= 0 && !axis(F1).some(function (t) { return /^-/.test(t); }), F1);
+  F1.tab('today'); F1.click('au-time');
+  check('0.80: the Daily timeline shows a meal the way the Log does', /Example yogurt/.test(F1.text()) && /Breakfast · 120 kcal/.test(F1.text()) && !/170 · g/.test(F1.text()), F1);
+
+  // Goals: the weight the ring's calories use, in the person's units and with a readable date.
+  var gw = nights(fresh(), DAY, 20); LS.add(gw, 'weight', { kg: 81.36 }, { at: ago(1) + 'T07:00' });
+  var G3 = app(gw, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
+  check('0.80: Goals offers the logged weight in pounds with a plain date', /Weight for ring calories/.test(G3.text()) && /165 lb · default weight/.test(G3.text()) && /Use 179\.4 lb from Dec 12/.test(G3.text()) && !/81\.36|2026-12-12/.test(G3.text()), G3);
+  G3.click('use-weight');
+  check('0.80: once it is in use the line says where it came from and the button goes', G3.st().goals.weightLb === 179.37 && G3.st().weightDate === ago(1) && /179\.4 lb · from your log, Dec 12/.test(G3.text()) && !/data-act="use-weight"/.test(G3.html()), G3);
+
+  // One name for the third score, and shares that add up.
+  var M1 = app(usual(), { clock: { now: NOON } }); M1.click('bsheet', 'move');
+  check('0.80: the movement sheet calls its score the Movement score', /Movement score \d+/.test(M1.text()) && !/Activity score/.test(M1.text()), M1);
+  var shares = {}; M1.ctx.LumenScore.METHODS.forEach(function (m) { var x = /^(\w+) (\d+)%$/.exec(m.w); if (x) shares[x[1]] = (shares[x[1]] || 0) + +x[2]; });
+  check('0.80: the shares listed in How scores work add up to 100 for each score', Object.keys(shares).sort().join() === 'Movement,Readiness,Sleep' && Object.keys(shares).every(function (k) { return shares[k] === 100; }), M1);
+
+  // Speed: Patterns keeps its day rows and comparisons until the next save. A save has to rebuild them.
+  var ps = usual(); for (var pi = 1; pi < 60; pi += 2) LS.add(ps, 'cardio', { activity: 'Walk', min: 20 + (pi % 5) * 10 }, { at: ago(pi) + 'T17:00' });
+  var P1 = app(ps, { clock: { now: NOON } }); P1.tab('trends'); P1.click('vtab', 'patterns');
+  var firstDraw = P1.html();
+  check('0.80: Patterns compares days by the movement logged on them', /Movement minutes · \d+ comparisons Above 40 min, compared with 40 min or below 12 days against 18/.test(P1.text()) && clean(P1), P1);
+  P1.click('vtab', 'metrics'); P1.click('vtab', 'patterns');
+  check('0.80: coming back to it draws the same page', P1.html() === firstDraw, P1);
+  P1.tab('log'); P1.click('ladd', 'cardio'); fieldOf(P1, 'lf-activity', 'Walk'); fieldOf(P1, 'lf-min', '90'); fieldOf(P1, 'lf-day', ago(4)); fieldOf(P1, 'lf-at', '17:00'); P1.click('lsave');
+  P1.tab('trends'); P1.click('vtab', 'patterns');
+  var P2 = app(P1.st(), { clock: { now: NOON } }); P2.tab('trends'); P2.click('vtab', 'patterns');
+  check('0.80: a workout logged since then is counted, exactly as a fresh start would count it', /13 days against 18/.test(P1.text()) && P1.html() !== firstDraw && P1.html() === P2.html(), P1);
 
   console.log(n + ' clear console checks run');
 })().catch(function (e) { console.error(e); process.exit(1); });
