@@ -569,6 +569,20 @@ public class MainActivity extends Activity {
                 return err(e);
             }
         }
+
+        /* The same for opening (0.74): the saved file as it is. An empty string says there is no file yet (first launch; a
+           saved file is never empty, StateDisk refuses one); null is a failed read, which the page shows as "Couldn't open your records" and never as an empty app. */
+        @JavascriptInterface
+        public String getState(String tok) {
+            if (tok == null || token.isEmpty() || !MessageDigest.isEqual(tok.getBytes(), token.getBytes())) return null;
+            try {
+                String saved = new StateDisk(getFilesDir()).read();
+                return saved == null ? "" : saved;
+            } catch (Exception e) {
+                App.logError(MainActivity.this, "bridge getState: " + e);
+                return null;
+            }
+        }
     }
 
     private void writeState(String state) throws IOException {
@@ -774,8 +788,8 @@ public class MainActivity extends Activity {
                 pendingExport = files;
                 return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
             }
-            case "setReminders": Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5)); return "{\"ok\":true}";
-            case "setWidget": Phone.setWidget(this, a.getJSONObject("data")); return "{\"ok\":true}";
+            case "setReminders": return Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
+            case "setWidget": return Phone.setWidget(this, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
             case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
             case "ackActions": Phone.ackActions(this, a.getJSONArray("ids")); return "{\"ok\":true}";
             case "notifyStatus": o.put("granted", checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED); return o.toString();

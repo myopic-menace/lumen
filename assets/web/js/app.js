@@ -27,6 +27,22 @@
     var r = window.LumenNative.call(nativeTok, method, JSON.stringify(args || {}));
     return r ? JSON.parse(r) : null;
   }
+  /* The saved records, read from the phone. Newer builds hand the file over as it is (0.74): wrapped in a JSON reply it
+     was escaped on the way out and parsed twice on the way in, a couple of megabytes each time Lumen opens. An empty
+     string means there is no file yet (a saved file is never empty); null is a failed read, as before. */
+  function readNative() {
+    var N = window.LumenNative;
+    if (!N.getState) return call('getState');
+    var t = N.getState(nativeTok);
+    if (t === '') return { missing: true };
+    return typeof t === 'string' ? { state: t } : null;
+  }
+  // Run once the screen has been drawn. A hidden page gets no frames, so a short timer backs it up.
+  function afterPaint(f) {
+    var ran = false, go = function () { if (!ran) { ran = true; f(); } };
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(go, 0); });
+    setTimeout(go, 400);
+  }
   function callAsync(method, args) {
     return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; var reply=call(method,args); if (reply && reply.ok===false && !reply.pending) { delete cbs[id]; res(reply); } });
   }
@@ -39,7 +55,7 @@
     nativeTok = tok; bgOnly = true;
     function done(o) { try { call('summaryDone', o || { skip: false }); } catch (e) { } }
     try {
-      var reply = call('getState');
+      var reply = readNative();
       if (!reply || !reply.state) return done(null);
       var o = JSON.parse(reply.state); validateShape(o);
       S = LS.migrate(Object.assign(blank(), o)); cache = {};
@@ -104,7 +120,7 @@
     try {
       var raw;
       if (hasNative()) {
-        var reply = call('getState');
+        var reply = readNative();
         if (!reply || reply.ok === false || (reply.missing !== true && !reply.state)) throw Error();
         raw = reply.missing === true && reply.state === undefined ? null : reply.state;
       } else raw = localStorage.getItem('lumen.state');
@@ -130,8 +146,13 @@
     cache = {}; rmC = null;
     readReviewDrafts();
     var logDraftVals = readLogDraft();
-    if (hasNative()) { refreshNative(); bgSeen = ringInfo && +ringInfo.bgSaved || 0; takeActions(); }
+    // Opening: taps made on the widget come in first so the first screen is right. The reminder list and the widgets
+    // are then handed to the phone after that screen is drawn, not before it (0.74): they are file writes and widget
+    // redraws, and nothing on the screen waits for them.
+    var phoneLater = false;
+    if (hasNative()) { refreshNative(); bgSeen = ringInfo && +ringInfo.bgSaved || 0; if (retryWrite || pullActions()) saveNow(); else phoneLater = true; }
     render(!hasNative());
+    if (phoneLater) afterPaint(syncPhone);
     if (logDraftVals) fillLogDraft(logDraftVals);
     if (hasNative()) { autoSync(); hcAuto(); autoGitHub(); }
   }
@@ -220,6 +241,7 @@
   function pullActions() {
     if (!hasNative()) return 0;
     var r = null; try { r = call('takeActions'); } catch (e) { r = null; }
+    if (r && Array.isArray(r.items) && r.items.length) phoneFresh();
     var n = r && Array.isArray(r.items) && r.items.length ? applyPhoneLogs(r.items) + HB.applyActions(S, r.items) : 0;
     if (n) cache = {};
     // A replay may have no new changes but still needs a durable save and acknowledgement.
@@ -303,8 +325,8 @@
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       try { hcSexSync(); } catch (e) { }
       try { hcAllSync(); } catch (e) { }
-      call('setReminders', { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
-      try { call('bgSet', { cfg: bgConfig() }); } catch (e) { }
+      phoneOnce('setReminders', { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
+      try { phoneOnce('bgSet', { cfg: bgConfig() }); } catch (e) { }
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
       if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
@@ -312,8 +334,23 @@
       try { wd.health = healthCells(); } catch (e) { }
       try { wd.scores = scoreCells(); } catch (e) { }
       try { wd.activity = activityCells(); } catch (e) { }
-      call('setWidget', { data: wd });
+      phoneOnce('setWidget', { data: wd }, JSON.stringify(Object.assign({}, wd, { made: 0 }))); // made is only the time this was built
     } catch (e) { }
+  }
+  /* 0.74: every save used to hand the phone the reminder list, the background settings and the widget rows again, and
+     the phone wrote each to its own file and redrew every widget, even when nothing in them had changed (logging a
+     meal changes none of the three). Now a list goes over only when it differs from the one the phone last took.
+     Anything the phone may have changed on its side starts this over: a tap on a widget or a reminder's Done button
+     (phoneFresh, from pullActions and on coming back to Lumen), and ten minutes passing. */
+  var phoneSent = {};
+  function phoneFresh() { phoneSent = {}; }
+  function phoneOnce(method, args, same) {
+    var t = same || JSON.stringify(args), was = phoneSent[method], now = Date.now();
+    if (was && was.t === t && now - was.at >= 0 && now - was.at < 600000) return;
+    delete phoneSent[method];
+    var r = call(method, args);
+    // "held" is the phone declining the list because a widget tap is waiting; it must be offered again.
+    if (r && r.ok && !r.held) phoneSent[method] = { t: t, at: now };
   }
   function takeActions() {
     if (blocked) return false;
@@ -321,7 +358,7 @@
     if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
-  L.resume = function () { if (blocked) return; updateSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  L.resume = function () { if (blocked) return; phoneFresh(); updateSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
   /* 0.52: the morning summary runs Lumen's page a second time in the background and saves what it read from the ring.
      When this page was only hidden (not closed) at the time, what it holds is older than the saved file, and its next
      save would put last night back out of the records. So coming back, it reads the file again first. */
@@ -330,7 +367,7 @@
   function reloadState() {
     bgSeen = ringInfo && +ringInfo.bgSaved || 0;
     try {
-      var reply = call('getState');
+      var reply = readNative();
       if (!reply || !reply.state) return false;
       var o = JSON.parse(reply.state); validateShape(o);
       S = LS.migrate(Object.assign(blank(), o));

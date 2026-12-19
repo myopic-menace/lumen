@@ -49,8 +49,10 @@ public final class Phone extends BroadcastReceiver {
     }
 
     /* ---------- from the app ---------- */
-    static synchronized void setReminders(Context c, JSONArray items, int bundle) throws Exception {
-        if (takeActions(c).length() != 0) return;
+    /* Both setters answer whether the list was taken. It is declined while a tap is still waiting for the app; the app
+       then offers the same list again instead of assuming the phone has it. */
+    static synchronized boolean setReminders(Context c, JSONArray items, int bundle) throws Exception {
+        if (takeActions(c).length() != 0) return false;
         JSONObject o = readJson(c, "reminders.json");
         java.util.Map<String, Long> fired = firedOf(o);
         JSONArray fresh = new JSONArray();
@@ -62,12 +64,14 @@ public final class Phone extends BroadcastReceiver {
         o.put("bundle", Math.max(0, Math.min(30, bundle)));
         writeJson(c, "reminders.json", o);
         schedule(c);
+        return true;
     }
-    static synchronized void setWidget(Context c, JSONObject data) throws Exception {
+    static synchronized boolean setWidget(Context c, JSONObject data) throws Exception {
         // A tap may arrive between the WebView's read and its replacement snapshot.
-        if (takeActions(c).length() != 0) return;
+        if (takeActions(c).length() != 0) return false;
         writeJson(c, "widget.json", data);
         Widget.updateAll(c);
+        return true;
     }
     private static JSONObject actionFile(Context c) throws Exception {
         File f = file(c, "actions.json");
