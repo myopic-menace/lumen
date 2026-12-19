@@ -2151,3 +2151,22 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 /* Before bed sits on the Today sky without a card behind it, so the card's own top and bottom padding read as two
    empty bands. The list starts right under its heading, like Due now. */
 .today-home .au-bed { padding-top: 0; padding-bottom: 0; }
+
+/* ===== 0.79 safety ===== */
+/* The support page: calm, large type, two big buttons. No rose or red here: this is help, not an alarm. */
+.sf-page { display: flex; flex-direction: column; gap: 14px; padding: 28px 6px 24px; max-width: 520px; margin: 0 auto; }
+.sf-page h1 { margin: 0 0 2px; font-size: 26px; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; }
+.sf-page p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
+.sf-page p.small { font-size: 14px; color: var(--text2); } .sf-page p.small.muted { color: var(--muted); }
+.sf-acts { display: flex; flex-wrap: wrap; gap: 10px; } .sf-acts .btn { flex: 1 1 130px; margin: 0; min-height: 52px; font-size: 17px; }
+/* The card on Today keeps its own frame (cards are frameless since 0.54) so its words never sit on the sky's glow. */
+.sf-card { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; } .sf-card b { font-size: 17px; font-weight: 650; }
+#view .sf-card { padding: 16px; border: 1px solid var(--edge); border-radius: 20px; background: var(--glass-nl); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+.sf-card p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text2); }
+.sf-card .linkbtn { align-self: flex-start; min-height: 32px; font-size: 13px; color: var(--muted); }
+/* The safety prompt sits above the one next step, in the same shape. "Worth telling your clinician" is a glass bar with
+   a teal edge, so Today keeps one filled bar; "Call your clinician today" (.now) is filled like the next step. */
+.sf-step { margin-bottom: 10px; }
+.sf-step:not(.now) > summary.today-action { color: var(--text); background: var(--glass-nl); border: 1px solid rgba(141, 227, 212, .6); }
+.sf-step:not(.now) > summary.today-action small { color: #8DE3D4; }
+.sf-step .stepact { column-gap: 16px; } .sf-step .stepact .linkbtn { margin-left: 0; }

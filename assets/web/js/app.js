@@ -75,6 +75,7 @@
     document.documentElement.style.setProperty('--sb', b + 'px');
   };
   L.back = function () {
+    if (support) { support = null; render(true); return true; }
     if(panel) { auroraAction('close'); return true; }
     if (breath && breath.running) { endBreath(false); return true; }
     if (quiz?.kind==='evening' && quiz.page>0) return qAct('qprevpage');
@@ -197,6 +198,7 @@
   function save() {
     if (blocked) return false;
     cache = {}; rmC = null;
+    supportScan();
     if (saveDue) return true;
     saveDue = true;
     var flush = function () { if (saveDue) saveNow(); };
@@ -421,7 +423,7 @@
   // one, never null, so no screen has to check before reading it.
   function scores(d) {
     if (!cache[d]) {
-      var s = SC.day(S.days, d, OP.plan(S,d)), none = function () { return { score: null, parts: [], notes: [] }; };
+      var s = SC.day(S.days, d, Object.assign(OP.plan(S,d), { drank: drankBefore(d) })), none = function () { return { score: null, parts: [], notes: [] }; };
       cache[d] = { sleep: s.sleep || none(), readiness: s.readiness || none(), activity: s.activity || none() };
     }
     return cache[d];
@@ -441,7 +443,9 @@
   }
   // The days Today can step through: every ring day, and today itself even before the ring has anything for it.
   function navDays() { var l = dayList(), t = today(); if (l.indexOf(t) < 0) { l.push(t); l.sort(); } return l; }
-  function toast(msg) {
+  function toast(msg, own) {
+    // While the support page is up nothing else in the app talks over it: only its own messages (own) show.
+    if (support && !own) return;
     var t = document.getElementById('toast'); t.textContent = msg;
     // A plain message replacing one with an Undo button: drop the button's tap area too, or it stays over the page unseen.
     t.classList.remove('act'); t.onclick = null; t.classList.add('on');
@@ -466,6 +470,7 @@
   /* ---------- rendering ---------- */
   function go(t, trendView=null, page=null) {
     panel='';
+    support = null;
     closeOverlays();
     weekOpen=false; logAll = false; bulk = null; bundle = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = null; dice = null; habOpen = todoOpen = null; press = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
@@ -483,7 +488,7 @@
     if (autoHabits()) save();
     stepAutoSync();
     updateSky();
-    var h = panel ? showPanel() : quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length && !met ? viewEmpty() : viewToday(navDays());
+    var h = support ? viewSupport() : panel ? showPanel() : quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length && !met ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
     $view.classList.remove('enter');
@@ -491,9 +496,9 @@
     const reviewing=quiz?.kind==='evening';
     const reviewTop=reviewing && !anim ? document.getElementById('review-scroll')?.scrollTop : 0;
     $view.classList.toggle('review-open', !!reviewing);
-    $view.classList.toggle('today-home', tab === 'today' && !met && !quiz && !breath && !scan && cur === today());
+    $view.classList.toggle('today-home', tab === 'today' && !support && !met && !quiz && !breath && !scan && cur === today());
     const keepPatterns = !anim && tab === 'trends' && document.getElementById('more-patterns')?.open;
-    paint(h, !anim && tab === 'today' && !quiz && !breath && !scan);
+    paint(h, !anim && tab === 'today' && !support && !quiz && !breath && !scan);
     if (keepPatterns) {
       const more = document.getElementById('more-patterns');
       if (more) more.open = true;
@@ -1137,14 +1142,16 @@
           rv.held ? 'The window stays as it is: it is at its shortest, or you said daytime sleepiness is a problem.' : 'Good progress. The window stays as it is for another week.') + '</p><button class="btn" data-act="mcbrev">' + (rv.change ? 'Use the new window' : 'Keep this window') + '</button>'
         : '<p class="small muted">' + rv.n + ' of 4 nights so far since the last change. Answer the diary each morning.</p>') + '</div>';
     } else if (dw === 'finish') {
-      h += '<div class="glass card"><h2>Six weeks done</h2><p class="small">Keep your wake anchor. From here, go to bed when sleepy, no earlier than ' + (w ? esc(clockMin(w.start)) : 'your window') + '.</p><button class="btn" data-act="mcbfin">Finish the program</button></div>';
+      h += '<div class="glass card"><h2>Six weeks done</h2><p class="small">Keep your wake anchor. From here, go to bed when sleepy, no earlier than ' + (w ? esc(clockMin(w.start)) : 'your window') + '.</p>' +
+        '<p class="small muted">If your nights are still rough after these six weeks, take that to a clinician or a supported CBT-I program. A self-guided one doesn\'t suit everyone.</p><button class="btn" data-act="mcbfin">Finish the program</button></div>';
     }
     h += '<div class="glass card"><h2>This week</h2>' + lessonHtml(Math.min(wk, SL.WEEKS_N) - 1, true) + '</div>';
     if (wk > 1) h += '<div class="glass card fold1"><details class="more"><summary>Earlier lessons</summary>' + SL.WEEKS.slice(0, Math.min(wk, SL.WEEKS_N) - 1).map(function (L, i) { return lessonHtml(i, false); }).join('') + '</details></div>';
     if (C.hist && C.hist.length) h += '<div class="glass card"><h2>Window so far</h2>' + C.hist.map(function (x) {
       return '<div class="line srow"><span class="k"><b>' + esc(minsTxt(x.win)) + '</b><i>' + esc(nice(x.day, true)) + (x.eff ? ' · slept ' + x.eff + '% of time in bed' : ' · first window') + '</i></span></div>';
     }).join('') + '</div>';
-    h += '<div class="glass card">' + toggle('mcbsleepy', !!C.sleepy, 'Daytime sleepiness is a problem', 'The window then never shrinks. Don\'t drive drowsy, and talk to a clinician if it keeps up.') + '</div>';
+    h += '<div class="glass card">' + toggle('mcbsleepy', !!C.sleepy, 'Daytime sleepiness is a problem', 'The window then never shrinks. Don\'t drive drowsy, and talk to a clinician if it keeps up.') +
+      '<p class="small muted">Stop the program and tell a clinician if your mood starts running unusually high, or you feel you hardly need sleep.</p></div>';
     h += '<button class="btn ghost" data-act="mcbstop">Stop the program</button>';
     return h;
   }
@@ -1300,6 +1307,7 @@
   }
   function viewVisit() {
     var V = visitData(), h = flowHead('Appointment summary', null);
+    if (supportNoteWas === null) supportNoteWas = String((S.visit || {}).note || ''); // what the notes said before this visit to the page (supportNote)
     h += '<div class="glass card"><p class="small muted" style="margin-top:0">For your next visit: what you take, your questions, symptoms and a few numbers, in plain text. Nothing is sent anywhere; you share or copy it.</p>' +
       fld('Questions and notes for the doctor <i>one a line</i>', '<textarea id="vs-note" rows="4" placeholder="Is it fine to keep taking magnesium with my other meds?">' + esc((S.visit || {}).note || '') + '</textarea>') +
       '<p class="small muted">Notes on a single supplement go in its own entry on your list, under For my doctor.</p><div class="row2"><button class="btn" data-act="fkvshare">Share</button><button class="btn ghost" data-act="fkvcopy">Copy</button></div></div>';
@@ -1375,7 +1383,7 @@
     if (S.sample || g.mode !== 'focus' || nextSkipped({ act: 'mmode', id: 'mvd' })) return null;
     var hr = new Date().getHours(); if (hr >= 14) return null;
     var r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
-    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d).flag : false, energy: morning ? morning.energy : null });
+    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, energy: morning ? morning.energy : null });
   }
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
@@ -2111,7 +2119,7 @@
   function nsCtx() {
     var d = today(), r = S.days[d], g = OP.plan(S, d), morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
     var low = S.sample ? null : MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: false, energy: morning ? morning.energy : null });
-    return { illness: r && !S.sample ? SC.illness(S.days, d).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
+    return { illness: r && !S.sample ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
   }
   function focusStep() {
     var d = HB.today(S), st = NS.step(S, d, nsCtx());
@@ -2467,6 +2475,8 @@
       h+='<div class="au-greeting">'+(sky()==='dawn'?'Good morning':sky()==='night'?'Good evening':new Date().getHours()<12?'Good morning':'Good afternoon')+'</div>';
     }
 
+    // 0.79: crisis support comes before anything else on the page, for the rest of the day it was shown on.
+    if (isToday) h += supportCard();
     // Use the actual activity score, including missing and rest states.
     // Sleep, Readiness, Movement: the order Everett asked for (Dec 16), the same order as the ring's own app.
     h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('sleep', cur, r, sc, isToday) + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('activity', cur, r, sc, isToday) + '</div>';
@@ -2475,7 +2485,7 @@
     var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
 
     h += stale + (isToday ? calProgress(cur, r) : moveConsole(cur, false)) + '</div>';
-    if (isToday) h += todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
+    if (isToday) h += statinCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
     else h += note;
     var rows = '';
     // Today's lower half is one short list, in the same rows as Health. Each row is the only way to its page.
@@ -5292,6 +5302,8 @@
     } catch (err) { toast((err.message || 'Could not add them') + '. Nothing was added.'); }
   }
   function toastUndo(msg, undo, label) {
+    // Not over the support page: "… logged · Undo" repeats the words that were just written (the entry is still in Log to remove).
+    if (support) return;
     var t = document.getElementById('toast');
     t.innerHTML = esc(msg) + ' <button class="undo" data-undo="1">' + esc(label || 'Undo') + '</button>';
     t.classList.add('on', 'act');
@@ -9805,6 +9817,111 @@
     return false;
   }
 
+  /* ---------- 0.79 safety: crisis first, and a statin with muscle symptoms (safety.js) ---------- */
+  var SF = window.LumenSafety, support = null, supportSince = Date.now(), supportSeen = {}, supportDayMem = null;
+  var SUPPORT_KEY = 'lumen.support.v1';
+  // The day the support card is showing for. Kept on this device only, like a draft: never in the saved state, a
+  // backup, the widget or a sync, because that it showed is as private as what was written.
+  function supportDay() { try { return localStorage.getItem(SUPPORT_KEY) || supportDayMem; } catch (_) { return supportDayMem; } }
+  function setSupportDay(d) { supportDayMem = d; try { localStorage.setItem(SUPPORT_KEY, d || ''); if (!d) localStorage.removeItem(SUPPORT_KEY); } catch (_) { } }
+  /* Crisis first: every entry added or changed since the last look (each carries the time it was last touched) is
+     read for words about ending one's life or hurting oneself. save() calls this and every change goes through
+     save(), so no form, check-in or note has to remember to ask. When something is found the support page opens at
+     once, over whatever was on screen, and a card stays at the top of Today for the rest of the day. Nothing about
+     the entry is copied anywhere. */
+  function supportScan() {
+    var since = supportSince, hit = false; supportSince = Date.now();
+    if (!SF || !S || !S.log || S.sample) return;
+    function fresh(e) { if (!e || e.del || !(e.mod >= since) || supportSeen[e.id] === e.mod) return false; supportSeen[e.id] = e.mod; return true; }
+    for (var i = S.log.length - 1; i >= 0 && !hit; i--) {
+      var e = S.log[i];
+      if (fresh(e)) hit = SF.selfHarm(SF.textOf(e), e.type === 'strength' || e.type === 'cardio' || e.type === 'workout' || e.type === 'food');
+    }
+    // Saved list items too: a supplement or medicine has a "For my doctor" note.
+    Object.keys(S.items || {}).forEach(function (k) {
+      (S.items[k] || []).forEach(function (x) { if (!hit && fresh(x)) hit = SF.selfHarm(SF.textOf(x), k !== 'supplement'); });
+    });
+    if (hit) supportOpen();
+  }
+  function supportOpen() {
+    setSupportDay(today());
+    closeOverlays(); panel = '';
+    support = { at: Date.now() };
+    hushToast();
+    setTimeout(function () { if (support) render(true); }, 0);
+  }
+  /* The notes for the doctor save as they are typed, so they are read when the field is left, and only when the words
+     were not there before: adding a line to a note that already has them does not bring the page back. */
+  var supportNoteWas = null;
+  function supportNote(text) {
+    if (!SF || S.sample) return;
+    var was = supportNoteWas; supportNoteWas = String(text || '');
+    if (SF.selfHarm(supportNoteWas) && !(was !== null && SF.selfHarm(was))) supportOpen();
+  }
+  // Put away whatever message is showing, with its Undo tap area.
+  function hushToast() {
+    var t = document.getElementById('toast'); if (!t) return;
+    clearTimeout(toast.t); t.classList.remove('on', 'act'); t.onclick = null; t.innerHTML = '';
+  }
+  function helpButtons() {
+    return '<div class="sf-acts"><button class="btn" data-act="sf-call" data-id="988">Call 988</button><button class="btn ghost" data-act="sf-text" data-id="988">Text 988</button></div>';
+  }
+  function viewSupport() {
+    return '<div class="sf-page" role="alertdialog" aria-labelledby="sf-h"><h1 id="sf-h">You don\'t have to carry this alone</h1>' +
+      '<p>Something you wrote sounds heavy. If you are thinking about ending your life or hurting yourself, please talk to someone now. It is free, private and open at any hour.</p>' +
+      helpButtons() +
+      '<p class="small">988 is the Suicide and Crisis Lifeline in the United States. If you are in danger right now, call 911. Outside the United States, call your local emergency number.</p>' +
+      '<p class="small muted">Lumen is showing this because of words in what you just saved. Nothing about it leaves this phone. If it read you wrong, close it and carry on.</p>' +
+      '<button class="btn ghost" data-act="sf-close">Back to Lumen</button></div>';
+  }
+  function supportCard() {
+    if (supportDay() !== today()) return '';
+    return '<div class="glass card sf-card"><b>Support is here at any hour</b><p>Call or text 988 to talk with someone. Free and private.</p>' + helpButtons() +
+      '<button class="linkbtn" data-act="sf-hide">Hide this</button></div>';
+  }
+  /* A statin on the list and muscle pain or weakness, or dark urine, in the last 7 days (SF.statinPrompt): a prompt to
+     tell the clinician, closed until tapped so what was logged is not on Today at a glance. "Got it" puts it away
+     until something new is logged or it becomes a same-day matter; it can't be hidden for good. Lumen says nothing
+     about the medicine itself. */
+  function statinNow() {
+    if (!SF || S.sample) return null;
+    var d = today(), items = LS.items(S, 'supplement');
+    if (!SF.statinName(items)) return null;
+    var week = []; for (var i = 0; i < 7; i++) week = week.concat(LS.forDay(S, SC.addDays(d, -i)));
+    var p = SF.statinPrompt(items, week, d);
+    if (p) p.ack = p.key + (p.today ? '!' : '');
+    return p;
+  }
+  function statinCard() {
+    var p = statinNow();
+    if (!p || (S.safetyAck && S.safetyAck.statin === p.ack)) return '';
+    var noted = String((S.visit || {}).note || '').indexOf(p.note) >= 0;
+    return '<details class="nstep sf-step' + (p.today ? ' now' : '') + '" data-fold="sf:statin:' + esc(p.ack) + '"><summary class="today-action"><span><small>For your safety</small><b>' + esc(p.title) + '</b></span>' + CHEV + '</summary>' +
+      '<i>' + esc(p.text) + '</i><div class="stepact">' + (noted ? '<button class="btn" data-act="sf-ack">Got it</button>' :
+        '<button class="btn" data-act="sf-note">Add to my appointment notes</button><button class="linkbtn" data-act="sf-ack">Got it</button>') + '</div></details>';
+  }
+  function safetyAct(a, id) {
+    if (a === 'call' || a === 'text') {
+      var to = id === '911' ? '911' : '988', manual = a === 'call' ? 'Dial ' + to + ' from your phone app' : 'Text ' + to + ' from your messages app';
+      if (window.LumenNative) { var r = null; try { r = call('dial', { to: to, how: a }); } catch (e) { r = null; } if (!r || r.ok === false) toast(manual, true); }
+      else { try { window.location.href = (a === 'call' ? 'tel:' : 'sms:') + to; } catch (e) { toast(manual, true); } }
+      return;
+    }
+    if (a === 'close') { support = null; cur = null; go('today'); return; }
+    if (a === 'hide') { setSupportDay(null); render(); return; }
+    var p = statinNow(); if (!p) { render(); return; }
+    if (a === 'note') {
+      var old = String((S.visit || {}).note || '').trim();
+      if (old.indexOf(p.note) < 0) S.visit = Object.assign({}, S.visit, { note: (old ? old + '\n' : '') + p.note });
+      S.safetyAck = Object.assign({}, S.safetyAck, { statin: p.ack });
+      save(); render(); toast('Added to your appointment notes');
+      return;
+    }
+    if (a === 'ack') { S.safetyAck = Object.assign({}, S.safetyAck, { statin: p.ack }); save(); render(); }
+  }
+  // Drinks logged the evening before a night: a higher heart rate and lower HRV after them is the alcohol, not an illness.
+  function drankBefore(d) { return LS.forDay(S, SC.addDays(d, -1)).some(function (e) { return e.type === 'alcohol' && e.drinks > 0; }); }
+
   /* ---------- events ---------- */
   document.getElementById('tabs').addEventListener('click', function (e) {
     if (blocked) return;
@@ -9844,6 +9961,7 @@
     // A tap anywhere else closes a row's long-press menu.
     if (!b) { if (press && tab === 'habits' && !blocked) { press = null; render(); } return; }
     const feel=b.getAttribute('data-act');
+    if(!blocked && feel?.startsWith('sf-')) { safetyAct(feel.slice(3),b.getAttribute('data-id')); return; }
     if(!blocked && feel?.startsWith('au-')) { auroraAction(feel.slice(3),b.getAttribute('data-id')); return; }
     // A log row picked in the search acts as it does on Log, for today.
     if(panel==='jump' && feel && feel!=='settings') { panel=''; if(/^[lf]/.test(feel)) openLogDay(today()); }
@@ -10038,6 +10156,7 @@
     if (e.target.id === 'tq') { tQ = e.target.value; var tl = document.getElementById('tlist'); if (tl) tl.innerHTML = metricList(trendEnd(dayList())); }
   });
   $view.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'vs-note') { supportNote(e.target.value); return; }
     if (e.target && e.target.id === 'hf-auto') {
       var ak = e.target.value; habitForm.autoK = ak; keepInputs();
       var an = document.getElementById('hf-auton'); if (an && AH.RULES[ak]) an.value = AH.RULES[ak].def;

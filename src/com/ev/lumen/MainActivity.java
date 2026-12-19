@@ -668,6 +668,24 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"ok\":true}";
             }
+            // 0.79: the support screen's "Call 988" and "Text 988". Opens the dialer or a new message with the number
+            // filled in; no call is placed and nothing is sent until the person does it. Only these numbers.
+            case "dial": {
+                final String to = a.optString("to", ""), how = a.optString("how", "call");
+                if (!to.equals("988") && !to.equals("911")) throw new IllegalArgumentException("Not a help line");
+                final boolean[] failed = { false };
+                final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+                ui.post(new Runnable() { @Override public void run() {
+                    try {
+                        startActivity("text".equals(how) ? new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + to)) : new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + to)));
+                    } catch (Exception e) { failed[0] = true; App.logError(MainActivity.this, "dial: " + e); }
+                    done.countDown();
+                } });
+                // Wait for the answer (this runs on the bridge's own thread): when no phone or messages app opens,
+                // the page must say how to reach the line by hand rather than leave the button doing nothing.
+                try { done.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return failed[0] ? "{\"ok\":false}" : "{\"ok\":true}";
+            }
             case "openAppInfo": {
                 final String pkg = a.optString("pkg", "");
                 if (!pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) throw new IllegalArgumentException("Not an app");

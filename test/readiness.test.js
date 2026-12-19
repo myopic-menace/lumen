@@ -57,6 +57,24 @@ t('two signs together flag possible illness; one alone does not', () => {
   assert.ok(/^Possible early signs of illness/.test(SC.readiness(days, day(0)).notes[0]));
 });
 
+t('0.79: the same signs after drinks the evening before are not read as illness, and the note says why', () => {
+  const days = {};
+  for (let i = -30; i < 0; i++) days[day(i)] = night('ring', { resp: 14, tempDev: 0 });
+  days[day(0)] = night('ring', { tempDev: 0.7, resp: 15.5, hrAvg: 60 });
+  const ill = SC.illness(days, day(0), { drank: true });
+  assert.strictEqual(ill.flag, false); assert.strictEqual(ill.drank, true); assert.strictEqual(ill.signs.length, 3);
+  const r = SC.readiness(days, day(0), { drank: true });
+  assert.ok(/^Last night shows .*You logged drinks the evening before, which usually does this, so it is not read as a sign of illness\.$/.test(r.notes[0]), r.notes[0]);
+  assert.ok(!r.notes.some(x => /Possible early signs of illness/.test(x)));
+  // The score itself is not softened: the heart readings are what they are.
+  assert.strictEqual(r.score, SC.readiness(days, day(0)).score);
+  // One sign after drinks is nothing to explain, and without drinks nothing changes.
+  days[day(0)] = night('ring', { tempDev: 0.7 });
+  assert.strictEqual(SC.illness(days, day(0), { drank: true }).drank, false);
+  assert.strictEqual(SC.readiness(days, day(0), { drank: true }).notes.some(x => /drinks/.test(x)), false);
+  assert.strictEqual(SC.illness(days, day(0), { drank: false }).flag, false);
+});
+
 t('missing sleep latency cannot create a sleep score or inflate readiness', () => {
   const days={};
   for(let i=-8;i<0;i++) days[day(i)]=night('ring',{bedStart:null});
