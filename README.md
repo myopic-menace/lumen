@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.82.0** · [Evening habits listed once, counts that add up, readable Patterns numbers](releases/notes-0.82.0.md)
+
 **0.81.0** · [Pull down to refresh and sync your ring](releases/notes-0.81.0.md)
 
 **0.80.0** · [Changes that are real changes, weight in pounds, scores that add up, faster Patterns](releases/notes-0.80.0.md)
