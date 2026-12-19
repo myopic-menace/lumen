@@ -74,11 +74,11 @@ check('Trends starts with weekly sleep, recovery and movement', /Last 7 days/.te
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 check('Metrics still lists all areas, a search button and three starred metrics, Settings a gear', /data-act="vtab" data-id="metrics" class="on"/.test(html()) && /data-act="vsearch"/.test(html()) && (html().match(/class="ptile"/g) || []).length === 3 && (html().match(/data-act="vgrp"/g) || []).length >= 8 && /data-id="sleep:total"/.test(html()) && /data-act="settings"/.test(html()));
 click({ 'data-act': 'vopen', 'data-id': 'activity:steps' });
-check('Movement compares full days of steps and says today is left out', /<small>steps avg<\/small>/.test(html()) && /Today is left out until the day is over\./.test(html()) && /not counted as zero/.test(html()));
+check('Movement compares full days of steps and says today is left out', /<small>steps average<\/small>/.test(html()) && /Today is left out until the day is over\./.test(html()) && /not counted as zero/.test(html()));
 click({ 'data-act': 'vback' });
 click({ 'data-act': 'vopen', 'data-id': 'sleep:total' });
-check('one metric opens on its change and chart, with named dates and the comparison', /class="glass card chg"><span class="kicker">Last 30 days · \w+ \d+–(\w+ )?\d+<\/span><b class="chgv">\d+h \d+m <small>avg<\/small>/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1 &&
-  /Sleep duration/.test(html()) && /\d+ of 30 nights recorded/.test(html()) && /Read the comparison/.test(html()) && /Previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
+check('one metric opens on its change and chart, with named dates and the comparison', /class="glass card chg"><span class="kicker">Last 30 days · \w+ \d+–(\w+ )?\d+<\/span><b class="chgv">\d+h \d+m <small>average<\/small>/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1 &&
+  /Time asleep, night by night/.test(html()) && /class="mwhat">Time actually asleep, not time in bed\./.test(html()) && /\d+ of 30 nights recorded/.test(html()) && /Read the comparison/.test(html()) && /Previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
 check('the metric page has one chart, a star, and the other measures of its area', (html().match(/class="tchart"/g) || []).length === 1 && /data-act="vstar" data-id="total"/.test(html()) && /data-act="vmeasure" data-id="sleep"/.test(html()) && /Worth a look/.test(html()) && /Longest: /.test(html()));
 click({ 'data-act': 'vmeasure', 'data-id': 'deep' });
 check('a chip switches the measure, still one chart', (html().match(/class="tchart"/g) || []).length === 1 && /<h2>Deep sleep<\/h2>/.test(html()));
@@ -90,7 +90,7 @@ check('open day lands on Today for that day, with a way back to today', /class="
 click({ 'data-tab': 'trends' }, els.tabs);
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 click({ 'data-act': 'vopen', 'data-id': 'recovery:hrv' });
-check('HRV shows its usual range', /The band is your usual range/.test(html()) && /days in your usual range/.test(html()));
+check('HRV shows its usual range', /The shaded band is your usual range/.test(html()) && /nights in your usual range/.test(html()));
 check('android back leaves the area for the first view', ctx.window.Lumen.back() === true && /id="tlist"/.test(html()));
 click({ 'data-range': '90' });
 check('90-day range shows', /<option value="90" selected>/.test(html()));

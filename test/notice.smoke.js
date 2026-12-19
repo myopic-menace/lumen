@@ -117,15 +117,15 @@ check('under it, one pattern that held up, labelled as observed', /class="glass 
 check('with its size as a range, and the one thing worth repeating', /About \d+ min longer, somewhere between \d+ min and \d+ min\. Worth repeating: bed between 10:\d\d and 11:\d\d PM tonight\./.test(A.text()), A);
 A.click('vmoves');
 check('a held pattern has both real comparison groups and more evidence', /See comparison/.test(A.text()) && /Steady bedtime · \d+ nights/.test(A.text()) && /More patterns/.test(A.text()),A);
-check('the evidence page leads with patterns that held up', /data-id="patterns" class="on"/.test(A.html()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Every comparison · exploratory') && clean(A), A);
+check('the evidence page leads with patterns that held up', /data-id="patterns" class="on"/.test(A.html()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Everything Lumen compared') && clean(A), A);
 check('a pattern says what was seen, on how many later nights, and that it is not proof', /Observed \d+ later nights A steady bedtime and time asleep On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()) &&
   /First seen in your nights from \w+ \d+ to \w+ \d+, then checked on later nights it was not picked from/.test(A.text()) && /not proof of what caused it/.test(A.text()), A);
 check('Patterns shows your ranges, best days and sleep against your plan', /Your ranges/.test(A.text()) && /Your best days/.test(A.text()) && /Sleep against your plan/.test(A.text()) && /data-act="vpout"/.test(A.html()), A);
 A.click('vpout', 'hrv');
 check('and switches the outcome', /data-id="hrv"/.test(A.html()) && /overnight HRV|Overnight HRV/.test(A.text()), A);
-check('nothing is worded as a cause, a diagnosis or an order', !STRONG.test(A.text().split('Every comparison · exploratory')[0].replace(/not proof of cause|not proof of what caused it/g, '')), A);
+check('nothing is worded as a cause, a diagnosis or an order', !STRONG.test(A.text().split('Everything Lumen compared')[0].replace(/not proof of cause|not proof of what caused it/g, '')), A);
 check('one thing worth repeating, marked optional, naming what the person already does', (A.html().match(/class="glass card nttip"/g) || []).length === 1 && /Worth repeating optional Bed between 10:\d\d and 11:\d\d PM tonight\. You already did on \d of your last 7 nights\. On nights like that, you tended to sleep about \d+ min longer\./.test(A.text()), A);
-check('it asks for no logging and no experiment', /Nothing to log and nothing to test/.test(A.text()) && !/data-act="(ladd|fopen|qstart)"/.test(A.html().split('Every comparison')[0]), A);
+check('it asks for no logging and no experiment', /Nothing to log and nothing to test/.test(A.text()) && !/data-act="(ladd|fopen|qstart)"/.test(A.html().split('Everything Lumen compared')[0]), A);
 check('the nudge is offered only when it is off', !/data-act="vtipwind"/.test(A.html()), A);
 
 /* ---------- observed, forecast and planned target stay apart ---------- */
@@ -137,7 +137,7 @@ var F1 = NT.forecast(S1.days, DAY);
 check('the forecast on screen is the checked one, and it did beat the plain average', F1.status === 'ok' && F1.mae < 0.95 * F1.baseMae && A.text().indexOf('About ' + NT.hm(F1.value) + ' asleep tonight') >= 0, A);
 check('the measured value on screen is last night\'s own', A.html().indexOf('<b>' + NT.hm(S1.days[DAY].total / 3600) + '</b><i>last night, measured') >= 0, A);
 check('the things that did not hold are listed as nothing to report', /Checked, nothing to report · 3/.test(A.text()) && /No clear pattern\./.test(A.text()), A);
-check('the older comparisons are still there, under their own heading', /Every comparison · exploratory/.test(A.text()) && /How comparisons work/.test(A.text()), A);
+check('the older comparisons are still there, under their own heading', /Everything Lumen compared/.test(A.text()) && /How comparisons work/.test(A.text()), A);
 
 /* ---------- "Not now" ---------- */
 A.click('vtipoff');
