@@ -7,7 +7,7 @@
   SC.sameRing(HC.RING_APP);
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
-  var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, gh = null;
+  var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, ringEnd = null, gh = null;
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
   // The sky dims once a page is scrolled, so text passing under the header stays readable.
@@ -114,6 +114,7 @@
     if (st !== ringStage && ringBusy && tab === 'data' && setSub === 'ring') { ringStage = st; render(); return; }
     ringStage = st;
     if (el) el.textContent = m;
+    if (PTR.busy && PTR.ring) pullSay(m);
   };
 
   var blocked = false, recovering = false;
@@ -5754,7 +5755,8 @@
     ].filter(function (c) { return c[1] >= 5; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
     // Protein rides with calories from the first food on, so a new log is not a lone number.
     if (!cand.some(function (c) { return c[0] === 'protein'; }) && s.protein > 0 && cand.length < 3) cand.unshift(['protein', 0, num(s.protein) + ' g', 'protein']);
-    var st = [[s.foods ? num(s.kcal || 0) : '–', 'kcal']].concat(cand.map(function (c) { return [c[2], c[3]]; }));
+    // Four totals in the row leave no room for the long word.
+    var st = [[s.foods ? num(s.kcal || 0) : '–', 'kcal']].concat(cand.map(function (c) { return [c[2], c[0] === 'supps' && cand.length === 3 ? 'supps' : c[3]]; }));
     return '<div class="logstats n' + st.length + '" role="group" aria-label="Logged so far">' + st.map(function (x) { return '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
   }
   function logHome(d, s) {
@@ -8610,7 +8612,7 @@
     });
   }
   function ringFailure(message, quiet) {
-    ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.';
+    ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.'; ringEnd = { ok: false };
     refreshNative();
     // The Ring page shows the failure itself, with what to check; a toast on top would only cover it.
     if (!quiet && !(tab === 'data' && setSub === 'ring')) toast(ringError);
@@ -8698,7 +8700,7 @@
   }
   function ringSync(quiet, replay) {
     if (!hasNative() || ringBusy) return;
-    ringBusy = true; ringError = ''; ringMsg = replay ? 'Saving ring readings on this phone' : 'Starting sync';
+    ringBusy = true; ringError = ''; ringEnd = null; ringMsg = replay ? 'Saving ring readings on this phone' : 'Starting sync';
     if (!quiet || replay) render();
     // A completed transfer survives a WebView/process restart; replay it without reconnecting.
     var received = replay ? Promise.resolve({ ok: true }) : ringRequest('ringSync');
@@ -8710,7 +8712,7 @@
       if (!transfer) throw new Error('The phone could not confirm this transfer. Tap Sync now to retry.');
       ringMsg = 'Saving ring readings on this phone'; render();
       return applyTransfer(o, rinfo, transfer).then(function (n) {
-        ringBusy = false;
+        ringBusy = false; ringEnd = { ok: true, days: n, events: !!o.events };
         ringMsg = n ? 'Ring synced: ' + n + (n === 1 ? ' day' : ' days') + ' updated' : o.events ? 'Ring synced. A night shows once the ring has analysed it.' : 'Ring synced. Nothing new yet.';
         refreshNative(); if (!quiet) toast(ringMsg); render();
       });
@@ -8728,6 +8730,123 @@
     if ((S.workout && !S.workout.endAt) || (breath && breath.running)) return; // the ring is streaming live heart rate
     if (Date.now() - Math.max(ringInfo.lastSync || 0, autoAt) > 30 * 60000) { autoAt = Date.now(); ringSync(true); }
   }
+
+  /* ---------- 0.81 pull to refresh ----------
+     Pull down from the top of a screen and Lumen brings itself up to date: it reads the ring (the same sync as
+     Settings > Sync now), checks Health Connect, takes in anything tapped on a widget or a reminder, and redraws.
+     A small pill under the status bar follows the finger, then says what is happening and how it ended.
+     It stays out of forms, sheets, check-ins and a running workout, and out of any screen holding something half
+     typed: the redraw at the end would throw that away. The page itself never moves, so nothing under the finger
+     shifts and a sheet or a floating button keeps its place. */
+  var PTR = { el: document.getElementById('ptr'), txt: document.getElementById('ptr-t'), track: false, on: false, busy: false, ring: false, y0: 0, x0: 0, pull: 0, said: '' };
+  var PULL_SLOP = 14, PULL_GO = 92, PULL_MIN_MS = 700;
+  // A control the person has changed since the screen was drawn, or is typing in right now.
+  function pullDirty() {
+    var a = document.activeElement;
+    if (a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '')) return true;
+    if (!$view.querySelectorAll) return false;
+    return [].some.call($view.querySelectorAll('input, textarea, select'), function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+      if (el.tagName === 'SELECT') return [].some.call(el.options || [], function (o) { return o.selected !== o.defaultSelected; });
+      return el.value !== el.defaultValue;
+    });
+  }
+  function pullPlace() {
+    if (blocked || support || overlay() || sheet || dice || press) return false;
+    if (panel) return panel === 'time' || panel === 'discover' || panel === 'week';
+    if (tab === 'log') { if (flow || logType || logEdit || bulk || bundle || repeatTime || fsearch || voiceRes || (S.workout && !wHide)) return false; }
+    else if (tab === 'habits') { if (habOpen || todoOpen || habEdit || todoEdit) return false; }
+    else if (tab === 'trends') { if (tCmp || tSearch) return false; }
+    else if (tab === 'data') { if (setSub && !(setSub === 'ring' && !ringWizardOn() && !ringBusy)) return false; }
+    return !pullDirty();
+  }
+  function pullPaired() { return hasNative() && !!(ringInfo && ringInfo.paired); }
+  function pullSay(t) { PTR.said = t; if (PTR.txt) PTR.txt.textContent = t; }
+  function pullState(state) { if (PTR.el) PTR.el.className = state; }
+  function pullDraw(pull) {
+    var el = PTR.el; if (!el) return;
+    // The pill comes down at a little over half the finger's speed, and gives slowly once it is fully out.
+    var k = Math.min(1, pull / PULL_GO), over = Math.max(0, pull - PULL_GO);
+    el.style.setProperty('--py', Math.round(-64 + 64 * k + 22 * (1 - Math.exp(-over / 90))) + 'px');
+    el.style.setProperty('--po', String(Math.min(1, k * 1.6)));
+    el.style.setProperty('--turn', Math.round(k * 270) + 'deg');
+  }
+  function pullHide(after) {
+    clearTimeout(PTR.hide);
+    PTR.hide = setTimeout(function () { PTR.busy = false; PTR.ring = false; pullState(''); }, after || 0);
+  }
+  function pullRefresh() {
+    PTR.busy = true; PTR.ring = false; PTR.shown = false; PTR.note = ''; ringEnd = null;
+    // The pill stays long enough to be read even when there was nothing to do.
+    clearTimeout(PTR.wait); PTR.wait = setTimeout(function () { PTR.shown = true; pullSettle(); }, PULL_MIN_MS);
+    pullState('busy'); haptic();
+    phoneFresh(); refreshNative();
+    if (hasNative()) { if (bgNewer()) reloadState(); takeActions(); }
+    if (pullPaired()) {
+      // The ring can't sync while it is streaming live heart rate to a workout or a breathing session.
+      if ((S.workout && !S.workout.endAt) || (breath && breath.running)) PTR.note = 'The ring is busy with your workout';
+      else { PTR.ring = true; if (!ringBusy) ringSync(true); }
+    }
+    hcAuto(true, true);
+    pullSay(PTR.ring ? (ringMsg && ringMsg !== 'Starting sync' ? ringMsg : 'Syncing your ring') : hcReading ? 'Checking Health Connect' : 'Refreshing');
+    // Settings shows the sync on its ring card as well.
+    if (tab === 'data' && PTR.ring) render();
+    clearTimeout(PTR.guard);
+    PTR.guard = setTimeout(function () { pullSettle(true); }, 180000); // a sync that never reports back does not leave the pill up
+    pullSettle();
+  }
+  // Called whenever a ring sync or a Health Connect read ends (finishAuto), and once right after a pull starts.
+  function pullSettle(force) {
+    if (!PTR.busy || PTR.done) return;
+    if (!force && (ringBusy || hcReading || !PTR.shown)) return;
+    clearTimeout(PTR.guard);
+    var e = PTR.ring ? ringEnd : null, failed = PTR.ring && (!e || !e.ok);
+    if (failed) { pullState('fail'); pullSay('Couldn’t sync the ring'); if (ringError) toast(ringError); }
+    else {
+      pullState('done');
+      pullSay(PTR.note ? PTR.note : !e ? 'Up to date' : e.days ? 'Synced · ' + e.days + (e.days === 1 ? ' day' : ' days') + ' updated' : e.events ? 'Synced' : 'Synced · nothing new');
+      // The one result that needs a sentence: readings arrived, but the ring has not finished working out the night.
+      if (e && !e.days && e.events) toast('A night shows once the ring has analysed it.');
+    }
+    // The clocks on the page ("synced 47 minutes ago") move on, unless the person has since started typing somewhere.
+    if (!e || !e.days) { try { if (pullPlace()) render(); } catch (x) { } }
+    PTR.done = true;
+    pullHide(failed || PTR.note ? 1700 : 1200);
+    setTimeout(function () { PTR.done = false; }, failed || PTR.note ? 1700 : 1200);
+  }
+  $view.addEventListener('touchstart', function (e) {
+    PTR.track = false; PTR.on = false;
+    if (!e.touches || e.touches.length !== 1 || PTR.busy || $view.scrollTop > 0) return;
+    if (e.target && e.target.closest && e.target.closest('.pin-grip, input[type=range], .sheetwrap, [data-nopull]')) return;
+    if (!pullPlace()) return;
+    PTR.track = true; PTR.y0 = e.touches[0].clientY; PTR.x0 = e.touches[0].clientX; PTR.pull = 0;
+  }, { passive: true });
+  $view.addEventListener('touchmove', function (e) {
+    if (!PTR.track || !e.touches || !e.touches.length) return;
+    var t = e.touches[0], dy = t.clientY - PTR.y0, dx = t.clientX - PTR.x0;
+    if (!PTR.on) {
+      // It turned into a scroll, a second finger or a sideways swipe: leave it alone.
+      if (e.touches.length > 1 || $view.scrollTop > 0 || dy < -8 || (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy))) { PTR.track = false; return; }
+      if (dy < PULL_SLOP) return;
+      PTR.on = true; PTR.y0 += PULL_SLOP; dy -= PULL_SLOP; PTR.armed = false;
+      clearTimeout(PTR.hide); pullState('pull'); pullSay(pullPaired() ? 'Pull to sync' : 'Pull to refresh');
+    }
+    PTR.pull = Math.max(0, dy);
+    var armed = PTR.pull >= PULL_GO;
+    if (armed !== PTR.armed) { PTR.armed = armed; pullState(armed ? 'pull armed' : 'pull'); pullSay((armed ? 'Release to ' : 'Pull to ') + (pullPaired() ? 'sync' : 'refresh')); if (armed) haptic(); }
+    pullDraw(PTR.pull);
+  }, { passive: true });
+  function pullEnd(e) {
+    if (!PTR.track) return;
+    PTR.track = false;
+    if (!PTR.on) return;
+    PTR.on = false;
+    if (PTR.el) { PTR.el.style.removeProperty('--py'); PTR.el.style.removeProperty('--po'); PTR.el.style.removeProperty('--turn'); }
+    if (e.type === 'touchend' && PTR.pull >= PULL_GO && pullPlace()) pullRefresh(); else pullState('');
+  }
+  $view.addEventListener('touchend', pullEnd, { passive: true });
+  $view.addEventListener('touchcancel', pullEnd, { passive: true });
+  L.pull = { place: pullPlace, refresh: pullRefresh, state: function () { return { busy: PTR.busy, said: PTR.said, cls: PTR.el ? PTR.el.className : '' }; } };
 
   /* ---------- export ---------- */
   var COLS = [
@@ -8790,6 +8909,7 @@
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {
+    pullSettle();
     if (waiting && !ringBusy && !hcReading) {
       waiting=false; clearTimeout(waitTimer); autoGitHub();
     }
@@ -9699,7 +9819,7 @@
   // The quiet check on open: new workouts and steps from the last week log themselves.
   var hcAutoAt = 0, hcReading = false;
   function hcWasOn() { return !!(S.hcBackfill || S.hcLast); }
-  function hcAuto(force) {
+  function hcAuto(force, quiet) {
     if (blocked) return false;
     if (!hasNative() || S.hcAuto === false || hcBusy || hcReading) return;
     if (!force && Date.now() - hcAutoAt < 15 * 60e3) return;
@@ -9725,7 +9845,7 @@
       if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
       if (nights) { cache = {}; bedC = null; }
       if (backfill && nights) toast('Brought in ' + nights + ' days of history from Health Connect');
-      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else if (force) toast('Nothing new in Health Connect'); return; }
+      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else if (force && !quiet) toast('Nothing new in Health Connect'); return; }
       if (S.sample) dropSample();
       var added = [];
       plan.entries.forEach(function (e) {
@@ -9736,7 +9856,7 @@
       save(); render();
       if (added.length === 1) toast('Logged from Health Connect: ' + (added[0].activity || added[0].name) + ', ' + added[0].min + ' min');
       else if (added.length) toast('Logged ' + added.length + ' workouts from Health Connect');
-      else if (force) toast('Steps updated');
+      else if (force && !quiet) toast('Steps updated');
     }).finally(function(){ hcReading=false; finishAuto(); });
   }
   function hcRead() {
