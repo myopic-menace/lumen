@@ -124,4 +124,22 @@ t('0.67: a few nights in, readiness is an early estimate, marked so, with heart 
   assert.ok(three.early && three.have === 3 && three.parts[0].score !== null && three.parts[1].score !== null);
   assert.strictEqual(SC.readiness({ [day(0)]: { steps: 10 } }, day(0)).score, null);
 });
+t('0.80: the shares listed under How scores work are the shares the score really uses', () => {
+  // Readiness weighs seven parts 30, 25, 15, 20, 10, 5 and 10: 115 in all. The page listed those numbers as percentages.
+  const days = {};
+  for (let i = -30; i <= 0; i++) days[day(i)] = night('ring', { hrv: 48 + (i % 3), tempDev: 0.1, activeCal: 400, activityHours: 18 });
+  const parts = SC.readiness(days, day(0)).parts, all = parts.reduce((a, p) => a + p.w, 0);
+  assert.strictEqual(parts.length, 7);
+  let listed = 0;
+  parts.forEach(p => {
+    const m = SC.METHODS.find(x => x.k === p.k);
+    assert.ok(m, p.k + ' is listed');
+    const share = +/^Readiness (\d+)%$/.exec(m.w)[1];
+    assert.ok(Math.abs(share - 100 * p.w / all) < 1, p.k + ': listed ' + share + '%, used ' + (100 * p.w / all).toFixed(1) + '%');
+    listed += share;
+  });
+  assert.strictEqual(listed, 100);
+  ['Sleep', 'Movement'].forEach(s => assert.strictEqual(SC.METHODS.filter(m => m.w.indexOf(s + ' ') === 0).reduce((a, m) => a + +/(\d+)%/.exec(m.w)[1], 0), 100, s));
+  assert.ok(!SC.METHODS.some(m => /^Activity /.test(m.w)), 'the third score has one name');
+});
 console.log(n + ' readiness tests passed');

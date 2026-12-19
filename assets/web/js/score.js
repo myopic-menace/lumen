@@ -8,15 +8,15 @@
     { k: 'Sleep efficiency', w: 'Sleep 15%', t: '90% asleep earns full marks. Estimated stages are shown separately.', src: 'Lumen, informed by NSF (2017)' },
     { k: 'Falling asleep', w: 'Sleep 10%', t: '15 minutes or less is full marks.', src: 'Lumen' },
     { k: 'Sleep timing', w: 'Sleep 25%', t: 'Middle of the night within 30 minutes of your 2-week usual scores full marks.', src: 'Sleep regularity research (Phillips et al., 2017; Windred et al., 2024)' },
-    { k: 'HRV balance', w: 'Readiness 30%', t: 'Last night\'s HRV (log rMSSD) against your own 60-day normal; within half a standard deviation is normal.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
-    { k: 'Mean overnight heart rate', w: 'Readiness 25%', t: 'Overnight mean against the prior 60 days from the same source. Legacy minima are shown for context only.', src: 'Buchheit, 2014 (monitoring with HR and HRV)' },
-    { k: 'Body temperature', w: 'Readiness 15%', t: 'Night skin temperature difference from your normal; more than about 0.5 °C is flagged.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
-    { k: 'Last night\'s sleep', w: 'Readiness 20%', t: 'The sleep score above feeds readiness.', src: 'Lumen' },
-    { k: 'Sleep balance', w: 'Readiness 10%', t: 'Your last 14 nights, naps included, against your sleep need: your average night over the 8 weeks before, kept between 7 and 8 hours. Recent nights count most; a long night pays back at most 2 hours. Under 30 minutes of debt is full marks, 5 hours is half.', src: 'Sleep debt and recovery research (Van Dongen et al., 2003; Banks et al., 2010)' },
-    { k: 'Recovery index', w: 'Readiness 5%', t: 'When overnight heart rate reached its lowest. In the first half of the night is full marks.', src: 'Lumen, from the ring\'s 5-minute heart rate' },
-    { k: 'Recovery from activity', w: 'Readiness 10%', t: 'Yesterday\'s active calories against your 2-week typical day.', src: 'Training load ratio idea (Gabbett, 2016)' },
-    { k: 'Steps', w: 'Activity 60%', t: 'Personal goal, initially 8,000. A score needs both activity measures, except on days your ring covered without a step count: those are scored on active calories.', src: 'Paluch et al., Lancet Public Health 2022' },
-    { k: 'Active calories', w: 'Activity 40%', t: 'Personal goal, initially 400. Ring estimates need 16 hours of coverage.', src: 'Lumen default' }
+    { k: 'HRV balance', w: 'Readiness 26%', t: 'Last night\'s HRV (log rMSSD) against your own 60-day normal; within half a standard deviation is normal.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
+    { k: 'Mean overnight heart rate', w: 'Readiness 22%', t: 'Overnight mean against the prior 60 days from the same source. Legacy minima are shown for context only.', src: 'Buchheit, 2014 (monitoring with HR and HRV)' },
+    { k: 'Body temperature', w: 'Readiness 13%', t: 'Night skin temperature difference from your normal; more than about 0.5 °C is flagged.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
+    { k: 'Last night\'s sleep', w: 'Readiness 17%', t: 'The sleep score above feeds readiness.', src: 'Lumen' },
+    { k: 'Sleep balance', w: 'Readiness 9%', t: 'Your last 14 nights, naps included, against your sleep need: your average night over the 8 weeks before, kept between 7 and 8 hours. Recent nights count most; a long night pays back at most 2 hours. Under 30 minutes of debt is full marks, 5 hours is half.', src: 'Sleep debt and recovery research (Van Dongen et al., 2003; Banks et al., 2010)' },
+    { k: 'Recovery index', w: 'Readiness 4%', t: 'When overnight heart rate reached its lowest. In the first half of the night is full marks.', src: 'Lumen, from the ring\'s 5-minute heart rate' },
+    { k: 'Recovery from activity', w: 'Readiness 9%', t: 'Yesterday\'s active calories against your 2-week typical day.', src: 'Training load ratio idea (Gabbett, 2016)' },
+    { k: 'Steps', w: 'Movement 60%', t: 'Personal goal, initially 8,000. A score needs both measures, except on days your ring covered without a step count: those are scored on active calories.', src: 'Paluch et al., Lancet Public Health 2022' },
+    { k: 'Active calories', w: 'Movement 40%', t: 'Personal goal, initially 400. Ring estimates need 16 hours of coverage.', src: 'Lumen default' }
   ];
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
