@@ -167,7 +167,7 @@
       var sp = matchItem(sups, rest.replace(/\b(pills?|capsules?|tablets?|gummies|gummy|softgels?)\b/g, ''));
       if (sp && (/\b(took|take|taken)\b/.test(p0) || toks(sp.name).join(' ') === toks(rest).join(' ') || matchItem(foods, rest) === null)) {
         var sfld = { name: sp.name }; if (sp.dose !== undefined) sfld.dose = sp.dose; if (sp.unit) sfld.unit = sp.unit;
-        out.push({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + sp.dose + ' ' + (sp.unit || '') : ''), itemId: sp.id });
+        out.push({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sp.dose, sp.unit) : ''), itemId: sp.id });
         return;
       }
       // Foods you saved

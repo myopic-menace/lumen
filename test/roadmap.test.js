@@ -198,4 +198,26 @@ t('each weekly action is the next step only in its own part of the day', () => {
   assert.equal(RM.fitsNow('nothing', at(12), night), false);
   for (const k of Object.keys(RM.actions)) assert.equal([0, 180, 360, 630, 780, 1080, 1230, 1320].some(m => RM.fitsNow(k, m, night)), true, k + ' has a time of day');
 });
+t('a gap inside the ordinary wobble of a two-week average reads Close, never Behind (0.78)', () => {
+  // Near the peak one week's step is tiny: a resting heart rate 1 bpm over the target, sleep 12 minutes under it
+  // and HRV 2 ms under it are noise, not falling behind.
+  const near = { sleep: 8.2, reg: 22, rhr: 54, hrv: 46, steps: 11800, cardio: 290, strength: 3 };
+  const st = (now, k) => RM.build({ start: '2026-12-13', base: near }, Object.assign({}, near, now), x('2026-12-13')).metrics.find(m => m.k === k).status;
+  assert.equal(st({ rhr: 55 }, 'rhr'), 'close');
+  assert.equal(st({ rhr: 57 }, 'rhr'), 'behind', 'a real gap still reads Behind');
+  assert.equal(st({ sleep: 8.0 }, 'sleep'), 'close');
+  assert.equal(st({ sleep: 7.5 }, 'sleep'), 'behind');
+  assert.equal(st({ hrv: 44 }, 'hrv'), 'close');
+  assert.equal(st({ hrv: 40 }, 'hrv'), 'behind');
+  assert.equal(st({ steps: 11600 }, 'steps'), 'close'); // the target rounds to 12,000
+  assert.equal(st({ steps: 9000 }, 'steps'), 'behind');
+  // A measure already at its peak is held to the same wobble, not to "1" of its own unit (which was an hour of sleep).
+  const peak = Object.assign({}, near, { sleep: 8.6 });
+  const at = now => RM.build({ start: '2026-12-13', base: peak }, Object.assign({}, peak, now), x('2026-12-13')).metrics.find(m => m.k === 'sleep').status;
+  assert.equal(at({ sleep: 8.6 }), 'on');
+  assert.equal(at({ sleep: 8.4 }), 'close');
+  assert.equal(at({ sleep: 7.4 }), 'behind');
+  // Strength days are whole numbers: one day short of a held peak is Close, as before.
+  assert.equal(st({ strength: 2 }, 'strength'), 'close');
+});
 console.log(n + ' roadmap tests passed');

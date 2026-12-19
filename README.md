@@ -2,6 +2,20 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.78.0** · [Honest sleep debt, calmer Trends flags, clearer wording](releases/notes-0.78.0.md)
+
+**0.77.0** · [Trends in plain words](releases/notes-0.77.0.md)
+
+**0.76.0** · [Home screen widgets in the Northlight look](releases/notes-0.76.0.md)
+
+**0.75.1** · [One next step keeps to the time of day](releases/notes-0.75.1.md)
+
+**0.75.0** · [Faster ring pairing and connecting](releases/notes-0.75.0.md)
+
+**0.74.1** · [Long food searches stay on the page, first log entry shows at once](releases/notes-0.74.1.md)
+
+**0.74.0** · [Faster opening and saving, smaller download](releases/notes-0.74.0.md)
+
 **0.73.0** · [One-screen Today, what changed first on Trends, search everywhere](releases/notes-0.73.0.md)
 
 **0.72.0** · [Easier reading over the sky, tidier controls](releases/notes-0.72.0.md)

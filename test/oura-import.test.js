@@ -161,6 +161,35 @@ t('sleep debt: 14 nights against the goal, naps count, a long night pays back at
   assert.strictEqual(SC.debt({ '2026-12-14': { total: 1 } }, '2026-12-14', 8), null, 'needs 7 measured nights');
 });
 
+t('sleep need for debt comes from the person\'s own nights, between 7 and 8 hours, not from a goal (0.78)', () => {
+  const nights = (h, n, from) => { const days = {}; for (let i = from || 0; i < n; i++) days[SC.addDays('2026-12-14', -i)] = { total: h * 3600 }; return days; };
+  // A long sleeper on a roadmap that asks a little more each week is not in debt to the target.
+  const long = nights(8.2, 70);
+  assert.strictEqual(SC.sleepNeed(long, '2026-12-14', 8.4), 8, 'never over 8 hours, whatever the target says');
+  assert.strictEqual(SC.debt(long, '2026-12-14', SC.sleepNeed(long, '2026-12-14', 8.4)).level, 'none');
+  assert.strictEqual(SC.debt(long, '2026-12-14', 8.4).level, 'moderate', 'against the stretch target the same nights looked like debt');
+  // A short sleeper whose target starts near their own average does carry debt: the need never goes under 7 hours.
+  const short = nights(6.5, 70);
+  assert.strictEqual(SC.sleepNeed(short, '2026-12-14', 6.6), 7);
+  assert.strictEqual(SC.debt(short, '2026-12-14', SC.sleepNeed(short, '2026-12-14', 6.6)).level, 'high');
+  // The average, not the middle night: a few bad nights must not leave a steady sleeper permanently in debt.
+  const skew = nights(7.9, 70); Object.keys(skew).forEach((d, i) => { if (i % 7 === 0) skew[d].total = 5.8 * 3600; });
+  const needS = SC.sleepNeed(skew, '2026-12-14', 8);
+  assert.ok(Math.abs(needS - 7.6) < 0.01, 'the average of six 7.9 h nights and one 5.8 h night: ' + needS);
+  assert.ok(SC.debt(skew, '2026-12-14', needS).min < 60, 'the same pattern as before is not debt: ' + SC.debt(skew, '2026-12-14', needS).min);
+  // The two weeks being judged do not set their own bar: two short weeks after eight usual ones are debt.
+  const dip = Object.assign(nights(7.8, 70, 14), nights(6.8, 14));
+  assert.strictEqual(SC.sleepNeed(dip, '2026-12-14', 8), 7.8);
+  assert.strictEqual(SC.debt(dip, '2026-12-14', SC.sleepNeed(dip, '2026-12-14', 8)).level, 'high');
+  // Naps count toward what a person usually gets, and estimated nights are left out.
+  const naps = nights(7, 70); Object.keys(naps).forEach(d => { naps[d].napMin = 30; });
+  assert.strictEqual(SC.sleepNeed(naps, '2026-12-14', 8), 7.5);
+  // Too little history: the goal that was set, or 8 hours, still inside 7 to 9.
+  assert.strictEqual(SC.sleepNeed(nights(6, 20), '2026-12-14', 7.5), 7.5);
+  assert.strictEqual(SC.sleepNeed({}, '2026-12-14'), 8);
+  assert.strictEqual(SC.sleepNeed({}, '2026-12-14', 6), 7);
+});
+
 t('recovery index: lowest heart rate early in the night scores well, late scores lower', () => {
   const curve = lowAt => Array.from({ length: 20 }, (_, i) => [i * 50, i * 50 === lowAt ? 48 : 56]);
   const early = SC.recoveryIndex({ hrNight: curve(300), timeInBed: 8 * 3600 });
