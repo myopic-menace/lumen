@@ -17,8 +17,12 @@ Lumen never changes the ring's firmware, and resets the ring only from "Hand the
 | Sync with the ring worn | The read ends within a few small passes after the ring reports nothing left, even while new readings keep arriving; the next sync carries on from the saved cursor. |
 | A night with no sleep stages, or no bedtime period at all | The night still shows with time in bed, heart rate, HRV and temperature, marked as having no stages; nothing is scored as measured sleep. |
 | Raw archive | Every event of a sync is in files/ring/raw/raw-YYYYMMDD.gz before the cursor moves; it is in no export or backup; a write failure does not fail the sync. |
+| How long it took | Each pairing and sync ends with a `timing:` line in the ring log (find, connect, phone pairing, services, sign-in, setup, read). On a phone, pairing a ring that is on its charger should spend most of its time waiting for the Pair tap; a search or connection step of 20 seconds or more means the ring was not answering where Lumen looked first. |
+| Sync straight after pairing | The first sync logs "carrying on over the link from pairing" and makes no second connection. If that link dropped first, the sync connects by itself. |
 | Hand the ring back | After the confirm: one last read, then the reset. The maker's app can set the ring up once the phone's old pairing is forgotten. Lumen keeps its key until the owner forgets the ring; Sync now still works if the reset did not take. No background read touches the ring in between. |
 | Order of the switch | Sync in the maker's app, factory reset there while it is still connected, and only then forget the Bluetooth pairing and force stop the app. |
 | Existing daily-ring migration | Sync in the maker's app and verify the data export first; keep the maker's app usable until a compatibility-proven release is available. Test on a spare ring rather than relying on the user's first reset to discover incompatibility. |
 
 References: [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [Android BluetoothGatt](https://developer.android.com/reference/android/bluetooth/BluetoothGatt) and the maker's own factory reset instructions.
+
+`test/ringsim` runs the real `RingLink` against a pretend radio and pretend rings on the build machine (`RingLinkSim`, part of `build.sh` and the pull request checks). It covers the order of what is tried and what is written to the ring, and compares versions for speed. Its delays are estimates: it does not stand in for the rows above on a real ring.

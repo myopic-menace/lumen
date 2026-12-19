@@ -32,6 +32,26 @@ public final class RingProto {
     public static final int MAKER_COMPANY = 0x02b2;
     public static final String CASE_SERVICE = "8bc5888f-c577-4f5d-857f-377354093f13";
 
+    /* The charging case answers a search for the maker's number as well. It is told apart by its own service, or by
+       its name where the advertisement gives one. */
+    public static boolean isCase(boolean caseService, String name) {
+        return caseService || (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("case"));
+    }
+
+    /* Which of the rings a search saw to connect to, by address: the one Lumen already knows when it is among them,
+       else the only one. Null when none was seen. Two rings and neither known is an error: Lumen never guesses
+       which ring to set up. */
+    public static String choose(java.util.Collection<String> seen, String want) throws Exception {
+        if (want != null) for (String a : seen) if (a.equalsIgnoreCase(want)) return a;
+        if (seen.size() > 1) throw new Exception("More than one ring was found. Move other rings away, then try again.");
+        return seen.isEmpty() ? null : seen.iterator().next();
+    }
+
+    /* A length of time for the ring log: "2.4 s". */
+    public static String secs(long ms) {
+        return String.format(java.util.Locale.ROOT, "%.1f s", Math.max(0, ms) / 1000.0);
+    }
+
     /* Event tags Lumen keeps. Everything else is dropped to keep storage small. */
     public static boolean keep(int tag) {
         switch (tag) {

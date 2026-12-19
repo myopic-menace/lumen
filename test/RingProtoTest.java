@@ -66,6 +66,24 @@ public class RingProtoTest {
         for (int i = 0; i < RingProto.TAIL_BATCH_EVENTS; i++) full.append("4306").append(RingProto.hex(new byte[]{ (byte) (100 + i), 0, 0, 0 })).append("aaaa");
         eq("a full batch is no tail", false, RingProto.decodeBatch(ps(full.toString(), "1106000000000000"), 90).tail(90));
         eq("factory reset bytes", "1a00", RingProto.hex(RingProto.reqFactoryReset()));
+        // 0.75: which ring a search connects to
+        List<String> one = java.util.Arrays.asList("AA:00:00:00:00:01"), two = java.util.Arrays.asList("AA:00:00:00:00:01", "AA:00:00:00:00:02");
+        eq("no ring seen", null, RingProto.choose(new ArrayList<String>(), null));
+        eq("the only ring", "AA:00:00:00:00:01", RingProto.choose(one, null));
+        eq("the only ring, though not the known one", "AA:00:00:00:00:01", RingProto.choose(one, "AA:00:00:00:00:09"));
+        eq("the known ring among two", "AA:00:00:00:00:02", RingProto.choose(two, "aa:00:00:00:00:02"));
+        String refused = null;
+        try { RingProto.choose(two, null); } catch (Exception e) { refused = e.getMessage(); }
+        eq("two rings, none known", "More than one ring was found. Move other rings away, then try again.", refused);
+        refused = null;
+        try { RingProto.choose(two, "AA:00:00:00:00:09"); } catch (Exception e) { refused = e.getMessage(); }
+        eq("two rings, the known one not there", "More than one ring was found. Move other rings away, then try again.", refused);
+        eq("case by its service", true, RingProto.isCase(true, null));
+        eq("case by its name", true, RingProto.isCase(false, "Ring 5 Charging Case"));
+        eq("a ring is no case", false, RingProto.isCase(false, "Ring 5"));
+        eq("a nameless ring is no case", false, RingProto.isCase(false, null));
+        eq("log time", "2.4 s", RingProto.secs(2449));
+        eq("log time never negative", "0.0 s", RingProto.secs(-5));
         System.out.println(n + " ring protocol tests passed");
     }
 }

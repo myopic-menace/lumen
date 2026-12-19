@@ -1022,10 +1022,12 @@ public class MainActivity extends Activity {
                         RingLink.trace(MainActivity.this, "=== " + (pair ? "Pair" : what == RING_HANDBACK ? "Hand back" : "Sync") + " · Lumen " + BuildConfig.VERSION + " · " + android.os.Build.MODEL + " · Android API " + android.os.Build.VERSION.SDK_INT);
                         try {
                             res.put("ok", true);
-                            if (pair) res.put("battery", link.pair());
+                            if (pair) { res.put("battery", link.pair()); closeUnusedRingLink(); }
                             else if (what == RING_HANDBACK) link.handBack();
                             else {
-                                RingLink.SyncResult r = link.sync();
+                                // 0.75: the sync right after a pairing carries on over the link pairing left open.
+                                RingLink kept = RingLink.takeWarm();
+                                RingLink.SyncResult r = (kept != null ? kept : link).sync();
                                 res.put("events", r.events);
                                 res.put("battery", r.battery);
                             }
@@ -1050,6 +1052,17 @@ public class MainActivity extends Activity {
             }
         });
         return "{\"pending\":true}";
+    }
+
+    /* A pairing leaves its link to the ring open for the sync the page starts next. Should that sync not come, the
+       link is closed after ten seconds. Queued behind whatever the ring is doing, so it never cuts into a sync. */
+    private void closeUnusedRingLink() {
+        ui.postDelayed(new Runnable() {
+            @Override public void run() {
+                try { ringExec.execute(new Runnable() { @Override public void run() { RingLink.dropWarm(); } }); }
+                catch (RuntimeException e) { RingLink.dropWarm(); }
+            }
+        }, 10000);
     }
 
     /* Put back a key saved with ringKeySave. The ring is not marked paired here: the app then

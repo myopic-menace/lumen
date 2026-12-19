@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.74.1}"
-CODE="${CODE:-99}"
+VERSION="${VERSION:-0.75.0}"
+CODE="${CODE:-100}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -101,6 +101,11 @@ javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr
 java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 javac -nowarn -d $B/ftest src/com/ev/lumen/Fired.java test/FiredTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ftest com.ev.lumen.FiredTest 2>&1 | grep -v JAVA_TOOL
+
+echo "▸ Simulated ring (Java: the real RingLink against a pretend radio and pretend rings, about two minutes)"
+mkdir -p $B/rsim
+javac -nowarn -d $B/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
+java -cp $B/rsim com.ev.lumen.RingLinkSim 2>&1 | grep -v JAVA_TOOL | tail -1
 
 echo "▸ GitHub export tests (Java, needs org.json classes: JSON-java compiled into \$JC)"
 mkdir -p $B/gtest
