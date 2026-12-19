@@ -142,14 +142,14 @@ t('0.80: the shares listed under How scores work are the shares the score really
   ['Sleep', 'Movement'].forEach(s => assert.strictEqual(SC.METHODS.filter(m => m.w.indexOf(s + ' ') === 0).reduce((a, m) => a + +/(\d+)%/.exec(m.w)[1], 0), 100, s));
   assert.ok(!SC.METHODS.some(m => /^Activity /.test(m.w)), 'the third score has one name');
 });
-t('0.82: a length of time under an hour is said in minutes', () => {
+t('0.83: a length of time under an hour is said in minutes', () => {
   assert.strictEqual(SC.span(13 * 60), '13 min');
   assert.strictEqual(SC.span(59 * 60 + 40), '1h 00m', 'what rounds up to an hour is an hour');
   assert.strictEqual(SC.span(59 * 60 + 20), '59 min');
   assert.strictEqual(SC.span(80 * 60), '1h 20m');
   assert.strictEqual(SC.hm(13 * 60), '0h 13m', 'the table form is unchanged');
 });
-t('0.82: a night a few minutes under the plan is not called short; a real shortfall is, in plain minutes', () => {
+t('0.83: a night a few minutes under the plan is not called short; a real shortfall is, in plain minutes', () => {
   const short = m => SC.sleepScore({ [day(0)]: night('ring', { total: 8 * 3600 - m * 60 }) }, day(0), { sleep: 8 }).notes.filter(x => /short of your/.test(x));
   assert.deepStrictEqual(short(13), []);
   assert.deepStrictEqual(short(14), []);
@@ -158,7 +158,7 @@ t('0.82: a night a few minutes under the plan is not called short; a real shortf
   assert.deepStrictEqual(short(95), ['1h 35m short of your 8h 00m sleep plan.']);
   assert.deepStrictEqual(short(-20), [], 'a longer night says nothing');
 });
-t('0.82: sleep balance and the recovery index say minutes under an hour', () => {
+t('0.83: sleep balance and the recovery index say minutes under an hour', () => {
   const days = {};
   for (let i = -70; i <= 0; i++) days[day(i)] = night('ring', { total: (i > -14 && i % 4 === 0 ? 7.25 : 7.5) * 3600, tempDev: 0.1, activeCal: 400, activityHours: 18 });
   const bal = SC.readiness(days, day(0)).parts.find(p => p.k === 'Sleep balance');
@@ -167,13 +167,13 @@ t('0.82: sleep balance and the recovery index say minutes under an hour', () => 
   assert.strictEqual(SC.recoveryIndex({ hrNight: curve(100), timeInBed: 8 * 3600 }).text, 'lowest 48 min in');
   assert.strictEqual(SC.recoveryIndex({ hrNight: curve(500), timeInBed: 8 * 3600 }).text, 'lowest 4h 00m in');
 });
-t('0.82: the rolling movement day names only what yesterday has', () => {
+t('0.83: the rolling movement day names only what yesterday has', () => {
   const live = (y, r) => SC.activityLive({ [day(-1)]: y, [day(0)]: r }, day(0), { steps: 8000, cal: 400 }, 0.4).notes.join(' ');
   assert.ok(/60% of yesterday's steps and active calories\./.test(live({ steps: 9000, activeCal: 420 }, { steps: 100, activeCal: 30 })));
   assert.ok(/60% of yesterday's active calories\./.test(live({ activeCal: 420 }, { activeCal: 30 })));
   assert.ok(/60% of yesterday's steps\./.test(live({ steps: 9000 }, { steps: 100 })));
 });
-t('0.82: a temperature difference is said in the unit the person reads, and flagged at the same point either way', () => {
+t('0.83: a temperature difference is said in the unit the person reads, and flagged at the same point either way', () => {
   assert.strictEqual(SC.tempDiff(0.5), '+0.5 °C');
   assert.strictEqual(SC.tempDiff(0.5, true), '+0.9 °F');
   assert.strictEqual(SC.tempDiff(-0.25, true), '−0.5 °F');

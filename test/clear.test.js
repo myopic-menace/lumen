@@ -88,7 +88,7 @@ t('a change of device does not read as a change in the person', () => {
   const C = CL.compare(pts('ring', [7.5, 7.4, 7.6], 0), pts('phone', [5, 5.1, 4.9], 0));
   assert.equal(C.b.n, 0); assert.equal(C.b.avg, null); assert.equal(C.out.prev, 3);
 });
-t('0.82: this period\'s readings from another source are handed back, so a page can still show them', () => {
+t('0.83: this period\'s readings from another source are handed back, so a page can still show them', () => {
   const cur = pts('export', [8, 8.2, 7.9, 8.1], 0).concat(pts('ring', [7.2, 7.4, 7.3], 4)), prev = pts('export', [8, 8, 8], 0);
   const C = CL.compare(cur, prev);
   assert.equal(C.src, 'export'); assert.equal(C.a.n, 4);
