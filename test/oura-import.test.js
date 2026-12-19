@@ -128,6 +128,18 @@ t('0.84: importing the export again takes back the nights an earlier version mad
   assert.strictEqual(d2['2026-12-13'].napMin, 30);
 });
 
+t('0.84: a file with nothing for the day leaves no empty day record behind', () => {
+  const S = blank(); S.days['2026-11-02'] = { steps: 4000 };
+  const r = OX.ingest(S, LS, [
+    // The export's minute-by-minute stress file: a timestamp and two values, no daily summary.
+    { name: 'daytimestress.csv', text: 'timestamp;recovery_value;stress_value\n2026-11-01T10:00:00.000Z;;55\n2026-11-02T10:15:00.000Z;12;' },
+    // A blood oxygen row that cannot be real is left out, and so is its day.
+    { name: 'dailyspo2.csv', text: 'id;day;spo2_percentage;breathing_disturbance_index\nx;2026-11-03;' + q({ average: 12 }) + ';' }
+  ]);
+  assert.deepStrictEqual(S.days, { '2026-11-02': { steps: 4000 } });
+  assert.deepStrictEqual(r.touched, []);
+});
+
 t('tags land on the log as tags, timed when they have a start and end, kept over several days, comments as notes', () => {
   const S = blank(); const r = importAll(S);
   const tg = LS.ofType(S, 'dailyTag');
