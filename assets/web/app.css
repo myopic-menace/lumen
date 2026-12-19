@@ -430,7 +430,8 @@ button.moves { display: flex; align-items: center; gap: 10px; } .moves .k { flex
 .pick .pv { display: block; font-size: 24px; font-weight: 700; line-height: 1.2; } .pick .pv small { font-size: 14px; font-weight: 400; color: var(--muted); } .pick .k > i { display: block; font-style: normal; font-size: 14px; color: var(--muted); }
 .chip.aq { flex: none; } .chip.still { display: inline-flex; align-items: center; }
 .ldot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); } .ldot.ok { background: var(--teal); } .ldot.bad { background: var(--rose); } .ldot.peri { background: var(--peri); }
-.card details.more.wk { margin: 0; border: 0; } .card details.more.wk > summary { padding: 0; color: var(--text); font-size: 15px; font-weight: 500; }
+/* display: the habit week dots are also called .wk and are a flex row; this fold must stay a block, or the bars sit beside its title. */
+.card details.more.wk { display: block; margin: 0; border: 0; } .card details.more.wk > summary { padding: 0; color: var(--text); font-size: 15px; font-weight: 500; }
 .wkbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; padding-top: 14px; }
 .wkbars div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .wkbars i { display: block; width: 100%; max-width: 26px; border-radius: 6px; opacity: .85; } .wkbars .wv { color: var(--text); font-size: 12px; white-space: nowrap; }

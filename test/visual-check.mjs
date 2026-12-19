@@ -336,6 +336,11 @@ try {
     await page.locator('.ptile[data-id="recovery:hrv"]').click(); await capture('trends-area');
     assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().bottom < document.querySelector('#tabs').getBoundingClientRect().top; }), 'the change and the entire chart fit on screen at '+width);
     assert.match(await page.locator('.mwhat').innerText(), /Heart rate variability/, 'the chart says what its number is at '+width);
+    // The weekday fold is a block: its seven bars sit under its title and inside the card (the habit week dots share the class name and are a flex row).
+    assert.equal(await page.locator('details.more.wk').count(), 1, 'the chart page has its weekday fold at '+width);
+    await page.locator('details.more.wk > summary').evaluate(el => el.click());
+    assert.ok(await page.evaluate(() => { const d = document.querySelector('details.more.wk'), c = d.closest('.card').getBoundingClientRect(), s = d.querySelector('summary').getBoundingClientRect(), b = [...d.querySelectorAll('.wkbars > div')].map(e => e.getBoundingClientRect()); return d.open && b.length === 7 && b.every(r => r.top >= s.bottom-1 && r.left >= c.left-1 && r.right <= c.right+1 && r.width >= 20); }), 'the weekday bars sit under their title and inside the card at '+width);
+    await page.locator('details.more.wk > summary').evaluate(el => el.click());
     await page.locator('.trend-links.pinned > summary').click();
     await page.locator('.trend-links [data-id="sleep:total"]').click();
     assert.equal(await page.locator('.metric-title h2').innerText(), 'Time asleep');
