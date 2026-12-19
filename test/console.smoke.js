@@ -104,7 +104,7 @@ function nights(S, end, len) { P.ingestFile(S.days, 'sample.json', JSON.stringif
   a.back(); a.click('au-time');
   check('timeline includes recorded activities without inferred tags',/Treadmill/.test(a.text()) && !/Bath/.test(a.text()),a);
   a.click('au-prev'); a.click('au-next'); a.back(); a.click('bsheet','move');
-  check('movement shows logged workouts',/Treadmill/.test(a.text()) && /Weekly recap/.test(a.text()),a);
+  check('movement shows logged workouts',/Treadmill/.test(a.text()) && /Workout recap/.test(a.text()),a);
   a.click('au-week');
   check('recap uses the last complete week',/12 min/.test(a.text()) && /Personal best/.test(a.text()) && clean(a),a);
   a.click('au-older'); check('prior week excludes later records',!/Personal best/.test(a.text()),a);
@@ -138,7 +138,7 @@ function usual() {
   check('Push affects only Monday', /70 kcal of 2,900/.test(a.text()) && /100 of 58,000/.test(a.text()), a);
   store.update(live, entry.id, { value: 66 });
   a.click('vopen', 'labs:x_example|mg');
-  check('Trends reads an edited metric with the same ID and count', /66 mg avg/.test(a.text()), a);
+  check('Trends reads an edited metric with the same ID and count', /66 mg average/.test(a.text()), a);
 }
 {
   const s = usual();
@@ -414,9 +414,10 @@ check('0.73: picking it opens that page', /Wind-down nudge/.test(A.text()) && !/
 delete A.els.jlist;
 A.tab('trends');
 A.click('vweek','total');
-check('Sleep distinguishes usual sleep from a goal', /Previous 28 nights/.test(A.text()) && /Your target/.test(A.text()), A);
+check('Sleep distinguishes usual sleep from a goal', /Your usual, \d+h \d+m/.test(A.text()) && /Your target/.test(A.text()), A);
+check('0.76: the week page says what is compared, in words, and draws the seven nights', /Your last 7 nights, compared with your usual\./.test(A.text()) && /(less|more) than your usual|About the same as your usual/.test(A.text()) && count(A, /class="wkb-plot"/g) === 1 && /Your usual is your average over the 4 weeks before\./.test(A.text()) && clean(A), A);
 A.click('vopen','sleep:total');
-check('back from the chart goes to sleep, then the overview', A.back() && /Previous 28 nights/.test(A.text()) && A.back() && /Last 7 days/.test(A.text()),A);
+check('back from the chart goes to sleep, then the overview', A.back() && /Your usual, \d+h \d+m/.test(A.text()) && A.back() && /Last 7 days/.test(A.text()),A);
 A.click('vtab','metrics');
 check('Metrics opens on the starred list with search available and groups closed', /data-act="vsearch"/.test(A.html()) && count(A, /class="ptile"/g) === 3 && ['sleep', 'recovery', 'activity', 'body', 'habits', 'food', 'gut', 'sexual'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && /id="metric-groups" hidden/.test(A.html()) && !/data-id="sleep:eff"/.test(A.html()), A);
 A.click('vall');
@@ -429,17 +430,17 @@ check('search narrows the list to the matches, across areas', /data-id="recovery
 A.type('tq', '');
 A.click('vsearch');
 A.click('vopen', 'sleep:total');
-check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m avg (↑|↓) \d+ min vs previous 30 days|Last 30 days · Nov 14–Dec 13 \d+h \d+m avg About the same as the previous 30 days\./.test(A.text()), A);
+check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m average (↑|↓) \d+ min (more|less) than the 30 days before|Last 30 days · Nov 14–Dec 13 \d+h \d+m average About the same as the 30 days before\./.test(A.text()), A);
 check('its chart is the first and only chart, with missing nights left as gaps', count(A, /class="tchart"/g) === 1 && count(A, /<path class="run"/g) >= 3 && /26 of 30 nights recorded · a gap is a night with no reading/.test(A.text()), A);
 check('the comparison is spelled out, with the previous dates and how many nights', /Read the comparison Previous 30 days \(Oct 15–Nov 13\) averaged \d+h \d+m over 29 nights\./.test(A.text()) && /Nights with no reading are left out, not counted as zero\./.test(A.text()), A);
 check('and it says which source both periods use', /Both periods use only nights from the ring export\./.test(A.text()), A);
 check('the chart axis is in round hours down the left', /<text class="ax" x="0" y="[\d.]+">\dh<\/text>/.test(A.html()), A);
 A.click('vopen', 'activity:steps');
-check('Movement: yesterday is the last full day, and today is left out', /Last 30 days · Nov 13–Dec 12 [\d,]+ steps avg/.test(A.text()) && /Today is left out until the day is over\./.test(A.text()), A);
+check('Movement: yesterday is the last full day, and today is left out', /Last 30 days · Nov 13–Dec 12 [\d,]+ steps average/.test(A.text()) && /Today is left out until the day is over\./.test(A.text()), A);
 A.click('vopen', 'recovery:hrv');
-check('Recovery leads with HRV', /Last 30 days · Nov 14–Dec 13 \d+ ms avg/.test(A.text()) && /Both periods use only nights from/.test(A.text()), A);
+check('Recovery leads with HRV', /Last 30 days · Nov 14–Dec 13 \d+ ms average/.test(A.text()) && /Both periods use only nights from/.test(A.text()), A);
 A.click('vopen', 'sleep:total'); A.range(7);
-check('7 days: the same view over a week', /Last 7 days · Dec 7–13/.test(A.text()) && /vs previous 7 days|the previous 7 days/.test(A.text()), A);
+check('7 days: the same view over a week', /Last 7 days · Dec 7–13/.test(A.text()) && /than the 7 days before|the 7 days before|the previous 7 days/.test(A.text()), A);
 A.range(30);
 A.click('vopen', 'sleep:total');
 check('More in Sleep offers its other measures', /More in Sleep/.test(A.text()) && /data-act="vmeasure" data-id="sleep"/.test(A.html()) && /aria-label="Back to Health"/.test(A.html()), A);
@@ -448,18 +449,18 @@ check('the star takes a metric off the top of Trends', A.st().trendPins.join() =
 A.click('vstar', 'total');
 check('and puts it back', A.st().trendPins[0] === 'total', A);
 A.click('vcmp'); A.click('vcmpset', 'hrv');
-check('a second metric lays over the chart, dashed, and says it uses its own scale', count(A, /<path class="over"/g) >= 1 && /HRV · \d+ avg, on its own scale/.test(A.text()) && /vs HRV/.test(A.text()), A);
+check('a second metric lays over the chart, dashed, and says it uses its own scale', count(A, /<path class="over"/g) >= 1 && /HRV · \d+ average, on its own scale/.test(A.text()) && /vs HRV/.test(A.text()), A);
 check('back is the metric list again', A.back() === true && /id="tlist"/.test(A.html()), A);
 A.click('vtab', 'targets');
 check('Targets: this week against each target, in plain words', /This week against your targets/.test(A.text()) && /Sleep (On target|Close|Behind) \d+h \d+m a night of \d+h( \d+m)? \d of \d nights?/.test(A.text()) && /Active calories ([\d,]+ to go|On target|Behind) [\d,]+ kcal of [\d,]+/.test(A.text()) && !/Optimization/.test(A.text()) && clean(A), A);
-check('and the last four weeks against the four before', /Last 4 weeks vs the 4 before/.test(A.text()) && /data-act="vopen" data-id="recovery:hrv"/.test(A.html()), A);
+check('and the last four weeks against the four before', /Last 4 weeks, compared with the 4 before/.test(A.text()) && /data-act="vopen" data-id="recovery:hrv"/.test(A.html()), A);
 A.click('vtab', 'patterns');
-check('Patterns is what moves your numbers', /Patterns that held up|Every comparison · exploratory/.test(A.text()) && clean(A), A);
+check('Patterns is what moves your numbers', /Patterns that held up|Everything Lumen compared/.test(A.text()) && clean(A), A);
 A.click('vtab', 'metrics');
 // Two sources: the last 30 nights from the ring, the 30 before from a phone app.
 S = usual(); Object.keys(S.days).forEach(function (d) { if (d < ago(29)) { S.days[d].src = 'hc'; S.days[d].sleepSource = 'com.example.sleep'; } else S.days[d].sleepSource = 'ring'; });
 A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vopen', 'sleep:total');
-check('a change of source is not reported as a change in sleep', /Nothing recorded in the previous 30 days to compare with yet\./.test(A.text()) && !/vs previous 30 days/.test(A.text()), A);
+check('a change of source is not reported as a change in sleep', /Nothing recorded in the previous 30 days to compare with yet\./.test(A.text()) && !/than the 30 days before/.test(A.text()), A);
 check('and the comparison says what was left out', /Both periods use only nights from the ring; \d+ from another source are left out\./.test(A.text()), A);
 S = usual();
 Object.values(S.days).forEach(r => { r.stepsSource='com.google.android.apps.fitness'; r.activeCalSource='ring'; r.activeCal=300; });
@@ -475,11 +476,11 @@ check('calorie comparisons use the calorie source even when steps came from Fit'
   });
   const a = app(s, { clock: { now: NOON } });
   a.tab('trends');
-  check('overview leaves out the partial day and other source', /420 kcal/.test(a.text()),a);
+  check('overview leaves out the partial day and other source', /420 active calories a day/.test(a.text()),a);
   a.click('vtab','metrics');
   check('pinned calories omit today and other sources', /Active calories<b>420 kcal/.test(a.html()), a);
   a.click('vopen', 'activity:activeCal');
-  check('the detailed average agrees', /420 kcal avg/.test(a.text()), a);
+  check('the detailed average agrees', /420 kcal average/.test(a.text()), a);
   a.click('vcmp');
   check('Back dismisses comparison before leaving the chart', a.back() && /class="tchart"/.test(a.html()) && !/role="dialog"/.test(a.html()), a);
   s.trendPins = [];
@@ -488,7 +489,7 @@ check('calorie comparisons use the calorie source even when steps came from Fit'
 }
 // Thin data.
 A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends');
-check('two readings do not produce a weekly change',/Building your baseline/.test(A.text()),A);
+check('two readings do not produce a weekly change',/2 nights recorded so far\. An average needs 3\./.test(A.text()) && !/than usual/.test(A.text()),A);
 A.click('vtab','metrics');
 check('sparse readings are dated instead of charted as an average', /Latest ·/.test(A.text()) && !/class="pin-chart"/.test(A.html()), A);
 A.click('vopen', 'sleep:total');

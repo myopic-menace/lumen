@@ -73,8 +73,9 @@ try {
     await act('au-time'); await capture('timeline'); await act('au-close');
     await page.locator('#tabs [data-tab="log"]').click({delay:550});
     await capture('quick-log'); assert.equal(await page.locator('.au-quick').count(),1);
-    await tab('trends'); await act('au-discover'); await capture('discoveries'); await act('au-close');
-    await act('au-week'); await capture('weekly-recap'); await tab('today');
+    // Discoveries has one way in, from Patterns. The workout recap opens from the overview.
+    await tab('trends'); await act('vtab','patterns'); await act('au-discover'); await capture('discoveries'); await act('au-close');
+    await act('vtab','overview'); await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.pair [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
     await page.locator('#view .shead [data-act="bclose"]').click();
@@ -289,9 +290,22 @@ try {
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector('#view').innerText)), 'nothing from Care is on Today at '+width);
     await tab('habits'); await capture('habits');
     await tab('trends'); await capture('trends');
+    // The overview: the four parts of Trends in one row, sleep in a sentence, and recovery and movement in words.
+    assert.ok(await page.evaluate(() => {
+      const tabs = [...document.querySelectorAll('.ttabs button')], row = tabs.map(e => e.getBoundingClientRect());
+      return tabs.map(e => e.textContent).join() === 'Overview,Targets,Patterns,Metrics' && tabs[0].classList.contains('on') &&
+        row.every(r => Math.abs(r.top-row[0].top) < 2) && tabs.every(e => e.scrollWidth <= e.clientWidth+1 && getComputedStyle(e).whiteSpace === 'nowrap') &&
+        document.querySelectorAll('.dawn-hero').length === 1 && document.querySelectorAll('.week-view [data-act="vweek"]').length === 3;
+    }), 'the Trends overview has its four tabs on one row and its three areas at '+width);
     for (const key of ['total','hrv','activeCal']) {
       await act('vweek',key); await capture('week-'+key);
-      assert.match(await page.locator('.week-panel').first().innerText(), /Previous 28/);
+      // Each week page: a verdict in words, seven bars with the usual drawn across, and a number under every bar that fits its column.
+      assert.match(await page.locator('.verdict').first().innerText(), /than your usual|About the same as your usual/);
+      assert.match(await page.locator('.wkb-key').first().innerText(), /^Your usual, /);
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wkb')].every(c => {
+        const bars = c.querySelectorAll('.wkb-plot i').length, foot = [...c.querySelectorAll('.wkb-foot span')], line = c.querySelector('.wkb-plot em');
+        return bars === 7 && foot.length === 7 && !!line && foot.every(f => [...f.children].every(e => e.scrollWidth <= e.clientWidth+1));
+      })), 'seven labelled bars and the usual line on the '+key+' week page at '+width);
       await act('vback');
     }
     await act('vtab','metrics'); await capture('trends-metrics');
@@ -302,7 +316,7 @@ try {
       return rows.length === 3 && rows.every((r,i) => !i || r.top >= rows[i-1].bottom - 1) &&
         all.getBoundingClientRect().bottom <= document.querySelector('#tabs').getBoundingClientRect().top &&
         all.getAttribute('aria-expanded') === 'false' && !document.querySelector('#metric-groups').offsetHeight &&
-        [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Targets,Patterns,Metrics';
+        [...document.querySelectorAll('.ttabs button')].map(e => e.textContent).join() === 'Overview,Targets,Patterns,Metrics';
     }), 'three pinned rows and a closed All metrics fit above the dock at '+width);
     await act('vsearch');
     assert.ok(await page.locator('#tq').evaluate(el => document.activeElement === el));
@@ -321,7 +335,8 @@ try {
     await act('vall');
     await page.locator('.ptile[data-id="recovery:hrv"]').click(); await capture('trends-area');
     assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().bottom < document.querySelector('#tabs').getBoundingClientRect().top; }), 'the change and the entire chart fit on screen at '+width);
-    await page.locator('.trend-links > summary').first().click();
+    assert.match(await page.locator('.mwhat').innerText(), /Heart rate variability/, 'the chart says what its number is at '+width);
+    await page.locator('.trend-links.pinned > summary').click();
     await page.locator('.trend-links [data-id="sleep:total"]').click();
     assert.equal(await page.locator('.metric-title h2').innerText(), 'Time asleep');
     await act('vbrowse'); await act('vgrp','recovery');

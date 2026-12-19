@@ -833,7 +833,19 @@
     tempDev: 'Skin temperature against your own baseline. A rise of half a degree or more can come before illness.',
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
-    steps: 'Steps for the day.', activeCal: 'Calories burned by movement, estimated.', weight: 'Your logged weight.'
+    steps: 'Steps for the day.', activeCal: 'Calories burned by movement, estimated.', weight: 'Your logged weight.',
+    // 0.76: the rest of what Trends charts most, so each chart can say what its number is.
+    exMin: 'Minutes of cardio and workouts, on the days you did any.',
+    z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
+    z45Min: 'Minutes of hard effort (zones 4 and 5), where talking is difficult.',
+    vo2est: 'An estimate of how well your heart and lungs deliver oxygen (VO2 max). Higher is fitter, and it changes slowly.',
+    actScore: 'Lumen\'s own score for how active the day was, from steps and active calories.',
+    spo2: 'The oxygen level in your blood overnight, read against what is usual at your altitude, never a sea-level norm.',
+    liftSets: 'Sets you logged, on the days you lifted.', liftVol: 'Reps times weight as logged, added up for each lifting day.',
+    habits: 'The share of the habits due each day that you did.',
+    energy: 'Your own rating at check-in, from 1 to 5.', stress: 'Your own rating at check-in, from 1 to 5. Lower is calmer.',
+    kcal: 'Calories from the food you logged. A low day can simply be a day you logged less.',
+    protein: 'Protein from the food you logged. A low day can simply be a day you logged less.'
   };
   var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'spo2', 'vo2est', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
   // Resting heart rate: a phone's resting value when there is one, else the lowest 5-minute average of the night, else the lowest reading.
@@ -2275,7 +2287,7 @@
     const fmt=v=>sleep?SC.hm(v*60):Math.round(v)+' ms';
     return panelHead('Discoveries')+'<div class="seg">'+['sleep','hrv'].map(k=>'<button class="'+(discoveryMetric===k?'on':'')+'" data-act="au-metric" data-id="'+k+'">'+(k==='sleep'?'Time asleep':'Overnight HRV')+'</button>').join('')+'</div>'+
       '<div class="chips">'+[30,60,90].map(n=>'<button class="chip '+(discoveryDays===n?'on':'')+'" data-act="au-period" data-id="'+n+'">'+n+' days</button>').join('')+'</div>'+
-      '<p class="small muted">Each tag is matched to the following morning. Differences are associations, not proof of cause.</p>'+
+      '<p class="small muted">Each tag is compared with the night that followed. A difference is a hint, not proof of cause.</p>'+
       (rows.length?rows.map(q=>{
         const title=q.question.slice(0,q.question.lastIndexOf(':'));
         const high=Math.max(1,...q.groups.map(g=>g.mean));
@@ -2283,8 +2295,8 @@
           (q.suppressed?'<p>Need '+IN.MIN_N+' measured nights on each side.</p>':'<strong>'+(q.diff>0?'+':q.diff<0?'−':'')+fmt(Math.abs(q.diff))+(sleep?' sleep':' HRV')+'</strong>')+
           q.groups.map(g=>'<div class="between">'+g.label+' · '+g.n+' nights<b>'+(q.suppressed?Math.max(0,IN.MIN_N-g.n)+' needed':fmt(g.mean))+'</b></div>'+
             '<div class="bar wide"><i style="width:'+100*Math.min(1,q.suppressed?g.n/IN.MIN_N:g.mean/high)+'%"></i></div>').join('')+
-          '<details class="more"><summary>Explore pattern</summary>'+nice(q.period.from,true)+' – '+nice(end,true)+' · '+q.used+' nights, including '+q.assumed+' from tag defaults. Unanswered days without defaults are excluded.</details></section>';
-      }).join(''):'<p>Record a tag and its exceptions to start comparing nights.</p>')+
+          '<details class="more"><summary>How this was counted</summary>'+nice(q.period.from,true)+' – '+nice(end,true)+' · '+q.used+' nights, including '+q.assumed+' from tag defaults. Days with no answer and no default are left out.</details></section>';
+      }).join(''):'<p>Nothing to compare yet. Log a tag on some days, such as alcohol, a late meal or a sauna, and Lumen will compare the nights that follow with the nights that don’t.</p>')+
       '<button class="btn ghost" data-act="au-tags">Manage tags</button>';
   }
   function sessions(d) {
@@ -2298,7 +2310,7 @@
       (km?' · '+toShow({unit:'km'},km)+' '+shown({unit:'km'})+' logged':'')+'</div>'+
       line('Movement score · last 24 hours',score==null?'Waiting for readings':score+' · includes yesterday’s weighted activity')+
       list.map(e=>line(e.activity||e.exercise||e.name,e.min?e.min+' min':'Logged')).join('')+
-      '<button class="btn ghost" data-act="au-week">Weekly recap</button>';
+      '<button class="btn ghost" data-act="au-week">Workout recap</button>';
   }
   function recap() {
     const end=SC.addDays(LB.lastSunday(today()),-7*recapPage), dates=spanDays(end,56);
@@ -2311,13 +2323,13 @@
     }
     const values=dates.map(d=>mins.get(d)||0), week=values.slice(-7), peak=Math.max(1,...week);
     const sum=a=>a.reduce((x,y)=>x+y,0), total=sum(week), prev=sum(values.slice(-14,-7));
-    return panelHead('Weekly recap')+'<div class="between"><button class="chip" data-act="au-older" aria-label="Previous week">←</button>'+nice(dates[49],true)+' – '+nice(end,true)+
+    return panelHead('Workout recap')+'<div class="between"><button class="chip" data-act="au-older" aria-label="Previous week">←</button>'+nice(dates[49],true)+' – '+nice(end,true)+
       '<button class="chip" data-act="au-newer" aria-label="Next week" '+(!recapPage?'disabled':'')+'>→</button></div>'+
-      '<div class="glass card au-result"><strong>'+total+' min</strong> logged cardio and workouts'+
+      '<div class="glass card au-result"><strong>'+total+' min</strong> of cardio and workouts logged'+
       '<div class="au-bars">'+week.map((v,i)=>'<span>'+v+'<i style="height:'+75*v/peak+'px"></i>'+'MTWTFSS'[i]+'</span>').join('')+'</div>'+
-      (prev&&total?(total>prev?'+':'')+(total-prev)+' min vs previous week':'Log timed workouts in both weeks to compare.')+
+      (prev&&total?(total===prev?'The same as the week before':Math.abs(total-prev)+' min '+(total>prev?'more':'less')+' than the week before'):'Log timed workouts in both weeks to compare.')+
       [...records].filter(([name,v])=>best.has(name)&&v>best.get(name)).map(([name,v])=>line('Personal best · '+name,v+' min')).join('')+'</div>'+
-      zonesCard(end,7)+'<div class="glass card"><h2>Activity history</h2><p class="small muted">8 weeks · Monday to Sunday, top to bottom. Brighter squares mean more logged minutes.</p>'+
+      zonesCard(end,7)+'<div class="glass card"><h2>Activity history</h2><p class="small muted">The last 8 weeks. Each column is a week, the newest on the right. Each row is a day, Monday at the top. Brighter means more minutes.</p>'+
       '<div class="au-map">'+values.map((v,i)=>'<i aria-label="'+nice(dates[i],true)+' '+v+' min" style="opacity:'+(v ? .3+.7*v/Math.max(...values) : .09)+'"></i>').join('')+'</div></div>';
   }
   function quickPanel() {
@@ -2343,10 +2355,10 @@
       add('Go to','Movement score','On Today','walk','peri','activity active calories steps',score('activity'));
       add('Go to','Daily timeline','Your day, hour by hour','clock','aqua','day hours',()=>{ go('today'); auroraAction('time'); });
       add('Go to','Sleep this week','Last 7 days','moon','peri','trend',trend('vweek','total'));
-      add('Go to','Recovery this week','HRV and resting pulse','heart','teal','trend hrv pulse heart',trend('vweek','hrv'));
+      add('Go to','Recovery this week','HRV and resting heart rate','heart','teal','trend hrv pulse heart',trend('vweek','hrv'));
       add('Go to','Movement this week','Active calories','flame','peri','trend activity',trend('vweek','activeCal'));
-      add('Go to','Discoveries','Tags, sleep and overnight HRV','spark','teal','patterns tags',()=>{ go('trends'); auroraAction('discover'); });
-      add('Go to','Weekly recap','Workout minutes and heart rate zones','walk','peri','week zones workout',()=>{ go('trends'); auroraAction('week'); });
+      add('Go to','Discoveries','How your nights compare after each tag','spark','teal','patterns tags sleep hrv',()=>{ go('trends'); auroraAction('discover'); });
+      add('Go to','Workout recap','Minutes each week and heart rate zones','walk','peri','week weekly zones workout',()=>{ go('trends'); auroraAction('week'); });
     }
     if (!S.sample) add('Go to','This week','Your one focus and the plan','flag','aqua','roadmap focus plan goal',()=>{ go('today'); metAct('mopen','roadmap'); });
     add('Go to','Habits','Today\'s habits','check','aqua','habit routine',()=>{ habSeg='habits'; go('habits'); });
@@ -2797,6 +2809,9 @@
     var m = TM[k];
     return m.diff ? m.diff(x) : m.pts ? (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || '') : m.fmt(Math.abs(x)) + (m.tu ? ' ' + m.tu : '');
   }
+  // "more" and "less" for amounts (time asleep, steps, calories); "higher" and "lower" for levels (HRV, heart rate, scores).
+  function moreLess(k, up) { var m = TM[k]; return m.diff === minDiff || (m.bar && !m.pts) ? (up ? 'more' : 'less') : up ? 'higher' : 'lower'; }
+  function beforeWords() { return range === 365 ? 'the year before' : 'the ' + range + ' days before'; }
   /* One measure, this period against the one before: the average, the change, the chart, and how to read the
      comparison. A day's running total (steps, calories) leaves today out until the day is over.
      Returns { html: the average card, chart: the chart card, cmp: the comparison card, a, list }. */
@@ -2810,14 +2825,14 @@
     }
     var m = TM[k], a = C.a, b = C.b, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line, tone = 'flat';
     if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
-    else if (ch.steady) line = 'About the same as the previous ' + range + ' days.';
-    else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + ' vs previous ' + range + ' days'; tone = ch.tone; }
+    else if (ch.steady) line = 'About the same as ' + beforeWords() + '.';
+    else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, ch.up)) + ' than ' + beforeWords(); tone = ch.tone; }
     var unit = unitOf(k), val = function (v) { return m.fmt(v) + (unit ? ' ' + unit : ''); };
-    var h = '<div class="glass card chg">' + kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + ' <small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'avg')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p></div>';
+    var h = '<div class="glass card chg">' + kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + ' <small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'average')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p></div>';
     var ov = tv && tv.cmp && TM[tv.cmp] && tv.cmp !== k ? tstat(tv.cmp, list) : null; if (ov && ov.n < 2) ov = null;
-    var chart = '<div class="glass card tcard tfirst"><span class="kicker">' + esc(k === 'total' ? 'Sleep duration' : m.name) + '</span>' + tchart(k, a, list, col, { line: true, left: true, over: ov, area: true }) +
-      (ov ? '<p class="cfoot ovkey"><span><i class="k1"></i>' + esc(m.name) + '</span><span><i class="k2"></i>' + esc(TM[tv.cmp].name) + ' · ' + esc(TM[tv.cmp].fmt(ov.avg)) + ' avg, on its own scale</span></p>' : '') +
-      '<p class="cfoot">' + (m.x ? a.n + (a.n === 1 ? ' reading' : ' readings') + ' in these ' + list.length + ' days' : a.n + ' of ' + list.length + ' ' + U + ' recorded' + (a.n < list.length ? ' · a gap is a ' + unitWord(k, 1) + ' with no reading' : '')) + ' · touch the chart to pick one' + (m.band && a.n >= 7 ? '. The band is your usual range.' : '') + '</p></div>';
+    var chart = '<div class="glass card tcard tfirst"><span class="kicker">' + esc(m.name) + ', ' + (m.x ? 'each reading' : unitWord(k, 1) + ' by ' + unitWord(k, 1)) + '</span>' + tchart(k, a, list, col, { line: true, left: true, over: ov, area: true }) +
+      (ov ? '<p class="cfoot ovkey"><span><i class="k1"></i>' + esc(m.name) + '</span><span><i class="k2"></i>' + esc(TM[tv.cmp].name) + ' · ' + esc(TM[tv.cmp].fmt(ov.avg)) + ' average, on its own scale</span></p>' : '') +
+      '<p class="cfoot">' + (m.x ? a.n + (a.n === 1 ? ' reading' : ' readings') + ' in these ' + list.length + ' days' : a.n + ' of ' + list.length + ' ' + U + ' recorded' + (a.n < list.length ? ' · a gap is a ' + unitWord(k, 1) + ' with no reading' : '')) + '. Tap the chart to see one ' + (m.x ? 'reading' : unitWord(k, 1)) + '.' + (m.band && a.n >= 7 ? ' The shaded band is your usual range.' : '') + '</p></div>';
     var pspan = dspan(before[0], before[before.length - 1]), out = C.out.cur + C.out.prev, notes = [];
     var txt = b.n ? 'Previous ' + range + ' days (' + pspan + ') ' + (m.median ? 'were typically ' : 'averaged ') + val(b.avg) + ' over ' + b.n + ' ' + unitWord(k, b.n) + '.' : 'The previous ' + range + ' days (' + pspan + ') have no ' + U + ' recorded.';
     if (!S.sample && C.src && C.src !== 'log') notes.push('Both periods use only ' + U + ' from ' + srcName(C.src) + (out ? '; ' + out + ' from another source ' + (out === 1 ? 'is' : 'are') + ' left out' : '') + '.');
@@ -2912,26 +2927,40 @@
     if (!q) h += '<button class="glass card rmr" data-range="month"><span class="k"><b>Month look-back</b><i>One month against the one before</i></span>' + CHEV + '</button>';
     return h + '</div>';
   }
+  /* 0.76: the four parts of Trends sit in one row under the title on every screen, the overview included, so there is
+     one way to each and you can always see where you are. */
   function trendHeader(chart) {
     const search = !chart && tTab === 'overview' ? findBtn() : chart || tTab === 'metrics' ? '<button class="iconbtn" data-act="vsearch" aria-label="' +
       (!chart && tSearch ? 'Close search' : 'Search metrics') + '">' + ic(!chart && tSearch ? 'close' : 'search') + '</button>' : '';
     return '<div class="trend-head">' + (chart ? '<button class="iconbtn" data-act="vback" aria-label="Back to Health">' + ic('back') + '</button>' :
-      tv?.pattern ? '<button class="iconbtn" data-act="vback" aria-label="Back to weekly detail">'+ic('back')+'</button>' :
-      tTab === 'overview' ? '' : '<button class="iconbtn" data-act="vtab" data-id="overview" aria-label="Back to overview">'+ic('back')+'</button>') +
-      '<h1>Health</h1>' + samplePill() + search + (chart ? '' : gearBtn()) + '</div>' + (!chart && tTab === 'overview' ? '' : trendTabs(chart ? 'metrics' : tTab));
+      tv?.pattern ? '<button class="iconbtn" data-act="vback" aria-label="Back to weekly detail">'+ic('back')+'</button>' : '') +
+      '<h1>Health</h1>' + samplePill() + search + (chart ? '' : gearBtn()) + '</div>' + trendTabs(chart ? 'metrics' : tTab);
   }
-  function trendTabs(active) { return '<div class="seg ttabs">' + [['targets', 'Targets'], ['patterns', 'Patterns'], ['metrics', 'Metrics']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === active) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
-  // Keep the two periods disjoint. Only compare readings from the same source,
-  // and leave today's unfinished movement total out of both periods.
+  function trendTabs(active) { return '<div class="seg ttabs">' + [['overview', 'Overview'], ['targets', 'Targets'], ['patterns', 'Patterns'], ['metrics', 'Metrics']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === active) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
+  /* 0.76: the first two levels of Trends make one comparison and say it one way: the last 7 days against "your usual",
+     the average of the 4 weeks before. The two periods never overlap, only readings from the same source are compared,
+     and today's unfinished movement total is left out of both. Besides the numbers this returns the plain words:
+     dir ('up', 'down', 'same', or 'none' while there is too little to compare), amount ("35 min"), verdict
+     ("35 min less than your usual") and flag (it moved the way worth a look: less sleep or movement, lower HRV,
+     a higher resting heart rate). */
   function weekReading(k) {
-    const end = k === 'activeCal' ? SC.addDays(today(),-1) : today();
-    const C = CL.compare(tpoints(k,spanDays(end,7)),tpoints(k,spanDays(SC.addDays(end,-7),28)));
+    const end = k === 'activeCal' ? SC.addDays(today(),-1) : today(), dates = spanDays(end,7);
+    const C = CL.compare(tpoints(k,dates),tpoints(k,spanDays(SC.addDays(end,-7),28)));
     const unit = unitOf(k);
     const fmt = x => x.n >= MIN_T ? TM[k].fmt(x.avg)+(unit?' '+unit:'') : '–';
     const change = tchange(k,C.a,C.b);
     const delta = !change ? 'Building history' : change.steady ? 'Steady' :
       change.text+' '+(k === 'total' ? change.up ? 'longer' : 'shorter' : change.up ? 'higher' : 'lower');
-    return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b) };
+    const dir = !change ? 'none' : change.steady ? 'same' : change.up ? 'up' : 'down';
+    const amount = dir === 'up' || dir === 'down' ? changeText(k,C.a.avg-C.b.avg) : '';
+    const word = moreLess(k,dir === 'up');
+    const verdict = dir === 'none' ? (C.a.n >= MIN_T ? 'Still learning your usual' : 'Not enough readings this week yet') :
+      dir === 'same' ? 'About the same as your usual' : amount+' '+word+' than your usual';
+    const flag = k === 'rhr' ? dir === 'up' : dir === 'down';
+    return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b), dates, dir, amount, word, verdict, flag, tone:dir === 'none' || dir === 'same' ? 'flat' : flag ? 'dn' : 'up' };
+  }
+  function verdictLine(x) {
+    return '<p class="verdict '+x.tone+'">'+(x.dir === 'up' ? ic('arrowup') : x.dir === 'down' ? ic('arrowdn') : '')+esc(x.verdict)+'</p>';
   }
   function weekLink(act,id,title,sub,icon,flag) {
     return '<button class="simple-row" data-act="'+act+'" data-id="'+id+'">'+(icon || '')+
@@ -2946,62 +2975,78 @@
     if (!total) return '';
     return '<div class="daily-meter"><b>'+n+' of '+total+' '+label+'</b><progress aria-label="'+label+'" value="'+n+'" max="'+total+'"></progress></div>';
   }
-  function sleepWeek() {
-    const dates=spanDays(today(),7);
-    const c=CL.compare(tpoints('total',dates),tpoints('total',spanDays(SC.addDays(today(),-7),7)));
-    const minutes=c.a.n>=MIN_T && c.b.n>=MIN_T ? Math.round(c.a.avg*60)-Math.round(c.b.avg*60) : null;
-    const headline=minutes===null?'Sleep this week':minutes===0?'Sleep held steady':
-      'You slept '+Math.abs(minutes)+' min '+(minutes>0?'longer':'less');
-    const caption=c.a.n>=MIN_T ? hrs(c.a.avg)+' a night'+(minutes===null?' · '+c.a.n+' nights':', vs '+hrs(c.b.avg)+' last week') : 'Building your baseline';
-    return {...c,dates,headline,caption,minutes};
+  // The number under one bar. On a narrow phone hours are written 6:31 so seven fit side by side.
+  function weekShort(k,v) {
+    if (TM[k].fmt !== hrs) return TM[k].fmt(v);
+    const narrow = (typeof window !== 'undefined' && window.innerWidth || 400) < 380, min = Math.round(v*60);
+    return narrow ? Math.floor(min/60)+':'+pad(min%60) : hrs(v);
   }
-  function sleepPanel() {
-    const w=sleepWeek(), peak=Math.max(1,...w.a.pts.map(p=>p.v));
-    const bars=w.dates.map(d=>{
-      const p=w.a.pts.find(x=>x.d===d);
-      const day=WD[new Date(d+'T12:00:00Z').getUTCDay()];
-      return '<div role="img" aria-label="'+esc(day+' '+nice(d,true)+' '+(p?hrs(p.v):'No reading'))+'"><i style="height:'+(p?Math.round(p.v/peak*100):0)+'px"></i><small>'+(p?day[0]:'–')+'</small></div>';
-    }).join('');
-    function meanTime(pts,wake) {
-      const times=pts.map(p=>{
-        if (!wake) return bedMins(p.d);
-        const t=BD.clockMin(S.days[p.d]?.bedEnd);
-        return t==null ? null : t>=1080?t-1440:t;
-      }).filter(Number.isFinite);
-      return times.length>=MIN_T?Math.round(OP.mean(times)):null;
-    }
-    const bed=meanTime(w.a.pts,false), prior=meanTime(w.b.pts,false), wake=meanTime(w.a.pts,true);
-    const delta=bed!=null && prior!=null ? bed-prior : null;
-    return '<div class="glass card sleep-chart"><b>'+esc(w.caption)+'</b><div class="night-bars">'+bars+'</div>'+
-      line('Bedtime',bed==null?'–':clockMin(bed))+line('Wake time',wake==null?'–':clockMin(wake))+
-      '<small>Last 7 nights · '+w.a.n+' readings</small></div>'+
-      '<div class="glass card"><h2>What changed?</h2><p>'+esc(w.minutes==null?'A comparison needs three nights from the same source in each week':w.headline+(w.minutes?' than last week':''))+
-      (delta==null?'':delta===0?'. Your average bedtime stayed the same.':'. Your bedtime averaged '+Math.abs(delta)+' min '+(delta<0?'earlier':'later')+' than last week.')+
-      '</p><button class="btn ghost" data-act="vtab" data-id="patterns">Explore patterns</button></div>';
+  /* Seven days as bars from zero, with the usual as a dashed line across them. Each day and its number sit under its
+     bar, so nothing has to be read off an axis. A day with no reading is a gap and a dash, never a zero. */
+  function weekBars(k,x,extra) {
+    const m = TM[k], unit = unitOf(k), usual = x.b.n >= MIN_T ? x.b.avg : null, by = {}, H = 92;
+    x.a.pts.forEach(p => { by[p.d] = p.v; });
+    const peak = Math.max(usual || 0, ...x.a.pts.map(p => p.v)) || 1;
+    const name = d => WD[new Date(d+'T12:00:00Z').getUTCDay()];
+    const full = v => m.fmt(v)+(unit ? ' '+unit : '');
+    const bars = x.dates.map(d => by[d] === undefined ? '<span></span>' : '<i style="height:'+Math.max(4,Math.round(by[d]/peak*H))+'px"></i>').join('');
+    const foot = x.dates.map(d => '<span><b>'+name(d).slice(0,3)+'</b><small>'+(by[d] === undefined ? '–' : esc(weekShort(k,by[d])))+'</small></span>').join('');
+    const spoken = x.dates.map(d => name(d)+' '+(by[d] === undefined ? 'no reading' : full(by[d]))).join(', ')+(usual === null ? '' : '. Your usual is '+full(usual));
+    return '<div class="glass card wkb"><div role="img" aria-label="'+esc(spoken)+'"><div class="wkb-plot" style="height:'+(H+10)+'px">'+bars+
+      (usual === null ? '' : '<em style="bottom:'+Math.round(usual/peak*H)+'px"></em>')+'</div><div class="wkb-foot">'+foot+'</div></div>'+
+      '<p class="wkb-key">'+(usual === null ? 'Your usual shows as a line here once there are 3 readings from the 4 weeks before.' : '<i></i><span>Your usual, '+esc(full(usual))+(extra ? ' · '+esc(extra) : '')+'</span>')+'</p></div>';
+  }
+  // One number for the week: what it is, its average, how that compares with the usual, and the seven days.
+  function weekBlock(k,x,label,per,extra) {
+    return '<div class="kicker">'+esc(label)+'</div><strong class="week-value">'+esc(x.now)+(x.a.n >= MIN_T && per ? ' <small>'+esc(per)+'</small>' : '')+'</strong>'+
+      verdictLine(x)+weekBars(k,x,extra);
+  }
+  // Where the numbers came from, in one sentence under the chart.
+  function weekSource(x,nights) {
+    const u = nights ? 'nights' : 'days';
+    return '<p class="small muted wk-src">Your usual is your average over the 4 weeks before. '+x.a.n+' of 7 '+u+' recorded this week and '+x.b.n+' of 28 before'+
+      (x.src && x.src !== 'log' && !S.sample ? ', all from '+esc(srcName(x.src)) : '')+'.</p>';
+  }
+  // The average clock time of going to bed or waking over a set of nights, or null when fewer than three have one.
+  function nightClock(pts,wake) {
+    const times = pts.map(p => {
+      if (!wake) return bedMins(p.d);
+      const t = BD.clockMin(S.days[p.d]?.bedEnd);
+      return t == null ? null : t >= 1080 ? t-1440 : t;
+    }).filter(Number.isFinite);
+    return times.length >= MIN_T ? Math.round(OP.mean(times)) : null;
   }
   function weekOverview() {
-    const hrv = weekReading('hrv'), pulse = weekReading('rhr'), move = weekReading('activeCal');
-    const steady=hrv.change?.steady && pulse.change?.steady;
-    const summary=x=>x.a.n<MIN_T?'Waiting for readings':x.now+' · '+x.delta;
-    const recovery=[hrv,pulse].filter(x=>x.a.n>=MIN_T).map(x=>(x.k==='hrv'?'HRV ':'Pulse ')+x.now).join(' · ');
-    const week=sleepWeek();
-    /* 0.73: a reading that moved the wrong way against its usual (HRV or movement lower, resting pulse higher)
+    const sleep = weekReading('total'), hrv = weekReading('hrv'), pulse = weekReading('rhr'), move = weekReading('activeCal');
+    const ok = x => x.a.n >= MIN_T, moved = x => x.dir === 'up' || x.dir === 'down';
+    // Sleep leads, as one sentence.
+    const head = !ok(sleep) || sleep.dir === 'none' ? 'Sleep this week' : sleep.dir === 'same' ? 'Your sleep is about the same as usual' :
+      'You slept '+sleep.amount+' '+sleep.word+' than usual';
+    const caption = !ok(sleep) ? (sleep.a.n ? sleep.a.n+(sleep.a.n === 1 ? ' night' : ' nights')+' recorded so far. An average needs 3.' : 'No nights recorded in the last 7 days.') :
+      sleep.now+' a night. '+(sleep.dir === 'none' ? 'Still learning your usual.' : 'Your usual is '+sleep.before+'.');
+    // Recovery: say the reading that moved in full, and the other one briefly.
+    const said = (x,name) => name+' '+x.now+(moved(x) ? ', '+x.amount+' '+x.word+' than usual' : '');
+    const recovery = !ok(hrv) && !ok(pulse) ? 'Waiting for readings' :
+      ok(hrv) && ok(pulse) && hrv.dir === 'same' && pulse.dir === 'same' ? 'HRV '+hrv.now+' and resting heart rate '+pulse.now+', both about the same as usual' :
+      [ok(hrv) ? said(hrv,'HRV') : '', ok(pulse) ? (moved(pulse) || !ok(hrv) ? said(pulse,'Resting heart rate') : pulse.dir === 'same' ? 'resting heart rate steady' : '') : ''].filter(Boolean).join(' · ');
+    const movement = !ok(move) ? 'Waiting for readings' : move.now.replace(' kcal',' active calories')+' a day'+
+      (move.dir === 'none' ? '' : move.dir === 'same' ? ', about the same as usual' : ', '+move.amount+' '+move.word+' than usual');
+    /* 0.73: a reading that moved the wrong way against its usual (HRV or movement lower, resting heart rate higher)
        leads the list under "Worth a look". Steady, better or still-building readings keep their place. */
-    const off=x=>!!x.change && !x.change.steady;
-    const recFlag=off(hrv) && !hrv.change.up ? 'HRV down' : off(pulse) && pulse.change.up ? 'Pulse up' : '';
-    const moveFlag=off(move) && !move.change.up ? 'Down' : '';
+    const recFlag = hrv.flag ? 'HRV lower' : pulse.flag ? 'Heart rate higher' : '';
+    const moveFlag = move.flag ? 'Less than usual' : '';
     const flagged=[], calm=[];
-    (recFlag?flagged:calm).push(weekLink('vweek','hrv','Recovery',steady?'HRV and resting pulse steady':recovery||'Waiting for readings',badge('heart','teal'),recFlag));
-    (moveFlag?flagged:calm).push(weekLink('vweek','activeCal','Movement',summary(move),badge('flame','peri'),moveFlag));
+    (recFlag?flagged:calm).push(weekLink('vweek','hrv','Recovery',recovery,badge('heart','teal'),recFlag));
+    (moveFlag?flagged:calm).push(weekLink('vweek','activeCal','Movement',movement,badge('flame','peri'),moveFlag));
     return '<div class="week-view"><button class="glass card dawn-hero" data-act="vweek" data-id="total">'+auroraArt('moon')+
-      '<span class="kicker">Sleep · Last 7 days</span><strong>'+esc(week.headline)+'</strong><span>'+esc(week.caption)+'</span><span class="chip">View sleep</span></button>'+
+      '<span class="kicker">Sleep · Last 7 days</span><strong>'+esc(head)+'</strong><span>'+esc(caption)+'</span><span class="chip">View sleep</span></button>'+
       (flagged.length ? '<div class="kicker">Worth a look</div>'+flagged.join('')+'<div class="kicker">Also this week</div>' : '<div class="kicker">This week</div>')+
       calm.join('')+
-      weekLink('au-discover','','Discoveries','Tags, sleep and overnight HRV',badge('spark','teal'))+
-      weekLink('au-week','','Weekly recap','Workout minutes and heart rate zones',badge('walk','peri'))+
+      '<p class="small muted wk-src">Each of these compares your last 7 days with your usual: your average over the 4 weeks before.</p>'+
       healthAreas()+
-      '<div class="week-links">'+(Object.keys(S.days).length >= 10 && !S.sample ? weekLink('vlastweek','','Last week','What changed, Monday to Sunday') : '')+weekLink('vtab','targets','Targets')+weekLink('vtab','patterns','Patterns')+
-      weekLink('vtab','metrics','All metrics','Pinned readings and charts')+'</div></div>';
+      '<div class="kicker health-more">More</div>'+
+      weekLink('au-week','','Workout recap','Minutes each week, heart rate zones and the last 8 weeks',badge('walk','peri'))+
+      (Object.keys(S.days).length >= 10 && !S.sample ? weekLink('vlastweek','','Last week','What changed, Monday to Sunday',badge('repeat','violet')) : '')+'</div>';
   }
   /* 0.62 Health: the areas the ring scores don't cover, each with its latest reading, its direction where there are
      enough readings, and plainly "nothing yet" where there are none. No combined score, and a gap is never read as
@@ -3035,28 +3080,42 @@
       esc(idle.map(x => x.title).join(', '))+'</small></span>'+ic('down')+'</summary>'+idle.map(x => x.html).join('')+'</details>';
     return '<div class="kicker health-more">Other areas</div>'+rows.join('')+fold;
   }
+  /* One area for the week, the same page for all three: what is being compared, the number, how it compares with the
+     usual in words, the seven days as bars with the usual drawn across them, a sentence on what the number is, and one
+     way on to the long chart. */
   function weekDetail(k) {
     const x = weekReading(k), sleep = k === 'total', recovery = k === 'hrv';
     const title = sleep ? 'Sleep' : recovery ? 'Recovery' : 'Movement';
-    const label = sleep ? 'Nightly average' : recovery ? 'Average HRV' : 'Daily active calories';
-    const line = (name,val) => '<p class="between"><span>'+esc(name)+'</span><b>'+esc(val)+'</b></p>';
-    const unit = sleep || recovery ? ' nights' : ' days';
-    const panel = y => '<div class="glass card week-panel">'+
-      line('Last 7'+unit,y.now)+line('Previous 28'+unit,y.before)+
-      (sleep ? line('Your target',hrs(OP.plan(S,today()).sleep)) : '')+
-      '<small>'+y.a.n+' of 7 and '+y.b.n+' of 28 readings'+(y.src ? ' · '+esc(srcName(y.src)) : '')+'</small></div>';
-    let h = '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">'+ic('back')+'</button><h2>'+title+'</h2></div>'+
-      '<div class="week-view"><div class="kicker">'+label+'</div><strong class="week-value">'+esc(x.now)+'</strong>'+
-      (sleep?sleepPanel():'')+'<p>'+esc(x.delta)+(x.change && !x.change.steady ? ' than usual' : '')+'</p>'+panel(x);
-    if (!x.change) h += '<p class="small muted">A comparison needs 3 readings from the same source in each period.</p>';
-    if (recovery) {
+    const row = (name,val,note) => '<p class="between"><span>'+esc(name)+(note ? '<i>'+esc(note)+'</i>' : '')+'</span><b>'+esc(val)+'</b></p>';
+    const longer = (id,what,unit) => weekLink('vopen',id,what+', longer view','30 days, 90 days or a year, '+unit+' by '+unit);
+    let h = '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">'+ic('back')+'</button><h2>'+title+'</h2></div><div class="week-view">'+
+      '<p class="wk-frame">Your last 7 '+(sleep || recovery ? 'nights' : 'full days')+', compared with your usual.</p>';
+    if (sleep) {
+      const bed = nightClock(x.a.pts,false), was = nightClock(x.b.pts,false), wake = nightClock(x.a.pts,true), shift = bed != null && was != null ? bed-was : null;
+      h += weekBlock(k,x,'Time asleep','a night')+
+        '<div class="glass card week-panel">'+row('Your target',hrs(OP.plan(S,today()).sleep)+' a night')+
+        row('Bedtime',bed == null ? '–' : clockMin(bed),shift == null ? '' : Math.abs(shift) < 10 ? 'About the same as usual' : Math.abs(shift)+' min '+(shift < 0 ? 'earlier' : 'later')+' than usual')+
+        row('Wake time',wake == null ? '–' : clockMin(wake))+'</div>'+weekSource(x,true);
+    } else if (recovery) {
       const pulse = weekReading('rhr');
-      h += '<h2>Resting pulse</h2><p>'+esc(pulse.delta)+'</p>'+panel(pulse)+weekLink('vopen','recovery:rhr','Resting pulse readings');
+      h += weekBlock(k,x,'HRV','average')+
+        '<p class="wk-what">HRV (heart rate variability) is how much the time between your heartbeats varies while you sleep. Higher than your usual tends to mean you are well recovered. A hard day, a short night, alcohol or a cold coming on can lower it for a few nights.</p>'+
+        weekBlock('rhr',pulse,'Resting heart rate','average')+
+        '<p class="wk-what">Resting heart rate is how slowly your heart beats at full rest overnight. Lower than your usual tends to mean you are well recovered. The same things that lower HRV tend to raise it.</p>'+
+        weekSource(x,true);
+    } else {
+      const goal = OP.plan(S,today());
+      h += weekBlock(k,x,'Active calories','a day',goal.cal > 0 ? 'your goal is '+num(goal.cal) : '')+
+        '<p class="wk-what">Active calories are what you burn by moving, on top of what your body uses at rest. Today is left out until the day is over.</p>'+weekSource(x,false);
     }
-    if (k === 'activeCal') h += '<p class="small muted">Includes completed days through yesterday.</p>';
     const related = notice()?.P.held.find(p=>sleep ? p.outcome==='sleep' : recovery ? p.outcome==='hrv' : p.factor==='active');
-    if (related) h += '<div class="kicker">Related pattern</div>'+weekLink('vpattern',related.k,NT.describe(related).text);
-    return h+weekLink('vopen',areaFor(k)[0]+':'+k,sleep?'Nightly readings':recovery?'HRV readings':'Daily readings')+'</div>';
+    h += '<div class="kicker">Look closer</div>';
+    if (related) h += weekLink('vpattern',related.k,NT.describe(related).text,'A pattern from your own nights');
+    else if (!S.sample) h += weekLink('vtab','patterns','What goes with your '+(sleep ? 'sleep' : recovery ? 'recovery' : 'movement'),'Patterns from your own days and nights');
+    if (sleep) h += longer('sleep:total','Time asleep','night');
+    else if (recovery) h += longer('recovery:hrv','HRV','night')+longer('recovery:rhr','Resting heart rate','night');
+    else h += longer('activity:activeCal','Active calories','day');
+    return h+'</div>';
   }
   function viewTrends(days) {
     if (range === 'month' && !tv) return viewMonth();
@@ -3070,8 +3129,8 @@
     var h = trendHeader(false);
     if (tTab === 'overview') return h + weekOverview();
     if (tTab === 'targets') return h + viewTargets();
-    if (tTab === 'patterns') return h + '<button class="btn ghost" data-act="au-discover">Discoveries</button>'+movesBody() + '<p class="small muted">Patterns are not proof of cause.</p>';
-    const subtitle = end !== today() ? 'Through ' + nice(end, true) : 'Daily averages · vs prior '+range+' days';
+    if (tTab === 'patterns') return h + '<p class="pat-frame">What tends to go with your better and worse nights, found in your own records. A pattern is a hint, not proof of cause.</p>' + movesBody(true);
+    const subtitle = (end !== today() ? 'Through ' + nice(end, true) + ' · ' : '') + (range === 365 ? 'Yearly' : range + '-day') + ' average, and the change from ' + beforeWords();
     h += '<div class="tfind">' + (tSearch
       ? '<label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find a metric" aria-label="Search any metric" value="' + esc(tQ) + '"></label>'
       : '<div><h2>Pinned</h2><span>' + esc(subtitle) + '</span></div>') + rangeSelect() + '</div>';
@@ -3129,7 +3188,7 @@
         '<span class="tgv"><span><b>'+esc(r.val)+'</b> of '+esc(r.of)+'</span><i>'+esc(r.note)+'</i></span>';
       return r.open ? '<button class="tgrow" data-act="vopen" data-id="'+r.open+'">'+body+'</button>' : '<div class="tgrow">'+body+'</div>';
     }
-    let h = '<div class="week-view tgt"><div class="kicker">This week against your targets</div><h2 class="week-lead">'+
+    let h = '<div class="week-view tgt"><div class="kicker">This week against your targets <i>· Monday to today</i></div><h2 class="week-lead">'+
       (lead.join('<br>') || 'Waiting for readings')+'</h2>'+main.map(goalRow).join('')+
       detail('All targets',rest.map(goalRow).join('')+'<p class="small muted">Weekly totals use your plan for each day. Rest days add no movement target.</p>')+
       '<button class="linkbtn" data-act="plan-open">Change my targets</button></div>';
@@ -3142,7 +3201,7 @@
       rows += '<button class="trow four" data-act="vopen" data-id="' + A[0] + ':' + k + '"><span class="tn">' + esc(TM[k].name) + '</span><span class="was">' + (b.n >= MIN_T ? esc(TM[k].fmt(b.avg)) + ' →' : '') + '</span><b class="tvv">' + esc(TM[k].fmt(a.avg)) + (u ? ' <small>' + esc(u) + '</small>' : '') + '</b>' +
         (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? 'steady' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(c.text))) + '</em>' : '<em class="dx">new</em>') + '</button>';
     });
-    if (rows) extra += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">Last 4 weeks vs the 4 before</span><button class="linkbtn" data-act="vtab" data-id="metrics">All metrics</button></div>' + rows + '</div>';
+    if (rows) extra += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">Last 4 weeks, compared with the 4 before</span><button class="linkbtn" data-act="vtab" data-id="metrics">All metrics</button></div>' + rows + '</div>';
     return h + detail('Longer trends',extra + moreChecks());
   }
 
@@ -3237,7 +3296,7 @@
     const choices = pins();
     const links = choices.map(k => '<button class="line" data-act="vopen" data-id="' + esc(areaFor(k)[0] + ':' + k) + '">' +
       '<span class="k">' + esc(TM[k].name) + '</span>' + (tv.m === k ? ic('check') : CHEV) + '</button>').join('');
-    return (links ? '<details class="trend-links"><summary>Pinned metrics' + ic('down') + '</summary>' + links + '</details>' : '') +
+    return (links ? '<details class="trend-links pinned"><summary>Pinned metrics' + ic('down') + '</summary>' + links + '</details>' : '') +
       '<button class="trend-fold" data-act="vbrowse">All metrics' + CHEV + '</button>';
   }
   function viewArea(end) {
@@ -3248,11 +3307,12 @@
     let h = trendHeader(true);
     h += '<div class="tfind metric-title"><h2>' + esc(m.name) + '</h2>' +
       '<button class="iconbtn star' + (pinned ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button>' + rangeSelect() + '</div>';
+    if (MEAN[k]) h += '<p class="mwhat">' + esc(MEAN[k]) + '</p>';
     h += L.html + L.chart;
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
     if (!a.n) return h + chartLinks() + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
-    h += '<div class="row2 onebtn"><button class="btn ghost" data-act="vcmp">' + (tv.cmp && TM[tv.cmp] ? 'vs ' + esc(TM[tv.cmp].name) : 'Compare with…') + '</button><button class="btn ghost" data-act="vmoves">What moves it</button></div>';
+    h += '<div class="row2 onebtn"><button class="btn ghost" data-act="vcmp">' + (tv.cmp && TM[tv.cmp] ? 'vs ' + esc(TM[tv.cmp].name) : 'Compare with…') + '</button><button class="btn ghost" data-act="vmoves">What affects it</button></div>';
 
     // The picked day: its number, what was logged, and a way into that day.
     var pk = null; a.pts.forEach(function (p) { if (p.d === tvPick) pk = p; });
@@ -3265,13 +3325,12 @@
           : '<p class="small muted" style="margin-top:10px">Nothing was logged that day.</p>') + '</div>';
     }
 
-    h += chartLinks();
-    h += '<details class="trend-links"' + (tvPick ? ' open' : '') + '><summary>Reading details' + ic('down') + '</summary>';
+    h += '<details class="trend-links readings"' + (tvPick ? ' open' : '') + '><summary>Highs, lows and each ' + (m.x ? 'reading' : unitWord(k, 1)) + ic('down') + '</summary>';
     // Worth a look: the ends of the range and any weekday pattern. Each line picks its day on the chart.
     var top = a.pts.slice().sort(function (p, q) { return q.v - p.v; }), W = byWeekday(a), full = W.filter(function (w) { return w.n >= 2; });
     var looks = '<button class="line" data-act="vpick" data-id="' + top[0].d + '"><span class="ldot ok"></span><span class="k"><b>' + (m.hi || 'Highest') + ': ' + esc(m.fmt(top[0].v)) + '</b><i>' + esc(nice(top[0].d)) + '</i></span>' + CHEV + '</button>';
     if (a.n > 1) looks += '<button class="line" data-act="vpick" data-id="' + top[top.length - 1].d + '"><span class="ldot bad"></span><span class="k"><b>' + (m.lo || 'Lowest') + ': ' + esc(m.fmt(top[top.length - 1].v)) + '</b><i>' + esc(nice(top[top.length - 1].d)) + '</i></span>' + CHEV + '</button>';
-    if (m.band && sd !== null) { var inb = a.pts.filter(function (p) { return Math.abs(p.v - a.avg) <= sd; }).length; looks += '<div class="line"><span class="ldot"></span><span class="k"><b>' + inb + ' of ' + a.n + ' days in your usual range</b><i>The range is the middle of this period</i></span></div>'; }
+    if (m.band && sd !== null) { var inb = a.pts.filter(function (p) { return Math.abs(p.v - a.avg) <= sd; }).length; looks += '<div class="line"><span class="ldot"></span><span class="k"><b>' + inb + ' of ' + a.n + ' ' + unitWord(k, a.n) + ' in your usual range</b><i>The shaded band on the chart, the middle of this period</i></span></div>'; }
     if (a.n >= 14 && full.length >= 5) {
       var ws = full.slice().sort(function (p, q) { return q.avg - p.avg; }), gap = ws[0].avg - ws[ws.length - 1].avg;
       if (m.small !== undefined ? gap > m.small * 2 : gap / (Math.abs(a.avg) || 1) > 0.08)
@@ -3290,7 +3349,7 @@
       var w = sd !== null && m.band ? (p.v > a.avg + sd ? ['above usual', 'flat'] : p.v < a.avg - sd ? ['below usual', 'flat'] : ['in range', '']) : ['', ''], t = new Date(p.d + 'T12:00:00Z');
       return '<button class="trow day' + (p.d === tvPick ? ' on' : '') + '" data-act="vpick" data-id="' + p.d + '"><span class="tn">' + WD[t.getUTCDay()].slice(0, 3) + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><em class="dx ' + w[1] + '">' + w[0] + '</em><b class="tvv">' + esc(m.fmt(p.v)) + (unitOf(k) ? ' <small>' + esc(unitOf(k)) + '</small>' : '') + '</b></button>';
     }).join('') + '</div>';
-    h += L.cmp + moreIn(A, k, end) + '</details>';
+    h += L.cmp + moreIn(A, k, end) + '</details>' + chartLinks();
     if (tCmp) h += cmpSheet(k, list);
     return h;
   }
@@ -3493,7 +3552,7 @@
         var what = I.tag ? 'After a day you marked “' + I.tag + '” as happened' : I.factor ? 'After a day with ' + I.name.toLowerCase() : 'After a day with ' + I.name.toLowerCase() + ' above ' + PE.fmt(c.cut, I.fmt);
         return line(what + ', ' + when, O.name + ' ' + outFmt(O, L2.hi) + ' vs ' + outFmt(O, L2.lo) + ' in the later days it was checked on · ' + (L2.nHi + L2.nLo) + ' mornings · ' + span(c.from, c.to));
       }).join('') : '<p class="small">Nothing held up 1 to 3 days later.</p>';
-      h += detail('How this is checked', '<p class="small muted">Lumen looked at ' + D.tried + ' combinations (steps, active calories, workout minutes, caffeine and alcohol' + (D.tags ? ', and your ' + D.tags + ' most-answered tag' + (D.tags === 1 ? '' : 's') + ' as happened against didn’t happen, unanswered days left out' : '') + ', each 1, 2 and 3 days before). It picked ' + D.candidates + ' from the earlier half of your days and kept only those the later half showed again past a raised bar (' + D.bar + ' standard errors). The rest are inconclusive. A link is not proof of what caused it.</p>');
+      h += detail('How this is checked', '<p class="small muted">Lumen looked at ' + D.tried + ' combinations (steps, active calories, workout minutes, caffeine and alcohol' + (D.tags ? ', and your ' + D.tags + ' most-answered tag' + (D.tags === 1 ? '' : 's') + ' as happened against didn’t happen, unanswered days left out' : '') + ', each 1, 2 and 3 days before). It picked ' + D.candidates + ' from the earlier half of your days and kept only those the later half showed again by a clear margin. The rest are too close to call. A link is not proof of what caused it.</p>');
     }
     h += '</div>';
     var B = PE.bestDays(rows, 'energy');
@@ -3524,7 +3583,7 @@
     var P = N.P, rest = P.list.filter(function (p) { return p.status !== 'held'; });
     var h = '<div class="kicker">Patterns that held up</div>';
     if (P.held.length) h += P.held.map(patternCard).join('');
-    else h += '<div class="glass card ntp"><h2>None yet</h2><p class="small">Lumen looks for ' + P.list.length + ' things in your nights and reports one only when it shows up in your earlier nights and then again, clearly, in later nights it was not picked from. Nothing has cleared that bar so far.</p>' +
+    else h += '<div class="glass card ntp"><h2>None yet</h2><p class="small">Lumen checks ' + P.list.length + ' things about your nights, such as a steady bedtime or an active day. It reports one only after it shows up in your earlier nights and then again, clearly, in later ones. None has passed that test so far.</p>' +
       '<p class="small muted">There is nothing to do. It keeps checking as nights arrive.</p></div>';
     if (N.tip) h += tipCard(N.tip);
     h += forecastCard();
@@ -3547,9 +3606,10 @@
       const recorded=items.filter(item=>['Dinner','Eating window','Last movement log','Last caffeine'].includes(item.name));
       if (!recorded.length) return '';
       const ready=items.some(item=>item.results.length);
-      const progress=recorded.map(x=>x.name+' on '+(x.count+x.other)+(x.count+x.other===1?' day':' days')).join(' · ');
-      return '<div class="glass card"><h2>'+(ready?'No clear repeat yet':'Building your history')+'</h2>'+
-        '<p class="small">'+esc(progress)+'</p><p class="small muted">A highlight needs 14 matched pairs with a consistent difference across both periods. No change to your routine is needed.</p></div>';
+      const progress=recorded.map(x=>x.name.toLowerCase()+' on '+(x.count+x.other)+(x.count+x.other===1?' day':' days')).join(', ');
+      return '<div class="glass card"><h2>'+(ready?'No clear pattern yet':'Building your history')+'</h2>'+
+        '<p class="small">Lumen compares similar days to see what goes with better sleep, energy and recovery. It reports a link once it has shown up 14 times, in both your older and your newer days.</p>'+
+        '<p class="small muted">Recorded so far: '+esc(progress)+'. There is nothing for you to change. It keeps checking.</p></div>';
     }
     const {item,result:r}=best;
     const timed=!['Eating window','Movement minutes'].includes(item.name);
@@ -3560,20 +3620,22 @@
     const metric=r.metric==='energy'?'Latest energy rating':r.metric;
     const amount=Math.abs(r.diff)+(r.unit==='/5' || r.unit==='points'?(Math.abs(r.diff)===1?' point':' points'):' '+r.unit);
     const when=['Sleep','HRV','Overnight heart rate'].includes(r.metric)?'overnight':'the next day';
-    return '<div class="glass card brief"><div class="kicker">One recurring pattern · '+r.n+' matched pairs</div>'+
+    const what=lcFirst(item.name);
+    return '<div class="glass card brief"><div class="kicker">One pattern that keeps showing up</div>'+
       '<h2>'+esc(item.name+' and '+(metric==='HRV'?metric:metric.toLowerCase()))+'</h2>'+
-      '<p>'+esc(cap(metric)+' averaged '+amount+' '+change+' '+when+' '+(timed?'after later logs.':'after higher values.'))+'</p>'+
+      '<p>'+esc(cap(metric)+' averaged '+amount+' '+change+' '+when+' when '+what+' was '+(timed?'after '+cut:'over '+cut)+'.')+'</p>'+
       line(label,value(r.a))+line((timed?'By ':'Up to ')+cut,value(r.b))+
-      (linkedTiming(r)||'<p class="small muted">Both periods agree. Other differences between days could explain the pattern.</p>')+'</div>';
+      (linkedTiming(r)||'<p class="small muted">Seen in '+r.n+' pairs of similar days, in both your older and your newer days. Other differences between those days could still explain it.</p>')+'</div>';
   }
   function viewMoves() {
-    let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Health')+'">'+ic('back')+'</button><h2>What moves your numbers</h2></div>'+
-      '<p class="small muted">What your own nights and days show. Associations are not proof of cause. No experiments or changes to your routine are needed.</p>';
+    let h='<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to '+(tv?.fromToday?'Today':'Health')+'">'+ic('back')+'</button><h2>What affects your numbers</h2></div>'+
+      '<p class="small muted">What your own nights and days show. Two things moving together is not proof of cause. There is nothing for you to test or change.</p>';
     return h+movesBody();
   }
-  function movesBody() {
+  function movesBody(tagsRow) {
     let h='';
-    if (S.sample) return '<p>Personal comparisons stay off in sample mode.</p>';
+    const tags = tagsRow ? '<div class="pat-links">'+weekLink('au-discover','','Discoveries','How your nights compare after each tag you log',badge('spark','teal'))+'</div>' : '';
+    if (S.sample) return '<p>Personal comparisons stay off in sample mode.</p>'+tags;
     const N = notice();
     const primary = N.P.held.find(p=>p.k===tv?.pattern) || N.P.held[0];
     let hero = '';
@@ -3591,28 +3653,31 @@
     }
     h+=noticeSection(N);
     h+=personalSection();
-    h+='<div class="kicker">Every comparison · exploratory</div>';
+    h+='<div class="kicker">Everything Lumen compared</div>';
     const items=OP.patterns(historyRows(91));
     const summary = patternSummary(items);
     if (!hero) hero = summary || '<h2>Building your history</h2><p class="muted">No consistent pattern yet.</p>';
     else h += summary;
-    h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Days are paired within 21 days, matching weekday vs weekend, recorded travel context, time period and outcome source. Only tags you set to recurring or occasional use assumptions. Explicit answers take priority. Unknown and flagged days are skipped. Identical yes/no records are grouped. Later or higher values are compared with earlier or lower values. Results need seven pairs. Repeated means both halves agree with at least three pairs each and the gap exceeds two standard errors. Many comparisons, missing context and chance can still mislead. Spread is the standard deviation of paired differences.</p>')+'</div>';
+    h+='<div class="glass card">'+detail('How comparisons work','<p class="small muted">Lumen pairs up similar days: no more than three weeks apart, both weekdays or both weekend days, the same travel situation and the same source for the result. In each pair one thing differs, such as a later dinner, and Lumen looks at the night or day that followed. A result needs at least seven pairs. It counts as held only when your older and your newer days agree and the gap is bigger than chance usually makes.</p>'+
+      '<p class="small muted">Days with no answer and days you flagged with a symptom are left out. A tag you set as recurring or occasional is assumed on days you did not answer, and what you actually logged always wins. With this many comparisons some will still be flukes, so read each one as a hint.</p>')+'</div>';
     if (!items.length) h += '<p>Waiting for comparable days.</p>';
     const pending=items.filter(x=>!x.results.length);
     for (const item of items.filter(x=>x.results.length)) {
       const time=['Last food','First food','Last movement log','Dinner','Last caffeine','Breathing session'].includes(item.name);
-      const split=item.binary?'Yes vs no':item.gap?'More than '+Math.floor(item.cut)+' min before bed vs closer':time?'After '+QZ.clock12(Math.floor(item.cut))+' vs earlier or equal':'Above '+OP.round(item.cut)+(['Eating window','Time with others','Movement minutes'].includes(item.name)?' min':'')+' vs at or below';
+      const cutText=OP.round(item.cut)+(['Eating window','Time with others','Movement minutes'].includes(item.name)?' min':'');
+      const split=item.binary?'Yes, compared with no':item.gap?'More than '+Math.floor(item.cut)+' min before bed, compared with closer to bed':time?'After '+QZ.clock12(Math.floor(item.cut))+', compared with that time or earlier':'Above '+cutText+', compared with '+cutText+' or below';
       const lead=item.results.find(r=>r.repeated && ['Sleep','Morning energy','energy','Readiness','HRV'].includes(r.metric) && r.diff!==0);
       const takeaway=lead?'<p class="small">'+esc(lead.metric+' averaged '+Math.abs(lead.diff)+' '+lead.unit+(lead.diff>0?' higher':' lower')+
-        (item.binary?' on the following day after a yes.':time?' following later logs.':item.gap?' with more time before bed.':' following higher values.'))+'</p>'+linkedTiming(lead):'';
+        (item.binary?' the day after a yes.':time?' after a later time.':item.gap?' with more time before bed.':' after a higher amount.'))+'</p>'+linkedTiming(lead):'';
       const body=item.results.map(r=>line(r.metric+' · '+(r.diff>0?'+':'')+r.diff+' '+r.unit,
-        r.a+' vs '+r.b+' · '+r.n+' pairs · spread '+r.spread+' · '+(r.repeated?'repeated across both periods':'inconclusive'))).join('');
+        r.a+' against '+r.b+' · '+r.n+' pairs of similar days · '+(r.repeated?'held in both your older and newer days':'too close to call'))).join('');
       const timingNote=item.gap?'<p class="small muted">The gap can change because bedtime moved, the log moved, or both. Times use the local clock.</p>':'';
       h+='<div class="glass card">'+detail(item.name+' · '+item.results.length+' comparisons',
-        line(split,item.count+' vs '+item.other+' days · '+item.excluded+' skipped'+assumptionNote(item))+timingNote+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
+        line(split,item.count+' days against '+item.other+' · '+item.excluded+' left out'+assumptionNote(item))+timingNote+takeaway+body+(item.reason?'<p class="small muted">'+esc(item.reason)+'</p>':''))+'</div>';
     }
-    if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+' vs '+x.other+' days.'+assumptionNote(x))).join(''))+'</div>';
-    return hero + '<details class="more" id="more-patterns"><summary>More patterns</summary>'+h+'</details>';
+    if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+' days against '+x.other+'.'+assumptionNote(x))).join(''))+'</div>';
+    // On the Patterns tab the tag comparisons are one row under the lead, so there is one way to them.
+    return hero + tags + '<details class="more" id="more-patterns"><summary>More patterns</summary>'+h+'</details>';
   }
   function trendAct(a, id) {
     if (a === 'vweek') { tv = {week:id}; haptic(); render(true); return true; }
