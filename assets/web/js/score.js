@@ -25,7 +25,24 @@
   function sd(a) { if (a.length < 2) return null; var m = mean(a), s = 0; for (var i = 0; i < a.length; i++) s += (a[i] - m) * (a[i] - m); return Math.sqrt(s / (a.length - 1)); }
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
 
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  /* The day n days after `day` (before it when n is negative). Every score asks this thousands of times while it walks
+     back through its baseline windows, so a plain calendar date is stepped with arithmetic. Anything else (a date that
+     does not exist, a fraction of a day) takes the original route through Date and gives exactly what it always gave. */
+  var DAY_RE = /^[1-9]\d{3}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, DIM = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  function leap(y) { return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0); }
+  function addDays(day, n) {
+    if (n === (n | 0) && n > -4e5 && n < 4e5 && typeof day === 'string' && DAY_RE.test(day)) {
+      var y = +day.slice(0, 4), m = +day.slice(5, 7), d = +day.slice(8), dim = m === 2 && leap(y) ? 29 : DIM[m];
+      if (d <= dim) {
+        d += n;
+        if (d >= 1 && d <= dim) return day.slice(0, 8) + (d < 10 ? '0' : '') + d;
+        while (d < 1) { if (--m < 1) { m = 12; y--; } d += m === 2 && leap(y) ? 29 : DIM[m]; }
+        while (d > (dim = m === 2 && leap(y) ? 29 : DIM[m])) { d -= dim; if (++m > 12) { m = 1; y++; } }
+        if (y >= 1000 && y <= 9999) return y + (m < 10 ? '-0' : '-') + m + (d < 10 ? '-0' : '-') + d;
+      }
+    }
+    var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10);
+  }
 
   /* values of field f on the `win` days before `day` */
   function signal(r,f) {

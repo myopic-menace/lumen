@@ -54,7 +54,7 @@ public final class Background extends BroadcastReceiver {
         // read, the morning summary) and pushes the next daytime read back, so the jobs are only set again when the
         // settings changed or a job is missing (after a force stop).
         boolean same = cfg(c).toString().equals(o.toString());
-        Phone.writeJson(c, "bg.json", o);
+        if (!same) Phone.writeJson(c, "bg.json", o); // unchanged settings are not written to storage again
         scheduleMove(c);
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (!same || js.getPendingJob(JOB_RING) == null) scheduleRing(c, false);
