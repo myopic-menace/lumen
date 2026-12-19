@@ -2106,3 +2106,6 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 .chdr .find, .hdr .find { width: 40px; height: 40px; margin-right: 6px; }
 .hdr .find { margin-left: auto; }
 .chdr .find { margin-left: 0; }
+/* A long food search, or a long food name among a recipe's ingredients, wraps inside its card instead of pushing
+   the whole page sideways (chips with an icon do not wrap on their own). */
+.fsearch > .chip, .chip[data-act="fradd"] { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }

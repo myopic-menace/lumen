@@ -110,5 +110,12 @@ function count(re) { return (html().match(re) || []).length; }
     !!run && run.min===20 && (Math.abs(before-20*60000-startMs) < 2*60000 || Math.abs(before-startMs) < 2*60000 && new Date(before).getHours()*60+new Date(before).getMinutes() < 200));
   click('lpins'); click('lpinremove',1); click('lpinremove',0); click('lpinsave'); await wait();
   check('unpinning leaves an empty strip and keeps history', !st().logPins.length && !/class="glass pin-tile"/.test(html()) && st().log.filter(x=>!x.del && x.type==='water').length===2);
+  // 0.74.1: the day's first entry opens "Today so far"; a fold closed by hand stays closed.
+  var foldEl = function (count, open) { return { open: open, getAttribute: function (a) { return a === 'data-n' ? String(count) : null; } }; };
+  els['log-history'] = foldEl(0, false); tabTo('log');
+  check('a fold that was drawn empty opens once the day has an entry', /data-n="[1-9]\d*" id="log-history" open>/.test(html()));
+  els['log-history'] = foldEl(2, false); tabTo('log');
+  check('a fold closed by hand stays closed', /data-n="[1-9]\d*" id="log-history">/.test(html()));
+  delete els['log-history'];
   console.log(n + ' log fold and tab default checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

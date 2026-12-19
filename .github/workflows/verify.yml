@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p verify/json verify/food
-          curl -fsSL -o verify/json/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o verify/json/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           javac -cp verify/json/json.jar -d verify/food src/com/ev/lumen/FoodLookup.java src/com/ev/lumen/FatSecret.java test/FoodLookupTest.java
           java -cp verify/food:verify/json/json.jar com.ev.lumen.FoodLookupTest
 

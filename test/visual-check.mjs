@@ -229,6 +229,10 @@ try {
       ['Supplements / Meds','Check In','Movement','Bathroom','Tags','Other']);
     await act('fopen','other'); await capture('other-events');
     await act('fopen','food'); await capture('food-from-other');
+    // A long search wraps inside its card: capture() fails when the page grows wider than the phone.
+    await page.locator('#lf-q').fill('grilled chicken burrito bowl with brown rice and black beans'); await page.waitForTimeout(500);
+    await capture('food-long-search');
+    await page.locator('#lf-q').fill(''); await page.waitForTimeout(500);
     await act('fback'); await addEvent(); await act('fopen','supp'); await capture('supplements');
     await act('fwhen');
     assert.equal(await page.locator('#lf-day').count(),1,'supplement date picker duplicated');
