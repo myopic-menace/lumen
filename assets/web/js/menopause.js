@@ -86,12 +86,13 @@
     });
     return out;
   }
-  function nightText(x) {
+  // us: the person reads US units, so the temperature difference (kept in °C) is said in °F.
+  function nightText(x, us) {
     if (!x) return null;
     var bits = [];
     if (x.sleep) { var d = Math.round(x.sleep.without - x.sleep.with); if (Math.abs(d) >= 10) bits.push('about ' + Math.abs(d) + ' min ' + (d > 0 ? 'less' : 'more') + ' sleep'); }
     if (x.wake) { var w = Math.round(x.wake.with - x.wake.without); if (Math.abs(w) >= 5) bits.push(Math.abs(w) + ' min ' + (w > 0 ? 'more' : 'less') + ' time awake'); }
-    if (x.tempDev) { var c = Math.round((x.tempDev.with - x.tempDev.without) * 100) / 100; if (Math.abs(c) >= 0.1) bits.push('temperature ' + (c > 0 ? '+' : '') + c + ' °C'); }
+    if (x.tempDev) { var c = Math.round((x.tempDev.with - x.tempDev.without) * 100) / 100; if (Math.abs(c) >= 0.1) { if (us) c = Math.round(c * 180) / 100; bits.push('temperature ' + (c > 0 ? '+' : '') + c + (us ? ' °F' : ' °C')); } }
     if (x.hrv) { var h = Math.round(x.hrv.with - x.hrv.without); if (Math.abs(h) >= 3) bits.push('HRV ' + (h > 0 ? '+' : '') + h + ' ms'); }
     return bits.length ? 'On ' + x.n + ' nights with hot flashes or night sweats: ' + bits.join(', ') + ', against ' + x.others + ' other nights.'
       : 'Nights with hot flashes or night sweats (' + x.n + ') look about the same as other nights so far.';

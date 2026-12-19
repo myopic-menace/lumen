@@ -81,7 +81,9 @@
   /* This period against the one before, like with like. cur and prev are the readings in each window:
      [{ d, i, v, src }]. Both sides keep only the source most of this period's readings came from (the newest
      reading breaks a tie), so a change of device or app never reads as a change in the person.
-     Returns { src, a, b, out: { cur, prev, by: { src: n } } } with a and b as stat(). */
+     Returns { src, a, b, rest, out: { cur, prev, by: { src: n } } } with a and b as stat(). rest is this period's
+     readings from any other source: they stay out of the average, but a page still shows them, so the nights after
+     a change of device never look like nights with no reading. */
   function compare(cur, prev, o) {
     o = o || {};
     var count = {}, src = null, best = 0;
@@ -91,7 +93,7 @@
     var same = function (p) { return src === null || p.src === src; }, by = {};
     cur.concat(prev).forEach(function (p) { if (!same(p)) by[p.src] = (by[p.src] || 0) + 1; });
     var a = cur.filter(same), b = prev.filter(same);
-    return { src: src, a: stat(a, o.median), b: stat(b, o.median), out: { cur: cur.length - a.length, prev: prev.length - b.length, by: by } };
+    return { src: src, a: stat(a, o.median), b: stat(b, o.median), rest: cur.filter(function (p) { return !same(p); }), out: { cur: cur.length - a.length, prev: prev.length - b.length, by: by } };
   }
   // Runs of readings on consecutive days. A chart draws each run as its own line, so a missing day is a gap.
   function segments(pts) {

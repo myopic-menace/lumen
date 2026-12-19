@@ -57,6 +57,9 @@ t('nights with hot flashes against other nights', () => {
   assert.ok(x.n >= 10 && x.others >= 10);
   const txt = MN.nightText(x);
   assert.ok(/less sleep/.test(txt) && /time awake/.test(txt) && /temperature \+/.test(txt) && /HRV -/.test(txt), txt);
+  // 0.82: the difference is kept in °C and said in °F for a person who reads US units.
+  assert.ok(/temperature \+0\.16 °C/.test(txt), txt);
+  assert.ok(/temperature \+0\.29 °F/.test(MN.nightText(x, true)) && !/°C/.test(MN.nightText(x, true)), MN.nightText(x, true));
   assert.strictEqual(MN.nights([], days, TODAY), null);
 });
 

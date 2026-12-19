@@ -10,7 +10,7 @@
     { k: 'Sleep timing', w: 'Sleep 25%', t: 'Middle of the night within 30 minutes of your 2-week usual scores full marks.', src: 'Sleep regularity research (Phillips et al., 2017; Windred et al., 2024)' },
     { k: 'HRV balance', w: 'Readiness 26%', t: 'Last night\'s HRV (log rMSSD) against your own 60-day normal; within half a standard deviation is normal.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
     { k: 'Mean overnight heart rate', w: 'Readiness 22%', t: 'Overnight mean against the prior 60 days from the same source. Legacy minima are shown for context only.', src: 'Buchheit, 2014 (monitoring with HR and HRV)' },
-    { k: 'Body temperature', w: 'Readiness 13%', t: 'Night skin temperature difference from your normal; more than about 0.5 °C is flagged.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
+    { k: 'Body temperature', w: 'Readiness 13%', t: 'Night skin temperature difference from your normal; more than about 0.5 °C (0.9 °F) is flagged.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
     { k: 'Last night\'s sleep', w: 'Readiness 17%', t: 'The sleep score above feeds readiness.', src: 'Lumen' },
     { k: 'Sleep balance', w: 'Readiness 9%', t: 'Your last 14 nights, naps included, against your sleep need: your average night over the 8 weeks before, kept between 7 and 8 hours. Recent nights count most; a long night pays back at most 2 hours. Under 30 minutes of debt is full marks, 5 hours is half.', src: 'Sleep debt and recovery research (Van Dongen et al., 2003; Banks et al., 2010)' },
     { k: 'Recovery index', w: 'Readiness 4%', t: 'When overnight heart rate reached its lowest. In the first half of the night is full marks.', src: 'Lumen, from the ring\'s 5-minute heart rate' },
@@ -107,7 +107,9 @@
     var target = (goals && goals.sleep) || 8;
     var dur = lerp(h, 4, 0, target, 100);
     parts.push({ k: 'Total sleep', w: 50, score: dur, v: hm(r.total) });
-    if (h < target) notes.push(hm(target * 3600 - r.total) + ' short of your ' + hm(target * 3600) + ' sleep plan.');
+    // A night within a quarter of an hour of the plan is on the plan: a ring cannot tell 8h 11m from 8h 24m, and
+    // nobody needs to hear about 13 minutes.
+    if (target * 3600 - r.total >= 900) notes.push(span(target * 3600 - r.total) + ' short of your ' + hm(target * 3600) + ' sleep plan.');
     var eff = Number.isFinite(r.efficiency) && r.efficiency >= 0 && r.efficiency <= 100 ? r.efficiency : null;
     parts.push({ k: 'Efficiency', w: 15, score: eff === null ? null : lerp(eff, 65, 0, 90, 100), v: eff === null ? '–' : Math.round(eff) + '%' });
     if (eff !== null && eff < 85) notes.push('You were awake for more of the night than usual (' + Math.round(eff) + '% asleep).');
@@ -138,7 +140,7 @@
   function illness(days, day, x) {
     var r = days[day], signs = [];
     if (!r) return { flag: false, signs: signs };
-    if (typeof r.tempDev === 'number' && r.tempDev >= 0.5) signs.push('temperature +' + r.tempDev.toFixed(1) + ' °C');
+    if (typeof r.tempDev === 'number' && r.tempDev >= 0.5) signs.push('temperature ' + tempDiff(r.tempDev, x && x.us));
     var rb = history(days, day, 'resp', 30);
     if (typeof r.resp === 'number' && rb.length >= 7 && r.resp - mean(rb) >= 1) signs.push('breathing ' + (Math.round((r.resp - mean(rb)) * 10) / 10) + ' breaths/min faster');
     var hb = history(days, day, 'hrAvg', 30), h = signal(r, 'hrAvg');
@@ -182,7 +184,7 @@
     if (t !== undefined && t !== null) {
       var a = Math.abs(t);
       tS = a <= 0.3 ? 100 : lerp(a, 0.3, 100, 1.3, 0);
-      tV = (t >= 0 ? '+' : '−') + Math.abs(t).toFixed(1) + ' °C';
+      tV = tempDiff(t, goals && goals.us);
       if (t >= 0.5) notes.push('Body temperature is ' + tV + ' from normal. Watch for signs of getting sick.');
     }
     parts.push({ k: 'Body temperature', w: 15, score: tS, v: tV });
@@ -202,7 +204,7 @@
     parts.push({ k: 'Recovery from activity', w: 10, score: loadS, v: loadV });
     // Sleep balance: the last two weeks of sleep, naps included, against your sleep need.
     var db = debt(days, day, sleepNeed(days, day, goals && goals.sleep));
-    parts.push({ k: 'Sleep balance', w: 10, score: db ? db.score : null, v: db ? (db.min < 30 ? 'No debt' : hm(db.min * 60) + ' debt') : '–' });
+    parts.push({ k: 'Sleep balance', w: 10, score: db ? db.score : null, v: db ? (db.min < 30 ? 'No debt' : span(db.min * 60) + ' debt') : '–' });
     if (db && db.min >= 300) notes.push('You are about ' + Math.round(db.min / 60) + ' hours short over the last two weeks. An earlier night or a nap helps more than a lie-in.');
     // Recovery index: how early in the night heart rate reached its lowest.
     var ri = recoveryIndex(r);
@@ -291,7 +293,8 @@
     if (goals.rest) return { score: null, parts: parts.map(function (p) { return Object.assign({}, p, { score: null }); }), notes: ['Rest day · activity goals paused. Measurements are still recorded.'], live: true, carry: carry };
     var notes = [];
     var pct = Math.round(carry * 100);
-    if (pct > 0 && (ys !== null || yc !== null)) notes.push('Counts the last 24 hours: today so far plus ' + pct + '% of yesterday\'s steps and active calories. Yesterday\'s share fades through the day and is gone by midnight.');
+    // Only what yesterday really has is named: a ring that sends no step count carries over active calories alone.
+    if (pct > 0 && (ys !== null || yc !== null)) notes.push('Counts the last 24 hours: today so far plus ' + pct + '% of yesterday\'s ' + (ys !== null && yc !== null ? 'steps and active calories' : ys !== null ? 'steps' : 'active calories') + '. Yesterday\'s share fades through the day and is gone by midnight.');
     if (ts === null && tc === null) notes.push('No readings yet today, so this is yesterday\'s carry-over only.');
     if (ts !== null && ts < gs && frac > 0.5) notes.push((gs - Math.round(ts)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + ' today.');
     return { score: combine(parts), parts: parts, notes: notes, live: true, carry: carry };
@@ -341,11 +344,16 @@
     var first = null; c.forEach(function (p) { if (first === null && p[1] <= lo + 1) first = p[0]; });
     var at = first / 1000, after = Math.round(at * r.timeInBed / 60);
     var score = Math.round(at <= 0.5 ? 100 : lerp(at, 0.5, 100, 0.85, 35));
-    return { at: at, afterMin: after, score: score, text: 'lowest ' + hm(after * 60) + ' in' };
+    return { at: at, afterMin: after, score: score, text: 'lowest ' + span(after * 60) + ' in' };
   }
 
   function band(s) { return s === null || s === undefined ? '' : s >= 85 ? 'High' : s >= 70 ? 'Good' : s >= 60 ? 'Fair' : 'Pay attention'; }
   function hm(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm'; }
+  /* A skin temperature difference in words. Nights keep it in °C; `us` (the person reads US units) says it in °F.
+     It is a difference from their own usual, so it scales by 1.8 and never adds 32. The thresholds stay in °C. */
+  function tempDiff(c, us) { var x = us ? c * 1.8 : c; return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + (us ? ' °F' : ' °C'); }
+  // A length of time inside a sentence: "45 min" under an hour (never "0h 45m"), "1h 20m" from there.
+  function span(sec) { var m = Math.round(sec / 60); return m < 60 ? m + ' min' : hm(sec); }
 
   function day(days, d, goals) {
     return { sleep: sleepScore(days, d, goals), readiness: readiness(days, d, goals), activity: activity(days, d, goals) };
@@ -358,7 +366,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
+  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);
