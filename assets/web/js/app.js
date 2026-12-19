@@ -5630,9 +5630,10 @@
       if (d===today()) h+=pinStrip();
       h+='<div class="pin-head"><span class="kicker">Browse</span></div><div class="glass pin-browse">'+eventOptions(d,'',true)+'</div>';
       // Entries show without a tap once there are any; closing the fold sticks while the page stays up.
+      // A fold that was drawn empty was never closed by hand, so the day's first entry opens it.
       const fold=document.getElementById('log-history');
-      const open=d!==today() || logAll || entMenu || (fold ? fold.open : es.length > 0);
-      h+='<details class="pin-history" id="log-history"'+(open?' open':'')+'><summary class="glass"><b>'+
+      const open=d!==today() || logAll || entMenu || (fold && fold.getAttribute('data-n')!=='0' ? fold.open : es.length > 0);
+      h+='<details class="pin-history" data-n="'+es.length+'" id="log-history"'+(open?' open':'')+'><summary class="glass"><b>'+
         (d===today()?'Today so far':esc(nice(d)))+'</b><span>'+es.length+(es.length===1?' entry':' entries')+'</span>'+ic('down')+'</summary>'+
         logStats(d,s);
     }
