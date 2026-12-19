@@ -620,9 +620,15 @@
   /* 0.37: Due now. Only what is due at this hour: supplement doses whose time has come, habits for this part of the
      day, and to-dos due today or late. One tap each, with Undo. Nothing due, no card. Never more than four rows. */
   var PART = { morning: 0, anytime: 0, afternoon: 720, evening: 1020 };
+  // Minutes into Lumen's day: after midnight, until the day turns over, it keeps counting past 24 hours.
+  function partNow() { var nowS = LS.localStamp(new Date()); return nowS.slice(0, 10) === today() ? +nowS.slice(11, 13) * 60 + +nowS.slice(14, 16) : 1440 + +nowS.slice(11, 13) * 60; }
+  // Has this habit's part of the day come? An evening habit isn't the next thing to do in the morning.
+  function partDue(h) { return (PART[h.tod] || 0) <= partNow(); }
+  // Close to bed: from 90 minutes before the wind-down starts, and through the small hours. No time to start moving.
+  function nearBed() { try { var now = new Date(), hr = now.getHours(); return hr < 4 || hr * 60 + now.getMinutes() >= QZ.windDown(S, today()).at - 90; } catch (e) { return false; } }
   function dueNow() {
     if (S.sample) return null;
-    var d = today(), nowS = LS.localStamp(new Date()), nm = nowS.slice(0, 10) === d ? +nowS.slice(11, 13) * 60 + +nowS.slice(14, 16) : 1440 + +nowS.slice(11, 13) * 60;
+    var d = today(), nm = partNow();
     var skip = nextShown ? nextShown.key : '', out = { supps: [], rows: [], more: 0 };
     var st = suppState(d), slots = {};
     suppActive().forEach(function (x) {
@@ -2089,7 +2095,7 @@
   function focusStep() {
     var d = HB.today(S), st = NS.step(S, d, nsCtx());
     if (!st) return S.weeklyGoals?.[RM.weekOf(d)] ? '' : lightOffer();
-    if (!st.scheduled || st.done || nextSkipped({ act: 'nafocus', id: st.h.id })) return '';
+    if (!st.scheduled || st.done || !partDue(st.h) || nextSkipped({ act: 'nafocus', id: st.h.id })) return '';
     var c = NS.consistency(S, st.h, d), small = st.size === 'small';
     var sub = small ? st.why : c.pct !== null && c.n >= 5 ? 'Done on ' + c.pct + '% of days lately' + (c.week ? ', ' + c.week + ' this week' : '') + '. Small days count.' : 'Most habits take about two months to stick. Small days count in full.';
     nextShown = { key: 'nafocus:' + st.h.id, text: st.h.name };
@@ -2140,7 +2146,7 @@
     }
     let n = nextAction(true);
     if (!n && quiet) return '';
-    const tn = n ? null : trainingDue();
+    const tn = n || nearBed() ? null : trainingDue();
     if (tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
     if (n) {
       nextShown = { key: n.act + ':' + (n.id || ''), text: n.text };
@@ -5302,22 +5308,24 @@
     if (S.restDays?.[today()]) return null;
     // The weekly action comes after time-sensitive prompts. Opening it never
     // logs a workout or marks the goal done.
-    if (onToday && !S.sample && (S.weeklyGoals?.[RM.weekOf(d)] || S.roadmap?.on) && !S.workout && hr>=6 && hr<21) {
+    // 0.75.1: each action keeps to its own part of the day (RM.fitsNow), so the wind-down waits for the evening.
+    if (onToday && !S.sample && (S.weeklyGoals?.[RM.weekOf(d)] || S.roadmap?.on) && !S.workout) {
       const p = focusToday();
-      if (!p.paused && !p.current.done && p.progress.count<p.progress.target &&
+      let night = null; try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
+      if (RM.fitsNow(p.plan.key, hr * 60 + new Date().getMinutes(), night) && !p.paused && !p.current.done && p.progress.count<p.progress.target &&
           ok(o = {text:p.goal.title, sub:p.label+' · '+goalProgressText(p), act:'mopen', id:'roadmap', btn:'View goal'})) return o;
     }
-    var mode = dayMode(), tnx = mode === 'push' ? trainingDue() : null;
+    var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
-    if (mode !== 'mvd' && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.cal - kc).toLocaleString('en-US') + ' active kcal to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    if (mode !== 'mvd' && !late && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.cal - kc).toLocaleString('en-US') + ' active kcal to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
     }
     var s = LS.summary(S, d), fav = LS.quick(S, 'food', 1)[0];
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
-    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.done && !x.h.avoid && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
+    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.done && !x.h.avoid && partDue(x.h) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
     if (hab) hab.streak = HB.streak(S, hab.h, d);
     if (hab) if (ok(o = { text: hab.h.name, sub: 'Habit' + (hab.streak > 1 ? ' · ' + hab.streak + '-day streak' : ''), act: 'nahabit', id: hab.h.id, btn: hab.h.kind === 'check' ? 'Tick' : '+' + (hab.h.step || 1) })) return o;
     if (!s.checkedIn) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;

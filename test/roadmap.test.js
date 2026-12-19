@@ -160,4 +160,42 @@ t('a lighter week makes the small version the default, and a chosen full day sti
   assert.equal(RM.sizeFor({key:'walk',light:true,size:{walk:{[d]:'full'}}},d,false),'full');
   assert.equal(RM.sizeFor({key:'walk'},d,false),'full');
 });
+t('each weekly action is the next step only in its own part of the day', () => {
+  const night = { wind: 21 * 60 + 15, bed: 22 * 60 }, at = (h, m) => h * 60 + (m || 0);
+  // The report: "Wind down before bed" at 10:30 in the morning.
+  assert.equal(RM.fitsNow('quiet', at(10, 30), night), false, 'no wind-down in the morning');
+  assert.equal(RM.fitsNow('quiet', at(6), night), false);
+  assert.equal(RM.fitsNow('quiet', at(15), night), false, 'nor in the afternoon');
+  assert.equal(RM.fitsNow('quiet', at(19, 14), night), false, 'not until two hours before the wind-down starts');
+  assert.equal(RM.fitsNow('quiet', at(19, 15), night), true);
+  assert.equal(RM.fitsNow('quiet', at(22, 30), night), true, 'still there half an hour past bedtime');
+  assert.equal(RM.fitsNow('quiet', at(22, 31), night), false);
+  // A bedtime after midnight: the evening runs past 12.
+  const owl = { wind: 24 * 60 + 15, bed: 25 * 60 };
+  assert.equal(RM.fitsNow('quiet', at(0, 40), owl), true, 'a late sleeper still gets it after midnight');
+  assert.equal(RM.fitsNow('quiet', at(22, 15), owl), true);
+  assert.equal(RM.fitsNow('quiet', at(10, 30), owl), false);
+  assert.equal(RM.fitsNow('quiet', at(20), null), true, 'without a bedtime plan the evening still counts');
+  assert.equal(RM.fitsNow('quiet', at(10, 30), null), false);
+  // Breakfast actions belong to the morning.
+  for (const k of ['protein', 'fiber']) {
+    assert.equal(RM.fitsNow(k, at(7), night), true);
+    assert.equal(RM.fitsNow(k, at(11), night), false, k + ' at breakfast is not an afternoon step');
+    assert.equal(RM.fitsNow(k, at(20), night), false);
+  }
+  // The lunch walk waits for late morning; movement stops 90 minutes before the wind-down and never runs past 9 PM.
+  assert.equal(RM.fitsNow('walk', at(7), night), false, 'no lunch walk at 7 AM');
+  assert.equal(RM.fitsNow('walk', at(11), night), true);
+  for (const k of ['walk', 'cardio', 'strength']) {
+    assert.equal(RM.fitsNow(k, at(13), night), true);
+    assert.equal(RM.fitsNow(k, at(19, 44), night), true);
+    assert.equal(RM.fitsNow(k, at(19, 45), night), false, k + ' is not offered close to bed');
+    assert.equal(RM.fitsNow(k, at(20, 59), owl), true);
+    assert.equal(RM.fitsNow(k, at(21), owl), false);
+    assert.equal(RM.fitsNow(k, at(5, 59), night), false);
+  }
+  assert.equal(RM.fitsNow('cardio', at(6), night), true);
+  assert.equal(RM.fitsNow('nothing', at(12), night), false);
+  for (const k of Object.keys(RM.actions)) assert.equal([0, 180, 360, 630, 780, 1080, 1230, 1320].some(m => RM.fitsNow(k, m, night)), true, k + ' has a time of day');
+});
 console.log(n + ' roadmap tests passed');
