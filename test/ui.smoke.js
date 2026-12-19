@@ -220,7 +220,9 @@ check('an empty time cannot silently become noon', countShakes() === 1);
 els['lr-time'].value = '24:00'; click({ 'data-act': 'lrepeatsave' });
 check('out-of-range timestamps are rejected', countShakes() === 1);
 els['lr-time'].value = '18:37'; click({ 'data-act': 'lrepeatsave' });
-var past = JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'food' && /T18:37$/.test(e.at); });
+// Match the past day too: an entry logged "now" earlier in this run also ends in 18:37 when the suite runs at that minute.
+var pastDay = ctx.LumenScore.addDays(localToday(), -1);
+var past = JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'food' && e.at === pastDay + 'T18:37'; });
 check('the chosen past time is retained and can be undone', countShakes() === 2 && past.length === 1 && /data-act="ffundo"/.test(html()));
 click({ 'data-act': 'ffundo' });
 click({ 'data-act': 'lfood', 'data-id': foodId });
