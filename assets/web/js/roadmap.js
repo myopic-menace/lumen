@@ -168,15 +168,16 @@
 
   // Everyday actions use calendar weeks. The long-term plan still advances on
   // its own anniversary. A small day and a full day each count once.
+  // when: the part of the day the action belongs to as Today's one next step (see fitsNow).
   const actions = {
-    walk: { title:'Walk after lunch', icon:'walk', days:3, full:10, small:5,
+    walk: { title:'Walk after lunch', icon:'walk', days:3, full:10, small:5, when:'lunch',
       why:'Lunch is a reminder. A walk or treadmill session at any time counts.' },
-    quiet: { title:'Wind down before bed', icon:'moon', days:3, full:5, small:1,
+    quiet: { title:'Wind down before bed', icon:'moon', days:3, full:5, small:1, when:'evening',
       why:'Try a quiet break before bed. A breathing session in Lumen counts automatically.' },
-    protein: { title:'Add protein at breakfast', icon:'food', days:3,
+    protein: { title:'Add protein at breakfast', icon:'food', days:3, when:'breakfast',
       full:'Include a familiar protein source', small:'Start with a few bites',
       why:'Breakfast entries with protein count automatically. You can also check it off without logging food.' },
-    fiber: { title:'Add fiber at breakfast', icon:'food', days:3,
+    fiber: { title:'Add fiber at breakfast', icon:'food', days:3, when:'breakfast',
       full:'Include fruit or whole grains', small:'Try a few bites of fruit',
       why:'Breakfast entries with fiber count automatically. You can also check it off without logging food.' },
     // For someone already doing regular cardio: keep it going rather than restart at a 10-minute walk.
@@ -195,6 +196,24 @@
   // Regular cardio: 6 or more sessions of 20 minutes or longer across the last 28 days (about 1.5 a week).
   function isActive(entries) {
     return entries.filter(e => !e.del && ['cardio','workout'].includes(e.type) && e.min >= 20).length >= 6;
+  }
+
+  /* 0.75.1: whether an action fits as Today's one next step at this minute of the day (minutes after midnight).
+     "Wind down before bed" used to be offered from 6 AM to 9 PM like every other action, so it showed in the
+     morning. Now each action keeps to its own part of the day:
+       - a breakfast action from 6 to 11 AM;
+       - the wind-down from two hours before it starts until half an hour past bedtime (it may run past midnight);
+       - the lunch walk from 11 AM, cardio and strength from 6 AM, all three until 90 minutes before the
+         wind-down starts and never past 9 PM.
+     night: { wind, bed } in minutes from the bedtime plan (after midnight counts past 1440); without one, a
+     9:00 PM wind-down and 9:45 PM bedtime stand in. The goal's own page is open at any hour. */
+  function fitsNow(key, min, night) {
+    const a = actions[key];
+    if (!a || !(min >= 0)) return false;
+    const wind = night && night.wind > 0 ? night.wind : 1260, bed = night && night.bed >= wind ? night.bed : wind + 45;
+    if (a.when === 'evening') { const m = min < 720 ? min + 1440 : min; return m >= wind - 120 && m <= bed + 30; }
+    if (a.when === 'breakfast') return min >= 360 && min < 660;
+    return min >= (a.when === 'lunch' ? 660 : 360) && min < Math.min(1260, wind - 90);
   }
 
   // A lighter week (chosen in the Sunday review) makes the small version the default every day; a full day still counts.
@@ -233,6 +252,6 @@
     return { start:addDays(end,-6), end, next:addDays(end,1), due:wd===6 || wd===0 };
   }
 
-  var api = { actions, actionFor, isActive, sizeFor, progress, reviewDates, compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
+  var api = { actions, actionFor, isActive, fitsNow, sizeFor, progress, reviewDates, compareWeeks, trialCompare: trialCompare, build: build, behind: behind, focus: focus, changes: changes, FOCUS: FOCUS, spread: spread, weekOf: weekOf, PHASES: PHASES, METRICS: M, LABS: LABS, PHASE_DAYS: PHASE_DAYS, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenRoadmap = api;
 })(this);
