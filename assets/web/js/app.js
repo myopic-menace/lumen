@@ -2975,14 +2975,10 @@
     if (!total) return '';
     return '<div class="daily-meter"><b>'+n+' of '+total+' '+label+'</b><progress aria-label="'+label+'" value="'+n+'" max="'+total+'"></progress></div>';
   }
-  // The number under one bar. On a narrow phone hours are written 6:31 so seven fit side by side.
-  function weekShort(k,v) {
-    if (TM[k].fmt !== hrs) return TM[k].fmt(v);
-    const narrow = (typeof window !== 'undefined' && window.innerWidth || 400) < 380, min = Math.round(v*60);
-    return narrow ? Math.floor(min/60)+':'+pad(min%60) : hrs(v);
-  }
   /* Seven days as bars from zero, with the usual as a dashed line across them. Each day and its number sit under its
-     bar, so nothing has to be read off an axis. A day with no reading is a gap and a dash, never a zero. */
+     bar, so nothing has to be read off an axis. Where a column is too narrow for "7h 05m" (a small phone, or a large
+     font size) the number wraps onto two lines instead of running into its neighbour. A day with no reading is a gap
+     and a dash, never a zero. */
   function weekBars(k,x,extra) {
     const m = TM[k], unit = unitOf(k), usual = x.b.n >= MIN_T ? x.b.avg : null, by = {}, H = 92;
     x.a.pts.forEach(p => { by[p.d] = p.v; });
@@ -2990,7 +2986,7 @@
     const name = d => WD[new Date(d+'T12:00:00Z').getUTCDay()];
     const full = v => m.fmt(v)+(unit ? ' '+unit : '');
     const bars = x.dates.map(d => by[d] === undefined ? '<span></span>' : '<i style="height:'+Math.max(4,Math.round(by[d]/peak*H))+'px"></i>').join('');
-    const foot = x.dates.map(d => '<span><b>'+name(d).slice(0,3)+'</b><small>'+(by[d] === undefined ? '–' : esc(weekShort(k,by[d])))+'</small></span>').join('');
+    const foot = x.dates.map(d => '<span><b>'+name(d).slice(0,3)+'</b><small>'+(by[d] === undefined ? '–' : esc(m.fmt(by[d])))+'</small></span>').join('');
     const spoken = x.dates.map(d => name(d)+' '+(by[d] === undefined ? 'no reading' : full(by[d]))).join(', ')+(usual === null ? '' : '. Your usual is '+full(usual));
     return '<div class="glass card wkb"><div role="img" aria-label="'+esc(spoken)+'"><div class="wkb-plot" style="height:'+(H+10)+'px">'+bars+
       (usual === null ? '' : '<em style="bottom:'+Math.round(usual/peak*H)+'px"></em>')+'</div><div class="wkb-foot">'+foot+'</div></div>'+

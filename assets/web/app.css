@@ -2130,8 +2130,8 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 .wkb-plot i { display: block; width: 100%; max-width: 34px; margin: 0 auto; border-radius: 7px 7px 2px 2px; background: linear-gradient(var(--au1), #4baabb); }
 .wkb-plot em { position: absolute; left: -2px; right: -2px; height: 0; border-top: 2px dashed rgba(240, 244, 250, .82); pointer-events: none; }
 .wkb-foot { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; }
-.wkb-foot b { display: block; font-size: 13px; font-weight: 600; color: var(--text); }
-.wkb-foot small { display: block; margin-top: 2px; font-size: 11.5px; letter-spacing: -.02em; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wkb-foot b { display: block; margin: 0 -3px; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.wkb-foot small { display: block; margin: 2px -3px 0; font-size: 11.5px; line-height: 1.3; letter-spacing: -.02em; color: var(--text2); font-variant-numeric: tabular-nums; }
 .wkb-key { display: flex; align-items: center; gap: 10px; margin: 12px 2px 0; font-size: 14px; line-height: 1.4; color: var(--text2); }
 .wkb-key i { flex: none; width: 24px; height: 0; border-top: 2px dashed rgba(240, 244, 250, .82); }
 .week-view > .wk-what { margin: 2px 4px 22px; font-size: 15px; line-height: 1.5; color: var(--text2); }
