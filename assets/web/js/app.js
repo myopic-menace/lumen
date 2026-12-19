@@ -501,7 +501,7 @@
   }
 
   function viewEmpty() {
-    return consoleHead(esc(dateKick(today())), 'Today') + todayAction() + evening(today()) + tagTimerCard() + homeBoard(today()) +
+    return consoleHead(esc(dateKick(today())), 'Today') + todayAction() + evening(today()) + tagTimerCard() + homeBoard(today(), true) +
       todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
@@ -1949,7 +1949,7 @@
      next step, the roadmap, and how fresh the numbers are. Everything else is one tap down. ---------- */
   // The header of the three main screens: a small line above the title, and Settings as a gear at the right.
   function consoleHead(kick, title, extra) {
-    return '<div class="hdr chdr"><h1><span class="sub ck">' + kick + '</span>' + esc(title) + '</h1>' + (extra || '') + gearBtn() + '</div>';
+    return '<div class="hdr chdr"><h1><span class="sub ck">' + kick + '</span>' + esc(title) + '</h1>' + (extra || '') + findBtn() + gearBtn() + '</div>';
   }
   function dateKick(d) { var t = new Date(d + 'T12:00:00Z'); return 'Lumen / ' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate(); }
   function samplePill() { return S.sample ? '<span class="pill">Sample data</span>' : ''; }
@@ -2120,9 +2120,20 @@
   }
   /* One changing section: the morning check-in first and alone; after it the one next step with whatever else is
      due right now under it, one tap each. After the evening review the day is done and nothing more is asked. */
+  /* 0.73: while the morning check-in is the one button, a single quiet line names what waits after it.
+     It is text only, so the check-in stays the one thing to tap. */
+  function thenLine() {
+    var D = dueNow(); if (!D) return '';
+    var names = [];
+    D.supps.forEach(function (g) { g.items.forEach(function (x) { names.push(x.name); }); });
+    D.rows.forEach(function (r) { names.push(r.name); });
+    var n = names.length + D.more; if (!n) return '';
+    return '<p class="today-then">Then <b>' + n + ' more</b> today · ' + esc(names.slice(0, 3).join(', ')) + (n > 3 ? ' +' + (n - 3) : '') + '</p>';
+  }
   function todayNext() {
     var a = todayAction();
-    if (S.sample || nextShown?.key === 'qstart:morning' || S.quizDone?.evening === HB.today(S)) return a;
+    if (!S.sample && nextShown?.key === 'qstart:morning') return a + thenLine();
+    if (S.sample || S.quizDone?.evening === HB.today(S)) return a;
     var d = dueCard();
     return d ? '<div class="today-next">' + a + d + '</div>' : a;
   }
@@ -2186,14 +2197,14 @@
     const diff=a-b, m=TM[k];
     return (diff?(diff>0?'+':'−')+(m.diff?m.diff(diff):m.fmt(Math.abs(diff))+' '+unitOf(k)):'Same')+' vs yesterday';
   }
-  function homeBoard(d) {
+  function homeBoard(d, tl) {
     return '<div class="between au-head"><h2>Pinned</h2><button class="chip" data-act="au-edit">Edit</button></div>'+
-      homePins().map(k=>{
+      '<div class="au-pins">'+homePins().map(k=>{
         const m=TM[k], value=k==='activeCal'?calNow(S.days[d]||{},d):m.get(d), pts=tstat(k,spanDays(d,7)).pts.filter(p=>srcOf(k,p.d)===srcOf(k,d));
         return '<button class="glass au-pin" data-act="vopen" data-id="'+areaFor(k)[0]+':'+k+'"><span>'+esc(m.name)+'<b>'+
           (Number.isFinite(value)?esc(m.fmt(value)+' '+unitOf(k)):'Awaiting data')+'</b><small>'+esc(dayDelta(k,d))+'</small></span>'+
           (pts.length>1?pinChart(pts,areaFor(k)[3],7):CHEV)+'</button>';
-      }).join('')+'<button class="btn ghost" data-act="au-time">'+ic('clock')+'Daily timeline</button>';
+      }).join('')+'</div>'+(tl?'<button class="btn ghost" data-act="au-time">'+ic('clock')+'Daily timeline</button>':'');
   }
   function evening(d) {
     if (sky()!=='night'||S.sample) return '';
@@ -2273,7 +2284,54 @@
       '</div><button class="btn ghost" data-act="au-browse">Browse all</button></section>';
   }
   function showPanel() {
-    return ({edit:homeEditor,time:timeline,discover:discoveries,week:recap,quick:quickPanel})[panel]();
+    return ({edit:homeEditor,time:timeline,discover:discoveries,week:recap,quick:quickPanel,jump:jumpPanel})[panel]();
+  }
+  /* 0.73: one search from every tab. It finds things to log (the same rows as Log's own search), any screen or
+     reading, and any Settings page. Picking a result goes where its usual row goes; the search itself keeps nothing. */
+  let jumpQ='', jumpHits=[];
+  function findBtn() { return '<button class="iconbtn find" data-act="au-jump" aria-label="Search Lumen">'+ic('search')+'</button>'; }
+  function jumpPlaces() {
+    const P=[], add=(g,t,sub,icon,tone,keys,run)=>P.push({g,t,sub,icon,tone,keys:keys||'',run});
+    const score=k=>()=>{ go('today'); ringSel=k; sheet='score'; sheetIn=true; render(); };
+    const trend=(a,id)=>()=>{ go('trends'); trendAct(a,id); };
+    if (dayList().length) {
+      add('Go to','Sleep score','Last night, on Today','moon','violet','night',score('sleep'));
+      add('Go to','Readiness score','On Today','ringi','teal','recovery ready',score('readiness'));
+      add('Go to','Movement score','On Today','walk','peri','activity active calories steps',score('activity'));
+      add('Go to','Daily timeline','Your day, hour by hour','clock','aqua','day hours',()=>{ go('today'); auroraAction('time'); });
+      add('Go to','Sleep this week','Last 7 days','moon','peri','trend',trend('vweek','total'));
+      add('Go to','Recovery this week','HRV and resting pulse','heart','teal','trend hrv pulse heart',trend('vweek','hrv'));
+      add('Go to','Movement this week','Active calories','flame','peri','trend activity',trend('vweek','activeCal'));
+      add('Go to','Discoveries','Tags, sleep and overnight HRV','spark','teal','patterns tags',()=>{ go('trends'); auroraAction('discover'); });
+      add('Go to','Weekly recap','Workout minutes and heart rate zones','walk','peri','week zones workout',()=>{ go('trends'); auroraAction('week'); });
+    }
+    if (!S.sample) add('Go to','This week','Your one focus and the plan','flag','aqua','roadmap focus plan goal',()=>{ go('today'); metAct('mopen','roadmap'); });
+    add('Go to','Habits','Today\'s habits','check','aqua','habit routine',()=>{ habSeg='habits'; go('habits'); });
+    add('Go to','To-dos','Open tasks','check','peri','todo task list',()=>{ habSeg='todos'; go('habits'); });
+    add('Go to','Targets','On Trends','flag','teal','goals',trend('vtab','targets'));
+    add('Go to','Patterns','On Trends','spark','violet','correlations',trend('vtab','patterns'));
+    add('Go to','All metrics','Pinned readings and charts','pulse','teal','charts readings',trend('vtab','metrics'));
+    AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,A[1]+' chart',A[2],A[3],TM[k].say||'',trend('vopen',A[0]+':'+k)); }));
+    Object.keys(SETPAGES).forEach(k=>add('Settings',SETPAGES[k],'Settings','grid','peri','setting settings '+(SET_SYN[k]||''),()=>toSettings(k)));
+    return P;
+  }
+  function jumpList() {
+    const q=jumpQ.trim().toLowerCase(); jumpHits=[];
+    if (!q) return '<p class="hint jump-hint">Find something to log, any screen or reading, or a setting. Try sleep, coffee or ring.</p>';
+    let log=S.sample ? '' : eventOptions(today(),q);
+    if (/No matching events/.test(log)) log='';
+    log=log.replace('<div class="kicker">Browse</div>','<div class="kicker">Log</div>');
+    const rank=p=>{ const t=p.t.toLowerCase(); return t.startsWith(q) ? 0 : t.includes(q) ? 1 : (p.keys+' '+p.sub).toLowerCase().includes(q) ? 2 : 9; };
+    const hits=jumpPlaces().map(p=>({p,r:rank(p)})).filter(x=>x.r<9).sort((a,b)=>a.r-b.r).map(x=>x.p);
+    const row=p=>{ jumpHits.push(p); return '<button class="simple-row" data-act="au-go" data-id="'+(jumpHits.length-1)+'">'+badge(p.icon,p.tone,true)+
+      '<span><b>'+esc(p.t)+'</b><small>'+esc(p.sub)+'</small></span>'+CHEV+'</button>'; };
+    const group=(g,n)=>{ const L=hits.filter(p=>p.g===g).slice(0,n); return L.length ? '<div class="kicker">'+g+'</div>'+L.map(row).join('') : ''; };
+    const h=(log ? '<div class="jump-log">'+log+'</div>' : '')+group('Go to',7)+group('Settings',5);
+    return h || '<p class="muted">Nothing called "'+esc(jumpQ.trim())+'". Try a shorter word.</p>';
+  }
+  function jumpPanel() {
+    return '<div class="jump-top"><label class="logsearch jump-field">'+ic('search')+'<input id="jq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search Lumen" aria-label="Search Lumen" value="'+esc(jumpQ)+'"></label>'+
+      '<button class="linkbtn" data-act="au-close">Cancel</button></div><div class="glass card jump-list" id="jlist">'+jumpList()+'</div>';
   }
   function sortHome(from,to) {
     const list=homePins();
@@ -2285,6 +2343,8 @@
     switch(a) {
       case 'close': panel=''; break;
       case 'edit': panel='edit'; break;
+      case 'jump': jumpQ=''; panel='jump'; sheet=null; haptic(); render(true); document.getElementById('jq')?.focus?.(); return;
+      case 'go': { const p=jumpHits[+id]; panel=''; jumpHits=[]; haptic(); if (p) p.run(); else render(true); return; }
       case 'hour': S.nightHour=+id; save(); break;
       case 'remove': list.splice(+id,1); S.homePins=list; save(); break;
       case 'add': if(homeKeys.includes(id)) { S.homePins=list.concat(id); save(); } break;
@@ -2358,6 +2418,8 @@
     // Last night's numbers open from the Sleep score; Last week lives on Health.
     if (has && !isToday) { var ln = lastNightLine(cur); if (ln) rows += moreLine('mopen', 'all', 'pulse', 'teal', 'That night\'s numbers', ln); }
     if (isToday) {
+      // 0.73: the timeline is a place to go, so it sits with the other places instead of as a button of its own.
+      rows += moreLine('au-time', '', 'clock', 'aqua', 'Daily timeline', 'Your day, hour by hour');
       if (cycleOn()) { var cyl = cycleLine(); if (cyl) rows += moreLine('flow', 'cycle', 'drop', 'rose', 'Cycle', cyl); }
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       var stl = stressLine(cur); if (stl) rows += moreLine('mopen', 'stressMin', 'pulse', 'violet', 'Stress and recovery', stl);
@@ -2808,7 +2870,7 @@
     return h + '</div>';
   }
   function trendHeader(chart) {
-    const search = chart || tTab === 'overview' || tTab === 'metrics' ? '<button class="iconbtn" data-act="vsearch" aria-label="' +
+    const search = !chart && tTab === 'overview' ? findBtn() : chart || tTab === 'metrics' ? '<button class="iconbtn" data-act="vsearch" aria-label="' +
       (!chart && tSearch ? 'Close search' : 'Search metrics') + '">' + ic(!chart && tSearch ? 'close' : 'search') + '</button>' : '';
     return '<div class="trend-head">' + (chart ? '<button class="iconbtn" data-act="vback" aria-label="Back to Health">' + ic('back') + '</button>' :
       tv?.pattern ? '<button class="iconbtn" data-act="vback" aria-label="Back to weekly detail">'+ic('back')+'</button>' :
@@ -2828,9 +2890,9 @@
       change.text+' '+(k === 'total' ? change.up ? 'longer' : 'shorter' : change.up ? 'higher' : 'lower');
     return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b) };
   }
-  function weekLink(act,id,title,sub,icon) {
+  function weekLink(act,id,title,sub,icon,flag) {
     return '<button class="simple-row" data-act="'+act+'" data-id="'+id+'">'+(icon || '')+
-      '<span><b>'+esc(title)+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</span>'+CHEV+'</button>';
+      '<span><b>'+esc(title)+(flag ? ' <em class="flagpill">'+esc(flag)+'</em>' : '')+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</span>'+CHEV+'</button>';
   }
   function auroraArt(icon) {
     return '<div class="dawn-art" aria-hidden="true">'+ic(icon)+
@@ -2880,11 +2942,18 @@
     const summary=x=>x.a.n<MIN_T?'Waiting for readings':x.now+' · '+x.delta;
     const recovery=[hrv,pulse].filter(x=>x.a.n>=MIN_T).map(x=>(x.k==='hrv'?'HRV ':'Pulse ')+x.now).join(' · ');
     const week=sleepWeek();
+    /* 0.73: a reading that moved the wrong way against its usual (HRV or movement lower, resting pulse higher)
+       leads the list under "Worth a look". Steady, better or still-building readings keep their place. */
+    const off=x=>!!x.change && !x.change.steady;
+    const recFlag=off(hrv) && !hrv.change.up ? 'HRV down' : off(pulse) && pulse.change.up ? 'Pulse up' : '';
+    const moveFlag=off(move) && !move.change.up ? 'Down' : '';
+    const flagged=[], calm=[];
+    (recFlag?flagged:calm).push(weekLink('vweek','hrv','Recovery',steady?'HRV and resting pulse steady':recovery||'Waiting for readings',badge('heart','teal'),recFlag));
+    (moveFlag?flagged:calm).push(weekLink('vweek','activeCal','Movement',summary(move),badge('flame','peri'),moveFlag));
     return '<div class="week-view"><button class="glass card dawn-hero" data-act="vweek" data-id="total">'+auroraArt('moon')+
       '<span class="kicker">Sleep · Last 7 days</span><strong>'+esc(week.headline)+'</strong><span>'+esc(week.caption)+'</span><span class="chip">View sleep</span></button>'+
-      '<div class="kicker">This week</div>'+
-      weekLink('vweek','hrv','Recovery',steady?'HRV and resting pulse steady':recovery||'Waiting for readings',badge('heart','teal'))+
-      weekLink('vweek','activeCal','Movement',summary(move),badge('flame','peri'))+
+      (flagged.length ? '<div class="kicker">Worth a look</div>'+flagged.join('')+'<div class="kicker">Also this week</div>' : '<div class="kicker">This week</div>')+
+      calm.join('')+
       weekLink('au-discover','','Discoveries','Tags, sleep and overnight HRV',badge('spark','teal'))+
       weekLink('au-week','','Weekly recap','Workout minutes and heart rate zones',badge('walk','peri'))+
       healthAreas()+
@@ -2896,27 +2965,32 @@
      poor health. Each row opens the existing chart or list. */
   function newestPoint(k, n) { const p = tstat(k, spanDays(today(), n || 90)).pts; return p.length ? p[p.length-1] : null; }
   function healthAreas() {
-    const rows = [], t = today();
+    const rows = [], idle = [], t = today();
+    const put = (empty, title, html) => (empty ? idle : rows).push(empty ? { title, html } : html);
     // Cardio fitness: the estimate moves slowly, so say the newest value and when it was, plus its direction if known.
     const vo = newestPoint('vo2est'), voX = weekReading('vo2est');
-    rows.push(weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? 'No estimate yet' :
+    put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? 'No estimate yet' :
       TM.vo2est.fmt(vo.v)+' mL/kg/min · '+(voX.change ? voX.delta : vo.d === t ? 'today' : 'last '+nice(vo.d,true)), badge('heart','rose')));
     // Strength: lifting days this week against the usual week (the previous four).
     const lift7 = tstat('liftSets', spanDays(t,7)).n, lift28 = tstat('liftSets', spanDays(SC.addDays(t,-7),28)).n, lastLift = newestPoint('liftSets');
     const usual = Math.round(lift28/4*10)/10;
-    rows.push(weekLink('vopen','activity:liftSets','Strength', !lastLift ? 'No lifting logged yet' :
+    put(!lastLift, 'Strength', weekLink('vopen','activity:liftSets','Strength', !lastLift ? 'No lifting logged yet' :
       (lift7 ? lift7+' lifting day'+(lift7===1?'':'s')+' this week' : 'None this week · last '+nice(lastLift.d,true))+(lift28 ? ' · usually '+usual+' a week' : ''), badge('lift','teal')));
     // Nutrition: what the food log holds this week. Days without a log are unknown, not zero.
     const pr = tstat('protein', spanDays(t,7)), kc = tstat('kcal', spanDays(t,7));
-    rows.push(weekLink('vopen','food:'+(pr.n ? 'protein' : 'kcal'),'Nutrition', !kc.n ? 'No meals logged this week' :
+    put(!kc.n, 'Nutrition', weekLink('vopen','food:'+(pr.n ? 'protein' : 'kcal'),'Nutrition', !kc.n ? 'No meals logged this week' :
       (pr.n ? 'Protein '+Math.round(pr.avg)+' g a day · ' : '')+kc.n+' of 7 days logged', badge('food','teal')));
     // Bloodwork and other lab results, newest first.
     const L = CR.labs(S.log), lk = L.length ? areaKeys(areaOf('labs')) : [];
     const newest = L.slice().sort((a,b)=>a.latest.at < b.latest.at ? 1 : -1)[0];
     const nk = newest && (lk.includes(xkey(newest.name, String(newest.latest.unit || '').trim())) ? xkey(newest.name, String(newest.latest.unit || '').trim()) : lk[0]);
-    rows.push(nk ? weekLink('vopen','labs:'+nk,'Bloodwork', L.length+' result'+(L.length===1?'':'s')+' · newest '+newest.name+', '+nice(newest.latest.day,true), badge('flask','aqua')) :
+    put(!nk, 'Bloodwork', nk ? weekLink('vopen','labs:'+nk,'Bloodwork', L.length+' result'+(L.length===1?'':'s')+' · newest '+newest.name+', '+nice(newest.latest.day,true), badge('flask','aqua')) :
       weekLink('measure-open','','Bloodwork','No lab results logged', badge('flask','aqua')));
-    return '<div class="kicker health-more">Other areas</div>'+rows.join('');
+    // 0.73: areas with nothing in them yet share one folded row, and each returns to the list once it has a reading.
+    const fold = idle.length < 2 ? idle.map(x => x.html).join('') :
+      '<details class="area-fold" data-fold="areas-idle"><summary class="simple-row"><span><b>Not started yet <i>· '+idle.length+'</i></b><small>'+
+      esc(idle.map(x => x.title).join(', '))+'</small></span>'+ic('down')+'</summary>'+idle.map(x => x.html).join('')+'</details>';
+    return '<div class="kicker health-more">Other areas</div>'+rows.join('')+fold;
   }
   function weekDetail(k) {
     const x = weekReading(k), sleep = k === 'total', recovery = k === 'hrv';
@@ -5512,12 +5586,15 @@
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
     const full=!!bulk;
     if (!bulk) {
+      // 0.73: search leads the page as one field, with the microphone inside it.
+      h+='<div class="logfind"><button class="lf-open" data-act="fopen" data-id="events" aria-label="Search events">'+ic('search')+
+        '<span>'+(d===today() ? 'Search or say what to log' : 'Search what to log')+'</span></button>'+
+        (d===today() ? '<button class="iconbtn" data-act="xvoice" aria-label="Say it">'+ICON.mic+'</button>' : '')+'</div>';
       if (d===today()) h+=pinStrip();
-      h+='<div class="pin-head"><span class="kicker">Browse</span>'+
-        '<button class="iconbtn" data-act="fopen" data-id="events" aria-label="Search events">'+ic('search')+'</button>'+
-        (d===today() ? '<button class="iconbtn" data-act="xvoice" aria-label="Say it">'+ICON.mic+'</button>' : '')+
-        '</div><div class="glass pin-browse">'+eventOptions(d,'',true)+'</div>';
-      const open=d!==today() || logAll || entMenu || document.getElementById('log-history')?.open;
+      h+='<div class="pin-head"><span class="kicker">Browse</span></div><div class="glass pin-browse">'+eventOptions(d,'',true)+'</div>';
+      // Entries show without a tap once there are any; closing the fold sticks while the page stays up.
+      const fold=document.getElementById('log-history');
+      const open=d!==today() || logAll || entMenu || (fold ? fold.open : es.length > 0);
       h+='<details class="pin-history" id="log-history"'+(open?' open':'')+'><summary class="glass"><b>'+
         (d===today()?'Today so far':esc(nice(d)))+'</b><span>'+es.length+(es.length===1?' entry':' entries')+'</span>'+ic('down')+'</summary>'+
         logStats(d,s);
@@ -7612,7 +7689,7 @@
     habOpen = todoOpen = null;
     var t = new Date(d + 'T12:00:00Z'), list = HB.habitsFor(S, d), T = HB.todosFor(S, d);
     var open = list.filter(countsToday), nOpen = T.overdue.length + T.today.length + T.anytime.filter(function (x) { return !x.quest; }).length;
-    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (d === td ? '' : ' · <button class="linkbtn" data-act="htoday">Back to today</button>') + '</span>Habits</h1>' + gearBtn() + '</div>';
+    var h = '<div class="hdr"><h1><span class="sub">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (d === td ? '' : ' · <button class="linkbtn" data-act="htoday">Back to today</button>') + '</span>Habits</h1>' + findBtn() + gearBtn() + '</div>';
     // With no habits yet, To-dos opens first, until a side is picked.
     var seg = habSeg || (list.length ? 'habits' : 'todos');
     h += '<div class="seg hseg"><button data-act="hseg" data-id="habits"' + (seg === 'habits' ? ' class="on"' : '') + '>Habits <i>· ' + open.filter(function (x) { return x.done; }).length + ' of ' + open.length + '</i></button>' +
@@ -9616,6 +9693,7 @@
   $view.addEventListener('keydown', function (e) {
     if (e.key==='Enter' && e.target?.id==='q-people') { e.preventDefault(); qAct('qaddperson'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
+    if (e.key === 'Escape' && e.target?.id === 'jq') { e.preventDefault(); auroraAction('close'); return; }
     if (e.key === 'Escape' && e.target?.id === 'tq') { e.preventDefault(); trendAct('vsearch'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'tquick') { e.preventDefault(); habAct('tquick', ''); var tq = document.getElementById('tquick'); if (tq && tq.focus) tq.focus(); }
     if (e.key === 'Enter' && e.target && e.target.id === 'hnotenew') { e.preventDefault(); habAct('hnote', ''); }
@@ -9638,6 +9716,8 @@
     if (!b) { if (press && tab === 'habits' && !blocked) { press = null; render(); } return; }
     const feel=b.getAttribute('data-act');
     if(!blocked && feel?.startsWith('au-')) { auroraAction(feel.slice(3),b.getAttribute('data-id')); return; }
+    // A log row picked in the search acts as it does on Log, for today.
+    if(panel==='jump' && feel && feel!=='settings') { panel=''; if(/^[lf]/.test(feel)) openLogDay(today()); }
     if(panel==='quick' && ['lpins','lpinlog','fopen','ltag'].includes(feel)) {
       panel='';
       if(logDay!==today()) { openLogDay(today()); toast('The day changed. Check the date and tap again.'); return; }
@@ -9825,6 +9905,7 @@
     }
     if (e.target.id === 'lf-q') liveSuggest(e.target);
     // Searching the metric list redraws only the list, so the keyboard and the cursor stay put.
+    if (e.target.id === 'jq') { jumpQ = e.target.value; var jl = document.getElementById('jlist'); if (jl) jl.innerHTML = jumpList(); }
     if (e.target.id === 'tq') { tQ = e.target.value; var tl = document.getElementById('tlist'); if (tl) tl.innerHTML = metricList(trendEnd(dayList())); }
   });
   $view.addEventListener('change', function (e) {

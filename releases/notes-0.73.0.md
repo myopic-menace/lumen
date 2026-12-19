@@ -1,0 +1,1 @@
+Today fits the morning on one screen: a line under the check-in names what comes next, pinned readings sit side by side, and Daily timeline joins the list below. Trends leads with what dropped this week and folds areas that have nothing yet. Log opens with one search field. A new search in the header finds things to log, screens, readings and settings.

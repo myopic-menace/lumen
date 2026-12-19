@@ -53,7 +53,7 @@ function count(re) { return (html().match(re) || []).length; }
   tabTo('log');
   check('Log shows Browse directly', /Browse/.test(html()) && /data-id="bath"/.test(html()));
   check('the timeline has no separate sexual health tile', !/data-id="sex"/.test(html()));
-  check('the timeline starts collapsed with its count', /id="log-history">/.test(html()) && /3 entries/.test(html()) && count(/class="tl-row" data-act="ledit"/g) === 3 && !/Tag last night/.test(html()));
+  check('the timeline starts open with its count', /id="log-history" open>/.test(html()) && /3 entries/.test(html()) && count(/class="tl-row" data-act="ledit"/g) === 3 && !/Tag last night/.test(html()));
   check('calories lead the day totals even before any food', /class="logstats n1"[^>]*><div><b>–<\/b><span>kcal<\/span>/.test(html()));
   var S2 = st(); ['Oats', 'Eggs', 'Toast'].forEach(function (nm) { ctx.LumenStore.add(S2, 'food', { name: nm }); }); nat.state = JSON.stringify(S2);
   ctx.__lumenBoot('T'); tabTo('log');

@@ -394,6 +394,25 @@ check('Trends starts with the overview and navigation', /<h1>Health<\/h1>/.test(
 check('Health lists the other areas and says plainly what has no readings yet', /Other areas/.test(A.text()) &&
   /Cardio fitness/.test(A.text()) && /Strength No lifting logged yet/.test(A.text()) && /Nutrition No meals logged this week/.test(A.text()) &&
   /Bloodwork No lab results logged/.test(A.text()) && /data-act="measure-open"/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
+check('0.73: areas with nothing yet share one folded row', /<details class="area-fold" data-fold="areas-idle">/.test(A.html()) && /Not started yet/.test(A.text()), A);
+check('0.73: the overview carries the one search, not a metrics-only one', /data-act="au-jump"/.test(A.html()) && !/data-act="vsearch"/.test(A.html()), A);
+A.click('au-jump');
+check('0.73: search opens empty with a hint', /id="jq"/.test(A.html()) && /Find something to log/.test(A.text()), A);
+// Typing redraws only the list (#jlist), which this harness has to be handed.
+A.els.jlist = { innerHTML: '' };
+var jl = function () { return A.els.jlist.innerHTML; };
+A.type('jq', 'sleep');
+check('0.73: search finds screens and readings', /Go to/.test(jl()) && /Sleep score/.test(jl()) && /data-act="au-go"/.test(jl()) && !/undefined|NaN/.test(jl()), A);
+A.type('jq', 'bathroom');
+check('0.73: search never offers private charts', !/chart/.test(jl()), A);
+A.type('jq', 'stool');
+check('0.73: nor by their own names', !/data-act="au-go"/.test(jl()), A);
+A.type('jq', 'wind-down');
+check('0.73: search finds a Settings page', /Settings/.test(jl()) && /Wind-down nudge/.test(jl()), A);
+A.click('au-go', '0');
+check('0.73: picking it opens that page', /Wind-down nudge/.test(A.text()) && !/id="jq"/.test(A.html()), A);
+delete A.els.jlist;
+A.tab('trends');
 A.click('vweek','total');
 check('Sleep distinguishes usual sleep from a goal', /Previous 28 nights/.test(A.text()) && /Your target/.test(A.text()), A);
 A.click('vopen','sleep:total');
