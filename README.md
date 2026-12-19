@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.79.0** · [Support when it matters: crisis help, a statin check, safer sleep coaching](releases/notes-0.79.0.md)
+
 **0.78.0** · [Honest sleep debt, calmer Trends flags, clearer wording](releases/notes-0.78.0.md)
 
 **0.77.0** · [Trends in plain words](releases/notes-0.77.0.md)

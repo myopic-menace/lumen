@@ -858,5 +858,91 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var P1 = app(P1s, { clock: { now: NOON } }); P1.tab('log'); P1.click('fopen', 'events'); P1.click('fopen', 'supp');
   check('0.78: the supplement list says 2 capsules', /2 capsules/.test(P1.text()) && !/2 capsule(?!s)/.test(P1.text()), P1);
 
+  /* ---------- 0.79: safety (crisis first, a statin with muscle symptoms, alcohol nights) ---------- */
+  function fieldOf(A, id, v) { A.els[id] = el(id); A.els[id].value = v; }
+  var K1 = app(nights(fresh(), DAY, 20), { clock: { now: NOON } });
+  K1.tab('log'); K1.click('ladd', 'note'); fieldOf(K1, 'lf-text', 'Low again today. I keep thinking I want to end my life.'); K1.click('lsave');
+  check('0.79: words about self-harm in a journal entry open the support page at once', /You don't have to carry this alone/.test(K1.text()) && /data-act="sf-call" data-id="988"/.test(K1.html()) && /data-act="sf-text" data-id="988"/.test(K1.html()) && /call 911/.test(K1.text()), K1);
+  check('0.79: the entry is saved, and the page repeats none of it', K1.st().log.some(function (e) { return e.type === 'note' && /end my life/.test(e.text); }) && !/end my life/.test(K1.text()) && clean(K1), K1);
+  check('0.79: no "logged · Undo" message repeats the words over it', !/end my life|Low again/.test(K1.els.toast.innerHTML + K1.els.toast.textContent), K1);
+  check('0.79: that it showed is kept on this device only, never in the saved state', K1.store['lumen.support.v1'] === DAY && !/lumen\.support|supportDay|"support"/.test(K1.state), K1);
+  K1.click('sf-close');
+  check('0.79: closing it lands on Today with support first, ahead of the scores and the next step', /Support is here at any hour/.test(K1.text()) && K1.text().indexOf('Support is here at any hour') < K1.text().indexOf('Readiness') && !/carry this alone/.test(K1.text()), K1);
+  K1.tab('log'); K1.click('ladd', 'caffeine'); fieldOf(K1, 'lf-mg', '80'); K1.click('lsave');
+  check('0.79: a later, ordinary entry does not bring the page back', !/carry this alone/.test(K1.text()) && K1.st().log.some(function (e) { return e.type === 'caffeine'; }), K1);
+  K1.tab('today'); K1.click('sf-hide');
+  check('0.79: Hide puts the card away', !/Support is here at any hour/.test(K1.text()) && !K1.store['lumen.support.v1'], K1);
+  K1.tab('log'); K1.click('ladd', 'note'); fieldOf(K1, 'lf-text', 'Still thinking about suicide tonight'); K1.click('lsave');
+  check('0.79: and it shows again if it is written again', /You don't have to carry this alone/.test(K1.text()), K1);
+  check('0.79: the back button closes it', K1.back() && !/carry this alone/.test(K1.text()), K1);
+  var K2 = app(nights(fresh(), DAY, 20), { clock: { now: NOON } });
+  K2.tab('log'); K2.click('ladd', 'cardio'); fieldOf(K2, 'lf-activity', 'Hill repeats'); fieldOf(K2, 'lf-min', '40'); fieldOf(K2, 'lf-note', 'that last climb made me want to die'); K2.click('lsave');
+  check('0.79: a figure of speech in a workout note is left alone', !/carry this alone/.test(K2.text()) && !K2.store['lumen.support.v1'] && K2.st().log.some(function (e) { return e.type === 'cardio'; }), K2);
+  K2.click('ladd', 'cardio'); fieldOf(K2, 'lf-activity', 'Walk'); fieldOf(K2, 'lf-min', '20'); fieldOf(K2, 'lf-note', 'honestly I want to kill myself'); K2.click('lsave');
+  check('0.79: the plain words count there too', /You don't have to carry this alone/.test(K2.text()), K2);
+  var K3 = app(nights(fresh(), DAY, 20), { native: true, clock: { now: NOON } });
+  K3.tab('log'); K3.click('ladd', 'note'); fieldOf(K3, 'lf-text', 'no thoughts of suicide today, a better day'); K3.click('lsave');
+  check('0.79: ruling it out is not saying it', !/carry this alone/.test(K3.text()), K3);
+  check('0.79: an ordinary entry still gets its Undo message', /logged at/.test(K3.els.toast.innerHTML) && /data-undo/.test(K3.els.toast.innerHTML), K3);
+  K3.click('ladd', 'note'); fieldOf(K3, 'lf-text', 'I have been thinking about ending my life'); K3.click('lsave');
+  K3.click('sf-call', '988');
+  check('0.79: when the phone cannot open the dialer, the page says how to call', /carry this alone/.test(K3.text()) && K3.els.toast.textContent === 'Dial 988 from your phone app', K3);
+
+  // The other places a person writes to their doctor: the note on a medicine, and the appointment notes.
+  var K4s = nights(fresh(), DAY, 20), k4med = LS.saveItem(K4s, 'supplement', { name: 'Example medicine', tod: 'morning', dose: 10, unit: 'mg', med: true }, { now: NOON - 864e5 });
+  var K4 = app(K4s, { clock: { now: NOON } }); K4.tab('log'); K4.click('fopen', 'events'); K4.click('fopen', 'supp'); K4.click('fpedit', k4med.id);
+  fieldOf(K4, 'sf-name', 'Example medicine'); fieldOf(K4, 'sf-dose', '10'); fieldOf(K4, 'sf-unit', 'mg'); fieldOf(K4, 'sf-stock', ''); fieldOf(K4, 'sf-at', '');
+  fieldOf(K4, 'sf-doc', 'Since starting this I have had thoughts of suicide'); K4.click('fpsave');
+  check('0.79: a "For my doctor" note on a medicine is read too', /You don't have to carry this alone/.test(K4.text()) && K4.st().items.supplement.some(function (x) { return /thoughts of suicide/.test(x.doc || ''); }), K4);
+  K4.click('sf-close'); K4.tab('log'); K4.click('fopen', 'care'); K4.click('fkgo', 'visit');
+  check('0.79: (the appointment summary opens)', /Appointment summary/.test(K4.text()) && /id="vs-note"/.test(K4.html()), K4);
+  var leave = function (A, v) { A.type('vs-note', v); A.els.view.handlers.change({ target: { id: 'vs-note', value: v } }); A.flush(); };
+  K4.type('vs-note', 'Ask about feeling suicidal on the new dose');
+  check('0.79: the appointment notes are not interrupted while they are typed', !/carry this alone/.test(K4.text()) && /feeling suicidal/.test(K4.st().visit.note), K4);
+  leave(K4, 'Ask about feeling suicidal on the new dose');
+  check('0.79: they are read when the field is left', /You don't have to carry this alone/.test(K4.text()), K4);
+  K4.click('sf-close'); K4.tab('log'); K4.click('fopen', 'care'); K4.click('fkgo', 'visit');
+  leave(K4, 'Ask about feeling suicidal on the new dose\nAlso the knee');
+  check('0.79: adding another line to notes that already say it does not bring the page back', !/carry this alone/.test(K4.text()) && /Also the knee/.test(K4.st().visit.note), K4);
+
+  // A statin on the list and muscle symptoms on two days of the week.
+  function onStatin(extra) {
+    var s = nights(fresh(), DAY, 20);
+    LS.saveItem(s, 'supplement', { name: 'Atorvastatin', tod: 'evening', dose: 20, unit: 'mg', med: true });
+    LS.add(s, 'symptom', { name: 'Muscle aches', severity: 1 }, { at: DAY + 'T08:00' });
+    (extra || []).forEach(function (f) { f(s); });
+    return s;
+  }
+  var T0 = app(onStatin(), { clock: { now: NOON } }); T0.tab('today');
+  check('0.79: one day of muscle aches is not a prompt', !/For your safety/.test(T0.text()), T0);
+  var two = function (s) { LS.add(s, 'symptom', { name: 'Muscle aches', severity: 2 }, { at: ago(2) + 'T08:00' }); };
+  var T1 = app(onStatin([two]), { clock: { now: NOON } }); T1.tab('today');
+  check('0.79: two days of it while on a statin is, in words that leave the medicine alone', /For your safety/.test(T1.text()) && /Worth telling your clinician/.test(T1.text()) &&
+    /You take Atorvastatin and logged muscle pain or weakness on 2 of the last 7 days\./.test(T1.text()) && /doesn't advise on medicines/.test(T1.text()) && !/\b(stop taking|lower the dose|skip)\b/i.test(T1.text()) && clean(T1), T1);
+  check('0.79: it sits above the one next step', T1.text().indexOf('For your safety') < T1.text().search(/One next step|Morning check-in/), T1);
+  T1.click('sf-note');
+  check('0.79: one tap adds it to the appointment notes and puts the prompt away', /While taking Atorvastatin: muscle pain or weakness on 2 of the last 7 days/.test(T1.st().visit.note) && !/For your safety/.test(T1.text()), T1);
+  var later = T1.st(); LS.add(later, 'symptom', { name: 'Muscle aches', severity: 1 }, { at: ago(-1) + 'T08:00' });
+  var T2 = app(later, { clock: { now: NOON + 864e5 } }); T2.tab('today');
+  check('0.79: a new day of it brings the prompt back: it cannot be hidden for good', /For your safety/.test(T2.text()) && /on 3 of the last 7 days/.test(T2.text()), T2);
+  T2.click('sf-ack');
+  check('0.79: Got it puts it away again', !/For your safety/.test(T2.text()) && T2.st().safetyAck.statin === ago(-1), T2);
+  var dark = function (s) { LS.add(s, 'urine', { color: 8 }, { at: DAY + 'T07:00' }); };
+  var T1b = app(onStatin([two]), { clock: { now: NOON } }); T1b.tab('today');
+  var T3 = app(onStatin([dark]), { clock: { now: NOON } }); T3.tab('today');
+  check('0.79: with dark urine it is a same-day call, and the detail stays inside the fold', /Call your clinician today/.test(T3.text()) && /should be checked the same day/.test(T3.text()) && /<details class="nstep sf-step now"/.test(T3.html()) && !/<details class="nstep sf-step now"[^>]*open/.test(T3.html()), T3);
+  check('0.79: the lesser prompt is the quieter bar, so Today keeps one filled action', /<details class="nstep sf-step" /.test(T1b.html()) && /data-act="sf-note"/.test(T1b.html()) && /class="linkbtn" data-act="sf-ack"/.test(T1b.html()), T1b);
+  var noStatin = nights(fresh(), DAY, 20); LS.add(noStatin, 'symptom', { name: 'Muscle aches' }, { at: DAY + 'T08:00' }); two(noStatin); dark(noStatin);
+  var T4 = app(noStatin, { clock: { now: NOON } }); T4.tab('today');
+  check('0.79: without a statin on the list there is no prompt', !/For your safety/.test(T4.text()), T4);
+
+  // A night that looks like the start of an illness, with and without drinks logged the evening before.
+  function roughNight() { var s = nights(fresh(), DAY, 40), r = s.days[DAY]; r.tempDev = 0.9; r.resp = (r.resp || 14) + 2.5; r.hrAvg = (r.hrAvg || 55) + 8; return s; }
+  var I0 = app(roughNight(), { clock: { now: NOON } }); I0.tab('today'); I0.ring('readiness');
+  check('0.79: a rough night with nothing logged reads as possible illness', /Possible early signs of illness/.test(I0.text()), I0);
+  var drank = roughNight(); LS.add(drank, 'alcohol', { drinks: 3 }, { at: ago(1) + 'T20:30' });
+  var I1 = app(drank, { clock: { now: NOON } }); I1.tab('today'); I1.ring('readiness');
+  check('0.79: the same night after drinks does not, and says why', /You logged drinks the evening before, which usually does this/.test(I1.text()) && !/Possible early signs of illness/.test(I1.text()) && !/Signs your body is fighting something/.test(I1.text()), I1);
+
   console.log(n + ' clear console checks run');
 })().catch(function (e) { console.error(e); process.exit(1); });

@@ -132,8 +132,10 @@
   }
 
   /* Early illness signs: two or more of a raised temperature, faster breathing, a higher overnight heart rate and
-     a much lower HRV, each against your own last 30 nights (7 needed). One sign alone is ordinary variation. */
-  function illness(days, day) {
+     a much lower HRV, each against your own last 30 nights (7 needed). One sign alone is ordinary variation.
+     x.drank: drinks were logged the evening before. Alcohol does all four of these by itself, so that night is not
+     flagged (0.79, from the research notes: "illness flag excluding alcohol nights"); `drank` says why. */
+  function illness(days, day, x) {
     var r = days[day], signs = [];
     if (!r) return { flag: false, signs: signs };
     if (typeof r.tempDev === 'number' && r.tempDev >= 0.5) signs.push('temperature +' + r.tempDev.toFixed(1) + ' °C');
@@ -143,6 +145,7 @@
     if (h && hb.length >= 7 && h - mean(hb) >= 3) signs.push('heart rate ' + Math.round(h - mean(hb)) + ' bpm higher');
     var vb = history(days, day, 'lnHrv', 30);
     if (signal(r, 'hrv') && vb.length >= 7) { var z = (Math.log(r.hrv) - mean(vb)) / Math.max(sd(vb) || 0, 0.05); if (z <= -1) signs.push('HRV well below normal'); }
+    if (x && x.drank) return { flag: false, signs: signs, drank: signs.length >= 2 };
     return { flag: signs.length >= 2, signs: signs };
   }
   function readiness(days, day, goals) {
@@ -235,8 +238,9 @@
     if (hrvS === null || rhrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
     if (ringHeart && r.sleepEstimated) notes.push('Partial estimate · the ring sent no sleep stages for this night, so sleep is not part of it.');
     if (info && info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
-    var ill = illness(days, day);
+    var ill = illness(days, day, goals);
     if (ill.flag) notes.unshift('Possible early signs of illness: ' + ill.signs.join(' and ') + '. Take it easy, and watch for symptoms.');
+    else if (ill.drank) notes.unshift('Last night shows ' + ill.signs.join(' and ') + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');
     const value=combine(parts);
     return { score:value, parts, notes, partial:hrvS===null || rhrS===null || sl?.score==null };
   }

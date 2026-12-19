@@ -123,6 +123,7 @@
     'Sleep apnea that isn\'t treated, or loud snoring with pauses in breathing',
     'Pregnancy',
     'Work or driving where drowsiness is dangerous',
+    'Shift work, or sleep hours that keep changing',
     'A health condition or medicine that strongly affects sleep'
   ];
   var WEEKS = [
