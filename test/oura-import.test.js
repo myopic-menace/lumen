@@ -63,6 +63,71 @@ t('naps come in with the night; rest and deleted periods are not sleep', () => {
   assert.strictEqual(SC.slept(d), 440 + 30, 'sleep with naps');
 });
 
+t('0.84: a rest or deleted period is never the night, even on a day with nothing else', () => {
+  const head = 'id;day;type;bedtime_start;bedtime_end;total_sleep_duration;time_in_bed;deep_sleep_duration;rem_sleep_duration;light_sleep_duration;average_hrv;lowest_heart_rate';
+  const csv = [head,
+    // The night the person deleted in the maker's app, on a day with no other period.
+    'a;2026-12-10;deleted;2026-12-09T23:00:00-07:00;2026-12-10T04:10:00-07:00;16000;18600;3000;3000;10000;40;55',
+    // An afternoon rest on a day the ring was off at night.
+    'b;2026-12-11;rest;2026-12-11T15:00:00-07:00;2026-12-11T15:40:00-07:00;1500;2400;0;0;1500;;',
+    // A rest with no sleep at all, on a day Lumen already has a night for from the ring.
+    'c;2026-12-12;rest;2026-12-12T15:00:00-07:00;2026-12-12T15:40:00-07:00;0;2400;0;0;0;;',
+    // A deleted period longer than the real, short night of the same day.
+    'd;2026-12-13;deleted;2026-12-13T01:00:00-07:00;2026-12-13T03:00:00-07:00;7000;7200;;;;;',
+    'e;2026-12-13;sleep;2026-12-13T03:30:00-07:00;2026-12-13T05:00:00-07:00;5000;5400;1000;1000;3000;45;50',
+    // A rest row with no sleep total: its time in bed is not the day's either.
+    'f;2026-12-14;rest;2026-12-14T15:00:00-07:00;2026-12-14T15:40:00-07:00;;2400;;;;;'
+  ].join('\n');
+  const ring = { total: 25000, timeInBed: 27000, sleepSource: 'ring', src: 'ring', bedStart: '2026-12-11T22:30:00-07:00', bedEnd: '2026-12-12T06:00:00-07:00' };
+  const days = { '2026-12-12': Object.assign({}, ring) };
+  const r = P.ingestFile(days, 'sleepmodel.csv', csv);
+  assert.deepStrictEqual(Object.keys(days).sort(), ['2026-12-12', '2026-12-13'], 'days with only rest or deleted periods get no record');
+  assert.deepStrictEqual(days['2026-12-12'], ring, 'the ring night is left exactly as it was');
+  assert.strictEqual(days['2026-12-13'].total, 5000, 'the real period is the night, not the longer deleted one');
+  assert.strictEqual(days['2026-12-13'].bedStart, '2026-12-13T03:30:00-07:00');
+  assert.strictEqual(days['2026-12-13'].naps, undefined, 'and it is not also listed as a nap');
+  assert.deepStrictEqual([r.rows, r.days, r.touched], [1, 1, ['2026-12-13']]);
+});
+
+t('0.84: importing the export again takes back the nights an earlier version made of rest and deleted periods', () => {
+  const head = 'id;day;type;bedtime_start;bedtime_end;total_sleep_duration;time_in_bed;deep_sleep_duration;rem_sleep_duration;light_sleep_duration;average_hrv;lowest_heart_rate';
+  const csv = [head,
+    'a;2026-12-10;deleted;2026-12-09T23:00:00-07:00;2026-12-10T04:10:00-07:00;16000;18600;3000;3000;10000;40;55',
+    'b;2026-12-11;rest;2026-12-11T15:00:00-07:00;2026-12-11T15:40:00-07:00;1500;2400;0;0;1500;;',
+    'd;2026-12-13;deleted;2026-12-13T01:00:00-07:00;2026-12-13T03:00:00-07:00;7000;7200;;;;;',
+    'e;2026-12-13;sleep;2026-12-13T03:30:00-07:00;2026-12-13T05:00:00-07:00;5000;5400;1000;1000;3000;45;50',
+    'f;2026-12-14;rest;2026-12-14T15:00:00-07:00;2026-12-14T15:40:00-07:00;;2400;;;;;',
+    'g;2026-12-16;rest;2026-12-16T15:00:00-07:00;2026-12-16T15:30:00-07:00;900;1800;;;;;'
+  ].join('\n');
+  // What 0.83 and earlier saved from this same file, plus things other sources gave those days.
+  const days = {
+    '2026-12-10': { sleepSource: 'export', total: 16000, timeInBed: 18600, deep: 3000, rem: 3000, light: 10000, efficiency: 86, bedStart: '2026-12-09T23:00:00-07:00', bedEnd: '2026-12-10T04:10:00-07:00', hrv: 40, hrvSource: 'export', hrLow: 55, steps: 5000, stepsSource: 'export' },
+    '2026-12-11': { sleepSource: 'export', total: 1500, timeInBed: 2400, deep: 0, rem: 0, light: 1500, efficiency: 62.5, bedStart: '2026-12-11T15:00:00-07:00', bedEnd: '2026-12-11T15:40:00-07:00' },
+    '2026-12-13': { naps: [{ start: '2026-12-13T03:30', end: '2026-12-13T05:00', min: 83, src: 'export' }, { start: '2026-12-13T14:00', end: '2026-12-13T14:30', min: 30, src: 'ring' }], napMin: 113,
+      sleepSource: 'export', total: 7000, timeInBed: 7200, efficiency: 97.2, bedStart: '2026-12-13T01:00:00-07:00', bedEnd: '2026-12-13T03:00:00-07:00' },
+    '2026-12-14': { timeInBed: 2400, bedStart: '2026-12-14T15:00:00-07:00', bedEnd: '2026-12-14T15:40:00-07:00', spo2: 94, spo2Source: 'ring' },
+    // A real night from the export, and a ring night on a day with a rest period: neither is one of the periods above.
+    '2026-12-15': { sleepSource: 'export', total: 26000, timeInBed: 28000, bedStart: '2026-12-14T22:30:00-07:00', bedEnd: '2026-12-15T06:20:00-07:00' },
+    '2026-12-16': { sleepSource: 'ring', src: 'ring', total: 25000, timeInBed: 27000, bedStart: '2026-12-15T22:30:00-07:00', bedEnd: '2026-12-16T06:00:00-07:00' }
+  };
+  const keep15 = JSON.stringify(days['2026-12-15']), keep16 = JSON.stringify(days['2026-12-16']);
+  const r = P.ingestFile(days, 'sleepmodel.csv', csv);
+  assert.deepStrictEqual(days['2026-12-10'], { steps: 5000, stepsSource: 'export' }, 'the deleted night is gone, the steps stay');
+  assert.strictEqual(days['2026-12-11'], undefined, 'a day that held nothing else is gone');
+  assert.strictEqual(days['2026-12-13'].total, 5000, 'the real night takes its place');
+  assert.deepStrictEqual(days['2026-12-13'].naps, [{ start: '2026-12-13T14:00', end: '2026-12-13T14:30', min: 30, src: 'ring' }], 'and is no longer also a nap; the ring\'s nap stays');
+  assert.strictEqual(days['2026-12-13'].napMin, 30);
+  assert.deepStrictEqual(days['2026-12-14'], { spo2: 94, spo2Source: 'ring' }, 'the times a rest row left behind are gone');
+  assert.strictEqual(JSON.stringify(days['2026-12-15']), keep15, 'a real imported night is not touched');
+  assert.strictEqual(JSON.stringify(days['2026-12-16']), keep16, 'nor a ring night on a day with a rest period');
+  assert.ok(r.rows >= 4, 'the fixes count as rows, so the app saves them');
+  // A file with one total a day (no period types) says nothing about naps, so it leaves them alone.
+  const d2 = { '2026-12-13': { naps: [{ start: '2026-12-13T14:00', end: '2026-12-13T14:30', min: 30, src: 'export' }], napMin: 30 } };
+  P.ingestFile(d2, 'trends.csv', 'date,Total Sleep Duration\n2026-12-13,25200\n2026-12-12,26000\n');
+  assert.strictEqual(d2['2026-12-13'].total, 25200);
+  assert.strictEqual(d2['2026-12-13'].napMin, 30);
+});
+
 t('tags land on the log as tags, timed when they have a start and end, kept over several days, comments as notes', () => {
   const S = blank(); const r = importAll(S);
   const tg = LS.ofType(S, 'dailyTag');

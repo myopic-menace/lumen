@@ -42,6 +42,27 @@ t('API v2 JSON: keeps long_sleep over a nap, reads nested readiness', () => {
   assert.strictEqual(d.tempDev, 0.1);
 });
 
+t('0.84: API v2 JSON: the readiness score inside a sleep period is not the sleep score', () => {
+  const period = { day: '2026-12-01', type: 'long_sleep', total_sleep_duration: 27000, time_in_bed: 30000, average_hrv: 45,
+    readiness: { contributors: { activity_balance: 80 }, score: 71, temperature_deviation: -0.12, temperature_trend_deviation: 0.05 } };
+  const daily = { data: [{ day: '2026-12-01', score: 88, contributors: { deep_sleep: 90 } }] };
+  // In either order: the daily sleep file gives the sleep score, the period gives the readiness score and the temperature.
+  [['daily_sleep.json', 'sleep.json'], ['sleep.json', 'daily_sleep.json']].forEach(order => {
+    const days = {};
+    order.forEach(name => P.ingestFile(days, name, JSON.stringify(name === 'sleep.json' ? { data: [period] } : daily)));
+    const d = days['2026-12-01'];
+    assert.strictEqual(d.makerSleep, 88, order.join(' then '));
+    assert.strictEqual(d.makerReadiness, 71);
+    assert.strictEqual(d.tempDev, -0.12);
+    assert.strictEqual(d.total, 27000);
+  });
+  // The period file on its own leaves the sleep score empty instead of borrowing the readiness score.
+  const alone = {};
+  P.ingestFile(alone, 'sleep.json', JSON.stringify({ data: [period] }));
+  assert.strictEqual(alone['2026-12-01'].makerSleep, undefined);
+  assert.strictEqual(alone['2026-12-01'].makerReadiness, 71);
+});
+
 t('daily_sleep contributors are sub-scores, not durations', () => {
   const days = {};
   P.ingestFile(days, 'sleep.json', JSON.stringify({ data: [{ day: '2026-12-01', type: 'long_sleep', total_sleep_duration: 27000, deep_sleep_duration: 5400 }] }));

@@ -101,7 +101,9 @@
       var v = o[k];
       if (k === 'contributors') return; // 0-100 sub-scores, not raw values (deep_sleep here is not minutes)
       if (v && typeof v === 'object' && !Array.isArray(v)) {
-        Object.keys(v).forEach(function (k2) { if (typeof v[k2] !== 'object') { r[k + '_' + k2] = v[k2]; if (!(k2 in o)) r[k2] = v[k2]; } });
+        // A nested score belongs to its parent (a sleep period carries { readiness: { score } }): it keeps the
+        // parent's name only, or the night's readiness would be read as the sleep score of a file named "sleep".
+        Object.keys(v).forEach(function (k2) { if (typeof v[k2] !== 'object') { r[k + '_' + k2] = v[k2]; if (!(k2 in o) && k2 !== 'score') r[k2] = v[k2]; } });
       } else if (!Array.isArray(v)) r[k] = v;
     });
     return r;
@@ -139,7 +141,7 @@
     var totals = mapped.map(function (m) { return num(m.total); }).filter(function (v) { return v !== null && v > 0; });
     var unit = 1, med = median(totals);
     if (med !== null) unit = med <= 24 ? 3600 : med <= 1440 ? 60 : 1;
-    var touched = {}, hr = {}, n = 0, group = {};
+    var touched = {}, hr = {}, n = 0, group = {}, notNights = {};
     mapped.forEach(function (m) {
       var day = dayOf(m.day);
       if (!day && m.bpm !== undefined && m.timestamp) day = dayOf(m.timestamp);
@@ -165,10 +167,19 @@
       if (rec.efficiency === undefined && rec.total && rec.timeInBed) rec.efficiency = 100 * rec.total / rec.timeInBed;
       if (!rec.total && rec.deep !== undefined && rec.rem !== undefined && rec.light !== undefined) rec.total = rec.deep + rec.rem + rec.light;
       if (!Object.keys(rec).length) return;
-      var type = String(m.sleepType || '').toLowerCase();
+      /* A period the person deleted in the maker's app, or one the maker marked as rest (lying still, not asleep), is
+         not sleep. It is never the night, not even on a day with nothing else, and its times and heart numbers are
+         not the day's. Before 0.84 a 25-minute rest on a day the ring was off at night came in as a 25-minute night,
+         and a deleted period could push the real one aside. Its start is remembered (notNights), so a night that an
+         earlier version made of it can be taken back out below. */
+      var type = String(m.sleepType || '').toLowerCase(), notSleep = /^(deleted|rest)$/.test(type), slp = null;
+      if (rec.total !== undefined || notSleep) {
+        slp = {}; DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { if (rec[k] !== undefined) { slp[k] = rec[k]; delete rec[k]; } });
+        if (notSleep) { if (slp.bedStart) (notNights[day] = notNights[day] || []).push(slp.bedStart); slp = null; }
+      }
+      if (!slp && !Object.keys(rec).length) return;
       var g = group[day] || (group[day] = { other: {}, sleep: null });
-      if (rec.total !== undefined) {
-        var slp = {}; DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { if (rec[k] !== undefined) { slp[k] = rec[k]; delete rec[k]; } });
+      if (slp) {
         (g.periods = g.periods || []).push({ type: type, slp: slp });
         var better = !g.sleep || (type === 'long_sleep' && g.type !== 'long_sleep') || (g.type !== 'long_sleep' || type === 'long_sleep') && slp.total > g.sleep.total;
         if (better) { g.sleep = slp; g.type = type; }
@@ -178,7 +189,9 @@
     Object.keys(group).forEach(function (d) {
       var g = group[d], cur = days[d] || (days[d] = {});
       var naps = napsOf(g);
-      if (naps.length) { mergeNaps(cur, naps, 'export'); touched[d] = 1; }
+      // A file of sleep periods (its rows carry a type) holds every period of the days it covers, so its naps replace
+      // the export's naps saved before, also when there are none now. A file with one total a day says nothing of naps.
+      if (naps.length || (g.periods || []).some(function (p) { return p.type; })) { mergeNaps(cur, naps, 'export'); touched[d] = 1; }
       if (g.sleep) { stripSleep(cur); cur.sleepSource = 'export'; Object.keys(g.sleep).forEach(function (k) { cur[k] = g.sleep[k];
         if (k === 'hrv') cur.hrvSource='export';
         if (k === 'hrAvg') cur.hrSource='export';
@@ -199,6 +212,17 @@
         if (k === 'hrv') { cur.hrvSource = 'export'; delete cur.hrvCount; }
         if (k === 'hrAvg') { cur.hrSource = 'export'; delete cur.hrCount; }
         if (k === 'activeCal') { delete cur.activityHours; delete cur.activityWeightKg; } });
+      touched[d] = 1; n++;
+    });
+    // A night on file that is exactly one of this export's rest or deleted periods was put there by an earlier version:
+    // it comes back out, and what other sources gave the day stays.
+    Object.keys(notNights).forEach(function (d) {
+      var cur = days[d];
+      // (A rest row with no sleep total left only its times behind, with no source and no total.)
+      var theirs = cur && (cur.sleepSource === 'export' || (cur.sleepSource === undefined && cur.total === undefined));
+      if (!theirs || (group[d] && group[d].sleep) || notNights[d].indexOf(String(cur.bedStart)) < 0) return;
+      dropNight(cur);
+      if (!Object.keys(cur).length) delete days[d];
       touched[d] = 1; n++;
     });
     Object.keys(hr).forEach(function (d) {
@@ -232,7 +256,16 @@
     rec.napMin = keep.reduce(function (t, n) { return t + n.min; }, 0) || undefined;
     if (!rec.napMin) delete rec.napMin;
   }
-  function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','sleepFrom','ringSent','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp']).forEach(function (k) { delete rec[k]; }); }
+  // Take an imported night out of a day: its times and stages, and the heart and breathing numbers that came with it.
+  function dropNight(rec) {
+    DUR.concat(['efficiency', 'bedStart', 'bedEnd', 'sleepSource']).forEach(function (k) { delete rec[k]; });
+    if (rec.hrvSource === 'export') { delete rec.hrv; delete rec.hrvSource; delete rec.hrvCount; }
+    if (rec.hrSource === 'export') { delete rec.hrAvg; delete rec.hrLow; delete rec.hrSource; delete rec.hrCount; }
+    else if (rec.hrSource === undefined && rec.hrAvg === undefined) delete rec.hrLow;   // a lowest rate with no average came with the period
+    if (rec.respSource === 'export') { delete rec.resp; delete rec.respSource; }
+  }
+  // respSource goes with resp: left behind, it would label a breathing rate that Health Connect fills in later as the ring's.
+  function stripSleep(rec) { DUR.concat(['wakes','stagesMissing','windowEstimated','sleepFrom','ringSent','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp', 'respSource']).forEach(function (k) { delete rec[k]; }); }
 
   var TOTALS = ['steps', 'activeCal', 'totalCal'];
   function ingestJSON(days, data, name, opts) {
