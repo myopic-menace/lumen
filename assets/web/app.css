@@ -2074,3 +2074,35 @@ html.scrolled #bg::before { opacity:1; }
 button.erow:active, button.line:active, .srow:active, .tl-row:active { background-color:rgba(141,227,212,.07); box-shadow:0 0 0 8px rgba(141,227,212,.07); border-radius:10px; }
 .iconbtn:active { background-color:rgba(173,205,252,.14); }
 .linkbtn:active { opacity:.6; }
+
+/* 0.73 · Ideas from the layout review: Today fits one screen, Trends leads with what changed, Log leads with search, one search on every tab. */
+.today-then { margin: 10px 6px 0; text-align: center; font-size: 14px; line-height: 1.45; color: var(--text2); text-shadow: 0 1px 6px rgba(8, 12, 26, .8); }
+.today-then b { color: var(--text); font-weight: 600; }
+.au-pins { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.au-pins .au-pin { margin: 0; min-width: 0; }
+.au-pins .au-pin:not(:last-child:nth-child(odd)) { flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 14px; }
+.au-pins .au-pin:not(:last-child:nth-child(odd)) .pin-chart { max-width: none; width: 100%; height: 34px; }
+.au-pins .au-pin:not(:last-child:nth-child(odd)) > .chev { display: none; }
+.au-pins .au-pin:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.au-pins .au-pin span { min-width: 0; overflow-wrap: anywhere; }
+.flagpill { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.6; color: #F7C3D9; border: 1px solid rgba(239, 168, 200, .6); vertical-align: 2px; white-space: nowrap; }
+.area-fold > summary { list-style: none; cursor: pointer; border-top: 1px solid var(--line); }
+.area-fold > summary::-webkit-details-marker { display: none; }
+.area-fold > summary b i { font-style: normal; font-weight: 500; color: var(--text2); }
+.area-fold > summary > .ic { flex: none; width: 20px; height: 20px; color: var(--text2); transition: transform .15s var(--ease); }
+.area-fold[open] > summary > .ic { transform: rotate(180deg); }
+.area-fold > .simple-row { border-top: 1px solid var(--line); }
+.logfind { display: flex; align-items: center; gap: 4px; min-height: 52px; margin: 2px 0 16px; padding: 0 6px 0 4px; border-radius: 16px; background: rgba(8, 12, 26, .55); border: 1px solid rgba(173, 205, 252, .22); }
+.logfind .lf-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 12px; text-align: left; font: inherit; font-size: 16px; color: var(--muted); border-radius: 14px; }
+.logfind .lf-open .ic { flex: none; width: 20px; height: 20px; }
+.logfind .lf-open:active { background: var(--on); }
+.jump-top { display: flex; align-items: center; gap: 6px; margin: 10px 0 14px; }
+.jump-top .logsearch.jump-field { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border: 1px solid var(--onedge); border-radius: 16px; background: rgba(8, 12, 26, .55); }
+.jump-top .jump-field .ic { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.jump-top .linkbtn { flex: none; min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--teal); text-decoration: none; }
+.jump-list { padding: 4px 14px 8px; }
+.jump-list > .kicker, .jump-list .jump-log > .kicker { display: block; margin: 14px 0 2px; }
+.jump-list .jump-hint, .jump-list > .muted { margin: 14px 0 10px; }
+.chdr .find, .hdr .find { width: 40px; height: 40px; margin-right: 6px; }
+.hdr .find { margin-left: auto; }
+.chdr .find { margin-left: 0; }

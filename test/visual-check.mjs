@@ -61,6 +61,14 @@ try {
         small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    // One search from the header: it opens focused, narrows as you type, and Cancel returns to Today.
+    await act('au-jump');
+    assert.ok(await page.locator('#jq').evaluate(el => document.activeElement === el));
+    await page.locator('#jq').fill('sleep'); await capture('search');
+    assert.ok(await page.locator('#jlist [data-act="au-go"]').count() >= 2);
+    await act('au-close');
+    assert.equal(await page.locator('.au-pins .au-pin').count(), 2);
+    assert.match(await page.locator('.today-then').innerText(), /^Then \d+ more today/);
     await act('au-edit'); await capture('customize-today'); await act('au-close');
     await act('au-time'); await capture('timeline'); await act('au-close');
     await page.locator('#tabs [data-tab="log"]').click({delay:550});
@@ -117,8 +125,7 @@ try {
     await page.locator('.nstep > summary').click();
     // A saved check-in is edited from its Log entry.
     await tab('log');
-    assert.equal(await page.locator('#log-history').evaluate(el=>el.open),false);
-    await page.locator('#log-history summary').click();
+    assert.equal(await page.locator('#log-history').evaluate(el=>el.open),true);
     await page.locator('.tl-row').filter({hasText:'Check-in'}).first().click();
     assert.equal(await page.locator('#ci-energy').inputValue(),'1');
     await page.locator('#ci-energy').press('ArrowRight');

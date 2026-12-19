@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.73.0** · [One-screen Today, what changed first on Trends, search everywhere](releases/notes-0.73.0.md)
+
 **0.72.0** · [Easier reading over the sky, tidier controls](releases/notes-0.72.0.md)
 
 **0.71.2** · [Pinned workouts log as just finished](releases/notes-0.71.2.md)
