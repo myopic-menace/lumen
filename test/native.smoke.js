@@ -71,7 +71,9 @@ function toast() { return els.toast.textContent; }
 
 ctx.__lumenBoot('T');
 click({ 'data-tab': 'data' }, els.tabs);
-check('the Settings list says internet is on only for food search', /· internet on only for food search ·/.test(html()) && /Ring<\/b><i>Not set up yet/.test(html()));
+check('the Settings list says internet is on only for food search', /· internet on only for food search ·/.test(html()));
+// 0.82: with a phone, the ring card on top is the one door to the ring page; the Data list no longer repeats it.
+check('the ring has one door in Settings: the card on top, not also a row under Data', /class="glass card rtop"[\s\S]*Ring<\/b><i>Five short steps, about five minutes/.test(html()) && !/Ring<\/b><i>Not set up yet/.test(html()) && (html().match(/data-act="xset" data-id="ring"/g) || []).length === 2);
 click({ 'data-act': 'xset', 'data-id': 'export' });
 check('GitHub starts off, folded away', /<details class="more"><summary>GitHub <span class="pill">Off/.test(html()));
 click({ 'data-act': 'xset', 'data-id': 'ring' });

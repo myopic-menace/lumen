@@ -1026,5 +1026,43 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var P2 = app(P1.st(), { clock: { now: NOON } }); P2.tab('trends'); P2.click('vtab', 'patterns');
   check('0.80: a workout logged since then is counted, exactly as a fresh start would count it', /13 days against 18/.test(P1.text()) && P1.html() !== firstDraw && P1.html() === P2.html(), P1);
 
+  /* 0.82 small fixes. */
+  // At night the evening habits are listed once, under Before bed, and Due now does not count them again.
+  var es = usual(); es.profile = { setupAt: ago(30) + 'T08:00:00.000Z', wake: '06:40', bed: '22:00' }; es.quizDone = { morning: DAY };
+  LS.saveItem(es, 'habit', { name: 'Stretch', tod: 'morning', created: ago(20) });
+  LS.saveItem(es, 'habit', { name: 'Evening walk', tod: 'evening', created: ago(20) });
+  LS.saveItem(es, 'habit', { name: 'No screens after 9', tod: 'evening', created: ago(20) });
+  var E1 = app(es, { clock: { now: new Date(2026, 11, 13, 21, 5).getTime() } });
+  var dueBox = (/class="glass card duenow">([\s\S]*?)<h2>Before bed/.exec(E1.html()) || ['', ''])[1];
+  check('0.82: at night an evening habit shows once, under Before bed, not also in Due now', /Before bed/.test(E1.text()) && (E1.text().match(/Evening walk/g) || []).length === 1 && /Stretch/.test(dueBox) && !/Evening walk|more in Habits/.test(dueBox), E1);
+  var E2 = app(es, { clock: { now: new Date(2026, 11, 13, 18, 30).getTime() } });
+  check('0.82: before night falls it is still in Due now, where one tap does it', !/Before bed/.test(E2.text()) && /class="glass card duenow">[\s\S]*Evening walk/.test(E2.html()), E2);
+  // Habits: each part of the day counts all of its habits, so the parts add up to the total.
+  var hs = JSON.parse(JSON.stringify(es)); LS.saveItem(hs, 'habit', { name: 'Morning daylight', tod: 'morning', created: ago(20) });
+  var H1 = app(hs, { clock: { now: NOON } }); H1.tab('habits');
+  check('0.82: the part-of-day counts include the habit shown as Up next and add up to the total', /0 of 4 done/.test(H1.text()) && /Up next/.test(H1.text()) && /Morning 0 of 2/.test(H1.text()) && /Evening 0 of 2/.test(H1.text()), H1);
+  H1.click('htap', (/class="glass card dawn-hero">[\s\S]*?data-act="htap" data-id="([^"]+)"/.exec(H1.html()) || [])[1]);
+  check('0.82: and they still add up after the first one is done', /1 of 4 done/.test(H1.text()) && /Up next Stretch Morning · 1 of 2 /.test(H1.text()) && /Evening 0 of 2/.test(H1.text()) && /Completed · 1/.test(H1.text()), H1);
+  // Workout recap: an empty day has no number over it.
+  var R1 = app(usual(), { clock: { now: NOON } }); R1.tab('trends'); R1.click('au-week');
+  check('0.82: the workout recap leaves days with nothing logged blank instead of printing 0', /class="au-bars"/.test(R1.html()) && /<span class="none"><i style="height:2px"><\/i>M<\/span>/.test(R1.html()) && !/<span[^>]*>0<i/.test(R1.html()), R1);
+  // Patterns: the comparison list reads like the rest of the app.
+  var P3 = app(ps, { clock: { now: NOON } }); P3.tab('trends'); P3.click('vtab', 'patterns');
+  var pt = P3.text();
+  check('0.82: the comparison list shows times as hours and minutes and rounds the rest', /Sleep · ([+−]\d+ min|no difference) \d+h \d\dm against \d+h \d\dm · \d+ pairs of similar days/.test(pt) && /Sleep midpoint · (\d+ min (earlier|later)|no difference) \d+:\d\d [AP]M against \d+:\d\d [AP]M/.test(pt) && /HRV · ([+−]\d+(\.\d)? ms|no difference) \d+(\.\d)? against \d+(\.\d)? ms/.test(pt), P3);
+  check('0.82: no raw averages or lower-case names are left in it', !/\d\.\d\d+ against|against \d+\.\d\d+ ·|min after 18:00| · -\d/.test(pt.replace(/Temperature deviation[^·]*·[^·]*·/g, '')) && !/ (latency|awake|deep|light) · /.test(pt) && /Deep sleep · /.test(pt) && clean(P3), P3);
+
+  // A ring paired directly sends no steps. With no step count from anywhere in two weeks, the step rows are left out.
+  var ns = usual(); Object.keys(ns.days).forEach(function (d) { delete ns.days[d].steps; delete ns.days[d].stepsSource; }); ns.days[DAY].activeCal = 260; ns.days[DAY].activeCalSource = 'ring';
+  var N1 = app(ns, { clock: { now: NOON } }); N1.click('bsheet', 'move');
+  check('0.82: with no steps from anywhere, the Movement sheet leaves steps out instead of saying pending', /Active calories 260 of 400 kcal/.test(N1.text()) && !/Steps pending|No reading yet · target|Step goal:/.test(N1.text()) && /data-act="vopen" data-id="activity:activeCal"/.test(N1.html()) && clean(N1), N1);
+  var N2 = app(ns, { clock: { now: NOON } }); N2.tab('trends'); N2.click('vtab', 'targets');
+  check('0.82: and Targets has no empty Steps row', /Active calories/.test(N2.text()) && !/Steps (No data yet|–)/.test(N2.text()) && clean(N2), N2);
+  var N3 = app(usual(), { clock: { now: NOON } }); N3.click('bsheet', 'move');
+  check('0.82: steps stay wherever a step count exists', /Steps 5,420 of/.test(N3.text()) && /Step goal:/.test(N3.text()), N3);
+  ns.days[ago(3)].steps = 4000;
+  var N4 = app(ns, { clock: { now: NOON } }); N4.click('bsheet', 'move');
+  check('0.82: one step count in the last two weeks is enough to keep the rows, with today still pending', /Steps pending/.test(N4.text()) && /Steps No reading yet · target/.test(N4.text()), N4);
+
   console.log(n + ' clear console checks run');
 })().catch(function (e) { console.error(e); process.exit(1); });
