@@ -1,0 +1,41 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <!-- Renders Lumen's home-screen widgets on a computer. Run through shots.sh, which fills in the paths. -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.ev.lumen</groupId><artifactId>widget-shots</artifactId><version>1</version>
+  <properties>
+    <maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <stage>/tmp/lumen-widget-shots/stage</stage>
+    <shots.out>/tmp/lumen-widget-shots/out</shots.out>
+    <robo.sdk>16-robolectric-13921718</robo.sdk>
+  </properties>
+  <dependencies>
+    <dependency><groupId>org.robolectric</groupId><artifactId>android-all</artifactId><version>${robo.sdk}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.robolectric</groupId><artifactId>robolectric</artifactId><version>4.16.1</version><scope>test</scope>
+      <!-- Published only on Google's Maven. shots.sh builds the one that is needed (monitor) from its source instead. -->
+      <exclusions>
+        <exclusion><groupId>androidx.test</groupId><artifactId>monitor</artifactId></exclusion>
+        <exclusion><groupId>androidx.test</groupId><artifactId>annotation</artifactId></exclusion>
+        <exclusion><groupId>androidx.test.espresso</groupId><artifactId>espresso-idling-resource</artifactId></exclusion>
+      </exclusions></dependency>
+    <dependency><groupId>local.androidx.test</groupId><artifactId>monitor</artifactId><version>1</version><scope>test</scope></dependency>
+    <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency>
+  </dependencies>
+  <build>
+    <directory>${stage}/target</directory>
+    <sourceDirectory>${stage}/src</sourceDirectory>
+    <testResources><testResource><directory>${stage}/testres</directory></testResource></testResources>
+    <plugins>
+      <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><compilerArgs><arg>-nowarn</arg><arg>-Xlint:none</arg></compilerArgs></configuration></plugin>
+      <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version>
+        <configuration>
+          <includes><include>**/Shots.java</include></includes><trimStackTrace>false</trimStackTrace>
+          <systemPropertyVariables>
+            <robolectric.offline>true</robolectric.offline>
+            <robolectric.dependency.dir>${settings.localRepository}/org/robolectric/android-all-instrumented/${robo.sdk}-i7</robolectric.dependency.dir>
+            <shots.out>${shots.out}</shots.out><shots.fixtures>${project.basedir}/fixtures</shots.fixtures>
+          </systemPropertyVariables>
+        </configuration></plugin>
+    </plugins>
+  </build>
+</project>

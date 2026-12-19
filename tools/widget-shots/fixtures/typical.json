@@ -1,0 +1,14 @@
+{"dayStart":180,"made":0,"days":{"__TODAY__":{"habits":[
+ {"id":"h1","name":"🚶 Evening walk","sub":"12 days","kind":"check","value":0,"target":1,"step":1,"avoid":false,"limit":0,"done":false},
+ {"id":"h2","name":"📖 Read","sub":"20 pages · 4 days","kind":"count","value":5,"target":20,"step":5,"avoid":false,"limit":0,"done":false},
+ {"id":"h3","name":"🧘 Stretch","sub":"3 of 4 this week","kind":"check","value":1,"target":1,"step":1,"avoid":false,"limit":0,"done":true},
+ {"id":"h4","name":"🍪 Sweets","sub":"","kind":"check","value":2,"target":1,"step":1,"avoid":true,"limit":1,"done":false}
+ ],"todos":[
+ {"id":"t1","name":"⚑ Call the dentist","sub":"late · 9:30","due":"__TODAY__","nextDue":"","timeLabel":"9:30","done":false},
+ {"id":"t2","name":"Renew car registration","sub":"14:00","due":"__TODAY__","nextDue":"","timeLabel":"14:00","done":false},
+ {"id":"t3","name":"Order furnace filters","sub":"","done":true}]}},
+ "next":{"day":"__TODAY__","text":"Evening walk","sub":"Habit · 12 day streak","act":"nahabit","id":"h1","btn":"Done"},
+ "water":{"ml":350,"day":"__TODAY__","total":1050},
+ "health":{"cells":[{"v":"84","l":"Readiness"},{"v":"7h 32m","l":"Sleep"},{"v":"46 ms","l":"HRV"},{"v":"52 bpm","l":"Resting HR"}],"asof":"Last night · synced 7:05 AM","day":"__TODAY__","later":"From Sat, Dec 19 · open Lumen for newer"},
+ "scores":{"cells":[{"v":"84","l":"Readiness","w":"Good"},{"v":"91","l":"Sleep","w":"7h 32m"},{"v":"72","l":"Movement","w":"Good"}],"day":"__TODAY__","asof":"Synced 7:05 AM"},
+ "activity":{"day":"__TODAY__","score":"72","word":"Movement · Good","rows":[{"l":"Steps","v":"6,240 of 8,000","p":78},{"l":"Active","v":"333 of 400 kcal","p":83},{"l":"Cardio","v":"65 of 150 min this week","p":43}],"asof":"Synced 7:05 AM"}}
