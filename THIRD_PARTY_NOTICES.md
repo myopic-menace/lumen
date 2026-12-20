@@ -31,17 +31,10 @@ SOFTWARE.
 assets/web/js/zxing.min.js is from https://github.com/zxing-js/library, licensed under the
 Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Unmodified.
 
-## Sora and Michroma fonts
+## Bai Jamjuree font
 
-assets/web/fonts/sora-*.woff2 (Sora, Copyright 2019 The Sora Project Authors, https://github.com/sora-xor/sora-font) and
-assets/web/fonts/michroma-*.woff2 (Michroma, Copyright 2011 Vernon Adams) are licensed under the SIL Open Font License,
-Version 1.1 (https://openfontlicense.org). Latin and Latin Extended subsets as served by Google Fonts. Unmodified.
-res/font/sora.ttf (the variable font) is the same Sora family, as published in https://github.com/google/fonts
-(ofl/sora), for the home-screen widgets. Unmodified.
-
-## Inter font
-
-assets/web/fonts/inter-latin.woff2 (Inter, Copyright 2016 The Inter Project Authors, https://github.com/rsms/inter) is
-licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Latin subset as served by Google
-Fonts. Unmodified. res/font/inter.ttf is the variable Inter font as published in https://github.com/google/fonts
-(ofl/inter, Inter[opsz,wght].ttf), for the home-screen widgets. Unmodified.
+assets/web/fonts/bai-jamjuree-*.woff2 and res/font/bai_jamjuree_*.ttf (Bai Jamjuree, Copyright 2018 Bai Jamjuree,
+https://github.com/cadsondemak/Bai-Jamjuree) are licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). The .ttf files are unmodified, as published in https://github.com/google/fonts
+(ofl/baijamjuree). The .woff2 files are the same fonts cut down to Latin characters and converted to WOFF2 with
+fontTools (pyftsubset); nothing else is changed.

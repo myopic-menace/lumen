@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The main button: a full pill filled with the aurora, dark ink text (sk-btn-primary). No ripple. -->
+<!-- The main button: a full pill filled with the palette gradient (Selenite), dark ink text (sk-btn-primary). No ripple. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="0" android:startColor="#35E0A6" android:centerColor="#6FA8FF" android:endColor="#A98BFF" />
+    <gradient android:angle="0" android:startColor="#BDF5EE" android:centerColor="#B4C0FF" android:endColor="#E3C2F2" />
     <corners android:radius="999dp" />
 </shape>

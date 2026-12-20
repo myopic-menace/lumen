@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.88.0** · [Moonglass: Lumen's new look](releases/notes-0.88.0.md)
+
 **0.87.0** · [Cycle page, calendar, stats and a GLP-1 log](releases/notes-0.87.0.md)
 
 **0.86.0** · [Widgets in Skyglass](releases/notes-0.86.0.md)
