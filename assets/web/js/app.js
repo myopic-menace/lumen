@@ -533,7 +533,7 @@
     g.classList.add('sk-on');
     if (!on || !g.getClientRects().length) { ind.style.opacity = '0'; return; }
     ind.style.opacity = '';
-    var x = isTabs ? on.offsetLeft + (on.offsetWidth - 22) / 2 : on.offsetLeft, y = isTabs ? on.offsetTop + on.offsetHeight - 6 : on.offsetTop;
+    var x = isTabs ? on.offsetLeft + (on.offsetWidth - 22) / 2 : on.offsetLeft, y = isTabs ? Math.round(on.offsetTop + on.offsetHeight / 2 + 15) : on.offsetTop; // under the lifted 22 px icon, never on it
     var t = 'translate(' + x + 'px,' + y + 'px)', w = isTabs ? 22 : on.offsetWidth, was = skPrev[key];
     if (!isTabs) ind.style.height = on.offsetHeight + 'px';
     var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2012,9 +2012,11 @@
       var rd = S.days[d] ? scores(d).readiness.score : null;
       if (rd !== null) return { text: rd >= 85 && g.mode !== 'push' ? 'There is room to push today.' : rd < 60 && g.mode === 'push' ? 'Push lightly today.' : rd < 60 ? 'Keep it easy and protect tonight\'s sleep.' : 'A full day fits.', sub: 'Readiness ' + rd + ' this morning.' };
     }
-    var wb = weekBudget();
-    if (wb.status === 'behind' && g.mode !== 'rest') return { text: 'Movement is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: budgetText(wb) };
-    var E = energyNow(d).E;
+    // 0.85.1: this is the week's cardio and workout minutes, not the day's active calories on the Movement tile, so it says
+    // cardio. When the calories are on track it says so too, because the two can disagree (Ev, Dec 20: tile 405 / 400 kcal,
+    // "Movement is behind this week: 16 of 250 min").
+    var wb = weekBudget(), E = energyNow(d).E;
+    if (wb.status === 'behind' && g.mode !== 'rest') return { text: 'Cardio is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: (E.known && E.met ? 'Today\'s active calories are on track. This counts cardio and workout minutes. ' : '') + budgetText(wb) };
     if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes of brisk walking covers the ' + n(E.left) + ' active kcal left.', why: noticeWhy('active') }
       : { text: 'Fit in a 20-minute walk.', sub: 'It takes about ' + n(E.left * 20 / E.walk) + ' off the ' + n(E.left) + ' active kcal left today.', why: noticeWhy('active') };
     var R = roadmap(); if (!R) return null;
@@ -2362,7 +2364,9 @@
   function homeBoard(d, tl) {
     return '<div class="between au-head"><h2>Pinned</h2><button class="chip" data-act="au-edit">Edit</button></div>'+
       '<div class="au-pins">'+homePins().map(k=>{
-        const m=TM[k], value=k==='activeCal'?calNow(S.days[d]||{},d):m.get(d), pts=tstat(k,spanDays(d,7)).pts.filter(p=>srcOf(k,p.d)===srcOf(k,d));
+        // 0.85.1: every reading of the week is drawn; ones from another source than today's are fainter (as on Trends),
+        // so a new ring does not shrink the line to its last few days.
+        const m=TM[k], value=k==='activeCal'?calNow(S.days[d]||{},d):m.get(d), src=srcOf(k,d), pts=tstat(k,spanDays(d,7)).pts.map(p=>Object.assign({},p,{oth:srcOf(k,p.d)!==src}));
         return '<button class="glass au-pin" data-act="vopen" data-id="'+areaFor(k)[0]+':'+k+'"><span>'+esc(m.name)+'<b>'+
           (Number.isFinite(value)?esc(withUnit(m.fmt(value),unitOf(k))):'Awaiting data')+'</b><small>'+esc(dayDelta(k,d))+'</small></span>'+
           (pts.length>1?pinChart(pts,areaFor(k)[3],7):CHEV)+'</button>';
@@ -3016,6 +3020,17 @@
       '<b class="tvv">' + esc(val) + (val !== '–' ? unitTag(u) : '') + '</b>' + tail;
     return has || X.lt ? '<button class="trow" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '">' + body + '</button>' : '<div class="trow off">' + body + '</div>';
   }
+  // Split a run of days where the source changes, sharing the day it changes on so the line stays joined. A piece is .oth
+  // when its readings come from another source than today's.
+  function bySource(run) {
+    const out = []; let cur = null;
+    run.forEach((p, i) => {
+      const o = !!p.oth;
+      if (!cur || cur.oth !== o) { const prev = cur && cur[cur.length - 1]; cur = prev ? [prev] : []; cur.oth = o; out.push(cur); }
+      cur.push(p);
+    });
+    return out;
+  }
   // Draw the actual readings at their positions in the period. Never bridge missing days.
   function pinChart(pts, color, width=range) {
     const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs);
@@ -3024,11 +3039,13 @@
     // 0.85 Skyglass trend line: aurora stroke (#skLine160 in index.html), a soft blue fill under it, a white dot at the end.
     const last = pts[pts.length - 1];
     return '<svg class="pin-chart" viewBox="0 0 160 48" aria-hidden="true">' +
-      CL.segments(pts).map(run => run.length === 1
-        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2.5" fill="#6FA8FF"/>'
-        : '<path d="M' + run.map(p => x(p) + ' ' + y(p)).join(' L') + ' L' + x(run[run.length - 1]) + ' 48 L' + x(run[0]) + ' 48Z" fill="url(#skArea)"/>' +
-          '<polyline points="' + run.map(p => x(p) + ',' + y(p)).join(' ') + '" fill="none" stroke="url(#skLine160)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
-      ).join('') + '<circle cx="' + x(last) + '" cy="' + y(last) + '" r="3.5" fill="#fff"/></svg>';
+      CL.segments(pts).map(seg => bySource(seg).map(run => {
+        const dim = run.oth ? ' opacity=".38"' : '';
+        return run.length === 1
+        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2.5" fill="#6FA8FF"' + dim + '/>'
+        : '<path d="M' + run.map(p => x(p) + ' ' + y(p)).join(' L') + ' L' + x(run[run.length - 1]) + ' 48 L' + x(run[0]) + ' 48Z" fill="url(#skArea)"' + dim + '/>' +
+          '<polyline points="' + run.map(p => x(p) + ',' + y(p)).join(' ') + '" fill="none" stroke="url(#skLine160)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"' + dim + '/>';
+      }).join('')).join('') + '<circle cx="' + x(last) + '" cy="' + y(last) + '" r="3.5" fill="#fff"/></svg>';
   }
   function pinnedList(end) {
     const P = pins();
