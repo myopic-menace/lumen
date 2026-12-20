@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview (Android 12+ previewLayout): widget.xml with widget_head and widget_row written out and filled with
+     sample habits and to-dos. Keep it in step when those layouts change. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingBottom="8dp">
+        <TextView android:id="@+id/title" style="@style/W.Title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="@string/widget_title" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <!-- Water: one tap logs the usual glass (the app applies it next time it opens). -->
+        <TextView android:id="@+id/water_btn" style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="@color/w_teal" android:background="@drawable/widget_btn_line"
+            android:paddingStart="11dp" android:paddingEnd="11dp" android:paddingTop="5dp" android:paddingBottom="5dp"
+            android:text="1.1 L · +350 ml" />
+    </LinearLayout>
+    <!-- The one next step. Tapping it does it: a habit or to-do is ticked here, anything else opens Lumen at that step. -->
+    <LinearLayout android:id="@+id/next_box" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_next_bg"
+        android:paddingStart="11dp" android:paddingEnd="7dp" android:paddingTop="9dp" android:paddingBottom="9dp"
+        android:layout_marginBottom="6dp">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/next_text" android:text="Evening walk" style="@style/W.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/next_sub" android:text="Habit · 12 day streak" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+        <TextView android:id="@+id/next_btn" android:text="Done" style="@style/W.Btn" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:background="@drawable/widget_btn"
+            android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginStart="6dp" />
+    </LinearLayout>
+    <!-- The rows a ListView fills in the real widget, written out (a preview runs no code). -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <TextView style="@style/W.Kicker" android:text="Habits"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingStart="4dp" android:paddingTop="8dp" android:paddingBottom="3dp" />
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">
+                <ImageView android:visibility="gone" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:src="@drawable/widget_ring" />
+                <TextView style="@style/W.Label" android:layout_width="36dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:gravity="start|center_vertical" android:textColor="@color/w_teal" android:ellipsize="none"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"
+                    android:text="5/20" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:paddingTop="3dp" android:paddingBottom="3dp">
+                <TextView style="@style/W.Name" android:text="📖 Read" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView style="@style/W.Sub" android:text="20 pages · 4 days" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:src="@drawable/widget_check" />
+                <TextView style="@style/W.Label" android:layout_width="36dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:gravity="start|center_vertical" android:textColor="@color/w_teal" android:ellipsize="none"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:paddingTop="3dp" android:paddingBottom="3dp">
+                <TextView style="@style/W.Name" android:text="🧘 Stretch" android:textColor="@color/w_mute" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView style="@style/W.Sub" android:text="3 of 4 this week" android:textColor="@color/w_mute" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView style="@style/W.Kicker" android:text="To-do"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingStart="4dp" android:paddingTop="8dp" android:paddingBottom="3dp" />
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:src="@drawable/widget_ring" />
+                <TextView style="@style/W.Label" android:layout_width="36dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:gravity="start|center_vertical" android:textColor="@color/w_teal" android:ellipsize="none"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:paddingTop="3dp" android:paddingBottom="3dp">
+                <TextView style="@style/W.Name" android:text="⚑ Call the dentist" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView style="@style/W.Sub" android:text="late · 9:30" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:src="@drawable/widget_ring" />
+                <TextView style="@style/W.Label" android:layout_width="36dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                    android:gravity="start|center_vertical" android:textColor="@color/w_teal" android:ellipsize="none"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:paddingTop="3dp" android:paddingBottom="3dp">
+                <TextView style="@style/W.Name" android:text="Renew car registration" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView style="@style/W.Sub" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
