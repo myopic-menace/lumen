@@ -10,6 +10,8 @@
    a weekend habit can't pass for an effect. A night with no reading is missing, never a shortfall of zero. */
 (function (root) {
   'use strict';
+  // Thousands separators from score.js when it is loaded (the app), or the plain call it stands for (a Node test).
+  var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
 
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MIN_PAIRS = 21;   // days with both readings before a range is looked for
@@ -49,7 +51,7 @@
     if (v === null || v === undefined || !isFinite(v)) return '–';
     if (how === 'hm') { var m = Math.round(v); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
     if (how === 'mid') { var t = ((Math.round(v) + 18 * 60) % 1440 + 1440) % 1440, h = Math.floor(t / 60), mm = t % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 ? ' AM' : ' PM'); }
-    if (how === 'int') return Math.round(v).toLocaleString('en-US');
+    if (how === 'int') return fmtNum(Math.round(v));
     if (how === 'kcal') return Math.round(v) + ' kcal';
     if (how === 'min') return Math.round(v) + ' min';
     if (how === 'mg') return Math.round(v) + ' mg';

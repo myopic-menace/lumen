@@ -5,6 +5,8 @@
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
+  // Thousands separators as toLocaleString('en-US') writes them, without building a formatter on every call (score.js).
+  var fmtNum = SC.fmtNum;
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, ringEnd = null, gh = null;
@@ -318,7 +320,7 @@
   }
   function activityCells() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = liveScores(d).activity.score, cal = calNow(r, d), wb = weekBudget();
-    var n = function (v) { return Math.round(v).toLocaleString('en-US'); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
+    var n = function (v) { return fmtNum(Math.round(v)); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
     var rest = g.mode === 'rest', rows = [];
     if (!rest) {
       if (r.steps != null || !noSteps()) rows.push({ l: 'Steps', v: r.steps != null ? n(r.steps) + ' of ' + n(g.steps) : 'of ' + n(g.steps), p: pct(r.steps, g.steps) });
@@ -450,6 +452,16 @@
   function dayFrac(d) {
     var p = d.split('-'), start = new Date(+p[0], +p[1] - 1, +p[2]).getTime();
     return Math.max(0, Math.min(1, (Date.now() - start) / 864e5));
+  }
+  /* 0.90: a day's sleep score alone, for the ideal bedtime, which reads it for 60 nights. Taking it from scores(d) worked
+     out readiness and movement too, each with its own 60-day baselines, for every one of those nights: most of what
+     opening Lumen did. It is the same number (readiness's other parts never feed the sleep score), and a day whose
+     scores are already worked out is read from them. */
+  function sleepScoreOf(d) {
+    if (cache[d]) return cache[d].sleep.score;
+    var k = 'sleep:' + d;
+    if (!(k in cache)) { var s = SC.sleepScore(S.days, d, OP.plan(S, d)); cache[k] = s ? s.score : null; }
+    return cache[k];
   }
   function liveScores(d) {
     var sc = scores(d);
@@ -1051,14 +1063,14 @@
     }
     if (k === 'spo2') {
       var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
-      h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + Math.round(S.altFt).toLocaleString('en-US') + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
+      h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + fmtNum(Math.round(S.altFt)) + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
         (rd === 'low' ? '. Last night was well under that; if it keeps happening, or you wake short of breath, talk to a clinician.' : rd === 'below' ? '. Last night was a little under that.' : '.') +
         (S.altFt ? '' : ' Set your home altitude in Settings → Goals and units: higher up, healthy readings run lower.') + '</p>';
     }
     if (k === 'vo2est') {
       var drop = AL.vo2Drop(S.altFt);
       h += '<p class="small" style="margin:10px 0 0">Estimated from your max heart rate (' + (ZN.maxHr(S) || '–') + ' bpm) and your resting heart rate, a rough guide that follows the trend better than the number.' +
-        (drop ? ' At ' + Math.round(S.altFt).toLocaleString('en-US') + ' ft, a treadmill test reads about ' + Math.round(drop * 100) + '% lower than it would at sea level, so compare with tests taken at the same altitude.' : '') + '</p>';
+        (drop ? ' At ' + fmtNum(Math.round(S.altFt)) + ' ft, a treadmill test reads about ' + Math.round(drop * 100) + '% lower than it would at sea level, so compare with tests taken at the same altitude.' : '') + '</p>';
       if (!ZN.maxHr(S)) h += '<button class="btn ghost" data-act="xset" data-id="you">Set your max heart rate or age</button>';
     }
     if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
@@ -1122,7 +1134,7 @@
   // The ideal bedtime, worked out once per render and handed to the wind-down nudge through S.bedPlan.
   function bedNow() {
     if (bedC && bedC.day === today() && bedC.n === Object.keys(S.days).length) return bedC.b;
-    var b = BD.ideal(S.days, today(), function (d) { return scores(d).sleep.score; }, QZ.windDown(S, today(), true));
+    var b = BD.ideal(S.days, today(), sleepScoreOf, QZ.windDown(S, today(), true));
     // During CBT-I the sleep window's start is tonight's bedtime: the plan, bedtime doses and the nudge all follow it.
     var cw = cbWindow();
     if (cw) b = Object.assign({}, b, { target: cw.start, start: cw.start, end: cw.start, cbti: true });
@@ -1329,7 +1341,7 @@
     var foods = LS.forDay(S, d).filter(function (e) { return e.type === 'food'; });
     if (!foods.length) return '';
     var g = OP.plan(S, d), late = d < today() || new Date().getHours() >= 18, Q = MQ.day(foods, { fiber: g.fiber, protein: g.protein }, !!(S.foodComplete && S.foodComplete[d]), late), T = Q.total;
-    var n = function (v, u) { return v === null ? '–' : Math.round(v).toLocaleString('en-US') + (u ? ' ' + u : ''); };
+    var n = function (v, u) { return v === null ? '–' : fmtNum(Math.round(v)) + (u ? ' ' + u : ''); };
     var h = '<div class="glass card mq"><div class="between"><h2>' + (d === today() ? 'Food today' : 'Food that day') + '</h2><span class="small muted">' + n(T.kcal, 'kcal') + '</span></div>' +
       '<div class="mqtop"><div><b>' + n(T.protein, 'g') + '</b><i>protein' + (Q.protein.target ? ' of ' + Q.protein.target + ' g' : '') + '</i></div><div class="' + (Q.fiber.low ? 'low' : '') + '"><b>' + n(T.fiber, 'g') + '</b><i>fiber of ' + Q.fiber.target + ' g</i>' +
       (Q.fiber.low ? '<span class="pill warn">Low fiber</span>' : '') + '</div></div>';
@@ -1482,8 +1494,8 @@
     if (!stepAutoOn()) return 'Adaptive goal is off';
     if (S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.steps) return 'Set by your roadmap, which raises it as you meet it';
     if (!A.goal) return 'Adapts once there are 7 days of steps';
-    var cap = MV.stepCap(+S.hrAge || null).toLocaleString('en-US');
-    return A.why === 'up' ? 'Up from ' + (A.was || 0).toLocaleString('en-US') + ': met on ' + A.hits + ' of ' + A.of + ' days' : A.why === 'ease' ? 'Eased back to something reachable, then it climbs again'
+    var cap = fmtNum(MV.stepCap(+S.hrAge || null));
+    return A.why === 'up' ? 'Up from ' + fmtNum(A.was || 0) + ': met on ' + A.hits + ' of ' + A.of + ' days' : A.why === 'ease' ? 'Eased back to something reachable, then it climbs again'
       : A.why === 'cap' ? 'At ' + cap + ', where the benefit levels off' : 'Adapts weekly, up to ' + cap;
   }
   function weekBudget() {
@@ -1512,7 +1524,7 @@
     return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, energy: morning ? morning.energy : null });
   }
   function moveDetail() {
-    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return fmtNum(Math.round(v)); };
     var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
     var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = liveScores(d).activity.score;
     function bar(label, now, goal, unit) {
@@ -1592,7 +1604,9 @@
     a = tstat('rhr', list); if (a.n >= 5) v.rhr = Math.round(a.avg);
     a = tstat('hrv', list); if (a.n >= 5) v.hrv = Math.round(a.avg);
     a = tstat('steps', list.filter(function (d) { return d < today(); })); if (a.n >= 5) v.steps = Math.round(a.avg / 100) * 100;
-    var rows = OP.days(end, n).map(function (d) { return OP.collect(S, d, scores); }), wk = rows.length / 7;
+    // 0.90: only each day's cardio and lifting entries are needed here. OP.collect gave them along with everything else it
+    // works out for a day (both scores, food, timing), fourteen times over, on opening and again after every change.
+    var rows = OP.days(end, n).map(function (d) { var es = LS.forDay(S, d); return { cardio: es.filter(function (e) { return e.type === 'cardio'; }), lifts: es.filter(function (e) { return e.type === 'strength'; }) }; }), wk = rows.length / 7;
     var cmin = rows.reduce(function (s, r) { return s + r.cardio.reduce(function (t, c) { return t + c.min; }, 0); }, 0), lifts = rows.filter(function (r) { return r.lifts.length; }).length;
     if (LS.ofType(S, 'cardio').length || LS.ofType(S, 'strength').length || cmin || lifts) { v.cardio = Math.round(cmin / wk); v.strength = Math.round(lifts / wk * 10) / 10; }
     ['protein','fiber'].forEach(function (k) {
@@ -1672,7 +1686,7 @@
     if (v === null || v === undefined) return '–';
     if (m.k === 'sleep') return SC.hm(v * 3600);
     if (m.k === 'reg') return '±' + Math.round(v) + ' min';
-    return (m.dec ? (Math.round(v * 10) / 10).toString() : Math.round(v).toLocaleString('en-US')) + (m.unit && m.k !== 'steps' && m.k !== 'strength' ? ' ' + m.unit : '');
+    return (m.dec ? (Math.round(v * 10) / 10).toString() : fmtNum(Math.round(v))) + (m.unit && m.k !== 'steps' && m.k !== 'strength' ? ' ' + m.unit : '');
   }
   var RSTAT = { on: ['On track', 'up'], close: ['Close', 'flat'], behind: ['Behind', 'dn'] };
   // 'Dec 7–13', or 'Nov 28–Dec 4' when the two days are in different months.
@@ -1691,7 +1705,7 @@
     if (v === null || v === undefined) return '–';
     if (m.k === 'sleep') return SC.hm(v * 3600);
     if (m.k === 'reg') return '±' + Math.round(v);
-    return m.dec ? (Math.round(v * 10) / 10).toString() : Math.round(v).toLocaleString('en-US');
+    return m.dec ? (Math.round(v * 10) / 10).toString() : fmtNum(Math.round(v));
   }
   // Store the week's choice separately from the existing targets and experiments.
   // Opening This week pins the suggestion. New readings won't move it midweek.
@@ -2073,7 +2087,7 @@
   // the morning, the steps still open after that, the wind-down in the evening, else the week's focus.
   function coachText() {
     var now = new Date(), hr = now.getHours(), nm = hr * 60 + now.getMinutes(), d = today(), g = OP.plan(S, d), r = S.days[d] || {};
-    var n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    var n = function (v) { return fmtNum(Math.round(v)); };
     if (!S.sample) {
       var b = bedNow(), w = QZ.windDown(S, d);
       if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.', why: noticeWhy('steady') };
@@ -2243,7 +2257,7 @@
   }
   // Active calories are the day's movement number: done and left against the day's own target (the roadmap's target,
   // scaled by the day's mode). Steps ride along as a side note. No reading yet is a dash, never zero.
-  function num(v) { return Math.round(v).toLocaleString('en-US'); }
+  function num(v) { return fmtNum(Math.round(v)); }
   /* 0.82: nothing has given a step count in two weeks (a ring paired directly sends none, and no export or Health
      Connect read has filled one in). Then the step rows are left out, instead of saying "pending" every day. */
   function noSteps() {
@@ -2675,7 +2689,7 @@
     } else {
       var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && e.type !== 'glp' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
       rows += moreLine('tolog', '', 'pen', 'peri', 'Log for this day',
-        es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
+        es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + fmtNum(Math.round(ls.kcal)) + ' kcal logged' : '') : 'Nothing logged yet');
     }
     const details = (rows ? '<div class="glass card lines' + (isToday ? ' today-list' : '') + '">' + rows + '</div>' : '') + dayNav(days, i, isToday);
     if (isToday) h += movesCard() + details;
@@ -2688,7 +2702,7 @@
     if (sheet === 'score') {
       if(ringSel==='sleep' && isToday && r.total) h+= '<p class="aq">'+esc(dayDelta('total',cur))+'</p>';
       var sel = sc[ringSel], s = sel.score, maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
-      var extra = ringSel === 'sleep' && r.total !== undefined ? nightText(r) : ringSel === 'activity' && r.steps !== undefined ? Math.round(r.steps).toLocaleString('en-US') + ' steps' : '';
+      var extra = ringSel === 'sleep' && r.total !== undefined ? nightText(r) : ringSel === 'activity' && r.steps !== undefined ? fmtNum(Math.round(r.steps)) + ' steps' : '';
       head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([SC.band(s) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
       // A night without stages gets the full explanation in the box below, so the score's short form of it is not said twice.
       (ringSel === 'readiness' ? dayNotes(sc) : ringSel === 'sleep' && r.stagesMissing ? sel.notes.filter(function (n) { return !/^Estimated from the ring's heart readings/.test(n); }) : sel.notes).slice(0, 4).forEach(function (n) { h += '<div class="note">' + esc(n) + '</div>'; });
@@ -2815,7 +2829,7 @@
   function hrsShort(v) { return SC.span(v * 3600); }
   function minDiff(x) { return Math.round(Math.abs(x) * 60) + ' min'; }
   function rnd(v) { return String(Math.round(v)); }
-  function thousands(v) { return Math.round(v).toLocaleString('en-US'); }
+  function thousands(v) { return fmtNum(Math.round(v)); }
   /* One measure: how to read a day (null when there is nothing), how to show it, which way is better (1 up, -1 down,
      0 neither), and when a change is too small to call. say: how it reads in a sentence; pl: it takes "are". */
   var TM = {
@@ -2857,7 +2871,7 @@
     sexN: { name: 'Sexual activity', say: 'sexual activity', unit: 'times on days with any logged', tu: 'times', get: function (d) { return sexOf(d).acts; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     libido: { name: 'Libido', say: 'libido', unit: '1 very low to 5 very high', tu: 'of 5', get: function (d) { return sexOf(d).libido; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.25 },
     liftSets: { name: 'Lifting sets', say: 'lifting sets', pl: true, unit: 'sets on lifting days', tu: 'sets', get: function (d) { return liftOf(d).sets; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.5 },
-    liftVol: { name: 'Lifting volume', say: 'lifting volume', unit: 'reps × load as logged, on lifting days', tu: 'volume', get: function (d) { return liftOf(d).vol; }, fmt: function (v) { return Math.round(toShow({ unit: 'kg' }, v)).toLocaleString('en-US') + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return Math.round(toShow({ unit: 'kg' }, v)).toLocaleString('en-US'); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); }, better: 0, bar: true, hi: 'Most', lo: 'Least' },
+    liftVol: { name: 'Lifting volume', say: 'lifting volume', unit: 'reps × load as logged, on lifting days', tu: 'volume', get: function (d) { return liftOf(d).vol; }, fmt: function (v) { return fmtNum(Math.round(toShow({ unit: 'kg' }, v))) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return fmtNum(Math.round(toShow({ unit: 'kg' }, v))); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); }, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     careOral: { name: 'Oral care', say: 'oral care', unit: 'sessions on days with any logged', tu: 'sessions', get: function (d) { return careOf(d).oral; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     careEye: { name: 'Eye care', say: 'eye care', unit: 'times on days with any logged', tu: 'times', get: function (d) { return careOf(d).eye; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     careSkin: { name: 'Skincare routines', say: 'skincare routines', pl: true, unit: 'on days with any logged', tu: 'routines', get: function (d) { return careOf(d).skin; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
@@ -3024,7 +3038,7 @@
     var k = Object.keys(by); return k.length === 1 ? srcName(k[0]) : 'other sources';
   }
   // "the ring (212 readings)": where a night's heart readings came from and how many stand behind the number, when known.
-  function readFrom(src, count) { return srcName(src || 'legacy') + (count > 0 ? ' (' + Math.round(count).toLocaleString('en-US') + (count === 1 ? ' reading' : ' readings') + ')' : ''); }
+  function readFrom(src, count) { return srcName(src || 'legacy') + (count > 0 ? ' (' + fmtNum(Math.round(count)) + (count === 1 ? ' reading' : ' readings') + ')' : ''); }
   function tpoints(k, list) { return tstat(k, list).pts.map(function (p) { return { d: p.d, i: p.i, v: p.v, src: srcOf(k, p.d) }; }); }
   function unitWord(k, n) { return (NIGHTK.indexOf(k) >= 0 ? 'night' : 'day') + (n === 1 ? '' : 's'); }
   // How big a change is, in the measure's own units ("22 min", "3 ms", "640 steps").
@@ -3714,7 +3728,7 @@
     const daily=['sleep','cal','steps'], rest=Object.keys(OP.goals).filter(k=>!daily.includes(k));
     const cw=calWeight();
     return kick('Daily targets')+'<div class="glass card"><div class="grid3">'+daily.map(field).join('')+'</div>'+
-      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+MV.stepCap(+S.hrAge||null).toLocaleString('en-US')+'.')+'</div>'+
+      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? stepAutoText()+'. Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+fmtNum(MV.stepCap(+S.hrAge||null))+'.')+'</div>'+
       kick('Optional targets')+'<div class="glass card"><p class="hint first">Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>'+
       '<button class="btn" data-act="plan-save">Save goals</button><p class="hint center">Changes apply from today.</p></div>'+
       kick('Body')+'<div class="glass card">'+line('Weight for ring calories',wShown(cw.kg)+' · '+(cw.from==='log' ? 'from your log, '+nice(cw.day,true) :
@@ -3741,7 +3755,7 @@
   function gapCard(d) {
     const G=OP.nutrientGaps(S,d,28);
     if (G.confirmed<3) return G.confirmed ? '<p class="small muted">Nutrient patterns show after 3 days marked "All food logged" in the last 4 weeks ('+G.confirmed+' so far).</p>' : '';
-    const fmt=x=>(x>=100?Math.round(x).toLocaleString('en-US'):x);
+    const fmt=x=>(x>=100?fmtNum(Math.round(x)):x);
     const rows=G.items.map(x=>line((x.kind==='low'?'Low: ':'Over: ')+x.label,'avg '+fmt(x.avg)+' '+x.unit+' a day · '+x.pct+'% of '+x.refName+' ('+fmt(x.ref)+' '+x.unit+') · '+x.n+' days')).join('');
     const head=G.items.length ? G.items.slice(0,3).map(x=>(x.kind==='low'?'low ':'high ')+x.label.toLowerCase()).join(', ') : 'nothing short';
     return detail('Nutrients, last 4 weeks · '+head,(rows||'<p class="small">Nothing runs short or over on average across '+G.confirmed+' confirmed days.</p>')+
@@ -3978,12 +3992,12 @@
     if (unit === 'min' && Math.abs(v) >= 60) return SC.hm(Math.round(v) * 60);
     if (unit === 'kg' || unit === 'cm') return toShow({ unit: unit }, v) + (bare ? '' : ' ' + LS.shownUnit(unit, S.units));
     var r = patRound(v, unit);
-    return (v < 0 && r ? '−' : '') + r.toLocaleString('en-US') + (bare ? '' : patUnit(unit));
+    return (v < 0 && r ? '−' : '') + fmtNum(r) + (bare ? '' : patUnit(unit));
   }
   function patAmount(d, unit) {
     if (unit === 'min after 18:00') return Math.round(Math.abs(d)) + ' min';
     if (unit === 'kg' || unit === 'cm') return (Math.round(Math.abs(S.units === 'us' ? LS.toUS(d, unit) : d) * 10) / 10) + ' ' + LS.shownUnit(unit, S.units);
-    return patRound(d, unit).toLocaleString('en-US') + (unit === '/5' ? ' points' : patUnit(unit));
+    return fmtNum(patRound(d, unit)) + (unit === '/5' ? ' points' : patUnit(unit));
   }
   function patDiff(d, unit) {
     var t = patAmount(d, unit);
@@ -5770,7 +5784,7 @@
     var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
-    if (mode !== 'mvd' && !late && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: Math.round(pg.cal - kc).toLocaleString('en-US') + ' active kcal to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    if (mode !== 'mvd' && !late && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: fmtNum(Math.round(pg.cal - kc)) + ' active kcal to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d, HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; })).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
@@ -9867,7 +9881,7 @@
     if (res.list) { igOpen(res.list.text, res.list.name); if (!res.rows) return; }
     if (!res.rows) { toast(res.errors.length ? 'Could not read that file' : 'No ring data found in that file'); return; }
     var ex = res.extra, also = ex ? [ex.tags ? ex.tags + ' tags' : '', ex.workouts ? ex.workouts + ' workouts' : '', ex.sessions ? ex.sessions + ' sessions' : ''].filter(Boolean).join(', ') : '';
-    toast('Imported ' + res.rows.toLocaleString('en-US') + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : ''));
+    toast('Imported ' + fmtNum(res.rows) + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : ''));
     go('today');
   }
   function finishImport(o) {
@@ -10711,7 +10725,7 @@
           (S.plans ||= {})[today()] = Object.assign({}, pk ? S.plans[pk] : {}, { steps: S.stepAuto.goal });
         }
         S.stepAuto = stepAutoOn() ? Object.assign({}, S.stepAuto, { on: false }) : {}; cache = {}; stepAutoSync(); save(); render();
-        toast(stepAutoOn() ? 'Step goal adapts weekly' : 'Step goal fixed at ' + OP.plan(S, today()).steps.toLocaleString('en-US')); return true;
+        toast(stepAutoOn() ? 'Step goal adapts weekly' : 'Step goal fixed at ' + fmtNum(OP.plan(S, today()).steps)); return true;
       }
       if (a === 'xalt') {
         var af = String(val('alt-ft')).replace(/,/g, '');

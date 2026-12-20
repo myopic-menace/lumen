@@ -5,6 +5,8 @@
    Plain JS, no DOM: the app passes in how to read the sleep and readiness scores. */
 (function (root) {
   'use strict';
+  // Thousands separators from score.js when it is loaded (the app), or the plain call it stands for (a Node test).
+  var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
   var MIN_DAYS = 3;
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -42,7 +44,7 @@
       { k: 'bed', label: 'Usual bedtime', get: function (d) { return D[d] ? bedMins(D[d].bedStart) : null; }, roll: median, better: 0, fmt: clock, diff: function (x) { return Math.round(Math.abs(x)) + ' min ' + (x > 0 ? 'later' : 'earlier'); } },
       { k: 'hrv', label: 'HRV', get: d=>D[d]?.src==='hc' && !D[d].hrvSource?null:day('hrv')(d), better: 0, fmt: function (v) { return Math.round(v) + ' ms'; } },
       { k: 'hrLow', label: 'Lowest heart rate', get: d=>D[d]?.src==='hc' && !D[d].hrSource?null:day('hrLow')(d), better: 0, fmt: function (v) { return Math.round(v) + ' bpm'; }, diff: function (x) { return Math.abs(Math.round(x * 10) / 10) + ' bpm'; } },
-      { k: 'steps', label: 'Steps a day', get: day('steps'), better: 0, fmt: function (v) { return Math.round(v).toLocaleString('en-US'); } },
+      { k: 'steps', label: 'Steps a day', get: day('steps'), better: 0, fmt: function (v) { return fmtNum(Math.round(v)); } },
       { k: 'active', label: 'Logged workout days a week', week: true, count: function (d) { return logged(d).some(function (e) { return e.type === 'cardio' || e.type === 'workout' || e.type === 'strength'; }) ? 1 : 0; }, better: 0, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },
       { k: 'exMin', label: 'Recorded minutes a week', week: true, count: function (d) { return LS.summary(S, d).workoutMin || 0; }, better: 0, fmt: function (v) { return String(Math.round(v)); } },
       { k: 'drinks', label: 'Drinks a week', week: true, need: 'alcohol', count: function (d) { return LS.summary(S, d).alcohol || 0; }, better: -1, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },

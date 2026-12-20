@@ -7,6 +7,8 @@
    of the data (phone and a backup, later another device) can be merged entry by entry. */
 (function (root) {
   'use strict';
+  // Thousands separators from score.js when it is loaded (the app), or the plain call it stands for (a Node test).
+  var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
   // Products with several ingredients (optional: the day's totals leave them out if it isn't loaded).
   var IG = root.LumenIngredients || (typeof require === 'function' ? require('./ingredients.js') : null);
 
@@ -573,7 +575,7 @@
   }
   function doseWords(dose, unit) {
     if (dose === undefined || dose === null || dose === '') return '';
-    var n = +dose, shown = isFinite(n) && n >= 1000 ? n.toLocaleString('en-US') : String(dose);
+    var n = +dose, shown = isFinite(n) && n >= 1000 ? fmtNum(n) : String(dose);
     return shown + (unit ? ' ' + doseUnit(dose, unit) : '');
   }
   /* Built-in tag library for Log > Add tag, by group. Shown A to Z or by group, and searchable. Your own tags
