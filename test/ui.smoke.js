@@ -32,17 +32,17 @@ check('empty state offers import and sample', /Import ring export/.test(html()) 
 click({ 'data-act': 'sample' });
 var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
-check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /class="pair">.*?<button class="glass card sc" data-ring="readiness"[^>]*><span class="kicker">Readiness<\/span><b class="scv">\d+<\/b>/.test(html()) &&
-  /<button class="glass card sc sl" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="scv">\d+<\/b><i>\d+h \d+m asleep<\/i>/.test(html()));
+check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /<button class="glass card sk-hero" data-ring="readiness"[^>]*><svg[^>]*>.*?<text[^>]*>\d+<\/text><\/svg><span class="sk-hx"><span class="kicker">Readiness<\/span>/.test(html()) &&
+  /<button class="glass card sk-tile" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="sk-num">\d+<\/b><span class="bar wide"><i style="width:\d+%"><\/i><\/span><span class="sk-sub">\d+h \d+m asleep<\/span>/.test(html()));
 check("last night's other numbers are not a row on Today", !/data-act="mopen" data-id="all"/.test(html()));
 click({ 'data-ring': 'sleep' });
 check("they open from the Sleep score", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
 click({ 'data-act': 'bclose' });
-check('today leads with scores and active-calorie progress, with no Day details fold and no personal roadmap in sample mode', /class="pair".*class="mvc cal-progress"/.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
+check('today leads with scores and active-calorie progress, with no Day details fold and no personal roadmap in sample mode', /sk-hero.*class="sk-tiles".*data-ring="activity"[^>]*>.*?<span class="sk-sub">[\d,]+ \/ [\d,]+ kcal</.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
   /Sample score/.test(html()) && !/class="quick"|class="sheet"|HRV balance/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and mean overnight HR', /class="sheet"/.test(html()) && /HRV balance/.test(html()) && /Mean overnight heart rate/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
-check('android back closes the sheet and stays on Today', ctx.window.Lumen.back() === true && !/class="sheet"/.test(html()) && /class="pair"/.test(html()));
+check('android back closes the sheet and stays on Today', ctx.window.Lumen.back() === true && !/class="sheet"/.test(html()) && /class="sk-tiles"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'body' });
 check('body signals open in a sheet', /Body signals/.test(html()) && /Lowest heart rate/.test(html()) && /Temperature/.test(html()));
 click({ 'data-act': 'bclose' });
@@ -53,13 +53,13 @@ click({ 'data-act': 'mopen', 'data-id': 'rhr' });
 check('resting heart rate has its page', /<h2>Resting heart rate<\/h2>/.test(html()) && /Resting/.test(html()));
 click({ 'data-act': 'mpick', 'data-id': st && Object.keys(st.days).sort().slice(-2)[0] });
 check('picking a night shows that day', /class="glass card pick"/.test(html()) && /Open day/.test(html()));
-check('back from a metric page returns to Today', ctx.window.Lumen.back() === true && /class="pair"/.test(html()));
+check('back from a metric page returns to Today', ctx.window.Lumen.back() === true && /class="sk-tiles"/.test(html()));
 click({ 'data-act': 'mopen', 'data-id': 'all' });
 check('All metrics groups sleep, heart, body and activity', /All metrics/.test(html()) && /Resting heart rate/.test(html()) && /Sleep efficiency/.test(html()) && /Steps/.test(html()));
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', /class="mvc cal-progress" data-act="bsheet" data-id="move"/.test(html()) && !/class="glass card mvc"/.test(html()) && /<span class="kicker">Movement<\/span><b class="scv">\d+<\/b><i>[\d,]+ active kcal<\/i>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Today shows steps done against the target and what is left, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><b class="sk-num">\d+<\/b><span class="bar wide"><i style="width:[\d.]+%"><\/i><\/span><span class="sk-sub">[\d,]+ \/ [\d,]+ kcal<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
 check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
 click({ 'data-act': 'bclose' });
@@ -70,7 +70,7 @@ for (var i = 0; i < 10; i++) click({ 'data-act': 'prev' });
 click({ 'data-ring': 'readiness' });
 check('a sick day explains why readiness is low', /class="note"/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
-check('Trends starts with weekly sleep, recovery and movement', /Last 7 days/.test(html()) && /data-id="hrv"/.test(html()) && /Movement/.test(html()));
+check('Trends starts with weekly sleep, recovery and movement', /Last 7 days/i.test(html()) && /data-id="hrv"/.test(html()) && /Movement/.test(html()));
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 check('Metrics still lists all areas, a search button and three starred metrics, Settings a gear', /data-act="vtab" data-id="metrics" class="on"/.test(html()) && /data-act="vsearch"/.test(html()) && (html().match(/class="ptile"/g) || []).length === 3 && (html().match(/data-act="vgrp"/g) || []).length >= 8 && /data-id="sleep:total"/.test(html()) && /data-act="settings"/.test(html()));
 click({ 'data-act': 'vopen', 'data-id': 'activity:steps' });
@@ -86,7 +86,7 @@ var pickDay = (html().match(/class="hit" data-act="vpick" data-id="([\d-]+)"/) |
 click({ 'data-act': 'vpick', 'data-id': pickDay });
 check('touching the chart picks a day and offers to open it', !!pickDay && /class="glass card pick"/.test(html()) && new RegExp('data-act="vday" data-id="' + pickDay + '"').test(html()));
 click({ 'data-act': 'vday', 'data-id': pickDay });
-check('open day lands on Today for that day, with a way back to today', /class="pair"/.test(html()) && /data-act="totoday"/.test(html()) && /That night&#39;s numbers/.test(html()));
+check('open day lands on Today for that day, with a way back to today', /class="sk-tiles"/.test(html()) && /data-act="totoday"/.test(html()) && /That night&#39;s numbers/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 click({ 'data-act': 'vopen', 'data-id': 'recovery:hrv' });
