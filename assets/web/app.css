@@ -2507,3 +2507,9 @@ progress { accent-color: var(--sk-blue); }
   border: 1px solid var(--sk-edge); border-radius: 14px; box-shadow: var(--sk-shadow); padding: 16px; margin-bottom: 14px; }
 /* Sub-page titles sit beside a back button, so they are a step smaller than a tab's headline and stay on one line. */
 .sethdr h1 { font-size: min(24px, 6.4vw) !important; }
+/* 0.85.1: text in the pill fields starts clear of the rounded edge (Ev, Dec 20). */
+.logsearch, .tfind .logsearch { padding-left: 20px !important; }
+.logsearch input { padding-left: 0; }
+.tfind #trange { padding-left: 14px; padding-right: 30px; background-position: right 10px center; }
+/* The floating Pick One button on To-dos: room to scroll the last row out from under it. */
+.view:has(> .fab) { padding-bottom: calc(var(--sb) + 204px); }

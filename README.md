@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.85.1** · [Field padding, tab line, full-week pinned graphs, cardio wording](releases/notes-0.85.1.md)
+
 **0.85.0** · [Skyglass: Lumen's new look](releases/notes-0.85.0.md)
 
 **0.84.0** · [Importing an export: rest and deleted periods are not nights](releases/notes-0.84.0.md)
