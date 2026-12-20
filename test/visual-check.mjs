@@ -30,8 +30,12 @@ try {
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
+    // Moonglass motion is slow on purpose (blocks rise over 1.1 s). Finish the one-off animations so each picture and
+    // measurement shows where things land; the endless ones (stars, glare, shimmer) carry on.
+    const settle = () => page.evaluate(() => document.getAnimations().forEach(a => { const t = a.effect && a.effect.getComputedTiming(); if (t && t.iterations !== Infinity) a.finish(); }));
     async function capture(name) {
       await page.waitForTimeout(300);
+      await settle();
       const dimensions = await page.evaluate(() => {
         const v = document.querySelector('#view'), tabs = document.querySelector('#tabs');
         return {width:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,

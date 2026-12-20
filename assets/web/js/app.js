@@ -11,7 +11,14 @@
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
   // The sky dims once a page is scrolled, so text passing under the header stays readable.
-  $view.addEventListener('scroll', function (e) { var t = e.target === $view ? $view : document.getElementById('review-scroll'); if (t && (e.target === $view || e.target === t)) document.documentElement.classList.toggle('scrolled', t.scrollTop > 6); }, {capture: true, passive: true});
+  $view.addEventListener('scroll', function (e) { var t = e.target === $view ? $view : document.getElementById('review-scroll'); if (t && (e.target === $view || e.target === t)) document.documentElement.classList.toggle('scrolled', t.scrollTop > 6); skMoving(); }, {capture: true, passive: true});
+  // 0.88 Moonglass: the glare and shimmer sweeps repaint, so they hold still while a page scrolls and pick up after.
+  var skStill = null;
+  function skMoving() {
+    var r = document.documentElement;
+    if (!skStill) r.classList.add('sk-moving'); else clearTimeout(skStill);
+    skStill = setTimeout(function () { skStill = null; r.classList.remove('sk-moving'); }, 180);
+  }
 
   function blank() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.
@@ -457,10 +464,10 @@
   // 0.85 Skyglass: every score ring is the one aurora (#skRing in index.html). The label says which score it is.
   function colorFor(s) { return s === null ? 'url(#gMute)' : 'url(#skRing)'; }
   // Aurora (0.46): a good score's ring is the thick teal-blue-violet arc; fair is blue to violet, low stays rose.
-  var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EE9D4"/><stop offset=".5" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
-    '<linearGradient id="gFair" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
-    '<linearGradient id="gLow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EFA8C8"/><stop offset="1" stop-color="#C4BBE8"/></linearGradient>' +
-    '<linearGradient id="gMute" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C3CEDF"/><stop offset="1" stop-color="#C3CEDF"/></linearGradient></defs>';
+  var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--sk-a1)"/><stop offset=".5" stop-color="var(--sk-a2)"/><stop offset="1" stop-color="var(--sk-a3)"/></linearGradient>' +
+    '<linearGradient id="gFair" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--sk-a2)"/><stop offset="1" stop-color="var(--sk-a3)"/></linearGradient>' +
+    '<linearGradient id="gLow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sk-low)"/><stop offset="1" stop-color="var(--sk-a3)"/></linearGradient>' +
+    '<linearGradient id="gMute" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sk-muted)"/><stop offset="1" stop-color="var(--sk-muted)"/></linearGradient></defs>';
   var ICON = {
     prev: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
@@ -491,6 +498,7 @@
     if (autoHabits()) save();
     stepAutoSync();
     updateSky();
+    skPal();
     var h = support ? viewSupport() : panel ? showPanel() : quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length && !met ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
@@ -516,6 +524,8 @@
     if (fresh.length && window.getComputedStyle) getComputedStyle(fresh[0]).strokeDashoffset; // the transitions start from here
     requestAnimationFrame(function () { fresh.forEach(function (c) { c.style.strokeDashoffset = c.getAttribute('data-off'); }); });
     skSlide();
+    skSpark();
+    skFill();
     if (S.workout && !wTimer) wTimer = setInterval(wTick, 500);
     if ((S.htimer || (dice && dice.t0) || tagRuns().length) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
@@ -551,6 +561,42 @@
     } catch (e) { /* a highlight that cannot be placed stays where it was */ }
   }
   window.addEventListener('resize', function () { skPrev = {}; skSlide(); });
+  /* 0.88 Moonglass spark: the control just tapped pops and sends out one ring of light after the redraw. Only that one:
+     every other ticked box or chosen chip stays still, however often the page is drawn again. */
+  var skTap = null;
+  $view.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    skTap = b ? { act: b.getAttribute('data-act'), id: b.getAttribute('data-id'), t: Date.now() } : null;
+  }, true);
+  function skSpark() {
+    if (!skTap || Date.now() - skTap.t > 1500 || !$view.querySelector) return;
+    var t = skTap; skTap = null;
+    try {
+      var q = '[data-act="' + t.act + '"]' + (t.id !== null ? '[data-id="' + String(t.id).replace(/["\\]/g, '') + '"]' : '');
+      var el = $view.querySelector(q);
+      if (!el || !el.classList || !el.matches('.chip, .tick, .dnchk, .tgl, .seg button, .hrow, .dnrow, .erow, .line')) return;
+      if (el.matches('.hrow, .dnrow, .erow, .line') && !el.querySelector('.tick.done, .tick.on, .dnchk.on')) return;
+      if (el.matches('.chip') && !el.matches('.on, .aq')) return;
+      if (el.matches('.tgl') && !el.matches('.on')) return;
+      el.classList.add('sk-spark');
+      setTimeout(function () { el.classList.remove('sk-spark'); }, 800);
+    } catch (e) { /* decoration only */ }
+  }
+  // Sliders fill with the palette up to the thumb and stay empty to its right (sk-range).
+  function skFill(el) {
+    var list = el ? [el] : $view.querySelectorAll ? $view.querySelectorAll('input[type=range]') : [];
+    [].forEach.call(list, function (r) { var lo = +r.min || 0, hi = r.max === '' || r.max === undefined ? 100 : +r.max; if (r.style && r.style.setProperty) r.style.setProperty('--sk-fill', (hi > lo ? (r.value - lo) / (hi - lo) * 100 : 0) + '%'); });
+  }
+  $view.addEventListener('input', function (e) { if (e.target && e.target.type === 'range') skFill(e.target); }, true);
+  // The palette: Selenite (no attribute), Moonstone or Holo. Settings › Look.
+  var PALS = [['selenite', 'Selenite', 'Mint and pink cooled toward silver and periwinkle.'], ['moonstone', 'Moonstone', 'Silver-white, periwinkle and soft violet.'], ['holo', 'Holo', 'Mint, lilac and pink pearl.']];
+  function palNow() { return S && (S.pal === 'moonstone' || S.pal === 'holo') ? S.pal : 'selenite'; }
+  function skPal() {
+    var r = document.documentElement, v = palNow();
+    if (!r || !r.setAttribute) return;
+    if (r.getAttribute && r.getAttribute('data-sk-pal') === (v === 'selenite' ? null : v)) return;
+    if (v === 'selenite') r.removeAttribute('data-sk-pal'); else r.setAttribute('data-sk-pal', v);
+  }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); });
   function dialKey(c) { var b = c.closest ? c.closest('[data-ring]') : null; return b ? b.getAttribute('data-ring') : ''; }
   function dialsNow() {
@@ -577,7 +623,7 @@
   function viewEmpty() {
     return consoleHead(esc(dateKick(today())), 'Today') + todayAction() + evening(today()) + tagTimerCard() + homeBoard(today(), true) +
       todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
-      '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(211,239,247,.14)" stroke-width="8"/>' +
+      '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
       '<button class="btn" data-act="import">Import ring export</button>' +
@@ -1019,8 +1065,8 @@
     var path = curve.map(function (p, i) { return (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1); }).join('');
     var bs = BD.clockMin(r.bedStart), be = BD.clockMin(r.bedEnd), at = bs !== null && be !== null ? bs + (((be < bs ? be + 1440 : be) - bs) * curve[mi][0] / 1000) : null;
     return '<div class="kicker" style="margin:14px 0 6px">Through the night' + (at !== null ? ' <i>· lowest ' + curve[mi][1] + ' bpm at ' + esc(clockMin(at)) + '</i>' : '') + '</div>' +
-      '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Heart rate through the night"><path d="' + path + 'L' + x(curve[curve.length - 1][0]) + ',' + (H - 24) + 'L' + x(curve[0][0]) + ',' + (H - 24) + 'Z" fill="rgba(239,168,200,.1)"/>' +
-      '<path d="' + path + '" fill="none" stroke="var(--rose)" stroke-width="2" stroke-linejoin="round"/><circle cx="' + x(curve[mi][0]).toFixed(1) + '" cy="' + y(curve[mi][1]).toFixed(1) + '" r="5" fill="#A8E4F2" stroke="#0F1626" stroke-width="2"/>' +
+      '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Heart rate through the night"><path d="' + path + 'L' + x(curve[curve.length - 1][0]) + ',' + (H - 24) + 'L' + x(curve[0][0]) + ',' + (H - 24) + 'Z" fill="color-mix(in srgb, var(--sk-low) 10%, transparent)"/>' +
+      '<path d="' + path + '" fill="none" stroke="var(--rose)" stroke-width="2" stroke-linejoin="round"/><circle cx="' + x(curve[mi][0]).toFixed(1) + '" cy="' + y(curve[mi][1]).toFixed(1) + '" r="5" fill="var(--sk-a1)" stroke="var(--sk-sky)" stroke-width="2"/>' +
       (bs !== null ? '<text class="ax" x="0" y="' + (H - 4) + '">' + esc(clockMin(bs)) + '</text>' : '') + (be !== null ? '<text class="ax" x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + esc(clockMin(be)) + '</text>' : '') + '</svg>';
   }
   var ALLM = [['Sleep', ['total', 'deep', 'rem', 'eff', 'bed', 'sleep']], ['Heart', ['hrv', 'rhr', 'hrAvg', 'readiness']], ['Body', ['tempDev', 'resp', 'weight']], ['Movement', ['steps', 'activeCal']]];
@@ -3044,7 +3090,7 @@
       CL.segments(pts).map(seg => bySource(seg).map(run => {
         const dim = run.oth ? ' opacity=".38"' : '';
         return run.length === 1
-        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2.5" fill="#6FA8FF"' + dim + '/>'
+        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2.5" fill="var(--sk-a2)"' + dim + '/>'
         : '<path d="M' + run.map(p => x(p) + ' ' + y(p)).join(' L') + ' L' + x(run[run.length - 1]) + ' 48 L' + x(run[0]) + ' 48Z" fill="url(#skArea)"' + dim + '/>' +
           '<polyline points="' + run.map(p => x(p) + ',' + y(p)).join(' ') + '" fill="none" stroke="url(#skLine160)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"' + dim + '/>';
       }).join('')).join('') + '<circle cx="' + x(last) + '" cy="' + y(last) + '" r="3.5" fill="#fff"/></svg>';
@@ -3451,6 +3497,7 @@
   // A line breaks where a day has no reading. o.line: always a line; o.left: round labels down the left side;
   // o.still: nothing to touch. o.rest: readings from another source than the average uses (CL.compare): drawn
   // fainter and never joined to the main line, so a change of device shows as what it is and hides no night.
+  // 0.88 Moonglass: lines and bars draw in the palette (#skChart in index.html), whatever the metric; `color` is kept for callers.
   function tchart(k, a, list, color, o) {
     o = o || {};
     var m = TM[k], rest = o.rest || [], vals = a.pts.map(function (p) { return p.v; }), seen = vals.concat(rest.map(function (p) { return p.v; })), lo = Math.min.apply(null, seen), hi = Math.max.apply(null, seen), ax = m.ax || m.fmt, bars = m.bar && !o.line;
@@ -3463,21 +3510,21 @@
     function x(i) { return X0 + (bars ? PW * (i + 0.5) / list.length : 5 + (PW - 10) * i / n); }
     function y(v) { return 8 + (H - 34) * (1 - (v - lo) / (hi - lo)); }
     var svg = '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.name) + ' over ' + list.length + ' days, ' + (a.n + rest.length) + ' recorded">' + DEFS;
-    if (o.area) svg += '<defs><linearGradient id="trend-fill" x2="0" y2="1"><stop stop-color="var(--' + color + ')" stop-opacity=".25"/><stop offset="1" stop-color="var(--' + color + ')" stop-opacity="0"/></linearGradient></defs>';
-    if (o.left) { var ticks = axisTicks(k, lo, hi), tl = axisLabels(k, ticks); ticks.forEach(function (g, gi) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(tl[gi]) + '</text>'; }); }
-    else [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(211,239,247,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
+    if (o.area) svg += '<defs><linearGradient id="trend-fill" x2="0" y2="1"><stop stop-color="var(--sk-a2)" stop-opacity=".25"/><stop offset="1" stop-color="var(--sk-a2)" stop-opacity="0"/></linearGradient></defs>';
+    if (o.left) { var ticks = axisTicks(k, lo, hi), tl = axisLabels(k, ticks); ticks.forEach(function (g, gi) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(255,255,255,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(tl[gi]) + '</text>'; }); }
+    else [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(255,255,255,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
     if (m.band && a.n >= 7) {
       var sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - a.avg) * (v - a.avg); }, 0) / (a.n - 1));
-      svg += '<rect x="' + X0 + '" y="' + y(a.avg + sd).toFixed(1) + '" width="' + PW + '" height="' + Math.max(1, y(a.avg - sd) - y(a.avg + sd)).toFixed(1) + '" fill="rgba(134,220,203,.12)" rx="5"/>';
+      svg += '<rect x="' + X0 + '" y="' + y(a.avg + sd).toFixed(1) + '" width="' + PW + '" height="' + Math.max(1, y(a.avg - sd) - y(a.avg + sd)).toFixed(1) + '" fill="color-mix(in srgb, var(--sk-a1) 12%, transparent)" rx="5"/>';
     }
-    if (m.zero) svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(211,239,247,.22)" stroke-dasharray="3 4"/>';
+    if (m.zero) svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(255,255,255,.22)" stroke-dasharray="3 4"/>';
     var pk = null; if (!o.still) a.pts.concat(rest).forEach(function (p) { if (p.d === tvPick) pk = p; });
-    if (pk) svg += '<line x1="' + x(pk.i).toFixed(1) + '" x2="' + x(pk.i).toFixed(1) + '" y1="4" y2="' + (H - 24) + '" stroke="rgba(211,239,247,.45)" stroke-dasharray="2 4"/>';
-    if (bars) a.pts.concat(rest).forEach(function (p) { var other = rest.indexOf(p) >= 0; svg += '<rect' + (other ? ' class="oth"' : '') + ' x="' + (x(p.i) - bw / 2).toFixed(1) + '" y="' + y(p.v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y(lo) - y(p.v)).toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + (p === pk ? 'var(--aqua)' : 'var(--' + color + ')') + '" opacity="' + (p === pk ? '.9' : other ? '.32' : !pk ? '.9' : '.5') + '"/>'; });
+    if (pk) svg += '<line x1="' + x(pk.i).toFixed(1) + '" x2="' + x(pk.i).toFixed(1) + '" y1="4" y2="' + (H - 24) + '" stroke="rgba(255,255,255,.45)" stroke-dasharray="2 4"/>';
+    if (bars) a.pts.concat(rest).forEach(function (p) { var other = rest.indexOf(p) >= 0; svg += '<rect' + (other ? ' class="oth"' : '') + ' x="' + (x(p.i) - bw / 2).toFixed(1) + '" y="' + y(p.v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y(lo) - y(p.v)).toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + (p === pk ? 'var(--aqua)' : 'url(#skChart)') + '" opacity="' + (p === pk ? '.9' : other ? '.32' : !pk ? '.9' : '.5') + '"/>'; });
     else {
       CL.segments(rest).forEach(function (run) {
-        if (run.length > 1) svg += '<path class="run oth" d="' + run.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') + '" fill="none" stroke="var(--' + color + ')" stroke-opacity=".55" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>';
-        run.forEach(function (p) { if (p !== pk && (list.length <= 31 || run.length === 1)) svg += '<circle class="oth" cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.3" fill="none" stroke="#D3EFF7" stroke-opacity=".7" stroke-width="1.2"/>'; });
+        if (run.length > 1) svg += '<path class="run oth" d="' + run.map(function (p, j) { return (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') + '" fill="none" stroke="var(--sk-muted)" stroke-opacity=".55" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>';
+        run.forEach(function (p) { if (p !== pk && (list.length <= 31 || run.length === 1)) svg += '<circle class="oth" cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.3" fill="none" stroke="var(--sk-soft)" stroke-opacity=".7" stroke-width="1.2"/>'; });
       });
       // Each run of consecutive days is its own line, so a day with no reading shows as a gap.
       var runs = CL.segments(a.pts), dots = list.length <= 31 && !o.left;
@@ -3485,12 +3532,12 @@
         if (run.length > 1) {
           const path = run.map((p, j) => (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1)).join('');
           if (o.area) svg += '<path d="' + path + 'V' + (H - 26) + 'H' + x(run[0].i).toFixed(1) + 'Z" fill="url(#trend-fill)"/>';
-          svg += '<path class="run" d="' + path + '" fill="none" stroke="' + (o.area ? 'var(--' + color + ')' : 'url(#gGood)') + '" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
+          svg += '<path class="run" d="' + path + '" fill="none" stroke="' + (o.area ? 'url(#skChart)' : 'url(#gGood)') + '" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
         }
-        run.forEach(function (p) { if (p !== pk && (dots || run.length === 1)) svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.2" fill="#D3EFF7"/>'; });
+        run.forEach(function (p) { if (p !== pk && (dots || run.length === 1)) svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.2" fill="var(--sk-soft)"/>'; });
       });
-      if (o.left && a.pts.length) { var lp = a.pts[a.pts.length - 1]; svg += '<circle cx="' + x(lp.i).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2" fill="#A8E4F2"/>'; }
-      if (pk) svg += '<circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="9" fill="rgba(168,228,242,.22)"/><circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="5" fill="#A8E4F2" stroke="#0F1626" stroke-width="2"/>';
+      if (o.left && a.pts.length) { var lp = a.pts[a.pts.length - 1]; svg += '<circle cx="' + x(lp.i).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2" fill="var(--sk-a1)"/>'; }
+      if (pk) svg += '<circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="9" fill="color-mix(in srgb, var(--sk-a1) 22%, transparent)"/><circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="5" fill="var(--sk-a1)" stroke="var(--sk-sky)" stroke-width="2"/>';
     }
     // A second measure laid over the first, dashed, on its own scale: only the shape is comparable.
     if (o.over && o.over.pts.length > 1) {
@@ -4094,6 +4141,10 @@
     h += '<div class="glass card slist">' + (hasNative() && !S.sample ? '' : srow('ring', 'Ring', ringS, 'ringi', 'aqua')) + (st ? srow('hc', 'Health Connect', hcS, 'heart', 'rose') : '') + srow('food', 'Food', foodS, 'food', 'teal') +
       srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
 
+    h += kick('Look');
+    var pal = palNow();
+    h += '<div class="glass card skpal"><div class="seg" role="group" aria-label="Palette">' + PALS.map(function (p) { return '<button data-act="xpal" data-id="' + p[0] + '"' + (p[0] === pal ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + p[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="small muted">' + esc(PALS.filter(function (p) { return p[0] === pal; })[0][2]) + '</p></div>';
     h += kick('About');
     var nh = neverKeys().length;
     h += '<div class="glass card slist">' + srow('hidden', 'Hidden suggestions', nh ? nh + ' hidden for good' : 'None hidden', 'ban', 'peri') + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div>';
@@ -6786,10 +6837,10 @@
     var logged = Math.min(cyDays(st.lastStart, st.lastEnd) + 1, L), ov = (st.avgLen || 28) - 14;
     var s = '<svg class="cy-ring" viewBox="0 0 200 200" width="' + size + '" height="' + size + '" role="img" aria-label="' + esc(label) + '">' +
       '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="13"/>' +
-      arc(1, logged, '#FFA9C4') + (st.phase === 'period' ? arc(logged + 1, (st.periodLen || 5) - logged, 'rgba(255,169,196,.45)') : '') +
-      (st.enough ? arc(ov - 2, 5, '#A98BFF', ' opacity=".9"') : '');
+      arc(1, logged, 'var(--sk-low)') + (st.phase === 'period' ? arc(logged + 1, (st.periodLen || 5) - logged, 'color-mix(in srgb, var(--sk-low) 45%, transparent)') : '') +
+      (st.enough ? arc(ov - 2, 5, 'var(--sk-a2)', ' opacity=".9"') : '');
     var a = (Math.min(st.day, L) - .5) / L * 2 * Math.PI - Math.PI / 2;
-    s += '<circle cx="' + (100 + r * Math.cos(a)).toFixed(1) + '" cy="' + (100 + r * Math.sin(a)).toFixed(1) + '" r="10" fill="#fff" stroke="#050814" stroke-width="3"/>';
+    s += '<circle cx="' + (100 + r * Math.cos(a)).toFixed(1) + '" cy="' + (100 + r * Math.sin(a)).toFixed(1) + '" r="10" fill="#fff" stroke="var(--sk-sky)" stroke-width="3"/>';
     return s + '<text x="100" y="117" text-anchor="middle" class="cy-rtxt">Day ' + st.day + '</text></svg>';
   }
   // Today B (Ev's pick): one card under Readiness with a small ring, the day and phase, and what comes next.
@@ -6896,7 +6947,7 @@
     var W = 340, Ht = 176, top = 24, base = 140, n = vals.length, step = W / Math.max(n, 6), bw = Math.min(30, step - 14), x0 = (W - step * n) / 2;
     var mx = signed ? Math.max(3, Math.max.apply(null, vals.map(Math.abs))) : Math.max.apply(null, vals.concat([typ])) * 1.08;
     var y = signed ? function (v) { return (top + base) / 2 - v / mx * ((base - top) / 2); } : function (v) { return base - v / mx * (base - top); };
-    var s = '<svg class="cy-bars" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="' + esc(vals.map(function (v, k) { return nice(H[k].start, true) + ' ' + v; }).join(', ')) + '"><defs><linearGradient id="cyBarG" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + W + '" y2="0"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient></defs>';
+    var s = '<svg class="cy-bars" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="' + esc(vals.map(function (v, k) { return nice(H[k].start, true) + ' ' + v; }).join(', ')) + '"><defs><linearGradient id="cyBarG" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + W + '" y2="0"><stop offset="0" stop-color="var(--sk-a1)"/><stop offset=".5" stop-color="var(--sk-a2)"/><stop offset="1" stop-color="var(--sk-a3)"/></linearGradient></defs>';
     // The typical goes under the bars, so it never crosses a number.
     var ly = signed ? y(0) : y(typ);
     s += '<line x1="0" x2="' + W + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="rgba(255,255,255,.6)" stroke-width="1.5" stroke-dasharray="4 5"/>';
@@ -6918,14 +6969,14 @@
     var s = '<svg class="cy-tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.label) + '">';
     [step, 0, -step].forEach(function (v) { if (Math.abs(v) <= lim) s += '<text x="0" y="' + (y(v) + 4).toFixed(1) + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '°</text>'; });
     s += '<line x1="' + l + '" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(255,255,255,.55)" stroke-width="1.2" stroke-dasharray="4 5"/>';
-    if (o.ov) s += '<line x1="' + x(o.ov).toFixed(1) + '" x2="' + x(o.ov).toFixed(1) + '" y1="' + top + '" y2="' + bot + '" stroke="#A98BFF" stroke-width="1.5" stroke-dasharray="3 4"/><text x="' + (x(o.ov) + 5).toFixed(1) + '" y="' + (top + 10) + '" class="ov">Ovulation, est.</text>';
+    if (o.ov) s += '<line x1="' + x(o.ov).toFixed(1) + '" x2="' + x(o.ov).toFixed(1) + '" y1="' + top + '" y2="' + bot + '" stroke="var(--sk-a2)" stroke-width="1.5" stroke-dasharray="3 4"/><text x="' + (x(o.ov) + 5).toFixed(1) + '" y="' + (top + 10) + '" class="ov">Ovulation, est.</text>';
     series.forEach(function (sr) {
       var d = '', pen = false, last = null;
       sr.v.forEach(function (v, i) { if (v === null || i >= len) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i + 1).toFixed(1) + ' ' + y(v * f).toFixed(1) + ' '; pen = true; last = [x(i + 1), y(v * f)]; });
-      if (d) s += '<path d="' + d + '" fill="none" stroke="' + (sr.main ? 'url(#skLine300)' : 'rgba(198,207,230,.45)') + '" stroke-width="' + (sr.main ? 3 : 1.6) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+      if (d) s += '<path d="' + d + '" fill="none" stroke="' + (sr.main ? 'url(#skLine300)' : 'color-mix(in srgb, var(--sk-muted) 45%, transparent)') + '" stroke-width="' + (sr.main ? 3 : 1.6) + '" stroke-linejoin="round" stroke-linecap="round"/>';
       if (sr.main && last) s += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4.5" fill="#fff"/>';
     });
-    (o.per || []).forEach(function (d) { s += '<path transform="translate(' + (x(d) - 5).toFixed(1) + ' ' + (bot + 5) + ') scale(.42)" d="M12 2.5c3.2 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0c0-3.6 3.3-7 6.5-11.2z" fill="#FFA9C4"/>'; });
+    (o.per || []).forEach(function (d) { s += '<path transform="translate(' + (x(d) - 5).toFixed(1) + ' ' + (bot + 5) + ') scale(.42)" d="M12 2.5c3.2 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0c0-3.6 3.3-7 6.5-11.2z" fill="var(--sk-low)"/>'; });
     (o.ticks || []).forEach(function (t, i, a) { s += '<text x="' + x(t[0]).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="' + (i === a.length - 1 ? 'end' : i ? 'middle' : 'start') + '">' + esc(t[1]) + '</text>'; });
     return s + '</svg>';
   }
@@ -7967,7 +8018,7 @@
     var setNo = 'Set ' + (u.k + 1) + ' of ' + x.target.length;
     if (!go) {
       var frac = Math.max(0, Math.min(1, left / r.len));
-      h += '<div class="rkick">Rest</div><div class="rring"><svg viewBox="0 0 240 240" aria-hidden="true"><defs><linearGradient id="rgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee9d4"/><stop offset=".55" stop-color="#7aa7ff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>' +
+      h += '<div class="rkick">Rest</div><div class="rring"><svg viewBox="0 0 240 240" aria-hidden="true"><defs><linearGradient id="rgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sk-a1)"/><stop offset=".55" stop-color="var(--sk-a2)"/><stop offset="1" stop-color="var(--sk-a3)"/></linearGradient></defs>' +
         '<circle cx="120" cy="120" r="108" class="trk"/><circle id="wring" cx="120" cy="120" r="108" class="arc" stroke-dasharray="' + RING_C.toFixed(1) + '" stroke-dashoffset="' + (RING_C * (1 - frac)).toFixed(1) + '" transform="rotate(-90 120 120)"/></svg>' +
         '<div class="rnum"><b id="wrest" role="timer" aria-label="Rest left">' + mmss(left + 999) + '</b><button class="rof" data-act="fsrest" aria-label="Rest length ' + mmss(r.len) + '. Tap to change">left of ' + mmss(r.len) + '</button></div></div>' +
         '<div class="radj"><button class="chip" data-act="fqminus">−15 s</button><button class="chip" data-act="fqplus">+15 s</button></div>';
@@ -9030,9 +9081,9 @@
     return '<div class="hrow rlive ' + state + '">' + lead + '<span class="k"><b>' + title + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</span>' + (right || '') + '</div>';
   }
   function chargerArt() {
-    return '<div class="rart"><svg viewBox="0 0 220 120" aria-hidden="true"><path d="M150 40a34 34 0 0 1 0 44M163 28a52 52 0 0 1 0 68M70 40a34 34 0 0 0 0 44M57 28a52 52 0 0 0 0 68" fill="none" stroke="#A8E4F2" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>' +
-      '<rect x="78" y="88" width="64" height="14" rx="7" fill="rgba(211,239,247,.16)" stroke="rgba(211,239,247,.5)" stroke-width="1.5"/><rect x="100" y="70" width="20" height="20" rx="6" fill="rgba(211,239,247,.12)" stroke="rgba(211,239,247,.5)" stroke-width="1.5"/>' +
-      '<ellipse cx="110" cy="52" rx="24" ry="27" fill="none" stroke="#D3EFF7" stroke-width="7"/><circle cx="110" cy="95" r="2.5" fill="#86DCCB"/></svg></div>';
+    return '<div class="rart"><svg viewBox="0 0 220 120" aria-hidden="true"><path d="M150 40a34 34 0 0 1 0 44M163 28a52 52 0 0 1 0 68M70 40a34 34 0 0 0 0 44M57 28a52 52 0 0 0 0 68" fill="none" stroke="var(--sk-a1)" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>' +
+      '<rect x="78" y="88" width="64" height="14" rx="7" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/><rect x="100" y="70" width="20" height="20" rx="6" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>' +
+      '<ellipse cx="110" cy="52" rx="24" ry="27" fill="none" stroke="var(--sk-soft)" stroke-width="7"/><circle cx="110" cy="95" r="2.5" fill="var(--sk-a1)"/></svg></div>';
   }
   // What most likely went wrong, in the order worth checking, from the message the phone gave.
   function ringCauses(msg, ck) {
@@ -10437,6 +10488,7 @@
   function xAct(a, id) {
     try {
       if (a === 'xset') { openSet(id); return true; }
+      if (a === 'xpal') { if (id === 'selenite') delete S.pal; else if (id === 'moonstone' || id === 'holo') S.pal = id; save(); render(); return true; }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
       if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }

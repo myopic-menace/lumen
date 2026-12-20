@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The one next step: as in the app, the card that matters most gets the aurora edge (mint, blue, violet) around a
-     slightly lit pane of the same glass. No ripple: Skyglass presses never flash. -->
+<!-- The one next step: as in the app, the card that matters most gets the palette edge (Selenite) around a
+     slightly lit pane of the same glass. No ripple: Moonglass presses never flash. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="0" android:startColor="#35E0A6" android:centerColor="#6FA8FF" android:endColor="#A98BFF" />
-            <corners android:radius="14dp" />
+            <gradient android:angle="0" android:startColor="#BDF5EE" android:centerColor="#B4C0FF" android:endColor="#E3C2F2" />
+            <corners android:radius="22dp" />
         </shape>
     </item>
     <item android:left="1.5dp" android:top="1.5dp" android:right="1.5dp" android:bottom="1.5dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="300" android:startColor="#222B4A" android:endColor="#171F3B" />
-            <corners android:radius="12.5dp" />
+            <gradient android:angle="300" android:startColor="#1A1F2E" android:endColor="#131726" />
+            <corners android:radius="20.5dp" />
         </shape>
     </item>
 </layer-list>

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Done: the rounded square filled with the aurora on the diagonal and a dark tick (sk-check:checked). -->
+<!-- Done: the rounded square filled with the palette gradient on the diagonal and a dark tick (sk-check:checked). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="22dp" android:height="22dp" android:viewportWidth="22" android:viewportHeight="22">
-    <path android:pathData="M7,0h8a7,7 0,0 1,7 7v8a7,7 0,0 1,-7 7h-8a7,7 0,0 1,-7 -7v-8a7,7 0,0 1,7 -7z">
+    <path android:pathData="M7.6,0h6.8a7.6,7.6 0,0 1,7.6 7.6v6.8a7.6,7.6 0,0 1,-7.6 7.6h-6.8a7.6,7.6 0,0 1,-7.6 -7.6v-6.8a7.6,7.6 0,0 1,7.6 -7.6z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="22" android:endY="22">
-                <item android:offset="0" android:color="#35E0A6" />
-                <item android:offset="0.5" android:color="#6FA8FF" />
-                <item android:offset="1" android:color="#A98BFF" />
+                <item android:offset="0" android:color="#BDF5EE" />
+                <item android:offset="0.5" android:color="#B4C0FF" />
+                <item android:offset="1" android:color="#E3C2F2" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M6.4,11.3l3.1,3.1l6.1,-6.4" android:strokeColor="#04101F" android:strokeWidth="2.3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M6.4,11.3l3.1,3.1l6.1,-6.4" android:strokeColor="#0B0E1C" android:strokeWidth="2.3" android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>

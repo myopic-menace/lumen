@@ -8,24 +8,13 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="bg" aria-hidden="true"><svg viewBox="0 0 400 205" preserveAspectRatio="none">
-<defs>
-  <linearGradient id="curtain" x2=".3" y2="1"><stop stop-color="#9560ff" stop-opacity="0"/><stop offset=".6" stop-color="currentColor" stop-opacity=".25"/><stop offset="1" stop-color="currentColor"/></linearGradient>
-  <filter id="mist"><feGaussianBlur stdDeviation="6"/></filter>
-</defs>
-<g filter="url(#mist)" fill="url(#curtain)">
-  <path d="M-25 -65H420V56Q320 16 224 100T-25 23Z"/>
-  <path opacity=".7" d="M110 -20H380Q325 100 190 98T110 -20"/>
-</g>
-<path fill="#425179" opacity=".7" d="M0 110L42 131 96 112 110 117 156 92 169 98 175 96 202 107 225 101 270 126 311 112 325 115 360 95 400 113V205H0Z"/>
-<path fill="#233558" d="M0 110L44 129 65 126 105 142 145 138 191 125 206 127 234 115 287 134 313 124 331 127 375 108 400 104V205H0Z"/>
-<path fill="#11203b" d="M0 122L33 137 48 136 80 149 96 146 154 167 211 153 233 154 263 142 283 143 345 128 356 128 400 111V205H0Z"/>
-</svg></div>
+<div id="bg" aria-hidden="true"><i class="bd-glow"></i><i class="bd-orbits"></i><i class="bd-comets"></i><i class="bd-stars"></i></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-  <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient>
-  <linearGradient id="skLine160" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="0"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient>
-  <linearGradient id="skLine300" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="0"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient>
-  <linearGradient id="skArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FA8FF" stop-opacity=".45"/><stop offset="1" stop-color="#6FA8FF" stop-opacity="0"/></linearGradient>
+  <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--sk-a1)"/><stop offset=".5" style="stop-color:var(--sk-a2)"/><stop offset="1" style="stop-color:var(--sk-a3)"/></linearGradient>
+  <linearGradient id="skLine160" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="0"><stop offset="0" style="stop-color:var(--sk-a1)"/><stop offset=".5" style="stop-color:var(--sk-a2)"/><stop offset="1" style="stop-color:var(--sk-a3)"/></linearGradient>
+  <linearGradient id="skLine300" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="0"><stop offset="0" style="stop-color:var(--sk-a1)"/><stop offset=".5" style="stop-color:var(--sk-a2)"/><stop offset="1" style="stop-color:var(--sk-a3)"/></linearGradient>
+  <linearGradient id="skChart" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="328" y2="0"><stop offset="0" style="stop-color:var(--sk-a1)"/><stop offset=".5" style="stop-color:var(--sk-a2)"/><stop offset="1" style="stop-color:var(--sk-a3)"/></linearGradient>
+  <linearGradient id="skArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sk-a2);stop-opacity:.45"/><stop offset="1" style="stop-color:var(--sk-a2);stop-opacity:0"/></linearGradient>
 </defs></svg>
 <div id="app"><div class="view" id="view"></div></div>
 <div id="fade"></div>

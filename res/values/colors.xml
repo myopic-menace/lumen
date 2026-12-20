@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen widgets' colors: Skyglass (0.86), the same tokens as the app's own screens (the sk tokens in app.css).
-     Text white, secondary text soft blue-grey, w_teal is Skyglass's soft mint for the one accent, w_ink is the dark
-     text on aurora fills, w_heart is the rose "behind" status colour (an avoid habit that went over), never decoration. -->
+<!-- The home-screen widgets' colors: Moonglass, Selenite (0.88), the same tokens as the app's own screens (the sk
+     tokens in app.css). Text white, secondary text soft blue-grey, w_teal is the soft accent text, w_ink the dark text
+     on palette fills, w_heart the rose "behind" status colour (an avoid habit that went over), never decoration. -->
 <resources>
     <color name="w_text">#FFFFFF</color>
-    <color name="w_sub">#C6CFE6</color>
-    <color name="w_mute">#A3ADC9</color>
-    <color name="w_teal">#9FE8D2</color>
-    <color name="w_ink">#04101F</color>
-    <color name="w_heart">#FFA9C4</color>
+    <color name="w_sub">#C6CDE0</color>
+    <color name="w_mute">#A9B1C8</color>
+    <color name="w_teal">#D6F6F2</color>
+    <color name="w_ink">#0B0E1C</color>
+    <color name="w_heart">#FFB0C8</color>
     <color name="w_line">#1FFFFFFF</color>
 </resources>

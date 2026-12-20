@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- sk-bar: the aurora (mint, blue, violet) with round ends on a faint white track. -->
+<!-- Moonglass bar: the Selenite palette gradient with round ends on a faint white track. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
@@ -10,7 +10,7 @@
     <item android:id="@android:id/progress">
         <scale android:scaleWidth="100%" android:scaleGravity="start">
             <shape android:shape="rectangle">
-                <gradient android:angle="0" android:startColor="#35E0A6" android:centerColor="#6FA8FF" android:endColor="#A98BFF" />
+                <gradient android:angle="0" android:startColor="#BDF5EE" android:centerColor="#B4C0FF" android:endColor="#E3C2F2" />
                 <corners android:radius="99dp" />
             </shape>
         </scale>
