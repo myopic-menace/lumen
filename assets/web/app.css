@@ -2798,8 +2798,7 @@ html .view.enter > :nth-child(6) { animation-delay: calc(var(--sk-stagger) * 5);
 .die.spin { animation: sk-roll .9s var(--sk-spring) both; }
 @keyframes sk-roll { from { transform: rotate(-200deg) scale(.6); opacity: .3; } to { transform: rotate(-9deg) scale(1); opacity: 1; } }
 
-/* While a page scrolls, the sweeps hold still so scrolling stays smooth (app.js adds html.sk-moving). */
-html.sk-moving .view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep, .btn, .today-action, .chip, .bar > i), html.sk-moving #tabs { animation-play-state: paused !important; }
+/* 0.89.1: nothing that moves repaints any more, so scrolling no longer pauses anything (html.sk-moving is gone). */
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #bg .bd-comets, #bg .bd-orbits::before, #bg .bd-orbits::after { display: none; } }
 
@@ -2817,7 +2816,7 @@ html.sk-moving .view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-m
   border: 1.5px solid rgba(var(--sk-fg), .55); background: rgba(var(--sk-fg), .06); color: var(--sk-ink); }
 .fd-ck .ic { width: 16px; height: 16px; stroke-width: 2.6; }
 .fd-ck i { font-style: normal; color: var(--sk-muted); font-weight: 600; }
-.fd-ck.on { background: var(--sk-aurora-diag); border-color: transparent; animation: sk-spark .7s ease-out; }
+.fd-ck.on { background: var(--sk-aurora-diag); border-color: transparent; }
 .fd-row.due .fd-ck { border-color: var(--sk-a2); }
 .fd-nm { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 8px 0; display: flex; flex-direction: column; gap: 1px; color: var(--sk-text); }
 .fd-nm b { font-weight: 600; font-size: 16px; }
@@ -2846,4 +2845,33 @@ html.sk-moving .view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-m
 .fd-add input { flex: 1; min-width: 0; min-height: 48px; font-size: 16px; }
 .fd-add .btn { width: auto; flex: none; }
 .fd-set .chips { margin: 8px 0; }
-@media (prefers-reduced-motion: reduce) { .fd-ck.on { animation: none; } }
+
+/* =====================================================================================================================
+   0.89.1 Calm motion (Ev, Dec 20 2026: "glitchy areas", seen first in the Food log). Three causes, measured in Chromium
+   at phone size with the CPU slowed 6x:
+   1. The glare on glass, the shimmer on buttons, chips and bars, and the glare on the tab bar moved background-position.
+      That is redrawn on the main thread every frame, so a page sitting still used about a third of the CPU (1.05 s of
+      every 3 s on the Food page) and the blurred tab bar had to blur again each frame. Now: the shimmer on the one main
+      button is a GPU slide (transform) on its own layer; glass glares once as a card arrives and then rests; chips, bars
+      and the tab bar keep their palette fill and sheen but hold still. Stars, orbits and comets were already GPU-only.
+   2. Every ticked box on the Food page sparked again on every tap (the spark sat on .fd-ck.on). Now only the box just
+      ticked sparks, through skSpark like every other control.
+   3. A tap off the Today tab rebuilt the whole page, so every glare and shimmer restarted mid-sweep. Now only the cards
+      that changed are redrawn (paint keeps the rest).
+   ===================================================================================================================== */
+.view .glass.card, .view .glass, .view .card.glass, .view .duenow, .view .hlist, .view .pin-browse, .view .au-pin, .view .daily-meter, .view .logstats, .view .week-view.tgt, .view .nstep { animation: none; }
+#tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { animation: none; }
+.view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep) { animation: sk-rise var(--sk-rise) var(--sk-spring) both, sk-glare1 3.4s ease-in-out both; }
+@keyframes sk-glare1 { from { background-position: 100% 0, 0 0, 0 0; } to { background-position: 0% 0, 0 0, 0 0; } }
+.chip.on, .chip.aq, .chip[aria-pressed="true"], .bar > i, .bar.wide > i { animation: none; }
+.sk-spark.chip.on, .sk-spark.chip.aq { animation: sk-pop .3s var(--sk-spring), sk-spark .7s ease-out !important; }
+.sk-spark.fd-ck { animation: sk-pop .3s var(--sk-spring), sk-spark .7s ease-out !important; }
+/* The main button's shimmer: the same white band, now a layer that slides (transform), drawn under the label. */
+.btn, .view > .today-action, .view .today-next > .today-action, .au-night .view .today-action:not(summary) { animation: none; }
+.view.enter > :is(.btn:not(.ghost):not(.danger):not(:disabled), .today-action:not(summary)) { animation: sk-rise var(--sk-rise) var(--sk-spring) both; }
+.btn:not(.ghost):not(.danger):not(:disabled), .view > .today-action:not(summary), .view .today-next > .today-action:not(summary) { position: relative; overflow: hidden; isolation: isolate; }
+.btn:not(.ghost):not(.danger):not(:disabled)::after, .view > .today-action:not(summary)::after, .view .today-next > .today-action:not(summary)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%); transform: translateX(-100%); animation: sk-shim2 3.2s linear infinite; }
+@keyframes sk-shim2 { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .btn::after, .today-action::after { display: none; } }
