@@ -205,6 +205,11 @@ public final class Phone extends BroadcastReceiver {
                 Intent took = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", "s").putExtra("id", p[1]).putExtra("day", p[2]).putExtra("slot", p[3]).putExtra("nid", nid);
                 b.addAction(new Notification.Action.Builder(null, "Taken", PendingIntent.getBroadcast(c, nid, took, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
             }
+            // A time of your own food routine (f:<routine id>:<day>:<HHMM>): Had it logs it, at that moment.
+            if (p.length >= 4 && "f".equals(p[0]) && r.optBoolean("taken")) {
+                Intent had = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", "f").putExtra("id", p[1]).putExtra("day", p[2]).putExtra("slot", p[3]).putExtra("nid", nid);
+                b.addAction(new Notification.Action.Builder(null, "Had it", PendingIntent.getBroadcast(c, nid, had, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+            }
             out.add(b); ids.add(nid); titles.add(r.optString("title"));
         }
         String group = out.size() > 1 ? "lumen-" + (now / 60000L) : null;
@@ -252,6 +257,10 @@ public final class Phone extends BroadcastReceiver {
                         queue(c, action);
                         Widget.markDone(c, kind, id, targetDay);
                     }
+                }
+                else if ("f".equals(kind) && id != null && !id.isEmpty() && day != null) {
+                    String slot = i.getStringExtra("slot");
+                    queue(c, new JSONObject().put("type", "foodTake").put("id", id).put("day", day).put("slot", slot == null ? "" : slot));
                 }
                 else if ("s".equals(kind) && id != null && !id.isEmpty() && day != null) {
                     String slot = i.getStringExtra("slot");
