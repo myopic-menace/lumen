@@ -11,15 +11,7 @@
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
   // The sky dims once a page is scrolled, so text passing under the header stays readable.
-  $view.addEventListener('scroll', function (e) { var t = e.target === $view ? $view : document.getElementById('review-scroll'); if (t && (e.target === $view || e.target === t)) document.documentElement.classList.toggle('scrolled', t.scrollTop > 6); skMoving(); }, {capture: true, passive: true});
-  // 0.88 Moonglass: the glare and shimmer sweeps repaint, so they hold still while a page scrolls and pick up after.
-  var skStill = null;
-  function skMoving() {
-    var r = document.documentElement;
-    if (!skStill) r.classList.add('sk-moving'); else clearTimeout(skStill);
-    skStill = setTimeout(function () { skStill = null; r.classList.remove('sk-moving'); }, 180);
-  }
-
+  $view.addEventListener('scroll', function (e) { var t = e.target === $view ? $view : document.getElementById('review-scroll'); if (t && (e.target === $view || e.target === t)) document.documentElement.classList.toggle('scrolled', t.scrollTop > 6); }, {capture: true, passive: true});
   function blank() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.
   function dropSample() {
@@ -511,7 +503,7 @@
     $view.classList.toggle('review-open', !!reviewing);
     $view.classList.toggle('today-home', tab === 'today' && !support && !met && !quiz && !breath && !scan && cur === today());
     const keepPatterns = !anim && tab === 'trends' && document.getElementById('more-patterns')?.open;
-    paint(h, !anim && tab === 'today' && !support && !quiz && !breath && !scan);
+    paint(h, !anim && !support && !quiz && !breath && !scan);
     if (keepPatterns) {
       const more = document.getElementById('more-patterns');
       if (more) more.open = true;
@@ -576,7 +568,10 @@
     try {
       var q = '[data-act="' + t.act + '"]' + (t.id !== null ? '[data-id="' + String(t.id).replace(/["\\]/g, '') + '"]' : '');
       var el = $view.querySelector(q);
-      if (!el || !el.classList || !el.matches('.chip, .tick, .dnchk, .tgl, .seg button, .hrow, .dnrow, .erow, .line')) return;
+      // Food by your own day: Had It, Now, At and Half tick the row's box, so that box is the one that sparks.
+      if (/^lz(had|now|at|half)$/.test(t.act) && t.id !== null) el = $view.querySelector('.fd-ck.on[data-id="' + String(t.id).replace(/["\\]/g, '') + '"]');
+      if (!el || !el.classList || !el.matches('.chip, .tick, .dnchk, .fd-ck, .tgl, .seg button, .hrow, .dnrow, .erow, .line')) return;
+      if (el.matches('.fd-ck') && !el.matches('.on')) return;
       if (el.matches('.hrow, .dnrow, .erow, .line') && !el.querySelector('.tick.done, .tick.on, .dnchk.on')) return;
       if (el.matches('.chip') && !el.matches('.on, .aq')) return;
       if (el.matches('.tgl') && !el.matches('.on')) return;
