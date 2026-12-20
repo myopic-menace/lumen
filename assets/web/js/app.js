@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -89,6 +89,7 @@
     if (tab === 'log' && (voiceRes || fsearch)) { voiceRes = null; fsearch = null; render(); return true; }
     if (tab === 'log' && rcp) return flowAct('fback');
     if (tab === 'log' && !flow && logPane === 'food') return logAct('lpane', 'all');
+    if (tab === 'log' && (flow === 'cycle' || flow === 'glp')) { flowAct('fback'); render(true); return true; }
     if (tab === 'log' && flow) { if (sPick) sPick = null; else flowReset(); render(true); return true; }
     if (tab === 'log' && wHide && S.workout) { wHide = false; render(); return true; }
     if (tab === 'habits' && dice) { dice = null; render(); return true; }
@@ -397,7 +398,7 @@
       else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', /^(slow|box|4-7-8|sigh)$/.test(id) ? id : '4-7-8'); }
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
-      else if (a === 'flow' && /^(food|supp|checkin|move|cycle)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
+      else if (a === 'flow' && /^(food|supp|checkin|move|cycle|glp)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
       // A care routine reminder opens that routine's page, ready to log.
       else if (a === 'careoral' || a === 'caream' || a === 'carepm') { openLogDay(today()); wHide = false; flowAct('fopen', 'care'); care = a === 'careoral' ? { page: 'oral' } : { page: 'skin', when: a === 'caream' ? 'morning' : 'evening' }; render(); }
       else go('today');
@@ -2382,7 +2383,7 @@
   }
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
-    const list=LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle')
+    const list=LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp')
       .map(e=>({...entryShown(e,false),at:e.at,icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
     if(night?.total>0) list.push({name:'Sleep',detail:nightText(night),icon:'moon',at:wake==null?'':d+'T'+hm2(wake%1440)});
     list.sort((a,b)=>a.at.localeCompare(b.at));
@@ -2574,7 +2575,7 @@
     // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads in one glass card with its note beside the ring;
     // Sleep and Movement sit under it as two tiles, each with one line of text. The note is no longer a row of its own.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
-    h += skHero(cur, r, sc, isToday, notes) + stale + '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
+    h += skHero(cur, r, sc, isToday, notes) + stale + (isToday && cycleOn() ? cycleTodayCard() : '') + '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
     if (!isToday) h += moveConsole(cur, false);
     if (isToday) h += statinCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
     var rows = '';
@@ -2584,7 +2585,8 @@
     if (isToday) {
       // 0.73: the timeline is a place to go, so it sits with the other places instead of as a button of its own.
       rows += moreLine('au-time', '', 'clock', 'aqua', 'Daily timeline', 'Your day, hour by hour');
-      if (cycleOn()) { var cyl = cycleLine(); if (cyl) rows += moreLine('flow', 'cycle', 'drop', 'rose', 'Cycle', cyl); }
+      // 0.87: the cycle has its own card under Readiness (Today B); the GLP-1 log keeps a row here.
+      if (glpOn()) rows += moreLine('flow', 'glp', 'pill', 'violet', GL.settings(S).name, glpLine());
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       var stl = stressLine(cur); if (stl) rows += moreLine('mopen', 'stressMin', 'pulse', 'violet', 'Stress and recovery', stl);
       var dbt = SC.debt(S.days, cur, sleepNeedH(cur)); if (dbt && dbt.min >= DEBT_SAY) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' short over two weeks · an earlier night or a nap pays it back');
@@ -2592,7 +2594,7 @@
       if (!S.sample && reviewDrafts[HB.today(S)] && nextShown?.key !== 'qstart:evening' && S.quizDone?.evening !== HB.today(S)) rows += moreLine('qstart', 'evening', 'moon', 'violet', 'Evening review', 'Resume where you left off');
       rows += weekLine();
     } else {
-      var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
+      var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && e.type !== 'glp' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
       rows += moreLine('tolog', '', 'pen', 'peri', 'Log for this day',
         es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     }
@@ -4289,6 +4291,7 @@
         '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div></div>';
       h += kick('Units and cycle') + '<div class="glass card">' + toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Lumen saves metric either way, so switching changes nothing you logged.');
       h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
+      h += toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off: nothing about it shows anywhere in Lumen.');
       if (cycleOn()) h += '<div class="subsec"><h2>Stage</h2><p class="hint first">Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S)) + '</div>';
       h += '</div>';
       h += kick('Setup') + '<div class="glass card"><p class="hint first">' + (QZ.setupDone(S) ? 'Last run ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run it again to change your daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
@@ -4441,6 +4444,7 @@
     if (isBath(e)) f.detail = bathDetail(e);
     if (SX.isSexual(e)) f.detail = SX.detail(e);
     if (e.type === 'cycle') f.detail = cycleDetail(e);
+    if (e.type === 'glp') f = { name: e.dose ? GL.settings(S).name + ' dose' : GL.settings(S).name + ' symptoms', detail: e.dose ? [e.dose, GL.siteName(e.site)].filter(Boolean).join(' · ') : (e.symptoms || []).join(', ') };
     if (e.type === 'metric' && CR.isResult(e)) f = { name: e.name, detail: [CR.asEntered(e), e.method].filter(Boolean).join(' · ') };
     // A rating out of five reads "4 of 5", not "4 · /5".
     if (e.type === 'metric' && !CR.isResult(e) && /^\/\d+$/.test(e.unit || '') && e.value != null) f.detail = e.value + ' of ' + e.unit.slice(1);
@@ -4489,6 +4493,7 @@
     if (flow === 'bath') return viewBath();
     if (flow === 'sex') return viewSex();
     if (flow === 'cycle') return cycleOn() ? viewCycle() : '';
+    if (flow === 'glp') return glpOn() ? viewGlp() : '';
     if (flow === 'care') return viewCare();
     if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
@@ -5271,7 +5276,8 @@
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: '', sel: [LS.tagName(tag.name)], edit: tag.id, when: tag.timed ? 'time' : 'day', at: tag.at.slice(11, 16), min: tag.min == null ? null : tag.min }; render(true); return true;
       }
       else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = bathNew(); bath.kind = be.type; bath.edit = be.id; bath.flags[be.type] = (be.flags || []).slice(); bath.pick[be.type] = be.type === 'stool' ? be.bristol : be.color; flowAt = be.at; }
-      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'cycle') { var ye = LS.find(S, id); flowReset(); flow = 'cycle'; cy = { edit: ye.id, flow: ye.flow, symptoms: (ye.symptoms || []).slice(), ovTest: ye.ovTest, note: ye.note }; flowAt = ye.at; }
+      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'cycle') { var ye = LS.find(S, id); flowReset(); flow = 'cycle'; cy = { page: ye.flow && !(ye.symptoms || []).length && !ye.ovTest && !ye.note ? 'period' : 'sym', back: [], day: ye.day, end: SC.addDays(ye.day, 3) > today() ? today() : SC.addDays(ye.day, 3) }; }
+      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'glp') { var ge = LS.find(S, id); flowReset(); flow = 'glp'; gp = ge.dose ? { page: 'dose', edit: ge.id } : {}; if (ge.dose) flowAt = ge.at; }
       else if (a === 'ledit' && SX.isSexual(LS.find(S, id))) { var xe = LS.find(S, id); flowReset(); flow = 'sex'; sx = { kind: xe.type, edit: xe.id, with: xe.with, protection: xe.protection, libido: xe.libido, erection: xe.erection }; flowAt = xe.at; }
       else if (a === 'ledit' && CR.isCare(LS.find(S, id))) { var ce = LS.find(S, id), inCare = flow === 'care' && care; if (!inCare) flowReset(); flow = 'care'; careEdit(ce, !inCare); flowAt = ce.type === 'exam' ? null : ce.at; flowWhen = false; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
@@ -5438,7 +5444,7 @@
   /* 37.1 Entry actions: the ⋯ button (or a long press) on a Log row offers Edit, Log again now and Delete.
      Log again makes a new entry with a fresh id at today's date and the current time; Delete can be undone. */
   var entMenu = null, bulk = null, logAll = false;
-  function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc'; }
+  function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note', 'cycle', 'glp'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc'; }
   function logAgain(id) {
     var e = LS.find(S, id); if (!canRepeat(e)) return;
     var f = {}; Object.keys(e).forEach(function (k) { if (['id', 'type', 'at', 'day', 'mod', 'src', 'del', 'combo', 'backfilled'].indexOf(k) < 0) f[k] = e[k]; });
@@ -5730,7 +5736,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
@@ -5913,6 +5919,7 @@
       ['care','care','aqua','Care',careSub(d),'labs oral teeth skin'],
       ['sex','heart','rose','Sexual health','','libido']];
     if (cycleOn()) other.push(['cycle','drop','rose','Cycle',cycleSub(d)]);
+    if (glpOn()) other.push(['glp','pill','violet',GL.settings(S).name,glpLine(),'glp-1 medication injection shot dose ozempic wegovy mounjaro zepbound semaglutide tirzepatide']);
     other.push(...QUICK.filter(q => q[0] !== 'tag'));
     const row = ([id,icon,tone,title,sub,keywords,action]) => {
       if (term && ![title,sub,keywords].join(' ').toLowerCase().includes(term)) return '';
@@ -6749,27 +6756,233 @@
     var nx = st.enough && st.phase !== 'period' ? (st.phase === 'late' ? '' : st.next.inDays <= 0 ? ' · period due about now' : ' · period around ' + nice(st.next.day, true)) : '';
     return 'Day ' + st.day + ' · ' + CY.PHASE[st.phase].replace(' (estimate)', '') + nx;
   }
+  /* 0.87 Cycle page (Ev's picks, Dec 20 2026, from his wife's notes): Bento home (Cycle C), Month calendar (A), Stats
+     history with bars (A), Temperature compared across cycles (B), Log Period by picking the days (B). Period days
+     are rose drops, estimates a dashed ring (violet for the fertile window and ovulation, rose for the period).
+     cy.page: home | cal | hist | temp | period | sym; cy.back: the pages to go back through. */
+  var CY_SHORT = { period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal', late: 'Period later than usual' };
+  function cyGo(page, set) { cy = cy || { page: 'home', back: [] }; cy.back = cy.back || []; cy.back.push(cy.page || 'home'); cy.page = page; Object.keys(set || {}).forEach(function (k) { cy[k] = set[k]; }); }
+  function cyRange(a, b) {
+    var x = new Date(a + 'T12:00:00Z'), y = new Date(b + 'T12:00:00Z');
+    if (a === b) return nice(a, true);
+    return x.getUTCMonth() === y.getUTCMonth() ? nice(a, true) + '–' + y.getUTCDate() : nice(a, true) + ' to ' + nice(b, true);
+  }
+  function cyDays(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
+  // The next fertile window, estimated from the usual cycle: this cycle's if it has not passed, else the next one's.
+  function cyFertile(st) {
+    if (!st.enough) return null;
+    var ov = SC.addDays(st.lastStart, st.avgLen - 15); // cycle day avgLen - 14, as in CY.status
+    if (SC.addDays(ov, 2) < today()) ov = SC.addDays(ov, st.avgLen);
+    return { from: SC.addDays(ov, -2), to: SC.addDays(ov, 2), ov: ov };
+  }
+  // The cycle ring: rose for the period (logged, then the rest of the usual length fainter), a dashed violet arc for
+  // the fertile estimate, and a white dot on today. Day count in the middle.
+  function cyRing(st, size, label) {
+    var L = Math.max(st.avgLen || 28, st.day || 1), r = 84, c = 2 * Math.PI * r;
+    function arc(from, n, col, extra) {
+      if (n <= 0) return '';
+      return '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="13" stroke-linecap="round" stroke-dasharray="' + Math.max(1, n / L * c - 4).toFixed(1) + ' ' + c.toFixed(1) + '" stroke-dashoffset="' + (-(from - 1) / L * c).toFixed(1) + '" transform="rotate(-90 100 100)"' + (extra || '') + '/>';
+    }
+    var logged = Math.min(cyDays(st.lastStart, st.lastEnd) + 1, L), ov = (st.avgLen || 28) - 14;
+    var s = '<svg class="cy-ring" viewBox="0 0 200 200" width="' + size + '" height="' + size + '" role="img" aria-label="' + esc(label) + '">' +
+      '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="13"/>' +
+      arc(1, logged, '#FFA9C4') + (st.phase === 'period' ? arc(logged + 1, (st.periodLen || 5) - logged, 'rgba(255,169,196,.45)') : '') +
+      (st.enough ? arc(ov - 2, 5, '#A98BFF', ' opacity=".9"') : '');
+    var a = (Math.min(st.day, L) - .5) / L * 2 * Math.PI - Math.PI / 2;
+    s += '<circle cx="' + (100 + r * Math.cos(a)).toFixed(1) + '" cy="' + (100 + r * Math.sin(a)).toFixed(1) + '" r="10" fill="#fff" stroke="#050814" stroke-width="3"/>';
+    return s + '<text x="100" y="117" text-anchor="middle" class="cy-rtxt">Day ' + st.day + '</text></svg>';
+  }
+  // Today B (Ev's pick): one card under Readiness with a small ring, the day and phase, and what comes next.
+  function cycleTodayCard() {
+    var st = CY.status(S.log, today()), gl = glpOn() ? GL.next(S, S.log, today()) : null, sub;
+    if (MN.stage(S) === 'post') return '';
+    if (!st.periods || st.day > 90) sub = st.periods ? 'Log your period to pick it back up' : 'Log your period to start';
+    else if (gl && gl.inDays === 0) sub = GL.settings(S).name + ' dose today';
+    else if (!st.enough) sub = 'Estimates start after two full cycles';
+    else if (st.phase === 'late') sub = 'Usually ' + st.avgLen + ' days, ± ' + st.spread;
+    else { var fw = cyFertile(st); sub = fw && fw.from < st.next.day && st.phase !== 'fertile' ? 'Fertile window est. ' + nice(fw.from, true) : 'Next period est. ' + nice(st.next.day, true); }
+    var title = st.periods && st.day <= 90 ? 'Day ' + st.day + ' · ' + CY_SHORT[st.phase] : 'Cycle';
+    var ring = st.periods && st.day <= 90 ? cyRing(st, 60, 'Cycle day ' + st.day).replace(/<text[^]*?<\/text>/, '') : '<span class="badge c-rose">' + ic('drop') + '</span>';
+    return '<button class="glass card cy-today" data-act="flow" data-id="cycle" aria-label="' + esc('Cycle, ' + title + ', ' + sub) + '">' + ring +
+      '<span class="cy-tx"><span class="kicker">Cycle</span><b class="sk-num">' + esc(title) + '</b><span class="sk-sub">' + esc(sub) + '</span></span>' + CHEV + '</button>';
+  }
+  function cyTile(act, id, kick, value, sub, cls) {
+    return '<button class="glass card cy-tile' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (id ? ' data-id="' + id + '"' : '') + '><span class="kicker">' + esc(kick) + '</span><b class="sk-num">' + value + '</b>' + (sub ? '<span class="sk-sub">' + esc(sub) + '</span>' : '') + '</button>';
+  }
+  function cyLogBtns() {
+    return '<div class="row2 cy-btns"><button class="btn" data-act="fypage" data-id="period">' + ic('drop') + 'Log Period</button><button class="btn ghost" data-act="fypage" data-id="sym">' + ic('face') + 'Symptoms</button></div>';
+  }
   function viewCycle() {
-    if (!cy) {
-      cy = { symptoms: [] };
-      var had = LS.forDay(S, LS.dayOf(S, flowStamp())).filter(function (e) { return e.type === 'cycle'; }).pop();
-      if (had) { cy = { edit: had.id, flow: had.flow, symptoms: (had.symptoms || []).slice(), ovTest: had.ovTest, note: had.note }; flowAt = had.at; }
+    cy = cy || { page: 'home', back: [] };
+    if (cy.page === 'cal') return cyCal();
+    if (cy.page === 'hist') return cyHist();
+    if (cy.page === 'temp') return cyTemp();
+    if (cy.page === 'period') return cyPeriod();
+    if (cy.page === 'sym') return cySym();
+    var st = CY.status(S.log, today()), post = MN.stage(S) === 'post', h = flowHead('Cycle', null);
+    if (!st.periods && !post) h += '<div class="glass card"><h2 style="margin:0">Log Your First Period</h2><p class="small muted" style="margin:6px 0 0">Tap the days you had it. From then on this page shows your cycle day, and after two full cycles, estimates of what comes next.</p></div>';
+    else if (!post) {
+      var r = S.days[today()] && typeof S.days[today()].tempDev === 'number' ? S.days[today()] : S.days[lastNight(today()) || ''] || {}, t = r.tempDev;
+      var tw = typeof t !== 'number' ? 'No ring data yet' : Math.abs(t) < 0.15 ? 'Near your usual' : t > 0 ? 'Above your usual' : 'Below your usual';
+      var nx = st.phase === 'late' ? ['Later', 'than usual'] : st.enough ? [esc(nice(st.next.day, true)), 'Estimate'] : ['–', 'After 2 cycles'];
+      h += '<div class="cy-bento"><button class="glass card cy-big" data-act="fypage" data-id="cal" aria-label="' + esc('Cycle day ' + st.day + ', ' + CY_SHORT[st.phase] + '. Open the calendar') + '">' + cyRing(st, 132, 'Cycle day ' + st.day) + '<b class="cy-ph">' + esc(CY_SHORT[st.phase]) + '</b></button>' +
+        cyTile('fypage', 'temp', 'Temperature', typeof t === 'number' ? tempText(t) + '<i>' + tempUnit() + '</i>' : '–', tw) +
+        cyTile('fypage', 'cal', 'Next Period', nx[0], nx[1]) + '</div>';
     }
-    var x = cy, h = flowHead(x.edit ? 'Cycle · change entry' : 'Cycle', whenText()), st = CY.status(S.log, today());
-    if (st.periods && MN.stage(S) !== 'post') {
-      h += '<div class="glass card"><div class="kicker" style="margin:0 0 4px">Day ' + st.day + '</div><h2 style="margin:0">' + esc(CY.PHASE[st.phase]) + '</h2>' +
-        '<p class="small muted" style="margin:6px 0 0">' + (st.enough ? 'Usual cycle ' + st.avgLen + ' days, period ' + st.periodLen + ' days. Next period likely ' + esc(nice(st.next.from, true)) + ' to ' + esc(nice(st.next.to, true)) + '.'
-        : 'Estimates start after two full cycles' + (st.cycles ? ' (one so far)' : '') + '. Until then, phases assume a 28-day cycle.') + '</p></div>';
+    h += cyLogBtns();
+    if (st.periods && !post) {
+      var fw = cyFertile(st);
+      h += '<div class="sk-tiles cy-pair">' + cyTile('fypage', 'cal', 'Fertile, est.', fw ? esc(cyRange(fw.from, fw.to)) : '–', fw ? '' : 'After 2 cycles') +
+        cyTile('fypage', 'cal', 'Calendar', esc(cyRange(st.lastStart, st.lastEnd)), 'Period logged') + '</div>';
+      h += '<div class="between cy-sh"><h2>Cycle Stats</h2><button class="linkbtn" data-act="fypage" data-id="hist">History</button></div>';
+      var e = st.enough;
+      h += '<div class="cy-st3">' + cyTile('fyhist', '0', 'Cycle', e ? st.avgLen + '<i>days</i>' : '–', e ? 'Typical' : 'After 2 cycles') +
+        cyTile('fyhist', '1', 'Varies', e ? '±' + st.spread + '<i>days</i>' : '–', e ? st.minLen + ' to ' + st.maxLen : 'After 2 cycles') +
+        cyTile('fyhist', '2', 'Period', st.periodLen + '<i>days</i>', st.minPer !== null && st.minPer !== st.maxPer ? st.minPer + ' to ' + st.maxPer : 'Typical') + '</div>';
     }
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Flow <i>optional</i></div>' + careChips('fyflow', CY.FLOW, x.flow) + '</div>';
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Symptoms <i>optional, any</i></div>' + careChips('fysym', cycleSymptoms().map(function (n) { return [n, n]; }), x.symptoms, true) + '</div>';
-    if (MN.stage(S) !== 'post') h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Ovulation test <i>optional</i></div>' + careChips('fyov', [['positive', 'Positive'], ['negative', 'Negative']], x.ovTest) + '</div>';
-    h += '<div class="glass card">' + fld('Note <i>optional</i>', '<input id="cy-note" autocomplete="off" maxlength="200" value="' + esc(x.note || '') + '">') + '</div>';
-    var ready = !!(x.flow || x.symptoms.length || x.ovTest || x.note);
-    h += '<button class="btn" data-act="fysave"' + (ready ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : 'Save') + '</button>';
-    if (x.edit) h += '<button class="btn ghost" data-act="fydel" style="margin-top:12px">Remove this entry</button>';
-    h += menoCard() + cycleHistory(st);
-    return h + '<p class="small muted carefoot">Private: on Today it is one line, and only while tracking is on. Estimates come from your own past cycles and are not a form of birth control.</p>';
+    if (glpOn()) {
+      var gs = GL.settings(S), gn = GL.next(S, S.log, today());
+      h += '<h2 class="cy-sh">Medication</h2><div class="glass card lines">' + moreLine('fglpopen', 'cycle', 'pill', 'violet', gs.name + (gn ? ' · next dose ' + glpWhen(gn) : ''), gn ? 'Last: ' + [gn.last.dose, nice(gn.last.day)].filter(Boolean).join(', ') : 'Log a dose') + '</div>';
+    }
+    h += menoCard() + cycleFolds();
+    return h + '<p class="small muted carefoot">Private: on Today it is one card, and only while tracking is on. Estimates come from your own past cycles and are not a form of birth control.</p>';
+  }
+  // Month calendar: two months from cy.month, rose drops on logged days, dashed rings on estimates. Tap a past day to
+  // log the period around it.
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function cyMonth(y, m, mk) {
+    var first = new Date(Date.UTC(y, m, 1)).getUTCDay(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), t = today();
+    var h = '<div class="glass card cy-mon"><h2>' + MONTHS[m] + ' ' + y + '</h2><div class="cy-grid">' + ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function (d) { return '<span class="cy-wd">' + d + '</span>'; }).join('');
+    for (var i = 0; i < first; i++) h += '<span></span>';
+    for (var d = 1; d <= n; d++) {
+      var day = y + '-' + pad(m + 1) + '-' + pad(d), k = mk[day] || '', lbl = { per: 'period', spot: 'spotting', fer: 'fertile window estimate', ov: 'ovulation estimate', pper: 'period estimate' }[k];
+      var cls = 'cy-d' + (k ? ' ' + k : '') + (day === t ? ' now' : '') + (day > t ? ' fut' : '');
+      h += day <= t ? '<button class="' + cls + '" data-act="fyday" data-id="' + day + '" aria-label="' + esc(nice(day) + (lbl ? ', ' + lbl : '')) + '"><span class="n">' + d + '</span>' + cyDrop() + '</button>'
+        : '<span class="' + cls + '"' + (lbl ? ' aria-label="' + esc(nice(day, true) + ', ' + lbl) + '"' : '') + '><span class="n">' + d + '</span>' + cyDrop() + '</span>';
+    }
+    return h + '</div></div>';
+  }
+  function cyDrop() { return '<svg class="cy-drop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3.2 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0c0-3.6 3.3-7 6.5-11.2z"/></svg>'; }
+  function cyCal() {
+    var t = today(), base = cy.month || t.slice(0, 7), y = +base.slice(0, 4), m = +base.slice(5, 7) - 1, y2 = m === 11 ? y + 1 : y, m2 = (m + 1) % 12;
+    var from = base + '-01', to = y2 + '-' + pad(m2 + 1) + '-' + pad(new Date(Date.UTC(y2, m2 + 1, 0)).getUTCDate());
+    var mk = CY.marks(S.log, t, from, to), st = CY.status(S.log, t);
+    var h = flowHead('Calendar', null);
+    h += '<div class="cy-leg"><span>' + cyDrop() + 'Period</span><span><i class="cy-k pper"></i>Period, est.</span><span><i class="cy-k fer"></i>Fertile, est.</span><span><i class="cy-k ov"></i>Ovulation, est.</span></div>';
+    h += '<div class="between cy-mnav"><button class="chip" data-act="fymon" data-id="-1" aria-label="Earlier months">' + ic('back') + '</button><button class="chip" data-act="fymon" data-id="0">This Month</button><button class="chip" data-act="fymon" data-id="1" aria-label="Later months">' + ic('chev') + '</button></div>';
+    h += cyMonth(y, m, mk) + cyMonth(y2, m2, mk);
+    return h + '<p class="small muted carefoot">' + (st.enough ? 'Estimates come from your past cycles. They are not birth control.' : 'Estimates show after two full cycles. They are never birth control.') + ' Tap a day to log the period around it.</p>';
+  }
+  // Stats history: one bar per complete cycle with the typical as a dashed line, then the same as a list.
+  var CY_HIST = [['Cycle Length', 'Cycle'], ['Variability', 'Variability'], ['Period Length', 'Period']];
+  function cyHist() {
+    var i = cy.hv || 0, st = CY.status(S.log, today()), H = CY.history(S.log, today()).slice(-8), h = flowHead(CY_HIST[i][0], null);
+    h += '<div class="seg">' + CY_HIST.map(function (x, k) { return '<button' + (k === i ? ' class="on"' : '') + ' data-act="fyhv" data-id="' + k + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (!H.length) return h + '<div class="glass card"><p class="small muted" style="margin:0">After your first full cycle, each one shows here: how long it ran and how long the period lasted.</p></div>';
+    var typ = i === 0 ? st.avgLen : i === 2 ? st.periodLen : 0, val = function (c) { return i === 0 ? c.len : i === 2 ? c.period : c.len - st.avgLen; };
+    var vals = H.map(val), lo = Math.min.apply(null, H.map(function (c) { return i === 2 ? c.period : c.len; })), hi = Math.max.apply(null, H.map(function (c) { return i === 2 ? c.period : c.len; }));
+    var note = i === 0 ? 'Typical ' + st.avgLen + ' days. ' + (H.length > 1 ? 'Your last ' + H.length + ' ran ' + lo + ' to ' + hi + '.' : '')
+      : i === 1 ? 'How far each cycle was from your typical ' + st.avgLen + ' days.' : 'Typical ' + st.periodLen + ' days. ' + (H.length > 1 && lo !== hi ? 'Your last ' + H.length + ' ran ' + lo + ' to ' + hi + '.' : '');
+    h += '<div class="glass card"><p class="cy-note">' + esc(note) + '</p>' + cyBars(H, vals, typ, i === 1) + '</div>';
+    var max = i === 2 ? Math.max(8, hi + 1) : Math.max(40, hi + 2), sv = Math.max(4, Math.max.apply(null, vals.map(Math.abs)));
+    h += '<div class="glass card cy-hlist">' + H.slice().reverse().map(function (c) {
+      var v = val(c), w = i === 1 ? Math.abs(v) / sv * 50 : v / max * 100, tp = i === 1 ? 50 : typ / max * 100;
+      var bar = i === 1 ? '<i style="left:' + (v < 0 ? 50 - w : 50) + '%;width:' + Math.max(w, 1.5) + '%"></i>' : '<i style="width:' + w + '%"></i>';
+      return '<div class="cy-hb"><span class="m">' + esc(nice(c.start, true)) + (i === 1 ? '<small>' + c.len + ' days</small>' : '') + '</span><span class="tr">' + bar + '<u style="left:' + tp + '%"></u></span><b>' + (i === 1 && v > 0 ? '+' : '') + (v < 0 ? '−' + -v : v) + ' d</b></div>';
+    }).join('') + '</div>';
+    return h + '<p class="small muted carefoot">The dashed mark is your typical' + (i === 1 ? ' (0)' : '') + '. Cycles count from one period\'s first day to the next.</p>';
+  }
+  function cyBars(H, vals, typ, signed) {
+    var W = 340, Ht = 176, top = 24, base = 140, n = vals.length, step = W / Math.max(n, 6), bw = Math.min(30, step - 14), x0 = (W - step * n) / 2;
+    var mx = signed ? Math.max(3, Math.max.apply(null, vals.map(Math.abs))) : Math.max.apply(null, vals.concat([typ])) * 1.08;
+    var y = signed ? function (v) { return (top + base) / 2 - v / mx * ((base - top) / 2); } : function (v) { return base - v / mx * (base - top); };
+    var s = '<svg class="cy-bars" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="' + esc(vals.map(function (v, k) { return nice(H[k].start, true) + ' ' + v; }).join(', ')) + '"><defs><linearGradient id="cyBarG" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + W + '" y2="0"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient></defs>';
+    // The typical goes under the bars, so it never crosses a number.
+    var ly = signed ? y(0) : y(typ);
+    s += '<line x1="0" x2="' + W + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="rgba(255,255,255,.6)" stroke-width="1.5" stroke-dasharray="4 5"/>';
+    vals.forEach(function (v, k) {
+      var x = x0 + k * step + (step - bw) / 2, y0 = signed ? y(0) : base, y1 = y(v), t = Math.min(y0, y1), hh = Math.max(3, Math.abs(y1 - y0));
+      s += '<rect x="' + x.toFixed(1) + '" y="' + t.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + Math.min(8, bw / 3).toFixed(1) + '" fill="url(#cyBarG)"/>';
+      var inside = !signed && hh >= 24;
+      s += '<text class="v' + (inside ? ' in' : '') + '" x="' + (x + bw / 2).toFixed(1) + '" y="' + (inside ? t + 17 : signed && v < 0 ? t + hh + 15 : t - 6).toFixed(1) + '" text-anchor="middle">' + (signed && v > 0 ? '+' : '') + (v < 0 ? '−' + -v : v) + '</text>';
+      s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (Ht - 4) + '" text-anchor="middle">' + MON[+H[k].start.slice(5, 7) - 1] + '</text>';
+    });
+    return s + '</svg>';
+  }
+  // Temperature: Ev picked Compare Cycles (B). This Cycle shows the last full cycle and the current one in a row.
+  function cyTempChart(series, len, o) {
+    var W = 340, H = 170, l = 36, rg = 8, top = 12, bot = H - 30, us = S.units === 'us', f = us ? 1.8 : 1;
+    var all = []; series.forEach(function (sr) { sr.v.forEach(function (v) { if (v !== null) all.push(v * f); }); });
+    var lim = Math.max(us ? 0.6 : 0.35, Math.ceil(Math.max.apply(null, all.map(Math.abs)) * 10) / 10), step = us ? 0.5 : 0.3;
+    var x = function (d) { return l + (d - 1) / Math.max(1, len - 1) * (W - l - rg); }, y = function (v) { return top + (lim - v) / (2 * lim) * (bot - top); };
+    var s = '<svg class="cy-tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.label) + '">';
+    [step, 0, -step].forEach(function (v) { if (Math.abs(v) <= lim) s += '<text x="0" y="' + (y(v) + 4).toFixed(1) + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '°</text>'; });
+    s += '<line x1="' + l + '" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(255,255,255,.55)" stroke-width="1.2" stroke-dasharray="4 5"/>';
+    if (o.ov) s += '<line x1="' + x(o.ov).toFixed(1) + '" x2="' + x(o.ov).toFixed(1) + '" y1="' + top + '" y2="' + bot + '" stroke="#A98BFF" stroke-width="1.5" stroke-dasharray="3 4"/><text x="' + (x(o.ov) + 5).toFixed(1) + '" y="' + (top + 10) + '" class="ov">Ovulation, est.</text>';
+    series.forEach(function (sr) {
+      var d = '', pen = false, last = null;
+      sr.v.forEach(function (v, i) { if (v === null || i >= len) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i + 1).toFixed(1) + ' ' + y(v * f).toFixed(1) + ' '; pen = true; last = [x(i + 1), y(v * f)]; });
+      if (d) s += '<path d="' + d + '" fill="none" stroke="' + (sr.main ? 'url(#skLine300)' : 'rgba(198,207,230,.45)') + '" stroke-width="' + (sr.main ? 3 : 1.6) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+      if (sr.main && last) s += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4.5" fill="#fff"/>';
+    });
+    (o.per || []).forEach(function (d) { s += '<path transform="translate(' + (x(d) - 5).toFixed(1) + ' ' + (bot + 5) + ') scale(.42)" d="M12 2.5c3.2 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0c0-3.6 3.3-7 6.5-11.2z" fill="#FFA9C4"/>'; });
+    (o.ticks || []).forEach(function (t, i, a) { s += '<text x="' + x(t[0]).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="' + (i === a.length - 1 ? 'end' : i ? 'middle' : 'start') + '">' + esc(t[1]) + '</text>'; });
+    return s + '</svg>';
+  }
+  function cyTemp() {
+    var tv = cy.tv === undefined ? 1 : cy.tv, C = CY.tempCycles(S.log, S.days, today(), 3), h = flowHead('Temperature', null);
+    h += '<div class="seg"><button' + (tv === 0 ? ' class="on"' : '') + ' data-act="fytv" data-id="0">This Cycle</button><button' + (tv === 1 ? ' class="on"' : '') + ' data-act="fytv" data-id="1">Compare Cycles</button></div>';
+    var have = C.some(function (c) { return c.temps.some(function (v) { return v !== null; }); });
+    if (!have) return h + '<div class="glass card"><p class="small muted" style="margin:0">Skin temperature comes from the ring, one reading a night. Once it has a few nights since your period started, they show here.</p></div>';
+    if (tv === 0) {
+      var cur = C[0], prev = C[1], series = [], v = [], per = [], P = CY.periods(S.log, today());
+      if (prev) v = prev.temps.slice();
+      var off = v.length; v = v.concat(cur.temps);
+      P.forEach(function (p) { var a = cyDays(prev ? prev.start : cur.start, p.start); if (a < 0) return; for (var k = 0; k < cyDays(p.start, p.end) + 1; k++) if (a + k < v.length) per.push(a + k + 1); });
+      series.push({ v: v, main: true });
+      var ticks = [[1, nice(prev ? prev.start : cur.start, true)]]; if (prev && v.length - off > v.length * .25) ticks.push([off + 1, nice(cur.start, true)]); ticks.push([v.length, 'Today']);
+      h += '<div class="glass card"><div class="between"><b>Since ' + esc(nice(prev ? prev.start : cur.start, true)) + '</b><span class="small muted">one point a night</span></div>' +
+        cyTempChart(series, v.length, { ov: prev ? prev.len - 14 : null, per: per, ticks: ticks, label: 'Temperature change each night since ' + nice(prev ? prev.start : cur.start, true) }) + '</div>';
+    } else {
+      var main = C[1] || C[0], len = Math.max.apply(null, C.map(function (c) { return c.temps.length; }));
+      var sr = C.slice(main === C[0] ? 1 : 2).map(function (c) { return { v: c.temps }; }); sr.push({ v: main.temps, main: true });
+      h += '<div class="glass card"><div class="between"><b>By Cycle Day</b><span class="small muted">last ' + (sr.length) + (sr.length === 1 ? ' cycle' : ' cycles') + '</span></div>' +
+        cyTempChart(sr, len, { ticks: [[1, 'Day 1'], [Math.round(len / 2), String(Math.round(len / 2))], [len, String(len)]], label: 'Temperature by cycle day: the cycle from ' + nice(main.start, true) + ' in colour, earlier cycles in grey.' }) +
+        '<div class="cy-leg"><span><i class="cy-ln"></i>' + esc(nice(main.start, true)) + '</span>' + (sr.length > 1 ? '<span><i class="cy-ln gr"></i>Earlier</span>' : '') + '</div></div>';
+    }
+    var rise = CY.tempRise(C);
+    if (rise) h += '<div class="glass card"><span class="kicker">Pattern</span><p class="cy-note" style="margin:4px 0 0">' + (rise.rise >= 0.1 ? 'Each cycle, your temperature ran about ' + tempText(rise.rise).replace('+', '') + ' ' + tempUnit() + ' higher in the two weeks before your period.' : 'Your temperature has stayed about the same through your cycles.') + '</p></div>';
+    return h + '<p class="small muted carefoot">From your ring, as a change from your usual. Illness, alcohol and late meals can move it too.</p>';
+  }
+  // Log Period (B): tap each day you had it, a week at a time; one flow for the days you add.
+  function cyPeriod() {
+    var t = today(), end = cy.end || t, days = [], h = flowHead('Log Period', null);
+    for (var k = 6; k >= 0; k--) days.push(SC.addDays(end, -k));
+    if (!cy.marked) { cy.marked = {}; CY.entries(S.log).forEach(function (e) { if (e.flow) cy.marked[e.day] = e.flow; }); cy.orig = Object.assign({}, cy.marked); }
+    var flowNow = cy.flow || cy.marked[t] || 'medium', changed = Object.keys(Object.assign({}, cy.marked, cy.orig)).filter(function (d) { return cy.marked[d] !== cy.orig[d]; }).length;
+    h += '<div class="glass card cy-sheet"><p class="small muted" style="margin:0">Tap each day you had a period.</p><div class="cy-strip">' +
+      '<button class="iconbtn" data-act="fyweek" data-id="-7" aria-label="Earlier week">' + ic('back') + '</button>' +
+      days.map(function (d) { var on = !!cy.marked[d], dt = new Date(d + 'T12:00:00Z'); return '<button class="cy-sd' + (on ? ' on' : '') + (d === t ? ' now' : '') + '" data-act="fymark" data-id="' + d + '" aria-pressed="' + on + '" aria-label="' + esc(nice(d)) + '"><span>' + WD[dt.getUTCDay()].charAt(0) + '</span><b>' + dt.getUTCDate() + '</b>' + (on ? cyDrop() : '<i></i>') + '</button>'; }).join('') +
+      '<button class="iconbtn" data-act="fyweek" data-id="7" aria-label="Later week"' + (end >= t ? ' disabled' : '') + '>' + ic('chev') + '</button></div>';
+    h += '<div class="kicker" style="margin:6px 0 0">Flow</div><div class="cy-flow">' + CY.FLOW.map(function (f, i) {
+      var on = flowNow === f[0]; return '<button class="' + (on ? 'on' : '') + '" data-act="fyflow" data-id="' + f[0] + '" aria-pressed="' + on + '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scale(' + [.55, .7, .85, 1][i] + ')"><path d="M12 2.5c3.2 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0c0-3.6 3.3-7 6.5-11.2z"/></svg>' + f[1] + '</button>';
+    }).join('') + '</div>';
+    h += '<button class="btn" data-act="fysavep"' + (changed ? '' : ' disabled') + '>' + (changed ? 'Save ' + changed + (changed === 1 ? ' Day' : ' Days') : 'Save') + '</button></div>';
+    return h + '<p class="small muted carefoot">The flow goes on days you add, and on today if it is marked. Spotting alone does not start a period.</p>';
+  }
+  // Symptoms (B): its own sheet. Edits the day's entry if there is one.
+  function cySym() {
+    var d = cy.day || today(), x = cy.sx;
+    if (!x) {
+      var had = CY.entries(S.log).filter(function (e) { return e.day === d; }).pop();
+      x = cy.sx = had ? { edit: had.id, symptoms: (had.symptoms || []).slice(), ovTest: had.ovTest, note: had.note } : { symptoms: [] };
+    }
+    var h = flowHead(d === today() ? 'Symptoms' : 'Symptoms · ' + nice(d, true), null);
+    h += '<div class="glass card cy-sheet">' + careChips('fysym', cycleSymptoms().map(function (n) { return [n, n]; }), x.symptoms, true);
+    if (MN.stage(S) !== 'post') h += '<div class="kicker" style="margin:10px 0 0">Ovulation test <i>optional</i></div>' + careChips('fyov', [['positive', 'Positive'], ['negative', 'Negative']], x.ovTest);
+    h += fld('Note <i>optional</i>', '<input id="cy-note" autocomplete="off" maxlength="200" value="' + esc(x.note || '') + '">');
+    h += '<button class="btn" data-act="fysave">Save</button>' + (x.edit ? '<button class="btn ghost" data-act="fydel">Remove This Day\'s Entry</button>' : '') + '</div>';
+    return h;
   }
   // 0.51: menopause symptoms first while a menopause stage is chosen, then the rest of the cycle list.
   function cycleSymptoms() {
@@ -6793,18 +7006,9 @@
       body += '<p class="small" style="margin:10px 0 0">Bleeding after menopause is worth mentioning to a clinician.</p>';
     return h + body + '<p class="small muted" style="margin:10px 0 0">For what can help, talk with a clinician. Good reading: ' + MN.READ.map(function (r) { return esc(r[0]); }).join(' and ') + '.</p></div>';
   }
-  // Past cycles and what the body did in each phase, folded.
-  function cycleHistory(st) {
-    var P = CY.periods(S.log, today()), out = '';
-    if (P.length) {
-      var rows = P.slice(-7).reverse().map(function (p, i, a) {
-        // The cycle that began with this period runs to the start of the next one (the row above).
-        var nx = i ? a[i - 1] : null, len = nx ? Math.round((Date.parse(nx.start) - Date.parse(p.start)) / 864e5) : null;
-        return line(nice(p.start, true) + ' ' + p.start.slice(0, 4), p.days + (p.days === 1 ? ' day' : ' days') + ' of bleeding' + (len ? ' · cycle ' + len + ' days' : ' · current cycle'));
-      }).join('');
-      out += '<div class="glass card fold1"><details class="more"><summary>Past periods · ' + P.length + '</summary>' + rows + '</details></div>';
-    }
-    var B = CY.byPhase(S.log, S.days, today());
+  // What the body did in each phase, and the symptoms logged most, folded. (Past periods moved to Stats history.)
+  function cycleFolds() {
+    var out = '', B = CY.byPhase(S.log, S.days, today());
     if (B) {
       var names = { period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal' };
       out += '<div class="glass card fold1"><details class="more"><summary>Your body across the cycle</summary>' + ['period', 'follicular', 'fertile', 'luteal'].filter(function (k) { return B[k]; }).map(function (k) {
@@ -6816,21 +7020,151 @@
     return out;
   }
   function cycAct(a, id) {
-    var x = cy || (cy = { symptoms: [] }), nt = document.getElementById('cy-note');
-    if (nt) x.note = nt.value;
-    if (a === 'fyflow') x.flow = x.flow === id ? undefined : id;
+    cy = cy || { page: 'home', back: [] };
+    var x = cy.sx, nt = document.getElementById('cy-note');
+    if (nt && x) x.note = nt.value;
+    if (a === 'fypage') { cyGo(id, id === 'period' ? { marked: null, flow: null, end: null } : id === 'sym' ? { sx: null, day: null } : id === 'cal' ? { month: null } : {}); }
+    else if (a === 'fyhist') cyGo('hist', { hv: +id || 0 });
+    else if (a === 'fyhv') cy.hv = +id || 0;
+    else if (a === 'fytv') cy.tv = +id || 0;
+    else if (a === 'fymon') {
+      if (id === '0') cy.month = null;
+      else { var b = cy.month || today().slice(0, 7), y = +b.slice(0, 4), m = +b.slice(5, 7) - 1 + (+id); y += Math.floor(m / 12); m = (m % 12 + 12) % 12; cy.month = y + '-' + pad(m + 1); }
+    }
+    else if (a === 'fyday') { var e7 = SC.addDays(id, 3); cyGo('period', { marked: null, flow: null, end: e7 > today() ? today() : e7 }); }
+    else if (a === 'fyweek') { var ne = SC.addDays(cy.end || today(), +id); cy.end = ne > today() ? today() : ne; }
+    else if (a === 'fymark') { if (id > today()) return true; if (cy.marked[id]) delete cy.marked[id]; else cy.marked[id] = cy.flow || 'medium'; }
+    // The flow goes on the days being added; with none added, on today if it is marked.
+    else if (a === 'fyflow') {
+      cy.flow = id; var M0 = cy.marked || {}, O0 = cy.orig || {}, added = Object.keys(M0).filter(function (d) { return !O0[d]; });
+      if (added.length) added.forEach(function (d) { M0[d] = id; }); else if (M0[today()]) M0[today()] = id;
+    }
+    else if (a === 'fysavep') {
+      var n = 0, M = cy.marked || {}, O = cy.orig || {};
+      Object.keys(Object.assign({}, M, O)).forEach(function (d) {
+        if (M[d] === O[d]) return;
+        var had = CY.entries(S.log).filter(function (e) { return e.day === d; }).pop();
+        if (M[d]) { if (had) LS.update(S, had.id, { flow: M[d] }); else LS.add(S, 'cycle', { flow: M[d] }, { at: d === today() ? nowAt(d) : d + 'T12:00' }); }
+        else if (had) { if ((had.symptoms && had.symptoms.length) || had.ovTest || had.note) LS.update(S, had.id, { flow: '' }); else LS.remove(S, had.id); }
+        n++;
+      });
+      save(); haptic(); cyBack(); render(); toast(n === 1 ? '1 day saved' : n + ' days saved'); return true;
+    }
     else if (a === 'fysym') { var i = x.symptoms.indexOf(id); if (i >= 0) x.symptoms.splice(i, 1); else x.symptoms.push(id); }
     else if (a === 'fyov') x.ovTest = x.ovTest === id ? undefined : id;
-    else if (a === 'fydel') { var gone = LS.find(S, x.edit); if (gone) LS.remove(S, gone.id); flowReset(); save(); haptic(); render(); toast('Removed'); return true; }
+    else if (a === 'fydel') {
+      var gone = LS.find(S, x.edit);
+      if (gone) { if (gone.flow) LS.update(S, gone.id, { symptoms: '', ovTest: '', note: '' }); else LS.remove(S, gone.id); }
+      save(); haptic(); cyBack(); render(); toast('Removed'); return true;
+    }
     else if (a === 'fysave') {
-      var f = { flow: x.flow || '', symptoms: x.symptoms.length ? x.symptoms.slice() : '', ovTest: x.ovTest || '', note: String(x.note || '').trim() };
-      if (!f.flow && !f.symptoms && !f.ovTest && !f.note) { toast('Pick flow, a symptom or a test first'); return true; }
-      if (x.edit) { var old = LS.find(S, x.edit); if (old) { f.at = flowAt || old.at; LS.update(S, x.edit, f); } flowReset(); save(); haptic(); render(); toast('Saved'); return true; }
+      var d = cy.day || today(), f = { symptoms: x.symptoms.length ? x.symptoms.slice() : '', ovTest: x.ovTest || '', note: String(x.note || '').trim() };
+      var old = x.edit && LS.find(S, x.edit);
+      if (old) { if (!f.symptoms && !f.ovTest && !f.note && !old.flow) LS.remove(S, old.id); else LS.update(S, old.id, f); save(); haptic(); cyBack(); render(); toast('Saved'); return true; }
+      if (!f.symptoms && !f.ovTest && !f.note) { toast('Pick a symptom first'); return true; }
       Object.keys(f).forEach(function (k) { if (f[k] === '') delete f[k]; });
-      var e = LS.add(S, 'cycle', f, { at: flowStamp() });
-      flowReset(); save(); haptic(); render();
-      toastUndo('Cycle logged', function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      var e = LS.add(S, 'cycle', f, { at: d === today() ? nowAt(d) : d + 'T12:00' });
+      save(); haptic(); cyBack(); render();
+      toastUndo('Symptoms logged', function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
       return true;
+    }
+    else return false;
+    haptic(); render(); return true;
+  }
+  // Back from a cycle page: to the page it came from, or out of Cycle from its home.
+  function cyBack() {
+    if (cy && cy.back && cy.back.length) { cy.page = cy.back.pop(); if (cy.page === 'home') cy.sx = null; return true; }
+    flowReset(); return false;
+  }
+
+  /* ----- 0.87 GLP-1 log (glp.js): only when S.glp.on. Ev's pick: the Next Dose card (GLP-1 A). Lumen records the dose
+     as typed and how she feels. It never suggests a dose, a change or a skip, and says nothing about weight. ----- */
+  var gp = null, glpFrom = null;
+  function glpOn() { return !!(S.glp && S.glp.on); }
+  function glpWhen(n) { return n.inDays === 0 ? 'today' : n.inDays === 1 ? 'tomorrow' : n.inDays > 1 && n.inDays < 7 ? WD[new Date(n.day + 'T12:00:00Z').getUTCDay()] : nice(n.day, true); }
+  function glpLine() {
+    var gs = GL.settings(S), n = GL.next(S, S.log, today());
+    if (!gs.dose) return 'Set up your dose';
+    if (!n) return 'Log your first dose';
+    return n.inDays === 0 ? 'Dose today' : n.inDays > 0 ? 'Next dose ' + glpWhen(n) : 'Next dose was ' + nice(n.day, true);
+  }
+  function viewGlp() {
+    gp = gp || {};
+    var gs = GL.settings(S), t = today();
+    if (gp.page === 'setup' || !gs.dose) return glpSetup(gs);
+    if (gp.page === 'dose') return glpDose(gs);
+    var n = GL.next(S, S.log, t), h = flowHead(gs.name, null);
+    var big = !n ? 'No dose logged yet' : nice(n.day), sub = !n ? '' : n.inDays === 0 ? 'today' : n.inDays === 1 ? 'tomorrow' : n.inDays > 1 ? 'in ' + n.inDays + ' days' : 'that day has passed';
+    h += '<div class="glass card gl-next"><span class="kicker">Next Dose</span><div class="gl-big"><b class="sk-num">' + esc(big) + '</b>' + (sub ? '<span class="sk-sub">' + esc(sub) + '</span>' : '') + '</div>' +
+      '<div class="gl-kv"><span><i>Dose</i><b>' + esc(gs.dose) + '</b></span><span><i>Last</i><b>' + (n ? esc(nice(n.last.day, true)) : '–') + '</b></span><span><i>Last site</i><b>' + (n && n.last.site ? esc(GL.siteName(n.last.site)) : '–') + '</b></span></div>' +
+      '<button class="btn" data-act="fgdose">' + ic('check') + 'Log Dose</button><button class="linkbtn" data-act="fgsetup">Change dose or schedule</button></div>';
+    var sy = GL.symptomsOn(S.log, t), on = sy ? sy.symptoms : [];
+    h += '<h2 class="cy-sh">How Do You Feel Today?</h2>' + careChips('fgsym', GL.SYMPTOMS.map(function (s) { return [s, s]; }), on, true);
+    var ad = GL.afterDose(S.log, t, 8);
+    if (ad && ad.rows.length) {
+      h += '<div class="between cy-sh"><h2>After Each Dose</h2><span class="small muted">days after, 8 weeks</span></div><div class="glass card"><div class="gl-after"><span></span>' +
+        [0, 1, 2, 3, 4, 5, 6].map(function (k) { return '<span class="h">' + (k ? '+' + k : '0') + '</span>'; }).join('') +
+        ad.rows.map(function (r) { var mx = Math.max.apply(null, r.counts); return '<span class="nm">' + esc(r.name) + '</span>' + r.counts.map(function (v, k) { var lv = !v ? 0 : mx <= 1 ? 2 : Math.max(1, Math.ceil(v / mx * 3)); return '<span class="q' + (lv ? ' l' + lv : '') + '" aria-label="' + esc(r.name + ', ' + (k ? k + (k === 1 ? ' day' : ' days') + ' after' : 'dose day') + ': ' + v) + '"></span>'; }).join(''); }).join('') + '</div>' +
+        (ad.peak ? '<p class="small muted" style="margin:10px 0 0">' + esc(ad.peak.name + ' is most often logged ' + (ad.peak.day === 0 ? 'on the day of a dose' : ad.peak.day === 1 ? 'the day after a dose' : ad.peak.day + ' days after a dose') + '.') + '</p>' : '') + '</div>';
+    }
+    var ds = GL.doses(S.log);
+    if (ds.length) {
+      var since = GL.doseSince(S.log, t), show = gp.all ? ds : ds.slice(0, 4);
+      h += '<div class="between cy-sh"><h2>Doses</h2>' + (ds.length > 4 ? '<button class="linkbtn" data-act="fgall">' + (gp.all ? 'Fewer' : 'All') + '</button>' : '') + '</div><div class="glass card lines">' + show.map(function (e) {
+        return moreLine('fgedit', e.id, 'pill', 'violet', nice(e.day), [e.dose, GL.siteName(e.site), since && e.day === since.since && ds.indexOf(e) < ds.length - 1 ? 'first at ' + e.dose : ''].filter(Boolean).join(' · '));
+      }).join('') + '</div>';
+    }
+    return h + '<p class="small muted carefoot">Lumen logs what you enter. Ask your prescriber about any dose change.</p>';
+  }
+  function glpSetup(gs) {
+    var h = flowHead(gs.dose ? 'Dose and schedule' : 'Set up ' + gs.name, null), ev = gp.every || gs.every;
+    h += '<div class="glass card">' + fld('Name', '<input id="gl-name" autocomplete="off" maxlength="40" value="' + esc(gp.name !== undefined ? gp.name : gs.name) + '">') +
+      fld('Dose <i>as on your prescription</i>', '<input id="gl-dose" autocomplete="off" maxlength="40" placeholder="2.5 mg" value="' + esc(gp.dose !== undefined ? gp.dose : gs.dose) + '">') +
+      '<div class="kicker" style="margin:6px 0 8px">How often</div>' + careChips('fgevery', [['7', 'Weekly'], ['14', 'Every 2 weeks'], ['1', 'Daily']], String(ev)) +
+      '<button class="btn" data-act="fgsetok" style="margin-top:14px">Save</button></div>';
+    return h + '<p class="small muted carefoot">This is only what Lumen shows and counts from. Lumen never suggests a dose or a change.</p>';
+  }
+  function glpDose(gs) {
+    var e = gp.edit ? LS.find(S, gp.edit) : null, h = flowHead(e ? 'Change Dose' : 'Log Dose', whenText());
+    if (gp.site === undefined) { var last = GL.doses(S.log)[0]; gp.site = e ? e.site || null : null; gp.lastSite = last ? last.site : null; }
+    h += '<div class="glass card">' + fld('Dose', '<input id="gl-d" autocomplete="off" maxlength="40" value="' + esc(gp.d !== undefined ? gp.d : e ? e.dose : gs.dose) + '">') +
+      '<div class="kicker" style="margin:6px 0 8px">Site <i>optional' + (gp.lastSite && !e ? ', last time ' + esc(GL.siteName(gp.lastSite).toLowerCase()) : '') + '</i></div>' + careChips('fgsite', GL.SITES, gp.site) +
+      '<button class="btn" data-act="fgsave" style="margin-top:14px">' + (e ? 'Save Changes' : 'Save') + '</button>' + (e ? '<button class="btn ghost" data-act="fgdel" style="margin-top:10px">Remove This Dose</button>' : '') + '</div>';
+    return h;
+  }
+  function glpAct(a, id) {
+    gp = gp || {};
+    var nm = document.getElementById('gl-name'), dz = document.getElementById('gl-dose'), dd = document.getElementById('gl-d');
+    if (nm) gp.name = nm.value; if (dz) gp.dose = dz.value; if (dd) gp.d = dd.value;
+    if (a === 'fglpopen') { openLogDay(today()); flowReset(); flow = 'glp'; gp = {}; glpFrom = id === 'cycle' ? 'cycle' : null; render(); return true; }
+    if (a === 'fgsetup') { gp = { page: 'setup' }; }
+    else if (a === 'fgevery') gp.every = +id;
+    else if (a === 'fgsetok') {
+      var dose = String(gp.dose !== undefined ? gp.dose : GL.settings(S).dose).trim();
+      if (!dose) { toast('Type the dose first'); return true; }
+      S.glp = Object.assign({}, S.glp, { on: true, name: String(gp.name || '').trim() || 'GLP-1', dose: dose, every: gp.every || GL.settings(S).every });
+      save(); gp = {}; haptic(); render(); toast('Saved'); return true;
+    }
+    else if (a === 'fgdose') { gp = { page: 'dose' }; flowAt = null; }
+    else if (a === 'fgedit') { var ed = LS.find(S, id); if (!ed) return true; gp = { page: 'dose', edit: id }; flowAt = ed.at; }
+    else if (a === 'fgsite') gp.site = gp.site === id ? null : id;
+    else if (a === 'fgall') gp.all = !gp.all;
+    else if (a === 'fgsave') {
+      var dv = String(gp.d !== undefined ? gp.d : gp.edit ? (LS.find(S, gp.edit) || {}).dose : GL.settings(S).dose || '').trim();
+      if (!dv) { toast('Type the dose first'); return true; }
+      if (gp.edit) { LS.update(S, gp.edit, { dose: dv, site: gp.site || '', at: flowStamp() }); save(); gp = {}; flowAt = null; haptic(); render(); toast('Saved'); return true; }
+      var ne = LS.add(S, 'glp', gp.site ? { dose: dv, site: gp.site } : { dose: dv }, { at: flowStamp() });
+      save(); gp = {}; flowAt = null; haptic(); render();
+      toastUndo('Dose logged', function () { LS.remove(S, ne.id); save(); render(); toast('Taken back'); });
+      return true;
+    }
+    else if (a === 'fgdel') { if (gp.edit) LS.remove(S, gp.edit); save(); gp = {}; flowAt = null; haptic(); render(); toast('Removed'); return true; }
+    else if (a === 'fgsym') {
+      var t = today(), had = GL.symptomsOn(S.log, t), list = had ? had.symptoms.slice() : [], k = list.indexOf(id);
+      if (k >= 0) list.splice(k, 1); else list.push(id);
+      if (had) { if (list.length) LS.update(S, had.id, { symptoms: list }); else LS.remove(S, had.id); }
+      else LS.add(S, 'glp', { symptoms: list }, { at: nowAt(t) });
+      save(); haptic(); render(); return true;
     }
     else return false;
     haptic(); render(); return true;
@@ -7715,7 +8049,7 @@
       if (wn && w) w.note = wn.value;
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
       else if (a === 'fback' && igPending) igPending = null;
-      else if (a === 'fback') { fsearch = voiceRes = null; if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
+      else if (a === 'fback') { fsearch = voiceRes = null; if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'cycle' && cy && cy.back && cy.back.length) cyBack(); else if (flow === 'glp' && gp && gp.page && GL.settings(S).dose) { gp = {}; flowAt = null; } else if (flow === 'glp' && glpFrom === 'cycle' && cycleOn()) { flowReset(); flow = 'cycle'; cy = { page: 'home', back: [] }; } else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
       else if (a === 'fmore') moreOpen = !moreOpen;
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }
@@ -7768,6 +8102,7 @@
       else if (/^fb/.test(a)) return bathAct(a, id);
       else if (/^fx/.test(a)) return sexAct(a, id);
       else if (/^fy/.test(a)) return cycAct(a, id);
+      else if (/^fg/.test(a)) return glpAct(a, id);
       else if (/^fk/.test(a)) return careAct(a, id);
       else if (a === 'fsuppedit') suppEdit = !suppEdit;
       else if (/^fp/.test(a)) {
@@ -10139,6 +10474,11 @@
         toast(id === 'cycling' ? 'Regular cycle tracking' : id === 'peri' ? 'Perimenopause: menopause symptoms and insights are in Cycle' : 'After menopause: symptoms and insights are in Cycle');
         return true;
       }
+      if (a === 'xglp') {
+        S.glp = Object.assign({}, S.glp, { on: !glpOn() }); save(); render();
+        toast(glpOn() ? 'GLP-1 log is on. Find it on Log.' : 'GLP-1 log is off and hidden');
+        return true;
+      }
       if (a === 'xcycle') {
         S.cycle = Object.assign({}, S.cycle, { on: !cycleOn(), asked: true }); save(); render();
         toast(cycleOn() ? 'Cycle tracking is on. Find it on Log.' : 'Cycle tracking is off and hidden');
@@ -10371,6 +10711,8 @@
     if (b.hasAttribute('data-act') && /^v[a-z]+$/.test(b.getAttribute('data-act')) && trendAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^m[a-z]+$/.test(b.getAttribute('data-act')) && metAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^l[a-z]+$/.test(b.getAttribute('data-act')) && logAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
+    // Today's Cycle card and GLP-1 row open their pages under Log, on today.
+    if (feel === 'flow' && /^(cycle|glp)$/.test(b.getAttribute('data-id') || '')) { openLogDay(today()); wHide = false; flowAct('fopen', b.getAttribute('data-id')); render(); return; }
     if (b.hasAttribute('data-act') && /^f[a-z]+$/.test(b.getAttribute('data-act')) && flowAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (tab==='today' && ['htap','hopen','htimer'].includes(feel)) { habDay=today(); if(feel!=='htap') go('habits'); }
     if (b.hasAttribute('data-act') && /^[ht][a-z]+$/.test(b.getAttribute('data-act')) && habAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;

@@ -127,6 +127,12 @@
       { k: 'symptoms', label: 'Symptoms', kind: 'l' },
       { k: 'ovTest', label: 'Ovulation test', kind: 'o', opts: ['positive', 'negative'] },
       { k: 'note', label: 'Note', kind: 't' }] },
+    // 0.87 GLP-1 log (only when S.glp.on): a dose as typed, with the injection site, or a day's symptoms. See glp.js.
+    glp: { label: 'GLP-1', fields: [
+      { k: 'dose', label: 'Dose', kind: 't' },
+      { k: 'site', label: 'Site', kind: 'o', opts: ['belly-left', 'belly-right', 'thigh-left', 'thigh-right', 'arm-left', 'arm-right'] },
+      { k: 'symptoms', label: 'Symptoms', kind: 'l' },
+      { k: 'note', label: 'Note', kind: 't' }] },
     sexual: { label: 'Sexual activity', fields: [
       { k: 'with', label: 'With', kind: 'o', req: true, opts: ['partner', 'solo'] },
       { k: 'protection', label: 'Protection', kind: 'o', opts: ['condom', 'barrier', 'none'] },

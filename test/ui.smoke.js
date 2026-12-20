@@ -431,12 +431,14 @@ setImmediate(function () { setImmediate(function () {
   click({ 'data-act': 'xmstage', 'data-id': 'peri' });
   check('the stage is kept', JSON.parse(store['lumen.state']).cycle.stage === 'peri');
   click({ 'data-tab': 'log' }, els.tabs); click({ 'data-act': 'fopen', 'data-id': 'cycle' });
-  check('Cycle shows menopause symptoms and insights in perimenopause', /Menopause insights/.test(html()) && /data-id="Night sweats"/.test(html()) && /Ovulation test/.test(html()));
+  check('the Cycle page shows menopause insights in perimenopause', /Menopause insights/.test(html()));
+  click({ 'data-act': 'fypage', 'data-id': 'sym' });
+  check('Cycle symptoms list menopause symptoms first in perimenopause', /data-id="Night sweats"/.test(html()) && /Ovulation test/.test(html()));
   click({ 'data-act': 'settings' });
   click({ 'data-act': 'xset', 'data-id': 'you' });
   click({ 'data-act': 'xmstage', 'data-id': 'post' });
-  click({ 'data-tab': 'log' }, els.tabs); click({ 'data-act': 'fopen', 'data-id': 'cycle' });
-  check('after menopause there is no ovulation test', /Menopause insights/.test(html()) && !/Ovulation test/.test(html()));
+  click({ 'data-tab': 'log' }, els.tabs); click({ 'data-act': 'fopen', 'data-id': 'cycle' }); click({ 'data-act': 'fypage', 'data-id': 'sym' });
+  check('after menopause there is no ovulation test', !/Ovulation test/.test(html()));
   click({ 'data-act': 'settings' });
   click({ 'data-act': 'wipe' });
   check('delete all empties the store', Object.keys(JSON.parse(store['lumen.state']).days).length === 0);
