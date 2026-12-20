@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The one next step: a lit pane with a hint of the aurora (teal into blue) and a teal edge. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#338DE3D4">
+<!-- The one next step: as in the app, the card that matters most gets the aurora edge (mint, blue, violet) around a
+     slightly lit pane of the same glass. No ripple: Skyglass presses never flash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="0" android:startColor="#2E5EE9D4" android:endColor="#247AA7FF" />
-            <stroke android:width="1dp" android:color="#598DE3D4" />
-            <corners android:radius="16dp" />
+            <gradient android:angle="0" android:startColor="#35E0A6" android:centerColor="#6FA8FF" android:endColor="#A98BFF" />
+            <corners android:radius="14dp" />
         </shape>
     </item>
-</ripple>
+    <item android:left="1.5dp" android:top="1.5dp" android:right="1.5dp" android:bottom="1.5dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="300" android:startColor="#222B4A" android:endColor="#171F3B" />
+            <corners android:radius="12.5dp" />
+        </shape>
+    </item>
+</layer-list>

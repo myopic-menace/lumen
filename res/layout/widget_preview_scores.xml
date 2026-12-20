@@ -8,8 +8,8 @@
     android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="6dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp">
-            <TextView android:id="@+id/s_v1" android:text="84" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_readiness"
-                android:shadowColor="#525EE9D4" android:shadowRadius="20" />
+            <TextView android:id="@+id/s_v1" android:text="84" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text"
+ />
             <TextView android:id="@+id/s_l1" android:text="Readiness" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="15dp" android:layout_marginTop="-3dp" android:gravity="center" android:ellipsize="none"
                 android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11.5sp" android:autoSizeStepGranularity="0.5sp" />
             <TextView android:id="@+id/s_w1" android:text="Good" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="14dp" android:layout_marginTop="-1dp" android:gravity="center" android:ellipsize="none"
@@ -17,8 +17,8 @@
         </LinearLayout>
         <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginTop="9dp" android:layout_marginBottom="4dp" android:background="@color/w_line" />
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp">
-            <TextView android:id="@+id/s_v2" android:text="91" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_sleep"
-                android:shadowColor="#52B49CFB" android:shadowRadius="20" />
+            <TextView android:id="@+id/s_v2" android:text="91" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text"
+ />
             <TextView android:id="@+id/s_l2" android:text="Sleep" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="15dp" android:layout_marginTop="-3dp" android:gravity="center" android:ellipsize="none"
                 android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11.5sp" android:autoSizeStepGranularity="0.5sp" />
             <TextView android:id="@+id/s_w2" android:text="7h 32m" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="14dp" android:layout_marginTop="-1dp" android:gravity="center" android:ellipsize="none"
@@ -26,8 +26,8 @@
         </LinearLayout>
         <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginTop="9dp" android:layout_marginBottom="4dp" android:background="@color/w_line" />
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp">
-            <TextView android:id="@+id/s_v3" android:text="72" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_move"
-                android:shadowColor="#528DB4FF" android:shadowRadius="20" />
+            <TextView android:id="@+id/s_v3" android:text="72" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text"
+ />
             <TextView android:id="@+id/s_l3" android:text="Movement" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="15dp" android:layout_marginTop="-3dp" android:gravity="center" android:ellipsize="none"
                 android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11.5sp" android:autoSizeStepGranularity="0.5sp" />
             <TextView android:id="@+id/s_w3" android:text="Good" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="14dp" android:layout_marginTop="-1dp" android:gravity="center" android:ellipsize="none"

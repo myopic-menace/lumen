@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.86.0** · [Widgets in Skyglass](releases/notes-0.86.0.md)
+
 **0.85.2** · [Widget previews in the add-widget list](releases/notes-0.85.2.md)
 
 **0.85.1** · [Field padding, tab line, full-week pinned graphs, cardio wording](releases/notes-0.85.1.md)

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Not done yet: an open circle to tap. -->
+<!-- Not done yet: Skyglass's checkbox, a rounded square with a soft white edge (sk-check). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="22dp" android:height="22dp" android:viewportWidth="22" android:viewportHeight="22">
-    <path android:pathData="M11,11m-9.25,0a9.25,9.25 0,1 1,18.5 0a9.25,9.25 0,1 1,-18.5 0" android:fillColor="#148DE3D4" android:strokeColor="#D98DE3D4" android:strokeWidth="1.5" />
+    <path android:pathData="M7.75,0.75h6.5a7,7 0,0 1,7 7v6.5a7,7 0,0 1,-7 7h-6.5a7,7 0,0 1,-7 -7v-6.5a7,7 0,0 1,7 -7z"
+        android:fillColor="#0FFFFFFF" android:strokeColor="#8CFFFFFF" android:strokeWidth="1.5" />
 </vector>
