@@ -27,7 +27,7 @@ import java.nio.file.Files;
 
 /* Run by tools/widget-shots/shots.sh. Draws the real widget code and layouts to PNGs (clear outside the widget), one
    per fixture, widget and size, and writes tree.txt (each view's id, text, size and whether it takes a tap) so two
-   versions can be compared. In a fixture, __TODAY__ stands for Lumen's current day. */
+   versions can be compared, and draws the add-widget picker previews (widget_preview_*). In a fixture, __TODAY__ stands for Lumen's current day. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, application = android.app.Application.class, qualifiers = "w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,6 +67,16 @@ public class Shots {
                     View v = draw(app, rv, w, h, new File(out, name + "-" + s[0] + "-" + s[i] + ".png"));
                     if (i == 1) { dump.println("## " + name + " " + s[0]); tree(v, dump, ""); }
                 }
+            }
+        }
+        // The add-widget picker previews (previewLayout): no code and no widget.json, just the layout as it is.
+        int[] prev = { R.layout.widget_preview_today, R.layout.widget_preview_health, R.layout.widget_preview_scores, R.layout.widget_preview_activity };
+        for (int k = 0; k < SIZES.length; k++) {
+            for (int i = 1; i < SIZES[k].length; i++) {
+                RemoteViews rv = new RemoteViews(app.getPackageName(), prev[k]);
+                int w = Integer.parseInt(SIZES[k][i].split("x")[0]), h = Integer.parseInt(SIZES[k][i].split("x")[1]);
+                View v = draw(app, rv, w, h, new File(out, "preview-" + SIZES[k][0] + "-" + SIZES[k][i] + ".png"));
+                if (i == 1) { dump.println("## preview " + SIZES[k][0]); tree(v, dump, ""); }
             }
         }
         dump.close();
