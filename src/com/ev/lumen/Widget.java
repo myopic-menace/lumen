@@ -110,7 +110,7 @@ public final class Widget extends AppWidgetProvider {
                 row.setContentDescription(R.id.mark_ic, tick ? "Done" : "Not done");
             } else {
                 row.setTextViewText(R.id.mark, mk);
-                // Over the limit of a habit to keep down: rose, like a warning in the app. Any other count is teal.
+                // Over the limit of a habit to keep down: rose, the "behind" status colour. Any other count is soft mint.
                 row.setTextColor(R.id.mark, c.getColor(r.optBoolean("avoid") && !done ? R.color.w_heart : R.color.w_teal));
             }
             row.setTextViewText(R.id.name, r.optString("name"));

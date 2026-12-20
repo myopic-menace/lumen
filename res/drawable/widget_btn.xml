@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The main button: filled teal, as in the app. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#55FFFFFF">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="#8DE3D4" />
-            <corners android:radius="999dp" />
-        </shape>
-    </item>
-</ripple>
+<!-- The main button: a full pill filled with the aurora, dark ink text (sk-btn-primary). No ripple. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="0" android:startColor="#35E0A6" android:centerColor="#6FA8FF" android:endColor="#A98BFF" />
+    <corners android:radius="999dp" />
+</shape>

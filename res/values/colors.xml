@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen widgets' colors: Northlight, the same ones the app's own screens use (app.css). -->
+<!-- The home-screen widgets' colors: Skyglass (0.86), the same tokens as the app's own screens (the sk tokens in app.css).
+     Text white, secondary text soft blue-grey, w_teal is Skyglass's soft mint for the one accent, w_ink is the dark
+     text on aurora fills, w_heart is the rose "behind" status colour (an avoid habit that went over), never decoration. -->
 <resources>
-    <color name="w_text">#F0F4FA</color>
-    <color name="w_sub">#CDD5E1</color>
-    <color name="w_mute">#B4C0D1</color>
-    <color name="w_teal">#8DE3D4</color>
-    <color name="w_ink">#0E1427</color>
-    <color name="w_readiness">#5EE9D4</color>
-    <color name="w_sleep">#B49CFB</color>
-    <color name="w_move">#8DB4FF</color>
-    <color name="w_heart">#EFA8C8</color>
-    <color name="w_line">#29ADCDFC</color>
+    <color name="w_text">#FFFFFF</color>
+    <color name="w_sub">#C6CFE6</color>
+    <color name="w_mute">#A3ADC9</color>
+    <color name="w_teal">#9FE8D2</color>
+    <color name="w_ink">#04101F</color>
+    <color name="w_heart">#FFA9C4</color>
+    <color name="w_line">#1FFFFFFF</color>
 </resources>
