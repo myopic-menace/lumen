@@ -21,14 +21,20 @@
 <path fill="#233558" d="M0 110L44 129 65 126 105 142 145 138 191 125 206 127 234 115 287 134 313 124 331 127 375 108 400 104V205H0Z"/>
 <path fill="#11203b" d="M0 122L33 137 48 136 80 149 96 146 154 167 211 153 233 154 263 142 283 143 345 128 356 128 400 111V205H0Z"/>
 </svg></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient>
+  <linearGradient id="skLine160" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="0"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient>
+  <linearGradient id="skLine300" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="0"><stop offset="0" stop-color="#35E0A6"/><stop offset=".5" stop-color="#6FA8FF"/><stop offset="1" stop-color="#A98BFF"/></linearGradient>
+  <linearGradient id="skArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FA8FF" stop-opacity=".45"/><stop offset="1" stop-color="#6FA8FF" stop-opacity="0"/></linearGradient>
+</defs></svg>
 <div id="app"><div class="view" id="view"></div></div>
 <div id="fade"></div>
 <div id="ptr" role="status" aria-live="polite"><span class="ptr-ic"><svg class="ic turn" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 0 1-13 5M4.5 12a7.5 7.5 0 0 1 13-5M17.5 3.500V7H14M6.5 20.5V17H10"/></svg><svg class="ic ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.5 4.5 8.5-10"/></svg><svg class="ic no" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.500v5.500M12 16.500v.01"/><circle cx="12" cy="12" r="8.500"/></svg></span><b id="ptr-t"></b></div>
 <nav id="tabs" class="glass" aria-label="Main">
-  <button data-tab="today" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg><span>Today</span></button>
-  <button data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="3.5" width="17" height="17" rx="5.5"/><path d="M12 8v8M8 12h8"/></svg><span>Log</span></button>
-  <button data-tab="habits"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="3.5" width="17" height="17" rx="5.5"/><path d="M8 12.3l2.8 2.8L16.5 9.4"/></svg><span>Habits</span></button>
-  <button data-tab="trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3.5 20.5V16l5-5.5 4 3 7.5-8.5v15.5z" stroke="none"/><path d="M3.5 16l5-5.5 4 3 7.5-8.5"/><path d="M3.5 20.5h17"/></svg><span>Trends</span></button>
+  <button data-tab="today" aria-label="Today" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg><span>Today</span></button>
+  <button data-tab="log" aria-label="Log"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="3.5" width="17" height="17" rx="5.5"/><path d="M12 8v8M8 12h8"/></svg><span>Log</span></button>
+  <button data-tab="habits" aria-label="Habits"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="3.5" width="17" height="17" rx="5.5"/><path d="M8 12.3l2.8 2.8L16.5 9.4"/></svg><span>Habits</span></button>
+  <button data-tab="trends" aria-label="Trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3.5 20.5V16l5-5.5 4 3 7.5-8.5v15.5z" stroke="none"/><path d="M3.5 16l5-5.5 4 3 7.5-8.5"/><path d="M3.5 20.5h17"/></svg><span>Trends</span></button>
 </nav>
 <button id="unsaved" hidden aria-live="assertive">Changes unsaved · Retry</button>
 <div id="toast"></div>

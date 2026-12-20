@@ -1,0 +1,7 @@
+Lumen moves to Skyglass, the new look for all of Ev's apps: a dark sky with a soft blue and violet glow, every group of things on frosted glass, Sora headings over Inter text, and the mint to blue to violet aurora used once or twice on a screen. The layouts are the ones Ev picked from phone-sized mock-ups.
+
+Today: the headline greets you (Good Morning, Good Afternoon, Good Evening). Readiness leads in one glass card, its ring glowing, with the first note beside it. Sleep and Movement sit under it as two tiles, each with one line of text; Movement's line is your active calories against the goal ("212 / 400 kcal") and its bar fills with them. The calorie bar that used to sit under the scores is now that tile, and the movement and workouts page opens from the Movement sheet.
+
+Log: the Food page starts with Today so far, then the meals, each in its own glass card. Habits: Up next is one card with an aurora Mark Done button; New Habit and Pick One sit side by side. Health: sleep is seven bars across the week with the short night marked, recovery and movement are line graphs with a word on how they compare, and Other Areas is a list.
+
+Everywhere: the tab bar shows icons only, with an aurora line under the open tab that slides to the next one; switches slide their highlight instead of jumping; buttons dip when pressed; checkboxes are square; rings, bars and trend lines use the aurora. Text stays at 4.5:1 contrast or better. Reduced motion in the phone's settings is honoured.

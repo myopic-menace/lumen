@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.85.0** · [Skyglass: Lumen's new look](releases/notes-0.85.0.md)
+
 **0.84.0** · [Importing an export: rest and deleted periods are not nights](releases/notes-0.84.0.md)
 
 **0.83.0** · [Charts keep every night after a change of device, temperature in °F, plainer short times](releases/notes-0.83.0.md)

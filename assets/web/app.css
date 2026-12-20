@@ -2199,3 +2199,311 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 /* ===== 0.82 small fixes ===== */
 /* Workout recap: a day with nothing logged shows a faint stub, not a 0. */
 .au-bars span.none i { background: rgba(211,239,247,.16); }
+
+/* =====================================================================================================================
+   0.85 Skyglass (Ev's standard v0.1, Dec 19 2026). Dark sky with a faint blue and violet glow, everything on one frosted
+   glass, and one light: the aurora, mint to blue to violet, left to right. Sora for headings and numbers, Inter for
+   the rest. Status colours (mint good, blue close, rose behind) only ever mean status. Layout picks (Dec 19): Today A
+   (hero card), Log A (list; Food puts Today so far first), Habits A (up next card), Trends A+B (sleep bars, line graphs
+   on recovery and movement, the other areas as a list). Tab bar: icons only. This layer sits last on purpose.
+   ===================================================================================================================== */
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/inter-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+:root {
+  --sk-sky-top: #080C1C; --sk-sky: #050814; --sk-glow-blue: rgba(60, 90, 255, .22); --sk-glow-violet: rgba(130, 90, 255, .18);
+  --sk-text: #FFFFFF; --sk-muted: #C6CFE6; --sk-ink: #04101F;
+  --sk-mint: #35E0A6; --sk-blue: #6FA8FF; --sk-violet: #A98BFF; --sk-mint-soft: #9FE8D2;
+  --sk-aurora: linear-gradient(90deg, var(--sk-mint), var(--sk-blue) 50%, var(--sk-violet));
+  --sk-aurora-diag: linear-gradient(135deg, var(--sk-mint), var(--sk-blue) 50%, var(--sk-violet));
+  --sk-ok: #7FEBC6; --sk-near: #9CC3FF; --sk-low: #FFA9C4;
+  --sk-glass: linear-gradient(150deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 50%), rgba(8, 14, 40, .42);
+  --sk-glass-sheet: linear-gradient(150deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .06) 50%), rgba(12, 18, 48, .72);
+  --sk-edge: rgba(255, 255, 255, .26); --sk-line: rgba(255, 255, 255, .12); --sk-track: rgba(255, 255, 255, .14);
+  --sk-blur: blur(30px) saturate(1.7);
+  --sk-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 18px 44px rgba(0, 0, 0, .45);
+  --sk-display: Sora, "Avenir Next", system-ui, sans-serif; --sk-body: Inter, system-ui, -apple-system, sans-serif;
+  --sk-spring: cubic-bezier(.3, 1.35, .45, 1);
+  /* The older names, pointed at Skyglass so every screen follows. */
+  --base: #050814; --navy: #080C1C; --card: #0E1530; --raised: #121A38; --sunk: #070B1E; --sel: rgba(255, 255, 255, .16); --plum: #121A38; --hi: rgba(255, 255, 255, .3); --div: rgba(255, 255, 255, .12);
+  --text: #FFFFFF; --text2: #C6CFE6; --muted: #C6CFE6; --mist: #C6CFE6; --ink: #04101F;
+  --teal: #7FEBC6; --aqua: #9FE8D2; --au1: #9FE8D2; --au2: #6FA8FF; --au3: #A98BFF; --sky: #6FA8FF; --peri: #9CC3FF; --violet: #A98BFF; --lav: #A98BFF; --rose: #FFA9C4; --ice: #FFFFFF;
+  --aurora: var(--sk-aurora);
+  --glass: var(--sk-glass); --glass-nl: var(--sk-glass); --glass2: rgba(255, 255, 255, .08); --well: rgba(8, 14, 40, .42);
+  --edge: var(--sk-edge); --edge2: rgba(255, 255, 255, .16); --line: var(--sk-line);
+  --on: rgba(255, 255, 255, .16); --onedge: rgba(255, 255, 255, .3);
+  --r: 14px; --display: var(--sk-display);
+}
+html, body { background: var(--sk-sky); font-family: var(--sk-body); font-size: 15px; }
+body { line-height: 1.5; }
+.kicker i { font-family: var(--sk-body); }
+
+/* Backdrop: near-black navy, a faint blue glow top left and a faint violet glow bottom right. Nothing brighter. */
+#bg, .au-night #bg, .au-dawn #bg { background: radial-gradient(90% 55% at 0% 0%, var(--sk-glow-blue), transparent 70%), radial-gradient(80% 50% at 100% 100%, var(--sk-glow-violet), transparent 70%), linear-gradient(var(--sk-sky-top), var(--sk-sky)) !important; }
+#bg > svg, #bg::after { display: none !important; }
+#bg::before { background: linear-gradient(180deg, rgba(5, 8, 20, .92), rgba(5, 8, 20, .92) 55%, transparent) !important; }
+body::before { background: linear-gradient(180deg, rgba(5, 8, 20, .9) 70%, rgba(5, 8, 20, 0)) !important; }
+#fade { background: linear-gradient(180deg, rgba(5, 8, 20, 0), rgba(5, 8, 20, .88) 62%) !important; }
+
+/* Glass: cards, lists, fields, sheets and the nav are all the same frosted glass. 14px corners. */
+.view .glass.card, .view .glass, .view .card.glass, .sk-glass, .view .duenow, .view .hlist, .view .pin-browse, .view .au-pin, .view .wkb {
+  background: var(--sk-glass); border: 1px solid var(--sk-edge); border-radius: 14px; box-shadow: var(--sk-shadow); }
+.view .glass.card, .view .card.glass { padding: 16px; margin: 0 0 14px; }
+.view > .card + .card, .view > .card + .stats, .view > .stats + .card { border-top: 1px solid var(--sk-edge); }
+.view .card.solo, .view .card.daily-summary { border-top: 1px solid var(--sk-edge) !important; }
+
+/* Type: Sora headlines and numbers, Inter for everything else. Title-case headings are set in the words themselves. */
+.hdr h1, .chdr h1, .trend-head h1, .ftitle { font: 700 min(30px, 6.9vw)/1.15 var(--sk-display) !important; letter-spacing: -.01em !important; text-transform: none !important; }
+.hdr h1, .chdr h1, .trend-head h1 { background: var(--sk-aurora); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
+.hdr h1 .sub, .chdr h1 .sub { -webkit-text-fill-color: initial; }
+.hdr .sub, .hdr .sub.ck, .phpill { display: block; font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: .16em !important; text-transform: uppercase; color: var(--sk-mint-soft) !important; margin: 0 0 4px; }
+.kicker, .stat .l, .setkick { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: .16em !important; text-transform: uppercase; color: var(--sk-muted) !important; }
+h2, .fhdr h2, .shead b { font-family: var(--sk-display); font-weight: 600; letter-spacing: 0; }
+h2 { font-size: 19px; line-height: 1.2; }
+.fhdr h2, .fhdr .ttlin.h2 { font: 600 21px/1.2 var(--sk-display) !important; }
+.muted, .small.muted, .view small, .view i { color: var(--sk-muted); }
+.scv, .pair .scv, .stat .n, .week-value, .sk-num { font-family: var(--sk-display); font-variant-numeric: tabular-nums; }
+
+/* Pressing never flashes: a pressed control dips to 96% and springs back. */
+* { -webkit-tap-highlight-color: transparent; }
+button, summary, .btn, .chip { transition: transform .18s var(--sk-spring), background-color .25s, color .25s; }
+button:active, summary:active, .btn:active, .chip:active { transform: scale(.96); }
+button.erow:active, button.line:active, .srow:active, .tl-row:active, .iconbtn:active { background-color: transparent !important; box-shadow: none !important; }
+:focus-visible { outline: 2px solid var(--sk-blue); outline-offset: 2px; }
+
+/* New content rises in, one block after another. */
+.view.enter > * { animation: sk-rise .5s var(--sk-spring) both; }
+.view.enter > :nth-child(2) { animation-delay: .04s; } .view.enter > :nth-child(3) { animation-delay: .08s; } .view.enter > :nth-child(4) { animation-delay: .12s; } .view.enter > :nth-child(n+5) { animation-delay: .16s; }
+@keyframes sk-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sk-pop { 0% { transform: scale(.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* Buttons: the main action is the aurora pill with ink text. Second actions are clear glass with a light rim. */
+.btn { min-height: 52px; border-radius: 26px; font: 600 15px/1.2 var(--sk-body); color: var(--sk-ink); background: var(--sk-aurora) !important; border: 0 !important;
+  box-shadow: 0 10px 30px rgba(111, 168, 255, .4), inset 0 1px 0 rgba(255, 255, 255, .5) !important; }
+.btn .ic, .btn svg { color: var(--sk-ink); stroke: currentColor; }
+.btn.ghost, .btn.danger { color: #fff; background: rgba(255, 255, 255, .08) !important; border: 1px solid rgba(255, 255, 255, .7) !important; box-shadow: none !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.btn.ghost .ic, .btn.ghost svg { color: #fff; }
+.btn.danger { color: var(--sk-low); border-color: rgba(255, 169, 196, .7) !important; }
+.btn:disabled { opacity: .45; }
+.linkbtn { color: var(--sk-mint-soft); text-decoration: none; font-weight: 600; }
+.iconbtn, .chdr .gear, .hdr .find, .chdr .find { width: 44px; height: 44px; background: var(--sk-glass) !important; border: 1px solid var(--sk-edge) !important; border-radius: 50% !important; box-shadow: var(--sk-shadow) !important; color: #fff; }
+.iconbtn svg, .iconbtn .ic { width: 20px; height: 20px; stroke-width: 1.75; }
+.ic { stroke-width: 1.75; }
+
+/* Chips: full pills. A chosen chip fills with the aurora and dark ink. */
+.chip { min-height: 40px; padding: 0 16px; border-radius: 999px; font: 500 14px/1.2 var(--sk-body); color: #fff; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .3); box-shadow: none; }
+.chip.on, .chip.aq, .chip[aria-pressed="true"] { color: var(--sk-ink); background: var(--sk-aurora) border-box; border-color: transparent; animation: sk-pop .3s var(--sk-spring); }
+.chip.on .ic, .chip.aq .ic { color: var(--sk-ink); }
+
+/* Segmented switches: a glass pill, and the highlight slides to the choice (app.js skSlide). */
+.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 5px; border-radius: 999px;
+  background: var(--sk-glass); border: 1px solid var(--sk-edge); box-shadow: var(--sk-shadow); margin-bottom: 14px; }
+.seg button { position: relative; z-index: 1; min-height: 40px; border-radius: 999px; color: var(--sk-muted); font: 500 14px/1.2 var(--sk-body); background: none !important; box-shadow: none !important; }
+.seg button.on { color: #fff; }
+.seg button i { font-style: normal; color: inherit; }
+.seg > .sk-ind { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); pointer-events: none; }
+.sk-ind.sk-go { transition: transform .45s var(--sk-spring), width .3s; }
+.seg:not(.sk-on) button.on { background: rgba(255, 255, 255, .16) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3) !important; }
+
+/* Tab bar: floating glass, icons only (Ev's pick), the aurora underline slides to the current tab and its icon lifts. */
+#tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { position: fixed; left: 16px; right: 16px; bottom: calc(var(--sb) + 14px); height: 64px; padding: 8px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+  background: var(--sk-glass) !important; border: 1px solid var(--sk-edge) !important; border-radius: 34px !important; box-shadow: var(--sk-shadow) !important; -webkit-backdrop-filter: var(--sk-blur) !important; backdrop-filter: var(--sk-blur) !important; }
+#tabs button, html body:has(.today-home) #tabs button.on, html body:has(.trend-head) #tabs button.on { max-width: none; height: auto; border-radius: 26px; background: none !important; box-shadow: none !important; color: var(--sk-muted); font-weight: 500; }
+#tabs button.on { color: #fff !important; }
+#tabs button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#tabs button svg { width: 22px; height: 22px; stroke-width: 1.75; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); filter: none !important; color: inherit !important; }
+#tabs button.on svg { transform: translateY(-2px) scale(1.14); }
+#tabs button.on svg .f, #tabs button svg .f { fill-opacity: 0 !important; }
+#tabs button::after, #tabs button.on::after { display: none !important; }
+#tabs .sk-ind { position: absolute; left: 0; top: 0; width: 22px; height: 3px; border-radius: 3px; background: var(--sk-aurora); box-shadow: 0 0 12px rgba(111, 168, 255, .9); pointer-events: none; }
+
+/* Fields: glass, pill for search. */
+.logfind, .jump-top .logsearch.jump-field, .logsearch { min-height: 52px; border-radius: 999px !important; background: var(--sk-glass) !important; border: 1px solid var(--sk-edge) !important; box-shadow: var(--sk-shadow); }
+.logfind .lf-open { border-radius: 999px; color: var(--sk-muted); }
+input, textarea, select { font-family: var(--sk-body); }
+.view input[type=text], .view input[type=number], .view input[type=search], .view input[type=time], .view input[type=date], .view textarea, .view select { border-radius: 14px; }
+.view input:focus, .view textarea:focus, .view select:focus { border-color: var(--sk-blue) !important; }
+
+/* Rings: aurora arc on a faint track (the gradient lives in index.html as #skRing). */
+.ring .trk, .dial .trk { stroke: var(--sk-track) !important; }
+.ring .rg { filter: none !important; }
+.ring text { fill: #fff; font-family: var(--sk-display); }
+
+/* Bars: thin aurora on a faint track. A bar that means "behind" is rose. */
+.bar, .bar.wide { height: 6px; border-radius: 999px; background: var(--sk-track) !important; }
+.bar > i, .bar.wide > i { background: var(--sk-aurora) !important; border-radius: inherit; transition: width .6s var(--sk-spring); }
+.bar.low > i { background: var(--sk-low) !important; }
+progress { accent-color: var(--sk-blue); }
+.daily-meter progress::-webkit-progress-value, #review-scroll progress::-webkit-progress-value { background: var(--sk-aurora); border-radius: 99px; }
+
+/* Checkboxes: square, 26px, 8px corners. Done fills with the aurora and a dark tick. */
+.tick, .dnchk { width: 26px !important; height: 26px !important; border-radius: 8px !important; border: 1.5px solid rgba(255, 255, 255, .55) !important; background: rgba(255, 255, 255, .06) !important; color: transparent; }
+.tick .ic, .dnchk .ic { width: 15px !important; height: 15px !important; stroke-width: 2.6 !important; }
+.tick.done, .tick.on, .dnchk.on { background: var(--sk-aurora-diag) border-box !important; border-color: transparent !important; color: var(--sk-ink) !important; animation: sk-pop .3s var(--sk-spring); }
+.tick.ring, .tick.avoid { border-radius: 8px !important; }
+.dnchk.plus { color: #fff; }
+
+/* Status: a dot and a word, mint good, blue close, rose behind. */
+.flagpill { color: var(--sk-low); border: 0; padding: 0; font-size: 12px; font-weight: 600; }
+.flagpill::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+.tgp.ok, .dx.up, .verdict.up { color: var(--sk-ok) !important; } .tgp.mid { color: var(--sk-near) !important; } .tgp.lo, .dx.dn, .verdict.dn { color: var(--sk-low) !important; }
+.tag.rose { color: var(--sk-low); }
+
+/* Rows inside a glass list: hairlines between, 52px tall at least. */
+.view .line, .view .simple-row, .view .dnrow, .view .hrow, .view .erow, .view .srow { border-color: var(--sk-line); }
+.badge { width: 38px; height: 38px; border-radius: 12px !important; background: rgba(255, 255, 255, .08) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14) !important; color: #fff !important; border: 0 !important; }
+.badge.sm { width: 36px; height: 36px; }
+.badge .ic { width: 20px; height: 20px; color: #fff; stroke: currentColor; }
+.chev { stroke: var(--sk-muted); }
+
+/* Sheets and pop-ups: brighter glass, 28px top corners. */
+.sheetwrap .sheet, .dsheet, .over .sheet, .bsheet, .sheet { background: var(--sk-glass-sheet) !important; border: 1px solid var(--sk-edge) !important; border-bottom: 0 !important; border-radius: 28px 28px 0 0 !important; -webkit-backdrop-filter: var(--sk-blur); backdrop-filter: var(--sk-blur); box-shadow: var(--sk-shadow); }
+#toast { border-radius: 999px; background: var(--sk-glass-sheet) !important; border: 1px solid var(--sk-edge); color: #fff; -webkit-backdrop-filter: var(--sk-blur); backdrop-filter: var(--sk-blur); box-shadow: var(--sk-shadow); font-family: var(--sk-body); }
+#ptr { background: var(--sk-glass-sheet) !important; border-color: var(--sk-edge) !important; font-family: var(--sk-body); }
+#ptr .ptr-ic { color: var(--sk-mint-soft); }
+
+/* ---------- Today (layout A: hero card) ---------- */
+.sk-hero { display: flex; align-items: center; gap: 18px; width: 100%; padding: 20px !important; text-align: left; color: #fff; }
+.sk-hero .skr { flex: none; width: 112px; height: 112px; }
+.sk-hero .skr .rg { filter: drop-shadow(0 0 8px rgba(111, 168, 255, .8)) !important; }
+.sk-hero .skr text { font: 600 30px var(--sk-display); fill: #fff; text-anchor: middle; }
+.sk-hx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sk-hx .kicker { color: var(--sk-mint-soft) !important; margin: 0; }
+.sk-hx .sk-say { font-size: 14px; line-height: 1.45; color: #fff; }
+.sk-hx .sk-more { font-size: 14px; font-weight: 600; color: var(--sk-mint-soft); }
+.sk-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.sk-tile { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 16px; text-align: left; color: #fff; margin: 0 !important; }
+.sk-tile .kicker { margin: 0; }
+.sk-tile .sk-num { font: 600 26px/1.1 var(--sk-display); }
+.sk-tile .sk-num.none { color: var(--sk-muted); }
+.sk-tile .bar { width: 100%; }
+.sk-tile .sk-sub { font-size: 13px; color: var(--sk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view .today-next { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.view .today-next > * { margin: 0 !important; }
+/* The one next step: the card that matters most gets the aurora edge. */
+.view .nstep { position: relative; padding: 18px; border-radius: 14px; background: var(--sk-glass); box-shadow: var(--sk-shadow); margin-bottom: 14px; }
+.view .nstep::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--sk-aurora); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.view .nstep > summary.today-action, .au-night .view .nstep > summary.today-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 0; padding: 0; margin: 0; background: none !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
+.view .nstep > summary.today-action small { color: var(--sk-mint-soft); font: 600 11px/1.3 var(--sk-body); letter-spacing: .16em; margin-bottom: 6px; }
+.view .nstep > summary.today-action b { font: 600 19px/1.25 var(--sk-display); }
+.view .nstep > summary .chev { stroke: var(--sk-muted); }
+.view .nstep[open] > summary .chev { transform: rotate(90deg); }
+.view .nstep > i { display: block; margin-top: 10px; font-style: normal; font-size: 14px; color: var(--sk-muted); }
+.view .nstep .stepact .btn { min-height: 44px; }
+/* A plain one-tap next thing (the morning check-in, the evening review) is the screen's one aurora button. */
+.view > .today-action, .view .today-next > .today-action, .au-night .view .today-action:not(summary) { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; border-radius: 26px; border: 0;
+  font: 600 15px/1.2 var(--sk-body); color: var(--sk-ink) !important; background: var(--sk-aurora) !important; box-shadow: 0 10px 30px rgba(111, 168, 255, .4), inset 0 1px 0 rgba(255, 255, 255, .5) !important; }
+.view .duenow { padding: 4px 16px !important; }
+.view .duenow .dnh { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 4px; }
+.view .duenow .dnh .kicker { margin: 0; }
+.view .dnrow { min-height: 52px; }
+.view .dnrow .dnchk { order: 3; margin-left: auto; }
+.view .au-head { margin: 10px 2px 10px; }
+.view .au-head h2 { margin: 0; }
+.view .au-pin { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 16px !important; color: #fff; }
+.view .au-pin > span { display: flex; flex-direction: column; gap: 6px; font: 600 11px/1.3 var(--sk-body); letter-spacing: .16em; text-transform: uppercase; color: var(--sk-muted); }
+.view .au-pin > span b { font: 600 26px/1.1 var(--sk-display); letter-spacing: 0; text-transform: none; color: #fff; }
+.view .au-pin > span small { font: 400 13px/1.35 var(--sk-body); letter-spacing: 0; text-transform: none; color: var(--sk-muted); }
+.view .au-pin .pin-chart { width: 100%; height: 46px !important; max-width: none !important; margin-top: 4px; overflow: visible; }
+.view .lines.today-list { padding: 4px 16px !important; }
+.view .daynav .chip { background: none; border: 0; color: var(--sk-mint-soft); font-weight: 600; padding: 0 8px; }
+.view .daynav .chip .ic { color: var(--sk-mint-soft); }
+
+/* ---------- Habits (layout A: up next card) ---------- */
+.view .dawn-hero.sk-up { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px !important; border: 0 !important; text-align: left; }
+.view .dawn-hero.sk-up::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--sk-aurora); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.view .dawn-hero.sk-up .kicker { color: var(--sk-mint-soft) !important; margin: 0; }
+.view .dawn-hero.sk-up .dawn-art { display: none; }
+.view .dawn-hero.sk-up .focus-name { font: 600 19px/1.25 var(--sk-display); color: #fff; text-align: left; padding: 0; }
+.view .dawn-hero.sk-up p { margin: -6px 0 2px; font-size: 14px; }
+.view .daily-meter { display: flex; flex-direction: column; gap: 10px; padding: 16px; margin: 0 0 14px; border-radius: 14px; background: var(--sk-glass); border: 1px solid var(--sk-edge); box-shadow: var(--sk-shadow); }
+.view .daily-meter b { font: 600 19px/1.2 var(--sk-display); }
+.view .daily-meter progress { width: 100%; height: 6px; border: 0; border-radius: 99px; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--sk-track); }
+.view .daily-meter progress::-webkit-progress-bar { background: var(--sk-track); border-radius: 99px; }
+.view .daily-meter progress::-moz-progress-bar { background: var(--sk-aurora); border-radius: 99px; }
+.view .hsec { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0; padding: 0 6px; box-sizing: border-box; }
+.view .hsec .kicker { font: 600 19px/1.2 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none; color: #fff !important; margin: 0; }
+.view .hsec span:not(.kicker) { font-size: 13px; color: var(--sk-muted); }
+.view .hlist { padding: 4px 16px !important; }
+.view .hrow { min-height: 52px; }
+.view .hrow .tick { order: 3; margin-left: auto; }
+.sk-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 14px; }
+.sk-pair > * { margin: 0 !important; }
+.view .sk-pair .fab { position: static; height: 52px; width: 100%; justify-content: center; border-radius: 26px; color: #fff; background: rgba(255, 255, 255, .08) !important; border: 1px solid rgba(255, 255, 255, .7) !important; box-shadow: none !important; font: 600 15px/1.2 var(--sk-body); }
+.view .sk-pair .fab .ic { color: #fff; width: 20px; height: 20px; }
+.view:has(.sk-pair .fab) { padding-bottom: calc(var(--sb) + 116px); }
+
+/* ---------- Log (layout A: list; Food puts Today so far first) ---------- */
+.view .pin-head { display: flex; justify-content: space-between; align-items: center; margin: 10px 2px 10px; }
+.view .pin-head .kicker { font: 600 19px/1.2 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none; color: #fff !important; margin: 0; }
+.view .pin-browse { padding: 4px 16px !important; }
+.view .pin-history > summary.glass { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 2px; }
+.view .pin-history > summary b { font: 600 19px/1.2 var(--sk-display); }
+.view .logstats { background: var(--sk-glass); border: 1px solid var(--sk-edge); border-radius: 14px; box-shadow: var(--sk-shadow); }
+.view .logstats b { font-family: var(--sk-display); font-weight: 600; color: #fff !important; }
+
+/* ---------- Health (Trends A+B: sleep bars, line graphs, the other areas as a list) ---------- */
+.view .week-view .sk-sleep { display: flex; flex-direction: column; gap: 10px; }
+.view .week-view .sk-sleep .kicker { color: var(--sk-mint-soft) !important; margin: 0; }
+.view .week-view .sk-sleep strong { font: 600 19px/1.25 var(--sk-display); }
+.view .sk-sleep .sk-big { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.view .sk-sleep .sk-big b { font: 600 26px/1.1 var(--sk-display); }
+.view .sk-sleep .sk-big b small { font: 600 13px var(--sk-body); color: var(--sk-muted); margin-left: 4px; }
+.view .sk-sleep .sk-big span { font-size: 13px; color: var(--sk-muted); }
+.view .sk-sleep .wkb { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+.view .sk-sleep .btn { min-height: 44px; margin-top: 4px; }
+.wkb-plot i { background-image: var(--sk-aurora); border-radius: 8px 8px 3px 3px !important; }
+.wkb-plot i.sk-lo { background-image: none; background-color: var(--sk-low); }
+.wkb-plot em, .wkb-key i { border-top-color: rgba(255, 255, 255, .6) !important; }
+.view .sk-line { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 16px !important; margin: 0 0 14px !important; text-align: left; color: #fff; }
+.view .sk-line .sk-lh { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.view .sk-line .sk-lh b { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.view .sk-line .sk-lh b .ic { width: 18px; height: 18px; color: var(--sk-mint-soft); }
+.view .sk-line .sk-lv { display: flex; justify-content: space-between; align-items: center; }
+.view .sk-line .sk-lv b { font: 600 26px/1.1 var(--sk-display); }
+.view .sk-line .sk-lv b small { font: 600 13px var(--sk-body); color: var(--sk-muted); margin-left: 4px; }
+.view .sk-line > small { font-size: 13px; color: var(--sk-muted); }
+.view .sk-line svg.sk-trend { display: block; width: 100%; height: auto; margin-top: 4px; }
+.sk-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; flex: none; }
+.sk-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.sk-status.ok { color: var(--sk-ok); } .sk-status.near { color: var(--sk-near); } .sk-status.low { color: var(--sk-low); }
+.view .sk-list { padding: 4px 16px !important; margin: 0 0 14px; }
+.view .sk-list .simple-row { border-top: 1px solid var(--sk-line); }
+.view .sk-list .simple-row:first-child { border-top: 0; }
+.view .sk-list .area-fold > summary { border-top: 1px solid var(--sk-line); }
+.view .week-view > .kicker, .view .week-view .health-more { font: 600 19px/1.2 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none; color: #fff !important; margin: 24px 2px 10px; }
+
+/* ---------- fixes after the first look ---------- */
+.view .sk-hero { display: flex !important; flex-direction: row; }
+.view .sk-tile { display: flex !important; flex-direction: column; align-items: stretch; }
+.view .hsec { flex-direction: row !important; justify-content: space-between; align-items: baseline; }
+.view .seg.sk-on button.on, .view .trend-head + .seg.ttabs.sk-on button.on, .view .seg.ttabs.sk-on button.on { background: none !important; color: #fff !important; box-shadow: none !important; font-weight: 600; }
+.view .seg button:not(.on) { color: var(--sk-muted) !important; }
+.chdr h1 { white-space: nowrap; }
+.week-value, .view .week-view .week-value { color: #fff !important; font-family: var(--sk-display); font-weight: 600; }
+.view .diary-meal.glass { padding: 12px 16px !important; margin: 0 0 14px; }
+.view .diary-meal .between h2 { margin: 0; }
+.addb { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50% !important; color: #fff !important; background: var(--sk-glass) !important; border: 1px solid var(--sk-edge) !important; box-shadow: var(--sk-shadow) !important; }
+.addb .ic { color: #fff; stroke: currentColor; width: 20px; height: 20px; }
+.sheetwrap .sheet, .sheet.dsheet { -webkit-backdrop-filter: var(--sk-blur) !important; backdrop-filter: var(--sk-blur) !important; }
+.sheetwrap .dim { background: rgba(2, 4, 14, .5) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet .grab { width: 44px; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .4); }
+.view .dlog { padding-top: 12px !important; }
+.view .dlogh { display: flex; justify-content: space-between; align-items: center; }
+.view .dlogh h2 { font: 600 19px/1.2 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; color: #fff !important; margin: 0; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* 0.85 Skyglass: the rest of the screens. Habit rings, Tonight and Workout recap bars, the Targets summary. */
+.pring .arc, .pring.peri .arc, .bigring .arc, .bigring.peri .arc { stroke: url(#skRing); }
+.pring .trk, .bigring .trk { stroke: var(--sk-track); }
+.bigring .num { font-family: 'Sora', sans-serif; fill: #fff; }
+.bbars i { background: rgba(255, 255, 255, .16); }
+.bbars .on i { background: var(--sk-aurora-diag); box-shadow: 0 0 16px rgba(111, 168, 255, .35); }
+.bbars .on .bv { color: #fff; }
+.au-bars i { background: var(--sk-aurora-diag); }
+.au-bars span.none i { background: var(--sk-track); }
+.au-map i { background: var(--sk-blue); }
+.view .week-view.tgt { background: var(--sk-glass); -webkit-backdrop-filter: var(--sk-blur); backdrop-filter: var(--sk-blur);
+  border: 1px solid var(--sk-edge); border-radius: 14px; box-shadow: var(--sk-shadow); padding: 16px; margin-bottom: 14px; }
+/* Sub-page titles sit beside a back button, so they are a step smaller than a tab's headline and stay on one line. */
+.sethdr h1 { font-size: min(24px, 6.4vw) !important; }

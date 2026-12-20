@@ -67,7 +67,7 @@ function count(re) { return (html().match(re) || []).length; }
   check('one quick water repeat', count(/data-act="ldrink" data-id="water-/g) === 1);
   click('fback');
   click('lpane','food');
-  check('meal picker handles missing calories', /– kcal/.test(html()) && /Oats/.test(html()) && count(/data-act="lmealadd"/g)===4);
+  check('meal picker handles missing calories', /Today so far/.test(html()) && /<b>–<\/b><span>kcal/.test(html()) && /Oats/.test(html()) && count(/data-act="lmealadd"/g)===4);
   click('lmealadd','dinner');
   check('dinner has text-only Recent, Saved and Recipes', /Add dinner/.test(html()) && count(/data-act="fflist"/g)===3 && !/<img/.test(html()));
   click('fflist','saved');
@@ -76,7 +76,7 @@ function count(re) { return (html().match(re) || []).length; }
   await wait();
   check('adding a saved food keeps the meal', st().log.filter(x=>!x.del && x.meal==='dinner').length===1);
   click('ffundo'); click('fback'); await wait();
-  check('Undo returns to the diary without the extra serving', !st().log.some(x=>!x.del && x.meal==='dinner') && /Calories logged/.test(html()));
+  check('Undo returns to the diary without the extra serving', !st().log.some(x=>!x.del && x.meal==='dinner') && /Today so far/.test(html()));
   tabTo('today');
   check('0.37: Today has a Due now card with the to-do due today', /class="glass card duenow"/.test(html()) && /Call the bank/.test(html()));
   var tid = (html().match(/data-act="bduetodo" data-id="([^"]+)"/) || [])[1];

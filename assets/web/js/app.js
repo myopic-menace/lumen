@@ -453,7 +453,8 @@
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on', 'act'); }, 2800);
   }
   function haptic() { if (hasNative()) try { call('haptic', {}); } catch (e) { } }
-  function colorFor(s) { return s === null ? 'url(#gMute)' : s >= 70 ? 'url(#gGood)' : s >= 60 ? 'url(#gFair)' : 'url(#gLow)'; }
+  // 0.85 Skyglass: every score ring is the one aurora (#skRing in index.html). The label says which score it is.
+  function colorFor(s) { return s === null ? 'url(#gMute)' : 'url(#skRing)'; }
   // Aurora (0.46): a good score's ring is the thick teal-blue-violet arc; fair is blue to violet, low stays rose.
   var DEFS = '<defs><linearGradient id="gGood" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EE9D4"/><stop offset=".5" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
     '<linearGradient id="gFair" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7AA7FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>' +
@@ -513,6 +514,7 @@
     fresh.forEach(function (c) { var k = dialKey(c); if (was[k] !== undefined) c.style.strokeDashoffset = was[k]; c._set = true; });
     if (fresh.length && window.getComputedStyle) getComputedStyle(fresh[0]).strokeDashoffset; // the transitions start from here
     requestAnimationFrame(function () { fresh.forEach(function (c) { c.style.strokeDashoffset = c.getAttribute('data-off'); }); });
+    skSlide();
     if (S.workout && !wTimer) wTimer = setInterval(wTick, 500);
     if ((S.htimer || (dice && dice.t0) || tagRuns().length) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
@@ -521,6 +523,34 @@
     if (sw && sheetIn) sw.classList.add('in');
     sheetIn = false;
   }
+  /* 0.85 Skyglass: choices slide, they never jump. The tab bar's aurora underline and each switch's highlight move to the
+     new choice with a small spring. A switch that was redrawn starts its highlight from where it was before. */
+  var skPrev = {};
+  function skPlace(g, on, key, isTabs) {
+    var ind = null;
+    for (var c = g.firstElementChild; c; c = c.nextElementSibling) if (c.classList.contains('sk-ind')) { ind = c; break; }
+    if (!ind) { ind = document.createElement('span'); ind.className = 'sk-ind'; ind.setAttribute('aria-hidden', 'true'); g.insertBefore(ind, g.firstChild); }
+    g.classList.add('sk-on');
+    if (!on || !g.getClientRects().length) { ind.style.opacity = '0'; return; }
+    ind.style.opacity = '';
+    var x = isTabs ? on.offsetLeft + (on.offsetWidth - 22) / 2 : on.offsetLeft, y = isTabs ? on.offsetTop + on.offsetHeight - 6 : on.offsetTop;
+    var t = 'translate(' + x + 'px,' + y + 'px)', w = isTabs ? 22 : on.offsetWidth, was = skPrev[key];
+    if (!isTabs) ind.style.height = on.offsetHeight + 'px';
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (was && was.t !== t && !calm && ind.style.transform !== t) { ind.classList.remove('sk-go'); ind.style.transform = was.t; ind.style.width = was.w + 'px'; void ind.offsetWidth; ind.classList.add('sk-go'); }
+    ind.style.transform = t; ind.style.width = w + 'px'; skPrev[key] = { t: t, w: w };
+  }
+  // Decoration only: where the page has no real layout (the test DOM), it does nothing, and it never stops a render.
+  function skSlide() {
+    var tabs = document.getElementById('tabs');
+    if (!tabs || !tabs.querySelector || !tabs.getClientRects || !$view.querySelectorAll) return;
+    try {
+      skPlace(tabs, tabs.querySelector('button.on'), 'tabs', true);
+      [].forEach.call($view.querySelectorAll('.seg'), function (g, i) { skPlace(g, g.querySelector('button.on'), tab + ':' + g.className.replace(/ ?sk-on/, '') + ':' + i, false); });
+    } catch (e) { /* a highlight that cannot be placed stays where it was */ }
+  }
+  window.addEventListener('resize', function () { skPrev = {}; skSlide(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); });
   function dialKey(c) { var b = c.closest ? c.closest('[data-ring]') : null; return b ? b.getAttribute('data-ring') : ''; }
   function dialsNow() {
     var o = {};
@@ -680,7 +710,7 @@
     D.supps.forEach(function (g) {
       var names = g.items.map(function (x) { return x.name; });
       h += '<div class="dnrow">' + badge('pill', 'peri', true) + '<span class="k"><b>' + esc(g.label === 'Any time' ? 'Supplements' : g.label + ' supplements') + '</b><i>' + esc(names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '')) + '</i></span>' +
-        '<button class="chip dnall" data-act="bduesupp" data-id="' + g.slot + '">' + (g.items.length > 1 ? 'Take all' : 'Taken') + '</button></div>';
+        '<button class="chip dnall" data-act="bduesupp" data-id="' + g.slot + '">' + (g.items.length > 1 ? 'Take All' : 'Taken') + '</button></div>';
     });
     D.rows.forEach(function (r) {
       h += '<button class="dnrow dntap" data-act="' + (r.kind === 'h' ? 'bduehab' : 'bduetodo') + '" data-id="' + esc(r.id) + '" aria-label="' + esc((r.amount ? 'Add one to ' : 'Done: ') + r.name) + '">' +
@@ -2041,7 +2071,7 @@
   function consoleHead(kick, title, extra) {
     return '<div class="hdr chdr"><h1><span class="sub ck">' + kick + '</span>' + esc(title) + '</h1>' + (extra || '') + findBtn() + gearBtn() + '</div>';
   }
-  function dateKick(d) { var t = new Date(d + 'T12:00:00Z'); return 'Lumen / ' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate(); }
+  function dateKick(d) { var t = new Date(d + 'T12:00:00Z'); return WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate(); }
   function samplePill() { return S.sample ? '<span class="pill">Sample data</span>' : ''; }
   // The newest day before `before` that has a night in it.
   function lastNight(before) { var l = dayList(); for (var i = l.length - 1; i >= 0; i--) if (l[i] < before && S.days[l[i]].total > 0) return l[i]; return null; }
@@ -2087,6 +2117,40 @@
     const warn = k === 'readiness' && sc.readiness.partial || k === 'sleep' && (r.stagesMissing || r.sleepEstimated);
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" style="--fill:'+(s??0)+'%" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
+  }
+  // 0.85 Skyglass: the aurora ring for one score, swept in by render() like the other dials (class rg, data-off).
+  function skRing(k, s, label) {
+    var R = 41, C = 2 * Math.PI * R, off = s === null ? C : C * (1 - s / 100);
+    return '<svg class="skr" viewBox="0 0 104 104" role="img" aria-label="' + esc(label + ' ' + (s === null ? 'no score' : s)) + '"><circle class="trk" cx="52" cy="52" r="' + R + '" fill="none" stroke-width="12"/>' +
+      '<circle class="rg" cx="52" cy="52" r="' + R + '" fill="none" stroke="' + colorFor(s) + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '" data-off="' + off.toFixed(1) + '" transform="rotate(-90 52 52)"/>' +
+      '<text x="52" y="62">' + (s === null ? '–' : s) + '</text></svg>';
+  }
+  // The Readiness hero: the glowing ring, and beside it the first note (or, with none, what the number is).
+  function skHero(d, r, sc, isToday, notes) {
+    var s = sc.readiness.score, night = r.total > 0;
+    var why = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · baseline ' + Math.min(sc.readiness.have, 6) + ' of 7') : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
+    // What the number is comes first when it is not a plain score (an estimate, sample data, a partial reading, none at all).
+    var qual = s === null || S.sample || sc.readiness.early || sc.readiness.partial, say = qual || !notes.length ? why : notes[0], more = qual ? notes.length : notes.length - 1;
+    return '<button class="glass card sk-hero' + (s !== null && sc.readiness.partial ? ' estimate' : '') + '" data-ring="readiness" aria-label="' + esc('Readiness ' + (s === null ? 'not available' : s) + ', ' + say + ', open the detail') + '">' + skRing('readiness', s, 'Readiness') +
+      '<span class="sk-hx"><span class="kicker">Readiness</span><span class="sk-say">' + esc(say) + '</span>' + (more > 0 ? '<span class="sk-more">+' + more + ' More</span>' : '') + '</span></button>';
+  }
+  /* A Sleep or Movement tile: the score, a thin aurora bar and one short line. Sleep's bar is the score; Movement's bar is
+     the day's active calories against its goal, and its line is "212 / 400 kcal" (Ev, Dec 19: one line, as little text
+     as it takes). Without a goal or a reading it falls back to what the old tile said. */
+  function skTile(k, d, r, sc, isToday) {
+    var s = sc[k].score, name = k === 'sleep' ? 'Sleep' : 'Movement', sub, pct = s === null ? 0 : s;
+    if (k === 'activity') {
+      var g = OP.plan(S, d), cal = calNow(r, d), known = Number.isFinite(cal) && cal >= 0, goal = g.mode !== 'rest' && g.cal > 0;
+      sub = known ? (g.mode === 'rest' ? 'Rest day · ' : '') + num(cal) + (goal ? ' / ' + num(g.cal) : '') + ' kcal' : g.mode === 'rest' ? 'Rest day' : isToday ? 'No active kcal yet' : 'Awaiting data';
+      // The bar is calories, never the score: with no calorie count it stays an empty track, not a zero and not a guess.
+      pct = known && goal ? Math.min(100, cal * 100 / g.cal) : 0;
+      return '<button class="glass card sk-tile" data-ring="activity" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '"><span class="kicker">' + name + '</span>' +
+        '<b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b><span class="bar wide"><i style="width:' + pct + '%"></i></span><span class="sk-sub">' + esc(sub) + '</span></button>';
+    }
+    var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
+    sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
+    return '<button class="glass card sk-tile" data-ring="sleep" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '"><span class="kicker">' + name + '</span>' +
+      '<b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b><span class="bar wide"><i style="width:' + pct + '%"></i></span><span class="sk-sub">' + esc(sub) + '</span></button>';
   }
   // Today has no night yet: say which night is the newest one and offer it, instead of showing it as today's.
   function staleNote(d, r, isToday) {
@@ -2495,24 +2559,20 @@
     roadmap(); // first, so the day's targets are this week's before anything is measured against them
     var has = !!S.days[cur], r = S.days[cur] || {}, isToday = cur === today(), sc = isToday ? liveScores(cur) : scores(cur), i = days.indexOf(cur);
     var t = new Date(cur + 'T12:00:00Z');
-    var h = consoleHead(esc(dateKick(cur)), isToday ? 'Today' : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
-    if (isToday) {
-      logDay = logDay || today();
-      h+='<div class="au-greeting">'+(sky()==='dawn'?'Good morning':sky()==='night'?'Good evening':new Date().getHours()<12?'Good morning':'Good afternoon')+'</div>';
-    }
+    var greet = sky()==='dawn'?'Good Morning':sky()==='night'?'Good Evening':new Date().getHours()<12?'Good Morning':'Good Afternoon';
+    var h = consoleHead(esc(dateKick(cur)), isToday ? greet : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
+    if (isToday) logDay = logDay || today();
 
     // 0.79: crisis support comes before anything else on the page, for the rest of the day it was shown on.
     if (isToday) h += supportCard();
     // Use the actual activity score, including missing and rest states.
     // Sleep, Readiness, Movement: the order Everett asked for (Dec 16), the same order as the ring's own app.
-    h += '<div class="glass card daily-summary"><div class="pair">' + scoreTile('sleep', cur, r, sc, isToday) + scoreTile('readiness', cur, r, sc, isToday) + scoreTile('activity', cur, r, sc, isToday) + '</div>';
-    // The note under the two scores is about them. What the activity score has to say is in the movement card and its sheet.
+    // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads in one glass card with its note beside the ring;
+    // Sleep and Movement sit under it as two tiles, each with one line of text. The note is no longer a row of its own.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
-    var note = notes.length ? '<button class="cnote" data-ring="readiness"><span>' + esc(notes[0]) + (notes.length > 1 ? ' <em>+' + (notes.length - 1) + ' more</em>' : '') + '</span>' + CHEV + '</button>' : '';
-
-    h += stale + (isToday ? calProgress(cur, r) : moveConsole(cur, false)) + '</div>';
+    h += skHero(cur, r, sc, isToday, notes) + stale + '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
+    if (!isToday) h += moveConsole(cur, false);
     if (isToday) h += statinCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
-    else h += note;
     var rows = '';
     // Today's lower half is one short list, in the same rows as Health. Each row is the only way to its page.
     // Last night's numbers open from the Sleep score; Last week lives on Health.
@@ -2533,7 +2593,7 @@
         es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (ls.kcal !== null ? ' · ' + Math.round(ls.kcal).toLocaleString('en-US') + ' kcal logged' : '') : 'Nothing logged yet');
     }
     const details = (rows ? '<div class="glass card lines' + (isToday ? ' today-list' : '') + '">' + rows + '</div>' : '') + dayNav(days, i, isToday);
-    if (isToday) h += movesCard() + (stale ? '' : note) + details;
+    if (isToday) h += movesCard() + details;
     else h += '<button class="btn ghost" data-act="au-time">Daily timeline</button>'+details;
     if (sheet) h += sheetHtml(r, sc, isToday);
     return h;
@@ -2961,11 +3021,14 @@
     const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs);
     const x = p => (4 + 152 * p.i / (width - 1)).toFixed(1);
     const y = p => hi === lo ? 24 : (42 - 36 * (p.v - lo) / (hi - lo)).toFixed(1);
-    return '<svg class="pin-chart" viewBox="0 0 160 48" aria-hidden="true" style="color:var(--' + color + ')">' +
+    // 0.85 Skyglass trend line: aurora stroke (#skLine160 in index.html), a soft blue fill under it, a white dot at the end.
+    const last = pts[pts.length - 1];
+    return '<svg class="pin-chart" viewBox="0 0 160 48" aria-hidden="true">' +
       CL.segments(pts).map(run => run.length === 1
-        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2" fill="currentColor"/>'
-        : '<polyline points="' + run.map(p => x(p) + ',' + y(p)).join(' ') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-      ).join('') + '</svg>';
+        ? '<circle cx="' + x(run[0]) + '" cy="' + y(run[0]) + '" r="2.5" fill="#6FA8FF"/>'
+        : '<path d="M' + run.map(p => x(p) + ' ' + y(p)).join(' L') + ' L' + x(run[run.length - 1]) + ' 48 L' + x(run[0]) + ' 48Z" fill="url(#skArea)"/>' +
+          '<polyline points="' + run.map(p => x(p) + ',' + y(p)).join(' ') + '" fill="none" stroke="url(#skLine160)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+      ).join('') + '<circle cx="' + x(last) + '" cy="' + y(last) + '" r="3.5" fill="#fff"/></svg>';
   }
   function pinnedList(end) {
     const P = pins();
@@ -3071,14 +3134,39 @@
      font size) the number wraps onto two lines instead of running into its neighbour. A day with no reading is a gap
      and a dash, never a zero. A day whose reading came from another source than the week's average uses (the days
      after a change of device) keeps its bar and its number, drawn fainter: it was recorded, it is only not averaged. */
-  function weekBars(k,x,extra) {
+  /* 0.85: one area of the week as a card: its name and status, the week's average, a sentence, and the seven days as the
+     aurora line (Ev liked Layout A's line graph and wanted it used in a couple of places). Tapping opens the week page. */
+  function skLineCard(k, x, title, icon, st, sentence) {
+    const vals = x.dates.map(d => { const p = x.a.pts.find(q => q.d === d) || (x.rest || []).find(q => q.d === d); return p ? p.v : null; });
+    const have = vals.map((v, i) => v === null ? null : [i, v]).filter(Boolean);
+    const parts = String(x.now).split(' '), numTxt = parts.shift(), unitTxt = parts.join(' ');
+    let chart = '';
+    if (have.length > 1) {
+      const W = 300, H = 64, pad = 6, lo = Math.min(...have.map(p => p[1])), hi = Math.max(...have.map(p => p[1])), span = hi - lo || 1;
+      const pt = p => [pad + p[0] * (W - 2 * pad) / 6, pad + (1 - (p[1] - lo) / span) * (H - 2 * pad - 8)];
+      const P = have.map(pt);
+      let d = 'M' + P[0][0].toFixed(1) + ' ' + P[0][1].toFixed(1);
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[i - 1] || P[i], b = P[i], c = P[i + 1], e = P[i + 2] || c, t = .18;
+        d += ' C' + (b[0] + (c[0] - a[0]) * t).toFixed(1) + ' ' + (b[1] + (c[1] - a[1]) * t).toFixed(1) + ' ' + (c[0] - (e[0] - b[0]) * t).toFixed(1) + ' ' + (c[1] - (e[1] - b[1]) * t).toFixed(1) + ' ' + c[0].toFixed(1) + ' ' + c[1].toFixed(1);
+      }
+      const L = P[P.length - 1];
+      chart = '<svg class="sk-trend" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + d + ' L' + L[0].toFixed(1) + ' ' + H + ' L' + P[0][0].toFixed(1) + ' ' + H + 'Z" fill="url(#skArea)"/>' +
+        '<path d="' + d + '" fill="none" stroke="url(#skLine300)" stroke-width="3" stroke-linecap="round"/><circle cx="' + L[0].toFixed(1) + '" cy="' + L[1].toFixed(1) + '" r="4" fill="#fff"/></svg>';
+    }
+    return '<button class="glass card sk-line" data-act="vweek" data-id="' + k + '"><span class="sk-lh"><b>' + ic(icon) + esc(title) + '</b>' + (st ? '<span class="sk-status ' + st[0] + '">' + esc(st[1]) + '</span>' : '') + '</span>' +
+      '<span class="sk-lv"><b>' + esc(numTxt) + (unitTxt ? '<small>' + esc(unitTxt) + '</small>' : '') + '</b>' + CHEV + '</span><small>' + esc(sentence) + '</small>' + chart + '</button>';
+  }
+  function weekBars(k,x,extra,low) {
     const m = TM[k], unit = unitOf(k), usual = x.b.n >= MIN_T ? x.b.avg : null, by = {}, oth = {}, H = 92;
     x.a.pts.forEach(p => { by[p.d] = p.v; });
     (x.rest || []).forEach(p => { by[p.d] = p.v; oth[p.d] = p.src; });
     const peak = Math.max(usual || 0, ...x.dates.map(d => by[d] || 0)) || 1;
     const name = d => WD[new Date(d+'T12:00:00Z').getUTCDay()];
     const full = v => withUnit(m.fmt(v),unit);
-    const bars = x.dates.map(d => by[d] === undefined ? '<span></span>' : '<i'+(oth[d] ? ' class="oth"' : '')+' style="height:'+Math.max(4,Math.round(by[d]/peak*H))+'px'+(oth[d] ? ';opacity:.38' : '')+'"></i>').join('');
+    // 0.85: the aurora runs across all seven bars, left to right (each bar shows its own slice of it); the short night
+    // named in low is rose, because it is behind.
+    const bars = x.dates.map((d, i) => by[d] === undefined ? '<span></span>' : '<i class="'+(oth[d] ? 'oth' : '')+(low != null && by[d] === low && !oth[d] ? ' sk-lo' : '')+'" style="height:'+Math.max(4,Math.round(by[d]/peak*H))+'px;background-size:700% 100%;background-position:'+(i/6*100).toFixed(1)+'% 0'+(oth[d] ? ';opacity:.38' : '')+'"></i>').join('');
     const foot = x.dates.map(d => '<span><b>'+name(d).slice(0,3)+'</b><small>'+(by[d] === undefined ? '–' : esc(m.fmt(by[d])))+'</small></span>').join('');
     const spoken = x.dates.map(d => name(d)+' '+(by[d] === undefined ? 'no reading' : full(by[d])+(oth[d] ? ' from '+srcName(oth[d]) : ''))).join(', ')+(usual === null ? '' : '. Your usual is '+full(usual));
     return '<div class="glass card wkb"><div role="img" aria-label="'+esc(spoken)+'"><div class="wkb-plot" style="height:'+(H+10)+'px">'+bars+
@@ -3129,17 +3217,25 @@
     const recFlag = hrv.flag ? 'HRV lower' : pulse.flag ? 'Heart rate higher' : '';
     const moveFlag = move.flag ? 'Less than usual' : '';
     const flagged=[], calm=[];
-    (recFlag?flagged:calm).push(weekLink('vweek','hrv','Recovery',recovery,badge('heart','teal'),recFlag));
-    (moveFlag?flagged:calm).push(weekLink('vweek','activeCal','Movement',movement,badge('flame','peri'),moveFlag));
-    return '<div class="week-view"><button class="glass card dawn-hero" data-act="vweek" data-id="total">'+auroraArt('moon')+
-      '<span class="kicker">Sleep · Last 7 days</span><strong>'+esc(head)+'</strong><span>'+esc(caption)+'</span><span class="chip">View sleep</span></button>'+
-      (flagged.length ? '<div class="kicker">Worth a look</div>'+flagged.join('')+'<div class="kicker">Also this week</div>' : '<div class="kicker">This week</div>')+
+    /* 0.85 Skyglass, Ev's mix of layouts A and B (Dec 19): sleep as seven bars against the usual, Recovery and Movement as
+       cards with their week drawn as a line, and the other areas as one list. Status words carry a coloured dot. */
+    const state = (x, flag) => flag ? ['low', flag] : x.dir === 'same' || (x.a.n >= MIN_T && x.dir !== 'none' && !x.beyond) ? ['ok', 'As usual'] : x.beyond ? ['ok', cap(x.word) + ' than usual'] : null;
+    const recX = ok(hrv) ? hrv : pulse;
+    (recFlag?flagged:calm).push(skLineCard(recX.k === 'hrv' ? 'hrv' : 'rhr', recX, 'Recovery', 'heart', state(recX, recFlag), recovery));
+    (moveFlag?flagged:calm).push(skLineCard('activeCal', move, 'Movement', 'flame', state(move, moveFlag), movement));
+    const lowest = ok(sleep) && sleep.b.n >= MIN_T ? Math.min(...sleep.a.pts.map(p => p.v)) : null;
+    return '<div class="week-view"><section class="glass card sk-sleep">'+
+      '<span class="kicker">Sleep · Last 7 Days</span><strong>'+esc(head)+'</strong>'+
+      (ok(sleep) ? '<div class="sk-big"><b>'+esc(sleep.now)+'<small>a night</small></b>'+(sleep.dir === 'none' ? '' : '<span>usual '+esc(sleep.before)+'</span>')+'</div>' : '<span class="small muted">'+esc(caption)+'</span>')+
+      (sleep.a.n ? weekBars('total', sleep, '', lowest !== null && lowest < sleep.b.avg ? lowest : null) : '')+
+      '<button class="btn ghost" data-act="vweek" data-id="total">View Sleep</button></section>'+
+      (flagged.length ? '<div class="kicker">Worth a Look</div>'+flagged.join('')+'<div class="kicker">Also This Week</div>' : '<div class="kicker">This Week</div>')+
       calm.join('')+
       '<p class="small muted wk-src">Each of these compares your last 7 days with your usual: your average over the 4 weeks before.</p>'+
       healthAreas()+
-      '<div class="kicker health-more">More</div>'+
+      '<div class="kicker health-more">More</div><div class="glass sk-list">'+
       weekLink('au-week','','Workout recap','Minutes each week, heart rate zones and the last 8 weeks',badge('walk','peri'))+
-      (Object.keys(S.days).length >= 10 && !S.sample ? weekLink('vlastweek','','Last week','What changed, Monday to Sunday',badge('repeat','violet')) : '')+'</div>';
+      (Object.keys(S.days).length >= 10 && !S.sample ? weekLink('vlastweek','','Last week','What changed, Monday to Sunday',badge('repeat','violet')) : '')+'</div></div>';
   }
   /* 0.62 Health: the areas the ring scores don't cover, each with its latest reading, its direction where there are
      enough readings, and plainly "nothing yet" where there are none. No combined score, and a gap is never read as
@@ -3171,7 +3267,7 @@
     const fold = idle.length < 2 ? idle.map(x => x.html).join('') :
       '<details class="area-fold" data-fold="areas-idle"><summary class="simple-row"><span><b>Not started yet <i>· '+idle.length+'</i></b><small>'+
       esc(idle.map(x => x.title).join(', '))+'</small></span>'+ic('down')+'</summary>'+idle.map(x => x.html).join('')+'</details>';
-    return '<div class="kicker health-more">Other areas</div>'+rows.join('')+fold;
+    return '<div class="kicker health-more">Other Areas</div><div class="glass sk-list">'+rows.join('')+fold+'</div>';
   }
   /* One area for the week, the same page for all three: what is being compared, the number, how it compares with the
      usual in words, the seven days as bars with the usual drawn across them, a sentence on what the number is, and one
@@ -4903,7 +4999,7 @@
   function pinStrip() {
     const pins = savedPins();
     return '<div class="pin-head"><span class="kicker">Pinned</span><button class="chip" data-act="lpins">'+
-      (pins.length ? 'Edit' : 'Choose pins')+'</button></div>'+
+      (pins.length ? 'Edit' : 'Choose Pins')+'</button></div>'+
       (pins.length ? '<div class="pin-strip">'+pins.map((p,i)=>
         '<button class="glass pin-tile" data-act="lpinlog" data-id="'+i+'"><span>'+ic(pinIcon(p))+ic('plus')+
         '</span><b>'+esc(p.name)+'</b><small>'+esc(pinLabel(p))+'</small></button>').join('')+'</div>' : '');
@@ -5757,14 +5853,13 @@
   }
   function foodDiary(d, s) {
     const foods = LS.forDay(S,d).filter(e => e.type === 'food');
-    const totals = [foodNumbers(foods,'kcal'), foodNumbers(foods,'protein')];
-    let h = '<div class="diary-totals"><div><strong>'+totals[0]+' kcal</strong>Calories logged</div>'+
-      '<div><strong>'+totals[1]+' g</strong>Protein</div></div>';
+    // 0.85: Today so far leads the Food page (Ev, Dec 19), the same totals as on All.
+    let h = '<div class="pin-head"><span class="kicker">'+(d===today()?'Today so far':esc(nice(d)))+'</span><span class="small muted">'+foods.length+(foods.length===1?' entry':' entries')+'</span></div>'+logStats(d,s);
     if (foods.length && foods.some(e => !Number.isFinite(e.kcal) || !Number.isFinite(e.protein)))
       h += '<p class="muted small">Some nutrition values are missing. Totals include known values only.</p>';
     for (const m of MEALS) {
       const entries = foods.filter(e => (MEALS.includes(e.meal) ? e.meal : LS.mealFor(+e.at.slice(11,13))) === m);
-      h += '<section class="diary-meal"><div class="between"><h2>'+cap(m)+'</h2>'+
+      h += '<section class="diary-meal glass"><div class="between"><h2>'+cap(m)+'</h2>'+
         '<button class="addb" data-act="lmealadd" data-id="'+m+'" aria-label="Add '+m+'">'+ic('plus')+'</button></div>';
       if (!entries.length) h += '<p class="muted">Nothing logged yet</p>';
       for (const e of entries) {
@@ -5856,7 +5951,7 @@
     // Protein rides with calories from the first food on, so a new log is not a lone number.
     if (!cand.some(function (c) { return c[0] === 'protein'; }) && s.protein > 0 && cand.length < 3) cand.unshift(['protein', 0, num(s.protein) + ' g', 'protein']);
     // Four totals in the row leave no room for the long word.
-    var st = [[s.foods ? num(s.kcal || 0) : '–', 'kcal']].concat(cand.map(function (c) { return [c[2], c[0] === 'supps' && cand.length === 3 ? 'supps' : c[3]]; }));
+    var st = [[s.kcal > 0 ? num(s.kcal) : '–', 'kcal']].concat(cand.map(function (c) { return [c[2], c[0] === 'supps' && cand.length === 3 ? 'supps' : c[3]]; }));
     return '<div class="logstats n' + st.length + '" role="group" aria-label="Logged so far">' + st.map(function (x) { return '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
   }
   function logHome(d, s) {
@@ -7881,9 +7976,9 @@
     const partCount=tod=>{ const c=list.filter(x=>!x.h.avoid && (x.h.tod || 'anytime')===tod && countsToday(x)); return c.length ? c.filter(x=>x.done).length+' of '+c.length : ''; };
     if (focus) {
       const id=esc(focus.h.id);
-      h+='<section class="glass card dawn-hero"><div class="kicker">Up next</div>'+auroraArt('walk')+
+      h+='<section class="glass card dawn-hero sk-up"><div class="kicker">Up next</div>'+
         '<button class="focus-name" data-act="hopen" data-id="'+id+'">'+esc(focus.h.name)+'</button>'+
-        '<p class="muted">'+esc(cap(focus.h.tod || 'anytime'))+(list.some(x=>x!==focus && !completed.includes(x) && !x.h.avoid && (x.h.tod || 'anytime')===(focus.h.tod || 'anytime')) ? '' : ' · '+partCount(focus.h.tod || 'anytime'))+'</p><button class="btn" data-act="htap" data-id="'+id+'">'+ic('check')+'Mark done</button></section>';
+        '<p class="muted">'+esc(cap(focus.h.tod || 'anytime'))+(list.some(x=>x!==focus && !completed.includes(x) && !x.h.avoid && (x.h.tod || 'anytime')===(focus.h.tod || 'anytime')) ? '' : ' · '+partCount(focus.h.tod || 'anytime'))+'</p><button class="btn" data-act="htap" data-id="'+id+'">'+ic('check')+'Mark Done</button></section>';
     }
     var groups = [['morning', 'Morning'], ['anytime', 'Anytime'], ['afternoon', 'Afternoon'], ['evening', 'Evening']];
     groups.forEach(function (g) {
@@ -7894,7 +7989,7 @@
     if (completed.length) h+='<details class="more glass card" id="done-habits"'+(document.getElementById('done-habits')?.open?' open':'')+'><summary>Completed · '+completed.length+'</summary>'+completed.map(x=>habitRow(x,d)).join('')+'</details>';
     var av = list.filter(function (x) { return x.h.avoid; });
     if (av.length) h += '<div class="hsec"><span class="kicker">Staying away from</span><span>' + av.filter(function (x) { return x.done; }).length + ' of ' + av.length + '</span></div><div class="glass card hlist">' + av.map(function (x) { return habitRow(x, d); }).join('') + '</div>';
-    h += '<button class="btn ghost" data-act="hnew">' + ic('plus') + 'New habit</button>';
+    h += '<div class="sk-pair"><button class="btn ghost" data-act="hnew">' + ic('plus') + 'New Habit</button><button class="fab" data-act="hdice" aria-label="Pick one for me">' + ic('dice') + 'Pick One</button></div>';
     // Archived habits keep their history and can come back with one tap.
     var arch = LS.items(S, 'habit').filter(function (x) { return x.archived; });
     if (arch.length) h += '<details class="more harch"' + (archOpen ? ' open' : '') + '><summary>Archived · ' + arch.length + '</summary><div class="glass card hlist">' + arch.map(function (x) {
@@ -7983,7 +8078,8 @@
     h += '<div class="seg hseg"><button data-act="hseg" data-id="habits"' + (seg === 'habits' ? ' class="on"' : '') + '>Habits <i>· ' + open.filter(function (x) { return x.done; }).length + ' of ' + open.length + '</i></button>' +
       '<button data-act="hseg" data-id="todos"' + (seg === 'todos' ? ' class="on"' : '') + '>To-dos <i>· ' + nOpen + ' open</i></button></div>';
     h += seg === 'todos' ? todosHalf(d, T) : habitsHalf(d, td, list);
-    h += '<button class="fab" data-act="hdice" aria-label="Pick one for me">' + ic('dice') + 'Pick one</button>';
+    // 0.85: Pick One sits beside New Habit (layout A). On To-dos it still floats.
+    if (seg === 'todos') h += '<button class="fab" data-act="hdice" aria-label="Pick one for me">' + ic('dice') + 'Pick One</button>';
     if (dice) h += diceSheet();
     return h;
   }

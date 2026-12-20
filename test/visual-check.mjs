@@ -51,14 +51,15 @@ try {
       return l.click();
     };
     await capture('today');
-    // Today at phone size: the three numbers share a row, the check-in and both navigation rows fit above the tabs, Settings is a header button, and there are four tabs.
+    // Today at phone size (0.85 Skyglass, layout A): Readiness leads in one card, Sleep and Movement share the row under it,
+    // the check-in fits above the tabs, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-      const a = box('.pair [data-ring="readiness"]'), b = box('.pair [data-ring="activity"]'), c = box('.pair [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), m = box('.mvc'), v = box('#view');
-      return {sameRow: !!a && !!b && !!c && Math.abs(a.top-b.top) < 2 && Math.abs(b.top-c.top) < 2 && c.right <= a.left && a.right <= b.left && b.right <= v.right, action: !!q && q.top >= m.bottom && q.bottom <= t.top && !box('.quick'),
+      const a = box('.sk-hero[data-ring="readiness"]'), b = box('.sk-tiles [data-ring="activity"]'), c = box('.sk-tiles [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), v = box('#view');
+      return {sameRow: !!a && !!b && !!c && Math.abs(b.top-c.top) < 2 && c.right <= b.left && b.right <= v.right && a.bottom <= c.top, action: !!q && q.top >= b.bottom && q.bottom <= t.top && !box('.quick'),
         folded: document.querySelectorAll('.today-fold, [data-fold="day"]').length === 0 && !!box('.today-list .week-entry'), gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
-        moveBelow: !!m && m.top >= a.bottom, moveOnScreen: !!m && m.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
-        small: [...document.querySelectorAll('.sc i, .mvt, .mvt em, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
+        moveBelow: !!b && b.top >= a.bottom, moveOnScreen: !!b && b.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
+        small: [...document.querySelectorAll('.sk-sub, .sk-say, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
     // One search from the header: it opens focused, narrows as you type, and Cancel returns to Today.
@@ -76,9 +77,9 @@ try {
     // Discoveries has one way in, from Patterns. The workout recap opens from the overview.
     await tab('trends'); await act('vtab','patterns'); await act('au-discover'); await capture('discoveries'); await act('au-close');
     await act('vtab','overview'); await act('au-week'); await capture('weekly-recap'); await tab('today');
-    await page.locator('.pair [data-ring="activity"]').click();
+    await page.locator('.sk-tiles [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
-    await page.locator('#view .shead [data-act="bclose"]').click();
+    // 0.85: the calorie bar lives in the Movement tile, so the movement and workouts page opens from the Movement sheet.
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await page.locator('.week-entry').click(); await capture('this-week');
@@ -102,7 +103,7 @@ try {
     assert.equal(await page.locator('.one-goal').count(),1,'Settings returns to This week');
     await act('mback');
     // Last night's numbers open from the Sleep score, and the night's timing sits with them.
-    await page.locator('.pair [data-ring="sleep"]').click(); await capture('sleep-sheet');
+    await page.locator('.sk-tiles [data-ring="sleep"]').click(); await capture('sleep-sheet');
     await act('mopen','all'); await page.locator('.night-context summary').click(); await capture('last-night');
     await act('vmoves'); await capture('compare-nights');
     await act('vback');
@@ -182,8 +183,9 @@ try {
     assert.equal(review.socialMin,60);
     assert.deepEqual(state.profile.pinnedPeople,['Jo']);
     // 0.37: Day mode lives in the Movement sheet (and Settings), no longer as a tile on Today.
-    await act('bsheet','move'); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
-    await act('bsheet','move'); await act('bsheet','mode'); await act('mmode','focus');
+    const moveSheet = async () => { await page.locator('.sk-tiles [data-ring="activity"]').click(); await act('bsheet','move'); };
+    await moveSheet(); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
+    await moveSheet(); await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
     assert.deepEqual(await page.locator('.pin-browse b').allTextContents(),
       ['Supplements / Meds','Check In','Movement','Bathroom','Tags','Other']);
@@ -210,11 +212,11 @@ try {
     await tab('today'); await capture('today-done');
     assert.match(await page.locator('.today-done').innerText(), /Done for today/);
     assert.equal(await page.locator('.today-action').count(),0);
-    assert.match(await page.locator('.cal-progress').innerText(), /active kcal/);
+    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').innerText(), /kcal/);
     await tab('log');
     if (await page.locator('#view [data-act="ltoday"]').count()) await act('ltoday');
     await act('lpane','food'); await capture('food-diary');
-    assert.match(await page.locator('.diary-totals').innerText(), /400 kcal/);
+    assert.match(await page.locator('#view .logstats').first().innerText(), /400\s*kcal/);
     assert.equal(await page.locator('.diary-meal [data-act="lmealadd"]').count(),4);
     await act('lmealadd','lunch'); await capture('food');
     await act('fflist','saved');
@@ -295,7 +297,7 @@ try {
       const tabs = [...document.querySelectorAll('.ttabs button')], row = tabs.map(e => e.getBoundingClientRect());
       return tabs.map(e => e.textContent).join() === 'Overview,Targets,Patterns,Metrics' && tabs[0].classList.contains('on') &&
         row.every(r => Math.abs(r.top-row[0].top) < 2) && tabs.every(e => e.scrollWidth <= e.clientWidth+1 && getComputedStyle(e).whiteSpace === 'nowrap') &&
-        document.querySelectorAll('.dawn-hero').length === 1 && document.querySelectorAll('.week-view [data-act="vweek"]').length === 3;
+        document.querySelectorAll('.sk-sleep').length === 1 && document.querySelectorAll('.week-view [data-act="vweek"]').length === 3;
     }), 'the Trends overview has its four tabs on one row and its three areas at '+width);
     for (const key of ['total','hrv','activeCal']) {
       await act('vweek',key); await capture('week-'+key);

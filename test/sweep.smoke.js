@@ -92,9 +92,9 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
   t.click('fsuppskip',morning.id+'|morning'); t.click('fsuppall','morning'); t.flush();
   check('group completion leaves skipped doses alone',/1 of 2 taken/.test(t.text()) && t.st().log.filter(e=>!e.del && e.skipped).length===1,t);
   t.tab('habits');
-  check('next habit has a direct action',/Mark done/.test(t.text()),t);
+  check('next habit has a direct action',/Mark done/i.test(t.text()),t);
   t.click('htap',habit.id); t.flush();
-  check('completed habits remain reachable',/Completed · 1/.test(t.text()) && !/Mark done/.test(t.text()),t);
+  check('completed habits remain reachable',/Completed · 1/.test(t.text()) && !/Mark done/i.test(t.text()),t);
   const h=fresh();
   for (let i=0;i<14;i++) if (i!==2) h.days[ago(i)]={total:(i<7?8:7)*3600,sleepSource:'ring'};
   const u=app(h); u.tab('trends'); u.click('vweek','total');
@@ -113,7 +113,7 @@ P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(ago(10), 40)));
 A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
 check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
-check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="scv">–<\/b>/g) || []).length === 3 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
+check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match((/<text[^>]*>–<\/text>|<b class="sk-num none">–<\/b>/g)) || []).length === 3 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
 check('and Breathe is no longer on Today', !/data-act="bquick" data-id="breathe"/.test(A.html()) && !/Day details/.test(A.text()), A);
 A.click('prev'); A.flush();
 check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
@@ -489,7 +489,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
   check('manual entry keeps the selected meal', /<option selected>dinner/.test(a.html()),a);
   a.click('lcancel'); a.click('fback');
-  check('food back path reaches the diary, then All', /Calories logged/.test(a.text()) && a.ctx.Lumen.back() && /Browse/.test(a.text()),a);
+  check('food back path reaches the diary, then All', /Today so far/.test(a.text()) && a.ctx.Lumen.back() && /Browse/.test(a.text()),a);
 }
 async function backupAndSync() {
   {
