@@ -10,6 +10,8 @@
    logging, and nothing here is a diagnosis or a treatment. */
 (function (root) {
   'use strict';
+  // Thousands separators from score.js when it is loaded (the app), or the plain call it stands for (a Node test).
+  var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
 
   var WINDOW = 120;     // days looked at
   var MIN_SIDE = 6;     // nights needed on each side of a comparison, in each of the two periods
@@ -148,7 +150,7 @@
     }
     if (P.usualSteps === null) return null;
     var steps = Math.round(P.usualSteps / 100) * 100;
-    return { k: p.k, factor: p.factor, steps: steps, title: d.title, text: 'A day at or above your usual ' + steps.toLocaleString('en-US') + ' steps.',
+    return { k: p.k, factor: p.factor, steps: steps, title: d.title, text: 'A day at or above your usual ' + fmtNum(steps) + ' steps.',
       sub: 'You already did on ' + did + '. After days like that, ' + gain + '.' };
   }
 

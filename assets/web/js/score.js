@@ -20,6 +20,20 @@
   ];
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  /* A number with thousands separators, exactly as toLocaleString('en-US') writes it (0.90). That call builds a new
+     formatter every time, which in Chromium (the phone's WebView) costs about 25 times a reused one, and the app asks
+     for hundreds of them: three for every day it scores, many more on Patterns. Whole numbers, nearly all of them, are
+     grouped here directly; anything else goes to one formatter made once. test/numfmt.test.js holds it to the original. */
+  var NF = null;
+  function fmtNum(v) {
+    if (typeof v !== 'number') return v.toLocaleString('en-US');
+    if (v % 1 === 0 && v >= -9007199254740991 && v <= 9007199254740991 && (v !== 0 || 1 / v > 0)) {
+      var s = String(v < 0 ? -v : v), out = '', i = s.length;
+      while (i > 3) { out = ',' + s.slice(i - 3, i) + out; i -= 3; }
+      return (v < 0 ? '-' : '') + s.slice(0, i) + out;
+    }
+    return (NF || (NF = new Intl.NumberFormat('en-US'))).format(v);
+  }
   function lerp(x, x0, y0, x1, y1) { if (x <= x0) return y0; if (x >= x1) return y1; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); }
   function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return a.length ? s / a.length : null; }
   function sd(a) { if (a.length < 2) return null; var m = mean(a), s = 0; for (var i = 0; i < a.length; i++) s += (a[i] - m) * (a[i] - m); return Math.sqrt(s / (a.length - 1)); }
@@ -251,7 +265,7 @@
     var r = days[day]; if (!r || (r.steps == null && r.activeCal == null)) return null;
     goals = goals || {}; var gs = goals.steps || 8000, gc = goals.cal || 400;
     var parts = [
-      { k: 'Steps', w: 60, score: r.steps == null ? null : clamp(100 * r.steps / gs, 0, 100), v: r.steps == null ? '–' : Math.round(r.steps).toLocaleString('en-US') },
+      { k: 'Steps', w: 60, score: r.steps == null ? null : clamp(100 * r.steps / gs, 0, 100), v: r.steps == null ? '–' : fmtNum(Math.round(r.steps)) },
       { k: 'Active calories', w: 40, score: r.activeCal == null ? null : clamp(100 * r.activeCal / gc, 0, 100), v: r.activeCal == null ? '–' : Math.round(r.activeCal) + ' kcal' }
     ];
     var notes = [];
@@ -266,7 +280,7 @@
        reading usually means a sync that has not finished. */
     if (r.steps == null && r.activeCal != null && r.activityHours >= 16) notes.push('Scored on active calories alone · the ring sends no step count.');
     else if (r.steps == null || r.activeCal == null) return { score:null, parts:parts, notes:notes.concat('Partial activity · both steps and active calories are needed.') };
-    if (r.steps != null && r.steps < gs) notes.push((gs - Math.round(r.steps)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + '.');
+    if (r.steps != null && r.steps < gs) notes.push(fmtNum(gs - Math.round(r.steps)) + ' steps short of ' + fmtNum(gs) + '.');
     return { score: combine(parts), parts: parts, notes: notes };
   }
 
@@ -288,7 +302,7 @@
       var from = yv === null ? 0 : yv * carry, total = (t || 0) + from;
       return { k: k, w: w, score: clamp(100 * total / goal, 0, 100), v: fmt(t || 0) + (from >= 1 ? ' + ' + fmt(from) + ' from yesterday' : ''), today: t, carried: from };
     }
-    var n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    var n = function (v) { return fmtNum(Math.round(v)); };
     var parts = [part('Steps', 60, ts, ys, gs, n), part('Active calories', 40, tc, yc, gc, function (v) { return n(v) + ' kcal'; })];
     if (goals.rest) return { score: null, parts: parts.map(function (p) { return Object.assign({}, p, { score: null }); }), notes: ['Rest day · activity goals paused. Measurements are still recorded.'], live: true, carry: carry };
     var notes = [];
@@ -296,7 +310,7 @@
     // Only what yesterday really has is named: a ring that sends no step count carries over active calories alone.
     if (pct > 0 && (ys !== null || yc !== null)) notes.push('Counts the last 24 hours: today so far plus ' + pct + '% of yesterday\'s ' + (ys !== null && yc !== null ? 'steps and active calories' : ys !== null ? 'steps' : 'active calories') + '. Yesterday\'s share fades through the day and is gone by midnight.');
     if (ts === null && tc === null) notes.push('No readings yet today, so this is yesterday\'s carry-over only.');
-    if (ts !== null && ts < gs && frac > 0.5) notes.push((gs - Math.round(ts)).toLocaleString('en-US') + ' steps short of ' + gs.toLocaleString('en-US') + ' today.');
+    if (ts !== null && ts < gs && frac > 0.5) notes.push(fmtNum(gs - Math.round(ts)) + ' steps short of ' + fmtNum(gs) + ' today.');
     return { score: combine(parts), parts: parts, notes: notes, live: true, carry: carry };
   }
 
@@ -366,7 +380,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
+  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);
