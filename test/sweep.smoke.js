@@ -98,7 +98,9 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
   const h=fresh();
   for (let i=0;i<14;i++) if (i!==2) h.days[ago(i)]={total:(i<7?8:7)*3600,sleepSource:'ring'};
   const u=app(h); u.tab('trends'); u.click('vweek','total');
-  check('seven night chart preserves a missing night',/wkb-plot/.test(u.html()) && /Thursday no reading/.test(u.html()) && /Thu –/.test(u.text()) && !/NaN|undefined/.test(u.text()),u);
+  // The missing night is two days ago, so its weekday depends on today (this said Thursday and failed on other days).
+  const gone=new Date(ago(2)+'T12:00'), wdLong=gone.toLocaleDateString('en-US',{weekday:'long'}), wdShort=gone.toLocaleDateString('en-US',{weekday:'short'});
+  check('seven night chart preserves a missing night',/wkb-plot/.test(u.html()) && new RegExp(wdLong+' no reading').test(u.html()) && new RegExp(wdShort+' –').test(u.text()) && !/NaN|undefined/.test(u.text()),u);
 }
 
 // 1. Today with steps from the phone and nothing from the ring.
