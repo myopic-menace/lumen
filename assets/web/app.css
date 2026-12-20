@@ -2802,3 +2802,48 @@ html .view.enter > :nth-child(6) { animation-delay: calc(var(--sk-stagger) * 5);
 html.sk-moving .view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep, .btn, .today-action, .chip, .bar > i), html.sk-moving #tabs { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #bg .bd-comets, #bg .bd-orbits::before, #bg .bd-orbits::after { display: none; } }
+
+/* =====================================================================================================================
+   0.89 Food by your own day (Ev's picks, Dec 20 2026): Food page B (routine checklist, or meal sections with one-tap
+   chips for the meal that's due), logging in place (chips under the row), Today's Next Up card, Settings › Food › Your
+   day as a plain list of times. Built from the Moonglass tokens; the checkbox and the gradient edge are the standard's.
+   ===================================================================================================================== */
+.view .fd-rt { display: block; }
+.view .fd-rt h2, .view .fd-next h2 { margin: 0; }
+.fd-row { display: flex; align-items: center; gap: 14px; min-height: 58px; }
+.fd-row + .fd-row, .fd-in + .fd-row { border-top: 1px solid var(--sk-line, var(--line)); }
+.fd-row.due { min-height: 70px; }
+.fd-ck { width: 30px; height: 30px; flex: none; display: grid; place-items: center; padding: 0; border-radius: var(--sk-r-check, 9px);
+  border: 1.5px solid rgba(var(--sk-fg), .55); background: rgba(var(--sk-fg), .06); color: var(--sk-ink); }
+.fd-ck .ic { width: 16px; height: 16px; stroke-width: 2.6; }
+.fd-ck i { font-style: normal; color: var(--sk-muted); font-weight: 600; }
+.fd-ck.on { background: var(--sk-aurora-diag); border-color: transparent; animation: sk-spark .7s ease-out; }
+.fd-row.due .fd-ck { border-color: var(--sk-a2); }
+.fd-nm { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 8px 0; display: flex; flex-direction: column; gap: 1px; color: var(--sk-text); }
+.fd-nm b { font-weight: 600; font-size: 16px; }
+.fd-nm small { color: var(--sk-muted); font-size: 13px; }
+.fd-row.skipped .fd-nm b { color: var(--sk-muted); }
+.fd-had { flex: none; width: auto !important; min-height: 40px; padding: 0 18px; }
+.fd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-in { padding: 0 0 14px 44px; }
+.diary-meal .fd-chips { margin: 6px 0 8px; }
+.view .diary-meal.fd-now, .view .fd-next { border-color: transparent; position: relative; }
+.view .diary-meal.fd-now::before, .view .fd-next::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--sk-aurora);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.view .fd-next .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.view .fd-next .k { min-width: 0; }
+.view .fd-next p { margin: 2px 0 0; }
+.view .fd-next .btn.sm { width: auto; flex: none; min-height: 44px; padding: 0 20px; }
+.fd-search { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; color: var(--sk-muted); }
+.fd-search .ic { width: 20px; height: 20px; }
+.fd-favs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px 0 14px; padding-bottom: 2px; }
+.fd-favs .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.fd-set .seg { margin: 10px 0; }
+.fd-set .fd-times .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--sk-line, var(--line)); }
+.fd-set .fd-times .row .k b { display: block; font-weight: 600; }
+.fd-set .fd-times .row .k i { font-style: normal; color: var(--sk-muted); font-size: 13px; }
+.fd-add { display: flex; gap: 10px; align-items: center; margin: 12px 0 4px; }
+.fd-add input { flex: 1; min-width: 0; min-height: 48px; font-size: 16px; }
+.fd-add .btn { width: auto; flex: none; }
+.fd-set .chips { margin: 8px 0; }
+@media (prefers-reduced-motion: reduce) { .fd-ck.on { animation: none; } }
