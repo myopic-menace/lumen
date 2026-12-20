@@ -2513,3 +2513,122 @@ progress { accent-color: var(--sk-blue); }
 .tfind #trange { padding-left: 14px; padding-right: 30px; background-position: right 10px center; }
 /* The floating Pick One button on To-dos: room to scroll the last row out from under it. */
 .view:has(> .fab) { padding-bottom: calc(var(--sb) + 204px); }
+
+/* =====================================================================================================================
+   0.87 Cycle and GLP-1 (Ev's picks, Dec 20 2026): Today card (B), Bento cycle page (C), Month calendar (A), Stats
+   history bars (A), Temperature compare (B), Log Period by picking days (B), GLP-1 Next Dose card (A). Period days are
+   rose (#FFA9C4, only for period days here), estimates a dashed ring: violet for fertile and ovulation, rose for a period.
+   ===================================================================================================================== */
+.cy-today { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px !important; margin: 0 0 14px !important; text-align: left; color: #fff; }
+.cy-today .cy-ring { flex: none; }
+.cy-today .badge { flex: none; }
+.cy-tx { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.cy-tx .kicker { margin: 0; }
+.cy-tx .sk-num { font: 600 21px/1.2 var(--sk-display); }
+.cy-tx .sk-sub { font-size: 13px; color: var(--sk-muted); }
+.cy-today .chev { flex: none; color: var(--sk-muted); }
+.cy-ring { display: block; }
+.cy-rtxt { font: 600 46px var(--sk-display); fill: #fff; }
+.cy-bento { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 12px; margin: 0 0 14px; }
+.cy-big { grid-row: span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 10px !important; margin: 0 !important; color: #fff; }
+.cy-big .cy-ring { width: 100%; max-width: 140px; height: auto; }
+.cy-ph { font: 600 16px/1.25 var(--sk-display); text-align: center; }
+.cy-tile { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 14px !important; margin: 0 !important; text-align: left; color: #fff; }
+.cy-tile .kicker { margin: 0; }
+.cy-tile .sk-num { font: 600 24px/1.15 var(--sk-display); }
+.cy-tile .sk-num i { font: 600 12px var(--sk-body); font-style: normal; color: var(--sk-muted); margin-left: 3px; }
+.cy-tile .sk-sub { font-size: 13px; color: var(--sk-muted); }
+.cy-btns { margin: 0 0 14px; gap: 10px; }
+.cy-btns .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0; }
+.cy-btns .btn .ic { width: 18px; height: 18px; }
+.cy-pair { margin: 0 0 6px; }
+.cy-pair .sk-num { font-size: 21px; }
+.cy-sh { margin: 18px 0 10px; }
+.cy-sh h2 { margin: 0; }
+h2.cy-sh { margin: 22px 0 10px; }
+.cy-note { margin: 0 0 6px; font-size: 14px; line-height: 1.45; color: #fff; }
+.cy-st3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 6px; }
+.cy-st3 .cy-tile { padding: 14px 12px !important; gap: 4px; }
+.cy-st3 .sk-num { font-size: 24px; }
+.cy-st3 .sk-sub { font-size: 12.5px; }
+/* calendar */
+.cy-leg { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 2px 12px; font-size: 13px; color: var(--sk-muted); }
+.cy-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.cy-leg .cy-drop { display: block; width: 12px; height: 12px; }
+.cy-k { display: inline-block; width: 18px; height: 18px; border-radius: 50%; }
+.cy-k.pper { border: 1.5px dashed var(--sk-low); }
+.cy-k.fer { border: 1.5px dashed var(--sk-violet); }
+.cy-k.ov { border: 2px solid var(--sk-violet); }
+.cy-ln { display: inline-block; width: 22px; height: 3px; border-radius: 2px; background: var(--sk-aurora); }
+.cy-ln.gr { background: rgba(198, 207, 230, .6); height: 2px; }
+.cy-mnav { margin: 0 0 12px; gap: 8px; }
+.cy-mnav .chip { min-height: 40px; display: inline-flex; align-items: center; }
+.cy-mnav .chip .ic { width: 18px; height: 18px; }
+.cy-mon h2 { margin: 0 0 10px; }
+.cy-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; text-align: center; }
+.cy-wd { font-size: 12px; color: var(--sk-muted); padding-bottom: 4px; }
+.cy-d { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 46px; padding: 3px 0 0; background: none; border: 0; color: #fff; font: 500 15px/1 var(--sk-body); }
+.cy-d .n { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
+.cy-d .cy-drop { width: 12px; height: 12px; visibility: hidden; }
+.cy-drop path { fill: var(--sk-low); }
+.cy-d.per .cy-drop, .cy-d.spot .cy-drop, .cy-d.pper .cy-drop { visibility: visible; }
+.cy-d.spot .cy-drop { transform: scale(.65); }
+.cy-d.pper .cy-drop path { fill: none; stroke: var(--sk-low); stroke-width: 2.4; }
+.cy-d.pper .n { outline: 1.5px dashed var(--sk-low); outline-offset: -1.5px; }
+.cy-d.fer .n { outline: 1.5px dashed var(--sk-violet); outline-offset: -1.5px; }
+.cy-d.ov .n { outline: 2px solid var(--sk-violet); outline-offset: -2px; }
+.cy-d.now .n { background: #fff; color: var(--sk-ink); font-weight: 700; }
+/* history */
+.cy-bars, .cy-tchart { display: block; width: 100%; height: auto; }
+.cy-bars text, .cy-tchart text { font: 500 12px var(--sk-body); fill: #C6CFE6; }
+.cy-bars text.v { font: 600 13px var(--sk-display); fill: #fff; }
+.cy-bars text.v.in { fill: var(--sk-ink); font-size: 12.5px; }
+.cy-tchart text.ov { fill: #C9B8FF; }
+.cy-hlist { padding-top: 6px !important; padding-bottom: 6px !important; }
+.cy-hb { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.cy-hb + .cy-hb { border-top: 1px solid var(--sk-line); }
+.cy-hb .m { width: 64px; flex: none; font-size: 14px; color: #fff; }
+.cy-hb .m small { display: block; color: var(--sk-muted); font-size: 12px; }
+.cy-hb .tr { flex: 1; height: 8px; border-radius: 99px; background: var(--sk-track); position: relative; }
+.cy-hb .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--sk-aurora); }
+.cy-hb .tr u { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px dashed rgba(255, 255, 255, .7); }
+.cy-hb b { width: 54px; flex: none; text-align: right; font: 600 15px var(--sk-display); font-variant-numeric: tabular-nums; color: #fff; }
+/* log period and symptoms */
+.cy-sheet { display: flex; flex-direction: column; gap: 14px; }
+.cy-sheet .btn.ghost { margin-top: -4px; }
+.cy-strip { display: grid; grid-template-columns: 36px repeat(7, minmax(0, 1fr)) 36px; align-items: center; gap: 2px; }
+.cy-strip .iconbtn { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; }
+.cy-strip .iconbtn .ic { width: 16px; height: 16px; }
+.cy-strip .iconbtn:disabled { opacity: .35; }
+.cy-sd { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 8px; border-radius: 14px; background: none; border: 0; color: var(--sk-muted); font-size: 12px; }
+.cy-sd b { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font: 600 15px/1 var(--sk-display); color: #fff; }
+.cy-sd.on b { background: var(--sk-low); color: var(--sk-ink); }
+.cy-sd.now { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.cy-sd .cy-drop, .cy-sd i { width: 10px; height: 10px; display: block; }
+.cy-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cy-flow button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 2px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid var(--sk-line); color: #fff; font: 500 13px var(--sk-body); }
+.cy-flow button svg { width: 28px; height: 28px; }
+.cy-flow button path { fill: var(--sk-low); }
+.cy-flow button.on { background: rgba(255, 169, 196, .16); border-color: var(--sk-low); }
+/* GLP-1 */
+.gl-next { display: flex; flex-direction: column; gap: 12px; }
+.gl-next .kicker { margin: 0; color: var(--sk-mint-soft); }
+.gl-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
+.gl-big .sk-num { font: 600 30px/1.15 var(--sk-display); }
+.gl-big .sk-sub { font-size: 14px; color: var(--sk-muted); }
+.gl-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gl-kv span { display: flex; flex-direction: column; gap: 2px; }
+.gl-kv i { font-style: normal; font-size: 12.5px; color: var(--sk-muted); }
+.gl-kv b { font-weight: 600; font-size: 15px; }
+.gl-next .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; }
+.gl-next .linkbtn { align-self: center; min-height: 44px; background: none; border: 0; }
+.gl-after { display: grid; grid-template-columns: auto repeat(7, minmax(0, 1fr)); gap: 6px 4px; align-items: center; font-size: 12.5px; }
+.gl-after .h { color: var(--sk-muted); text-align: center; }
+.gl-after .nm { font-size: 13.5px; padding-right: 6px; white-space: nowrap; color: #fff; }
+.gl-after .q { height: 16px; border-radius: 5px; background: rgba(255, 255, 255, .08); }
+.gl-after .q.l1 { background: rgba(111, 168, 255, .38); }
+.gl-after .q.l2 { background: rgba(111, 168, 255, .62); }
+.gl-after .q.l3 { background: var(--sk-blue); }
+.view .cy-today { display: flex !important; flex-direction: row; }
+.view .cy-tile, .view .cy-big { display: flex !important; flex-direction: column; }
+.view .cy-big { align-items: center; justify-content: center; }

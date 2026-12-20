@@ -64,4 +64,39 @@ t('symptoms are counted with the phase they mostly fall in', () => {
   assert.strictEqual(C.find(c => c.name === 'Cyst pain').phase, null);
 });
 
+t('0.87 history lists complete cycles with their period length', () => {
+  const log = []; [['2026-06-21', 5], ['2026-07-20', 6], ['2026-08-15', 5], ['2026-12-19', 2]].forEach(p => period(log, p[0], p[1]));
+  const H = CY.history(log, '2026-12-20');
+  assert.deepStrictEqual(H, [{ start: '2026-06-21', len: 29, period: 5 }, { start: '2026-07-20', len: 26, period: 6 }]);
+});
+
+t('0.87 status gives the spread and range for "± days"', () => {
+  const log = []; ['2026-06-21', '2026-07-20', '2026-08-15', '2026-09-17', '2026-10-15', '2026-11-15', '2026-12-19'].forEach(d => period(log, d, 5));
+  const st = CY.status(log, '2026-12-20');
+  assert.strictEqual(st.avgLen, 30); assert.strictEqual(st.spread, 4); assert.strictEqual(st.minLen, 26); assert.strictEqual(st.maxLen, 34);
+});
+
+t('0.87 calendar marks: logged days, past fertile windows, then estimates only after two cycles', () => {
+  const log = []; ['2026-10-01', '2026-10-29', '2026-11-26'].forEach(d => period(log, d, 5));
+  const m = CY.marks(log, '2026-11-27', '2026-10-01', '2027-01-31');
+  assert.strictEqual(m['2026-11-26'], 'per'); assert.strictEqual(m['2026-10-14'], 'ov'); assert.strictEqual(m['2026-10-12'], 'fer');
+  assert.strictEqual(m['2026-11-28'], 'pper', 'the rest of the period under way');
+  assert.strictEqual(m['2026-12-09'], 'ov'); assert.strictEqual(m['2026-12-24'], 'pper');
+  assert.ok(!Object.keys(m).some(d => d < '2026-11-27' && m[d] === 'pper'), 'no estimates in the past');
+  const one = []; period(one, '2026-11-26', 5);
+  assert.ok(!Object.values(CY.marks(one, '2026-11-27', '2026-11-01', '2027-01-31')).some(k => k === 'pper' || k === 'fer'), 'no estimates from one period');
+  const sp = log.concat([{ id: 's', type: 'cycle', day: '2026-11-10', at: '2026-11-10T08:00', flow: 'spotting' }]);
+  assert.strictEqual(CY.marks(sp, '2026-11-27', '2026-11-01', '2026-11-30')['2026-11-10'], 'spot');
+});
+
+t('0.87 temperature by cycle day and the rise after ovulation', () => {
+  const log = [], days = {}; const S = ['2026-10-01', '2026-10-29', '2026-11-26', '2026-12-24'];
+  S.forEach(d => period(log, d, 5));
+  for (let c = 0; c < 3; c++) for (let k = 0; k < 28; k++) { const d = add(S[c], k); days[d] = { tempDev: k + 1 <= 14 ? -0.1 : 0.2 }; }
+  const C = CY.tempCycles(log, days, '2026-12-25', 3);
+  assert.strictEqual(C.length, 4); assert.strictEqual(C[0].len, null); assert.strictEqual(C[0].temps.length, 2); assert.strictEqual(C[1].len, 28);
+  const r = CY.tempRise(C); assert.strictEqual(r.n, 3); assert.ok(Math.abs(r.rise - 0.3) < 0.01);
+  assert.strictEqual(CY.tempRise(C.slice(0, 2)), null, 'one cycle is not a pattern');
+});
+
 console.log(n + ' cycle tests passed');

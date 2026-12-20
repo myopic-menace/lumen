@@ -50,7 +50,9 @@
       : day > avgLen + spread ? 'late'
       : Math.abs(day - ov) <= 2 ? 'fertile' : day < ov ? 'follicular' : 'luteal';
     return { periods: P.length, cycles: lengths.length, lengths: lengths, avgLen: avgLen, periodLen: periodLen, day: day, phase: phase,
-      lastStart: last.start, enough: lengths.length >= 2,
+      lastStart: last.start, lastEnd: last.end, enough: lengths.length >= 2, spread: spread,
+      minLen: recent.length ? Math.min.apply(null, recent) : null, maxLen: recent.length ? Math.max.apply(null, recent) : null,
+      minPer: pl.length ? Math.min.apply(null, pl) : null, maxPer: pl.length ? Math.max.apply(null, pl) : null,
       next: { from: dstr(nextN - spread), to: dstr(nextN + spread), day: dstr(nextN), inDays: nextN - dnum(today) } };
   }
   var PHASE = { period: 'Period', follicular: 'Follicular phase', fertile: 'Fertile window (estimate)', luteal: 'Luteal phase', late: 'Period later than usual' };
@@ -104,7 +106,68 @@
     }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
   }
 
-  var api = { FLOW: FLOW, SYMPTOMS: SYMPTOMS, PHASE: PHASE, periods: periods, status: status, phaseOf: phaseOf, byPhase: byPhase, symptomCounts: symptomCounts, entries: entries };
+  /* 0.87: the Cycle page's history, calendar and temperature.
+     history: complete past cycles, oldest first: [{ start, len, period }] (len 15-60 days only, like status). */
+  function history(log, today) {
+    var P = periods(log, today), out = [];
+    for (var i = 0; i + 1 < P.length; i++) {
+      var L = dnum(P[i + 1].start) - dnum(P[i].start);
+      if (L >= 15 && L <= 60) out.push({ start: P[i].start, len: L, period: dnum(P[i].end) - dnum(P[i].start) + 1 });
+    }
+    return out;
+  }
+  /* What each day from `from` to `to` shows on the calendar: { day: 'per' | 'spot' | 'fer' | 'ov' | 'pper' }.
+     Logged days win. Past days get the fertile window their own cycle implies (only between two known periods).
+     Days after today get estimates from the usual cycle: the rest of a period under way, then the next two cycles'
+     fertile windows and periods. Estimates need two complete cycles (status.enough); before that only logged days show. */
+  function marks(log, today, from, to) {
+    var out = {}, P = periods(log, today), st = status(log, today), a = dnum(from), b = dnum(to), tn = dnum(today);
+    function put(n, k) { if (n >= a && n <= b && !out[dstr(n)]) out[dstr(n)] = k; }
+    entries(log, today).forEach(function (e) { var n = dnum(e.day); if (n < a || n > b || !e.flow) return; if (BLEED[e.flow]) out[e.day] = 'per'; else if (!out[e.day]) out[e.day] = 'spot'; });
+    for (var n = a; n <= Math.min(b, tn); n++) { var ph = phaseOf(P, dstr(n)); if (ph === 'fertile') put(n, isOv(P, dstr(n)) ? 'ov' : 'fer'); }
+    if (st.enough) {
+      var start = dnum(st.lastStart);
+      if (st.phase === 'period') for (var k = tn + 1; k < start + st.periodLen; k++) put(k, 'pper');
+      for (var c = 0; c < 3; c++) {
+        var cs = start + c * st.avgLen, ov = cs + st.avgLen - 15; // cycle day avgLen - 14, as in status()
+        if (c > 0) for (var j = 0; j < st.periodLen; j++) if (cs + j > tn) put(cs + j, 'pper');
+        for (var f = -2; f <= 2; f++) if (ov + f > tn) put(ov + f, f === 0 ? 'ov' : 'fer');
+      }
+    }
+    return out;
+  }
+  function isOv(P, day) {
+    var n = dnum(day);
+    for (var i = 0; i + 1 < P.length; i++) { var s = dnum(P[i].start), L = dnum(P[i + 1].start) - s; if (n >= s && n < s + L) return n - s + 1 === L - 14; }
+    return false;
+  }
+  /* Nightly temperature change (°C, the ring's tempDev) by cycle day, for the current cycle and up to `max` complete
+     ones before it, newest first: [{ start, len (null while current), temps: [value or null, ...] }]. */
+  function tempCycles(log, days, today, max) {
+    var P = periods(log, today), out = [];
+    for (var i = P.length - 1; i >= 0 && out.length <= (max || 3); i--) {
+      var s = dnum(P[i].start), cur = i === P.length - 1, L = cur ? null : dnum(P[i + 1].start) - s;
+      if (!cur && (L < 15 || L > 60)) break;
+      var n = cur ? dnum(today) - s + 1 : L, temps = [];
+      for (var d = 0; d < n; d++) { var r = (days || {})[dstr(s + d)]; temps.push(r && typeof r.tempDev === 'number' ? r.tempDev : null); }
+      out.push({ start: P[i].start, len: L, temps: temps });
+    }
+    return out;
+  }
+  /* How much warmer the second half of the cycle runs than the first, averaged over complete cycles that have at
+     least 5 nights on each side of the estimated ovulation: { n (cycles), rise (°C) }, or null below 2 such cycles. */
+  function tempRise(cycles) {
+    var r = [];
+    (cycles || []).forEach(function (c) {
+      if (!c.len) return;
+      var ov = c.len - 14, pre = [], post = [];
+      c.temps.forEach(function (v, i) { if (v === null) return; if (i + 1 <= ov) pre.push(v); else if (i + 1 > ov + 1) post.push(v); });
+      if (pre.length >= 5 && post.length >= 5) r.push(post.reduce(function (s, x) { return s + x; }, 0) / post.length - pre.reduce(function (s, x) { return s + x; }, 0) / pre.length);
+    });
+    return r.length >= 2 ? { n: r.length, rise: Math.round(r.reduce(function (s, x) { return s + x; }, 0) / r.length * 100) / 100 } : null;
+  }
+
+  var api = { history: history, marks: marks, tempCycles: tempCycles, tempRise: tempRise, BLEED: BLEED, FLOW: FLOW, SYMPTOMS: SYMPTOMS, PHASE: PHASE, periods: periods, status: status, phaseOf: phaseOf, byPhase: byPhase, symptomCounts: symptomCounts, entries: entries };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenCycle = api;
 })(this);

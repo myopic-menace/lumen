@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.87.0** · [Cycle page, calendar, stats and a GLP-1 log](releases/notes-0.87.0.md)
+
 **0.86.0** · [Widgets in Skyglass](releases/notes-0.86.0.md)
 
 **0.85.2** · [Widget previews in the add-widget list](releases/notes-0.85.2.md)
