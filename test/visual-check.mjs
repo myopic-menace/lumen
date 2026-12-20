@@ -221,7 +221,9 @@ try {
     if (await page.locator('#view [data-act="ltoday"]').count()) await act('ltoday');
     await act('lpane','food'); await capture('food-diary');
     assert.match(await page.locator('#view .logstats').first().innerText(), /400\s*kcal/);
-    assert.equal(await page.locator('.diary-meal [data-act="lmealadd"]').count(),4);
+    // One + per meal; since 0.89 the empty meal of this hour also offers Search among its one-tap chips.
+    assert.equal(await page.locator('.diary-meal .addb[data-act="lmealadd"]').count(),4);
+    assert.equal(await page.locator('.diary-meal.fd-now .fd-chips [data-act="lmealadd"][data-id="breakfast"]').count(),1);
     await act('lmealadd','lunch'); await capture('food');
     await act('fflist','saved');
     await act('ffedit'); await capture('edit-food-favorites');
