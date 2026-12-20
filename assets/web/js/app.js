@@ -10,8 +10,8 @@
   var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, ringEnd = null, gh = null;
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
-  // The sky dims once a page is scrolled, so text passing under the header stays readable.
-  $view.addEventListener('scroll', function (e) { var t = e.target === $view ? $view : document.getElementById('review-scroll'); if (t && (e.target === $view || e.target === t)) document.documentElement.classList.toggle('scrolled', t.scrollTop > 6); }, {capture: true, passive: true});
+  // 0.89.2: the scroll listener that set html.scrolled is gone. The veil it switched on was retired in 0.88, and changing a
+  // class on the page root at the start and end of every scroll restyled the whole page for nothing.
   function blank() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
   // Leaving sample mode drops the made-up ring days but keeps everything logged by hand.
   function dropSample() {
@@ -72,6 +72,19 @@
   L.insets = function (t, b) {
     document.documentElement.style.setProperty('--st', t + 'px');
     document.documentElement.style.setProperty('--sb', b + 'px');
+  };
+  /* 0.89.2: the keyboard's height, from the phone (MainActivity). The page ends at the top of the keyboard, the tab bar
+     steps out of the way, and the field being typed in is brought into view. If the phone already made the page
+     shorter for the keyboard, only the part it did not cover is taken off, so the room is never made twice. */
+  var kbFull = window.innerHeight;
+  L.kb = function (px) {
+    var r = document.documentElement;
+    if (!(px > 0)) { kbFull = window.innerHeight; r.classList.remove('kb-up'); r.style.removeProperty('--kb'); return; }
+    var need = Math.max(0, Math.round(px - Math.max(0, kbFull - window.innerHeight)));
+    r.style.setProperty('--kb', need + 'px');
+    r.classList.add('kb-up');
+    var a = document.activeElement;
+    if (a && a !== document.body && $view.contains && $view.contains(a) && a.scrollIntoView) setTimeout(function () { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) { } }, 30);
   };
   L.back = function () {
     if (support) { support = null; render(true); return true; }
@@ -496,7 +509,9 @@
     var h = support ? viewSupport() : panel ? showPanel() : quiz ? viewQuiz() : breath ? viewBreath() : scan ? viewScan() : tab === 'data' ? viewData(days) : tab === 'log' ? viewLog() : tab === 'habits' ? viewHabits() : tab === 'trends' ? viewTrends(days) : !days.length && !met ? viewEmpty() : viewToday(navDays());
     // The entrance animation belongs to arriving on a screen only. Left on, it replays on every in-place render (a tap on a
     // score tile, the day arrows, a sync finishing) and the whole page jumps.
-    $view.classList.remove('enter');
+    // 0.89.2: an in-place render while the cards are still rising leaves them rising (paint marks the redrawn ones), where
+    // dropping the class made every card snap 34 px mid-rise. The class goes once the arrival is over (skSettle).
+    if (anim) $view.classList.remove('enter');
     var was = anim ? {} : dialsNow();
     const reviewing=quiz?.kind==='evening';
     const reviewTop=reviewing && !anim ? document.getElementById('review-scroll')?.scrollTop : 0;
@@ -510,7 +525,7 @@
     }
     if (reviewTop) document.getElementById('review-scroll').scrollTop=reviewTop;
     if (flow === 'tag' && tagDraft && tagDraft.typed && tab === 'log') tagFilter(tagDraft.name);
-    if (anim) { void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; }
+    if (anim) { void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; skSettle(); }
     // Dials sweep in from empty on arrival. On an in-place render they start where they were, so a tile tap leaves them
     // still and a new day moves each one from its old score to the new one.
     var fresh = [].filter.call($view.querySelectorAll('.rg'), function (c) { return !c._set; });
@@ -527,6 +542,12 @@
     if (app) app.classList.toggle('over', !!(sheet || dice || (tCmp && tab === 'trends' && tv && tv.area)));
     if (sw && sheetIn) sw.classList.add('in');
     sheetIn = false;
+  }
+  // The arrival (rise 1.1 s after up to 0.3 s of stagger, the one glare pass) is over after 3.6 s: the cards are at rest.
+  var skEnter = null;
+  function skSettle() {
+    clearTimeout(skEnter);
+    skEnter = setTimeout(function () { try { $view.classList.remove('enter'); [].forEach.call($view.children || [], function (c) { c.classList.remove('sk-in'); }); } catch (e) { /* decoration only */ } }, 3600);
   }
   /* 0.85 Skyglass: choices slide, they never jump. The tab bar's aurora underline and each switch's highlight move to the
      new choice with a small spring. A switch that was redrawn starts its highlight from where it was before. */
@@ -613,8 +634,23 @@
       n._src = n.outerHTML;
       if (keep && n.dataset.fold && old.some(o => o.open && o.dataset.fold === n.dataset.fold)) n.open = true;
     });
-    if (!keep || nu.length !== old.length || tpl.content.childNodes.length !== nu.length) { $view.textContent = ''; $view.appendChild(tpl.content); return; }
-    nu.forEach(function (n, i) { if (old[i]._src !== n._src) $view.replaceChild(n, old[i]); });
+    // 0.89.2: arriving while the cards still rise, a card drawn again holds still instead of rising on its own.
+    var entering = $view.classList.contains && $view.classList.contains('enter');
+    if (entering) nu.forEach(function (n) { n.classList.add('sk-in'); });
+    if (!keep || tpl.content.childNodes.length !== nu.length) { $view.textContent = ''; $view.appendChild(tpl.content); return; }
+    if (nu.length === old.length) { nu.forEach(function (n, i) { if (old[i]._src !== n._src) $view.replaceChild(n, old[i]); }); return; }
+    /* 0.89.2: a card that comes or goes (a section opening, a pane with one more block, a row finished) used to rebuild
+       the whole page, so the header, the switches and every card were drawn again and the switch highlight lost its
+       place. Now every block whose HTML is the same stays, in order, and only the rest is added or removed. */
+    var at = 0;
+    nu.forEach(function (n) {
+      var hit = -1;
+      for (var j = at; j < old.length; j++) if (old[j]._src === n._src) { hit = j; break; }
+      if (hit < 0) { $view.insertBefore(n, old[at] || null); return; }
+      for (var k = at; k < hit; k++) $view.removeChild(old[k]);
+      at = hit + 1;
+    });
+    for (var k = at; k < old.length; k++) $view.removeChild(old[k]);
   }
 
   function viewEmpty() {
