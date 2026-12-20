@@ -2875,3 +2875,40 @@ html .view.enter > :nth-child(6) { animation-delay: calc(var(--sk-stagger) * 5);
   background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%); transform: translateX(-100%); animation: sk-shim2 3.2s linear infinite; }
 @keyframes sk-shim2 { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .btn::after, .today-action::after { display: none; } }
+
+/* =====================================================================================================================
+   0.89.2 Smooth everywhere (Ev, Dec 20 2026: "ensure no glitchiness" in every app). Measured in Chromium at phone size
+   with the CPU slowed 4x, on every tab and every control. Same look; what changed is how it is drawn.
+   1. Arriving on a tab, every card's one glare pass moved background-position, so every card was redrawn on the main
+      thread each frame for 3.4 s: Settings cost 2.1 s of work in its first 4 s, Habits 1.9 s, Log 1.2 s. The pass is now
+      a band that slides (transform) on its own layer under the card's words, clipped to the card, only while the page
+      arrives. Settings now costs about half a second, like a page with no glare at all.
+   2. The twinkling stars were one full-screen layer fading in and out forever, so the blurred tab bar (and the floating
+      add button) had to blur the sky again every frame, even on a page sitting still. The twinkle now stops above the
+      tab bar; the faint stars below it never moved. While a sheet is open the sky holds still behind its blur.
+   3. Outline buttons and the Targets week inside pages carried their own backdrop blur, redone every frame of a scroll.
+      Inside a page only the floating add button blurs, as the 0.88 rules say (cards are satin, not blurred).
+   ===================================================================================================================== */
+.view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep) { animation: sk-rise var(--sk-rise) var(--sk-spring) both; }
+.view > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn) { position: relative; }
+/* The band is clipped to the card while it passes. A card holding the glowing main button skips the pass (the button has
+   its own shimmer), because the clip would trim the button's glow until the page settled. */
+.view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn):not(.sk-in):not(:has(.btn:not(.ghost):not(.danger), .today-action)) { isolation: isolate; overflow: clip; }
+.view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn):not(.sk-in):not(:has(.btn:not(.ghost):not(.danger), .today-action))::after {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 300%; z-index: -1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, rgba(var(--sk-sheen), .15) 50%, transparent 58%);
+  transform: translateX(-66.667%); animation: sk-glare2 3.4s ease-in-out both; animation-delay: inherit; will-change: transform; }
+@keyframes sk-glare2 { from { transform: translateX(-66.667%); } to { transform: translateX(0); } }
+/* A card drawn again during the arrival (a tap in the first moments) holds still: no second rise, no second glare. */
+.view.enter > .sk-in { animation: none !important; }
+#bg .bd-stars::after { bottom: calc(var(--sb) + 156px); }
+html:has(#app.over) #bg i, html:has(#app.over) #bg i::before, html:has(#app.over) #bg i::after { animation-play-state: paused !important; }
+.view .btn.ghost:not(.fab), .view .btn.danger:not(.fab), .view .week-view.tgt, #view .sf-card { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) { .view.enter > *::after { display: none; } }
+/* Typing (0.89.2): the page ends at the top of the keyboard (app.js Lumen.kb), so the field stays in sight and bars
+   that sit at the bottom of a form sit just above the keys. The tab bar and the add button step aside meanwhile. */
+html.kb-up #app { bottom: var(--kb, 0px); }
+html.kb-up .view, html.kb-up .view:has(.fab) { padding-bottom: 24px !important; }
+html.kb-up #tabs, html.kb-up .fab, html.kb-up #fade { visibility: hidden; }
+html.kb-up .sbar { bottom: 12px; }
+html.kb-up #toast { bottom: calc(var(--kb, 0px) + 16px); }

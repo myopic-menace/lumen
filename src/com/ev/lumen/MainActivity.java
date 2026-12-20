@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
     private volatile String token = "";
     private volatile boolean booted = false;
     private float density = 1f;
-    private int insetTop, insetBottom;
+    private int insetTop, insetBottom, insetIme = -1;
     private final Map<Integer, Integer> requestCb = new HashMap<>();
     private String pendingBackup;
     private volatile String pendingIntentResult;
@@ -141,6 +141,11 @@ public class MainActivity extends Activity {
                 insetTop = Math.round(bars.top / density);
                 insetBottom = Math.round(bars.bottom / density);
                 pushInsets();
+                // 0.89.2: Lumen draws edge to edge, so the keyboard covers the page instead of shrinking it. The page is
+                // told how tall the keyboard is and makes room itself (Lumen.kb in app.js), so a field low on the page
+                // is not left typing under the keyboard.
+                int ime = Math.round(in.getInsets(WindowInsets.Type.ime()).bottom / density);
+                if (ime != insetIme) { insetIme = ime; if (booted) web.evaluateJavascript("window.Lumen && Lumen.kb && Lumen.kb(" + ime + ")", null); }
                 return in;
             }
         });
