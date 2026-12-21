@@ -67,7 +67,7 @@ function count(re) { return (html().match(re) || []).length; }
   check('one quick water repeat', count(/data-act="ldrink" data-id="water-/g) === 1);
   click('fback');
   click('lpane','food');
-  check('meal picker handles missing calories', /Today so far/.test(html()) && /<b>–<\/b><span>kcal/.test(html()) && /Oats/.test(html()) && count(/data-act="lmealadd"/g)===4);
+  check('meal picker handles missing calories', /Today so far/.test(html()) && /<b>–<\/b><span>kcal/.test(html()) && /Oats/.test(html()) && count(/data-act="lzfind"/g)===1 && count(/data-act="lzscan"/g)===1);
   click('lmealadd','dinner');
   check('dinner has text-only Recent, Saved and Recipes', /Add dinner/.test(html()) && count(/data-act="fflist"/g)===3 && !/<img/.test(html()));
   click('fflist','saved');

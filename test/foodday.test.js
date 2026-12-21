@@ -10,9 +10,10 @@ const S0 = () => ({ foodDay: { mode: 'times', routines: [JSON.parse(JSON.stringi
 const food = (day, hm, slot) => ({ id: 'e' + hm, type: 'food', name: 'Huel Shake', day, at: day + 'T' + hm, slot });
 const D = '2026-12-20';
 
-t('meals is the default, so a phone that never chose keeps working as before', () => {
-  assert.deepStrictEqual(FD.settings({}), { mode: 'meals', routines: [] });
-  assert.strictEqual(FD.settings({ foodDay: { mode: 'nonsense' } }).mode, 'meals');
+t('the plain list is the default since 0.92: meals and set times are opt-in (Ev, Dec 21)', () => {
+  assert.deepStrictEqual(FD.settings({}), { mode: 'timeline', routines: [] });
+  assert.strictEqual(FD.settings({ foodDay: { mode: 'nonsense' } }).mode, 'timeline');
+  assert.strictEqual(FD.settings({ foodDay: { mode: 'meals' } }).mode, 'meals');
 });
 t('slots are named the way Ev says them', () => {
   assert.strictEqual(FD.slotName(R, '11:00'), '11:00 Shake');
