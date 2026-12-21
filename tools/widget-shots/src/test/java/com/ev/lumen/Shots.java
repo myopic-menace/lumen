@@ -57,7 +57,7 @@ public class Shots {
             Files.write(new File(app.getFilesDir(), "widget.json").toPath(), txt.getBytes(StandardCharsets.UTF_8));
             for (String[] s : SIZES) {
                 for (int i = 1; i < s.length; i++) {
-                    RemoteViews rv = "today".equals(s[0]) ? Widget.render(app) : "health".equals(s[0]) ? HealthWidget.render(app)
+                    RemoteViews rv = "today".equals(s[0]) ? Widget.render(app, Integer.parseInt(s[i].split("x")[0])) : "health".equals(s[0]) ? HealthWidget.render(app)
                         : "scores".equals(s[0]) ? ScoresWidget.render(app) : ActivityWidget.render(app);
                     // A launcher gets the views through a parcel, so send them through one here too.
                     android.os.Parcel pc = android.os.Parcel.obtain();

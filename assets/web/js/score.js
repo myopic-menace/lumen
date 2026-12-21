@@ -176,7 +176,8 @@
         var m = mean(base), s = Math.max(sd(base) || 0, 0.05), z = (Math.log(r.hrv) - m) / s;
         hrvS = z >= 0 ? clamp(88 + 12 * z, 0, 100) : clamp(88 + 30 * z, 0, 100);
         var pct = Math.round(100 * (r.hrv / Math.exp(m) - 1));
-        if (z < -0.5) notes.push('HRV is ' + Math.abs(pct) + '% below your normal, a sign your body is under strain.');
+        // Under one standard deviation is an ordinary day's wobble: said as a number, not as strain.
+        if (z < -0.5) notes.push('HRV is ' + Math.abs(pct) + '% below your normal' + (z < -1 ? ', a sign your body is under strain.' : '.'));
         else if (z > 0.5) notes.push('HRV is ' + pct + '% above your normal.');
       }
     }

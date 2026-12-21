@@ -155,6 +155,21 @@ public final class Phone extends BroadcastReceiver {
         } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi); }
     }
 
+    /* Takes a finished reminder down. The last one of a bundle takes the bundle's own "3 reminders" line with it, which
+       Android otherwise leaves in the shade with nothing under it. */
+    private static void cancelDone(NotificationManager nm, int nid) {
+        String group = null;
+        boolean others = false;
+        try {
+            android.service.notification.StatusBarNotification[] l = nm.getActiveNotifications();
+            for (android.service.notification.StatusBarNotification s : l) if (s.getId() == nid) group = s.getNotification().getGroup();
+            if (group != null) for (android.service.notification.StatusBarNotification s : l)
+                if (s.getId() != nid && s.getId() != group.hashCode() && group.equals(s.getNotification().getGroup())) others = true;
+        } catch (RuntimeException e) { group = null; } // the list can't be read: the reminder itself still goes
+        nm.cancel(nid);
+        if (group != null && !others) nm.cancel(group.hashCode());
+    }
+
     static java.util.Map<String, Long> firedOf(JSONObject o) {
         java.util.Map<String, Long> m = new java.util.HashMap<>();
         JSONObject f = o.optJSONObject("fired");
@@ -266,7 +281,7 @@ public final class Phone extends BroadcastReceiver {
                     String slot = i.getStringExtra("slot");
                     queue(c, new JSONObject().put("type", "suppTake").put("id", id).put("day", day).put("slot", slot == null ? "" : slot));
                 }
-                c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("nid", 0));
+                cancelDone(c.getSystemService(NotificationManager.class), i.getIntExtra("nid", 0));
             } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
             else if (ACT_WATER.equals(a)) Widget.water(c);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again

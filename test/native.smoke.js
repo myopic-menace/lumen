@@ -93,7 +93,7 @@ flush(function () {
     flush(function () {
       check('folder export sends CSV and JSON', nat.exported && nat.exported.length === 14 && /2026-12-11/.test(nat.exported[0].text) && nat.exported.some(function (f) { return f.name === 'lumen-data.json'; }));
       click({ 'data-act': 'xset', 'data-id': 'export' });
-      check('folder name shown afterwards', /Save to Documents\/Lumen/.test(html()));
+      check('folder name shown afterwards', /Saves to Documents\/Lumen/.test(html()));
       // GitHub: push refused while internet is off
       click({ 'data-act': 'ghpush' });
       check('no push button while off', !/Push to GitHub now/.test(html()));
@@ -158,7 +158,7 @@ flush(function () {
               // 0.6: Health Connect import with a preview, and barcode lookup
               click({ 'data-tab': 'data' }, els.tabs);
               click({ 'data-act': 'xset', 'data-id': 'hc' });
-              check('Health Connect card asks first', /Allow reading Health Connect/.test(html()));
+              check('Health Connect card asks first', /data-act="xhcask">Allow reading</.test(html()));
               click({ 'data-act': 'xhcask' });
               flush(function () { flush(function () {
                 check('after allowing, it reads and shows a preview, writing nothing', nat.calls.indexOf('hcRead') >= 0 && /Ready to bring in 2 days/.test(html()) && /from Ring app/.test(html()) && !JSON.parse(nat.state).days['2026-11-02']);

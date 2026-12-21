@@ -96,6 +96,14 @@ assert.equal(gaps['Caffeine to bed'],undefined);
 midnight.days[d].sleepEstimated=true;
 assert.equal(OP.timing(midnight,before).factors['Last food to bed'],undefined);
 assert.equal(OP.benchmarks(data)[0].points.length,91);
+{
+  // Benchmarks read in plain words, in pounds and miles when those are the units, and the numbers stay comparable.
+  const row=(day,reps,min)=>({d:day,data:{},lifts:[{type:'strength',exercise:'Bench',mode:'perHand',effort:7,sets:[{reps,kg:61.23},{reps,kg:61.23}]}],cardio:[{type:'cardio',activity:'Run',km:5.2,min,effort:5}]});
+  const two=[row('2026-12-01',8,26),row('2026-12-08',9,25)], us=OP.benchmarks(two,true), metric=OP.benchmarks(two);
+  assert.deepEqual(us.map(x=>x.label),['Bench · per hand · 2 sets at 135 lb · effort 7/10','Run · 3.23 mi · effort 5/10']);
+  assert.deepEqual(metric.map(x=>x.label),['Bench · per hand · 2 sets at 61.2 kg · effort 7/10','Run · 5.2 km · effort 5/10']);
+  assert.deepEqual([us[1].points[0].unit,metric[1].points[0].unit,metric[1].points[0].amount],['min/mi','min/km',5]);
+}
 assert.ok(OP.forecast(data).n>=14);
 assert.equal(data[0].data.energy.v,3);
 assert.equal(data[0].data['Morning energy'].v,2);

@@ -59,6 +59,15 @@ try {
   assert.ok(swap.kept >= before - 2, 'Pick One keeps the blocks it did not change instead of drawing the page again (kept ' + swap.kept + ' of ' + before + ')');
   assert.equal(await page.evaluate(() => document.getElementById('view').classList.contains('enter')), false, 'an in-place render does not replay the arrival');
 
+  // A fold the person opened stays open when something inside it redraws the card (0.93): Make Today a Gentle Day is in one.
+  await tab('habits'); await page.waitForTimeout(300);
+  const fold = () => page.evaluate(() => { const b = document.querySelector('#view [data-act="hgentle"]'), d = b && b.closest('details'); return d ? { open: d.open, on: b.getAttribute('aria-pressed') } : null; });
+  await page.evaluate(() => { document.querySelector('#view [data-act="hgentle"]').closest('details').open = true; });
+  await click('#view [data-act="hgentle"]');
+  assert.deepEqual(await fold(), { open: true, on: 'true' }, 'the fold stays open after a tap inside it');
+  await click('#view [data-act="hgentle"]');
+  assert.deepEqual(await fold(), { open: true, on: 'false' }, 'and after the next one');
+
   // A tap during the arrival: cards already rising keep rising instead of snapping into place.
   await tab('today'); await page.waitForTimeout(250);
   const rising = () => page.evaluate(() => [...document.getElementById('view').children].filter(c => c.getAnimations().some(a => a.animationName === 'sk-rise' && a.playState === 'running')).length);

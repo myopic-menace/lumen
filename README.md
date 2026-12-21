@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.93.0** · [Fixes and tidier spacing on every screen](releases/notes-0.93.0.md)
+
 **0.90.0** · [Opens quicker, smaller download](releases/notes-0.90.0.md)
 
 **0.88.0** · [Moonglass: Lumen's new look](releases/notes-0.88.0.md)
