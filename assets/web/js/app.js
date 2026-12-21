@@ -722,12 +722,32 @@
       todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
-      '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' +
-      '<button class="btn" data-act="import">Import ring export</button>' +
+      emptyRing() +
       '<button class="btn ghost" data-act="sample">Try it with sample data</button>' +
       '<button class="btn ghost" data-act="howto">How to get the export</button></div>';
   }
 
+  /* 0.94: the first screen offers the ring itself, not only an export of its data. Pairing takes the ring away from its
+     maker's app, so the card says so and keeps the export one tap away for anyone who wants to stay with that app. */
+  function emptyRing() {
+    var imp = function (cls) { return '<button class="btn' + cls + '" data-act="import">Import ring export</button>'; }, r = ringInfo;
+    if (!hasNative()) return '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' + imp('');
+    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + (!ringBusy && ringError ? '<p class="small bad" role="status">' + esc(ringError) + '</p>' : '') +
+      '<button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>' + imp(' ghost');
+    var going = r && r.pendingPair || S.ringSetup && rsetup().step > 0;
+    if (going) return '<h2>Finish connecting your ring</h2><p class="muted">' + (r && r.pendingPair ? 'Setup is waiting at step 4, pairing.' : 'Setup is at step ' + Math.min(rsetup().step, 4) + ' of 5.') + ' It picks up where you left off.</p>' +
+      '<button class="btn" data-act="ringcard">' + ic('ringi') + (r && r.pendingPair ? 'Resume ring setup' : 'Continue ring setup') + '</button>' + imp(' ghost');
+    return '<h2>Connect your ring</h2><p class="muted">Lumen can read the ring itself and work out your sleep, readiness and movement scores on this phone.</p>' +
+      '<button class="btn" data-act="ringcard">' + ic('ringi') + 'Pair your ring' + '</button>' +
+      '<p class="small muted emptynote">Pairing needs a factory reset and takes the ring out of its maker\'s app. To keep that app, import its export instead.</p>' + imp(' ghost');
+  }
+  /* 0.94: every sheet over a page is built here, so they all share one header, one Close at the top right and the same
+     ways out: Close, a tap outside, a drag down on the handle or header, Escape and Back. */
+  function sheetBox(o) {
+    var close = 'data-act="' + o.act + '"' + (o.id === undefined ? '' : ' data-id="' + o.id + '"');
+    return '<div class="sheetwrap' + (o.enter ? ' in' : '') + '"><button class="dim" ' + close + ' aria-label="Close"></button><div class="sheet' + (o.cls ? ' ' + o.cls : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label) + '"><div class="grab" aria-hidden="true"></div>' +
+      '<div class="shead">' + o.head + '<button class="sk-close" ' + close + '>Close</button></div>' + o.body + '</div></div>';
+  }
   function gearBtn() { return '<button class="iconbtn gear" data-act="settings" aria-label="Settings">' + ICON.gear + '</button>'; }
   var CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   function bandCls(sc) { return sc === null || sc === undefined ? 'none' : sc >= 70 ? 'good' : sc >= 60 ? 'fair' : 'low'; }
@@ -1119,13 +1139,13 @@
       var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
       h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + fmtNum(Math.round(S.altFt)) + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
         (rd === 'low' ? '. Last night was well under that; if it keeps happening, or you wake short of breath, talk to a clinician.' : rd === 'below' ? '. Last night was a little under that.' : '.') +
-        (S.altFt ? '' : ' Set your home altitude in Settings → Goals and units: higher up, healthy readings run lower.') + '</p>';
+        (S.altFt ? '' : ' Set your home altitude in Settings → Goals and units → More options: higher up, healthy readings run lower.') + '</p>';
     }
     if (k === 'vo2est') {
       var drop = AL.vo2Drop(S.altFt);
       h += '<p class="small" style="margin:10px 0 0">Estimated from your max heart rate (' + (ZN.maxHr(S) || '–') + ' bpm) and your resting heart rate, a rough guide that follows the trend better than the number.' +
         (drop ? ' At ' + fmtNum(Math.round(S.altFt)) + ' ft, a treadmill test reads about ' + Math.round(drop * 100) + '% lower than it would at sea level, so compare with tests taken at the same altitude.' : '') + '</p>';
-      if (!ZN.maxHr(S)) h += '<button class="btn ghost" data-act="xset" data-id="you">Set your max heart rate or age</button>';
+      if (!ZN.maxHr(S)) h += '<button class="btn ghost" data-act="xsethr">Set your max heart rate or age</button>';
     }
     if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
       var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
@@ -1834,7 +1854,7 @@
     return '<div class="goal-choices"><h2>'+ (start > today() ? 'Choose next week\'s focus' : 'Choose a focus')+'</h2>'+
       Object.entries(RM.actions).map(([key,g])=>weekLink('mgoalchoose',key,g.title,
         (key===current?'Selected · ':'')+g.days+' days a week',badge(g.icon,'teal'))).join('')+
-      '<button class="linkbtn" data-act="mgoalclose">Cancel</button></div>';
+      '<button class="btn ghost" data-act="mgoalclose">Cancel</button></div>';
   }
   function viewRoadmap() {
     if (S.sample) return planHistory();
@@ -2651,7 +2671,7 @@
   }
   function jumpPanel() {
     return '<div class="jump-top"><label class="logsearch jump-field">'+ic('search')+'<input id="jq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search Lumen" aria-label="Search Lumen" value="'+esc(jumpQ)+'"></label>'+
-      '<button class="linkbtn" data-act="au-close">Cancel</button></div><div class="glass card jump-list" id="jlist">'+jumpList()+'</div>';
+      '<button class="sk-close" data-act="au-close">Cancel</button></div><div class="glass card jump-list" id="jlist">'+jumpList()+'</div>';
   }
   function sortHome(from,to) {
     const list=homePins();
@@ -2818,8 +2838,7 @@
       h += ['push', 'focus', 'mvd', 'rest'].map(function (k) { return '<button class="line modeopt' + (k === md ? ' on' : '') + '" data-act="mmode" data-id="' + k + '">' + badge(MODES[k][2], k === 'push' ? 'rose' : k === 'mvd' ? 'aqua' : k === 'rest' ? 'peri' : 'teal', true) + '<span class="k"><b>' + esc(MODES[k][0]) + '</b><i>' + esc(MODES[k][1]) + '</i></span>' + (k === md ? '<span class="tick on">' + ic('check') + '</span>' : '') + '</button>'; }).join('');
     } else return '';
     if (trend) h += '<div class="row2"><button class="btn ghost" data-act="vopen" data-id="' + trend[0] + ':' + trend[1] + '">' + trend[2] + '</button></div>';
-    return '<div class="sheetwrap"><button class="dim" data-act="bclose" aria-label="Close"></button><div class="sheet" role="dialog"><div class="grab"></div>' +
-      '<div class="shead">' + head + '<button class="sk-close" data-act="bclose">Close</button></div>' + h + '</div></div>';
+    return sheetBox({ act: 'bclose', head: head, body: h, label: { score: names[ringSel], body: 'Body signals', floor: 'Daily floor', train: 'Next session', move: 'Movement', mode: 'How hard today?' }[sheet] });
   }
   function briefAct(a, id) {
     if (/^bdue/.test(a)) return dueAct(a, id);
@@ -3681,7 +3700,7 @@
   // Heart rate zones for the period on the chart: minutes in each zone, from workouts that recorded heart rate.
   function zonesCard(end, period=range) {
     var max = ZN.maxHr(S);
-    if (!max) return '<div class="glass card"><h2>Heart rate zones</h2><p class="small muted">Zones come from your max heart rate. Add your age or your measured max under Settings → Goals and units.</p><button class="btn ghost" data-act="xset" data-id="you">Set max heart rate</button></div>';
+    if (!max) return '<div class="glass card"><h2>Heart rate zones</h2><p class="small muted">Zones come from your max heart rate. Add your age or your measured max under Settings → Goals and units → More options.</p><button class="btn ghost" data-act="xsethr">Set max heart rate</button></div>';
     var from = SC.addDays(end, -(period - 1)), sp = ZN.span(S, from, end), R = ZN.ranges(max), tot = sp.mins.slice(1).reduce(function (x, y) { return x + y; }, 0);
     var h = '<div class="glass card"><div class="between"><h2>Heart rate zones</h2><span class="small muted">Max ' + max + ' bpm</span></div>';
     if (!sp.sessions) return h + '<p class="small muted">No workouts with heart rate in this period. Zones need a workout recorded in Health Connect with heart rate during it; Lumen never estimates them from calories.</p></div>';
@@ -3762,9 +3781,9 @@
       var ks = areaKeys(A).filter(function (x) { return x !== k && tstat(x, list).n >= 2; });
       if (ks.length) h += '<div class="kicker">' + A[1] + '</div><div class="chips">' + ks.map(function (x) { return '<button class="chip' + (tv.cmp === x ? ' on' : '') + '" data-act="vcmpset" data-id="' + esc(x) + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
     });
-    return '<div class="sheetwrap in"><button class="dim" data-act="vcmpset" data-id="" aria-label="Close"></button><div class="sheet" role="dialog"><div class="grab"></div>' +
-      '<div class="shead"><span class="k"><b>Compare with…</b><i>The second line is dashed and uses its own scale</i></span><button class="sk-close" data-act="vcmpset" data-id="">Cancel</button></div>' +
-      (tv.cmp ? '<button class="btn ghost" data-act="vcmpset" data-id="none">Stop comparing</button>' : '') + (h || '<p class="small muted">Nothing else has two readings in these days.</p>') + '</div></div>';
+    return sheetBox({ act: 'vcmpset', id: '', enter: true, label: 'Compare with',
+      head: badge('pulse', 'teal') + '<span class="k"><b>Compare with…</b><i>The second line is dashed and uses its own scale</i></span>',
+      body: (tv.cmp ? '<button class="btn ghost" data-act="vcmpset" data-id="none">Stop comparing</button>' : '') + (h || '<p class="small muted">Nothing else has two readings in these days.</p>') });
   }
 
   // What moves your numbers: one line a finding, opened to see the two sides. The wording stays careful on purpose.
@@ -4204,9 +4223,10 @@
   }
   // Settings: a short list of rows, each opening its own page, so only one thing shows at a time.
   // Reached from the gear on Today; the tab keeps its old name 'data'. setSub is the open page.
-  var setSub = null, setFrom = null;
+  // setMore: the More fold on the Settings list, kept open on the way back from a page inside it.
+  var setSub = null, setFrom = null, setMore = false, goalMore = false;
   // Settings opens from the gear on Today, Roadmap or Trends (or a row that leads to one of its pages) and goes back there.
-  function toSettings(k) { if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv }; go('data'); if (k && SETPAGES[k]) { setSub = k; render(true); } }
+  function toSettings(k) { goalMore = false; if (tab !== 'data') setMore = false; if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv }; go('data'); if (k && SETPAGES[k]) { setSub = k; render(true); } }
   function leaveSettings() { var f = setFrom || { tab: 'today' }; setFrom = null; go(f.tab, f.tab === 'trends' ? f.tv : null, f.tab === 'today' ? f.met : null); }
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
   function srow(k, title, status, icon, color) {
@@ -4234,33 +4254,28 @@
     var P = QZ.profile(S), w = QZ.windDown(S, today()), wOn = (P.wind || {}).on !== false;
     if (undoRestore) h+='<button class="btn ghost" data-act="restore-undo">Undo restore</button>';
     h += ringTop();
-    h += kick('Your day');
     var pool = HB.dicePool(S, HB.today(S)).length, nd = HB.settings(S).diceNudge;
-    h += '<div class="glass card slist">' +
-      srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
-      srow('mode', 'Day mode', MODES[dayMode()][0] + ' today', dayMode() === 'focus' ? 'sun' : MODES[dayMode()][2], dayMode() === 'push' ? 'rose' : dayMode() === 'mvd' ? 'aqua' : dayMode() === 'rest' ? 'peri' : 'teal') +
-      (function () { var fs = floorState(); return fs ? srow('floor', 'Daily floor', fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left today' : 'Done today. That\'s a win.', 'check', 'aqua') : QZ.setupDone(S) ? '' : srow('floor', 'Daily floor', 'Not set up yet', 'check', 'aqua'); })() +
-      srow('away', 'Away', awayText() || 'Off · for a trip or a drill weekend', 'flag', 'peri') + '</div>';
-    h += kick('Reminders');
-    h += '<div class="glass card slist">' +
-      srow('alerts', 'Reminders and nudges', alertsText(), 'bell', 'aqua') +
-      srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
-      srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') + '</div>';
-
-    h += kick('Data');
-    var r = ringInfo, st = hcStatus(), cs = LS.combos(S);
+    var st = hcStatus(), r = ringInfo, cs = LS.combos(S);
     var ringS = S.sample ? 'Sample data' : r && r.paired ? 'Paired' + (r.pendingTransfer ? ', save pending' : r.lastSync ? ', synced ' + ago(r.lastSync) : '') : r && r.pendingPair ? 'Setup paused' : days.length ? days.length + ' days from an export' : 'Not set up yet';
     var hcS = !st ? '' : !st.available ? 'Needs Android 14' : !st.granted.length ? (hcWasOn() ? 'Access turned off · tap to allow again' : 'Not allowed yet') : (S.hcLast ? 'Imported ' + nice(S.hcLast.at.slice(0, 10), true) : 'Allowed') + (S.hcAuto !== false ? ' · logs workouts and steps' : '');
     if (hasNative() && foodNet === null) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
     var foodS = (hasNative() ? (foodNet ? 'Online search on' : 'Offline only') + ' · ' : '') + (function (n) { return n + (n === 1 ? ' usual' : ' usuals'); })(LS.quick(S, 'food', 500).length + cs.length);
     var exS = [gh && gh.folder ? (S.exportAuto ? 'Folder kept up to date' : 'Folder chosen') : '', gh && gh.net ? 'GitHub on' : ''].filter(Boolean).join(' · ') || 'Save a backup or export';
+    /* 0.94: five rows anyone is likely to come back for, and everything set once or rarely under More. Away moves up
+       while it is on, so it can't be forgotten there. Search finds every page either way. */
+    var awayT = awayText(), awayR = srow('away', 'Away', awayT || 'Off · for a trip or a drill weekend', 'flag', 'peri'), nh = neverKeys().length;
     // The ring card on top is the one door to the ring page; the row here only stands in when that card can't show.
-    h += '<div class="glass card slist">' + (hasNative() && !S.sample ? '' : srow('ring', 'Ring', ringS, 'ringi', 'aqua')) + (st ? srow('hc', 'Health Connect', hcS, 'heart', 'rose') : '') + srow('food', 'Food', foodS, 'food', 'teal') +
-      srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
-
-    h += kick('About');
-    var nh = neverKeys().length;
-    h += '<div class="glass card slist">' + srow('hidden', 'Hidden suggestions', nh ? nh + ' hidden for good' : 'None hidden', 'ban', 'peri') + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div>';
+    h += '<div class="glass card slist setmain">' + (awayT ? awayR : '') + (hasNative() && !S.sample ? '' : srow('ring', 'Ring', ringS, 'ringi', 'aqua')) +
+      srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
+      srow('alerts', 'Reminders and nudges', alertsText(), 'bell', 'aqua') + srow('food', 'Food', foodS, 'food', 'teal') +
+      (st ? srow('hc', 'Health Connect', hcS, 'heart', 'rose') : '') + srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
+    h += '<div class="glass card fold1 setmore"><details class="more" id="setmore"' + (setMore ? ' open' : '') + '><summary><span><b>More</b><i>Day mode, away, wind-down and more</i></span></summary><div class="slist">' +
+      srow('mode', 'Day mode', MODES[dayMode()][0] + ' today', dayMode() === 'focus' ? 'sun' : MODES[dayMode()][2], dayMode() === 'push' ? 'rose' : dayMode() === 'mvd' ? 'aqua' : dayMode() === 'rest' ? 'peri' : 'teal') +
+      (function () { var fs = floorState(); return fs ? srow('floor', 'Daily floor', fs.left.length ? fs.left.length + ' of ' + fs.F.length + ' left today' : 'Done today. That\'s a win.', 'check', 'aqua') : QZ.setupDone(S) ? '' : srow('floor', 'Daily floor', 'Not set up yet', 'check', 'aqua'); })() +
+      (awayT ? '' : awayR) +
+      srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
+      srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') +
+      srow('hidden', 'Hidden suggestions', nh ? nh + ' hidden for good' : 'None hidden', 'ban', 'peri') + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div></details></div>';
     h += '<p class="small muted setfoot">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
     return h;
   }
@@ -4448,21 +4463,23 @@
       // Daily targets, optional targets and the start of Body come from planCard(); Body carries on here.
       h += planCard();
       var mx = ZN.maxHr(S);
-      h += '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
+      h += '</div>';
+      // 0.94: the rarely changed ones sit in one fold at the end of the page. Values and controls are the same.
+      var rare = '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
         '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
-      h += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
+      rare += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
-        '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div></div>';
+        '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div>';
       h += kick('Units and cycle') + '<div class="glass card">' + toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Lumen saves metric either way, so switching changes nothing you logged.');
       h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
       h += toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off: nothing about it shows anywhere in Lumen.');
       if (cycleOn()) h += '<div class="subsec"><h2>Stage</h2><p class="hint first">Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S)) + '</div>';
       h += '</div>';
-      h += kick('Setup') + '<div class="glass card"><p class="hint first">' + (QZ.setupDone(S) ? 'Last run ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run it again to change your daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button>';
+      h += kick('Setup') + '<div class="glass card"><p class="hint first">' + (QZ.setupDone(S) ? 'Last run ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run it again to change your daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button></div>';
       var qd = S.quickDays || 30;
-      h += '<details class="more"><summary>More options</summary><div class="field"><span>Usuals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
+      h += '<div class="glass card fold1"><details class="more" id="goalmore"' + (goalMore ? ' open' : '') + '><summary>More options</summary><div class="field"><span>Usuals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
         return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
-        '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div></details></div>';
+        '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div>' + rare + '</details></div>';
     } else if (k === 'wind') h += windCard();
     else if (k === 'dice') h += dicePage();
     else if (k === 'alerts') h += alertsPage();
@@ -4882,7 +4899,7 @@
   function foodSearchBox(pre) {
     return '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
-      (pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
+      (pre.miss ? '<p class="small scanmiss" role="status">' + ic('info') + '<span>' + esc(pre.miss) + '</span></p>' : pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
   }
   /* 37.4 The Log search box also finds Settings pages and Trends metrics, by name or a few plain synonyms.
      Private areas (bathroom, sexual health) are never offered here. */
@@ -5027,7 +5044,9 @@
     if (!x) return;
     var p = { name: x.name, meal: (logForm.pre || {}).meal, qty: x.qty, unit: x.serving ? 'serving (' + x.serving + ')' : x.unit };
     NUTR.forEach(function (k) { if (x[k] !== undefined) p[k] = x[k]; });
-    if (x.barcode) p.barcode = x.barcode;
+    // 0.94: a food found by name after its barcode was not known takes that barcode, so the next scan finds it.
+    var sc = (logForm.pre || {}).scan; if (sc) p.scan = sc;
+    if (x.barcode || sc) p.barcode = x.barcode || sc;
     if (x.db) p.db = x.db;
     if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
     if (id.charAt(0) !== 'm') cafFill(p);
@@ -5198,7 +5217,7 @@
       '<p class="muted">No matches. Save a food or log a new tag first.</p>';
   }
   function pinEditor() {
-    return '<div class="trend-head"><h1>Edit pins</h1><button class="chip" data-act="fback">Cancel</button></div>'+
+    return '<div class="trend-head"><h1>Edit pins</h1><button class="sk-close" data-act="fback">Cancel</button></div>'+
       '<p class="muted">'+(!pinDraft.length ? 'Tap a plus to keep something at the top of Log.' :
         (pinDraft.length>1 ? 'Drag to reorder. ' : '')+(pinDraft.some(p=>p.type==='tag') ? 'Use 0 minutes for an untimed tag.' : 'The amount is what one tap logs.'))+'</p>'+
       pinDraft.map((p,i)=>'<div class="pin-edit glass" data-pin="'+i+'">'+
@@ -5760,7 +5779,7 @@
   function repeatTimeForm() {
     return '<div class="glass card"><h2 class="df-name">' + esc(repeatTime.name) + '</h2><p class="muted small">Add to ' + esc(nice(repeatTime.day)) + '. Lumen won’t guess a time.</p>' +
       '<label class="field"><span>Time you ate</span><input type="time" id="lr-time" required></label>' +
-      '<div class="row2"><button class="btn" data-act="lrepeatsave">Log entry</button><button class="btn ghost" data-act="lrepeatno">Cancel</button></div></div>';
+      '<button class="btn" data-act="lrepeatsave">Log entry</button><button class="btn ghost" data-act="lrepeatno">Cancel</button></div>';
   }
   function quickCombo(id, at) {
     if (!at && flow === 'food' && flowAt) at = flowAt;
@@ -7687,7 +7706,7 @@
         fld('Name', '<input id="rt-n' + i + '" autocomplete="off" maxlength="30" value="' + esc(n.name) + '" placeholder="e.g. Retinol night">') +
         fld('Steps <i>one a line, in order</i>', '<textarea id="rt-s' + i + '" rows="4" placeholder="Cleanser\nRetinol\nMoisturizer">' + esc(n.text) + '</textarea>') + '</div>';
     }).join('');
-    h += (x.rot.length < 8 ? '<button class="btn ghost" data-act="fkrotadd">Add a night</button>' : '') + '<div class="row2"><button class="btn" data-act="fkrotsave">Save rotation</button><button class="btn ghost" data-act="fkrotcancel">Cancel</button></div>' +
+    h += (x.rot.length < 8 ? '<button class="btn ghost" data-act="fkrotadd">Add a night</button>' : '') + '<button class="btn" data-act="fkrotsave">Save rotation</button><button class="btn ghost" data-act="fkrotcancel">Cancel</button>' +
       (CR.rotation(S, x.when) ? '<button class="btn danger" data-act="fkrotoff">Stop rotating, keep one routine</button>' : '');
     return h + '<p class="small muted carefoot">Past entries keep the night and steps they were logged with.</p>';
   }
@@ -7703,7 +7722,7 @@
       h += '<div class="glass card"><div class="kicker" style="margin:0 0 6px">' + cap(x.when) + ' routine</div>' +
         (x.draft.length ? x.draft.map(function (s, i) { return '<div class="erow"><span class="k"><b>' + esc(s) + '</b></span><button class="iconbtn sm" data-act="fkskdrop" data-id="' + i + '" aria-label="Remove ' + esc(s) + '">' + ic('close') + '</button></div>'; }).join('') : '<p class="small muted">No steps yet.</p>') +
         '<div class="addrow"><input id="ck-step" autocomplete="off" maxlength="40" placeholder="Add a step, such as Retinoid" aria-label="New step"><button class="btn sm" data-act="fkskadd">Add</button></div></div>' +
-        '<div class="row2"><button class="btn" data-act="fksksave">Save routine</button><button class="btn ghost" data-act="fkskcancel">Cancel</button></div>' +
+        '<button class="btn" data-act="fksksave">Save routine</button><button class="btn ghost" data-act="fkskcancel">Cancel</button>' +
         '<p class="small muted carefoot">Saved for next time. Past entries keep the steps they were logged with.</p>';
       return h;
     }
@@ -8944,7 +8963,7 @@
   }
   function diceSheet() {
     var d = HB.today(S), pool = HB.dicePool(S, d), n = diceCount(), h = '', nudge = HB.settings(S).diceNudge;
-    var head = '<div class="between dhead"><span class="kicker">Pick one for me</span><button class="sk-close" data-act="hdclose">Close</button></div>';
+    var head = badge('dice', 'violet') + '<span class="k"><b>Pick one for me</b><i>One thing to do next</i></span>';
     var tally = '<span class="small muted">Done by dice today ' + pips(n) + (n ? ' <b>' + n + '</b>' : '') + '</span>';
     if (dice.done) {
       var D = dice.done;
@@ -8977,7 +8996,7 @@
           return '<button class="chip' + (dice.filter === o[0] ? ' on' : '') + '" data-act="hdfilter" data-id="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
     }
     dice.spin = false;
-    return '<div class="sheetwrap"><button class="dim" data-act="hdclose" aria-label="Close"></button><div class="sheet dsheet" role="dialog" aria-label="Pick one for me"><div class="grab"></div>' + head + h + '</div></div>';
+    return sheetBox({ act: 'hdclose', cls: 'dsheet', head: head, body: h, label: 'Pick one for me' });
   }
   function diceAct(a, id) {
     var d = HB.today(S), pool = HB.dicePool(S, d);
@@ -9016,9 +9035,11 @@
     }
   }
 
+  // The same header as a habit's or to-do's own page: Back on the left, then the name.
+  function formHead(act, title) { return '<div class="fhdr"><button class="iconbtn" data-act="' + act + '" aria-label="Back">' + ic('back') + '</button><h2>' + title + '</h2></div>'; }
   function habitForm() {
     var H = HB.habit({ name: '' });
-    var h = '<div class="glass card"><h2>New habit</h2>' + fld('Name', inp('hf-name', H.name)) + habitFields(H, false);
+    var h = formHead('hcancel', 'New habit') + '<div class="glass card">' + fld('Name', inp('hf-name', H.name)) + habitFields(H, false);
     return h + '<button class="btn" data-act="hsave">Save</button><button class="btn ghost" data-act="hcancel">Cancel</button></div>';
   }
   // The habit's settings: on the New habit card, and inline on a habit's own page (inline: true), where each change saves.
@@ -9107,7 +9128,7 @@
     var t = todoEdit === 'new' ? { name: '', repeat: 'none', every: 1, days: 127, time: -1 } : HB.findItem(S, 'todo', todoEdit) || {};
     var mask = todoForm.mask === undefined ? (t.days || 127) : todoForm.mask, lists = LS.items(S, 'list'), rp = todoForm.repeat || t.repeat || 'none';
     var flags = todoForm.flags || (todoForm.flags = { remind: todoEdit === 'new' ? true : !!t.remind, fromCompletion: !!t.fromCompletion, quest: !!t.quest, flagged: !!t.flagged });
-    var h = '<div class="glass card"><h2>' + (todoEdit === 'new' ? 'New to-do' : 'Edit to-do') + '</h2>';
+    var h = formHead('tcancel', todoEdit === 'new' ? 'New to-do' : 'Edit to-do') + '<div class="glass card">';
     h += fld('To-do', inp('tf-name', t.name)) + fld('Notes <i>optional</i>', '<textarea id="tf-notes" rows="3">' + esc(t.notes || '') + '</textarea>');
     if (lists.length) h += fld('List', sel('tf-list', [['', 'To-do']].concat(lists.map(function (l) { return [l.id, l.name]; })), t.list || todoList || ''));
     h += fld('Due <i>optional</i>', inp('tf-due', t.due, ' type="date"')) + fld('Time <i>optional</i>', inp('tf-time', t.time >= 0 ? hm2(t.time) : '', ' type="time"'));
@@ -10594,28 +10615,59 @@
       document.body.appendChild(s);
     });
   }
+  /* 0.94: a scan that gets nowhere is not a dead end. Search and typing the food in are on the page the whole time; after
+     ten seconds with nothing read it says what to try, and with no camera they take the camera's place. */
+  var SCAN_HOLD = 'Hold the barcode inside the box.';
   function viewScan() {
-    return '<div class="hdr"><h1><span class="sub">Food</span>Scan a barcode</h1></div><div class="glass card"><div class="scanbox"><video id="scanv" muted playsinline autoplay></video></div>' +
-      '<p class="small muted" id="scanmsg">' + esc(scan.msg || 'Hold the barcode inside the box.') + '</p></div><button class="btn ghost" data-act="xscanno">Cancel</button>';
+    var find = '<button class="btn' + (scan.fail ? '' : ' ghost') + '" data-act="xscanfind">' + ic('search') + 'Search foods</button>', type = '<button class="btn ghost" data-act="xscantype">' + ic('pen') + 'Type it in</button>', no = '<button class="btn ghost" data-act="xscanno">Cancel</button>';
+    var h = '<div class="hdr"><h1><span class="sub">Food</span>Scan a barcode</h1></div>';
+    if (scan.fail) return h + '<div class="glass card"><h2>The camera didn\'t start</h2><p class="muted" id="scanmsg" role="alert">' + esc(scan.msg) + '</p><button class="btn ghost" data-act="xscan">Try the camera again</button></div>' + find + type + no;
+    return h + '<div class="glass card"><div class="scanbox"><video id="scanv" muted playsinline autoplay></video></div>' +
+      '<p class="small muted" id="scanmsg" role="status">' + esc(scan.msg || SCAN_HOLD) + '</p></div><div class="kicker">No luck scanning?</div><div class="row2">' + find + type + '</div>' + no;
+  }
+  function scanSay(t) { var m = document.getElementById('scanmsg'); if (m) m.textContent = t; }
+  function scanFail(s, e) {
+    if (scan !== s) return;
+    var n = e && e.name || '';
+    s.fail = true;
+    s.msg = /NotAllowed|Permission/.test(n) ? 'Lumen isn\'t allowed to use it. You can allow the camera for Lumen in the phone\'s settings, or add the food another way.' :
+      /NotFound|Overconstrained/.test(n) ? 'Lumen couldn\'t find a camera. Add the food another way.' :
+      'Another app may be using it. Try again, or add the food another way.';
+    if (s.reader) try { s.reader.reset(); } catch (x) { }
+    render();
   }
   function startScan() {
     closeOverlays();
-    scan = { msg: 'Starting the camera…' }; render(true);
+    var s = scan = { msg: 'Starting the camera…' }; render(true);
     loadZXing().then(function (Z) {
-      if (!scan) return;
+      if (scan !== s) return;
       var hints = new Map();
       hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
       var reader = new Z.BrowserMultiFormatReader(hints);
-      scan.reader = reader;
-      var m = document.getElementById('scanmsg'); if (m) m.textContent = 'Hold the barcode inside the box.';
+      s.reader = reader;
+      s.msg = SCAN_HOLD; scanSay(s.msg);
+      setTimeout(function () { if (scan === s && !s.fail) { s.msg = 'Nothing read yet. Try more light, or hold the phone a little farther away.'; scanSay(s.msg); } }, 10000);
       reader.decodeFromVideoDevice(undefined, 'scanv', function (res) {
-        if (res && scan && !scan.got) { scan.got = true; var code = res.getText(); stopScan(); scanned(code); }
-      }).catch(function (e) { if (scan) { scan.msg = 'The camera did not start: ' + (e && e.message || e) + '. You can type the food in instead.'; render(); } });
-    }).catch(function (e) { if (scan) { scan.msg = e.message; render(); } });
+        if (res && scan === s && !s.got) { s.got = true; var code = res.getText(); stopScan(); scanned(code); }
+      }).catch(function (e) { scanFail(s, e); });
+    }).catch(function (e) { scanFail(s, e); });
   }
   function stopScan() {
     if (scan && scan.reader) try { scan.reader.reset(); } catch (e) { }
     scan = null;
+  }
+  /* Leaving the scan page by hand. how: 'find' (the search box), 'type' (the blank form) or '' (Cancel). A code that is
+     still being looked up is let go, and kept with the food when it is found or typed instead. */
+  var scanDraft = null;
+  function scanAway(how) {
+    var looking = scanDraft && logForm.pre === scanDraft, code = looking ? scanDraft.barcode : ''; scanDraft = null;
+    stopScan();
+    if (!how) { if (looking) { logType = null; logForm.pre = {}; } render(true); return; }
+    if (tab !== 'log') { tab = 'log'; logDay = today(); }
+    if (logType !== 'food' || looking) { logForm.pre = code ? { barcode: code, scan: code } : {}; logForm.base = logForm.qty = null; logForm.sets = null; logForm.mode = null; logForm.fav = false; }
+    logType = 'food'; logEdit = null; logForm.editNums = true; fsearch = null; if (flow === 'food') logForm.meal = mealNow();
+    render(true);
+    setTimeout(function () { var q = document.getElementById(how === 'find' ? 'lf-q' : 'lf-name'); if (q && q.focus) q.focus(); }, 60);
   }
   // A scanned code: a food Lumen already knows, else the food database if lookup is on, else a blank form.
   function scanned(code) {
@@ -10628,18 +10680,20 @@
     logDay = logDay || HB.today(S); logEdit = null; logType = 'food'; tab = 'log'; logForm.sets = null; logForm.mode = null;
     logForm.base = null; logForm.qty = logForm.meal = null; logForm.editNums = false; logForm.fav = false; fsearch = null;
     if (known) { logForm.pre = Object.assign({}, known); delete logForm.pre.id; logForm.base = Object.assign({}, logForm.pre); toast('Found ' + known.name + ' in your foods'); showFood(); return; }
-    logForm.pre = { barcode: code };
+    logForm.pre = { barcode: code, scan: code };
+    var miss = function (why) { logForm.pre.miss = why + ' Search by name, or type it in below. Lumen remembers it for the next scan.'; showFood(); };
     if (foodNet === null && hasNative()) try { foodNet = !!call('foodGet').net; } catch (e) { foodNet = false; }
-    if (!(foodNet && hasNative())) { toast('New barcode. Type it in once and Lumen remembers it.'); showFood(); return; }
-    toast('Looking up the barcode…');
-    const draft = logForm.pre;
+    if (!(foodNet && hasNative())) { miss('This barcode is new to Lumen.'); return; }
+    scanSay('Looking up the barcode…');
+    const draft = scanDraft = logForm.pre;
     callAsync('foodLookup', { code: code }).then(function (o) {
       if (tab !== 'log' || logType !== 'food' || logForm.pre !== draft) return;
+      scanDraft = null;
       if (o && o.ok && o.found) {
         ['name', 'qty', 'unit'].concat(NUTR).forEach(function (k) { if (o[k] !== undefined) logForm.pre[k] = o[k]; });
         if (o.serving && o.unit === 'serving') logForm.pre.unit = 'serving (' + o.serving + ')';
         logForm.pre.db = 'Open Food Facts'; cafFill(logForm.pre); logForm.base = Object.assign({}, logForm.pre); toast('Found ' + o.name + (o.serving ? ', per serving (' + o.serving + ')' : ', per 100 g') + '. Check the numbers.'); }
-      else toast(o && o.ok ? 'Not in the food database. Type it in once and Lumen remembers it.' : (o && o.error) || 'Lookup failed');
+      else { miss(o && o.ok ? 'This barcode isn\'t in the food database.' : 'The lookup didn\'t work' + (o && o.error ? ': ' + String(o.error).replace(/\.?$/, '.') : '.')); return; }
       showFood();
     });
   }
@@ -10835,13 +10889,16 @@
   function openSet(k) { toSettings(k); }
   function xAct(a, id) {
     try {
-      if (a === 'xset') { openSet(id); return true; }
+      // Straight to the max heart rate fields, with their fold open.
+      if (a === 'xsethr') { openSet('you'); goalMore = true; render(); setTimeout(function () { var el = document.getElementById('hr-max'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 60); return true; }
+      if (a === 'xset') { var sm = document.getElementById('setmore'); if (sm && tab === 'data' && !setSub) setMore = !!sm.open; openSet(id); return true; }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
       if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }
-      if (a === 'xscanno') { stopScan(); render(true); return true; }
+      if (a === 'xscanno') { scanAway(''); return true; }
+      if (a === 'xscanfind' || a === 'xscantype') { haptic(); scanAway(a === 'xscanfind' ? 'find' : 'type'); return true; }
       if (a === 'xfsearch') { foodSearch(val('lf-q')); return true; }
-      if (a === 'xfmanual') { var q = fsearch && fsearch.q; fsearch = null; logType = 'food'; logEdit = null; logForm.pre = q ? { name: q } : {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; render(); return true; }
+      if (a === 'xfmanual') { var q = fsearch && fsearch.q; fsearch = null; logType = 'food'; logEdit = null; var sc = (logForm.pre || {}).scan; logForm.pre = q ? { name: q } : {}; if (sc) logForm.pre.barcode = logForm.pre.scan = sc; logForm.base = null; logForm.fav = false; logForm.editNums = false; render(); return true; }
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
       if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
@@ -11108,12 +11165,19 @@
     var t = e.target && e.target.id; if (t === 'jq' || t === 'tq') return;
     if ($view.querySelector && $view.querySelector('.sheetwrap')) { e.preventDefault(); L.back(); }
   });
-  /* Downward drag on a sheet's handle closes it, as Back does (nothing in a sheet is unsaved work: each sheet saves as
-     it goes or has its own Save). */
+  /* A downward drag on a sheet's handle or header closes it, as Back does (nothing in a sheet is unsaved work: each
+     sheet saves as it goes). 0.94: the sheet follows the finger, and settles back when let go early. */
   $view.addEventListener('pointerdown', function (e) {
-    var g = e.target && e.target.closest && e.target.closest('.sheetwrap .grab'); if (!g) return;
-    var y0 = e.clientY; try { g.setPointerCapture(e.pointerId); } catch (x) { }
-    g.onpointerup = function (u) { g.onpointerup = null; if (u.clientY - y0 > 54) L.back(); };
+    var g = e.target && e.target.closest && e.target.closest('.sheetwrap .grab, .sheetwrap .shead'); if (!g || e.target.closest('button') || e.button > 0) return;
+    var box = g.closest('.sheet'), wrap = g.closest('.sheetwrap'), y0 = e.clientY, dy = 0;
+    try { g.setPointerCapture(e.pointerId); } catch (x) { }
+    function end(go) {
+      g.onpointermove = g.onpointerup = g.onpointercancel = null; box.classList.remove('drag');
+      if (go) L.back(); else box.style.transform = '';
+    }
+    g.onpointermove = function (m) { dy = Math.max(0, m.clientY - y0); if (dy < 4) return; wrap.classList.remove('in'); box.classList.add('drag'); box.style.transform = 'translateY(' + dy + 'px)'; };
+    g.onpointerup = function (u) { end(u.clientY - y0 > 54); };
+    g.onpointercancel = function () { end(false); };
   });
   // A long press on a Log row opens its actions (Android sends contextmenu on long press).
   $view.addEventListener('contextmenu', function (e) {
