@@ -31,10 +31,11 @@ SOFTWARE.
 assets/web/js/zxing.min.js is from https://github.com/zxing-js/library, licensed under the
 Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Unmodified.
 
-## Bai Jamjuree font
+## Jost font
 
-assets/web/fonts/bai-jamjuree-*.woff2 and res/font/bai_jamjuree_*.ttf (Bai Jamjuree, Copyright 2018 Bai Jamjuree,
-https://github.com/cadsondemak/Bai-Jamjuree) are licensed under the SIL Open Font License, Version 1.1
-(https://openfontlicense.org). The .ttf files are unmodified, as published in https://github.com/google/fonts
-(ofl/baijamjuree). The .woff2 files are the same fonts cut down to Latin characters and converted to WOFF2 with
-fontTools (pyftsubset); nothing else is changed.
+assets/web/fonts/jost-*.woff2 and res/font/jost_*.ttf (Jost, Copyright 2020 The Jost Project Authors,
+https://github.com/indestructible-type/Jost) are licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). The .woff2 files are the Latin subsets published by Fontsource (@fontsource/jost 5.3.1,
+weights 300, 400, 500 and 600), unmodified. The .ttf files are the same four files unpacked from WOFF2 to TrueType
+with fontTools, and their line spacing (ascent 960, descent 260, from 1070 and 375) is tightened so the home-screen
+widgets keep their density; the letter shapes are unchanged. Duskfall 1.1, the design standard Lumen follows, names Jost.

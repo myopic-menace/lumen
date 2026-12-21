@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
     android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
     <!-- The mark: an open circle, a filled tick, or a count ("5/20", "×2") that shrinks to fit. -->
     <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">

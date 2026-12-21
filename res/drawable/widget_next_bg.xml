@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The one next step: as in the app, the card that matters most gets the palette edge (Selenite) around a
-     slightly lit pane of the same glass. No ripple: Moonglass presses never flash. -->
+<!-- The one next step (0.91 Duskfall): a smaller raised surface inside the widget, a step lighter, with the same
+     inset light edge along the top and left. 12dp corners. Duskfall has no outlines, so the gradient edge is gone. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <shape android:shape="rectangle">
-            <gradient android:angle="0" android:startColor="#BDF5EE" android:centerColor="#B4C0FF" android:endColor="#E3C2F2" />
-            <corners android:radius="22dp" />
-        </shape>
+        <shape android:shape="rectangle"><solid android:color="#40000000" /><corners android:radius="12dp" /></shape>
     </item>
-    <item android:left="1.5dp" android:top="1.5dp" android:right="1.5dp" android:bottom="1.5dp">
+    <item android:right="1dp" android:bottom="1.5dp">
+        <shape android:shape="rectangle"><solid android:color="#26FFFFFF" /><corners android:radius="12dp" /></shape>
+    </item>
+    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1.5dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="300" android:startColor="#1A1F2E" android:endColor="#131726" />
-            <corners android:radius="20.5dp" />
+            <gradient android:type="linear" android:angle="305" android:startColor="#161C2C" android:endColor="#10141F" />
+            <corners android:radius="11dp" />
         </shape>
     </item>
 </layer-list>

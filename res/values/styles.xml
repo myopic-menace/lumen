@@ -8,42 +8,45 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:colorAccent">#B4C0FF</item>
-        <item name="android:windowSplashScreenBackground">#06070D</item>
+        <item name="android:windowSplashScreenBackground">#04091A</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg</item>
     </style>
 
-    <!-- Widget type (Moonglass, 0.88): Bai Jamjuree for everything, as in the app; 600 for the title and numbers. The
-         font files are static, one per weight, so each style names its file. -->
+    <!-- Widget type (Duskfall 1.1, 0.91): Jost, as in the app. Spaced capitals for the title and small labels, light
+         numbers, 600 for actions. The font files are static, one per weight, so each style names its file. -->
     <style name="W">
-        <item name="android:fontFamily">@font/bai_jamjuree_regular</item>
+        <item name="android:fontFamily">@font/jost_regular</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:textColor">@color/w_text</item>
     </style>
+    <!-- sk-h2: the widget's title in spaced capitals. -->
     <style name="W.Title">
-        <item name="android:textSize">16sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_semibold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">@font/jost_regular</item>
+        <item name="android:letterSpacing">0.16</item>
+        <item name="android:textAllCaps">true</item>
     </style>
-    <!-- sk-kicker: small spaced capitals in the soft blue-grey. -->
+    <!-- sk-kicker: 11px spaced capitals in the muted blue-grey. -->
     <style name="W.Kicker">
         <item name="android:textSize">10.5sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_semibold</item>
+        <item name="android:fontFamily">@font/jost_semibold</item>
         <item name="android:letterSpacing">0.16</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textColor">@color/w_sub</item>
     </style>
     <style name="W.Name">
         <item name="android:textSize">14sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_medium</item>
+        <item name="android:fontFamily">@font/jost_regular</item>
     </style>
     <style name="W.Strong">
         <item name="android:textSize">14sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_semibold</item>
+        <item name="android:fontFamily">@font/jost_medium</item>
     </style>
     <style name="W.Label">
         <item name="android:textSize">12sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_semibold</item>
+        <item name="android:fontFamily">@font/jost_semibold</item>
     </style>
     <style name="W.Sub">
         <item name="android:textSize">12sp</item>
@@ -53,15 +56,19 @@
         <item name="android:textSize">11sp</item>
         <item name="android:textColor">@color/w_mute</item>
     </style>
-    <!-- sk-num: Bai Jamjuree 600, white. -->
+    <!-- sk-num: Jost Light, tabular. -->
     <style name="W.Num">
         <item name="android:textSize">26sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_semibold</item>
+        <item name="android:fontFamily">@font/jost_light</item>
+        <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:ellipsize">none</item>
     </style>
+    <!-- sk-btn-primary: spaced capitals, 600, dark ink on the gradient. -->
     <style name="W.Btn">
-        <item name="android:textSize">13sp</item>
-        <item name="android:fontFamily">@font/bai_jamjuree_semibold</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:fontFamily">@font/jost_semibold</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textAllCaps">true</item>
         <item name="android:textColor">@color/w_ink</item>
     </style>
 </resources>

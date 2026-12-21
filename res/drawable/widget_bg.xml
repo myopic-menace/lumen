@@ -1,33 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Moonglass glass (0.88). A widget cannot blur the wallpaper behind it, so this is the standard's no-blur glass:
-     solid #111522, the white 13% to 3% diagonal sheen, a 1px #36FFFFFF edge, a 1px #33FFFFFF line inside the top,
-     and the inner line, 1px #1AFFFFFF 6dp inside. 22dp corners. -->
+<!-- Duskfall raised surface without blur (0.91). A widget cannot blur the wallpaper or cast a shadow outside its own
+     bounds, so this is the standard's no-blur surface: #0A0E18, the neutral 145° sheen (white 7% fading out, light from
+     the upper left), and the two inset edges, a faint light line along the top and left and a dark one along the
+     bottom and right. 14dp corners. No outline, no inner line. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="#111522" />
-            <corners android:radius="22dp" />
-        </shape>
+        <shape android:shape="rectangle"><solid android:color="#38000000" /><corners android:radius="14dp" /></shape>
     </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient android:angle="300" android:type="linear" android:startColor="#21FFFFFF" android:centerColor="#08FFFFFF" android:endColor="#00FFFFFF" />
-            <corners android:radius="22dp" />
-        </shape>
+    <item android:right="1dp" android:bottom="2dp">
+        <shape android:shape="rectangle"><solid android:color="#2EFFFFFF" /><corners android:radius="14dp" /></shape>
     </item>
-    <item android:top="1dp" android:left="22dp" android:right="22dp" android:height="1dp" android:gravity="top|fill_horizontal">
-        <shape android:shape="rectangle"><solid android:color="#33FFFFFF" /></shape>
+    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="2dp">
+        <shape android:shape="rectangle"><solid android:color="#0A0E18" /><corners android:radius="13dp" /></shape>
     </item>
-    <item>
+    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="2dp">
         <shape android:shape="rectangle">
-            <stroke android:width="1dp" android:color="#36FFFFFF" />
-            <corners android:radius="22dp" />
-        </shape>
-    </item>
-    <item android:left="6dp" android:top="6dp" android:right="6dp" android:bottom="6dp">
-        <shape android:shape="rectangle">
-            <stroke android:width="1dp" android:color="#1AFFFFFF" />
-            <corners android:radius="16dp" />
+            <gradient android:type="linear" android:angle="305" android:startColor="#12FFFFFF" android:endColor="#00FFFFFF" />
+            <corners android:radius="13dp" />
         </shape>
     </item>
 </layer-list>

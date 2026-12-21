@@ -9,13 +9,13 @@
         <!-- Water: one tap logs the usual glass (the app applies it next time it opens). -->
         <TextView android:id="@+id/water_btn" style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/w_teal" android:background="@drawable/widget_btn_line"
-            android:paddingStart="11dp" android:paddingEnd="11dp" android:paddingTop="5dp" android:paddingBottom="5dp"
+            android:paddingStart="11dp" android:paddingEnd="11dp" android:minHeight="48dp" android:gravity="center"
             android:visibility="gone" android:contentDescription="Log a glass of water" />
     </LinearLayout>
     <!-- The one next step. Tapping it does it: a habit or to-do is ticked here, anything else opens Lumen at that step. -->
     <LinearLayout android:id="@+id/next_box" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_next_bg"
-        android:paddingStart="11dp" android:paddingEnd="7dp" android:paddingTop="9dp" android:paddingBottom="9dp"
+        android:paddingStart="12dp" android:paddingEnd="6dp" android:paddingTop="4dp" android:paddingBottom="4dp"
         android:layout_marginBottom="6dp" android:visibility="gone">
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
             <TextView android:id="@+id/next_text" style="@style/W.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -24,7 +24,7 @@
         </LinearLayout>
         <TextView android:id="@+id/next_btn" style="@style/W.Btn" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:background="@drawable/widget_btn"
-            android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginStart="6dp" />
+            android:paddingStart="12dp" android:paddingEnd="12dp" android:minHeight="48dp" android:gravity="center" android:layout_marginStart="6dp" />
     </LinearLayout>
     <TextView android:id="@+id/empty" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:textSize="13sp" android:paddingStart="4dp" android:visibility="gone" />

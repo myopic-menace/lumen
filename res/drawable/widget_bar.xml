@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Moonglass bar: the Selenite palette gradient with round ends on a faint white track. -->
+<!-- Duskfall bar (sk-bar): the gradient up to the value, round ends, on a faint white track. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <solid android:color="#24FFFFFF" />
+            <solid android:color="#29FFFFFF" />
             <corners android:radius="99dp" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
         <scale android:scaleWidth="100%" android:scaleGravity="start">
             <shape android:shape="rectangle">
-                <gradient android:angle="0" android:startColor="#BDF5EE" android:centerColor="#B4C0FF" android:endColor="#E3C2F2" />
+                <gradient android:angle="0" android:startColor="#BAF8F0" android:centerX="0.55" android:centerColor="#B4C0FF" android:endColor="#E4C0F4" />
                 <corners android:radius="99dp" />
             </shape>
         </scale>

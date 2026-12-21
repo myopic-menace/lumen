@@ -52,12 +52,12 @@ var evState = { days: nights, log: [
   foodDay: { mode: 'times', routines: [{ id: 'r1', food: 'fhuel', name: 'Huel Shake', times: ['07:00', '09:00', '11:00', '13:00', '13:50'], remind: true }] } };
 
 run(evState, function (A) {
-  check('Today has the Next Up card for the 11:00 shake with Had It', /class="glass card fd-next"/.test(A.html()) && /Food · Next Shake/.test(A.html()) && /<h2>11:00 Shake<\/h2>/.test(A.html()) && /Due 24 min ago · 2 of 5 so far/.test(A.html()) && /data-act="lzhad" data-id="r1@11:00">Had It/.test(A.html()));
+  check('Today has the Next Up card for the 11:00 shake with Had It', /class="glass card fd-next"/.test(A.html()) && /Food · Next Shake/.test(A.html()) && /<h2[^>]*>11:00 Shake<\/h2>/.test(A.html()) && /Due 24 min ago · 2 of 5 so far/.test(A.html()) && /data-act="lzhad" data-id="r1@11:00">Had It/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
   check('the Food page shows calories only up top', /<div class="logstats n1"[^>]*><div><b>805<\/b><span>kcal<\/span>/.test(h));
   check('no breakfast, lunch or dinner headings on Ev\'s phone', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h));
-  check('the Huel Shake checklist: 2 of 5 today, five rows, 11:00 due with Had It', /<h2>Huel Shake<\/h2><small class="muted">2 of 5 today/.test(h) && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lzhad" data-id="r1@11:00"/.test(h));
+  check('the Huel Shake checklist: 2 of 5 today, five rows, 11:00 due with Had It', /<h2[^>]*>Huel Shake<\/h2><small class="muted">2 of 5 today/.test(h) && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lzhad" data-id="r1@11:00"/.test(h));
   check('done rows say when, later rows say their time', /<b>7:00 Shake<\/b><small>Had it 7:04 AM/.test(h) && /<b>1:50 Shake<\/b><small>1:50 PM/.test(h));
   check('Anything else: search and favorites (not the shake itself)', /Anything else/.test(h) && /class="logsearch fd-search"/.test(h) && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h));
   check('Today So Far is in time order', /Today So Far/.test(h) && h.indexOf('7:04 AM') < h.indexOf('9:10 AM') && h.indexOf('9:10 AM') < h.indexOf('9:40 AM'));
@@ -102,7 +102,7 @@ var herState = { days: nights, log: [
   items: { food: [{ id: 'fw', name: 'Turkey Wrap', kcal: 380, qty: 1, unit: 'wrap' }, { id: 'fa', name: 'Apple', kcal: 95, qty: 1, unit: 'apple' }] },
   combos: [{ id: 'c1', name: 'My usual lunch: Turkey Wrap + Apple', foods: ['fw', 'fa'], uses: 3 }] };
 run(herState, function (A) {
-  check('meals phone: Today offers her usual lunch at 11:24', /Food · Lunch Next/.test(A.html()) && /<h2>Turkey Wrap \+ Apple<\/h2>/.test(A.html()) && /data-act="lcombo" data-id="c1">Log It/.test(A.html()));
+  check('meals phone: Today offers her usual lunch at 11:24', /Food · Lunch Next/.test(A.html()) && /<h2[^>]*>Turkey Wrap \+ Apple<\/h2>/.test(A.html()) && /data-act="lcombo" data-id="c1">Log It/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
   check('meals phone keeps Breakfast, Lunch, Dinner and Snack', /<h2>Breakfast<\/h2>/.test(h) && /<h2>Lunch<\/h2>/.test(h) && /<h2>Dinner<\/h2>/.test(h) && /<h2>Snack<\/h2>/.test(h));
