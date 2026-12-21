@@ -117,6 +117,14 @@ t('readiness drops with low HRV, high resting HR and fever', () => {
   assert.ok(r.notes.some(x => /HRV/.test(x)) && r.notes.some(x => /temperature/.test(x)));
 });
 
+t('a small dip in HRV is a number, a large one is strain', () => {
+  const days = {}, at = v => { days['2026-12-01'] = { hrv: v, hrLow: 54, tempDev: 0, total: 8 * 3600 }; return S.readiness(days, '2026-12-01').notes.filter(x => /HRV/.test(x)).join(' '); };
+  for (let i = 1; i <= 30; i++) days[S.addDays('2026-12-01', -i)] = { hrv: 40 + (i % 5) * 5, hrLow: 54 + (i % 2), tempDev: 0, total: 8 * 3600 };
+  const small = at(44), large = at(28);
+  assert.ok(!/strain/.test(small), small);
+  assert.ok(/below your normal, a sign your body is under strain/.test(large), large);
+});
+
 t('readiness waits for a baseline', () => {
   const r = S.readiness({ '2026-12-01': { total: 28000 } }, '2026-12-01');
   assert.strictEqual(r.score, null);

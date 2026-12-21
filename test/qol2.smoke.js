@@ -115,7 +115,7 @@ function sitem(n) { return st().items.supplement.filter(function (x) { return !x
   check('a tap handed over again before it was acknowledged is not applied twice', st().log.filter(function (e) { return e.type === 'water' && !e.del; }).length === 1 && slog().filter(function (e) { return e.name === 'Magnesium'; }).length === 2);
   nat.noAck = false; ctx.Lumen.resume();
   check('once saved, the taps are acknowledged and leave the queue', (nat.acked || []).length === 3 && !(nat.actions || []).length);
-  check('the widget gets the usual glass and the health numbers', nat.widget && nat.widget.water && nat.widget.water.ml === 330 && nat.widget.water.total === 330 && nat.widget.health && nat.widget.health.cells.length === 4 && /HRV/.test(JSON.stringify(nat.widget.health)) && /From /.test(nat.widget.health.asof));
+  check('the widget gets the usual glass and the health numbers', nat.widget && nat.widget.water && nat.widget.water.ml === 330 && nat.widget.water.total === 330 && nat.widget.health && nat.widget.health.cells.length === 4 && /HRV/.test(JSON.stringify(nat.widget.health)) && /^Newest day: /.test(nat.widget.health.asof) && nat.widget.water.us === true);
 
   // ---- Not today
   click('fback'); tabTo('today');

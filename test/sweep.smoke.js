@@ -490,7 +490,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('ledit',lunch.id);
   check('the diary opens the existing entry',/Edit food/i.test(a.text()) && /Lunch bowl/.test(a.html()),a);
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
-  check('manual entry keeps the selected meal', /<option selected>dinner/.test(a.html()),a);
+  check('manual entry keeps the selected meal', /<option value="dinner" selected>/.test(a.html()),a);
   a.click('lcancel'); a.click('fback');
   check('food back path reaches the diary, then All', /Today so far/.test(a.text()) && a.ctx.Lumen.back() && /Browse/.test(a.text()),a);
 }
@@ -715,5 +715,52 @@ async function backupAndSync() {
   check('edit can clear an optional value',B.html().includes('data-act="fbclear"'),B);
   B.click('fbclear','stool'); B.click('fbsave'); B.flush();
   check('clearing type preserves original visit',B.st().log.some(e=>e.id===stool.id && !e.del && !e.bristol),B);
+}
+// 0.93 audit: each of these was wrong on a screen somebody opens.
+{
+  // New habit and New to-do forms show the fields for what is chosen, right away.
+  const B=app(fresh()), pick=(id,v)=>{ B.field(id,v); B.els.view.handlers.change({target:B.els[id]}); };
+  B.tab('habits'); B.click('hnew');
+  check('a new habit starts without a goal or weekdays',!/id="hf-goal"/.test(B.html()) && !/data-act="hwday"/.test(B.html()),B);
+  pick('hf-kind','amount');
+  check('choosing a counted habit shows its goal',/id="hf-goal"/.test(B.html()),B);
+  pick('hf-sched','days');
+  check('choosing weekdays shows the days',/data-act="hwday"/.test(B.html()),B);
+  B.click('hcancel'); B.click('tnew');
+  check('a one-time to-do has no repeat fields',!/id="tf-every"/.test(B.html()) && !/data-act="hwday"/.test(B.html()) && !/data-act="tmday"/.test(B.html()),B);
+  pick('tf-repeat','weeks');
+  check('every few weeks asks how many',/Every how many weeks/.test(B.text()) && !/data-act="tmday"/.test(B.html()),B);
+  pick('tf-repeat','monthDays');
+  check('days of the month show the month',/data-act="tmday"/.test(B.html()) && !/Every how many/.test(B.text()),B);
+}
+{
+  // A brand-new phone has nothing to review, and Last week opens its own page from Health.
+  class Sunday extends Date {
+    static now() { return new Date('2026-12-20T10:00').getTime(); }
+    constructor(...args) { super(...(args.length ? args : [Sunday.now()])); }
+  }
+  const E=app(fresh(),false,[],null,null,{Date:Sunday});
+  check('an empty Lumen never says a review is ready',!/review (is )?ready|ready to review/i.test(E.text()),E);
+  const D=fresh(); for (let i=0;i<20;i++) { const d=HB.addDays('2026-12-20',-i); D.days[d]={day:d,total:27000,steps:i?8000:900,readiness:80,sleepSource:'ring'}; }
+  const W=app(D,false,[],null,null,{Date:Sunday}); W.tab('trends'); W.click('vlastweek'); W.flush();
+  check('Last week opens from Health',/Last week/i.test(W.text()) && /Dec 7|Dec 13|Dec 14|Dec 20/.test(W.text()),W);
+  W.tab('today'); W.click('mopen','all'); W.flush();
+  check('today\'s running total is not called short of the usual',/Steps[^]*?So far/.test(W.text()),W);
+}
+{
+  const B=app(fresh()), u=B.ctx.Lumen._unitFor;
+  check('counted units take an s, measured ones do not',u(2,'scoop')==='scoops' && u(1,'scoop')==='scoop' && u(3,'slice (40 g)')==='slices (40 g)' && u(2,'patty')==='patties' && u(2,'glass')==='glasses' && u(250,'ml')==='ml' && u(2,'')==='',B);
+}
+{
+  // A long note is cut at a word and says that it was cut.
+  const S9=fresh(); LS.add(S9,'note',{kind:'note',text:'Walked the long way home after dinner because the evening was warm and the river path was finally open again'},{at:day+'T08:00'});
+  const B=app(S9); B.tab('log');
+  check('a long note ends in an ellipsis',/the river…|the…|path…|was…|river path…/.test(B.text()) && !/finally open again/.test(B.text()),B);
+}
+{
+  // Every font and picture the styles ask for is in the app.
+  const dir=path.join(__dirname,'..','assets','web'), css=fs.readFileSync(path.join(dir,'app.css'),'utf8').replace(/\/\*[^]*?\*\//g,'');
+  const missing=[...css.matchAll(/url\(\s*['"]?([^'")]+)/g)].map(m=>m[1]).filter(u=>!/^(data:|#|https?:)/.test(u) && !fs.existsSync(path.join(dir,u.split(/[?#]/)[0])));
+  check('every file the styles name exists: '+missing.join(', '),!missing.length);
 }
 backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});

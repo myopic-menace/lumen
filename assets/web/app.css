@@ -2203,7 +2203,6 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/jost-400.woff2) format('woff2'); }
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/jost-500.woff2) format('woff2'); }
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/jost-600.woff2) format('woff2'); }
-@font-face { font-family: "Jost"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/bai-jamjuree-bold.woff2) format('woff2'); }
 /* 0.91: these are now the Duskfall 1.1 tokens (Ev's standard, Dec 20 2026; replaces Moonglass). One palette, no picker.
    The names keep the sk- prefix, as the standard asks. */
 :root {
@@ -3170,3 +3169,173 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .view .fd-arrange .linkbtn { margin-top: 10px; }
 .fd-quick .lf-open span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 360px) { .fd-scan { width: 62px; } .fd-quick { gap: 8px; } }
+
+/* ---------- 0.93 audit: one left edge, even gaps, nothing touching (Ev, Dec 21 2026) ---------- */
+/* The page's left edge is the cards' edge. Headers, section headings and labels line up with it, and a label inside a
+   card lines up with the card's text. */
+.hdr, .hdr.chdr, .today-home .chdr, .trend-head { margin: 6px 0 18px; }
+.trend-head, .hdr { gap: 10px; }
+.trend-head .iconbtn:first-child { margin-left: 0; }
+.sethdr { margin: 2px 0 16px; }
+.trend-head:has(> .iconbtn:first-child), .sethdr, .fhdr { gap: 14px; }
+.hdr .find, .hdr .gear, .chdr .find, .chdr .gear, .trend-head .find, .trend-head .gear { margin: 0 !important; }
+.hdr .find + .gear, .trend-head .find + .gear { margin-left: 0 !important; }
+.kicker { margin-left: 0; margin-right: 0; }
+.setkick { margin: 28px 0 12px; }
+.view .setkick + .card { padding-top: var(--sk-pad); }
+.view .hsec { padding-left: 0; padding-right: 0; }
+.week-view { margin-left: 0; margin-right: 0; }
+.view .week-view > .kicker, .view .week-view .health-more { margin-left: 0; margin-right: 0; }
+.one-goal, .goal-links { margin-left: 0; margin-right: 0; }
+.today-then, .today-home .daynav { margin-left: 0; margin-right: 0; }
+.field span { margin-left: 0; }
+/* The first field of a card starts at the card's padding, not 14px under it. */
+.glass.card > .field:first-child, .glass.card > .when:first-child .field, .glass.card > .setrows:first-child { margin-top: 0; }
+/* Rows carry their own padding, so a card that starts or ends with one needs less of its own. */
+.view .glass.card:not(.dlog):has(> :is(.line, .srow, .simple-row, .rmrow, .mrow, .row):first-child), .sheet .glass.card:has(> :is(.line, .srow, .simple-row):first-child) { padding-top: 8px; }
+.view .glass.card:not(.dlog):has(> :is(.line, .srow, .simple-row, .rmrow, .mrow, .row, .tgl, .tgl2):last-child), .sheet .glass.card:has(> :is(.line, .srow, .simple-row, .tgl, .tgl2):last-child) { padding-bottom: 8px; }
+.view .line.observation:first-child { padding-top: 11px; }
+/* One gap between tiles and between the blocks of a page. */
+.sk-hero + .cy-today, .cy-today + .sk-tiles { margin-top: 0; }
+.view .cy-today { margin-bottom: var(--sk-gap); }
+.au-pins { gap: 18px; margin: 0 0 var(--sk-gap); }
+.au-pins + .today-list { margin-top: 0; }
+.today-next { margin-bottom: var(--sk-gap); }
+.view .duenow, .today-next > .nstep { margin-bottom: 0; }
+.today-next > .nstep + .duenow, .today-next > .today-action + .duenow { margin-top: var(--sk-gap); }
+.view > .duenow { margin-bottom: var(--sk-gap); }
+.view > .btn + :not(.btn), .view > .row2 + .glass.card, .view > .morelink + .glass.card, .view > .week-entry + .glass.card, .view > .between + .glass.card, .view > .linkbtn + .glass.card, .view > .rfoot + .glass.card, .view > .chips + p { margin-top: var(--sk-gap); }
+.view .daily-meter { padding: 18px var(--sk-pad) var(--sk-pad); margin: 0 0 var(--sk-gap); }
+.view .daily-meter progress { margin: 0; }
+.view .pin-history { margin-top: 26px; }
+.view .pin-history > summary.glass { min-height: 44px; margin: 0; padding: 0 !important; }
+.view .pin-history .logstats { margin: 8px 0 18px; }
+.view .pin-head { margin: 22px 0 10px; }
+.view .pin-head + .pin-head { margin-top: 6px; }
+.phpill { display: flex; gap: .7em; }
+.phpill i::before { margin-right: .35em; }
+/* Date and time share the row evenly, so neither is cut. */
+.when { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* Sets on the strength form: a row of real fields. */
+.setrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; align-items: end; margin-top: 14px; }
+.setrow.bw { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); }
+.setrow .t { align-self: center; font-size: 14px; color: var(--sk-muted); }
+.setrow.first .t { padding-top: 26px; }
+.setrow .field { margin: 0; }
+.setrow .field input, .setrow .field select { padding-inline: 10px; }
+.setrow:not(.first) { margin-top: 8px; }
+.setrow:not(.first) .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Page text and the plain lists on a page start at the same edge as the cards. */
+.trend-head ~ .tfind, .view .mwhat, .view .pat-frame, .pat-links, .pin-list, .hb-page .ttitle, .view .ttitle { margin-left: 0; margin-right: 0; }
+.trend-fold { padding-left: 0; padding-right: 0; }
+.today-fold, .view > .week-entry { margin-left: 0; margin-right: 0; }
+.shead + .kicker, .fsearch .kicker { margin-left: 0; }
+/* Numbers are Jost Light and card headlines are regular, here as everywhere else (Duskfall 03). */
+.mq .mqtop b, .tricols b, .lab .labv, .ptile b, .mhero .mbig b, .au-result strong, .bigv, .mvn b { font-family: var(--sk-display); font-weight: 300 !important; letter-spacing: 0 !important; color: var(--sk-text); }
+.nextwk > b, .rmhero .k b { font-weight: 400 !important; letter-spacing: 0; }
+.feel-read { font-weight: 400 !important; }
+.tl-row b { color: var(--sk-text); }
+/* Text and controls that touched the control above them. */
+.glass.card > .btn + p, .glass.card > .btn + .small, .glass.card > .field + p, .glass.card > .field + .small, .glass.card > .field + .chips, .glass.card > .btn + .row2, .glass.card > .hint + .chips, .glass.card > .between + .chips, .chips + p, .au-sect + h2 { margin-top: 12px !important; }
+.sld .between + input { margin-top: 8px; }
+.rfoot { margin-bottom: var(--sk-gap); }
+/* Movement sheet: the ring is the gradient on the soft track with a light number, like the other rings. */
+.au-gauge::before { background: conic-gradient(var(--sk-a1), var(--sk-a2) calc(var(--fill) * .55), var(--sk-a3) var(--fill), var(--sk-track) 0) !important; }
+.au-gauge b { font-family: var(--sk-display); font-weight: 300 !important; letter-spacing: 0 !important; }
+.sheet .mvrow { margin-top: 16px; }
+.sheet .mvrow + .mvnote { margin: 4px 0 0; }
+.sheet .mvrow .bar { width: 96px; }
+.sheet .mvnote + .kicker, .sheet .mvrow + .kicker { margin-top: 24px; }
+.sheet .mvlines { margin-top: 0; }
+.sheet .mvlines + .row2 { margin-top: 14px; }
+.sheet .au-gauge { margin-bottom: 22px; }
+.homeedit, .view .home-row { align-items: center; }
+/* Two buttons at the foot of a check-in, like any pair. */
+.qnav > .btn { white-space: nowrap; letter-spacing: .06em !important; font-size: 13.5px !important; padding-left: 10px; padding-right: 10px; }
+/* Back to today is a link among the day arrows, so it takes their colour; as a chosen chip it was dark on dark. */
+.view .daynav .chip.aq, .view .daynav .chip.aq .ic { color: var(--sk-soft) !important; font-weight: 600; }
+/* A closed fold at the end of a card has its own 44px row. */
+.view .glass.card:has(> details.more:last-child:not([open])):not(.fold1) { padding-bottom: 10px; }
+.view .glass.card.fold1 > details.more > summary { min-height: 44px; margin: -10px 0; }
+.view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
+/* The confirmation: Cancel and the action on one line, and focus follows their corners. */
+dialog.df-ask .df-row > * { margin: 0 !important; min-height: 54px; }
+dialog.df-ask .sk-close { padding: 0 14px; border-radius: var(--sk-r-btn); }
+dialog.df-ask .df-row > :focus-visible { outline-offset: 0; }
+/* Customize Today: grip, name and arrows on one line; room before the next group. */
+.view .au-sort { margin: 0 0 12px; padding: 12px var(--sk-pad) 12px 12px; }
+.view .au-sort .pin-grip, .view .pin-edit .pin-grip { align-self: center; display: grid; place-items: center; min-width: 40px; min-height: 44px; padding: 0; }
+.view .au-sort .chip { min-width: 40px; padding: 0 10px; justify-content: center; }
+.view > .chips + h2 { margin-top: 28px; margin-bottom: 12px; }
+.view > .chips + .btn { margin-top: 24px; }
+.glass.card > .kicker:first-child, .glass.card > .fsearch:first-child > .kicker:first-child { margin-top: 0; }
+.view > p.small + .glass.card, .view > p.muted + .glass.card { margin-top: 14px; }
+.view .bathhint { margin: 0 0 14px; }
+/* Evening review: the same 20px edges as the pages and the tab bar under it; room between the two things to tap. */
+#review-scroll { padding-left: var(--sk-gutter); padding-right: var(--sk-gutter); }
+.review-actions { margin: 0 var(--sk-gutter); padding: 8px 0; }
+.review-pane .glass.card > .chip + .linkbtn { margin-left: 14px; min-height: 44px; }
+/* Tags: the first heading starts at the card's padding, and the note above the list has room. */
+.taglist > .tgrp:first-child > .kicker, .taglist > .tagsort:first-child > .kicker, .jump-list > .jump-log:first-child > .kicker, .jump-list > .kicker:first-child { margin-top: 0; }
+.tgrp > .kicker.tletter { margin: 18px 0 8px; }
+.tagsort > .kicker { margin: 18px 0 10px !important; }
+#tag-groups { margin-bottom: 14px; }
+.jump-list { padding-top: 18px !important; }
+/* A heading and what sits beside it share one line. */
+.card > .between > h2:first-child, .card > .between > .kicker { margin-top: 0; margin-bottom: 0; }
+.card > .between:first-child:has(> h2, > .kicker) { margin-bottom: 10px; }
+/* Narrow phones: the spaced capitals tighten before a label breaks (Duskfall's compact rule). */
+@media (max-width: 370px) {
+  .btn, .view > .today-action { letter-spacing: .06em !important; padding-left: 12px; padding-right: 12px; font-size: 14px !important; }
+}
+/* Large phone text: a page title or the time beside it goes to a second line instead of off the side. */
+.sethdr h1 { white-space: normal; text-wrap: balance; }
+.fhdr { flex-wrap: wrap; row-gap: 8px; }
+
+/* The cycle ring's day is a light number too, and the calendar's key starts at the card's edge. */
+.cy-rtxt { font-weight: 300; }
+.cy-leg { margin-left: 0; margin-right: 0; }
+/* Buttons in the Pick One sheet keep the same gap above and below. */
+.dsheet > .btn + .row2 { margin-top: 10px; }
+.dsheet .row2 .btn { margin-top: 0; }
+/* The week fold has its own count, so the one under it steps aside while the fold is open. */
+.view > details.more[open]:has(.hsum) + .daily-meter { display: none; }
+.dnmore { margin-left: 0; min-height: 44px; margin-bottom: 0; }
+.view .duenow:has(> .dnmore:last-child) { padding-bottom: 8px; }
+/* Text buttons and tick boxes are easier to hit than they look: the touch area reaches past the edge. */
+.linkbtn { position: relative; }
+.linkbtn::after, .hrow .tick::after { content: ""; position: absolute; inset: -10px -6px; }
+.hrow .tick { position: relative; }
+.steps2:empty { display: none; }
+.card .hint.first + .chips { margin-top: 10px; }
+/* In a sheet, the line under a reason or a row of figures sits below its text, not against it. */
+.sheet .note + .line.observation, .sheet .between + .line.observation { margin-top: 10px; }
+/* Search results and the food diary line up with their card's heading. */
+.fsearch .fsrow, .fsearch .kicker { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+.fsearch > :is(.fsrow, p) + .chips { margin-top: 12px; }
+.view .diary-meal { padding-left: var(--sk-pad); padding-right: var(--sk-pad); }
+.view .diary-meal .simple-row { padding-left: 0; padding-right: 0; }
+/* Health: the notes, numbers and folds of a page start where its cards do. */
+.week-view > .wk-frame, .week-view > .week-value, .week-view > .verdict, .week-view > .wk-src, .view > p.wk-src, .view > .wk-frame { margin-left: 0; margin-right: 0; }
+.week-view.tgt { padding: var(--sk-pad); }
+.week-view.tgt > .kicker:first-child { margin-top: 0; }
+.week-view.tgt > .kicker > i { display: block; margin-top: 4px; }
+.view .week-panel .between:first-child { padding-top: 0; }
+.view .week-panel .between:last-child { padding-bottom: 0; }
+.view .glass.card.week-panel { padding: var(--sk-pad); }
+.view .week-view > .simple-row { padding-left: 0; padding-right: 0; }
+.trend-links > summary, .trend-links[open] > summary { padding-left: 0; padding-right: 0; }
+/* A heading with a note beside it: a note that doesn't fit goes under the heading instead of squeezing it. */
+.view .hsec { flex-wrap: wrap; gap: 2px 14px; }
+/* Ring page: the key stands clear of the ring's card, and its text lines up with both cards. */
+.view .rwrap > .rpaired + .rhero { margin-top: 26px; }
+.rtext { margin-left: 0; margin-right: 0; }
+.view .rwrap > .rtext + .glass.card { margin-top: 18px; }
+/* The wind-down time is a light number like every other. */
+.bigline b { font-family: var(--sk-display); font-weight: 300; letter-spacing: 0; color: var(--sk-text); }
+.view .glass.card.hlist .rlive:first-child { padding-top: 8px; }
+.qbig .chip span i { margin-left: 0; }
+/* Rows of chips that scroll sideways run to the screen's edge and start at the page's. */
+.view > .mchips { margin-left: calc(-1 * var(--sk-gutter)); margin-right: calc(-1 * var(--sk-gutter)); padding: 0 var(--sk-gutter); }
+.tghd > .linkbtn { flex: none; white-space: nowrap; }
+.view details.more > .field + .row2 { margin-top: 12px; }

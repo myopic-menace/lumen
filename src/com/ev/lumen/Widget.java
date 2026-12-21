@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -18,22 +19,32 @@ import org.json.JSONObject;
    app stays closed. */
 public final class Widget extends AppWidgetProvider {
     @Override
-    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c)); }
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, width(m, id))); }
+
+    // Made wider or narrower on the Home screen: the top line is worded for the room it has.
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { m.updateAppWidget(id, render(c, width(m, id))); }
+
+    /* The widget's width in dp, or 0 when the launcher hasn't said. */
+    private static int width(AppWidgetManager m, int id) {
+        Bundle o = m.getAppWidgetOptions(id);
+        return o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+    }
 
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, Widget.class));
-        if (ids != null && ids.length > 0) {
-            RemoteViews v = render(c);
-            for (int id : ids) m.updateAppWidget(id, v);
-        }
+        if (ids != null) for (int id : ids) m.updateAppWidget(id, render(c, width(m, id)));
         HealthWidget.updateAll(c);
         ScoresWidget.updateAll(c);
         ActivityWidget.updateAll(c);
     }
 
-    static RemoteViews render(Context c) {
+    static RemoteViews render(Context c, int width) {
+        // Under 230 dp the full title and the water button don't both fit, and the title was cut to "LUM...".
+        boolean narrow = width > 0 && width < 230;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+        v.setTextViewText(R.id.title, narrow ? "Today" : c.getString(R.string.widget_title));
         v.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
         String day = Phone.today(c);
         JSONObject all = Phone.readJson(c, "widget.json"), days = all.optJSONObject("days"), x = days == null ? null : days.optJSONObject(day);
@@ -52,7 +63,7 @@ public final class Widget extends AppWidgetProvider {
         if (w != null && w.optInt("ml") > 0) {
             v.setViewVisibility(R.id.water_btn, View.VISIBLE);
             double tot = day.equals(w.optString("day")) ? w.optDouble("total", 0) : 0;
-            v.setTextViewText(R.id.water_btn, (tot > 0 ? fmt(Math.round(tot / 100.0) / 10.0) + " L · " : "") + "+" + w.optInt("ml") + " ml");
+            v.setTextViewText(R.id.water_btn, waterLabel(tot, w.optInt("ml"), w.optBoolean("us"), narrow));
             v.setOnClickPendingIntent(R.id.water_btn, PendingIntent.getBroadcast(c, 5, new Intent(c, Phone.class).setAction(Phone.ACT_WATER), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         } else v.setViewVisibility(R.id.water_btn, View.GONE);
         v.setTextViewText(R.id.empty, x == null ? "Open Lumen to fill this in" : "All clear for today");
@@ -132,6 +143,11 @@ public final class Widget extends AppWidgetProvider {
         if (r.optBoolean("avoid")) return value > 0 ? "×" + (int) value : "○";
         if (value > 0 && target > 1) return fmt(value) + "/" + fmt(target);
         return "○";
+    }
+    /* "36 oz · +12 oz", or "1.1 L · +350 ml" when Lumen is set to metric. Narrow, the total goes without its unit or not at all. */
+    static String waterLabel(double totalMl, int ml, boolean us, boolean narrow) {
+        if (us) return (totalMl > 0 ? Math.round(totalMl / 29.5735) + (narrow ? " · " : " oz · ") : "") + "+" + Math.round(ml / 29.5735) + " oz";
+        return (totalMl > 0 && !narrow ? fmt(Math.round(totalMl / 100.0) / 10.0) + " L · " : "") + "+" + ml + " ml";
     }
     static String fmt(double d) { return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(Math.round(d * 10) / 10.0); }
 

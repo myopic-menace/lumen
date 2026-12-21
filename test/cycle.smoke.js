@@ -19,6 +19,8 @@ var log = [], days = {}, id = 0;
 var lens = [29, 26, 33, 28, 31, 34], pls = [5, 6, 5, 4, 5, 5], start = add(TODAY, -1), starts = [start];
 for (var i = lens.length - 1; i >= 0; i--) starts.unshift(add(starts[0], -lens[i]));
 starts.forEach(function (s, j) { var n = j < pls.length ? pls[j] : 2; for (var k = 0; k < n; k++) { var d = add(s, k); if (d > TODAY) break; log.push({ id: 'c' + id++, type: 'cycle', day: d, at: d + 'T08:00', flow: 'medium', mod: 1, src: 'lumen' }); } });
+var last = starts[starts.length - 2];
+log.push({ id: 'two', type: 'cycle', day: last, at: last + 'T20:00', symptoms: ['Headache'] });
 // Nightly temperature: lower before ovulation, higher after.
 starts.slice(0, -1).forEach(function (s, j) { for (var k = 0; k < lens[j]; k++) { var d = add(s, k); days[d] = { day: d, tempDev: k + 1 <= lens[j] - 14 ? -0.12 : 0.22, total: 27000 }; } });
 days[TODAY] = { day: TODAY, tempDev: 0.05, total: 27000 };
@@ -106,6 +108,16 @@ setTimeout(function () {
   check('and a second tap takes it back', !saved().log.some(function (e) { return e.type === 'glp' && !e.del && e.symptoms; }));
   check('the page never offers dose advice', !/increase|decrease|skip your|weight/i.test(html().replace(/Ask your prescriber about any dose change/, '')));
   check('back from GLP-1 opened on the Cycle page returns there', ctx.window.Lumen.back() === true && /class="cy-bento"/.test(html()));
+
+  // The first day of the last period holds two entries: one with the flow, one with a headache added that evening. Unmarking the day takes the
+  // flow off the entry that has it and leaves the headache alone.
+  click({ 'data-act': 'flow', 'data-id': 'cycle' });
+  click({ 'data-act': 'fypage', 'data-id': 'cal' });
+  click({ 'data-act': 'fyday', 'data-id': last });
+  click({ 'data-act': 'fymark', 'data-id': last });
+  click({ 'data-act': 'fysavep' });
+  var yd = saved().log.filter(function (e) { return e.type === 'cycle' && !e.del && e.day === last; });
+  check('unmarking a day with two entries takes its flow off and keeps its symptoms', yd.length === 1 && !yd[0].flow && yd[0].symptoms.join() === 'Headache');
 
   click({ 'data-act': 'settings' });
   click({ 'data-act': 'xset', 'data-id': 'you' });

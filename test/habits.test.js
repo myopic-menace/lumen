@@ -348,4 +348,14 @@ t('0.49 notes on a habit, including the Habits app journal', () => {
   assert.throws(() => HB.addHabitNote(S, h.id, '2026-12-12', '  '));
 });
 
+t('a repeat with no date starts on the first day it falls on', () => {
+  // 2026-12-16 is a Wednesday. Weekday bits start on Monday.
+  assert.strictEqual(HB.firstDue({ repeat: 'weekdays', days: 1 << 4 }, '2026-12-16'), '2026-12-18');
+  assert.strictEqual(HB.firstDue({ repeat: 'weekdays', days: 1 << 2 }, '2026-12-16'), '2026-12-16');
+  assert.strictEqual(HB.firstDue({ repeat: 'monthDays', monthDays: [5] }, '2026-12-16'), '2027-01-05');
+  assert.strictEqual(HB.firstDue({ repeat: 'monthDays', monthDays: [5, 28] }, '2026-12-16'), '2026-12-28');
+  assert.strictEqual(HB.firstDue({ repeat: 'weeks', every: 2 }, '2026-12-16'), '2026-12-16');
+  assert.strictEqual(HB.firstDue({ repeat: 'none' }, '2026-12-16'), '2026-12-16');
+});
+
 console.log(n + ' habits tests passed');

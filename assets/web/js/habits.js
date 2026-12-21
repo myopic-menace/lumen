@@ -232,6 +232,12 @@
     for (var i = 0; i < 800; i++) { var d = addDays(day, i); if (matches(t, d)) return d; }
     return day;
   }
+  // When a repeat with no date of its own starts: its first weekday or day of the month on or after `from`.
+  function firstDue(t, from) {
+    if (!t.repeat || t.repeat === 'none' || interval(t)) return from;
+    for (var i = 0; i < 800; i++) { var d = addDays(from, i); if (matches(t, d)) return d; }
+    return from;
+  }
   function listOf(S, t) { return findItem(S, 'list', t.list) || { id: '', name: 'To-do', type: 'tasks' }; }
 
   // Finish a to-do: a side quest counts once more, a checklist item stays ticked, a repeating
@@ -490,7 +496,7 @@
     addDays: addDays, dow: dow, weekOf: weekOf, addMonths: addMonths, today: today, settings: settings,
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
-    matches: matches, nextDue: nextDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
+    matches: matches, nextDue: nextDue, firstDue: firstDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
     habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, inDice: inDice, dicePool: dicePool, rollDice: rollDice, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;

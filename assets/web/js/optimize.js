@@ -15,7 +15,7 @@
   const goals = {
     sleep:['Sleep · hours',7,9,8], steps:['Steps',1,100000,8000], cal:['Active calories · kcal',1,10000,400],
     protein:['Protein · g',1,2000], fiber:['Fiber · g',1,500], aerobic:['Weekly cardio · min',1,10080],
-    strength:['Weekly strength days',1,7], focus:['Focus · 1–5',1,5], energy:['Energy · 1–5',1,5]
+    strength:['Weekly strength · days',1,7], focus:['Focus · 1–5',1,5], energy:['Energy · 1–5',1,5]
   };
   // [name, unit, group]. Append only: the Log form refers to these by position.
   const measures = [
@@ -278,23 +278,32 @@
     return result.sort((a,b)=>b.results.length-a.results.length);
   }
 
-  function benchmarks(rows) {
+  // us: distances, loads and paces are worded in miles and pounds; matching still goes by what was stored.
+  function benchmarks(rows, us) {
+    const mi=0.6213711922, dist=km=>us ? round(km*mi)+' mi' : round(km)+' km', load1=kg=>us ? Math.round(kg*22.046226218)/10+' lb' : Math.round(kg*10)/10+' kg';
+    const names=new Map();
     const sets=new Map();
     for (const r of rows) for (const e of r.lifts.concat(r.cardio)) {
       if (!e.effort) continue;
       const lift=e.type==='strength';
       if (!lift && !(e.km>0 && e.min>0)) continue;
       if (lift && e.mode!=='bodyweight' && e.sets.some(x=>x.kg==null)) continue;
-      const label=lift?[e.exercise,e.variant,e.mode,e.sets.map(x=>(x.side||'')+(x.kg==null?'BW':x.kg+'kg')).join('/')].filter(Boolean).join(' · '):e.activity+' · '+e.km+' km';
-      const k=label+' · effort '+e.effort+'/10';
+      const setup=lift?[e.exercise,e.variant,e.mode,e.sets.map(x=>(x.side||'')+(x.kg==null?'BW':x.kg+'kg')).join('/')].filter(Boolean).join(' · '):e.activity+' · '+e.km+' km';
+      const k=setup+' · effort '+e.effort+'/10';
+      if (lift) {
+        // "4 sets at 135 lb" when they're all the same, else each set's load.
+        const loads=e.sets.map(x=>x.kg==null ? 'bodyweight' : load1(x.kg)), same=loads.every(l=>l===loads[0]);
+        const how=e.mode==='perHand' ? 'per hand' : '';
+        names.set(k,[e.exercise,e.variant,how,same ? e.sets.length+(e.sets.length===1?' set ':' sets ')+(loads[0]==='bodyweight'?'':'at ')+loads[0] : loads.join(', '),'effort '+e.effort+'/10'].filter(Boolean).join(' · '));
+      } else names.set(k,e.activity+' · '+dist(e.km)+' · effort '+e.effort+'/10');
       if (!sets.has(k)) sets.set(k,new Map());
       const series=sets.get(k);
       const kg=r.data.Weight?.v, load=lift && e.mode==='total' && e.sets.every(x=>x.kg===e.sets[0].kg) ? e.sets[0].kg : null;
       const ratio=load && kg ? round(load/kg) : null;
-      const amount=lift?e.sets.reduce((s,x)=>s+x.reps,0):round(e.min/e.km);
-      series.set(r.d,series.has(r.d)?null:{amount,ratio,unit:lift?'reps':'min/km',d:r.d});
+      const amount=lift?e.sets.reduce((s,x)=>s+x.reps,0):round(e.min/(us ? e.km*mi : e.km));
+      series.set(r.d,series.has(r.d)?null:{amount,ratio,unit:lift?'reps':us?'min/mi':'min/km',d:r.d});
     }
-    return [...sets].map(([label,m])=>({label,points:[...m.values()].filter(Boolean)})).filter(x=>x.points.length>=2);
+    return [...sets].map(([k,m])=>({label:names.get(k),points:[...m.values()].filter(Boolean)})).filter(x=>x.points.length>=2);
   }
 
   // Rolling origin, out-of-sample comparison with the person's prior mean. No future observations in training.
