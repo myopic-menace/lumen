@@ -99,6 +99,8 @@ try {
     await act('mback'); await act('settings'); await capture('settings');
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
     for (const k of ['you','mode','floor','away','alerts','wind','dice','ring','food','export','hidden','about']) {
+      // The rarely used pages sit under More, which stays open on the way back.
+      if (k==='mode') { await page.locator('#setmore > summary').click(); await capture('settings-more'); }
       await act('xset',k); await capture('settings-'+k);
       assert.ok(await page.evaluate(() => { const h = document.querySelector('.sethdr h1'); return !!h && h.getBoundingClientRect().height <= parseFloat(getComputedStyle(h).lineHeight) * 1.5; }), 'the '+k+' Settings title fits on one line at '+width);
       await act('setback');

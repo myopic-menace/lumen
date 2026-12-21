@@ -81,7 +81,7 @@ try {
   // The keyboard: the page ends at its top, the tab bar steps aside, and the field is brought into view.
   await tab('today'); await click('#view [data-act="settings"]'); await page.waitForTimeout(400);
   await click('#view [data-act="xset"][data-id="you"]'); await page.waitForTimeout(400);
-  const field = await page.evaluate(() => { const f = [...document.querySelectorAll('#view input:not([type=range]):not([type=checkbox]):not([type=radio]):not([hidden]), #view textarea')].filter(e => e.getClientRects().length).pop(); if (!f) return null; f.scrollIntoView({ block: 'end' }); f.focus(); return true; });
+  const field = await page.evaluate(() => { const f = [...document.querySelectorAll('#view input:not([type=range]):not([type=checkbox]):not([type=radio]):not([hidden]), #view textarea')].filter(e => e.getClientRects().length && !e.closest('details:not([open])')).pop(); if (!f) return null; f.scrollIntoView({ block: 'end' }); f.focus(); return true; });
   assert.ok(field, 'a field to type in on Goals and units');
   await page.evaluate(() => Lumen.kb(320));
   await page.waitForTimeout(120);
@@ -93,7 +93,27 @@ try {
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tabs')).visibility), 'visible', 'the tab bar is back once the keyboard goes');
   assert.equal(await page.evaluate(() => Math.round(document.getElementById('app').getBoundingClientRect().bottom)), 852, 'the page fills the screen again');
 
+  // 0.94: every sheet closes the same ways: a short drag settles back, a long one on the header closes, and so do Escape and Back.
+  const sheets = [['the dice', async () => { await tab('habits'); await click('#view [data-act="hdice"]'); }], ['a score', async () => { await tab('today'); await click('#view [data-ring="sleep"]'); }]];
+  const open = () => page.evaluate(() => !!document.querySelector('.sheetwrap'));
+  for (const [name, go] of sheets) {
+    const drag = async dy => {
+      const b = await page.evaluate(() => { const r = document.querySelector('.sheet .shead').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 6 }; });
+      await page.mouse.move(b.x, b.y); await page.mouse.down(); await page.mouse.move(b.x, b.y + dy / 2); await page.mouse.move(b.x, b.y + dy);
+      const moved = await page.evaluate(() => document.querySelector('.sheet').style.transform); await page.mouse.up(); return moved;
+    };
+    await go(); await page.waitForTimeout(900);
+    assert.equal(await drag(30), 'translateY(30px)', name + ': the sheet follows the finger');
+    assert.equal(await open(), true, name + ': a short drag does not close it');
+    await page.waitForTimeout(400); await drag(90);
+    assert.equal(await open(), false, name + ': a drag down closes it');
+    await go(); await page.keyboard.press('Escape'); assert.equal(await open(), false, name + ': Escape closes it');
+    await go(); await page.evaluate(() => Lumen.back()); assert.equal(await open(), false, name + ': Back closes it');
+    await go(); await page.evaluate(() => document.querySelector('.sheetwrap .dim').click()); assert.equal(await open(), false, name + ': a tap outside closes it');
+    await go(); assert.equal(await page.evaluate(() => { const b = document.querySelector('.sheet .shead .sk-close'); const t = b.textContent; b.click(); return t; }), 'Close'); assert.equal(await open(), false, name + ': Close closes it');
+  }
+
   assert.deepEqual(errors, [], 'no page errors');
   await page.close();
-  console.log('Motion checks passed: no endless repaints, no blur inside pages, in-place taps, calm arrival, room for the keyboard.');
+  console.log('Motion checks passed: no endless repaints, no blur inside pages, in-place taps, calm arrival, room for the keyboard, one way to close every sheet.');
 } finally { await browser.close(); }

@@ -152,7 +152,7 @@ details[open] summary::after { content: "Hide"; }
   font-size: 15px; transition: .25s var(--ease); max-width: 88vw; text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 .empty { text-align: center; padding: 30px 18px; }
-.empty svg { width: 96px; height: 96px; margin: 0 auto 14px; }
+.empty > svg { width: 96px; height: 96px; margin: 0 auto 14px; }
 .field { display: block; margin: 10px 0 0; }
 .field span { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px 2px; }
 .field input, .field select, .field textarea { width: 100%; box-sizing: border-box; padding: 11px 13px; border-radius: 14px; border: 1px solid var(--edge); background: var(--well);
@@ -3339,3 +3339,32 @@ dialog.df-ask .df-row > :focus-visible { outline-offset: 0; }
 .view > .mchips { margin-left: calc(-1 * var(--sk-gutter)); margin-right: calc(-1 * var(--sk-gutter)); padding: 0 var(--sk-gutter); }
 .tghd > .linkbtn { flex: none; white-space: nowrap; }
 .view details.more > .field + .row2 { margin-top: 12px; }
+
+/* ---------- 0.94: one pattern for sheets, dialogs and forms; the Settings More fold; the scan page ---------- */
+/* Sheets: the handle and the header are both a drag handle, and the sheet follows the finger. */
+.sheet { transition: transform .22s var(--ease); }
+.sheet.drag { transition: none; }
+.sheet .grab { position: relative; }
+.sheet .grab::after { content: ""; position: absolute; left: -60px; right: -60px; top: -14px; bottom: -14px; }
+.sheet .shead { touch-action: none; min-height: var(--sk-touch); }
+.sheet .shead .sk-close { margin-right: -6px; }
+.sheet > .kicker { margin: 20px 0 10px; }
+.sheet > .shead + .kicker { margin-top: 0; }
+.jump-top .sk-close { padding: 0 2px 0 10px; }
+.trend-head > .sk-close { margin-left: auto; margin-right: -6px; }
+.mgoal-cancel, .goal-choices > .btn.ghost { margin-top: 16px; }
+/* Settings */
+.view .glass.card.rtop + .setmain { margin-top: 20px; }
+.rtop .rk > span:not(.badge):not(.tag) { flex-basis: 110px; }
+.setmore .more > summary > span { flex: 1; min-width: 0; }
+.setmore .more > summary b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.setmore .more > summary i { display: block; margin-top: 2px; font-style: normal; font-size: 13.5px; font-weight: 400; line-height: 1.4; color: var(--sk-muted); }
+.setmore .slist { border-top: 1px solid var(--sk-line); margin: 6px 0 -10px; padding: 0; }
+/* First run and scanning */
+.empty .emptynote { margin: 14px 0 4px; }
+.scanmiss { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; }
+.scanmiss .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--sk-accent, var(--sk-a2)); }
+/* Narrow phones: two buttons side by side keep their icon and words inside the edge. */
+@media (max-width: 350px) {
+  .view .row2 > .btn:has(.ic, svg) { letter-spacing: 0 !important; font-size: 12.5px !important; padding-left: 8px; padding-right: 8px; gap: 6px; }
+}

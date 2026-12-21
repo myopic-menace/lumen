@@ -763,4 +763,52 @@ async function backupAndSync() {
   const missing=[...css.matchAll(/url\(\s*['"]?([^'")]+)/g)].map(m=>m[1]).filter(u=>!/^(data:|#|https?:)/.test(u) && !fs.existsSync(path.join(dir,u.split(/[?#]/)[0])));
   check('every file the styles name exists: '+missing.join(', '),!missing.length);
 }
-backupAndSync().catch(e=>{console.error(e);process.exitCode=1;});
+{
+  // 0.94: the first screen offers the ring itself, and says what pairing means.
+  const A=app(null);
+  check('first run offers pairing the ring, the export and sample data',/data-act="ringcard"[^]*?Pair your ring/.test(A.html()) && /factory reset/.test(A.text()) && /data-act="import"/.test(A.html()) && /data-act="sample"/.test(A.html()),A);
+  A.click('ringcard');
+  check('Pair your ring opens ring setup',/<h1[^>]*>Ring</.test(A.html()) && /data-act="rs[a-z]+"/.test(A.html()),A);
+  // Settings: a short list first, everything else in one fold, every page still there once.
+  A.tab('data');
+  const at=A.html().indexOf('id="setmore"'), ids=[...A.html().matchAll(/class="srow" data-act="xset" data-id="(\w+)"/g)].map(m=>[m[1],m.index>at]);
+  check('Settings: a short list, the rest under More',at>0 && ids.filter(x=>!x[1]).map(x=>x[0]).join()==='you,alerts,food,hc,export' && ids.filter(x=>x[1]).map(x=>x[0]).join()==='mode,floor,away,wind,dice,hidden,about',A);
+  const S=fresh(); S.away={from:day,to:'',tags:['Away'],mute:[]};
+  const B=app(S); B.tab('data');
+  check('Away moves out of More while it is on',B.html().indexOf('data-id="away"')<B.html().indexOf('id="setmore"') && (B.html().match(/data-id="away"/g)||[]).length===1,B);
+}
+{
+  // 0.94: every sheet comes from sheetBox, so the header, Close and the ways out are the same.
+  const src=fs.readFileSync(path.join(web,'app.js'),'utf8');
+  check('one builder for every sheet',(src.match(/<div class="sheetwrap/g)||[]).length===1);
+}
+async function scanFallback() {
+  const code='0123456789012', scan=async (opts,read)=>{
+    const a=app(fresh(),false,[],undefined,undefined,opts);
+    a.ctx.ZXing={DecodeHintType:{},BarcodeFormat:{},BrowserMultiFormatReader:function(){ this.reset=()=>{}; this.decodeFromVideoDevice=read; }};
+    a.tab('log'); a.click('lpane','food'); a.click('lzscan'); await new Promise(r=>setImmediate(r)); return a;
+  };
+  const reads=(_d,_v,cb)=>{cb({getText:()=>code});return Promise.resolve();};
+  let a=await scan({foodNet:true},()=>new Promise(()=>{}));
+  check('the scan page offers search and typing it in',/data-act="xscanfind"/.test(a.html()) && /data-act="xscantype"/.test(a.html()) && /data-act="xscanno"/.test(a.html()),a);
+  a.click('xscantype');
+  check('Type it in opens the blank food form',/id="lf-name"/.test(a.html()) && /id="lf-q"/.test(a.html()) && !/scanbox/.test(a.html()),a);
+  a=await scan({foodNet:true},()=>Promise.reject(Object.assign(new Error('x'),{name:'NotAllowedError'})));
+  await new Promise(r=>setImmediate(r)); a.flush();
+  check('no camera: the reason in plain words and the other ways in',/allowed to use it/.test(a.text()) && /data-act="xscanfind"/.test(a.html()) && !/<video/.test(a.html()),a);
+  a=await scan({foodNet:true},reads);
+  a.ctx.__lumenCb(a.lookup.id,{ok:true,found:false}); await new Promise(r=>setImmediate(r)); a.flush();
+  check('an unknown barcode opens the form and says what to do',/isn't in the food database|isn&#39;t in the food database/.test(a.html()) && /id="lf-name"/.test(a.html()),a);
+  a.els['lf-q']=el('lf-q'); a.els['lf-q'].value='egg'; a.click('xfsearch');
+  const id=(a.html().match(/data-act="xfpick" data-id="(b?[^"]+)"/)||[])[1];
+  a.click('xfpick',id); a.click('lsave'); a.flush();
+  check('a food found by name keeps the scanned barcode for next time',a.st().log.some(e=>e.barcode===code) && a.st().items.food.some(x=>x.barcode===code),a);
+  // Leaving while the lookup runs: the answer must not write over what is being typed.
+  a=await scan({foodNet:true},reads); a.click('xscantype');
+  a.ctx.__lumenCb(a.lookup.id,{ok:true,found:true,name:'Late answer',qty:1,unit:'serving',kcal:300}); await new Promise(r=>setImmediate(r)); a.flush();
+  check('a late lookup never fills a form opened by hand',!/Late answer/.test(a.html()) && /id="lf-name"/.test(a.html()),a);
+  a=await scan({foodNet:true},reads); a.click('xscanno');
+  a.ctx.__lumenCb(a.lookup.id,{ok:true,found:true,name:'Late answer',qty:1,unit:'serving',kcal:300}); await new Promise(r=>setImmediate(r)); a.flush();
+  check('Cancel during a lookup stays cancelled',!/Late answer/.test(a.html()) && !/id="lf-name"/.test(a.html()),a);
+}
+scanFallback().then(backupAndSync).catch(e=>{console.error(e);process.exitCode=1;});
