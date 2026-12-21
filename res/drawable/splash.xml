@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The window behind the page while Lumen opens: Duskfall's backdrop, #04091A through #141F38 at 55% to #000103. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="270" android:startColor="#0A0D16" android:centerColor="#080A12" android:endColor="#06070D" />
+    <gradient android:angle="270" android:startColor="#04091A" android:centerY="0.55" android:centerColor="#141F38" android:endColor="#000103" />
 </shape>

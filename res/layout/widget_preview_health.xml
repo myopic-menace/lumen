@@ -12,24 +12,24 @@
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="4dp">
             <TextView android:id="@+id/h_v1" android:text="84" style="@style/W.Num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="22sp" android:textColor="@color/w_text"
  />
-            <TextView android:id="@+id/h_l1" android:text="Readiness" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-3dp" />
+            <TextView android:id="@+id/h_l1" android:text="Readiness" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-2dp" />
         </LinearLayout>
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="4dp">
             <TextView android:id="@+id/h_v2" android:text="@string/preview_sleep" style="@style/W.Num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="22sp" android:textColor="@color/w_text"
  />
-            <TextView android:id="@+id/h_l2" android:text="Sleep" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-3dp" />
+            <TextView android:id="@+id/h_l2" android:text="Sleep" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-2dp" />
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="4dp">
             <TextView android:id="@+id/h_v3" android:text="@string/preview_hrv" style="@style/W.Num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="22sp" android:textColor="@color/w_text"
  />
-            <TextView android:id="@+id/h_l3" android:text="HRV" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-3dp" />
+            <TextView android:id="@+id/h_l3" android:text="HRV" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-2dp" />
         </LinearLayout>
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="4dp">
             <TextView android:id="@+id/h_v4" android:text="@string/preview_rhr" style="@style/W.Num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="22sp" android:textColor="@color/w_text"
  />
-            <TextView android:id="@+id/h_l4" android:text="Resting HR" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-3dp" />
+            <TextView android:id="@+id/h_l4" android:text="Resting HR" style="@style/W.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="-2dp" />
         </LinearLayout>
     </LinearLayout>
     <TextView android:id="@+id/h_asof" android:text="Last night · synced 7:05 AM" style="@style/W.Foot" android:layout_width="match_parent" android:layout_height="wrap_content"

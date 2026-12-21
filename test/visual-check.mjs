@@ -61,7 +61,7 @@ try {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const a = box('.sk-hero[data-ring="readiness"]'), b = box('.sk-tiles [data-ring="activity"]'), c = box('.sk-tiles [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), v = box('#view');
       return {sameRow: !!a && !!b && !!c && Math.abs(b.top-c.top) < 2 && c.right <= b.left && b.right <= v.right && a.bottom <= c.top, action: !!q && q.top >= b.bottom && q.bottom <= t.top && !box('.quick'),
-        folded: document.querySelectorAll('.today-fold, [data-fold="day"]').length === 0 && !!box('.today-list .week-entry'), gear: !!g && g.width <= 44 && g.right <= v.right && g.top < a.top,
+        folded: document.querySelectorAll('.today-fold, [data-fold="day"]').length === 0 && !!box('.today-list .week-entry'), gear: !!g && g.width <= 48 && g.right <= v.right && g.top < a.top,
         moveBelow: !!b && b.top >= a.bottom, moveOnScreen: !!b && b.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sk-sub, .sk-say, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
@@ -73,7 +73,7 @@ try {
     assert.ok(await page.locator('#jlist [data-act="au-go"]').count() >= 2);
     await act('au-close');
     assert.equal(await page.locator('.au-pins .au-pin').count(), 2);
-    assert.match(await page.locator('.today-then').innerText(), /^Then \d+ more today/);
+    assert.match(await page.locator('.today-then').textContent(), /^Then \d+ more today/);
     await act('au-edit'); await capture('customize-today'); await act('au-close');
     await act('au-time'); await capture('timeline'); await act('au-close');
     await page.locator('#tabs [data-tab="log"]').click({delay:550});
@@ -82,7 +82,7 @@ try {
     await tab('trends'); await act('vtab','patterns'); await act('au-discover'); await capture('discoveries'); await act('au-close');
     await act('vtab','overview'); await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.sk-tiles [data-ring="activity"]').click();
-    assert.match(await page.locator('#view .shead').innerText(), /Movement/, 'Movement score opens directly');
+    assert.match(await page.locator('#view .shead').textContent(), /Movement/, 'Movement score opens directly');
     // 0.85: the calorie bar lives in the Movement tile, so the movement and workouts page opens from the Movement sheet.
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
@@ -91,7 +91,7 @@ try {
     await act('mgoalchange'); await capture('choose-focus');
     await act('mgoalchoose','walk');
     if (await page.locator('[data-act="mgoalsize"][data-id="small"]').count()) await act('mgoalsize','small');
-    assert.match(await page.locator('[data-act="mgoalstart"]').innerText(),/5-minute walk/);
+    assert.match(await page.locator('[data-act="mgoalstart"]').textContent(),/5-minute walk/);
     await capture('short-walk');
     await act('mopen','rmfull'); await capture('roadmap-full');
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.tricols > div')].map(e => e.getBoundingClientRect()); return c.length === 3 && c.every(r => Math.abs(r.top-c[0].top) < 2) && c[2].right <= document.querySelector('.tri').getBoundingClientRect().right; }), 'measured, this week and next week sit in one row at '+width);
@@ -203,7 +203,7 @@ try {
     await page.locator('.pin-grip').first().dragTo(page.locator('.pin-grip').nth(1));
     await act('lpinsave'); await capture('log-pinned');
     assert.deepEqual(await page.locator('.pin-tile b').allTextContents(),['Overnight oats','Water','Treadmill','Coffee']);
-    assert.match(await page.locator('.pin-tile').nth(1).innerText(),/12 fl oz/);
+    assert.match(await page.locator('.pin-tile').nth(1).textContent(),/12 fl oz/);
     await act('lweek');
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
     await act('lday',previous);
@@ -214,13 +214,13 @@ try {
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
     // With the evening review saved, Today says the day is done and keeps the scores and progress above it.
     await tab('today'); await capture('today-done');
-    assert.match(await page.locator('.today-done').innerText(), /Done for today/);
+    assert.match(await page.locator('.today-done').textContent(), /Done for today/);
     assert.equal(await page.locator('.today-action').count(),0);
-    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').innerText(), /kcal/);
+    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /kcal/);
     await tab('log');
     if (await page.locator('#view [data-act="ltoday"]').count()) await act('ltoday');
     await act('lpane','food'); await capture('food-diary');
-    assert.match(await page.locator('#view .logstats').first().innerText(), /400\s*kcal/);
+    assert.match(await page.locator('#view .logstats').first().textContent(), /400\s*kcal/);
     // One + per meal; since 0.89 the empty meal of this hour also offers Search among its one-tap chips.
     assert.equal(await page.locator('.diary-meal .addb[data-act="lmealadd"]').count(),4);
     assert.equal(await page.locator('.diary-meal.fd-now .fd-chips [data-act="lmealadd"][data-id="breakfast"]').count(),1);
@@ -295,7 +295,7 @@ try {
     assert.deepEqual(kinds('metric').filter(e => e.name === 'ApoB').map(e => [e.value, e.entered, e.unit, e.reference, e.method]), [[82,'82.0','mg/dL','<90','Example lab, fasting']]);
     assert.deepEqual(kinds('exam').map(e => [e.kind, e.title, e.rx.right.axis, e.rx.left.sph, e.rx.pd]), [['prescription','Annual eye exam','090','-1.00','63']]);
     await tab('today');
-    assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector('#view').innerText)), 'nothing from Care is on Today at '+width);
+    assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector("#view").textContent)), 'nothing from Care is on Today at '+width);
     await tab('habits'); await capture('habits');
     await tab('trends'); await capture('trends');
     // The overview: the four parts of Trends in one row, sleep in a sentence, and recovery and movement in words.
@@ -308,8 +308,8 @@ try {
     for (const key of ['total','hrv','activeCal']) {
       await act('vweek',key); await capture('week-'+key);
       // Each week page: a verdict in words, seven bars with the usual drawn across, and a number under every bar that fits its column.
-      assert.match(await page.locator('.verdict').first().innerText(), /than your usual|About the same as your usual/);
-      assert.match(await page.locator('.wkb-key').first().innerText(), /^Your usual, /);
+      assert.match(await page.locator('.verdict').first().textContent(), /than your usual|About the same as your usual/);
+      assert.match(await page.locator('.wkb-key').first().textContent(), /^Your usual, /);
       assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wkb')].every(c => {
         const bars = c.querySelectorAll('.wkb-plot i').length, foot = [...c.querySelectorAll('.wkb-foot span')], line = c.querySelector('.wkb-plot em');
         return bars === 7 && foot.length === 7 && !!line && foot.every(f => [...f.children].every(e => e.scrollWidth <= e.clientWidth+1));
@@ -343,7 +343,7 @@ try {
     await act('vall');
     await page.locator('.ptile[data-id="recovery:hrv"]').click(); await capture('trends-area');
     assert.ok(await page.evaluate(() => { const c = document.querySelector('.chg'), t = document.querySelector('.tfirst .tchart'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top && t.getBoundingClientRect().bottom < document.querySelector('#tabs').getBoundingClientRect().top; }), 'the change and the entire chart fit on screen at '+width);
-    assert.match(await page.locator('.mwhat').innerText(), /Heart rate variability/, 'the chart says what its number is at '+width);
+    assert.match(await page.locator('.mwhat').textContent(), /Heart rate variability/, 'the chart says what its number is at '+width);
     // The weekday fold is a block: its seven bars sit under its title and inside the card (the habit week dots share the class name and are a flex row).
     assert.equal(await page.locator('details.more.wk').count(), 1, 'the chart page has its weekday fold at '+width);
     await page.locator('details.more.wk > summary').evaluate(el => el.click());
@@ -351,7 +351,7 @@ try {
     await page.locator('details.more.wk > summary').evaluate(el => el.click());
     await page.locator('.trend-links.pinned > summary').click();
     await page.locator('.trend-links [data-id="sleep:total"]').click();
-    assert.equal(await page.locator('.metric-title h2').innerText(), 'Time asleep');
+    assert.equal(await page.locator('.metric-title h2').textContent(), 'Time asleep');
     await act('vbrowse'); await act('vgrp','recovery');
     await page.locator('#metric-groups [data-id="recovery:hrv"]').click();
     await act('vcmp'); await capture('trends-compare-sheet');

@@ -89,6 +89,7 @@
     if (a && a !== document.body && $view.contains && $view.contains(a) && a.scrollIntoView) setTimeout(function () { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) { } }, 30);
   };
   L.back = function () {
+    if (askNow) { askNow.close('cancel'); return true; }
     if (support) { support = null; render(true); return true; }
     if(panel) { auroraAction('close'); return true; }
     if (breath && breath.running) { endBreath(false); return true; }
@@ -480,6 +481,29 @@
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on', 'act'); }, 2800);
   }
   function haptic() { if (hasNative()) try { call('haptic', {}); } catch (e) { } }
+  /* 0.91 Duskfall: consequential and destructive choices ask in a centred dialog over a dim, blurred page, in place of the
+     WebView's plain confirm box. Cancel is always there; Back, Escape and a tap outside cancel; the background is inert
+     and focus returns to the control that asked. Without a real page (the test harness) it falls back to confirm(). */
+  var askNow = null;
+  function ask(title, msg, ok, fn, danger) {
+    if (typeof HTMLDialogElement !== 'function' || !document.body || !document.body.appendChild) { if (confirm(title + (msg ? '\n\n' + msg : ''))) fn(); return; }
+    if (askNow) askNow.close('cancel');
+    var opener = document.activeElement, d = document.createElement('dialog');
+    d.className = 'df-ask'; d.setAttribute('aria-labelledby', 'df-ask-t');
+    d.innerHTML = '<h2 id="df-ask-t">' + esc(title) + '</h2>' + (msg ? '<p>' + esc(msg) + '</p>' : '') +
+      '<div class="df-row"><button type="button" class="sk-close" value="cancel">Cancel</button><button type="button" class="btn' + (danger ? ' danger' : '') + '" value="ok">' + esc(ok) + '</button></div>';
+    d.addEventListener('click', function (e) {
+      if (e.target === d) { d.close('cancel'); return; }
+      var b = e.target.closest && e.target.closest('button[value]'); if (b) d.close(b.value);
+    });
+    d.addEventListener('close', function () {
+      askNow = null; var v = d.returnValue; d.remove();
+      if (opener && opener.focus && document.contains(opener)) try { opener.focus({ preventScroll: true }); } catch (e) { }
+      if (v === 'ok') fn();
+    });
+    document.body.appendChild(d); askNow = d; d.returnValue = ''; d.showModal();
+    var first = d.querySelector(danger ? '.sk-close' : '.btn'); if (first) first.focus();
+  }
   // 0.85 Skyglass: every score ring is the one aurora (#skRing in index.html). The label says which score it is.
   function colorFor(s) { return s === null ? 'url(#gMute)' : 'url(#skRing)'; }
   // Aurora (0.46): a good score's ring is the thick teal-blue-violet arc; fair is blue to violet, low stays rose.
@@ -555,11 +579,11 @@
     if (sw && sheetIn) sw.classList.add('in');
     sheetIn = false;
   }
-  // The arrival (rise 1.1 s after up to 0.3 s of stagger, the one glare pass) is over after 3.6 s: the cards are at rest.
+  // The arrival (Duskfall Glide: a 900 ms rise after up to 325 ms of stagger) is over after 1.3 s: the cards are at rest.
   var skEnter = null;
   function skSettle() {
     clearTimeout(skEnter);
-    skEnter = setTimeout(function () { try { $view.classList.remove('enter'); [].forEach.call($view.children || [], function (c) { c.classList.remove('sk-in'); }); } catch (e) { /* decoration only */ } }, 3600);
+    skEnter = setTimeout(function () { try { $view.classList.remove('enter'); [].forEach.call($view.children || [], function (c) { c.classList.remove('sk-in'); }); } catch (e) { /* decoration only */ } }, 1300);
   }
   /* 0.85 Skyglass: choices slide, they never jump. The tab bar's aurora underline and each switch's highlight move to the
      new choice with a small spring. A switch that was redrawn starts its highlight from where it was before. */
@@ -571,12 +595,23 @@
     g.classList.add('sk-on');
     if (!on || !g.getClientRects().length) { ind.style.opacity = '0'; return; }
     ind.style.opacity = '';
-    var x = isTabs ? on.offsetLeft + (on.offsetWidth - 22) / 2 : on.offsetLeft, y = isTabs ? Math.round(on.offsetTop + on.offsetHeight / 2 + 15) : on.offsetTop; // under the lifted 22 px icon, never on it
-    var t = 'translate(' + x + 'px,' + y + 'px)', w = isTabs ? 22 : on.offsetWidth, was = skPrev[key];
-    if (!isTabs) ind.style.height = on.offsetHeight + 'px';
+    /* 0.91 Duskfall: a 3px gradient underline. In the tab bar it is 20px wide, 5px above the button's foot; under a Day /
+       Week / Month switch it is up to 42px wide at the foot. Moving, it first stretches from where it was toward the new
+       choice for 240 ms, then settles under it for 240 ms; a quick second tap retargets from wherever it is. */
+    var w = isTabs ? 20 : Math.min(42, on.offsetWidth), x = on.offsetLeft + (on.offsetWidth - w) / 2, y = on.offsetTop + on.offsetHeight - (isTabs ? 5 : 3);
+    var t = 'translate(' + x + 'px,' + y + 'px)', was = skPrev[key];
     var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (was && was.t !== t && !calm && ind.style.transform !== t) { ind.classList.remove('sk-go'); ind.style.transform = was.t; ind.style.width = was.w + 'px'; void ind.offsetWidth; ind.classList.add('sk-go'); }
-    ind.style.transform = t; ind.style.width = w + 'px'; skPrev[key] = { t: t, w: w };
+    clearTimeout(ind._t);
+    if (was && was.t !== t && !calm) {
+      var from = was.x;
+      try { var m = new DOMMatrix(getComputedStyle(ind).transform); if (ind.style.transform) from = m.m41; } catch (e) { }
+      if (ind.style.transform !== was.t && !ind.classList.contains('sk-go')) { ind.style.transform = was.t; ind.style.width = was.w + 'px'; void ind.offsetWidth; }
+      ind.classList.add('sk-go');
+      var left = Math.min(from, x), right = Math.max(from + was.w, x + w);
+      ind.style.transform = 'translate(' + left + 'px,' + y + 'px)'; ind.style.width = (right - left) + 'px';
+      ind._t = setTimeout(function () { ind.style.transform = t; ind.style.width = w + 'px'; }, 240);
+    } else { ind.classList.remove('sk-go'); ind.style.transform = t; ind.style.width = w + 'px'; }
+    skPrev[key] = { t: t, w: w, x: x };
   }
   // Decoration only: where the page has no real layout (the test DOM), it does nothing, and it never stops a render.
   function skSlide() {
@@ -588,8 +623,8 @@
     } catch (e) { /* a highlight that cannot be placed stays where it was */ }
   }
   window.addEventListener('resize', function () { skPrev = {}; skSlide(); });
-  /* 0.88 Moonglass spark: the control just tapped pops and sends out one ring of light after the redraw. Only that one:
-     every other ticked box or chosen chip stays still, however often the page is drawn again. */
+  /* Light feedback (0.91 Duskfall): the control just ticked swells once after the redraw (0.88 sent out a ring of light).
+     Only that one: every other ticked box or chosen chip stays still, however often the page is drawn again. */
   var skTap = null;
   $view.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
@@ -618,14 +653,11 @@
     [].forEach.call(list, function (r) { var lo = +r.min || 0, hi = r.max === '' || r.max === undefined ? 100 : +r.max; if (r.style && r.style.setProperty) r.style.setProperty('--sk-fill', (hi > lo ? (r.value - lo) / (hi - lo) * 100 : 0) + '%'); });
   }
   $view.addEventListener('input', function (e) { if (e.target && e.target.type === 'range') skFill(e.target); }, true);
-  // The palette: Selenite (no attribute), Moonstone or Holo. Settings › Look.
-  var PALS = [['selenite', 'Selenite', 'Mint and pink cooled toward silver and periwinkle.'], ['moonstone', 'Moonstone', 'Silver-white, periwinkle and soft violet.'], ['holo', 'Holo', 'Mint, lilac and pink pearl.']];
-  function palNow() { return S && (S.pal === 'moonstone' || S.pal === 'holo') ? S.pal : 'selenite'; }
+  // 0.91 Duskfall has a single palette and no theme picker. A saved S.pal stays in the data (it rides in backups) but
+  // no longer changes the look.
   function skPal() {
-    var r = document.documentElement, v = palNow();
-    if (!r || !r.setAttribute) return;
-    if (r.getAttribute && r.getAttribute('data-sk-pal') === (v === 'selenite' ? null : v)) return;
-    if (v === 'selenite') r.removeAttribute('data-sk-pal'); else r.setAttribute('data-sk-pal', v);
+    var r = document.documentElement;
+    if (r && r.removeAttribute && r.getAttribute && r.getAttribute('data-sk-pal')) r.removeAttribute('data-sk-pal');
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); });
   function dialKey(c) { var b = c.closest ? c.closest('[data-ring]') : null; return b ? b.getAttribute('data-ring') : ''; }
@@ -1790,7 +1822,7 @@
     const dates = RM.reviewDates(day), upcoming = S.weeklyGoals?.[dates.next];
     const trial = S.weekFocus?.trial;
     return head+'<section class="one-goal"><div class="kicker">One focus</div>'+ic(goal.icon,'goal-icon')+
-      '<h2>'+esc(goal.title)+'</h2><p>'+esc(p.label)+' · '+hint+'</p>'+
+      '<h2 class="df-name">'+esc(goal.title)+'</h2><p>'+esc(p.label)+' · '+hint+'</p>'+
       '<p class="goal-progress">'+goalProgressText(p)+'</p>'+goalControls(p)+'</section>'+
       '<div class="goal-links">'+detail('Why this goal?', '<p>'+esc(goalWhy(plan))+' '+esc(goal.why)+'</p>'+
         '<p class="small muted">One checkmark per day. Smaller versions count, too.</p>')+
@@ -2045,7 +2077,7 @@
     if (m) {
       var r = trialResult(trial, m);
       var adv = trialAdvice(trial, m, r);
-      h += '<div class="glass card"><span class="kicker">' + esc(m.name) + (trial.prev ? ' · revised' : '') + '</span><h2>' + esc(trial.text) +
+      h += '<div class="glass card"><span class="kicker">' + esc(m.name) + (trial.prev ? ' · revised' : '') + '</span><h2 class="df-name">' + esc(trial.text) +
         '</h2><p>' + esc(r.summary || 'Collecting comparable days') + '</p><p class="small">' + esc(trialVerdict(trial, m, r)) + '</p>' +
         (didCount(trial).n ? '<p class="small">You did it on ' + didCount(trial).yes + ' of ' + didCount(trial).n + ' days you answered' + (r.full && r.did.n ? ' (' + r.did.yes + ' of ' + r.did.n + ' in the last 7 days)' : '') + '. Days with no answer are not counted.</p>' : '') +
         (adv ? '<p class="onething">' + ic('spark') + '<span>' + esc(adv) + '</span></p>' : '') +
@@ -2121,7 +2153,7 @@
   }
   function rmAct(a, id) {
     if (a.startsWith('mgoal')) return weeklyAct(a,id);
-    if (a === 'mrmrebuild') { if (!confirm('Rebuild the roadmap from your latest 30 days? Phase 1 starts again today.')) return true; S.roadmap = null; S.weekFocus = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); return true; }
+    if (a === 'mrmrebuild') { ask('Rebuild the roadmap from your latest 30 days?', 'Phase 1 starts again today.', 'Rebuild', function () { S.roadmap = null; S.weekFocus = null; rmC = null; roadmap(); save(); render(); toast(S.roadmap ? 'Roadmap rebuilt' : 'Needs 14 nights first'); }); return true; }
     if (a === 'mweekfocus' || a === 'mtrial') {
       var old = S.weekFocus?.trial, k = a === 'mweekfocus' ? id : old?.k;
       var m = roadmap()?.metrics.find(x => x.k === k);
@@ -2759,7 +2791,7 @@
     } else return '';
     if (trend) h += '<div class="row2"><button class="btn ghost" data-act="vopen" data-id="' + trend[0] + ':' + trend[1] + '">' + trend[2] + '</button></div>';
     return '<div class="sheetwrap"><button class="dim" data-act="bclose" aria-label="Close"></button><div class="sheet" role="dialog"><div class="grab"></div>' +
-      '<div class="shead">' + head + '<button class="iconbtn sm" data-act="bclose" aria-label="Close">' + ic('close') + '</button></div>' + h + '</div></div>';
+      '<div class="shead">' + head + '<button class="sk-close" data-act="bclose">Close</button></div>' + h + '</div></div>';
   }
   function briefAct(a, id) {
     if (/^bdue/.test(a)) return dueAct(a, id);
@@ -3248,6 +3280,13 @@
      after a change of device) keeps its bar and its number, drawn fainter: it was recorded, it is only not averaged. */
   /* 0.85: one area of the week as a card: its name and status, the week's average, a sentence, and the seven days as the
      aurora line (Ev liked Layout A's line graph and wanted it used in a couple of places). Tapping opens the week page. */
+  /* 0.91 Duskfall topographic line: fading contour lines echo the data line below it (09 Data). They repeat the same
+     path, shifted down and flattened a little each time; they never stand for another series. */
+  function contours(d, step, n, cls) {
+    var h = '<g class="df-contour' + (cls ? ' ' + cls : '') + '" aria-hidden="true">';
+    for (var j = n; j >= 1; j--) h += '<path d="' + d + '" stroke-width="1" opacity="' + Math.max(.04, .42 - j * .038).toFixed(3) + '" transform="translate(0 ' + (j * step).toFixed(1) + ') scale(1 ' + (1 - j * .045).toFixed(3) + ')"/>';
+    return h + '</g>';
+  }
   function skLineCard(k, x, title, icon, st, sentence) {
     const vals = x.dates.map(d => { const p = x.a.pts.find(q => q.d === d) || (x.rest || []).find(q => q.d === d); return p ? p.v : null; });
     const have = vals.map((v, i) => v === null ? null : [i, v]).filter(Boolean);
@@ -3263,8 +3302,8 @@
         d += ' C' + (b[0] + (c[0] - a[0]) * t).toFixed(1) + ' ' + (b[1] + (c[1] - a[1]) * t).toFixed(1) + ' ' + (c[0] - (e[0] - b[0]) * t).toFixed(1) + ' ' + (c[1] - (e[1] - b[1]) * t).toFixed(1) + ' ' + c[0].toFixed(1) + ' ' + c[1].toFixed(1);
       }
       const L = P[P.length - 1];
-      chart = '<svg class="sk-trend" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + d + ' L' + L[0].toFixed(1) + ' ' + H + ' L' + P[0][0].toFixed(1) + ' ' + H + 'Z" fill="url(#skArea)"/>' +
-        '<path d="' + d + '" fill="none" stroke="url(#skLine300)" stroke-width="3" stroke-linecap="round"/><circle cx="' + L[0].toFixed(1) + '" cy="' + L[1].toFixed(1) + '" r="4" fill="#fff"/></svg>';
+      chart = '<svg class="sk-trend" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + contours(d, 2.6, 8) +
+        '<path d="' + d + '" fill="none" stroke="url(#skLine300)" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + L[0].toFixed(1) + '" cy="' + L[1].toFixed(1) + '" r="4.5" fill="#141F38" stroke="#fff" stroke-width="2.5"/></svg>';
     }
     return '<button class="glass card sk-line" data-act="vweek" data-id="' + k + '"><span class="sk-lh"><b>' + ic(icon) + esc(title) + '</b>' + (st ? '<span class="sk-status ' + st[0] + '">' + esc(st[1]) + '</span>' : '') + '</span>' +
       '<span class="sk-lv"><b>' + esc(numTxt) + (unitTxt ? '<small>' + esc(unitTxt) + '</small>' : '') + '</b>' + CHEV + '</span><small>' + esc(sentence) + '</small>' + chart + '</button>';
@@ -3578,13 +3617,13 @@
       runs.forEach(function (run) {
         if (run.length > 1) {
           const path = run.map((p, j) => (j ? 'L' : 'M') + x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1)).join('');
-          if (o.area) svg += '<path d="' + path + 'V' + (H - 26) + 'H' + x(run[0].i).toFixed(1) + 'Z" fill="url(#trend-fill)"/>';
+          if (o.area) svg += contours(path, 3.4, 9);
           svg += '<path class="run" d="' + path + '" fill="none" stroke="' + (o.area ? 'url(#skChart)' : 'url(#gGood)') + '" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>';
         }
         run.forEach(function (p) { if (p !== pk && (dots || run.length === 1)) svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="2.2" fill="var(--sk-soft)"/>'; });
       });
       if (o.left && a.pts.length) { var lp = a.pts[a.pts.length - 1]; svg += '<circle cx="' + x(lp.i).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2" fill="var(--sk-a1)"/>'; }
-      if (pk) svg += '<circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="9" fill="color-mix(in srgb, var(--sk-a1) 22%, transparent)"/><circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="5" fill="var(--sk-a1)" stroke="var(--sk-sky)" stroke-width="2"/>';
+      if (pk) svg += '<circle cx="' + x(pk.i).toFixed(1) + '" cy="' + y(pk.v).toFixed(1) + '" r="5" fill="#141F38" stroke="#fff" stroke-width="2.5"/>';
     }
     // A second measure laid over the first, dashed, on its own scale: only the shape is comparable.
     if (o.over && o.over.pts.length > 1) {
@@ -3694,7 +3733,7 @@
       if (ks.length) h += '<div class="kicker">' + A[1] + '</div><div class="chips">' + ks.map(function (x) { return '<button class="chip' + (tv.cmp === x ? ' on' : '') + '" data-act="vcmpset" data-id="' + esc(x) + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
     });
     return '<div class="sheetwrap in"><button class="dim" data-act="vcmpset" data-id="" aria-label="Close"></button><div class="sheet" role="dialog"><div class="grab"></div>' +
-      '<div class="shead"><span class="k"><b>Compare with…</b><i>The second line is dashed and uses its own scale</i></span><button class="iconbtn sm" data-act="vcmpset" data-id="" aria-label="Close">' + ic('close') + '</button></div>' +
+      '<div class="shead"><span class="k"><b>Compare with…</b><i>The second line is dashed and uses its own scale</i></span><button class="sk-close" data-act="vcmpset" data-id="">Cancel</button></div>' +
       (tv.cmp ? '<button class="btn ghost" data-act="vcmpset" data-id="none">Stop comparing</button>' : '') + (h || '<p class="small muted">Nothing else has two readings in these days.</p>') + '</div></div>';
   }
 
@@ -3965,7 +4004,7 @@
     const when=['Sleep','HRV','Overnight heart rate'].includes(r.metric)?'overnight':'the next day';
     const what=lcFirst(item.name);
     return '<div class="glass card brief"><div class="kicker">One pattern that keeps showing up</div>'+
-      '<h2>'+esc(item.name+' and '+(metric==='HRV'?metric:metric.toLowerCase()))+'</h2>'+
+      '<h2 class="df-name">'+esc(item.name+' and '+(metric==='HRV'?metric:metric.toLowerCase()))+'</h2>'+
       '<p>'+esc(cap(metric)+' averaged '+amount+' '+change+' '+when+' when '+what+' was '+(timed?'after '+cut:'over '+cut)+'.')+'</p>'+
       line(label,value(r.a))+line((timed?'By ':'Up to ')+cut,value(r.b))+
       (linkedTiming(r)||'<p class="small muted">Seen in '+r.n+' pairs of similar days, in both your older and your newer days. Other differences between those days could still explain it.</p>')+'</div>';
@@ -4018,7 +4057,7 @@
       const amount = sleep ? minDiff(primary.diff) : Math.round(Math.abs(primary.diff))+' ms';
       const row = (label,n,avg)=>'<p class="between"><span>'+label+' · '+n+' nights</span><b>'+value(avg)+'</b></p>';
       hero = '<div class="glass card week-panel"><div class="kicker">'+(sleep?'Time asleep':'Overnight HRV')+
-        '</div><strong class="week-value">'+(primary.diff>0?'+':'−')+amount+'</strong><h2>'+esc(desc.text)+'</h2>'+
+        '</div><strong class="week-value">'+(primary.diff>0?'+':'−')+amount+'</strong><h2 class="df-name">'+esc(desc.text)+'</h2>'+
         row(steady?'Steady bedtime':'Active days',late.on,late.onMean)+row('Other',late.off,late.offMean)+
         detail('See comparison','<p>'+esc(desc.size)+'</p><p>'+esc(desc.evidence)+'</p>')+'</div>'+
         '<p class="small muted">Other factors may play a role.</p>';
@@ -4188,10 +4227,6 @@
     h += '<div class="glass card slist">' + (hasNative() && !S.sample ? '' : srow('ring', 'Ring', ringS, 'ringi', 'aqua')) + (st ? srow('hc', 'Health Connect', hcS, 'heart', 'rose') : '') + srow('food', 'Food', foodS, 'food', 'teal') +
       srow('export', 'Export and backup', exS, 'folder', 'peri') + '</div>';
 
-    h += kick('Look');
-    var pal = palNow();
-    h += '<div class="glass card skpal"><div class="seg" role="group" aria-label="Palette">' + PALS.map(function (p) { return '<button data-act="xpal" data-id="' + p[0] + '"' + (p[0] === pal ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + p[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="small muted">' + esc(PALS.filter(function (p) { return p[0] === pal; })[0][2]) + '</p></div>';
     h += kick('About');
     var nh = neverKeys().length;
     h += '<div class="glass card slist">' + srow('hidden', 'Hidden suggestions', nh ? nh + ' hidden for good' : 'None hidden', 'ban', 'peri') + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div>';
@@ -5029,7 +5064,7 @@
     if (!(logForm.qty > 0)) logForm.qty = +b.qty || 1;
     if (!logForm.meal) logForm.meal = b.meal || LS.mealFor(new Date().getHours());
     var q = logForm.qty, o = scaledFood(b, q), unit = String(b.unit || 'serving');
-    var h = '<div class="glass card" id="logform"><div class="kicker">' + esc(b.db ? 'From ' + b.db : 'Your food') + '</div><h2 style="margin-top:2px">' + esc(b.name) + '</h2>';
+    var h = '<div class="glass card" id="logform"><div class="kicker">' + esc(b.db ? 'From ' + b.db : 'Your food') + '</div><h2 class="df-name" style="margin-top:2px">' + esc(b.name) + '</h2>';
     h += '<div class="stepper"><button class="iconbtn" data-act="lqty" data-id="-" aria-label="Less">−</button><div><b>' + esc(+q.toFixed(2)) + '</b><span>' + esc(unit) + '</span></div><button class="iconbtn" data-act="lqty" data-id="+" aria-label="More">+</button></div>';
     h += '<div class="macros">' + [['kcal', 'kcal', ''], ['protein', 'protein', ' g'], ['carbs', 'carbs', ' g'], ['fat', 'fat', ' g']].map(function (m) {
       return '<div class="m ' + m[0] + '"><b>' + (o[m[0]] === undefined ? '–' : esc(o[m[0]]) + m[2]) + '</b><span>' + m[1] + '</span></div>'; }).join('') + '</div>';
@@ -5462,7 +5497,7 @@
       else if (a === 'laddhabit') { var hn = val('lnewhabit'); if (!hn) { toast('Name the habit first'); return; } LS.saveItem(S, 'habit', { name: hn }); save(); }
       else if (a === 'laddtodo') { var tn = val('lnewtodo'); if (!tn) { toast('Write the to-do first'); return; } LS.saveItem(S, 'todo', { name: tn, due: val('lnewdue') }); save(); }
       else if (a === 'ltodo') { var td = null; LS.items(S, 'todo').forEach(function (x) { if (x.id === id) td = x; }); if (td) { LS.finishTodo(S, id, !td.done, { at: nowAt(logDay) }); save(); } }
-      else if (a === 'ldroptodo') { if (confirm('Delete this to-do?')) { LS.dropItem(S, 'todo', id); save(); } }
+      else if (a === 'ldroptodo') { ask('Delete this to-do?', '', 'Delete', function () { LS.dropItem(S, 'todo', id); save(); render(); }, true); return true; }
       else return false;
     } catch (err) { toast(err.message); return true; }
     haptic(); render(a === 'ledit' || a === 'ladd'); return true;
@@ -5690,7 +5725,7 @@
     if (field && field.focus) field.focus();
   }
   function repeatTimeForm() {
-    return '<div class="glass card"><h2>' + esc(repeatTime.name) + '</h2><p class="muted small">Add to ' + esc(nice(repeatTime.day)) + '. Lumen won’t guess a time.</p>' +
+    return '<div class="glass card"><h2 class="df-name">' + esc(repeatTime.name) + '</h2><p class="muted small">Add to ' + esc(nice(repeatTime.day)) + '. Lumen won’t guess a time.</p>' +
       '<label class="field"><span>Time you ate</span><input type="time" id="lr-time" required></label>' +
       '<div class="row2"><button class="btn" data-act="lrepeatsave">Log entry</button><button class="btn ghost" data-act="lrepeatno">Cancel</button></div></div>';
   }
@@ -6021,8 +6056,8 @@
     if (!fd.routines.length) return '<div class="glass card"><h2>Your Own Times</h2><p class="muted small">Add a food you have at set times, such as a shake at 7, 9 and 11. Each time becomes one tap.</p><button class="btn" data-act="xset" data-id="food">Set Up Your Times</button></div>';
     return fd.routines.map(r => {
       const list = all.filter(x => x.routine.id === r.id), c = FY.count(list);
-      if (!list.length) return '<div class="glass card"><h2>'+esc(r.name)+'</h2><p class="muted small">No times yet.</p><button class="btn ghost" data-act="xset" data-id="food">Add Times</button></div>';
-      return '<section class="glass card fd-rt"><div class="between"><h2>'+esc(r.name)+'</h2><small class="muted">'+c.done+' of '+c.all+(d === today() ? ' today' : '')+'</small></div>'+list.map(fdSlotRow).join('')+'</section>';
+      if (!list.length) return '<div class="glass card"><h2 class="df-name">'+esc(r.name)+'</h2><p class="muted small">No times yet.</p><button class="btn ghost" data-act="xset" data-id="food">Add Times</button></div>';
+      return '<section class="glass card fd-rt"><div class="between"><h2 class="df-name">'+esc(r.name)+'</h2><small class="muted">'+c.done+' of '+c.all+(d === today() ? ' today' : '')+'</small></div>'+list.map(fdSlotRow).join('')+'</section>';
     }).join('');
   }
   function fdSlotRow(x) {
@@ -6110,7 +6145,7 @@
     if (fd.mode === 'times') {
       const list = FY.slots(S, d, foods, fdNow()), x = FY.next(list, fdNow()); if (!x) return '';
       const c = FY.count(list), late = FY.mins(fdNow().slice(11, 16)) - x.min;
-      return '<div class="glass card fd-next"><span class="kicker">Food · Next '+esc(FY.labelOf(x.routine))+'</span><div class="between"><span class="k"><h2>'+esc(x.name)+'</h2><p class="muted small">'+
+      return '<div class="glass card fd-next"><span class="kicker">Food · Next '+esc(FY.labelOf(x.routine))+'</span><div class="between"><span class="k"><h2 class="df-name">'+esc(x.name)+'</h2><p class="muted small">'+
         (x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : late < 0 ? 'At ' + FY.clock(x.time) : 'Due now') : 'At ' + FY.clock(x.time))+' · '+c.done+' of '+c.all+' so far</p></span>'+
         '<button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></div></div>';
     }
@@ -6119,7 +6154,7 @@
     if (m === 'snack' || foods.some(e => e.type === 'food' && e.meal === m) || FY.skips(S, d).indexOf('meal@' + m) >= 0) return '';
     const u = fdUsual(m), y = u ? [] : fdYesterday(m); if (!u && !y.length) return '';
     const what = u ? String(u.name).replace(/^my usual [a-z]+:\s*/i, '') : y.map(e => e.name).join(' + ');
-    return '<div class="glass card fd-next"><span class="kicker">Food · '+cap(m)+' Next</span><div class="between"><span class="k"><h2>'+esc(what)+'</h2><p class="muted small">'+(u ? 'Your usual' : 'Same as yesterday')+'</p></span>'+
+    return '<div class="glass card fd-next"><span class="kicker">Food · '+cap(m)+' Next</span><div class="between"><span class="k"><h2 class="df-name">'+esc(what)+'</h2><p class="muted small">'+(u ? 'Your usual' : 'Same as yesterday')+'</p></span>'+
       (u ? '<button class="btn sm" data-act="lcombo" data-id="'+esc(u.id)+'">Log It</button>' : '<button class="btn sm" data-act="lzyest" data-id="'+m+'">Log It</button>')+'</div></div>';
   }
   // A Had It from a notification, made while Lumen was closed.
@@ -6134,7 +6169,7 @@
   function eventPicker(d) {
     if (flow === 'other') return '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Back to Log">'+
       ic('back')+'</button><h2>Other</h2></div>'+eventOptions(d,'');
-    return '<div class="trend-head"><h1>Add event</h1><button class="iconbtn" data-act="fback" aria-label="Close">'+ic('close')+'</button></div>'+
+    return '<div class="trend-head"><h1>Add event</h1><button class="iconbtn" data-act="fback" aria-label="Close">'+ic('back')+'</button></div>'+
       (d !== today() ? '<p class="muted">'+esc(nice(d,true))+'</p>' : '')+
       '<label class="logsearch">'+ic('search')+'<input id="event-search" type="search" placeholder="Find an event" aria-label="Find an event" autocomplete="off"></label>'+
       '<div id="event-options">'+eventOptions(d,'')+'</div>';
@@ -6349,7 +6384,7 @@
       h += '<div class="lines food-picks">'+main.map(row).join('')+'</div>';
       if (yest.length && foodList !== 'recipes') {
         const names = yest.map(e=>e.name+(foodAmount(e)?' ('+foodAmount(e)+')':'')).join(' + ');
-        h += '<div class="glass card repeat-meal"><span class="kicker">Same as yesterday</span><h2>'+esc(names)+'</h2>'+
+        h += '<div class="glass card repeat-meal"><span class="kicker">Same as yesterday</span><h2 class="df-name">'+esc(names)+'</h2>'+
           '<p>'+foodNumbers(yest,'kcal')+' kcal</p><button class="btn" data-act="ffyest">Repeat '+meal+'</button></div>';
       }
       if (rest.length) h += (saved?'<div class="kicker">Saved foods</div>':'')+'<div class="lines food-picks">'+rest.map(row).join('')+'</div>';
@@ -6424,7 +6459,7 @@
     else if (a === 'fradd') { var fi = LS.items(S, 'food').filter(function (i) { return i.id === id; })[0]; if (fi) rcp.form.ings.push({ id: fi.id, qty: +fi.qty > 0 ? fi.qty : 1, name: fi.name }); }
     else if (a === 'frdel') rcp.form.ings.splice(+id, 1);
     else if (a === 'frcancel') rcp.form = null;
-    else if (a === 'frremove') { if (!confirm('Remove this recipe? What you already logged stays.')) return true; LS.dropItem(S, 'food', rcp.form.id); save(); rcp.form = null; }
+    else if (a === 'frremove') { ask('Remove this recipe?', 'What you already logged stays.', 'Remove', function () { if (!rcp || !rcp.form) return; LS.dropItem(S, 'food', rcp.form.id); save(); rcp.form = null; render(); }, true); return true; }
     else if (a === 'frsave') {
       var f = rcp.form, nm = cap(String(f.name || '').trim()).slice(0, 80);
       if (!nm) { toast('Name the recipe first'); return true; }
@@ -7911,7 +7946,7 @@
     const main=list[0], last=lastCardio(main.name);
     const options=[...new Set([15,25,main.min])];
     return h+'<section class="glass card move-main">'+ic(cardioIcon(main.name)[0])+
-      '<h2>'+esc(main.name)+'</h2>'+(last?'<p class="muted">Last session · '+last.min+' min</p>':'')+
+      '<h2 class="df-name">'+esc(main.name)+'</h2>'+(last?'<p class="muted">Last session · '+last.min+' min</p>':'')+
       '<div class="chips">'+options.map(m=>'<button class="chip'+(main.min===m && !moveCustom?' on':'')+'" aria-pressed="'+(main.min===m && !moveCustom)+'" data-act="fmminutes" data-id="'+m+'">'+m+' min</button>').join('')+
       '<button class="chip" data-act="fmcustom">Custom</button></div>'+
       (moveCustom?fld('Minutes',inp('move-min',main.min,' type="number" min="1" max="1440"')):'')+
@@ -7941,7 +7976,7 @@
     S.movementFavorites=list; save();
   }
   function viewMove() {
-    var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Close">' + ic(sPick ? 'back' : 'close') + '</button><h2>Movement</h2></div>';
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Close">' + ic('back') + '</button><h2>Movement</h2></div>';
     if (sPick) return h + strengthPick();
     h+='<div class="seg ttabs"><button class="'+(!mvPast?'on':'')+'" data-act="fmnow">Start now</button><button class="'+(mvPast?'on':'')+'" data-act="fmpast">Log past</button></div>';
     if (mvPast) return h + '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div></div>';
@@ -8096,7 +8131,7 @@
     var start = stampOf(w.t0), range = (start.slice(0, 10) === today() ? 'Today' : nice(start.slice(0, 10), true)) + ', ' + clock(start.slice(11)) + ' to ' + clock(stampOf(w.endAt || now).slice(11));
     if (w.kind === 'cardio') {
       if (w.endAt) {
-        return '<div class="fhdr"><h2>' + esc(name) + ' finished</h2></div><div class="glass card wdone">' + badge(cio[0], cio[1]) + '<div class="bigtime sm">' + mmss(el) + '</div>' +
+        return '<div class="fhdr"><h2 class="df-name">' + esc(name) + ' finished</h2></div><div class="glass card wdone">' + badge(cio[0], cio[1]) + '<div class="bigtime sm">' + mmss(el) + '</div>' +
           hrLine(w) +
           '<details class="more"><summary>' + esc(range) + '</summary>' + whenField(start) + fld('Minutes', inp('wf-min', Math.max(1, Math.round(el / 60000)), ' type="number" inputmode="numeric"')) + '</details></div>' +
           finishTail(w, 'Save workout');
@@ -8120,7 +8155,7 @@
     var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = t && t.reps === c.reps && t.kg === c.kg, nx = nextOpen(w);
     var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
       (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
-    h += '<div class="glass card"><div class="between"><h2 style="margin:0">' + esc(exName(x)) + '</h2></div>' +
+    h += '<div class="glass card"><div class="between"><h2 class="df-name" style="margin:0">' + esc(exName(x)) + '</h2></div>' +
       '<p class="small muted" style="margin:4px 0 8px">' + (x.fresh ? 'First time logging this. Set the numbers once and Lumen remembers them.' : 'Last time: ' + esc(setsText({ sets: x.target, mode: x.mode }))) + '</p>';
     x.done.forEach(function (st, i) {
       h += '<button class="line setrow" data-act="fsundo" data-id="' + i + '" aria-label="Take back set ' + (i + 1) + '"><span class="t">Set ' + (i + 1) + '</span><span class="k"><b>' + (st.kg !== undefined ? toShow({ unit: 'kg' }, st.kg) + ' ' + LS.shownUnit('kg', S.units) + ' × ' : '') + st.reps + '</b></span><span class="tick done">' + ic('check') + '</span></button>';
@@ -8398,13 +8433,14 @@
         S.wTemplates.push({ id: 'r' + Date.now().toString(36), name: tn, list: sPick.sel.map(function (i) { var k = sPick.known[i]; return { exercise: k.exercise, variant: k.variant || '', mode: k.mode || 'total' }; }) });
         save(); toast(tn + ' saved. It is at the top next time.');
       }
-      else if (a === 'fstpldel') { if (!confirm('Remove this routine? Past workouts stay.')) return true; S.wTemplates = (S.wTemplates || []).filter(function (t) { return t.id !== id; }); save(); }
+      else if (a === 'fstpldel') { ask('Remove this routine?', 'Past workouts stay.', 'Remove', function () { S.wTemplates = (S.wTemplates || []).filter(function (t) { return t.id !== id; }); save(); render(); }, true); return true; }
       else if (a === 'fwshow') { wHide = false; flowReset(); logType = logEdit = null; }
       else if (a === 'fwhide') { wHide = true; save(); }
       else if (!w) return false;
       else if (a === 'fwcancel' || a === 'fwdrop') {
-        if (a === 'fwdrop' && !confirm('Discard this workout? Nothing from it is saved.')) return true;
-        liveFinish(null); S.workout = null; save();
+        var wDrop = function () { liveFinish(null); S.workout = null; save(); };
+        if (a === 'fwdrop') { ask('Discard this workout?', 'Nothing from it is saved.', 'Discard', function () { wDrop(); render(true); }, true); return true; }
+        wDrop();
       }
       else if (a === 'fwpause') { w.pauseAt = now; save(); if (hasNative()) try { call('livePause', { paused: true, t0: now - wElapsed(w, now) }); } catch (e) { } }
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); if (hasNative()) try { call('livePause', { paused: false, t0: now - wElapsed(w, now) }); } catch (e) { } }
@@ -8813,7 +8849,7 @@
   }
   function diceSheet() {
     var d = HB.today(S), pool = HB.dicePool(S, d), n = diceCount(), h = '', nudge = HB.settings(S).diceNudge;
-    var head = '<div class="between dhead"><span class="kicker">Pick one for me</span><button class="iconbtn sm" data-act="hdclose" aria-label="Close">' + ic('close') + '</button></div>';
+    var head = '<div class="between dhead"><span class="kicker">Pick one for me</span><button class="sk-close" data-act="hdclose">Close</button></div>';
     var tally = '<span class="small muted">Done by dice today ' + pips(n) + (n ? ' <b>' + n + '</b>' : '') + '</span>';
     if (dice.done) {
       var D = dice.done;
@@ -8835,7 +8871,7 @@
           if (t0.repeat && t0.repeat !== 'none') tags.push(tag(repeatWords(t0), 'mut', 'repeat'));
           if (p.late) tags.push(tag('Late', 'rose')); else if (p.due === d) tags.push(tag('Due today', 'aq'));
         }
-        h += '<div class="dmid"><div class="die' + (dice.spin ? ' spin' : '') + '"><i></i><i></i><i></i><i></i><i></i></div><p class="muted small">The dice say</p><h2>' + esc((p.emoji ? p.emoji + ' ' : '') + p.name) + '</h2><div class="tags">' + tags.join('') + '</div></div>';
+        h += '<div class="dmid"><div class="die' + (dice.spin ? ' spin' : '') + '"><i></i><i></i><i></i><i></i><i></i></div><p class="muted small">The dice say</p><h2 class="df-name">' + esc((p.emoji ? p.emoji + ' ' : '') + p.name) + '</h2><div class="tags">' + tags.join('') + '</div></div>';
         var sw = dice.t0 ? '<button class="btn ghost" data-act="hdtimer">' + ic('stop') + '<span id="dtime">' + mmss(Date.now() - dice.t0) + '</span></button>' : '<button class="btn ghost" data-act="hdtimer">' + ic('clock') + 'Start a timer</button>';
         var again = '<button class="btn ghost" data-act="hdroll"' + (pool.length > 1 ? '' : ' disabled') + '>' + ic('dice') + 'Roll again</button>';
         if (p.kind === 'habit' && p.hkind === 'timer') h += '<button class="btn" data-act="hdtimer">' + ic('play') + 'Start its timer</button><div class="row2">' + again + '<button class="btn ghost" data-act="hddone">' + ic('check') + 'Mark done</button></div>';
@@ -9954,11 +9990,12 @@
       }
       const candidate=LS.migrate({...blank(),...state});
       if (recovery) {
-        if (confirm('Replace unreadable records with this backup of '+Object.keys(candidate.days).length+' days and '+candidate.log.filter(e=>!e.del).length+' entries? The original file will be preserved on this device.')) recoverState(candidate);
+        ask('Replace unreadable records with this backup?', Object.keys(candidate.days).length+' days and '+candidate.log.filter(e=>!e.del).length+' entries. The original file will be preserved on this device.', 'Replace', function () { recoverState(candidate); });
         return;
       }
-      if (!confirm('Replace current records with backup '+String(o.at||'').slice(0,10)+'? '+Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic exports will be off. Undo is available in Settings until Lumen closes.')) return;
-      if (replaceState(candidate)) toast('Backup restored. Automatic exports paused.');
+      ask('Replace current records with backup '+String(o.at||'').slice(0,10)+'?', Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic exports will be off. Undo is available in Settings until Lumen closes.', 'Replace', function () {
+        if (replaceState(candidate)) toast('Backup restored. Automatic exports paused.');
+      }, true);
     } catch(e) { toast('That file is not a readable Lumen backup'); }
   }
   function restore(recovery) {
@@ -10302,9 +10339,10 @@
       }
       if (quiz.kind==='evening') {
         if (a==='qdiscard') {
-          if (confirm('Discard unfinished changes for '+nice(quiz.day,true)+'? Saved entries stay in your log.')) {
-            delete reviewDrafts[quiz.day]; quiz=null; writeReviewDrafts(); go(tab);
-          }
+          var qd=quiz.day;
+          ask('Discard unfinished changes for '+nice(qd,true)+'?', 'Saved entries stay in your log.', 'Discard', function () {
+            delete reviewDrafts[qd]; if (quiz && quiz.day===qd) quiz=null; writeReviewDrafts(); go(tab);
+          }, true);
           return true;
         }
         if (d!==quiz.day && (a==='qhab'||a==='qtodo')) return true;
@@ -10525,7 +10563,7 @@
     if (fd.mode !== 'times') return h;
     fd.routines.forEach(function (r) {
       var it = foods.filter(function (x) { return x.id === r.food; })[0];
-      h += '<div class="glass card fd-set"><div class="between"><h2>' + esc(r.name) + '</h2><button class="chip" data-act="xfdchg" data-id="' + esc(r.id) + '">Change Food</button></div>' +
+      h += '<div class="glass card fd-set"><div class="between"><h2 class="df-name">' + esc(r.name) + '</h2><button class="chip" data-act="xfdchg" data-id="' + esc(r.id) + '">Change Food</button></div>' +
         (it ? '<p class="small muted">' + esc(foodPortion(it)) + ' each time</p>' : '<p class="small muted">Not a saved food, so it logs by name only. Change Food to pick one with its calories.</p>');
       if (fdPick === r.id) h += foods.length ? '<div class="chips fd-chips">' + foods.slice(0, 30).map(function (x) { return '<button class="chip' + (x.id === r.food ? ' on' : '') + '" data-act="xfdpick" data-id="' + esc(r.id + '|' + x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '<p class="small muted">No saved foods yet. Log the food once from the Food page, then pick it here.</p>';
       h += '<div class="fd-times">' + (r.times || []).map(function (t) {
@@ -10700,7 +10738,6 @@
   function xAct(a, id) {
     try {
       if (a === 'xset') { openSet(id); return true; }
-      if (a === 'xpal') { if (id === 'selenite') delete S.pal; else if (id === 'moonstone' || id === 'holo') S.pal = id; save(); render(); return true; }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
       if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }
@@ -10760,7 +10797,7 @@
         }
         if (a === 'xfdtdel') { fdSave(function (f) { var r = rr(f); if (r) r.times = (r.times || []).filter(function (t) { return t !== ri[1]; }); }); return true; }
         if (a === 'xfdrem') { var on = false; fdSave(function (f) { var r = rr(f); if (r) on = r.remind = !r.remind; }); toast(on ? 'Reminders on at each time' : 'Reminders off'); return true; }
-        if (a === 'xfdrdel') { if (!confirm('Remove this routine? What you already logged stays.')) return true; fdSave(function (f) { f.routines = f.routines.filter(function (r) { return r.id !== ri[0]; }); }); return true; }
+        if (a === 'xfdrdel') { ask('Remove this routine?', 'What you already logged stays.', 'Remove', function () { fdSave(function (f) { f.routines = f.routines.filter(function (r) { return r.id !== ri[0]; }); }); }, true); return true; }
         return false;
       }
       if (a === 'xglp') {
@@ -10798,8 +10835,9 @@
         toast(a === 'xfoodkeys' ? 'Saved. Search the Log to try it.' : 'Keys removed'); return true;
       }
       if (a === 'xfoodnet') {
-        if (!foodNet && !confirm('Search food databases online?\n\nLumen sends only your search words or the barcode number to USDA, Open Food Facts and, if you add a key, FatSecret.')) return true;
-        call('foodSet', { net: !foodNet }); foodNet = !foodNet; render(); return true;
+        var netFlip = function () { call('foodSet', { net: !foodNet }); foodNet = !foodNet; render(); };
+        if (!foodNet) { ask('Search food databases online?', 'Lumen sends only your search words or the barcode number to USDA, Open Food Facts and, if you add a key, FatSecret.', 'Turn on', netFlip); return true; }
+        netFlip(); return true;
       }
       if (a === 'xhcask') { callAsync('hcAsk').then(function (o) { if (o && o.granted && o.granted.length) hcRead(); else { toast('Nothing allowed. You can allow it in Health Connect permissions.'); render(); } }); return true; }
       if (a === 'xhcread') { hcRead(); return true; }
@@ -10966,6 +11004,19 @@
     if (e.key === 'Enter' && e.target && e.target.id === 'hnotenew') { e.preventDefault(); habAct('hnote', ''); }
     if (e.key === 'Enter' && e.target && e.target.id === 'tstepnew') { e.preventDefault(); habAct('taddstep', ''); var ts = document.getElementById('tstepnew'); if (ts && ts.focus) ts.focus(); }
   });
+  // 0.91 Duskfall: Escape closes a sheet or steps back, like the phone's Back (a confirmation closes itself on Escape).
+  if (document.addEventListener) document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || askNow || blocked) return;
+    var t = e.target && e.target.id; if (t === 'jq' || t === 'tq') return;
+    if ($view.querySelector && $view.querySelector('.sheetwrap')) { e.preventDefault(); L.back(); }
+  });
+  /* Downward drag on a sheet's handle closes it, as Back does (nothing in a sheet is unsaved work: each sheet saves as
+     it goes or has its own Save). */
+  $view.addEventListener('pointerdown', function (e) {
+    var g = e.target && e.target.closest && e.target.closest('.sheetwrap .grab'); if (!g) return;
+    var y0 = e.clientY; try { g.setPointerCapture(e.pointerId); } catch (x) { }
+    g.onpointerup = function (u) { g.onpointerup = null; if (u.clientY - y0 > 54) L.back(); };
+  });
   // A long press on a Log row opens its actions (Android sends contextmenu on long press).
   $view.addEventListener('contextmenu', function (e) {
     // Habits tab: a long press on a habit or to-do row opens its small menu (Edit, Tomorrow or Skip, Delete).
@@ -11038,8 +11089,9 @@
     else if (a==='food-complete') {
       const d=logDay||today(); S.foodComplete ||= {}; S.foodComplete[d]=!S.foodComplete[d]; save(); render();
     }
-    else if (a==='issue-clear' && confirm('Mark all reported symptoms resolved for this day?')) {
-      const d=flow==='checkin'?LS.dayOf(S, flowStamp()):logDay||today(); LS.add(S,'mood',{issue:'resolved'},{at:d===today()?nowAt(d):d+'T23:59'}); save(); render();
+    else if (a==='issue-clear') {
+      const d=flow==='checkin'?LS.dayOf(S, flowStamp()):logDay||today();
+      ask('Mark all reported symptoms resolved for this day?', '', 'Mark resolved', function () { LS.add(S,'mood',{issue:'resolved'},{at:d===today()?nowAt(d):d+'T23:59'}); save(); render(); });
     }
     else if (/^rs[a-z]+$/.test(a)) ringSetupAct(a, b.getAttribute('data-id'));
     else if (a === 'ringcard') openSet('ring');
@@ -11059,16 +11111,16 @@
     else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
     else if (a === 'ringpair') {
-      if (confirm('Pair a factory-reset ring with Lumen?\n\nAfter this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty.\n\nThe ring must already be reset and on its charger next to this phone.')) {
+      ask('Pair a factory-reset ring with Lumen?', 'After this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty. The ring must already be reset and on its charger next to this phone.', 'Pair', function () {
         startPair();
-      }
+      });
     }
     else if (a === 'ringresume') startPair();
     else if (a === 'ringrestart') {
-      if (confirm('Start ring setup over?\n\nLumen deletes the key it saved for this ring. If the ring already took that key, nothing can sign in to it any more and it will need another factory reset. Only do this when Resume pairing keeps failing.')) {
+      ask('Start ring setup over?', 'Lumen deletes the key it saved for this ring. If the ring already took that key, nothing can sign in to it any more and it will need another factory reset. Only do this when Resume pairing keeps failing.', 'Start over', function () {
         var rr = call('ringForget'); if (rr && rr.ok === false) toast(rr.error || 'Could not start over'); else { ringMsg = ''; ringError = ''; ringTries = 0; rsetup().step = 0; S.ringSetup.pre = [false, false]; save(); toast('Setup cleared. You can pair again.'); }
         refreshNative(); render();
-      }
+      }, true);
     }
     else if (a === 'ringkeysave') ringRequest('ringKeySave').then(function (o) {
       if (o && o.ok) { toast('Ring key saved. Keep that file private.'); if (S.ringSetup) { delete S.ringSetup; save(); } } else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save the ring key');
@@ -11087,7 +11139,7 @@
     }
     else if (a === 'ringhandback') {
       if (ringBusy) return;
-      if (confirm('Hand the ring back to the maker\'s app?\n\nLumen reads the ring one last time, then factory resets it. That erases Lumen\'s key and everything stored on the ring, and the ring stops working with Lumen. Your saved days stay.\n\nThis reset is proven on Ring 4, not yet on Ring 5. If it doesn\'t take, Lumen still reaches the ring and nothing is lost.\n\nPut the ring on its charger next to this phone first.')) {
+      ask('Hand the ring back to the maker\'s app?', 'Lumen reads the ring one last time, then factory resets it. That erases Lumen\'s key and everything stored on the ring, and the ring stops working with Lumen. Your saved days stay. This reset is proven on Ring 4, not yet on Ring 5. If it doesn\'t take, Lumen still reaches the ring and nothing is lost. Put the ring on its charger next to this phone first.', 'Hand back', function () {
         ringBusy = true; ringError = ''; ringMsg = 'Reading the ring one last time'; render();
         ringRequest('ringHandBack').then(function (o) {
           if (!o || !o.ok) { ringFailure(o && o.error ? o.error + ' The ring was not reset.' : 'The ring was not reset. Try again.', false); return; }
@@ -11095,13 +11147,13 @@
           refreshNative(); toast('Reset sent. Now forget the ring in Bluetooth settings.'); render();
           autoSync(); // turns the last read into days; it does not reconnect
         });
-      }
+      }, true);
     }
     else if (a === 'ringforget') {
-      if (confirm('Forget this ring?\n\nLumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.')) {
+      ask('Forget this ring?', 'Lumen deletes its key for the ring. Your saved days stay. To use the ring again, it has to be factory reset and paired again.', 'Forget', function () {
         var fr = call('ringForget'); if (fr && fr.ok === false) toast(fr.error || 'Could not forget the ring'); else { ringMsg = ''; ringError = ''; ringTries = 0; if (S.ringSetup) { delete S.ringSetup; save(); } toast('Ring forgotten'); }
         refreshNative(); render();
-      }
+      }, true);
     }
     else if (a === 'exfolder' || a === 'exfolderpick') {
       if (S.sample || (!days.length && !LS.days(S).length)) { toast('Bring in your own data first'); return; }
@@ -11117,8 +11169,9 @@
     else if (a === 'ghsave') { if (ghSave()) { toast('GitHub settings saved'); render(); } }
     else if (a === 'ghnet') {
       var turnOn = !(gh && gh.net);
-      if (turnOn && !confirm('Turn on internet for the GitHub export?\n\nLumen sends your full log, including notes and health records, to the configured private repository on Push and when daily export is enabled. You can turn it off again here.')) return;
-      if (ghSave({ net: turnOn })) { toast(turnOn ? 'Internet on for GitHub export' : 'Internet off'); render(); }
+      var ghFlip = function () { if (ghSave({ net: turnOn })) { toast(turnOn ? 'Internet on for GitHub export' : 'Internet off'); render(); } };
+      if (turnOn) ask('Turn on internet for the GitHub export?', 'Lumen sends your full log, including notes and health records, to the configured private repository on Push and when daily export is enabled. You can turn it off again here.', 'Turn on', ghFlip);
+      else ghFlip();
     }
     else if (a === 'ghpush') {
       if (!(gh && gh.net)) { toast('Enable GitHub export first'); return; }
@@ -11139,11 +11192,11 @@
     else if (a === 'ghauto') { S.ghAuto = !S.ghAuto; save(); render(); if (S.ghAuto) autoGitHub(); }
     else if (a === 'units') { S.units = S.units === 'us' ? 'metric' : 'us'; save(); render(); }
     else if (a === 'restore') restore();
-    else if (a==='restore-undo' && undoRestore && confirm('Return to the pre-restore records and discard later edits?')) {
-      if (replaceState(undoRestore)) { undoRestore=null; toast('Previous records restored. Automatic exports paused.'); }
+    else if (a==='restore-undo' && undoRestore) {
+      ask('Return to the pre-restore records?', 'Later edits are discarded.', 'Return', function () { if (undoRestore && replaceState(undoRestore)) { undoRestore=null; toast('Previous records restored. Automatic exports paused.'); } }, true);
     }
     else if (a === 'wipe') {
-      if (confirm('Delete all Lumen data on this phone? A backup file you saved is not affected.')) { clearReviewDrafts(); undoRestore=null; S = blank(); save(); cur = null; toast('All data deleted'); render(true); }
+      ask('Delete all Lumen data on this phone?', 'A backup file you saved is not affected.', 'Delete all', function () { clearReviewDrafts(); undoRestore=null; S = blank(); save(); cur = null; toast('All data deleted'); render(true); }, true);
     }
   });
 
