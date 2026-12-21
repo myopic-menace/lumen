@@ -485,7 +485,8 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('fopen','events');
   check('repeat never overwrites an existing answer',!a.html().includes('lquicktag'),a);
   a.click('fback'); a.click('lpane','food');
-  check('diary totals include only food, ordered by meal', /1,020 kcal/.test(a.text()) && /72 g/.test(a.text()) && a.text().indexOf('Huel')<a.text().indexOf('Lunch bowl') && !/Neuropod/.test(a.text()),a);
+  const dt = a.text().slice(a.text().indexOf('Today so far'));
+  check('diary totals include only food, in time order', /1,020 kcal/.test(dt) && /72 g/.test(dt) && dt.indexOf('Huel')<dt.indexOf('Lunch bowl') && !/Neuropod/.test(a.text()),a);
   a.click('ledit',lunch.id);
   check('the diary opens the existing entry',/Edit food/i.test(a.text()) && /Lunch bowl/.test(a.html()),a);
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');

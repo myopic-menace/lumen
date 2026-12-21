@@ -59,8 +59,9 @@ run(evState, function (A) {
   check('no breakfast, lunch or dinner headings on Ev\'s phone', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h));
   check('the Huel Shake checklist: 2 of 5 today, five rows, 11:00 due with Had It', /<h2[^>]*>Huel Shake<\/h2><small class="muted">2 of 5 today/.test(h) && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lzhad" data-id="r1@11:00"/.test(h));
   check('done rows say when, later rows say their time', /<b>7:00 Shake<\/b><small>Had it 7:04 AM/.test(h) && /<b>1:50 Shake<\/b><small>1:50 PM/.test(h));
-  check('Anything else: search and favorites (not the shake itself)', /Anything else/.test(h) && /class="logsearch fd-search"/.test(h) && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h));
-  check('Today So Far is in time order', /Today So Far/.test(h) && h.indexOf('7:04 AM') < h.indexOf('9:10 AM') && h.indexOf('9:10 AM') < h.indexOf('9:40 AM'));
+  check('Search and Scan lead the page, then favorites (not the shake itself), then the checklist', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('data-act="lzscan"') && h.indexOf('data-act="lzscan"') < h.indexOf('class="glass card fd-rt"') && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h) && h.indexOf('data-act="lzfind"') < h.indexOf('class="logstats'));
+  check('Today so far is in time order', /Today so far/.test(h) && h.indexOf('7:04 AM') < h.indexOf('9:10 AM') && h.indexOf('9:10 AM') < h.indexOf('9:40 AM'));
+  check('Arrange your day shows Set Times chosen', /Arrange your day/.test(h) && /data-act="lzmode" data-id="times" class="on"/.test(h));
   A.click('lzhad', 'r1@11:00');
   var s = A.saved(), e = s.log.filter(function (x) { return x.slot === 'r1@11:00' && !x.del; })[0];
   check('Had It logs the shake now, from the saved food, tied to its slot', e && e.at === TODAY + 'T11:24' && e.kcal === 400 && e.name === 'Huel Shake');
@@ -95,12 +96,12 @@ run(evState, function (A) {
   check('and to Meals', A.saved().foodDay.mode === 'meals');
 });
 
-// A phone left on meals (the default): her day, with a usual lunch saved and yesterday's lunch logged.
+// A phone that chose Meals: her day, with a usual lunch saved and yesterday's lunch logged.
 var herState = { days: nights, log: [
   { id: 'b1', type: 'food', name: 'Greek Yogurt', kcal: 150, meal: 'breakfast', day: TODAY, at: TODAY + 'T07:30', mod: 1, src: 'lumen' },
   { id: 'b2', type: 'food', name: 'Chicken Salad', kcal: 420, meal: 'lunch', day: YDAY, at: YDAY + 'T12:10', mod: 1, src: 'lumen' }],
   items: { food: [{ id: 'fw', name: 'Turkey Wrap', kcal: 380, qty: 1, unit: 'wrap' }, { id: 'fa', name: 'Apple', kcal: 95, qty: 1, unit: 'apple' }] },
-  combos: [{ id: 'c1', name: 'My usual lunch: Turkey Wrap + Apple', foods: ['fw', 'fa'], uses: 3 }] };
+  combos: [{ id: 'c1', name: 'My usual lunch: Turkey Wrap + Apple', foods: ['fw', 'fa'], uses: 3 }], foodDay: { mode: 'meals', routines: [] } };
 run(herState, function (A) {
   check('meals phone: Today offers her usual lunch at 11:24', /Food · Lunch Next/.test(A.html()) && /<h2[^>]*>Turkey Wrap \+ Apple<\/h2>/.test(A.html()) && /data-act="lcombo" data-id="c1">Log It/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
@@ -111,5 +112,22 @@ run(herState, function (A) {
   check('Same as Yesterday logs yesterday\'s lunch now', A.saved().log.some(function (x) { return x.name === 'Chicken Salad' && x.day === TODAY && x.meal === 'lunch' && !x.del; }));
   A.click('lzmskip', 'dinner');
   check('a meal can be marked skipped', /<h2>Dinner<\/h2>.*?Skipped/.test(A.html()));
+});
+
+// A phone that never chose (0.92): the plain list, with Search and Scan on top; meals and set times are one tap away.
+var newState = JSON.parse(JSON.stringify(herState)); delete newState.foodDay;
+run(newState, function (A) {
+  check('a phone that never chose has no meal card on Today', !/class="glass card fd-next"/.test(A.html()));
+  A.tab('log'); A.click('lpane', 'food');
+  var h = A.html();
+  check('no Breakfast, Lunch, Dinner or Snack sections until you opt in', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h) && /class="diary-meal glass fd-list"/.test(h) && /Greek Yogurt/.test(h));
+  check('Search and Scan are at the very top', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('Today so far') && /data-act="lzscan"/.test(h));
+  check('Arrange your day has List chosen', /data-act="lzmode" data-id="timeline" class="on"/.test(h));
+  A.click('lzmode', 'meals');
+  check('choosing Meals brings the sections back, saved for this phone', A.saved().foodDay.mode === 'meals' && /<h2>Breakfast<\/h2>/.test(A.html()));
+  A.click('lzmode', 'timeline');
+  check('and List takes them away again', A.saved().foodDay.mode === 'timeline' && !/<h2>Breakfast<\/h2>/.test(A.html()));
+  A.click('lzfind');
+  check('Search foods opens the food search', /id="lf-q"/.test(A.html()));
   setTimeout(function () { console.log(n + ' checks, ' + bad + ' failed'); }, 0);
 });

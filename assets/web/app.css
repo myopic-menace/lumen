@@ -3147,3 +3147,26 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 /* One-tap add on a row: a round gradient icon button (sk-icon-btn sk-a) with ink. */
 .view .quick-plus { border-radius: 50% !important; background: linear-gradient(135deg, var(--sk-a1), var(--sk-a2)) !important; color: var(--sk-ink) !important; border: 0 !important; box-shadow: none !important; }
 .view .quick-plus .ic { color: var(--sk-ink); stroke: currentColor; }
+
+/* ---------- 0.92 Log and Food fixes (Ev, Dec 21 2026) ---------- */
+/* Entries: the card's heading and its menu sit inside the card's padding, like every other card's heading. */
+.view .glass.card.dlog { padding: 14px var(--sk-pad) 6px !important; }
+.view .dlog .dlogh { min-height: 44px; margin-bottom: 4px; }
+.view .dlog .dlogh .iconbtn { margin-right: -4px; box-shadow: none !important; }
+/* The underline under a tab or a switch slides across at its own length: no stretch, no overshoot. */
+.sk-ind.sk-go, #tabs .sk-ind.sk-go, .seg > .sk-ind.sk-go { transition: transform .32s cubic-bezier(.3, .7, .2, 1), width .32s cubic-bezier(.3, .7, .2, 1) !important; }
+@media (prefers-reduced-motion: reduce) { .sk-ind, .sk-ind.sk-go { transition: none !important; } }
+/* Food: Search (with the microphone inside) and Scan lead the page, your usual foods one tap under them. */
+.fd-quick { display: flex; align-items: stretch; gap: 10px; margin: 2px 0 0; }
+.fd-quick .logfind { flex: 1; min-width: 0; margin: 0; }
+.fd-scan { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 72px; min-height: var(--sk-btn-h);
+  border-radius: var(--sk-r-btn); color: var(--sk-text); background: var(--sk-glass); box-shadow: var(--sk-shadow); font: 500 12px/1 var(--sk-body); letter-spacing: .04em; }
+.fd-scan svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.fd-scan:active { transform: scale(.97); }
+.view .fd-quick + .fd-favs { flex-wrap: nowrap !important; overflow-x: auto; margin: 12px calc(-1 * var(--sk-gutter)) 20px; padding: 0 var(--sk-gutter) 4px; scroll-padding-inline: var(--sk-gutter); }
+.fd-quick + :not(.fd-favs) { margin-top: 20px; }
+.view .fd-arrange .seg { margin: 0 0 10px; }
+.view .fd-arrange p { margin: 0; }
+.view .fd-arrange .linkbtn { margin-top: 10px; }
+.fd-quick .lf-open span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 360px) { .fd-scan { width: 62px; } .fd-quick { gap: 8px; } }

@@ -595,21 +595,18 @@
     g.classList.add('sk-on');
     if (!on || !g.getClientRects().length) { ind.style.opacity = '0'; return; }
     ind.style.opacity = '';
-    /* 0.91 Duskfall: a 3px gradient underline. In the tab bar it is 20px wide, 5px above the button's foot; under a Day /
-       Week / Month switch it is up to 42px wide at the foot. Moving, it first stretches from where it was toward the new
-       choice for 240 ms, then settles under it for 240 ms; a quick second tap retargets from wherever it is. */
-    var w = isTabs ? 20 : Math.min(42, on.offsetWidth), x = on.offsetLeft + (on.offsetWidth - w) / 2, y = on.offsetTop + on.offsetHeight - (isTabs ? 5 : 3);
+    /* A 3px gradient underline. In the tab bar it is 20px wide and sits 10px under the icon (0.92: Ev found it too
+       close at 5px above the button's foot); under a Day / Week / Month switch it is up to 42px wide at the foot.
+       0.92: moving, it simply slides across to the new choice at its own length, with no stretch (Ev, Dec 21). A quick
+       second tap retargets from wherever it is; with reduced motion it just appears there. */
+    var w = isTabs ? 20 : Math.min(42, on.offsetWidth), x = on.offsetLeft + (on.offsetWidth - w) / 2;
+    var y = isTabs ? on.offsetTop + Math.round(on.offsetHeight / 2) + 11 + 7 : on.offsetTop + on.offsetHeight - 3;
     var t = 'translate(' + x + 'px,' + y + 'px)', was = skPrev[key];
     var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    clearTimeout(ind._t);
     if (was && was.t !== t && !calm) {
-      var from = was.x;
-      try { var m = new DOMMatrix(getComputedStyle(ind).transform); if (ind.style.transform) from = m.m41; } catch (e) { }
-      if (ind.style.transform !== was.t && !ind.classList.contains('sk-go')) { ind.style.transform = was.t; ind.style.width = was.w + 'px'; void ind.offsetWidth; }
-      ind.classList.add('sk-go');
-      var left = Math.min(from, x), right = Math.max(from + was.w, x + w);
-      ind.style.transform = 'translate(' + left + 'px,' + y + 'px)'; ind.style.width = (right - left) + 'px';
-      ind._t = setTimeout(function () { ind.style.transform = t; ind.style.width = w + 'px'; }, 240);
+      // A highlight that was just drawn again starts from where the old one was.
+      if (!ind.classList.contains('sk-go')) { ind.style.transform = was.t; ind.style.width = was.w + 'px'; void ind.offsetWidth; ind.classList.add('sk-go'); }
+      ind.style.transform = t; ind.style.width = w + 'px';
     } else { ind.classList.remove('sk-go'); ind.style.transform = t; ind.style.width = w + 'px'; }
     skPrev[key] = { t: t, w: w, x: x };
   }
@@ -6008,20 +6005,42 @@
     if (!known.length) return '–';
     return num(known.reduce((sum,n) => sum+n, 0)) + (known.length < list.length ? '+' : '');
   }
+  /* 0.92 (Ev, Dec 21): logging leads the Food page. Search and Scan sit at the very top with your usual foods one tap
+     under them; then your own times if you set any, the day's total and what you ate. Meal sections and set times are
+     opt-in from Arrange your day at the foot of the page; a phone that never chose gets the plain list. */
   function foodDiary(d, s) {
     const foods = LS.forDay(S,d).filter(e => e.type === 'food'), fd = FY.settings(S);
-    // 0.85: Today so far leads the Food page (Ev, Dec 19). 0.89: calories only up here (Ev's pick, Dec 20);
-    // protein and the rest stay in Meal quality below and on Health.
-    let h = '<div class="pin-head"><span class="kicker">'+(d===today()?'Today so far':esc(nice(d)))+'</span><span class="small muted">'+foods.length+(foods.length===1?' entry':' entries')+'</span></div>'+
+    let h = fdQuick(d);
+    if (fd.mode === 'times') h += fdRoutines(d, foods);
+    // 0.89: calories only up here (Ev's pick, Dec 20); protein and the rest stay in Meal quality below and on Health.
+    h += '<div class="pin-head"><span class="kicker">'+(d===today()?'Today so far':esc(nice(d)))+'</span><span class="small muted">'+foods.length+(foods.length===1?' entry':' entries')+'</span></div>'+
       '<div class="logstats n1" role="group" aria-label="Logged so far"><div><b>'+(s.kcal > 0 ? num(s.kcal) : '–')+'</b><span>kcal</span></div></div>';
     if (foods.some(e => !Number.isFinite(e.kcal)))
       h += '<p class="muted small">Some foods have no calories saved. The total counts known values only.</p>';
-    if (fd.mode === 'times') h += fdRoutines(d, foods) + fdElse(d) + fdTimeList(d, foods, 'Today So Far');
-    else if (fd.mode === 'timeline') h += fdElse(d, true) + fdTimeList(d, foods, d === today() ? 'Today' : 'This day');
-    else for (const m of MEALS) h += fdMeal(d, m, foods);
+    if (fd.mode === 'meals') for (const m of MEALS) h += fdMeal(d, m, foods);
+    else h += fdTimeList(d, foods);
     const more = mealCard(d)+gapCard(d);
-    return h + foodCoverage(d,s) + (more ? detail('Meal quality and nutrient gaps',more) : '') +
-      '<button class="linkbtn" data-act="xset" data-id="food">Your day: '+{ meals: 'Meals', times: 'My own times', timeline: 'Timeline' }[fd.mode]+'</button>';
+    return h + foodCoverage(d,s) + (more ? detail('Meal quality and nutrient gaps',more) : '') + fdArrange(fd);
+  }
+  // The top of the Food page: one search field (with the microphone inside it), a Scan button beside it, and your
+  // favorite and recent foods as one-tap chips. In your own times the routine's food is left out: its checklist is below.
+  function fdQuick(d) {
+    const fd = FY.settings(S), rf = fd.mode === 'times' ? fd.routines.map(r => r.food) : [], seen = {}, picks = [];
+    const all = LS.items(S,'food').filter(x => rf.indexOf(x.id) < 0);
+    all.filter(x => x.fav).concat(all.filter(x => x.lastUsed).sort((a,b) => String(b.lastUsed).localeCompare(String(a.lastUsed))))
+      .forEach(x => { if (!seen[x.id] && picks.length < 8) { seen[x.id] = 1; picks.push(x); } });
+    return '<div class="fd-quick"><div class="logfind"><button class="lf-open" data-act="lzfind" aria-label="Search foods">'+ic('search')+'<span>Search foods</span></button>'+
+      (d===today() ? '<button class="iconbtn" data-act="lzvoice" aria-label="Say what you had">'+ICON.mic+'</button>' : '')+'</div>'+
+      '<button class="fd-scan" data-act="lzscan" aria-label="Scan a barcode">'+ICON.scan+'<span>Scan</span></button></div>'+
+      (picks.length ? '<div class="chips fd-favs" role="group" aria-label="Log again">'+picks.map(x => '<button class="chip" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Log '+esc(x.name)+'">'+ic('plus')+esc(x.name)+'</button>').join('')+'</div>' : '');
+  }
+  // Arrange your day: how this phone's Food page groups what you eat, right where you see it. Each phone keeps its own.
+  function fdArrange(fd) {
+    const said = { timeline: 'Everything you eat in time order. Nothing to fill in.', meals: 'Breakfast, lunch, dinner and snacks, each with its own add button.',
+      times: fd.routines.length ? 'Your set times sit under Search, one tap each.' : 'A food you have at set times, such as a shake at 7, 9 and 11, becomes one tap each.' }[fd.mode];
+    return '<div class="pin-head"><span class="kicker">Arrange your day</span></div><div class="glass card fd-arrange"><div class="seg">'+
+      [['timeline','List'],['meals','Meals'],['times','Set Times']].map(o => '<button data-act="lzmode" data-id="'+o[0]+'"'+(fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"')+'>'+o[1]+'</button>').join('')+'</div>'+
+      '<p class="small muted">'+said+'</p>'+(fd.mode === 'times' ? '<button class="linkbtn" data-act="xset" data-id="food">'+(fd.routines.length ? 'Change times and reminders' : 'Set up your times')+'</button>' : '')+'</div>';
   }
   /* ----- 0.89 food by your own day (foodday.js): routines at set times, meals, or a plain timeline ----- */
   var fdOpen = null, foodSlot = null;
@@ -6075,15 +6094,9 @@
     }
     return h;
   }
-  function fdElse(d, plain) {
-    const rf = FY.settings(S).routines.map(r => r.food), favs = LS.items(S,'food').filter(x => x.fav && rf.indexOf(x.id) < 0).slice(0, 8);
-    return (plain ? '' : '<div class="pin-head"><span class="kicker">Anything else</span></div>')+
-      '<button class="logsearch fd-search" data-act="lmealadd" data-id="'+LS.mealFor(new Date().getHours())+'">'+ic('search')+'<span>Search, scan or say it</span></button>'+
-      (favs.length ? '<div class="chips fd-favs">'+favs.map(x => '<button class="chip" data-act="lfood" data-id="'+esc(x.id)+'">'+ic('plus')+esc(x.name)+'</button>').join('')+'</div>' : '');
-  }
-  function fdTimeList(d, foods, title) {
+  function fdTimeList(d, foods) {
     const l = foods.slice().sort((a,b) => String(a.at).localeCompare(String(b.at)));
-    return '<div class="pin-head"><span class="kicker">'+esc(title)+'</span></div><section class="diary-meal glass fd-list">'+(l.length ? l.map(fdEntryRow).join('') : '<p class="muted">Nothing logged yet</p>')+'</section>';
+    return '<section class="diary-meal glass fd-list">'+(l.length ? l.map(fdEntryRow).join('') : '<p class="muted">Nothing logged yet'+(d === today() ? '. Search or scan above.' : '')+'</p>')+'</section>';
   }
   function fdSlot(k) {
     const at = String(k).lastIndexOf('@'), r = FY.find(S, String(k).slice(0, at)), t = String(k).slice(at + 1);
@@ -6107,6 +6120,20 @@
   function fdAct(a, id) {
     const d = fdDay();
     if (a === 'lzopen') { fdOpen = fdOpen === id ? null : id; haptic(); render(); return true; }
+    if (a === 'lzfind' || a === 'lzscan' || a === 'lzvoice') {
+      flowReset(); flow = 'food'; foodMeal = LS.mealFor(new Date().getHours()); foodSlot = null; fsearch = voiceRes = null; haptic();
+      if (a === 'lzscan') { startScan(); return true; }
+      render(true);
+      if (a === 'lzvoice') voiceStart();
+      else setTimeout(function () { const q = document.getElementById('lf-q'); if (q && q.focus) q.focus(); }, 60);
+      return true;
+    }
+    if (a === 'lzmode') {
+      if (FY.MODES.indexOf(id) < 0) return true;
+      fdSave(function (f) { f.mode = id; }); haptic();
+      if (id === 'times' && !FY.settings(S).routines.length) toast('Set up your times to see them here');
+      return true;
+    }
     if (a === 'lzhad' || a === 'lznow') { fdLog(id, 'now'); return true; }
     if (a === 'lzat') { fdLog(id, 'slot'); return true; }
     if (a === 'lzhalf') { fdLog(id, 'now', true); return true; }
@@ -10558,7 +10585,7 @@
   function yourDayCard() {
     var fd = FY.settings(S), foods = LS.items(S, 'food').slice().sort(function (a, b) { return Number(!!b.fav) - Number(!!a.fav) || a.name.localeCompare(b.name); });
     var h = kick('Your day') + '<div class="glass card fd-set"><p class="small muted">How the Food page lays out your day. Each phone keeps its own.</p><div class="seg">' +
-      [['meals', 'Meals'], ['times', 'My Own Times'], ['timeline', 'Timeline']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
+      [['timeline', 'List'], ['meals', 'Meals'], ['times', 'Set Times']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
       '<p class="small muted">' + { meals: 'Breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'A food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'Everything you eat in time order, with no meals or times to fill.' }[fd.mode] + '</p></div>';
     if (fd.mode !== 'times') return h;
     fd.routines.forEach(function (r) {
@@ -10576,7 +10603,7 @@
     return h + '<button class="btn ghost" data-act="xfdradd">' + (fd.routines.length ? 'Add Another Routine' : 'Add a Routine') + '</button>';
   }
   function fdSave(fn) {
-    var f = S.foodDay = Object.assign({ mode: 'meals', routines: [] }, S.foodDay);
+    var f = S.foodDay = Object.assign({ mode: 'timeline', routines: [] }, S.foodDay);
     f.routines = (f.routines || []).slice(); fn(f); save(); render();
   }
   function foodCard() {
@@ -10778,7 +10805,7 @@
       if (/^xfd/.test(a)) {
         var ri = String(id || '').split('|');
         var rr = function (f) { return f.routines.filter(function (r) { return r.id === ri[0]; })[0]; };
-        if (a === 'xfdmode' && FY.MODES.indexOf(id) >= 0) { fdSave(function (f) { f.mode = id; }); toast({ meals: 'Food is by meal', times: 'Food is by your own times', timeline: 'Food is a plain timeline' }[id]); return true; }
+        if (a === 'xfdmode' && FY.MODES.indexOf(id) >= 0) { fdSave(function (f) { f.mode = id; }); toast({ meals: 'Food is by meal', times: 'Food is by your own times', timeline: 'Food is a plain list' }[id]); return true; }
         if (a === 'xfdradd') {
           var fav = LS.items(S, 'food').filter(function (x) { return x.fav; })[0] || LS.recent(S, 'food', 1)[0];
           var nid = 'r' + Date.now().toString(36);

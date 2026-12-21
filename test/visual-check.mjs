@@ -221,6 +221,11 @@ try {
     if (await page.locator('#view [data-act="ltoday"]').count()) await act('ltoday');
     await act('lpane','food'); await capture('food-diary');
     assert.match(await page.locator('#view .logstats').first().textContent(), /400\s*kcal/);
+    // 0.92: Search and Scan lead the Food page; a phone that never chose gets the plain list, with Meals one tap away.
+    assert.equal(await page.locator('.fd-quick [data-act="lzfind"]').count(),1);
+    assert.equal(await page.locator('.fd-quick [data-act="lzscan"]').count(),1);
+    assert.equal(await page.locator('.diary-meal .addb[data-act="lmealadd"]').count(),0);
+    await act('lzmode','meals'); await capture('food-diary-meals');
     // One + per meal; since 0.89 the empty meal of this hour also offers Search among its one-tap chips.
     assert.equal(await page.locator('.diary-meal .addb[data-act="lmealadd"]').count(),4);
     assert.equal(await page.locator('.diary-meal.fd-now .fd-chips [data-act="lmealadd"][data-id="breakfast"]').count(),1);

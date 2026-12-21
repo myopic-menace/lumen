@@ -1,8 +1,8 @@
 /* Food by your own day (0.89, Dec 20 2026). Ev drinks a Huel shake at 7, 9, 11, 1 and 1:50 and doesn't think in
    breakfast, lunch and dinner; his wife does. So each phone picks how its Food page is laid out:
-     meals     Breakfast, Lunch, Dinner and Snacks (the default, and how Lumen worked before)
+     timeline  just what you ate, in time order (the default since 0.92: Ev wants meals and set times opt-in)
+     meals     Breakfast, Lunch, Dinner and Snacks (how Lumen worked before 0.92)
      times     your own routines: a food at set times, each one a tap ("11:00 Shake")
-     timeline  just what you ate, in time order
    A routine is { id, food (saved food id), name, label, times: ['07:00', ...], remind }. A logged entry belongs to a
    slot through e.slot = '<routine id>@HH:MM'. Skipping a slot (or a meal) is S.foodSkip[day] = [keys]; skipped is
    never shown as missed, and nothing here ever counts against you. Pure logic only: app.js draws it. */
@@ -14,7 +14,7 @@
   function okTime(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t)); }
   function settings(S) {
     var f = S.foodDay || {};
-    return { mode: MODES.indexOf(f.mode) >= 0 ? f.mode : 'meals', routines: Array.isArray(f.routines) ? f.routines.filter(function (r) { return r && r.id && !r.del; }) : [] };
+    return { mode: MODES.indexOf(f.mode) >= 0 ? f.mode : 'timeline', routines: Array.isArray(f.routines) ? f.routines.filter(function (r) { return r && r.id && !r.del; }) : [] };
   }
   // "Huel Shake" -> "Shake"; the label a slot is called by ("11:00 Shake").
   function labelOf(r) {
