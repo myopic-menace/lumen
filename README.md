@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.124.0** · [Lumen speaks up when something needs a doctor, eases you back from an injury, and says when a checkup is due](releases/notes-0.124.0.md) · [how it works](docs/HEALTH-WATCH.md)
+**0.126.0** · [Every reading traced from the ring to the screen, and what was wrong fixed](releases/notes-0.126.0.md) · [where each reading comes from](docs/READINGS.md)
 
 **0.122.0** · [Lumen says why your ring won't sync, and turns Bluetooth on for you](releases/notes-0.122.0.md)
 
