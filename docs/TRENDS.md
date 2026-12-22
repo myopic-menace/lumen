@@ -31,8 +31,8 @@ runs nothing here asks for an earlier bedtime. "More" holds the week against you
 month look-backs, and the areas without a score.
 
 **Explore** shows one metric: the average and the change, the chart (touch a day to see what was logged), the usual range,
-the goal when there is one, the highest and lowest days, the weekdays, and how to read the comparison. Up to six starred
-metrics are chips above it. The search chip opens the full list, grouped by area. Numbers logged by name (a lab result, a
+the goal when there is one, the highest and lowest days, the weekdays, and how to read the comparison. One bar names the
+metric, and its Change button opens the list: up to six starred metrics first, then every one by area. Numbers logged by name (a lab result, a
 test, a body measurement) become metrics of their own, one per name and unit, as soon as they have one reading.
 
 Both periods use one source, a day with no reading is a gap, a running total leaves today out, and a measure needs three

@@ -437,7 +437,7 @@ check('0.77: the week page says what is compared, in words, and draws the seven 
 A.click('vopen','sleep:total');
 check('back from the chart goes to sleep, then this week against your usual, then Points', A.back() && /Your usual, \d+h \d+m/.test(A.text()) && A.back() && /Last 7 days/i.test(A.text()) && A.back() && /Costing You Points/.test(A.text()),A);
 A.click('vtab','metrics');
-check('Explore opens on one chart, with a chip for each starred metric and the way to all of them', count(A, /class="tchart"/g) === 1 && count(A, /data-act="vchip"/g) === 3 && /data-act="vsearch"/.test(A.html()) && !/id="tlist"/.test(A.html()), A);
+check('0.98: Explore opens on one chart, with its name and one way to change it', count(A, /class="tchart"/g) === 1 && count(A, /class="glass card ex-bar"/g) === 1 && count(A, /<button[^>]*data-act="vbrowse"/g) === 1 && /<h2>HRV<\/h2>/.test(A.html()) && !/id="tlist"/.test(A.html()), A);
 A.click('vall');
 check('All metrics shows the starred ones, then the groups with none open', count(A, /class="ptile"/g) === 3 && ['sleep', 'recovery', 'activity', 'body', 'habits', 'food', 'gut', 'sexual'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && !/id="metric-groups" hidden/.test(A.html()) && !/class="trow"/.test(A.html()), A);
 A.click('vgrp', 'recovery');
@@ -467,7 +467,7 @@ check('the star takes a metric off the top of Trends', A.st().trendPins.join() =
 A.click('vstar', 'total');
 check('and puts it back', A.st().trendPins[0] === 'total', A);
 A.click('vcmp'); A.click('vcmpset', 'hrv');
-check('a second metric lays over the chart, dashed, and says it uses its own scale', count(A, /<path class="over"/g) >= 1 && /HRV · \d+ average, on its own scale/.test(A.text()) && /vs HRV/.test(A.text()), A);
+check('a second metric lays over the chart, dashed, and says it uses its own scale', count(A, /<path class="over"/g) >= 1 && /HRV · \d+ average, on its own scale/.test(A.text()) && /Compared with HRV/.test(A.text()), A);
 check('back lifts the second metric off, then returns to Points', A.back() === true && !/class="over"/.test(A.html()) && /class="tchart"/.test(A.html()) && A.back() === true && /Costing You Points/.test(A.text()), A);
 A.click('vtab', 'targets');
 check('Targets: this week against each target, in plain words', /This week against your targets/.test(A.text()) && /Sleep (On target|Close|Behind) \d+h \d+m a night of \d+h( \d+m)? \d of \d nights?/.test(A.text()) && /Active calories ([\d,]+ to go|On target|Behind) [\d,]+ kcal of [\d,]+/.test(A.text()) && !/Optimization/.test(A.text()) && clean(A), A);
@@ -556,8 +556,8 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
   a.tab('trends');
   a.click('vtab', 'overview'); check('0.97: an old link to Overview opens Points', /Costing You Points/.test(a.text()), a);
   a.click('vtab', 'metrics'); check('0.97: an old link to Metrics opens Explore', /class="glass card ex-card"/.test(a.html()), a);
-  a.click('vchip', 'sleep:total');
-  check('0.97: a chip changes the chart, which shows the goal beside it', /<h2>Time asleep<\/h2>/.test(a.html()) && /class="on"[^>]*|aria-pressed="true"/.test(a.html()) && /goal/.test(a.text()) && count(a, /class="tchart"/g) === 1, a);
+  a.click('vbrowse'); a.click('vopen', 'sleep:total');
+  check('0.98: picking from the list changes the chart, closes the list, and shows the goal', /<h2>Time asleep<\/h2>/.test(a.html()) && !/id="tlist"/.test(a.html()) && !/data-act="vback"/.test(a.html()) && /goal/.test(a.text()) && count(a, /class="tchart"/g) === 1, a);
   a.click('vaffects', 'total');
   check('0.97: What affects it opens the comparisons for that metric', /What goes with time asleep/.test(a.text()) && /data-id="patterns" class="on"/.test(a.html()), a);
   check('0.97: and back returns to its chart', a.back() === true && /<h2>Time asleep<\/h2>/.test(a.html()) && /data-id="explore" class="on"/.test(a.html()), a);
@@ -1202,7 +1202,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var X6 = app(usual(), { clock: { now: NOON } }); openSleep(X6, 'eff');
   check('0.83: sleep efficiency reads 88% and not 88 %', /<b class="chgv">\d\d<small>% average<\/small><\/b>/.test(X6.html()) && !/\d <small>%/.test(X6.html()) && count(X6, /<b class="tvv">\d\d<small>%<\/small><\/b>/g) >= 5, X6);
   check('0.83: and its comparison sentence does too', /averaged \d\d% over \d+ nights/.test(X6.text()), X6);
-  X6.click('vback'); X6.click('vgrp', 'recovery');
+  X6.click('vbrowse'); X6.click('vgrp', 'recovery');
   check('0.83: a unit that is a word keeps its space', /<b class="tvv">\d\d <small>ms<\/small><\/b>/.test(X6.html()) && /<b class="tvv">\d\d <small>bpm<\/small><\/b>/.test(X6.html()), X6);
 
   // Sleep debt under an hour is said in minutes.

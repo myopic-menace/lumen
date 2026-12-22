@@ -2235,7 +2235,7 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
   --sk-glowc: color-mix(in srgb, var(--sk-a2) 45%, transparent);
   --sk-inner: transparent;
   --sk-frost: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .46), rgba(9, 13, 27, .46));
-  --sk-frost-nav: linear-gradient(100deg, rgba(143, 224, 222, .24), rgba(147, 160, 242, .22) 50%, rgba(203, 162, 234, .24)), linear-gradient(rgba(9, 13, 27, .72), rgba(9, 13, 27, .72));
+  --sk-frost-nav: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .82), rgba(9, 13, 27, .82));
   --sk-outline: linear-gradient(140deg, #fff, rgba(227, 234, 255, .42) 45%, rgba(243, 235, 255, .75));
   /* The older names, pointed at Duskfall so every screen follows. */
   --base: var(--sk-sky); --navy: var(--sk-sky-top); --card: #0A0E18; --raised: #0E1322; --sunk: #04070F; --sel: rgba(255, 255, 255, .12); --plum: #0E1322; --hi: rgba(255, 255, 255, .3); --div: var(--sk-line);
@@ -3438,11 +3438,10 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .sk-wk .on i { background: linear-gradient(#BAF8F0, #B4C0FF, #E4C0F4); }
 .sk-wk .on em { font-weight: 600; color: #fff; }
 
-/* ---------- Tab bar: Outline Glass on every tab ---------- */
+/* ---------- Tab bar: the cards' dark glass, no colour and no outline (0.98). The underline is its only accent. ---------- */
 #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: var(--sk-frost-nav) !important; border: 0 !important; box-shadow: none !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.35) !important; backdrop-filter: blur(20px) saturate(1.35) !important; }
-#tabs::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.3px; background: var(--sk-outline); opacity: .62; pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#tabs::before { content: none; }
 #tabs button { color: var(--sk-muted-frost) !important; }
 #tabs button.on { color: var(--sk-a1) !important; }
 
@@ -3494,18 +3493,13 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .pt-part i { grid-column: 1 / -1; display: block; height: 7px; border-radius: 9px; overflow: hidden; background: rgba(255, 176, 200, .34); } .pt-part u { display: block; height: 100%; background: #B4C0FF; }
 .pt-part small { grid-column: 1 / -1; font-size: 13.5px; color: var(--sk-muted); } .pt-part.cap em b { color: #FFB0C8; }
 /* Explore: one card with the number, the chart and its range. */
-.view .ex-chips { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 14px; scrollbar-width: none; } .ex-chips::-webkit-scrollbar { display: none; }
-.ex-chips .chip { flex: none; min-height: 44px; white-space: nowrap; } .ex-chips .chip:first-child .ic { width: 18px; height: 18px; margin: 0; }
 .view .glass.card.ex-card { padding: 15px 16px 6px; }
-.ex-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.view .ex-top h2 { margin: 0; font: 500 16px/1.3 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; } .view .ex-top .star { margin: -4px -8px -4px 0; background: none !important; border: 0 !important; box-shadow: none !important; }
 .view .ex-card .kicker { font: 400 13.5px/1.4 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none; color: var(--sk-muted) !important; }
 .view .ex-card .chgline { margin: 2px 0 8px; } .view .ex-card .cfoot { margin-top: 6px; }
 .exkey { display: flex; flex-wrap: wrap; gap: 4px 16px; } .exkey span { display: flex; align-items: center; gap: 7px; }
 .exkey i.band { width: 16px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--sk-a1) 24%, transparent); } .exkey i.goal { width: 16px; border-top: 2px dotted var(--sk-a1); }
-.ex-range { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
-.view .ex-range button { position: relative; min-height: 46px; padding: 0; font: 400 14.5px/1.2 var(--sk-body); color: var(--sk-muted); } .view .ex-range button.on { font-weight: 600; color: var(--sk-text); }
-.ex-range .on::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 26px; height: 3px; margin-left: -13px; border-radius: 3px; background: var(--sk-aurora); }
+.ex-range { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0 12px; border-radius: var(--sk-r-btn); background: rgba(var(--sk-fg), .06); }
+.view .ex-range button { min-height: 44px; padding: 0; border-radius: var(--sk-r-btn); font: 400 14.5px/1.2 var(--sk-body); color: var(--sk-muted-frost); } .view .ex-range button.on { font-weight: 600; color: var(--sk-text); background: rgba(var(--sk-fg), .14); }
 .view .glass.card.ex-stats { display: flex; padding: 13px 4px; }
 .ex-stats > * { flex: 1 1 0; min-width: 0; padding: 0 8px; text-align: center; color: var(--sk-text); } .ex-stats > * + * { border-left: 1px solid var(--sk-line); }
 .ex-stats b { display: block; font: 400 18px/1.3 var(--sk-body); font-variant-numeric: tabular-nums; } .ex-stats span { display: block; font: 400 13.5px/1.3 var(--sk-body); color: var(--sk-muted); }
@@ -3524,5 +3518,10 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .pt-tile { display: flex; flex-direction: column; justify-content: flex-start; }
 .view .nttip .stepact .linkbtn { margin-left: 0; } .view .nttip .stepact { column-gap: 16px; }
 .view .nttip .stepact .btn { padding: 0 16px; font-size: 14.5px !important; letter-spacing: 0 !important; text-transform: none !important; }
-.view .ex-ask .btn { padding: 0 8px; letter-spacing: 0 !important; }
 .badge { flex: none; }
+.view .glass.card.ex-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
+.view .ex-bar h2 { flex: 1; min-width: 0; margin: 0; font: 500 18px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.ex-bar .chip { flex: none; min-height: 44px; } .ex-bar .chip .ic { width: 16px; height: 16px; margin: 0 0 0 5px; }
+.view .ex-bar .star { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; }
+.view .ex-card .mwhat { margin: 10px 0 10px; padding-top: 10px; border-top: 1px solid var(--sk-line); }
+.fd-two { display: flex; align-items: center; gap: 4px; flex: none; } .fd-two .linkbtn { min-height: 44px; min-width: 44px; padding: 0 10px; }
