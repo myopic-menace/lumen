@@ -10,6 +10,10 @@
   var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['habit', 'One habit'], ['gratitude', 'Gratitude'],
     ['breathe', 'A breathing session'], ['checkin', 'Check in']];
   var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
+  // The evening's one-tap question. Each is an ordinary daily tag, so it is compared with sleep and the scores like any other.
+  var HELPED = [['Late caffeine', 'Late caffeine'], ['Sat most of the day', 'Long sitting'], ['Walk', 'A walk'], ['Stressful day', 'Stress']];
+  var NIGHTS = [['neither', 'No, slept through'], ['falling asleep', 'Falling asleep'], ['staying asleep', 'Staying asleep'], ['both', 'Both']];
+  var SORE = [['none', 'No'], ['back', 'Back'], ['legs', 'Legs'], ['arms', 'Arms']];
   var GEARS = { push: 'Push', focus: 'Normal', mvd: 'Minimum viable day' }; // 'focus' is the normal day (its old name)
 
   // Each phase: what to do, seconds, and the circle's size at the end of it (0.55 small, 1 full).
@@ -68,17 +72,19 @@
   /* Morning: how you slept, feel and energy as a check-in, three good things as gratitude, the gear. */
   function saveMorning(S, a, day, at) {
     var out = [];
-    if (a.mood || a.energy || a.slept || a.stress || a.tags?.length) {
+    if (a.mood || a.energy || a.slept || a.stress || a.night || a.soreAt?.length || a.tags?.length) {
       var f = {}; if (a.mood) f.score = a.mood;
       if (a.energy) f.energy = a.energy;
       if (a.stress) f.stress=a.stress;
       if (a.tags?.length) f.tags=a.tags;
       if (a.slept) f.sleepFeel = a.slept;
+      if (a.night) f.night = a.night;
+      if (a.soreAt?.length) f.soreAt = a.soreAt;
       const old=a.editId && LS.find(S,a.editId);
       if (a.editId) {
         if (!old || old.del || old.day!==day || old.type!=='mood' || old.src!=='morning')
           throw new Error('That morning entry changed. Reopen the check-in.');
-        out.push(LS.update(S,old.id,{score:null,energy:null,stress:null,sleepFeel:null,tags:null,...f}));
+        out.push(LS.update(S,old.id,{score:null,energy:null,stress:null,sleepFeel:null,night:null,soreAt:null,tags:null,...f}));
       } else out.push(LS.add(S, 'mood', f, { at: at, src: 'morning' }));
     }
     var g = lines(a.good), text = g.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n');
@@ -103,6 +109,78 @@
   function goodLines(text) {
     var g = lines(text).map(function (x) { return x.replace(/^\d+\.\s*/, ''); }).filter(Boolean);
     return g.length > 3 ? g.slice(0, 2).concat(g.slice(2).join('; ')) : g;
+  }
+
+  /* One good thing from an earlier morning to show again. The same one all day, a different one tomorrow, and nothing
+     from the last two days while there is anything older. */
+  function pastGood(S, day) {
+    var all = [];
+    LS.ofType(S, 'note').forEach(function (e) {
+      if (e.kind === 'gratitude' && e.day < day) lines(e.text).forEach(function (x) { x = x.replace(/^\d+\.\s*/, ''); if (x) all.push({ day: e.day, text: x.length > 120 ? x.slice(0, 119) + '…' : x }); });
+    });
+    var gap = function (x) { return Math.round((Date.parse(day) - Date.parse(x.day)) / 864e5); };
+    var old = all.filter(function (x) { return gap(x) > 2; }), from = old.length ? old : all;
+    from.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+    return from.length ? from[Math.round(Date.parse(day) / 864e5) * 7 % from.length] : null;
+  }
+  /* The one thing for tomorrow, picked in the evening: a new to-do due tomorrow, or an open one given that date.
+     Picking another, or none, takes the first one back, unless it is already done. */
+  function saveTomorrow(S, HB, pick, day) {
+    var T = S.tomorrowPick || (S.tomorrowPick = {}), was = T[day], due = HB.addDays(day, 1);
+    if ((was && was.key) === (pick && pick.key)) return;
+    if (was) {
+      var old = HB.findItem(S, 'todo', was.id);
+      if (old && !old.done && old.due === due) { if (was.made) LS.dropItem(S, 'todo', was.id); else LS.saveItem(S, 'todo', { id: was.id, due: was.due }); }
+      delete T[day];
+    }
+    if (pick) {
+      var name = pick.key.slice(pick.key.indexOf(':') + 1), t, same;
+      if (/^todo:/.test(pick.key)) { t = HB.findItem(S, 'todo', name); if (t) { T[day] = { key: pick.key, name: t.name, id: t.id, due: t.due }; LS.saveItem(S, 'todo', { id: t.id, due: due }); } }
+      else {
+        same = LS.items(S, 'todo').filter(function (x) { return !x.done && x.due === due && low(x.name) === low(name); })[0];
+        t = same || LS.saveItem(S, 'todo', { name: name, due: due });
+        T[day] = { key: pick.key, name: name, id: t.id, due: due, made: !same };
+      }
+    }
+    Object.keys(T).sort().slice(0, -7).forEach(function (k) { delete T[k]; });
+  }
+
+  /* What helped or hurt today. helped() gives each of the four 'yes', 'no' or null: what was tapped, then what is saved,
+     then what Lumen can see for itself (caffeine at 2 PM or later, a logged walk), then a tag's own assumed answer. */
+  function helped(S, answers, day) {
+    var log = LS.forDay(S, day), rules = LS.tagRules(S, day), out = {};
+    HELPED.forEach(function (h) {
+      var k = h[0], v = (answers || {})[k];
+      if (v === undefined) v = (LS.dayTag(S, day, low(k)) || {}).status;
+      if (v !== 'yes' && v !== 'no') {
+        v = k === 'Late caffeine' && log.some(function (e) { return e.type === 'caffeine' && (e.at.slice(0, 10) > day || e.at.slice(11, 13) >= '14'); }) ||
+          k === 'Walk' && log.some(function (e) { return e.type === 'cardio' && /\bwalk/i.test(e.activity); }) ? 'yes' : null;
+        if (!v && rules.has(low(k))) v = rules.get(low(k)).mode === 'recurring' ? 'yes' : 'no';
+      }
+      out[k] = v;
+    });
+    return out;
+  }
+  /* One tap. Answering makes the others "no", so days with and without can be compared. Taking back the only pick
+     takes the whole answer back. id: a tag name, or 'none'. */
+  function setHelped(S, answers, id, day) {
+    var was = helped(S, answers, day), keys = HELPED.map(function (h) { return h[0]; }), rules = LS.tagRules(S, day), off = was[id] === 'yes';
+    if (id === 'none') {
+      var undo = keys.every(function (k) { return was[k] === 'no'; });
+      keys.forEach(function (k) { answers[k] = undo ? 'clear' : 'no'; });
+      return answers;
+    }
+    if (keys.indexOf(id) < 0) return answers;
+    answers[id] = off ? 'no' : 'yes';
+    var now = helped(S, answers, day);
+    if (off && !keys.some(function (k) { return now[k] === 'yes'; })) {
+      delete answers[id];
+      var seen = helped(S, Object.assign({}, answers, { [id]: 'clear' }), day)[id] === 'yes'; // logged, so "no" has to be said
+      if (!seen) { keys.forEach(function (k) { answers[k] = 'clear'; }); return answers; }
+      answers[id] = 'no';
+    }
+    keys.forEach(function (k) { if (k !== id && now[k] !== null && !rules.has(low(k))) answers[k] = now[k]; else if (now[k] === null) answers[k] = 'no'; });
+    return answers;
   }
 
   // Pinning controls display order only. Never infer attendance from a favorite.
@@ -270,8 +348,8 @@
     return out;
   }
 
-  var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
-    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, saveEvening: saveEvening,
+  var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, HELPED, NIGHTS, SORE, helped, setHelped, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
+    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, pastGood: pastGood, saveTomorrow: saveTomorrow, saveEvening: saveEvening,
     setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
 })(this);

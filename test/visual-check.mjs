@@ -141,19 +141,27 @@ try {
     await act('mback');
     await act('qstart','morning');
     await capture('morning');
-    assert.equal(await page.locator('[data-act="feelpair"]').count(),0);
-    assert.equal(await page.locator('#ci-energy.unset').count(),1);
-    assert.equal(await page.locator('#morning-save').isDisabled(),true);
-    // 0.101.1: the gratitude journal is on the first page, whole and above the fold, and is enough to save on its own.
-    assert.ok(await page.evaluate(()=>[0,1,2].every(i=>{const r=document.getElementById('q-g'+i).getBoundingClientRect();return r.height>=44 && r.width>200 && r.bottom<document.getElementById('tabs').getBoundingClientRect().top;})),'three good things in view at '+width);
-    await page.locator('#q-g0').fill('Coffee'); assert.equal(await page.locator('#morning-save').isDisabled(),false);
-    await page.locator('#q-g0').fill(''); assert.equal(await page.locator('#morning-save').isDisabled(),true);
-    await page.locator('#ci-energy').fill('1'); await page.locator('#ci-stress').fill('1'); await act('feelsleep','2');
-    assert.equal(await page.locator('#ci-word').textContent(),'Drained but calm');
+    // The gratitude journal is the first question, whole and in view; the questions fill the screen, with no tab bar.
+    const quizFits = () => page.evaluate(() => { const s=document.querySelector('#review-scroll'), a=document.querySelector('.review-actions').getBoundingClientRect();
+      return s.scrollWidth<=s.clientWidth+1 && s.getBoundingClientRect().bottom<=a.top+1 && a.bottom<=innerHeight && getComputedStyle(document.getElementById('tabs')).display==='none'; });
+    assert.ok(await page.evaluate(()=>[0,1,2].every(i=>{const r=document.getElementById('q-g'+i).getBoundingClientRect();return r.height>=44 && r.width>200 && r.bottom<document.querySelector('.review-actions').getBoundingClientRect().top;})),'three good things in view at '+width);
+    assert.ok(await quizFits(),'morning question 1 fits at '+width);
+    const question = t => page.locator('.ck-ask',{hasText:t}).waitFor();
+    await act('qnext'); await question('energy'); await capture('morning-energy');
+    assert.equal(await page.locator('.ck-opt[aria-pressed="true"]').count(),0,'nothing is picked for you');
+    assert.ok(await page.evaluate(()=>{const s=document.querySelector('#review-scroll');return s.scrollHeight<=s.clientHeight+30;}),'all five answers in view at '+width);
+    await act('qpick','energy:1'); await question('stressed'); await act('qpick','stress:1'); await question('sleep');
+    await act('qpick','slept:2'); await question('trouble');
+    await act('qpick','night:falling asleep'); await question('Sore');
+    await act('qpick','soreAt:back'); await act('qpick','soreAt:legs'); await capture('morning-sore');
+    assert.equal(await page.locator('.ck-opt.on').count(),2,'sore places can be combined, and wait for Continue');
+    await act('qnext'); await question('kind of day');
+    await capture('morning-gear');
+    assert.ok(await quizFits(),'the last morning question fits at '+width);
     await page.locator('[data-feel="words"] summary').click();
     await act('feelmood','4'); await act('fcitag','Content');
     await capture('morning-words');
-    await act('qquick');
+    await act('qnext');
     await capture('today-after-morning');
     assert.equal(await page.locator('.nstep > summary').count(), 1);
     await page.locator('.nstep > summary').click();
@@ -163,13 +171,13 @@ try {
     await tab('log');
     assert.equal(await page.locator('#log-history').evaluate(el=>el.open),true);
     await page.locator('.tl-row').filter({hasText:'Check-in'}).first().click();
-    assert.equal(await page.locator('#ci-energy').inputValue(),'1');
-    await page.locator('#ci-energy').press('ArrowRight');
-    assert.equal(await page.locator('#ci-word').textContent(),'Tired but calm');
+    await act('qnext'); await question('energy');
+    assert.equal(await page.locator('.ck-opt.on').textContent(),'Drained');
+    await act('qpick','energy:2'); await question('stressed');
     await act('qquick');
     const mornings=await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='morning'));
     assert.equal(mornings.length,1);
-    assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score],[2,1,4]);
+    assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score,mornings[0].night,mornings[0].soreAt],[2,1,4,'falling asleep',['back','legs']]);
     // Before its hour the evening review is not on Today. Recent days starts it early.
     await tab('today');
     assert.equal(await page.locator('#view [data-act="qstart"]').count(),0,'no check-in or review rows on Today once the morning is done');
@@ -178,21 +186,17 @@ try {
     await capture('evening-review');
     assert.ok(await page.evaluate(()=>{
       const scroll=document.querySelector('#review-scroll'), actions=document.querySelector('.review-actions').getBoundingClientRect();
-      return scroll.getBoundingClientRect().bottom<=actions.top+1 && actions.bottom<=document.querySelector('#tabs').getBoundingClientRect().top &&
+      return scroll.getBoundingClientRect().bottom<=actions.top+1 && actions.bottom<=innerHeight &&
         scroll.scrollWidth<=scroll.clientWidth+2;
     }), 'review fields must not overlap the footer or the navigation');
-    await act('qadvance'); await capture('review-demand');
-    // Each answer sits in the middle of its box, the art reaches both screen edges, and the tab bar's fade is off the buttons.
-    assert.deepEqual(await page.evaluate(() => {
-      const off = [...document.querySelectorAll('.demand-choices .chip')].filter(c => { const g = document.createRange(); g.selectNodeContents(c); const t = g.getBoundingClientRect(), r = c.getBoundingClientRect(); return Math.abs((t.top - r.top) - (r.bottom - t.bottom)) > 3; });
-      const art = document.querySelector('.review-pane:not([hidden]) .dawn-art').getBoundingClientRect();
-      return {off:off.length, art:[Math.round(art.left), Math.round(innerWidth - art.right)], fade:getComputedStyle(document.getElementById('fade')).display};
-    }), {off:0, art:[0,0], fade:'none'}, 'the evening review step 2 is laid out cleanly at '+width);
-    await page.locator('[data-review="feeling"] > summary').click();
+    const open = name => page.locator('[data-review="'+name+'"] > summary').click();
+    await act('qdayword','Steady'); await act('qhelped','Walk');
+    assert.equal(await page.locator('[data-act="qhelped"].on').count(),1);
+    await open('more'); await capture('review-more');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('fade')).display),'none');
+    await open('feeling');
     await page.locator('#ci-energy').fill('4'); await page.locator('#ci-stress').fill('4'); await capture('evening-feelings');
-    await act('qdayword','Steady');
-    await page.locator('[data-review="demand"] summary').click();
-    await act('qdemand','4'); await act('qadvance');
+    await open('demand'); await act('qdemand','4');
     await page.locator('#q-people').fill('Sam, Jo, sam');
     await act('qaddperson');
     await page.locator('[data-review="pins"] summary').click();
@@ -201,18 +205,15 @@ try {
     await act('qsocial','60');
     await capture('evening-people');
     assert.equal(await page.locator('[data-act="qperson"]').count(),2);
-    await act('qadvance');
-    await page.locator('[data-review="journal"] summary').click();
     await page.locator('#q-line').fill('A busy day');
-    for (let i=0;i<3;i++) await act('qprevpage');
-    await act('qcorrect');
+    // The food gap adds food; the entries under More details open the day's log.
+    await open('meals'); await page.locator('[data-review="meals"] [data-act="qcorrect"]').click();
     assert.equal(await page.locator('[data-act="qreview"]').count(),1);
     await page.reload({waitUntil:'networkidle'});
     await tab('log'); await act('lweek');
     await capture('recent-days');
     const active=await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state'))));
     await act('qreview',active);
-    for (let i=0;i<3;i++) await act('qadvance');
     assert.equal(await page.locator('#q-line').inputValue(),'A busy day');
     await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='review' && e.type==='note').length),1);
@@ -244,9 +245,9 @@ try {
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
     await act('lday',previous);
     await act('qreview',previous);
-    await capture('previous-evening'); await act('qadvance'); await act('qadvance');
-    await page.locator('[data-review="duration"] summary').click();
-    await act('qsocial','30'); await act('qadvance'); await act('qnext');
+    await capture('previous-evening'); await open('more');
+    await open('duration');
+    await act('qsocial','30'); await act('qnext');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
     // With the evening review saved, Today says the day is done and keeps the scores and progress above it.
     await tab('today'); await capture('today-done');

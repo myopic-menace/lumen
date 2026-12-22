@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.104.0** · [Morning check-in one question at a time, an evening review that starts from what Lumen knows, and three new questions](releases/notes-0.104.0.md)
+
 **0.103.0** · [Habits and to-dos in one list, with days on top, quicker adding and swipes](releases/notes-0.103.0.md)
 
 **0.102.0** · [Your One look picks, on every screen and widget](releases/notes-0.102.0.md)

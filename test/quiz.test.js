@@ -167,4 +167,62 @@ t('0.101.1: the gratitude journal opens the morning, and editing the morning edi
   assert.deepEqual(QZ.goodLines('1. a\n2. b\n3. c\n4. d'), ['a', 'b', 'c; d'], 'a longer entry loses nothing');
 });
 
+t('0.104: a good thing from before is shown again, older than two days when there is one', () => {
+  const S = fresh(), add = (d, text) => LS.add(S, 'note', { kind: 'gratitude', text }, { at: d + 'T07:00' });
+  assert.strictEqual(QZ.pastGood(S, '2026-12-12'), null);
+  add('2026-12-12', 'Today'); assert.strictEqual(QZ.pastGood(S, '2026-12-12'), null);
+  add('2026-12-11', '1. Yesterday'); assert.strictEqual(QZ.pastGood(S, '2026-12-12').text, 'Yesterday');
+  add('2026-12-05', '1. Snow\n2. Coffee');
+  const p = QZ.pastGood(S, '2026-12-12');
+  assert.ok(['Snow', 'Coffee'].includes(p.text) && p.day === '2026-12-05'); assert.deepStrictEqual(QZ.pastGood(S, '2026-12-12'), p);
+  assert.notStrictEqual(QZ.pastGood(S, '2026-12-13').text, undefined);
+});
+
+t('trouble sleeping and sore places are kept with the morning, and can be changed or cleared', () => {
+  const S = fresh(), day = '2026-12-22', at = day + 'T07:30';
+  QZ.saveMorning(S, { night: 'falling asleep', soreAt: ['legs', 'back'] }, day, at);
+  const e = LS.forDay(S, day)[0];
+  assert.deepEqual([e.night, e.soreAt, e.src], ['falling asleep', ['legs', 'back'], 'morning']);
+  assert.deepEqual(LS.checkin(S, day).soreAt, ['legs', 'back']);
+  assert.match(LS.files(S).find(f => f.name === 'lumen-mood.csv').text, /trouble_sleeping,sore_places\n.*falling asleep,"legs; back"/);
+  QZ.saveMorning(S, { editId: e.id, soreAt: ['none'] }, day, at);
+  const n = LS.forDay(S, day)[0];
+  assert.equal(n.night, undefined); assert.deepEqual(n.soreAt, ['none']);
+});
+t('sore places steer training: that exercise eases back, and the next built-in split spares it', () => {
+  const PR = require('../assets/web/js/progress.js'), MV = require('../assets/web/js/movement.js'), S = fresh(), day = '2026-12-22';
+  const set = [{ reps: 8, kg: 60 }, { reps: 8, kg: 60 }, { reps: 8, kg: 60 }];
+  for (const d of ['2026-12-15', '2026-12-18']) for (const x of ['Back squat', 'Bench press']) LS.add(S, 'strength', { exercise: x, mode: 'total', sets: set, effort: 6 }, { at: d + 'T17:00' });
+  const act = x => PR.suggest(S, PR.keyOf({ type: 'strength', exercise: x, mode: 'total' }), { day });
+  assert.equal(act('Back squat').action, 'progress');
+  LS.add(S, 'mood', { soreAt: ['legs'] }, { at: day + 'T07:00' });
+  const s = act('Back squat');
+  assert.equal(s.action, 'ease'); assert.equal(s.plan.sets.length, 2); assert.match(s.why[0], /your legs are sore/); assert.equal(act('Bench press').action, 'progress');
+  assert.equal(MV.nextSplit([], ['arms']), 'legs'); assert.equal(MV.nextSplit([], ['back']), 'push'); assert.equal(MV.nextSplit([], ['none']), 'push');
+  assert.equal(MV.nextSplit([], ['back', 'legs', 'arms']), 'push', 'with everything sore the usual turn stands');
+  assert.deepEqual([MV.uses({ exercise: 'Leg press' }), MV.uses({ exercise: 'Dumbbell curl' }), MV.uses({ activity: 'Walk' }), MV.uses({ activity: 'Running' }), MV.uses({ exercise: 'Superman' })], [['legs'], ['arms'], [], ['legs'], ['back']]);
+  // Every built-in exercise is known to use something.
+  for (const eq of ['weights', 'bodyweight']) for (const k of ['push', 'pull', 'legs', 'full']) for (const x of MV.PROGRAMS[eq][k]) assert.ok(MV.uses(x).length, x.exercise);
+});
+t('what helped or hurt: one tap answers all four, logged things count, and it can be taken back', () => {
+  const S = fresh(), day = '2026-12-22', a = {};
+  assert.deepEqual(QZ.helped(S, a, day), { 'Late caffeine': null, 'Sat most of the day': null, Walk: null, 'Stressful day': null });
+  QZ.setHelped(S, a, 'Walk', day);
+  assert.deepEqual(a, { Walk: 'yes', 'Late caffeine': 'no', 'Sat most of the day': 'no', 'Stressful day': 'no' });
+  QZ.setHelped(S, a, 'Stressful day', day); assert.equal(a.Walk, 'yes'); assert.equal(a['Stressful day'], 'yes');
+  QZ.setHelped(S, a, 'Stressful day', day); QZ.setHelped(S, a, 'Walk', day);
+  assert.ok(Object.values(QZ.helped(S, a, day)).every(v => v === null), 'taking back the last pick is no answer, not "none"');
+  QZ.setHelped(S, a, 'none', day); assert.ok(Object.values(QZ.helped(S, a, day)).every(v => v === 'no'));
+  // A logged walk and an afternoon coffee are already lit, and stay yes when something else is tapped.
+  LS.add(S, 'cardio', { activity: 'Evening walk', min: 20 }, { at: day + 'T17:00' }); LS.add(S, 'caffeine', { mg: 80 }, { at: day + 'T15:00' });
+  const b = {}; assert.equal(QZ.helped(S, b, day).Walk, 'yes'); assert.equal(QZ.helped(S, b, day)['Late caffeine'], 'yes');
+  QZ.setHelped(S, b, 'Stressful day', day);
+  QZ.saveEvening(S, { answers: b }, day, day + 'T21:00');
+  const tag = k => (LS.dayTag(S, day, k) || {}).status;
+  assert.deepEqual(['late caffeine', 'walk', 'stressful day', 'sat most of the day'].map(tag), ['yes', 'yes', 'yes', 'no']);
+  // A tag with its own standing answer is not overruled by a tap on another one.
+  const R = fresh(), c = {}; LS.setTagRule(R, 'Walk', 'recurring', '2026-12-01');
+  QZ.setHelped(R, c, 'Stressful day', day); assert.equal(c.Walk, undefined); assert.equal(QZ.helped(R, c, day).Walk, 'yes');
+});
+
 console.log('\n' + n + ' quiz tests passed');

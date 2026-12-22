@@ -345,7 +345,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('rest keeps readings with a clear resume action',B.st().restDays[day] && B.st().days[day].steps===9500 && /Rest day/.test(B.text()) && (B.click('bsheet','move'), /Day mode: Rest day/.test(B.text())) && !/Next session/.test(B.text()),B);
   B.click('rest-toggle'); B.flush();
   check('resume restores regular goals',!B.st().restDays[day],B);
-  B.click('qstart','morning'); B.click('feelsleep','4'); B.els.view.handlers.input({target:{id:'ci-energy',value:'3'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'3'}}); B.click('feelclear','stress'); B.click('qquick'); B.flush();
+  B.click('qstart','morning'); B.click('qnext'); B.click('qpick','energy:3'); B.click('qnext'); B.click('qpick','stress:3'); B.click('qclear','stress'); B.click('qnext'); B.click('qpick','slept:4'); B.click('qquick'); B.flush();
   check('short morning saves both fields with mood unknown',B.st().log.some(e=>e.type==='mood' && e.energy===3 && e.sleepFeel===4 && e.score===undefined && e.stress===undefined),B);
 
   const away=fresh();
@@ -390,16 +390,20 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const morning=()=>B.click('qstart','morning'), save=()=>{B.click('qquick');B.flush();};
   const readings=()=>LS.forDay(B.st(),d).filter(e=>e.type==='mood');
   morning();
-  check('sliders start unset, no grid', !/feelpair|feel-grid/.test(B.html()) && (B.html().match(/class="unset"/g)||[]).length===2 && /Not set/.test(B.html()),B);
-  B.els.view.handlers.input({target:{id:'ci-energy',value:'1'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'1'}}); B.click('feelsleep','2');
-  check('low energy can coexist with calm',/Drained but calm/.test(B.text()),B);
+  B.click('qnext');
+  check('one question at a time, nothing picked for you', /How is your energy/.test(B.text()) && !/How stressed/.test(B.text()) && !/ck-opt on/.test(B.html()) && /2 of 7/.test(B.text()),B);
+  B.click('qpick','energy:1');
+  check('the picked answer lights up',/ck-opt on"[^>]*data-id="energy:1"/.test(B.html()),B);
+  B.flush();
+  check('and the next question follows by itself',/How stressed do you feel/.test(B.text()),B);
+  B.click('qpick','stress:1'); B.flush(); B.click('qpick','slept:2');
   B.reject=raw=>JSON.parse(raw).quizDone?.morning===d;
   save();
-  check('failed morning storage leaves selections available',!readings().length && B.text().includes('Drained but calm'),B);
+  check('failed morning storage leaves selections available',!readings().length && /Any trouble sleeping/.test(B.text()) && (B.click('qback'), /ck-opt on"[^>]*data-id="slept:2"/.test(B.html())),B);
   B.reject=null; save();
   const first=readings()[0];
   check('no invented mood',first.energy===1 && first.stress===1 && first.score==null && first.sleepFeel===2,B);
-  morning(); B.els.view.handlers.input({target:{id:'ci-energy',value:'4'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'4'}}); B.click('feelmood','4'); B.click('fcitag','Excited'); save();
+  morning(); B.click('qnext'); B.click('qpick','energy:4'); B.click('qnext'); B.click('qpick','stress:4'); for (let i=0;i<4;i++) B.click('qnext'); B.click('feelmood','4'); B.click('fcitag','Excited'); save();
   const edited=readings()[0];
   check('edit retains the morning ID and time',readings().length===1 && first.id===edited.id && first.at===edited.at && edited.stress===4 && edited.energy===4 && edited.score===4 && edited.tags[0]==='Excited',B);
   B.click('qstart','evening'); B.els.view.handlers.input({target:{id:'ci-energy',value:'1'}}); B.els.view.handlers.input({target:{id:'ci-stress',value:'1'}}); B.click('feelmood','2'); B.click('qnext'); B.flush();
@@ -411,8 +415,52 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   B.els.view.handlers.input({target:{id:'ci-stress',value:'5'}});
   B.click('fcisave'); B.flush();
   check('ordinary check-in accepts one tap then independent adjustment',LS.forDay(B.st(),day).some(e=>e.type==='mood' && e.energy===4 && e.stress===5 && !e.score),B);
-  B.click('ledit',first.id);
-  check('log edits use words',/Refreshed/.test(B.text()) && /Energized/.test(B.text()) && !/Energy \(1 to 5\)/.test(B.text()),B);
+  B.click('ledit',first.id); B.click('qnext');
+  check('log edits use words',/Save changes/.test(B.text()) && /ck-opt on"[^>]*data-id="energy:4"><span>Energized/.test(B.html()) && !/Energy \(1 to 5\)/.test(B.text()),B);
+}
+// 0.104: the evening asks only about what is missing, writes an answer at once, and Change puts it back.
+{
+  const s=fresh(), d=HB.today(s);
+  class Night extends Date {
+    static now() { return new Date(d+'T21:00').getTime(); }
+    constructor(...args) { super(...(args.length ? args : [Night.now()])); }
+  }
+  LS.add(s,'food',{name:'Rice'},{at:d+'T12:20'});
+  const pill=LS.saveItem(s,'supplement',{name:'Fish oil',tod:'morning'}), taken=LS.saveItem(s,'supplement',{name:'Zinc',tod:'morning'});
+  LS.add(s,'supplement',{name:'Zinc'},{at:d+'T08:00'});
+  const hab=LS.saveItem(s,'habit',{name:'Stretch',created:d}), read=LS.saveItem(s,'habit',{name:'Read',created:d});
+  const late=LS.saveItem(s,'todo',{name:'Post the letter',due:d}), any=LS.saveItem(s,'todo',{name:'Call the dentist'});
+  const store=new Map(), storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const B=app(s,false,[],storage,null,{Date:Night}), live=()=>B.st().log.filter(e=>!e.del);
+  B.click('qstart','evening');
+  check('what is logged is not asked about',/5 left to check/.test(B.text()) && /No food logged after 12:20/.test(B.text()) && /Fish oil/.test(B.text()) && !/Zinc/.test(B.text()),B);
+  B.click('qsupp','take:'+pill.id+'|morning'); B.flush();
+  check('a dose answered at night is logged at its usual time',live().some(e=>e.name==='Fish oil' && !e.skipped && e.at===d+'T08:00') && /Taken · 8:00/.test(B.text()),B);
+  B.click('qregap','s:'+pill.id+'|morning'); B.flush();
+  check('Change takes the dose back',!live().some(e=>e.name==='Fish oil') && /5 left to check/.test(B.text()),B);
+  B.click('qsupp','skip:'+pill.id+'|morning'); B.click('qhabit','done:'+hab.id); B.click('qhabit','no:'+read.id); B.click('qtask','later:'+late.id); B.click('qcomplete'); B.flush();
+  const todo=id=>B.st().items.todo.find(t=>t.id===id);
+  check('every kind of gap can be closed',/Nothing left to check/.test(B.text()) && live().some(e=>e.name==='Fish oil' && e.skipped) && HB.values(B.st(),hab.id)[d]===1 && !HB.values(B.st(),read.id)[d] && todo(late.id).due===HB.addDays(d,1),B);
+  B.click('qregap','h:'+hab.id); B.click('qregap','t:'+late.id); B.flush();
+  check('Change restores the habit and the to-do',!HB.values(B.st(),hab.id)[d] && todo(late.id).due===d && /2 left to check/.test(B.text()),B);
+  B.click('qtomorrow','todo:'+any.id);
+  check('a pick for tomorrow waits for Finish',!todo(any.id).due,B);
+  B.reject=raw=>JSON.parse(raw).quizDone?.evening===d; B.click('qnext'); B.reject=null; B.flush();
+  check('a refused save leaves the to-do alone',!todo(any.id).due,B);
+  B.click('qnext'); B.flush();
+  check('one thing for tomorrow gets tomorrow as its date',todo(any.id).due===HB.addDays(d,1) && B.st().foodComplete[d],B);
+  B.click('qstart','evening'); B.click('qtomorrow','new:Early to bed'); B.click('qnext'); B.flush();
+  check('another pick replaces the first',!todo(any.id).due && B.st().items.todo.filter(t=>!t.del && t.name==='Early to bed' && t.due===HB.addDays(d,1)).length===1,B);
+}
+// A morning left halfway comes back where it was, and is never sent anywhere until it is saved.
+{
+  const s=fresh(), store=new Map(), storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  let B=app(s,false,[],storage);
+  B.click('qstart','morning'); B.click('qnext'); B.click('qpick','energy:2'); B.flush();
+  B=app(s,false,[],storage); B.click('qstart','morning');
+  check('a half-done morning resumes at its question',/How stressed/.test(B.text()) && (B.click('qback'), /ck-opt on"[^>]*data-id="energy:2"/.test(B.html())),B);
+  B.click('qnext'); for (let i=0;i<6;i++) B.click('qnext'); B.flush();
+  check('finishing saves it and clears the draft',LS.forDay(B.st(),HB.today(s)).some(e=>e.src==='morning' && e.energy===2) && !store.has('lumen.morningDraft.v1'),B);
 }
 // Simulate process death. Drafts live outside the state sent to the native bridge.
 {
@@ -427,7 +475,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   B.tab('log'); B.click('lweek');
   check('history offers the last seven review dates', (B.html().match(/data-act="qreview"/g)||[]).length===7,B);
   B.click('lday',past); B.click('qreview',past);
-  check('historical review omits live tasks and wind-down',/Looking back/.test(B.text()) && !/Wind down|Habits and tasks|Supplements and medications/.test(B.text()),B);
+  check('historical review omits live tasks and wind-down',/Looking back/.test(B.text()) && !/Wind down|Not today|Took it|One thing for tomorrow/.test(B.text()),B);
   B.click('qcomplete'); B.click('qperson','Sam'); B.click('qsocial','60');
   B.field('q-line','Unfinished private text');
   B.els.view.handlers.input({target:B.els['q-line']});
@@ -676,15 +724,17 @@ async function backupAndSync() {
   state.gearHistory={[HB.addDays(d,-1)]:'focus'};
   const B=app(state);
   B.click('qstart','morning');
-  check('the gratitude journal is on the first page of the morning check-in',B.html().includes('q-g0') && B.html().indexOf('q-g0')<B.html().indexOf('ci-energy'),B);
-  B.click('qnext');
-  check('one tap leads on to the gear',/data-id="gear:mvd"/.test(B.html()) && !B.html().includes('q-g0'),B);
-  B.click('qback');
+  check('the gratitude journal is on the first page of the morning check-in',B.html().includes('q-g0') && /What are three good things/.test(B.text()),B);
+  for (let i=0;i<6;i++) B.click('qnext');
+  check('the last question is the kind of day',/data-id="gear:mvd"/.test(B.html()) && !B.html().includes('q-g0'),B);
+  for (let i=0;i<6;i++) B.click('qback');
   check('on-screen Back returns from gear to gratitude',B.html().includes('q-g0'),B);
-  B.click('qnext'); B.click('qset','gear:mvd');
+  for (let i=0;i<4;i++) B.click('qnext');
+  B.click('qpick','gear:mvd');
   B.reject=raw=>JSON.parse(raw).quizDone?.morning===d;
   B.click('qnext'); B.reject=null;
-  B.ctx.Lumen.back(); B.click('qclose'); B.flush();
+  for (let i=0;i<4;i++) B.ctx.Lumen.back();
+  B.click('qclose'); B.flush();
   check('discard after refused write leaves gear history intact',B.st().dismissedQuiz?.morning===d &&
     JSON.stringify(B.st().gearHistory)===JSON.stringify(state.gearHistory),B);
 }
