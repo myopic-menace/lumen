@@ -208,6 +208,8 @@
       { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
       // auto: a rule Lumen checks itself (see autohabit.js); nodata: days that rule had nothing to go on.
       { k: 'auto', kind: 'j' }, { k: 'nodata', kind: 'j' },
+      // road: the Longevity roadmap step this habit follows; its size changes with the step.
+      { k: 'road', kind: 't' },
       // One-next-step engine (nextstep.js): the cue it is tied to, its small version, up to three ways to do it, and
       // the days the small version was done (they count in full).
       { k: 'cue', kind: 't' }, { k: 'small', kind: 't' }, { k: 'smallGoal', label: 'the small goal', kind: 'n', min: 0, max: 1e6 }, { k: 'menu', kind: 'j' }, { k: 'minis', kind: 'j' }],
