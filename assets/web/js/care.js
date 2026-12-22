@@ -7,6 +7,7 @@
    same unit. Nothing here scores, diagnoses or recommends treatment. */
 (function (root) {
   'use strict';
+  var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
   var commas = (root.LumenParse || require('./parse.js')).commas; // "1,250" is 1250, "1,5" is 1.5
 
   var ORAL = [['brush', 'Brushing'], ['floss', 'String floss'], ['waterfloss', 'Water flosser'], ['mouthwash', 'Mouthwash'], ['tongue', 'Tongue scraper']];
@@ -150,7 +151,7 @@
     REMIND.forEach(function (R) {
       var min = r[R[0]]; if (!(min >= 0 && min < 1440)) return;
       for (var i = 0; i < days; i++) {
-        var day = addDay(d0, i), p = day.split('-'), at = new Date(+p[0], +p[1] - 1, +p[2], Math.floor(min / 60), min % 60).getTime();
+        var day = addDay(d0, i), p = day.split('-'), mm = LD.move(S, day, min), at = new Date(+p[0], +p[1] - 1, +p[2], Math.floor(mm / 60), mm % 60).getTime();
         if (at <= now) continue;
         if (i === 0 && (dayEntries(day) || []).some(function (e) { return !e.del && e.type === R[2] && (R[2] === 'oral' || e.routine === R[0]); })) continue;
         out.push({ at: at, key: 'c:' + R[0] + ':' + day, act: R[0] === 'oral' ? 'careoral' : R[0] === 'morning' ? 'caream' : 'carepm', title: R[1], text: R[2] === 'oral' ? 'Tap to log a session' : (function () { var rn = rotNight(S, R[0], day, S.log); return rn ? 'Tonight: ' + rn.night.name : 'Tap to log your routine'; })() });
