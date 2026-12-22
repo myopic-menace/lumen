@@ -3787,9 +3787,9 @@
     if (tTab === 'points') return h + viewPoints();
     if (tTab === 'targets') return h + viewTargets();
     if (tTab === 'patterns') return h + movesBody(true);
-    const subtitle = (end !== today() ? 'Through ' + nice(end, true) + ' · ' : '') + (range === 365 ? 'Yearly' : range + '-day') + ' average, and the change from ' + beforeWords();
-    h += '<div class="tfind"><button class="iconbtn" data-act="vlistoff" aria-label="Back to the chart">' + ic('back') + '</button><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find a metric" aria-label="Search any metric" value="' + esc(tQ) + '"></label></div>' +
-      rangeSelect() + '<p class="small muted ex-sub">' + esc(subtitle) + '</p>';
+    const subtitle = (end !== today() ? 'Through ' + nice(end, true) + ' · ' : '') + (range === 365 ? 'Yearly' : range + '-day') + ' average, and the change from ' + beforeWords() + '.';
+    h += '<div class="tfind"><button class="iconbtn" data-act="vlistoff" aria-label="Back to the chart">' + ic('back') + '</button><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search metrics" aria-label="Search any metric" value="' + esc(tQ) + '"></label></div>' +
+      '<p class="small muted ex-sub">Tap a metric to see its chart. ' + esc(subtitle) + '</p>';
     return h + '<div id="tlist">' + metricList(end) + '</div>';
   }
 
@@ -3986,24 +3986,22 @@
     AREAS.some(function (A) { k = areaKeys(A).filter(has)[0]; return !!k; });
     return k || P[0] || 'total';
   }
-  function exploreChips(k) {
-    var list = pins(); if (list.indexOf(k) < 0) list = [k].concat(list);
-    return '<div class="chips mchips ex-chips"><button class="chip" data-act="vsearch" aria-label="Search all metrics">' + ic('search') + '</button>' + list.map(function (x) {
-      return '<button class="chip' + (x === k ? ' on' : '') + '" data-act="vchip" data-id="' + esc(areaFor(x)[0] + ':' + x) + '" aria-pressed="' + (x === k) + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
+  // Which metric is on the chart, and the one way to change it: the list, with the starred ones first.
+  function exploreBar(k) {
+    var on = pins().indexOf(k) >= 0;
+    return '<div class="glass card ex-bar" data-act="vbrowse"><h2>' + esc(TM[k].name) + '</h2><button class="chip" data-act="vbrowse" aria-label="Choose another metric">Change' + ic('down') + '</button>' +
+      '<button class="iconbtn star' + (on ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button></div>';
   }
   function viewArea(end) {
     var A = areaOf(tv.area) || AREAS[0], keys = areaKeys(A), k = TM[tv.m] ? tv.m : keys.filter(function (x) { return tstat(x, spanDays(end, range)).n >= MIN_T; })[0] || keys[0];
     if (!k) { tv = null; return viewTrends(dayList()); }
     tv.m = k;
-    var m = TM[k], pinned = pins().indexOf(k) >= 0, L = changeLead(k, end, A), a = L.a, list = L.list;
+    var m = TM[k], L = changeLead(k, end, A), a = L.a, list = L.list;
     if (tv.home) exLast = A[0] + ':' + k;
-    let h = trendHeader(!tv.home) + exploreChips(k);
-    h += '<div class="glass card ex-card"><div class="ex-top"><h2>' + esc(m.name) + '</h2><button class="iconbtn star' + (pinned ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button></div>' +
-      L.html + L.chart + rangeSelect() + '</div>';
     const what = MEAN[k] ? '<p class="mwhat">' + esc(MEAN[k]) + '</p>' : '';
-    if (!a.n) return h + what + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : '') + moreIn(A, k, end);
+    let h = trendHeader(!tv.home) + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + what + '</div>';
+    if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : '') + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
-    h += '<div class="row2 onebtn ex-ask"><button class="btn ghost" data-act="vcmp">' + (tv.cmp && TM[tv.cmp] ? 'vs ' + esc(TM[tv.cmp].name) : 'Compare with…') + '</button><button class="btn ghost" data-act="vaffects" data-id="' + esc(k) + '">What affects it</button></div>';
 
     // The picked day: its number, what was logged, and a way into that day.
     var rest = L.rest || [], pk = null; a.pts.concat(rest).forEach(function (p) { if (p.d === tvPick) pk = p; });
@@ -4031,7 +4029,9 @@
         return '<div' + (far && i === ws[ws.length - 1].i ? ' class="lo"' : '') + '><span class="wv">' + (w.avg === null ? '–' : esc((m.ax || m.fmt)(w.avg))) + '</span><i style="height:' + Math.round(f * 64) + 'px"></i><span>' + WDN[i].slice(0, 3) + '</span></div>'; }).join('') + '</div></div>';
     }
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
-    h += what;
+    h += '<div class="kicker">Look closer</div><div class="glass card lines ex-more">' +
+      weekLink('vaffects', k, 'What affects it', 'What your own days say goes with it', badge('spark', 'teal', true)) +
+      weekLink('vcmp', '', tv.cmp && TM[tv.cmp] ? 'Compared with ' + TM[tv.cmp].name : 'Compare with another metric', tv.cmp && TM[tv.cmp] ? 'Tap to change it or stop' : 'Draws a second line on the chart', badge('pulse', 'peri', true)) + '</div>';
     h += '<details class="trend-links readings"' + (tvPick ? ' open' : '') + '><summary>Highs, lows and each ' + (m.x ? 'reading' : unitWord(k, 1)) + ic('down') + '</summary>';
     // Worth a look: the ends of the range. Each line picks its day on the chart.
     var looks = '<button class="line" data-act="vpick" data-id="' + top[0].d + '"><span class="ldot ok"></span><span class="k"><b>' + (m.hi || 'Highest') + ': ' + esc(m.fmt(top[0].v)) + '</b><i>' + esc(nice(top[0].d)) + '</i></span>' + CHEV + '</button>';
@@ -4472,7 +4472,10 @@
       if (tab !== 'trends') go('trends');
       if (range === 'month') range = 30;
       xmeasures();
-      tv = { area, m, parent:tv?.week || tv?.usual || tv?.affects ? tv : tv?.parent }; tvPick = null; tCmp = false; tPts = null;
+      // Picked from the Explore list: that is now the chart Explore shows, and the list has done its job.
+      const picked = tSearch && tTab === 'explore' && !tv;
+      tv = picked ? { area, m, home: true } : { area, m, parent:tv?.week || tv?.usual || tv?.affects ? tv : tv?.parent }; tvPick = null; tCmp = false; tPts = null;
+      if (picked) { tSearch = false; tQ = ''; }
       // Keep the selected window, including for pinned measurements and labs.
       haptic(); render(true); return true;
     }
@@ -6522,8 +6525,8 @@
       if (s && s.entry) { const e = s.entry, copy = JSON.parse(JSON.stringify(e)); LS.remove(S, e.id); fdOpen = null; save(); render(); toastUndo(s.name + ' taken back', () => { LS.undelete(S, copy); save(); render(); }); }
       return true;
     }
-    if (a === 'lzskip' || a === 'lzunskip') { FY.setSkip(S, d, id, a === 'lzskip'); fdOpen = null; save(); haptic(); render(); if (a === 'lzskip') toast('Skipped. Nothing counts against you.'); return true; }
-    if (a === 'lzmskip' || a === 'lzmunskip') { FY.setSkip(S, d, 'meal@' + id, a === 'lzmskip'); save(); haptic(); render(); return true; }
+    if (a === 'lzskip' || a === 'lzunskip') { FY.setSkip(S, d, id, a === 'lzskip'); fdOpen = null; save(); haptic(); render(); if (a === 'lzskip') toastUndo('Skipped. Nothing counts against you.', () => { FY.setSkip(S, d, id, false); save(); render(); toast('Back on the list'); }); return true; }
+    if (a === 'lzmskip' || a === 'lzmunskip') { FY.setSkip(S, d, 'meal@' + id, a === 'lzmskip'); save(); haptic(); render(); if (a === 'lzmskip' && tab === 'today') toastUndo(cap(id) + ' skipped', () => { FY.setSkip(S, d, 'meal@' + id, false); save(); render(); toast('Back on the list'); }); return true; }
     if (a === 'lzother') {
       const x = fdSlot(id); if (!x) return true;
       fdOpen = null; flowReset(); flow = 'food'; foodMeal = LS.mealFor(+x.t.slice(0, 2)); foodSlot = id; fsearch = voiceRes = null; haptic(); render(true); return true;
@@ -6546,7 +6549,7 @@
       const c = FY.count(list), late = FY.mins(fdNow().slice(11, 16)) - x.min;
       return '<div class="glass card fd-next"><span class="kicker">Food · Next '+esc(FY.labelOf(x.routine))+'</span><div class="between"><span class="k"><h2 class="df-name">'+esc(x.name)+'</h2><p class="muted small">'+
         (x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : late < 0 ? 'At ' + FY.clock(x.time) : 'Due now') : 'At ' + FY.clock(x.time))+' · '+c.done+' of '+c.all+' so far</p></span>'+
-        '<button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></div></div>';
+        '<span class="fd-two"><button class="linkbtn" data-act="lzskip" data-id="'+esc(x.key)+'">Skip</button><button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></span></div></div>';
     }
     if (fd.mode !== 'meals') return '';
     const m = LS.mealFor(new Date().getHours());
@@ -6554,7 +6557,7 @@
     const u = fdUsual(m), y = u ? [] : fdYesterday(m); if (!u && !y.length) return '';
     const what = u ? String(u.name).replace(/^my usual [a-z]+:\s*/i, '') : y.map(e => e.name).join(' + ');
     return '<div class="glass card fd-next"><span class="kicker">Food · '+cap(m)+' Next</span><div class="between"><span class="k"><h2 class="df-name">'+esc(what)+'</h2><p class="muted small">'+(u ? 'Your usual' : 'Same as yesterday')+'</p></span>'+
-      (u ? '<button class="btn sm" data-act="lcombo" data-id="'+esc(u.id)+'">Log It</button>' : '<button class="btn sm" data-act="lzyest" data-id="'+m+'">Log It</button>')+'</div></div>';
+      '<span class="fd-two"><button class="linkbtn" data-act="lzmskip" data-id="'+m+'">Skip</button>'+(u ? '<button class="btn sm" data-act="lcombo" data-id="'+esc(u.id)+'">Log It</button>' : '<button class="btn sm" data-act="lzyest" data-id="'+m+'">Log It</button>')+'</span></div></div>';
   }
   // A Had It from a notification, made while Lumen was closed.
   function fdTake(a, stamp) {
