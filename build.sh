@@ -40,6 +40,7 @@ sed -i "s/version: '[^']*'/version: '$VERSION'/" assets/web/js/app.js
 
 echo "▸ JS tests"
 node test/logic.test.js
+node test/css.test.js
 TZ=America/Denver node test/optimization.test.js
 node test/store.test.js | tail -1
 TZ=America/Denver node test/habits.test.js | tail -1
