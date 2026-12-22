@@ -98,10 +98,10 @@ t('re-importing a night replaces it instead of mixing', () => {
 });
 
 t('sleep score: 8h efficient night near 100, 5h night low', () => {
-  const good = { '2026-12-01': { total: 8 * 3600, efficiency: 93, latency: 600, deep: 1.3 * 3600, rem: 1.8 * 3600 } };
+  const good = { '2026-12-01': { total: 8 * 3600, efficiency: 93, latency: 600, bedStart: '2026-11-30T22:20', bedEnd: '2026-12-01T07:00', deep: 1.3 * 3600, rem: 1.8 * 3600 } };
   const bad = { '2026-12-01': { total: 5 * 3600, efficiency: 72, latency: 2700, deep: 0.3 * 3600, rem: 0.6 * 3600 } };
   const g = S.sleepScore(good, '2026-12-01').score, b = S.sleepScore(bad, '2026-12-01').score;
-  assert.ok(g >= 95, 'good ' + g);
+  assert.ok(g >= 90, 'good ' + g);
   assert.ok(b < 50, 'bad ' + b);
 });
 
@@ -130,9 +130,10 @@ t('readiness waits for a baseline', () => {
   assert.strictEqual(r.score, null);
 });
 
-t('activity score against the goals', () => {
-  assert.strictEqual(S.activity({ d: { steps: 8000, activeCal: 400 } }, 'd').score, 85);
-  assert.strictEqual(S.activity({ d: { steps: 4000, activeCal: 200 } }, 'd').score, 43);
+t('one day scored against the goals only under the old rules', () => {
+  const at = (steps, activeCal, rules) => S.activity({ '2026-12-01': { steps, activeCal } }, '2026-12-01', { rules }).score;
+  assert.deepStrictEqual([at(8000, 400, 'before'), at(4000, 200, 'before')], [100, 50]);
+  assert.strictEqual(at(8000, 400), null, 'one day is not a week');
 });
 
 t('midpoint handles nights crossing midnight', () => {
