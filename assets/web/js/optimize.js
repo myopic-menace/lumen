@@ -329,15 +329,22 @@
      reference. Needs 3 such days or more. An average under 80% of the reference is "low"; over a limit is "high". */
   const DV={protein:50,fiber:28,potassium:4700,calcium:1300,iron:18,vitC:90,vitD:20};
   const LIMIT={sodium:2300,satFat:20,chol:300};
+  // What a day should hold for this age and sex, where it differs from the label's one figure for everyone (National
+  // Academies reference intakes). Without both, the Daily Value stays.
+  function refsFor(sex,age) {
+    if (!(age>=19) || (sex!=='m' && sex!=='f')) return {};
+    const m=sex==='m';
+    return {potassium:m?3400:2600,calcium:age>70 || !m && age>50?1200:1000,iron:!m && age<=50?18:8,vitC:m?90:75,vitD:age>70?20:15};
+  }
   function nutrientGaps(S,end,n=28) {
-    const ds=days(end,n).filter(d=>S.foodComplete && S.foodComplete[d]), g=plan(S,end), out=[];
+    const ds=days(end,n).filter(d=>S.foodComplete && S.foodComplete[d]), g=plan(S,end), mine=refsFor(S.sex,+S.hrAge), out=[];
     const sums=ds.map(d=>LS.summary(S,d)).filter(s=>s.foods>0);
     for (const key of Object.keys(DV).concat(Object.keys(LIMIT))) {
       const vals=sums.map(s=>{const x=s.nutrients.find(v=>v.key===key); return x && x.n===s.foods ? Math.round((x.total+(x.supp||0))*10)/10 : null;}).filter(v=>v!=null);
       if (vals.length<3) continue;
-      const lim=key in LIMIT, own=!lim && g[key]>0, ref=own ? g[key] : lim ? LIMIT[key] : DV[key], avg=mean(vals), pct=avg/ref;
+      const lim=key in LIMIT, own=!lim && g[key]>0, ref=own ? g[key] : lim ? LIMIT[key] : mine[key]||DV[key], avg=mean(vals), pct=avg/ref;
       const f=LS.TYPES.food.fields.find(x=>x.k===key)||{label:key,unit:''};
-      if (lim ? pct>1 : pct<0.8) out.push({key,label:f.label,unit:f.unit,avg:round(avg),ref,pct:Math.round(pct*100),n:vals.length,kind:lim?'high':'low',refName:own?'your target':lim?'Daily Value limit':'Daily Value'});
+      if (lim ? pct>1 : pct<0.8) out.push({key,label:f.label,unit:f.unit,avg:round(avg),ref,pct:Math.round(pct*100),n:vals.length,kind:lim?'high':'low',refName:own?'your target':lim?'Daily Value limit':mine[key]?'the amount for your age and sex':'Daily Value'});
     }
     out.sort((a,b)=>(a.kind==='low'?a.pct:200-a.pct)-(b.kind==='low'?b.pct:200-b.pct));
     return {confirmed:sums.length,items:out};
@@ -354,6 +361,6 @@
     }
     return null;
   }
-  const api={timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,DV,LIMIT};
+  const api={timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,refsFor,DV,LIMIT};
   if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
 })(this);

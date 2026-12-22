@@ -21,13 +21,13 @@
   /* x: { steps: this week's plan steps, later: steps waiting (plan.later), keep: { mod, str } what is already kept a week,
           done: { mod, vig, str } this week before today, today: { mod, vig, str, steps }, dow: 0 Monday to 6 Sunday,
           mode: 'push' | 'focus' | 'mvd' | 'rest' | null, base: { mod, vig, str } an average recent week,
-          ill, low: '' or why, legs: sore legs, back: sore back, hardYesterday, trainedYesterday, pushes: Push days so far this week }
+          ill, care: '' or why (easing back from an injury or illness), low: '' or why, legs: sore legs, back: sore back, hardYesterday, trainedYesterday, pushes: Push days so far this week }
      Returns { k, min, kind, extra, second, add, why, room } or null when no training step is left for today.
      kind: rest, small, normal, push, free (on pace, nothing needed today), done. */
   function today(x) {
     var T = x.today || {}, D = x.done || {}, mode = x.mode || 'focus';
     if (x.ill || mode === 'rest') return { kind: 'rest', why: x.ill ? 'ill' : 'rest' };
-    var left = 7 - x.dow, held = x.low ? 'low' : '';
+    var left = 7 - x.dow, held = x.care || x.low || '';
     var L = (x.steps || []).filter(function (s) { return FIELD[s.k] && !s.paused; }).map(function (s) {
       var f = FIELD[s.k], ss = sessions(s.k, s.ask), sofar = (D[f] || 0) + (T[f] || 0), rest = Math.max(0, s.ask - sofar), did = (T[f] || 0) >= Math.min(10, ss[1] * 0.5);
       return { k: s.k, ask: s.ask, len: ss[1], rest: rest, togo: Math.ceil(rest / ss[1] - 0.2), did: did, met: rest <= s.ask * 0.05, sofar: sofar };
@@ -46,9 +46,11 @@
     if (noHard) open = open.filter(function (s) { return s !== hard; });
     // A sore back leaves lifting for another day.
     if (x.back) open = open.filter(function (s) { return s.k !== 'strength'; });
+    // Coming back from an injury or illness: easy movement only, whatever the plan holds.
+    if (x.care) open = open.filter(function (s) { return s.k === 'easy'; });
     if (mode === 'mvd' || held) {
       if (trained) return { kind: 'done', why: held };
-      var s0 = open[0] || (hard ? { k: 'easy', len: 20 } : null); if (!s0) return L.length && L.every(function (s) { return s.met; }) ? { kind: 'done' } : null;
+      var s0 = open[0] || (hard || x.care && L.some(function (s) { return !s.met; }) ? { k: 'easy', len: 20 } : null); if (!s0) return L.length && L.every(function (s) { return s.met; }) ? { kind: 'done' } : null;
       return { k: s0.k, min: Math.min(10, s0.len), kind: 'small', why: held || 'mvd', wanted: mode === 'push' ? 'push' : '', full: s0.len };
     }
     if (mode === 'push' && x.dow >= 0) {

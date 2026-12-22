@@ -78,9 +78,10 @@
     easy: function (r) { return { mod: Math.min(300, r.mod + 150) }; }, hard: function (r) { return { vig: Math.min(75, r.vig + 40) }; }, strength: function (r) { return { str: Math.min(90, r.str + 60) }; }, steps: function (r, who) { return { steps: Math.min(who.age >= 60 ? 8000 : 10000, r.steps + 3000) }; } };
 
   function good(w) { return !w.sick && !w.away && w.any !== false; }
-  // What the person does now: the last 4 weeks that count.
+  // What the person does now: the last 4 weeks that count. After a long illness none do, and then the newest weeks with
+  // any readings stand in, so the plan starts from where they are instead of stopping.
   function recent(P) {
-    var W = P.weeks.filter(good).slice(-4), o = {}; if (!W.length) return null;
+    var W = P.weeks.filter(good).slice(-4), o = {}; if (!W.length) W = P.weeks.filter(function (w) { return w.any !== false; }).slice(-4); if (!W.length) return null;
     ['sd', 'h', 'dsd', 'eff', 'on', 'bpm', 'mod', 'vig', 'str', 'steps'].forEach(function (k) { o[k] = avg(known(W.map(function (w) { return w[k]; }))); });
     return o.h === null && o.steps === null && !(o.mod + o.vig + o.str > 0) ? null : o;
   }
@@ -107,7 +108,7 @@
   function hardGate(P) {
     var W = P.weeks.slice(-GATE_WEEKS), n = W.filter(function (w) { return good(w) && w.mod + w.vig >= HARD_GATE * 0.95; }).length;
     var lab = !!(P.who.labFx && P.who.labFx.noHard);
-    return { lab: lab, ok: n >= GATE_WEEKS && P.who.okHard === true && !lab, weeks: n, need: GATE_WEEKS, ask: n >= GATE_WEEKS && P.who.okHard == null, no: P.who.okHard === false };
+    return { lab: lab, why: lab ? P.who.labFx.noHardWhy || 'hemoglobin' : '', ok: n >= GATE_WEEKS && P.who.okHard === true && !lab, weeks: n, need: GATE_WEEKS, ask: n >= GATE_WEEKS && P.who.okHard == null, no: P.who.okHard === false };
   }
   /* Which stage the numbers say, never the calendar. Each has a short list that has to be true to move on. */
   function stage(P) {
