@@ -1981,8 +1981,8 @@
     }
     var kg = S.units !== 'us';
     FT.MARKS.forEach(function (m) {
-      var s = v('rf-' + m[0]); if (!s || bad) return; var n = m[0] === 'plank' ? FT.minutes(s) : +s;
-      if (m[0] === 'plank' && n !== null) n = s.indexOf(':') < 0 && n > 10 ? n : n * 60; if (kg && m[2] === 'lb') n = n * 2.20462;
+      var s = v('rf-' + m[0]); if (!s || bad) return; var n = m[0] === 'plank' ? FT.hold(s) : +s;
+      if (kg && m[2] === 'lb') n = n * 2.20462;
       if (!(n >= m[4] && n <= m[5])) { bad = 'Check ' + lcFirst(m[3]); return; }
       out.push({ name: m[1], value: Math.round(n * 10) / 10, unit: m[2] });
     });
@@ -5470,7 +5470,7 @@
   // Amount changed after a pick: scale every nutrient the person didn't edit.
   function scaleFood(o, b) {
     if (!b) return;
-    var q = parseFloat(String(o.qty).replace(',', '.')), bq = +b.qty;
+    var q = parseFloat(P.commas(o.qty)), bq = +b.qty;
     if (!(q > 0 && bq > 0) || q === bq) return;
     NUTR.forEach(function (k) {
       if (b[k] === undefined || o[k] === '' || parseFloat(o[k]) !== +b[k]) return;
@@ -5489,7 +5489,7 @@
       if (f.hide) return;
       var v = val('lf-' + f.k);
       if (f.kind === 'n' && v !== '' && f.unit && S.units === 'us') {
-        var n = parseFloat(v.replace(',', '.'));
+        var n = parseFloat(P.commas(v));
         // An unchanged number keeps its stored value, so saving an edit in lb or fl oz never drifts it by rounding.
         if (e && typeof e[f.k] === 'number' && String(toShow(f, e[f.k])) === String(n)) v = e[f.k];
         else if (isFinite(n)) v = LS.fromUS(n, f.unit);
@@ -5917,7 +5917,7 @@
     return logForm.sets.map(function (x, i) {
       var r = val('lf-r' + i), k = val('lf-k' + i), o = { reps: r === '' ? 0 : +r, side: val('lf-s' + i) };
       if (mode !== 'bodyweight' && k !== '') {
-        var n = parseFloat(k.replace(',', '.'));
+        var n = parseFloat(P.commas(k));
         if (S.units === 'us' && typeof x.kg === 'number' && String(toShow({ unit: 'kg' }, x.kg)) === String(n)) o.kg = x.kg; // unchanged: no rounding drift
         else if (isFinite(n)) o.kg = S.units === 'us' ? LS.fromUS(n, 'kg') : n;
       }
@@ -6166,8 +6166,9 @@
   function nextAction(onToday) {
     var o, ok = function (x) { return !nextSkipped(x); };
     var d = HB.today(S), hr = new Date().getHours(), T = HB.todosFor(S, d);
+    var from = LS.dayStartOf(S), late0 = function (m) { return m < from ? m + 1440 : m; }, nowMin = late0(hr * 60 + new Date().getMinutes()); // minutes into the day Lumen is showing
     if (LS.checkin(S,today())?.issue) if (ok(o = {text:'Progression paused',sub:'Review today’s symptoms',act:'nacheck',id:'',btn:'Review'})) return o;
-    var late = T.overdue.concat(T.today.filter(function (t) { return t.time >= 0 && t.time <= hr * 60 + new Date().getMinutes(); })).filter(function (t) { return ok({ act: 'natodo', id: t.id }); })[0];
+    var late = T.overdue.concat(T.today.filter(function (t) { return t.time >= 0 && late0(t.time) <= nowMin; })).filter(function (t) { return ok({ act: 'natodo', id: t.id }); })[0];
     if (late) if (ok(o = { text: late.name, sub: late.due < d ? 'To-do, late' : 'To-do, due now', act: 'natodo', id: late.id, btn: 'Done' })) return o;
     var qd = S.sample ? null : QZ.due(S, d);
     if (qd === 'setup') if (ok(o = { text: 'Set up Lumen', sub: 'One minute: your goals, daily floor and sleep times', act: 'qstart', id: 'setup', btn: 'Start' })) return o;
@@ -6494,7 +6495,7 @@
   // Log one slot: now, or at its own time (a past day always uses its own time), whole or half.
   function fdLog(k, when, half) {
     const x = fdSlot(k); if (!x) { toast('That time was removed'); return; }
-    const d = fdDay(), stamp = when === 'slot' || d !== LS.dayOf(S, fdNow()) ? d + 'T' + x.t : fdNow();
+    const d = fdDay(), stamp = when === 'slot' || d !== LS.dayOf(S, fdNow()) ? LS.stampFor(S, d, x.t) : fdNow();
     if (FY.slots(S, d, LS.forDay(S, d), fdNow()).some(s => s.key === k && s.entry)) { toast('Already logged'); return; }
     const it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
     const e = it ? LS.logSaved(S, 'food', it.id, { at: stamp }) : LS.add(S, 'food', { name: x.r.name, meal: LS.mealFor(+stamp.slice(11, 13)) }, { at: stamp });
@@ -6576,7 +6577,7 @@
   function fdTake(a, stamp) {
     const x = fdSlot(a.id + '@' + String(a.slot || '').replace(/^(\d\d)(\d\d)$/, '$1:$2')); if (!x) return 0;
     if (FY.slots(S, a.day, LS.forDay(S, a.day), null).some(s => s.key === x.key && s.entry)) return 0;
-    const at = LS.dayOf(S, stamp) === a.day ? stamp : a.day + 'T' + x.t, it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
+    const at = LS.dayOf(S, stamp) === a.day ? stamp : LS.stampFor(S, a.day, x.t), it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
     const e = it ? LS.logSaved(S, 'food', it.id, { at: at }) : LS.add(S, 'food', { name: x.r.name, meal: LS.mealFor(+at.slice(11, 13)) }, { at: at });
     e.slot = x.key; FY.setSkip(S, a.day, x.key, false); return 1;
   }
@@ -6959,7 +6960,7 @@
           var day = SC.addDays(d0, i);
           if (i === 0 && st[x.id + '|' + sl]) continue;
           if (HB.awayMuted(S, day, x.id)) continue;
-          var p = day.split('-'), hm = t.split(':'), at = new Date(+p[0], +p[1] - 1, +p[2], +hm[0], +hm[1]).getTime();
+          var p = day.split('-'), hm = t.split(':'), next = +hm[0] * 60 + +hm[1] < LS.dayStartOf(S) ? 1 : 0, at = new Date(+p[0], +p[1] - 1, +p[2] + next, +hm[0], +hm[1]).getTime(); // after midnight still belongs to that evening
           if (at > now) out.push({ at: at, key: 's:' + x.id + ':' + day + ':' + sl, title: x.name, text: [doseText(x), todOf(sl)[1].toLowerCase(), x.med ? 'medication' : ''].filter(Boolean).join(' · '), taken: !x.med });
         }
       });
@@ -8489,10 +8490,12 @@
     return o;
   }
   function liveFinish(into) { var o = liveTake(into); if (hasNative()) try { call('liveEnd'); } catch (e) { } liveSt = null; liveN = 0; return o; }
+  // The notification's timer stops or runs again with the workout's own.
+  function livePause(w, now) { if (hasNative()) try { call('livePause', { paused: !!(w.pauseAt || w.endAt), t0: now - wElapsed(w, now) }); } catch (e) { } }
   // Back on screen with a session the phone no longer tracks (Lumen was closed): start the notification and stream again.
   function liveResume() {
     var w = S.workout; if (!w || w.endAt || !hasNative()) return;
-    if (!liveSt || liveSt.state === 'off' && liveWanted()) liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true);
+    if (!liveSt || liveSt.state === 'off' && liveWanted()) { liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true); if (w.pauseAt) livePause(w, Date.now()); }
   }
   function liveText(w) {
     if (!liveWanted()) return '';
@@ -8717,6 +8720,7 @@
   var EFFORT = { cardio: { easy: 3, mod: 6, hard: 9 }, strength: { easy: 6, mod: 8, hard: 9 } };
   function saveWorkout() {
     var w = S.workout, start = stampOf(w.t0), fitId = null, done = [], eff = w.effort ? EFFORT[w.kind][w.effort] : undefined;
+    if (w.kind !== 'cardio' && !w.ex.some(function (x) { return x.done.length; })) { toast('No sets done yet. Keep going, or discard it.'); return; }
     liveFinish(w);
     if (hrSummary(w.hr)) {
       if (!S.hrz || typeof S.hrz !== 'object' || Array.isArray(S.hrz)) S.hrz = {};
@@ -8728,11 +8732,10 @@
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual' }, { at: at }));
     } else {
       var rows = w.ex.filter(function (x) { return x.done.length; });
-      if (!rows.length) { toast('No sets done yet. Keep going, or discard it.'); return; }
       rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff, note: w.note }, { at: start })); });
     }
     S.workout = null; wHide = false; save(); haptic(); render();
-    toastUndo((w.kind === 'cardio' ? w.activity : done.length + (done.length === 1 ? ' exercise' : ' exercises')) + ' saved', function () { done.forEach(function (e) { LS.remove(S, e.id); }); if (fitId && S.fitWalks) { delete S.fitWalks[fitId]; cache = {}; } save(); render(); toast('Taken back'); });
+    toastUndo((w.kind === 'cardio' ? w.activity : done.length + (done.length === 1 ? ' exercise' : ' exercises')) + ' saved', function () { done.forEach(function (e) { LS.remove(S, e.id); }); if (S.hrz) delete S.hrz['lumen-' + w.t0]; if (fitId && S.fitWalks) { delete S.fitWalks[fitId]; cache = {}; } save(); render(); toast('Taken back'); });
   }
 
   function flowAct(a, id) {
@@ -8863,10 +8866,10 @@
         if (a === 'fwdrop') { ask('Discard this workout?', 'Nothing from it is saved.', 'Discard', function () { wDrop(); render(true); }, true); return true; }
         wDrop();
       }
-      else if (a === 'fwpause') { w.pauseAt = now; save(); if (hasNative()) try { call('livePause', { paused: true, t0: now - wElapsed(w, now) }); } catch (e) { } }
-      else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); if (hasNative()) try { call('livePause', { paused: false, t0: now - wElapsed(w, now) }); } catch (e) { } }
-      else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); if (hasNative()) try { call('livePause', { paused: true, t0: w.t0 }); } catch (e) { } }
-      else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; w.endAt = null; w.retype = false; save(); }
+      else if (a === 'fwpause') { w.pauseAt = now; save(); livePause(w, now); }
+      else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); livePause(w, now); }
+      else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); livePause(w, now); }
+      else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; w.endAt = null; w.retype = false; save(); livePause(w, now); }
       else if (a === 'fweffort') { w.effort = w.effort === id ? undefined : id; save(); keepInputs(); return true; }
       else if (a === 'fwnote') { w.noteOpen = !w.noteOpen; save(); keepInputs(); return true; }
       else if (a === 'fwretype') { w.retype = !w.retype; keepInputs(); return true; }
@@ -11399,6 +11402,8 @@
       try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
       if (Object.keys(built.days).length && S.sample) dropSample();
       built.days = srcCheck(built.days, null);
+      // A step count the check left out as impossible is not written either.
+      sd = sd.filter(function (d) { return built.days[d] && built.days[d].steps != null; });
       nights = HC.merge(S.days, built);
       stepsSeen(stepsWas);
       if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }

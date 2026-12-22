@@ -322,7 +322,7 @@
     var w = windDown(S);
     if (w.on) {
       var wb = new Date(now); wb.setHours(0, 0, 0, 0);
-      for (var j = 0; j < (days || 7); j++) {
+      for (var j = -1; j < (days || 7); j++) { // from yesterday: its nudge can fall after midnight
         var wd = new Date(wb.getTime()); wd.setDate(wd.getDate() + j);
         var wk = wd.getFullYear() + '-' + (wd.getMonth() < 9 ? '0' : '') + (wd.getMonth() + 1) + '-' + (wd.getDate() < 10 ? '0' : '') + wd.getDate();
         wd.setHours(0, w.at, 0, 0); // the evening's date, even when the nudge falls after midnight
@@ -332,7 +332,7 @@
     }
     if (!setupDone(S) || (!R.morning && !R.evening)) return out;
     var base = new Date(now); base.setHours(0, 0, 0, 0);
-    for (var i = 0; i < (days || 7); i++) {
+    for (var i = -1; i < (days || 7); i++) {
       var d = new Date(base.getTime()); d.setDate(d.getDate() + i);
       var key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
       if (S.dismissedQuiz?.morning!==key && R.morning && done(S).morning !== key) {

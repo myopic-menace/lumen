@@ -7,6 +7,7 @@
    same unit. Nothing here scores, diagnoses or recommends treatment. */
 (function (root) {
   'use strict';
+  var commas = (root.LumenParse || require('./parse.js')).commas; // "1,250" is 1250, "1,5" is 1.5
 
   var ORAL = [['brush', 'Brushing'], ['floss', 'String floss'], ['waterfloss', 'Water flosser'], ['mouthwash', 'Mouthwash'], ['tongue', 'Tongue scraper']];
   var EYE = [['drops', 'Eye drops'], ['compress', 'Warm compress']];
@@ -197,7 +198,7 @@
   // What to store for a typed value: the number, plus the text itself when the number alone would lose something
   // ("5.40", "<0.3", "1,2"). null when there is no number in it.
   function readValue(text) {
-    var raw = String(text === undefined || text === null ? '' : text).trim(), m = raw.replace(',', '.').match(/^[<>≤≥~]?\s*(-?\d+(?:\.\d+)?)$/);
+    var raw = String(text === undefined || text === null ? '' : text).trim(), m = commas(raw).match(/^[<>≤≥~]?\s*(-?\d+(?:\.\d+)?)$/);
     if (!m) return null;
     var n = Math.round(parseFloat(m[1]) * 1000) / 1000;
     return { value: n, entered: String(n) === raw ? undefined : raw.slice(0, 40) };

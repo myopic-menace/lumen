@@ -82,7 +82,7 @@
 
   // Split the words into pieces, one thing each.
   function pieces(text, keep) {
-    var s = ' ' + String(text || '').toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ').replace(/\s+/g, ' ') + ' ', saved = [];
+    var s = ' ' + String(text || '').toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ').replace(/\b[1-9]\d{0,2}(?:,\d{3})+\b/g, function (n) { return n.replace(/,/g, ''); }).replace(/\s+/g, ' ') + ' ', saved = [];
     keep.slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (k) {
       if (!/ (and|with|n) /.test(' ' + k + ' ')) return;
       var re = new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');

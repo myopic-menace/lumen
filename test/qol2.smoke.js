@@ -1,5 +1,6 @@
 /* Second quality-of-life batch: doses, skips, pause and supply; Not today; Away; nutrient gaps; routines and rest; recipes; widgets. */
 'use strict';
+require('./noon.js');
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var LS = require('../assets/web/js/store.js');
 global.LumenStore = LS;

@@ -20,4 +20,10 @@ final class Fired {
         for (Iterator<Map.Entry<String, Long>> it = fired.entrySet().iterator(); it.hasNext(); )
             if (it.next().getValue() < now - KEEP_MS) it.remove();
     }
+    /* The phone moved to another time zone: 8:00 AM there stays 8:00 AM here, as the app itself would work it out. */
+    static long moved(long at, java.util.TimeZone from, java.util.TimeZone to) {
+        long wall = at + from.getOffset(at);
+        long utc = wall - to.getOffset(wall - to.getRawOffset());
+        return wall - to.getOffset(utc);
+    }
 }

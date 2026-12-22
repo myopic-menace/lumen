@@ -1,5 +1,6 @@
 /* Runs the real app.js against a tiny fake DOM (no browser here) and clicks through every screen. */
 'use strict';
+require('./noon.js');
 function logFull(h, c) { if (/data-act="lall"[^>]*aria-expanded="false"/.test(h())) c({ 'data-act': 'lall' }); }
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
