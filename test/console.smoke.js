@@ -409,8 +409,8 @@ check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 n
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Trends starts with Points and the four parts', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['points','explore','targets','patterns'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /Costing You Points/.test(A.text()) && clean(A), A);
-check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 84 Up 19 Sleep 97 Up 11 Movement 80 Up 4/.test(A.text()), A);
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Walk about 600 more steps a day No clear pattern yet\. Lumen keeps checking as days arrive\. \+5 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 73 Up 20 Sleep 99 Up 10 Movement 14 Down 1/.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /Help your heart rate settle at night No clear pattern yet\. Lumen keeps checking as days arrive\. \+11 Readiness/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -544,6 +544,8 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
     const r = ws.days[ago(i)]; if (!r) continue;
     r.steps = (i % 3 === 1 ? 7600 : 3900) + (i % 4) * 100;
     if (i % 3 === 1) LS.add(ws, 'cardio', { activity: 'Walk', min: 30 }, { at: ago(i) + 'T17:00' });
+    // Enough training that steps are what is left to gain.
+    LS.add(ws, 'cardio', { activity: 'Bike', min: 35, effort: 9 }, { at: ago(i) + 'T07:00' }); LS.add(ws, 'workout', { name: 'Strength training', min: 20 }, { at: ago(i) + 'T07:40' });
   }
   const a = app(ws, { clock: { now: NOON } }); a.tab('trends');
   check('0.97: steps cost points, with the walk days against the others as bars', /Walk about [\d,]+ more steps a day Days with a logged walk go further\. \+\d+ Movement Walk logged 7,\d+ No walk 4,\d+ \d+ and \d+ days/.test(a.text()) && clean(a), a);
@@ -933,9 +935,9 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // The score sheets: Readiness keeps Movement's note out and both say where readings came from in words.
   var H1 = app(nights(fresh(), DAY, 40), { clock: { now: NOON } }); H1.tab('today');
   H1.ring('activity');
-  check('0.78: the Movement sheet explains the rolling 24 hours', /Counts the last 24 hours/.test(H1.text()), H1);
+  check('0.78: the Movement sheet says which days it counts', /Counts the last 7 days/.test(H1.text()), H1);
   H1.ring('readiness');
-  check('0.78: the Readiness sheet does not', !/Counts the last 24 hours/.test(H1.text()) && /Heart readings HRV from the ring export\. Heart rate from the ring export\./.test(H1.text()) && !/unknown samples|source unknown/.test(H1.text()), H1);
+  check('0.78: the Readiness sheet does not', !/Counts the last 7 days/.test(H1.text()) && /Heart readings HRV from the ring export\. Heart rate from the ring export\./.test(H1.text()) && !/unknown samples|source unknown/.test(H1.text()), H1);
   H1.ring('sleep');
   check('0.78: the Sleep sheet gives the goal and the source as two plain lines', /Sleep goal \d+h \d\dm/.test(H1.text()) && /Measured by The ring export/.test(H1.text()) && !/Personal plan/.test(H1.text()), H1);
 
@@ -1108,7 +1110,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // One name for the third score, and shares that add up.
   var M1 = app(usual(), { clock: { now: NOON } }); M1.click('bsheet', 'move');
   check('0.80: the movement sheet calls its score the Movement score', /Movement score \d+/.test(M1.text()) && !/Activity score/.test(M1.text()), M1);
-  var shares = {}; M1.ctx.LumenScore.METHODS.forEach(function (m) { var x = /^(\w+) (\d+)%$/.exec(m.w); if (x) shares[x[1]] = (shares[x[1]] || 0) + +x[2]; });
+  var shares = {}; M1.ctx.LumenScore.METHODS.forEach(function (m) { var x = /^(\w+) ([\d.]+)%$/.exec(m.w); if (x) shares[x[1]] = (shares[x[1]] || 0) + +x[2]; });
   check('0.80: the shares listed in How scores work add up to 100 for each score', Object.keys(shares).sort().join() === 'Movement,Readiness,Sleep' && Object.keys(shares).every(function (k) { return shares[k] === 100; }), M1);
 
   // Speed: Patterns keeps its day rows and comparisons until the next save. A save has to rebuild them.
@@ -1234,28 +1236,46 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
 
   // A ring that sends no step count: the Movement sheet names only what it carries over, and the Sleep sheet explains
   // a night without stages once.
-  var X10 = app(switched(4), { clock: { now: NOON } }); X10.tab('today'); X10.ring('activity');
-  check('0.83: with no step count the rolling day speaks of active calories alone', /plus \d+% of yesterday's active calories\. Yesterday's share fades/.test(X10.text()) && !/yesterday's steps/.test(X10.text()), X10);
+  var X10 = app(switched(8), { clock: { now: NOON } }); X10.tab('today'); X10.ring('activity');
+  check('with no steps and no workouts there is no movement score, and it says why', /No steps and no workouts came in for these 7 days, so there is nothing to score\./.test(X10.text()), X10);
   X10.back(); X10.ring('sleep');
   check('0.83: a night without stages is explained once on the Sleep sheet', count(X10, /no sleep stages/g) === 1 && /Time asleep is worked out from when the ring recorded sleeping heart readings and no movement/.test(X10.text()) && clean(X10), X10);
   var X11 = app(usual(), { clock: { now: NOON } }); X11.tab('today'); X11.ring('activity');
-  check('0.83: with both measures it still names both', /plus \d+% of yesterday's steps and active calories\./.test(X11.text()), X11);
+  check('calories are shown beside the parts, without points', /Active calories [\d,]+ kcal · shown without points/.test(X11.text()), X11);
 
   // Skin temperature is kept in °C and read in °F with US units, like weight in pounds: the same nights, both ways.
   function warm(units) { var s = usual(); s.units = units; for (var i = 0; i < 70; i++) if (s.days[ago(i)]) s.days[ago(i)].tempDev = i === 0 ? 0.6 : i % 2 ? 0.1 : -0.1; return s; }
   var T1 = app(warm('us'), { clock: { now: NOON } }); T1.tab('today'); T1.ring('readiness');
-  check('0.83: with US units a warm night reads in Fahrenheit on the Readiness sheet', /Body temperature is \+1\.1 °F from normal/.test(T1.text()) && /Body temperature \+1\.1 °F Last night/.test(T1.text()) && !/°C/.test(T1.text()), T1);
+  check('0.83: with US units a warm night reads in Fahrenheit on the Readiness sheet', /Body temperature is \+1\.1 °F from normal/.test(T1.text()) && /Body temperature \+1\.1 °F Breathing rate/.test(T1.text()) && !/°C/.test(T1.text()), T1);
   T1.back(); T1.tab('trends'); T1.click('vtab', 'metrics'); T1.click('vall'); T1.click('vgrp', 'body'); T1.click('vopen', 'body:tempDev');
   check('0.83: its chart does too: the average, the explanation and round lines down the side', /<b class="chgv">[+−]?0\.\d <small>°F average<\/small><\/b>/.test(T1.html()) && /A rise of about one degree or more can come before illness/.test(T1.text()) &&
     axis(T1).length >= 2 && axis(T1).every(function (t) { return /^[+−]?\d\.\d$/.test(t); }) && axis(T1).indexOf('0.0') >= 0 && !/°C/.test(T1.text()) && clean(T1), T1);
   T1.click('vpick', DAY);
   check('0.83: and the night picked on it, with its unit', /<b class="pv">\+1\.1 <small>°F<\/small><\/b>/.test(T1.html()), T1);
   var T2 = app(warm('metric'), { clock: { now: NOON } }); T2.tab('today'); T2.ring('readiness');
-  check('0.83: in metric units the same night stays in Celsius', /Body temperature is \+0\.6 °C from normal/.test(T2.text()) && /Body temperature \+0\.6 °C Last night/.test(T2.text()) && !/°F/.test(T2.text()), T2);
+  check('0.83: in metric units the same night stays in Celsius', /Body temperature is \+0\.6 °C from normal/.test(T2.text()) && /Body temperature \+0\.6 °C Breathing rate/.test(T2.text()) && !/°F/.test(T2.text()), T2);
   T2.back(); T2.tab('trends'); T2.click('vtab', 'metrics'); T2.click('vall'); T2.click('vgrp', 'body'); T2.click('vopen', 'body:tempDev');
   check('0.83: and so does its chart', /<small>°C average<\/small>/.test(T2.html()) && /A rise of half a degree or more/.test(T2.text()) && !/°F/.test(T2.text()), T2);
   T2.tab('data'); T2.click('xset', 'about');
-  check('0.83: How scores work gives the flag in both', /more than about 0\.5 °C \(0\.9 °F\) is flagged/.test(T2.text()), T2);
+  check('0.83: How scores work gives the flag in both', /0\.5 °C \(0\.9 °F\) away earns 75 and is flagged/.test(T2.text()), T2);
+
+  // Longevity: the card at the top of Health, its detail, and age and sex, which cardio fitness is compared by.
+  function lived(len) { var s = nights(fresh(), DAY, len); for (var i = 0; i < len; i++) { var r = s.days[ago(i)]; if (!r) continue; r.steps = 9000; if (i % 7 === 2) LS.add(s, 'cardio', { activity: 'Bike', min: 45 }, { at: ago(i) + 'T17:00' }); } s.days[DAY].vo2maker = 44; return s; }
+  var L1 = app(lived(120), { clock: { now: NOON } }); L1.tab('today');
+  check('Today has no Longevity card', !/lg-card/.test(L1.html()), L1);
+  L1.tab('trends');
+  check('Health opens with Longevity above the three averages, with its line', /class="glass card lg-card"[\s\S]*class="lg-chart"[\s\S]*class="pt-tiles"/.test(L1.html()) && /Longevity Last 90 days · (up|down|steady)[^·]* \d+ /.test(L1.text()) && clean(L1), L1);
+  L1.click('bsheet', 'longevity');
+  check('its detail lists the four parts and asks for age and sex', count(L1, /class="pt-part"/g) === 4 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
+  L1.click('lgsex', 'f'); L1.ctx.document.getElementById('lg-age').value = '7'; L1.click('lgage');
+  check('an age that cannot be right is not saved', !L1.st().hrAge && L1.st().sex === 'f', L1);
+  L1.ctx.document.getElementById('lg-age').value = '40'; L1.click('lgage');
+  check('with both, cardio fitness is compared with people of that age', L1.st().hrAge === 40 && !/Your age and sex/.test(L1.text()) && /% of people your age/.test(L1.text()) && /Cardio fitness is an estimate here, so the score stops at 90/.test(L1.text()), L1);
+  check('Back closes the detail and stays on Health', L1.back() && !/class="sheetwrap/.test(L1.html()) && /lg-card/.test(L1.html()), L1);
+  var L2 = app(lived(12), { clock: { now: NOON } }); L2.tab('trends');
+  check('too few days: a dash and how far along it is', /<b class="sk-num none">–<\/b>/.test(L2.html()) && !/lg-chart/.test(L2.html()) && /has \d+ of \d+ (weeks|nights)/.test(L2.text()), L2);
+  L2.click('bsheet', 'longevity');
+  check('and the detail says what each part waits for', /This score needs a longer look\. Sleep has \d+ of 28 nights\./.test(L2.text()) && clean(L2), L2);
 
   console.log(n + ' clear console checks run');
 })().catch(function (e) { console.error(e); process.exit(1); });

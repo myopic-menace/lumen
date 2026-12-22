@@ -113,7 +113,7 @@
     if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; resetForms(); render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab === 'data') { leaveSettings(); return true; }
-    if (tab === 'today' && sheet) { sheet = null; render(); return true; }
+    if (sheet && (tab === 'today' || sheet === 'longevity')) { sheet = null; render(); return true; }
     if (tab === 'today' && met) { metBack(); return true; }
     if (tab === 'trends' && tCmp && tv?.area) return trendAct('vcmpset', '');
     if (tab === 'trends' && tPts) return trendAct('vpts', '');
@@ -552,7 +552,7 @@
     // Today means today. Before the ring has synced it says so and still offers the next thing;
     // it used to fall back to the newest ring day, which showed yesterday under the Today tab with nothing to tap.
     if (!cur || (!S.days[cur] && cur !== today())) cur = today();
-    if (tab !== 'today' || overlay() || !days.length) sheet = null;
+    if ((tab !== 'today' && !(tab === 'trends' && tTab === 'points' && !tv && sheet === 'longevity')) || overlay() || !days.length) sheet = null;
     if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
     if (autoHabits()) save();
     stepAutoSync();
@@ -2960,6 +2960,12 @@
     if (/^bdue/.test(a)) return dueAct(a, id);
     if (a === 'bsheet') { sheet = id; sheetIn = true; haptic(); render(); return true; }
     if (a === 'bclose') { sheet = null; render(); return true; }
+    if (a === 'lgsex') { S.sex = id === 'f' ? 'f' : 'm'; cache = {}; save(); haptic(); render(); return true; }
+    if (a === 'lgage') {
+      var ag = +(document.getElementById('lg-age') || {}).value;
+      if (!(ag >= 18 && ag <= 100)) { toast('Age is between 18 and 100'); return true; }
+      S.hrAge = Math.round(ag); cache = {}; save(); haptic(); render(); return true;
+    }
     if (a === 'bquick') {
       sheet = null;
       if (id === 'breathe') return qAct('qbreathe', 'slow');
@@ -3627,8 +3633,51 @@
   }
   function longOf(d) {
     var k = 'long:' + d;
-    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: moveScoreOf, vo2: vo2For(d), age: +S.hrAge || null, sex: S.sex });
+    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: moveScoreOf, vo2: vo2For(d), age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null) });
     return cache[k];
+  }
+  // How it moved over the last four weeks, in words.
+  function longMove(d) {
+    var P = longLine(d), now = P[P.length - 1], was = P.filter(function (p) { return p.i === 8; })[0];
+    if (!now || now.i !== 12 || !was) return 'Your last 90 days';
+    var c = now.v - was.v; return c ? (c > 0 ? 'Up ' : 'Down ') + Math.abs(c) + ' in a month' : 'Steady for a month';
+  }
+  function longLast(d) { var m = longMove(d); return m === 'Your last 90 days' ? m : 'Last 90 days · ' + lcFirst(m); }
+  // What it still waits for, in one line: the part furthest from ready.
+  function longWait(L) { var w = L.wait.slice().sort(function (a, b) { return a.have / a.need - b.have / b.need; })[0]; return w ? w.k + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit : ''; }
+  /* The card at the top of Health (Everett's pick C, Dec 22): the number over its last 13 weeks. A tap opens the detail. */
+  function longCard(d) {
+    var L = longOf(d), s = L.score, sub = s === null ? longWait(L) : longLast(d);
+    return '<button class="glass card lg-card" data-act="bsheet" data-id="longevity" aria-label="' + esc('Longevity ' + (s === null ? 'not available yet' : s) + '. ' + sub + '. Open the detail') + '">' +
+      '<span class="lg-top"><span><span class="kicker">Longevity</span><span class="lg-sub">' + esc(sub) + '</span></span><b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b></span>' + longChart(d, 74) + '</button>';
+  }
+  // The last 13 weeks as one smooth line, from the first week there is.
+  function longChart(d, H) {
+    var P = longLine(d); if (P.length < 3) return '';
+    var W = 340, v = P.map(function (p) { return p.v; }), lo = Math.min.apply(null, v) - 3, hi = Math.max.apply(null, v) + 3, i0 = P[0].i, i1 = P[P.length - 1].i;
+    var x = function (p) { return (4 + (W - 12) * (p.i - i0) / (i1 - i0)).toFixed(1); }, y = function (p) { return (6 + (H - 12) * (1 - (p.v - lo) / (hi - lo))).toFixed(1); }, l = P[P.length - 1];
+    var path = P.map(function (p, j) { if (!j) return 'M' + x(p) + ',' + y(p); var a = P[j - 1], m = ((+x(a) + +x(p)) / 2).toFixed(1); return 'C' + m + ',' + y(a) + ' ' + m + ',' + y(p) + ' ' + x(p) + ',' + y(p); }).join('');
+    return '<svg class="lg-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Longevity over ' + (i1 - i0) + ' weeks, from ' + P[0].v + ' to ' + l.v + '"><defs><linearGradient id="lgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BAF8F0" stop-opacity=".28"/><stop offset="1" stop-color="#BAF8F0" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + path + 'L' + x(l) + ',' + H + 'L' + x(P[0]) + ',' + H + 'Z" fill="url(#lgf)"/><path d="' + path + '" fill="none" stroke="#BAF8F0" stroke-width="2.2" stroke-linecap="round"/><circle cx="' + x(l) + '" cy="' + y(l) + '" r="4" fill="#BAF8F0"/></svg>';
+  }
+  function longDetail(d) {
+    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], need = LG.needed(95, +S.hrAge || 0, S.sex), fit = L.parts[0];
+    var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
+      Movement: '100 takes 13 weeks of full Movement scores', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
+    var h = longChart(d, 92);
+    if (L.score === null) h += '<p class="pt-lead">This score needs a longer look. ' + L.wait.map(function (w) { return esc(w.k) + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit + '.'; }).join(' ') + '</p>';
+    else h += '<p class="pt-lead">' + (low.score >= 99.5 ? 'Every part is close to its best.' : esc(low.k) + ' has the most room to grow.') + '</p>';
+    h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i><small>' + p.w + '% of the score. ' + esc(say[p.k]) + '.</small></div>'; }).join('');
+    if (!S.sample && !(S.hrAge && S.sex)) h += '<div class="lg-set"><p><b>Your age and sex</b><br>Cardio fitness is compared with people like you.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="lgsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (S.hrAge ? '' : '<div class="inrow">' + fld('Age', inp('lg-age', '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="lgage">Save</button></div>') + '</div>';
+    if (L.cap === 'weak') h += '<p class="small muted">It stops at 80 while ' + lcFirst(L.weak) + ' is under 50.</p>';
+    if (L.score !== null && !fit.measured) h += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
+    return h + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>';
+  }
+  function longSheet(d) {
+    var s = longOf(d).score;
+    return sheetBox({ act: 'bclose', enter: sheetIn, label: 'Longevity', body: longDetail(d),
+      head: '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>Longevity</b><i>' + esc(s === null ? 'Your last 90 days' : longLast(d)) + '</i></span>' });
   }
   // The score at the end of each of the last 13 weeks, oldest first, for its line.
   function longLine(d) { var out = []; for (var i = 12; i >= 0; i--) { var v = longOf(SC.addDays(d, -7 * i)).score; if (v !== null) out.push({ i: 12 - i, v: v }); } return out; }
@@ -3774,7 +3823,7 @@
       if (p) { var pl = pointPlan(p.k, p.part); picks.push({ s: k, pl: pl, gain: pl.gain === null ? p.gain : pl.gain }); }
     });
     picks.sort(function (a, b) { return b.gain - a.gain; });
-    var h = pointTiles() + '<h2 class="pt-h">Costing You Points</h2>';
+    var h = longCard(today()) + pointTiles() + '<h2 class="pt-h">Costing You Points</h2>';
     picks.forEach(function (x) {
       var pl = x.pl; if (pl.k) used.push(pl.k); var gain = Math.round(x.gain);
       cards += '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b><i>' + esc(pl.text) + '</i></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + pointRemind(pl.rem) + '</div>';
@@ -3832,7 +3881,7 @@
     if (tTab === 'explore' && !tv && !tSearch) { var x0 = exLast && TM[exLast.slice(exLast.indexOf(':') + 1)] ? exLast : null, p0 = x0 ? '' : openOn(end); x0 = x0 || areaFor(p0)[0] + ':' + p0; tv = { area: x0.slice(0, x0.indexOf(':')), m: x0.slice(x0.indexOf(':') + 1), home: true }; }
     if (tv && tv.area) return viewArea(end);
     var h = trendHeader(!!tv);
-    if (tTab === 'points') return h + viewPoints();
+    if (tTab === 'points') return h + viewPoints() + (sheet === 'longevity' ? longSheet(today()) : '');
     if (tTab === 'targets') return h + viewTargets();
     if (tTab === 'patterns') return h + movesBody(true);
     const subtitle = (end !== today() ? 'Through ' + nice(end, true) + ' · ' : '') + (range === 365 ? 'Yearly' : range + '-day') + ' average, and the change from ' + beforeWords() + '.';
@@ -4853,6 +4902,7 @@
       rare += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
         '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div>';
+      rare += '<div class="subsec"><h2>Sex</h2><p class="hint first">With your age, it sets who your cardio fitness is compared with in the Longevity score.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="lgsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
       h += kick('Units and cycle') + '<div class="glass card">' + toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Lumen saves metric either way, so switching changes nothing you logged.');
       h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off: nothing about cycles shows anywhere in Lumen.');
       h += toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off: nothing about it shows anywhere in Lumen.');

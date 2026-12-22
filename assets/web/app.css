@@ -3548,3 +3548,15 @@ html:has(.view.review-open) #fade { display: none; }
 .view .glass.card.fold1 > details.more > summary { margin: 0; }
 .view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
 .view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }
+
+/* ==========================================================================
+   Longevity: the card at the top of Health, and its detail
+   ========================================================================== */
+.view .lg-card { display: block !important; width: 100%; margin: 0 0 16px !important; padding: 17px var(--sk-pad) 12px !important; text-align: left; color: var(--sk-text); }
+.lg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 6px; } .lg-top > span { min-width: 0; } .lg-top .kicker { display: block; margin: 0; }
+.view .lg-card .sk-num { flex: none; font: 500 54px/.95 var(--sk-display) !important; letter-spacing: -.03em; padding-right: .06em; color: transparent !important; background: linear-gradient(100deg, #BAF8F0, #C9CCFF); -webkit-background-clip: text; background-clip: text; }
+.view .lg-card .sk-num.none { color: var(--sk-muted-frost) !important; background: none; }
+.lg-sub { display: block; margin-top: 4px; font: 400 13.5px/1.35 var(--sk-body); color: var(--sk-muted-frost); }
+.lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
+.pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
+.lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
