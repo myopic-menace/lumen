@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.95.0** · [Duskfall 2.0: art and glass on Today](releases/notes-0.95.0.md)
+
 **0.94.0** · [Pair your ring from the first screen, a way on after a failed scan, shorter Settings](releases/notes-0.94.0.md)
 
 **0.93.0** · [Fixes and tidier spacing on every screen](releases/notes-0.93.0.md)

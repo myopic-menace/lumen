@@ -554,6 +554,10 @@
     $view.classList.toggle('review-open', !!reviewing);
     $view.classList.toggle('today-home', tab === 'today' && !support && !met && !quiz && !breath && !scan && cur === today());
     const keepPatterns = !anim && tab === 'trends' && document.getElementById('more-patterns')?.open;
+    // 0.95 Duskfall 2.0: the art is on the screen Lumen opens on and nowhere else: Today, whichever day it shows.
+    const home = tab === 'today' && !support && !panel && !met && !quiz && !breath && !scan;
+    $view.classList.toggle('sk-home', home);
+    document.documentElement.classList.toggle('sk-under', home);
     paint(h, !anim && !support && !quiz && !breath && !scan);
     if (keepPatterns) {
       const more = document.getElementById('more-patterns');
@@ -571,6 +575,7 @@
     skSlide();
     skSpark();
     skFill();
+    skArt();
     if (S.workout && !wTimer) wTimer = setInterval(wTick, 500);
     if ((S.htimer || (dice && dice.t0) || tagRuns().length) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
@@ -619,7 +624,35 @@
       [].forEach.call($view.querySelectorAll('.seg'), function (g, i) { skPlace(g, g.querySelector('button.on'), tab + ':' + g.className.replace(/ ?sk-on/, '') + ':' + i, false); });
     } catch (e) { /* a highlight that cannot be placed stays where it was */ }
   }
-  window.addEventListener('resize', function () { skPrev = {}; skSlide(); });
+  window.addEventListener('resize', function () { skPrev = {}; skSlide(); skArt(true); });
+  /* 0.95 Duskfall 2.0: on Today, a card that starts in the top 520px sits over the art, so it is frosted glass; every
+     other card is Soft Raised. Each frosted card, and the glass number, shows the piece of the blurred art that is
+     behind it, so it is told where on the page it sits. Offsets, not screen positions: a card still rising counts as
+     where it will land. The number is drawn again when the screen changes width. */
+  const ART_END = 520;
+  function skArt(sized) {
+    if (!$view.querySelectorAll || !$view.getClientRects) return;
+    try {
+      if (!$view.classList.contains('sk-home')) { [].forEach.call($view.querySelectorAll('.sk-frost'), e => e.classList.remove('sk-frost')); return; }
+      const num = $view.querySelector('.sk-gnum');
+      if (sized && num) num.outerHTML = skNumber(num.getAttribute('data-sk-num'));
+      const spot = e => { let x = 0, y = 0; for (let n = e; n && n !== $view; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return [x, y]; };
+      const cards = [].filter.call($view.querySelectorAll('.glass, .nstep, .duenow, .au-pin, .cnote, .chdr .iconbtn, .sk-gnum > i'), e => !e.closest('.sheetwrap') && !e.parentElement.closest('.glass, .nstep, .duenow'));
+      cards.map(e => [e, spot(e), e.matches('.sk-gnum > i')]).forEach(([e, [x, y], digits]) => {
+        const over = y < ART_END;
+        if (!digits) e.classList.toggle('sk-frost', over);
+        if (over) { e.style.setProperty('--fx', x + 'px'); e.style.setProperty('--fy', y + 'px'); }
+      });
+    } catch (e) { /* decoration only */ }
+  }
+  // A fold opening on Today moves the cards under it. (toggle does not bubble, so it is caught on the way down.)
+  $view.addEventListener('toggle', function () { skArt(); }, true);
+  // Once Today has moved under the clock, the veil that keeps the status bar readable comes back.
+  let moved = false;
+  $view.addEventListener('scroll', function () {
+    const m = $view.scrollTop > 24;
+    if (m !== moved) { moved = m; document.documentElement.classList.toggle('sk-moved', m); }
+  }, { passive: true });
   /* Light feedback (0.91 Duskfall): the control just ticked swells once after the redraw (0.88 sent out a ring of light).
      Only that one: every other ticked box or chosen chip stays still, however often the page is drawn again. */
   var skTap = null;
@@ -656,7 +689,7 @@
     var r = document.documentElement;
     if (r && r.removeAttribute && r.getAttribute && r.getAttribute('data-sk-pal')) r.removeAttribute('data-sk-pal');
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); skArt(); });
   function dialKey(c) { var b = c.closest ? c.closest('[data-ring]') : null; return b ? b.getAttribute('data-ring') : ''; }
   function dialsNow() {
     var o = {};
@@ -2289,20 +2322,55 @@
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" style="--fill:'+(s??0)+'%" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
   }
-  // 0.85 Skyglass: the aurora ring for one score, swept in by render() like the other dials (class rg, data-off).
-  function skRing(k, s, label) {
-    var R = 41, C = 2 * Math.PI * R, off = s === null ? C : C * (1 - s / 100);
-    return '<svg class="skr" viewBox="0 0 104 104" role="img" aria-label="' + esc(label + ' ' + (s === null ? 'no score' : s)) + '"><circle class="trk" cx="52" cy="52" r="' + R + '" fill="none" stroke-width="12"/>' +
-      '<circle class="rg" cx="52" cy="52" r="' + R + '" fill="none" stroke="' + colorFor(s) + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '" data-off="' + off.toFixed(1) + '" transform="rotate(-90 52 52)"/>' +
-      '<text x="52" y="62">' + (s === null ? '–' : s) + '</text></svg>';
+  /* The glass number (Duskfall 2.0, one in the app): Jost Medium digits, set by their ink, in thousandths of an em. They
+     are outlines rather than text so the phone's text size, or a font still loading, cannot pull the frost, the tint and
+     the line apart. INK is each digit's left and right edge, TINT the glass colours from left to right, SLOTS which of
+     them a number of that length uses. */
+  const GLYPH = {
+    0: 'M40 -350Q40 -241 74 -160Q109 -79 170 -34Q232 11 313 11Q395 11 456 -34Q517 -79 551 -160Q585 -241 585 -350Q585 -459 551 -540Q517 -621 456 -666Q395 -711 313 -711Q232 -711 170 -666Q109 -621 74 -540Q40 -459 40 -350ZM156 -350Q156 -406 167 -453Q178 -500 198 -534Q219 -568 248 -586Q277 -605 313 -605Q349 -605 378 -586Q406 -568 426 -534Q447 -500 458 -453Q469 -406 469 -350Q469 -294 458 -247Q447 -200 426 -166Q406 -132 378 -114Q349 -95 313 -95Q277 -95 248 -114Q219 -132 198 -166Q178 -200 167 -247Q156 -294 156 -350Z',
+    1: 'M75 -536 238 -581V0H354V-711L75 -648Z',
+    2: 'M20 0H554V-110H251L449 -305Q492 -345 519 -396Q546 -447 546 -502Q546 -537 531 -574Q516 -611 486 -642Q457 -673 412 -692Q367 -712 306 -712Q227 -712 171 -678Q115 -645 86 -586Q58 -528 58 -453H175Q175 -499 190 -534Q206 -569 235 -588Q264 -606 304 -606Q333 -606 355 -596Q377 -587 392 -571Q408 -555 416 -536Q423 -516 423 -496Q423 -468 414 -443Q405 -418 387 -393Q369 -368 344 -341Z',
+    3: 'M297 12Q369 12 423 -13Q477 -38 507 -83Q537 -128 537 -188Q537 -240 516 -278Q495 -315 458 -339Q431 -356 398 -367Q452 -388 484 -428Q517 -469 517 -522Q517 -574 492 -616Q466 -659 418 -685Q370 -711 302 -711Q238 -711 189 -686Q140 -660 112 -616Q85 -572 85 -514H196Q196 -556 227 -584Q258 -611 303 -611Q335 -611 356 -599Q377 -587 388 -566Q398 -544 398 -516Q398 -494 388 -474Q379 -454 362 -438Q344 -423 319 -414Q294 -406 262 -406V-318Q298 -318 326 -310Q355 -302 376 -287Q396 -272 407 -250Q418 -228 418 -200Q418 -165 404 -140Q389 -116 362 -103Q335 -90 299 -90Q264 -90 236 -104Q207 -117 190 -142Q174 -167 174 -200H55Q55 -157 72 -118Q89 -80 120 -50Q152 -21 196 -4Q241 12 297 12Z',
+    4: 'M18 -134H363V0H484V-134H594V-236H484V-700H413ZM371 -228H191L371 -489V-228Z',
+    5: 'M557 -228Q557 -299 528 -351Q500 -403 452 -432Q404 -461 346 -461Q317 -461 289 -455Q261 -449 235 -436L279 -596H550V-700H190L95 -315Q131 -337 162 -349Q192 -361 222 -366Q251 -370 282 -370Q322 -370 356 -354Q390 -338 410 -308Q430 -278 430 -235Q430 -193 412 -162Q395 -132 362 -116Q329 -99 282 -99Q249 -99 216 -112Q182 -126 154 -148Q126 -171 105 -199L35 -113Q62 -80 98 -52Q134 -23 184 -6Q233 11 297 11Q348 11 394 -4Q440 -18 477 -48Q514 -77 536 -122Q557 -167 557 -228Z',
+    6: 'M331 -699 109 -401Q83 -368 66 -326Q50 -285 50 -236Q50 -159 84 -103Q119 -47 177 -18Q235 12 307 12Q379 12 437 -18Q495 -47 530 -103Q564 -159 564 -236Q564 -286 546 -328Q529 -370 500 -400Q470 -431 432 -448Q394 -464 353 -464Q317 -464 291 -456Q286 -454 281 -452L481 -699ZM166 -236Q166 -279 184 -312Q203 -346 235 -364Q267 -383 307 -383Q347 -383 379 -364Q411 -346 430 -312Q448 -279 448 -236Q448 -193 430 -161Q411 -129 379 -110Q347 -92 307 -92Q267 -92 235 -110Q203 -129 184 -161Q166 -193 166 -236Z',
+    7: 'M30 -589H377L90 0H216L553 -700H30Z',
+    8: 'M79 -531Q79 -487 96 -454Q112 -420 141 -397Q159 -383 181 -372Q152 -361 128 -342Q94 -317 74 -279Q54 -241 54 -190Q54 -146 72 -110Q91 -73 124 -46Q156 -18 198 -3Q241 12 289 12Q338 12 380 -3Q423 -18 456 -46Q488 -73 506 -110Q525 -146 525 -190Q525 -241 505 -279Q485 -317 451 -342Q427 -361 398 -372Q420 -383 438 -397Q467 -420 484 -454Q500 -487 500 -531Q500 -585 472 -626Q443 -666 396 -690Q348 -713 289 -713Q231 -713 183 -690Q135 -666 107 -626Q79 -585 79 -531ZM170 -206Q170 -239 186 -266Q203 -293 230 -308Q258 -324 289 -324Q321 -324 348 -308Q375 -293 392 -266Q409 -239 409 -206Q409 -168 392 -142Q375 -116 348 -102Q321 -88 289 -88Q258 -88 230 -102Q203 -116 186 -142Q170 -168 170 -206ZM191 -519Q191 -548 204 -571Q216 -594 238 -606Q261 -619 289 -619Q319 -619 340 -606Q362 -594 375 -571Q388 -548 388 -519Q388 -489 374 -467Q361 -445 338 -432Q316 -420 289 -420Q263 -420 240 -432Q218 -445 204 -467Q191 -489 191 -519Z',
+    9: 'M282 -1 505 -299Q530 -333 547 -374Q564 -415 564 -464Q564 -542 530 -598Q495 -653 437 -683Q379 -713 307 -713Q235 -713 177 -683Q119 -653 84 -598Q50 -542 50 -464Q50 -414 67 -372Q84 -330 114 -300Q144 -269 182 -253Q219 -237 261 -237Q296 -237 322 -245Q327 -246 332 -248L132 -1ZM448 -464Q448 -421 430 -388Q411 -355 379 -336Q347 -317 307 -317Q267 -317 235 -336Q203 -355 184 -388Q166 -421 166 -464Q166 -507 184 -540Q203 -572 235 -590Q267 -609 307 -609Q347 -609 379 -590Q411 -572 430 -540Q448 -507 448 -464Z'
+  };
+  const INK = { 0: [40, 585], 1: [75, 354], 2: [20, 554], 3: [55, 537], 4: [18, 594], 5: [35, 557], 6: [50, 564], 7: [30, 553], 8: [54, 525], 9: [50, 564] };
+  const TINT = [['#E6FFFB', '#8FE0DE', '#3C7C93'], ['#E2F2FF', '#93B8F2', '#3E5AA4'], ['#E4E8FF', '#A3AEF8', '#4A52A8'], ['#E6E4FF', '#A29AF2', '#4C4699'], ['#FAEAFF', '#CBA2EA', '#64488F']];
+  const SLOTS = [[], [1], [0, 3], [0, 1, 4]];
+  function skNumber(value) {
+    const s = String(value).replace(/\D/g, '').slice(0, 3), wide = Math.min(window.innerWidth || 412, 560);
+    // 168px on a phone, less on a narrow one or for 100, so the words beside it keep their room.
+    const fs = Math.round(Math.min(168, wide * (s.length > 2 ? .33 : .42))), pad = 3, k = fs / 1000;
+    let end = 0;
+    const g = s.split('').map((c, i) => {
+      const left = i ? end + (s[i - 1] === '1' ? 22 : -55) : 0, x = pad + (left - INK[c][0]) * k;
+      end = left + INK[c][1] - INK[c][0];
+      return { d: GLYPH[c], at: 'translate(' + x.toFixed(1) + ' ' + (pad + 715 * k).toFixed(1) + ') scale(' + k + ')', t: TINT[SLOTS[s.length][i]] };
+    });
+    const W = Math.ceil(end * k) + pad * 2, H = Math.ceil(735 * k) + pad * 2, box = 'width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"';
+    const path = (q, a) => '<path d="' + q.d + '" transform="' + q.at + '" ' + a + '/>';
+    const mask = (id, l) => '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="#fff"/>' + l.map(q => path(q, 'fill="#000"')).join('') + '</mask>';
+    // Shadow, frost, a tint for each digit, then a line around the outside only. A later digit covers the one before it.
+    return '<span class="sk-gnum" data-sk-num="' + s + '"><svg ' + box + '><defs><filter id="skns" x="-20%" y="-20%" width="150%" height="150%"><feGaussianBlur stdDeviation="' + (fs * .05).toFixed(1) + '"/></filter><clipPath id="sknc">' + g.map(q => path(q, '')).join('') + '</clipPath></defs>' +
+      '<g filter="url(#skns)"><g transform="translate(' + (fs * .022).toFixed(1) + ' ' + (fs * .05).toFixed(1) + ')" fill="#000103" fill-opacity=".8">' + g.map(q => path(q, '')).join('') + '</g></g></svg><i style="clip-path:url(#sknc)"></i>' +
+      '<svg ' + box + '><defs><linearGradient id="skne" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#E3EAFF" stop-opacity=".8"/><stop offset="1" stop-color="#F3EBFF" stop-opacity=".92"/></linearGradient>' +
+      g.map((q, i) => '<linearGradient id="skng' + i + '" x1="0" y1="0" x2=".55" y2="1"><stop stop-color="' + q.t[0] + '" stop-opacity=".94"/><stop offset=".42" stop-color="' + q.t[1] + '" stop-opacity=".7"/><stop offset="1" stop-color="' + q.t[2] + '" stop-opacity=".55"/></linearGradient>' +
+        mask('sknf' + i, g.slice(i + 1, i + 2)) + mask('skno' + i, g.slice(i, i + 2))).join('') + '</defs>' +
+      g.map((q, i) => '<g mask="url(#sknf' + i + ')">' + path(q, 'fill="url(#skng' + i + ')"') + '</g>').join('') +
+      g.map((q, i) => '<g mask="url(#skno' + i + ')">' + path(q, 'fill="none" stroke="url(#skne)" stroke-width="' + (Math.max(1.8, fs * .0159) / k).toFixed(1) + '" stroke-linejoin="round"') + '</g>').join('') + '</svg></span>';
   }
-  // The Readiness hero: the glowing ring, and beside it the first note (or, with none, what the number is).
+  // The Readiness hero: the glass number on the art, and beside it the first note (or, with none, what the number is).
+  // With no score the space is left to the art, and the words say why.
   function skHero(d, r, sc, isToday, notes) {
     var s = sc.readiness.score, night = r.total > 0;
     var why = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · baseline ' + Math.min(sc.readiness.have, 6) + ' of 7') : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
     // What the number is comes first when it is not a plain score (an estimate, sample data, a partial reading, none at all).
     var qual = s === null || S.sample || sc.readiness.early || sc.readiness.partial, say = qual || !notes.length ? why : notes[0], more = qual ? notes.length : notes.length - 1;
-    return '<button class="glass card sk-hero' + (s !== null && sc.readiness.partial ? ' estimate' : '') + '" data-ring="readiness" aria-label="' + esc('Readiness ' + (s === null ? 'not available' : s) + ', ' + say + ', open the detail') + '">' + skRing('readiness', s, 'Readiness') +
+    return '<button class="sk-hero sk-on-art' + (s === null ? ' none' : sc.readiness.partial ? ' estimate' : '') + '" data-ring="readiness" aria-label="' + esc('Readiness ' + (s === null ? 'not available' : s) + ', ' + say + ', open the detail') + '">' + (s === null ? '' : skNumber(s)) +
       '<span class="sk-hx"><span class="kicker">Readiness</span><span class="sk-say">' + esc(say) + '</span>' + (more > 0 ? '<span class="sk-more">+' + more + ' More</span>' : '') + '</span></button>';
   }
   /* A Sleep or Movement tile: the score, a thin aurora bar and one short line. Sleep's bar is the score; Movement's bar is
@@ -2541,7 +2609,7 @@
         // 0.85.1: every reading of the week is drawn; ones from another source than today's are fainter (as on Trends),
         // so a new ring does not shrink the line to its last few days.
         const m=TM[k], value=k==='activeCal'?calNow(S.days[d]||{},d):m.get(d), src=srcOf(k,d), pts=tstat(k,spanDays(d,7)).pts.map(p=>Object.assign({},p,{oth:srcOf(k,p.d)!==src}));
-        return '<button class="glass au-pin" data-act="vopen" data-id="'+areaFor(k)[0]+':'+k+'"><span>'+esc(m.name)+'<b>'+
+        return '<button class="glass au-pin" data-act="vopen" data-id="'+areaFor(k)[0]+':'+k+'"><span>'+esc(m.name)+'<b'+(Number.isFinite(value)?'':' class="none"')+'>'+
           (Number.isFinite(value)?esc(withUnit(m.fmt(value),unitOf(k))):'Awaiting data')+'</b><small>'+esc(dayDelta(k,d))+'</small></span>'+
           (pts.length>1?pinChart(pts,areaFor(k)[3],7):CHEV)+'</button>';
       }).join('')+'</div>'+(tl?'<button class="btn ghost" data-act="au-time">'+ic('clock')+'Daily timeline</button>':'');

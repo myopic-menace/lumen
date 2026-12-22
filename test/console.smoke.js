@@ -222,7 +222,7 @@ A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
 check('one next step and a single This week row', /One next step/.test(A.text()) && /This week Review ready/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
-check('the first screen comes in this order', ['class="glass card sk-hero', 'class="sk-tiles"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('the first screen comes in this order', ['class="sk-hero sk-on-art', 'class="sk-tiles"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings stays out of the four-tab dock', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
@@ -250,7 +250,7 @@ A.click('bclose');
 var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
 A = app(S, { clock: { now: NOON } });
 // 0.58: Movement is not a dash here: yesterday's steps and calories carry into today's rolling 24 hours.
-check('no night yet today: both scores are dashes with the reason', count(A, (/<text[^>]*>–<\/text>|<b class="sk-num none">–<\/b>/g)) === 2 && /Movement<\/span><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
+check('no night yet today: Sleep is a dash and Readiness has no number, each with the reason', count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Movement<\/span><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
 check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is Yesterday: readiness \d+, sleep score \d+\./.test(A.text()), A);
 check('steps that are there still count, in the Movement sheet', /No active kcal yet/.test(A.text()) && (A.click('bsheet', 'move'), /500 of/.test(A.text())) && (A.click('bclose'), true), A);
 S = nights(fresh(), DAY, 40); delete S.days[DAY].steps; delete S.days[DAY].activeCal;
@@ -264,7 +264,7 @@ A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);
 S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
 A = app(S, { clock: { now: NOON } });
-check('one night only: readiness is an early estimate and says so (0.67)', /<text[^>]*>\d+<\/text><\/svg><span class="sk-hx"><span class="kicker">Readiness<\/span><span class="sk-say">Estimate · baseline 0 of 7<\/span>/.test(A.html()) && /class="glass card sk-hero estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
+check('one night only: readiness is an early estimate and says so (0.67)', /<span class="sk-gnum" data-sk-num="\d+">.*?<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span><span class="sk-say">Estimate · baseline 0 of 7<\/span>/.test(A.html()) && /class="sk-hero sk-on-art estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
 A = app(fresh(), { clock: { now: NOON } });
 check('nothing at all: the first screen offers the import and Settings, no made-up numbers', /Import ring export/.test(A.text()) && /data-act="settings"/.test(A.html()) && !/class="sk-num|class="skr"/.test(A.html()), A);
 A = app(null, { clock: { now: NOON } }); A.click('sample');
@@ -274,7 +274,7 @@ check('sample data is labelled as sample on every number', /Sample data/.test(A.
 S = nights(fresh(), ago(3), 40);
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
 check('a ring last synced three days ago: Today says when, and marks it', /class="syncline stale" data-act="ringcard">Ring last synced Dec 10 · battery 64% · no active calories yet today</.test(A.html()), A);
-check('today\'s scores are dashes, not the numbers from three days ago', count(A, (/<text[^>]*>–<\/text>|<b class="sk-num none">–<\/b>/g)) === 3 && /Sync to bring in last night/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
+check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="sk-num none">–<\/b>/g) === 2 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Sync to bring in last night/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
 // 0.65: synced after waking and still no night: say the ring sent none, not "after the next sync".
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: NOON - 3600e3, battery: 64 } });
 check('synced since waking with no night: the tiles say the ring sent none', (A.text().match(/Ring sent no night yet/g) || []).length === 2, A);
@@ -282,7 +282,7 @@ A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved:
 A.click('vday', ago(3));
 check('the older night opens as its own day, with a way back to today', /Thursday/.test(A.text()) && /<b class="sk-num">\d+<\/b>/.test(A.html()) && /data-act="totoday"/.test(A.html()) && !/class="syncline/.test(A.html()), A);
 A.click('totoday');
-check('back to today', /Sunday, Dec 13/.test(A.text()) && count(A, (/<text[^>]*>–<\/text>|<b class="sk-num none">–<\/b>/g)) === 3, A);
+check('back to today', /Sunday, Dec 13/.test(A.text()) && /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 2, A);
 A = app(nights(fresh(), DAY, 40), { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 13, 10, 31).getTime(), battery: 12 } });
 check('synced this morning with a low battery', /Ring synced at 10:31 AM · ring battery 12%/.test(A.text()) && !/class="syncline stale"/.test(A.html()), A);
 
@@ -536,7 +536,7 @@ clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Monday, Dec 14/.test(A.text()), A);
 // 0.58: readiness and sleep wait for the night; Movement carries most of yesterday into the new day's rolling 24 hours.
-check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', count(A, (/<text[^>]*>–<\/text>|<b class="sk-num none">–<\/b>/g)) === 2 && /Movement<\/span><b class="sk-num">\d+</.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
+check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><b class="sk-num">\d+</.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
 check('and no steps yet, not yesterday\'s 9,100', /No active kcal yet/.test(A.text()) && !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 steps/.test(A.text()), A);

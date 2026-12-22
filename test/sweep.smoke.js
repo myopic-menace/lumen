@@ -115,7 +115,7 @@ P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(ago(10), 40)));
 A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
 check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
-check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match((/<text[^>]*>–<\/text>|<b class="sk-num none">–<\/b>/g)) || []).length === 3 && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
+check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="sk-num none">–<\/b>/g) || []).length === 2 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
 check('and Breathe is no longer on Today', !/data-act="bquick" data-id="breathe"/.test(A.html()) && !/Day details/.test(A.text()), A);
 A.click('prev'); A.flush();
 check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);

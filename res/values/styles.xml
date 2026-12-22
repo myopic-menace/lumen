@@ -12,7 +12,7 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg</item>
     </style>
 
-    <!-- Widget type (Duskfall 1.1, 0.91): Jost, as in the app. Spaced capitals for the title and small labels, light
+    <!-- Widget type (Duskfall 2.0, 0.95): Jost, as in the app. Spaced capitals for the title and small labels, light
          numbers, 600 for actions. The font files are static, one per weight, so each style names its file. -->
     <style name="W">
         <item name="android:fontFamily">@font/jost_regular</item>

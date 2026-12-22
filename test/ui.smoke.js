@@ -32,7 +32,7 @@ check('empty state offers import and sample', /Import ring export/.test(html()) 
 click({ 'data-act': 'sample' });
 var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
-check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /<button class="glass card sk-hero" data-ring="readiness"[^>]*><svg[^>]*>.*?<text[^>]*>\d+<\/text><\/svg><span class="sk-hx"><span class="kicker">Readiness<\/span>/.test(html()) &&
+check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /<button class="sk-hero sk-on-art" data-ring="readiness"[^>]*><span class="sk-gnum" data-sk-num="\d+">.*?<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span>/.test(html()) &&
   /<button class="glass card sk-tile" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="sk-num">\d+<\/b><span class="bar wide"><i style="width:\d+%"><\/i><\/span><span class="sk-sub">\d+h \d+m asleep<\/span>/.test(html()));
 check("last night's other numbers are not a row on Today", !/data-act="mopen" data-id="all"/.test(html()));
 click({ 'data-ring': 'sleep' });

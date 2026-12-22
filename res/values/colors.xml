@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen widgets' colors: Duskfall 1.1 (0.91), the same tokens as the app's own screens (the sk tokens in
+<!-- The home-screen widgets' colors: Duskfall 2.0 (0.95), the same tokens as the app's own screens (the sk tokens in
      app.css). Text #F4F6FA, secondary text #AEB6CC, w_teal is the soft accent text, w_ink the dark text on gradient
      fills, w_heart the rose "behind" status colour (an avoid habit that went over), never decoration. -->
 <resources>
