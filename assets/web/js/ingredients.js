@@ -12,6 +12,10 @@
      nightsAway: [{ from, to }]                     first and last night slept away
      tags: [{ name, same: [other names for it], from, min, note, home: true (not on nights away),
               past: { from, off: [days it did not happen] } }]
+   And habits, and weekdays for the nights of a skincare rotation:
+     habits: [{ name, same, when: 'morning'|'afternoon'|'evening', days: ['mon', ...] or perWeek: 3, avoid, cue, small }]
+     rotation: { evening: [{ name, days: ['mon', 'wed'], steps: [...] }, ...] }
+   A habit already on the list under its name or one of the names in same is left alone.
    A tag is only ever set to repeat (LS.tagRules). An answer already logged always wins over it. */
 (function (root) {
   'use strict';
@@ -119,6 +123,17 @@
     return a.filter(function (s, i) { return a.indexOf(s) === i; });
   }
 
+  var WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  // ['mon', 'Wednesday'] as a mask, bit 0 for Monday. 0 when there are none.
+  function dayMask(list) {
+    return (Array.isArray(list) ? list : []).reduce(function (m, d) {
+      var i = WEEK.map(function (w) { return w.toLowerCase(); }).indexOf(String(d).toLowerCase().trim().slice(0, 3)); return i < 0 ? m : m | 1 << i;
+    }, 0);
+  }
+  function dayText(mask) {
+    return mask === 127 ? 'every day' : mask === 31 ? 'weekdays' : mask === 96 ? 'weekends' : WEEK.filter(function (w, i) { return mask & 1 << i; }).join(', ');
+  }
+
   // Read the file into a clean list of supplements and skincare products. Throws with a plain reason when the
   // file is not an import file. Rows that can't be used are listed in skipped with why.
   function parse(text) {
@@ -126,7 +141,7 @@
     try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch (err) { throw new Error('That file is not valid JSON'); }
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('That is not a Lumen import file');
     if (j.lumenImport !== 1) throw new Error(j.lumenImport ? 'This import file is from a newer Lumen. Update the app first.' : 'That is not a Lumen import file (it needs "lumenImport": 1)');
-    var out = { supplements: [], skincare: [], skipped: [], nights: [], tags: [] };
+    var out = { supplements: [], skincare: [], skipped: [], nights: [], tags: [], habits: [] };
     parseNights(j, out);
     (Array.isArray(j.supplements) ? j.supplements : []).forEach(function (x, i) {
       var name = x && str(x.name, 80);
@@ -150,16 +165,29 @@
       if (x.addToRoutine === true) p.addToRoutine = true;
       out.skincare.push(p);
     });
-    // A rotating routine: { evening: [{ name, steps: [...] }, ...], morning: [...] }, 2 to 8 nights each.
+    (Array.isArray(j.habits) ? j.habits : []).forEach(function (x, i) {
+      var name = x && str(x.name, 80);
+      if (!name) { out.skipped.push('Habit ' + (i + 1) + ': no name'); return; }
+      var h = { name: name, same: (Array.isArray(x.same) ? x.same : []).map(function (n) { return str(n, 80); }).filter(Boolean), tod: slots(x.when)[0] || 'anytime', sched: 'daily' }, mask = dayMask(x.days);
+      if (h.tod === 'bedtime') h.tod = 'evening';
+      if (Array.isArray(x.days) && x.days.length && !mask) { out.skipped.push(name + ': check the days'); return; }
+      if (x.avoid === true) h.avoid = true;
+      else if (mask && mask !== 127) { h.sched = 'days'; h.days = mask; }
+      else if (+x.perWeek >= 1 && +x.perWeek <= 7) { h.sched = 'perWeek'; h.perWeek = Math.round(+x.perWeek); }
+      if (x.cue) h.cue = str(x.cue, 120);
+      if (x.small) h.small = str(x.small, 160);
+      out.habits.push(h);
+    });
+    // A rotating routine: { evening: [{ name, steps: [...], days }, ...], morning: [...] }, 2 to 8 nights each.
     out.rotation = {};
     if (j.rotation && typeof j.rotation === 'object') ['morning', 'evening'].forEach(function (w) {
       var L = (Array.isArray(j.rotation[w]) ? j.rotation[w] : []).map(function (n, i) {
-        return { name: str(n && n.name, 30) || 'Night ' + (i + 1), steps: (Array.isArray(n && n.steps) ? n.steps : []).map(function (t) { return str(t, 40); }).filter(Boolean).slice(0, 12) };
-      }).filter(function (n) { return n.steps.length; }).slice(0, 8);
+        return { name: str(n && n.name, 30) || 'Night ' + (i + 1), steps: (Array.isArray(n && n.steps) ? n.steps : []).map(function (t) { return str(t, 40); }).filter(Boolean).slice(0, 12), days: dayMask(n && n.days) || undefined };
+      }).map(strip).filter(function (n) { return n.steps.length; }).slice(0, 8);
       if (L.length >= 2) out.rotation[w] = L; else if (j.rotation[w]) out.skipped.push('The ' + w + ' rotation needs at least two nights with steps');
     });
-    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length && !out.nights.length && !out.tags.length)
-      throw new Error('The file has no supplements, skincare products or routines in it');
+    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length && !out.nights.length && !out.tags.length && !out.habits.length)
+      throw new Error('The file has nothing in it that Lumen can add');
     return out;
   }
 
@@ -305,7 +333,12 @@
     });
     Object.keys(data.rotation || {}).forEach(function (w) {
       var L = data.rotation[w], have = routine.rot && Array.isArray(routine.rot[w]) && routine.rot[w].length >= 2;
-      rows.push({ kind: 'rotation', name: (w === 'evening' ? 'Evening' : 'Morning') + ' rotation', act: have ? 'same' : 'add', what: have ? ['your rotation is kept'] : [L.map(function (n) { return n.name; }).join(', then ')], src: { when: w, nights: L } });
+      rows.push({ kind: 'rotation', name: (w === 'evening' ? 'Evening' : 'Morning') + ' rotation', act: have ? 'same' : 'add', what: have ? ['your rotation is kept'] : [L.map(function (n) { return n.name + (n.days ? ' (' + dayText(n.days) + ')' : ''); }).join(L.some(function (n) { return n.days; }) ? ', ' : ', then ')], src: { when: w, nights: L } });
+    });
+    (data.habits || []).forEach(function (x) {
+      var it = [x.name].concat(x.same).map(function (n) { return findByName(items.habit, n); }).filter(Boolean)[0];
+      var when = x.tod === 'anytime' ? '' : x.tod, how = x.avoid ? 'to avoid' : x.sched === 'days' ? dayText(x.days) : x.sched === 'perWeek' ? x.perWeek + (x.perWeek === 1 ? ' day' : ' days') + ' a week' : 'every day';
+      rows.push({ kind: 'habit', name: it ? it.name : x.name, act: it ? 'same' : 'add', what: it ? [it.archived ? 'archived, and kept that way' : 'your habit is kept'] : [how, when].filter(Boolean), src: x });
     });
     if (LS && data.tags) planNights(S, data, LS, rows);
     var n = function (a) { return rows.filter(function (r) { return r.act === a; }).length; };
@@ -323,6 +356,11 @@
       if (r.kind === 'rotation') {
         S.care = S.care || {}; S.care.skin = S.care.skin || {}; S.care.skin.rot = S.care.skin.rot || {};
         if (!(Array.isArray(S.care.skin.rot[s.when]) && S.care.skin.rot[s.when].length >= 2)) { S.care.skin.rot[s.when] = s.nights; done.added++; }
+        return;
+      }
+      if (r.kind === 'habit') {
+        f = Object.assign({}, s, { created: (opts && opts.today) || localDay(now) }); delete f.same;
+        LS.saveItem(S, 'habit', f, { now: now }); done.added++;
         return;
       }
       if (r.kind === 'supplement') {
@@ -368,9 +406,10 @@
     });
     return done;
   }
+  function localDay(t) { var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function strip(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
 
-  var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply, pastNights: pastNights, isDay: isDay,
+  var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply, pastNights: pastNights, isDay: isDay, dayText: dayText,
     UNITS: UNITS, PLURAL: PLURAL, SKIN_KINDS: SKIN_KINDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenIngredients = api;

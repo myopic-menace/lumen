@@ -50,4 +50,30 @@ t('the import file adds a rotation only when there is none', () => {
   IG.apply(S2, P2, { saveItem() {} });
   assert.strictEqual(CR.rotation(S2, 'evening').length, 3);
 });
+// 2026-12-14 is a Monday.
+const week = [{ name: 'Clay night', days: 0b0010101, steps: ['Cleanser', 'Clay'] }, { name: 'Oat night', days: 0b0001010, steps: ['Cleanser', 'Oat serum'] }, { name: 'Plain night', steps: ['Cleanser'] }];
+const on = (S, day, log) => { const r = CR.rotNight(S, 'evening', day, log || []); return r && r.night.name; };
+t('nights with weekdays follow the week, whatever was logged or skipped', () => {
+  const S = { care: {} }; CR.setRotation(S, 'evening', week);
+  const days = [14, 15, 16, 17, 18, 19, 20].map(d => '2026-12-' + d), want = ['Clay night', 'Oat night', 'Clay night', 'Oat night', 'Clay night', 'Plain night', 'Plain night'];
+  assert.deepStrictEqual(days.map(d => on(S, d)), want);
+  const log = []; assert.deepStrictEqual(days.map(d => { const n = on(S, d, log); log.push(e(d, n)); return n; }), want);
+  assert.strictEqual(on(S, '2026-12-16', [e('2026-12-14', 'Oat night')]), 'Clay night');
+  assert.strictEqual(on(S, '2026-12-16', [e('2026-12-16', 'Plain night')]), 'Plain night'); // logged tonight wins
+  S.care.skin.pick = { day: '2026-12-16', when: 'evening', i: 2 }; assert.strictEqual(on(S, '2026-12-16'), 'Plain night'); assert.strictEqual(on(S, '2026-12-18'), 'Clay night');
+});
+t('nights without weekdays take turns on the days left, and a day nobody has uses the saved routine', () => {
+  const S = { care: {} }; CR.setRotation(S, 'evening', [week[0], { name: 'A', steps: ['a'] }, { name: 'B', steps: ['b'] }]);
+  const log = []; assert.deepStrictEqual([14, 15, 16, 17, 18, 19].map(d => { d = '2026-12-' + d; const n = on(S, d, log); log.push(e(d, n)); return n; }), ['Clay night', 'A', 'Clay night', 'B', 'Clay night', 'A']);
+  const T = { care: {} }; CR.setRotation(T, 'evening', week.slice(0, 2)); CR.setRoutine(T, 'evening', ['Only cream']);
+  assert.strictEqual(on(T, '2026-12-19'), null);
+  assert.deepStrictEqual(CR.askEntry(Object.assign(T, { log: [] }), 'skin', 'evening', '2026-12-19'), { routine: 'evening', steps: ['Only cream'] });
+});
+t('the import file can set the weekdays', () => {
+  const D = IG.parse({ lumenImport: 1, rotation: { evening: [{ name: 'Clay night', days: ['mon', 'wed', 'fri'], steps: ['Clay'] }, { name: 'Plain night', steps: ['Cream'] }] } });
+  const S = { items: { supplement: [], skincare: [] }, care: {} }, P = IG.plan(S, D);
+  assert.deepStrictEqual(P.rows[0].what, ['Clay night (Mon, Wed, Fri), Plain night']);
+  IG.apply(S, P, { saveItem() {} });
+  assert.strictEqual(on(S, '2026-12-14'), 'Clay night'); assert.strictEqual(on(S, '2026-12-15'), 'Plain night');
+});
 console.log('rotation tests: ' + pass + ' passed');
