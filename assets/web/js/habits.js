@@ -42,7 +42,7 @@
      kind: check (tap, perDay taps a day), amount (goal + unit, step per tap), timer (goal in minutes)
      sched: daily, days (weekday mask), perWeek (n days a week), weekTotal (goal summed over the week)
      avoid: a habit to avoid; limit = how many slips a day still count as fine. */
-  var HABIT_DEFAULTS = { kind: 'check', sched: 'daily', days: 127, perWeek: 3, perDay: 1, goal: 1, unit: '', step: 1, avoid: false, limit: 0, tod: 'anytime', remind: [], skips: [], essential: false };
+  var HABIT_DEFAULTS = { kind: 'check', sched: 'daily', days: 127, perWeek: 3, perDay: 1, goal: 1, unit: '', step: 1, avoid: false, limit: 0, tod: 'anytime', remind: [], skips: [], noes: [], essential: false };
   function habit(h) { var o = {}; Object.keys(HABIT_DEFAULTS).forEach(function (k) { o[k] = h[k] === undefined ? HABIT_DEFAULTS[k] : h[k]; }); Object.keys(h).forEach(function (k) { if (!(k in o)) o[k] = h[k]; }); return o; }
   function weekly(h) { return !h.avoid && (h.sched === 'perWeek' || h.sched === 'weekTotal'); }
   function dayTarget(h) {
@@ -59,6 +59,10 @@
     return !h.essential && P.lowDays.indexOf(day) >= 0;
   }
 
+  /* A day only counts against a habit when the person said it didn't happen (noes), or when Lumen checked the data itself.
+     A blank day is unknown: maybe it just wasn't logged. It pauses a streak, adds nothing, and stays out of percentages. */
+  function saidNo(h, day) { return !h.avoid && (h.noes || []).indexOf(day) >= 0; }
+  function unknown(h, v, day) { return !h.avoid && !h.auto && !((v || 0) > EPS) && !saidNo(h, day); }
   // Values per day for one habit, from the log (one 'habit' entry per habit per day).
   // Read-only: this is the store's own index, shared by every caller until the log changes.
   function values(S, id) { return LS.habitValues(S, id); }
@@ -78,7 +82,7 @@
     if (!h.avoid && h.kind === 'check') value = Math.min(Math.round(value), dayTarget(h));
     if (h.avoid) value = Math.min(Math.round(value), 99);
     LS.checkHabit(S, id, day, value > EPS ? Math.round(value * 1000) / 1000 : 0, opts);
-    if (value > EPS && !h.avoid && (h.skips || []).indexOf(day) >= 0) LS.saveItem(S, 'habit', { id: id, skips: h.skips.filter(function (d) { return d !== day; }) }, opts);
+    if (value > EPS && !h.avoid) ['skips', 'noes'].forEach(function (k) { if ((h[k] || []).indexOf(day) >= 0) mark(S, id, k, day, false, opts); });
   }
   // One tap: a check habit gets one more tick (back to zero once full), an amount habit one more step.
   function tap(S, id, day, opts) {
@@ -90,13 +94,18 @@
     setValue(S, id, day, next, opts);
     return next;
   }
-  function skip(S, id, day, on, opts) {
+  // Puts a day in one of a habit's day lists (skips or noes) or takes it out. A day is skipped or a no, never both.
+  function mark(S, id, key, day, on, opts) {
     var x = findItem(S, 'habit', id);
     if (!x) throw new Error('That habit is gone');
-    var h = habit(x), sk = (h.skips || []).filter(function (d) { return d !== day; });
-    if (on) sk.push(day);
-    LS.saveItem(S, 'habit', { id: id, skips: sk.sort() }, opts);
+    var h = habit(x), out = { id: id }, without = function (k) { return (h[k] || []).filter(function (d) { return d !== day; }); };
+    out[key] = without(key);
+    if (on) { out[key].push(day); out[key].sort(); var other = key === 'skips' ? 'noes' : 'skips'; if ((h[other] || []).indexOf(day) >= 0) out[other] = without(other); }
+    LS.saveItem(S, 'habit', out, opts);
   }
+  function skip(S, id, day, on, opts) { mark(S, id, 'skips', day, on, opts); }
+  // "No, I didn't do it": the only thing that breaks the streak of a habit the person ticks.
+  function setNo(S, id, day, on, opts) { mark(S, id, 'noes', day, on, opts); }
 
   function weekSum(v, wk) { var s = 0; for (var i = 0; i < 7; i++) s += v[addDays(wk, i)] || 0; return s; }
   function doneInWeek(h, v, wk) { var n = 0; for (var i = 0; i < 7; i++) { var d = addDays(wk, i); if (complete(h, v[d], d)) n++; } return n; }
@@ -113,8 +122,9 @@
     return f > day ? day : f;
   }
 
-  // Streak in days (or weeks for weekly habits). Today not done yet doesn't break it; excused
-  // and unscheduled days are passed over.
+  // Streak in days (or weeks for weekly habits). Today not done yet doesn't break it; excused,
+  // unscheduled and blank days are passed over: they add nothing and break nothing. So is a day with some logged but
+  // not enough. A no breaks it, and so does a miss that Lumen checked itself.
   function streak(S, h, day) {
     h = habit(h);
     var v = values(S, h.id), floor = floorDay(h, v, day), n = 0;
@@ -129,32 +139,40 @@
     for (var d = day; d >= floor; d = addDays(d, -1)) {
       if (!scheduled(h, d) || excused(S, h, d)) continue;
       if (complete(h, v[d], d)) n++;
-      else if (d === day && !h.avoid) continue;
+      else if (!h.avoid && !saidNo(h, d) && (!h.auto || d === day)) continue;
       else break;
     }
     return n;
   }
+  // 1 the week's goal was met, -1 it wasn't, 0 nobody can say. A short week only counts as not met when the noes in it
+  // left too few days to reach the goal (or, for a weekly total, when there is a no and no blank day).
   function weekResult(S, h, v, wk, floor) {
-    var off = 0;
-    for (var i = 0; i < 7; i++) { var d = addDays(wk, i); if (d < floor || excused(S, h, d)) off++; }
-    if (h.sched === 'weekTotal') { var need = h.goal * (7 - off) / 7, sum = weekSum(v, wk); return need <= EPS ? (sum > EPS ? 1 : 0) : sum < need - EPS ? -1 : 1; }
+    var off = 0, maybe = 0, noes = 0;
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(wk, i);
+      if (d < floor || excused(S, h, d)) off++;
+      else if (saidNo(h, d)) noes++;
+      else if (!h.auto && !complete(h, v[d], d)) maybe++;
+    }
+    if (h.sched === 'weekTotal') { var need = h.goal * (7 - off) / 7, sum = weekSum(v, wk); return need <= EPS ? (sum > EPS ? 1 : 0) : sum >= need - EPS ? 1 : h.auto || (noes && !maybe) ? -1 : 0; }
     var want = Math.max(0, Math.min(h.perWeek, 7) - off), done = doneInWeek(h, v, wk);
-    return want === 0 ? (done > 0 ? 1 : 0) : done < want ? -1 : 1;
+    return want === 0 ? (done > 0 ? 1 : 0) : done >= want ? 1 : done + maybe < want ? -1 : 0;
   }
 
-  // What one day looked like for a habit: done, part (some, not enough), miss, open (today, not done yet),
+  // What one day looked like for a habit: done, part (some, not enough), miss (a no, or checked by
+  // Lumen), blank (nothing logged, so unknown), open (today, not done yet),
   // skip (excused), off (not scheduled, or before the habit began), future.
   function dayState(S, h, v, d, now, floor) {
     if (d > now) return 'future';
     if (d < floor || !scheduled(h, d)) return 'off';
     if (excused(S, h, d)) return 'skip';
     if (complete(h, v[d], d)) return 'done';
-    if (h.avoid) return 'miss';
+    if (h.avoid || saidNo(h, d)) return 'miss';
     if ((v[d] || 0) > EPS) return d === now ? 'open' : 'part';
-    return d === now ? 'open' : 'miss';
+    return d === now ? 'open' : unknown(h, v[d], d) ? 'blank' : 'miss';
   }
   // For a habit's own page: the days from..to with their state, the streak now, the best one, and the share of
-  // counted days done in the last 30 (null for weekly habits, which are judged by the week).
+  // the last 30 days done, blank days left out (null for weekly habits, which are judged by the week).
   function habitStats(S, x, day, from, to) {
     var h = habit(x), v = values(S, h.id), floor = floorDay(h, v, day), days = [], best = 0, run = 0, d, st;
     for (d = from; d <= to; d = addDays(d, 1)) days.push({ day: d, state: dayState(S, h, v, d, day, floor), value: v[d] || 0 });
@@ -167,7 +185,7 @@
     } else {
       for (d = floor; d <= day; d = addDays(d, 1)) {
         st = dayState(S, h, v, d, day, floor);
-        if (st === 'done') { run++; if (run > best) best = run; } else if (st === 'miss' || st === 'part') run = 0;
+        if (st === 'done') { run++; if (run > best) best = run; } else if (st === 'miss') run = 0;
       }
     }
     var n = 0, ok = 0;
@@ -182,7 +200,7 @@
     return LS.items(S, 'habit').filter(function (h) { return !h.archived; }).map(function (x) {
       var h = habit(x), v = values(S, h.id)[day] || 0, f0 = LS.habitFirst(S, h.id), began = h.created && (!f0 || h.created < f0) ? h.created : f0;
       // began: false on days before the habit existed, so a look back doesn't count them as missed.
-      return { h: h, value: v, began: !began || day >= began, target: dayTarget(h), done: complete(h, v, day), scheduled: scheduled(h, day), skipped: (h.skips || []).indexOf(day) >= 0,
+      return { h: h, value: v, began: !began || day >= began, target: dayTarget(h), done: complete(h, v, day), scheduled: scheduled(h, day), skipped: (h.skips || []).indexOf(day) >= 0, no: saidNo(h, day), unknown: unknown(h, v, day),
         excused: excused(S, h, day), week: weekly(h) ? weekProgress(S, h, day) : null, streak: lite ? 0 : streak(S, h, day) };
     }).sort(function (a, b) { return (order[a.h.tod] || 1) - (order[b.h.tod] || 1) || (a.h.order || 0) - (b.h.order || 0) || String(a.h.name).localeCompare(String(b.h.name)); });
   }
@@ -417,7 +435,7 @@
     var out = [], low = settings(S).lowDays.indexOf(day) >= 0;
     habitsFor(S, day, true).forEach(function (x) {
       var h = x.h;
-      if (h.avoid || !x.scheduled || x.excused || x.done || (x.week !== null && x.week >= 1)) return;
+      if (h.avoid || !x.scheduled || x.excused || x.done || x.no || (x.week !== null && x.week >= 1)) return;
       if (!inDice(h, h.kind === 'timer' || (h.remind || []).length > 0)) return;
       out.push({ kind: 'habit', id: h.id, name: h.name, emoji: h.emoji || '', hkind: h.kind, value: x.value, goal: h.kind === 'check' ? x.target : h.goal, unit: h.unit || '' });
     });
@@ -455,7 +473,7 @@
     for (var i = 0; i < days; i++) {
       var day = addDays(start, i);
       habitsFor(S, day, true).forEach(function (x) {
-        if (x.h.avoid || x.done || !x.scheduled || x.excused || (x.week !== null && x.week >= 1) || awayMuted(S, day, x.h.id)) return;
+        if (x.h.avoid || x.done || x.no || !x.scheduled || x.excused || (x.week !== null && x.week >= 1) || awayMuted(S, day, x.h.id)) return;
         (x.h.remind || []).forEach(function (m) { var at = when(day, m); if (at > now) out.push({ at: at, key: 'h:' + x.h.id + ':' + day + ':' + m, title: x.h.name, text: x.h.kind === 'check' ? 'Habit' : 'Habit · ' + x.value + ' of ' + x.h.goal + (x.h.unit ? ' ' + x.h.unit : '') }); });
       });
     }
@@ -538,7 +556,7 @@
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
     matches: matches, nextDue: nextDue, firstDue: firstDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
-    habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, parseHabit: parseHabit, inDice: inDice, dicePool: dicePool, rollDice: rollDice, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, findItem: findItem
+    setNo: setNo, saidNo: saidNo, unknown: unknown, habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, parseHabit: parseHabit, inDice: inDice, dicePool: dicePool, rollDice: rollDice, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;
 })(this);

@@ -43,9 +43,13 @@ t('weekday habit and skips do not break the streak', () => {
   ['2026-11-30', '2026-12-02', '2026-12-07', '2026-12-11'].forEach(d => HB.setValue(S, h.id, d, 1));
   HB.skip(S, h.id, '2026-12-09', true); // Wednesday off
   assert.strictEqual(HB.scheduled(HB.habit(h), '2026-12-12'), false);
-  assert.strictEqual(HB.streak(S, HB.findItem(S, 'habit', h.id), '2026-12-12'), 2); // Fri 11, (Wed 9 skipped), Mon 7; Fri 4 was missed
-  HB.skip(S, h.id, '2026-12-09', false);
-  assert.strictEqual(HB.streak(S, HB.findItem(S, 'habit', h.id), '2026-12-12'), 1);
+  const run = () => HB.streak(S, HB.findItem(S, 'habit', h.id), '2026-12-12');
+  assert.strictEqual(run(), 4); // Wed 9 was skipped and Fri 4 is blank: both are passed over
+  HB.setNo(S, h.id, '2026-12-04', true);
+  assert.strictEqual(run(), 2); // Fri 11 and Mon 7; Fri 4 is a no
+  HB.setNo(S, h.id, '2026-12-09', true);
+  assert.strictEqual(run(), 1); // a no replaces the skip
+  assert.deepStrictEqual(HB.findItem(S, 'habit', h.id).skips, []);
 });
 
 t('amount habit steps toward its goal; weekly habits count weeks', () => {
@@ -60,6 +64,40 @@ t('amount habit steps toward its goal; weekly habits count weeks', () => {
   const k = LS.saveItem(S, 'habit', { name: 'Km', kind: 'amount', sched: 'weekTotal', goal: 20, created: '2026-12-07' });
   HB.setValue(S, k.id, '2026-12-08', 12);
   assert.strictEqual(HB.weekProgress(S, k, '2026-12-12'), 0.6);
+});
+
+t('a blank day pauses a streak, only a no breaks it, and ticking the day clears the no', () => {
+  const S = fresh(), d = '2026-12-12', h = LS.saveItem(S, 'habit', { name: 'Stretch', created: '2026-12-01' }), it = () => HB.findItem(S, 'habit', h.id);
+  ['2026-12-01', '2026-12-02', '2026-12-06', '2026-12-11'].forEach(x => HB.setValue(S, h.id, x, 1));
+  assert.strictEqual(HB.streak(S, it(), d), 4); // eight blank days add nothing
+  HB.setNo(S, h.id, d, true);
+  assert.strictEqual(HB.streak(S, it(), d), 0); // a no counts today too
+  assert.strictEqual(HB.reminders(S, new Date(2026, 11, 12, 9).getTime(), 1).length, 0);
+  HB.setValue(S, h.id, d, 1);
+  assert.deepStrictEqual(it().noes, []); assert.strictEqual(HB.streak(S, it(), d), 5);
+  HB.setNo(S, h.id, '2026-12-04', true);
+  assert.strictEqual(HB.streak(S, it(), d), 3); assert.strictEqual(HB.habitStats(S, it(), d, d, d).best, 3);
+  HB.skip(S, h.id, '2026-12-04', true); // a skip replaces the no
+  assert.deepStrictEqual(it().noes, []); assert.strictEqual(HB.streak(S, it(), d), 5);
+  const w = LS.saveItem(S, 'habit', { name: 'Water', kind: 'amount', goal: 8, created: '2026-12-09' });
+  HB.setValue(S, w.id, '2026-12-09', 8); HB.setValue(S, w.id, '2026-12-10', 3); HB.setValue(S, w.id, '2026-12-11', 8);
+  assert.strictEqual(HB.streak(S, w, d), 2); // some but not enough isn't a no
+});
+
+t('a short week pauses a weekly streak until the noes rule the goal out', () => {
+  const S = fresh(), d = '2026-12-12', h = LS.saveItem(S, 'habit', { name: 'Run', sched: 'perWeek', perWeek: 3, created: '2026-11-23' }), run = () => HB.streak(S, HB.findItem(S, 'habit', h.id), d);
+  ['2026-11-23', '2026-11-24', '2026-11-25', '2026-12-01', '2026-12-07', '2026-12-08', '2026-12-09'].forEach(x => HB.setValue(S, h.id, x, 1));
+  assert.strictEqual(run(), 2); // the week of Nov 30 has one run and blank days
+  ['2026-11-30', '2026-12-02', '2026-12-03', '2026-12-04'].forEach(x => HB.setNo(S, h.id, x, true));
+  assert.strictEqual(run(), 2); // two blank days could still have made three
+  HB.setNo(S, h.id, '2026-12-05', true);
+  assert.strictEqual(run(), 1);
+  const k = LS.saveItem(S, 'habit', { name: 'Km', kind: 'amount', sched: 'weekTotal', goal: 10, created: '2026-11-23' }), km = () => HB.streak(S, HB.findItem(S, 'habit', k.id), d);
+  HB.setValue(S, k.id, '2026-11-24', 10); HB.setValue(S, k.id, '2026-12-01', 4); HB.setValue(S, k.id, '2026-12-08', 10);
+  HB.setNo(S, k.id, '2026-12-02', true);
+  assert.strictEqual(km(), 2);
+  ['2026-11-30', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'].forEach(x => HB.setNo(S, k.id, x, true));
+  assert.strictEqual(km(), 1);
 });
 
 t('avoid habit: a slip ends the streak', () => {
@@ -280,10 +318,13 @@ t('a habit\'s own page: day states, best streak and the 30-day share', () => {
   const st = HB.habitStats(S, h, d, '2026-11-30', '2026-12-13'), by = {};
   st.days.forEach(x => { by[x.day] = x.state; });
   assert.strictEqual(by['2026-11-30'], 'off'); // before it began
-  assert.strictEqual(by['2026-12-03'], 'done'); assert.strictEqual(by['2026-12-04'], 'miss'); assert.strictEqual(by['2026-12-05'], 'part');
+  assert.strictEqual(by['2026-12-03'], 'done'); assert.strictEqual(by['2026-12-04'], 'blank'); assert.strictEqual(by['2026-12-05'], 'part');
   assert.strictEqual(by['2026-12-06'], 'skip'); assert.strictEqual(by[d], 'open'); assert.strictEqual(by['2026-12-13'], 'future');
-  assert.strictEqual(st.streak, 4); assert.strictEqual(st.best, 4);
-  assert.strictEqual(st.rate, 70); // 7 done of the 10 days that counted; the skipped day and today don't count
+  assert.strictEqual(st.streak, 7); assert.strictEqual(st.best, 7); // blank, partial and skipped days are passed over
+  assert.strictEqual(st.rate, 88); // 7 done of the 8 logged days; blank days, the skipped day and today don't count
+  HB.setNo(S, h.id, '2026-12-04', true);
+  const no = HB.habitStats(S, HB.findItem(S, 'habit', h.id), d, '2026-12-04', '2026-12-04');
+  assert.strictEqual(no.days[0].state, 'miss'); assert.strictEqual(no.streak, 4); assert.strictEqual(no.best, 4); assert.strictEqual(no.rate, 78);
   const w = LS.saveItem(S, 'habit', { name: 'Gym', sched: 'perWeek', perWeek: 2, created: '2026-11-23' });
   ['2026-11-24', '2026-11-26', '2026-12-01', '2026-12-03', '2026-12-08'].forEach(x => HB.tap(S, w.id, x));
   const ws = HB.habitStats(S, w, d, '2026-12-07', '2026-12-13');
@@ -338,13 +379,14 @@ t('0.49 a gentle day rests the non-essential habits without breaking their strea
   const a = LS.saveItem(S, 'habit', { name: 'Stretch', created: '2026-12-01' });
   const b = LS.saveItem(S, 'habit', { name: 'Meds', essential: true, created: '2026-12-01' });
   ['2026-12-09', '2026-12-10', '2026-12-12'].forEach(d => { HB.tap(S, a.id, d); HB.tap(S, b.id, d); });
+  HB.setNo(S, a.id, '2026-12-11', true); HB.setNo(S, b.id, '2026-12-11', true);
   HB.setGentle(S, '2026-12-11', true);
   assert.strictEqual(HB.gentle(S, '2026-12-11'), true);
-  assert.strictEqual(HB.streak(S, a, '2026-12-12'), 3); // the gentle day is passed over
-  assert.strictEqual(HB.streak(S, b, '2026-12-12'), 1); // an essential habit still counted that day
+  assert.strictEqual(HB.streak(S, HB.findItem(S, 'habit', a.id), '2026-12-12'), 3); // the gentle day is passed over
+  assert.strictEqual(HB.streak(S, HB.findItem(S, 'habit', b.id), '2026-12-12'), 1); // an essential habit still counted that day
   HB.setGentle(S, '2026-12-11', false);
   assert.strictEqual(HB.gentle(S, '2026-12-11'), false);
-  assert.strictEqual(HB.streak(S, a, '2026-12-12'), 1);
+  assert.strictEqual(HB.streak(S, HB.findItem(S, 'habit', a.id), '2026-12-12'), 1);
 });
 
 t('0.49 notes on a habit, including the Habits app journal', () => {
