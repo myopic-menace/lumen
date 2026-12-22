@@ -72,4 +72,35 @@ and 6 weeks in 10 met; the high end a quick one and 19 in 20.
 Today shows one row and, at an hour that fits, the day's session as the one next step. `roadDaily` feeds the same goals to the
 Movement sheet, Targets and tonight's bedtime, so no screen asks for something different. A step added to Habits ticks itself
 off and grows with the step. `walkTest()` in `app.js` is where the guided walk test plugs in.
+
+## The evening (0.111)
+
+`js/evening.js` counts tonight back from the bedtime in `bedNow()`: warm and dim the screen 3 hours before, grayscale an
+hour before the phone goes away, breathe for 5 minutes, phone away 30 minutes before lights out. Someone who falls asleep
+within 10 minutes gets 20, someone who takes over 20 (28-night median, 7 measured nights at least) or reports trouble
+falling asleep 3 times in 14 mornings gets 45 and a 10 minute session. The file's header says which numbers come from
+studies and which are judgments. Lumen only suggests; it never changes the phone.
+
+- Today: `eveCard()`, one step at a time, from half an hour before the first step until an hour after lights out. It takes
+  the place of the wind-down step there; the widget keeps that step.
+- Tonight: every step in the plan, the two times to set in the phone, and the reminders. New reminders start off
+  (`profile.wind.away`, `.warm`, `.grey`); the wind-down nudge follows the breathing time unless `profile.wind.own` is set.
+- `S.evePhone = { warm, grey, day, set }` holds those two times still through small changes. `set` is what the person said
+  the phone does by itself; while it matches, both steps and their reminders stay quiet.
+- The two sleep steps on the roadmap name tonight's phone time.
+
+## Experiments (0.111)
+
+One card on the roadmap itself (`tryCard()` in `longview.js`, `tryNow()` and `tryAct()` in `app.js`, the arithmetic in
+`js/tryout.js`), one idea at a time, kept in `S.tryout = { i, now: { id, start, a, bed, did }, past }`.
+
+- Every idea is expected to help, and nobody is ever asked for a less healthy day to compare with. A change is done every
+  day and 21 nights with it are compared with up to 28 nights before it. "Studied" or "Reasonable guess" is always shown.
+- Nights away, with a symptom logged, or after alcohol are left out. A day without an answer is unknown, never a no.
+- The verdict comes only at the end. It needs 2.4 standard errors, widened because neighbouring nights resemble each other,
+  and a difference worth acting on. `test/tryout.test.js` measures how often it is wrong on made-up people.
+- The last meal is also compared across days that already happened: early against late, split at the person's own middle,
+  on days with a confirmed food log. An earlier meal is only offered to someone who usually eats within about 2 hours of bed.
+- Never a supplement, medicine, dose or symptom. Off during the CBT-I program and with sample data.
+
 Experiments begun before 0.105 run on under Your experiments, linked from the roadmap while there are any.
