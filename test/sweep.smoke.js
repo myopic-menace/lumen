@@ -490,6 +490,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(s,'supplement',{name:'Zinc'},{at:d+'T08:00'});
   const hab=LS.saveItem(s,'habit',{name:'Stretch',created:d}), read=LS.saveItem(s,'habit',{name:'Read',created:d});
   const late=LS.saveItem(s,'todo',{name:'Post the letter',due:d}), any=LS.saveItem(s,'todo',{name:'Call the dentist'});
+  s.care={ask:{oral:false,skin:false}}; // those two have their own test below
   const store=new Map(), storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   const B=app(s,false,[],storage,null,{Date:Night}), live=()=>B.st().log.filter(e=>!e.del);
   B.click('qstart','evening');
@@ -512,6 +513,23 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   B.click('qstart','evening'); B.click('qtomorrow','new:Early to bed'); B.click('qnext'); B.flush();
   check('another pick replaces the first',!todo(any.id).due && B.st().items.todo.filter(t=>!t.del && t.name==='Early to bed' && t.due===HB.addDays(d,1)).length===1,B);
 }
+// Teeth and skincare: asked when not logged, recorded at once, taken back by Change, and a no is not an entry.
+{
+  const s=fresh(), d=HB.today(s);
+  class Evening extends Date { static now() { return new Date(d+'T21:00').getTime(); } constructor(...a) { super(...(a.length ? a : [Evening.now()])); } }
+  const B=app(s,false,[],null,null,{Date:Evening}), of=k=>LS.forDay(B.st(),d).filter(e=>e.type===k);
+  B.click('qstart','evening');
+  check('the evening asks about teeth and skincare',/Brushed your teeth\?/.test(B.text()) && /Did your skincare\?/.test(B.text()) && !of('oral').length,B);
+  B.click('qcare','both:oral'); B.flush();
+  check('one tap logs both times, each at its own hour',of('oral').map(e=>e.at.slice(11)).join()==='08:00,21:00' && of('oral').every(e=>e.steps.join()==='brush'),B);
+  B.click('qregap','c:oral'); B.flush();
+  check('Change takes both back',!of('oral').length && /Brushed your teeth\?/.test(B.text()),B);
+  B.click('qcare','evening:oral'); B.click('qcare','no:skin'); B.flush();
+  check('a no is kept apart from the log',of('oral').length===1 && !of('skin').length && B.st().careNo[d].skin.join()==='evening',B);
+  B.click('qnext'); B.flush(); B.click('qstart','evening');
+  check('reopened, only the morning is still asked about',/Logged tonight/.test(B.text()) && /data-id="morning:oral"/.test(B.html()) && !/data-id="evening:oral"/.test(B.html()) && !/data-id="evening:skin"/.test(B.html()),B);
+}
+
 // A morning left halfway comes back where it was, and is never sent anywhere until it is saved.
 {
   const s=fresh(), store=new Map(), storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};

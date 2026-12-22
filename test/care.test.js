@@ -246,4 +246,28 @@ test('key markers find results by their usual names, and say which are missing o
   assert.strictEqual(CR.markers([m('ApoB', 70, 'mg/dL', '2027-01-01')], '2026-12-14').onFile, 0);
 });
 
+test('the evening asks about teeth and skincare only when they are not logged, and keeps a blank unknown', () => {
+  const LS = require('../assets/web/js/store.js'), S = LS.migrate({ days: {} }), day = '2026-12-22', L = () => LS.forDay(S, day);
+  const ask = names => Object.fromEntries(CR.askList(S, day, L(), names).map(x => [x.k, x]));
+  assert.deepStrictEqual(ask().oral.miss, ['morning', 'evening']);
+  assert.deepStrictEqual(ask().skin.miss, ['evening'], 'no morning routine, so only tonight');
+  assert.strictEqual(S.careNo, undefined, 'asking writes nothing');
+  LS.add(S, 'oral', { steps: ['brush'] }, { at: day + 'T07:10' });
+  assert.deepStrictEqual(ask().oral.miss, ['evening']);
+  CR.setNo(S, day, 'oral', ['evening']);
+  assert.deepStrictEqual([ask().oral.miss, ask().oral.no], [[], ['evening']]);
+  LS.add(S, 'oral', CR.askEntry(S, 'oral', 'evening', day), { at: day + 'T22:10' });
+  assert.deepStrictEqual([ask().oral.no, ask().oral.logged], [[], ['morning', 'evening']], 'an entry wins over a no');
+  assert.deepStrictEqual(L()[1].steps, ['brush'], 'floss is never assumed');
+  CR.setNo(S, day, 'oral', []); assert.deepStrictEqual(S.careNo, {});
+  CR.setRoutine(S, 'morning', ['Wash']); assert.deepStrictEqual(ask().skin.miss, ['morning', 'evening']);
+  CR.setRotation(S, 'evening', [{ name: 'Night A', steps: ['One', 'Two'] }, { name: 'Night B', steps: ['Three'] }]);
+  LS.add(S, 'skin', { routine: 'evening', night: 'Night A', steps: ['One'] }, { at: '2026-12-20T21:00' });
+  assert.strictEqual(ask().skin.night, 'Night B');
+  assert.deepStrictEqual(CR.askEntry(S, 'skin', 'evening', day), { routine: 'evening', steps: ['Three'], night: 'Night B' });
+  assert.deepStrictEqual(CR.dayStats(LS.forDay(S, '2026-12-19')).oral, null, 'a blank day is unknown, not zero');
+  assert.deepStrictEqual(Object.keys(ask(['Brush my teeth', 'Read'])), ['skin'], 'a habit that already asks is not asked twice');
+  CR.setAsk(S, 'skin', false); assert.deepStrictEqual(Object.keys(ask()), ['oral']); CR.setAsk(S, 'skin', true); assert.strictEqual(CR.asks(S, 'skin'), true);
+});
+
 console.log(n + ' care tests passed');
