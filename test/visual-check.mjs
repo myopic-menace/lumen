@@ -82,9 +82,15 @@ try {
     for (const t of ['log','habits','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {sky:[], opaque:true, loaded:true, numbers:0, wrong:[]}, t+' has no sky at '+width); }
     // The light follows the clock without a redraw, and Night mode's own hour has no say in it.
     await tab('today');
-    const at = async (h, m = 0) => { await page.clock.setFixedTime(new Date(2026, 11, 16, h, m)); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(150); return (await glass()).sky.map(x => x.slice(8, -5)).join(); };
-    assert.deepEqual([await at(4,59), await at(6,30), await at(9), await at(13), await at(15,59), await at(16), await at(0)], ['far','sunrise','morning','midday','midday,far','far','far']);
-    await at(8, 15);
+    // The old sky stays up until the next picture has loaded, so each step gets time to change before it is read.
+    const sky = async () => (await glass()).sky.map(x => x.slice(8, -5)).join();
+    const at = async (h, m, want) => {
+      await page.clock.setFixedTime(new Date(2026, 11, 16, h, m)); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      let now = await sky();
+      for (let i = 0; i < 50 && now !== want; i++) { await page.waitForTimeout(100); now = await sky(); }
+      assert.equal(now, want, 'the sky at '+h+':'+String(m).padStart(2,'0'));
+    };
+    for (const [h, m, want] of [[4,59,'far'],[6,30,'sunrise'],[9,0,'morning'],[13,0,'midday'],[15,59,'midday,far'],[16,0,'far'],[0,0,'far'],[8,15,'sunrise,morning']]) await at(h, m, want);
     // The whole week is on each tile: seven letters, no wider than their bars, and the tile's line is never cut off.
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.sk-tile')].every(t => t.querySelectorAll('.sk-wk em').length === 7 && [t, ...t.querySelectorAll('.sk-sub, .sk-wk')].every(e => e.scrollWidth <= e.clientWidth + 1))), 'the tiles hold their week at '+width);
     await tab('today'); await settle();
