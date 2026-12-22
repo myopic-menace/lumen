@@ -30,9 +30,12 @@ more than twice what chance gives. Sample data never gets a comparison or a remi
 runs nothing here asks for an earlier bedtime. "More" holds the week against your usual, the workout recap, the week and
 month look-backs, and the areas without a score.
 
-**Explore** shows one metric: the average and the change, the chart (touch a day to see what was logged), the usual range,
-the goal when there is one, the highest and lowest days, the weekdays, and how to read the comparison. One bar names the
-metric, and its Change button opens the list: up to six starred metrics first, then every one by area. Numbers logged by name (a lab result, a
+**Explore** lists the topics (AREAS), always in the same order. Each names what moved in the chosen range against the one
+before, in words, and what stayed about the same in one line. Bathroom and sexual health show only their name. A change opens
+its chart, a topic opens all of its charts, and Back returns to where the chart was opened. The chart page has the average
+and the change, the chart (touch a day to see what was logged), the usual range, the goal when there is one, the highest and
+lowest days, the weekdays, and how to read the comparison. All metrics, at the bottom, is the full list with its search: up
+to six starred metrics first, then every one by area. Numbers logged by name (a lab result, a
 test, a body measurement) become metrics of their own, one per name and unit, as soon as they have one reading.
 
 Both periods use one source, a day with no reading is a gap, a running total leaves today out, and a measure needs three
@@ -61,7 +64,7 @@ up, and the exploratory comparisons in a fold.
 `metricList`, `viewArea`, `viewTargets`, `movesBody`). Starred
 metrics are saved as `S.trendPins`.
 
-## Scoring (0.102.0)
+## Scoring (0.101.0)
 
 `js/score.js` turns readings into the three daily scores; `js/longevity.js` adds up a day's training and works out the
 long-term Longevity score. `BEFORE` is the scoring up to 0.98, kept only for Settings, How scores work, Scores before and

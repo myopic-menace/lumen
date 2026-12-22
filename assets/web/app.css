@@ -3526,10 +3526,6 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .sc-v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .sc-v i { font-style: normal; color: var(--muted); } .sc-v b { display: inline-block; min-width: 2.1em; font-weight: 600; }
 .sc-a .sc-d { font-weight: 600; } .sc-key { margin: 10px 0 0; }
 .sc-row .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.view .glass.card.ex-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
-.view .ex-bar h2 { flex: 1; min-width: 0; margin: 0; font: 500 18px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
-.ex-bar .chip { flex: none; min-height: 44px; } .ex-bar .chip .ic { width: 16px; height: 16px; margin: 0 0 0 5px; }
-.view .ex-bar .star { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; }
 .view .ex-card .mwhat { margin: 10px 0 10px; padding-top: 10px; border-top: 1px solid var(--sk-line); }
 .fd-two { display: flex; align-items: center; gap: 4px; flex: none; } .fd-two .linkbtn { min-height: 44px; min-width: 44px; padding: 0 10px; }
 
@@ -3549,7 +3545,6 @@ html:has(.view.review-open) #fade { display: none; }
 .view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
 .view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }
 
-/* ==========================================================================
    Longevity: the card at the top of Health, and its detail
    ========================================================================== */
 .view .lg-card { display: block !important; width: 100%; margin: 0 0 16px !important; padding: 17px var(--sk-pad) 12px !important; text-align: left; color: var(--sk-text); }
@@ -3560,3 +3555,26 @@ html:has(.view.review-open) #fade { display: none; }
 .lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
 .pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
 .lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
+=======
+/* Explore as topics (0.100, Ev's pick B+D): the topic on top, what changed in words under it, the rest in one line. */
+.view .ex-name { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 8px; }
+.view .ex-name h2 { flex: 1; min-width: 0; margin: 0; font: 500 21px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.view .ex-name .star { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; }
+.view > .ex-sub { margin: 0 0 12px; }
+.view .glass.card.topic { display: block; width: 100%; padding: 6px 20px 14px; text-align: left; }
+.topic .tphd { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0; background: none; border: 0; color: var(--text); text-align: left; }
+.topic .tphd b { flex: 1; min-width: 0; font: 500 19px/1.25 var(--sk-body); }
+.topic .tphd em, .view .topic .tpsame { font: 400 14.5px/1.45 var(--sk-body); font-style: normal; color: var(--sk-muted); }
+.topic .tphd .ic { flex: none; }
+.topic .tpline { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; background: none; border: 0; border-top: 1px solid var(--sk-line); color: var(--text); text-align: left; font: 400 16px/1.35 var(--sk-body); }
+.topic .tpline > span { min-width: 0; } .topic .tpline em { font-style: normal; font-weight: 500; font-size: inherit; color: var(--sk-soft); }
+.topic .tpline b { flex: none; font: 400 17px/1.3 var(--sk-display); font-variant-numeric: tabular-nums; }
+.view .topic .tpsame { display: block; margin: 0; padding: 8px 0 0; }
+.view .glass.card.tpcard { display: block; width: 100%; padding: 16px 20px; text-align: left; color: var(--text); }
+.tpcard .tptop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tpcard .tptop b { font: 500 17px/1.3 var(--sk-body); } .tpcard .tptop em { flex: none; font: 300 22px/1.2 var(--sk-display); font-style: normal; }
+.view .tpcard > i { display: block; margin: 2px 0 8px; font: 400 14.5px/1.4 var(--sk-body); font-style: normal; color: var(--sk-muted); }
+.tpcard .pin-chart { display: block; width: 100%; height: auto; } .tpcard .pin-chart path { display: none; } .tpcard .pin-chart polyline { stroke-width: 1.1; } .tpcard .pin-chart circle { r: 1.8px; }
+.view .topic .tphd + .tpsame { padding-top: 0; }
+
+/* ===================================================================
