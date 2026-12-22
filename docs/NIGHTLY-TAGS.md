@@ -27,7 +27,7 @@ stay, that last day is not a night away. The list does not quiet reminders; the 
 
 ## Import file
 
-Part of the `"lumenImport": 1` file (`ingredients.js`). Settings, Import, or Import from a file under Supplements:
+Part of the `"lumenImport": 1` file (`ingredients.js`). Opened from Log, Supplements & meds, Import from a file, or with any Import button:
 
 ```json
 { "lumenImport": 1,
