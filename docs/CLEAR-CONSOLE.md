@@ -21,6 +21,7 @@ Trends: what actually changed? They stay three separate views.
 
 - `assets/web/js/clear.js` (`LumenClear`): `movement`, `syncLine`, `compare`, `stat`, `segments`. Pure, tested in
   `test/clear.test.js`.
+- Since 0.105 the Roadmap page is [the Longevity roadmap](LONGEVITY-ROADMAP.md), and `weekly review` and `rmfull` are gone. The notes on them below are history.
 - `assets/web/js/roadmap.js`: `build` also returns each measure's `next`, `weekStart`, `weekEnd`, `done` and
   `nextPhase`; `focus(R, key)` picks the week's measure (the weekly review's pick, else the one furthest behind);
   `changes(R)` lists the targets that move next week.

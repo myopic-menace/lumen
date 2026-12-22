@@ -2039,7 +2039,7 @@
   }
   // The day's training is done, or the plan leaves today free: nothing else on Today should ask for more.
   function roadFree() { if (S.sample || !S.longPlan?.now) return false; var o = roadToday(); return !!o && /^(free|done|rest)$/.test(o.kind); }
-  // Experiments begun before the roadmap changed in 0.104 run on here, and past ones stay readable.
+  // Experiments begun before the roadmap changed in 0.105 run on here, and past ones stay readable.
   function weekKey() { var t = today(), wd = new Date(t + 'T12:00:00Z').getUTCDay(); return RM.weekOf(wd === 0 ? RM.addDays(t, 1) : t); }
   function trialFor(m, alternative) {
     var N = ['sleep','hrv'].includes(m.k) && notice(), tip = N && NT.suggestion(Object.assign({}, N.P, {

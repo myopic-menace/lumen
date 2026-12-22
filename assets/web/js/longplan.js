@@ -210,7 +210,8 @@
     s.state = 'new'; s.run = 0; s.hist = []; s.c = null; s.why = '';
     if (old) {
       s.to = old.to; s.hist = (old.hist || []).slice(-3); s.run = old.run || 0; s.state = 'hold';
-      var c = sick || !good(w) || old.eased ? null : credit(k, w, old.to), was = s.hist[s.hist.length - 1];
+      var c = sick || !good(w) || old.eased ? null : credit(k, w, old.to); if (prev.part && c < 0.95) c = null;
+      var was = s.hist[s.hist.length - 1];
       if (old.eased && !sick) s.state = 'resume';
       if (c !== null) {
         var did = w[T.k], p = W[W.length - 2], before = p ? p[T.k] : null; s.c = c; s.did = did; s.was = old.to;

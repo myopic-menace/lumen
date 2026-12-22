@@ -52,8 +52,7 @@
       return { k: s0.k, min: Math.min(10, s0.len), kind: 'small', why: held || 'mvd', wanted: mode === 'push' ? 'push' : '', full: s0.len };
     }
     if (mode === 'push' && x.dow >= 0) {
-      if ((x.pushes || 0) >= 3) return Object.assign(normal(), { wanted: 'push', why: 'week' });
-      if (room < 5) return Object.assign(normal(), { wanted: 'push', why: 'room' });
+      var full = (x.pushes || 0) >= 3 ? 'week' : room < 5 ? 'room' : '', plain = full && normal(); if (full) return plain && Object.assign(plain, { wanted: 'push', why: full });
       // The day a hard session belongs on. Its size stays what was earned.
       var p = hard && !noHard && !trained ? hard : open[0], o;
       if (p && !trained) {

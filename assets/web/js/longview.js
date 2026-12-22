@@ -51,7 +51,7 @@
     if (s.paused) return 'Resting this week';
     var ss = LD.sessions(s.k, s.ask), n = ss[0], len = ss[1];
     return s.k === 'regular' ? 'In bed within ' + Math.round(s.ask) + ' minutes of ' + clock(m.bed) : s.k === 'longer' ? hm(s.ask) + ' asleep, in bed by ' + clock(m.bed) :
-      s.k === 'easy' ? Math.round(s.ask) + ' minutes, ' + n + ' walks or rides of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len : s.k === 'strength' ? n + ' sessions of ' + len + ' minutes' :
+      s.k === 'easy' ? Math.round(s.ask) + ' minutes, ' + n + ' walks or rides of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len : s.k === 'strength' ? n + ' sessions of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len + ' minutes' :
       s.k === 'hard' ? (n === 1 ? 'Once' : n === 2 ? 'Twice' : n + ' times') + ': ' + hardSay(s.ask) : num(s.ask) + ' steps a day';
   }
   function sizeName(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) + ' a night' : k === 'steps' ? num(v) + ' a day' : Math.round(v) + ' minutes a week'; }
@@ -125,7 +125,8 @@
   function look(m) {
     var L = m.look; if (!L) return '';
     var got = function (g) { return L.steps.filter(function (s) { return s.got === g; }).length; }, all = got('all'), near = got('close'), n = L.steps.length, off = L.sick || L.away, nw = L.added.map(function (k) { return lc(NAMES[k]); });
-    var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : 'A hard week to fit things in. The plan moves with you.';
+    var sum = L.steps.reduce(function (t, s) { return t + (s.c || 0); }, 0);
+    var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : L.part ? 'A first part week, so nothing counts as missed.' : sum >= 0.7 * n ? 'Most of the way there, and it all counts.' : 'A hard week to fit things in. The plan moves with you.';
     return '<div class="glass card lr-look"><span class="kicker">' + (m.sunday ? 'Sunday look-back' : 'Last week') + '</span><p>' + head + (L.change ? ' Your score went ' + (L.change > 0 ? 'up ' : 'down ') + Math.abs(L.change) + '.' : '') + '</p><ul>' + L.steps.map(function (s) {
       var c = s.c === null ? 0 : Math.max(0, Math.min(1, s.c)), nx = s.next ? NEXT[s.next.state] : 'makes room for something else';
       return '<li><b>' + NAMES[s.k] + '</b><span>' + (s.did === null || s.did === undefined ? 'No readings' : cap(did(s.k, s.did)) + (s.k === 'regular' ? ', goal ' + Math.round(s.ask) : ' of ' + goal(s.k, s.ask))) + '</span><i class="lr-bar"><u style="width:' + (c * 100).toFixed(1) + '%"></u></i><small>' + (nx ? (m.sunday ? 'From tomorrow it ' : 'This week it ') + nx + (s.next && REASON[s.next.why] ? ', because ' + lc(REASON[s.next.why]).replace('it was a week of small days', 'you had several small days') : '') + '.' : '') + '</small></li>';
@@ -152,7 +153,7 @@
   function labSay(r, m) {
     var mine = m.plan.steps.filter(function (s) { return r.helps.indexOf(s.k) >= 0; }).map(function (s) { return lc(NAMES[s.k]); }), w = r.was;
     var mv = { better: 'A real drop from ' + w + '. ', worse: 'A real rise from ' + w + '. ', up: 'Up from ' + w + '. ', down: 'Down from ' + w + '. ', same: r.was === r.value ? 'Same as last time. ' : 'Was ' + w + ', too close to call. ' }[r.moved] || '';
-    return mv + (r.state === 'doctor' ? 'Outside the lab’s range, so show your doctor. They decide when to test again. ' : r.state === 'old' ? 'Over a year old, so it no longer steers the plan. ' : r.state === 'repeat' ? 'High for now, often from a cold. Test again once you are well, and show your doctor. ' : r.state === 'watch' ? (mine.length ? 'Your ' + list(mine) + (mine.length > 1 ? ' steps help' : ' step helps') + ' this. ' : r.helps.length ? 'Your next steps lean toward this. ' : 'A little high. Worth asking about at your next visit. ') : r.name === 'Hemoglobin' && !r.ranged ? 'Add the lab’s range to compare it. ' : 'Where you want it. ') + (r.again && r.state !== 'doctor' ? 'Test again around ' + when(add(m.today, r.again * 7), { day: undefined }) + '.' : '');
+    return mv + (r.state === 'doctor' ? 'Outside the lab’s range, so show your doctor. They decide when to test again. ' : r.state === 'old' ? 'Over a year old, so it no longer steers the plan. ' : r.state === 'repeat' ? 'High for now, often from a cold. Test again once you are well, and show your doctor. ' : r.state === 'watch' ? (mine.length ? 'Your ' + list(mine) + (mine.length > 1 ? ' steps help' : ' step helps') + ' this. ' : r.helps.length ? 'Your next steps lean toward this. ' : 'A little high. Worth asking about at your next visit. ') : r.name === 'Hemoglobin' && !r.ranged ? 'Add the lab’s range to compare it. ' : 'Where you want it. ') + (r.again && r.state !== 'doctor' ? 'Test again around ' + when(add(m.today, r.again * 7), r.again > 26 ? { day: undefined, year: 'numeric' } : { day: undefined }) + '.' : '');
   }
   function blood(m) {
     var l = m.labs.rows, f = m.labs.food && FOOD[m.labs.food.k], sk = m.labs.skipped || [], off = sk.length ? note('Not compared: ' + esc(sk.map(function (x) { return x.name + ' ' + x.entered.trim() + ' (' + when(x.day, { month: 'short' }) + ')'; }).join(', ')) + '. Results in another unit, or written as a limit, are kept as entered.') : '';
@@ -191,7 +192,7 @@
     var open = m.week.filter(function (d) { return !d.past && !(f && d[f] >= 5); }), pick = {};
     if (f && !s.paused && left > 0 && open.length) { left = Math.min(left, open.length); for (var i = 0; i < left; i++) pick[open[Math.min(open.length - 1, Math.floor((i + (left < open.length ? 0.5 : 0)) * open.length / left))].d] = 1; }
     return '<div class="lr-days">' + m.week.map(function (d) {
-      var v = f ? (d[f] >= 1 ? Math.round(d[f]) + '<small>min</small>' : pick[d.d] ? len + '<small>min</small>' : '') : s.k === 'steps' ? (d.steps ? (d.steps >= 1000 ? Math.round(d.steps / 100) / 10 + 'k' : d.steps) : '') : d.night && d.night[s.k] !== undefined ? d.night[s.k] ? ic('check') : '·' : '';
+      var v = f ? (d[f] >= 1 ? Math.round(d[f]) + '<small>min</small>' : pick[d.d] ? (d.today && m.day && m.day.k === s.k && m.day.min || len) + '<small>min</small>' : '') : s.k === 'steps' ? (d.steps ? (d.steps >= 1000 ? Math.round(d.steps / 100) / 10 + 'k' : d.steps) : '') : d.night && d.night[s.k] !== undefined ? d.night[s.k] ? ic('check') : '·' : '';
       var ok = f ? d[f] >= 1 : s.k === 'steps' ? d.steps >= s.ask * 0.97 : d.night && d.night[s.k];
       return '<span class="' + (ok ? 'f' : pick[d.d] ? 'p' : '') + (d.today ? ' t' : '') + '">' + 'SMTWTFS'.charAt(new Date(d.d + 'T12:00:00Z').getUTCDay()) + '<i>' + v + '</i></span>';
     }).join('') + '</div>' + (f ? '<p class="lr-hint">Filled days are done. The outlined ones are only a suggestion: any days work.</p>' : s.area === 'sleep' ? '<p class="lr-hint">Each night counts on the day you wake up.</p>' : '');

@@ -56,6 +56,8 @@
     if (!at) at = mon;
     while (at < mon) { var g = LP.plan(make(at), Object.assign({}, opt, { light: false }), prev); prev = Object.assign(slim(g), { week: at }); at = add(at, 7); }
     var P = make(mon), plan = LP.plan(P, opt, prev), now = Object.assign(slim(plan), { week: mon });
+    // A first plan made after Tuesday has only part of a week to be followed in, so that week can raise it but not lower it.
+    if (saved && saved.week === mon && saved.now ? saved.now.part : !prev && day > add(mon, 1)) now.part = true;
     return { plan: plan, P: P, prev: prev, save: { week: mon, prev: prev, now: now } };
   }
   /* The look-back on a week that is over (or ends today): what was asked, how much of it happened, and what the next plan
@@ -66,7 +68,7 @@
       var c = LP.credit(s.k, w, s.ask), n = next.steps.filter(function (x) { return x.k === s.k; })[0];
       return { k: s.k, ask: s.ask, did: w[LP.TRACKS[s.k].k], c: c, got: c === null ? 'none' : c >= 0.95 ? 'all' : c >= 0.85 ? 'close' : c >= 0.5 ? 'part' : 'far', next: n ? { state: n.state, ask: n.ask, why: n.why } : null };
     });
-    return { steps: L, sick: !!w.sick, away: !!w.away, added: next.steps.map(function (s) { return s.k; }).filter(function (k) { return was.indexOf(k) < 0; }),
+    return { steps: L, part: !!asked.part, sick: !!w.sick, away: !!w.away, added: next.steps.map(function (s) { return s.k; }).filter(function (k) { return was.indexOf(k) < 0; }),
       change: asked.score !== null && next.score.score !== null ? next.score.score - asked.score : null };
   }
   var api = { monday: monday, week: week, weeks: weeks, step: step, slim: slim, look: look };

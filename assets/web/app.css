@@ -779,12 +779,11 @@ button.tonight { display: block; width: 100%; text-align: left; color: var(--tex
 .coach { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(168, 228, 242, .07); border: 1px solid rgba(168, 228, 242, .2); font-size: 14px; line-height: 1.4; }
 .coach .ic { width: 16px; height: 16px; flex: none; color: var(--aqua); margin-top: 2px; }
 button.rmcard { display: block; width: 100%; text-align: left; color: var(--text); font: inherit; }
-.rmcard .row, .rmhero .row { display: flex; align-items: center; gap: 12px; }
-.rmcard .k, .rmhero .k { flex: 1; min-width: 0; } .rmcard .kicker, .rmhero .kicker { margin: 0; }
-.rmcard .k b { display: block; font-size: 16px; } .rmcard .k i, .rmhero .k i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.rmcard .row { display: flex; align-items: center; gap: 12px; }
+.rmcard .k { flex: 1; min-width: 0; } .rmcard .kicker { margin: 0; }
+.rmcard .k b { display: block; font-size: 16px; } .rmcard .k i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .rmcard .ring.mini { width: 52px; height: 52px; padding: 0; background: none; border: 0; }
-.rmhero .k b { display: block; font-size: 20px; margin: 2px 0; }
-.rmhero .ring.big { flex: none; }
+
 .phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .ph { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .ph i { display: block; height: 6px; border-radius: 3px; background: rgba(211, 239, 247, .14); }
@@ -841,10 +840,7 @@ button.rmr { display: flex; align-items: center; gap: 10px; width: 100%; text-al
 .phpill i { font-style: normal; color: var(--text2); } .phpill i::before { content: "/ "; color: var(--muted); }
 .onething { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 8px; padding: 10px 12px; border-radius: 14px; background: rgba(168, 228, 242, .07); border: 1px solid rgba(168, 228, 242, .2); font-size: 15px; line-height: 1.4; }
 .onething .ic { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--aqua); }
-.tricols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 10px; }
-.tricols span { display: block; font-size: 13px; color: var(--text2); white-space: nowrap; }
-.tricols b { display: block; margin-top: 2px; font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; }
-.tricols .now b { color: var(--aqua); }
+
 .cfoot { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .chrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
 .nextwk > b + .chrow { margin-top: 8px; } .chrow > span:last-child { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
@@ -873,7 +869,7 @@ button.rmr { display: flex; align-items: center; gap: 10px; width: 100%; text-al
 @media (max-width: 360px) {
   .chdr h1 { font-size: 28px; } .scv { font-size: 38px; } .sc { padding: 12px 13px; } .mvv { font-size: 30px; } .mvv small { font-size: 19px; }
   .phchips { gap: 6px; } .phchips .chip { font-size: 13px; padding: 7px 6px; }
-  .tricols b { font-size: 21px; } .tricols span { font-size: 12px; } .chgv { font-size: 30px; } .hdr .sub.ck { letter-spacing: .1em; }
+  .chgv { font-size: 30px; } .hdr .sub.ck { letter-spacing: .1em; }
 }
 
 /* 0.29: Care (Log > Care). One row on Log; nothing here is on Today. */
@@ -1798,36 +1794,14 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 }
 .week-entry span { flex:1; }
 .week-entry small { color:var(--au1); font-size:13px; }
-.one-goal { margin:clamp(22px,4vh,42px) 2px 12px; text-align:center; }
-.one-goal .kicker { display:block; color:var(--au1); font-size:13px; letter-spacing:.16em; margin:0; }
-.one-goal .ic.goal-icon { display:block; color:var(--au1); width:46px; height:46px; stroke-width:1.6; margin:20px auto 12px; }
-.one-goal h2 { font:650 clamp(23px,7vw,32px)/1.25 "Jost", sans-serif; letter-spacing:-.03em; margin:8px auto; text-wrap:balance; }
-.one-goal p { color:var(--text2); margin:6px 0 12px; line-height:1.45; font-size:16px; text-wrap:balance; }
-.one-goal .goal-progress { margin:22px 0 16px; padding-top:16px; border-top:1px solid var(--edge); }
-.one-goal p.goal-finished { color:var(--au1); font-weight:600; }
-.goal-finished .ic { vertical-align:middle; margin-right:6px; }
-.one-goal .btn { font-size:clamp(15px,4.5vw,18px); min-height:56px; padding:12px; margin:12px 0 6px; }
-.one-goal .linkbtn, .goal-choices .linkbtn {
-  display:block; width:100%; padding:10px 2px; min-height:46px; font-size:15px;
-  font-weight:550; text-decoration:none; color:var(--text); margin:0; text-align:center;
-}
-.one-goal .goal-mark { font-size:14px; color:var(--text2); }
-.goal-links { margin:10px 0 0; }
-.goal-links > details.more { margin:0; border-top:0; }
-.goal-links > details.more > summary, .goal-links .simple-row b { font-size:16px; font-weight:500; color:var(--text); }
-.goal-links > details.more > summary { min-height:54px; }
-.goal-links p { font-size:15px; line-height:1.5; color:var(--text2); }
+
 .review-choice { margin-top:18px; }
 .review-choice h3 { font:600 18px/1.4 "Jost",sans-serif; margin:0 0 6px; }
 .review-choice p { font-size:15px; }
 .review-goal + .week-panel .between { flex-wrap:wrap; }
 .review-goal + .week-panel .between b { white-space:normal; }
 @media (max-width:360px), (max-height:720px) {
-  .one-goal { margin-top:16px; }
-  .one-goal .ic.goal-icon { margin:12px auto; height:34px; width:34px; }
-  .one-goal .goal-progress { margin:12px 0; padding-top:12px; }
-  .one-goal p { font-size:14px; }
-  .one-goal .btn { min-height:50px; }
+
   .view .trend-head:has(+ .review-goal) h1 { font-size:21px; }
 }
 
@@ -3187,7 +3161,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .view .hsec { padding-left: 0; padding-right: 0; }
 .week-view { margin-left: 0; margin-right: 0; }
 .view .week-view > .kicker, .view .week-view .health-more { margin-left: 0; margin-right: 0; }
-.one-goal, .goal-links { margin-left: 0; margin-right: 0; }
+
 .today-then, .today-home .daynav { margin-left: 0; margin-right: 0; }
 .field span { margin-left: 0; }
 /* The first field of a card starts at the card's padding, not 14px under it. */
@@ -3232,8 +3206,8 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .today-fold, .view > .week-entry { margin-left: 0; margin-right: 0; }
 .shead + .kicker, .fsearch .kicker { margin-left: 0; }
 /* Numbers are Jost Light and card headlines are regular, here as everywhere else (Duskfall 03). */
-.mq .mqtop b, .tricols b, .lab .labv, .ptile b, .mhero .mbig b, .au-result strong, .bigv, .mvn b { font-family: var(--sk-display); font-weight: 300 !important; letter-spacing: 0 !important; color: var(--sk-text); }
-.nextwk > b, .rmhero .k b { font-weight: 400 !important; letter-spacing: 0; }
+.mq .mqtop b, .lab .labv, .ptile b, .mhero .mbig b, .au-result strong, .bigv, .mvn b { font-family: var(--sk-display); font-weight: 300 !important; letter-spacing: 0 !important; color: var(--sk-text); }
+.nextwk > b { font-weight: 400 !important; letter-spacing: 0; }
 .feel-read { font-weight: 400 !important; }
 .tl-row b { color: var(--sk-text); }
 /* Text and controls that touched the control above them. */
@@ -3353,7 +3327,7 @@ dialog.df-ask .df-row > :focus-visible { outline-offset: 0; }
 .sheet > .shead + .kicker { margin-top: 0; }
 .jump-top .sk-close { padding: 0 2px 0 10px; }
 .trend-head > .sk-close { margin-left: auto; margin-right: -6px; }
-.mgoal-cancel, .goal-choices > .btn.ghost { margin-top: 16px; }
+
 /* Settings */
 .view .glass.card.rtop + .setmain { margin-top: 20px; }
 .rtop .rk > span:not(.badge):not(.tag) { flex-basis: 110px; }

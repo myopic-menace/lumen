@@ -103,7 +103,7 @@ A.click('mopen', 'coach');
 check('the coach page shows regularity and lights-out for 7 hours before the anchor', /Regularity/.test(A.text()) && /Regularity index \d+ of 100/.test(A.text()) && /Lights out by 10:\d\d PM/.test(A.text()) && /At the latest 11:\d\d PM for 7 hours asleep before 6:40 AM, allowing your usual \d+ min to fall asleep/.test(A.text()) && clean(A), A);
 
 /* 0.75.1: suggestions keep to their time of day. The report: "One next step: Wind down before bed" at 10:30 in
-   the morning, because the week's action was offered from 6 AM to 9 PM whatever it was. Since 0.104 the week's action is the
+   the morning, because the week's action was offered from 6 AM to 9 PM whatever it was. Since 0.105 the week's action is the
    Longevity roadmap's step for the day. */
 var SAT = '2026-12-19';
 function at(h, m) { return new Date(2026, 11, 19, h, m || 0).getTime(); }
