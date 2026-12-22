@@ -642,24 +642,40 @@
   }
   // Every tag to choose from, A to Z: the library, your own tags and your usuals, once each. Own tags get group 'Yours'.
   // Preferences start on the day chosen. A shortcut, import or log never creates a rule.
-  function tagRules(S, day) {
+  /* A recurring rule can also carry: min (how long), note, home (not on nights slept away), off (single days it did not
+     happen), to (its last day) and est (the dates are the person's estimate). On a night a recurring tag was off it reads
+     as 'occasional' (assumed no), with out saying why, so every reader gets the right answer. raw = true returns the
+     preference as it was set, for the screen that edits it. */
+  function tagRules(S, day, raw) {
     const active = new Map();
     for (const r of Array.isArray(S.tagRules) ? S.tagRules : []) {
       if (!r || !r.name || !r.from || r.from > day) continue;
       const key = tagName(r.name).toLowerCase();
       if (!active.has(key) || active.get(key).from <= r.from) active.set(key,r);
     }
-    for (const [key,r] of active) if (!['recurring','occasional'].includes(r.mode)) active.delete(key);
+    for (const [key,r] of active) {
+      if (!['recurring','occasional'].includes(r.mode) || (r.to && r.to < day)) { active.delete(key); continue; }
+      if (raw || r.mode !== 'recurring') continue;
+      const out = Array.isArray(r.off) && r.off.includes(day) ? 'off' : r.home && awayNight(S, day) ? 'away' : '';
+      if (out) active.set(key, Object.assign({}, r, { mode: 'occasional', out: out }));
+    }
     return active;
   }
-  function setTagRule(S, name, mode, from) {
+  // more: { home, min } to change; left out, a tag that is already recurring keeps what it had.
+  function setTagRule(S, name, mode, from, more) {
     name = tagName(name);
     if (!name || !['recurring','occasional','unspecified'].includes(mode) || !stampOk(from+'T12:00'))
       throw new Error('Choose a tag and a valid preference');
     const key=name.toLowerCase();
     const prior=Array.isArray(S.tagRules) ? S.tagRules : [];
+    const rule={name,mode,from}, had=tagRules(S,from,true).get(key);
+    if (mode==='recurring') {
+      const f=Object.assign({}, had && had.mode==='recurring' ? {home:had.home,min:had.min,note:had.note} : {}, more || {});
+      if (f.home) rule.home=true;
+      if (f.min>=1 && f.min<=1440) { rule.min=Math.round(f.min); if (f.note) rule.note=f.note; }
+    }
     S.tagRules=prior.filter(r=>r && !(r.from===from && tagName(r.name).toLowerCase()===key));
-    S.tagRules.push({name,mode,from});
+    S.tagRules.push(rule);
   }
   function allTags(S) {
     var seen = Object.create(null), out = [];
@@ -676,6 +692,31 @@
   function awayOn(S, day) {
     var a = S.away;
     return !!(a && a.from && day && day >= a.from && (!a.to || day <= a.to));
+  }
+  /* Nights away planned ahead (or looked back on): [{ from, to }], each the first and last night slept away. A night
+     belongs to the day it starts on, so a Saturday and Sunday trip home by Sunday evening is Saturday only. */
+  function nightsAway(S) {
+    return (Array.isArray(S.nightsAway) ? S.nightsAway : []).filter(function (a) { return a && a.from && a.to && a.from <= a.to; })
+      .sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; });
+  }
+  function planned(S, day) { return nightsAway(S).some(function (a) { return day >= a.from && day <= a.to; }); }
+  // Slept away on the night that starts on this day? The Away dates count too, but when their last day follows a planned
+  // night away, that is the day home.
+  function awayNight(S, day) {
+    if (planned(S, day)) return true;
+    return awayOn(S, day) && !(S.away.to === day && planned(S, addDaysIso(day, -1)));
+  }
+  // Adds one stay. Touching or overlapping stays become one. Returns false when every night was already there.
+  function addNightsAway(S, from, to) {
+    if (!stampOk(from + 'T12:00') || !stampOk(to + 'T12:00') || to < from) throw new Error('The last night comes after the first');
+    var list = nightsAway(S), keep = [], a = { from: from, to: to };
+    if (list.some(function (x) { return x.from <= from && x.to >= to; })) return false;
+    list.forEach(function (x) {
+      if (x.to < addDaysIso(a.from, -1) || x.from > addDaysIso(a.to, 1)) keep.push(x);
+      else a = { from: x.from < a.from ? x.from : a.from, to: x.to > a.to ? x.to : a.to };
+    });
+    S.nightsAway = keep.concat([a]); S.nightsAway = nightsAway(S);
+    return true;
   }
   function usualTags(S, day) {
     var list = day && awayOn(S, day) ? (S.away.tags || []) : S.tagUsuals;
@@ -1085,7 +1126,7 @@
   }
 
   var api = { doseUnit: doseUnit, doseWords: doseWords,
-    tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, awayNight: awayNight, nightsAway: nightsAway, addNightsAway: addNightsAway, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
