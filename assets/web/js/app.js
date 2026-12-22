@@ -917,7 +917,7 @@
     TOD.forEach(function (t) { if (slots[t[0]]) out.supps.push({ slot: t[0], label: t[1], items: slots[t[0]] }); });
     var list = HB.habitsFor(S, d, true).filter(function (x) {
       var h = x.h;
-      return countsToday(x) && x.began && !x.done && !x.skipped && !h.auto && h.kind !== 'timer' && (PART[h.tod] || 0) <= nm && !(bed && h.tod === 'evening');
+      return countsToday(x) && x.began && !x.done && !x.skipped && !x.no && !h.auto && h.kind !== 'timer' && (PART[h.tod] || 0) <= nm && !(bed && h.tod === 'evening');
     }).map(function (x) {
       var h = x.h, sub = h.kind === 'amount' ? num1(x.value) + ' of ' + num1(x.target) + (h.unit ? ' ' + h.unit : '') : x.target > 1 ? num1(x.value) + ' of ' + x.target + ' times' : '';
       return { kind: 'h', id: h.id, name: (h.emoji ? h.emoji + ' ' : '') + h.name, sub: sub, amount: h.kind === 'amount' };
@@ -2409,7 +2409,7 @@
     if (!st) return S.longPlan?.seen || S.weeklyGoals?.[RM.weekOf(d)] ? '' : lightOffer();
     if (!st.scheduled || st.done || !partDue(st.h) || nextSkipped({ act: 'nafocus', id: st.h.id })) return '';
     var c = NS.consistency(S, st.h, d), small = st.size === 'small';
-    var sub = small ? st.why : c.pct !== null && c.n >= 5 ? 'Done on ' + c.pct + '% of days lately' + (c.week ? ', ' + c.week + ' this week' : '') + '. Small days count.' : 'Most habits take about two months to stick. Small days count in full.';
+    var sub = small ? st.why : c.pct !== null && c.n >= 5 ? 'Done on ' + c.pct + '% of the days you logged lately' + (c.week ? ', ' + c.week + ' this week' : '') + '. Small days count.' : 'Most habits take about two months to stick. Small days count in full.';
     nextShown = { key: 'nafocus:' + st.h.id, text: st.h.name };
     return stepPanel(st.text, sub, '<button class="btn" data-act="nafocus" data-id="' + (small ? 'small' : 'full') + '">Done</button>' +
       '<button class="linkbtn" data-act="nafsize" data-id="' + (small ? 'full' : 'small') + '">' + (small ? 'Do the full version' : 'Small version today') + '</button>' +
@@ -2958,11 +2958,12 @@
   function clockMin(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; return clock(pad(Math.floor(m / 60)) + ':' + pad(m % 60)); }
   function habitPct(d) {
     if (habC[d] !== undefined) return habC[d];
-    return (habC[d] = habitPct0(d));
+    return (habC[d] = habitPct0(d, true));
   }
-  function habitPct0(d) {
+  // logged: leave out past days' blank habits, which are unknown (Trends). The strip on the Habits tab shows plain progress.
+  function habitPct0(d, logged) {
     try {
-      var L = HB.habitsFor(S, d, true).filter(function (x) { return x.began && x.scheduled && !x.excused && !x.skipped && !x.h.avoid; });
+      var L = HB.habitsFor(S, d, true).filter(function (x) { return x.began && x.scheduled && !x.excused && !x.skipped && !x.h.avoid && !(logged && d < HB.today(S) && x.unknown); });
       return L.length ? 100 * L.filter(function (x) { return x.done; }).length / L.length : null;
     } catch (e) { return null; }
   }
@@ -2998,7 +2999,7 @@
     resp: { name: 'Breathing', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
     weight: { name: 'Weight', say: 'weight', unit: '', get: function (d) { return sumOf(d).weightKg; }, fmt: function (v) { return toShow({ unit: 'kg' }, v) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return String(toShow({ unit: 'kg' }, v)); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); },
       chg: function (x) { return toShow({ unit: 'kg' }, x) + ' ' + LS.shownUnit('kg', S.units); }, better: 0, small: 0.3, pts: true, dec: 1 },
-    habits: { name: 'Habits done', say: 'habits done', pl: true, unit: 'of those due', tu: 'done', get: habitPct, fmt: function (v) { return Math.round(v) + '%'; }, better: 1, pts: true, ptsUnit: ' points', small: 3, bar: true, hi: 'Best', lo: 'Lowest' },
+    habits: { name: 'Habits done', say: 'habits done', pl: true, unit: 'of those logged', tu: 'done', get: habitPct, fmt: function (v) { return Math.round(v) + '%'; }, better: 1, pts: true, ptsUnit: ' points', small: 3, bar: true, hi: 'Best', lo: 'Lowest' },
     energy: { name: 'Energy', say: 'energy at check-in', unit: 'of 5', tu: 'of 5 energy', get: function (d) { return sumOf(d).energy; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 1, pts: true, dec: 1, small: 0.25 },
     stress: { name: 'Stress', say: 'stress at check-in', unit: 'of 5', get: function (d) { return sumOf(d).stress; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: -1, pts: true, dec: 1, small: 0.25 },
     kcal: { name: 'Calories', say: 'calories eaten', pl: true, unit: 'kcal recorded · partial logs included', tu: 'kcal', get: function (d) { return sumOf(d).foods ? sumOf(d).kcal : null; }, fmt: thousands, better: 0, bar: true, hi: 'Most', lo: 'Least' },
@@ -6297,7 +6298,7 @@
     }
     var s = LS.summary(S, d), fav = LS.quick(S, 'food', 1)[0];
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
-    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.done && !x.h.avoid && partDue(x.h) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
+    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.no && !x.done && !x.h.avoid && partDue(x.h) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
     if (hab) hab.streak = HB.streak(S, hab.h, d);
     if (hab) if (ok(o = { text: hab.h.name, sub: 'Habit' + (hab.streak > 1 ? ' · ' + hab.streak + '-day streak' : ''), act: 'nahabit', id: hab.h.id, btn: hab.h.kind === 'check' ? 'Tick' : '+' + (hab.h.step || 1) })) return o;
     if (!s.checkedIn) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;
@@ -9214,6 +9215,7 @@
     b.push('<button class="chip" data-act="' + kind + 'edit" data-id="' + id + '">' + ic('pen') + 'Edit</button>');
     if (kind === 't' && !x.done && !x.quest) b.push('<button class="chip" data-act="ttomorrow" data-id="' + id + '">' + ic('moon') + 'Tomorrow</button>');
     if (kind === 'h' && !x.avoid) b.push('<button class="chip" data-act="hpskip" data-id="' + id + '">' + ((x.skips || []).indexOf(habDay || HB.today(S)) >= 0 ? 'Unskip' : 'Skip today') + '</button>');
+    if (kind === 'h' && !x.avoid && !x.auto) b.push('<button class="chip" data-act="hpno" data-id="' + id + '">' + (HB.saidNo(x, habDay || HB.today(S)) ? 'Clear the no' : 'Didn’t do it') + '</button>');
     b.push('<button class="chip bad" data-act="' + kind + 'delete" data-id="' + id + '">' + ic('trash') + 'Delete</button>');
     return '<div class="chips emenu pmenu" role="menu">' + b.join('') + '</div>';
   }
@@ -9266,6 +9268,7 @@
       lead = '<button class="tick' + (done ? ' done' : '') + (multi && !done ? ' ring' : '') + '" data-act="htap" data-id="' + id + '" aria-label="' + esc((done ? 'Done: ' : 'Tick ') + H.name) + '">' +
         (done ? ic('check') : multi ? pring(frac, H.kind === 'timer' ? 'peri' : '') : '') + '</button>';
       if (x.skipped) sub.push('Skipped');
+      else if (x.no && !done && !H.auto) sub.push('Not done');
       else if (!x.scheduled) sub.push('Rest day');
       else if (H.auto && (H.nodata || []).indexOf(d) >= 0) sub.push('No data, not counted');
       else if (x.excused && !x.value) sub.push(HB.gentle(S, d) && !H.essential ? 'Resting, gentle day' : 'Day off');
@@ -9486,7 +9489,7 @@
       if (x.value) chips.push('<button class="chip" data-act="hminus" data-id="' + id + '">Take one back</button>');
     } else if (H.kind === 'check' && x.target <= 1) {
       big = '<span class="bigtick' + (done ? ' ok' : '') + '">' + (done ? ic('check') : '') + '</span>';
-      status = done ? 'Done' : x.skipped ? 'Skipped' : !x.scheduled ? 'Rest day' : 'Not done yet';
+      status = done ? 'Done' : x.skipped ? 'Skipped' : !x.scheduled ? 'Rest day' : x.no ? 'Not done' : d < td && x.unknown ? 'Not logged' : 'Not done yet';
       main = '<button class="btn' + (done ? ' ghost' : '') + '" data-act="htap" data-id="' + id + '">' + (done ? 'Undo' : ic('check') + 'Mark done') + '</button>';
     } else {
       var goal = H.kind === 'check' ? x.target : H.goal, wkTot = H.sched === 'weekTotal', shown = wkTot ? x.week * H.goal : x.value, left = Math.max(0, goal - shown);
@@ -9503,14 +9506,15 @@
       if (x.value > 0) chips.push('<button class="chip" data-act="hminus" data-id="' + id + '">' + (H.kind === 'timer' ? '−5 min' : 'Take one back') + '</button>');
     }
     if (!H.avoid && x.scheduled && !done) chips.push('<button class="chip" data-act="hskipx" data-id="' + id + '">' + (x.skipped ? 'Unskip' : 'Skip ' + (d === td ? 'today' : 'this day')) + '</button>');
+    if (!H.avoid && !H.auto && x.scheduled && !done) chips.push('<button class="chip" data-act="hnox" data-id="' + id + '">' + (x.no ? 'Clear the no' : 'Didn’t do it') + '</button>');
     h += '<div class="glass card hhero">' + big + '<div class="k"><i>' + esc(dayName) + '</i><b>' + esc(status) + '</b>' + main + (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') + '</div></div>';
     var unitS = st.weekly ? 'weeks' : 'days';
     h += '<div class="stats3"><div class="stat well"><div class="l">Streak</div><div class="n">' + st.streak + ' <small>' + unitS + '</small></div></div><div class="stat well"><div class="l">Best</div><div class="n">' + Math.max(st.best, st.streak) + ' <small>' + unitS + '</small></div></div>' +
-      '<div class="stat well"><div class="l">' + (st.weekly ? 'This week' : 'Last 30 days') + '</div><div class="n">' + (st.weekly ? Math.round((x.week || 0) * 100) : st.rate === null ? '–' : st.rate) + '<small>%</small></div></div></div>';
+      '<div class="stat well"><div class="l">' + (st.weekly ? 'This week' : H.avoid || H.auto ? 'Last 30 days' : 'Of logged') + '</div><div class="n">' + (st.weekly ? Math.round((x.week || 0) * 100) : st.rate === null ? '–' : st.rate) + '<small>%</small></div></div></div>';
     h += '<div class="glass card"><div class="between"><span class="kicker" style="margin:0">Last 5 weeks</span><span class="small muted">Tap a day to change it</span></div><div class="hgrid">' +
       [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<span class="gd">' + WD[new Date(HB.addDays(wk, i) + 'T12:00:00Z').getUTCDay()][0] + '</span>'; }).join('') +
-      st.days.map(function (c) { return '<button class="g ' + c.state + (c.day === d ? ' on' : '') + '" data-act="hday" data-id="' + c.day + '"' + (c.state === 'future' ? ' disabled' : '') + ' aria-label="' + esc(nice(c.day, true) + ': ' + ({ done: 'done', part: 'partly done', miss: 'missed', open: 'not done yet', skip: 'skipped', off: 'not scheduled', future: 'not yet' })[c.state]) + '"></button>'; }).join('') +
-      '</div><div class="gkey"><span><i class="g done"></i>Done</span><span><i class="g part"></i>Partly</span><span><i class="g miss"></i>Missed</span><span><i class="g skip"></i>Skipped or off</span></div></div>';
+      st.days.map(function (c) { return '<button class="g ' + c.state + (c.day === d ? ' on' : '') + '" data-act="hday" data-id="' + c.day + '"' + (c.state === 'future' ? ' disabled' : '') + ' aria-label="' + esc(nice(c.day, true) + ': ' + ({ done: 'done', part: 'partly done', miss: H.avoid || H.auto ? 'missed' : 'not done', blank: 'not logged', open: 'not done yet', skip: 'skipped', off: 'not scheduled', future: 'not yet' })[c.state]) + '"></button>'; }).join('') +
+      '</div><div class="gkey"><span><i class="g done"></i>Done</span><span><i class="g part"></i>Partly</span><span><i class="g miss"></i>' + (H.avoid || H.auto ? 'Missed' : 'Not done') + '</span>' + (H.avoid || H.auto ? '' : '<span><i class="g blank"></i>Not logged</span>') + '<span><i class="g skip"></i>Skipped or off</span></div></div>';
     // Notes: a line about how it went, kept with the habit. The latest few show; all of them are in the log.
     var notes = HB.habitNotes(S, H.id), shownN = notes.slice(0, 4);
     h += '<div class="glass card hnotes"><div class="between"><span class="kicker" style="margin:0">Notes</span><span class="small muted">' + (notes.length > 4 ? notes.length + ' in all, in the log' : notes.length ? '' : 'How it went, in a line') + '</span></div>' +
@@ -9743,7 +9747,7 @@
     h += fld('Small version <i>for hard days</i>', inp('hf-small', H.small, ' placeholder="' + esc(NS.smallText(HB.habit(Object.assign({}, H, { name: H.name || 'it', small: '' })))) + '"'));
     if ((habitForm.kind || H.kind) !== 'check') h += fld('Small goal', inp('hf-smallgoal', H.smallGoal, ' type="number" inputmode="decimal" step="any"'));
     h += fld('Ways to do it <i>up to three, one per line, optional</i>', '<textarea id="hf-menu" rows="3">' + esc((H.menu || []).join('\n')) + '</textarea>');
-    h += '<p class="small muted" style="margin:0 0 14px">Doing the small version counts as a full day. After a missed day Lumen offers the small one, so one miss never turns into two.</p></details>';
+    h += '<p class="small muted" style="margin:0 0 14px">Doing the small version counts as a full day. After a day you didn’t do it, Lumen offers the small one, so one miss never turns into two.</p></details>';
     return h;
   }
   // Reminder rows on the habit form: one time picker each. -1 = a row left empty.
@@ -9874,6 +9878,7 @@
         }
       }
       else if (a === 'hskipx') { it = HB.habit(HB.findItem(S, 'habit', id)); HB.skip(S, id, d, (it.skips || []).indexOf(d) < 0); save(); }
+      else if (a === 'hnox') { HB.setNo(S, id, d, !HB.saidNo(HB.findItem(S, 'habit', id), d)); save(); }
       else if (a === 'hdicex') { it = HB.habit(HB.findItem(S, 'habit', id)); LS.saveItem(S, 'habit', { id: id, dice: HB.inDice(it, it.kind === 'timer' || (it.remind || []).length > 0) ? 'out' : 'in' }); save(); }
       else if (a === 'tdicex') { it = HB.findItem(S, 'todo', id); LS.saveItem(S, 'todo', { id: id, dice: HB.inDice(it, it.time >= 0) ? 'out' : 'in' }); save(); }
       else if (a === 'tflagx') { it = HB.findItem(S, 'todo', id); LS.saveItem(S, 'todo', { id: id, flagged: !it.flagged }); save(); }
@@ -10027,6 +10032,7 @@
         LS.saveItem(S, 'todo', { id: id, due: tmr, snooze: '' }); press = null; save();
         toastUndo('Moved to tomorrow', function () { try { LS.saveItem(S, 'todo', { id: id, due: was0.due, snooze: was0.snooze }); save(); render(); } catch (e) { } });
       }
+      else if (a === 'hpno') { HB.setNo(S, id, d, !HB.saidNo(HB.findItem(S, 'habit', id), d)); press = null; save(); }
       else if (a === 'hpskip') { var Hp = HB.habit(HB.findItem(S, 'habit', id)); HB.skip(S, id, d, (Hp.skips || []).indexOf(d) < 0); press = null; save(); }
       else return false;
     } catch (err) { toast(err.message); return true; }
@@ -11013,9 +11019,9 @@
       }
       for (const x of HB.habitsFor(S,d,true)) {
         const h=x.h, was=seen['h:'+h.id];
-        if (h.auto || h.avoid || HB.awayMuted(S,d,h.id) || (!was && (!countsToday(x) || !x.began || x.done || x.skipped))) continue;
+        if (h.auto || h.avoid || HB.awayMuted(S,d,h.id) || (!was && (!countsToday(x) || !x.began || x.done || x.skipped || x.no))) continue;
         const part=x.target>1 || h.kind==='amount' ? num1(x.value)+' of '+num1(x.target)+(h.unit?' '+h.unit:'') : h.tod && h.tod!=='anytime' ? cap(h.tod)+' habit' : 'Habit';
-        gap('h:'+h.id,(h.emoji?h.emoji+' ':'')+h.name,part,[['qhabit','done:'+h.id,'Done'],['qhabit','no:'+h.id,'Not today']],was?x.done?'Done':was.no?'Not today':'':'');
+        gap('h:'+h.id,(h.emoji?h.emoji+' ':'')+h.name,part,[['qhabit','done:'+h.id,'Done'],['qhabit','no:'+h.id,'No']],was?x.done?'Done':was.no?'Not done':'':'');
       }
       const T=HB.todosFor(S,d), open=T.overdue.concat(T.today), ids=open.map(t=>t.id);
       for (const t of open.concat(Object.keys(seen).filter(k=>k.startsWith('t:') && !ids.includes(k.slice(2))).map(k=>HB.findItem(S,'todo',k.slice(2))).filter(t=>t && !t.del))) {
@@ -11296,7 +11302,7 @@
       save();
     } else if (a==='qhabit') {
       const h=HB.habit(HB.findItem(S,'habit',x)), was=HB.values(S,x)[d] || 0;
-      if (v==='done') { HB.setValue(S,x,d,HB.dayTarget(h)); save(); seen['h:'+x]={was}; } else seen['h:'+x]={no:1};
+      if (v==='done') { HB.setValue(S,x,d,HB.dayTarget(h)); save(); seen['h:'+x]={was}; } else { HB.setNo(S,x,d,true); save(); seen['h:'+x]={no:1}; }
     } else if (a==='qtask') {
       const t=HB.findItem(S,'todo',x); if (!t) return true;
       if (v==='done') { HB.finish(S,x,{day:d}); seen['t:'+x]={done:1}; }
@@ -11307,7 +11313,7 @@
       if (id==='food') { delete quiz.a.complete; }
       else if (k==='c') { for (const e of was?.ids||[]) LS.remove(S,e); CR.setNo(S,d,key,[]); }
       else if (was && k==='s') LS.remove(S,was);
-      else if (was && k==='h' && !was.no) HB.setValue(S,key,d,was.was);
+      else if (was && k==='h') { if (was.no) HB.setNo(S,key,d,false); else HB.setValue(S,key,d,was.was); }
       else if (was && k==='t') { if (was.done) HB.unfinish(S,key,{day:d}); else LS.saveItem(S,'todo',{id:key,due:was.due}); }
       delete seen[id]; if (id!=='food') save();
     }

@@ -501,7 +501,8 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('Change takes the dose back',!live().some(e=>e.name==='Fish oil') && /5 left to check/.test(B.text()),B);
   B.click('qsupp','skip:'+pill.id+'|morning'); B.click('qhabit','done:'+hab.id); B.click('qhabit','no:'+read.id); B.click('qtask','later:'+late.id); B.click('qcomplete'); B.flush();
   const todo=id=>B.st().items.todo.find(t=>t.id===id);
-  check('every kind of gap can be closed',/Nothing left to check/.test(B.text()) && live().some(e=>e.name==='Fish oil' && e.skipped) && HB.values(B.st(),hab.id)[d]===1 && !HB.values(B.st(),read.id)[d] && todo(late.id).due===HB.addDays(d,1),B);
+  check('every kind of gap can be closed',/Nothing left to check/.test(B.text()) && live().some(e=>e.name==='Fish oil' && e.skipped) && HB.values(B.st(),hab.id)[d]===1 && !HB.values(B.st(),read.id)[d] && HB.saidNo(HB.findItem(B.st(),'habit',read.id),d) && todo(late.id).due===HB.addDays(d,1),B);
+  B.click('qregap','h:'+read.id); B.flush(); check('Change takes a no back',!HB.saidNo(HB.findItem(B.st(),'habit',read.id),d),B); B.click('qhabit','no:'+read.id);
   B.click('qregap','h:'+hab.id); B.click('qregap','t:'+late.id); B.flush();
   check('Change restores the habit and the to-do',!HB.values(B.st(),hab.id)[d] && todo(late.id).due===d && /2 left to check/.test(B.text()),B);
   B.click('qtomorrow','todo:'+any.id);
