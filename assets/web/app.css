@@ -364,7 +364,7 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .gd { text-align: center; font-size: 12px; }
 .g { display: block; height: 30px; border-radius: 9px; background: rgba(211, 239, 247, .08); }
 .g.done { background: rgba(191, 210, 255, .85); } .g.part { background: rgba(191, 210, 255, .4); } .g.open { background: rgba(211, 239, 247, .08); box-shadow: inset 0 0 0 1.5px rgba(191, 210, 255, .5); }
-.g.miss { background: rgba(239, 168, 200, .22); } .g.skip, .g.off { background: none; border: 1px dashed rgba(211, 239, 247, .28); } .g.future { opacity: .45; }
+.g.miss { background: rgba(239, 168, 200, .22); } .g.blank { background: rgba(211, 239, 247, .08); } .g.skip, .g.off { background: none; border: 1px dashed rgba(211, 239, 247, .28); } .g.future { opacity: .45; }
 .g.on { outline: 2px solid var(--text); outline-offset: 1px; }
 .gkey { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--muted); } .gkey span { display: inline-flex; align-items: center; gap: 6px; } .gkey .g { width: 14px; height: 14px; border-radius: 4px; }
 .srow .badge { flex: none; } .srow .badge .ic { stroke: currentColor; } .srow .chev { stroke: var(--muted); }

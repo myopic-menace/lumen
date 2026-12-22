@@ -291,6 +291,12 @@ function count(re) { return (html().match(re) || []).length; }
   // A habit's page carries its settings, saved as they change; a long press on a habit row opens the same small menu.
   click('hopen', read.id);
   els['hf-auto'].value = ''; els['hf-sched'].value = 'daily';
+  click('htap', read.id);
+  click('hnox', read.id);
+  check('Didn’t do it saves a no for the day, and it can be cleared', HB.saidNo(item('habit', read.id), d) && />Clear the no</.test(html()) && /g miss on/.test(html()) && /Not logged<\/span>/.test(html()));
+  click('hnox', read.id);
+  check('clearing it leaves the day unknown again', !HB.saidNo(item('habit', read.id), d) && />Didn’t do it</.test(html()));
+  click('htap', read.id);
   check('a habit page has its settings inline', /id="hf-sched"/.test(html()) && /id="hf-tod"/.test(html()) && /data-act="hdelete"/.test(html()));
   change('hf-name', 'Read a book');
   check('renaming a habit on its page saves it', item('habit', read.id).name === 'Read a book');

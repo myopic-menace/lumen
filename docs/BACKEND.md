@@ -73,8 +73,11 @@ newest `mod` wins, without bringing deleted things back. Tombstones older than 9
   (n days a week) or `weekTotal` (goal summed over the week); `avoid` habits with a slip `limit`;
   time of day, reminder times, skipped days, `essential` (still counts on gentle days), archive.
   Each day's value is one `habit` log entry. Streaks count days, or weeks for weekly habits, and pass
-  over skipped days, days off (`plan.away`) and gentle days (`plan.lowDays`). The day starts at
-  `plan.dayStart` (3 AM by default).
+  over skipped days, days off (`plan.away`), gentle days (`plan.lowDays`) and blank days. A blank day is
+  unknown: it adds nothing, breaks nothing and stays out of percentages. Only a "no" (`noes`, a list of
+  days; from the evening review or **Didn't do it**) breaks a streak, or a miss Lumen checked itself
+  (`auto`), or a slip on an `avoid` habit. A short week breaks a weekly streak only once its noes rule the
+  goal out. The day starts at `plan.dayStart` (3 AM by default).
 - To-dos (`items.todo`): due date and time, reminder, lists (`items.list`, `tasks` or shopping-style
   `checklist`), flags, steps, snooze, and repeats: every N days/weeks/months/years (from the due date
   or from completion), on weekdays, on days of the month (0 = last day), each quarter, each year.
