@@ -103,49 +103,50 @@ A.click('mopen', 'coach');
 check('the coach page shows regularity and lights-out for 7 hours before the anchor', /Regularity/.test(A.text()) && /Regularity index \d+ of 100/.test(A.text()) && /Lights out by 10:\d\d PM/.test(A.text()) && /At the latest 11:\d\d PM for 7 hours asleep before 6:40 AM, allowing your usual \d+ min to fall asleep/.test(A.text()) && clean(A), A);
 
 /* 0.75.1: suggestions keep to their time of day. The report: "One next step: Wind down before bed" at 10:30 in
-   the morning, because the week's action was offered from 6 AM to 9 PM whatever it was. */
-var WEEK = '2026-12-14', SAT = '2026-12-19';
+   the morning, because the week's action was offered from 6 AM to 9 PM whatever it was. Since 0.105 the week's action is the
+   Longevity roadmap's step for the day. */
+var SAT = '2026-12-19';
 function at(h, m) { return new Date(2026, 11, 19, h, m || 0).getTime(); }
 // A set-up person on Saturday with the morning check-in done and the evening review put off, so neither takes the card.
-function person(key) {
+function person() {
   var s = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } });
   P.ingestFile(s.days, 'sample.json', JSON.stringify(SM.make(SAT, 40)));
   s.wakeAnchor = 400;
   s.profile = { setupAt: '2026-12-01T08:00', wake: '06:40', bed: '22:30' };
   s.quizDone = { morning: SAT }; s.dismissedQuiz = { evening: SAT };
-  if (key) s.weeklyGoals = {}, s.weeklyGoals[WEEK] = { key: key, chosen: true };
+  s.longPlan = { seen: true };
   return s;
 }
 function stepAt(s, h, m) { var a = app(s, { native: true, clock: { now: at(h, m) } }), t = a.text(), i = t.indexOf('One next step'); a.step = i < 0 ? '' : t.slice(i, i + 90); return a; }
-var B = stepAt(person('quiet'), 10, 30), wd = B.ctx.LumenQuiz.windDown(B.st(), SAT);
+var B = stepAt(person(), 10, 30), wd = B.ctx.LumenQuiz.windDown(B.st(), SAT);
 check('the sample person winds down in the evening', wd.at >= 19 * 60 && wd.at <= 23 * 60, B);
 check('at 10:30 AM the next step is not the wind-down', B.step && !/Wind down before bed|winding down/i.test(B.step) && clean(B), B);
-check('the week still names the wind-down as its focus', /Focus · Wind down before bed/.test(B.text()), B);
-B = stepAt(person('quiet'), 14, 0);
-check('nor in the afternoon', !/Wind down before bed|winding down/i.test(B.step), B);
-B = stepAt(person('quiet'), Math.floor((wd.at - 60) / 60), (wd.at - 60) % 60);
-check('an hour before the wind-down starts, it is the next step', /One next step Wind down before bed/.test(B.step) && clean(B), B);
-B = stepAt(person('protein'), 8, 0);
-check('a breakfast action is the next step at breakfast', /One next step Add protein at breakfast/.test(B.step), B);
-B = stepAt(person('protein'), 16, 0);
-check('and not in the afternoon', !/breakfast/i.test(B.step), B);
-B = stepAt(person('walk'), 7, 0);
-check('the lunch walk is not the next step at 7 AM', !/Walk after lunch/.test(B.step), B);
-B = stepAt(person('walk'), 13, 0);
-check('it is after lunch', /One next step Walk after lunch/.test(B.step), B);
-B = stepAt(person('strength'), 10, 30);
-check('strength is fine in the morning', /One next step Make time for strength/.test(B.step), B);
-B = stepAt(person('strength'), Math.floor((wd.at - 30) / 60), (wd.at - 30) % 60);
-check('and is not offered half an hour before the wind-down', !/Make time for strength/.test(B.step), B);
+check('it is the roadmap\'s step, with a small version that counts', /One next step \d+ easy minutes/.test(B.step) && /From your roadmap · 10 minutes at any pace counts too/.test(B.text()) && /data-act="mroadgo" data-id="easy"/.test(B.html()), B);
+check('and Today has one row for the roadmap', (B.html().match(/class="line week-entry"/g) || []).length === 1 && /Longevity roadmap Easy cardio/.test(B.text()), B);
+B = stepAt(person(), 5, 0);
+check('training is not suggested before 6 AM', !/easy minutes/.test(B.step), B);
+B = stepAt(person(), Math.floor((wd.at - 60) / 60), (wd.at - 60) % 60);
+check('nor in the 90 minutes before the wind-down', !/easy minutes/.test(B.step) && clean(B), B);
+(function () {
+  var s = person(); s.gear = { day: SAT, mode: 'push' }; B = stepAt(s, 10, 30);
+  check('a Push day asks for a bigger session and says by how much', /One next step \d+ easy minutes Push day · \d+ more than usual/.test(B.step), B);
+  s = person(); s.gear = { day: SAT, mode: 'mvd' }; B = stepAt(s, 10, 30);
+  check('a minimum viable day asks for the small version', /One next step 10 easy minutes The small version, and it counts/.test(B.step), B);
+  s = person(); LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: SAT + 'T08:00' }); B = stepAt(s, 10, 30);
+  check('once the day\'s training is logged, nothing asks for more', !/easy minutes|strength/i.test(B.step), B);
+  s = person(); LS.add(s, 'mood', { issue: 'illness' }, { at: SAT + 'T07:00', src: 'morning' }); B = stepAt(s, 10, 30);
+  check('feeling ill pauses it', !/easy minutes/.test(B.step), B);
+})();
 // An evening habit waits for the evening, as it already does under Due now. (The week's wind-down starts later still.)
-var HS = person('quiet');
+var HS = person();
+LS.add(HS, 'cardio', { activity: 'Bike', min: 30 }, { at: SAT + 'T08:00' }); // the day's training is done, so the habit is what is left
 LS.saveItem(HS, 'habit', { name: 'Stretch on the mat', kind: 'check', tod: 'evening', created: '2026-12-01' });
 B = stepAt(HS, 10, 30);
 check('an evening habit is not the next step in the morning', !/Stretch on the mat/.test(B.step), B);
 B = stepAt(HS, 17, 30);
 check('it is from 5 PM', /One next step Stretch on the mat/.test(B.step), B);
 // The same for an evening focus habit.
-var FS = person('quiet'), fh = LS.saveItem(FS, 'habit', { name: 'Read a paper book', kind: 'check', tod: 'evening', created: '2026-12-01' });
+var FS = person(), fh = LS.saveItem(FS, 'habit', { name: 'Read a paper book', kind: 'check', tod: 'evening', created: '2026-12-01' });
 FS.focus = { id: fh.id, since: '2026-12-01', size: {} };
 B = stepAt(FS, 10, 30);
 check('an evening focus habit is not the next step in the morning', !/read a paper book/i.test(B.step) && !/data-act="nafocus"/.test(B.html()), B);

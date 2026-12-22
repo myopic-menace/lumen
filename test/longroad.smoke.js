@@ -1,0 +1,98 @@
+/* The Longevity roadmap's pages through the real app.js: many made-up starting points, every page, every tap.
+   All numbers are made up. */
+'use strict';
+var app = require('./page.fixture.js'), LS = require('../assets/web/js/store.js'), SC = require('../assets/web/js/score.js'), P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js'), roadpeople = require('./roadpeople.fixture.js');
+var n = 0;
+function check(name, cond, A) { n++; if (!cond) { console.error('FAIL ' + name); if (A) console.error('     ' + A.text().slice(0, 2500)); process.exit(1); } }
+function clean(A) { return !/undefined|NaN|\[object|Infinity|null/.test(A.text()) && !A.errors.length; }
+var DAY = '2026-12-17', add = SC.addDays; // a Thursday
+function at(day, h) { var d = day.split('-'); return { now: new Date(+d[0], +d[1] - 1, +d[2], h || 10, 30).getTime() }; }
+// A saved time some minutes later, kept in the same form.
+function later(t, min) { var m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d)(.*)$/.exec(t); return new Date(Date.parse(m[1] + ':00Z') + min * 6e4).toISOString().slice(0, 16) + m[2]; }
+/* o: { nights, easy: minutes of each Monday, Wednesday and Friday ride, str: minutes on Tuesdays, steps, end, short: minutes less sleep, uneven: every other night 2.5 hours later } */
+function person(o) {
+  o = Object.assign({ nights: 100, easy: 30, str: 25, steps: 6500, end: DAY }, o); var s = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } });
+  if (o.nights) P.ingestFile(s.days, 's.json', JSON.stringify(SM.make(o.end, o.nights)));
+  s.profile = { setupAt: '2026-09-01T08:00', wake: '07:00', bed: '22:30' }; s.quizDone = { morning: o.end }; s.hrAge = 40; s.sex = 'm'; s.units = 'us';
+  for (var i = 0; i < o.nights; i++) {
+    var d = add(o.end, -i), w = new Date(d + 'T12:00:00Z').getUTCDay(); if (s.days[d]) { if (o.steps) s.days[d].steps = o.steps + (i * 37 % 9) * 100; else delete s.days[d].steps; }
+    if (o.short && s.days[d] && s.days[d].total) s.days[d].total -= o.short * 60; if (o.uneven && i % 2 && s.days[d] && s.days[d].bedStart) ['bedStart', 'bedEnd'].forEach(function (k) { s.days[d][k] = later(s.days[d][k], 150); });
+    if (!i) continue; if (o.easy && [1, 3, 5].indexOf(w) >= 0) LS.add(s, 'cardio', { activity: 'Bike', min: o.easy }, { at: d + 'T17:00' }); if (o.str && w === 2) LS.add(s, 'cardio', { activity: 'Strength', min: o.str }, { at: d + 'T17:00' });
+  }
+  return s;
+}
+function open(s, day, h) { var A = app(s, { clock: at(day || DAY, h) }); A.click('mopen', 'roadmap'); return A; }
+var count = function (A, re) { return (A.html().match(re) || []).length; }, A, S, before;
+
+/* ---------- anyone's starting point ---------- */
+var FOLDS = ['blood', 'fit', 'later', 'parts', 'beyond'], seen = {};
+[0, 2, 9, 25, 40, 100].forEach(function (nights) { [0, 15, 45, 90].forEach(function (easy, j) { [false, true].forEach(function (odd) {
+  var s = person({ nights: nights, easy: easy, str: [0, 20, 40, 45][j], steps: odd ? 0 : 3000 + j * 2800, short: j === 1 ? 90 : 0, uneven: j === 2 }); if (odd) { delete s.hrAge; delete s.sex; } else if (j === 3) s.hrAge = 67;
+  if (j === 1) s.gear = { day: DAY, mode: 'push' }; if (j === 2) s.gear = { day: DAY, mode: 'mvd' };
+  var B = open(s), who = nights + ' nights, ' + easy + ' min' + (odd ? ', no age or steps' : ''); check('the roadmap opens for ' + who, /<h1>Roadmap<\/h1>/.test(B.html()) && clean(B), B);
+  FOLDS.forEach(function (f) { B.click('mroadfold', f); }); check('every part of it opens for ' + who, clean(B) && !/years (gained|added|longer)/i.test(B.text()), B);
+  var keys = (B.html().match(/data-act="mroadstep" data-id="(\w+)"/g) || []).map(function (x) { return /data-id="(\w+)"/.exec(x)[1]; }).filter(function (k, i, a) { return a.indexOf(k) === i; }); check('at most two steps for ' + who, keys.length <= 2, B);
+  keys.forEach(function (k) { seen[k] = 1; B.click('mroadstep', k); check(k + ' has its page for ' + who, clean(B) && /When it changes/.test(B.text()), B); B.back(); });
+  B.click('mroadset'); check('settings open for ' + who, clean(B) && /Steps at once/.test(B.text()), B); B.back(); B.click('mroadfit'); check('the fitness check opens for ' + who, clean(B) && /Push-ups in a row/.test(B.text()), B);
+  check('Back returns to the roadmap, then to Today', B.back() && /<h1>Roadmap/.test(B.html()) && B.back() && /week-entry/.test(B.html()) && clean(B), B);
+}); }); });
+[{ short: 150, easy: 100, str: 45, steps: 11000 }, { easy: 100, str: 45, steps: 4000 }].forEach(function (o, i) { var B = open(person(o)), k = ['longer', 'steps'][i]; check('a person short on ' + k + ' gets that step', new RegExp('data-act="mroadstep" data-id="' + k + '"').test(B.html()) && clean(B), B); B.click('mroadstep', k); check('with its page', clean(B) && /When it changes/.test(B.text()), B); seen[k] = 1; });
+check('those people were given different steps', Object.keys(seen).length >= 5);
+
+/* ---------- a week, and the kind of day ---------- */
+A = open(person());
+check('one step leads, with this week’s progress and what it is worth', count(A, /class="glass card lr-big"/g) === 1 && /This week’s step Easy cardio 120 minutes, 4 walks or rides of 30/.test(A.text()) && /60 of 120 minutes/.test(A.text()) && /points in 3 months/.test(A.text()), A);
+check('the outlook is a range beside doing nothing, and never years', /expect \d+ to \d+ by June 2027/.test(A.text()) && /Change nothing/.test(A.text()), A);
+S = person(); S.gear = { day: DAY, mode: 'push' }; A = open(S);
+check('a Push day makes today bigger and says what it can add', /Push day: 45 easy minutes\. That is 15 more than usual\./.test(A.text()), A);
+S.gear = { day: DAY, mode: 'mvd' }; A = open(S); check('a minimum viable day asks for ten minutes', /10 easy minutes/.test(A.text()) && !/Push day:/.test(A.text()), A);
+S.gear = { day: DAY, mode: 'push' }; S.restDays = {}; S.restDays[DAY] = 1; A = open(S); check('a rest day wins over Push', !/Push day:/.test(A.text()) && clean(A), A);
+S = person(); A = open(S); A.back(); before = JSON.stringify(A.st().longPlan); A = open(A.st(), '2026-12-18'); check('the steps hold still inside a week', JSON.stringify(A.st().longPlan) === before, A);
+
+/* ---------- close weeks, missed weeks (Everett, Dec 22 2026) ---------- */
+function weekLater(minutes) { // the plan is made on Monday Dec 7, the week is lived, and Lumen opens on Monday the 14th
+  var s = person({ end: '2026-12-06' }); s = open(s, '2026-12-07').st(); minutes.forEach(function (m, i) { if (m) LS.add(s, 'cardio', { activity: 'Bike', min: m }, { at: add('2026-12-07', i) + 'T17:00' }); }); s.quizDone = { morning: '2026-12-14' }; return open(s, '2026-12-14');
+}
+var ask0 = 120, full = weekLater([30, 0, 30, 0, 30, 30]), close = weekLater([30, 0, 30, 0, 30, 18]), half = weekLater([30, 0, 30]), ask = function (B) { return B.st().longPlan.now.steps.filter(function (x) { return x.k === 'easy'; })[0].ask; };
+check('a met week grows the goal and says why', ask(full) > ask0 && /Last week/.test(full.text()) && clean(full), full);
+check('a close week keeps it, and close counts', ask(close) === ask0 && /108 minutes of 120/.test(close.text()), close);
+check('half a week eases it, without going below what was done', ask(half) < ask0 && ask(half) >= 60, half);
+close.click('mroadstep', 'easy'); check('the step says why it stayed', /Last week was 108 minutes of 120\. Close counts\. It stays the same\./.test(close.text()), close);
+
+/* ---------- Sunday ---------- */
+A = open(person({ end: '2026-12-14' }), '2026-12-14'); S = A.st(); [2, 4].forEach(function (i) { LS.add(S, 'cardio', { activity: 'Bike', min: 45 }, { at: add('2026-12-14', i) + 'T17:00' }); }); A = open(S, '2026-12-20', 18);
+check('Sunday looks back at the week and says what happens from tomorrow', /Sunday look-back/.test(A.text()) && /From tomorrow it/.test(A.text()) && clean(A), A);
+A.back(); check('and Today points to it', /Longevity roadmap Your Sunday look-back is ready/.test(A.text()), A);
+
+/* ---------- settings and safety ---------- */
+A = open(person()); A.click('mroadset'); A.click('mroadslots', '1'); A.back(); check('one step at a time, if that is enough', !/Also this week/.test(A.text()), A);
+A.click('mroadset'); A.click('mroadslots', '3'); A.click('mroadlight', 'on'); A.back(); check('a lighter week shrinks training only', /A lighter week\./.test(A.text()) && clean(A), A);
+S = person({ easy: 50, str: 45, steps: 9500 }); A = open(S); check('hard minutes wait for the safety questions', !/data-act="mroadstep" data-id="hard"/.test(A.html()), A);
+A.click('mroadset'); A.click('mroadheart', 'n'); A.click('mroadsigns', 'n'); A.back(); check('and open once both are answered no', /data-act="mroadstep" data-id="hard"/.test(A.html()), A);
+A.click('mroadset'); A.click('mroadheart', 'y'); check('a yes means a doctor first', /See a doctor before hard training/.test(A.text()), A); A.back(); check('and takes them off the plan', !/data-act="mroadstep" data-id="hard"/.test(A.html()), A);
+S = person(); LS.add(S, 'mood', { issue: 'illness' }, { at: DAY + 'T07:00', src: 'morning' }); A = open(S); check('feeling unwell pauses training', /Training is paused/.test(A.text()) && clean(A), A);
+
+/* ---------- blood work ---------- */
+function result(s, name, v, unit, ref, ago) { LS.add(s, 'metric', { name: name, value: v, unit: unit, reference: ref }, { at: add(DAY, -ago) + 'T09:00' }); }
+S = person(); A = open(S); var score = /(\d+)\s+Follow the plan/.exec(A.text()); result(S, 'LDL-C', 128, 'mg/dL', '0-130', 100); result(S, 'LDL-C', 99, 'mg/dL', '0-130', 4); result(S, 'Hemoglobin', 10.9, 'g/dL', '13-17', 4); A = open(S); A.click('mroadfold', 'blood');
+check('new results are compared, and one outside the lab’s range goes to a doctor', /A real drop from 128/.test(A.text()) && /Hemoglobin Outside the lab’s range, so show your doctor/.test(A.text()) && clean(A), A);
+check('they never change the score, and medicines are left to the doctor', score && new RegExp(' ' + score[1] + ' Follow the plan').test(A.text()) && /Blood work never changes your score/.test(A.text()) && !/statin|supplement|dose/i.test(A.text()), A);
+
+/* ---------- fitness check ---------- */
+A = open(person()); A.click('mroadfit'); A.field('rf-push', '24'); A.field('rf-plank', '1:20'); A.field('rf-leg', '180'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();
+check('gym marks are kept, first try beside the newest', /Push-ups in one set First try 24/.test(A.text()) && /Plank First try 1:20/.test(A.text()) && /180 lb/.test(A.text()) && clean(A), A);
+
+A = open(person()); A.click('mroadfit'); A.els.view.handlers.change({ target: { id: 'rf-test', value: 'run15', closest: function () { return null; }, getAttribute: function () { return null; } } }); A.flush();
+check('a timed run asks for its time', /Your time, minutes and seconds/.test(A.text()) && clean(A), A);
+A.field('rf-test', 'run15'); A.field('rf-time', '11:30'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();
+check('a timed run counts as a measured test at once', !/Add a fitness test/.test(A.text()) && LS.ofType(A.st(), 'metric').some(function (e) { return /^VO/.test(e.name) && +e.value === 45.5; }) && clean(A), A);
+
+/* ---------- habits and starting ---------- */
+A = open(person()); A.click('mroadstep', 'easy'); A.click('mroadhabit', 'easy'); var h = LS.items(A.st(), 'habit').filter(function (x) { return x.road === 'easy'; });
+check('a step becomes one habit that ticks itself off', h.length === 1 && h[0].auto && h[0].auto.of === 'mod' && /In your habits/.test(A.text()), A);
+A.click('mroadgo', 'easy'); check('a session starts from the step', clean(A) && !/When it changes/.test(A.text()), A);
+
+/* ---------- sample data ---------- */
+S = LS.migrate({ days: {}, imports: [], sample: true }); P.ingestFile(S.days, 's.json', JSON.stringify(SM.make(DAY, 60))); A = app(S, { clock: at(DAY) }); before = JSON.stringify(A.st() && A.st().longPlan); A.click('mopen', 'roadmap');
+check('sample data shows a plan, says it is a sample and saves nothing', clean(A) && /sample/i.test(A.text()) && JSON.stringify(A.st().longPlan) === before, A);
+console.log(n + ' longevity roadmap checks run');

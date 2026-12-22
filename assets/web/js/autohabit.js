@@ -32,7 +32,10 @@
     var R = RULES[rule.k], o = { k: rule.k };
     if (rule.k === 'supps') return o;
     if (rule.k === 'bed') { var t = Math.round(+rule.t); if (!(t >= 0 && t < 1440)) return null; o.t = t; return o; }
-    var n = +rule.n; if (!(n >= R.min && n <= R.max)) return null; o.n = Math.round(n * 100) / 100; return o;
+    var n = +rule.n; if (!(n >= R.min && n <= R.max)) return null; o.n = Math.round(n * 100) / 100;
+    // of: only easy (mod), hard (vig) or strength (str) minutes count, for habits that follow a roadmap step.
+    if (rule.k === 'workout' && /^(mod|vig|str)$/.test(rule.of)) o.of = rule.of;
+    return o;
   }
   function hm(m) { m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60, ap = h < 12 ? 'AM' : 'PM'; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap; }
   function describe(rule) {
@@ -40,10 +43,10 @@
     if (r.k === 'bed') return 'In bed by ' + hm(r.t);
     if (r.k === 'supps') return 'Every supplement dose taken';
     var n = r.n >= 1000 ? String(r.n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : String(r.n);
-    return { steps: n + ' steps', activeCal: n + ' active kcal', sleep: 'Asleep ' + n + '+ hours', meal: 'Last meal ' + n + '+ hours before bed', workout: n + '+ min workout' }[r.k];
+    return { steps: n + ' steps', activeCal: n + ' active kcal', sleep: 'Asleep ' + n + '+ hours', meal: 'Last meal ' + n + '+ hours before bed', workout: n + '+ min ' + ({ mod: 'of easy cardio', vig: 'at a hard pace', str: 'of strength' }[r.of] || 'workout') }[r.k];
   }
 
-  // One day for one rule. ctx: { today, supps(day) -> { due, taken, skipped } or null }.
+  // One day for one rule. ctx: { today, supps(day) -> { due, taken, skipped } or null, train(day) -> { mod, vig, str } or null }.
   // Returns 'met' | 'miss' | 'open' | 'unknown'.
   function check(S, rule, day, ctx) {
     var r = valid(rule); if (!r) return 'unknown';
@@ -68,6 +71,10 @@
       return bed - last >= r.n * 3600000 ? 'met' : 'miss';
     }
     if (r.k === 'workout') {
+      if (r.of && ctx.train) {
+        var tr = ctx.train(day); if (tr && (tr[r.of] || 0) >= r.n) return 'met';
+        return isToday ? 'open' : num(D.steps) > 0 || num(D.activeCal) > 0 ? 'miss' : 'unknown';
+      }
       var mins = 0, lift = false;
       LS.forDay(S, day).forEach(function (e) { if (e.type === 'cardio' && e.min > 0) mins += e.min; if (e.type === 'strength') { lift = true; if (e.min > 0) mins += e.min; } });
       if (mins >= r.n || (lift && !(mins > 0))) return 'met';

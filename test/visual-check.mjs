@@ -108,17 +108,15 @@ try {
     // 0.85: the calorie bar lives in the Movement tile, so the movement and workouts page opens from the Movement sheet.
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
-    await page.locator('.week-entry').click(); await capture('this-week');
-    assert.equal(await page.locator('.phpill,.tricols,.rmhero').count(),0);
-    await act('mgoalchange'); await capture('choose-focus');
-    await act('mgoalchoose','walk');
-    if (await page.locator('[data-act="mgoalsize"][data-id="small"]').count()) await act('mgoalsize','small');
-    assert.match(await page.locator('[data-act="mgoalstart"]').textContent(),/5-minute walk/);
-    await capture('short-walk');
-    await act('mopen','rmfull'); await capture('roadmap-full');
-    assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.tricols > div')].map(e => e.getBoundingClientRect()); return c.length === 3 && c.every(r => Math.abs(r.top-c[0].top) < 2) && c[2].right <= document.querySelector('.tri').getBoundingClientRect().right; }), 'measured, this week and next week sit in one row at '+width);
-    await act('mrmphase','1'); await capture('roadmap-phase');
-    await act('mback'); await act('settings'); await capture('settings');
+    await page.locator('.week-entry').click(); await capture('roadmap');
+    assert.equal(await page.locator('.lr-big').count(),1,'one step leads');
+    for (const k of ['blood','fit','later','parts','beyond']) await act('mroadfold',k);
+    await capture('roadmap-open');
+    await act('mroadstep'); await capture('roadmap-step');
+    assert.equal(await page.locator('.lr-days span').count(),7);
+    await act('mback'); await act('mroadset'); await capture('roadmap-settings');
+    await act('mback'); await act('mroadfit'); await capture('fitness-check');
+    await act('mback'); await act('mback'); await act('settings'); await capture('settings');
     // The More row fits inside its own card.
     assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
@@ -130,8 +128,6 @@ try {
       await act('setback');
     }
     await act('setback');
-    assert.equal(await page.locator('.one-goal').count(),1,'Settings returns to This week');
-    await act('mback');
     // Last night's numbers open from the Sleep score, and the night's timing sits with them.
     await page.locator('.sk-tiles [data-ring="sleep"]').click(); await capture('sleep-sheet');
     await act('mopen','all'); await page.locator('.night-context summary').click(); await capture('last-night');
@@ -457,10 +453,6 @@ try {
     await act('vtipoff');
     assert.equal(await page.locator('.nttip').count(),0,'Not now puts the suggestion away');
     assert.equal(await page.locator('.ntp').count(),1,'the observation stays');
-    await tab('today'); await page.locator('.week-entry').click();
-    await act('mopen','week'); await capture('weekly-review');
-    await act('mgoalkeep'); await capture('weekly-review-saved');
-    assert.equal(await page.locator('[data-act="mgoalkeep"]').count(),0);
     assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);
     await page.close();
   }

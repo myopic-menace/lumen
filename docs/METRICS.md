@@ -6,7 +6,7 @@
 - Supplement timing: `suggest()` matches common supplements by name; `lead` (minutes before bed) is a supplement item field. Medications are never changed.
 - Day modes: `S.gear = { day, mode }` with mode push | focus (normal) | mvd, and `S.restDays` for rest. `OP.plan` scales steps and active calories (push x1.25, mvd x0.6) and reports `mode`.
 
-# Roadmap (0.27)
+# Roadmap (0.27, replaced in 0.105 by [the Longevity roadmap](LONGEVITY-ROADMAP.md); `build` still gives protein and fiber targets)
 
 - js/roadmap.js `build(rm, now, x)`: four 42-day phases from `S.roadmap.start`; each measure's target ramps weekly from the frozen baseline (`S.roadmap.base`, the 30 days before it was built) to its peak (`ideal`) over 24 weeks. Status compares the last 14 days with this week's target. `daily` (steps, aerobic, strength, sleep, protein, fiber) is written to `S.roadmap.daily`, which `OP.plan` applies while `S.roadmap.on`.
 - app.js `roadmap()` builds it the first time there are 14 nights; `rmVals(end, n)` computes the measures. Health Connect: `hcAuto` reads 10 years once (`S.hcBackfill`), again when the past-data permission appears, else 7 days, and merges with `HC.merge` (fills only missing values).

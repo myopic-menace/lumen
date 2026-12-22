@@ -1,0 +1,35 @@
+/* Lumen fitness check: cardio fitness from a timed run or a shuttle test, and the strength marks kept beside it
+   (docs/LONGEVITY-ROADMAP.md). The walk test belongs to the VO2 max estimate, not here. Plain JS, no DOM. */
+(function (root) {
+  'use strict';
+  // Shuttles in each level of the 20 m shuttle run, levels 1 to 15 (HAMR chart).
+  var PER = [7, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 13];
+  function r1(v) { return Math.round(v * 10) / 10; }
+  /* Each returns mL/kg/min as measured where it was run, or null when the numbers can't be right.
+     1.5 miles: 483 / minutes + 3.5 (George et al., 1993).
+     2 miles: 99.7 - 3.35 x minutes for men, 72.9 - 1.77 x minutes for women (Mello et al., 1984), from runs of about
+     10 to 19 minutes for men; slower than 22 is outside what it was made from, so it gives nothing.
+     Shuttle: 6 x top speed - 24.4, with level 1 at 8.5 km/h and 0.5 more each level (Léger et al., 1988). */
+  function run15(min) { return min >= 7 && min <= 30 ? r1(483 / min + 3.5) : null; }
+  function run2(min, sex) { return !(min >= 9.5 && min <= 22) ? null : sex === 'm' ? r1(99.7 - 3.35 * min) : sex === 'f' ? r1(72.9 - 1.77 * min) : null; }
+  function level(shuttles) { var n = shuttles, i = 0; while (i < PER.length && n >= PER[i]) n -= PER[i++]; return i; }
+  function shuttle(total) { var L = level(total); return L >= 1 && total <= 155 ? r1(6 * (8 + 0.5 * L) - 24.4) : null; }
+  // "12:45", "12.45" is not a time: a dot is read as part of a minute. Minutes, or null.
+  function minutes(t) {
+    var m = /^\s*(\d{1,2}):([0-5]\d)\s*$/.exec(String(t || '')); if (m) return +m[1] + m[2] / 60;
+    m = /^\s*(\d{1,2}(?:\.\d+)?)\s*$/.exec(String(t || '')); return m ? +m[1] : null;
+  }
+  var TESTS = { run15: '1.5 mile run', run2: '2 mile run', shuttle: '20 m shuttle run' };
+  // The marks that never change the score. names match OP.measures.
+  var MARKS = [['push', 'Push-ups in one set', 'reps', 'Push-ups in one set', 1, 200], ['plank', 'Plank hold', 'sec', 'Plank', 5, 1800],
+    ['leg', 'Leg press · 8 reps', 'lb', 'Leg press, 8 reps', 5, 1500], ['chest', 'Chest press · 8 reps', 'lb', 'Chest press, 8 reps', 5, 800], ['lat', 'Lat pulldown · 8 reps', 'lb', 'Lat pulldown, 8 reps', 5, 600]];
+  /* First and newest of each mark, oldest entry first. entries: metric entries. */
+  function marks(entries) {
+    return MARKS.map(function (m) {
+      var L = entries.filter(function (e) { return !e.del && e.name === m[1] && e.unit === m[2] && +e.value > 0; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+      return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: +L[0].value, day: L[0].day } : null, last: L.length ? { v: +L[L.length - 1].value, day: L[L.length - 1].day } : null };
+    });
+  }
+  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, TESTS: TESTS, MARKS: MARKS, marks: marks };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenFitness = api;
+})(this);

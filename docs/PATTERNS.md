@@ -10,7 +10,7 @@ comparisons under their own heading. The logic is in `assets/web/js/notice.js` (
 | --- | --- |
 | **Observed** | Measured or counted from what is already recorded. |
 | **Forecast** | An estimate with a range. Shown only after it has beaten a plain average on nights it had not seen. |
-| **Planned** | A target: the roadmap's current week, or the sleep goal. |
+| **Planned** | A target: the Longevity roadmap's step this week, or the sleep goal. |
 
 Each has its own tag, and the forecast card shows the three side by side so one is never read as another.
 
@@ -143,7 +143,7 @@ missing nights) and the Patterns checks in `test/notice.smoke.js`.
 
 ## Weekly experiment review (38.2, 38.4)
 
-`RM.trialCompare` in `js/roadmap.js`, shown in the Roadmap's weekly review. A trial fixes its baseline when it
+`RM.trialCompare` in `js/roadmap.js`, shown under Your experiments on the Longevity roadmap (only for experiments begun before 0.105). A trial fixes its baseline when it
 starts: the 7 days before the start date. The review compares that week with the last 7 full days, pairing the
 same weekdays, so the two weeks cannot overlap once the first full week has passed (before that it says a full
 week is needed). A weekday missing on either side is left out and counted. Fewer than 5 pairs (3 for protein and fiber) is "too little to
