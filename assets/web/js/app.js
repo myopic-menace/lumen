@@ -3629,7 +3629,7 @@
   // The newest VO2 max there is: a measured test from the last year, else the ring maker's estimate, else Lumen's own.
   function vo2For(d) {
     var from = SC.addDays(d, -365), t = LS.ofType(S, 'metric').filter(function (e) { return e.name === VO2[0] && e.unit === 'mL/kg/min' && +e.value > 0 && e.day <= d && e.day >= from; }).pop();
-    if (t) return { v: +t.value, measured: true, day: t.day };
+    if (t) return { v: +t.value, measured: true, sea: +t.value / (1 - AL.vo2Drop(S.altFt)), day: t.day };
     for (var i = 0; i < 90; i++) { var r = S.days[SC.addDays(d, -i)]; if (r && r.vo2maker > 0) return { v: +r.vo2maker, measured: false }; }
     var est = vo2On(d); return est ? { v: est, measured: false } : null;
   }
@@ -3663,8 +3663,8 @@
       '<path d="' + path + 'L' + x(l) + ',' + H + 'L' + x(P[0]) + ',' + H + 'Z" fill="url(#lgf)"/><path d="' + path + '" fill="none" stroke="#BAF8F0" stroke-width="2.2" stroke-linecap="round"/><circle cx="' + x(l) + '" cy="' + y(l) + '" r="4" fill="#BAF8F0"/></svg>';
   }
   function longDetail(d) {
-    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], need = LG.needed(95, +S.hrAge || 0, S.sex), fit = L.parts[0];
-    var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
+    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], fit = L.parts[0], drop = fit.measured ? AL.vo2Drop(S.altFt) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
+    var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' + (drop ? ' at your altitude' : '') : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
       Movement: '100 takes 13 weeks of full Movement scores', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
     var h = longChart(d, 92);
     if (L.score === null) h += '<p class="pt-lead">This score needs a longer look. ' + L.wait.map(function (w) { return esc(w.k) + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit + '.'; }).join(' ') + '</p>';

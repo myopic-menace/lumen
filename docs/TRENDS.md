@@ -83,7 +83,8 @@ judgment, and no study has tested these scores as a whole.
 - **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Active calories earn nothing. Rest
   days are left out of the step average. Today's score fades out the day about to leave the window (`activityLive`).
 - **Longevity (90 days):** cardio fitness 35, sleep 25, movement 25, resting heart rate 15, multiplied together so a weak
-  part pulls it down. It stops at 80 with a part under 50, and at 90 without a measured VO2 max.
+  part pulls it down. It stops at 80 with a part under 50, and at 90 without a measured VO2 max. A test at altitude is compared
+  as it would read at sea level (`vo2Drop`), and Lumen's own estimate allows for heart rate running lower asleep.
 
 100 means every part is at its best (`whole100`); a rounded 99.6 reads 99, and so does a score missing a part it needs.
 `to100` lists what each part takes and what it costs.

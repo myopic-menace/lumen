@@ -90,4 +90,10 @@ ok('longevity: weak parts pull it down, and limits hold', () => {
   assert.ok(go(best, 0, 60, true).score < 60);
   const none = LG.score({ days: person(best, 10), day: END, movement: () => null, vo2: null }); assert.equal(none.score, null); assert.equal(none.wait.length, 3);
 });
+{ // A test done at altitude is compared as it would read at sea level, and still counts as measured.
+  const at = (vo2) => LG.score({ days: {}, day: END, movement: () => null, vo2, age: 45, sex: 'm' }).parts[0];
+  const plain = at({ v: 45, measured: true }), high = at({ v: 45, measured: true, sea: 45 / 0.88 });
+  assert.equal(Math.round(plain.pct), 75); assert.ok(high.pct > plain.pct + 8 && high.pct < 95); assert.ok(high.v.startsWith('45.0') && high.measured);
+}
+
 console.log(n + ' longevity tests passed');

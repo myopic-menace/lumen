@@ -19,12 +19,15 @@
   function spo2Read(v, ft) { var r = spo2Range(ft); return v < r.flag ? 'low' : v < r.lo ? 'below' : 'ok'; }
 
   // Cardio fitness estimate (Uth et al., 2004): 15.3 x max heart rate / resting heart rate, in mL/kg/min.
+  // That method was built on resting heart rate awake and lying down. Lumen's resting rate is the lowest asleep, which
+  // runs about 20 to 30% under it, so it is raised by ASLEEP first, the careful end. Without that every estimate ran high.
   // Only with a resting heart rate from at least 5 nights (the median), and a max heart rate.
+  var ASLEEP = 1.2;
   function vo2Estimate(hrMax, restList) {
     var rs = (restList || []).filter(function (x) { return x >= 30 && x <= 120; }).sort(function (a, b) { return a - b; });
     if (!(hrMax >= 120 && hrMax <= 230) || rs.length < 5) return null;
     var rest = rs[rs.length >> 1];
-    return Math.round(15.3 * hrMax / rest * 10) / 10;
+    return Math.round(15.3 * hrMax / (rest * ASLEEP) * 10) / 10;
   }
   // How much lower a maximal test at this altitude reads than at sea level: about 6% per 1,000 m above 300 m
   // (Wehrlin and Hallén, 2006). As a share, 0 to 0.3.

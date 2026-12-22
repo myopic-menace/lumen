@@ -53,7 +53,8 @@
 
   /* ---------- the Longevity score ---------- */
   var SPAN = 90, NIGHTS = 28, WEEKS = 6;
-  /* x: { days, day, movement(day) -> that day's movement score or null, vo2: { v, measured }, age, sex }.
+  /* x: { days, day, movement(day) -> that day's movement score or null, vo2: { v, measured, sea }, age, sex }.
+     vo2.sea is what a test done at altitude would read at sea level, where the comparison table was measured.
      The parts are multiplied together rather than averaged, so a weak one pulls the total down. Fitness, sleep or
      movement under 50 keeps it at 80 or less, and without a measured VO2 max it stops at 90. Rounded down.
      { score, parts, cap: '' | 'weak' | 'fitness', weak, wait: [what it still needs] } */
@@ -64,7 +65,7 @@
     for (i = 0; i < 13; i++) { var m = x.movement(SC.addDays(x.day, -7 * i)); if (m !== null && m !== undefined) mv.push(m); }
     var avg = function (a) { return a.reduce(function (t, v) { return t + v; }, 0) / a.length; };
     var bpm = hr.length >= NIGHTS ? hr.sort(function (a, b) { return a - b; })[hr.length >> 1] : null, move = mv.length >= WEEKS ? avg(mv) : null;
-    var vo2 = x.vo2 && x.vo2.v > 0 ? x.vo2 : null, pct = vo2 ? percentile(vo2.v, x.age, x.sex) : null;
+    var vo2 = x.vo2 && x.vo2.v > 0 ? x.vo2 : null, pct = vo2 ? percentile(vo2.sea || vo2.v, x.age, x.sex) : null;
     var parts = [
       { k: 'Cardio fitness', w: 35, score: pct === null ? null : SC.curve(pct, FIT), v: vo2 ? vo2.v.toFixed(1) + ' mL/kg/min' : '–', pct: pct, measured: !!(vo2 && vo2.measured) },
       { k: 'Sleep', w: 25, score: SL.score, v: SL.score === null ? '–' : String(SL.score) },
