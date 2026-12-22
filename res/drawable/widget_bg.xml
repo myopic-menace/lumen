@@ -1,22 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Duskfall raised surface without blur (0.91; Duskfall 2.0 corners in 0.95). A widget cannot blur the wallpaper or cast a shadow outside its own
-     bounds, so this is the standard's no-blur surface: #0A0E18, the neutral 145° sheen (white 7% fading out, light from
-     the upper left), and the two inset edges, a faint light line along the top and left and a dark one along the
-     bottom and right. 22dp corners. No outline, no inner line. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle"><solid android:color="#38000000" /><corners android:radius="22dp" /></shape>
-    </item>
-    <item android:right="1dp" android:bottom="2dp">
-        <shape android:shape="rectangle"><solid android:color="#2EFFFFFF" /><corners android:radius="22dp" /></shape>
-    </item>
-    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="2dp">
-        <shape android:shape="rectangle"><solid android:color="#0A0E18" /><corners android:radius="21dp" /></shape>
-    </item>
-    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="2dp">
-        <shape android:shape="rectangle">
-            <gradient android:type="linear" android:angle="305" android:startColor="#12FFFFFF" android:endColor="#00FFFFFF" />
-            <corners android:radius="21dp" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Duskfall 2.1's card where nothing can be blurred: solid #0E1424, a faint 1 dp outline (white 13%), 22 dp corners.
+     Prism draws the frosted card itself and asks for none (Words.card). A widget can't cast a shadow outside its own
+     bounds, so there is none. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0E1424" />
+    <stroke android:width="1dp" android:color="#21FFFFFF" />
+    <corners android:radius="22dp" />
+</shape>

@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -19,66 +20,72 @@ import org.json.JSONObject;
    app stays closed. */
 public final class Widget extends AppWidgetProvider {
     @Override
-    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, width(m, id))); }
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); }
 
-    // Made wider or narrower on the Home screen: the top line is worded for the room it has.
+    // Resized (the top line is worded for the room it has), or told that the launcher draws the glass.
     @Override
-    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { m.updateAppWidget(id, render(c, width(m, id))); }
-
-    /* The widget's width in dp, or 0 when the launcher hasn't said. */
-    private static int width(AppWidgetManager m, int id) {
-        Bundle o = m.getAppWidgetOptions(id);
-        return o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-    }
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); }
 
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, Widget.class));
-        if (ids != null) for (int id : ids) m.updateAppWidget(id, render(c, width(m, id)));
+        if (ids != null) for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id)));
         HealthWidget.updateAll(c);
         ScoresWidget.updateAll(c);
         ActivityWidget.updateAll(c);
     }
 
-    static RemoteViews render(Context c, int width) {
-        // Under 230 dp the full title and the water button don't both fit, and the title was cut to "LUM...".
-        boolean narrow = width > 0 && width < 230;
+    static RemoteViews render(Context c, Words.Spot at) {
+        // With under 230 dp of room the full title and the water button don't both fit, and the title was cut to "LUM...".
+        int inner = at.inner();
+        boolean narrow = inner < 230;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
-        v.setTextViewText(R.id.title, narrow ? "Today" : c.getString(R.string.widget_title));
+        Words.card(v, R.id.w_root, at);
         v.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
         String day = Phone.today(c);
         JSONObject all = Phone.readJson(c, "widget.json"), days = all.optJSONObject("days"), x = days == null ? null : days.optJSONObject(day);
         RemoteViews.RemoteCollectionItems.Builder b = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
         int n = 0;
+        // Android refuses a widget whose pictures add up to more than one and a half screens; this keeps well under that.
+        int[] room = { 8 << 20 };
         if (x != null) {
-            n += section(c, b, "Habits", x.optJSONArray("habits"), "h", day);
-            n += section(c, b, "To-do", x.optJSONArray("todos"), "t", day);
+            n += section(c, b, inner, room, "Habits", x.optJSONArray("habits"), "h", day);
+            n += section(c, b, inner, room, "To-do", x.optJSONArray("todos"), "t", day);
         }
         v.setRemoteAdapter(R.id.list, b.build());
         Intent tap = new Intent(c, Phone.class).setAction(Phone.ACT_TAP);
         v.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 2, tap, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        boolean hasNext = next(c, v, all.optJSONObject("next"), day);
+        boolean hasNext = next(c, v, inner, all.optJSONObject("next"), day);
         // Water: one tap adds the usual glass. Shown once the app has handed over an amount.
         JSONObject w = all.optJSONObject("water");
-        if (w != null && w.optInt("ml") > 0) {
-            v.setViewVisibility(R.id.water_btn, View.VISIBLE);
+        boolean water = w != null && w.optInt("ml") > 0;
+        float left = inner;
+        if (water) {
             double tot = day.equals(w.optString("day")) ? w.optDouble("total", 0) : 0;
-            v.setTextViewText(R.id.water_btn, waterLabel(tot, w.optInt("ml"), w.optBoolean("us"), narrow));
+            Bitmap b2 = Words.put(c, v, R.id.water_btn, inner * .6f, false, Words.label(c, waterLabel(inner < 170 ? 0 : tot, w.optInt("ml"), w.optBoolean("us"), narrow), R.color.w_teal));
+            v.setContentDescription(R.id.water_btn, "Log a glass of water");
+            left -= Words.dp(c, b2.getWidth()) + 28 + 8;
             v.setOnClickPendingIntent(R.id.water_btn, PendingIntent.getBroadcast(c, 5, new Intent(c, Phone.class).setAction(Phone.ACT_WATER), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         } else v.setViewVisibility(R.id.water_btn, View.GONE);
-        v.setTextViewText(R.id.empty, x == null ? "Open Lumen to fill this in" : "All clear for today");
-        v.setViewVisibility(R.id.empty, n == 0 && !hasNext ? View.VISIBLE : View.GONE);
+        Words.put(c, v, R.id.title, left, false, Words.title(c, narrow ? "Today" : c.getString(R.string.widget_title)).atLeast(8));
+        v.setViewPadding(R.id.title, 0, 0, 0, Words.px(c, water ? 0 : 6));
+        // The water button's tap area is taller than what is drawn, so the card's 20 dp are counted from the drawn button.
+        v.setViewPadding(R.id.w_root, Words.px(c, 20), Words.px(c, water ? 13 : 20), Words.px(c, 20), Words.px(c, 20));
+        Words.put(c, v, R.id.empty, inner, false, Words.sub(c, n > 0 || hasNext ? "" : x == null ? "Open Lumen to fill this in" : "All clear for today"));
         return v;
     }
 
     /* The one next step, as the app worked it out at its last change. A habit or to-do is done right
        here, like a row tap; anything else (a quiz, a check-in, a one-tap food) opens Lumen at that step. */
-    private static boolean next(Context c, RemoteViews v, JSONObject nx, String day) {
+    private static boolean next(Context c, RemoteViews v, int inner, JSONObject nx, String day) {
         if (nx == null || !day.equals(nx.optString("day")) || nx.optString("text").isEmpty()) { v.setViewVisibility(R.id.next_box, View.GONE); return false; }
         v.setViewVisibility(R.id.next_box, View.VISIBLE);
-        v.setTextViewText(R.id.next_text, nx.optString("text"));
-        v.setTextViewText(R.id.next_sub, nx.optString("sub"));
-        v.setTextViewText(R.id.next_btn, nx.optString("btn", "Go"));
+        // Very narrow, the button's word moves under the step: the whole box does the same as the button.
+        String btn = nx.optString("btn", "Go");
+        boolean tight = inner < 170;
+        Bitmap go = Words.put(c, v, R.id.next_btn, inner * .45f, false, Words.caps(new Words.Line((tight ? "" : btn).toUpperCase(java.util.Locale.getDefault()), R.font.jost_semibold, 12.5f, c.getColor(R.color.w_ink)), .12f).atLeast(9));
+        Words.put(c, v, R.id.next_text, inner - 22 - (go == null ? 0 : Words.dp(c, go.getWidth()) + 40), false,
+            new Words.Line(nx.optString("text"), R.font.jost_medium, 14, c.getColor(R.color.w_text)).lines(2), (tight ? Words.label(c, btn, R.color.w_teal) : Words.sub(c, nx.optString("sub"))).gap(1));
         String act = nx.optString("act"), id = nx.optString("id");
         PendingIntent pi;
         if ("natodo".equals(act) || "nahabit".equals(act)) {
@@ -96,7 +103,7 @@ public final class Widget extends AppWidgetProvider {
         return true;
     }
 
-    private static int section(Context c, RemoteViews.RemoteCollectionItems.Builder b, String label, JSONArray rows, String kind, String day) {
+    private static int section(Context c, RemoteViews.RemoteCollectionItems.Builder b, int inner, int[] room, String label, JSONArray rows, String kind, String day) {
         if (rows == null || rows.length() == 0) return 0;
         int visible = 0;
         for (int i = 0; i < rows.length(); i++) {
@@ -105,31 +112,31 @@ public final class Widget extends AppWidgetProvider {
         }
         if (visible == 0) return 0;
         RemoteViews head = new RemoteViews(c.getPackageName(), R.layout.widget_head);
-        head.setTextViewText(R.id.head, label);
+        Words.put(c, head, R.id.head, inner, false, Words.title(c, label));
         b.addItem(("head" + kind).hashCode(), head);
+        boolean first = true;
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
             if (r == null || r.optBoolean("blocked")) continue;
+            if (room[0] <= 0) break;
             RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
+            row.setViewVisibility(R.id.rule, first ? View.GONE : View.VISIBLE);
+            first = false;
             // The mark is drawn: an open circle or a filled tick. A count ("5/20", "×2") stays text in the same spot.
             String mk = mark(r);
             boolean done = r.optBoolean("done"), tick = "✓".equals(mk), icon = tick || "○".equals(mk);
             row.setViewVisibility(R.id.mark_ic, icon ? View.VISIBLE : View.GONE);
-            row.setViewVisibility(R.id.mark, icon ? View.GONE : View.VISIBLE);
+            row.setViewVisibility(R.id.mark, View.GONE);
             if (icon) {
                 row.setImageViewResource(R.id.mark_ic, tick ? R.drawable.widget_check : R.drawable.widget_ring);
                 row.setContentDescription(R.id.mark_ic, tick ? "Done" : "Not done");
             } else {
-                row.setTextViewText(R.id.mark, mk);
                 // Over the limit of a habit to keep down: rose, the "behind" status colour. Any other count is soft mint.
-                row.setTextColor(R.id.mark, c.getColor(r.optBoolean("avoid") && !done ? R.color.w_heart : R.color.w_teal));
+                Words.put(c, row, R.id.mark, 35, false, Words.label(c, mk, r.optBoolean("avoid") && !done ? R.color.w_heart : R.color.w_teal).atLeast(8));
             }
-            row.setTextViewText(R.id.name, r.optString("name"));
-            row.setTextColor(R.id.name, c.getColor(done ? R.color.w_mute : R.color.w_text)); // done steps back, without fading
-            String sub = r.optString("sub");
-            row.setTextViewText(R.id.sub, sub);
-            row.setTextColor(R.id.sub, c.getColor(done ? R.color.w_mute : R.color.w_sub));
-            row.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
+            // Done steps back, without fading.
+            Bitmap words = Words.put(c, row, R.id.name, inner - 40, false, Words.name(c, r.optString("name"), done ? R.color.w_mute : R.color.w_text), Words.sub(c, r.optString("sub")));
+            if (words != null) room[0] -= words.getByteCount();
             row.setOnClickFillInIntent(R.id.row, new Intent().putExtra("kind", kind).putExtra("id", r.optString("id")).putExtra("day", day)
                 .putExtra("occurrence", r.optString("due", "")));
             b.addItem((kind + r.optString("id")).hashCode(), row);
