@@ -3600,18 +3600,43 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
 .view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
 .view .goodthings .field { margin-top: 10px; }
 
+/* Habits as one list (0.103, Ev's pick A): seven days on top, one add box, the day in order, swipe a row. */
+.view .glass.card.dstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 10px 8px 8px; }
+.dstrip button { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 66px; padding: 6px 0; border-radius: 14px; color: var(--sk-muted); font: 400 13px/1.2 var(--sk-body); }
+.dstrip .on { background: rgba(255, 255, 255, .12); color: var(--sk-text); font-weight: 500; }
+.dstrip svg { width: 36px; max-width: 88%; height: auto; overflow: visible; } .dstrip circle { fill: none; stroke-width: 2.6; } .dstrip .trk { stroke: var(--sk-track); } .dstrip .arc { stroke: url(#skRing); stroke-linecap: round; }
+.dstrip text { font: 500 12px var(--sk-body); fill: var(--sk-text); text-anchor: middle; } .dstrip path { fill: none; stroke: var(--sk-text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dsum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin: 0 0 14px; font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-muted); }
+.dsum .hgentle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 500; } .dsum .hgentle .ic { width: 15px; height: 15px; }
+.view .addbox .logsearch { margin: 0; } .addbox { margin-bottom: 6px; }
+#addmore:empty { display: none; } #addmore .chips { margin: 12px 0 0; gap: 8px; } #addmore p { margin: 12px 0 4px; overflow-wrap: anywhere; } #addmore .linkbtn { min-height: 40px; }
+.view > .addbox + .mchips { margin-top: 14px; margin-bottom: 0; }
+/* A habit's tick is round and a to-do's is square, so the two read apart in one list. */
+.hrow[data-press="hpmore"] .tick { border-radius: 50% !important; }
+.hrow[data-press] { touch-action: pan-y; }
+.view .glass.card.hlist.swiping, .view details.glass.card.swiping { overflow: clip !important; }
+.swrow { z-index: 1; position: relative; border-color: transparent !important; } .swrow > * { pointer-events: none; }
+.swrow::before { content: ""; position: absolute; z-index: -1; inset: -2px calc(-1 * var(--sk-pad)) 0; background: #1D2539; }
+.hrow[data-press] .tick.ring:not(.done) { border-color: transparent !important; background: none !important; } .hrow .tick.ring .pring { position: absolute; inset: -3.5px; }
+.view details.glass.card#done-habits { padding-top: 6px; padding-bottom: 6px; } #done-habits > summary { border-top: 0; }
+.swund { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 var(--sk-pad); font: 500 15px/1.2 var(--sk-body); color: var(--sk-text); background: rgba(255, 255, 255, .06); }
+.swund.l { justify-content: flex-end; } .swund.no { background: none; }
+.swund.go.r { background: #BAF8F0; color: var(--sk-ink); } .swund.go.l { background: #B4C0FF; color: var(--sk-ink); }
+
 /* ---------- Longevity roadmap (Everett's pick, Dec 22 2026: One Step) ---------- */
 .lr-top { display: flex; gap: 18px; align-items: center; margin: 0 0 var(--sk-gap); }
 .view .lr-top > .sk-num { flex: none; font: 300 64px/1 var(--sk-display) !important; letter-spacing: -.02em !important; }
 .lr-top p { margin: 0; font: 400 15.5px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-top strong { font-weight: 500; color: #fff; }
 .lr-soft { margin: 0 0 var(--sk-gap); padding: 13px 16px; border-radius: 16px; background: rgba(255, 255, 255, .06); box-shadow: var(--sk-line-in); font: 400 15px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-soft b { font-weight: 500; color: #fff; }
 .lr-bar { display: block; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .16); overflow: hidden; } .lr-bar u { display: block; height: 100%; border-radius: 6px; background: var(--sk-aurora); }
-.view .lr-big h2 { margin: 10px 0 6px; font: 300 27px/1.15 var(--sk-display); letter-spacing: 0; color: var(--sk-text); text-wrap: balance; }
+/* A step's name is read, not a label, so it stays as written (like h2.df-name) and leads its card. */
+.view .lr-big h2 { margin: 10px 0 6px; font: 300 27px/1.15 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--sk-text) !important; text-wrap: balance; }
 .lr-big p { margin: 0; font: 400 15.5px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-big p.lr-ask { font-size: 17px; color: #fff; }
 .lr-big .lr-bar { margin: 18px 0 8px; } .lr-big .lr-pr + p { margin-top: 16px; } .lr-big p + p { margin-top: 12px; } .lr-big .btn { margin-top: 18px; } .lr-big .btn + .btn { margin-top: 10px; }
 .lr-big p.lr-day { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); box-shadow: var(--sk-line-in); } .lr-day b, .lr-hint b { font-weight: 500; color: #fff; }
 .lr-pr { display: flex; justify-content: space-between; gap: 12px; font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-muted-frost); } .lr-pr span + span { text-align: right; }
-.view .lr-sec { margin: 24px 0 12px; font: 500 12.5px/1.3 var(--sk-body); letter-spacing: .16em; text-transform: uppercase; color: var(--sk-soft); }
+.view .lr-sec { margin: 24px 0 12px; }
+.lr-form > .field:first-child { margin-top: 0; }
 .view .glass.card.lr-rows { padding: 4px 0 !important; }
 .lr-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 14px var(--sk-pad); border: 0; border-top: 1px solid var(--sk-line); background: none; color: inherit; text-align: left; font: 400 14.5px/1.35 var(--sk-body); } .lr-rows > :first-child { border-top: 0; }
 .lr-row .tx { flex: 1; min-width: 0; } .lr-row b { display: block; font: 500 17px/1.25 var(--sk-body); color: var(--sk-text); } .lr-row .tx > span { display: block; margin-top: 2px; color: var(--sk-muted-frost); }
@@ -3628,5 +3653,5 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
 .lr-big p.lr-hint { margin-top: 12px; font-size: 14.5px; color: var(--sk-muted-frost); } .lr-hint .ic { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--sk-a1); }
 .view .glass.card.lr-dl { padding: 4px 0 !important; } .lr-dl > div { padding: 13px var(--sk-pad); border-top: 1px solid var(--sk-line); } .lr-dl > div:first-child { border-top: 0; } .lr-dl b { display: block; font: 500 16px/1.3 var(--sk-body); color: var(--sk-text); } .lr-dl span { font: 400 15px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-dl a { color: var(--sk-a1); }
 .lr-p { margin: 10px 0 0; font: 400 15px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-p b { font-weight: 500; color: #fff; } .lr-h + .lr-p, .card > .lr-p:first-child { margin: 0 0 14px; } .lr-p + .chips { margin-top: 12px; } .lr-p.lr-gap { margin-top: 18px; }
-.view .lr-h { margin: 0 0 6px; font: 500 19px/1.25 var(--sk-body); letter-spacing: 0; color: var(--sk-text); }
+.view .lr-h { margin: 0 0 6px; }
 .card > .kicker + .lr-bar { margin: 14px 0 8px; }

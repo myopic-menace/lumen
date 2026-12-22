@@ -61,7 +61,7 @@
   function goal(k, v) { return k === 'regular' || k === 'longer' ? did(k, v) : k === 'steps' ? num(v) : String(Math.round(v)); }
   function size(s) {
     var was = s.did !== undefined && s.did !== null ? 'Last week was ' + did(s.k, s.did) + (s.k === 'regular' ? ', with ' + Math.round(s.was) + ' as the goal' : ' of ' + goal(s.k, s.was)) + '. ' : '';
-    return { new: 'It starts just past your last four weeks (' + sizeName(s.k, s.from) + ').', up: was + 'That is steady, so it grows a little.', fast: was + 'That went well past the goal, so it grows more than usual.', met: was + (s.k === 'hard' ? 'One more week like that and it grows.' : 'It stays, so your average can catch up.'),
+    return { new: 'It starts one notch above your last four weeks (' + sizeName(s.k, s.from) + ').', up: was + 'That is steady, so it grows a little.', fast: was + 'That went well past the goal, so it grows more than usual.', met: was + (s.k === 'hard' ? 'One more week like that and it grows.' : 'It stays, so your average can catch up.'),
       nudge: was + 'Close, and holding up, so it still grows by a small step.', close: was + 'Close counts. It stays the same.', settle: was + 'After three weeks of growing, this one stays put so your body can catch up.',
       slip: was + 'One short week after good ones changes nothing.', spared: was + (REASON[s.why] || 'There was a reason') + ', so the goal stays and nothing is lost.', easier: was + 'It moves closer to what fits your weeks, and grows again from there.',
       floor: was + 'It is already small, so it stays. Any part of it helps.',
@@ -158,7 +158,7 @@
     var l = m.labs.rows, f = m.labs.food && FOOD[m.labs.food.k], sk = m.labs.skipped || [], off = sk.length ? note('Not compared: ' + esc(sk.map(function (x) { return x.name + ' ' + x.entered.trim() + ' (' + when(x.day, { month: 'short' }) + ')'; }).join(', ')) + '. Results in another unit, or written as a limit, are kept as entered.') : '';
     if (!l.length) return card(row('measure-open', '', 'Add your results', 'The plan works without them. With them, it leans toward what they show.', ic('chev')) + off);
     return card(l.map(function (r) { return row('', '', esc(r.name), esc(labSay(r, m)), em(r.value + '<br>' + esc(r.unit))); }).join('') +
-      (f ? row(m.has.food ? '' : 'mroadfood', m.labs.food.k, f[0], f[1] + (m.has.food ? ' In your habits.' : ' Tap to add it to your habits.'), em(f[2])) : '') + row('measure-open', '', 'Add new results', 'The plan is worked out again as soon as they are in.', ic('chev')) + off + note('Blood work never changes your score. Targets and medicines are your doctor’s call.'));
+      (f ? row(m.has.food ? '' : 'mroadfood', m.labs.food.k, f[0], f[2] + '. ' + f[1] + (m.has.food ? ' In your habits.' : ' Tap to add it to your habits.'), m.has.food ? ic('check') : ic('plus')) : '') + row('measure-open', '', 'Add new results', 'The plan is worked out again as soon as they are in.', ic('chev')) + off + note('Blood work never changes your score. Targets and medicines are your doctor’s call.'));
   }
   function markSay(x, v) { return x.unit === 'sec' ? (v >= 60 ? Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + Math.round(v % 60) : Math.round(v) + ' s') : num(v) + (x.unit === 'lb' ? ' lb' : ''); }
   function check(m) {
