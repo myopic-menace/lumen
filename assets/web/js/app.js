@@ -5512,6 +5512,13 @@
       return '<button class="chip" data-act="lwset" data-id="' + v + '">' + v + ' ' + esc(LS.shownUnit('ml', S.units)) + '</button>';
     }).join('') + '</div>';
   }
+  /* 0.125: a workout's heart rate from the ring can be cleared when it was wrong. The workout stays, and then counts by
+     its minutes and effort. */
+  function ringHrRow(e) {
+    var x = ZN.sessionFor(S, e, true); if (!x || x.id.indexOf('lumen-') !== 0) return '';
+    var avg = ZN.average(x.rec.bins); if (!avg) return '';
+    return '<div class="between hrclear"><span class="small">Heart rate from the ring<br><b>About ' + avg + ' bpm on average' + (ZN.counts(x.id, x.rec) ? '' : ', not counted') + '</b></span><button class="chip" data-act="lhrclear" data-id="' + esc(x.id) + '">Clear</button></div>';
+  }
   function logForm() {
     if (pickedMode()) return pickedForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
@@ -5545,6 +5552,7 @@
     h += whenField(e ? e.at : flow === 'food' ? flowStamp() : nowAt(logDay));
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in your usuals.'); }
     if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', 'Every food you log becomes a usual, one tap next time. This keeps it at the front.');
+    if (e && type === 'cardio') h += ringHrRow(e);
     h += '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button>' + (e ? '<button class="btn danger" data-act="ldel" data-id="' + esc(e.id) + '">Delete</button>' : '') + '</div>';
     return h;
   }
@@ -6195,6 +6203,12 @@
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
       else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
+      else if (a === 'lhrclear') {
+        var hrWas = S.hrz && S.hrz[id]; if (!hrWas) return true;
+        delete S.hrz[id]; cache = {}; save(); keepInputs();
+        toastUndo('Heart rate cleared', function () { S.hrz[id] = hrWas; cache = {}; save(); keepInputs(true); toast('Taken back'); });
+        return true;
+      }
       else if (a === 'lbulk') { entMenu = null; logAll = true; bulk = { day: logDay || today(), ids: [], to: '', mode: id === 'unit' ? 'unit' : 'move' }; }
       else if (a === 'lbulkunit' && bulk) { var bu = String(id).split(':'); bulk.unit = bu[0]; bulk.meant = bu[1]; }
       else if (a === 'lbulkfix' && bulk && bulk.mode === 'unit') {
@@ -8966,17 +8980,25 @@
   function liveWanted(w) { return hasNative() && !!(ringInfo && ringInfo.paired) && S.liveHr !== false && !(w && w.kind === 'strength'); }
   // The ring can't sync while it is streaming live heart rate to a workout or a breathing session.
   function ringStreaming() { var w = S.workout; return !!(w && !w.endAt && w.kind !== 'strength' || breath && breath.running); }
+  /* 0.125: a workout uses the ring's exercise measurement, which wants the kind of activity (the ring maker's numbers,
+     65535 for any other) and the span heart rate can move in. The top of the span is kept wide, so a max set too low
+     never cuts off a real reading. Breathing sits still and is read beat by beat. */
+  var RING_KIND = [[/stair|step/i, 48], [/elliptical/i, 7], [/hike/i, 21], [/walk/i, 14], [/run|jog/i, 12], [/cycl|bike/i, 5], [/\brow/i, 11], [/swim/i, 13]];
+  function ringWorkout(name) {
+    var k = RING_KIND.filter(function (x) { return x[0].test(name); })[0], age = S.hrAge >= 10 && S.hrAge <= 100 ? +S.hrAge : 0;
+    return { act: k ? k[1] : 65535, rest: Math.round(Math.max(35, Math.min(100, restMedian(today()) || 60))), max: Math.round(Math.max(150, Math.min(230, Math.max(230 - (age || 30), ZN.maxHr(S) || 0)))) };
+  }
   function liveBegin(title, t0, gps, again, w) {
     if (!hasNative()) return;
     liveN = 0; liveSt = null;
-    try { liveSt = call('liveStart', { title: title, t0: t0, hr: liveWanted(w), gps: !!gps, again: !!again }) || null; } catch (e) { liveSt = null; }
+    try { liveSt = call('liveStart', Object.assign({ title: title, t0: t0, hr: liveWanted(w), gps: !!gps, again: !!again }, title === 'Breathing' ? {} : ringWorkout(title))) || null; } catch (e) { liveSt = null; }
   }
   function liveTake(into) {
     if (!hasNative()) return null;
     var o = null; try { o = call('liveTake', { from: liveN, fromFix: into && into.fixN || 0 }); } catch (e) { o = null; }
     if (!o) return null;
     if ((o.n || 0) < liveN) liveN = 0; // the phone started over (Lumen was closed): nothing is double counted
-    if (into) { into.hr = into.hr || []; (o.samples || []).forEach(function (x) { if (into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); }
+    if (into) { if (o.ex) into.hrEx = true; into.hr = into.hr || []; (o.samples || []).forEach(function (x) { if (into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); }
     if (into && into.gps && o.fix) {
       // The phone counts from zero again if Lumen was closed in between: carry on from the distance so far.
       if ((o.fixN || 0) < (into.fixN || 0)) { into.fixN = 0; into.fixAdd = into.fix && into.fix.length ? into.fix[into.fix.length - 1][1] : 0; o = call('liveTake', { from: o.n || 0, fromFix: 0 }) || o; }
@@ -9001,6 +9023,7 @@
     if (b > 0 && st === 'live') return ic('heart') + '<b>' + b + '</b> bpm' + (max ? ' · Zone ' + Math.max(1, ZN.zoneOf(b, max)) : '');
     if (/^error/.test(st)) return 'No live heart rate: ' + esc(st.slice(7) || 'the ring did not answer');
     if (st === 'ended') return 'Live heart rate ended';
+    if (st === 'live') return 'No clear heart rate from the ring right now';
     return 'Connecting to the ring for heart rate…';
   }
   // Samples [[ms, bpm]] to 5-bpm bands in seconds; each sample stands for the time to the next one, at most 10 s.
@@ -9384,6 +9407,7 @@
     if (hrSummary(w.hr)) {
       if (!S.hrz || typeof S.hrz !== 'object' || Array.isArray(S.hrz)) S.hrz = {};
       S.hrz['lumen-' + w.t0] = { at: start, min: Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), name: w.kind === 'strength' ? 'Strength' : w.activity, bins: hrBands(w.hr) };
+      if (w.hrEx) S.hrz['lumen-' + w.t0].ex = 1;
     }
     if (w.gps && fitActivity(w.activity)) { var fo = w.test ? mileOf(w) : { };
       // A mile that gave no result still counts as an ordinary walk, for someone who turned those on.

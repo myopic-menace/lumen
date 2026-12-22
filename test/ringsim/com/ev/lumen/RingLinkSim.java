@@ -76,6 +76,22 @@ public final class RingLinkSim {
         }
     }
 
+    /* A workout's heart rate, listened to on its own thread. */
+    static final class Hr implements RingLink.Beat {
+        final List<Integer> got = java.util.Collections.synchronizedList(new ArrayList<Integer>());
+        final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean(false);
+        volatile String state = "", error = null;
+        Thread thread;
+        @Override public void beat(int b) { got.add(b); }
+        @Override public void state(String s) { state = s; }
+        void start(final int[] w) {
+            thread = new Thread(new Runnable() { @Override public void run() { try { link().live(Hr.this, stop, 60000, w); } catch (Exception e) { error = String.valueOf(e.getMessage()); } } });
+            thread.start();
+        }
+        void until(String s) throws Exception { for (int i = 0; i < 200 && !state.equals(s) && error == null; i++) Thread.sleep(50); eq("state", s, state + (error == null ? "" : " " + error)); }
+        void stop() throws Exception { stop.set(true); thread.join(15000); }
+    }
+
     static final String A1 = "5A:00:00:00:00:01", A2 = "5A:00:00:00:00:02", A3 = "5A:00:00:00:00:03";
 
     public static void main(String[] a) throws Exception {
@@ -268,6 +284,43 @@ public final class RingLinkSim {
             String paused = failure(false);
             set("CONNECT_MS", 20000);
             ok("a paused search is named: " + paused, paused != null && paused.contains("paused Bluetooth scanning"));
+        } });
+
+        // 15. Workout heart rate (0.125) comes from the ring's exercise measurement, never from single beats.
+        if (!timesOnly) run(15, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            final Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
+            pairThenSync(); closeParked();
+            RingLink.write(ctx, "featuresOn", "2026-01-01");
+            RingLink.ASK_MS = 100; RingLink.SAME_MS = 700; RingLink.CHECK_MS = 600;
+            r.asked.clear(); r.bpm = 0;
+            Hr h = new Hr();
+            h.start(new int[]{ 48, 55, 190 });
+            h.until("live"); Thread.sleep(500);
+            ok("settings, then the mode", r.asked.indexOf("2f07290330003732be") >= 0 && r.asked.indexOf("2f03220302") > r.asked.indexOf("2f07290330003732be"));
+            ok("the still-hand mode is not used", !r.asked.contains("2f03220203"));
+            eq("nothing shown before the ring has a value", 0, h.got.size());
+            eq("a cut-off workout is put right by the next sync", "", String.valueOf(RingLink.read(ctx, "featuresOn")).replace("null", ""));
+            r.bpm = 170; Thread.sleep(500);
+            ok("the ring's own value is shown", h.got.size() > 1 && h.got.get(h.got.size() - 1) == 170);
+            r.frozen = true; Thread.sleep(1200); int before = h.got.size(); Thread.sleep(500);
+            eq("a reply that never changes is an old value", before, h.got.size());
+            r.frozen = false; r.mode3 = 1; Thread.sleep(1500);
+            eq("a mode the ring dropped is asked for again", 2, r.mode3);
+            ok("and readings carry on", h.got.size() > before);
+            h.stop();
+            eq("ends without an error", null, h.error);
+            eq("back to automatic", 1, r.mode3);
+            eq("the day's setup is left as it was", "2026-01-01", RingLink.read(ctx, "featuresOn").trim());
+            eq("no link left open after a workout", 0, Sim.live);
+            ok("the ring log never holds the heart rate", logged("workout heart rate ended: asked ") && !logged("170"));
+            // Refused: an error, and no number.
+            r.noWorkout = true; h = new Hr(); h.start(new int[]{ 48, 55, 190 }); h.thread.join(15000);
+            ok("refused is said: " + h.error, h.error != null && h.error.contains("did not start") && h.got.isEmpty());
+            // A lost link is an error too, so Live connects again.
+            r.noWorkout = false; h = new Hr(); h.start(new int[]{ 48, 55, 190 }); h.until("live"); r.loseLink(); h.thread.join(15000);
+            ok("a lost link ends it: " + h.error, h.error != null && !h.thread.isAlive() && !RingLink.BUSY.get());
+            RingLink.ASK_MS = 2000; RingLink.SAME_MS = 30000; RingLink.CHECK_MS = 30000;
         } });
 
         ok("no crash in the pretend radio", Sim.crash == null);

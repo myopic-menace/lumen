@@ -129,10 +129,10 @@ public final class RingProto {
     public static byte[] reqParamRead(int id) { return new byte[]{ 0x2f, 0x02, 0x20, (byte) id }; }
     public static byte[] reqSetFeatureMode(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x22, (byte) feature, (byte) mode }; }
     public static byte[] reqSetFeatureSubscription(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x26, (byte) feature, (byte) mode }; }
-    /* Live heart rate (0.51): daytime HR switched to "connected live" and subscribed, re-sent every 15 seconds because
+    /* Live heart rate at rest, for a breathing session (0.51): daytime HR switched to "connected live" and subscribed, re-sent every 15 seconds because
        the ring drops back after about 20; it then sends one 2f .. 28 02 frame per beat (reference project
-       live_heart_rate). */
-    public static final int FEATURE_DAYTIME_HR = 0x02, MODE_AUTOMATIC = 1, MODE_LIVE = 3, SUB_OFF = 0, SUB_LATEST = 2;
+       live_heart_rate). Not for workouts: it is the ring's reading for a still hand. */
+    public static final int FEATURE_DAYTIME_HR = 0x02, FEATURE_EXERCISE_HR = 0x03, MODE_AUTOMATIC = 1, MODE_REQUESTED = 2, MODE_LIVE = 3, SUB_OFF = 0, SUB_LATEST = 2;
     public static final long LIVE_BURST_MS = 15000;
     /* One live beat: { bpm, ibi ms }, or null when the packet is something else or the beat isn't valid. */
     public static int[] liveBeat(Packet p) {
@@ -141,6 +141,40 @@ public final class RingProto {
         if (((hi >> 4) & 0x0f) != 1 || ibi < 300 || ibi > 2000) return null;
         return new int[]{ Math.round(60000f / ibi), ibi };
     }
+    /* The middle of the last beats, so one missed or doubled beat never becomes a heart rate. Says nothing (0) until
+       at least 4 beats came within 15 seconds and three in four of the last 8 are close to their middle. */
+    public static final class Beats {
+        private final java.util.ArrayDeque<long[]> last = new java.util.ArrayDeque<long[]>();
+        public int add(int ibi, long atMs) {
+            last.addLast(new long[]{ atMs, ibi });
+            while (last.size() > 8 || atMs - last.peekFirst()[0] > 15000) last.removeFirst();
+            int n = last.size(), near = 0, i = 0;
+            if (n < 4) return 0;
+            long[] v = new long[n];
+            for (long[] b : last) v[i++] = b[1];
+            java.util.Arrays.sort(v);
+            double mid = (v[(n - 1) / 2] + v[n / 2]) / 2.0;
+            for (long x : v) if (Math.abs(x - mid) <= mid * 0.2) near++;
+            return near * 4 >= n * 3 ? (int) Math.round(60000 / mid) : 0;
+        }
+    }
+
+    /* Workout heart rate (0.125): the ring's own exercise measurement, which works heart rate out from the light signal
+       and the hand's movement together. The workout's kind and the person's resting and maximum heart rate are written
+       first, then the feature is set to "requested" (reference project exercise_start). The ring sends nothing by
+       itself; its newest value is asked for (reference project feature_latest). */
+    public static byte[] reqWorkoutHr(int activity, int rest, int max) {
+        return new byte[]{ 0x2f, 0x07, 0x29, FEATURE_EXERCISE_HR, (byte) (activity & 0xff), (byte) ((activity >> 8) & 0xff), (byte) rest, 50, (byte) max };
+    }
+    public static byte[] reqFeatureLatest(int feature) { return new byte[]{ 0x2f, 0x02, 0x24, (byte) feature }; }
+    /* Heart rate in a reply to reqFeatureLatest(FEATURE_EXERCISE_HR), or 0 when the ring has none yet. */
+    public static int workoutBpm(Packet p) {
+        if (p == null || p.tag != 0x2f || p.payload.length < 12 || p.u8(0) != 0x25 || p.u8(1) != FEATURE_EXERCISE_HR || p.u8(2) != 0) return 0;
+        int bpm = p.u8(11);
+        return bpm >= 30 && bpm <= 230 ? bpm : 0;
+    }
+    /* Whether the ring said yes: result byte 0 in the reply to a feature's settings (0x2a) or its mode (0x23). */
+    public static boolean accepted(Packet p) { return p != null && p.payload.length > 2 && p.u8(2) == 0; }
     public static byte[] reqDataFlush() { return new byte[]{ 0x28, 0x01, 0x00 }; }
     /* Wipes the ring back to its factory state: key, Bluetooth pairings and stored readings.
        Only for the owner's explicit "hand the ring back" action. The ring usually resets without answering. */

@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /* A workout or breathing session in progress (0.51): the ongoing notification with its running timer (the "live
    activity" on the lock screen), and live heart rate from the ring while it lasts. Samples are kept here, one every
-   2 seconds at most, so a page paused behind the lock screen loses nothing: it takes them when it comes back and
+   2 seconds at most (since 0.125 from the ring's exercise measurement, see RingLink.live), so a page paused behind the lock screen loses nothing: it takes them when it comes back and
    when the session is saved. Nothing is written to disk; closing Lumen ends the stream (the timer in the saved
    workout carries on). */
 final class Live {
@@ -30,33 +30,47 @@ final class Live {
     private static volatile String title = "", state = "off";
     private static volatile long t0 = 0, lastNote = 0;
     private static volatile int bpm = 0;
-    private static volatile boolean active = false;
+    private static volatile long bpmAt = 0;
+    static final long OLD_MS = 15000;
+    /* A heart rate older than 15 seconds is not the heart rate now. */
+    private static int now() { return bpm > 0 && System.currentTimeMillis() - bpmAt < OLD_MS ? bpm : 0; }
+    private static volatile boolean active = false, exercise = false; // read by the ring's exercise measurement
 
-    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, boolean gps, boolean again) {
+    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, final int[] workout, boolean gps, boolean again) {
         stopStream();
         synchronized (samples) { samples.clear(); }
-        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; pausedNow = false; active = true;
+        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; pausedNow = false; active = true; exercise = hr && workout != null;
         note(c);
         if (gps) Track.begin(c, again); else Track.finish(c);
         if (hr) {
             final AtomicBoolean s = new AtomicBoolean(false);
             stop = s;
             new Thread(new Runnable() { @Override public void run() {
-                try {
-                    new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).live(new RingLink.Beat() {
-                        long lastAt = 0;
-                        @Override public void beat(int b, int ibi) {
-                            long now = System.currentTimeMillis();
-                            bpm = b;
-                            if (now - lastAt >= 2000) { lastAt = now; synchronized (samples) { if (samples.size() < 8000) samples.add(new long[]{ now, b }); } }
-                            if (now - lastNote >= 10000) note(c);
-                        }
-                        @Override public void state(String st) { state = st; }
-                    }, s, MAX_MS);
-                    if (stop == s) state = "ended";
-                } catch (Exception e) {
-                    App.logError(c, "live hr: " + e.getMessage());
-                    if (stop == s) state = "error: " + (e.getMessage() == null ? e.toString() : e.getMessage());
+                // A link that drops mid-workout is made again; five failures in a row end it.
+                final int[] failed = { 0 };
+                final long end = System.currentTimeMillis() + MAX_MS;
+                while (!s.get()) {
+                    try {
+                        new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).live(new RingLink.Beat() {
+                            long lastAt = 0;
+                            @Override public void beat(int b) {
+                                if (stop != s) return;
+                                long now = System.currentTimeMillis();
+                                failed[0] = 0; bpm = b; bpmAt = now;
+                                if (now - lastAt >= 1900) { lastAt = now; synchronized (samples) { if (samples.size() < 8000) samples.add(new long[]{ now, b }); } }
+                                if (now - lastNote >= 10000) note(c);
+                            }
+                            @Override public void state(String st) { if (stop == s) state = st; }
+                        }, s, end - System.currentTimeMillis(), workout);
+                        if (stop == s) { state = "ended"; note(c); }
+                        return;
+                    } catch (Exception e) {
+                        App.logError(c, "live hr: " + e.getMessage());
+                        if (stop != s) return;
+                        if (++failed[0] >= 5) { state = "error: " + (e.getMessage() == null ? e.toString() : e.getMessage()); note(c); return; }
+                        state = "connecting"; note(c);
+                        try { Thread.sleep(3000); } catch (InterruptedException x) { return; }
+                    }
                 }
             } }, "lumen-live-hr").start();
         }
@@ -81,7 +95,7 @@ final class Live {
     static JSONObject take(int from, int fromFix) {
         JSONObject o = new JSONObject();
         try {
-            o.put("bpm", bpm); o.put("state", state);
+            o.put("bpm", now()); o.put("state", state); o.put("ex", exercise);
             JSONArray a = new JSONArray();
             synchronized (samples) {
                 for (int i = Math.max(0, from); i < samples.size(); i++) a.put(new JSONArray().put(samples.get(i)[0]).put(samples.get(i)[1]));
@@ -141,7 +155,8 @@ final class Live {
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        String text = pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
+        int bpm = now();
+        String text = pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("live") ? "No clear heart rate right now" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
         Notification.Builder b = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_mono)
             .setContentTitle(title)

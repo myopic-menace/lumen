@@ -73,6 +73,10 @@ public final class Sim {
         public final List<byte[]> history = new ArrayList<byte[]>(); // tag, length, time (4 bytes), body
         public volatile BluetoothGatt link;
         public final List<String> asked = java.util.Collections.synchronizedList(new ArrayList<String>());
+        /* Its workout heart rate: refused, none yet (0), or a value; frozen repeats one reply; drop ends the mode or the link. */
+        public volatile boolean noWorkout = false, frozen = false;
+        public volatile int bpm = 0, mode3 = 1, tick = 0;
+        public void loseLink() { BluetoothGatt g = link; if (g != null) { unlink(g); g.cb.onConnectionStateChange(g, 8, BluetoothProfile.STATE_DISCONNECTED); } }
         private byte[] nonce;
         private boolean in;
 
@@ -123,7 +127,10 @@ public final class Sim {
                     out.add(f(0x2f, 0x2e, res));
                 }
                 else if (!in) out.add(f(0x2f, 0x2f, 1));
-                else if (ext == 0x22) out.add(f(0x2f, 0x23, q[3], 0));
+                else if (ext == 0x29) out.add(f(0x2f, 0x2a, q[3], noWorkout ? 1 : 0));
+                else if (ext == 0x24) { if (!frozen) tick++; out.add(f(0x2f, 0x25, q[3], mode3 == 2 ? 0 : 2, 2, 2, tick & 0xff, 0, 5, 16, 0, 29, bpm, 0, 0, 0)); }
+                else if (ext == 0x20 && q[3] == 3) out.add(f(0x2f, 0x21, 3, mode3, 0, 0, 0));
+                else if (ext == 0x22) { if (q[3] == 3) mode3 = q[4]; out.add(f(0x2f, 0x23, q[3], 0)); }
                 else if (ext == 0x26) out.add(f(0x2f, 0x27, q[3], 0));
                 else if (ext == 0x20) { if (ring5) out.add(f(0x2f, 0x21, q[3], 0, 0, 0, 1)); }
             }

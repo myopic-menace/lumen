@@ -11,3 +11,10 @@
 - js/roadmap.js `build(rm, now, x)`: four 42-day phases from `S.roadmap.start`; each measure's target ramps weekly from the frozen baseline (`S.roadmap.base`, the 30 days before it was built) to its peak (`ideal`) over 24 weeks. Status compares the last 14 days with this week's target. `daily` (steps, aerobic, strength, sleep, protein, fiber) is written to `S.roadmap.daily`, which `OP.plan` applies while `S.roadmap.on`.
 - app.js `roadmap()` builds it the first time there are 14 nights; `rmVals(end, n)` computes the measures. Health Connect: `hcAuto` reads 10 years once (`S.hcBackfill`), again when the past-data permission appears, else 7 days, and merges with `HC.merge` (fills only missing values).
 - Weekly review key: the Monday of the coming week on Sundays, the current week otherwise (`S.weekFocus = { week, k }`).
+
+## Workout heart rate (0.125)
+
+- Source: the ring's exercise measurement (feature 0x03, set to "requested", newest value asked for every 2 seconds). Requests and replies follow the open_oura reference project. Single beats (feature 0x02) are used only for breathing sessions, as the middle of the last beats.
+- No value from the ring, or a reply that has not changed at all for 30 seconds, is shown as no clear heart rate. The last number is never kept on screen past 15 seconds.
+- Saved in `S.hrz['lumen-' + start]` as seconds per 5 bpm band, with `ex: 1`. Records without `ex` were read beat by beat before 0.125: kept, shown as not counted, and left out of zones and training minutes.
+- The ring log (Settings > Ring) says how often the ring was asked and how many readings came, never the heart rate itself.
