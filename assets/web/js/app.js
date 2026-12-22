@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -1085,8 +1085,8 @@
   var BD = window.LumenBed;
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
-  var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g' };
+  var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', vo2walk: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g' };
   /* 0.83: skin temperature in the unit the person reads. The ring and every import keep it in °C; with US units it is
      shown in °F, like weight in pounds and water in fluid ounces. It is a difference from the person's own usual, so
      it scales by 1.8 and never adds 32. tempText: "+0.4", "−0.2", "0.0". */
@@ -1121,6 +1121,7 @@
     exMin: 'Minutes of cardio and workouts, on the days you did any.',
     z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
     z45Min: 'Minutes of hard effort (zones 4 and 5), where talking is difficult.',
+    vo2walk: 'An estimate of how well your heart and lungs deliver oxygen (VO2 max), from your pace and heart rate on walks and runs, at your home altitude. Higher is fitter, and it changes slowly.',
     vo2est: 'An estimate of how well your heart and lungs deliver oxygen (VO2 max). Higher is fitter, and it changes slowly.',
     actScore: 'Lumen\'s own score for your last 7 days: aerobic, strength and hard minutes, and steps.',
     spo2: 'The oxygen level in your blood overnight, read against what is usual at your altitude, never a sea-level norm.',
@@ -1222,6 +1223,7 @@
         '<button class="line" data-ring="sleep">' + badge('moon', 'violet', true) + '<span class="k"><b>Sleep score ' + (scores(d).sleep.score ?? '–') + '</b><i>What went into it</i></span>' + CHEV + '</button>';
     }
     h += '</div>';
+    if (k === 'vo2est' || k === 'vo2walk') h += fitCard();
     if (a.n >= 2) {
       tvPick = met.pick || null;
       h += '<div class="glass card tcard"><div class="between mseg"><div class="seg">' + [7, 30, 90].map(function (x) { return '<button data-act="mrange" data-id="' + x + '"' + (x === n ? ' class="on"' : '') + '>' + x + ' days</button>'; }).join('') + '</div></div>' +
@@ -2893,6 +2895,42 @@
     var rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); }
     return AL.vo2Estimate(mx, rs);
   }
+  /* Cardio fitness from walks and runs started in Lumen (fitwalk.js): off until the owner turns it on, since it asks for
+     the phone's location. The distance comes from Track.java; the places never reach this page. */
+  function fitOn() { return S.fitAuto === true && hasNative(); }
+  function fitActivity(a) { return /^(walk|walking|run|running|jog|jogging)$/i.test(String(a || '').trim()); }
+  // The altitude readings are shown at: home, or where the newest walk was until that is set.
+  function homeFt() { if (S.altFt) return S.altFt; var W = S.fitWalks || {}, k = Object.keys(W).sort(function (a, b) { return W[a].d < W[b].d ? -1 : 1; }).pop(); return k ? W[k].altFt || 0 : 0; }
+  function fitOf(d) { return S.sample ? null : FW.best(S, d, homeFt()); }
+  function restMedian(d) { var rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); } rs.sort(function (a, b) { return a - b; }); return rs.length >= 5 ? rs[rs.length >> 1] : null; }
+  function fitInput(w) {
+    var end = w.endAt || Date.now(), upTo = function (x) { return x[0] >= w.t0 && x[0] <= end; };
+    return { fix: (w.fix || []).filter(upTo), hr: (w.hr || []).filter(upTo), rest: FW.restAwake(restMedian(today())), max: ZN.maxHr(S), altFt: typeof w.altM === 'number' ? Math.max(0, w.altM * 3.28084) : S.altFt || 0 };
+  }
+  function kmText(m) { return S.units === 'us' ? (m / 1609.344).toFixed(2) + ' mi' : (m / 1000).toFixed(2) + ' km'; }
+  function wDist(w) { var f = w.fix || []; return f.length > 1 ? f[f.length - 1][1] - f[0][1] : 0; }
+  function gpsText(w) {
+    var g = liveSt && liveSt.gps || '';
+    if (/^error/.test(g)) return esc(/permission/.test(g) ? 'No distance: Lumen needs precise location' : 'No distance: ' + lcFirst(g.slice(7) || 'GPS did not start'));
+    return wDist(w) > 0 ? '<b>' + kmText(wDist(w)) + '</b>' : 'Finding GPS…';
+  }
+  // On the finished workout: how far, and whether it counts toward cardio fitness.
+  function fitLine(w) {
+    if (!w.gps) return '';
+    var o = FW.quiet(fitInput(w)), m = wDist(w), n = Math.min(FW.NEED, FW.have(S, today()) + 1);
+    return '<p class="small muted" style="text-align:center">' + (m > 0 ? kmText(m) + ' · ' : '') + (o.sea ? (fitOf(today()) ? 'counts toward cardio fitness' : n + ' of ' + FW.NEED + ' for cardio fitness') : 'not used for cardio fitness<br>' + esc(FW.WHY[o.why]) + '.') + '</p>';
+  }
+  function fitCard() {
+    if (S.sample) return '';
+    var f = fitOf(today()), n = FW.have(S, today()), ft = homeFt(), h = '<div class="glass card"><h2>From your walks and runs</h2>';
+    if (f) {
+      h += '<div class="stats">' + [['At ' + (ft ? fmtNum(Math.round(ft)) + ' ft' : 'sea level'), f.v]].concat(ft && f.sea !== f.v ? [['At sea level', f.sea]] : [])
+        .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + x[1].toFixed(1) + ' <small>mL/kg/min</small></div></div>'; }).join('') + '</div>' +
+        '<p class="small" style="margin:10px 0 14px">Most likely ' + Math.round(f.lo) + ' to ' + Math.round(f.hi) + (ft ? ' at your altitude' : '') + '. It is an estimate from your pace and heart rate, not a lab test.</p>';
+    } else h += '<p class="small">' + (fitOn() || n ? n + ' of ' + FW.NEED + ' walks so far. ' : '') + 'Start a walk or run in Lumen and it works out your cardio fitness from your pace and your ring\'s heart rate. It needs ' + FW.NEED + ' steady ones of 10 minutes or more, on fairly level ground.</p>';
+    if (hasNative()) h += setTog('walk', 'teal', 'Use my walks and runs', 'Uses your location only during a walk or run you start here. Where you went is never saved.', 'xfit', '', S.fitAuto === true);
+    return h + '</div>';
+  }
   function ringV(k, scale) { return function (d) { var r = S.days[d]; if (r && ['hrv','activeCal'].includes(k)) return SC.val(r,k); return r && r[k] !== undefined && r[k] !== null ? r[k] / (scale || 1) : null; }; }
   function bedMins(d) {
     var m = /T(\d\d):(\d\d)/.exec((S.days[d] || {}).bedStart || ''); if (!m) return null;
@@ -2980,6 +3018,8 @@
   TM.resil = { name: 'Resilience', say: 'resilience', unit: '1 limited to 5 exceptional', tu: 'of 5', get: function (d) { if (!S.days[d]) return null; var x = resilienceOf(d), i = x ? RES_LV.indexOf(x.level) : -1; return i < 0 ? null : i + 1; }, fmt: function (v) { return RES_LV[Math.max(0, Math.min(4, Math.round(v) - 1))]; }, better: 1, pts: true, small: 0.3 };
   TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: ringV('bdi'), fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
+  // One point per walk or run that counted, each the estimate as it stood that day.
+  TM.vo2walk = { name: 'Cardio fitness from walks', say: 'cardio fitness from walks', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: function (d) { var f = fitOf(d); return f && f.day === d ? f.v : null; }, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   TM.cvAge = { name: 'Cardiovascular age (imported)', say: 'imported cardiovascular age', unit: 'years', tu: 'years', get: ringV('cvAge'), fmt: rnd, better: -1, pts: true, small: 1 };
   // 0.31: the rest of what a day holds, so every number has a place in Trends.
   TM.actScore = { name: 'Movement score', say: 'movement score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
@@ -3030,7 +3070,7 @@
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep24', 'napMin', 'debt', 'sleep', 'deep', 'rem', 'bed', 'eff']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'recIdx', 'hrLow', 'hrAvg']],
     ['stress', 'Stress and resilience', 'pulse', 'violet', ['stressMin', 'restoreMin', 'resil']],
-    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'vo2est', 'vo2maker', 'actScore', 'liftSets', 'liftVol']],
+    ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'vo2est', 'vo2walk', 'vo2maker', 'actScore', 'liftSets', 'liftVol']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'spo2', 'bdi', 'cvAge', 'weight', 'fatPct']],
     ['habits', 'Habits and mood', 'check', 'aqua', ['habits', 'energy', 'stress']],
     ['food', 'Food', 'food', 'teal', ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'water', 'caffeine', 'alcohol']],
@@ -3448,8 +3488,9 @@
     const rows = [], idle = [], t = today();
     const put = (empty, title, html) => (empty ? idle : rows).push(empty ? { title, html } : html);
     // Cardio fitness: the estimate moves slowly, so say the newest value and when it was, plus its direction if known.
-    const vo = newestPoint('vo2est'), voX = weekReading('vo2est');
-    put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? (ZN.maxHr(S) ? 'No estimate yet · it needs resting heart rate readings' : 'Add your age or max heart rate to see it') :
+    const vo = newestPoint('vo2est'), voX = weekReading('vo2est'), fit = fitOf(t);
+    if (fit) rows.push(weekLink('vopen','activity:vo2walk','Cardio fitness', fit.v.toFixed(1)+' mL/kg/min · from your walks', badge('heart','rose')));
+    else put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? (ZN.maxHr(S) ? 'No estimate yet · it needs resting heart rate readings' : 'Add your age or max heart rate to see it') :
       TM.vo2est.fmt(vo.v)+' mL/kg/min · '+(voX.change ? voX.delta : vo.d === t ? 'today' : 'last '+nice(vo.d,true)), badge('heart','rose')));
     // Strength: lifting days this week against the usual week (the previous four).
     const lift7 = tstat('liftSets', spanDays(t,7)).n, lift28 = tstat('liftSets', spanDays(SC.addDays(t,-7),28)).n, lastLift = newestPoint('liftSets');
@@ -3515,10 +3556,12 @@
      says so and shows no bars. */
   var PNAME = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Movement' }, tPts = null;
   /* ---------- Longevity: about 90 days in one slow number (longevity.js) ---------- */
-  // The newest VO2 max there is: a measured test from the last year, else the ring maker's estimate, else Lumen's own.
+  // The newest VO2 max there is: a measured test from the last year, else the estimate from walks, else the ring maker's
+  // estimate, else Lumen's own from heart rates alone. sea is what it would read at sea level, where that is known.
   function vo2For(d) {
     var from = SC.addDays(d, -365), t = LS.ofType(S, 'metric').filter(function (e) { return e.name === VO2[0] && e.unit === 'mL/kg/min' && +e.value > 0 && e.day <= d && e.day >= from; }).pop();
     if (t) return { v: +t.value, measured: true, sea: +t.value / (1 - AL.vo2Drop(S.altFt)), day: t.day };
+    var f = fitOf(d); if (f) return { v: f.v, measured: false, sea: f.sea, day: f.day, lo: f.lo, hi: f.hi, src: f.src };
     for (var i = 0; i < 90; i++) { var r = S.days[SC.addDays(d, -i)]; if (r && r.vo2maker > 0) return { v: +r.vo2maker, measured: false }; }
     var est = vo2On(d); return est ? { v: est, measured: false } : null;
   }
@@ -3552,7 +3595,7 @@
       '<path d="' + path + 'L' + x(l) + ',' + H + 'L' + x(P[0]) + ',' + H + 'Z" fill="url(#lgf)"/><path d="' + path + '" fill="none" stroke="#BAF8F0" stroke-width="2.2" stroke-linecap="round"/><circle cx="' + x(l) + '" cy="' + y(l) + '" r="4" fill="#BAF8F0"/></svg>';
   }
   function longDetail(d) {
-    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], fit = L.parts[0], drop = fit.measured ? AL.vo2Drop(S.altFt) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
+    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], fit = L.parts[0], vo = vo2For(d), drop = vo && vo.sea ? AL.vo2Drop(vo.measured ? S.altFt : homeFt()) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
     var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' + (drop ? ' at your altitude' : '') : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
       Movement: '100 takes 13 weeks of full Movement scores', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
     var h = longChart(d, 92);
@@ -4004,7 +4047,7 @@
     var m = TM[k], L = changeLead(k, end, A), a = L.a, list = L.list;
     const what = MEAN[k] ? '<p class="mwhat">' + esc(MEAN[k]) + '</p>' : '';
     let h = trendHeader(true) + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + what + '</div>';
-    if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : '') + moreIn(A, k, end);
+    if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : k === 'vo2est' || k === 'vo2walk' ? fitCard() : '') + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
 
     // The picked day: its number, what was logged, and a way into that day.
@@ -4033,6 +4076,7 @@
         return '<div' + (far && i === ws[ws.length - 1].i ? ' class="lo"' : '') + '><span class="wv">' + (w.avg === null ? '–' : esc((m.ax || m.fmt)(w.avg))) + '</span><i style="height:' + Math.round(f * 64) + 'px"></i><span>' + WDN[i].slice(0, 3) + '</span></div>'; }).join('') + '</div></div>';
     }
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
+    if (k === 'vo2est' || k === 'vo2walk') h += fitCard();
     h += '<div class="kicker">Look closer</div><div class="glass card lines ex-more">' +
       weekLink('vaffects', k, 'What affects it', 'What your own days say goes with it', badge('spark', 'teal', true)) +
       weekLink('vcmp', '', tv.cmp && TM[tv.cmp] ? 'Compared with ' + TM[tv.cmp].name : 'Compare with another metric', tv.cmp && TM[tv.cmp] ? 'Tap to change it or stop' : 'Draws a second line on the chart', badge('pulse', 'peri', true)) + '</div>';
@@ -4805,6 +4849,7 @@
       // 0.94: the rarely changed ones sit in one fold at the end of the page. Values and controls are the same.
       var rare = '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
         '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
+      if (hasNative()) rare += toggle('xfit', S.fitAuto === true, 'Cardio fitness from walks and runs', 'Uses your location only during a walk or run you start in Lumen, to tell how far you went. Where you went is never saved.');
       rare += '<div class="subsec"><h2>Sex</h2><p class="hint first">With your age, it sets who your cardio fitness is compared with in the Longevity score.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
       rare += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
@@ -8483,7 +8528,8 @@
     if (S.workout) { toast('Finish the workout in progress first'); return; }
     S.workout = { kind: 'cardio', activity: cap(name), t0: Date.now() + 3000 };
     if (goalMin) S.workout.goalMin = goalMin;
-    liveBegin(cap(name), S.workout.t0);
+    if (fitOn() && fitActivity(name)) S.workout.gps = true;
+    liveBegin(cap(name), S.workout.t0, S.workout.gps);
     flowReset(); wHide = false; save();
   }
   function planFor(x) {
@@ -8499,17 +8545,24 @@
      zones, Zone 2 minutes and Trends treat them alike. ----- */
   var liveN = 0, liveSt = null;
   function liveWanted() { return hasNative() && !!(ringInfo && ringInfo.paired) && S.liveHr !== false; }
-  function liveBegin(title, t0) {
+  function liveBegin(title, t0, gps, again) {
     if (!hasNative()) return;
     liveN = 0; liveSt = null;
-    try { liveSt = call('liveStart', { title: title, t0: t0, hr: liveWanted() }) || null; } catch (e) { liveSt = null; }
+    try { liveSt = call('liveStart', { title: title, t0: t0, hr: liveWanted(), gps: !!gps, again: !!again }) || null; } catch (e) { liveSt = null; }
   }
   function liveTake(into) {
     if (!hasNative()) return null;
-    var o = null; try { o = call('liveTake', { from: liveN }); } catch (e) { o = null; }
+    var o = null; try { o = call('liveTake', { from: liveN, fromFix: into && into.fixN || 0 }); } catch (e) { o = null; }
     if (!o) return null;
     if ((o.n || 0) < liveN) liveN = 0; // the phone started over (Lumen was closed): nothing is double counted
     if (into) { into.hr = into.hr || []; (o.samples || []).forEach(function (x) { if (into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); }
+    if (into && into.gps && o.fix) {
+      // The phone counts from zero again if Lumen was closed in between: carry on from the distance so far.
+      if ((o.fixN || 0) < (into.fixN || 0)) { into.fixN = 0; into.fixAdd = into.fix && into.fix.length ? into.fix[into.fix.length - 1][1] : 0; o = call('liveTake', { from: o.n || 0, fromFix: 0 }) || o; }
+      into.fix = into.fix || [];
+      (o.fix || []).forEach(function (x) { if (into.fix.length < 4000) into.fix.push([+x[0], +x[1] + (into.fixAdd || 0), x[2] === null ? null : +x[2]]); });
+      into.fixN = o.fixN || 0; if (typeof o.altM === 'number') into.altM = o.altM;
+    }
     liveN = o.n || liveN; liveSt = o;
     return o;
   }
@@ -8517,7 +8570,7 @@
   // Back on screen with a session the phone no longer tracks (Lumen was closed): start the notification and stream again.
   function liveResume() {
     var w = S.workout; if (!w || w.endAt || !hasNative()) return;
-    if (!liveSt || liveSt.state === 'off' && liveWanted()) liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()));
+    if (!liveSt || liveSt.state === 'off' && liveWanted()) liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true);
   }
   function liveText(w) {
     if (!liveWanted()) return '';
@@ -8577,7 +8630,7 @@
     if (w.kind === 'cardio') {
       if (w.endAt) {
         return '<div class="fhdr"><h2 class="df-name">' + esc(name) + ' finished</h2></div><div class="glass card wdone">' + badge(cio[0], cio[1]) + '<div class="bigtime sm">' + mmss(el) + '</div>' +
-          hrLine(w) +
+          hrLine(w) + fitLine(w) +
           '<details class="more"><summary>' + esc(range) + '</summary>' + whenField(start) + fld('Minutes', inp('wf-min', Math.max(1, Math.round(el / 60000)), ' type="number" inputmode="numeric"')) + '</details></div>' +
           finishTail(w, 'Save workout');
       }
@@ -8585,6 +8638,7 @@
         '<div class="bigtime" id="wtime">' + mmss(el) + '</div><p class="small muted" style="text-align:center">'+
           (w.goalMin ? '<span id="walk-target">'+walkTarget(w,el)+'</span>' : 'elapsed')+'</p>' +
         (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '') +
+        (w.gps ? '<p class="livehr" id="wgps">' + gpsText(w) + '</p>' : '') +
         '<div class="wbtns"><button data-act="' + (w.pauseAt ? 'fwgo' : 'fwpause') + '"><span class="rbtn aq">' + ic(w.pauseAt ? 'play' : 'pause') + '</span>' + (w.pauseAt ? 'Resume' : 'Pause') + '</button>' +
         '<button data-act="fwend"><span class="rbtn rose">' + ic('stop') + '</span>End</button></div>' +
         '<p class="small muted" style="text-align:center">The timer keeps counting with the screen off or Lumen closed.</p>' +
@@ -8720,7 +8774,7 @@
   function wTick() {
     var w = S.workout;
     if (!w) { clearInterval(wTimer); wTimer = null; return; }
-    if (!w.endAt && now0() >= w.t0 && (!w.lastTake || Date.now() - w.lastTake >= 1000)) { w.lastTake = Date.now(); liveResume(); liveTake(w); var lh = document.getElementById('whr'); if (lh) lh.innerHTML = liveText(w); }
+    if (!w.endAt && now0() >= w.t0 && (!w.lastTake || Date.now() - w.lastTake >= 1000)) { w.lastTake = Date.now(); liveResume(); liveTake(w); var lh = document.getElementById('whr'); if (lh) lh.innerHTML = liveText(w); var lg = document.getElementById('wgps'); if (lg) lg.innerHTML = gpsText(w); }
     var now = Date.now(), c = document.getElementById('wcount'), t = document.getElementById('wtime'), r = document.getElementById('wrest');
     if (c) { if (now >= w.t0) { haptic(); render(); } else c.textContent = Math.ceil((w.t0 - now) / 1000); return; }
     if (t) t.textContent = mmss(wElapsed(w, now));
@@ -8740,12 +8794,13 @@
   function restSec() { return RESTS.indexOf(S.restSec) >= 0 ? S.restSec : 90; }
   var EFFORT = { cardio: { easy: 3, mod: 6, hard: 9 }, strength: { easy: 6, mod: 8, hard: 9 } };
   function saveWorkout() {
-    var w = S.workout, start = stampOf(w.t0), done = [], eff = w.effort ? EFFORT[w.kind][w.effort] : undefined;
+    var w = S.workout, start = stampOf(w.t0), fitId = null, done = [], eff = w.effort ? EFFORT[w.kind][w.effort] : undefined;
     liveFinish(w);
     if (hrSummary(w.hr)) {
       if (!S.hrz || typeof S.hrz !== 'object' || Array.isArray(S.hrz)) S.hrz = {};
       S.hrz['lumen-' + w.t0] = { at: start, min: Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), name: w.kind === 'strength' ? 'Strength' : w.activity, bins: hrBands(w.hr) };
     }
+    if (w.gps && fitActivity(w.activity)) { var fo = FW.quiet(fitInput(w)); if (fo.sea) { fitId = 'w' + w.t0; FW.keep(S, fitId, start.slice(0, 10), fo); cache = {}; } }
     if (w.kind === 'cardio') {
       var at = document.getElementById('lf-at') ? readWhen({ at: start }) : start, mins = parseFloat(val('wf-min'));
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual' }, { at: at }));
@@ -8755,7 +8810,7 @@
       rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff, note: w.note }, { at: start })); });
     }
     S.workout = null; wHide = false; save(); haptic(); render();
-    toastUndo((w.kind === 'cardio' ? w.activity : done.length + (done.length === 1 ? ' exercise' : ' exercises')) + ' saved', function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+    toastUndo((w.kind === 'cardio' ? w.activity : done.length + (done.length === 1 ? ' exercise' : ' exercises')) + ' saved', function () { done.forEach(function (e) { LS.remove(S, e.id); }); if (fitId && S.fitWalks) { delete S.fitWalks[fitId]; cache = {}; } save(); render(); toast('Taken back'); });
   }
 
   function flowAct(a, id) {
@@ -11489,6 +11544,14 @@
         }
         S.stepAuto = stepAutoOn() ? Object.assign({}, S.stepAuto, { on: false }) : {}; cache = {}; stepAutoSync(); save(); render();
         toast(stepAutoOn() ? 'Step goal adapts weekly' : 'Step goal fixed at ' + fmtNum(OP.plan(S, today()).steps)); return true;
+      }
+      if (a === 'xfit') {
+        if (S.fitAuto === true) { S.fitAuto = false; cache = {}; save(); render(); toast('Estimates from walks are off'); return true; }
+        callAsync('locAsk', {}).then(function (o) {
+          if (!o || !o.allowed) { toast('This needs precise location. If Android doesn’t ask, allow it for Lumen in the phone’s Settings.', true); return; }
+          S.fitAuto = true; cache = {}; save(); render(); toast('On. Start a walk or run in Lumen to begin');
+        });
+        return true;
       }
       if (a === 'xalt') {
         var af = String(val('alt-ft')).replace(/,/g, '');

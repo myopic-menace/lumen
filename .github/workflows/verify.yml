@@ -72,6 +72,8 @@ jobs:
           java -cp verify/dtest com.ev.lumen.DayHrTest
           javac -d verify/ftest src/com/ev/lumen/Fired.java test/FiredTest.java
           java -cp verify/ftest com.ev.lumen.FiredTest
+          javac -d verify/wtest src/com/ev/lumen/Dist.java test/DistTest.java
+          java -cp verify/wtest com.ev.lumen.DistTest
       - name: Pair and sync with a simulated ring
         shell: bash
         run: |

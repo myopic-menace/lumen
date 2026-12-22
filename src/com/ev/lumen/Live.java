@@ -32,11 +32,12 @@ final class Live {
     private static volatile int bpm = 0;
     private static volatile boolean active = false;
 
-    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr) {
+    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, boolean gps, boolean again) {
         stopStream();
         synchronized (samples) { samples.clear(); }
         title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; active = true;
         note(c);
+        if (gps) Track.begin(c, again); else Track.finish(c);
         if (hr) {
             final AtomicBoolean s = new AtomicBoolean(false);
             stop = s;
@@ -59,14 +60,15 @@ final class Live {
                 }
             } }, "lumen-live-hr").start();
         }
-        return take(0);
+        return take(0, 0);
     }
 
     static void stopStream() { AtomicBoolean s = stop; stop = null; if (s != null) s.set(true); }
 
     static synchronized JSONObject end(Context c) {
         stopStream();
-        JSONObject o = take(0);
+        JSONObject o = take(0, 0);
+        Track.finish(c);
         state = "off"; bpm = 0; active = false;
         Rest.clear(c);
         try { c.getSystemService(NotificationManager.class).cancel(ID); } catch (Exception ignored) { }
@@ -74,8 +76,9 @@ final class Live {
         return o;
     }
 
-    /* The newest heart rate, the stream's state, and the samples from index `from` on. */
-    static JSONObject take(int from) {
+    /* The newest heart rate, the stream's state, and the samples from index `from` on; with a walk being measured, its
+       distance so far from index `fromFix` on (Track.java). */
+    static JSONObject take(int from, int fromFix) {
         JSONObject o = new JSONObject();
         try {
             o.put("bpm", bpm); o.put("state", state);
@@ -85,6 +88,7 @@ final class Live {
                 o.put("n", samples.size());
             }
             o.put("samples", a);
+            Track.put(o, fromFix);
         } catch (Exception ignored) { }
         return o;
     }
@@ -126,31 +130,36 @@ final class Live {
         if (Rest.going(c)) { goNote(c, false); return; }
         try {
             lastNote = System.currentTimeMillis();
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_LOW);
-            ch.setShowBadge(false);
-            nm.createNotificationChannel(ch);
-            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            String text = pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
-            Notification.Builder b = new Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_mono)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setCategory(Notification.CATEGORY_PROGRESS)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setTimeoutAfter(MAX_MS)
-                .setContentIntent(PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-            long rest = Rest.end(c);
-            if (rest > System.currentTimeMillis()) {
-                // Resting (0.60): the notification counts down to the next set and offers +15 s and Skip rest.
-                b.setContentTitle("Rest · " + title + (bpm > 0 ? " · " + bpm + " bpm" : ""))
-                    .setContentText(Rest.str(c, "next").isEmpty() ? "Next set" : "Next: " + Rest.str(c, "next"))
-                    .setWhen(rest).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
-                    .addAction(Rest.action(c, Rest.A_PLUS, "+15 s", 71)).addAction(Rest.action(c, Rest.A_SKIP, "Skip rest", 72));
-            } else if (!pausedNow && t0 > 0) b.setWhen(t0).setUsesChronometer(true).setShowWhen(true);
-            nm.notify(ID, b.build());
+            c.getSystemService(NotificationManager.class).notify(ID, current(c));
         } catch (Exception e) { App.logError(c, "live note: " + e.getMessage()); }
+    }
+
+    /* The notification as it stands now. Track shows this same one while it measures a walk. */
+    static Notification current(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_LOW);
+        ch.setShowBadge(false);
+        nm.createNotificationChannel(ch);
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        String text = pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
+        Notification.Builder b = new Notification.Builder(c, CHANNEL)
+            .setSmallIcon(R.drawable.ic_mono)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setTimeoutAfter(MAX_MS)
+            .setContentIntent(PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        long rest = Rest.end(c);
+        if (rest > System.currentTimeMillis()) {
+            // Resting (0.60): the notification counts down to the next set and offers +15 s and Skip rest.
+            b.setContentTitle("Rest · " + title + (bpm > 0 ? " · " + bpm + " bpm" : ""))
+                .setContentText(Rest.str(c, "next").isEmpty() ? "Next set" : "Next: " + Rest.str(c, "next"))
+                .setWhen(rest).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
+                .addAction(Rest.action(c, Rest.A_PLUS, "+15 s", 71)).addAction(Rest.action(c, Rest.A_SKIP, "Skip rest", 72));
+        } else if (!pausedNow && t0 > 0) b.setWhen(t0).setUsesChronometer(true).setShowWhen(true);
+        return b.build();
     }
 }

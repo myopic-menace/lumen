@@ -3574,6 +3574,10 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
 .view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
 .view .goodthings .field { margin-top: 10px; }
 
+/* Live heart rate and distance on a workout: the heart sits beside the number, both under the clock. */
+.livehr{display:flex;align-items:center;gap:6px;margin:6px 0;font-variant-numeric:tabular-nums}
+.livehr .ic{width:18px;height:18px;flex:none}
+.wlive .livehr{justify-content:center}
 /* Habits as one list (0.103, Ev's pick A): seven days on top, one add box, the day in order, swipe a row. */
 .view .glass.card.dstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 10px 8px 8px; }
 .dstrip button { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 66px; padding: 6px 0; border-radius: 14px; color: var(--sk-muted); font: 400 13px/1.2 var(--sk-body); }

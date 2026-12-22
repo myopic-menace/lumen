@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.106.0** · [Cardio fitness from your walks and runs, at your altitude and at sea level](releases/notes-0.106.0.md)
+
 **0.105.0** · [The Longevity roadmap: the one or two steps that raise your score most, adapting every week](releases/notes-0.105.0.md) · [how it works](docs/LONGEVITY-ROADMAP.md)
 
 **0.104.0** · [Morning check-in one question at a time, an evening review that starts from what Lumen knows, and three new questions](releases/notes-0.104.0.md)
@@ -271,7 +273,7 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
   Data model and export layout: `docs/BACKEND.md`.
 - **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a
-  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect read access, asked when you tap it; write access only for what you switch on (sexual activity; weight, body fat, water, food and workouts). Physical activity (step counter) only for move nudges, asked when you switch them on. Internet only for the GitHub
+  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect read access, asked when you tap it; write access only for what you switch on (sexual activity; weight, body fat, water, food and workouts). Location only if you turn on the cardio fitness estimate, and only during a walk or run you start in Lumen: it gives the distance and the height, and the places are never saved. Physical activity (step counter) only for move nudges, asked when you switch them on. Internet only for the GitHub
   export (off until you turn it on) and food search and barcode lookup (on since 0.7, sends only the search words or
   barcode, can be turned off in the Data tab). On GrapheneOS you can also switch off
   Lumen's Network permission.
