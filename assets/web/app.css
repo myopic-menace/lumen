@@ -2970,3 +2970,12 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .gym-off { display: block; min-height: 44px; margin: 14px auto 0; }
 .offb { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; margin: 10px 0 12px; } .view .offb .btn.ghost { margin: 0; white-space: nowrap; min-height: 48px; padding: 0 4px; font-size: 13px; letter-spacing: .02em; }
 .view p.off-say { text-align: center; color: var(--sk-a1); }
+
+/* 0.119 One row for supplements taken together. Opened, its entries sit in line under it. */
+.tl-group > .k { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tl-group > .ic { flex: none; width: 16px; height: 16px; color: var(--sk-muted); transition: transform .2s ease; }
+.tl-group[aria-expanded="true"] > .ic { transform: rotate(180deg); }
+.tl-sub { padding-left: 16px; }
+.tl-sub .tl-row::before { display: none; }
+.tl-sub .tl-row { min-height: 52px; padding-block: 6px; }
+.tl-sub + .tl-row::before { display: none; }
