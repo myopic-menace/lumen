@@ -25,11 +25,12 @@ function open(state) {
     if (m === 'ringSync') { P.cb = a.cb; return { pending: true }; }
     if (m === 'ringSaved') { delete o.ring.pendingTransfer; o.ring.lastSync = o.clock.now; return { ok: true }; }
     if (m === 'liveStart') { P.live.push(a); return { state: a.hr ? 'connecting' : 'off', bpm: 0, n: 0, samples: [] }; }
+    if (m === 'liveTake' && P.beats) return { state: 'live', ex: true, bpm: P.beats[P.beats.length - 1][1], n: P.beats.length, samples: P.beats.slice(a.from || 0) };
     if (m === 'liveTake') return { state: P.live.length && P.live[P.live.length - 1].hr ? 'connecting' : 'off', bpm: 0, n: 0, samples: [] };
   };
   var A = app(state, o);
   A.ctx.fetch = function () { return Promise.resolve({ ok: true, text: function () { return Promise.resolve(P.text); } }); };
-  A.live = P.live;
+  A.live = P.live; A.phone = P;
   A.sync = async function (text) {
     P.text = text; P.cb = null;
     o.clock.now += 40 * 60000; A.ctx.Lumen.resume();
@@ -69,6 +70,25 @@ function log(A) { return A.st().log.filter(function (e) { return !e.del; }); }
   var W = base(); W.workout = { kind: 'cardio', activity: 'Run', t0: NOW - 60000 };
   var E = open(W); E.tab('log');
   check('a run still shows it', /id="whr"/.test(E.html()), E);
+
+  // 0.125: a stair climber is read by the ring's exercise measurement; heart rate read beat by beat before is kept, not counted.
+  E = open(base()); E.tab('log'); E.click('fmstart', 'Stair climber');
+  var L0 = E.live[E.live.length - 1];
+  check('a workout asks the ring for its exercise measurement', L0 && L0.hr === true && L0.act === 48 && L0.rest >= 35 && L0.rest <= 100 && L0.max >= 190 && L0.max <= 230, E);
+  var t0 = E.st().workout.t0, i; E.phone.beats = [];
+  E.clock.now = t0 + 1200000;
+  for (i = 0; i <= 1200; i += 2) E.phone.beats.push([t0 + i * 1000, 170]);
+  E.ctx.Lumen._wTick(); E.tab('log'); E.click('fwend'); E.click('fwsave');
+  var hid = 'lumen-' + t0, stair = log(E)[0];
+  check('saved as measured by it', E.st().hrz[hid].ex === 1 && Object.keys(E.st().hrz[hid].bins).join() === '170', E);
+  E.click('ledit', stair.id);
+  check('the workout says what was read', /About 173 bpm on average<\/b>/.test(E.html()) && /data-act="lhrclear"/.test(E.html()), E);
+  E.click('lhrclear', hid);
+  check('a wrong one can be cleared, the workout stays', !E.st().hrz[hid] && log(E).length === 1 && !/lhrclear/.test(E.html()), E);
+  E.undo(); check('with Undo', E.st().hrz[hid] && E.st().hrz[hid].ex === 1, E);
+  var O = base(); O.log.push({ id: 'old1', type: 'cardio', at: '2026-12-10T09:00', activity: 'Stair climber', min: 20 }); O.hrz = { 'lumen-5': { at: '2026-12-10T09:00', min: 20, name: 'Stair climber', bins: { '90': 1200 } } };
+  O = open(O); O.tab('log'); O.click('ledit', 'old1');
+  check('an older reading is marked as not counted', /About 93 bpm on average, not counted/.test(O.html()) && !!O.st().hrz['lumen-5'], O);
 
   console.log(n - bad + ' of ' + n + ' automatic walk page checks passed');
 })().catch(function (e) { console.error(e); process.exitCode = 1; });

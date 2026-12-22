@@ -84,7 +84,8 @@ final class RingLink {
             try (Writer w = new OutputStreamWriter(new FileOutputStream(f, true), StandardCharsets.UTF_8)) { w.write(App.stamp() + " " + msg + "\n"); }
         } catch (Exception ignored) { }
     }
-    private void t(String msg) { trace(ctx, "  " + msg); }
+    private boolean hush = false; // while a workout asks for its heart rate every 2 seconds
+    private void t(String msg) { if (!hush) trace(ctx, "  " + msg); }
     private static String kinds(List<RingProto.Packet> ps) {
         if (ps.size() > 12) return ps.size() + " packets, last " + kind(ps.get(ps.size() - 1));
         StringBuilder sb = new StringBuilder();
@@ -775,42 +776,106 @@ final class RingLink {
     }
 
     /* Live heart rate while a workout or a breathing session is open (0.51). Holds the ring until stop is set or maxMs
-       passes, then puts daytime heart rate back to automatic. Beats go to the listener as they come. */
-    interface Beat { void beat(int bpm, int ibi); void state(String s); }
-    void live(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long maxMs) throws Exception {
+       passes, then puts its measurements back to automatic. Readings go to the listener as they come.
+       workout: { kind of activity, resting, maximum heart rate } uses the ring's own exercise measurement (0.125);
+       null is a still hand, read beat by beat. Beats are never used in a workout: a moving hand hides some of them, and
+       the rest read as a slow, believable heart rate. */
+    interface Beat { void beat(int bpm); void state(String s); }
+    static long ASK_MS = 2000, SAME_MS = 30000, CHECK_MS = 30000;
+    void live(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long maxMs, int[] workout) throws Exception {
         if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
+        int feature = workout == null ? RingProto.FEATURE_DAYTIME_HR : RingProto.FEATURE_EXERCISE_HR;
+        String on = null;
         try {
             dropWarm();
             if (!paired(ctx)) throw new Exception("Pair the ring first.");
             String hexKey = Secrets.get(ctx, KEY);
             if (hexKey == null) throw new Exception("No ring is paired.");
             openPaired(RingProto.unhex(hexKey));
-            out.state("live");
-            notes.clear();
-            send(RingProto.reqStreamSubscribe());
-            send(RingProto.reqSetNotification(0xbf));
-            long end = SystemClock.elapsedRealtime() + maxMs, next = 0;
-            while (!stop.get() && SystemClock.elapsedRealtime() < end) {
-                if (SystemClock.elapsedRealtime() >= next) {
-                    send(RingProto.reqSetFeatureMode(RingProto.FEATURE_DAYTIME_HR, RingProto.MODE_LIVE));
-                    send(RingProto.reqSetFeatureSubscription(RingProto.FEATURE_DAYTIME_HR, RingProto.SUB_LATEST));
-                    next = SystemClock.elapsedRealtime() + RingProto.LIVE_BURST_MS;
-                }
-                byte[] n = notes.poll(1000, TimeUnit.MILLISECONDS);
-                if (disconnected) throw linkLost();
-                if (n == null) continue;
-                for (RingProto.Packet p : RingProto.parseMany(n)) { int[] b = RingProto.liveBeat(p); if (b != null) out.beat(b[0], b[1]); }
-            }
+            // Until this ends well, the next sync puts the ring's measurements back to automatic (ensureFeatures).
+            on = read(ctx, "featuresOn");
+            write(ctx, "featuresOn", "");
+            long end = SystemClock.elapsedRealtime() + maxMs;
+            if (workout == null) beats(out, stop, end); else exercise(out, stop, end, workout);
         } finally {
+            hush = false;
+            boolean back = false;
+            for (int i = 0; i < 3 && !back && gatt != null && !disconnected && signedIn; i++) {
+                try { back = RingProto.accepted(RingProto.findExt(request(RingProto.reqSetFeatureMode(feature, RingProto.MODE_AUTOMATIC), ext(0x23), QUIET_MS), 0x23)); } catch (Exception ignored) { }
+            }
             try {
-                if (gatt != null && !disconnected) {
-                    send(RingProto.reqSetFeatureMode(RingProto.FEATURE_DAYTIME_HR, RingProto.MODE_AUTOMATIC));
-                    send(RingProto.reqSetFeatureSubscription(RingProto.FEATURE_DAYTIME_HR, RingProto.SUB_OFF));
-                }
+                if (workout == null && gatt != null && !disconnected) send(RingProto.reqSetFeatureSubscription(feature, RingProto.SUB_OFF));
+                if (back && on != null) write(ctx, "featuresOn", on);
             } catch (Exception ignored) { }
             close();
             BUSY.set(false);
         }
+    }
+
+    private void beats(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long end) throws Exception {
+        out.state("live");
+        notes.clear();
+        send(RingProto.reqStreamSubscribe());
+        send(RingProto.reqSetNotification(0xbf));
+        RingProto.Beats mid = new RingProto.Beats();
+        long next = 0;
+        while (!stop.get() && SystemClock.elapsedRealtime() < end) {
+            if (SystemClock.elapsedRealtime() >= next) {
+                send(RingProto.reqSetFeatureMode(RingProto.FEATURE_DAYTIME_HR, RingProto.MODE_LIVE));
+                send(RingProto.reqSetFeatureSubscription(RingProto.FEATURE_DAYTIME_HR, RingProto.SUB_LATEST));
+                next = SystemClock.elapsedRealtime() + RingProto.LIVE_BURST_MS;
+            }
+            byte[] n = notes.poll(1000, TimeUnit.MILLISECONDS);
+            if (disconnected) throw linkLost();
+            if (n == null) continue;
+            for (RingProto.Packet p : RingProto.parseMany(n)) {
+                int[] b = RingProto.liveBeat(p);
+                int bpm = b == null ? 0 : mid.add(b[1], SystemClock.elapsedRealtime());
+                if (bpm > 0) out.beat(bpm);
+            }
+        }
+    }
+
+    private void startExercise(int[] w) throws Exception {
+        if (!RingProto.accepted(RingProto.findExt(request(RingProto.reqWorkoutHr(w[0], w[1], w[2]), ext(0x2a), QUIET_MS), 0x2a))
+            || !RingProto.accepted(RingProto.findExt(request(RingProto.reqSetFeatureMode(RingProto.FEATURE_EXERCISE_HR, RingProto.MODE_REQUESTED), ext(0x23), QUIET_MS), 0x23)))
+            throw new Exception("The ring did not start its workout heart rate.");
+    }
+
+    /* Asks for the newest value every 2 seconds. A reply that hasn't changed at all for 30 seconds is an old value, not
+       a steady heart rate, and is not passed on. The ring log gets how it went, never the heart rate itself. */
+    private void exercise(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long end, int[] w) throws Exception {
+        startExercise(w);
+        out.state("live");
+        hush = true;
+        byte[] last = null;
+        long changed = 0, check = SystemClock.elapsedRealtime() + CHECK_MS, note = 0;
+        int asked = 0, got = 0, silent = 0;
+        String how = "";
+        try {
+            while (!stop.get() && SystemClock.elapsedRealtime() < end) {
+                long t0 = SystemClock.elapsedRealtime();
+                if (t0 >= check) {
+                    check = t0 + CHECK_MS;
+                    RingProto.Packet st = RingProto.findExt(request(RingProto.reqParamRead(RingProto.FEATURE_EXERCISE_HR), ext(0x21), QUIET_MS), 0x21);
+                    if (st != null && st.payload.length > 2 && st.u8(2) != RingProto.MODE_REQUESTED) { hush = false; t("workout heart rate had stopped (mode " + st.u8(2) + "), started again"); startExercise(w); hush = true; }
+                }
+                RingProto.Packet p = RingProto.findExt(request(RingProto.reqFeatureLatest(RingProto.FEATURE_EXERCISE_HR), ext(0x25), QUIET_MS), 0x25);
+                asked++;
+                if (p == null) { if (++silent >= 10) throw new Exception("The ring stopped answering."); }
+                else {
+                    silent = 0;
+                    long now = SystemClock.elapsedRealtime();
+                    if (last == null || !java.util.Arrays.equals(last, p.payload)) { last = p.payload; changed = now; }
+                    int bpm = RingProto.workoutBpm(p);
+                    if (bpm > 0 && now - changed < SAME_MS) { got++; out.beat(bpm); }
+                    if (p.payload.length > 4) how = "result " + p.u8(2) + ", status " + p.u8(3) + ", state " + p.u8(4) + ", " + p.payload.length + " bytes";
+                }
+                if (t0 >= note) { note = t0 + 300000; trace(ctx, "  workout heart rate: asked " + asked + ", readings " + got + ", " + how); }
+                while (!stop.get() && !disconnected && SystemClock.elapsedRealtime() - t0 < ASK_MS) Thread.sleep(100);
+                if (disconnected) throw linkLost();
+            }
+        } finally { trace(ctx, "  workout heart rate ended: asked " + asked + ", readings " + got + ", " + how); }
     }
 
     /* Connect to the paired ring, by its saved address or else by looking for it, and sign in. */

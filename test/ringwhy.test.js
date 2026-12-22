@@ -36,7 +36,7 @@ t('every message RingLink can end a sync with is explained', () => {
   const all = [...src.matchAll(/(?:Exception|super)\("((?:[^"\\]|\\.)*)"/g)].map(m => m[1]);
   assert.ok(all.length > 25);
   // Pairing and hand-back only, or not something a person can act on.
-  const own = /^Could not save |^The ring is already paired|remembers this ring|didn't keep Lumen's key|refused pairing|couldn't read|Finish pairing|No ring is paired|Pair the ring first|send the reset|save ring data/;
+  const own = /^Could not save |^The ring is already paired|remembers this ring|didn't keep Lumen's key|refused pairing|couldn't read|Finish pairing|No ring is paired|Pair the ring first|send the reset|save ring data|start its workout heart rate|stopped answering/; // the last two only show in a workout, as they are
   assert.deepEqual(all.filter(m => !own.test(m) && kind(m) === 'other'), []);
 });
 console.log('\n' + n + ' ring reason tests passed');
