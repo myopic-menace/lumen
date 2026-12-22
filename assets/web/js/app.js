@@ -4827,7 +4827,7 @@
     var exS = [gh && gh.folder ? (S.exportAuto ? 'Folder kept up to date' : 'Folder chosen') : '', gh && gh.net ? 'GitHub on' : ''].filter(Boolean).join(' · ') || 'Save a backup or export';
     /* 0.94: five rows anyone is likely to come back for, and everything set once or rarely under More. Away moves up
        while it is on, so it can't be forgotten there. Search finds every page either way. */
-    var awayT = awayText(), awayR = srow('away', 'Away', awayT || 'Off · for a trip or a drill weekend', 'flag', 'peri'), nh = neverKeys().length;
+    var awayT = awayText(), awayR = srow('away', 'Away', awayT || stayText() || 'Off · for a trip or a drill weekend', 'flag', 'peri'), nh = neverKeys().length;
     // The ring card on top is the one door to the ring page; the row here only stands in when that card can't show.
     h += '<div class="glass card slist setmain">' + (awayT ? awayR : '') + (hasNative() && !S.sample ? '' : srow('ring', 'Ring', ringS, 'ringi', 'aqua')) +
       srow('you', 'Goals and units', (QZ.setupDone(S) ? 'Set ' + nice(P.setupAt.slice(0, 10), true) : 'Not set up yet') + ' · ' + (S.units === 'us' ? 'US units' : 'Metric'), 'target', 'teal') +
@@ -4849,14 +4849,20 @@
     if (!a || !a.from || (a.to && a.to < t)) return '';
     return (a.from > t ? 'From ' + nice(a.from, true) : 'Away now') + (a.to ? ' until ' + nice(a.to, true) : ', until you say you are back');
   }
+  // Planned stays turn Away on by themselves: what is on now, or what comes next.
+  function stayText() {
+    var t = today(), x = LS.stayOn(S, t), n = LS.nightsAway(S).filter(function (a) { return a.from > t; })[0];
+    return x ? 'Away now until ' + nice(SC.addDays(x.to, 1), true) : n ? 'Turns on by itself ' + igDay(n.from) : '';
+  }
   var awayDraft = null;
   function awayPage() {
     var a = S.away || {}, t = today(), on = !!awayText(), f = awayDraft || { from: on ? a.from : t, to: on ? a.to || '' : '' };
     var h = '<div class="glass card solo"><p class="hint first">For a trip or a drill weekend. While it is on, the tag screen offers your away usuals and the reminders you pick below stay quiet. Nothing is logged for you.</p>';
-    if (on) h += '<p class="awon">' + ic('flag') + '<b>' + esc(awayText()) + '</b></p>';
+    var stay = LS.stayOn(S, t);
+    if (on || stayText()) h += '<p class="awon">' + ic('flag') + '<b>' + esc(awayText() || stayText()) + '</b></p>';
     h += '<div class="pairrow">' + fld('From', '<input id="aw-from" type="date" value="' + esc(f.from) + '">') + fld('Until <i>optional</i>', '<input id="aw-to" type="date" value="' + esc(f.to) + '">') + '</div>';
     h += '<button class="btn" data-act="awsave">' + (on ? 'Save dates' : 'Start away') + '</button>';
-    if (on) h += '<button class="btn ghost" data-act="awback">I\'m back home</button>';
+    if (on || stay) h += '<button class="btn ghost" data-act="awback">I\'m back home</button>';
     h += '</div>';
     var tags = (a.tags || ['Away']), names = LS.tagNames(S).concat(tags).filter(function (n, i, l) { return l.map(function (x) { return x.toLowerCase(); }).indexOf(n.toLowerCase()) === i; });
     h += '<div class="hsec"><span class="kicker">Usual tags while away</span><span>Your home usuals: ' + esc(LS.usualTags(S).join(', ') || 'none yet') + '</span></div>';
@@ -4866,10 +4872,10 @@
       '<div class="inrow">' + '<input id="aw-tag" class="inbox" maxlength="40" autocomplete="off" placeholder="Another tag" aria-label="Another tag">' + '<button class="btn ghost" data-act="awtagadd">Add</button></div></div>';
     // Nights away planned ahead: tags marked "Not on nights away" are off on these, whether or not Away is on.
     var stays = LS.nightsAway(S).filter(function (x) { return x.to >= t; });
-    h += '<div class="hsec"><span class="kicker">Nights away ahead</span><span>Tags set to "Not on nights away" are off on these nights. A night belongs to the day it starts.</span></div>';
+    h += '<div class="hsec"><span class="kicker">Nights away ahead</span><span>Away turns on by itself on the first day and off after the day you get home. Tags set to "Not on nights away" are off on these nights.</span></div>';
     h += '<div class="glass card">' + (stays.length ? '<div class="lines">' + stays.map(function (x) {
       var n = Math.round((Date.parse(x.to) - Date.parse(x.from)) / 864e5) + 1, name = igSpan(x.from, x.to);
-      return '<div class="line"><span class="k"><b>' + esc(name) + '</b><i>' + esc(x.from.slice(0, 4) + ' · ' + n + (n === 1 ? ' night' : ' nights')) + '</i></span><button class="chip" data-act="awnightdel" data-id="' + esc(x.from) + '" aria-label="' + esc('Remove ' + name) + '">Remove</button></div>'; }).join('') + '</div>' : '') +
+      return '<div class="line"><span class="k"><b>' + esc(name) + '</b><i>' + esc(x.from.slice(0, 4) + ' · ' + n + (n === 1 ? ' night' : ' nights') + (x.back ? '' : ', home ' + nice(SC.addDays(x.to, 1), true))) + '</i></span><button class="chip" data-act="awnightdel" data-id="' + esc(x.from) + '" aria-label="' + esc('Remove ' + name) + '">Remove</button></div>'; }).join('') + '</div>' : '') +
       '<div class="pairrow">' + fld('First night', '<input id="an-from" type="date">') + fld('Last night', '<input id="an-to" type="date">') + '</div><button class="btn ghost" data-act="awnightadd">Add nights away</button></div>';
     var mute = a.mute || [], rows = [];
     LS.items(S, 'habit').filter(function (x) { return !x.archived && (x.remind || []).length; }).forEach(function (x) { rows.push([x.id, (x.emoji ? x.emoji + ' ' : '') + x.name, 'Habit reminder', 'check']); });
@@ -4889,7 +4895,8 @@
       if (to && (!/^\d{4}-\d\d-\d\d$/.test(to) || to < fr)) { toast('The last day comes after the first'); return true; }
       A.from = fr; A.to = to || ''; awayDraft = null; save(); toast(awayText() || 'Saved');
     } else if (a === 'awback') {
-      var t = today(); if (A.from >= t) { A.from = ''; A.to = ''; } else A.to = SC.addDays(t, -1);
+      var t = today(); LS.endStay(S, t);
+      if (awayText()) { if (A.from >= t) { A.from = ''; A.to = ''; } else A.to = SC.addDays(t, -1); }
       awayDraft = null; save(); toast('Welcome back. Home usuals from today.');
     } else if (a === 'awtag') {
       var i = A.tags.map(function (x) { return x.toLowerCase(); }).indexOf(String(id).toLowerCase());
@@ -4923,7 +4930,7 @@
   function bgConfig() {
     var B = bgS(), busy = S.workout ? Date.now() + 4 * 3600e3 : 0;
     // Away with reminders muted keeps move nudges quiet too.
-    var away = !!awayText() && S.away && (S.away.mute || []).length > 0 && S.away.from <= today();
+    var away = LS.awayOn(S, today()) && !!S.away && (S.away.mute || []).length > 0;
     var bpm = null; try { bpm = hrAlertBpm(); } catch (e) { bpm = null; }
     return { move: { on: !!B.move.on && !away, after: B.move.after, from: B.move.from, to: B.move.to, steps: B.move.steps }, morning: { on: !!B.morning.on, at: B.morning.at, summary: !!B.morning.on && !!B.morning.summary }, busyUntil: busy,
       hr: { on: !!B.hr.on && !!(ringInfo && ringInfo.paired), from: B.hr.from, to: B.hr.to, bpm: bpm || 0, alert: !!B.hr.on && !!bpm && !away } };
@@ -7348,10 +7355,10 @@
       if (IG.isDay(v) && v <= r.to) r.from = v; else toast('Pick a day up to ' + igDay(r.to));
     });
   }
+  function igChoice(P) { return function (r) { return r.act === 'same' ? '<span class="t muted">Already here</span>'
+      : '<button class="chip' + (r.skip ? '' : ' on') + '" aria-pressed="' + !r.skip + '" aria-label="' + esc('Add ' + (r.name || igSpan(r.src.from, r.src.to))) + '" data-act="figskip" data-id="' + P.rows.indexOf(r) + '">' + (r.skip ? 'Left out' : r.act === 'fill' ? 'Filling in' : 'Adding') + '</button>'; }; }
   function igNights(P) {
-    var h = '', part = function (k) { return P.rows.filter(function (r) { return r.kind === k; }); };
-    var pick = function (r) { return r.act === 'same' ? '<span class="t muted">Already here</span>'
-      : '<button class="chip' + (r.skip ? '' : ' on') + '" aria-pressed="' + !r.skip + '" aria-label="' + esc('Add ' + (r.name || igSpan(r.src.from, r.src.to))) + '" data-act="figskip" data-id="' + P.rows.indexOf(r) + '">' + (r.skip ? 'Left out' : r.act === 'fill' ? 'Filling in' : 'Adding') + '</button>'; };
+    var h = '', pick = igChoice(P), part = function (k) { return P.rows.filter(function (r) { return r.kind === k; }); };
     var row = function (r, title, sub) { return '<div class="line"><span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + pick(r) + '</div>'; };
     var tags = part('tag'), past = part('past'), nights = part('nights');
     if (tags.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Every night from now on</span>' + tags.map(function (r) {
@@ -7374,13 +7381,12 @@
     var P = igPending.plan, nightly = igNightly(P), h = flowHead(nightly ? 'Look over your nights' : 'Look over your import', null);
     var live = P.rows.filter(function (r) { return !r.skip; });
     P = Object.assign({}, P, { adds: live.filter(function (r) { return r.act === 'add'; }).length, fills: live.filter(function (r) { return r.act === 'fill'; }).length });
-    var lab = { add: 'New', fill: 'Fills in', same: 'Already here' };
     h += '<div class="glass card"><p class="small muted" style="margin-top:0">From ' + esc(igPending.file) + '. ' + [P.adds ? P.adds + ' to add' : '', P.fills ? P.fills + ' to fill in' : '', P.same ? P.same + ' already here' : ''].filter(Boolean).join(', ') + (nightly ? '. Nothing is added until you tap the button below, and an answer you already logged always wins.' : '. Nothing is logged, and nothing you set up is changed.') + '</p></div>' + igNights(igPending.plan);
     [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products'], ['rotation', 'Skincare rotations'], ['habit', 'Habits']].forEach(function (g) {
       var rows = P.rows.filter(function (r) { return r.kind === g[0]; });
       if (!rows.length) return;
       h += '<div class="glass card lines"><span class="kicker" style="margin:0">' + g[1] + '</span>' + rows.map(function (r) {
-        return '<div class="line"><span class="k"><b>' + esc(r.name) + '</b><i>' + esc(r.what.join(' · ') || 'Nothing new') + '</i></span><span class="t' + (r.act === 'same' ? ' muted' : ' ok') + '">' + lab[r.act] + '</span></div>';
+        return '<div class="line"><span class="k"><b>' + esc(r.name) + '</b><i>' + esc(r.what.join(' · ') || 'Nothing new') + '</i></span>' + igChoice(igPending.plan)(r) + '</div>';
       }).join('') + '</div>';
     });
     if (P.skipped.length) h += '<p class="hint">Left out: ' + esc(P.skipped.join('; ')) + '</p>';
