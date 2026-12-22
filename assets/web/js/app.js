@@ -12098,16 +12098,9 @@
 
   $view.addEventListener('input', function (e) {
     if (!e.target) return;
-<<<<<<< HEAD
     if (quiz?.kind==='evening' && ['q-line','q-people','q-social','q-tom'].includes(e.target.id)) { keepQuiz(); rememberReview(); }
     if (quiz?.kind==='morning' && /^q-g[0-2]$/.test(e.target.id || '')) keepQuiz();
-=======
     if (e.target.id === 'tquick') { add.text = e.target.value; addPaint(); return; }
-    if (quiz?.kind==='evening' && ['q-line','q-people','q-social'].includes(e.target.id)) { keepQuiz(); rememberReview(); }
-    if (quiz?.kind==='morning' && /^q-g[0-2]$/.test(e.target.id || '')) {
-      keepQuiz(); const go=document.getElementById('morning-save'); if (go) go.disabled=!morningReady(quiz.a);
-    }
->>>>>>> origin/main
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value);
       const controls=document.getElementById('tag-controls'); if (controls) controls.hidden=!tagTargets().length;
