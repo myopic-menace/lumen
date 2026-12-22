@@ -15,7 +15,8 @@ can't do (Bluetooth, files, network). All data logic is plain JS with no DOM, so
 | `js/score.js` | Sleep, readiness and activity scores from published research |
 | `js/store.js` | Everything logged by hand, merge, export files |
 | `js/habits.js` | Habit schedules and streaks, repeating to-dos, reminders, widget rows |
-| `js/progress.js` | Next-session suggestion for strength and cardio: repeat, progress, ease back or hold (`docs/PROGRESSION.md`) |
+| `js/progress.js` | Next-session suggestion for cardio, and the list of what was done lately (`docs/PROGRESSION.md`) |
+| `js/gymplan.js` | Sets, reps and weight for the next strength session, from the log, how it felt and the fitness check (`docs/PROGRESSION.md`) |
 | `js/insights.js` | A few transparent comparisons (late meals, caffeine, alcohol, sleep and mood) |
 | `Phone.java`, `Widget.java` | Reminders and the home-screen widget while the app is closed |
 | `js/app.js` | Screens, saving, and the calls to the Java bridge |

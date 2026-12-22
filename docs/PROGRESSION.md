@@ -1,15 +1,31 @@
 # Next-session suggestions: rules, sources and limits
 
-Lumen's Log tab has a **Next session** card. For each strength exercise or cardio activity logged in
-the last six weeks it proposes one of four things for next time:
+Strength: a workout started in Lumen comes with its sets, reps and weights already worked out (`js/gymplan.js`, since
+0.113). The person can change any number, and what they really did is what the next session is worked out from. Nothing
+is stored beside the log, so editing or deleting an entry corrects the plan too.
 
-- **Repeat**: the same sets, reps and load (or the same minutes).
-- **Progress**: the smallest step up you have told Lumen you can make.
-- **Ease back**: one set fewer (or 75% of the reps when there is a single set); 75% of the minutes for cardio.
-- **Hold steady**: repeat, because there isn't enough to go on yet.
+Cardio: the **Next session** card (Movement sheet) proposes repeat, progress, ease back or hold (`js/progress.js`), for
+anything logged in the last six weeks. It shows strength too, with the same numbers a workout would start with.
 
-Each card says why, and how many sessions it was based on. You can tap any option; tapping one only
-prefills the log form. Nothing in Lumen changes a plan, a target or a calorie goal by itself.
+## Strength: the rules, in the order they are checked
+
+A set can carry `goal` (the reps it was meant to have) and `feel` (`easy`, `ok`, `hard`). Without `feel`, the rating of the
+whole workout counts: 6 or less is easy, 9 or more is hard. With no rating, finishing the reps counts as fine.
+
+1. **New exercise:** 2 sets of 10 (or the built-in workout's own sets and reps). Leg press, chest press and lat pulldown
+   start at 85% of the 8-rep best in the fitness check, if it is under 84 days old. Otherwise the person picks a weight.
+2. **It hurt last time:** 70% of the weight and at most 2 sets.
+3. **More than 14 days off:** 90% of the weight, 80% after 28 days, one set fewer when there are three or more.
+4. **Already done today:** the same.
+5. **Ill, sore there, worn out, or in a lighter week:** the same weight, one set fewer.
+6. **Half the sets or more came up short on reps:** the same. After two such sessions in a row, 90% of the weight.
+7. **Hard** (the last set, or half of them): the same. Twice in a row, 90% of the weight.
+8. **Easy** (half the sets or more): one step more weight, two steps when every set was easy.
+9. **Fine:** one more rep a set. At 12 reps, one step more weight and back to 8 reps.
+
+The step is the one saved for that exercise, else 5 lb (10 lb on the leg press), or 2.5 kg (5 kg). Sets someone shaped
+themselves, such as a lighter first one, keep their shape. Exercises logged left and right separately are only repeated.
+A workout never uses the ring's scores to add weight.
 
 ## Who this is for
 
@@ -24,7 +40,7 @@ Sessions are compared only when the exercise name, the variant and the way load 
 as the total, and a bodyweight exercise never gets an invented load. Cardio is compared by activity name.
 Sessions older than 42 days are ignored.
 
-## The rules, in the order they are checked
+## Cardio: the rules, in the order they are checked
 
 1. **Pain, illness or injury** ticked on the last check-in, or on the day being planned: **ease back**.
    Lumen never suggests more when you have said something hurts or you are ill.
@@ -41,9 +57,6 @@ Sessions older than 42 days are ignored.
 
 What progress means:
 
-- Strength with load: add the smallest load jump you saved for that exercise (the step you can actually
-  make with your plates or dumbbells) to every set. With no step saved, or for bodyweight, it adds one
-  rep to the set with the fewest reps.
 - Cardio: add the minutes you saved as that activity's step. With no step saved, cardio never
   suggests progress.
 
@@ -69,6 +82,13 @@ feel wins over any score.
   Lumen's own conservative choices, not values from a study. They are constants at the top of
   `assets/web/js/progress.js` and are covered by `test/direction.test.js`.
 
+- **How it felt decides the weight.** Setting loads by how a set felt works about as well as fixed percentages
+  (Hickmott LM et al., *Sports Med Open* 2022;8:9, https://link.springer.com/article/10.1186/s40798-021-00404-9).
+- **Reps, then weight.** Adding reps and adding load were compared over 8 weeks and both worked
+  (Plotkin D et al., *PeerJ* 2022;10:e14142, https://peerj.com/articles/14142).
+- **Lumen's own choices**, not from a study: 85% of the 8-rep best, 8 to 12 reps, the step sizes, the ease-backs, two sets
+  at first. `test/gymplan.test.js` runs them on a thousand made-up lifters.
+
 ## Limits
 
 - It looks at one exercise at a time. It knows nothing about your whole program, weekly volume per
@@ -76,4 +96,4 @@ feel wins over any score.
 - Effort ratings are subjective; the suggestion is only as good as them.
 - Volume (sets × reps × load) is only added up within the same counting convention and is shown as
   data, never used to push you.
-- Suggestions are reversible: ignore them, pick another option, or edit what you logged.
+- Every number can be changed during the workout, and edited afterwards.

@@ -396,6 +396,9 @@
       if (!(reps >= 0 && reps <= 1000)) throw new Error('Check the reps');
       if (mode !== 'bodyweight' && x.kg !== undefined && x.kg !== '' && x.kg !== null) { var kg = +x.kg; if (!(kg >= 0 && kg <= 1000)) throw new Error('Check the load'); o.kg = Math.round(kg * 1000) / 1000; }
       if (x.side === 'L' || x.side === 'R') o.side = x.side;
+      // What the set was meant to be, and how it felt: the gym plan sizes the next session from both (gymplan.js).
+      if (x.goal > 0 && x.goal <= 1000) o.goal = Math.round(x.goal);
+      if (x.feel === 'easy' || x.feel === 'ok' || x.feel === 'hard') o.feel = x.feel;
       return o;
     }).filter(function (x) { return x.reps > 0; });
     if (!out.length || out.length > 50) throw new Error('Add at least one set with reps');

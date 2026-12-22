@@ -1,0 +1,30 @@
+// Benchmarks to starting weights to automatic changes, through the real page. Run: node test/gymplan.smoke.js
+'use strict';
+const app = require('./page.fixture.js'), LS = global.LumenStore; let bad = 0, n = 0;
+const check = (name, ok, A) => { n++; console.log((ok ? '  ok ' : 'FAIL ') + name); if (!ok) { bad++; if (A) console.log(A.text().slice(0, 900)); } };
+const at = d => new Date(2026, 11, d, 12, 0).getTime(), clock = { now: at(7) };
+const S0 = LS.migrate({ days: {}, imports: [], sample: false }); S0.units = 'us'; S0.profile = { setupAt: '2026-10-01T08:00' };
+const A = app(S0, { clock });
+const legs = () => { A.tab('log'); A.click('fopen', 'move'); A.click('fstr'); A.click('fsequip', 'weights'); A.click('fsprog', 'legs'); };
+const leg = () => A.st().log.filter(e => e.type === 'strength' && e.exercise === 'Leg press' && !e.del).pop();
+const lb = kg => Math.round(kg / 0.45359237), jump = () => { const w = A.st().workout, j = w.ex.findIndex(x => x.exercise === 'Leg press'); A.click('fsjump', j); return A.st().workout.ex[j]; };
+const lift = (feel, less) => { legs(); const x = jump(); for (let i = 0; i < x.target.length; i++) { if (i) A.click('fqskip'); jump(); if (less) A.click('fsreps', '-'); A.click('fsdone'); } A.click('fwend'); if (feel) A.click('fweffort', feel); A.click('fwsave'); return x; };
+
+A.click('mopen', 'roadmap'); A.click('mroadfit'); A.field('rf-leg', '200'); A.field('rf-day', '2026-12-07'); A.click('mroadfitsave');
+check('the fitness check saves the leg press', A.st().log.some(e => e.type === 'metric' && e.name === 'Leg press · 8 reps' && e.value === 200), A);
+let x = lift('easy');
+check('the first workout starts from the benchmark, under the best', lb(x.target[0].kg) === 170 && x.why === 'bench', A);
+check('a saved set keeps its goal', leg().sets.length === 3 && leg().sets.every(s => s.goal === 10), A);
+clock.now = at(9); legs(); x = jump();
+check('an easy workout raises the weight by itself, and says why', lb(x.target[0].kg) === 180 && /step up/.test(A.text()) && /Last time: 3 × 10 @ 170 lb/.test(A.text()), A);
+A.click('fwcancel'); A.click('fopen', 'move'); A.click('bsheet', 'train');
+A.click('fback');
+x = lift('mod'); clock.now = at(11); legs(); x = jump();
+check('a fine workout adds a rep', lb(x.target[0].kg) === 180 && x.target[0].reps === 11, A); A.click('fwcancel');
+x = lift('mod', true); clock.now = at(14); legs(); x = jump();
+check('missed reps repeat the goal, not the miss', x.target[0].reps === 11 && x.why === 'short', A); A.click('fwcancel');
+A.click('bsheet', 'train');
+clock.now = at(14) + 25 * 864e5; legs(); x = jump();
+check('time off starts lighter', lb(x.target[0].kg) < 180 && /lighter start/.test(A.text()), A);
+check('no errors', !A.errors.length, A);
+console.log(n - bad + ' of ' + n + ' passed'); if (bad) process.exit(1);
