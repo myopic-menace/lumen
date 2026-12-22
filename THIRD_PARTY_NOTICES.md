@@ -38,4 +38,4 @@ https://github.com/indestructible-type/Jost) are licensed under the SIL Open Fon
 (https://openfontlicense.org). The .woff2 files are the Latin subsets published by Fontsource (@fontsource/jost 5.3.1,
 weights 300, 400, 500 and 600), unmodified. The .ttf files are the same four files unpacked from WOFF2 to TrueType
 with fontTools, and their line spacing (ascent 960, descent 260, from 1070 and 375) is tightened so the home-screen
-widgets keep their density; the letter shapes are unchanged. Duskfall 1.1, the design standard Lumen follows, names Jost.
+widgets keep their density; the letter shapes are unchanged. Duskfall 2.0, the design standard Lumen follows, names Jost.

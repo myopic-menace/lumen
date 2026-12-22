@@ -2203,22 +2203,23 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/jost-400.woff2) format('woff2'); }
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/jost-500.woff2) format('woff2'); }
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/jost-600.woff2) format('woff2'); }
-/* 0.91: these are now the Duskfall 1.1 tokens (Ev's standard, Dec 20 2026; replaces Moonglass). One palette, no picker.
+/* 0.95: these are now the Duskfall 2.0 tokens (Ev's standard, Dec 21 2026; replaces 1.1). One palette, no picker.
    The names keep the sk- prefix, as the standard asks. */
 :root {
   color-scheme: dark;
   --sk-sky-top: #04091A; --sk-sky-mid: #141F38; --sk-sky: #000103;
   --sk-glow-1: transparent; --sk-glow-2: transparent;
   --sk-text: #F4F6FA; --sk-muted: #AEB6CC; --sk-ink: #060A14;
+  --sk-text-art: #DDE4F6; --sk-muted-frost: #CBD3E8; /* secondary text on art, and on frosted glass */
   --sk-a1: #BAF8F0; --sk-a2: #B4C0FF; --sk-a3: #E4C0F4; --sk-soft: #D6F6F2;
   --sk-ok: #9FFFE6; --sk-near: #C3D4FF; --sk-low: #FFB0C8;
   --sk-fg: 255, 255, 255; --sk-sheen: 255, 255, 255; --sk-panel: 5, 8, 16; --sk-edge-a: 0;
   --sk-drop: rgba(0, 0, 0, .55); --sk-star: 232, 238, 255;
-  --sk-r: 14px; --sk-r-pill: 999px; --sk-r-btn: 12px; --sk-r-nav: 14px; --sk-r-sheet: 22px; --sk-r-check: 7px;
+  --sk-r: 22px; --sk-r-pill: 999px; --sk-r-btn: 12px; --sk-r-nav: 22px; --sk-r-sheet: 22px; --sk-r-check: 7px;
   --sk-display: "Jost", system-ui, sans-serif; --sk-body: "Jost", system-ui, -apple-system, sans-serif;
   --sk-ls: .16em; --sk-sh: 1; --sk-blur-px: 22px; --sk-sat: 1; --sk-sheet-a: .96; --sk-gk: 1;
   --sk-spring: cubic-bezier(.45, .05, .25, 1); --sk-spring2: cubic-bezier(.45, .05, .25, 1);
-  --sk-press: 160ms; --sk-slide: 480ms; --sk-rise: 900ms; --sk-rise-y: 24px; --sk-stagger: 65ms;
+  --sk-press: 160ms; --sk-slide: 480ms; --sk-tab: 320ms cubic-bezier(.3, .7, .2, 1); --sk-rise: 900ms; --sk-rise-y: 24px; --sk-stagger: 65ms;
   --sk-gutter: 20px; --sk-gap: 20px; --sk-pad: 20px; --sk-touch: 44px; --sk-btn-h: 54px; --sk-row-h: 58px;
   /* derived */
   --sk-mint: var(--sk-a1); --sk-blue: var(--sk-a2); --sk-violet: var(--sk-a3); --sk-mint-soft: var(--sk-soft);
@@ -2233,6 +2234,9 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
   --sk-shadow: -5px -6px 16px rgba(255, 255, 255, .095), 8px 11px 19px -3px #000000cf, 2px 4px 6px #00000061, inset 1px 1px 1px #ffffff20, inset -1px -2px 3px #00000038;
   --sk-glowc: color-mix(in srgb, var(--sk-a2) 45%, transparent);
   --sk-inner: transparent;
+  --sk-frost: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .46), rgba(9, 13, 27, .46));
+  --sk-frost-nav: linear-gradient(100deg, rgba(143, 224, 222, .24), rgba(147, 160, 242, .22) 50%, rgba(203, 162, 234, .24)), linear-gradient(rgba(9, 13, 27, .72), rgba(9, 13, 27, .72));
+  --sk-outline: linear-gradient(140deg, #fff, rgba(227, 234, 255, .42) 45%, rgba(243, 235, 255, .75));
   /* The older names, pointed at Duskfall so every screen follows. */
   --base: var(--sk-sky); --navy: var(--sk-sky-top); --card: #0A0E18; --raised: #0E1322; --sunk: #04070F; --sel: rgba(255, 255, 255, .12); --plum: #0E1322; --hi: rgba(255, 255, 255, .3); --div: var(--sk-line);
   --text: #F4F6FA; --text2: var(--sk-muted); --muted: var(--sk-muted); --mist: var(--sk-muted); --ink: var(--sk-ink);
@@ -2242,7 +2246,7 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
   --glass: var(--sk-glass); --glass-nl: var(--sk-glass); --glass2: rgba(255, 255, 255, .08); --well: rgba(var(--sk-panel), .5);
   --edge: var(--sk-edge); --edge2: rgba(255, 255, 255, .16); --line: var(--sk-line);
   --on: rgba(255, 255, 255, .12); --onedge: rgba(255, 255, 255, .3);
-  --r: 14px; --display: var(--sk-display);
+  --r: 22px; --display: var(--sk-display);
 }
 html, body { background: var(--sk-sky); font-family: var(--sk-body); font-size: 15px; }
 body { line-height: 1.5; }
@@ -2913,7 +2917,8 @@ html.kb-up .sbar { bottom: 12px; }
 html.kb-up #toast { bottom: calc(var(--kb, 0px) + 16px); }
 
 /* =====================================================================================================================
-   0.91 Duskfall 1.1 (Ev's standard, Dec 20 2026; replaces Moonglass, Skyglass and Frostline). A quiet dusk backdrop
+   0.91 Duskfall 1.1 (Ev's standard, Dec 20 2026; replaces Moonglass, Skyglass and Frostline). 0.95 builds on it at the
+   end of this file. A quiet dusk backdrop
    with nothing moving in it; soft raised surfaces (a deep fill, a 145° sheen from the upper left, an upper light, a cast
    and a contact shadow); one sweep of color, mint to periwinkle to lilac, kept for main actions, key numbers, active
    markers and data; Jost, with spaced capitals for headings and light numbers; Glide motion (900 ms rise, 24 px,
@@ -3368,3 +3373,81 @@ dialog.df-ask .df-row > :focus-visible { outline-offset: 0; }
 @media (max-width: 350px) {
   .view .row2 > .btn:has(.ic, svg) { letter-spacing: 0 !important; font-size: 12.5px !important; padding-left: 8px; padding-right: 8px; gap: 6px; }
 }
+
+/* =====================================================================================================================
+   0.95 Duskfall 2.0 (Ev's standard, Dec 21 2026; replaces 1.1). New: Fan art at the top of Today and nowhere else,
+   frosted glass on the cards over it, Readiness as the one glass number, 22px card corners, an Outline Glass tab bar.
+   html.sk-under is on while Today (any day, or the first run) is on screen; app.js render() sets it.
+
+   The art and the cards scroll together, so nothing is blurred live: the art, its blurred copy (behind the glass) and
+   its brightened copy (inside the number) are pictures drawn from the standard by tools/duskfall-art, and each card
+   shows the part of the blurred copy that is behind it (app.js skArt sets --fx and --fy). A live blur on every card cost
+   frames on the phone and came in late while a card was still arriving (see 0.85).
+   ===================================================================================================================== */
+/* ---------- Backdrop and art ---------- */
+html.sk-under #bg { background: linear-gradient(var(--sk-sky-top), #0D1529 46%, #0B1224 62%, var(--sk-sky)) !important; }
+/* One unit of the art: 412 of them across a phone, a little larger or smaller at the extremes. */
+.view.sk-home { --u: max(clamp(.85px, calc(100vw / 412), 1.3px), calc(100vw / 692)); --dim: max(0px, calc(var(--st) - 30px)); isolation: isolate; }
+.view.sk-home::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 520px; z-index: -1; pointer-events: none;
+  /* The dimming behind the title: 60% down to 84 units, full by 180, and lower still under a tall status bar. */
+  background: linear-gradient(rgba(0, 0, 0, .4), rgba(0, 0, 0, .4) calc(84 * var(--u) + var(--dim)), rgba(0, 0, 0, .338) calc(108 * var(--u) + var(--dim)), rgba(0, 0, 0, .2) calc(132 * var(--u) + var(--dim)), rgba(0, 0, 0, .062) calc(156 * var(--u) + var(--dim)), transparent calc(180 * var(--u) + var(--dim))),
+    url(img/fan.webp) 50% 0 / calc(412 * var(--u)) calc(612 * var(--u)) no-repeat;
+  -webkit-mask-image: linear-gradient(#000 330px, transparent); mask-image: linear-gradient(#000 330px, transparent); }
+@media (min-width: 536px) { .view.sk-home::before { background-image: linear-gradient(rgba(0, 0, 0, .56), rgba(0, 0, 0, .56) 110px, transparent 234px), url(img/fan-wide.webp); background-size: auto, calc(692 * var(--u)) calc(612 * var(--u)); } }
+/* The veil under the clock would cut the art off, so on Today it waits until the page has moved. */
+html.sk-under body::before { opacity: 0; transition: opacity .3s; }
+html.sk-under.sk-moved body::before { opacity: 1; }
+/* Words on the art: the title, the date and the number's label. */
+.sk-home .chdr, .sk-on-art { text-shadow: 0 0 5px rgba(0, 1, 3, .6), 0 1px 14px rgba(0, 1, 3, .85); }
+.sk-home .chdr .sub.ck { color: var(--sk-text-art) !important; }
+.sk-home .chdr .pill { color: var(--sk-text); background: rgba(9, 13, 27, .6); text-shadow: none; }
+
+/* ---------- Frosted Glass: the cards that start over the art (app.js skArt adds the class) ---------- */
+.view .sk-frost.sk-frost { position: relative; border: 0 !important; box-shadow: none !important; overflow: visible;
+  background: var(--sk-frost), url(img/fan-frost.webp) calc((100vw - 692 * var(--u)) / 2 - var(--fx, 0px)) calc(-1 * var(--fy, 0px)) / calc(692 * var(--u)) calc(612 * var(--u)) no-repeat !important; }
+.view .sk-frost.sk-frost::before { content: "" !important; display: block !important; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border-radius: inherit; padding: 1.3px; background: var(--sk-outline); opacity: .62; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.view .sk-frost :is(.muted, small, i, .kicker, .sk-sub), .view .cnote.sk-frost { color: var(--sk-muted-frost); }
+.view .sk-frost .kicker { color: var(--sk-muted-frost) !important; }
+.view .nstep.sk-frost > summary.today-action small, .view .sk-frost.nstep .kicker { color: var(--sk-soft) !important; }
+.view .cnote.sk-frost { border-radius: var(--sk-r); padding: 14px var(--sk-pad); margin-bottom: var(--sk-gap); }
+@media (prefers-reduced-transparency: reduce) {
+  .view .sk-frost.sk-frost { background: #0E1424 !important; }
+  #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: #0E1424 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+
+/* ---------- Readiness: the glass number, on the art itself ---------- */
+.sk-home > .chdr { margin-bottom: 100px; }
+.view .sk-hero.sk-on-art { display: flex !important; align-items: center; gap: 22px; width: 100%; min-height: 0; margin: 0 0 24px; padding: 0 !important; background: none !important; border: 0; box-shadow: none !important; text-align: left; color: var(--sk-text); }
+.sk-on-art .sk-hx { position: relative; flex: 0 1 auto; gap: 5px; }
+/* The note can be a sentence, and the brightest edge of the fan runs behind it: the art is dimmed there, softly. */
+.sk-on-art .sk-hx::before { content: ""; position: absolute; inset: -2px -6px -2px -2px; z-index: -1; border-radius: 40px; background: rgba(0, 1, 3, .42); box-shadow: 0 0 22px 10px rgba(0, 1, 3, .42); }
+.sk-on-art .sk-hx .sk-say { font-size: 18px; line-height: 1.3; color: var(--sk-text); }
+.sk-gnum { position: relative; display: block; flex: none; line-height: 0; }
+.sk-gnum svg { display: block; overflow: visible; }
+.sk-gnum i { position: absolute; inset: 0; background: url(img/fan-digits.webp) calc((100vw - 692 * var(--u)) / 2 - var(--fx, 0px)) calc(-1 * var(--fy, 0px)) / calc(692 * var(--u)) calc(612 * var(--u)) no-repeat; }
+.sk-gnum svg + i + svg { position: absolute; left: 0; top: 0; }
+
+/* ---------- Tab bar: Outline Glass on every tab ---------- */
+#tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: var(--sk-frost-nav) !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.35) !important; backdrop-filter: blur(20px) saturate(1.35) !important; }
+#tabs::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.3px; background: var(--sk-outline); opacity: .62; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#tabs button { color: var(--sk-muted-frost) !important; }
+#tabs button.on { color: var(--sk-a1) !important; }
+
+/* ---------- Sizes that moved in 2.0 ---------- */
+.kicker, .stat .l, .setkick, .hdr .sub, .hdr .sub.ck, .phpill, .today-home .sub.ck { font-size: 11.5px !important; }
+.sk-tile .sk-num, .view .au-pin > span b, .view .sk-line .sk-lv b, .view .sk-sleep .sk-big b { font-size: 29px !important; }
+.sk-tiles, .sk-pair, .cy-bento, .au-pins { gap: var(--sk-gap); }
+.view .today-next { gap: var(--sk-gap); margin-bottom: var(--sk-gap); }
+.bar, .bar.wide, .sk-tile .bar { height: 6px; }
+.chip { background: rgba(var(--sk-fg), .09); border-color: rgba(var(--sk-fg), .22); }
+.iconbtn, .chdr .gear, .hdr .find, .chdr .find, .addb { width: 46px; height: 46px; }
+.seg > .sk-ind, .view .seg > .sk-ind { border-radius: 3px; }
+/* Small tiles inside a card keep the 12px corners of buttons and chips. */
+.cy-sd, .cy-flow button, .view .tile, .line.bline { border-radius: var(--sk-r-btn); }
+.fd-scan:active { transform: scale(1.045); }
+.view .cy-today.cy-today { margin-bottom: var(--sk-gap) !important; }
+/* Words where a pinned reading will be are not a number, so they are set as words and never break inside one. */
+.view .au-pin > span b.none { font: 400 17px/1.35 var(--sk-body) !important; }
