@@ -1040,7 +1040,7 @@
       if (nextShown?.key === 'qstart:' + id) {
         rows += '<button class="linkbtn" data-act="naskip" data-id="qstart:' + id + '">Skip ' + (id === 'morning' ? 'morning check-in' : 'evening review') + ' today</button>';
       } else {
-        rows += id === 'morning' ? moreLine('qstart', id, 'sun', 'teal', 'Morning check-in', morning ? 'Done ' + clock(morning.at.slice(11)) + ' · Edit' : 'Sleep, energy and stress in three taps')
+        rows += id === 'morning' ? moreLine('qstart', id, 'sun', 'teal', 'Morning check-in', morning ? 'Done ' + clock(morning.at.slice(11)) + ' · Edit' : S.quizDone?.morning === day ? 'Done · Edit' : 'Three good things, how you feel and how you slept')
           : moreLine('qstart', id, 'moon', 'violet', 'Evening review', evening);
       }
     }
@@ -6204,7 +6204,7 @@
     if (late) if (ok(o = { text: late.name, sub: late.due < d ? 'To-do, late' : 'To-do, due now', act: 'natodo', id: late.id, btn: 'Done' })) return o;
     var qd = S.sample ? null : QZ.due(S, d);
     if (qd === 'setup') if (ok(o = { text: 'Set up Lumen', sub: 'One minute: your goals, daily floor and sleep times', act: 'qstart', id: 'setup', btn: 'Start' })) return o;
-    if (qd === 'morning') if (ok(o = { text: 'Morning check-in', sub: 'Sleep, energy and stress in three taps', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
+    if (qd === 'morning') if (ok(o = { text: 'Morning check-in', sub: 'Three good things, how you feel and how you slept', act: 'qstart', id: 'morning', btn: 'Start' })) return o;
     if (qd === 'evening') if (ok(o = { text: 'Evening review', sub: 'Check your log and wrap up your day', act: 'qstart', id: 'evening', btn: reviewDrafts[HB.today(S)]?'Resume':'Start' })) return o;
     if (S.quizDone?.evening===d) return null;
     // Tonight: a bedtime dose coming due, then the wind-down. These come before the day's other suggestions.
@@ -10483,7 +10483,7 @@
 
   /* ---------- 0.6: quizzes, the daily floor, breathing, barcode scanning, Health Connect ---------- */
   var quiz = null, breath = null, scan = null, hcPending = null, hcBusy = false, hcMsg = '', foodNet = null;
-  var QSTEPS = { setup: 5, morning: 3, evening: 1 };
+  var QSTEPS = { setup: 5, morning: 2, evening: 1 };
   var QTITLE = { setup: 'Set up Lumen', morning: 'Morning check-in', evening: 'Evening review' };
   function overlay() { return quiz || breath || scan; }
   function closeOverlays() {
@@ -10579,6 +10579,7 @@
     } catch (_) { /* A broken working copy must never block startup. */ }
   }
   function clearReviewDrafts() {
+    clearGood();
     if (quiz?.kind==='evening') quiz=null;
     reviewDrafts=Object.create(null);
     writeReviewDrafts();
@@ -10698,7 +10699,7 @@
     if (quiz.kind==='evening') return eveningReview(quiz);
     var q = quiz, a = q.a, n = QSTEPS[q.kind], d = HB.today(S), h = '';
     h += '<div class="hdr"><h1><span class="sub">' + esc(QTITLE[q.kind]) + (q.kind==='morning' ? '' : ' · ' + (q.step + 1) + ' of ' + n) + '</span>';
-    var body = '';
+    var body = '', lead = '';
     if (q.kind === 'setup') {
       if (q.step === 0) { h += 'What do you want most?'; body = '<p class="small muted">Pick any. Lumen puts those metrics first in your review.</p><div class="chips">' + QZ.GOALS.map(function (g) { return qChip('goals', g[0], g[1], has(a.goals, g[0])); }).join('') + '</div>'; }
       else if (q.step === 1) { h += 'Your daily floor'; body = '<p class="small muted">The few things that make even a hard day count. Two to four is plenty. On a minimum viable day, these are all Lumen asks for.</p><div class="chips">' + QZ.FLOOR.map(function (g) { return qChip('floor', g[0], g[1], has(a.floor, g[0])); }).join('') + '</div>'; }
@@ -10708,29 +10709,51 @@
       else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     } else if (q.kind === 'morning') {
       if (q.step === 0) {
-        h+=a.editId?'How did you feel?':'How do you feel?';
-        body=feelingPicker(a)+'<div class="sleep-prompt">How did you sleep?</div>'+
+        // The gratitude journal comes first and is never behind another tap (Ev, Dec 22 2026).
+        h+='Start your day';
+        lead='<div class="glass card goodthings"><h2>Three good things</h2><p class="small muted">Small is fine: coffee, a kind word, the sun.</p>'+
+          ['One good thing','Another','One more'].map((ph,i)=>'<div class="field">'+inp('q-g'+i,(a.good || [])[i],' aria-label="'+['First','Second','Third'][i]+' good thing" placeholder="'+ph+'" enterkeyhint="'+(i<2?'next':'done')+'"')+'</div>').join('')+'</div>';
+        body='<h2>'+(morningEdit(a)?'How did you feel?':'How do you feel?')+'</h2>'+feelingPicker(a)+'<div class="sleep-prompt">How did you sleep?</div>'+
           feelOptions('feelsleep',CHECKIN.sleepFeel.steps,a.slept)+
-          '<button class="btn" id="morning-save" data-act="qquick"'+(a.slept || hasFeeling(a)?'':' disabled')+'>'+(a.editId?'Save changes':'Save morning')+'</button>';
-      } else if (q.step === 1) { h += 'Three good things'; body = '<p class="small muted">Small is fine: coffee, a kind word, the sun.</p>' + [0, 1, 2].map(function (i) { return fld((i + 1) + '.', inp('q-g' + i, (a.good || [])[i])); }).join(''); }
+          '<button class="btn" id="morning-save" data-act="qquick"'+(morningReady(a)?'':' disabled')+'>'+(morningEdit(a)?'Save changes':'Save morning')+'</button>';
+      }
       else {
         h += 'Today\'s gear';
         var issue=LS.summary(S,d).issue, tip=issue?'Progression paused · '+issue+' logged.':'';
         body = (tip ? '<p class="small muted">' + esc(tip) + '</p>' : '') + '<div class="qbig">' + qChip('gear', 'push', 'Push', a.gear === 'push', 'Energized: a quarter more movement, training first.') + qChip('gear', 'focus', 'Normal', a.gear === 'focus', 'The full plan: growth on every front.') + qChip('gear', 'mvd', 'Minimum viable day', a.gear === 'mvd', 'Just the daily floor. Still forward.') + '</div>';
       }
     }
-    h += '</h1></div><div class="glass card">' + body + '</div>';
-    if (a.editId) return h+'<button class="btn ghost" data-act="qclose">Cancel</button>';
+    h += '</h1></div>' + lead + '<div class="glass card">' + body + '</div>';
+    if (morningEdit(a)) return h+'<button class="btn ghost" data-act="qclose">Cancel</button>';
     var last = q.step === n - 1;
     h += '<div class="qnav">' + (q.step ? '<button class="btn ghost" data-act="qback">Back</button>' : '<button class="btn ghost" data-act="qclose">Not now</button>') +
-      '<button class="btn' + (!last && q.kind==='morning' && !q.step ? ' ghost' : '') + '" data-act="qnext">' + (last ? 'Done' : q.kind==='morning' && !q.step?'More options':'Next') + '</button></div>';
+      '<button class="btn' + (!last && q.kind==='morning' && !q.step ? ' ghost' : '') + '" data-act="qnext">' + (last ? 'Done' : q.kind==='morning' && !q.step?'Today\'s gear':'Next') + '</button></div>';
     return h;
+  }
+  function morningEdit(a) { return !!(a.editId || a.goodId); }
+  function morningReady(a) { return !!(a.slept || hasFeeling(a) || a.goodId || (a.good || []).some(Boolean)); }
+  // Good things typed but not saved yet stay on this device for the day, like the evening's draft.
+  const goodKey='lumen.goodDraft.v1';
+  function clearGood() { try { localStorage.removeItem(goodKey); } catch (_) { } }
+  function rememberGood() {
+    if (morningEdit(quiz.a)) return;
+    try {
+      if ((quiz.a.good || []).some(Boolean)) localStorage.setItem(goodKey, JSON.stringify({ day: quiz.day, good: quiz.a.good }));
+      else clearGood();
+    } catch (_) { }
+  }
+  function readGood(day) {
+    try {
+      const g=JSON.parse(localStorage.getItem(goodKey) || 'null');
+      return g && g.day===day && Array.isArray(g.good) ? g.good.slice(0,3).map(x=>String(x || '')) : undefined;
+    } catch (_) { return undefined; }
   }
   function keepQuiz() {
     var a = quiz.a;
     if (quiz.kind === 'setup' && quiz.step === 2) { a.wake = val('q-wake') || a.wake; a.bed = val('q-bed') || a.bed; }
     if (quiz.kind==='morning' || quiz.kind==='evening') keepFeeling(feelingState());
-    if (quiz.kind === 'morning' && quiz.step === 1) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
+    if (quiz.kind === 'morning' && !quiz.step && document.getElementById('q-g0')) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
+    if (quiz.kind === 'morning') rememberGood();
     if (quiz.kind==='evening') {
       if (document.getElementById('q-people')) a.peopleNew=document.getElementById('q-people').value.trim();
       if (document.getElementById('q-social')) a.socialMin=val('q-social');
@@ -10746,6 +10769,9 @@
     if (kind==='morning') {
       const old=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='morning');
       if (old) a={editId:old.id,mood:old.score,energy:old.energy,stress:old.stress,slept:old.sleepFeel,tags:(old.tags||[]).slice()};
+      const note=QZ.morningNote(S,day,old);
+      if (note) { a.goodId=note.id; a.good=QZ.goodLines(note.text); a.goodWas=a.good.slice(); }
+      else if (!old) a.good=readGood(day);
     }
     const draft=kind==='evening' && reviewDrafts[day];
     quiz = draft || { kind, step:0, a, day };
@@ -10768,13 +10794,13 @@
     else if (q.kind==='morning') {
       if (needsWrite() && !saveNow()) return;
       const original=S;
-      S={...original,gearHistory:{...original.gearHistory},log:original.log.map(e=>e.id===a.editId?{...e}:e),quizDone:{...original.quizDone}};
+      S={...original,gearHistory:{...original.gearHistory},log:original.log.map(e=>e.id===a.editId||e.id===a.goodId?{...e}:e),quizDone:{...original.quizDone}};
       try {
         QZ.saveMorning(S,a,d,nowAt(d));
         if (!saveNow(true)) { S=original; cache={}; return; }
       } catch(e) { S=original; cache={}; throw e; }
-      quiz=null; go('today');
-      toast(a.editId?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':'Morning saved');
+      quiz=null; clearGood(); go('today');
+      toast(morningEdit(a)?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':'Morning saved');
       return;
     } else {
       const historical=d!==HB.today(S);
@@ -10811,7 +10837,7 @@
       if (!quiz) return false;
       if (a==='qclose') {
         keepQuiz(); rememberReview();
-        if (!quiz.a.editId && quiz.day===d) (S.dismissedQuiz ||= {})[quiz.kind]=quiz.day;
+        if (!morningEdit(quiz.a) && quiz.day===d) (S.dismissedQuiz ||= {})[quiz.kind]=quiz.day;
         quiz=null; save(); go(tab); return true;
       }
       if (quiz.kind==='evening') {
@@ -10831,7 +10857,7 @@
         rememberReview(); haptic(); render(true); return true;
       }
       if (a==='qnext') rememberReview();
-      if (a==='qquick' && quiz.kind==='morning') { if (quiz.a.slept || hasFeeling(quiz.a)) finishQuiz(); return true; }
+      if (a==='qquick' && quiz.kind==='morning') { if (morningReady(quiz.a)) finishQuiz(); return true; }
       if (a==='qcorrect') {
         // An edit can change portions and invalidate a staged complete-day answer.
         delete quiz.a.complete; rememberReview();
@@ -11724,6 +11750,9 @@
   $view.addEventListener('input', function (e) {
     if (!e.target) return;
     if (quiz?.kind==='evening' && ['q-line','q-people','q-social'].includes(e.target.id)) { keepQuiz(); rememberReview(); }
+    if (quiz?.kind==='morning' && /^q-g[0-2]$/.test(e.target.id || '')) {
+      keepQuiz(); const go=document.getElementById('morning-save'); if (go) go.disabled=!morningReady(quiz.a);
+    }
     if (/^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target.id === 'tag-name' && flow === 'tag' && tagDraft) { tagDraft.name = e.target.value; tagDraft.typed = true; tagFilter(e.target.value);
       const controls=document.getElementById('tag-controls'); if (controls) controls.hidden=!tagTargets().length;

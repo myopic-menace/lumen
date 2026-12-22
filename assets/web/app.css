@@ -3548,3 +3548,8 @@ html:has(.view.review-open) #fade { display: none; }
 .view .glass.card.fold1 > details.more > summary { margin: 0; }
 .view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
 .view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }
+
+/* 0.101.1: the gratitude journal opens the morning check-in, in a card of its own. */
+.view .goodthings { margin-bottom: 16px; }
+.view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
+.view .goodthings .field { margin-top: 10px; }
