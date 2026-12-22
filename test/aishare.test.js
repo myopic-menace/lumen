@@ -104,7 +104,8 @@ check('the newest day is always there in full', new RegExp('### ' + day + ' Wed\
   await Y.cb(Y.readId, { ok: true, ex: [], days: {} });
   Y.tab('data'); Y.click('xset', 'aishare'); Y.click('aishare');
   check('without a ring it waits for Health Connect', !sent.length && /Checking Health Connect/.test(Y.text()), Y.text()); await Y.cb(Y.readId, { ok: false });
-  check('then shares', sent.length === 1, Y.text());
+  check('then shares, and says that read failed', sent.length === 1 && /Health Connect: not read just now/.test(sent[0].text), Y.text());
+  Y.click('aishare'); await Y.cb(Y.readId, { ok: true, ex: [], days: {} }); check('a read that worked is said too', sent.length === 2 && /Health Connect: read just now/.test(sent[1].text), sent[1] && sent[1].text.slice(300, 900));
   var Z = native({ state: Object.assign(JSON.parse(JSON.stringify(S2)), { aiShare: true, sample: true }) }); Z.tab('data'); Z.click('xset', 'aishare');
   check('sample data is never shared', !/data-act="aishare"/.test(Z.html()));
   check('no errors on the page', !X.errors.length && !Y.errors.length);

@@ -10876,7 +10876,7 @@
     phoneFresh(); refreshNative();
     if (hasNative()) { if (bgNewer()) reloadState(); takeActions(); }
     if (pullPaired() && !ringInfo.handback && !ringStreaming()) { AISH.ring = AISH.ringTried = true; if (!ringBusy) ringSync(true); }
-    hcAuto(true, true); AISH.hcRead = hcReading;
+    AISH.hcRead = false; hcAuto(true, true); // hcAuto notes a read that worked
     clearTimeout(AISH.guard); AISH.guard = setTimeout(function () { aiDone(); }, AI_WAIT_MS);
     render(); aiSettle();
   }
@@ -10884,7 +10884,7 @@
   function aiSettle() { if (AISH.busy && !(AISH.ring && ringBusy) && !hcReading) aiDone(); }
   function aiDone() {
     if (!AISH.busy) return;
-    clearTimeout(AISH.guard); AISH.busy = false; if (hcReading) AISH.hcRead = false;
+    clearTimeout(AISH.guard); AISH.busy = false;
     // Left the page or the app while it was reading: no share sheet over something else. The button opens it instead.
     if (!aiOpen()) { AISH.ready = true; if (!document.hidden) toast('Your file is ready in Settings, Share with AI'); return; }
     aiSend();
@@ -12149,7 +12149,7 @@
     hcReading = true;
     callAsync('hcRead', age <= 60 ? { days: Math.max(7, age) } : { years: Math.max(10, Math.ceil(age / 365)) }).then(function (o) {
       if (o && o.ok) hcSeen = HW.seen(o, today());
-    }).finally(function () { hcReading = false; hcAllSync(); });
+    }).finally(function () { hcReading = false; aiSettle(); hcAllSync(); });
   }
   function hcShareOn(o) {
     if (!o || !(o.writeKinds || []).length) return false;
@@ -12226,6 +12226,7 @@
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
       if (o && o.ok) hcSeen = HW.seen(o, today());
       if (blocked || S.hcAuto === false || !o || !o.ok) return;
+      AISH.hcRead = true;
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = movedNow(), zn = 0;
       try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
       if (Object.keys(built.days).length && S.sample) dropSample();
