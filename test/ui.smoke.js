@@ -75,7 +75,7 @@ click({ 'data-act': 'vusual' });
 check('this week against your usual has sleep, recovery and movement', /Last 7 days/i.test(html()) && /data-id="hrv"/.test(html()) && /Movement/.test(html()));
 click({ 'data-act': 'vback' });
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
-check('Explore opens on one chart, with chips and a search button, Settings a gear', /data-act="vtab" data-id="explore" class="on"/.test(html()) && /data-act="vsearch"/.test(html()) && (html().match(/data-act="vchip"/g) || []).length === 3 && (html().match(/class="tchart"/g) || []).length === 1 && /data-act="settings"/.test(html()));
+check('Explore opens on one chart with one button to change it, Settings a gear', /data-act="vtab" data-id="explore" class="on"/.test(html()) && /<button[^>]*data-act="vbrowse"/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1 && /data-act="settings"/.test(html()));
 click({ 'data-act': 'vall' });
 check('the full list has all areas and three starred metrics', (html().match(/class="ptile"/g) || []).length === 3 && (html().match(/data-act="vgrp"/g) || []).length >= 8 && /data-id="sleep:total"/.test(html()));
 click({ 'data-act': 'vopen', 'data-id': 'activity:steps' });

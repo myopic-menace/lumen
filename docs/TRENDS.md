@@ -31,8 +31,8 @@ runs nothing here asks for an earlier bedtime. "More" holds the week against you
 month look-backs, and the areas without a score.
 
 **Explore** shows one metric: the average and the change, the chart (touch a day to see what was logged), the usual range,
-the goal when there is one, the highest and lowest days, the weekdays, and how to read the comparison. Up to six starred
-metrics are chips above it. The search chip opens the full list, grouped by area. Numbers logged by name (a lab result, a
+the goal when there is one, the highest and lowest days, the weekdays, and how to read the comparison. One bar names the
+metric, and its Change button opens the list: up to six starred metrics first, then every one by area. Numbers logged by name (a lab result, a
 test, a body measurement) become metrics of their own, one per name and unit, as soon as they have one reading.
 
 Both periods use one source, a day with no reading is a gap, a running total leaves today out, and a measure needs three
@@ -70,4 +70,9 @@ every past day the same way and the readings stay as they were.
 The old rules gave a night at your own normal about 93 for readiness, because HRV and heart rate at normal earned 88 and
 92 and every "nothing wrong" part earned 100. Now normal earns 75 on both, those two parts weigh more, the "nothing
 wrong" parts weigh less, and a high HRV night after an ordinary week counts for half its rise. Sleep efficiency and
-timing have to be better for full marks. A movement goal earns 85 when met and 100 at half as much again.
+timing have to be better for full marks. A movement goal earns 85 when met.
+
+100 is reachable and means every part is at its best (`whole100`); a rounded 99.6 reads 99, and so does a score missing
+a part it needs. The last points use fixed ranges where the evidence gives one: 7 to 9 hours asleep, 95% asleep, an
+overnight heart rate of 50 or lower, at least 10,000 steps and 500 active calories. HRV stays on the person's own
+normal, since healthy people differ too much for one target. `to100` lists what each part takes and what it costs.

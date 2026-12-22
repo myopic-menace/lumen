@@ -4,6 +4,8 @@
 
 **0.99.0** · [Stricter scores, with your last two weeks before and now](releases/notes-0.99.0.md)
 
+**0.98.0** · [The heart icon, a simpler Explore, a calmer tab bar, meals that clear themselves](releases/notes-0.98.0.md)
+
 **0.97.1** · [Right sleep time on the scores widget](releases/notes-0.97.1.md)
 
 **0.97.0** · [Trends: Points, Explore, Targets and Patterns](releases/notes-0.97.0.md)

@@ -39,7 +39,7 @@ t('a slot is due 15 minutes early', () => {
 t('a skipped slot is skipped, never missed, and the next one takes over', () => {
   const S = S0(); FD.setSkip(S, D, 'r1@11:00', true);
   const l = FD.slots(S, D, [], D + 'T11:24');
-  assert.strictEqual(l[2].state, 'skipped'); assert.strictEqual(l[1].state, 'due');
+  assert.strictEqual(l[2].state, 'skipped'); assert.strictEqual(l[1].state, 'open');
   FD.setSkip(S, D, 'r1@11:00', false); assert.strictEqual(S.foodSkip[D], undefined);
 });
 t('the Today card shows the next one within the hour, and nothing when all are done', () => {
@@ -48,6 +48,15 @@ t('the Today card shows the next one within the hour, and nothing when all are d
   assert.strictEqual(FD.next(FD.slots(S0(), D, ['07:00', '09:00', '11:00'].map(t => food(D, t, 'r1@' + t)), D + 'T11:30'), D + 'T11:30'), null);
   const all = R.times.map(t => food(D, t, 'r1@' + t));
   assert.strictEqual(FD.next(FD.slots(S0(), D, all, D + 'T14:00'), D + 'T14:00'), null);
+});
+t('0.98: nobody touched the 7:00, so after two hours, or once a later one is logged, it is not asked about again', () => {
+  const others = ['09:00', '11:00', '13:00', '13:50'].map(x => food(D, x, 'r1@' + x));
+  const l = FD.slots(S0(), D, others, D + 'T20:10');
+  assert.strictEqual(l[0].state, 'open'); assert.strictEqual(FD.next(l, D + 'T20:10'), null);
+  assert.strictEqual(FD.count(l).done, 4);
+  const one = n => FD.slots(S0(), D, [], D + 'T' + n);
+  assert.strictEqual(one('15:50')[4].state, 'due'); assert.strictEqual(one('15:51')[4].state, 'open');
+  assert.strictEqual(FD.next(one('15:51'), D + 'T15:51'), null);
 });
 t('a past day has nothing due', () => {
   assert.ok(FD.slots(S0(), '2026-12-19', [], D + 'T11:24').every(x => x.state === 'open'));

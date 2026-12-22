@@ -229,7 +229,7 @@ t('0.99: 100 can be reached, and only when every part is at its best', () => {
 });
 t('0.99: meeting a goal earns 85, half as much again earns 100, and the old scoring is still there to compare', () => {
   const at = (f, x) => SC.activity({ d: { steps: 8000 * f, activeCal: 400 * f } }, 'd', Object.assign({ steps: 8000, cal: 400 }, x)).score;
-  assert.deepStrictEqual([0, 0.5, 1, 1.25, 1.5, 3].map(f => at(f)), [0, 43, 85, 96, 100, 100]);
+  assert.deepStrictEqual([0, 0.5, 1, 1.25, 1.5, 3].map(f => at(f)), [0, 43, 85, 97, 100, 100]);
   assert.deepStrictEqual([0, 0.5, 1, 1.5].map(f => at(f, { rules: 'before' })), [0, 50, 100, 100]);
 });
 console.log(n + ' readiness tests passed');

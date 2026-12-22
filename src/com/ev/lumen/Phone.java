@@ -222,6 +222,7 @@ public final class Phone extends BroadcastReceiver {
             }
             // A time of your own food routine (f:<routine id>:<day>:<HHMM>): Had it logs it, at that moment.
             if (p.length >= 4 && "f".equals(p[0]) && r.optBoolean("taken")) {
+                b.setTimeoutAfter(120 * 60000L); // as long as Lumen itself keeps asking (foodday.js, WAIT)
                 Intent had = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", "f").putExtra("id", p[1]).putExtra("day", p[2]).putExtra("slot", p[3]).putExtra("nid", nid);
                 b.addAction(new Notification.Action.Builder(null, "Had it", PendingIntent.getBroadcast(c, nid, had, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
             }

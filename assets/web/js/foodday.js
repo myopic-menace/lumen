@@ -38,9 +38,12 @@
     var keys = Object.keys(S.foodSkip).sort();
     while (keys.length > 14) delete S.foodSkip[keys.shift()];
   }
+  // How long a slot nobody touched stays asked for. After that it was not eaten, and the next one gets its turn.
+  var WAIT = 120;
   /* The slots of one day, in time order across routines.
      state: done (an entry has this slot), skipped, due (the latest open slot that has come, or comes within 15
-     minutes), open (an earlier one nobody ticked), later (still to come). On a past day nothing is due or later. */
+     minutes, for up to two hours and only while nothing after it is ticked or skipped), open (one that went by without
+     being logged; it can still be ticked on the Food page), later (still to come). On a past day nothing is due or later. */
   function slots(S, day, entries, nowStamp) {
     var st = settings(S), sk = skips(S, day), isToday = nowStamp && nowStamp.slice(0, 10) === day, past = nowStamp && day < nowStamp.slice(0, 10);
     var nowM = isToday ? mins(nowStamp.slice(11, 16)) : past ? 1e9 : -1;
@@ -56,7 +59,8 @@
     out.sort(function (a, b) { return a.min - b.min || String(a.key).localeCompare(String(b.key)); });
     if (isToday) {
       var open = out.filter(function (s) { return s.state === 'open'; });
-      if (open.length) open[open.length - 1].state = 'due';
+      var last = open[open.length - 1], after = last && out.some(function (s) { return s.min > last.min && (s.state === 'done' || s.state === 'skipped'); });
+      if (last && !after && nowM - last.min <= WAIT) last.state = 'due';
     }
     return out;
   }

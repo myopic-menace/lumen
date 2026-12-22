@@ -88,7 +88,7 @@
   /* 100 means every part was at its best, never a 99.6 rounded up, and never a night with a part it needs missing. */
   function whole100(score, parts, need, R) {
     if (score !== 100 || R === BEFORE) return score;
-    return parts.some(function (p) { return p.score === null ? need.indexOf(p.k) >= 0 : p.score < 99.5; }) ? 99 : 100;
+    return parts.some(function (p) { return p.score === null ? need.indexOf(p.k) >= 0 : p.score < 100 - 1e-6; }) ? 99 : 100;
   }
   /* What full marks takes in each part, in plain words, and the points it is short of them. A part with no reading is left out. */
   function to100(parts, goals) {
@@ -98,7 +98,7 @@
       'HRV balance': 'Well above your own normal, and the week too', 'Mean overnight heart rate': '50 bpm or lower, and not above your normal', 'Body temperature': 'Within ' + (goals.us ? '0.2 °F' : '0.1 °C') + ' of your normal',
       'Last night\'s sleep': 'A sleep score of 100', 'Recovery from activity': 'Yesterday no harder than a typical day', 'Sleep balance': 'Under 30 minutes of debt', 'Recovery index': 'Lowest heart rate in the first half of the night',
       'Steps': fmtNum(Math.round(Math.max(1.25 * gs, 10000))) + ' steps', 'Active calories': fmtNum(Math.round(Math.max(1.5 * gc, 500))) + ' kcal' };
-    return parts.filter(function (p) { return p.score !== null; }).map(function (p) { return { k: p.k, need: NEED[p.k] || '', met: p.score >= 99.5, lost: W ? p.w / W * (100 - p.score) : 0 }; }).sort(function (a, b) { return b.lost - a.lost; });
+    return parts.filter(function (p) { return p.score !== null; }).map(function (p) { return { k: p.k, need: NEED[p.k] || '', met: p.score >= 100 - 1e-6, lost: W ? p.w / W * (100 - p.score) : 0 }; }).sort(function (a, b) { return b.lost - a.lost; });
   }
   function rules(goals) { return goals && goals.rules === 'before' ? BEFORE : NOW; }
   function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return a.length ? s / a.length : null; }

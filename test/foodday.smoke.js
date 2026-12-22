@@ -52,6 +52,13 @@ var evState = { days: nights, log: [
   foodDay: { mode: 'times', routines: [{ id: 'r1', food: 'fhuel', name: 'Huel Shake', times: ['07:00', '09:00', '11:00', '13:00', '13:50'], remind: true }] } };
 
 run(evState, function (A) {
+  A.click('lzskip', 'r1@11:00');
+  check('0.98: Skip on the Today card puts it away, and the unlogged 9:00 or 7:00 does not come back', !/data-act="lzhad"/.test(A.html()));
+  A.tab('log'); A.click('lpane', 'food');
+  check('0.98: the Food page shows it as skipped, and it still counts as not eaten', /class="fd-row skipped"/.test(A.html()) && /2 of 5 today/.test(A.html()));
+});
+
+run(evState, function (A) {
   check('Today has the Next Up card for the 11:00 shake with Had It', /class="glass card fd-next"/.test(A.html()) && /Food · Next Shake/.test(A.html()) && /<h2[^>]*>11:00 Shake<\/h2>/.test(A.html()) && /Due 24 min ago · 2 of 5 so far/.test(A.html()) && /data-act="lzhad" data-id="r1@11:00">Had It/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
