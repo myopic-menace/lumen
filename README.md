@@ -4,6 +4,8 @@
 
 **0.101.1** · [Three good things first on the morning check-in](releases/notes-0.101.1.md)
 
+**0.100.0** · [Explore shows your topics, and says in words what changed](releases/notes-0.100.0.md)
+
 **0.99.1** · [Layout fixes on Today, the evening review and folding cards](releases/notes-0.99.1.md)
 
 **0.99.0** · [Stricter scores, with your last two weeks before and now](releases/notes-0.99.0.md)

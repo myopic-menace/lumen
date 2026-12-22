@@ -118,7 +118,7 @@
     if (tab === 'trends' && tCmp && tv?.area) return trendAct('vcmpset', '');
     if (tab === 'trends' && tPts) return trendAct('vpts', '');
     if (tab === 'trends' && range === 'month') { range = 30; render(true); return true; }
-    if (tab === 'trends' && tv && !tv.home) return trendAct('vback');
+    if (tab === 'trends' && tv) return trendAct('vback');
     if (tab === 'trends' && tTab === 'explore' && tSearch) return trendAct('vlistoff');
     if (tab === 'trends' && tTab !== 'points') return trendAct('vtab','points');
     if (tab !== 'today') { go('today'); return true; }
@@ -3203,7 +3203,7 @@
      Both periods use readings from one source only, so a change of device does not read as a change in the person. */
   /* 0.97: the four parts of Trends are points, explore, targets and patterns. Links and saved places from before use
      overview and metrics, and still open the part that took over. tSearch: the full list of metrics is open in Explore. */
-  var tTab = 'points', tOpen = {}, tQ = '', tCmp = false, tSearch = false, exLast = null;
+  var tTab = 'points', tOpen = {}, tQ = '', tCmp = false, tSearch = false;
   function trendPart(id) { return { overview: 'points', metrics: 'explore' }[id] || (['points', 'explore', 'targets', 'patterns'].indexOf(id) >= 0 ? id : 'points'); }
   var NIGHTK = ['total', 'deep', 'rem', 'bed', 'eff', 'sleep', 'readiness', 'tempDev', 'resp', 'hrv', 'rhr', 'hrAvg', 'hrLow'];
   var DAYK = ['steps', 'activeCal', 'exMin']; // a day's running total: today is left out until the day is over
@@ -3235,6 +3235,8 @@
     return m.diff ? m.diff(x) : m.pts ? ptsText(m, x) : m.fmt(Math.abs(x)) + (m.tu ? ' ' + m.tu : '');
   }
   // "more" and "less" for amounts (time asleep, steps, calories); "higher" and "lower" for levels (HRV, heart rate, scores).
+  // The whole change in words: "29 min less", "5 ms lower", "30 min later".
+  function changeSay(k, x) { var m = TM[k]; return changeText(k, x) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, x > 0)); }
   function moreLess(k, up) { var m = TM[k]; return m.diff === minDiff || (m.bar && !m.pts) ? (up ? 'more' : 'less') : up ? 'higher' : 'lower'; }
   function beforeWords() { return range === 365 ? 'the year before' : 'the ' + range + ' days before'; }
   /* One measure, this period against the one before: the average, the change, the chart, and how to read the
@@ -3250,9 +3252,9 @@
     }
     var m = TM[k], a = C.a, b = C.b, rest = C.rest, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line, tone = 'flat';
     if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
-    else if (ch.near) line = changeText(k, ch.near.x) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, ch.near.up)) + ' than ' + beforeWords() + ', within your normal range';
+    else if (ch.near) line = changeSay(k, ch.near.x) + ' than ' + beforeWords() + ', within your normal range';
     else if (ch.steady) line = 'About the same as ' + beforeWords() + '.';
-    else { line = (ch.up ? '↑ ' : '↓ ') + changeText(k, a.avg - b.avg) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, ch.up)) + ' than ' + beforeWords(); tone = ch.tone; }
+    else { line = (ch.up ? '↑ ' : '↓ ') + changeSay(k, a.avg - b.avg) + ' than ' + beforeWords(); tone = ch.tone; }
     var unit = unitOf(k), val = function (v) { return withUnit(m.fmt(v), unit); };
     var h = kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + (unit === '%' ? '' : ' ') + '<small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'average')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p>';
     var ov = tv && tv.cmp && TM[tv.cmp] && tv.cmp !== k ? tstat(tv.cmp, list) : null; if (ov && ov.n < 2) ov = null;
@@ -3297,7 +3299,7 @@
   }
   function mstat(k, end) {
     const { C, e2 } = metricPeriod(k, end), ok = C.a.n >= (TM[k].x ? 1 : MIN_T);
-    return { k, a: ok ? C.a : CL.stat([]), c: tchange(k, C.a, C.b), lt: ok ? null : latestOf(k, e2) };
+    return { k, a: ok ? C.a : CL.stat([]), b: C.b, c: tchange(k, C.a, C.b), lt: ok ? null : latestOf(k, e2) };
   }
   function deltaText(c) { return !c ? '' : '<em class="dx ' + c.tone + '">' + (c.steady ? 'steady' : (c.up ? '↑ ' : '↓ ') + esc(c.text)) + '</em>'; }
   function metricRow(A, X) {
@@ -3372,7 +3374,7 @@
      one way to each and you can always see where you are. back: a page opened from another one. */
   function trendHeader(back) {
     return '<div class="trend-head">' + (back ? '<button class="iconbtn" data-act="vback" aria-label="Back">' + ic('back') + '</button>' : '') +
-      '<h1>Health</h1>' + samplePill() + findBtn() + gearBtn() + '</div>' + trendTabs(back && tv?.area ? 'explore' : tTab);
+      '<h1>Health</h1>' + samplePill() + findBtn() + gearBtn() + '</div>' + trendTabs(back && (tv?.area || tv?.topic) ? 'explore' : tTab);
   }
   function trendTabs(active) { return '<div class="seg ttabs">' + [['points', 'Points'], ['explore', 'Explore'], ['targets', 'Targets'], ['patterns', 'Patterns']].map(function (t) { return '<button data-act="vtab" data-id="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + ' aria-pressed="' + (t[0] === active) + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
   /* 0.77: the first two levels of Trends make one comparison and say it one way: the last 7 days against "your usual",
@@ -3791,7 +3793,7 @@
     return sheetBox({ act: 'vpts', id: '', enter: true, label: name + ' points', head: '<span class="k"><b>' + name + ', last 7 ' + per + '</b><i>' + (W.n ? Math.round(W.score) + ' of 100 points' : 'No score yet') + '</i></span>', body: body });
   }
   function viewTrends(days) {
-    if (range === 'month' && (!tv || tv.home)) return viewMonth();
+    if (range === 'month' && !tv) return viewMonth();
     if (range === 'month') range = 30;
     sumC = {}; habC = {};
     xmeasures();
@@ -3799,15 +3801,15 @@
     if (tv && tv.moves) return viewMoves();
     if (tv?.week) return weekDetail(tv.week);
     if (tv?.usual) return '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">' + ic('back') + '</button><h2>This week against your usual</h2></div>' + weekOverview();
-    // Explore opens on the metric last looked at there, or the first starred one.
-    if (tTab === 'explore' && !tv && !tSearch) { var x0 = exLast && TM[exLast.slice(exLast.indexOf(':') + 1)] ? exLast : null, p0 = x0 ? '' : openOn(end); x0 = x0 || areaFor(p0)[0] + ':' + p0; tv = { area: x0.slice(0, x0.indexOf(':')), m: x0.slice(x0.indexOf(':') + 1), home: true }; }
+    if (tv && tv.topic) return viewTopic(end);
     if (tv && tv.area) return viewArea(end);
     var h = trendHeader(!!tv);
     if (tTab === 'points') return h + viewPoints();
     if (tTab === 'targets') return h + viewTargets();
     if (tTab === 'patterns') return h + movesBody(true);
+    if (!tSearch) return h + viewTopics(end);
     const subtitle = (end !== today() ? 'Through ' + nice(end, true) + ' · ' : '') + (range === 365 ? 'Yearly' : range + '-day') + ' average, and the change from ' + beforeWords() + '.';
-    h += '<div class="tfind"><button class="iconbtn" data-act="vlistoff" aria-label="Back to the chart">' + ic('back') + '</button><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search metrics" aria-label="Search any metric" value="' + esc(tQ) + '"></label></div>' +
+    h += '<div class="tfind"><button class="iconbtn" data-act="vlistoff" aria-label="Back to Explore">' + ic('back') + '</button><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search metrics" aria-label="Search any metric" value="' + esc(tQ) + '"></label></div>' +
       '<p class="small muted ex-sub">Tap a metric to see its chart. ' + esc(subtitle) + '</p>';
     return h + '<div id="tlist">' + metricList(end) + '</div>';
   }
@@ -3997,18 +3999,40 @@
     h += '<div class="zlist">' + [5, 4, 3, 2, 1].map(function (i) { var r = R[i - 1]; return '<div class="zrow"><span class="zdot z' + i + '"></span><span class="k"><b>' + ZN.NAMES[i - 1] + '</b><i>' + r[0] + (r[1] ? '–' + r[1] : '+') + ' bpm</i></span><b>' + Math.round(sp.mins[i]) + ' min</b></div>'; }).join('') + '</div>';
     return h + '<p class="small muted" style="margin-top:8px">' + sp.sessions + (sp.sessions === 1 ? ' workout' : ' workouts') + ' with heart rate, ' + esc(nice(from, true)) + ' to ' + esc(nice(end, true)) + '. Below zone 1: ' + Math.round(sp.mins[0]) + ' min.</p></div>';
   }
-  // The metrics kept with a star, one tap apart, with the search in front. The one on screen is always among them.
-  // The first chart Explore opens on: a starred metric that has readings, or else any that does.
-  function openOn(end) {
-    var P = pins(), days = spanDays(end, range), has = function (k) { var a = tstat(k, days); return a.n >= MIN_T && a.avg !== 0; };
-    var k = P.filter(has)[0]; if (k) return k;
-    AREAS.some(function (A) { k = areaKeys(A).filter(has)[0]; return !!k; });
-    return k || P[0] || 'total';
+  /* 0.100 (Ev's pick, B+D): Explore is the topics, always in the same order, and each says in words what moved in this
+     range against the one before. A change opens its chart, the topic opens all of its charts. What did not move is
+     named in one line. Bathroom and sexual health show only their name here; their numbers wait behind a tap. */
+  var QUIET = ['gut', 'sexual'];
+  function topicStats(A, end) { return areaKeys(A).map(function (k) { return mstat(k, end); }).filter(function (X) { return X.a.n || X.lt; }); }
+  function viewTopics(end) {
+    var none = [], h = rangeSelect() + '<p class="small muted ex-sub">Compared with ' + esc(beforeWords()) + '.</p>';
+    AREAS.forEach(function (A) {
+      var L = topicStats(A, end), names = function (l) { return esc(l.map(function (X) { return TM[X.k].name; }).join(', ')); };
+      if (!L.length) { if (A[0] !== 'labs') none.push(A[1]); else h += '<button class="glass card topic" data-act="measure-open"><span class="tphd">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b>' + CHEV + '</span><span class="tpsame">Log a lab result, a test or a body measurement and it shows here</span></button>'; return; }
+      var moved = L.filter(function (X) { return X.a.n && X.c && !X.c.steady; }), same = L.filter(function (X) { return X.a.n && X.c && X.c.steady; }), quiet = QUIET.indexOf(A[0]) >= 0;
+      h += '<div class="glass card topic"><button class="tphd" data-act="vtopic" data-id="' + A[0] + '">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b><em>All ' + L.length + '</em>' + CHEV + '</button>';
+      if (!quiet) h += moved.map(function (X) {
+        var m = TM[X.k], val = m.fmt(X.a.avg);
+        return '<button class="tpline" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '"><span>' + esc(m.name) + ' <em class="dx ' + X.c.tone + '">' + (X.c.up ? '↑ ' : '↓ ') + esc(changeSay(X.k, X.a.avg - X.b.avg)) + '</em></span><b>' + esc(val) + unitTag(unitOf(X.k)) + '</b></button>'; }).join('') +
+        (moved.length || same.length ? (same.length ? '<p class="tpsame">About the same: ' + names(same) + '</p>' : '') : '<p class="tpsame">Not enough readings to compare yet</p>');
+      h += '</div>';
+    });
+    if (none.length) h += '<p class="small muted">Nothing recorded yet for ' + esc(none.map(lcFirst).join(', ').replace(/, ([^,]*)$/, ' or $1')) + '.</p>';
+    return h + '<button class="btn ghost" data-act="vbrowse">All metrics</button>';
   }
-  // Which metric is on the chart, and the one way to change it: the list, with the starred ones first.
+  // One topic: every metric with a reading, each with its line, its average and its change in words.
+  function viewTopic(end) {
+    var A = areaOf(tv.topic) || AREAS[0], L = topicStats(A, end), seen = L.map(function (X) { return X.k; }), off = areaKeys(A).filter(function (k) { return seen.indexOf(k) < 0; });
+    return trendHeader(true) + '<div class="ex-name"><h2>' + A[1] + '</h2></div>' + rangeSelect() + '<p class="small muted ex-sub">Compared with ' + esc(beforeWords()) + '.</p>' + L.map(function (X) {
+      var m = TM[X.k], has = X.a.n > 0, c = X.c;
+      return '<button class="glass card tpcard" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '"><span class="tptop"><b>' + esc(m.name) + '</b><em>' + esc(has ? m.fmt(X.a.avg) : m.fmt(X.lt.v)) + unitTag(unitOf(X.k)) + '</em></span><i>' +
+        (!has ? 'Latest, ' + esc(nice(X.lt.d, true)) : !c ? 'Not enough readings to compare yet' : c.steady ? 'About the same' : (c.up ? '↑ ' : '↓ ') + esc(changeSay(X.k, X.a.avg - X.b.avg))) + '</i>' + (has && X.a.pts.length > 1 ? pinChart(X.a.pts, A[3]) : '') + '</button>'; }).join('') +
+      (off.length ? '<p class="small muted">No readings yet: ' + esc(off.map(function (k) { return TM[k].name; }).join(', ')) + '.</p>' : '');
+  }
+  // The name of the metric on the chart, and its star.
   function exploreBar(k) {
     var on = pins().indexOf(k) >= 0;
-    return '<div class="glass card ex-bar" data-act="vbrowse"><h2>' + esc(TM[k].name) + '</h2><button class="chip" data-act="vbrowse" aria-label="Choose another metric">Change' + ic('down') + '</button>' +
+    return '<div class="ex-name"><h2>' + esc(TM[k].name) + '</h2>' +
       '<button class="iconbtn star' + (on ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button></div>';
   }
   function viewArea(end) {
@@ -4016,9 +4040,8 @@
     if (!k) { tv = null; return viewTrends(dayList()); }
     tv.m = k;
     var m = TM[k], L = changeLead(k, end, A), a = L.a, list = L.list;
-    if (tv.home) exLast = A[0] + ':' + k;
     const what = MEAN[k] ? '<p class="mwhat">' + esc(MEAN[k]) + '</p>' : '';
-    let h = trendHeader(!tv.home) + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + what + '</div>';
+    let h = trendHeader(true) + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + what + '</div>';
     if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : '') + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
 
@@ -4491,17 +4514,16 @@
       if (tab !== 'trends') go('trends');
       if (range === 'month') range = 30;
       xmeasures();
-      // Picked from the Explore list: that is now the chart Explore shows, and the list has done its job.
-      const picked = tSearch && tTab === 'explore' && !tv;
-      tv = picked ? { area, m, home: true } : { area, m, parent:tv?.week || tv?.usual || tv?.affects ? tv : tv?.parent }; tvPick = null; tCmp = false; tPts = null;
-      if (picked) { tSearch = false; tQ = ''; }
+      // Back from the chart returns to where it was opened: a topic, the full list (tSearch stays on), a week or a pattern.
+      tv = { area, m, parent:tv?.week || tv?.usual || tv?.affects || tv?.topic ? tv : tv?.parent }; tvPick = null; tCmp = false; tPts = null;
       // Keep the selected window, including for pinned measurements and labs.
       haptic(); render(true); return true;
     }
     if (a === 'vlastweek') { cur = today(); haptic(); go('today', null, { page: 'lastweek', back: 'trends' }); return true; }
     if (a === 'vtab') { tTab = trendPart(id); tv = tvPick = tPts = null; tQ = ''; tSearch = false; haptic(); render(true); return true; }
+    if (a === 'vtopic') { tTab = 'explore'; tSearch = false; tv = { topic: id }; tvPick = null; haptic(); render(true); return true; }
     if (a === 'vgrp') { tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
-    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Removed from the top of Explore' : 'Kept at the top of Explore'); return true; }
+    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Star removed' : 'Starred, first in All metrics'); return true; }
     if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
     if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
     if (a === 'vlimitoff') {
@@ -9656,7 +9678,14 @@
         });
       }
       else if (a === 'tdone' && pressGuard()) return true;
-      else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); if (t.done) HB.unfinish(S, id); else HB.finish(S, id, { day: d }); save(); }
+      else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); 
+        if (t.done) { HB.unfinish(S, id); save(); }
+        else {
+          var td1 = HB.finish(S, id, { day: d }); save();
+          // A repeating to-do jumps to its next date instead of staying under Done, so a wrong tap needs its own way back.
+          if (!td1.done && !td1.quest) toastUndo(td1.name + ' done · next ' + nice(td1.due), function () { try { HB.unfinish(S, id, { day: d }); save(); render(); } catch (e) { } });
+        }
+      }
       else if (a === 'tundo') { HB.unfinish(S, id); save(); }
       else if (a === 'tnew') { resetForms(); todoEdit = 'new'; }
       else if (a === 'tedit') { if (HB.findItem(S, 'todo', id)) { resetForms(); press = null; habOpen = null; todoOpen = id; anim = true; } }
@@ -9666,10 +9695,11 @@
         var Q = HB.parseQuick(q, HB.today(S)), nt = { name: Q.name, list: todoList };
         if (Q.due) nt.due = Q.due;
         if (Q.time >= 0) { nt.time = Q.time; nt.remind = true; }
+        if (Q.repeat) { nt.repeat = Q.repeat; if (Q.every) nt.every = Q.every; if (Q.days) nt.days = Q.days; }
         var made = LS.saveItem(S, 'todo', nt); save();
         if (Q.time >= 0) askNotify();
-        var whenT = Q.due ? (Q.due === HB.today(S) ? 'today' : Q.due === HB.addDays(HB.today(S), 1) ? 'tomorrow' : nice(Q.due)) + (Q.time >= 0 ? ', ' + clock(hm2(Q.time)) : '') : '';
-        if (whenT) toastUndo('Added for ' + whenT, function () { try { LS.saveItem(S, 'todo', { id: made.id, due: '', time: -1, remind: false }); LS.saveItem(S, 'todo', { id: made.id, name: q }); save(); render(); } catch (e) { } }, 'Keep as typed');
+        var whenT = Q.due ? (Q.due === HB.today(S) ? 'today' : Q.due === HB.addDays(HB.today(S), 1) ? 'tomorrow' : nice(Q.due)) + (Q.time >= 0 ? ', ' + clock(hm2(Q.time)) : '') + (Q.repeat ? ', repeats' : '') : '';
+        if (whenT) toastUndo('Added for ' + whenT, function () { try { LS.saveItem(S, 'todo', { id: made.id, due: '', time: -1, remind: false, repeat: 'none' }); LS.saveItem(S, 'todo', { id: made.id, name: q }); save(); render(); } catch (e) { } }, 'Keep as typed');
         else toast('Added');
       }
       else if (a === 'tnewlist' || a === 'tnewcheck') { var ln = val('tnewlist'); if (!ln) { toast('Name the list first'); return true; } todoList = LS.saveItem(S, 'list', { name: ln, type: a === 'tnewcheck' ? 'checklist' : 'tasks' }).id; save(); }
