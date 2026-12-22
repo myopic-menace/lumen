@@ -34,11 +34,11 @@ ctx.LumenNative = { call: function (tok, m, json) {
   switch (m) {
     case 'getState': return JSON.stringify(nat.state == null ? { missing: true } : { state: nat.state });
     case 'saveState': nat.state = a.state; return '{"ok":true}';
-    case 'ringStatus': return JSON.stringify({ paired: nat.paired, busy: false, lastSync: nat.savedSync || Date.now() - 9 * 3600e3, pendingTransfer: nat.transfer, battery: 80, keySaved: true });
+    case 'ringStatus': return JSON.stringify({ paired: nat.paired, busy: !!nat.busy, lastSync: nat.savedSync || Date.now() - 9 * 3600e3, pendingTransfer: nat.transfer, battery: 80, keySaved: true });
     case 'ringChecks': return JSON.stringify({ perm: nat.perm, bt: nat.bt });
     case 'ringBtOn': pending.push([a.cb, nat.btSay]); if (nat.btSay.ok) nat.bt = true; return '{"pending":true}';
     case 'ringAllow': return JSON.stringify({ ok: true, opened: nat.settingsOnly });
-    case 'ringSync': if (nat.perm && nat.bt && !nat.fail) nat.transfer = String(Date.now()); pending.push([a.cb, !nat.perm ? { ok: false, error: 'Allow Nearby devices for Lumen and retry.' } : !nat.bt ? { ok: false, error: 'Bluetooth is off. Turn it on, then try again.' } : nat.fail ? { ok: false, error: 'The ring did not answer. Try again.' } : { ok: true, events: nat.events, battery: 90 }]); return '{"pending":true}';
+    case 'ringSync': if (nat.perm && nat.bt && !nat.fail) nat.transfer = String(Date.now()); pending.push([a.cb, !nat.perm ? { ok: false, error: 'Allow Nearby devices for Lumen and retry.' } : !nat.bt ? { ok: false, error: 'Bluetooth is off. Turn it on, then try again.' } : nat.fail ? { ok: false, error: nat.failMsg || 'The ring did not answer. Try again.' } : { ok: true, events: nat.events, battery: 90 }]); return '{"pending":true}';
     case 'ringSaved': nat.savedSync = +nat.transfer; nat.transfer = undefined; return '{"ok":true}';
     case 'hcStatus': return JSON.stringify({ available: false });
     case 'githubGet': return JSON.stringify({ net: false });
@@ -55,6 +55,8 @@ function answer() { var p = pending.splice(0); p.forEach(function (x) { ctx.__lu
 function pill() { return { cls: els.ptr.className, text: els['ptr-t'].textContent }; }
 function syncs() { return nat.calls.filter(function (c) { return c === 'ringSync'; }).length; }
 
+// One turn of the timers: what they set in turn waits for the next.
+function turn(max) { for (var i = 0, l = Q.length; i < l; i++) { var q = Q[i]; if (q.f && q.ms <= max) { var f = q.f; q.f = null; f(); } } }
 function html() { return els.view.innerHTML; }
 
 (async function () {
@@ -117,6 +119,26 @@ function html() { return els.view.innerHTML; }
   check('out of reach says what to do', /Couldn(&#39;|')t reach your ring/.test(html()) && /on its charger/.test(html()) && /Sync now/.test(html()));
   tab('today');
   check('Today has it in the sync line', !/ringnote/.test(html()) && /class="syncline stale[^>]*>[^<]*reach your ring/.test(html()));
+
+  // 7. Cut off partway by itself: coming back carries on at once. Out of reach waits its half hour as before.
+  nat.fail = false; click({ 'data-act': 'settings' }); click({ 'data-act': 'ringsync' }); await answer(); await settle();
+  var real = Date.now, at = real(); ctx.Date.now = function () { return at; };
+  at += 40 * 60000; nat.savedSync = real() - 3600e3; nat.fail = true; was = syncs();
+  ctx.Lumen.resume(); await answer(); ctx.Lumen.resume(); await answer();
+  check('out of reach is not tried again on every return', syncs() === was + 1);
+  at += 40 * 60000; nat.failMsg = 'The ring disconnected. Keep it on the charger near your phone and try again.';
+  ctx.Lumen.resume(); await answer(); nat.fail = false; ctx.Lumen.resume();
+  check('a sync cut off partway carries on when Lumen is opened again', syncs() === was + 3);
+  await answer(); await settle();
+
+  // 8. Lumen opened while it is already reading the ring in the background: the page waits for it and takes in what came.
+  at += 40 * 60000; was = syncs(); nat.busy = true;
+  ctx.Lumen.resume(); turn(3000); turn(3000); await settle();
+  check('no second sync while one is running', syncs() === was);
+  nat.busy = false; nat.transfer = '777'; nat.savedSync = real();
+  turn(3000); await settle(); await settle();
+  check('its readings are taken in without leaving Lumen', nat.savedSync === 777 && syncs() === was);
+  ctx.Date.now = real;
 
   console.log('\n' + n + ' ring reason screen checks run');
 })().catch(function (e) { console.error(e); process.exitCode = 1; });

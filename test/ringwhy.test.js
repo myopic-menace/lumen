@@ -33,7 +33,7 @@ t('a failed hand-back keeps saying the ring was not reset', () => {
 t('an unknown message is shown as it is', () => { const w = why('Something new', {}); assert.deepEqual([w.kind, w.text], ['other', 'Something new']); });
 t('every message RingLink can end a sync with is explained', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/com/ev/lumen/RingLink.java'), 'utf8');
-  const all = [...src.matchAll(/(?:Exception|super)\("((?:[^"\\]|\\.)*)"/g)].map(m => m[1]);
+  const all = [...src.matchAll(/(?:Exception|Lost|super)\("((?:[^"\\]|\\.)*)"/g)].map(m => m[1]);
   assert.ok(all.length > 25);
   // Pairing and hand-back only, or not something a person can act on.
   const own = /^Could not save |^The ring is already paired|remembers this ring|didn't keep Lumen's key|refused pairing|couldn't read|Finish pairing|No ring is paired|Pair the ring first|send the reset|save ring data|start its workout heart rate|stopped answering/; // the last two only show in a workout, as they are

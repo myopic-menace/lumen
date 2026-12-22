@@ -237,7 +237,8 @@ public final class Background extends BroadcastReceiver {
             } }, "lumen-ring-job").start();
             return true;
         }
-        @Override public boolean onStopJob(JobParameters p) { return false; }
+        // Android cut the read short: run it again later. It carries on from the last batch that was saved.
+        @Override public boolean onStopJob(JobParameters p) { return true; }
     }
 
     /* ---------- daytime ring reads and the heart-rate-at-rest nudge (0.51) ----------

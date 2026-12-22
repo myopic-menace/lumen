@@ -13,7 +13,8 @@ import java.util.List;
    with each other; they are not what a real ring takes.
 
    java com.ev.lumen.RingLinkSim          checks and times
-   java com.ev.lumen.RingLinkSim times    times only, for running against an older RingLink */
+   java com.ev.lumen.RingLinkSim 1-15     only those cases, to run parts side by side
+   java com.ev.lumen.RingLinkSim times    times only, for running against an older RingLink; cases may follow */
 public final class RingLinkSim {
     static int n = 0;
     static boolean timesOnly;
@@ -64,11 +65,24 @@ public final class RingLinkSim {
         try { if (pair) link().pair(); else link().sync(); return null; } catch (Exception e) { return e.getMessage(); }
     }
     static int lines(String name) { String t = RingLink.read(ctx, name); return t == null || t.isEmpty() ? 0 : t.split("\n").length; }
+    static int count(Sim.Ring r, String start) { int k = 0; synchronized (r.asked) { for (String q : r.asked) if (q.startsWith(start)) k++; } return k; }
+    /* events.txt holds every reading Lumen keeps, once, in the ring's order, as ring.js would read it. */
+    static void complete(String name, Sim.Ring r) {
+        List<String> want = new ArrayList<String>(), got = new ArrayList<String>();
+        for (byte[] e : r.history) if (RingProto.keep(e[0] & 0xff)) want.add(RingProto.hex(e).substring(0, 2) + RingProto.hex(e).substring(12));
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String l : RingLink.read(ctx, "events.txt").split("\n")) if (l.startsWith("E ") && seen.add(l)) { String[] p = l.split(" "); got.add(p[1] + p[3]); }
+        if (timesOnly) { if (!want.equals(got)) report.add("  " + name + ": " + got.size() + " of " + want.size() + " readings"); return; }
+        eq(name + ": how many", want.size(), got.size());
+        ok(name + ": every reading once, in order", want.equals(got));
+    }
     static boolean logged(String what) { String t = RingLink.read(ctx, "trace.txt"); return t != null && t.contains(what); }
 
     interface Case { void run() throws Exception; }
     /* In a times-only run against an older RingLink a case may fail outright; that is noted and the rest still run. */
+    static int first = 0, last = 999;
     static void run(int no, Case c) throws Exception {
+        if (no < first || no > last) return;
         try { c.run(); }
         catch (Exception e) {
             if (!timesOnly) throw e;
@@ -96,6 +110,8 @@ public final class RingLinkSim {
 
     public static void main(String[] a) throws Exception {
         timesOnly = a.length > 0 && a[0].equals("times");
+        String only = a.length == 0 ? null : !timesOnly ? a[0] : a.length > 1 ? a[1] : null;
+        if (only != null) { String[] w = only.split("-"); first = Integer.parseInt(w[0]); last = Integer.parseInt(w[w.length - 1]); }
         // 1. A reset ring on its charger, showing its service: pair, first sync, then a later sync.
         run(1, new Case() { @Override public void run() throws Exception {
             fresh();
@@ -219,7 +235,7 @@ public final class RingLinkSim {
             long[] t = pairThenSync();
             long second = sync(), third = sync();
             report.add("older ring: first sync " + s(t[1]) + ", syncs after it " + s(second) + " and " + s(third));
-            ok("the unanswered part is left out for the day", timesOnly || (logged("left out until tomorrow") && third < 6000));
+ok("nothing waits on an older ring", timesOnly || third < 4000);
         } });
 
         // 11. Resuming a pairing that stopped after the key was saved but before the ring had it.
@@ -321,6 +337,105 @@ public final class RingLinkSim {
             r.noWorkout = false; h = new Hr(); h.start(new int[]{ 48, 55, 190 }); h.until("live"); r.loseLink(); h.thread.join(15000);
             ok("a lost link ends it: " + h.error, h.error != null && !h.thread.isAlive() && !RingLink.BUSY.get());
             RingLink.ASK_MS = 2000; RingLink.SAME_MS = 30000; RingLink.CHECK_MS = 30000;
+        } });
+
+        // 16. A long night, read with large batches once they are shown to match (0.130). Nothing missing, nothing twice.
+        run(16, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
+            pairThenSync();
+            r.night(12000, 20000);
+            long t = sync();
+            report.add("a night of 12,000 readings: " + s(t));
+            complete("large batches", r);
+            if (timesOnly) return;
+            ok("checked against a normal batch first", logged("agree with normal ones"));
+            ok("then used", logged("large batch from "));
+            ok("far fewer requests than 48", count(r, "10") + count(r, "2f0c41") < 14);
+            ok("the faster radio was asked for", r.fastAsked > 0);
+            // The next night goes straight to them; its cursor follows on exactly.
+            r.asked.clear();
+            r.night(5000, 400000); sync();
+            complete("the next night", r);
+        } });
+
+        // 17. A ring that doesn't know large batches, or whose large batches hold something else: the normal way, complete.
+        run(17, new Case() { @Override public void run() throws Exception {
+            for (int kind = 0; kind < 3; kind++) {
+                fresh(); Sim.tapMs = 300;
+                Sim.Ring r = new Sim.Ring(A1).fill(10, 5000); r.large = kind != 0; r.bent = kind == 1; r.hates = kind == 2;
+                pairThenSync();
+                r.night(3000, 20000);
+                long t = sync();
+                if (kind == 0) report.add("3,000 readings, a ring without large batches: " + s(t));
+                complete(kind == 0 ? "no large batches" : kind == 2 ? "a ring that drops the link over them" : "large batches that don't match", r);
+                r.asked.clear(); r.night(1000, 400000); sync();
+                eq("not asked again the same day", 0, timesOnly ? 0 : count(r, "2f0c41"));
+                complete("and the sync after", r);
+            }
+        } });
+
+        // 18. One packet lost on the way, in a large batch and in a normal one: read again, never skipped or misread.
+        if (!timesOnly) run(18, new Case() { @Override public void run() throws Exception {
+            for (int kind = 0; kind < 2; kind++) {
+                fresh(); Sim.tapMs = 300;
+                Sim.Ring r = new Sim.Ring(A1).fill(10, 5000); r.large = kind == 0;
+                pairThenSync();
+                r.night(4000, 20000); r.eat = r.notes + 70;
+                sync();
+                ok("the loss was noticed", logged(kind == 0 ? "not used: " : "asking again"));
+                complete(kind == 0 ? "a packet lost from a large batch" : "a packet lost from a normal batch", r);
+            }
+        } });
+
+        // 19. The link goes several times during the read: the same sync connects again and finishes.
+        if (!timesOnly) run(19, new Case() { @Override public void run() throws Exception {
+            for (int kind = 0; kind < 2; kind++) {
+                fresh(); Sim.tapMs = 300;
+                final Sim.Ring r = new Sim.Ring(A1).fill(10, 5000); r.large = kind == 0;
+                pairThenSync();
+                r.night(6000, 20000); r.dropAt = r.notes + 60;
+                Thread again = new Thread(new Runnable() { @Override public void run() { try { while (r.dropAt > 0) Thread.sleep(20); r.dropAt = r.notes + 150; } catch (Exception e) { } } });
+                again.start();
+                sync();
+                again.join();
+                ok("dropped twice and carried on", RingLink.read(ctx, "trace.txt").split("link lost: ").length == 3);
+                complete("two drops", r);
+                ok("the faster radio is left off after a drop", RingLink.read(ctx, "radioPlainOn") != null);
+                eq("nothing left open", 0, Sim.live);
+            }
+        } });
+
+        // 20. The ring goes away for good halfway: the sync says so, what came is kept, and the next one carries on from there.
+        if (!timesOnly) run(20, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            final Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
+            pairThenSync();
+            r.night(9000, 20000); r.dropAt = r.notes + 220;
+            new Thread(new Runnable() { @Override public void run() { try { while (r.dropAt > 0) Thread.sleep(5); r.visible = false; } catch (Exception e) { } } }).start();
+            set("CONNECT_MS", 1500); set("FIND_MS", 500); set("LOST_WAIT_MS", 50);
+            String err = failure(false);
+            ok("said as a dropped link: " + err, err != null && err.contains("disconnected"));
+            int had = lines("events.txt");
+            ok("what came is kept", had > 1500 && had < 6000);
+            set("CONNECT_MS", 20000); set("FIND_MS", 20000); set("LOST_WAIT_MS", 1500);
+            r.visible = true;
+            sync();
+            complete("cut off, then a new sync", r);
+            // Closed by Android just after readings were saved and before the cursor was: the same readings come again.
+            RingLink.write(ctx, "cursor", "20000");
+            sync();
+            complete("read again from an older cursor", r);
+        } });
+
+        // 21. Readings that share one time, split over two normal batches.
+        run(21, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            Sim.Ring r = new Sim.Ring(A1).fill(10, 5000); r.large = false;
+            pairThenSync();
+            for (int i = 0; i < 600; i++) r.add(0x5d, 20000 + (i > 250 && i < 262 ? 250 : i), i & 255, i >> 8);
+            sync();
+            complete("one time over two batches", r);
         } });
 
         ok("no crash in the pretend radio", Sim.crash == null);

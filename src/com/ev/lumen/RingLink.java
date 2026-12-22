@@ -214,6 +214,7 @@ final class RingLink {
                 trace(ctx, "  packet size " + mtu + " status " + status);
                 if (current()) ops.offer(new int[]{ OP_MTU, status, mtu });
             }
+            @Override public void onPhyUpdate(BluetoothGatt g, int tx, int rx, int status) { trace(ctx, "  radio speed " + rx + " status " + status + " (2 = fast)"); }
             @Override public void onServicesDiscovered(BluetoothGatt g, int status) {
                 trace(ctx, "  services status " + status);
                 if (current()) ops.offer(new int[]{ OP_SVC, status, 0 });
@@ -234,8 +235,11 @@ final class RingLink {
         };
     }
 
+    /* The link went, or stopped answering, partway. Connecting again and carrying on can still finish the job. */
+    private static final class Lost extends Exception { Lost(String m) { super(m); } }
+
     private Exception linkLost() {
-        return new Exception("The ring disconnected. Keep it on the charger near your phone and try again.");
+        return new Lost("The ring disconnected. Keep it on the charger near your phone and try again.");
     }
 
     private int[] waitOp(int type, long ms) throws Exception {
@@ -361,6 +365,10 @@ final class RingLink {
         gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
         // A missing answer here only costs speed, so carry on with the default packet size.
         if (gatt.requestMtu(247) && waitOp(OP_MTU, 5000) == null) App.logError(ctx, "ring: no reply to the packet size request");
+        // Bluetooth's faster radio mode, for a sync only. It reaches a little less far, so a link that is lost while it
+        // is on is made again without it, and it is left off for the rest of that day.
+        if (fast) try { gatt.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_OPTION_NO_PREFERRED); }
+            catch (RuntimeException e) { t("faster radio: " + e.getMessage()); }
 
         // Right after pairing the service list can come back empty or late, so ask up to three times.
         BluetoothGattService svc = null;
@@ -421,9 +429,9 @@ final class RingLink {
 
     private void send(byte[] req) throws Exception {
         if (disconnected) throw linkLost();
-        if (!put(req)) throw new Exception("Could not send to the ring.");
+        if (!put(req)) throw new Lost("Could not send to the ring.");
         int[] w = waitOp(OP_WRITE, 5000);
-        if (w == null || w[1] != BluetoothGatt.GATT_SUCCESS) throw new Exception("The ring did not accept a request.");
+        if (w == null || w[1] != BluetoothGatt.GATT_SUCCESS) throw new Lost("The ring did not accept a request.");
     }
 
     interface Done { boolean done(RingProto.Packet p); }
@@ -432,18 +440,23 @@ final class RingLink {
     static Done ext(final int e) { return new Done() { public boolean done(RingProto.Packet p) { return p.tag == 0x2f && p.ext() == e; } }; }
 
     /* Send one request and collect the replies until one matches, or the ring goes quiet. */
-    List<RingProto.Packet> request(byte[] req, Done done, long quietMs) throws Exception {
+    List<RingProto.Packet> request(byte[] req, Done done, long quietMs) throws Exception { return request(req, done, quietMs, Math.max(15000, 5 * quietMs), null); }
+
+    interface Arrived { void bytes(long n); }
+
+    List<RingProto.Packet> request(byte[] req, Done done, long quietMs, long allMs, Arrived seen) throws Exception {
         notes.clear();
         send(req);
         List<RingProto.Packet> out = new ArrayList<RingProto.Packet>();
-        long deadline = SystemClock.elapsedRealtime() + Math.max(15000, 5 * quietMs);
+        long deadline = SystemClock.elapsedRealtime() + allMs, bytes = 0;
         while (true) {
             if (disconnected) throw linkLost();
             long left = deadline - SystemClock.elapsedRealtime();
-            if (left <= 0) throw new Exception("The ring did not finish its reply. Try syncing again.");
+            if (left <= 0) throw new Lost("The ring did not finish its reply. Try syncing again.");
             byte[] n = notes.poll(Math.min(left, quietMs), TimeUnit.MILLISECONDS);
             if (disconnected) throw linkLost();
             if (n == null) { t("sent " + sentKind(req) + ", quiet after " + kinds(out)); return out; }
+            if (seen != null) seen.bytes(bytes += n.length);
             boolean end = false;
             for (RingProto.Packet p : RingProto.parseMany(n)) { out.add(p); if (done != null && done.done(p)) end = true; }
             if (end) { if ((req[0] & 0xff) != 0x10) t("sent " + sentKind(req) + ", got " + kinds(out)); return out; }
@@ -525,22 +538,13 @@ final class RingLink {
         t("measurements set to automatic:" + sb);
     }
 
-    /* Ring 5 setup the official app runs after signing in. Best effort: a refusal only costs speed.
-       0.65: a ring that doesn't answer it (older rings) used to cost 1.5 seconds of silence for each of its 14
-       requests on every sync. Now the first unanswered request ends it, and a ring that never answers is
-       remembered so later syncs skip it. */
+    /* Registers for the ring's event stream, which makes it ask for a quicker connection. Best effort, once per link:
+       a refusal only costs speed, and a ring that never answers it is remembered (0.65). 0.130: the twelve requests the
+       maker's app sends after it are gone. They only read product details and settings Lumen never used. */
     void setupStream() {
         if ("1".equals(read(ctx, "streamQuiet"))) return;
-        // 0.75: a ring that takes the first request and leaves a later one unanswered cost those 1.5 seconds on every
-        // sync. The rest is now left out for the remainder of that day, and tried again the next.
-        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
         try {
-            if (RingProto.find(request(RingProto.reqStreamSubscribe(), tag(0x17), QUIET_MS), 0x17) == null) { write(ctx, "streamQuiet", "1"); t("stream setup: no answer, skipped from now on"); return; }
-            if (today.equals(read(ctx, "streamPartOn"))) return;
-            for (int[] s : RingProto.RING5_SUBSCRIPTIONS)
-                if (RingProto.find(request(RingProto.reqEventSubscribe(s[0], s[1]), tag(0x19), QUIET_MS), 0x19) == null) { write(ctx, "streamPartOn", today); t("stream setup: subscription not answered, left out until tomorrow"); return; }
-            for (int id : new int[]{ 0x02, 0x04, 0x0b, 0x0d, 0x03, 0x10 })
-                if (RingProto.findExt(request(RingProto.reqParamRead(id), ext(0x21), QUIET_MS), 0x21) == null) { write(ctx, "streamPartOn", today); t("stream setup: parameter read not answered, left out until tomorrow"); return; }
+            if (RingProto.find(request(RingProto.reqStreamSubscribe(), tag(0x17), QUIET_MS), 0x17) == null) { write(ctx, "streamQuiet", "1"); t("stream setup: no answer, skipped from now on"); }
         } catch (Exception e) { App.logError(ctx, "ring setup: " + e.getMessage()); }
     }
 
@@ -689,90 +693,268 @@ final class RingLink {
 
     static final class SyncResult { int events; int battery; }
 
-    /* Read everything new from the ring. Events go to ring/events.txt; the cursor is
-       saved after each batch, so a dropped link resumes where it stopped. */
+    /* Read everything new from the ring. Events go to ring/events.txt, and the cursor is saved after them, so a sync
+       that is cut off resumes where it stopped. */
     SyncResult sync() throws Exception {
         if (!BUSY.compareAndSet(false, true)) { if (ready()) close(); throw new Exception("The ring is busy. Try again in a moment."); }
         try { if (!ready()) dropWarm(); return syncLocked(); } finally { BUSY.set(false); }
     }
+
+    /* A lost link used to end the sync. 0.130: the ring is connected again and the read carries on from the last batch
+       that arrived whole, up to three times in a row without anything new arriving, and a dozen times in all. */
+    static final int LOST_MAX = 3, LOST_ALL = 12;
+    static long LOST_WAIT_MS = 1500;
+    private boolean fast = false;
+
+    private static String day(long ms) { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date(ms)); }
+    private static String today() { return day(System.currentTimeMillis()); }
+
     private SyncResult syncLocked() throws Exception {
         if (!paired(ctx)) throw new Exception("Finish pairing the ring before syncing.");
         String hexKey = Secrets.get(ctx, KEY);
         if (hexKey == null) throw new Exception("No ring is paired.");
         byte[] key = RingProto.unhex(hexKey);
-        SyncResult res = new SyncResult();
-        int batches = 0;
+        Reading rd = new Reading();
         lapStart();
         try {
-            // A link handed on from pairing is already connected and signed in (takeWarm).
-            if (ready()) t("carrying on over the link from pairing");
-            else openPaired(key);
-            // The ring answered to Lumen's key, so an earlier hand-back reset did not happen.
-            new File(dir(ctx), "handback").delete();
-            describe();
-            setupStream();
-            ensureFeatures();
-            syncTime();
-            res.battery = battery();
-            write(ctx, "battery", String.valueOf(res.battery));
-            lap("setup");
-            long cur = cursor(ctx), newest = -1;
-            int pct = 0;
-            boolean flush = true, complete = false;
-            int tailPasses = 0;
-            long startLeft = -1;
-            rawPrune(ctx);
-            File ef = eventsFile(ctx);
-            for (int i = 0; i < 5000; i++) {
-                progress.step(startLeft > 0 ? "Reading the ring · " + Math.max(0, Math.min(99, pct)) + "%" : "Reading the ring");
-                List<RingProto.Packet> ps = new ArrayList<RingProto.Packet>();
-                if (flush) ps.addAll(request(RingProto.reqDataFlush(), tag(0x29), QUIET_MS));
-                ps.addAll(request(RingProto.reqGetEvent(cur, 255), tag(0x11), DRAIN_QUIET_MS));
-                RingProto.Batch b = RingProto.decodeBatch(ps, cur);
-                batches++;
-                t("batch from " + cur + ": " + b.events.size() + " readings, " + b.bytesLeft + " bytes left, " + b.rejected + " rejected, " + b.replayed + " replayed, " + ps.size() + " packets");
-                if (b.bytesLeft < 0) throw new Exception("The link dropped while reading. Sync again to carry on.");
-                StringBuilder sb = new StringBuilder(), raw = new StringBuilder();
-                for (RingProto.Event e : b.events) {
-                    newest = Math.max(newest, e.ts);
-                    String line = "E " + Integer.toHexString(e.tag) + ' ' + e.ts + ' ' + RingProto.hex(e.body) + '\n';
-                    raw.append(line);
-                    if (!RingProto.keep(e.tag)) continue;
-                    sb.append(line);
-                    res.events++;
+            int lost = 0, all = 0;
+            Exception why = null;
+            fast = adapter().isLe2MPhySupported() && !today().equals(read(ctx, "radioPlainOn"));
+            while (true) {
+                int had = rd.batches;
+                try {
+                    // A link handed on from pairing is already connected and signed in (takeWarm).
+                    if (ready()) t("carrying on over the link from pairing");
+                    else {
+                        try { openPaired(key); }
+                        catch (Exception e) {
+                            // After a drop, a ring that can't be reached again is still a dropped sync; Bluetooth going off says so itself.
+                            if (why == null || e instanceof Lost) throw e;
+                            adapter();
+                            throw why;
+                        }
+                    }
+                    // The ring answered to Lumen's key, so an earlier hand-back reset did not happen.
+                    new File(dir(ctx), "handback").delete();
+                    setupStream();
+                    if (!rd.begun) {
+                        ensureFeatures();
+                        syncTime();
+                        rd.res.battery = battery();
+                        write(ctx, "battery", String.valueOf(rd.res.battery));
+                    }
+                    lap("setup");
+                    rd.begun = true;
+                    rd.all();
+                    break;
+                } catch (Lost e) {
+                    if (rd.batches > had) lost = 0;
+                    why = e;
+                    close();
+                    if (++lost > LOST_MAX || ++all > LOST_ALL) throw e;
+                    t("link lost: " + e.getMessage() + " Try " + lost + " of " + LOST_MAX);
+                    if (fast) { fast = false; try { write(ctx, "radioPlainOn", today()); } catch (Exception ignored) { } }
+                    say("Lost the ring for a moment. Connecting again");
+                    lap("until the link was lost");
+                    Thread.sleep(LOST_WAIT_MS);
                 }
-                // Before the cursor moves on, so a batch is never acknowledged without its full readings on disk.
-                rawAppend(ctx, raw.toString());
-                if (sb.length() > 0) {
-                    try (FileOutputStream o = new FileOutputStream(ef, true)) { o.write(sb.toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
-                }
-                // Real progress: the ring says how many bytes it still holds after each batch (0.65).
-                if (startLeft < 0 && b.bytesLeft > 0) startLeft = b.bytesLeft;
-                if (startLeft > 0) pct = (int) (100 - 100 * Math.min(b.bytesLeft, startLeft) / startLeft);
-                boolean progressed = b.progressed(cur), tail = b.tail(cur);
-                if (progressed) { cur = b.nextCursor; write(ctx, "cursor", String.valueOf(cur)); }
-                flush = b.bytesLeft == 0;
-                if (!progressed) {
-                    if (b.bytesLeft == 0) { complete = true; break; }
-                    throw new Exception("The ring says it has more data but sent none. Sync again later.");
-                }
-                // A worn ring keeps adding a few events on every pass, so an empty pass may never come.
-                if (tail) {
-                    if (++tailPasses >= RingProto.MAX_TAIL_PASSES) { complete = true; break; }
-                } else tailPasses = 0;
             }
+            // Keep the raw readings until the UI confirms the derived days were durably saved.
+            write(ctx, "lastSync", String.valueOf(System.currentTimeMillis()));
+            trace(ctx, "Sync finished: " + rd.res.events + " kept readings, battery " + rd.res.battery + ", cursor " + rd.cur);
+            if (rd.batches > 0) lap("read, " + rd.batches + (rd.batches == 1 ? " batch" : " batches"));
+            describe();
+            return rd.res;
+        } finally { fast = false; lapEnd(); close(); }
+    }
+
+    /* 0.130: the ring's history, read in batches. Normal batches hold 255 events, and a night is many thousands, so most
+       of a morning sync went on asking for the next batch and saving the last one. Rings that know the large batch give
+       up to EXT_EVENTS at once. What it holds is checked against a normal batch the first time on each ring, and every
+       one after must be whole to the last byte, or that stretch is read again the normal way: a wrong reading is
+       worse than a slow one. Every batch starts with the last event of the one before, and what both hold is left out,
+       so no event can fall between them. */
+    static int EXT_EVENTS = 2048;
+    static final int EXT_BACK_DS = 50, HELD = 256;
+    static final long EXT_MIN_BYTES = 4000, SAVE_MS = 2000, BATCH_MS = 180000;
+    private final class Reading {
+        final SyncResult res = new SyncResult();
+        boolean begun = false;
+        int batches = 0;
+        long cur = cursor(ctx), newest = -1;
+        private final List<RingProto.Event> held = new ArrayList<RingProto.Event>(); // the last events taken, from any batch
+        private final List<RingProto.Event> filed = lastFiled();                      // the last ones an earlier sync saved
+        private final StringBuilder kept = new StringBuilder(), raw = new StringBuilder();
+        private long savedAt = SystemClock.elapsedRealtime(), left = -1, from = -1, fromPct = 0;
+        private int pct = 0, tails = 0, largeLost = 0;
+        private boolean countOff = false, wasBig = false;
+        private String said = "";
+        // Large batches: "ok" once they agreed with a normal one; otherwise the day from which they may be tried again.
+        private String ext = String.valueOf(read(ctx, "largeBatches"));
+
+        private void show(long gone) {
+            long now = Math.max(0, left - gone);
+            if (from > 0) pct = Math.max(pct, (int) Math.min(99, 100 - (100 - fromPct) * Math.min(now, from) / from));
+            String s = from > 0 ? "Reading the ring \u00b7 " + pct + "%" : "Reading the ring";
+            if (!s.equals(said)) { said = s; progress.step(s); }
+        }
+        private RingProto.Batch normal(long start) throws Exception {
+            RingProto.Batch b = RingProto.decodeBatch(request(RingProto.reqGetEvent(start, 255), tag(0x11), DRAIN_QUIET_MS), start);
+            if (b.bytesLeft < 0) throw new Lost("The link dropped while reading. Sync again to carry on.");
+            if (b.missing() && !countOff) {
+                // Some of it never arrived. Asked for again; a ring that counts differently gives the same answer twice.
+                t("batch from " + start + ": " + b.got + " of " + b.said + " readings arrived, asking again");
+                RingProto.Batch again = RingProto.decodeBatch(request(RingProto.reqGetEvent(start, 255), tag(0x11), DRAIN_QUIET_MS), start);
+                if (again.bytesLeft < 0) throw new Lost("The link dropped while reading. Sync again to carry on.");
+                if (again.missing() && again.got == b.got) countOff = true;
+                else if (again.missing()) throw new Lost("The link dropped while reading. Sync again to carry on.");
+                b = again;
+            }
+            return b;
+        }
+        /* null when it can't be used. A lost link is still a lost link. */
+        private RingProto.Batch large(long start, int max, long quietMs) throws Exception {
+            Done end = new Done() { public boolean done(RingProto.Packet p) { return p.tag == 0x2f && (p.ext() == 0x42 || p.ext() == 0x00 || p.ext() == 0x2f); } };
+            List<RingProto.Packet> ps;
+            try { ps = request(RingProto.reqExtGetEvent(start, max), end, quietMs, BATCH_MS, new Arrived() { @Override public void bytes(long n) { if (from > 0) show(n); } }); }
+            catch (Lost e) { if (++largeLost > 1) largeOff(1); throw e; } // twice is no accident: the rest goes the normal way
+            RingProto.Batch b = RingProto.decodeExtBatch(ps, start);
+            if (b.whole) return b;
+            t("large batch from " + start + " not used: " + b.got + " of " + b.said + " readings, " + b.bytesLeft + " bytes left, " + b.rejected + " rejected");
+            return null;
+        }
+        private void largeOff(int days) {
+            ext = day(System.currentTimeMillis() + days * 86400000L);
+            try { write(ctx, "largeBatches", ext); } catch (Exception ignored) { }
+        }
+
+        /* The first time on this ring: the stretch a normal batch just gave, again as a large one. Only a perfect match counts. */
+        private void tryLarge(RingProto.Batch b, long start) throws Exception {
+            if ("ok".equals(ext) || (ext.startsWith("2") && today().compareTo(ext) < 0) || start <= EXT_BACK_DS || b.events.size() < 200 || b.bytesLeft < EXT_MIN_BYTES) return;
+            // From a few seconds before, so a burst the normal batch began in is whole here too.
+            largeOff(3); // until proven: a ring that lets go of the link over it is not asked twice
+            RingProto.Batch l = large(start - EXT_BACK_DS, 320, 2500);
+            String wrong = l == null ? "" : RingProto.differs(b.events, l.events);
+            if (wrong != null) {
+                // Not known to this ring, or not the same as normal ones: another try in a month, or in three days.
+                t("large batches " + (l == null ? "not known to this ring" : "don't match (" + wrong + ")") + ", left out for now");
+                if (l == null) largeOff(30);
+                return;
+            }
+            t("large batches agree with normal ones, used from now on");
+            ext = "ok";
+            write(ctx, "largeBatches", ext);
+        }
+
+        void all() throws Exception {
+            boolean flush = true, complete = false, past = false;
+            tails = 0;
+            rawPrune(ctx);
+            try {
+                for (int i = 0; i < 5000; i++) {
+                    show(0);
+                    if (flush) request(RingProto.reqDataFlush(), tag(0x29), QUIET_MS);
+                    int join = held.isEmpty() ? 0 : RingProto.burst(held);
+                    boolean big = "ok".equals(ext) && left >= EXT_MIN_BYTES && !past && (join > 0 || held.size() == 1);
+                    // More to come: from the last event's own time, not just after it, in case others share that time.
+                    long start = big ? held.get(join).ts : left > 0 && !held.isEmpty() && !past ? cur - 1 : cur;
+                    RingProto.Batch b = big ? large(start, EXT_EVENTS, DRAIN_QUIET_MS) : normal(start);
+                    if (b == null) { largeOff(1); flush = false; continue; }
+                    batches++;
+                    int again = RingProto.overlap(held, b.events);
+                    if (big && again == 0) { t("large batch from " + start + " does not join on, not used"); largeOff(1); flush = false; continue; }
+                    if (!big && i == 0) tryLarge(b, start);
+                    left = b.bytesLeft;
+                    if (big && left > 0) {
+                        // End where there is a gap: a burst the batch may have cut in two is left for the next one.
+                        int cut = RingProto.burst(b.events);
+                        if (cut <= again) { t("large batch from " + start + " is one burst, not used"); largeOff(1); flush = false; continue; }
+                        b.events.subList(cut, b.events.size()).clear();
+                        b.nextCursor = start;
+                        for (RingProto.Event e : b.events) b.nextCursor = Math.max(b.nextCursor, e.ts + 1);
+                    }
+                    b.events.subList(0, again).clear();
+                    t((big ? "large " : "") + "batch from " + start + ": " + b.events.size() + " readings, " + b.bytesLeft + " bytes left, " + b.rejected + " rejected, " + (b.replayed + again) + " replayed");
+                    boolean progressed = !b.events.isEmpty(), tail = progressed && b.bytesLeft == 0 && b.events.size() < RingProto.TAIL_BATCH_EVENTS;
+                    // The two kinds of batch need not count the bytes left alike, so the percent carries on from where it was.
+                    if (left > 0 && (from < 0 || big != wasBig)) { from = left; fromPct = pct; }
+                    wasBig = big;
+                    take(b);
+                    flush = left == 0;
+                    if (!progressed) {
+                        if (left == 0) { complete = true; break; }
+                        // Nothing but what it had already given: step over that moment once before giving up.
+                        if (!past && start < cur) { past = true; continue; }
+                        throw new Exception("The ring says it has more data but sent none. Sync again later.");
+                    }
+                    past = false;
+                    if (SystemClock.elapsedRealtime() - savedAt > SAVE_MS) save();
+                    // A worn ring keeps adding a few events on every pass, so an empty pass may never come.
+                    if (tail) {
+                        if (++tails >= RingProto.MAX_TAIL_PASSES) { complete = true; break; }
+                    } else tails = 0;
+                }
+            } finally { save(); }
             // The newest event was written just now, so it pairs ring time with the phone's clock.
             if (newest > 0) {
                 String anchor = "A " + newest + " " + (System.currentTimeMillis() / 1000) + "\n";
-                try (Writer w = new OutputStreamWriter(new FileOutputStream(ef, true), StandardCharsets.UTF_8)) { w.write(anchor); }
+                try (Writer w = new OutputStreamWriter(new FileOutputStream(eventsFile(ctx), true), StandardCharsets.UTF_8)) { w.write(anchor); }
                 rawAppend(ctx, anchor);
             }
             if (!complete) throw new Exception("This sync reached its read limit. Sync again to continue from the last saved batch.");
-            // Keep the raw readings until the UI confirms the derived days were durably saved.
-            write(ctx, "lastSync", String.valueOf(System.currentTimeMillis()));
-            trace(ctx, "Sync finished: " + res.events + " kept readings, battery " + res.battery + ", cursor " + cur);
-            return res;
-        } finally { if (batches > 0) lap("read, " + batches + (batches == 1 ? " batch" : " batches")); lapEnd(); close(); }
+        }
+
+        private void take(RingProto.Batch b) {
+            // The first readings may be the last ones an earlier sync saved before it was cut off.
+            List<RingProto.Event> keep = new ArrayList<RingProto.Event>();
+            for (RingProto.Event e : b.events) if (RingProto.keep(e.tag)) keep.add(e);
+            int before = RingProto.overlap(filed, keep);
+            for (RingProto.Event e : b.events) {
+                String line = "E " + Integer.toHexString(e.tag) + ' ' + e.ts + ' ' + RingProto.hex(e.body) + '\n';
+                raw.append(line);
+                if (RingProto.keep(e.tag)) {
+                    if (before > 0) { before--; continue; }
+                    kept.append(line);
+                    res.events++;
+                }
+                newest = Math.max(newest, e.ts);
+            }
+            if (!keep.isEmpty()) filed.clear();
+            cur = Math.max(cur, b.nextCursor);
+            held.addAll(b.events);
+            if (held.size() > HELD) held.subList(0, held.size() - HELD).clear();
+        }
+
+        /* The readings first, then the cursor, so nothing is ever skipped that isn't on disk. While the ring still holds
+           more, the cursor stays on the last event's own time; the next read leaves out what it already has. */
+        private void save() throws Exception {
+            savedAt = SystemClock.elapsedRealtime();
+            if (raw.length() > 0) rawAppend(ctx, raw.toString());
+            if (kept.length() > 0) {
+                try (FileOutputStream o = new FileOutputStream(eventsFile(ctx), true)) { o.write(kept.toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
+            }
+            raw.setLength(0); kept.setLength(0);
+            if (held.isEmpty()) return;
+            write(ctx, "cursor", String.valueOf(left > 0 ? cur - 1 : cur));
+        }
+    }
+
+    /* The last events saved in events.txt, to leave out what a cut-off sync already has. */
+    private List<RingProto.Event> lastFiled() {
+        List<RingProto.Event> out = new ArrayList<RingProto.Event>();
+        File f = eventsFile(ctx);
+        if (!f.isFile()) return out;
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+            byte[] b = new byte[(int) Math.min(8192, r.length())];
+            r.seek(r.length() - b.length);
+            r.readFully(b);
+            for (String line : new String(b, StandardCharsets.UTF_8).split("\n")) {
+                String[] p = line.split(" ");
+                if (p.length != 4 || !p[0].equals("E")) continue;
+                try { out.add(new RingProto.Event(Integer.parseInt(p[1], 16), Long.parseLong(p[2]), RingProto.unhex(p[3]))); } catch (RuntimeException ignored) { }
+            }
+        } catch (java.io.IOException e) { App.logError(ctx, "ring last events: " + e.getMessage()); }
+        return out;
     }
 
     /* Live heart rate while a workout or a breathing session is open (0.51). Holds the ring until stop is set or maxMs

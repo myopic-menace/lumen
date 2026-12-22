@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.129.0}"
-CODE="${CODE:-169}"
+VERSION="${VERSION:-0.130.0}"
+CODE="${CODE:-170}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -119,10 +119,14 @@ java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 javac -nowarn -d $B/ftest src/com/ev/lumen/Fired.java test/FiredTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ftest com.ev.lumen.FiredTest 2>&1 | grep -v JAVA_TOOL
 
-echo "▸ Simulated ring (Java: the real RingLink against a pretend radio and pretend rings, about two minutes)"
+echo "▸ Simulated ring (Java: the real RingLink against a pretend radio and pretend rings, about a minute)"
 mkdir -p $B/rsim
 javac -nowarn -d $B/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
-java -cp $B/rsim com.ev.lumen.RingLinkSim 2>&1 | grep -v JAVA_TOOL | tail -1
+# In parts, side by side: each waits in real time for its pretend ring.
+pids=()
+for part in 1-6 7-9 10-13 14-16 17 18 19 20-21; do java -cp $B/rsim com.ev.lumen.RingLinkSim $part > $B/rsim/$part.log 2>&1 & pids+=($!); done
+for pid in "${pids[@]}"; do wait "$pid" || { cat $B/rsim/*.log; exit 1; }; done
+grep -h "tests passed" $B/rsim/*.log
 
 echo "▸ GitHub export tests (Java, needs org.json classes: JSON-java compiled into \$JC)"
 mkdir -p $B/gtest

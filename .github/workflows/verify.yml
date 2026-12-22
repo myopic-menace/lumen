@@ -78,10 +78,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The real RingLink against a pretend radio and pretend rings (test/ringsim). About two minutes.
+          # The real RingLink against a pretend radio and pretend rings (test/ringsim), in parts side by side. About a minute.
           mkdir -p verify/rsim
           javac -nowarn -d verify/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java
-          java -cp verify/rsim com.ev.lumen.RingLinkSim
+          # In parts, side by side: each waits in real time for its pretend ring.
+          pids=()
+          for part in 1-6 7-9 10-13 14-16 17 18 19 20-21; do java -cp verify/rsim com.ev.lumen.RingLinkSim $part > verify/rsim/$part.log 2>&1 & pids+=($!); done
+          for pid in "${pids[@]}"; do wait "$pid" || { cat verify/rsim/*.log; exit 1; }; done
+          grep -h "tests passed" verify/rsim/*.log
       - name: Test food search parsing, ranking and FatSecret signing
         shell: bash
         run: |

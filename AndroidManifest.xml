@@ -22,6 +22,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Finish a ring sync after leaving Lumen. Neither of these asks the owner anything. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
@@ -138,6 +141,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <service android:name=".RingHold" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".Track" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".Background$RingJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Background$DayJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

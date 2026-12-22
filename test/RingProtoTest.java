@@ -26,7 +26,39 @@ public class RingProtoTest {
         eq("sync time", "120900f15365000000000" + "2", RingProto.hex(RingProto.reqSyncTime(1700000000L, 2)));
         eq("get event", "100964000000ffffffffff", RingProto.hex(RingProto.reqGetEvent(100, 255)));
         eq("set key", "2410" + "4431967d8bacc2659743142b68391d9a", RingProto.hex(RingProto.reqSetAuthKey(RingProto.unhex("4431967d8bacc2659743142b68391d9a"))));
-        eq("subscribe", "1803280009", RingProto.hex(RingProto.reqEventSubscribe(0x28, 0x0900)));
+        eq("large get event", "2f0c4100" + "48740b4700000000" + "0008", RingProto.hex(RingProto.reqExtGetEvent(0xb5dfe2L, 2048)));
+        // Large batches: the reference project's own bundle from a real ring, against the normal frames it gave for the same events
+        String bundle = "a000" + "e57e13b4afb6c604ca0000d32c00a243b63b27ce5400" + "217f0f01cc16b71956f3385f8533c75a5425" + "5d4708bdbe013daf114d15"
+            + "f47e10e72eac9555133d255451a806516b3f00" + "117f0f01a82ead954f9b3f59874fc8656449" + "114608fd0bcf0bb80bdd0c" + "d74709e1af013ab8054f1002"
+            + "9d7e10c22d8c1e30db572ac21bcb055f963c6c" + "bf7f0f014755b44b5102544b4150cd5a6b24" + "50470983bd013cd0ec600b01";
+        String[] plain = { "7e123c60ba00ca0000d32c00a243b63b27ce5400", "7f123d60ba00cc16b71956f3385f8533c75a5425", "47093061ba003daf114d15", "7e126c61ba00ac9555133d255451a806516b3f00",
+            "7f126d61ba00a82ead954f9b3f59874fc8656449", "460a7b61ba00cf0bb80bdd0c", "470a5c62ba003ab8054f1002", "7e129662ba008c1e30db572ac21bcb055f963c6c", "7f129762ba004755b44b5102544b4150cd5a6b24", "470a8863ba003cd0ec600b01" };
+        RingProto.Batch big = RingProto.decodeExtBatch(ps("2fa343" + bundle, "2f0a420a00000000000000" + "00"), 12214000);
+        eq("large batch whole", true, big.whole);
+        eq("large batch count", 10, big.events.size());
+        for (int i = 0; i < plain.length; i++) {
+            RingProto.Event e = big.events.get(i);
+            eq("large batch event " + i, plain[i].substring(0, 2) + plain[i].substring(4), String.format("%02x%02x%02x%02x%02x", e.tag, e.ts & 255, (e.ts >> 8) & 255, (e.ts >> 16) & 255, (e.ts >> 24) & 255) + RingProto.hex(e.body));
+        }
+        String half1 = bundle.substring(0, 80), half2 = bundle.substring(80);
+        String h1 = String.format("2f%02x43", 1 + half1.length() / 2), h2 = String.format("2f%02x43", 1 + half2.length() / 2);
+        eq("split anywhere", 10, RingProto.decodeExtBatch(ps(h1 + half1, h2 + half2, "2f0a420a0000000000000000"), 1).events.size());
+        eq("a lost packet: not used", false, RingProto.decodeExtBatch(ps(h1 + half1, "2f0a420a0000000000000000"), 1).whole);
+        eq("a lost first packet: not used", false, RingProto.decodeExtBatch(ps(h2 + half2, "2f0a420a0000000000000000"), 1).whole);
+        eq("fewer than the ring says: not used", false, RingProto.decodeExtBatch(ps("2fa343" + bundle, "2f0a420b0000000000000000"), 1).whole);
+        eq("refused: not used", false, RingProto.decodeExtBatch(ps("2f0a420000000000000000ff"), 1).whole);
+        eq("empty and fine", true, RingProto.decodeExtBatch(ps("2f0a42000000000000000000"), 1).whole);
+        eq("no summary: not used", false, RingProto.decodeExtBatch(ps("2fa343" + bundle), 1).whole);
+        // A normal batch says when some of it did not arrive
+        eq("all arrived", false, RingProto.decodeBatch(ps(plain[0], plain[1], "1106020000000000"), 1).missing());
+        eq("one missing", true, RingProto.decodeBatch(ps(plain[0], "1106020000000000"), 1).missing());
+        // Where two batches meet
+        List<RingProto.Event> ev = big.events;
+        eq("overlap", 3, RingProto.overlap(ev.subList(0, 6), ev.subList(3, 10)));
+        eq("no overlap", 0, RingProto.overlap(ev.subList(0, 5), ev.subList(5, 10)));
+        eq("all of it again", 4, RingProto.overlap(ev, ev.subList(6, 10)));
+        eq("too short to tell", "only 10 in common", RingProto.differs(ev, ev));
+        eq("a burst at the end", 8, RingProto.burst(ev.subList(0, 9)) + 1);
         eq("feature", "2f03220b01", RingProto.hex(RingProto.reqSetFeatureMode(0x0b, 1)));
         eq("flush", "280100", RingProto.hex(RingProto.reqDataFlush()));
         // live heart rate (0.51): feature mode, subscription, and one beat frame 2f 08 28 02 status state t t lo hi
