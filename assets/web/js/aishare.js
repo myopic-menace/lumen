@@ -73,7 +73,7 @@
   /* Any other number a day holds gets a column under its own name, so a reading added to Lumen later is never silently
      missing here. Bookkeeping (counts, sources, when it arrived) is not a reading. */
   var KNOWN = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'efficiency', 'latency', 'wakes', 'napMin', 'hrv', 'hrAvg', 'hrLow', 'hrRest', 'hrDayAvg', 'hrvDay', 'resp', 'spo2', 'bdi', 'tempC', 'tempDev',
-    'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin'];
+    'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
   function extras(S) {
     var seen = {};
     Object.keys(S.days || {}).forEach(function (d) { var o = S.days[d]; Object.keys(o || {}).forEach(function (k) { if (num(o[k]) && KNOWN.indexOf(k) < 0 && !/(Count|Source|Src|At|Hours)$/.test(k)) seen[k] = 1; }); });

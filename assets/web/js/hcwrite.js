@@ -163,7 +163,7 @@
     if (night && r.total > 0 && MINE[src('sleepSource')]) {
       var split = ['deep', 'rem', 'light'].filter(function (k) { return r[k] > 0; }).map(function (k) { return (k === 'rem' ? 'REM' : k) + ' ' + hm(r[k]); });
       part('s', src('sleepSource'), [{ ms: a.ms, off: a.off, end: b.ms, endOff: b.off, stages: stagesOf(r, a.ms, b.ms),
-        notes: r.sleepEstimated ? 'Time in bed only' : 'Asleep ' + hm(r.total) + (split.length ? ', ' + split.join(', ') : '') }]);
+        notes: r.sleepEstimated ? 'Time in bed only' : 'Asleep ' + (r.sleepFrom ? 'about ' : '') + hm(r.total) + (split.length ? ', ' + split.join(', ') : '') }]);
     }
     var naps = [], nsrc = null;
     (Array.isArray(r.naps) ? r.naps : []).slice(0, 9).forEach(function (n) {

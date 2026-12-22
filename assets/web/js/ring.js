@@ -16,10 +16,12 @@
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }); return s[s.length >> 1]; }
 
   /* ---------- decoders (reference project events.rs) ---------- */
+  var STRONG = { 0x42: 1, 0x85: 1 };  // events that carry the ring's own date and time
   var PHASE = ['deep', 'light', 'rem', 'awake'];
   var decode = {
     0x42: function (b) { return b.length >= 4 ? { unix: u32(b, 0) } : null; },                  // time_sync
     0x85: function (b) { return b.length >= 10 ? { unix: u32(b, 0) } : null; },                 // rtc_beacon
+    0x41: function () { return { boot: true }; },                                                // ring_start
     0x46: temps, 0x75: temps,                                                                    // temperatures
     0x5d: function (b) {                                                                         // hrv: (hr, rmssd) per 5 min
       if (!b.length || b.length % 2) return null;
@@ -79,13 +81,13 @@
      since (unix seconds, optional): only events from then on are decoded; older lines are skipped after a quick look
      at their time. Clock anchors are always read, so every kept event still gets a date. */
   function parse(text, since) {
-    var ev = [], anchors = [], seen = {}, windowDs = 0, lines = String(text || '').split('\n'), later = [];
+    var ev = [], anchors = [], boots = [], seen = {}, windowDs = 0, lines = String(text || '').split('\n'), later = [];
     var now = Date.now() / 1000 + 86400;
     function anchorOk(a) { return a.unix > 1577836800 && a.unix < now; }
     // Pass 1: anchors only (the 'A' lines and the ring's own clock events), so the cut can be put in ring time.
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
-      if (line.charCodeAt(0) === 65) { var a = line.trim().split(' '); if (a.length >= 3) anchors.push({ ds: +a[1], unix: +a[2] }); }
+      if (line.charCodeAt(0) === 65) { var a = line.trim().split(' '); if (a.length >= 3) anchors.push({ ds: +a[1], unix: +a[2], phone: true }); }
       else if (line.charCodeAt(0) === 87) { var w = line.trim().split(' '); if (w.length >= 2) windowDs = Math.max(windowDs, +w[1]); }
       else if (line.charCodeAt(0) === 69) later.push(line);
     }
@@ -103,24 +105,52 @@
       var f = line.trim().split(' ');
       if (f.length < 3) return;
       var ts = +f[2], tag = parseInt(f[1], 16);
-      if (ts < cutDs && tag !== 0x42 && tag !== 0x85) return;
+      if (ts < cutDs && !STRONG[tag] && tag !== 0x41) return;
       var key = f[1] + ' ' + f[2] + ' ' + (f[3] || '');
       if (seen[key]) return; seen[key] = 1;  // the same event can arrive twice after a dropped link
       var d = decode[tag] ? decode[tag](bytes(f[3] || '')) : null;
-      if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
+      if (d && d.boot) boots.push(ts);
+      else if (d) { d.tag = tag; d.ts = ts; ev.push(d); }
     });
     ev.sort(function (a, b) { return a.ts - b.ts; });
-    ev.forEach(function (e) { if ((e.tag === 0x42 || e.tag === 0x85) && e.unix > 1577836800 && e.unix < now) anchors.push({ ds: e.ts, unix: e.unix }); });
+    ev.forEach(function (e) { if (STRONG[e.tag] && e.unix > 1577836800 && e.unix < now) anchors.push({ ds: e.ts, unix: e.unix }); });
     anchors = anchors.filter(anchorOk).sort(function (a, b) { return a.ds - b.ds; });
-    return { events: ev, anchors: anchors, windowDs: windowDs };
+    return { events: ev, anchors: anchors, boots: boots.sort(function (a, b) { return a - b; }), windowDs: windowDs };
   }
 
-  /* Ring time (deciseconds since the ring started) to unix seconds, using the nearest clock anchor. */
-  function clock(anchors) {
+  /* Ring time (deciseconds) to unix seconds, using the nearest clock anchor.
+     - The phone's own anchor pairs "now" with the newest reading, which can be some minutes old, so every time from
+       it can run late. It is only used where the ring's own time events don't already say the same within an hour.
+     - The ring's counter stops while its battery is flat. When the clock moved on much further than the counter
+       between two anchors, readings from before the restart follow the earlier anchor and later ones the later.
+       Between several restarts nobody can tell: null, so the reading is left out and not given a wrong time. */
+  function nearest(list, ds) {
+    var best = list[0];
+    for (var i = 1; i < list.length; i++) if (Math.abs(list[i].ds - ds) < Math.abs(best.ds - ds)) best = list[i];
+    return best;
+  }
+  function clock(anchors, boots) {
+    var own = anchors.filter(function (a) { return !a.phone; });
+    var use = own.length ? anchors.filter(function (a) {
+      if (!a.phone) return true;
+      var n = nearest(own, a.ds); return Math.abs(a.unix - (n.unix + (a.ds - n.ds) / 10)) > 3600;
+    }) : anchors.slice();
+    use.sort(function (a, b) { return a.ds - b.ds; });
     return function (ds) {
-      if (!anchors.length) return null;
-      var best = anchors[0];
-      for (var i = 1; i < anchors.length; i++) if (Math.abs(anchors[i].ds - ds) < Math.abs(best.ds - ds)) best = anchors[i];
+      if (!use.length) return null;
+      var best = nearest(use, ds), prev = null, next = null;
+      for (var i = 0; i < use.length; i++) { if (use[i].ds <= ds) prev = use[i]; else { next = use[i]; break; } }
+      if (prev && next && boots && boots.length) {
+        var ran = (next.ds - prev.ds) / 10, wall = next.unix - prev.unix;
+        if (wall - ran > Math.max(1800, ran * 0.02)) {
+          var bs = boots.filter(function (b) { return b > prev.ds && b <= next.ds; });
+          if (bs.length) {
+            if (ds < bs[0]) best = prev;
+            else if (ds >= bs[bs.length - 1]) best = next;
+            else return null;
+          }
+        }
+      }
       return best.unix + (ds - best.ds) / 10;
     };
   }
@@ -145,7 +175,7 @@
     var best = {};
     Object.keys(byStart).forEach(function (k) {
       var p = byStart[k], s = toUnix(p.start), en = toUnix(p.end);
-      if (s === null) return;
+      if (s === null || en === null || en <= s) return;
       var day = localDay(en);
       if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en };
     });
@@ -154,7 +184,7 @@
     // heart rate, HRV and temperature. Only for days with no bedtime period, and always flagged as estimated.
     sleepRuns(ev).forEach(function (p) {
       var s = toUnix(p.start), en = toUnix(p.end);
-      if (s === null) return;
+      if (s === null || en === null || en <= s) return;
       var day = localDay(en);
       if (best[day] && !best[day].est) return;
       if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en, est: true };
@@ -183,7 +213,7 @@
   }
 
   function night(ev, n) {
-    var inWin = function (e) { return e.ts >= n.start && e.ts <= n.end; };
+    var inWin = function (ts) { return ts > n.start && ts <= n.end; };
     var r = { timeInBed: Math.round(n.e - n.s), bedStart: localIso(n.s), bedEnd: localIso(n.e) };
 
     // Hypnogram: the ring sends it after the night, so look a little past the window.
@@ -229,22 +259,32 @@
     if (!r.wakes.length) delete r.wakes;
 
     var rm = [], hr = [], br = [], tc = [], curve = [], hr6 = [], curve6 = [], sent = { window: n.est ? 'estimated' : 'ring', heart: 0, samples: 0, stages: ph.length >= 20 };
+    // One event can hold several readings, the last taken at the event's time and the ones before it 5 minutes (heart)
+    // or 30 seconds (temperature) apart. Each is placed at its own time, so the first and last minutes of the night
+    // are right and the lowest 5 minutes are not averaged away with their neighbours.
+    var pos = function (ts) { return Math.round(1000 * (ts - n.start) / (n.end - n.start)); }, probe = [];
     ev.forEach(function (e) {
-      if (!inWin(e)) return;
       if (e.tag === 0x5d) {
-        sent.heart++;
-        e.rmssd.forEach(function (x) { if (x > 0 && x < 250) rm.push(x); });
-        var h5 = e.hr.filter(function (x) { return x >= 25 && x <= 150; });
-        h5.forEach(function (x) { hr.push(x); });
-        // Heart rate through the night: each 5-minute block as [position 0 to 1000 across the night, mean bpm].
-        if (h5.length && n.end > n.start) curve.push([Math.round(1000 * (e.ts - n.start) / (n.end - n.start)), Math.round(mean(h5))]);
-      } else if (e.tag === 0x6a) {
+        var any = false;
+        for (var i = 0; i < e.hr.length; i++) {
+          var at = e.ts - (e.hr.length - 1 - i) * 3000, x = e.hr[i], v = e.rmssd[i];
+          if (!inWin(at)) continue;
+          any = true;
+          if (v > 0 && v < 250) rm.push(v);
+          if (x >= 25 && x <= 150) { hr.push(x); curve.push([pos(at), x]); }
+        }
+        if (any) sent.heart++;
+      } else if (e.tag === 0x75) {
+        for (var k = 0; k < e.temps.length; k++) if (inWin(e.ts - (e.temps.length - 1 - k) * 300) && e.temps[k] >= 30 && e.temps[k] <= 40) tc.push(e.temps[k]);
+      } else if (!inWin(e.ts)) return;
+      else if (e.tag === 0x6a) {
         sent.samples++;
         if (e.breath >= 4 && e.breath <= 40) br.push(e.breath);
         // The sample's average heart rate: used only when no heart blocks came (0.67).
-        if (e.hr >= 25 && e.hr <= 150) { hr6.push(e.hr); if (n.end > n.start) curve6.push([Math.round(1000 * (e.ts - n.start) / (n.end - n.start)), Math.round(e.hr)]); }
+        if (e.hr >= 25 && e.hr <= 150) { hr6.push(e.hr); curve6.push([pos(e.ts), Math.round(e.hr)]); }
       }
-      else if (e.temps) e.temps.forEach(function (t) { if (t >= 30 && t <= 40) tc.push(t); });
+      // 0x46 holds several sensors read at one moment, not a series: the first one stands for the skin.
+      else if (e.tag === 0x46 && e.temps[0] >= 30 && e.temps[0] <= 40) probe.push(e.temps[0]);
     });
     if (!hr.length && hr6.length >= 6) { hr = hr6; curve = curve6; }
     r.ringSent = sent;
@@ -255,11 +295,27 @@
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
-    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; } }
+    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; } }
     if (br.length) r.respSource="ring";
-    if (br.length) r.resp = Math.round(mean(br) * 10) / 10;
-    if (tc.length) r.tempC = Math.round(mean(tc) * 100) / 100;
+    if (br.length) r.resp = Math.round(median(br) * 10) / 10;  // the middle one: tossing and turning throws single samples off
+    var tn = nightTemp(tc);
+    if (tn !== null) { r.tempC = tn; r.tempHow = 'peak'; }
+    else if (tc.length || probe.length) { r.tempC = Math.round(median(tc.length ? tc : probe) * 100) / 100; r.tempHow = tc.length ? 'sleep' : 'probe'; }
     return r;
+  }
+
+  /* Skin temperature for the night, the way the ring's maker does it: smooth over 7 samples, take the warmest point of
+     each steady stretch of 30 (about 15 minutes), then the second warmest of those. A hand out of the covers or a ring
+     still warming up then doesn't pull the night down. null with under 4 steady stretches. */
+  function nightTemp(t) {
+    var tops = [];
+    for (var i = 0; i + 30 <= t.length; i += 30) {
+      var w = [];
+      for (var k = i; k < i + 30; k++) if (k >= 6) w.push(median(t.slice(k - 6, k + 1)));
+      if (w.length && Math.max.apply(null, w) - Math.min.apply(null, w) < 2.5) tops.push(Math.max.apply(null, w));
+    }
+    if (tops.length < 4) return null;
+    return Math.round(tops.sort(function (a, b) { return b - a; })[1] * 100) / 100;
   }
 
   /* Sleep without stages, from what the ring itself measured: it writes a 5-minute heart block (0x5d) only while it
@@ -333,15 +389,24 @@
     var s = pct.length >= 600 ? pct : est;
     if (s.length < 600) return null;  // under 10 minutes of readings
     s.sort(function (a, b) { return a[0] - b[0]; });
-    var vals = s.map(function (x) { return x[1]; }), avg = Math.round(mean(vals) * 10) / 10, dips = 0;
-    for (var i = 120; i < vals.length; i++) {
-      var base = mean(vals.slice(i - 120, i - 10));
-      if (vals[i] > base - 3) continue;
-      var k = i; while (k < vals.length && vals[k] <= base - 2) k++;
-      if (k - i >= 10) { dips++; i = k; }
+    var avg = Math.round(mean(s.map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, run = [];
+    // A dip is only looked for inside unbroken readings: across a gap, two far-apart moments are not a fall.
+    function scan() {
+      var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
+      looked += Math.max(0, v.length - 120);
+      for (var i = 120; i < v.length; i++) {
+        var base = mean(v.slice(i - 120, i - 10));
+        if (v[i] > base - 3) continue;
+        var k = i; while (k < v.length && v[k] <= base - 2) k++;
+        if (k - i >= 10) { dips++; i = k; }
+      }
     }
-    var hours = (s[s.length - 1][0] - s[0][0]) / 36000;
-    return { spo2: avg, bdi: hours >= 2 ? Math.round(dips / hours * 10) / 10 : null };
+    var at = null;
+    s.forEach(function (x) { if (at !== null && x[0] - at > 50) { scan(); run = []; } run.push(x[1]); at = x[0]; });
+    scan();
+    // Per hour of readings a dip could be seen in, not per hour in bed.
+    var hours = looked / 3600;
+    return { spo2: avg, est: s === est, bdi: hours >= 2 ? Math.round(dips / hours * 10) / 10 : null };
   }
 
   /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
@@ -381,8 +446,9 @@
      9 AM and 9 PM and not inside the night. { day: [{ start, end, min }] } in local wall time. */
   function naps(ev, toUnix, ns, firstUnix) {
     var cand = [], out = {};
-    ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end }); });
-    var pts = [];
+    ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end, sent: true }); });
+    // The ring also reports quiet spells on the sofa: a daytime window counts only with a sleep reading inside it.
+    var marks = sleepPoints(ev), pts = [];
     ev.forEach(function (e) { if (e.tag !== 0x5d) return; for (var i = 0; i < e.hr.length; i++) if (e.hr[i] > 0 || e.rmssd[i] > 0) pts.push(e.ts - (e.hr.length - 1 - i) * 3000); });
     pts.sort(function (a, b) { return a - b; });
     var cur = null;
@@ -392,6 +458,7 @@
     cand.forEach(function (c) {
       var s = toUnix(c.start), e = toUnix(c.end);
       if (s === null || e === null || s < firstUnix) return;
+      if (c.sent && !marks.some(function (t) { return t > c.start && t <= c.end; })) return;
       var len = e - s;
       if (len < 600 || len > 4 * 3600) return;
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
@@ -419,11 +486,15 @@
       e.met.forEach(function (m, k) {
         var t = u - (e.met.length - k) * bin; if (t < firstUnix) return;
         var day = localDay(t);
-        var o = out[day] = out[day] || { cal: 0, secs: 0 };
+        var o = out[day] = out[day] || { cal: 0, secs: 0, by: {} };
         o.secs += bin;
-        if (m >= 1.5) o.cal += (m - 1) * kg * bin / 3600;
+        if (m < 1.5) return;
+        var c = (m - 1) * kg * bin / 3600, w = new Date(t * 1000), five = Math.floor((w.getHours() * 60 + w.getMinutes()) / 5) * 5;
+        o.cal += c; o.by[five] = (o.by[five] || 0) + c;
       });
     });
+    // The same calories by 5 minutes, [minute of the day, kcal], so a logged workout can be set against them.
+    Object.keys(out).forEach(function (d) { var by = out[d].by; out[d].met = Object.keys(by).map(function (k) { return [+k, Math.round(by[k] * 10) / 10]; }); });
     return out;
   }
 
@@ -432,7 +503,7 @@
      HRV. Counts and windows only, no beat-by-beat contents. */
   var NAMES = { 0x5d: 'heart', 0x76: 'window', 0x6a: 'sleep', 0x75: 'sleepTemp', 0x46: 'temp', 0x50: 'activity', 0x60: 'beats', 0x80: 'beats5', 0x6f: 'spo2', 0x8b: 'spo2r', 0x4b: 'stages', 0x4e: 'stages', 0x5a: 'stages', 0x42: 'clock', 0x85: 'clock' };
   function summary(text, hours) {
-    var P = parse(text), toUnix = clock(P.anchors), out = [];
+    var P = parse(text), toUnix = clock(P.anchors, P.boots), out = [];
     out.push('Ring readings summary · ' + P.events.length + ' readings · ' + P.anchors.length + ' clock anchors');
     if (!P.anchors.length) return out.join('\n') + '\nNo clock anchors: readings cannot be dated.';
     var last = toUnix(P.events.length ? P.events[P.events.length - 1].ts : P.anchors[P.anchors.length - 1].ds), from = last - (hours || 48) * 3600, by = {};
@@ -460,7 +531,7 @@
      the days before it were built and saved by an earlier sync, so only the readings from then on are read; Lumen
      passes the local midnight a day before the newest reading it saved last time. Without it the whole file is read. */
   function build(text, weightKg, since) {
-    var P = parse(text, since), toUnix = clock(P.anchors), res = {};
+    var P = parse(text, since), toUnix = clock(P.anchors, P.boots), res = {};
     if (!P.anchors.length) return { days: res, events: P.events.length, dated: false };
     var last = P.events.length ? toUnix(P.events[P.events.length - 1].ts) : null;
     // Days that started before the oldest kept event are already saved in full, so leave them be.
@@ -488,7 +559,8 @@
     Object.keys(act).forEach(function (d) {
       if (act[d].secs < 4 * 3600) return;  // too little of the day to count
       var a = res[d] = res[d] || {};
-      a.activeCal = Math.round(act[d].cal);
+      a.activeCal = a.activeCalRing = Math.round(act[d].cal);  // burn.js adds logged workouts to activeCal
+      if (act[d].met.length) a.burn5 = act[d].met;
       a.activityHours = Math.round(act[d].secs / 360) / 10;
       a.activeCalSource='ring';
       a.activityWeightKg = weightKg || 75;
@@ -505,19 +577,22 @@
       // 0.68: a later sync that only finds a shorter, rougher night for a day never replaces a fuller one already saved.
       if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && !(r.timeInBed >= rec.timeInBed * 0.6) && !(r.deep !== undefined && rec.deep === undefined)) {
         r = Object.assign({}, r);
-        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','bdi','bdiSource','resp','respSource','tempC','sleepSource'].forEach(function (k) { delete r[k]; });
+        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'].forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
+      if (r.spo2 !== undefined) delete rec.spo2Est;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
       Object.keys(r).forEach(function (k) { if (k !== 'ringNaps') rec[k] = r[k]; });
       if (r.ringNaps) { var PZ = root.LumenParse || (typeof require === 'function' ? require('./parse.js') : null); if (PZ) PZ.mergeNaps(rec, r.ringNaps, 'ring'); }
       if (Object.keys(r).some(function (k) { return ['ringNaps', 'hrDay', 'moves'].indexOf(k) < 0; })) rec.src = 'ring';
       if (r.tempC !== undefined) {
-        var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined; }).sort().slice(-14)
+        var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined && days[k].tempHow === r.tempHow; }).sort().slice(-14)
           .map(function (k) { return days[k].tempC; });
+        // Only against nights read the same way, so a change of method never looks like a fever.
+        if (hist.length < 3 && rec.tempDevSource === 'ring') { delete rec.tempDev; delete rec.tempDevSource; }
         if (hist.length >= 3) rec.tempDevSource='ring';
         if (hist.length >= 3) rec.tempDev = Math.round((r.tempC - mean(hist)) * 100) / 100;
       }
@@ -526,7 +601,7 @@
     return n;
   }
 
-  var api = { summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { nightTemp: nightTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

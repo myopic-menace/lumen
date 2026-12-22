@@ -1,0 +1,40 @@
+/* Readings through the real app: a night and a day synced from the ring, a logged workout its motion missed, and what the
+   screens say about where each number came from. */
+'use strict';
+var app = require('./page.fixture.js'), LS = require('../assets/web/js/store.js');
+var n = 0;
+function check(name, ok, A) { n++; console.log((ok ? '  ok ' : 'FAIL ') + name); if (!ok) { process.exitCode = 1; if (A) console.log(A.text().slice(0, 1200)); } }
+function settle(A) { return new Promise(function (r) { setImmediate(function () { setImmediate(function () { setImmediate(function () { A.flush(); r(); }); }); }); }); }
+function hx(a) { return a.map(function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
+function le32(v) { return hx([v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255]); }
+
+var NOW = new Date(2026, 11, 10, 20, 0).getTime(), BED = new Date(2026, 11, 9, 22, 0).getTime() / 1000, S = 1000000, E = S + 8 * 36000;
+var L = ['E 42 ' + S + ' ' + le32(BED) + '0000000000', 'E 76 ' + (E + 50) + ' ' + le32(S) + le32(E)];
+for (var t = S + 21000, i = 0; t <= E; t += 21000, i++) { var p = []; for (var k = 0; k < 7; k++) p.push(i === 4 && k === 3 ? 47 : 58, 40); L.push('E 5d ' + t + ' ' + hx(p)); }
+for (var r = 0; r < 900; r++) L.push('E 8b ' + (S + 6000 + r * 10) + ' ' + hx([0, 0x52, 0, 9]));
+for (var m = 600; m <= 22 * 60; m += 10) { var b = [1]; for (k = 0; k < 10; k++) b.push(m <= 610 ? 30 : 12); L.push('E 50 ' + (S + m * 600) + ' ' + hx(b)); }
+
+(async function () {
+  var P = {}, o = { native: true, clock: { now: NOW }, ring: { paired: true, battery: 80, lastSync: NOW } };
+  o.answer = function (q, a) {
+    if (q === 'ringSync') { P.cb = a.cb; return { pending: true }; }
+    if (q === 'ringSaved') { delete o.ring.pendingTransfer; o.ring.lastSync = o.clock.now; return { ok: true }; }
+  };
+  var st = LS.migrate({ days: { '2026-12-10': { hrRest: 61, hrRestSource: 'com.app' } }, imports: [], sample: false, goals: { weightLb: 176.4 }, profile: { setupAt: new Date(NOW - 9e9).toISOString(), wake: '06:40', bed: '22:00', floor: ['meal'] } });
+  LS.add(st, 'cardio', { activity: 'StairMaster', min: 30, effort: 6, source: 'manual' }, { at: '2026-12-10T17:00' });
+  var A = app(st, o);
+  A.ctx.fetch = function () { return Promise.resolve({ ok: true, text: function () { return Promise.resolve(L.join('\n') + '\n'); } }); };
+  o.clock.now += 40 * 60000; A.ctx.Lumen.resume(); o.ring.pendingTransfer = 't1';
+  await A.cb(P.cb, { ok: true, events: 50 }); await settle(A);
+  var d = A.st().days['2026-12-10'];
+  check('the workout is added to the day\'s active calories', d.activeCalRing > 0 && d.activeCalLogged === 280 && d.activeCal === d.activeCalRing + 280, A);
+  A.click('mopen', 'activeCal');
+  check('and the page says how much each part is', /ring's motion shows [\d,]+ kcal\. Your logged workouts add about 280/.test(A.text()), A);
+  A.click('mopen', 'rhr');
+  check('resting heart rate is the ring\'s own lowest 5 minutes, not another app\'s', /47/.test(A.text()) && !/61 bpm/.test(A.text()), A);
+  A.click('mopen', 'spo2');
+  check('blood oxygen says it is an estimate', /An estimate from the ring's light readings/.test(A.text()), A);
+  A.click('mopen', 'total');
+  check('sleep without stages says how it was worked out', /worked out from overnight heart readings and movement/.test(A.text()), A);
+  console.log('readings: ' + n + ' checks');
+})();

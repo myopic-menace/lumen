@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -257,6 +257,7 @@
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
     if (!restoring && !S.sample) try { RT.note(S, today()); } catch (e) { }
+    if (!restoring && !S.sample) try { burnNow(); } catch (e) { }
     try {
       persistState(S);
     } catch (e) {
@@ -275,6 +276,11 @@
     revision++; scheduleExport();
     syncPhone();
     return true;
+  }
+  // Active calories count logged workouts the ring's motion missed (burn.js).
+  function burnNow() {
+    var d = today(), v = vo2For(d);
+    return BN.run(S, { kg: calWeight().kg, rest: FW.restAwake(restMedian(d)), max: ZN.maxHr(S), vo2: v ? v.v : null, session: ZN.sessionFor ? function (e) { return ZN.sessionFor(S, e); } : null }, d);
   }
   function pullActions() {
     if (!hasNative()) return 0;
@@ -1136,7 +1142,7 @@
     bdi: 'How many times an hour your blood oxygen dipped while you slept. It is read against your own usual, never a sea-level norm. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
     rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
-    eff: 'The share of time in bed spent asleep.',
+    eff: 'The share of time in bed spent asleep. Lying still awake can read as sleep.',
     sleep: 'Lumen\'s own sleep score from how long you slept, how much of your time in bed was sleep, how fast you fell asleep and how regular the timing was.',
     readiness: 'Lumen\'s readiness estimate from sleep, HRV, heart rate and temperature against your own baseline.',
     hrv: 'Heart rate variability while asleep. Compare it only with your own usual: higher than usual for you is generally a sign of good recovery.',
@@ -1146,7 +1152,7 @@
     tempDev: 'Skin temperature against your own baseline. A rise of half a degree or more can come before illness.',
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
-    steps: 'Steps for the day.', activeCal: 'Calories burned by movement, estimated.', weight: 'Your logged weight.',
+    steps: 'Steps for the day, counted by your phone or another app. The ring doesn\'t send Lumen a step count.', activeCal: 'Calories burned by moving, beyond what your body uses at rest. An estimate from the ring\'s motion, your weight and the workouts you log.', weight: 'Your logged weight.',
     // 0.77: the rest of what Trends charts most, so each chart can say what its number is.
     exMin: 'Minutes of cardio and workouts, on the days you did any.',
     z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
@@ -1164,9 +1170,11 @@
   // Half a degree Celsius is about one degree Fahrenheit.
   Object.defineProperty(MEAN, 'tempDev', { get: function () { return 'Skin temperature against your own baseline. A rise of ' + (S.units === 'us' ? 'about one degree' : 'half a degree') + ' or more can come before illness.'; }, enumerable: true });
   var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'spo2', 'vo2est', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
-  // Resting heart rate: a phone's resting value when there is one, else the lowest 5-minute average of the night, else the lowest reading.
+  // Resting heart rate: the lowest 5 minutes of a night the ring measured. Without one, the resting value another app
+  // gives, then the lowest 5 minutes from an import, then the lowest reading.
   function restHR(r) {
     if (!r) return null;
+    if (r.hrSource === 'ring' && Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
     if (r.hrRest != null && isFinite(r.hrRest)) return r.hrRest;
     if (Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
     return SC.val(r, 'hrLow');
@@ -1234,7 +1242,10 @@
         .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + Math.round(x[1]) + ' <small>bpm</small></div></div>'; }).join('') + '</div>';
       if (curve) h += hrCurve(r, curve);
     }
+    if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
+    if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
     if (k === 'spo2') {
+      if (r.spo2Est) h += '<p class="small" style="margin:10px 0 0">An estimate from the ring\'s light readings. It can be a few points off, so watch the trend, not one night.</p>';
       var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
       h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + fmtNum(Math.round(S.altFt)) + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
         (rd === 'low' ? '. Last night was well under that; if it keeps happening, or you wake short of breath, talk to a clinician.' : rd === 'below' ? '. Last night was a little under that.' : '.') +
