@@ -139,4 +139,46 @@ t('"Huel Black Edition" is called Huel, not Edition', () => {
   assert.strictEqual(FD.slotName(BE().foodDay.routines[0], '11:00'), '11:00 Huel');
   assert.strictEqual(FD.labelOf({ name: 'Huel Black Edition Chocolate' }), 'Huel'); assert.strictEqual(FD.labelOf({ name: 'Black Edition', label: '' }), 'Edition');
 });
+// 0.115.1: other food stands in for slots of a day planned around a routine. Made-up numbers: five of 300.
+const P = kcal => Object.assign(S0(), { items: { food: [{ id: 'f1', name: 'Huel Shake', kcal: kcal === undefined ? 300 : kcal }] } });
+const shake = (hm, k) => Object.assign(loose(hm), { kcal: k === undefined ? 300 : k }), eat = (hm, k) => Object.assign(loose(hm, 'Rice Bowl'), k === undefined ? {} : { kcal: k });
+t('a meal at 11:05 closes the 11:00 one, the rest stay, and it holds all day', () => {
+  const es = [shake('07:00'), shake('09:00'), eat('11:05', 280)];
+  assert.strictEqual(states(es, '11:06', P()), 'done done covered later later');
+  assert.strictEqual(states(es, '13:00', P()), 'done done covered due later');
+  assert.deepStrictEqual(FD.count(FD.slots(P(), D, es, D + 'T11:06')), { done: 2, all: 4 });
+  const r = FD.reminders(P(), new Date(2026, 11, 20, 8, 0).getTime(), 1, () => es, D).map(x => x.key.slice(-4));
+  assert.deepStrictEqual(r, ['1300', '1350']);
+});
+t('a small snack, or food with no calories saved, changes nothing', () => {
+  [eat('11:05', 150), eat('11:05')].forEach(e => assert.strictEqual(states([shake('07:00'), shake('09:00'), e], '11:06', P()), 'done done due later later'));
+  assert.strictEqual(states([shake('07:00'), shake('09:00'), eat('10:00', 90), eat('11:05', 90)], '11:06', P()), 'done done covered later later');
+});
+t('a big meal closes two; deleting it, or making it small, brings them back', () => {
+  const m = eat('11:05', 640), es = [shake('07:00'), shake('09:00'), m];
+  assert.strictEqual(states(es, '11:06', P()), 'done done covered covered later');
+  m.kcal = 100; assert.strictEqual(states(es, '11:06', P()), 'done done due later later');
+  m.kcal = 640; m.del = true; assert.strictEqual(states(es, '11:06', P()), 'done done due later later');
+});
+t('a missed or skipped one is made up first, and nothing is ever added', () => {
+  assert.strictEqual(states([shake('07:00'), eat('11:05', 280)], '11:20', P()), 'done covered due later later');
+  const S = P(); FD.setSkip(S, D, 'r1@09:00', true);
+  assert.strictEqual(states([shake('07:00'), eat('11:05', 280)], '11:20', S), 'done skipped due later later');
+  assert.strictEqual(FD.slots(P(), D, [eat('11:05', 5000)], D + 'T11:20').length, 5);
+});
+t('having the closed one after all moves the change to the next; a half counts as half', () => {
+  const es = [shake('07:00'), shake('09:00'), eat('11:05', 280)];
+  assert.strictEqual(states(es.concat(Object.assign(food(D, '11:30', 'r1@11:00'), { kcal: 300 })), '11:31', P()), 'done done done covered later');
+  assert.strictEqual(states([shake('07:00'), shake('09:00', 150), eat('11:05', 280)], '11:06', P()), 'done done due later later');
+});
+t('other food put in the slot itself counts by its calories', () => {
+  const o = k => Object.assign(eat('11:05', k), { slot: 'r1@11:00' });
+  assert.strictEqual(states([shake('07:00'), shake('09:00'), o(280)], '11:06', P()), 'done done done later later');
+  assert.strictEqual(states([shake('07:00'), shake('09:00'), o(600)], '11:06', P()), 'done done done covered later');
+});
+t('a shake beside normal meals is left alone, and so is one with no calories saved', () => {
+  const S = P(); S.foodDay.routines[0].times = ['11:00', '13:00'];
+  assert.strictEqual(states([eat('08:00', 500)], '11:01', S), 'due later');
+  assert.strictEqual(states([eat('11:05', 500)], '11:06', P(0)), 'open open due later later');
+});
 console.log(n + ' food day checks passed');
