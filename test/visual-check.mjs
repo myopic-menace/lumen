@@ -143,6 +143,10 @@ try {
     assert.equal(await page.locator('[data-act="feelpair"]').count(),0);
     assert.equal(await page.locator('#ci-energy.unset').count(),1);
     assert.equal(await page.locator('#morning-save').isDisabled(),true);
+    // 0.101.1: the gratitude journal is on the first page, whole and above the fold, and is enough to save on its own.
+    assert.ok(await page.evaluate(()=>[0,1,2].every(i=>{const r=document.getElementById('q-g'+i).getBoundingClientRect();return r.height>=44 && r.width>200 && r.bottom<document.getElementById('tabs').getBoundingClientRect().top;})),'three good things in view at '+width);
+    await page.locator('#q-g0').fill('Coffee'); assert.equal(await page.locator('#morning-save').isDisabled(),false);
+    await page.locator('#q-g0').fill(''); assert.equal(await page.locator('#morning-save').isDisabled(),true);
     await page.locator('#ci-energy').fill('1'); await page.locator('#ci-stress').fill('1'); await act('feelsleep','2');
     assert.equal(await page.locator('#ci-word').textContent(),'Drained but calm');
     await page.locator('[data-feel="words"] summary').click();

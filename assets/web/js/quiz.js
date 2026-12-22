@@ -81,11 +81,28 @@
         out.push(LS.update(S,old.id,{score:null,energy:null,stress:null,sleepFeel:null,tags:null,...f}));
       } else out.push(LS.add(S, 'mood', f, { at: at, src: 'morning' }));
     }
-    var g = lines(a.good);
-    if (g.length) out.push(LS.add(S, 'note', { kind: 'gratitude', text: g.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') }, { at: at }));
+    var g = lines(a.good), text = g.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n');
+    if (a.goodId) {
+      var note = LS.find(S, a.goodId);
+      if (!note || note.del || note.day !== day || note.kind !== 'gratitude') throw new Error('That gratitude entry changed. Reopen the check-in.');
+      // Untouched lines leave the entry exactly as it was written, whatever its numbering.
+      if (!g.length) LS.remove(S, note.id);
+      else if (g.join('\n') !== lines(a.goodWas).join('\n')) out.push(LS.update(S, note.id, { text: text }));
+    } else if (g.length) out.push(LS.add(S, 'note', { kind: 'gratitude', text: text }, { at: at, src: 'morning' }));
     if (a.gear && GEARS[a.gear]) setGear(S, day, a.gear);
     done(S).morning = day;
     return out;
+  }
+
+  /* The gratitude entry that belongs to a day's morning check-in. Before 0.101.1 it carried no source, so one
+     saved at the same minute as the morning answers counts too. A gratitude note added from Log never does. */
+  function morningNote(S, day, mood) {
+    return LS.forDay(S, day).filter(function (e) { return e.type === 'note' && e.kind === 'gratitude' && (e.src === 'morning' || (mood && e.at === mood.at)); })[0] || null;
+  }
+  // The entry's text as three lines for the form. Anything past the third stays with it, so an edit never drops text.
+  function goodLines(text) {
+    var g = lines(text).map(function (x) { return x.replace(/^\d+\.\s*/, ''); }).filter(Boolean);
+    return g.length > 3 ? g.slice(0, 2).concat(g.slice(2).join('; ')) : g;
   }
 
   // Pinning controls display order only. Never infer attendance from a favorite.
@@ -254,7 +271,7 @@
   }
 
   var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
-    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, saveEvening: saveEvening,
+    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, saveEvening: saveEvening,
     setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
 })(this);
