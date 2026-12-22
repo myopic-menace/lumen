@@ -20,7 +20,7 @@ function phone(o) {
   const ctx = { document: { getElementById: i => els[i] || null, querySelectorAll: () => [], documentElement: el('html'), createElement: () => el('x'), addEventListener() {}, visibilityState: 'visible' }, console, Promise, JSON, Math, Date: Clock,
     requestAnimationFrame: f => f(), setTimeout: (f, ms) => { if (!(ms >= 6000)) f(); return 1; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {}, addEventListener() {}, confirm: () => true, Blob: function () {}, URL: { createObjectURL: () => '' },
     LumenNative: { call(tok, m, json) {
-      const a = JSON.parse(json); A.calls.push(m);
+      const a = JSON.parse(json); A.calls.push(m); if (m === 'screenOn') A.awake = a.on; if (m === 'liveGoal') A.goal = a.m;
       if (m === 'getState') return JSON.stringify({ state });
       if (m === 'saveState') { state = a.state; return '{"ok":true}'; }
       if (m === 'ringStatus') return JSON.stringify({ paired: true, busy: false });
@@ -38,6 +38,17 @@ function phone(o) {
   A.html = () => els.view.innerHTML; A.toast = () => els.toast.textContent;
   A.click = (act, id) => els.view.handlers.click({ target: btn({ 'data-act': act, 'data-id': id }) });
   A.page = () => { els.tabs.handlers.click({ target: btn({ 'data-tab': 'trends' }) }); A.click('vopen', 'activity:vo2est'); };
+  A.els = els; A.tick = () => ctx.Lumen._wTick();
+  // One timed mile at `speed` metres a second and `bpm`, as far as `metres`, looked at every 20 seconds.
+  A.mile = (speed, bpm, metres, grade, each) => {
+    const from = now.t; A.walked = { hr: [[from, 80]], fix: [[from, 3, 100]] }; now.t += 1000; A.tick(); A.click('fwmstart');
+    const t0 = now.t, walked = A.walked;
+    for (let s = 1; s * speed <= metres + 2 * speed && !A.st().workout.endAt; s++) {
+      now.t = t0 + s * 1000; if (s % 2 === 0) walked.hr.push([now.t, Math.round(bpm - 30 * Math.exp(-s / 40))]); if (s % 5 === 0) walked.fix.push([now.t, 3 + s * speed, 100 + s * speed * (grade || 0)]);
+      if (s % 20 === 0) { A.tick(); A.click('fwshow'); if (each) each(s, A.html()); }
+    }
+    return t0;
+  };
   // A 20-minute walk by someone whose sea-level VO2 max is `sea`.
   A.walk = (sea, grade, activity) => {
     A.walked = null; els.tabs.handlers.click({ target: btn({ 'data-tab': 'log' }) }); A.click('fmstart', activity || 'Walk');
@@ -80,5 +91,34 @@ function phone(o) {
   check('and is', Object.keys(A.st().fitWalks).length === 5);
   A.now.t += 7200000; A.walk(42, 0, 'Yoga'); check('other workouts never use GPS', A.live.gps === false); A.click('fwend'); A.click('fwsave');
   A.page(); A.click('xfit'); await tick(); check('turning it off keeps the number', A.st().fitAuto === false && /At 7,000 ft/.test(A.html()));
+
+  // The timed mile: from Cardio fitness, through getting ready and the walk, to the result.
+  A = phone({ altFt: 7000 }); A.page(); check('Cardio fitness offers the timed mile', /data-act="bmile"/.test(A.html()));
+  A.click('bmile'); check('it asks for what it does not know', /id="mile-kg"/.test(A.html()) && !/id="mile-age"/.test(A.html()) && /chest pain/.test(A.html()));
+  A.click('fwmgo'); await tick(); check('and does not start without it', !A.st().workout && /weight/.test(A.toast()));
+  const box = el('mile-kg'); box.value = '176'; A.els['mile-kg'] = box; A.says = false; A.click('fwmgo'); await tick();
+  check('nor without precise location', !A.st().workout && /precise location/.test(A.toast())); delete A.els['mile-kg'];
+  A.says = true; A.click('fwmgo'); await tick();
+  check('then GPS and the ring get ready, screen on', A.live.gps === true && A.st().workout.hold === true && /Getting ready/.test(A.html()) && /data-act="fwmstart" disabled/.test(A.html()) && A.awake === true);
+  check('the main setting for ordinary walks is left alone', A.st().fitAuto !== true);
+  A.click('fwmstart'); check('it waits for both', A.st().workout.hold === true);
+  const seen = new Set(); let half = '';
+  A.now.t += 60000;
+  A.mile(1.75, 140, 1700, 0, (s, h) => { const w = (h.match(/id="mile-word"[^>]*>([^<]*)/) || [])[1]; if (w) seen.add(w); if (s === 460) half = h; });
+  check('the coach says how it is going', seen.has('Good pace') && seen.has('Hold it to the end') && !seen.has('A little quicker'), [...seen].join());
+  check('with pace, heart rate and distance left', /<b>15:[12]\d<\/b> a mile, <b>120<\/b> bpm/.test(half) && /0\.5\d miles left/.test(half), (half.match(/id="mile-line">.*?<\/p>/) || [''])[0]);
+  check('the phone is told where the mile ends', Math.abs(A.goal - 1609.344 - 3 - 8.75) < 1, A.goal);
+  const w = A.st().workout; check('it ends by itself at the mile', w.endAt && Math.abs((w.endAt - w.t0) / 1000 - 1609.344 / 1.75) < 12 && A.awake === false);
+  check('the result is a range for their age at their altitude', /At your altitude/.test(A.html()) && /people your age/.test(A.html()) && /most likely is, \d+ to \d+\./.test(A.html()) && /One mile<\/span><b>15:[12]\d/.test(A.html()) && /140 bpm/.test(A.html()), A.html().replace(/<[^>]*>/g, ' ').slice(0, 400));
+  const v0 = (A.html().match(/aria-label="([\d.]+), most likely/) || [])[1]; A.click('fwsave');
+  const kept = A.st().fitWalks; check('saving keeps one result and one walk', Object.keys(kept).length === 1 && Object.values(kept)[0].kind === 'mile' && A.st().log.filter(e => e.type === 'cardio').length === 1 && !A.st().workout, Object.keys(A.st()).join());
+  A.page(); check('Cardio fitness shows the same number and where it came from', A.html().includes('At 7,000 ft</div><div class="n">' + v0) && /your timed mile on/.test(A.html()), v0);
+  const again = async (...x) => { A.now.t += 7200000; A.click('bmile'); A.click('fwmgo'); await tick(); return A.mile(...x); };
+  const slow = new Set(); await again(1.2, 120, 500, 0, (s, h) => { const m = (h.match(/id="mile-word"[^>]*>([^<]*)/) || [])[1]; slow.add(m); });
+  check('a slow start is told to speed up', slow.has('A little quicker'), [...slow].join());
+  A.click('fwmstop'); check('stopping early gives no number but keeps the walk', /No result this time/.test(A.html()) && /It was too short/.test(A.html()) && /Save as a walk/.test(A.html())); A.click('fwsave');
+  check('and nothing is kept for cardio fitness', Object.keys(A.st().fitWalks).length === 1);
+  await again(1.75, 140, 1700, 0.02); check('a hilly mile says so', /The route was too hilly/.test(A.html())); A.click('fwdrop'); check('discarding leaves nothing', !A.st().workout && Object.keys(A.st().fitWalks).length === 1);
+  await again(2.9, 165, 1700, 0); check('a run says so', /fast enough to be a run/.test(A.html())); A.click('fwdrop');
   console.log(n + ' walking fitness screen checks');
 })();

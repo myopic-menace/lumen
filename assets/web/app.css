@@ -2917,3 +2917,29 @@ html.ck-pm #bg::after { background: linear-gradient(rgba(4, 9, 26, .5), rgba(8, 
 .lr-p { margin: 10px 0 0; font: 400 15px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-p b { font-weight: 500; color: #fff; } .lr-h + .lr-p, .card > .lr-p:first-child { margin: 0 0 14px; } .lr-p + .chips { margin-top: 12px; } .lr-p.lr-gap { margin-top: 18px; }
 .view .lr-h { margin: 0 0 6px; }
 .card > .kicker + .lr-bar { margin: 14px 0 8px; }
+
+/* The timed mile: the whole screen, read at arm's length while walking. */
+html.mile-on #tabs, html.mile-on #fade { display: none; }
+html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
+.mile { display: flex; flex-direction: column; min-height: calc(100vh - var(--st) - var(--sb) - 38px); }
+.mile-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; text-align: center; padding: 20px 0; }
+.mile-word { font: 300 min(46px, 12vw)/1.1 var(--sk-display); color: var(--sk-text); }
+.mile-sub { font-size: 16px; line-height: 1.4; color: var(--sk-soft); margin: 0; font-variant-numeric: tabular-nums; } .mile-sub b { font-weight: 500; color: var(--sk-text); }
+.mile-gauge { position: relative; height: 18px; border-radius: 18px; background: rgba(var(--sk-fg), .14); margin: 0 6px; }
+.mile-gauge u { position: absolute; top: 0; bottom: 0; left: 36%; right: 16%; border-radius: 18px; background: var(--sk-aurora); }
+.mile-gauge i { position: absolute; top: -7px; width: 6px; height: 32px; margin-left: -3px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 3px #0b1224; transition: left .8s ease, opacity .3s; }
+.mile-ends { display: flex; justify-content: space-between; gap: 10px; margin: 14px 6px 0; font-size: 14px; color: var(--sk-muted); }
+.mile-ends.top { margin: 0 0 12px; font-size: 16px; color: var(--sk-soft); font-variant-numeric: tabular-nums; }
+.mile-bar { display: block; height: 6px; border-radius: 6px; background: rgba(var(--sk-fg), .16); } .mile-bar u { display: block; height: 100%; border-radius: 6px; background: var(--sk-aurora); }
+.view .mile-rows.glass.card { padding-top: 4px; padding-bottom: 4px; }
+.mile-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 14px 0; border-top: 1px solid var(--sk-line); } .mile-rows > div:first-child { border: 0; }
+.mile-rows span { color: var(--sk-soft); } .mile-rows b { font-weight: 400; font-size: 19px; text-align: right; font-variant-numeric: tabular-nums; }
+.mile-say { font: 300 25px/1.25 var(--sk-display); color: var(--sk-text); margin: 10px 0 0; }
+.mile-scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; position: relative; margin: 48px 0 18px; }
+.mile-scale i { height: 14px; border-radius: 5px; background: rgba(var(--sk-fg), .14); }
+.mile-scale u { position: absolute; top: -5px; height: 24px; border-radius: 24px; background: var(--sk-aurora); opacity: .9; }
+.mile-scale b { position: absolute; top: -36px; transform: translateX(-50%); font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mile-scale span { font-size: 13.5px; color: var(--sk-muted); text-align: center; margin-top: 4px; }
+.mile-end { margin-top: auto; }
+.mile-tips { margin: 12px 0 0; padding-left: 20px; } .mile-tips li { margin: 6px 0; }
+@media (prefers-reduced-motion: reduce) { .mile-gauge i { transition: none; } }

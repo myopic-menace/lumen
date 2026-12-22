@@ -11,12 +11,16 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioAttributes;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -35,6 +39,7 @@ public final class Track extends Service implements LocationListener, SensorEven
     private static final List<Double> heights = new ArrayList<Double>();   // GPS height above sea level
     private static volatile String state = "off";
     private static volatile boolean wanted = false, up = false;
+    private static volatile double goal = 0; // metres at which to buzz, 0 for none
 
     private Dist dist;
     private long lastKept, startedAt;
@@ -47,18 +52,31 @@ public final class Track extends Service implements LocationListener, SensorEven
     static void begin(Context c, boolean again) {
         if (again && wanted) return; // the page asked again for the heart rate only: the distance carries on
         synchronized (fixes) { fixes.clear(); heights.clear(); }
-        state = "off"; wanted = false;
+        state = "off"; wanted = false; goal = 0;
         if (!allowed(c)) { state = "error: Lumen has no permission for precise location"; return; }
         wanted = true; state = "looking";
         try { c.startForegroundService(new Intent(c, Track.class)); }
         catch (Exception e) { wanted = false; state = "error: " + e.getMessage(); App.logError(c, "track: " + e.getMessage()); }
     }
     static void finish(Context c) {
-        wanted = false;
+        wanted = false; goal = 0;
         // A service told to stop before it has shown its notification takes Lumen down with it; it sees wanted is off and ends itself.
         if (up) try { c.stopService(new Intent(c, Track.class)); } catch (Exception ignored) { }
         synchronized (fixes) { fixes.clear(); heights.clear(); }
         state = "off";
+    }
+
+    /* The timed mile: buzz once when the distance gets there, also with the screen off and the page asleep. */
+    static void goal(double metres) { goal = metres; }
+    private void arrived() {
+        goal = 0;
+        try {
+            VibratorManager vm = getSystemService(VibratorManager.class);
+            Vibrator vb = vm == null ? null : vm.getDefaultVibrator();
+            // As an alarm: Android drops an ordinary buzz from an app that is not on screen.
+            if (vb != null && vb.hasVibrator()) vb.vibrate(VibrationEffect.createWaveform(new long[]{ 0, 350, 150, 350, 150, 600 }, -1),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        } catch (Exception e) { App.logError(this, "track buzz: " + e.getMessage()); }
     }
 
     /* The state, the height above sea level, and the fixes from index `from` on, added to a live reply. */
@@ -123,6 +141,7 @@ public final class Track extends Service implements LocationListener, SensorEven
         if (!wanted || now - startedAt > MAX_MS) { quiet(); stopSelf(); return; }
         if (!dist.add(l.getElapsedRealtimeNanos() / 1000000L, l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 999f, l.hasSpeed() ? l.getSpeed() : -1)) return;
         state = "live";
+        if (goal > 0 && dist.metres() >= goal) arrived();
         if (now - lastKept < EVERY - 500) return;
         lastKept = now;
         double alt = l.hasAltitude() ? l.getAltitude() : Double.NaN, h = Double.isNaN(press) ? alt : press;

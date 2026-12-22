@@ -714,6 +714,16 @@ public class MainActivity extends Activity {
             }
             case "liveTake": return Live.take(a.optInt("from", 0), a.optInt("fromFix", 0)).toString();
             case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
+            // The timed mile: buzz at this distance, and keep the screen on while the pace coach is showing.
+            case "liveGoal": Track.goal(a.optDouble("m", 0)); return "{\"ok\":true}";
+            case "screenOn": {
+                final boolean on = a.optBoolean("on");
+                ui.post(new Runnable() { @Override public void run() {
+                    if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } });
+                return "{\"ok\":true}";
+            }
             case "liveEnd": return Live.end(getApplicationContext()).toString();
             // 0.60: the rest between strength sets, kept as an alarm so it buzzes with the screen off.
             case "restSet": Rest.set(getApplicationContext(), a); return null;
