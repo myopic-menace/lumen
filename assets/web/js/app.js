@@ -225,6 +225,21 @@
     saveT = setTimeout(flush, 400); // a hidden page gets no frames
     return true;
   }
+  function persistState(state) {
+    var t = JSON.stringify(state);
+    if (hasNative()) {
+      var N = window.LumenNative, saved = N.saveState ? JSON.parse(N.saveState(nativeTok, t) || 'null') : call('saveState', { state: t });
+      if (!saved || !saved.ok) throw new Error(saved && saved.error || 'Phone storage did not confirm the save');
+    } else localStorage.setItem('lumen.state', t);
+  }
+  function acknowledgeActions() {
+    if (!hasNative() || !S.widgetApplied || !S.widgetApplied.length) return true;
+    try {
+      var ack = call('ackActions', { ids: S.widgetApplied });
+      if (ack && ack.ok) { S.widgetApplied = []; return true; }
+    } catch (e) { /* The saved IDs suppress replay until acknowledgement succeeds. */ }
+    return false;
+  }
   function saveNow(restoring) {
     if (blocked) return false;
     rmC = null;
@@ -232,11 +247,7 @@
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
     try {
-      var t = JSON.stringify(S);
-      if (hasNative()) {
-        var N = window.LumenNative, saved = N.saveState ? JSON.parse(N.saveState(nativeTok, t) || 'null') : call('saveState', { state: t });
-        if (!saved || !saved.ok) throw new Error(saved && saved.error || 'Phone storage did not confirm the save');
-      } else localStorage.setItem('lumen.state', t);
+      persistState(S);
     } catch (e) {
       // Replacement snapshots are rolled back by the caller and must never be retried.
       if (!restoring) {
@@ -249,12 +260,7 @@
     retryWrite = false;
     var warning = document.getElementById('unsaved'); if (warning) warning.hidden = true;
     cache = {};
-    if (!restoring && hasNative() && S.widgetApplied && S.widgetApplied.length) {
-      try {
-        var ack = call('ackActions', { ids: S.widgetApplied });
-        if (ack && ack.ok) S.widgetApplied = [];
-      } catch (e) { /* the saved IDs suppress replay until acknowledgement succeeds */ }
-    }
+    if (!restoring) acknowledgeActions();
     revision++; scheduleExport();
     syncPhone();
     return true;
@@ -4847,7 +4853,7 @@
     } else if (k === 'export') {
       h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Everything in one file, to keep or to bring back.</p>' +
         '<div class="row2"><button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore</button></div>' +
-        (days.length || S.log.length ? '<details class="more"><summary>Delete all data</summary><p class="small muted">Removes everything Lumen has on this phone. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all data</button></details>' : '') + '</div>';
+        (days.length || S.log.length ? '<details class="more"><summary>Delete all records</summary><p class="small muted">Clears your Lumen history, routines and preferences. Connected sources can sync again. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all records</button></details>' : '') + '</div>';
       h += vaultCard();
       h += exportCard();
     } else if (k === 'hidden') {
@@ -6469,7 +6475,7 @@
     }).join('');
   }
   function fdSlotRow(x) {
-    const e = x.entry, k = esc(x.key), late = x.state === 'due' ? FY.mins(fdNow().slice(11,16)) - x.min : 0;
+    const e = x.entry, k = esc(x.key), late = x.state === 'due' ? FY.dayMinute(S, fdNow().slice(11,16)) - x.min : 0;
     const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : late < 0 ? 'Coming up' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
     let h = '<div class="fd-row '+x.state+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="lztick" data-id="'+k+'" aria-label="'+esc(x.name)+(e ? ', had it. Tap to take it back' : ', mark as had')+'">'+(e ? ic('check') : x.state === 'skipped' ? '<i>–</i>' : '')+'</button>'+
       '<button class="fd-nm" data-act="lzopen" data-id="'+k+'" aria-expanded="'+(fdOpen === x.key)+'"><b>'+esc(x.name)+'</b><small>'+esc(sub)+'</small></button>'+
@@ -6559,8 +6565,8 @@
   function foodNextCard() {
     const fd = FY.settings(S), d = today(), foods = LS.forDay(S, d);
     if (fd.mode === 'times') {
-      const list = FY.slots(S, d, foods, fdNow()), x = FY.next(list, fdNow()); if (!x) return '';
-      const c = FY.count(list), late = FY.mins(fdNow().slice(11, 16)) - x.min;
+      const list = FY.slots(S, d, foods, fdNow()), x = FY.next(list, fdNow(), S); if (!x) return '';
+      const c = FY.count(list), late = FY.dayMinute(S, fdNow().slice(11, 16)) - x.min;
       return '<div class="glass card fd-next"><span class="kicker">Food · Next '+esc(FY.labelOf(x.routine))+'</span><div class="between"><span class="k"><h2 class="df-name">'+esc(x.name)+'</h2><p class="muted small">'+
         (x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : late < 0 ? 'At ' + FY.clock(x.time) : 'Due now') : 'At ' + FY.clock(x.time))+' · '+c.done+' of '+c.all+' so far</p></span>'+
         '<span class="fd-two"><button class="linkbtn" data-act="lzskip" data-id="'+esc(x.key)+'">Skip</button><button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></span></div></div>';
@@ -6576,10 +6582,13 @@
   // A Had It from a notification, made while Lumen was closed.
   function fdTake(a, stamp) {
     const x = fdSlot(a.id + '@' + String(a.slot || '').replace(/^(\d\d)(\d\d)$/, '$1:$2')); if (!x) return 0;
-    if (FY.slots(S, a.day, LS.forDay(S, a.day), null).some(s => s.key === x.key && s.entry)) return 0;
-    const at = LS.dayOf(S, stamp) === a.day ? stamp : LS.stampFor(S, a.day, x.t), it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
+    // A notification scheduled before the upgrade can carry the calendar date of an overnight slot.
+    const tapDay = LS.dayOf(S, stamp);
+    const day = a.day === stamp.slice(0, 10) && a.day > tapDay && FY.mins(x.t) < LS.dayStartOf(S) ? tapDay : a.day;
+    if (FY.slots(S, day, LS.forDay(S, day), null).some(s => s.key === x.key && s.entry)) return 0;
+    const at = tapDay === day ? stamp : LS.stampFor(S, day, x.t), it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
     const e = it ? LS.logSaved(S, 'food', it.id, { at: at }) : LS.add(S, 'food', { name: x.r.name, meal: LS.mealFor(+at.slice(11, 13)) }, { at: at });
-    e.slot = x.key; FY.setSkip(S, a.day, x.key, false); return 1;
+    e.slot = x.key; FY.setSkip(S, day, x.key, false); return 1;
   }
 
   function eventPicker(d) {
@@ -10466,6 +10475,40 @@
     if (hasNative()) { callAsync('saveBackup', { text: t, name: name }).then(function (o) { if (o && o.ok) toast('Backup saved'); else if (o && !o.cancelled) toast(o.error || 'Could not save'); }); return; }
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = name; a.click();
   }
+  // Commit the replacement before touching the live state, drafts or queue. A normal
+  // save would pull pending widget taps straight back into the empty log.
+  function deleteRecords() {
+    if (blocked) return;
+    if (ringBusy || hcReading || hcBusy || hcAllBusy || hcSexBusy || ghBusy || exportBusy) {
+      toast('Wait for sync to finish before deleting records'); return;
+    }
+    const next = blank();
+    try {
+      if (hasNative()) {
+        const pending = call('takeActions');
+        if (!pending || pending.ok === false || !Array.isArray(pending.items) ||
+            pending.items.some(a => !a || typeof a.actionId !== 'string' || !a.actionId)) {
+          throw new Error('Could not check pending actions');
+        }
+        // Only discard taps present at confirmation. Later taps have their own IDs.
+        next.widgetApplied = pending.items.map(a => a.actionId);
+      }
+      persistState(next);
+    } catch (e) {
+      toast('Could not delete records. '+e.message); return;
+    }
+    S = next; revision++; cache = {}; rmC = bedC = null;
+    saveDue = retryWrite = false; clearTimeout(saveT); saveT = null;
+    const warning = document.getElementById('unsaved'); if (warning) warning.hidden = true;
+    clearTimeout(exportTimer); exportTimer = null; exportAgain = false;
+    clearTimeout(waitTimer); waiting = false;
+    undoRestore = quiz = hcPending = cur = logEdit = logType = null;
+    written = {}; foodCache = {}; logDay = today();
+    clearReviewDrafts(); clearLogDraft();
+    const acknowledged = acknowledgeActions();
+    phoneFresh(); syncPhone(); go('today');
+    toast(acknowledged ? 'Lumen records deleted' : 'Records deleted. Reopen Lumen to refresh widgets.');
+  }
   var undoRestore=null;
   function replaceState(next) {
     if (ringBusy || hcReading || hcBusy || ghBusy || exportBusy) { toast('Wait for sync to finish before restoring'); return false; }
@@ -11961,7 +12004,7 @@
       ask('Return to the pre-restore records?', 'Later edits are discarded.', 'Return', function () { if (undoRestore && replaceState(undoRestore)) { undoRestore=null; toast('Previous records restored. Automatic exports paused.'); } }, true);
     }
     else if (a === 'wipe') {
-      ask('Delete all Lumen data on this phone?', 'A backup file you saved is not affected.', 'Delete all', function () { clearReviewDrafts(); undoRestore=null; S = blank(); save(); cur = null; toast('All data deleted'); render(true); }, true);
+      ask('Delete all Lumen records?', 'This clears history, routines, preferences and pending taps. Ring archives, connections and separate backups remain. Synced data can return.', 'Delete records', deleteRecords, true);
     }
   });
 

@@ -77,6 +77,65 @@ function pad(x) { return (x < 10 ? '0' : '') + x; }
 var now = new Date(), day = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
 function ago(k) { return HB.addDays(day, -k); }
 function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); }
+// A 00:30 reminder is still part of the evening before. Run with Denver wall times.
+{
+  const day = '2026-12-21', tomorrow = '2026-12-22';
+  const state = fresh(), it = LS.saveItem(state, 'food', { name:'Shake', kcal:400 });
+  state.foodDay = { mode:'times', routines:[{ name:'Shake', food:it.id, id:'shake', times:['00:30','23:00','03:00'], remind:true }] };
+  const food = require('../assets/web/js/foodday.js');
+  const list = food.slots(state, day, [], tomorrow+'T00:30');
+  check('overnight food stays due and sorts last', list.map(x=>x.time).join() === '03:00,23:00,00:30' && list[2].state === 'due');
+  const before = food.slots(state, day, [{type:'food',slot:'shake@23:00'}], day+'T23:45');
+  check('Today sees a shake due across midnight', food.next(before, day+'T23:45', state)?.time === '00:30');
+  for (const [start, time, date] of [[180,'00:00',tomorrow],[180,'02:59',tomorrow],[180,'03:00',day],[180,'23:59',day],[0,'00:30',day],[300,'04:00',tomorrow]]) {
+    const s = {plan:{dayStart:start},foodDay:{mode:'times',routines:[{id:'r',name:'Shake',times:[time],remind:true}]}};
+    const r = food.reminders(s, +new Date(day+'T00:00')-1, 1, ()=>[], day)[0];
+    check('food clock '+time+' with cutoff '+start, LS.localStamp(new Date(r.at)) === date+'T'+time && r.key.split(':')[2] === day);
+  }
+  for (const [evening,morning] of [['2026-03-07','2026-03-08'],['2026-10-31','2026-11-01']]) {
+    const times = food.reminders(state,+new Date(evening+'T23:45'),1,()=>[],evening);
+    check('overnight wall clock on '+morning, times.length===1 && LS.localStamp(new Date(times[0].at))===morning+'T00:30');
+  }
+  const at = +new Date(tomorrow+'T00:30');
+  const clock = class extends Date { constructor(...args) { super(...(args.length ? args : [at])); } static now() { return at; } };
+  const a = app(state,false,[],null,null,{Date:clock});
+  a.click('lztick','shake@00:30'); a.flush();
+  check('first tap counts once on the correct day', LS.summary(a.st(),day).kcal === 400);
+  a.click('lztick','shake@00:30'); a.flush();
+  check('second tap undoes the shake', !a.st().log.some(e=>!e.del && e.slot));
+  const tap = {type:'foodTake',id:'shake',slot:'0030',ts:at,day,actionId:'new'};
+  const b = app(state,false,[{...tap,day:tomorrow,actionId:'legacy'},tap]);
+  const rows = b.st().log.filter(e=>e.slot);
+  check('old and new notification keys log one shake at its actual time', rows.length===1 && rows[0].at===tomorrow+'T00:30' && rows[0].day===day);
+  check('completed overnight slot stays quiet', !food.reminders(b.st(),at-1000,1,d=>LS.forDay(b.st(),d),day).length);
+  food.setSkip(state,day,'shake@00:30',true);
+  check('skipped overnight slot stays quiet', !food.reminders(state,at-1000,1,()=>[],day).length);
+}
+{
+  const seed = fresh();
+  LS.add(seed,'water',{ml:200},{at:day+'T12:00'});
+  const queued = {actionId:'before-delete',type:'water',day,ts:Date.now(),ml:330};
+  const unavailable = app(seed);
+  unavailable.actions = null;
+  unavailable.click('wipe'); unavailable.flush();
+  check('unreadable action queue blocks reset', unavailable.st().log.length===1 && /could not delete/i.test(unavailable.els.toast.textContent));
+  const a = app(seed);
+  a.reject = () => true;
+  a.actions.push(queued);
+  a.click('wipe'); a.flush();
+  check('failed reset preserves the original and the queue', a.st().log.length===1 && a.actions.length===1 && /could not/i.test(a.els.toast.textContent));
+  check('failed storage write never reports success', /could not delete/i.test(a.els.toast.textContent));
+  a.reject = null;
+  a.click('wipe'); a.flush();
+  check('confirmed reset discards older taps', !a.st().log.length && !a.actions.length);
+  const b = app(seed);
+  b.rejectAck = true; b.actions.push(queued);
+  b.click('wipe'); b.flush();
+  check('failed acknowledgement leaves a durable receipt', !b.st().log.length && b.actions.length===1 && b.st().widgetApplied.includes(queued.actionId));
+  const c = app(b.st(),false,[queued,{...queued,actionId:'after-delete',ml:125}]);
+  check('restart ignores old receipt but accepts a new tap', c.st().log.length===1 && c.st().log[0].ml===125 && !c.actions.length);
+}
+
 
 // Daily screens use real entries and preserve unknown states.
 {

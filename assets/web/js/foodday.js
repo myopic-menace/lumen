@@ -8,6 +8,12 @@
    never shown as missed, and nothing here ever counts against you. Pure logic only: app.js draws it. */
 (function (root) {
   'use strict';
+  var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  // Keep late-night slots after the evening, even on a daylight-saving transition.
+  function dayMinute(S, t) {
+    var m = mins(t);
+    return m < LS.dayStartOf(S) ? m + 1440 : m;
+  }
   var MODES = ['meals', 'times', 'timeline'];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function mins(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
@@ -45,15 +51,16 @@
      minutes, for up to two hours and only while nothing after it is ticked or skipped), open (one that went by without
      being logged; it can still be ticked on the Food page), later (still to come). On a past day nothing is due or later. */
   function slots(S, day, entries, nowStamp) {
-    var st = settings(S), sk = skips(S, day), isToday = nowStamp && nowStamp.slice(0, 10) === day, past = nowStamp && day < nowStamp.slice(0, 10);
-    var nowM = isToday ? mins(nowStamp.slice(11, 16)) : past ? 1e9 : -1;
+    var st = settings(S), sk = skips(S, day), current = nowStamp && LS.dayOf(S, nowStamp);
+    var isToday = current === day, past = current && day < current;
+    var nowM = isToday ? dayMinute(S, nowStamp.slice(11, 16)) : past ? 1e9 : -1;
     var byKey = {};
     (entries || []).forEach(function (e) { if (e && e.type === 'food' && !e.del && e.slot && !byKey[e.slot]) byKey[e.slot] = e; });
     var out = [];
     st.routines.forEach(function (r) {
       (r.times || []).filter(okTime).forEach(function (t) {
-        var k = key(r, t), e = byKey[k];
-        out.push({ key: k, routine: r, time: t, min: mins(t), name: slotName(r, t), entry: e || null, state: e ? 'done' : sk.indexOf(k) >= 0 ? 'skipped' : mins(t) <= nowM + 15 ? 'open' : 'later' });
+        var k = key(r, t), e = byKey[k], minute = dayMinute(S, t);
+        out.push({ key: k, routine: r, time: t, min: minute, name: slotName(r, t), entry: e || null, state: e ? 'done' : sk.indexOf(k) >= 0 ? 'skipped' : minute <= nowM + 15 ? 'open' : 'later' });
       });
     });
     out.sort(function (a, b) { return a.min - b.min || String(a.key).localeCompare(String(b.key)); });
@@ -65,8 +72,8 @@
     return out;
   }
   // For the Today card: the slot that is due, or the next one within the hour. Null when there is nothing to do.
-  function next(list, nowStamp) {
-    var nowM = mins(nowStamp.slice(11, 16));
+  function next(list, nowStamp, S) {
+    var nowM = dayMinute(S, nowStamp.slice(11, 16));
     var due = list.filter(function (s) { return s.state === 'due'; })[0];
     if (due) return due;
     return list.filter(function (s) { return s.state === 'later' && s.min - nowM <= 60; })[0] || null;
@@ -84,7 +91,7 @@
         if (!r.remind) return;
         (r.times || []).filter(okTime).forEach(function (t) {
           if (list && list.some(function (s) { return s.key === key(r, t) && (s.state === 'done' || s.state === 'skipped'); })) return;
-          var at = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), Math.floor(mins(t) / 60), mins(t) % 60).getTime();
+          var at = new Date(LS.stampFor(S, day, t)).getTime();
           if (at > now) out.push({ at: at, key: 'f:' + r.id + ':' + day + ':' + t.replace(':', ''), title: slotName(r, t), text: r.name, taken: true });
         });
       });
@@ -97,7 +104,7 @@
     return (list || []).filter(function (t) { if (!okTime(t) || seen[t]) return false; seen[t] = 1; return true; }).sort();
   }
   var api = { MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, find: find, labelOf: labelOf,
-    short: short, clock: clock, slotName: slotName, key: key, skips: skips, setSkip: setSkip, okTime: okTime, cleanTimes: cleanTimes, mins: mins };
+    short: short, clock: clock, slotName: slotName, key: key, skips: skips, setSkip: setSkip, okTime: okTime, cleanTimes: cleanTimes, mins: mins, dayMinute: dayMinute };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoodDay = api;
 })(this);
