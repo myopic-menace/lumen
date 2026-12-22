@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.97.1** · [Right sleep time on the scores widget](releases/notes-0.97.1.md)
+
 **0.97.0** · [Trends: Points, Explore, Targets and Patterns](releases/notes-0.97.0.md)
 
 **0.96.0** · [Today: its own sky, an open Readiness number, week bars](releases/notes-0.96.0.md)

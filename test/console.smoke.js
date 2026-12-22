@@ -252,6 +252,13 @@ A.click('bclose');
   const s2 = nights(fresh(), DAY, 40); delete s2.days[DAY].hrRest; s2.days[DAY].hrLow = 55; s2.days[DAY].hrNight = [['01:00', 51], ['01:05', 50], ['01:10', 52], ['01:15', 53], ['01:20', 54], ['01:25', 55]];
   const b = app(s2, { native: true, clock: { now: NOON } });
   check('the health widget\'s resting heart rate is the one Trends uses', b.widget.health.cells[3].v === '50 bpm', b);
+  // 0.97.1: the scores widget read minutes as seconds, so a 9 hour night said "0h 09m" under its score.
+  const slept = over => app((x => { Object.assign(x.days[DAY], over); return x; })(nights(fresh(), DAY, 40)), { native: true, clock: { now: NOON } });
+  const long = slept({ total: 32700, timeInBed: 35000 }), nap = slept({ total: 28800, timeInBed: 31000, napMin: 25 }), est = slept({ total: 28800, sleepEstimated: true });
+  const said = x => x.widget.scores.cells[1].w;
+  check('the scores widget says the night in hours, the same as the health widget', said(long) === '9h 05m' && long.widget.health.cells[1].v === '9h 05m', long);
+  check('and adds a nap to it', said(nap) === '8h 25m', nap);
+  check('a night known only as a window says its length too', said(est) === '8h 00m', est);
 }
 
 /* ---------- missing data: unknown is said, never filled with zero ---------- */
