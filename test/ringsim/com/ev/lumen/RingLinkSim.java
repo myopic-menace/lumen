@@ -254,6 +254,22 @@ public final class RingLinkSim {
             eq("no link left open after a failure", 0, Sim.live);
         } });
 
+        // 14. What stops a sync is named, not covered by "could not connect": Bluetooth off, and a search Android refused.
+        if (!timesOnly) run(14, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
+            pairThenSync();
+            Sim.on = false;
+            long t0 = now();
+            String off = failure(false);
+            ok("Bluetooth off is named at once: " + off, off != null && off.contains("Bluetooth is off") && now() - t0 < 1000);
+            Sim.on = true; r.visible = false; Sim.bonds.clear(); Sim.scanFail = 6;
+            set("CONNECT_MS", 500);
+            String paused = failure(false);
+            set("CONNECT_MS", 20000);
+            ok("a paused search is named: " + paused, paused != null && paused.contains("paused Bluetooth scanning"));
+        } });
+
         ok("no crash in the pretend radio", Sim.crash == null);
         for (String line : report) System.out.println("  " + line);
         if (!timesOnly) System.out.println(n + " simulated ring tests passed");

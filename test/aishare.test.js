@@ -93,7 +93,7 @@ check('the newest day is always there in full', new RegExp('### ' + day + ' Wed\
   X.click('aishareon'); check('switched on and saved', /data-act="aishare"/.test(X.html()) && X.st().aiShare === true);
   X.click('aishare'); check('a tap reads the ring first', sync !== null && !sent.length && /data-act="aisharenow"/.test(X.html()), X.text());
   await X.cb(sync, { ok: false, error: 'The ring did not answer.' }); X.flush();
-  check('a ring out of reach still shares, and the file says so', sent.length === 1 && sent[0].name === 'lumen-health-2026-12-16.txt' && /could not be reached just now/.test(sent[0].text), X.text());
+  check('a ring out of reach still shares, and the file says so', sent.length === 1 && sent[0].name === 'lumen-health-2026-12-16.txt' && /could not be read just now \(/.test(sent[0].text), X.text());
   check('the real app fills in scores and longevity', /Readiness today: \d+/.test(sent[0].text) && /Longevity: /.test(sent[0].text) && !/undefined|NaN|\[object/.test(sent[0].text), (sent[0].text.match(/.*(undefined|NaN|\[object).*/) || [''])[0]);
   X.click('aishare'); X.click('aisharenow'); check('Share now does not wait', sent.length === 2);
   await X.cb(sync, { ok: false }); check('the late answer does not share twice', sent.length === 2);

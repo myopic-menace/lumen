@@ -10,6 +10,7 @@ public final class BluetoothLeScanner {
     private static final Set<ScanCallback> open = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<ScanCallback, Boolean>());
     public void startScan(final List<ScanFilter> filters, ScanSettings s, final ScanCallback cb) {
         Sim.scans++;
+        if (Sim.scanFail != 0) { final int code = Sim.scanFail; Sim.after(5, new Runnable() { public void run() { cb.onScanFailed(code); } }); return; }
         open.add(cb);
         for (final Sim.Ring r : Sim.rings) hear(filters, cb, r, Math.max(0, r.readyAt - Sim.now()) + r.firstAdvMs);
     }

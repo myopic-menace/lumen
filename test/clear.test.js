@@ -48,6 +48,8 @@ t('never synced, syncing, save pending, failed', () => {
   assert.deepEqual([CL.syncLine(Object.assign({}, base, { lastSync: 0 })).parts[0], CL.syncLine(Object.assign({}, base, { lastSync: 0 })).stale], ['Ring not synced yet', true]);
   assert.equal(CL.syncLine(Object.assign({}, base, { busy: true })).parts[0], 'Syncing the ring…');
   assert.equal(CL.syncLine(Object.assign({}, base, { pending: true })).parts[0], 'Ring readings received, save pending');
+  assert.deepEqual(CL.syncLine(Object.assign({}, base, { error: 'Bluetooth is off' })).parts.slice(0, 2), ['Ring last synced at 10:31', 'Bluetooth is off']);
+  assert.equal(CL.syncLine(Object.assign({}, base, { lastSync: 0, error: 'Bluetooth is off' })).parts[0], 'Bluetooth is off');
   const f = CL.syncLine(Object.assign({}, base, { error: true }));
   assert.deepEqual(f.parts.slice(0, 2), ['Ring last synced at 10:31', 'the last try did not finish']); assert.equal(f.stale, true);
 });
