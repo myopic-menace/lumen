@@ -3,7 +3,7 @@
    saved by the version before, and backup and restore. Synthetic data only (the sample generator and made-up entries). */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
-var LS = require('../assets/web/js/store.js');
+var SC = require('../assets/web/js/score.js'), LS = require('../assets/web/js/store.js');
 global.LumenStore = LS;
 var HB = require('../assets/web/js/habits.js'), P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
 var web = path.join(__dirname, '..', 'assets', 'web'), FILES = require('./scripts.js');
@@ -178,8 +178,8 @@ function usual() {
   const a = app(s, { clock: { now: NOON } });
   check('only the morning action leads', /class="today-action" data-act="qstart" data-id="morning"/.test(a.html()) &&
     !/class="quick"|class="nstep"/.test(a.html()), a);
-  check('the bar reflects active calories against the calorie goal, and steps stay in the Movement sheet', /260 \/ 400 kcal/.test(a.text()) &&
-    /data-ring="activity"[^]*?width:65%/.test(a.html()) && !/5,420 steps/.test(a.text()) && (a.click('bsheet', 'move'), /5,420 of/.test(a.text())) && (a.click('bclose'), true), a);
+  check('the tile says active calories against the goal, its bar is in the Movement detail, and steps stay in the Movement sheet', /260 \/ 400 kcal/.test(a.text()) &&
+    !/width:65%/.test(a.html()) && (a.ring('activity'), /Active calories<\/span><span class="v">260 kcal[^]*?class="bar[^"]*"><i style="width:/.test(a.html())) && (a.click('bclose'), true) && !/5,420 steps/.test(a.text()) && (a.click('bsheet', 'move'), /5,420 of/.test(a.text())) && (a.click('bclose'), true), a);
   check('there is no Day details fold and This week opens directly',count(a, /data-fold="day"/g) === 0 && !/Day details/.test(a.text()) && /class="line week-entry"/.test(a.html()),a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
   check('saving brings back the personalized step and Today offers no second check-in row', /One next step Walk for 10 minutes/.test(a.text()) &&
@@ -194,7 +194,15 @@ function usual() {
   delete s.days[DAY].activeCal;
   const missing = app(s, { clock: { now: NOON } });
   check('a missing calorie count is not zero', /No active kcal yet/.test(missing.text()) &&
-    /width:0%/.test(missing.html().split('data-ring="activity"')[1].split('</button>')[0]), missing);
+    !/width:|<span class="bar/.test(missing.html().split('data-ring="activity"')[1].split('</button>')[0]), missing);
+  // The week on a tile: seven letters ending on the day shown, no bar where there is no score, and the same said aloud.
+  const w = JSON.parse(JSON.stringify(s)), gap = SC.addDays(DAY, -2); delete w.days[gap];
+  const t = app(w, { clock: { now: NOON } }), tile = t.html().split('data-ring="sleep"')[1].split('</button>')[0];
+  const cols = tile.match(/<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>\w<\/em><\/span>/g);
+  check('the Sleep tile shows its week, and a night with no score is a gap', cols.length === 7 && cols.map(x => x.match(/<em>(\w)/)[1]).join('') === 'MTWTFSS' &&
+    !/<i/.test(cols[4]) && cols.filter(x => /<i/.test(x)).length === 4 && /class="on"/.test(cols[6]) && /Last 7 days: Monday no score, [^"]*Friday no score, [^"]*Sunday \d+/.test(tile), t);
+  const day = +tile.match(/class="sk-num">(\d+)</)[1], px = +cols[6].match(/height:([\d.]+)/)[1];
+  check('a bar starts at 40', Math.abs(px - Math.max(4, (day - 40) / 60 * 46)) < .06, t);
 }
 /* ---------- Today: the first screen ---------- */
 // Owner preference: the score summary scrolls with Today rather than remaining pinned.
@@ -208,13 +216,13 @@ function usual() {
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="sk-tiles"/.test(A.html()) && clean(A), A);
 check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Sunday, Dec 13<\/span>Good (Morning|Afternoon|Evening)<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
-check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="sleep".*?data-ring="activity".*?Movement<\/span><b class="sk-num">\d+</.test(A.html()), A);
+check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="sleep".*?data-ring="activity".*?Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()), A);
 {
   // 0.58: at noon Movement counts the last 24 hours, so half of yesterday's steps and calories are still in it.
   const mv = +A.html().match(/data-ring="activity".*?class="sk-num">(\d+)</)[1];
   check('the movement score at noon is above the day\'s own 72, with yesterday half faded', mv > 72 && mv <= 100, A);
 }
-check('time asleep is under the sleep score, not a headline of its own', /<span class="kicker">Sleep<\/span><b class="sk-num">\d+<\/b><span class="bar wide"><i style="width:\d+%"><\/i><\/span><span class="sk-sub">\d+h \d+m asleep<\/span>/.test(A.html()), A);
+check('time asleep is under the sleep score, not a headline of its own', /<span class="kicker">Sleep<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">\d+h \d+m asleep<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(A.html()), A);
 check('the score keeps its calorie context and the goal row stays compact', /260 \/ 400 kcal/.test(A.text()) && !/kcal to go/.test(A.text()) && !/min walk/.test(A.text()), A);
 A.ring('activity');
 check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
@@ -250,12 +258,12 @@ A.click('bclose');
 var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
 A = app(S, { clock: { now: NOON } });
 // 0.58: Movement is not a dash here: yesterday's steps and calories carry into today's rolling 24 hours.
-check('no night yet today: Sleep is a dash and Readiness has no number, each with the reason', count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Movement<\/span><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
+check('no night yet today: Sleep is a dash and Readiness has no number, each with the reason', count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
 check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is Yesterday: readiness \d+, sleep score \d+\./.test(A.text()), A);
 check('steps that are there still count, in the Movement sheet', /No active kcal yet/.test(A.text()) && (A.click('bsheet', 'move'), /500 of/.test(A.text())) && (A.click('bclose'), true), A);
 S = nights(fresh(), DAY, 40); delete S.days[DAY].steps; delete S.days[DAY].activeCal;
 A = app(S, { clock: { now: NOON } });
-check('no active calories yet: yesterday carries the score, not zero, and nothing "to go" worked out from nothing', /Movement<\/span><b class="sk-num">\d+<.*?No active kcal yet/.test(A.html()) && !/kcal to go|\d left/.test(A.text()) && /width:0%/.test(A.html().split('data-ring="activity"')[1].split('</button>')[0]), A);
+check('no active calories yet: yesterday carries the score, not zero, and nothing "to go" worked out from nothing', /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+<.*?No active kcal yet/.test(A.html()) && !/kcal to go|\d left/.test(A.text()) && !/width:/.test(A.html().split('data-ring="activity"')[1].split('</button>')[0]), A);
 A.ring('activity');
 check('the carried score opens an explanation', /No readings yet today, so this is yesterday's carry-over only/.test(A.text()) && /last 24 hours/.test(A.text()), A);
 A.click('bclose');
@@ -264,7 +272,7 @@ A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps No reading yet · target [\d,]+/.test(A.text()) && !/Steps 0 of/.test(A.text()), A);
 S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
 A = app(S, { clock: { now: NOON } });
-check('one night only: readiness is an early estimate and says so (0.67)', /<span class="sk-gnum" data-sk-num="\d+">.*?<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span><span class="sk-say">Estimate · baseline 0 of 7<\/span>/.test(A.html()) && /class="sk-hero sk-on-art estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
+check('one night only: readiness is an early estimate and says so (0.67)', /<span class="sk-gnum" data-sk-num="\d+"><svg [^>]*>(?:(?!<svg).)*<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span><span class="sk-say">Estimate · baseline 0 of 7<\/span>/.test(A.html()) && /class="sk-hero sk-on-art estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
 A = app(fresh(), { clock: { now: NOON } });
 check('nothing at all: the first screen offers the import and Settings, no made-up numbers', /Import ring export/.test(A.text()) && /data-act="settings"/.test(A.html()) && !/class="sk-num|class="skr"/.test(A.html()), A);
 A = app(null, { clock: { now: NOON } }); A.click('sample');
@@ -536,7 +544,7 @@ clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Monday, Dec 14/.test(A.text()), A);
 // 0.58: readiness and sleep wait for the night; Movement carries most of yesterday into the new day's rolling 24 hours.
-check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><b class="sk-num">\d+</.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
+check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
 check('and no steps yet, not yesterday\'s 9,100', /No active kcal yet/.test(A.text()) && !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 steps/.test(A.text()), A);

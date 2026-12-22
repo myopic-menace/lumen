@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -379,7 +379,7 @@
     if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
-  L.resume = function () { if (blocked) return; phoneFresh(); updateSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  L.resume = function () { if (blocked) return; phoneFresh(); updateSky(); skSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
   /* 0.52: the morning summary runs Lumen's page a second time in the background and saves what it read from the ring.
      When this page was only hidden (not closed) at the time, what it holds is older than the saved file, and its next
      save would put last night back out of the records. So coming back, it reads the file again first. */
@@ -554,7 +554,7 @@
     $view.classList.toggle('review-open', !!reviewing);
     $view.classList.toggle('today-home', tab === 'today' && !support && !met && !quiz && !breath && !scan && cur === today());
     const keepPatterns = !anim && tab === 'trends' && document.getElementById('more-patterns')?.open;
-    // 0.95 Duskfall 2.0: the art is on the screen Lumen opens on and nowhere else: Today, whichever day it shows.
+    // The sky is on the screen Lumen opens on and nowhere else: Today, whichever day it shows.
     const home = tab === 'today' && !support && !panel && !met && !quiz && !breath && !scan;
     $view.classList.toggle('sk-home', home);
     document.documentElement.classList.toggle('sk-under', home);
@@ -575,7 +575,7 @@
     skSlide();
     skSpark();
     skFill();
-    skArt();
+    skSky();
     if (S.workout && !wTimer) wTimer = setInterval(wTick, 500);
     if ((S.htimer || (dice && dice.t0) || tagRuns().length) && !hTimer) hTimer = setInterval(hTick, 1000);
     // The sheet floats over the tab bar, and slides up only when it first opens.
@@ -624,29 +624,42 @@
       [].forEach.call($view.querySelectorAll('.seg'), function (g, i) { skPlace(g, g.querySelector('button.on'), tab + ':' + g.className.replace(/ ?sk-on/, '') + ':' + i, false); });
     } catch (e) { /* a highlight that cannot be placed stays where it was */ }
   }
-  window.addEventListener('resize', function () { skPrev = {}; skSlide(); skArt(true); });
-  /* 0.95 Duskfall 2.0: on Today, a card that starts in the top 520px sits over the art, so it is frosted glass; every
-     other card is Soft Raised. Each frosted card, and the glass number, shows the piece of the blurred art that is
-     behind it, so it is told where on the page it sits. Offsets, not screen positions: a card still rising counts as
-     where it will land. The number is drawn again when the screen changes width. */
-  const ART_END = 520;
-  function skArt(sized) {
-    if (!$view.querySelectorAll || !$view.getClientRects) return;
+  window.addEventListener('resize', function () { skPrev = {}; skSlide(); skSize(); });
+  /* 0.96: Today's sky. One row of hills that never moves, and four kinds of light behind it that follow the clock
+     (daylight.js says which two pictures and how far along). Two layers in one box that scrolls away with the page; the
+     pictures are kept here so a redraw reuses the ones already decoded, and a pair shows only once both are ready. */
+  const SKY = {}, skyBox = '<div class="sk-sky" aria-hidden="true"></div>';
+  let skySaid = '';
+  function skyPic(name) {
+    if (!SKY[name]) {
+      const im = document.createElement('img'), p = SKY[name] = { im, ok: false };
+      im.alt = ''; im.draggable = false; im.src = 'img/sky-' + name + '.webp';
+      p.wait = im.decode ? im.decode().then(() => { p.ok = true; }, () => { delete SKY[name]; }) : Promise.resolve();
+    }
+    return SKY[name];
+  }
+  function skSky() {
+    if (!$view.querySelector) return;
     try {
-      if (!$view.classList.contains('sk-home')) { [].forEach.call($view.querySelectorAll('.sk-frost'), e => e.classList.remove('sk-frost')); return; }
-      const num = $view.querySelector('.sk-gnum');
-      if (sized && num) num.outerHTML = skNumber(num.getAttribute('data-sk-num'));
-      const spot = e => { let x = 0, y = 0; for (let n = e; n && n !== $view; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return [x, y]; };
-      const cards = [].filter.call($view.querySelectorAll('.glass, .nstep, .duenow, .au-pin, .cnote, .chdr .iconbtn, .sk-gnum > i'), e => !e.closest('.sheetwrap') && !e.parentElement.closest('.glass, .nstep, .duenow'));
-      cards.map(e => [e, spot(e), e.matches('.sk-gnum > i')]).forEach(([e, [x, y], digits]) => {
-        const over = y < ART_END;
-        if (!digits) e.classList.toggle('sk-frost', over);
-        if (over) { e.style.setProperty('--fx', x + 'px'); e.style.setProperty('--fy', y + 'px'); }
-      });
+      const box = $view.querySelector('.sk-sky'); if (!box) return;
+      const now = new Date(), L = DL.at(now.getHours() * 60 + now.getMinutes()), want = [L.under, L.over].filter(Boolean), pics = want.map(skyPic);
+      const said = want.join() + ':' + L.t; skySaid = said;
+      const show = () => {
+        if (skySaid !== said || !box.isConnected || pics.some(p => !p.ok)) return;
+        pics.forEach((p, i) => { p.im.style.opacity = i ? L.t.toFixed(4) : '1'; if (box.children[i] !== p.im) box.insertBefore(p.im, box.children[i] || null); });
+        while (box.children.length > pics.length) box.removeChild(box.lastChild);
+      };
+      if (pics.every(p => p.ok)) show(); else Promise.all(pics.map(p => p.wait)).then(show);
     } catch (e) { /* decoration only */ }
   }
-  // A fold opening on Today moves the cards under it. (toggle does not bubble, so it is caught on the way down.)
-  $view.addEventListener('toggle', function () { skArt(); }, true);
+  // The light moves on while Today stays open, and is right at once on coming back to the app.
+  setInterval(function () { if (!document.hidden) skSky(); }, 3e5);
+  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) skSky(); });
+  // The number is drawn from the screen's width, so it is drawn again when that changes.
+  function skSize() {
+    if (!$view.querySelector) return;
+    const n = $view.querySelector('.sk-gnum'); if (n) n.outerHTML = skNumber(n.getAttribute('data-sk-num'));
+  }
   // Once Today has moved under the clock, the veil that keeps the status bar readable comes back.
   let moved = false;
   $view.addEventListener('scroll', function () {
@@ -689,7 +702,7 @@
     var r = document.documentElement;
     if (r && r.removeAttribute && r.getAttribute && r.getAttribute('data-sk-pal')) r.removeAttribute('data-sk-pal');
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); skArt(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { skPrev = {}; skSlide(); });
   function dialKey(c) { var b = c.closest ? c.closest('[data-ring]') : null; return b ? b.getAttribute('data-ring') : ''; }
   function dialsNow() {
     var o = {};
@@ -751,7 +764,7 @@
   }
 
   function viewEmpty() {
-    return consoleHead(esc(dateKick(today())), 'Today') + todayAction() + evening(today()) + tagTimerCard() + homeBoard(today(), true) +
+    return skyBox + consoleHead(esc(dateKick(today())), 'Today') + todayAction() + evening(today()) + tagTimerCard() + homeBoard(today(), true) +
       todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
@@ -2322,10 +2335,9 @@
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" style="--fill:'+(s??0)+'%" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
   }
-  /* The glass number (Duskfall 2.0, one in the app): Jost Medium digits, set by their ink, in thousandths of an em. They
-     are outlines rather than text so the phone's text size, or a font still loading, cannot pull the frost, the tint and
-     the line apart. INK is each digit's left and right edge, TINT the glass colours from left to right, SLOTS which of
-     them a number of that length uses. */
+  /* The Readiness number (0.96): Jost Medium digits, set by their ink, in thousandths of an em, with one gradient across
+     them and nothing else. They are outlines rather than text so the phone's text size, or a font still loading, cannot
+     move them. INK is each digit's left and right edge. */
   const GLYPH = {
     0: 'M40 -350Q40 -241 74 -160Q109 -79 170 -34Q232 11 313 11Q395 11 456 -34Q517 -79 551 -160Q585 -241 585 -350Q585 -459 551 -540Q517 -621 456 -666Q395 -711 313 -711Q232 -711 170 -666Q109 -621 74 -540Q40 -459 40 -350ZM156 -350Q156 -406 167 -453Q178 -500 198 -534Q219 -568 248 -586Q277 -605 313 -605Q349 -605 378 -586Q406 -568 426 -534Q447 -500 458 -453Q469 -406 469 -350Q469 -294 458 -247Q447 -200 426 -166Q406 -132 378 -114Q349 -95 313 -95Q277 -95 248 -114Q219 -132 198 -166Q178 -200 167 -247Q156 -294 156 -350Z',
     1: 'M75 -536 238 -581V0H354V-711L75 -648Z',
@@ -2339,32 +2351,25 @@
     9: 'M282 -1 505 -299Q530 -333 547 -374Q564 -415 564 -464Q564 -542 530 -598Q495 -653 437 -683Q379 -713 307 -713Q235 -713 177 -683Q119 -653 84 -598Q50 -542 50 -464Q50 -414 67 -372Q84 -330 114 -300Q144 -269 182 -253Q219 -237 261 -237Q296 -237 322 -245Q327 -246 332 -248L132 -1ZM448 -464Q448 -421 430 -388Q411 -355 379 -336Q347 -317 307 -317Q267 -317 235 -336Q203 -355 184 -388Q166 -421 166 -464Q166 -507 184 -540Q203 -572 235 -590Q267 -609 307 -609Q347 -609 379 -590Q411 -572 430 -540Q448 -507 448 -464Z'
   };
   const INK = { 0: [40, 585], 1: [75, 354], 2: [20, 554], 3: [55, 537], 4: [18, 594], 5: [35, 557], 6: [50, 564], 7: [30, 553], 8: [54, 525], 9: [50, 564] };
-  const TINT = [['#E6FFFB', '#8FE0DE', '#3C7C93'], ['#E2F2FF', '#93B8F2', '#3E5AA4'], ['#E4E8FF', '#A3AEF8', '#4A52A8'], ['#E6E4FF', '#A29AF2', '#4C4699'], ['#FAEAFF', '#CBA2EA', '#64488F']];
-  const SLOTS = [[], [1], [0, 3], [0, 1, 4]];
   function skNumber(value) {
     const s = String(value).replace(/\D/g, '').slice(0, 3), wide = Math.min(window.innerWidth || 412, 560);
-    // 168px on a phone, less on a narrow one or for 100, so the words beside it keep their room.
-    const fs = Math.round(Math.min(168, wide * (s.length > 2 ? .33 : .42))), pad = 3, k = fs / 1000;
+    // 148px on a 412px phone, less on a narrow one or for 100, so the words beside it keep their room.
+    const fs = Math.round(Math.min(168, wide * (s.length > 2 ? .283 : .36))), k = fs / 1000;
     let end = 0;
     const g = s.split('').map((c, i) => {
-      const left = i ? end + (s[i - 1] === '1' ? 22 : -55) : 0, x = pad + (left - INK[c][0]) * k;
+      const left = i ? end + (s[i - 1] === '1' ? 22 : -55) : 0, x = (left - INK[c][0]) * k;
       end = left + INK[c][1] - INK[c][0];
-      return { d: GLYPH[c], at: 'translate(' + x.toFixed(1) + ' ' + (pad + 715 * k).toFixed(1) + ') scale(' + k + ')', t: TINT[SLOTS[s.length][i]] };
+      return '<path d="' + GLYPH[c] + '" transform="translate(' + x.toFixed(1) + ' ' + (715 * k).toFixed(1) + ') scale(' + k + ')"/>';
     });
-    const W = Math.ceil(end * k) + pad * 2, H = Math.ceil(735 * k) + pad * 2, box = 'width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"';
-    const path = (q, a) => '<path d="' + q.d + '" transform="' + q.at + '" ' + a + '/>';
-    const mask = (id, l) => '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="#fff"/>' + l.map(q => path(q, 'fill="#000"')).join('') + '</mask>';
-    // Shadow, frost, a tint for each digit, then a line around the outside only. A later digit covers the one before it.
-    return '<span class="sk-gnum" data-sk-num="' + s + '"><svg ' + box + '><defs><filter id="skns" x="-20%" y="-20%" width="150%" height="150%"><feGaussianBlur stdDeviation="' + (fs * .05).toFixed(1) + '"/></filter><clipPath id="sknc">' + g.map(q => path(q, '')).join('') + '</clipPath></defs>' +
-      '<g filter="url(#skns)"><g transform="translate(' + (fs * .022).toFixed(1) + ' ' + (fs * .05).toFixed(1) + ')" fill="#000103" fill-opacity=".8">' + g.map(q => path(q, '')).join('') + '</g></g></svg><i style="clip-path:url(#sknc)"></i>' +
-      '<svg ' + box + '><defs><linearGradient id="skne" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#E3EAFF" stop-opacity=".8"/><stop offset="1" stop-color="#F3EBFF" stop-opacity=".92"/></linearGradient>' +
-      g.map((q, i) => '<linearGradient id="skng' + i + '" x1="0" y1="0" x2=".55" y2="1"><stop stop-color="' + q.t[0] + '" stop-opacity=".94"/><stop offset=".42" stop-color="' + q.t[1] + '" stop-opacity=".7"/><stop offset="1" stop-color="' + q.t[2] + '" stop-opacity=".55"/></linearGradient>' +
-        mask('sknf' + i, g.slice(i + 1, i + 2)) + mask('skno' + i, g.slice(i, i + 2))).join('') + '</defs>' +
-      g.map((q, i) => '<g mask="url(#sknf' + i + ')">' + path(q, 'fill="url(#skng' + i + ')"') + '</g>').join('') +
-      g.map((q, i) => '<g mask="url(#skno' + i + ')">' + path(q, 'fill="none" stroke="url(#skne)" stroke-width="' + (Math.max(1.8, fs * .0159) / k).toFixed(1) + '" stroke-linejoin="round"') + '</g>').join('') + '</svg></span>';
+    // One box of colour seen through the digits, so the gradient runs across the whole number and not each digit.
+    const W = Math.ceil(end * k), H = Math.ceil(730 * k);
+    // The same line a CSS gradient at 100deg takes across this box, so the number and the tile scores match.
+    const sx = Math.sin(100 * Math.PI / 180), sy = -Math.cos(100 * Math.PI / 180), len = (W * sx + H * sy) / 2, at = (v, o) => (v / 2 + o).toFixed(1);
+    return '<span class="sk-gnum" data-sk-num="' + s + '"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><defs><linearGradient id="sknf" gradientUnits="userSpaceOnUse" x1="' + at(W, -sx * len) + '" y1="' + at(H, -sy * len) + '" x2="' + at(W, sx * len) + '" y2="' + at(H, sy * len) + '"><stop stop-color="#BAF8F0"/><stop offset=".55" stop-color="#B4C0FF"/><stop offset="1" stop-color="#E4C0F4"/></linearGradient><clipPath id="sknc">' + g.join('') + '</clipPath></defs>' +
+      '<rect width="' + W + '" height="' + H + '" fill="url(#sknf)" clip-path="url(#sknc)"/></svg></span>';
   }
-  // The Readiness hero: the glass number on the art, and beside it the first note (or, with none, what the number is).
-  // With no score the space is left to the art, and the words say why.
+  // The Readiness hero: the open number on the sky, and beside it the first note (or, with none, what the number is).
+  // With no score the space is left to the sky, and the words say why.
   function skHero(d, r, sc, isToday, notes) {
     var s = sc.readiness.score, night = r.total > 0;
     var why = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · baseline ' + Math.min(sc.readiness.have, 6) + ' of 7') : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
@@ -2373,23 +2378,40 @@
     return '<button class="sk-hero sk-on-art' + (s === null ? ' none' : sc.readiness.partial ? ' estimate' : '') + '" data-ring="readiness" aria-label="' + esc('Readiness ' + (s === null ? 'not available' : s) + ', ' + say + ', open the detail') + '">' + (s === null ? '' : skNumber(s)) +
       '<span class="sk-hx"><span class="kicker">Readiness</span><span class="sk-say">' + esc(say) + '</span>' + (more > 0 ? '<span class="sk-more">+' + more + ' More</span>' : '') + '</span></button>';
   }
-  /* A Sleep or Movement tile: the score, a thin aurora bar and one short line. Sleep's bar is the score; Movement's bar is
-     the day's active calories against its goal, and its line is "212 / 400 kcal" (Ev, Dec 19: one line, as little text
-     as it takes). Without a goal or a reading it falls back to what the old tile said. */
+  // A day's movement score alone, for the week on Today's tile: scores(d) would work out readiness and its baselines too.
+  function moveScoreOf(d) {
+    if (cache[d]) return cache[d].activity.score;
+    var k = 'move:' + d;
+    if (!(k in cache)) { var a = SC.activity(S.days, d, OP.plan(S, d)); cache[k] = a ? a.score : null; }
+    return cache[k];
+  }
+  /* The week on a tile (0.96): seven bars, the last 7 days ending on the day shown. The bars start at 40, not zero, so
+     ordinary days look different from each other. A day with no score has only its letter: never a zero. The day shown
+     uses the score on the tile (s), so today's bar and today's number always agree. */
+  function weekOn(k, d, s) {
+    return spanDays(d, 7).map(x => ({ d: x, s: x === d ? s : k === 'sleep' ? sleepScoreOf(x) : moveScoreOf(x) }));
+  }
+  function weekMini(W) {
+    return '<span class="sk-wk" aria-hidden="true">' + W.map((x, i) => '<span' + (i === 6 ? ' class="on"' : '') + '>' + (x.s === null ? '' : '<i style="height:' + Math.max(4, (x.s - 40) / 60 * 46).toFixed(1) + 'px"></i>') + '<em>' + WD[new Date(x.d + 'T12:00:00Z').getUTCDay()][0] + '</em></span>').join('') + '</span>';
+  }
+  function weekSaid(W) {
+    return 'Last 7 days: ' + W.map(x => WD[new Date(x.d + 'T12:00:00Z').getUTCDay()] + ' ' + (x.s === null ? 'no score' : x.s)).join(', ');
+  }
+  /* A Sleep or Movement tile: the score with one short line, and the week under them. Movement's line is the day's active
+     calories against its goal, "212 / 400 kcal" (Ev, Dec 19: one line, as little text as it takes); its calorie bar is
+     in the Movement detail. Without a goal or a reading the line says so. */
   function skTile(k, d, r, sc, isToday) {
-    var s = sc[k].score, name = k === 'sleep' ? 'Sleep' : 'Movement', sub, pct = s === null ? 0 : s;
+    var s = sc[k].score, name = k === 'sleep' ? 'Sleep' : 'Movement', sub;
     if (k === 'activity') {
       var g = OP.plan(S, d), cal = calNow(r, d), known = Number.isFinite(cal) && cal >= 0, goal = g.mode !== 'rest' && g.cal > 0;
       sub = known ? (g.mode === 'rest' ? 'Rest day · ' : '') + num(cal) + (goal ? ' / ' + num(g.cal) : '') + ' kcal' : g.mode === 'rest' ? 'Rest day' : isToday ? 'No active kcal yet' : 'Awaiting data';
-      // The bar is calories, never the score: with no calorie count it stays an empty track, not a zero and not a guess.
-      pct = known && goal ? Math.min(100, cal * 100 / g.cal) : 0;
-      return '<button class="glass card sk-tile" data-ring="activity" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '"><span class="kicker">' + name + '</span>' +
-        '<b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b><span class="bar wide"><i style="width:' + pct + '%"></i></span><span class="sk-sub">' + esc(sub) + '</span></button>';
+    } else {
+      var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
+      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
-    var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
-    sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
-    return '<button class="glass card sk-tile" data-ring="sleep" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '"><span class="kicker">' + name + '</span>' +
-      '<b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b><span class="bar wide"><i style="width:' + pct + '%"></i></span><span class="sk-sub">' + esc(sub) + '</span></button>';
+    const W = weekOn(k, d, s);
+    return '<button class="glass card sk-tile" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + '. ' + weekSaid(W) + '. Open the detail') + '"><span class="kicker">' + name + '</span>' +
+      '<span class="sk-tv"><b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b><span class="sk-sub">' + esc(sub) + '</span></span>' + weekMini(W) + '</button>';
   }
   // Today has no night yet: say which night is the newest one and offer it, instead of showing it as today's.
   function staleNote(d, r, isToday) {
@@ -2806,7 +2828,7 @@
     var has = !!S.days[cur], r = S.days[cur] || {}, isToday = cur === today(), sc = isToday ? liveScores(cur) : scores(cur), i = days.indexOf(cur);
     var t = new Date(cur + 'T12:00:00Z');
     var greet = sky()==='dawn'?'Good Morning':sky()==='night'?'Good Evening':new Date().getHours()<12?'Good Morning':'Good Afternoon';
-    var h = consoleHead(esc(dateKick(cur)), isToday ? greet : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
+    var h = skyBox + consoleHead(esc(dateKick(cur)), isToday ? greet : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
     if (isToday) logDay = logDay || today();
 
     // 0.79: crisis support comes before anything else on the page, for the rest of the day it was shown on.

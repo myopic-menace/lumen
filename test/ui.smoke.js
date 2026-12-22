@@ -32,8 +32,8 @@ check('empty state offers import and sample', /Import ring export/.test(html()) 
 click({ 'data-act': 'sample' });
 var st = JSON.parse(store['lumen.state']);
 check('sample loads 90 days and is marked as sample', Object.keys(st.days).length === 90 && st.sample === true);
-check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /<button class="sk-hero sk-on-art" data-ring="readiness"[^>]*><span class="sk-gnum" data-sk-num="\d+">.*?<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span>/.test(html()) &&
-  /<button class="glass card sk-tile" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><b class="sk-num">\d+<\/b><span class="bar wide"><i style="width:\d+%"><\/i><\/span><span class="sk-sub">\d+h \d+m asleep<\/span>/.test(html()));
+check('today shows Readiness and Sleep in the score row, with time asleep under the sleep score', /<button class="sk-hero sk-on-art" data-ring="readiness"[^>]*><span class="sk-gnum" data-sk-num="\d+"><svg [^>]*>(?:(?!<svg).)*<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span>/.test(html()) &&
+  /<button class="glass card sk-tile" data-ring="sleep"[^>]*><span class="kicker">Sleep<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">\d+h \d+m asleep<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(html()));
 check("last night's other numbers are not a row on Today", !/data-act="mopen" data-id="all"/.test(html()));
 click({ 'data-ring': 'sleep' });
 check("they open from the Sleep score", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
@@ -59,7 +59,7 @@ check('All metrics groups sleep, heart, body and activity', /All metrics/.test(h
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><b class="sk-num">\d+<\/b><span class="bar wide"><i style="width:[\d.]+%"><\/i><\/span><span class="sk-sub">[\d,]+ \/ [\d,]+ kcal<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Today shows steps done against the target and what is left, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">[\d,]+ \/ [\d,]+ kcal<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
 check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
 click({ 'data-act': 'bclose' });

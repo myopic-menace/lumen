@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.96.0** · [Today: its own sky, an open Readiness number, week bars](releases/notes-0.96.0.md)
+
 **0.95.0** · [Duskfall 2.0: art and glass on Today](releases/notes-0.95.0.md)
 
 **0.94.0** · [Pair your ring from the first screen, a way on after a failed scan, shorter Settings](releases/notes-0.94.0.md)
