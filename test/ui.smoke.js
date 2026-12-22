@@ -404,7 +404,7 @@ click({ 'data-tab': 'today' }, els.tabs);
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
 check('the movement sheet lists the next session as a row', /data-act="bsheet" data-id="train"/.test(html()) && /Next session/.test(html()) && !/data-act="lplan"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'train' });
-check('Next session card holds steady after one session', /class="sheet"/.test(html()) && /Goblet squat · Hold steady/.test(html()) && /data-act="lplan"/.test(html()));
+check('Next session card repeats an exercise already done today', /class="sheet"/.test(html()) && /Goblet squat · Repeat/.test(html()) && /data-act="lplan"/.test(html()));
 click({ 'data-act': 'bquick', 'data-id': 'move' });
 check('a quick start opens the workout picker on the Log tab', /data-act="fmstart" data-id="Walk"/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);

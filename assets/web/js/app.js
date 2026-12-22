@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -874,9 +874,19 @@
     var d = HB.today(S), hab = HB.habitsFor(S, d, true).some(function (x) { return x.done && x.value; }), F = QZ.floor(S, d, hab);
     return F.length ? { F: F, left: F.filter(function (x) { return !x.done; }), gear: QZ.gear(S, d) } : null;
   }
+  // The next step for each exercise and activity done lately. Strength comes from the same rules a workout starts with.
+  function trainingList() {
+    return PR.overview(S, today(), HB.settings(S).steps || {}).map(function (s) {
+      if (!s.plan.sets) return s;
+      var n = gymNext(s.plan); if (!n) return s;
+      s.action = { up: 'progress', reps: 'progress', same: 'repeat', down: 'ease', back: 'ease' }[n.say] || 'hold';
+      s.plan = Object.assign({}, s.plan, { sets: n.sets }); s.options = Object.assign({}, s.options); s.options[s.action === 'hold' ? 'repeat' : s.action] = s.plan;
+      s.why = [gymWhy(n)]; return s;
+    });
+  }
   function trainingNext() {
     if (S.restDays?.[today()] || LS.checkin(S,today())?.issue) return null;
-    var list = PR.overview(S, today(), HB.settings(S).steps || {});
+    var list = trainingList();
     if (!list.length) return null;
     // A workout that spares what is sore comes first; the usual one eases back when there is no other.
     var next = list.find(function (x) { return !x.sore; }) || list[0], p = next.plan;
@@ -6115,16 +6125,16 @@
   function planText(p) { return p.sets ? setsText(p) : p.min + ' min' + (p.km ? ' · ' + toShow({ unit: 'km' }, p.km) + ' ' + LS.shownUnit('km', S.units) : ''); }
   function trainingCard() {
     if (S.restDays?.[today()]) return '<p>Training suggestions paused for today.</p>';
-    var steps = (HB.settings(S).steps = HB.settings(S).steps || {}), list = PR.overview(S, today(), steps);
+    var steps = (HB.settings(S).steps = HB.settings(S).steps || {}), list = trainingList();
     if (!list.length) return '';
-    var h = '<div class="glass card"><h2>Next session</h2><p class="small muted">Lumen suggests one thing for each exercise you did lately. You choose; nothing changes by itself.</p>';
+    var h = '<div class="glass card"><h2>Next session</h2><p class="small muted">What Lumen has ready for each exercise you did lately. A strength workout you start is already filled in this way. Tap another choice to log that instead.</p>';
     list.forEach(function (s, i) {
       var p = s.plan, name = p.sets ? p.exercise + (p.variant ? ' (' + p.variant + ')' : '') : p.activity, st = steps[s.key] || {};
       h += '<div class="row" style="flex-wrap:wrap"><span class="k entry"><b>' + esc(name) + ' · ' + esc(ACTION_WORD[s.action]) + '</b><i>' + esc(planText(p)) + '</i><i>' + esc(s.why[0]) + ' Based on ' + s.basedOn + ' session' + (s.basedOn > 1 ? 's' : '') + ' in 6 weeks.</i></span></div>';
       h += '<div class="chips" style="margin:4px 0 10px">' + ['repeat', 'progress', 'ease'].filter(function (k) { return s.options[k]; }).map(function (k) {
         return '<button class="chip' + ((s.action === k || s.action === 'hold' && k === 'repeat') ? ' on' : '') + '" data-act="lplan" data-id="' + i + ':' + k + '">' + ACTION_WORD[k] + '</button>'; }).join('') + '</div>';
       h += '<details class="small"><summary class="muted">Step for ' + esc(name) + '</summary>' + (p.sets ? (p.mode === 'bodyweight' ? '<p class="muted">Bodyweight: progress adds one rep.</p>' :
-        fld('Smallest load jump you can make (' + LS.shownUnit('kg', S.units) + ')', inp('lstep' + i, st.loadStepKg ? toShow({ unit: 'kg' }, st.loadStepKg) : '', ' type="number" inputmode="decimal" step="any" placeholder="none: add a rep instead"'))) :
+        fld('Smallest load jump you can make (' + LS.shownUnit('kg', S.units) + ')', inp('lstep' + i, st.loadStepKg ? toShow({ unit: 'kg' }, st.loadStepKg) : '', ' type="number" inputmode="decimal" step="any" placeholder="' + toShow({ unit: 'kg' }, GP.stepFor(p.exercise, S.units === 'us')) + ' unless you set one"'))) :
         fld('Minutes to add when progressing', inp('lstep' + i, st.cardioStepMin || '', ' type="number" inputmode="numeric" placeholder="none: no progress suggestions"'))) +
         '<button class="btn ghost" data-act="lstep" data-id="' + i + '">Save step</button></details>';
     });
@@ -8680,9 +8690,25 @@
     liveBegin(cap(name), S.workout.t0, S.workout.gps);
     flowReset(); wHide = false; save();
   }
+  /* What to do next time for one exercise (gymplan.js): from the last sessions and how they felt, or from the fitness
+     check when it is new. Null when the last session counted each side by itself: those sets are only repeated. */
+  function gymNext(x) {
+    var d = today(), key = PR.keyOf({ type: 'strength', exercise: x.exercise, variant: x.variant, mode: x.mode || 'total' }), past = LS.ofType(S, 'strength').filter(function (e) { return PR.keyOf(e) === key && e.day <= d; }), last = past[past.length - 1];
+    if (last && last.sets.some(function (s) { return s.side; })) return null;
+    var c = LS.checkin(S, d) || {}, m = !x.variant && (x.mode || 'total') === 'total' && GP.machine(x.exercise), best = m && m.mark && LS.ofType(S, 'metric').filter(function (e) { return e.name === m.mark && e.unit === 'lb' && +e.value > 0 && e.day <= d && e.day >= SC.addDays(d, -84); }).pop();
+    var calm = c.issue ? 'ill' : MV.soreHits(x, c.soreAt).length ? 'sore' : c.energy <= 2 || c.sore >= 4 ? 'tired' : S.longPlan && S.longPlan.light === LF.monday(d) ? 'light' : '';
+    var n = GP.next(past, { day: d, step: kgStep(x), body: x.mode === 'bodyweight', best: best ? LS.fromUS(+best.value, 'kg') : 0, calm: calm, sets: x.sets, reps: x.reps });
+    n.last = last ? last.sets : null; return n;
+  }
+  var GYM_WHY = { bench: 'Set from your fitness check, a little under your best. Change it if it feels wrong.', find: 'Pick a weight you could lift about 13 times. Lumen takes it from there.', first: 'First time. Lumen takes it from there.',
+    easy: 'Last time felt easy, so this is a step up.', top: 'You reached the top of the rep range, so the weight goes up and the reps start lower.', ok: 'Last time went well, so one more rep.', set: 'You are ready for a third set.', hard: 'Last time was hard, so the same again.', hard2: 'Two hard sessions in a row, so a step down.',
+    today: 'You did this earlier today.', short: 'You came up short on reps last time, so the same again.', short2: 'Short on reps twice, so a step down.', gap: 'It has been over two weeks, so a lighter start.', hurt: 'This hurt last time, so it starts much lighter. Skip it if it still does.', sore: 'You said this is sore today, so one set fewer.', tired: 'You are worn down today, so one set fewer.', light: 'Your lighter week, so one set fewer.', ill: 'You said something is wrong today, so one set fewer. Resting is fine too.' };
+  function gymWhy(n) { return GYM_WHY[n.why] || ''; }
   function planFor(x) {
     var last = null, key = PR.keyOf({ type: 'strength', exercise: x.exercise, variant: x.variant, mode: x.mode || 'total' });
     LS.ofType(S, 'strength').forEach(function (e) { if (PR.keyOf(e) === key) last = e; });
+    var next = gymNext(x);
+    if (next) { var one = next.sets[0]; return { exercise: x.exercise, variant: x.variant || '', mode: x.mode || 'total', target: next.sets, last: next.last, why: next.why, fresh: !last, done: [], cur: { reps: one.reps, kg: one.kg } }; }
     var target = last ? last.sets.map(function (st) { var o = { reps: st.reps }; if (st.kg !== undefined) o.kg = st.kg; if (st.side) o.side = st.side; return o; })
       : Array.apply(null, Array(x.sets || 3)).map(function () { return { reps: x.reps || 8 }; });
     return { exercise: x.exercise, variant: x.variant || '', mode: x.mode || 'total', target: target, fresh: !last, done: [], cur: { reps: target[0].reps, kg: target[0].kg } };
@@ -8757,8 +8783,11 @@
   }
   function kgStep(x) {
     var st = (HB.settings(S).steps || {})[PR.keyOf({ type: 'strength', exercise: x.exercise, variant: x.variant, mode: x.mode })];
-    return st && st.loadStepKg > 0 ? st.loadStepKg : S.units === 'us' ? LS.fromUS(5, 'kg') : 2.5;
+    return st && st.loadStepKg > 0 ? st.loadStepKg : GP.stepFor(x.exercise, S.units === 'us');
   }
+  // A workout begun before 0.113 has no separate last time: its targets were last time's sets.
+  function lastLine(x) { return 'Last time: ' + setsText({ sets: x.last || x.target, mode: x.mode }) + '.' + (GYM_WHY[x.why] ? ' ' + GYM_WHY[x.why].replace(/^Last time /, 'That ') : ''); }
+  function sameAsLast(x, i, c) { var l = (x.last || x.target)[i]; return !x.fresh && !!l && l.reps === c.reps && l.kg === c.kg; }
   function loadUnit(x) { return LS.shownUnit('kg', S.units) + (x.mode === 'perHand' ? ' per hand' : ''); }
   function curSet(x) { var t = x.target[x.done.length] || x.done[x.done.length - 1] || x.target[x.target.length - 1]; return { reps: t.reps, kg: t.kg }; }
   function nextOpen(w) { for (var k = 1; k <= w.ex.length; k++) { var j = (w.i + k) % w.ex.length; if (w.ex[j].done.length < w.ex[j].target.length) return j; } return -1; }
@@ -8805,11 +8834,11 @@
       return h0 + finishTail(w, 'Save workout');
     }
     if (w.rest) return restView(w, now, el);
-    var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = t && t.reps === c.reps && t.kg === c.kg, nx = nextOpen(w);
+    var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = sameAsLast(x, n, c), nx = nextOpen(w);
     var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
       (liveWanted(w) ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
     h += '<div class="glass card"><div class="between"><h2 class="df-name" style="margin:0">' + esc(exName(x)) + '</h2></div>' +
-      '<p class="small muted" style="margin:4px 0 8px">' + (x.fresh ? 'First time logging this. Set the numbers once and Lumen remembers them.' : 'Last time: ' + esc(setsText({ sets: x.target, mode: x.mode }))) + '</p>';
+      '<p class="small muted" style="margin:4px 0 8px">' + esc(x.fresh ? GYM_WHY[x.why] || 'First time logging this. Set the numbers once and Lumen remembers them.' : lastLine(x)) + '</p>';
     x.done.forEach(function (st, i) {
       h += '<button class="line setrow" data-act="fsundo" data-id="' + i + '" aria-label="Take back set ' + (i + 1) + '"><span class="t">Set ' + (i + 1) + '</span><span class="k"><b>' + (st.kg !== undefined ? toShow({ unit: 'kg' }, st.kg) + ' ' + LS.shownUnit('kg', S.units) + ' × ' : '') + st.reps + '</b></span><span class="tick done">' + ic('check') + '</span></button>';
     });
@@ -8999,8 +9028,10 @@
   // A set is done (in Lumen or from the notification): log it, move on to the next exercise once this one is full,
   // and start the rest if there is anything left to lift.
   function doneSet(w, t) {
-    var x = w.ex[w.i], o = { reps: x.cur.reps };
+    var x = w.ex[w.i], o = { reps: x.cur.reps }, plan = x.target[x.done.length];
     if (x.mode !== 'bodyweight' && x.cur.kg !== undefined) o.kg = x.cur.kg;
+    // The reps it was meant to have, unless a heavier weight was chosen on purpose.
+    if (plan && !(o.kg > plan.kg)) o.goal = plan.reps;
     x.done.push(o); w.lastSet = t;
     if (x.done.length < x.target.length) { var tp = x.target[x.done.length - 1], nc = curSet(x); if (tp && o.kg !== undefined && o.kg !== tp.kg) nc.kg = o.kg; x.cur = nc; }
     else { var nx = nextOpen(w); if (nx >= 0) w.i = nx; }
@@ -9034,7 +9065,7 @@
         '<div class="rnum"><b id="wrest" role="timer" aria-label="Rest left">' + mmss(left + 999) + '</b><button class="rof" data-act="fsrest" aria-label="Rest length ' + mmss(r.len) + '. Tap to change">left of ' + mmss(r.len) + '</button></div></div>' +
         '<div class="radj"><button class="chip" data-act="fqminus">−15 s</button><button class="chip" data-act="fqplus">+15 s</button></div>';
       h += '<div class="glass card rnext"><div class="kicker">Up next · ' + esc(u.j === w.i ? setNo : exName(x)) + '</div><div class="between"><b class="rset">' + esc(setDesc(x, c)) + '</b><button class="linkbtn" data-act="fqedit">' + (w.restEdit ? 'Done' : 'Change') + '</button></div>' +
-        '<p class="small muted">' + esc(x.fresh && !x.done.length ? 'First time logging this exercise' : u.k < x.target.length && x.target[u.k] && x.target[u.k].reps === c.reps && x.target[u.k].kg === c.kg ? 'Same as last time' : 'Last time: ' + setsText({ sets: x.target, mode: x.mode })) + '</p>' +
+        '<p class="small muted">' + esc(x.fresh ? 'First time logging this exercise' : sameAsLast(x, u.k, c) ? 'Same as last time' : lastLine(x)) + '</p>' +
         (w.restEdit ? steppers(x, c) : '') + '</div>';
       h += '<button class="btn ghost rskip" data-act="fqskip">Skip rest, I\'m lifting</button>';
     } else {
