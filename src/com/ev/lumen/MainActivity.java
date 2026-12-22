@@ -54,7 +54,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29, REQ_LOC = 30;
     static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
 
     private WebView web;
@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     private volatile boolean ringBusy = false;
     private Runnable afterPerm;
     private int permCb;
-    private int hcCb = -1, moveCb = -1;
+    private int hcCb = -1, moveCb = -1, locCb = -1;
     private volatile String vaultPass = null; // only while the restore file picker is open
     private android.webkit.PermissionRequest camReq;
     private JSONArray pendingExport;
@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
         io.shutdown();
         ringExec.shutdown();
         Live.stopStream();
+        Track.finish(getApplicationContext());
         net.shutdown();
         super.onDestroy();
     }
@@ -705,12 +706,20 @@ public class MainActivity extends Activity {
             }
             case "ringPair": return ring(a.getInt("cb"), RING_PAIR);
             case "ringSync": return ring(a.getInt("cb"), RING_SYNC);
+            // Distance for the cardio fitness estimate: asked for only when the owner turns that on.
+            case "locStatus": return o.put("ok", true).put("allowed", Track.allowed(this)).toString();
+            case "locAsk": {
+                final int cb = a.getInt("cb");
+                if (Track.allowed(this)) { callback(cb, "{\"ok\":true,\"allowed\":true}"); return "{\"pending\":true}"; }
+                ui.post(new Runnable() { @Override public void run() { locCb = cb; requestPermissions(new String[]{ Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, REQ_LOC); } });
+                return "{\"pending\":true}";
+            }
             // 0.51: a workout or breathing session in progress, with live heart rate from the ring.
             case "liveStart": {
                 boolean hr = a.optBoolean("hr") && RingLink.paired(this) && hasRingPermissions() && !ringBusy;
-                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr).toString();
+                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr, a.optBoolean("gps"), a.optBoolean("again")).toString();
             }
-            case "liveTake": return Live.take(a.optInt("from", 0)).toString();
+            case "liveTake": return Live.take(a.optInt("from", 0), a.optInt("fromFix", 0)).toString();
             case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
             case "liveEnd": return Live.end(getApplicationContext()).toString();
             // 0.60: the rest between strength sets, kept as an alarm so it buzzes with the screen off.
@@ -1124,6 +1133,11 @@ public class MainActivity extends Activity {
                 if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                 else r.deny();
             }
+            return;
+        }
+        if (req == REQ_LOC) {
+            int cb = locCb; locCb = -1;
+            if (cb >= 0) callback(cb, "{\"ok\":true,\"allowed\":" + Track.allowed(this) + "}");
             return;
         }
         if (req == REQ_MOVE) {

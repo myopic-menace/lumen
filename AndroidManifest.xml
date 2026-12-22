@@ -4,6 +4,7 @@
      On GrapheneOS you can also switch off Lumen's Network permission in system settings.
      Notifications, exact alarms and boot: only for the habit, to-do and quiz reminders you set.
      Camera: only while you scan a food barcode or ask for a bathroom photo suggestion. Vibrate and exact alarms also serve the strength rest timer, so it buzzes and chimes with the screen off. Internet for food search and barcode lookup is a separate switch.
+     Location: only if you turn on the cardio fitness estimate, and only during a walk or run you start in Lumen. It works out how far you went; where you went is never saved.
      Voice logging: no microphone permission; the phone's own speech input app listens and hands back the words.
      Health Connect: read only, to bring in history other apps saved there. Lumen never writes to it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -17,6 +18,10 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Vibration: only the strength rest timer's buzz when the rest is up. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
@@ -40,6 +45,8 @@
     <!-- Move nudges read the phone's own step counter (optional, asked for when switched on). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
     <!-- Voice logging hands off to the phone's own speech input app; this lets Lumen see whether one is installed. -->
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
@@ -113,6 +120,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <service android:name=".Track" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".Background$RingJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Background$DayJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Widget" android:exported="false" android:label="@string/widget_title">

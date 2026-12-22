@@ -3583,3 +3583,8 @@ html:has(.view.review-open) #fade { display: none; }
 .view .goodthings { margin-bottom: 16px; }
 .view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
 .view .goodthings .field { margin-top: 10px; }
+
+/* Live heart rate and distance on a workout: the heart sits beside the number, both under the clock. */
+.livehr{display:flex;align-items:center;gap:6px;margin:6px 0;font-variant-numeric:tabular-nums}
+.livehr .ic{width:18px;height:18px;flex:none}
+.wlive .livehr{justify-content:center}

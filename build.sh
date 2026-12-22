@@ -75,6 +75,7 @@ TZ=America/Denver node test/care.smoke.js | tail -1
 TZ=America/Denver node test/notice.test.js | tail -1
 node test/personal.test.js | tail -1
 node test/ingredients.test.js | tail -1
+node test/fitwalk.test.js | tail -1
 node test/foods.test.js | tail -1
 TZ=America/Denver node test/sources.test.js | tail -1
 node test/cycle.test.js | tail -1
