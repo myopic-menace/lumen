@@ -260,8 +260,8 @@
       (f.test === 'run15' || f.test === 'run2' || f.test === 'shuttle' ? '<p class="lr-p">Use the raw result, before any altitude correction. Lumen allows for your altitude itself.</p>' : '') +
       (m.walkTest ? '<button class="btn ghost" data-act="' + esc(m.walkTest) + '">Do the walk test instead</button>' : '') + (no ? '<p class="lr-p">Running tests wait until a doctor has cleared you.</p>' : '') + '</div>' +
       '<div class="glass card"><div class="lr-form">' + h.fld('Push-ups in a row', h.inp('rf-push', '', ' type="number" inputmode="numeric"')) + h.fld('Plank, minutes and seconds', h.inp('rf-plank', '', ' placeholder="1:15" inputmode="text"')) +
-      [['leg', 'Leg press'], ['chest', 'Chest press'], ['lat', 'Lat pulldown']].map(function (x) { return h.fld(x[1] + ', ' + (kg ? 'kg' : 'lb') + ' for 8 reps', h.inp('rf-' + x[0], '', ' type="number" step="any" inputmode="decimal"')); }).join('') + '</div>' +
-      '<p class="lr-p">For the machines, use the most you can lift 8 times with good form. Stop if anything hurts.</p><button class="btn" data-act="mroadfitsave">Save results</button></div>';
+      [['leg', 'Leg press'], ['chest', 'Chest press'], ['lat', 'Lat pulldown'], ['row', 'Seated row']].map(function (x) { return '<div class="rf-lift">' + h.fld(x[1] + ', ' + (kg ? 'kg' : 'lb'), h.inp('rf-' + x[0], '', ' type="number" step="any" inputmode="decimal"')) + h.fld('Reps', h.inp('rf-' + x[0] + '-r', '', ' type="number" inputmode="numeric" placeholder="8"')) + '</div>'; }).join('') + '</div>' +
+      '<p class="lr-p">For the machines, enter your best set with good form, up to 20 reps. Lat pulldown or seated row, either one is enough. Stop if anything hurts.</p><button class="btn" data-act="mroadfitsave">Save results</button></div>';
   }
   var api = { use: use, page: page, yesNo: yesNo, stepPage: stepPage, setPage: setPage, fitPage: fitPage, NAMES: NAMES, SMALL: SMALL, FOOD: FOOD, ask: ask, worth: worth, dayLine: dayLine, session: session, hardSay: hardSay, sizeName: sizeName };
   if (node) module.exports = api; else root.LumenLongView = api;

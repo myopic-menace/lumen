@@ -2979,3 +2979,4 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .tl-sub .tl-row::before { display: none; }
 .tl-sub .tl-row { min-height: 52px; padding-block: 6px; }
 .tl-sub + .tl-row::before { display: none; }
+.rf-lift { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
