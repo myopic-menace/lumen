@@ -89,7 +89,7 @@ studies and which are judgments. Lumen only suggests; it never changes the phone
   the phone does by itself; while it matches, both steps and their reminders stay quiet.
 - The two sleep steps on the roadmap name tonight's phone time.
 
-## Experiments (0.113)
+## Experiments (0.111)
 
 One card on the roadmap itself (`tryCard()` in `longview.js`, `tryNow()` and `tryAct()` in `app.js`, the arithmetic in
 `js/tryout.js`), one idea at a time, kept in `S.tryout = { i, now: { id, start, a, bed, did }, past }`.

@@ -180,6 +180,7 @@
       if (x.min >= 1 && x.min <= 1440) t.min = Math.round(x.min);
       if (t.min && x.note) t.note = str(x.note, 40);
       if (x.home === true) t.home = true;
+      if (x.nightly === false) t.ask = true; // shown, but left out until the person taps it
       if (x.past) {
         if (isDay(x.past.from) && x.past.from < x.from) t.past = { from: x.past.from, off: (Array.isArray(x.past.off) ? x.past.off : []).filter(isDay) };
         else out.skipped.push(name + ', past nights: check the start date');
@@ -220,7 +221,8 @@
         act = Object.keys(fill).length ? 'fill' : had[0].from <= t.from ? 'same' : 'fill';
       }
       if (own) act = 'same';
-      rows.push({ kind: 'tag', name: name, act: act, own: own, what: [], src: t, fill: fill, last: own ? null : last, first: had[0] && had[0].from });
+      var ask = !!t.ask && act !== 'same';
+      rows.push({ kind: 'tag', name: name, act: act, own: own, what: [], src: t, fill: fill, last: own ? null : last, first: had[0] && had[0].from, skip: ask });
       if (!t.past) return;
       // The past stops where the first thing already set for this tag, or the nightly tag itself, begins.
       var first = had[0] && had[0].from < t.from ? had[0].from : t.from, to = addDay(first, -1);
