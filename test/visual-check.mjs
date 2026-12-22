@@ -66,14 +66,15 @@ try {
         small: [...document.querySelectorAll('.sk-sub, .sk-say, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
-    // 0.96: Today has its own sky (two pictures at most, the lower one opaque), one open number, and glass cards with no
-    // outline or shadow down to Pinned. No other tab has any of it.
+    // 0.96: Today has its own sky (two pictures at most, the lower one opaque), and one open number. No other tab has
+    // either. 0.102 (Duskfall 2.1): every card on every tab is the one card, and only the tab bar blurs.
     const glass = () => page.evaluate(() => {
-      const v = document.querySelector('#view'), pics = [...v.querySelectorAll('.sk-sky img')], home = v.classList.contains('sk-home'), head = v.querySelector('.au-head');
-      const cards = [...v.querySelectorAll('.glass, .nstep, .duenow')].filter(e => !e.parentElement.closest('.glass, .nstep, .duenow'));
-      const isGlass = e => { const c = getComputedStyle(e); return c.backgroundImage.includes('214, 226, 255') && c.boxShadow === 'none' && c.borderTopWidth === '0px' && c.backdropFilter === 'none'; };
+      const v = document.querySelector('#view'), pics = [...v.querySelectorAll('.sk-sky img')], bar = getComputedStyle(document.querySelector('#tabs'));
+      const cards = [...v.querySelectorAll('.glass:not(.pin-history > summary), .nstep, .duenow')].filter(e => !e.parentElement.closest('.glass, .nstep, .duenow'));
+      const one = c => c.backgroundImage.includes('214, 226, 255') && c.boxShadow.includes('0.13) 0px 0px 0px 1px inset') && c.boxShadow.split('rgba').length === 5 && c.borderTopLeftRadius === '22px';
+      const isCard = e => { const c = getComputedStyle(e); return one(c) && c.backdropFilter === 'none'; };
       return {sky: pics.map(e => e.getAttribute('src')), opaque: !pics.length || getComputedStyle(pics[0]).opacity === '1', loaded: pics.every(e => e.complete && e.naturalWidth === 824),
-        numbers: document.querySelectorAll('.sk-gnum').length, wrong: cards.filter(e => isGlass(e) !== (home && !!(head.compareDocumentPosition(e) & 2))).map(e => e.className)};
+        numbers: document.querySelectorAll('.sk-gnum').length, wrong: cards.filter(e => !isCard(e)).map(e => e.className).concat(one(bar) && bar.backdropFilter.includes('blur(20px)') ? [] : ['tabs'])};
     });
     await settle();
     // 8:15 AM is between sunrise and morning.

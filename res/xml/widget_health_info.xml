@@ -5,5 +5,5 @@
     android:minResizeWidth="110dp" android:minResizeHeight="80dp"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
     android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_health"
-    android:previewLayout="@layout/widget_preview_health" android:previewImage="@drawable/widget_preview_health"
+    android:previewImage="@drawable/widget_preview_health"
     android:description="@string/health_desc" />

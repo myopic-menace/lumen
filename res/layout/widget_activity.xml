@@ -1,38 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Activity (0.51): the movement score, then steps, active calories and cardio this week against their targets. -->
+<!-- Activity (0.51): the movement score, then steps, active calories and cardio this week against their targets.
+     The words are pictures (Words.java): Android skips an app's own fonts in a widget's text views. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/a_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/widget_bg"
-    android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingTop="10dp" android:paddingBottom="12dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="2dp">
-        <TextView android:id="@+id/a_score" style="@style/W.Num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text" android:paddingEnd="9dp"
- />
-        <TextView android:id="@+id/a_word" style="@style/W.Name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="20dp" android:gravity="center_vertical" android:ellipsize="none"
-            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="0.5sp" />
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="20dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:id="@+id/a_score" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_marginEnd="12dp" />
+        <ImageView android:id="@+id/a_word" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_weight="1" />
     </LinearLayout>
     <LinearLayout android:id="@+id/a_r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <TextView android:id="@+id/a_l1" style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingEnd="8dp" />
-            <TextView android:id="@+id/a_v1" style="@style/W.Sub" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="end" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/a_l1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_marginEnd="8dp" />
+            <ImageView android:id="@+id/a_v1" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitEnd" android:layout_weight="1" />
         </LinearLayout>
         <ProgressBar android:id="@+id/a_p1" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp"
-            android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
+            android:layout_marginTop="4dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
     </LinearLayout>
     <LinearLayout android:id="@+id/a_r2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <TextView android:id="@+id/a_l2" style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingEnd="8dp" />
-            <TextView android:id="@+id/a_v2" style="@style/W.Sub" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="end" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/a_l2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_marginEnd="8dp" />
+            <ImageView android:id="@+id/a_v2" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitEnd" android:layout_weight="1" />
         </LinearLayout>
         <ProgressBar android:id="@+id/a_p2" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp"
-            android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
+            android:layout_marginTop="4dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
     </LinearLayout>
     <LinearLayout android:id="@+id/a_r3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <TextView android:id="@+id/a_l3" style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingEnd="8dp" />
-            <TextView android:id="@+id/a_v3" style="@style/W.Sub" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="end" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/a_l3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_marginEnd="8dp" />
+            <ImageView android:id="@+id/a_v3" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitEnd" android:layout_weight="1" />
         </LinearLayout>
         <ProgressBar android:id="@+id/a_p3" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp"
-            android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
+            android:layout_marginTop="4dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
     </LinearLayout>
-    <TextView android:id="@+id/a_asof" style="@style/W.Foot" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <ImageView android:id="@+id/a_asof" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" />
 </LinearLayout>

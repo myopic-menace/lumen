@@ -1915,10 +1915,10 @@
       '</button><h1>'+title+'</h1>'+gearBtn()+'</div>';
   }
   function focusChoices(start, current) {
-    return '<div class="goal-choices"><h2>'+ (start > today() ? 'Choose next week\'s focus' : 'Choose a focus')+'</h2>'+
+    return '<div class="goal-choices"><h2>'+ (start > today() ? 'Choose next week\'s focus' : 'Choose a focus')+'</h2><div class="glass sk-list">'+
       Object.entries(RM.actions).map(([key,g])=>weekLink('mgoalchoose',key,g.title,
         (key===current?'Selected · ':'')+g.days+' days a week',badge(g.icon,'teal'))).join('')+
-      '<button class="btn ghost" data-act="mgoalclose">Cancel</button></div>';
+      '</div><button class="btn ghost" data-act="mgoalclose">Cancel</button></div>';
   }
   function viewRoadmap() {
     if (S.sample) return planHistory();
@@ -1931,7 +1931,7 @@
     return head+'<section class="one-goal"><div class="kicker">One focus</div>'+ic(goal.icon,'goal-icon')+
       '<h2 class="df-name">'+esc(goal.title)+'</h2><p>'+esc(p.label)+' · '+hint+'</p>'+
       '<p class="goal-progress">'+goalProgressText(p)+'</p>'+goalControls(p)+'</section>'+
-      '<div class="goal-links">'+detail('Why this goal?', '<p>'+esc(goalWhy(plan))+' '+esc(goal.why)+'</p>'+
+      '<div class="goal-links glass sk-list">'+detail('Why this goal?', '<p>'+esc(goalWhy(plan))+' '+esc(goal.why)+'</p>'+
         '<p class="small muted">One checkmark per day. Smaller versions count, too.</p>')+
       (dates.due || S.weeklyGoals?.[dates.start] || trial || S.trials?.length ? weekLink('mopen','week','Weekly review',
         dates.next>day && upcoming?.chosen ? 'Next week · '+RM.actions[upcoming.key]?.title : dspan(dates.start,dates.end)) : '')+
@@ -2353,38 +2353,34 @@
     return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" style="--fill:'+(s??0)+'%" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
       '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
   }
-  /* The Readiness number (0.96): Jost Medium digits, set by their ink, in thousandths of an em, with one gradient across
-     them and nothing else. They are outlines rather than text so the phone's text size, or a font still loading, cannot
+  /* The Readiness number (0.96): Jost Light digits (0.102, Duskfall 2.1: white, no gradient), set by their ink, in
+     thousandths of an em. They are outlines rather than text so the phone's text size, or a font still loading, cannot
      move them. INK is each digit's left and right edge. */
   const GLYPH = {
-    0: 'M40 -350Q40 -241 74 -160Q109 -79 170 -34Q232 11 313 11Q395 11 456 -34Q517 -79 551 -160Q585 -241 585 -350Q585 -459 551 -540Q517 -621 456 -666Q395 -711 313 -711Q232 -711 170 -666Q109 -621 74 -540Q40 -459 40 -350ZM156 -350Q156 -406 167 -453Q178 -500 198 -534Q219 -568 248 -586Q277 -605 313 -605Q349 -605 378 -586Q406 -568 426 -534Q447 -500 458 -453Q469 -406 469 -350Q469 -294 458 -247Q447 -200 426 -166Q406 -132 378 -114Q349 -95 313 -95Q277 -95 248 -114Q219 -132 198 -166Q178 -200 167 -247Q156 -294 156 -350Z',
-    1: 'M75 -536 238 -581V0H354V-711L75 -648Z',
-    2: 'M20 0H554V-110H251L449 -305Q492 -345 519 -396Q546 -447 546 -502Q546 -537 531 -574Q516 -611 486 -642Q457 -673 412 -692Q367 -712 306 -712Q227 -712 171 -678Q115 -645 86 -586Q58 -528 58 -453H175Q175 -499 190 -534Q206 -569 235 -588Q264 -606 304 -606Q333 -606 355 -596Q377 -587 392 -571Q408 -555 416 -536Q423 -516 423 -496Q423 -468 414 -443Q405 -418 387 -393Q369 -368 344 -341Z',
-    3: 'M297 12Q369 12 423 -13Q477 -38 507 -83Q537 -128 537 -188Q537 -240 516 -278Q495 -315 458 -339Q431 -356 398 -367Q452 -388 484 -428Q517 -469 517 -522Q517 -574 492 -616Q466 -659 418 -685Q370 -711 302 -711Q238 -711 189 -686Q140 -660 112 -616Q85 -572 85 -514H196Q196 -556 227 -584Q258 -611 303 -611Q335 -611 356 -599Q377 -587 388 -566Q398 -544 398 -516Q398 -494 388 -474Q379 -454 362 -438Q344 -423 319 -414Q294 -406 262 -406V-318Q298 -318 326 -310Q355 -302 376 -287Q396 -272 407 -250Q418 -228 418 -200Q418 -165 404 -140Q389 -116 362 -103Q335 -90 299 -90Q264 -90 236 -104Q207 -117 190 -142Q174 -167 174 -200H55Q55 -157 72 -118Q89 -80 120 -50Q152 -21 196 -4Q241 12 297 12Z',
-    4: 'M18 -134H363V0H484V-134H594V-236H484V-700H413ZM371 -228H191L371 -489V-228Z',
-    5: 'M557 -228Q557 -299 528 -351Q500 -403 452 -432Q404 -461 346 -461Q317 -461 289 -455Q261 -449 235 -436L279 -596H550V-700H190L95 -315Q131 -337 162 -349Q192 -361 222 -366Q251 -370 282 -370Q322 -370 356 -354Q390 -338 410 -308Q430 -278 430 -235Q430 -193 412 -162Q395 -132 362 -116Q329 -99 282 -99Q249 -99 216 -112Q182 -126 154 -148Q126 -171 105 -199L35 -113Q62 -80 98 -52Q134 -23 184 -6Q233 11 297 11Q348 11 394 -4Q440 -18 477 -48Q514 -77 536 -122Q557 -167 557 -228Z',
-    6: 'M331 -699 109 -401Q83 -368 66 -326Q50 -285 50 -236Q50 -159 84 -103Q119 -47 177 -18Q235 12 307 12Q379 12 437 -18Q495 -47 530 -103Q564 -159 564 -236Q564 -286 546 -328Q529 -370 500 -400Q470 -431 432 -448Q394 -464 353 -464Q317 -464 291 -456Q286 -454 281 -452L481 -699ZM166 -236Q166 -279 184 -312Q203 -346 235 -364Q267 -383 307 -383Q347 -383 379 -364Q411 -346 430 -312Q448 -279 448 -236Q448 -193 430 -161Q411 -129 379 -110Q347 -92 307 -92Q267 -92 235 -110Q203 -129 184 -161Q166 -193 166 -236Z',
-    7: 'M30 -589H377L90 0H216L553 -700H30Z',
-    8: 'M79 -531Q79 -487 96 -454Q112 -420 141 -397Q159 -383 181 -372Q152 -361 128 -342Q94 -317 74 -279Q54 -241 54 -190Q54 -146 72 -110Q91 -73 124 -46Q156 -18 198 -3Q241 12 289 12Q338 12 380 -3Q423 -18 456 -46Q488 -73 506 -110Q525 -146 525 -190Q525 -241 505 -279Q485 -317 451 -342Q427 -361 398 -372Q420 -383 438 -397Q467 -420 484 -454Q500 -487 500 -531Q500 -585 472 -626Q443 -666 396 -690Q348 -713 289 -713Q231 -713 183 -690Q135 -666 107 -626Q79 -585 79 -531ZM170 -206Q170 -239 186 -266Q203 -293 230 -308Q258 -324 289 -324Q321 -324 348 -308Q375 -293 392 -266Q409 -239 409 -206Q409 -168 392 -142Q375 -116 348 -102Q321 -88 289 -88Q258 -88 230 -102Q203 -116 186 -142Q170 -168 170 -206ZM191 -519Q191 -548 204 -571Q216 -594 238 -606Q261 -619 289 -619Q319 -619 340 -606Q362 -594 375 -571Q388 -548 388 -519Q388 -489 374 -467Q361 -445 338 -432Q316 -420 289 -420Q263 -420 240 -432Q218 -445 204 -467Q191 -489 191 -519Z',
-    9: 'M282 -1 505 -299Q530 -333 547 -374Q564 -415 564 -464Q564 -542 530 -598Q495 -653 437 -683Q379 -713 307 -713Q235 -713 177 -683Q119 -653 84 -598Q50 -542 50 -464Q50 -414 67 -372Q84 -330 114 -300Q144 -269 182 -253Q219 -237 261 -237Q296 -237 322 -245Q327 -246 332 -248L132 -1ZM448 -464Q448 -421 430 -388Q411 -355 379 -336Q347 -317 307 -317Q267 -317 235 -336Q203 -355 184 -388Q166 -421 166 -464Q166 -507 184 -540Q203 -572 235 -590Q267 -609 307 -609Q347 -609 379 -590Q411 -572 430 -540Q448 -507 448 -464Z'
+    0: 'M101 -350Q101 -415 114 -471Q127 -527 152 -569Q176 -611 211 -634Q246 -658 290 -658Q335 -658 370 -634Q404 -611 428 -569Q453 -527 466 -471Q479 -415 479 -350Q479 -285 466 -229Q453 -173 428 -131Q404 -89 370 -66Q335 -42 290 -42Q246 -42 211 -66Q176 -89 152 -131Q127 -173 114 -229Q101 -285 101 -350ZM46 -350Q46 -247 76 -166Q106 -85 161 -38Q216 10 290 10Q364 10 419 -38Q474 -85 504 -166Q534 -247 534 -350Q534 -453 504 -534Q474 -615 419 -662Q364 -710 290 -710Q216 -710 161 -662Q106 -615 76 -534Q46 -453 46 -350Z',
+    1: 'M86 -599 247 -641V0H302V-708L86 -656Z',
+    2: 'M22 0H500V-52H137L392 -315Q432 -356 460 -406Q487 -456 487 -513Q487 -545 475 -580Q463 -614 438 -644Q412 -673 372 -692Q333 -711 278 -711Q210 -711 160 -680Q111 -648 84 -592Q58 -535 58 -460H113Q113 -520 133 -565Q153 -610 190 -634Q227 -659 278 -659Q317 -659 346 -646Q374 -632 393 -610Q412 -589 421 -563Q430 -537 430 -511Q430 -478 420 -450Q409 -421 390 -396Q372 -371 349 -345Z',
+    3: 'M251 -352Q313 -352 364 -374Q414 -397 444 -437Q475 -477 475 -528Q475 -576 452 -617Q430 -658 388 -684Q345 -710 285 -710Q228 -710 184 -686Q141 -663 116 -622Q92 -581 92 -526H145Q145 -584 184 -622Q223 -660 286 -660Q329 -660 358 -642Q388 -623 404 -592Q419 -562 419 -526Q419 -495 406 -470Q392 -444 368 -426Q345 -408 315 -398Q285 -388 251 -388ZM281 10Q344 10 392 -14Q440 -38 468 -81Q495 -124 495 -181Q495 -231 474 -268Q454 -305 419 -328Q384 -352 340 -364Q297 -375 251 -375V-339Q285 -339 318 -330Q351 -320 378 -301Q406 -282 422 -254Q439 -225 439 -187Q439 -144 420 -112Q400 -79 364 -60Q329 -42 281 -42Q231 -42 194 -60Q157 -79 138 -112Q118 -144 118 -185H62Q62 -144 77 -108Q92 -73 120 -46Q149 -20 190 -5Q230 10 281 10Z',
+    4: 'M22 -140H539V-189H408H397H114L374 -573V-171V-162V0H429V-700H408Z',
+    5: 'M510 -230Q510 -298 483 -349Q456 -400 410 -429Q363 -458 305 -458Q263 -458 228 -444Q192 -429 168 -408L228 -651H516V-700H186L94 -327Q126 -356 155 -374Q184 -392 215 -400Q246 -408 283 -408Q332 -408 370 -386Q408 -363 430 -323Q453 -283 453 -230Q453 -171 430 -129Q408 -87 368 -64Q327 -42 273 -42Q229 -42 193 -58Q157 -75 130 -104Q104 -133 87 -168L40 -137Q61 -95 92 -62Q124 -28 168 -9Q213 10 273 10Q322 10 365 -5Q408 -20 440 -50Q473 -80 492 -125Q510 -170 510 -230Z',
+    6: 'M103 -226Q103 -276 126 -318Q148 -359 188 -384Q229 -408 284 -408Q333 -408 372 -384Q411 -361 434 -320Q457 -278 457 -226Q457 -172 434 -130Q412 -89 372 -64Q332 -40 280 -40Q228 -40 188 -64Q148 -89 126 -130Q103 -172 103 -226ZM330 -700 99 -377Q79 -349 64 -309Q50 -269 50 -226Q50 -156 80 -103Q109 -50 161 -20Q213 10 280 10Q348 10 400 -20Q451 -50 480 -103Q510 -156 510 -226Q510 -273 494 -314Q478 -354 450 -384Q421 -415 384 -432Q346 -449 303 -449Q260 -449 226 -436Q192 -422 167 -392L171 -389L399 -700Z',
+    7: 'M32 -648H431L107 0H165L514 -700H32Z',
+    8: 'M82 -535Q82 -496 96 -464Q111 -431 136 -408Q161 -385 194 -372Q228 -360 267 -360Q306 -360 340 -372Q373 -385 398 -408Q423 -431 438 -464Q452 -496 452 -535Q452 -583 428 -622Q403 -662 362 -686Q320 -710 267 -710Q214 -710 172 -686Q131 -662 106 -622Q82 -583 82 -535ZM135 -529Q135 -566 152 -596Q169 -626 199 -644Q229 -661 267 -661Q306 -661 336 -644Q365 -626 382 -596Q399 -566 399 -529Q399 -490 380 -460Q360 -430 330 -413Q299 -396 267 -396Q235 -396 204 -413Q174 -430 154 -460Q135 -490 135 -529ZM59 -188Q59 -147 74 -111Q89 -75 116 -48Q144 -21 182 -6Q220 10 267 10Q314 10 352 -6Q390 -21 418 -48Q445 -75 460 -111Q475 -147 475 -188Q475 -233 458 -269Q441 -305 412 -330Q383 -356 346 -370Q308 -383 267 -383Q226 -383 188 -370Q151 -356 122 -330Q93 -305 76 -269Q59 -233 59 -188ZM112 -194Q112 -238 134 -272Q157 -307 192 -327Q228 -347 267 -347Q306 -347 342 -327Q377 -307 400 -272Q422 -238 422 -194Q422 -147 402 -112Q381 -77 346 -58Q311 -39 267 -39Q223 -39 188 -58Q153 -77 132 -112Q112 -147 112 -194Z',
+    9: 'M457 -474Q457 -424 434 -383Q412 -342 372 -317Q331 -292 276 -292Q228 -292 188 -316Q149 -340 126 -381Q103 -422 103 -474Q103 -528 126 -570Q148 -612 188 -636Q228 -660 280 -660Q332 -660 372 -636Q412 -612 434 -570Q457 -528 457 -474ZM230 0 461 -323Q481 -351 496 -391Q510 -431 510 -474Q510 -544 480 -597Q451 -650 400 -680Q348 -710 280 -710Q213 -710 161 -680Q109 -650 80 -597Q50 -544 50 -474Q50 -427 66 -386Q82 -346 110 -316Q139 -285 176 -268Q214 -251 257 -251Q300 -251 334 -264Q368 -278 393 -308L389 -311L161 0Z',
   };
-  const INK = { 0: [40, 585], 1: [75, 354], 2: [20, 554], 3: [55, 537], 4: [18, 594], 5: [35, 557], 6: [50, 564], 7: [30, 553], 8: [54, 525], 9: [50, 564] };
+  const INK = { 0: [46, 534], 1: [86, 302], 2: [22, 500], 3: [62, 495], 4: [22, 539], 5: [40, 516], 6: [50, 510], 7: [32, 514], 8: [59, 475], 9: [50, 510] };
   function skNumber(value) {
     const s = String(value).replace(/\D/g, '').slice(0, 3), wide = Math.min(window.innerWidth || 412, 560);
     // 148px on a 412px phone, less on a narrow one or for 100, so the words beside it keep their room.
     const fs = Math.round(Math.min(168, wide * (s.length > 2 ? .283 : .36))), k = fs / 1000;
     let end = 0;
     const g = s.split('').map((c, i) => {
-      const left = i ? end + (s[i - 1] === '1' ? 22 : -55) : 0, x = (left - INK[c][0]) * k;
+      const left = i ? end + (s[i - 1] === '1' ? 90 : 60) : 0, x = (left - INK[c][0]) * k;
       end = left + INK[c][1] - INK[c][0];
       return '<path d="' + GLYPH[c] + '" transform="translate(' + x.toFixed(1) + ' ' + (715 * k).toFixed(1) + ') scale(' + k + ')"/>';
     });
-    // One box of colour seen through the digits, so the gradient runs across the whole number and not each digit.
     const W = Math.ceil(end * k), H = Math.ceil(730 * k);
-    // The same line a CSS gradient at 100deg takes across this box, so the number and the tile scores match.
-    const sx = Math.sin(100 * Math.PI / 180), sy = -Math.cos(100 * Math.PI / 180), len = (W * sx + H * sy) / 2, at = (v, o) => (v / 2 + o).toFixed(1);
-    return '<span class="sk-gnum" data-sk-num="' + s + '"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><defs><linearGradient id="sknf" gradientUnits="userSpaceOnUse" x1="' + at(W, -sx * len) + '" y1="' + at(H, -sy * len) + '" x2="' + at(W, sx * len) + '" y2="' + at(H, sy * len) + '"><stop stop-color="#BAF8F0"/><stop offset=".55" stop-color="#B4C0FF"/><stop offset="1" stop-color="#E4C0F4"/></linearGradient><clipPath id="sknc">' + g.join('') + '</clipPath></defs>' +
-      '<rect width="' + W + '" height="' + H + '" fill="url(#sknf)" clip-path="url(#sknc)"/></svg></span>';
+    return '<span class="sk-gnum" data-sk-num="' + s + '"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" fill="currentColor" aria-hidden="true">' + g.join('') + '</svg></span>';
   }
   // The Readiness hero: the open number on the sky, and beside it the first note (or, with none, what the number is).
   // With no score the space is left to the sky, and the words say why.
@@ -4533,7 +4529,7 @@
     return item.binary?'Yes, compared with no':item.gap?'More than '+Math.floor(item.cut)+' min before bed, compared with closer to bed':time?'After '+QZ.clock12(Math.floor(item.cut))+', compared with that time or earlier':'Above '+cutText+', compared with '+cutText+' or below';
   }
   function movesBody(tagsRow) {
-    const tags = tagsRow ? '<div class="pat-links">'+weekLink('au-discover','','Discoveries','How your nights compare after each tag you log',badge('spark','teal'))+'</div>' : '';
+    const tags = tagsRow ? '<div class="pat-links glass sk-list">'+weekLink('au-discover','','Discoveries','How your nights compare after each tag you log',badge('spark','teal'))+'</div>' : '';
     if (S.sample) return '<p>Personal comparisons stay off in sample mode.</p>'+tags;
     const N = notice(), items = patternItems(), summary = patternSummary(items);
     // Opened from a week or a chart: what was asked for comes first.
@@ -5688,7 +5684,7 @@
         '<button class="iconbtn" data-act="lpinremove" data-id="'+i+'" aria-label="Remove '+esc(p.name)+'">'+ic('close')+'</button></div>').join('')+
       '<button class="btn" data-act="lpinsave">Save pins</button><div class="kicker">Add a pin</div>'+
       '<label class="logsearch">'+ic('search')+'<input id="pin-search" type="search" aria-label="Search events and foods" placeholder="Search events and foods" value="'+esc(pinQuery)+'"></label>'+
-      '<div id="pin-results">'+availablePins()+'</div>';
+      '<div id="pin-results" class="glass sk-list">'+availablePins()+'</div>';
   }
   function checkPin(p) {
     const n=p.amount, max={food:10000,water:10000,cardio:1440,tag:1440,caffeine:2000}[p.type];
@@ -6755,7 +6751,7 @@
         '</span>'+(action ? '<span class="quick-plus">'+ic('plus')+'</span>' : CHEV)+'</button>';
     };
     if (inline) return browse.map(row).join('');
-    if (flow === 'other') return other.map(row).join('');
+    if (flow === 'other') return '<div class="glass sk-list">' + other.map(row).join('') + '</div>';
     const quick = [];
     if (d === today()) {
       const foods = LS.quick(S,'food',3,{today:d});
@@ -8515,7 +8511,7 @@
       '<button class="chip" data-act="fmcustom">Custom</button></div>'+
       (moveCustom?fld('Minutes',inp('move-min',main.min,' type="number" min="1" max="1440"')):'')+
       '<button class="btn" data-act="fmfavorite" data-id="0">'+ic('play')+(moveCustom?'Start workout':'Start '+main.min+' min session')+'</button></section>'+
-      list.slice(1).map((f,i)=>'<button class="simple-row" data-act="fmfavorite" data-id="'+(i+1)+'">'+badge(cardioIcon(f.name)[0],'teal',true)+'<span><b>'+esc(f.name)+'</b><small>'+f.min+' min</small></span>Start '+ic('play')+'</button>').join('');
+      (list.length < 2 ? '' : '<div class="glass sk-list">'+list.slice(1).map((f,i)=>'<button class="simple-row" data-act="fmfavorite" data-id="'+(i+1)+'">'+badge(cardioIcon(f.name)[0],'teal',true)+'<span><b>'+esc(f.name)+'</b><small>'+f.min+' min</small></span>Start '+ic('play')+'</button>').join('')+'</div>');
   }
   function changeFavorite(action,id) {
     const list=movementFavorites().map(f=>({...f}));
@@ -8553,7 +8549,7 @@
     if (mvOther) h += '<div class="glass card" style="margin-top:12px">' + fld('What are you doing?', inp('mv-name', '', ' placeholder="Pickleball, yoga, yard work"')) + '<button class="btn" data-act="fmgo">Start</button></div>';
     h+='</details>';
     var sd = strengthDays()[0];
-    h += '<button class="simple-row" data-act="fstr">' + badge('lift', 'violet', true) + '<span><b>Strength</b><small>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Push, pull, legs or full body, with weights or bodyweight') + '</small></span>' + CHEV + '</button>';
+    h += '<div class="glass sk-list"><button class="simple-row" data-act="fstr">' + badge('lift', 'violet', true) + '<span><b>Strength</b><small>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Push, pull, legs or full body, with weights or bodyweight') + '</small></span>' + CHEV + '</button></div>';
     return h + '<p class="small muted" style="margin-top:12px">Tap a type and the timer starts after a 3 second countdown.</p>';
   }
   // 0.41 built-in workouts: push, pull, legs and full body, with weights or bodyweight picked here, at the start.
