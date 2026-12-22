@@ -904,7 +904,7 @@ async function backupAndSync() {
   // Settings: a short list first, everything else in one fold, every page still there once.
   A.tab('data');
   const at=A.html().indexOf('id="setmore"'), ids=[...A.html().matchAll(/class="srow" data-act="xset" data-id="(\w+)"/g)].map(m=>[m[1],m.index>at]);
-  check('Settings: a short list, the rest under More',at>0 && ids.filter(x=>!x[1]).map(x=>x[0]).join()==='you,alerts,food,hc,export' && ids.filter(x=>x[1]).map(x=>x[0]).join()==='mode,floor,away,wind,dice,hidden,about',A);
+  check('Settings: a short list, the rest under More',at>0 && ids.filter(x=>!x[1]).map(x=>x[0]).join()==='you,alerts,food,hc,export' && ids.filter(x=>x[1]).map(x=>x[0]).join()==='mode,floor,away,wind,dice,aishare,hidden,about',A);
   const S=fresh(); S.away={from:day,to:'',tags:['Away'],mute:[]};
   const B=app(S); B.tab('data');
   check('Away moves out of More while it is on',B.html().indexOf('data-id="away"')<B.html().indexOf('id="setmore"') && (B.html().match(/data-id="away"/g)||[]).length===1,B);

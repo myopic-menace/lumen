@@ -19,6 +19,7 @@ can't do (Bluetooth, files, network). All data logic is plain JS with no DOM, so
 | `js/gymplan.js` | Sets, reps and weight for the next strength session, from the log, how it felt and the fitness check (`docs/PROGRESSION.md`) |
 | `js/insights.js` | A few transparent comparisons (late meals, caffeine, alcohol, sleep and mood) |
 | `Phone.java`, `Widget.java` | Reminders and the home-screen widget while the app is closed |
+| `js/aishare.js`, `ShareFile.java` | Share with AI: one text file of everything, through the share sheet ([SHARE-WITH-AI.md](SHARE-WITH-AI.md)) |
 | `js/app.js` | Screens, saving, and the calls to the Java bridge |
 | `MainActivity.java` | Bridge: state file, imports, folder access (SAF), ring, GitHub |
 | `GitHubExport.java` | Push to a private GitHub repository |
