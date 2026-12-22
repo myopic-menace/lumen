@@ -104,7 +104,7 @@ function syncs() { return nat.calls.filter(function (c) { return c === 'ringSync
   // 4. The ring does not answer: the pill says it failed and the reason is a toast.
   nat.fail = true;
   pull(140); await answer(); run(1000); await settle();
-  check('a failed sync says so, with the reason', pill().cls === 'fail' && pill().text === 'Couldn’t sync the ring' && /did not answer/.test(els.toast.textContent));
+  check('a failed sync says so, with the reason', pill().cls === 'fail' && /^Couldn't reach your ring$/.test(pill().text) && /Bring it close to your phone/.test(els.toast.innerHTML) && /Try again/.test(els.toast.innerHTML));
   run(5000); nat.fail = false; els.toast.textContent = '';
 
   // 5. Not from the middle of a page, not sideways, and not while typing.

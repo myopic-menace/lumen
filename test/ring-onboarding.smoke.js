@@ -110,7 +110,7 @@ function toast() { return els.toast.textContent; }
   check('a newly paired ring asks for its key to be saved', /Save the ring's key/.test(html()));
   nat.readFailure = true;
   await replies();
-  check('native sync with unreadable response is not shown as success', /Could not finish sync/.test(html()) && !/Ring synced:/.test(toast()));
+  check('native sync with unreadable response is not shown as success', /Couldn't save the readings|Couldn&#39;t save the readings/.test(html()) && !/Ring synced:/.test(toast()));
   check('unreadable response does not request raw reading cleanup', nat.calls.indexOf('ringSaved') < 0);
   nat.readFailure = false; nat.diskFailure = true;
   const before = nat.state;

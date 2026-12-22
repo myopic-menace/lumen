@@ -654,7 +654,10 @@ final class RingLink {
         try { s = scan(FIND_MS, addr); } catch (Exception e) { why = e; }
         lap("find");
         if (s != null) { connect(s); return s; }
-        if (known != null && !bonded) { connect(known, false); return known; }
+        if (known != null && !bonded) {
+            try { connect(known, false); return known; }
+            catch (Exception e) { if (why == null) throw e; close(); } // a search that couldn't run is the reason to report
+        }
         if (why != null) throw why;
         return null;
     }

@@ -54,7 +54,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29, REQ_LOC = 30;
+    static final int REQ_IMPORT = 11, REQ_SAVE = 12, REQ_OPEN = 13, REQ_TREE = 14, REQ_PERM = 21, REQ_NOTIFY = 22, REQ_HC = 23, REQ_CAM = 24, REQ_VOICE = 25, REQ_KEYSAVE = 26, REQ_KEYOPEN = 27, REQ_MOVE = 28, REQ_VOPEN = 29, REQ_LOC = 30, REQ_BTON = 31;
     static final long MAX_FILE = 200L * 1024 * 1024, MAX_TOTAL = 600L * 1024 * 1024;
 
     private WebView web;
@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     private volatile String pendingIntentResult;
     private volatile String pendingAct;
     private OnBackInvokedCallback backCb;
+    private android.content.BroadcastReceiver btWatch;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -89,6 +90,18 @@ public class MainActivity extends Activity {
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
         w.setNavigationBarContrastEnforced(false);
+
+        // 0.122: a sync that failed because Bluetooth was off carries on as soon as it is turned on, also from quick settings.
+        btWatch = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, Intent i) {
+                if (i.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1) != android.bluetooth.BluetoothAdapter.STATE_ON) return;
+                // Behind another screen there is nothing to update: coming back checks for itself.
+                if (booted && web != null && BgScore.appOnScreen) web.evaluateJavascript("window.Lumen && Lumen.btOn && Lumen.btOn()", null);
+            }
+        };
+        // Only the system can send this broadcast.
+        android.content.IntentFilter btf = new android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(btWatch, btf, RECEIVER_EXPORTED); else registerReceiver(btWatch, btf);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#04091A"));
@@ -186,6 +199,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= 33 && backCb != null) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCb);
+        if (btWatch != null) { try { unregisterReceiver(btWatch); } catch (RuntimeException ignored) { } btWatch = null; }
         if (web != null) { web.removeJavascriptInterface("LumenNative"); web.destroy(); }
         io.shutdown();
         ringExec.shutdown();
@@ -339,6 +353,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, code, data);
         final Integer cb = requestCb.remove(req);
         if (cb == null) return;
+        if (req == REQ_BTON) { callback(cb, code == RESULT_OK ? "{\"ok\":true}" : "{\"ok\":false,\"cancelled\":true}"); return; } // answers without data
         if (code != RESULT_OK || data == null) {
             if (req == REQ_KEYSAVE || req == REQ_SAVE) pendingBackup = null; // don't keep the ring key in memory
             if (req == REQ_VOPEN) vaultPass = null;
@@ -661,6 +676,26 @@ public class MainActivity extends Activity {
                     } catch (RuntimeException ignored) { }
                 }
                 return o.toString();
+            }
+            // 0.122: Android's own "turn on Bluetooth?" question over Lumen, one tap. It needs the Nearby devices permission.
+            case "ringBtOn": {
+                android.bluetooth.BluetoothManager bm = (android.bluetooth.BluetoothManager) getSystemService(BLUETOOTH_SERVICE);
+                android.bluetooth.BluetoothAdapter ad = bm == null ? null : bm.getAdapter();
+                if (ad == null) return "{\"ok\":false,\"error\":\"This phone has no Bluetooth.\"}";
+                if (ad.isEnabled()) return "{\"ok\":true}";
+                if (!hasRingPermissions()) return "{\"ok\":false}";
+                return launch(a.getInt("cb"), REQ_BTON, new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE));
+            }
+            // Only for a permission that was refused: once Android has stopped asking, its settings page is the way in.
+            case "ringAllow": {
+                final boolean ask = hasRingPermissions() || shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_SCAN)
+                        || shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT);
+                if (ask) return "{\"ok\":true}";
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+                    catch (Exception e) { App.logError(MainActivity.this, "app settings: " + e); }
+                } });
+                return "{\"ok\":true,\"opened\":true}";
             }
             case "openBluetooth": {
                 ui.post(new Runnable() { @Override public void run() {

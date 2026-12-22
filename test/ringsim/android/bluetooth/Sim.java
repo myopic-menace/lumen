@@ -16,7 +16,7 @@ public final class Sim {
     public static final List<Ring> rings = new java.util.concurrent.CopyOnWriteArrayList<Ring>();
     public static final Map<String, Integer> bonds = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
     public static volatile boolean on = true;
-    public static volatile int connects, live, scans, refuse;
+    public static volatile int connects, live, scans, refuse, scanFail;
     /* How long the person takes to tap Pair, a connection takes once the ring is heard, and a ring takes to show
        itself again after a link closes. */
     public static volatile long tapMs = 2500, connectMs = 600, reAdvMs = 800;
@@ -29,7 +29,7 @@ public final class Sim {
     }
     public static void reset() {
         for (Ring r : rings) r.visible = false;
-        rings.clear(); bonds.clear(); on = true; connects = live = scans = refuse = 0; tapMs = 2500; connectMs = 600; reAdvMs = 800;
+        rings.clear(); bonds.clear(); on = true; connects = live = scans = refuse = scanFail = 0; tapMs = 2500; connectMs = 600; reAdvMs = 800;
     }
     static boolean bonded(String a) { Integer s = a == null ? null : bonds.get(a.toUpperCase()); return s != null && s == BluetoothDevice.BOND_BONDED; }
     /* The ring an address reaches right now: the one showing it, or the one the phone paired under it. */

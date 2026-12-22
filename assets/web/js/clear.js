@@ -48,7 +48,7 @@
   }
 
   /* The line under Today: when the ring last synced and when today's active calories last changed, and whether that is old.
-     x: { now, today, sample, paired, busy, pending, error, lastSync (ms), battery, cal, calAt ('YYYY-MM-DDTHH:MM'),
+     x: { now, today, sample, paired, busy, pending, error (true, or why in a few words), lastSync (ms), battery, cal, calAt ('YYYY-MM-DDTHH:MM'),
      newest (newest ring day), clock(hh:mm) -> text, nice(day) -> text }. Returns { parts: [text], stale }. */
   function syncLine(x) {
     var parts = [], stale = false, clock = x.clock || function (t) { return t; }, nice = x.nice || function (d) { return d; };
@@ -60,8 +60,8 @@
         var d = dayOf(x.lastSync), t = clock(hmOf(x.lastSync));
         if (d === x.today) parts.push((x.error ? 'Ring last synced at ' : 'Ring synced at ') + t);
         else { stale = true; parts.push(d === addDays(x.today, -1) ? 'Ring last synced yesterday at ' + t : 'Ring last synced ' + nice(d)); }
-        if (x.error) { stale = true; parts.push('the last try did not finish'); }
-      } else { stale = true; parts.push(x.error ? 'Ring sync did not finish' : 'Ring not synced yet'); }
+        if (x.error) { stale = true; parts.push(typeof x.error === 'string' ? x.error : 'the last try did not finish'); }
+      } else { stale = true; parts.push(x.error ? (typeof x.error === 'string' ? x.error : 'Ring sync did not finish') : 'Ring not synced yet'); }
       if (known(x.battery) && x.battery >= 0 && x.battery < 20) parts.push('ring battery ' + Math.round(x.battery) + '%');
     } else if (x.newest) {
       if (x.newest >= x.today) parts.push('Last night recorded');
