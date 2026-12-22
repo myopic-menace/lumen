@@ -1139,12 +1139,12 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.82: at night an evening habit shows once, under Before bed, not also in Due now', /Before bed/.test(E1.text()) && (E1.text().match(/Evening walk/g) || []).length === 1 && /Stretch/.test(dueBox) && !/Evening walk|more in Habits/.test(dueBox), E1);
   var E2 = app(es, { clock: { now: new Date(2026, 11, 13, 18, 30).getTime() } });
   check('0.82: before night falls it is still in Due now, where one tap does it', !/Before bed/.test(E2.text()) && /class="glass card duenow">[\s\S]*Evening walk/.test(E2.html()), E2);
-  // Habits: each part of the day counts all of its habits, so the parts add up to the total.
+  // Habits: one list by part of the day, and what is done moves under Done.
   var hs = JSON.parse(JSON.stringify(es)); LS.saveItem(hs, 'habit', { name: 'Morning daylight', tod: 'morning', created: ago(20) });
   var H1 = app(hs, { clock: { now: NOON } }); H1.tab('habits');
-  check('0.82: the part-of-day counts include the habit shown as Up next and add up to the total', /0 of 4 done/.test(H1.text()) && /Up next/.test(H1.text()) && /Morning 0 of 2/.test(H1.text()) && /Evening 0 of 2/.test(H1.text()), H1);
-  H1.click('htap', (/class="glass card dawn-hero[^"]*">[\s\S]*?data-act="htap" data-id="([^"]+)"/.exec(H1.html()) || [])[1]);
-  check('0.82: and they still add up after the first one is done', /1 of 4 done/.test(H1.text()) && /Up next Stretch Morning · 1 of 2 /.test(H1.text()) && /Evening 0 of 2/.test(H1.text()) && /Completed · 1/.test(H1.text()), H1);
+  check('0.103: the count covers every habit due, in the order of the day', /0 of 4 habits done/.test(H1.text()) && /Morning .*Stretch.*Evening .*Evening walk/.test(H1.text()), H1);
+  H1.click('htap', hs.items.habit.filter(function (x) { return x.name === 'Stretch'; })[0].id);
+  check('0.103: a habit done moves under Done and the count follows', /1 of 4 habits done/.test(H1.text()) && /Done · 1 .*Stretch/.test(H1.text()), H1);
   // Workout recap: an empty day has no number over it.
   var R1 = app(usual(), { clock: { now: NOON } }); R1.tab('trends'); R1.click('au-week');
   check('0.82: the workout recap leaves days with nothing logged blank instead of printing 0', /class="au-bars"/.test(R1.html()) && /<span class="none"><i style="height:2px"><\/i>M<\/span>/.test(R1.html()) && !/<span[^>]*>0<i/.test(R1.html()), R1);
