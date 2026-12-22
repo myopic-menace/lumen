@@ -200,7 +200,7 @@
     var s = m.plan.steps.filter(function (x) { return x.k === k; })[0]; if (!s) return null;
     var end = LP.top(k, { age: m.age }), at = Math.max(0.03, Math.min(1, (s.goal - FROM[k]) / (end - FROM[k]))), mon = LP.goalIn(s, { age: m.age }, 4), done = s.goal === end;
     var w = worth(s), src = SRC[k], sleep = s.area === 'sleep';
-    return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + strip(s, m) +
+    return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + strip(s, m) + (sleep && m.eve && !s.paused ? '<p class="lr-day">Tonight: phone away by <b>' + clock(m.eve.away) + '</b>, lights out at <b>' + clock(m.eve.bed) + '</b>.</p>' : '') +
       (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : m.has.habit[k] ? '<p class="lr-hint">' + ic('check') + 'In your habits. It ticks itself off and grows with the step.</p>' : '<button class="btn" data-act="mroadhabit" data-id="' + k + '">Add to my habits</button>') +
       (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn ghost" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div>' +
       '<div class="glass card"><span class="kicker">Where this goes</span><i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') + '</div>' +

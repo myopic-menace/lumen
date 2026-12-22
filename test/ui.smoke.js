@@ -436,7 +436,7 @@ setImmediate(function () { setImmediate(function () {
   click({ 'data-act': 'xset', 'data-id': 'wind' });
   check('settings has the wind-down nudge, timed from setup', /Wind-down nudge/.test(html()) && /class="tgl on" data-act="xwind"/.test(html()) && /data-act="xwindlead"/.test(html()) && /From the times in setup/.test(html()));
   click({ 'data-act': 'xwindlead', 'data-id': '60' });
-  check('the nudge can come an hour before bed', JSON.parse(store['lumen.state']).profile.wind.lead === 60 && /chip on" data-act="xwindlead" data-id="60"/.test(html()));
+  check('the nudge can come an hour before bed', JSON.parse(store['lumen.state']).profile.wind.own === 60 && /chip on" data-act="xwindlead" data-id="60"/.test(html()));
   click({ 'data-act': 'xwind' });
   check('and it can be turned off', JSON.parse(store['lumen.state']).profile.wind.on === false && !/data-act="xwindlead"/.test(html()));
   click({ 'data-act': 'setback' });

@@ -82,15 +82,19 @@
   // A bedtime dose's clock time: the target less the item's lead (30 minutes when unset).
   function doseAt(target, item) { return target - (item && item.lead > 0 ? item.lead : 30); }
 
-  // Tonight, in order. items: active supplements with a bedtime dose; wind: windDown (its lead).
-  function plan(b, items, windLead) {
+  // Tonight, in order. items: active supplements with a bedtime dose; steps: evening.js steps(), or the wind-down's lead
+  // in minutes while there is no evening plan.
+  function plan(b, items, steps) {
     var t = b.target, rows = [
       { at: t - 480, kind: 'caffeine', text: 'Last caffeine', sub: '8 h before bed' },
       { at: t - 180, kind: 'meal', text: 'Last big meal', sub: '3 h before bed' }
     ];
     (items || []).forEach(function (x) { var lead = x.lead > 0 ? x.lead : 30; rows.push({ at: t - lead, kind: 'supp', id: x.id, text: x.name, sub: (lead >= 60 && lead % 60 === 0 ? lead / 60 + ' h' : lead + ' min') + ' before bed' }); });
-    rows.push({ at: t - (windLead || 45), kind: 'wind', text: 'Wind down', sub: 'Breathe for a few minutes' });
-    rows.push({ at: t, kind: 'bed', text: 'Lights out', sub: '' });
+    if (Array.isArray(steps)) steps.forEach(function (s) { rows.push({ at: s.at, kind: s.k === 'breathe' ? 'wind' : s.k, text: s.text, sub: s.why }); });
+    else {
+      rows.push({ at: t - (steps || 45), kind: 'wind', text: 'Wind down', sub: 'Breathe for a few minutes' });
+      rows.push({ at: t, kind: 'bed', text: 'Lights out', sub: '' });
+    }
     return rows.sort(function (a, b) { return a.at - b.at; });
   }
 

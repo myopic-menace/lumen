@@ -28,9 +28,9 @@ t('any sleeper: in order, a sensible distance apart, on clean times', () => {
   }
 });
 t('the times set in the phone hold still through small changes', () => {
-  const p = { warm: 1140, grey: 1230 }, a = EV.phone(null, p, T); assert.deepEqual([a.warm, a.grey, a.day, a.moved], [1140, 1230, T, false]);
-  assert.equal(EV.phone(a, { warm: 1155, grey: 1245 }, add(T, 3)).warm, 1140); const b = EV.phone(a, { warm: 1155, grey: 1245 }, add(T, 8)); assert.equal(b.warm, 1155); assert.equal(b.moved, true);
-  assert.equal(EV.phone(a, { warm: 1200, grey: 1290 }, add(T, 1)).moved, true);
+  const p = { warm: 1140, grey: 1230 }, a = EV.phone(null, p, T); assert.deepEqual(a, { warm: 1140, grey: 1230, day: T });
+  assert.equal(EV.phone(a, { warm: 1155, grey: 1245 }, add(T, 3)).warm, 1140); const b = EV.phone(a, { warm: 1155, grey: 1245 }, add(T, 8)); assert.equal(b.warm, 1155); a.set = { warm: 1140, grey: 1230 }; assert.equal(EV.auto(a), true); assert.equal(EV.auto(EV.phone(a, { warm: 1155, grey: 1245 }, add(T, 8))), false, 'the phone is out of date once the times move');
+  assert.equal(EV.phone(a, { warm: 1200, grey: 1290 }, add(T, 1)).warm, 1200);
 });
 t('what to do now follows the clock, past midnight too', () => {
   const p = plan(1320, 15); assert.deepEqual(EV.now(p, 1100), { at: null, next: 'warm', left: 40 }); assert.deepEqual(EV.now(p, 1240), { at: 'grey', next: 'breathe', left: 45 }); assert.equal(EV.now(p, 1290).at, 'away'); assert.deepEqual(EV.now(p, 30), { at: 'bed', next: null, left: null });
