@@ -38,7 +38,7 @@ t('a file that is not an import file says why', () => {
   assert.throws(() => IG.parse('{nope'), /not valid JSON/);
   assert.throws(() => IG.parse('{"log":[]}'), /not a Lumen import file/);
   assert.throws(() => IG.parse('{"lumenImport":2}'), /newer Lumen/);
-  assert.throws(() => IG.parse('{"lumenImport":1}'), /no supplements, skincare products or routines/);
+  assert.throws(() => IG.parse('{"lumenImport":1}'), /nothing in it that Lumen can add/);
 });
 
 t('import adds items with the usual count as the one-tap dose, and adds routine steps only when asked', () => {
@@ -104,6 +104,23 @@ t('nutrient names and units convert only where they safely can', () => {
   assert.strictEqual(IG.asNutrient('Zinc', 8, 'mg'), null);
   assert.strictEqual(IG.countText(1, 'gummy'), '1 gummy');
   assert.strictEqual(IG.countText(3, 'gummy'), '3 gummies');
+});
+
+t('habits come in with their days, and one already on the list is left alone', () => {
+  const S = fresh(), D = IG.parse({ lumenImport: 1, habits: [
+    { name: 'Stretch', when: 'morning', days: ['mon', 'Wednesday', 'fri'], cue: 'After coffee' }, { name: 'Read a page', when: 'bedtime' },
+    { name: 'Tidy desk', perWeek: 3 }, { name: 'Late snacks', avoid: true }, { name: 'Evening stroll', same: ['Evening walk'] }, { name: 'Odd', days: ['noday'] }, { when: 'morning' }] });
+  assert.deepStrictEqual(D.skipped, ['Odd: check the days', 'Habit 7: no name']);
+  LS.saveItem(S, 'habit', { name: 'Evening walk', perDay: 2 });
+  const kept = JSON.stringify(LS.items(S, 'habit')[0]), P = IG.plan(S, D);
+  assert.deepStrictEqual(P.rows.map(r => r.act), ['add', 'add', 'add', 'add', 'same']);
+  assert.deepStrictEqual(P.rows[0].what, ['Mon, Wed, Fri', 'morning']);
+  assert.strictEqual(IG.apply(S, P, LS, { today: '2030-01-07' }).added, 4);
+  const by = n => LS.items(S, 'habit').find(x => x.name === n);
+  assert.strictEqual(by('Stretch').days, 21); assert.strictEqual(by('Stretch').sched, 'days'); assert.strictEqual(by('Stretch').created, '2030-01-07');
+  assert.strictEqual(by('Read a page').tod, 'evening'); assert.strictEqual(by('Tidy desk').perWeek, 3); assert.strictEqual(by('Late snacks').avoid, true);
+  assert.strictEqual(JSON.stringify(by('Evening walk')), kept); assert.ok(!by('Evening stroll'));
+  assert.strictEqual(IG.plan(S, D).same, 5); assert.strictEqual(S.log.length, 0);
 });
 
 console.log(n + ' ingredients tests passed');

@@ -7293,12 +7293,12 @@
   // Back from the preview: to the supplements list, or for a nightly file to the tag screen.
   function igClose(P) { igPending = null; if (igNightly(P)) { flowReset(); flow = 'tag'; tagDraft = { day: today(), name: '', sel: [], when: 'day' }; } }
   function igView() {
-    var P = igPending.plan, nightly = igNightly(P), h = flowHead(nightly ? 'Look over your nights' : 'Import supplements and skincare', null);
+    var P = igPending.plan, nightly = igNightly(P), h = flowHead(nightly ? 'Look over your nights' : 'Look over your import', null);
     var live = P.rows.filter(function (r) { return !r.skip; });
     P = Object.assign({}, P, { adds: live.filter(function (r) { return r.act === 'add'; }).length, fills: live.filter(function (r) { return r.act === 'fill'; }).length });
     var lab = { add: 'New', fill: 'Fills in', same: 'Already here' };
     h += '<div class="glass card"><p class="small muted" style="margin-top:0">From ' + esc(igPending.file) + '. ' + [P.adds ? P.adds + ' to add' : '', P.fills ? P.fills + ' to fill in' : '', P.same ? P.same + ' already here' : ''].filter(Boolean).join(', ') + (nightly ? '. Nothing is added until you tap the button below, and an answer you already logged always wins.' : '. Nothing is logged, and nothing you set up is changed.') + '</p></div>' + igNights(igPending.plan);
-    [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products'], ['rotation', 'Skincare rotations']].forEach(function (g) {
+    [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products'], ['rotation', 'Skincare rotations'], ['habit', 'Habits']].forEach(function (g) {
       var rows = P.rows.filter(function (r) { return r.kind === g[0]; });
       if (!rows.length) return;
       h += '<div class="glass card lines"><span class="kicker" style="margin:0">' + g[1] + '</span>' + rows.map(function (r) {
@@ -7311,11 +7311,11 @@
     return h;
   }
   function igApply() {
-    var before = JSON.stringify({ s: S.items.supplement, k: S.items.skincare || [], c: S.care && S.care.skin || null, t: S.tagRules, n: S.nightsAway }), P = igPending.plan;
-    var done = IG.apply(S, igPending.plan, LS);
+    var before = JSON.stringify({ s: S.items.supplement, k: S.items.skincare || [], c: S.care && S.care.skin || null, t: S.tagRules, n: S.nightsAway, h: S.items.habit }), P = igPending.plan;
+    var done = IG.apply(S, igPending.plan, LS, { today: HB.today(S) });
     igClose(P); save(); haptic(); render(true);
     toastUndo([done.added ? done.added + ' added' : '', done.filled ? done.filled + ' filled in' : ''].filter(Boolean).join(', ') || 'Nothing changed', function () {
-      var b = JSON.parse(before); S.items.supplement = b.s; S.items.skincare = b.k;
+      var b = JSON.parse(before); S.items.supplement = b.s; S.items.skincare = b.k; S.items.habit = b.h;
       S.care = S.care || {}; if (b.c) S.care.skin = b.c; else delete S.care.skin;
       if (b.t) S.tagRules = b.t; else delete S.tagRules;
       if (b.n) S.nightsAway = b.n; else delete S.nightsAway;
@@ -8246,11 +8246,12 @@
   function skinSteps(when) { var rn = skinNight(when); return rn ? rn.night.steps.slice() : CR.routine(S, when) || CR.SKIN_DEFAULT[when].slice(); }
   // The rotation editor: each night a name and its steps, one a line.
   function rotEditor(x) {
-    var h = '<div class="kicker" style="margin-top:0">' + cap(x.when) + ' rotation</div><p class="small muted" style="margin:0 0 10px">Nights take turns in this order. If you skip a night, the next one waits for you, so nothing in the cycle is missed.</p>';
+    var h = '<div class="kicker" style="margin-top:0">' + cap(x.when) + ' rotation</div><p class="small muted" style="margin:0 0 10px">Nights take turns in this order, and a skipped night waits for you. Pick days to keep a night on its own weekdays; the others fill the rest of the week.</p>';
     h += x.rot.map(function (n, i) {
       return '<div class="glass card"><div class="between"><span class="kicker" style="margin:0">Night ' + (i + 1) + '</span>' + (x.rot.length > 2 ? '<button class="linkbtn" data-act="fkrotdel" data-id="' + i + '">Remove</button>' : '') + '</div>' +
         fld('Name', '<input id="rt-n' + i + '" autocomplete="off" maxlength="30" value="' + esc(n.name) + '" placeholder="e.g. Retinol night">') +
-        fld('Steps <i>one a line, in order</i>', '<textarea id="rt-s' + i + '" rows="4" placeholder="Cleanser\nRetinol\nMoisturizer">' + esc(n.text) + '</textarea>') + '</div>';
+        fld('Steps <i>one a line, in order</i>', '<textarea id="rt-s' + i + '" rows="4" placeholder="Cleanser\nRetinol\nMoisturizer">' + esc(n.text) + '</textarea>') +
+        '<div class="field"><span>Days <i>optional</i></span><div class="chips">' + WDAYS.map(function (w, k) { var on = !!(n.days & 1 << k); return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="fkrotday" data-id="' + i + ':' + k + '">' + w + '</button>'; }).join('') + '</div></div></div>';
     }).join('');
     h += (x.rot.length < 8 ? '<button class="btn ghost" data-act="fkrotadd">Add a night</button>' : '') + '<button class="btn" data-act="fkrotsave">Save rotation</button><button class="btn ghost" data-act="fkrotcancel">Cancel</button>' +
       (CR.rotation(S, x.when) ? '<button class="btn danger" data-act="fkrotoff">Stop rotating, keep one routine</button>' : '');
@@ -8274,12 +8275,13 @@
     }
     if (!x.edit) h += '<div class="seg" style="margin:0 0 12px">' + ['morning', 'evening'].map(function (w) { return '<button class="' + (x.when === w ? 'on' : '') + '" aria-pressed="' + (x.when === w) + '" data-act="fkskwhen" data-id="' + w + '">' + cap(w) + '</button>'; }).join('') + '</div>';
     var rn = x.edit ? null : skinNight(x.when), R = rn ? CR.rotation(S, x.when) : null;
+    var nxt = rn && rn.logged ? CR.rotNight(S, x.when, SC.addDays(LS.dayOf(S, flowStamp()), 1), S.log) : null;
     if (R) h += '<div class="chips rotpick" style="margin:0 0 12px">' + R.map(function (n, i) { return '<button class="chip' + (i === rn.i ? ' on' : '') + '" aria-pressed="' + (i === rn.i) + '" data-act="fkrotpick" data-id="' + i + '">' + esc(n.name) + '</button>'; }).join('') + '</div>';
-    h += '<div class="glass card"><div class="between"><div class="kicker" style="margin:0 0 10px">' + (rn ? esc(rn.night.name) + ' · ' + (rn.i + 1) + ' of ' + rn.of : cap(x.when) + ' routine') + '</div>' + (x.edit ? '' : '<button class="linkbtn" data-act="' + (R ? 'fkrotedit' : 'fkskedit') + '">' + (R ? 'Edit rotation' : 'Edit routine') + '</button>') + '</div><div class="chips steps">' + steps.map(function (s, i) {
+    h += '<div class="glass card"><div class="between"><div class="kicker" style="margin:0 0 10px">' + (rn ? esc(rn.night.name + (rn.night.days ? '' : ' · ' + (rn.i + 1) + ' of ' + rn.of)) : cap(x.when) + ' routine') + '</div>' + (x.edit ? '' : '<button class="linkbtn" data-act="' + (R ? 'fkrotedit' : 'fkskedit') + '">' + (R ? 'Edit rotation' : 'Edit routine') + '</button>') + '</div><div class="chips steps">' + steps.map(function (s, i) {
       var on = !has(x.off, s);
       return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="fkskstep" data-id="' + i + '">' + (on ? ic('check') : '') + esc(s) + '</button>'; }).join('') + '</div>' +
-      '<p class="small muted" style="margin:10px 0 0">' + (x.edit ? 'Tap a step to mark it done or left out.' : R ? (rn.logged ? 'Logged tonight. Tomorrow is ' + R[(rn.i + 1) % R.length].name.toLowerCase() + '.' : 'Tonight\'s steps from your rotation. Tap one you left out; the chips above swap in another night.') : saved ? 'Every step is on. Tap one you left out this time.' : 'A starting point. Use Edit routine to make it yours; it is kept for next time.') + '</p></div>';
-    if (!x.edit && !R) h += '<button class="linkbtn rotlink" data-act="fkrotedit">Rotate between routines, like retinol and peptide nights</button>';
+      '<p class="small muted" style="margin:10px 0 0">' + (x.edit ? 'Tap a step to mark it done or left out.' : R ? (rn.logged ? 'Logged tonight.' + (nxt ? ' Tomorrow is ' + esc(nxt.night.name.toLowerCase()) + '.' : '') : 'Tonight\'s steps from your rotation' + (rn.night.days ? ', on ' + esc(IG.dayText(rn.night.days)) : '') + '. Tap one you left out; the chips above swap in another night.') : saved ? 'Every step is on. Tap one you left out this time.' : 'A starting point. Use Edit routine to make it yours; it is kept for next time.') + '</p></div>';
+    if (!x.edit && !R) h += '<button class="linkbtn rotlink" data-act="fkrotedit">' + (CR.rotation(S, x.when) ? 'Edit rotation' : 'Rotate between routines, like retinol and peptide nights') + '</button>';
     h += careNote('Note, such as irritation', x.note);
     var done = steps.filter(function (s) { return !has(x.off, s); }).length;
     h += careEnd(x, 'Save ' + x.when + ' routine' + (x.off.length && done ? ' · ' + done + ' of ' + steps.length + ' steps' : ''), steps.length > 0 && done > 0);
@@ -8460,15 +8462,19 @@
     else if (a === 'fkskdrop') x.draft.splice(+id, 1);
     else if (a === 'fkrotedit') {
       var cr = CR.rotation(S, x.when), base = skinSteps(x.when);
-      x.rot = cr ? cr.map(function (n) { return { name: n.name, text: n.steps.join('\n') }; })
+      x.rot = cr ? cr.map(function (n) { return { name: n.name, text: n.steps.join('\n'), days: n.days }; })
         : [{ name: x.when === 'evening' ? 'Retinol night' : 'Day 1', text: (CR.routine(S, x.when) || base).join('\n') }, { name: x.when === 'evening' ? 'Peptide night' : 'Day 2', text: (CR.routine(S, x.when) || base).join('\n') }];
     }
     else if (a === 'fkrotadd') { rotRead(x); x.rot.push({ name: x.when === 'evening' ? 'Recovery night' : 'Day ' + (x.rot.length + 1), text: '' }); }
     else if (a === 'fkrotdel') { rotRead(x); x.rot.splice(+id, 1); }
+    else if (a === 'fkrotday') {
+      rotRead(x); var rd = id.split(':'), rb = 1 << +rd[1], ron = !(x.rot[+rd[0]].days & rb);
+      x.rot.forEach(function (n, i) { n.days = i === +rd[0] && ron ? n.days | rb : n.days & ~rb; }); // a weekday belongs to one night
+    }
     else if (a === 'fkrotcancel') x.rot = null;
     else if (a === 'fkrotsave') {
       rotRead(x);
-      var nights = x.rot.map(function (n) { return { name: n.name, steps: String(n.text || '').split('\n') }; });
+      var nights = x.rot.map(function (n) { return { name: n.name, steps: String(n.text || '').split('\n'), days: n.days }; });
       if (nights.filter(function (n) { return n.steps.some(function (t) { return t.trim(); }); }).length < 2) { toast('Give at least two nights some steps'); return true; }
       CR.setRotation(S, x.when, nights); x.rot = null; x.off = []; save(); haptic(); render(); toast(cap(x.when) + ' rotation saved'); return true;
     }

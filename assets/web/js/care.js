@@ -60,28 +60,42 @@
   /* Rotating routines (skin cycling): S.care.skin.rot[when] = [{ name, steps }], 2 to 8 nights that take turns.
      Tonight is the night logged today, else the one after the last night logged in the past three weeks (so a
      skipped night doesn't skip a step of the cycle), else the first. S.care.skin.pick = { day, when, i } swaps
-     tonight for another night of the cycle. Entries keep the night's name in `night`. */
+     tonight for another night of the cycle. Entries keep the night's name in `night`.
+     A night can have its own weekdays: days is a mask, bit 0 for Monday, the same as habits. On those days it is that
+     night. The nights without weekdays take turns on the days that are left; with none of them, those days have no
+     night (null) and the saved routine is used. */
   function rotation(S, when) { var r = S.care && S.care.skin && S.care.skin.rot && S.care.skin.rot[when]; return Array.isArray(r) && r.length >= 2 ? r : null; }
   function setRotation(S, when, nights) {
-    var clean = (nights || []).map(function (n, i) { return { name: String(n && n.name || '').trim().slice(0, 30) || 'Night ' + (i + 1), steps: trimList(n && n.steps, 12) }; })
+    var clean = (nights || []).map(function (n, i) { return { name: String(n && n.name || '').trim().slice(0, 30) || 'Night ' + (i + 1), steps: trimList(n && n.steps, 12), days: dayMask(n && n.days) }; })
+      .map(function (n) { if (!n.days) delete n.days; return n; })
       .filter(function (n) { return n.steps.length; }).slice(0, 8);
     S.care = S.care || {}; S.care.skin = S.care.skin || {}; S.care.skin.rot = S.care.skin.rot || {};
     if (clean.length >= 2) S.care.skin.rot[when] = clean; else delete S.care.skin.rot[when];
     if (S.care.skin.pick && S.care.skin.pick.when === when) delete S.care.skin.pick;
     return clean.length >= 2 ? clean : null;
   }
+  function dayMask(d) { d = Math.round(+d); return d > 0 && d <= 127 ? d : 0; }
+  function dayBit(day) { return 1 << (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7; } // Monday first
+  // The nights that can be up on a day: the first one set for that weekday, else those with no weekdays.
+  function rotUp(R, day) {
+    var b = dayBit(day), all = R.map(function (n, i) { return i; }), own = all.filter(function (i) { return dayMask(R[i].days) & b; });
+    return own.length ? own.slice(0, 1) : all.filter(function (i) { return !dayMask(R[i].days); });
+  }
   function rotIndex(R, name) { var k = String(name || '').toLowerCase(); for (var i = 0; i < R.length; i++) if (R[i].name.toLowerCase() === k) return i; return -1; }
   function rotNight(S, when, day, log) {
     var R = rotation(S, when); if (!R) return null;
     var pk = S.care.skin.pick;
     if (pk && pk.day === day && pk.when === when && R[pk.i]) return { i: pk.i, night: R[pk.i], of: R.length, picked: true };
-    var from = addDay(day, -21), last = null;
+    var from = addDay(day, -21), last = null, up = rotUp(R, day);
     (log || []).forEach(function (e) {
       if (e.del || e.type !== 'skin' || e.routine !== when || !e.night || e.day > day || e.day < from) return;
+      var k = rotIndex(R, e.night);
+      if (e.day !== day && k >= 0 && up.indexOf(k) < 0) return; // a night with its own weekday doesn't move the others on
       if (!last || e.at > last.at) last = e;
     });
-    var i = 0;
-    if (last) { var li = rotIndex(R, last.night); i = li < 0 ? 0 : last.day === day ? li : (li + 1) % R.length; }
+    var li = last ? rotIndex(R, last.night) : -1, i = up[0];
+    if (li >= 0) i = last.day === day ? li : up[(up.indexOf(li) + 1) % up.length];
+    if (i === undefined) return null;
     return { i: i, night: R[i], of: R.length, logged: !!(last && last.day === day) };
   }
   // What a session records: the steps done, and the steps of the routine that were left out this time.
@@ -342,7 +356,7 @@
   }
   var LAB_HEAD = ['date', 'time', 'name', 'value', 'value_as_entered', 'unit_as_entered', 'reference_interval', 'source_or_conditions', 'target', 'id'];
 
-  var api = { ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
+  var api = { dayMask: dayMask, ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
     word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, symptomText: symptomText,
     rotation: rotation, setRotation: setRotation, rotNight: rotNight, routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, ASK: ASK, asks: asks, setAsk: setAsk, setNo: setNo, askList: askList, slotOf: slotOf, askEntry: askEntry, reminders: reminders,
     cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
