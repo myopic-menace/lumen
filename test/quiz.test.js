@@ -147,4 +147,24 @@ t('wind-down: without ring nights it waits for setup, then uses the setup times'
   assert.ok(w.on && !w.fromRing); assert.strictEqual(w.bed, 23 * 60); assert.strictEqual(w.target, 22 * 60 + 7);
 });
 
+t('0.101.1: the gratitude journal opens the morning, and editing the morning edits the same entry', () => {
+  const S = fresh(), day = '2026-12-12', at = day + 'T07:10';
+  const notes = () => LS.forDay(S, day).filter(e => e.type === 'note' && e.kind === 'gratitude');
+  QZ.saveMorning(S, { good: ['Coffee', 'Sun', ''] }, day, at);
+  assert.equal(notes().length, 1, 'good things alone make a morning'); assert.equal(S.quizDone.morning, day);
+  const n = QZ.morningNote(S, day, null), mod = n.mod;
+  assert.deepEqual(QZ.goodLines(n.text), ['Coffee', 'Sun']);
+  QZ.saveMorning(S, { goodId: n.id, goodWas: ['Coffee', 'Sun'], good: ['Coffee', 'Sun', ''], slept: 4 }, day, at);
+  assert.equal(notes()[0].mod, mod, 'untouched lines leave the entry alone');
+  QZ.saveMorning(S, { goodId: n.id, goodWas: ['Coffee', 'Sun'], good: ['Coffee', 'A kind word', ''] }, day, at);
+  assert.equal(notes().length, 1); assert.equal(notes()[0].text, '1. Coffee\n2. A kind word');
+  QZ.saveMorning(S, { goodId: n.id, goodWas: ['Coffee', 'A kind word'], good: ['', '', ''] }, day, at);
+  assert.equal(notes().length, 0, 'clearing every line removes the entry');
+  LS.add(S, 'note', { kind: 'gratitude', text: 'From Log' }, { at: day + 'T12:00' });
+  assert.equal(QZ.morningNote(S, day, { at }), null, 'a gratitude note from Log is not the morning entry');
+  LS.add(S, 'note', { kind: 'gratitude', text: '1. Old' }, { at });
+  assert.equal(QZ.morningNote(S, day, { at }).text, '1. Old', 'one saved before 0.101.1 is found by its time');
+  assert.deepEqual(QZ.goodLines('1. a\n2. b\n3. c\n4. d'), ['a', 'b', 'c; d'], 'a longer entry loses nothing');
+});
+
 console.log('\n' + n + ' quiz tests passed');
