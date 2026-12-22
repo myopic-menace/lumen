@@ -2950,3 +2950,11 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .eve-more { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin: 10px 0 -8px; padding: 0; border: 0; background: none; font: 500 15px/1.3 var(--sk-body); color: var(--sk-a1); text-align: left; }
 /* 0.109: a start date under a past tag in the import preview keeps clear of the line below it. */
 .ig-start { margin:-4px 0 14px }
+
+/* 0.112 Experiments: one card on the roadmap */
+.try-tag { display: inline-block; margin-top: 10px; padding: 5px 11px; border-radius: 999px; background: rgba(186, 248, 240, .15); font: 400 13.5px/1.2 var(--sk-body); color: var(--sk-a1); } .try-tag.g { background: rgba(228, 192, 244, .17); color: #ecd2f7; }
+.lr-big.try p.eve-when { margin: 0 0 10px; font-size: 17px; color: var(--sk-a1); } .lr-big.try p.try-small { margin-top: 10px; font-size: 14px; color: var(--sk-muted-frost); } .try a { color: var(--sk-a1); }
+.try-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; } .try-two b { display: block; font: 300 30px/1.1 var(--sk-display); color: var(--sk-text); } .try-two span { font: 400 14.5px/1.3 var(--sk-body); color: var(--sk-soft); }
+.try-dots { margin-top: 18px; } .lr-big .try-dots p { margin: 0 0 4px; font-size: 14px; } .try-dots > div:not(.lr-pr) { position: relative; height: 58px; margin-bottom: 12px; border-bottom: 1px solid var(--sk-line); }
+.try-dots i { position: absolute; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #b4c0ff; } .try-dots .a i { background: var(--sk-a1); } .try-dots u { position: absolute; bottom: 0; width: 2px; height: 56px; background: #fff; }
+.try-yn { margin-top: 12px; } .try-ask p { margin: 8px 0 0; font: 400 17px/1.35 var(--sk-body); color: var(--sk-text); }

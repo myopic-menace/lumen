@@ -1995,7 +1995,7 @@
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort(), H = LS.items(S, 'habit').filter(function (x) { return !x.archived && x.road; }), has = { habit: {}, food: false };
     H.forEach(function (x) { if (LP.TRACKS[x.road]) has.habit[x.road] = true; else if (R.labs.food && x.road === 'food-' + R.labs.food.k) has.food = true; });
     return { score: L.score, range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
-      nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
+      nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
       age: +S.hrAge || (S.sample ? 40 : 0), today: today(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, has: has, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
@@ -2005,6 +2005,87 @@
     LV.use({ esc: esc, ic: ic }); var m = roadModel(), more = '';
     if (!S.sample && (S.weekFocus?.trial || S.trials?.length)) more = '<div class="glass sk-list">' + weekLink('mopen', 'trials', 'Your experiments') + '</div>';
     return roadHead('Roadmap', !S.sample) + samplePill() + LV.page(m) + more;
+  }
+  /* Experiments (tryout.js) live in one card on the roadmap. S.tryout = { i, now: { id, start, a, bed, did }, past }. */
+  var TR = window.LumenTryout;
+  function tryNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  // The reading of the night that follows day d.
+  function tryRead(out, bed) {
+    return function (d) {
+      var r = S.days[SC.addDays(d, 1)]; if (!r) return null;
+      if (out === 'hr' || out === 'hrv') return tryNum(SC.signal(r, out === 'hr' ? 'hrAvg' : 'hrv'));
+      if (r.sleepEstimated || r.windowEstimated) return null;
+      if (out === 'latency') return tryNum(r.latency) === null ? null : r.latency / 60;
+      var m = BD.clockMin(r.bedStart); return m === null ? null : Math.max(0, (m < 720 ? m + 1440 : m) - bed);
+    };
+  }
+  function trySkip(d) { return LS.awayNight(S, d) || !!LS.summary(S, d).issue || LS.forDay(S, d).some(function (e) { return e.type === 'alcohol' && e.drinks > 0; }); }
+  // The day's last food, only on days whose food log is confirmed: an unconfirmed day is unknown, never early.
+  function lastFood(d) { var f = S.foodComplete && S.foodComplete[d] ? OP.timing(S, d).factors['Last food'] : null; return tryNum(f); }
+  function tryDid(t) {
+    return function (d) {
+      if (t.id === 'meal') { var f = lastFood(d); return f === null ? null : f <= t.a + 15 ? 1 : 0; }
+      if (t.id === 'breathe') return LS.forDay(S, d).some(function (e) { var m = BD.clockMin(e.at); return e.type === 'breath' && e.min >= 3 && m !== null && (m < 720 ? m + 1440 : m) >= t.bed - 150; }) ? 1 : 0;
+      var v = (t.did || {})[d]; return v === 0 || v === 1 ? v : null;
+    };
+  }
+  function trySay(id, a) { return TR.ITEMS[id].act.replace('{a}', id === 'breathe' ? a : clockMin(a)); }
+  var TRY_KEEP = { meal: 'Make it a habit', walk: 'Make it a habit', away: 'Keep it, with a reminder', grey: 'Keep it, with a reminder', breathe: 'Keep it, with a reminder' };
+  // Every idea that fits today, as { id, a }: nothing already done most days, and nothing that would be a step back.
+  function tryIdeas(p) {
+    var end = SC.addDays(today(), -1), days14 = spanDays(end, 14), have = {}, weak = {}, off = {}, a = {}, part = function (l, k) { var x = (l || []).filter(function (y) { return y.k === k; })[0]; return x ? x.score : undefined; };
+    Object.keys(TR.OUT).forEach(function (o) { var f = tryRead(o, p.bed); have[o] = days14.filter(function (d) { return f(d) !== null; }).length; });
+    var sc = scores(today()); weak.hr = part(sc.readiness.parts, 'Heart rate asleep'); weak.hrv = part(sc.readiness.parts, 'HRV last night'); weak.latency = p.fall.min === null ? undefined : Math.max(0, 100 - 2 * p.fall.min);
+    var foods = spanDays(end, 28).map(lastFood).filter(function (v) { return v !== null; }).sort(function (x, y) { return x - y; });
+    a.meal = foods.length >= 7 ? TR.mealTime(foods[foods.length >> 1], p.bed) : null; a.away = p.away; a.grey = p.grey; a.breathe = Math.max(5, p.mins); a.walk = 0;
+    if (a.meal === null) off.meal = true;
+    var br = tryDid({ id: 'breathe', bed: p.bed }); if (days14.filter(function (d) { return br(d) === 1; }).length >= 6) off.breathe = true;
+    if (EV.auto(S.evePhone)) off.grey = true; // gray every evening already
+    if (S.gear && dayMode() === 'rest') off.walk = true;
+    return TR.offer(have, weak, off, (S.tryout || {}).past, today()).map(function (id) { return { id: id, a: a[id] }; });
+  }
+  // What the card shows, or null: no sample data, no CBT-I program, and a month of nights to compare with.
+  function tryNow() {
+    if (S.sample || cbOn()) return null;
+    var T = S.tryout || {}, t = T.now, o;
+    if (t && TR.ITEMS[t.id]) {
+      o = TR.OUT[TR.ITEMS[t.id].out]; var r = TR.result(t, today(), tryRead(TR.ITEMS[t.id].out, t.bed), tryDid(t), trySkip);
+      return { kind: r.done ? 'end' : 'run', id: t.id, x: TR.ITEMS[t.id], o: o, r: r, act: trySay(t.id, t.a), keep: TRY_KEEP[t.id], last: (t.did || {})[SC.addDays(today(), -1)] };
+    }
+    var p = eveNow(); if (!p || nightCount() < 28) return null;
+    var L = tryIdeas(p).map(function (x) { return { kind: 'offer', id: x.id, x: TR.ITEMS[x.id], o: TR.OUT[TR.ITEMS[x.id].out], act: trySay(x.id, x.a), a: x.a, bed: p.bed }; });
+    // The last meal is also answered from days that already happened, asking for nothing.
+    var f = tryRead('hr'), rows = spanDays(SC.addDays(today(), -1), 90).filter(function (d) { return !trySkip(d); }).map(function (d) { return { v: f(d), at: lastFood(d) }; }).filter(function (x) { return x.v !== null && x.at !== null; }), back = TR.lookBack(rows);
+    if (back) L.unshift({ kind: 'back', id: 'meal', x: TR.ITEMS.meal, o: TR.OUT.hr, r: back, cut: clockMin(back.cut) });
+    else if (LS.ofType(S, 'food').some(function (e) { return e.day >= SC.addDays(today(), -14); })) L.splice(1, 0, { kind: 'wait', x: TR.ITEMS.meal, n: rows.length, of: 28 });
+    if (!L.length) return null;
+    return Object.assign(L[(T.i || 0) % L.length], { many: L.length > 1 });
+  }
+  function tryAct(a, id) {
+    var T = S.tryout = S.tryout || {}, t = T.now, c;
+    if (a === 'skip') T.i = (T.i || 0) + 1;
+    else if (a === 'start') { c = tryNow(); if (!c || c.kind !== 'offer' || c.id !== id) return true; T.now = { id: id, start: today(), a: c.a, bed: c.bed, did: {} }; T.i = 0; toast('Started. Tonight is night one.'); }
+    else if (a === 'did' && t) { var y = SC.addDays(today(), -1), v = id === 'y' ? 1 : 0; if (y < t.start) return true; t.did = t.did || {}; if (t.did[y] === v) delete t.did[y]; else t.did[y] = v; }
+    else if (t && /^(stop|next|keep)$/.test(a)) {
+      var was = JSON.stringify(T); c = tryNow();
+      if (a !== 'stop' && c.kind !== 'end') return true;
+      (T.past = T.past || []).push({ id: t.id, start: t.start, end: today(), verdict: a === 'stop' ? 'stopped' : c.r.verdict, diff: a === 'stop' ? null : Math.round((c.r.diff || 0) * 10) / 10, kept: a === 'keep' });
+      delete T.now; T.i = 0;
+      if (a === 'keep') {
+        if (t.id === 'meal' || t.id === 'walk') LS.saveItem(S, 'habit', Object.assign({ created: today(), sched: 'daily' }, t.id === 'meal' ? { name: 'Last meal 3 hours before bed', auto: { k: 'meal', n: 3 } } : { name: 'Walk 10 minutes after my last meal' }));
+        else { var P = QZ.profile(S), W = P.wind = P.wind || {}; W[{ away: 'away', grey: 'grey', breathe: 'on' }[t.id]] = true; askNotify(); }
+      }
+      save(); haptic(); render();
+      if (a === 'stop') toastUndo('Experiment stopped', function () { S.tryout = JSON.parse(was); save(); render(); }); else if (a === 'keep') toast(t.id === 'meal' || t.id === 'walk' ? 'Added to your habits' : 'Reminder on');
+      return true;
+    }
+    save(); haptic(); render(); return true;
+  }
+  // The one tap an experiment needs, on Today the morning after, until it is answered.
+  function tryAsk() {
+    var T = S.tryout, t = T && T.now, y = SC.addDays(today(), -1); if (S.sample || !t || !TR.ITEMS[t.id] || TR.ITEMS[t.id].auto || y < t.start || (t.did || {})[y] !== undefined) return '';
+    var c = tryNow(); if (!c || c.kind !== 'run') return '';
+    return '<div class="glass card try-ask"><span class="kicker">Your experiment</span><p>' + TR.ITEMS[t.id].ask + '</p>' + LV.yesNo({}) + '</div>';
   }
   function viewRoadStep() { LV.use({ esc: esc, ic: ic }); var h = LV.stepPage(met.step, roadModel()); if (!h) { met = roadHome(); return viewRoadmap(); } return roadHead(LV.NAMES[met.step]) + h; }
   function viewRoadSet() { LV.use({ esc: esc, ic: ic }); return roadHead('Roadmap settings') + LV.setPage(roadModel()); }
@@ -2067,6 +2148,7 @@
     if (a === 'mroadslots') return keep({ slots: Math.max(1, Math.min(3, +id || 2)) });
     if (a === 'mroadlight') return keep({ light: id === 'on' ? LF.monday(today()) : null });
     if (a === 'mroadheart' || a === 'mroadsigns') { var q = Object.assign({}, S.longPlan?.ask); q[a === 'mroadheart' ? 'heart' : 'signs'] = id === 'y' ? 'y' : 'n'; return keep({ ask: q }); }
+    if (/^mroadtry/.test(a)) return tryAct(a.slice(8), id);
     if (a === 'mroadgo') { var o = roadToday(); return roadStart(id, o && o.k === id ? o.min : 0); }
     if (a === 'mroadhabit' || a === 'mroadfood') {
       if (S.sample) { toast('Sample data is showing'); return true; }
@@ -2470,8 +2552,8 @@
   // Today's row for the roadmap: the week's first step, or the look-back on a Sunday.
   function weekLine() {
     if (S.sample) return '';
-    var st = road().plan.steps[0], sun = new Date(today() + 'T12:00:00Z').getUTCDay() === 0; LV.use({ esc: esc, ic: ic });
-    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>Longevity roadmap</b><i>' + esc(sun ? 'Your Sunday look-back is ready' : st ? LV.NAMES[st.k] + ' · ' + lcFirst(LV.ask(st, { bed: bedNow().target })) : 'The steps that raise your score most') + '</i></span>' + CHEV + '</button>';
+    var st = road().plan.steps[0], sun = new Date(today() + 'T12:00:00Z').getUTCDay() === 0, trying = S.tryout && S.tryout.now ? tryNow() : null; LV.use({ esc: esc, ic: ic });
+    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>Longevity roadmap</b><i>' + esc(sun ? 'Your Sunday look-back is ready' : trying ? (trying.kind === 'end' ? 'Your experiment has a result' : 'Experiment day ' + trying.r.day + ' · ' + lcFirst(trying.act)) : st ? LV.NAMES[st.k] + ' · ' + lcFirst(LV.ask(st, { bed: bedNow().target })) : 'The steps that raise your score most') + '</i></span>' + CHEV + '</button>';
   }
   /* One changing section: the morning check-in first and alone; after it the one next step with whatever else is
      due right now under it, one tap each. After the evening review the day is done and nothing more is asked. */
@@ -2766,7 +2848,7 @@
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     h += skHero(cur, r, sc, isToday, notes) + stale + (isToday && cycleOn() ? cycleTodayCard() : '') + '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
     if (!isToday) h += moveConsole(cur, false);
-    if (isToday) h += statinCard() + eveCard() + foodNextCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
+    if (isToday) h += statinCard() + tryAsk() + eveCard() + foodNextCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
     var rows = '';
     // Today's lower half is one short list, in the same rows as Health. Each row is the only way to its page.
     // Last night's numbers open from the Sleep score; Last week lives on Health.
