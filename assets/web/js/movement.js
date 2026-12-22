@@ -35,11 +35,34 @@
   var SPLIT_OF = {};
   ['weights', 'bodyweight'].forEach(function (eq) { ['push', 'pull', 'legs'].forEach(function (k) { PROGRAMS[eq][k].forEach(function (x) { SPLIT_OF[norm(x.exercise)] = k; }); }); });
   SPLIT_OF['goblet squat'] = 'legs'; SPLIT_OF['dumbbell bench press'] = 'push'; SPLIT_OF['one-arm dumbbell row'] = 'pull';
+  /* The places a workout works hard, of the three the morning check-in asks about: back, legs, arms. By words in its
+     name, so exercises the person typed count too. A walk is left out: an easy one is fine on sore legs. */
+  var SPLIT_USES = { push: ['arms'], pull: ['back', 'arms'], legs: ['legs', 'back'] };
+  function uses(e) {
+    var n = norm(e.exercise || e.activity), out = [];
+    if (!e.exercise) {
+      if (/\b(row|rowing|rower|swim|swimming)\b/.test(n)) out.push('back', 'arms');
+      if (/\b(run|running|jog|jogging|hike|hiking|ruck|rucking|bike|biking|cycle|cycling|ride|stairs?|elliptical|spin|row|rowing|rower|ski|skiing)\b/.test(n)) out.push('legs');
+      return out;
+    }
+    var legs = /squat|lunge|\bleg\b|calf|step-?up|glute|hip thrust|deadlift/.test(n);
+    if (legs) out.push('legs');
+    if (/deadlift|good morning|back squat|\brows?\b|pull-?ups?|chin-?ups?|pulldown|superman|back extension|snow angel/.test(n)) out.push('back');
+    if (!legs && n !== 'superman' && /press|push|pull|curl|dip|raise|fly|triceps?|biceps?|\brows?\b|chin-?up|snow angel/.test(n)) out.push('arms');
+    return out;
+  }
+  // The sore places (from the check-in's soreAt) that a workout would use.
+  function soreHits(e, soreAt) {
+    var at = (soreAt || []).map(norm);
+    return uses(e).filter(function (k) { return at.indexOf(k) >= 0; });
+  }
   // strength: strength entries (any order). The split done longest ago (or never) is next; ties go push, pull, legs.
-  function nextSplit(strength) {
-    var last = { push: '', pull: '', legs: '' };
+  // A split that works a sore place waits, unless all three do.
+  function nextSplit(strength, soreAt) {
+    var last = { push: '', pull: '', legs: '' }, at = (soreAt || []).map(norm);
+    var hit = function (k) { return SPLIT_USES[k].some(function (x) { return at.indexOf(x) >= 0; }); };
     (strength || []).forEach(function (e) { var k = SPLIT_OF[norm(e.exercise)]; if (k && e.day > last[k]) last[k] = e.day; });
-    return ['push', 'pull', 'legs'].slice().sort(function (a, b) { return last[a] < last[b] ? -1 : last[a] > last[b] ? 1 : 0; })[0];
+    return ['push', 'pull', 'legs'].sort(function (a, b) { return hit(a) - hit(b) || (last[a] < last[b] ? -1 : last[a] > last[b] ? 1 : 0); })[0];
   }
   function lastDone(strength, split) {
     var d = ''; (strength || []).forEach(function (e) { if (SPLIT_OF[norm(e.exercise)] === split && e.day > d) d = e.day; }); return d || null;
@@ -100,6 +123,6 @@
     return null;
   }
 
-  var api = { PROGRAMS: PROGRAMS, NAMES: NAMES, WHAT: WHAT, nextSplit: nextSplit, lastDone: lastDone, stepGoal: stepGoal, stepCap: stepCap, budget: budget, trend: trend, mvdReason: mvdReason };
+  var api = { PROGRAMS: PROGRAMS, NAMES: NAMES, WHAT: WHAT, nextSplit: nextSplit, uses: uses, soreHits: soreHits, lastDone: lastDone, stepGoal: stepGoal, stepCap: stepCap, budget: budget, trend: trend, mvdReason: mvdReason };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenMove = api;
 })(this);

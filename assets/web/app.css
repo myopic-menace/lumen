@@ -3577,9 +3577,29 @@ html:has(.view.review-open) #fade { display: none; }
 .tpcard .pin-chart { display: block; width: 100%; height: auto; } .tpcard .pin-chart path { display: none; } .tpcard .pin-chart polyline { stroke-width: 1.1; } .tpcard .pin-chart circle { r: 1.8px; }
 .view .topic .tphd + .tpsame { padding-top: 0; }
 
-/* ===================================================================
-
-/* 0.101.1: the gratitude journal opens the morning check-in, in a card of its own. */
-.view .goodthings { margin-bottom: 16px; }
-.view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
-.view .goodthings .field { margin-top: 10px; }
+/* 0.104: the check-ins (Everett's picks of Dec 22 2026: morning one question at a time, evening filled in by Lumen).
+   They take the whole screen, with the same mountain as Today faint behind them. */
+html.ck-am #tabs, html.ck-pm #tabs { display: none; }
+html.ck-am .view.review-open, html.ck-pm .view.review-open { bottom: calc(var(--sb) + 10px); }
+html.ck-am #bg::after, html.ck-pm #bg::after { display: block !important; content: ""; position: absolute; inset: 0; opacity: 1; background: linear-gradient(rgba(4, 9, 26, .5), rgba(8, 14, 34, .84) 45%, #050914 90%), url(img/sky-sunrise.webp) center top / cover !important; }
+html.ck-pm #bg::after { background: linear-gradient(rgba(4, 9, 26, .5), rgba(8, 14, 34, .84) 45%, #050914 90%), url(img/sky-far.webp) center top / cover !important; }
+.ck-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; margin-bottom: 4px; } .view .ck-head .linkbtn { min-height: 44px; margin: 0; padding: 0; }
+.view .ck-ask { margin: 6px 0; font: 300 29px/1.2 var(--sk-display); letter-spacing: 0; text-transform: none; text-wrap: balance; color: var(--sk-text); }
+.view .ck-say { margin: 0 0 6px; font: 400 15.5px/1.45 var(--sk-body); color: var(--sk-muted); }
+.ck-opts { display: grid; gap: 10px; margin-top: 16px; }
+.view .ck-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 18px; border: 0; border-radius: 18px; text-align: left; color: var(--sk-text); font: 400 17px/1.3 var(--sk-body);
+  background: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), rgba(9, 13, 27, .46); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .13); }
+.ck-opt span { flex: 1; min-width: 0; } .ck-opt small { display: block; margin-top: 1px; font-size: 14px; color: var(--sk-muted); } .ck-opt .ic { flex: none; width: 20px; height: 20px; color: var(--sk-a1); }
+.view .ck-opt.on { box-shadow: inset 0 0 0 2px var(--sk-a1); }
+.ck-back { display: flex; gap: 10px; margin: 18px 0 0; font: 400 15px/1.45 var(--sk-body); color: var(--sk-soft); } .ck-back .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--sk-a1); } .ck-back span { min-width: 0; overflow-wrap: anywhere; }
+.view .glass.card.ck-words { margin: 18px 0 0; }
+.view details.more[open] details.more:not([open]) > summary::after { content: "Show"; }
+/* More than four gaps: each one takes a single row, so a long list stays short. */
+.gaps-tight .gap.one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 0; } .gaps-tight .gap.one > small { grid-row: 2; } .gaps-tight .gap.one > b:only-of-type:not(:has(+ small)) { grid-row: 1 / 3; } .gaps-tight .gap.one > .chips { grid-column: 2; grid-row: 1 / 3; margin: 0; flex-wrap: nowrap; gap: 6px; } .gaps-tight .gap.one .chip { padding: 0 12px; } .gaps-tight .gap.set { padding: 6px 0; }
+@media (max-width: 379px) { .gaps-tight .gap.one { display: block; } .gaps-tight .gap.one > .chips { margin-top: 8px; } }
+.ck-nums { display: flex; gap: 10px; margin-top: 10px; } .ck-nums div { flex: 1; min-width: 0; } .ck-nums b { display: block; font: 300 25px/1.2 var(--sk-display); font-variant-numeric: tabular-nums; white-space: nowrap; } .ck-nums span { font-size: 13.5px; color: var(--sk-muted); }
+.view .ck-q { margin: 0 0 10px; font: 500 16px/1.35 var(--sk-body); letter-spacing: 0; text-transform: none; color: var(--sk-text); } .view * + .ck-q { margin-top: 22px; } .view h2 + .ck-q { margin-top: 12px; }
+.gap { padding: 15px 0; border-top: 1px solid var(--sk-line); } .gap:first-child { border-top: 0; padding-top: 12px; } .gap:last-child { padding-bottom: 0; }
+.gap > b, .gap.set b { display: block; font: 500 16.5px/1.35 var(--sk-body); overflow-wrap: anywhere; } .gap small { display: block; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .gap .chips { margin-top: 10px; }
+.gap.set { display: flex; align-items: center; gap: 12px; } .gap.set span { flex: 1; min-width: 0; } .gap.set .ic { flex: none; width: 20px; height: 20px; color: var(--sk-a1); } .view .gap.set .linkbtn { flex: none; min-height: 44px; margin: 0; }
+.view .goodthings { margin-top: 14px; } .view .goodthings .field { margin-top: 10px; }
