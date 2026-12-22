@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.110.0** · [A blank day pauses a habit's streak, and only a "no" breaks it](releases/notes-0.110.0.md)
+**0.110.1** · [A nightly tag in a file can start as left out](releases/notes-0.110.1.md)
 
 **0.109.0** · [Nightly tags that know when you are away, and past nights filled in from a file](releases/notes-0.109.0.md)
 

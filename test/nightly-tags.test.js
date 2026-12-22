@@ -112,4 +112,13 @@ t('a row left out is not added, and the past ends even when the nightly tag is l
   assert.equal(mode(S, '2030-03-01', 'fan on'), '');
   assert.equal(IG.plan(S, IG.parse(FILE), LS).rows.find(r => r.kind === 'tag' && r.name === 'Fan on').act, 'add');
 });
+t('a tag with nightly off only gets its past, until the person turns the nightly row on', () => {
+  const file = JSON.stringify({ lumenImport: 1, tags: [{ name: 'Foot bath', from: '2030-03-01', nightly: false, past: { from: '2030-02-26' } }] });
+  const S = fresh(), P = IG.plan(S, IG.parse(file), LS);
+  assert.deepStrictEqual(P.rows.map(r => [r.kind, !!r.skip]), [['tag', true], ['past', false]]);
+  IG.apply(S, P, LS);
+  assert.deepStrictEqual(['2030-02-25', '2030-02-26', '2030-02-28', '2030-03-01'].map(d => mode(S, d, 'foot bath')), ['', 'recurring', 'recurring', '']);
+  const later = IG.plan(S, IG.parse(file), LS); later.rows[0].skip = false; IG.apply(S, later, LS);
+  assert.equal(mode(S, '2030-03-01', 'foot bath'), 'recurring');
+});
 console.log(n + ' nightly tag tests passed');
