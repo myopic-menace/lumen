@@ -1,6 +1,6 @@
 package android.bluetooth;
 public final class BluetoothDevice {
-    public static final int BOND_NONE = 10, BOND_BONDING = 11, BOND_BONDED = 12, TRANSPORT_LE = 2;
+    public static final int BOND_NONE = 10, BOND_BONDING = 11, BOND_BONDED = 12, TRANSPORT_LE = 2, PHY_LE_2M_MASK = 2, PHY_OPTION_NO_PREFERRED = 0;
     private final String address;
     public BluetoothDevice(String address) { this.address = address; }
     public String getAddress() { return address; }

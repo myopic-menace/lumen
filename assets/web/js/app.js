@@ -10764,6 +10764,7 @@
   function ringFailure(message, quiet) {
     ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.'; ringEnd = { ok: false };
     refreshNative(); ringCk = ringChecks();
+    if (quiet && ringWhy().kind === 'drop') autoAt = 0; // cut off partway: coming back to Lumen carries on, with no half hour to wait
     // The Ring page shows the failure itself, with what to check; a toast on top would only cover it.
     keepInputs(true);
     if (!quiet) ringSay();
@@ -10878,10 +10879,17 @@
   }
   // Replay a kept transfer once per run; if that replay fails, fall back to the normal
   // 30-minute Bluetooth rule so a stuck file can't block new readings forever.
-  var replayed = null, autoAt = 0;
+  var replayed = null, autoAt = 0, busyWait = 0;
   function autoSync() {
     if (blocked) return false;
-    if (!ringInfo || !ringInfo.paired || ringInfo.busy) return;
+    if (!ringInfo || !ringInfo.paired) return;
+    if (ringInfo.busy) {
+      // Lumen is already reading the ring behind this page (the morning read, or a sync from before the page was
+      // closed): look again shortly, so what it brings shows up here without leaving and coming back.
+      clearTimeout(busyWait);
+      if (!ringBusy && !ringStreaming()) busyWait = setTimeout(function () { refreshNative(); if (bgNewer()) reloadState(); autoSync(); }, 3000);
+      return;
+    }
     var p = ringInfo.pendingTransfer;
     if (p && replayed !== p) { replayed = p; ringSync(true, true); return; }
     if (ringInfo.handback) return; // the ring was handed back: only Sync now reaches for it again

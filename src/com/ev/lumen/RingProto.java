@@ -123,9 +123,6 @@ public final class RingProto {
     public static byte[] reqHardwareId() { return new byte[]{ 0x18, 0x03, 0x18, 0x00, 0x10 }; }
     public static byte[] reqSetNotification(int flags) { return new byte[]{ 0x1c, 0x01, (byte) flags }; }
     public static byte[] reqStreamSubscribe() { return new byte[]{ 0x16, 0x01, 0x02 }; }
-    public static byte[] reqEventSubscribe(int category, int flags) {
-        return new byte[]{ 0x18, 0x03, (byte) category, (byte) (flags & 0xff), (byte) ((flags >> 8) & 0xff) };
-    }
     public static byte[] reqParamRead(int id) { return new byte[]{ 0x2f, 0x02, 0x20, (byte) id }; }
     public static byte[] reqSetFeatureMode(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x22, (byte) feature, (byte) mode }; }
     public static byte[] reqSetFeatureSubscription(int feature, int mode) { return new byte[]{ 0x2f, 0x03, 0x26, (byte) feature, (byte) mode }; }
@@ -193,10 +190,17 @@ public final class RingProto {
         return frame(0x10, p);
     }
 
-    /* Ring 5 setup the official app sends after signing in (reference project setup_app_stream). */
-    public static final int[][] RING5_SUBSCRIPTIONS = {
-        { 0x14, 0x1000 }, { 0x18, 0x1000 }, { 0x28, 0x0900 }, { 0x34, 0x0400 }, { 0x04, 0x1000 }, { 0x08, 0x1000 }
-    };
+    /* The same history in large batches, delta-coded, on rings that know it (reference project req_ext_get_event):
+       up to 65535 events a request instead of 255, so far fewer round trips. startDs is ring time as above. */
+    public static byte[] reqExtGetEvent(long startDs, int max) {
+        byte[] p = new byte[12];
+        long ms = startDs * 100;
+        p[0] = 0x41; // p[1] = 0: the normal history buffer
+        for (int i = 0; i < 8; i++) p[2 + i] = (byte) ((ms >>> (8 * i)) & 0xff);
+        p[10] = (byte) (max & 0xff); p[11] = (byte) ((max >> 8) & 0xff);
+        return frame(0x2f, p);
+    }
+
     /* Feature ids switched to automatic after pairing: real steps first, then exercise HR, SpO2, daytime HR. */
     public static final int[] CAPTURE_FEATURES = { 0x0b, 0x03, 0x04, 0x02 };
 
@@ -255,6 +259,11 @@ public final class RingProto {
         public boolean progressed(long previous) { return !events.isEmpty() && nextCursor > previous; }
         /* A small batch after the ring said nothing is left: its live tail, not a backlog. */
         public boolean tail(long previous) { return progressed(previous) && bytesLeft == 0 && events.size() < TAIL_BATCH_EVENTS; }
+        /* How many events the ring says it sent and how many arrived. Fewer means some were lost on the way. */
+        public int said = -1, got;
+        /* False when a large batch did not decode to the last byte, or the ring refused it: none of it is used. */
+        public boolean whole = true;
+        public boolean missing() { return said > got; }
     }
 
     static long u32(byte[] b, int o) {
@@ -267,13 +276,106 @@ public final class RingProto {
         Batch b = new Batch();
         List<Event> raw = new ArrayList<Event>();
         for (Packet p : packets) {
-            if (p.tag == 0x11 && p.payload.length >= 6) b.bytesLeft = u32(p.payload, 2);
+            if (p.tag == 0x11 && p.payload.length >= 6) { b.bytesLeft = u32(p.payload, 2); b.said = p.u8(0); }
             else if (p.tag >= HISTORY_EVENT_PREFIX && p.payload.length >= 4) {
                 byte[] body = new byte[p.payload.length - 4];
                 System.arraycopy(p.payload, 4, body, 0, body.length);
                 raw.add(new Event(p.tag, u32(p.payload, 0), body));
             }
         }
+        b.got = raw.size();
+        return checked(b, raw, start);
+    }
+
+    /* The same for a large batch (reqExtGetEvent). Its 0x43 packets carry length-prefixed bundles, split anywhere, of
+       events: control | tag | length | time | body. The first time in a bundle is in milliseconds, later ones are what
+       to add. The body is the one a normal batch gives (reference project ExtEventEnvelopeParser). One lost packet
+       would shift everything after it into nonsense that can still look like events, so unlike the reference project
+       a batch that is not whole to the last byte, or whose count is not the ring's, is marked and never used. */
+    public static Batch decodeExtBatch(List<Packet> packets, long start) {
+        Batch b = new Batch();
+        List<Event> raw = new ArrayList<Event>();
+        java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+        int result = -1;
+        for (Packet p : packets) {
+            if (p.tag != 0x2f) continue;
+            if (p.ext() == 0x43) all.write(p.payload, 1, p.payload.length - 1);
+            else if (p.ext() == 0x42 && p.payload.length >= 10) { b.said = p.u8(1) | (p.u8(2) << 8); b.bytesLeft = u32(p.payload, 4); result = p.u8(9); }
+        }
+        byte[] d = all.toByteArray();
+        int i = 0;
+        long last = -1, lastMs = -1;
+        boolean ok = result == 0;
+        while (ok && i < d.length) {
+            int end = i + 2 > d.length ? -1 : i + 2 + ((d[i] & 0xff) | ((d[i + 1] & 0xff) << 8));
+            if (end < 0 || end > d.length) { ok = false; break; }
+            i += 2;
+            long ms = -1;
+            while (i < end) {
+                int tag = i + 3 > end ? 0 : d[i + 1] & 0xff, stop = i + 3 > end ? end + 1 : i + 3 + (d[i + 2] & 0xff);
+                if (tag < HISTORY_EVENT_PREFIX || stop > end) { ok = false; break; }
+                int at = i + 3, shift = 0;
+                long v = 0;
+                boolean done = false;
+                while (at < stop && shift < 63) { int x = d[at++] & 0xff; v |= (long) (x & 0x7f) << shift; shift += 7; if (x < 0x80) { done = true; break; } }
+                if (!done) { ok = false; break; }
+                ms = ms >= 0 && v < 100000000L ? ms + v : v;
+                long ts = ms / 100;
+                // A normal batch gives readings written in one burst times a tenth of a second apart, so none share one.
+                if (last >= 0 && ms >= lastMs && ts <= last) ts = ms > lastMs ? last + 1 : last;
+                last = ts; lastMs = ms;
+                byte[] body = new byte[stop - at];
+                System.arraycopy(d, at, body, 0, body.length);
+                raw.add(new Event(tag, ts, body));
+                i = stop;
+            }
+        }
+        b.got = raw.size();
+        b.whole = ok && b.said == b.got;
+        if (!b.whole) return b;
+        checked(b, raw, start);
+        if (b.rejected > 0) b.whole = false;
+        return b;
+    }
+
+    static boolean same(Event a, Event b) { return a.tag == b.tag && a.ts == b.ts && java.util.Arrays.equals(a.body, b.body); }
+
+    /* How many events at the start of next are the last ones of held again: the part to leave out where two batches meet. */
+    public static int overlap(List<Event> held, List<Event> next) {
+        for (int k = Math.min(held.size(), next.size()); k > 0; k--) {
+            int i = 0;
+            while (i < k && same(held.get(held.size() - k + i), next.get(i))) i++;
+            if (i == k) return k;
+        }
+        return 0;
+    }
+
+    /* Where the burst of readings that ends a list begins. Asking for a large batch from inside a burst would give the
+       rest of it other times than a normal batch, or miss it, so batches only meet where there is a gap. */
+    public static int burst(List<Event> l) {
+        int i = l.size() - 1;
+        while (i > 0 && Math.abs(l.get(i).ts - l.get(i - 1).ts) <= 1) i--;
+        return i;
+    }
+
+    /* Null when a large batch holds exactly what a normal one did, times included, over the stretch both cover, and that
+       is long enough to tell. Otherwise what differed, for the ring log. */
+    public static String differs(List<Event> normal, List<Event> large) {
+        String why = "nothing in common";
+        for (int from = 0; from < large.size() && !normal.isEmpty(); from++) {
+            Event f = normal.get(0), g = large.get(from);
+            if (f.tag != g.tag || !java.util.Arrays.equals(f.body, g.body)) continue;
+            int n = Math.min(normal.size(), large.size() - from), i = 0;
+            while (i < n && same(normal.get(i), large.get(from + i))) i++;
+            if (i == n) return n >= 100 ? null : "only " + n + " in common";
+            f = normal.get(i); g = large.get(from + i);
+            why = "at " + i + " of " + n + ": kind " + Integer.toHexString(f.tag) + " and " + Integer.toHexString(g.tag) + ", " + (g.ts - f.ts) + " apart in time";
+            if (i > 0) return why;
+        }
+        return why;
+    }
+
+    private static Batch checked(Batch b, List<Event> raw, long start) {
         long anchor = -1, max = start;
         if (start != 0) anchor = start;
         else {

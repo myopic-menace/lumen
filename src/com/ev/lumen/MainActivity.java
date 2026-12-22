@@ -772,6 +772,7 @@ public class MainActivity extends Activity {
                     if (ringBusy || RingLink.BUSY.get() || !transfer.equals(RingLink.read(this, "lastSync")))
                         throw new IOException("Ring readings changed. Tap Sync now to retry.");
                     RingLink.write(this, "savedSync", transfer);
+                    RingHold.end(false);
                     if (a.optBoolean("prune")) {
                         try { ringExec.execute(new Runnable() {
                             @Override public void run() {
@@ -1101,8 +1102,10 @@ public class MainActivity extends Activity {
         }
         final Runnable job = new Runnable() {
             @Override public void run() {
+                RingHold.begin(MainActivity.this);
                 try { ringExec.execute(new Runnable() {
                     @Override public void run() {
+                        boolean saving = false;
                         RingLink link = new RingLink(MainActivity.this, new RingLink.Progress() {
                             @Override public void step(String msg) { ringProgress(msg); }
                         });
@@ -1110,7 +1113,7 @@ public class MainActivity extends Activity {
                         RingLink.trace(MainActivity.this, "=== " + (pair ? "Pair" : what == RING_HANDBACK ? "Hand back" : "Sync") + " · Lumen " + BuildConfig.VERSION + " · " + android.os.Build.MODEL + " · Android API " + android.os.Build.VERSION.SDK_INT);
                         try {
                             res.put("ok", true);
-                            if (pair) { res.put("battery", link.pair()); closeUnusedRingLink(); }
+                            if (pair) { res.put("battery", link.pair()); saving = true; closeUnusedRingLink(); }
                             else if (what == RING_HANDBACK) link.handBack();
                             else {
                                 // 0.75: the sync right after a pairing carries on over the link pairing left open.
@@ -1118,16 +1121,17 @@ public class MainActivity extends Activity {
                                 RingLink.SyncResult r = (kept != null ? kept : link).sync();
                                 res.put("events", r.events);
                                 res.put("battery", r.battery);
+                                saving = true;
                             }
                             res.put("eventsUrl", ORIGIN + "/ring/events");
                         } catch (Exception e) {
                             App.logError(MainActivity.this, (pair ? "pair: " : what == RING_HANDBACK ? "hand back: " : "sync: ") + e);
                             RingLink.trace(MainActivity.this, "FAILED: " + e.getMessage());
                             try { res.put("ok", false); res.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) { }
-                        } finally { ringBusy = false; }
+                        } finally { ringBusy = false; RingHold.end(saving); }
                         callback(cb, res.toString());
                     }
-                }); } catch (RuntimeException e) { ringBusy = false; callback(cb, err(e)); }
+                }); } catch (RuntimeException e) { ringBusy = false; RingHold.end(false); callback(cb, err(e)); }
             }
         };
         ui.post(new Runnable() {

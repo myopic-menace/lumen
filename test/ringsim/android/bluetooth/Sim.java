@@ -77,6 +77,58 @@ public final class Sim {
         public volatile boolean noWorkout = false, frozen = false;
         public volatile int bpm = 0, mode3 = 1, tick = 0;
         public void loseLink() { BluetoothGatt g = link; if (g != null) { unlink(g); g.cb.onConnectionStateChange(g, 8, BluetoothProfile.STATE_DISCONNECTED); } }
+        /* large: knows the large history batch. eat: the notification (counted over the ring's life) that is lost on the way.
+           dropAt: the one at which the link goes. bent: its large batches hold something else than its normal ones. */
+        public volatile boolean large = true, bent = false, hates = false; // hates: lets go of the link when asked for one
+        public volatile int notes = 0, eat = -1, dropAt = 0, fastAsked = 0;
+        private static long ts(byte[] e) { return (e[2] & 0xffL) | ((e[3] & 0xffL) << 8) | ((e[4] & 0xffL) << 16) | ((e[5] & 0xffL) << 24); }
+        public Ring add(int tag, long ts, int... body) {
+            byte[] e = new byte[6 + body.length];
+            e[0] = (byte) tag; e[1] = (byte) (4 + body.length); for (int i = 0; i < 4; i++) e[2 + i] = (byte) (ts >> (8 * i));
+            for (int i = 0; i < body.length; i++) e[6 + i] = (byte) body[i];
+            synchronized (history) { history.add(e); }
+            return this;
+        }
+        /* A long night: readings of several kinds, some written in one burst (a tenth of a second apart in a normal batch,
+           a thousandth in a large one), some sharing one time. */
+        public Ring night(int n, long from) {
+            long t = from;
+            for (int i = 0; i < n; i++) {
+                add(i % 3 == 0 ? 0x80 : i % 3 == 1 ? 0x6f : 0x61, t, i & 255, (i >> 8) & 255, (i >> 16) & 255, 95, 96, 95, 97, 96);
+                t += i % 700 > 660 ? 1 : i % 97 == 0 ? 0 : 23;
+            }
+            return this;
+        }
+        private void varint(java.io.ByteArrayOutputStream o, long v) { while (v > 0x7f) { o.write((int) (v & 0x7f) | 0x80); v >>>= 7; } o.write((int) v); }
+        private void largeBatch(byte[] q, List<byte[]> out) {
+            long startMs = 0; for (int i = 0; i < 8; i++) startMs |= (q[4 + i] & 0xffL) << (8 * i);
+            int max = (q[12] & 0xff) | ((q[13] & 0xff) << 8), sent = 0, inBundle = 0;
+            long left = 0, ms = -1, was = -10, last = -1;
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream(), one = new java.io.ByteArrayOutputStream();
+            synchronized (history) {
+                for (byte[] e : history) {
+                    long t = ts(e);
+                    ms = t == was + 1 ? ms + 1 : t == was ? ms : t * 100; was = t;
+                    if (ms < startMs) continue;
+                    if (sent >= max) { left += e.length; continue; }
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    varint(b, last < 0 ? ms : ms - last); last = ms;
+                    b.write(e, 6, e.length - 6);
+                    if (bent) b.write(1);
+                    one.write(0x11); one.write(e[0]); one.write(b.size()); one.write(b.toByteArray(), 0, b.size());
+                    sent++;
+                    if (++inBundle == 12) { all.write(one.size() & 255); all.write(one.size() >> 8); all.write(one.toByteArray(), 0, one.size()); one.reset(); inBundle = 0; last = -1; }
+                }
+            }
+            if (one.size() > 0) { all.write(one.size() & 255); all.write(one.size() >> 8); all.write(one.toByteArray(), 0, one.size()); }
+            byte[] d = all.toByteArray();
+            for (int i = 0; i < d.length; i += 241) {
+                int n = Math.min(241, d.length - i);
+                byte[] c = new byte[n + 1]; c[0] = 0x43; System.arraycopy(d, i, c, 1, n);
+                out.add(RingProto.frame(0x2f, c));
+            }
+            out.add(f(0x2f, 0x42, sent & 255, sent >> 8, 0, (int) (left & 255), (int) ((left >> 8) & 255), (int) ((left >> 16) & 255), (int) ((left >> 24) & 255), 0, 0));
+        }
         private byte[] nonce;
         private boolean in;
 
@@ -127,6 +179,7 @@ public final class Sim {
                     out.add(f(0x2f, 0x2e, res));
                 }
                 else if (!in) out.add(f(0x2f, 0x2f, 1));
+                else if (ext == 0x41) { if (hates) Sim.lose(this); else if (large) largeBatch(q, out); }
                 else if (ext == 0x29) out.add(f(0x2f, 0x2a, q[3], noWorkout ? 1 : 0));
                 else if (ext == 0x24) { if (!frozen) tick++; out.add(f(0x2f, 0x25, q[3], mode3 == 2 ? 0 : 2, 2, 2, tick & 0xff, 0, 5, 16, 0, 29, bpm, 0, 0, 0)); }
                 else if (ext == 0x20 && q[3] == 3) out.add(f(0x2f, 0x21, 3, mode3, 0, 0, 0));

@@ -15,6 +15,7 @@ public final class BluetoothGatt {
         Sim.after(80, new Runnable() { public void run() { if (up()) cb.onMtuChanged(BluetoothGatt.this, 247, 0); } });
         return true;
     }
+    public void setPreferredPhy(int tx, int rx, int options) { if (up()) { ring.fastAsked++; } }
     public boolean discoverServices() {
         if (!up()) return false;
         // The phone remembers the services of a ring it has listed once.
@@ -40,6 +41,8 @@ public final class BluetoothGatt {
             long at = 30;
             final BluetoothGattCharacteristic reply = svc.getCharacteristics().get(0);
             for (final byte[] n : ns) {
+                if (ring.notes++ == ring.eat) continue; // this one never reaches the phone
+                if (ring.dropAt > 0 && ring.notes >= ring.dropAt) { ring.dropAt = 0; Sim.after(at, new Runnable() { public void run() { ring.loseLink(); } }); return; }
                 Sim.after(at, new Runnable() { public void run() { if (up()) cb.onCharacteristicChanged(BluetoothGatt.this, reply, n); } });
                 at += 12;
             }

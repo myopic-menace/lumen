@@ -71,7 +71,8 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
 (ZIP, CSV or JSON), and works out sleep, readiness and activity scores on the phone from published research.
 
 - **Ring sync (0.2.0):** Data tab, Ring, Pair a reset ring. Lumen installs its own key on the ring, keeps it
-  encrypted with the phone's keystore, then syncs each time the app opens. It never sends the ring's firmware
+  encrypted with the phone's keystore, then syncs each time the app opens. A sync finishes after
+  you leave the app, and carries on by itself when the ring drops its link (0.130). It never sends the ring's firmware
   commands, and sends its factory reset only when the owner chooses "Hand the ring back" and confirms (the
   maker's app cannot reset a ring that holds Lumen's key). Every reading the ring sends is also kept, gzipped,
   in the app's private files, so nights can be worked out again later. Protocol from Th0rgal's open ring protocol project (MIT), credited
