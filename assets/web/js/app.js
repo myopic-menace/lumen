@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -9,7 +9,7 @@
   var fmtNum = SC.fmtNum;
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 30, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
-  var ringInfo = null, ringMsg = '', ringError = '', ringBusy = false, ringEnd = null, gh = null;
+  var ringInfo = null, ringMsg = '', ringError = '', ringCk = {}, ringBusy = false, ringEnd = null, gh = null;
   var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
   var $view = document.getElementById('view');
   // 0.89.2: the scroll listener that set html.scrolled is gone. The veil it switched on was retired in 0.88, and changing a
@@ -811,8 +811,7 @@
   function emptyRing() {
     var imp = function (cls) { return '<button class="btn' + cls + '" data-act="import">Import ring export</button>'; }, r = ringInfo;
     if (!hasNative()) return '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' + imp('');
-    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + (!ringBusy && ringError ? '<p class="small bad" role="status">' + esc(ringError) + '</p>' : '') +
-      '<button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>' + imp(' ghost');
+    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + ringWhyText() + ringMainBtn('') + imp(' ghost');
     var going = r && r.pendingPair || S.ringSetup && rsetup().step > 0;
     if (going) return '<h2>Finish connecting your ring</h2><p class="muted">' + (r && r.pendingPair ? 'Setup is waiting at step 4, pairing.' : 'Setup is at step ' + Math.min(rsetup().step, 4) + ' of 5.') + ' It picks up where you left off.</p>' +
       '<button class="btn" data-act="ringcard">' + ic('ringi') + (r && r.pendingPair ? 'Resume ring setup' : 'Continue ring setup') + '</button>' + imp(' ghost');
@@ -2456,7 +2455,7 @@
     if (ringBusy) return 'Syncing now';
     var ri = ringInfo || {};
     if (ri.paired) {
-      if (ringError) return 'Last sync didn\'t finish';
+      if (ringError) return ringWhy().title;
       var wake = wakeMs(today());
       return ri.lastSync > wake ? 'Ring sent no night yet' : 'Sync to bring in last night';
     }
@@ -2693,8 +2692,9 @@
   }
   function syncFoot(onlyStale) {
     var r = ringInfo || {}, d = today(), b = r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
-    var X = CL.syncLine({ today: d, sample: S.sample, paired: !!r.paired, busy: ringBusy, pending: !!r.pendingTransfer, error: !!ringError, lastSync: r.lastSync || 0, battery: b,
+    var X = CL.syncLine({ today: d, sample: S.sample, paired: !!r.paired, busy: ringBusy, pending: !!r.pendingTransfer, error: ringError ? ringWhy().title : '', lastSync: r.lastSync || 0, battery: b,
       cal: calNow(S.days[d], d), calAt: S.calAt, newest: lastNight(SC.addDays(d, 1)), clock: clock, nice: function (x) { return nice(x, true); } });
+    if (onlyStale && ringNote()) return ''; // the note at the top of Today says it, with the way to fix it
     if (r.paired && b !== null && b >= 20) X.parts.splice(1, 0, 'battery ' + b + '%');
     if (onlyStale && !X.stale && !S.sample && !(r.paired && b !== null && b < 20)) return ''; // sample data and a low ring battery still show
     return '<button class="syncline' + (X.stale ? ' stale' : '') + '" data-act="' + (S.sample ? 'settings' : 'ringcard') + '">' + esc(X.parts.join(' · ')) + '</button>';
@@ -2948,7 +2948,7 @@
     if (isToday) logDay = logDay || today();
 
     // 0.79: crisis support comes before anything else on the page, for the rest of the day it was shown on.
-    if (isToday) h += supportCard();
+    if (isToday) h += supportCard() + ringNote();
     // Use the actual activity score, including missing and rest states.
     // Sleep, Readiness, Movement: the order Everett asked for (Dec 16), the same order as the ring's own app.
     // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads in one glass card with its note beside the ring;
@@ -4821,8 +4821,8 @@
     if (!hasNative() || S.sample) return '';
     var b = r && r.battery !== undefined && r.battery >= 0 ? Math.min(100, r.battery) : null;
     if (r && r.paired) return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
-      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? 'Last sync did not finish' : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + tag('Paired', 'ok') + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
-      '<div class="row2"><button class="btn" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button>' +
+      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? ringWhy().title : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + tag('Paired', 'ok') + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
+      (!ringBusy && ringError && ringWhy().blocked ? '<div>' : '<div class="row2">') + ringMainBtn('') + // a longer label gets the full width
       (r.keySaved ? '<button class="btn ghost" data-act="xset" data-id="ring">' + ic('key') + 'Key saved</button>' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
     var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
     return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
@@ -9133,7 +9133,10 @@
     if (a === 'fwmgo') return mileGo();
     if (a === 'fwmhr') { S.liveHr = true; save(); render(); return true; }
     if (!w || !w.test || w.endAt) return true;
-    if (a === 'fwmretry') { liveBegin('Fitness walk', w.t0, true, true); render(); }
+    if (a === 'fwmretry') {
+      var again = function () { if (S.workout === w && !w.endAt) { liveBegin('Fitness walk', w.t0, true, true); render(); } };
+      if (mileReady(w).btOff) ringRequest('ringBtOn').then(function (o) { if (o && o.ok) again(); else if (!(o && o.cancelled)) ringSetupAct('rsbt'); }); else again();
+    }
     else if (a === 'fwmstart' && w.hold && mileReady(w).ok) {
       // Only what comes after this counts: standing still moves GPS a little.
       w.hold = false; w.t0 = Date.now(); w.fix = []; w.hr = []; w.lastTake = 0; save(); livePause(w, w.t0); haptic(); render(true);
@@ -9145,7 +9148,7 @@
     var now = Date.now(), f = (w.fix || []).slice(-1)[0], g = liveSt && liveSt.gps || '', st = liveSt && liveSt.state || '', b = liveSt && liveSt.bpm;
     var o = { gps: !!f && now - f[0] < 15000 && !/^error/.test(g), hr: st === 'live' && b > 0, gpsText: 'Looking…', hrText: 'Connecting…', bad: /^error/.test(st) || st === 'ended' };
     if (o.gps) o.gpsText = 'Found'; else if (/^error/.test(g)) o.gpsText = /permission/.test(g) ? 'Needs precise location' : g.slice(7) || 'Not working';
-    if (o.hr) o.hrText = b + ' bpm'; else if (o.bad) o.hrText = 'The ring did not answer';
+    if (o.hr) o.hrText = b + ' bpm'; else if (o.bad) { o.btOff = /Bluetooth is off/.test(st); o.hrText = o.btOff ? 'Bluetooth is off' : 'The ring did not answer'; }
     o.ok = o.gps && o.hr; return o;
   }
   function mileNow(w) {
@@ -9183,7 +9186,7 @@
     if (w.hold) {
       var r = mileReady(w);
       return '<div class="mile">' + mileHead('Fitness walk', 'fwcancel') + '<div class="mile-mid" id="mile-ready" data-was="' + esc([r.gpsText, r.hrText, r.ok].join()) + '"><span class="mile-word" aria-live="polite">' + (r.ok ? 'Ready' : 'Getting ready') + '</span><p class="mile-sub">' + (r.ok ? 'Start when you are ready to walk.' : 'Stand still in the open for a moment.') + '</p></div>' +
-        mileRows([['GPS', r.gpsText], ['Heart rate', r.hrText]]) + (r.bad ? '<button class="btn ghost" data-act="fwmretry">Try the ring again</button>' : '') + '<button class="btn" data-act="fwmstart"' + (r.ok ? '' : ' disabled') + '>Start the mile</button></div>';
+        mileRows([['GPS', r.gpsText], ['Heart rate', r.hrText]]) + (r.bad ? '<button class="btn ghost" data-act="fwmretry">' + (r.btOff ? 'Turn on Bluetooth' : 'Try the ring again') + '</button>' : '') + '<button class="btn" data-act="fwmstart"' + (r.ok ? '' : ' disabled') + '>Start the mile</button></div>';
     }
     var o = mileNow(w);
     return '<div class="mile">' + mileHead('Fitness walk', 'fwmstop') + '<div class="mile-mid"><span class="mile-word" id="mile-word" aria-live="polite">' + o.word + '</span>' +
@@ -10467,15 +10470,16 @@
   // What most likely went wrong, in the order worth checking, from the message the phone gave.
   function ringCauses(msg, ck) {
     var m = String(msg || ''), btOk = ck.bt !== false, permOk = ck.perm !== false, bonded = ck.bonded;
+    var BTCHIP = '<button class="chip sm aq" data-act="ringbton">Turn on</button>';
     var app = ['ask', 'The maker\'s app is closed', 'If it is running it takes the ring\'s connection first. Force stop it.', '<button class="chip sm aq" data-act="rsapp">App info</button>'];
     var charger = ['ask', 'Ring on its charger, charger plugged in', 'The charger light should be on, the ring next to the phone.'];
     var reset = ['ask', 'Ring was factory reset', 'And not set up again in the maker\'s app.'];
-    var bt = [btOk ? 'done' : 'bad', btOk ? 'Bluetooth is on' : 'Bluetooth is off', btOk ? 'Lumen checked.' : 'Turn it on, then try again.', btOk ? '' : '<button class="chip sm aq" data-act="rsbt">Settings</button>'];
-    var perm = [permOk ? 'done' : 'bad', permOk ? 'Nearby devices allowed' : 'Nearby devices not allowed', permOk ? 'Lumen checked.' : 'Lumen asks when you try again. If Android stays quiet, allow it in the phone\'s settings for Lumen.'];
+    var bt = [btOk ? 'done' : 'bad', btOk ? 'Bluetooth is on' : 'Bluetooth is off', btOk ? 'Lumen checked.' : 'Turn it on, then try again.', btOk ? '' : BTCHIP];
+    var perm = [permOk ? 'done' : 'bad', permOk ? 'Nearby devices allowed' : 'Nearby devices not allowed', permOk ? 'Lumen checked.' : 'Allow it, then try again.', permOk ? '' : '<button class="chip sm aq" data-act="ringallow">Allow</button>'];
     var bond = bonded === undefined ? ['ask', 'No old pairing on this phone', 'In Bluetooth settings, forget the ring if it is listed.', '<button class="chip sm aq" data-act="rsbt">Settings</button>'] :
       bonded > 0 ? ['bad', 'The phone still has a ring pairing saved', 'Forget it in Bluetooth settings.', '<button class="chip sm aq" data-act="rsbt">Settings</button>'] : ['done', 'No old ring pairing on this phone', 'Lumen checked.'];
     if (/remembers this ring/.test(m)) return { title: 'The phone still remembers the ring', text: 'The pairing it saved before the reset no longer fits. Forget the ring in the phone\'s Bluetooth settings, then try again.', items: [['bad', 'An old pairing is in the way', 'Tap the gear next to the ring, then Forget.', '<button class="chip sm aq" data-act="rsbt">Settings</button>'], bt] };
-    if (/Bluetooth is off|no Bluetooth/.test(m)) return { title: 'Bluetooth is off', text: 'Nothing changed on the ring. Turn Bluetooth on, then try again.', items: [['bad', 'Bluetooth is off', 'Turn it on in the phone\'s settings.', '<button class="chip sm aq" data-act="rsbt">Settings</button>']] };
+    if (/Bluetooth is off|no Bluetooth/.test(m)) return { title: 'Bluetooth is off', text: 'Nothing changed on the ring. Turn Bluetooth on, then try again.', items: [bt] };
     if (/Nearby devices/.test(m) && !/scan for the ring/.test(m)) return { title: 'Lumen needs Nearby devices', text: 'That is Android\'s name for the permission to use Bluetooth. Lumen never uses it for location.', items: [perm, bt] };
     if (/More than one ring/.test(m)) return { title: 'More than one ring is nearby', text: 'Lumen won\'t guess which one to set up. Move other rings well away, then try again.', items: [charger] };
     if (/paused Bluetooth scanning/.test(m)) return { title: 'Android paused the search', text: 'After several tries in a row Android makes apps wait. Give it a minute, then try again.', items: [charger, app] };
@@ -10492,8 +10496,7 @@
       var b = r.battery !== undefined && r.battery >= 0 ? r.battery : null, fresh = !!S.ringSetup && !r.keySaved;
       if (fresh) h += stepper(5);
       h += '<div class="glass card rpaired"><div class="hrow"><span class="tick done lg">' + ic('check') + '</span><span class="k"><b>Ring paired</b><i>' + (ringBusy ? '<span id="ringmsg" role="status">' + esc(ringMsg || 'Syncing') + '</span>' : (r.pendingTransfer ? 'Readings received · save pending' : r.lastSync ? 'Synced ' + esc(ago(r.lastSync)) : 'Not synced yet') + (b !== null ? '<s></s>battery ' + b + '%' : '')) + '</i></span></div>' +
-        (ringBusy ? '<div class="cbar thin busy"><i></i></div>' : '') + (!ringBusy && ringError ? '<p class="small bad" role="status" style="margin-top:10px">' + esc(ringError) + '</p>' : '') +
-        '<button class="btn' + (fresh ? ' ghost' : '') + '" data-act="ringsync"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + (ringBusy ? 'Syncing…' : 'Sync now') + '</button></div>';
+        (ringBusy ? '<div class="cbar thin busy"><i></i></div>' : '') + ringWhyText() + ringMainBtn(fresh ? ' ghost' : '') + '</div>';
       if (r.handback) {
         h += '<div class="rnote warn">' + ic('alert') + '<p><b>Reset sent to the ring ' + esc(ago(r.handback)) + '.</b> It should now be back in its factory state, ready for the maker\'s app.</p></div>' +
           '<div class="glass card hlist">' + live('todo', 'Forget the ring in Bluetooth settings', 'The pairing this phone saved no longer fits the ring.', '<button class="chip sm aq" data-act="rsbt">Settings</button>') +
@@ -10602,12 +10605,59 @@
       } catch (e) { delete cbs[id]; resolve({ ok: false, error: e.message }); }
     });
   }
+  /* 0.122: why the last sync failed, in the same words on every screen (ringwhy.js), with the one button that helps.
+     ringCk is what the phone said about itself at that moment: a Bluetooth that is off explains any other message. */
+  function ringWhy() { var r = ringInfo || {}; return ringError ? RW.why(ringError, { bt: ringCk.bt, perm: ringCk.perm, battery: r.battery, lastSync: r.lastSync || 0, now: Date.now() }) : null; }
+  function ringWhyText() {
+    var w = ringBusy ? null : ringWhy();
+    return w ? '<p class="small" role="status" style="margin-top:10px"><b class="bad">' + esc(w.title) + '.</b> ' + esc(w.text) + '</p>' : '';
+  }
+  // The ring's main button: Sync now, or what has to happen first.
+  function ringMainBtn(cls) {
+    var w = ringBusy ? null : ringWhy(), fix = w && w.blocked;
+    return '<button class="btn' + cls + '" data-act="' + (fix ? w.act : 'ringsync') + '"' + (ringBusy ? ' disabled' : '') + '>' + ic(fix ? 'bt' : 'sync') + (ringBusy ? 'Syncing…' : fix ? w.button : 'Sync now') + '</button>';
+  }
+  // At the top of Today, only for what stops every sync until it is changed on the phone. The rest stays in the sync line.
+  function ringNote() {
+    var r = ringInfo, w = r && r.paired && !S.sample && !ringBusy ? ringWhy() : null;
+    if (!w || !w.blocked) return '';
+    return '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p><b>' + esc(w.title) + '.</b> ' + esc(w.text) + (r.lastSync ? ' Last synced ' + esc(ago(r.lastSync)) + '.' : '') + '</p>' +
+      '<button class="chip sm aq" data-act="' + w.act + '">' + esc(w.button) + '</button></div></div>';
+  }
+  // Toast for a failed sync, unless the screen already shows the reason with its button.
+  function ringSay() {
+    var w = ringWhy(); if (!w) return;
+    if (tab === 'data' && setSub === 'ring' || tab === 'today' && !met && !panel && cur === today() && ringNote()) return;
+    if (w.kind === 'none') toast(w.title + '. ' + w.text);
+    else toastUndo(w.title + '. ' + w.text, function () { ringFix(w.act); }, w.short);
+  }
+  function ringFix(a) {
+    if (a === 'ringsync') { ringSync(false); return; }
+    if (ringBusy) return;
+    var go = function () { ringCk = ringChecks(); if (ringInfo && ringInfo.paired) ringSync(false); else render(); };
+    if (a === 'ringbton') ringRequest('ringBtOn').then(function (o) {
+      if (o && o.ok) go();
+      else if (!(o && o.cancelled)) ringSetupAct('rsbt'); // Android didn't offer its own question: its Bluetooth page does the same
+    });
+    else if (a === 'ringallow') {
+      var p = null; try { p = call('ringAllow'); } catch (e) { }
+      if (p && p.opened) return; // Lumen's page in the phone's settings; coming back picks the sync up
+      if (ringInfo && ringInfo.paired) ringSync(false); else startPair(); // both ask Android's question first
+    }
+  }
+  // Whatever blocked the last sync has been put right since.
+  function ringFixed() {
+    var w = ringBusy ? null : ringWhy(); if (!w || !w.blocked) return false;
+    var ck = ringChecks(); return ck.perm === true && ck.bt === true;
+  }
+  // The phone's Bluetooth came on while Lumen is on screen.
+  L.btOn = function () { if (blocked || ringBusy) return; if (ringError) autoSync(); if (tab === 'data' && setSub === 'ring' && !ringBusy) keepInputs(true); };
   function ringFailure(message, quiet) {
     ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.'; ringEnd = { ok: false };
-    refreshNative();
+    refreshNative(); ringCk = ringChecks();
     // The Ring page shows the failure itself, with what to check; a toast on top would only cover it.
-    if (!quiet && !(tab === 'data' && setSub === 'ring')) toast(ringError);
     keepInputs(true);
+    if (!quiet) ringSay();
   }
   function startPair() {
     if (!hasNative() || ringBusy) return;
@@ -10721,7 +10771,8 @@
     if (p && replayed !== p) { replayed = p; ringSync(true, true); return; }
     if (ringInfo.handback) return; // the ring was handed back: only Sync now reaches for it again
     if (ringStreaming()) return;
-    if (Date.now() - Math.max(ringInfo.lastSync || 0, autoAt) > 30 * 60000) { autoAt = Date.now(); ringSync(true); }
+    var fixed = ringFixed(); // Bluetooth is back or the permission is given: no waiting out the half hour
+    if (fixed || Date.now() - Math.max(ringInfo.lastSync || 0, autoAt) > 30 * 60000) { autoAt = Date.now(); ringSync(true); if (fixed) keepInputs(true); }
   }
 
   /* ---------- 0.81 pull to refresh ----------
@@ -10793,7 +10844,7 @@
     if (!force && (ringBusy || hcReading || !PTR.shown)) return;
     clearTimeout(PTR.guard);
     var e = PTR.ring ? ringEnd : null, failed = PTR.ring && (!e || !e.ok);
-    if (failed) { pullState('fail'); pullSay('Couldn’t sync the ring'); if (ringError) toast(ringError); }
+    if (failed) { pullState('fail'); pullSay(ringError ? ringWhy().title : 'Couldn’t sync the ring'); ringSay(); }
     else {
       pullState('done');
       pullSay(PTR.note ? PTR.note : !e ? 'Up to date' : e.days ? 'Synced · ' + e.days + (e.days === 1 ? ' day' : ' days') + ' updated' : e.events ? 'Synced' : 'Synced · nothing new');
@@ -10860,7 +10911,7 @@
   }
   function aiFresh() {
     var r = ringInfo, out = {}, st = hcStatus();
-    if (r && r.paired) out.ring = (r.lastSync ? 'last read ' + LS.localStamp(new Date(r.lastSync)).replace('T', ' ') : 'not read yet') + (AISH.ringTried && !(ringEnd && ringEnd.ok) ? '. It could not be reached just now, so newer readings may be missing' : '') + '.';
+    if (r && r.paired) out.ring = (r.lastSync ? 'last read ' + LS.localStamp(new Date(r.lastSync)).replace('T', ' ') : 'not read yet') + (AISH.ringTried && !(ringEnd && ringEnd.ok) ? '. It could not be read just now' + (ringError ? ' (' + ringWhy().title + ')' : '') + ', so newer readings may be missing' : '') + '.';
     if (st && st.available) out.hc = S.hcAuto === false || !(st.granted || []).length ? 'not in use.' : AISH.hcRead ? 'read just now.' : 'not read just now.';
     return out;
   }
@@ -12736,7 +12787,7 @@
       if (!(o && o.ok)) { if (!(o && o.cancelled)) toast(o && o.error || 'Could not restore the ring key'); return; }
       refreshNative(); toast('Key restored. Checking it with the ring.'); startPair();
     });
-    else if (a === 'ringsync') ringSync(false);
+    else if (a === 'ringsync' || a === 'ringbton' || a === 'ringallow') ringFix(a);
     else if (a === 'ringlog') {
       // 0.68: the log goes out with a summary of what the ring sent over the last two days (counts and sleep windows).
       var shareLog = function (extra) { var lg = null; try { lg = call('ringLogShare', { extra: extra || '' }); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.'); };

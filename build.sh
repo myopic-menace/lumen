@@ -105,6 +105,8 @@ TZ=America/Denver node test/pull.smoke.js | tail -1
 TZ=America/Denver node test/autowalk.test.js | tail -1
 TZ=America/Denver node test/autowalk.smoke.js | tail -1
 TZ=America/Denver node test/aishare.test.js | tail -1
+TZ=America/Denver node test/ringwhy.test.js | tail -1
+TZ=America/Denver node test/ringwhy.smoke.js | tail -1
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest

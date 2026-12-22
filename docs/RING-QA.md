@@ -5,6 +5,7 @@ Lumen never changes the ring's firmware, and resets the ring only from "Hand the
 | Scenario | Pass condition |
 | --- | --- |
 | Fresh install; Bluetooth off, then restored | Actionable error; retry does not require clearing app data. |
+| Paired ring; open Lumen with Bluetooth off | Today says Bluetooth is off. Turn on Bluetooth shows Android's question; yes starts a sync, no changes nothing. Turning it on in quick settings syncs without a tap. |
 | First-time Nearby devices request (allow and deny) | One visible prompt; allow resumes the same action; deny leaves a clear recovery instruction and pending state clears. |
 | Test ring nearby; scan fails or returns multiple rings | No fresh key is sent, and the UI identifies the correct recovery step. |
 | Phone still holds a Bluetooth bond from before the ring's reset | Pairing stops with an instruction to forget the ring in the phone's Bluetooth settings; after that, Pair works without clearing app data. |
