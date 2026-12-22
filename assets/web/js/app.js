@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -114,7 +114,7 @@
     if (tab === 'habits' && (habOpen || todoOpen)) { habOpen = todoOpen = null; resetForms(); render(true); return true; }
     if (tab === 'data' && setSub) { setSub = null; render(true); return true; }
     if (tab === 'data') { leaveSettings(); return true; }
-    if (tab === 'today' && sheet) { sheet = null; render(); return true; }
+    if (sheet && (tab === 'today' || sheet === 'longevity')) { sheet = null; render(); return true; }
     if (tab === 'today' && met) { metBack(); return true; }
     if (tab === 'trends' && tCmp && tv?.area) return trendAct('vcmpset', '');
     if (tab === 'trends' && tPts) return trendAct('vpts', '');
@@ -443,9 +443,18 @@
   }
   // A day can exist with no night in it (steps from Health Connect, a day not worn). Every score is then an empty
   // one, never null, so no screen has to check before reading it.
+  /* What the scores need besides the ring's days: each day's training in minutes, which days were rest days, and an age
+     for the step range. Sample data has no log, so it gets a made-up week of its own. */
+  var SAMPLE_WEEK = [null, { mod: 45, vig: 0, str: 0 }, { mod: 0, vig: 0, str: 40 }, { mod: 50, vig: 0, str: 0 }, null, { mod: 15, vig: 25, str: 0 }, { mod: 60, vig: 0, str: 35 }];
+  function trainOf(d) {
+    var k = 'train:' + d;
+    if (!(k in cache)) cache[k] = S.sample ? SAMPLE_WEEK[new Date(d + 'T12:00:00Z').getUTCDay()] : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); });
+    return cache[k];
+  }
+  function scorePlan(d) { return Object.assign(OP.plan(S, d), { train: trainOf, restOn: function (x) { return !!(S.restDays && S.restDays[x]); }, age: +S.hrAge || null }); }
   function scores(d) {
     if (!cache[d]) {
-      var s = SC.day(S.days, d, Object.assign(OP.plan(S,d), { drank: drankBefore(d), us: S.units === 'us' })), none = function () { return { score: null, parts: [], notes: [] }; };
+      var s = SC.day(S.days, d, Object.assign(scorePlan(d), { drank: drankBefore(d), us: S.units === 'us' })), none = function () { return { score: null, parts: [], notes: [] }; };
       cache[d] = { sleep: s.sleep || none(), readiness: s.readiness || none(), activity: s.activity || none() };
     }
     return cache[d];
@@ -456,9 +465,8 @@
     if (!cache[k]) cache[k] = SC.day(S.days, d, Object.assign(OP.plan(S, d), { rules: 'before' }));
     return cache[k];
   }
-  /* 0.58: Today's scores while today is still going. Movement counts the last 24 hours (SC.activityLive): yesterday's
-     steps and active calories fade out across the day, so the morning doesn't start at zero. Every other day, and
-     Trends, history, exports and the day's stored score, use scores(d) as before. */
+  /* Today's scores while today is still going: movement covers the last 7 days, and the day about to leave them fades
+     out as today goes on (SC.activityLive). Every other day, Trends, history and exports use scores(d). */
   function dayFrac(d) {
     var p = d.split('-'), start = new Date(+p[0], +p[1] - 1, +p[2]).getTime();
     return Math.max(0, Math.min(1, (Date.now() - start) / 864e5));
@@ -476,7 +484,7 @@
   function liveScores(d) {
     var sc = scores(d);
     if (d !== today() || S.sample) return sc;
-    var a = SC.activityLive(S.days, d, OP.plan(S, d), dayFrac(d));
+    var a = SC.activityLive(S.days, d, scorePlan(d), dayFrac(d));
     return a ? { sleep: sc.sleep, readiness: sc.readiness, activity: a } : sc;
   }
   // The days Today can step through: every ring day, and today itself even before the ring has anything for it.
@@ -545,7 +553,7 @@
     // Today means today. Before the ring has synced it says so and still offers the next thing;
     // it used to fall back to the newest ring day, which showed yesterday under the Today tab with nothing to tap.
     if (!cur || (!S.days[cur] && cur !== today())) cur = today();
-    if (tab !== 'today' || overlay() || !days.length) sheet = null;
+    if ((tab !== 'today' && !(tab === 'trends' && tTab === 'points' && !tv && sheet === 'longevity')) || overlay() || !days.length) sheet = null;
     if (tab !== 'habits' || overlay() || habEdit || todoEdit) dice = null;
     if (autoHabits()) save();
     stepAutoSync();
@@ -838,7 +846,7 @@
   var sheet = null, sheetIn = false;
   var UP = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>';
   // The notes under a readiness score: its own, then the night's, because readiness is built on that night. Movement's
-  // notes stay on the Movement sheet (0.78: "Counts the last 24 hours..." was showing under Readiness).
+  // notes stay on the Movement sheet (0.78: its note on the days it counts was showing under Readiness).
   function dayNotes(sc) {
     var notes = [];
     ['readiness', 'sleep'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); });
@@ -1112,7 +1120,7 @@
     z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
     z45Min: 'Minutes of hard effort (zones 4 and 5), where talking is difficult.',
     vo2est: 'An estimate of how well your heart and lungs deliver oxygen (VO2 max). Higher is fitter, and it changes slowly.',
-    actScore: 'Lumen\'s own score for how active the day was, from steps and active calories.',
+    actScore: 'Lumen\'s own score for your last 7 days: aerobic, strength and hard minutes, and steps.',
     spo2: 'The oxygen level in your blood overnight, read against what is usual at your altitude, never a sea-level norm.',
     liftSets: 'Sets you logged, on the days you lifted.', liftVol: 'Reps times weight as logged, added up for each lifting day.',
     habits: 'The share of the habits due each day that you did.',
@@ -2391,7 +2399,7 @@
   function moveScoreOf(d) {
     if (cache[d]) return cache[d].activity.score;
     var k = 'move:' + d;
-    if (!(k in cache)) { var a = SC.activity(S.days, d, OP.plan(S, d)); cache[k] = a ? a.score : null; }
+    if (!(k in cache)) { var a = SC.activity(S.days, d, scorePlan(d)); cache[k] = a ? a.score : null; }
     return cache[k];
   }
   /* The week on a tile (0.96): seven bars, the last 7 days ending on the day shown. The bars start at 40, not zero, so
@@ -2692,7 +2700,7 @@
     return '<div class="au-gauge" style="--fill:'+(target&&cal>0?Math.min(100,cal*100/target):0)+'%"><b>'+(Number.isFinite(cal)?num(cal):'–')+'</b>'+
       (target?'/ '+num(target):'')+' kcal today</div>'+(r.steps==null&&noSteps()&&!km?'':'<div class="between">'+[r.steps==null?(noSteps()?'':'Steps pending'):num(r.steps)+' steps',
       km?toShow({unit:'km'},km)+' '+shown({unit:'km'})+' logged':''].filter(Boolean).join(' · ')+'</div>')+
-      line('Movement score · last 24 hours',score==null?'Waiting for readings':score+' · includes yesterday’s weighted activity')+
+      line('Movement score · last 7 days',score==null?'Waiting for readings':String(score))+
       list.map(e=>line(e.activity||e.exercise||e.name,e.min?e.min+' min':'Logged')).join('')+
       '<button class="btn ghost" data-act="au-week">Workout recap</button>';
   }
@@ -2889,7 +2897,7 @@
       (ringSel === 'readiness' ? dayNotes(sc) : ringSel === 'sleep' && r.stagesMissing ? sel.notes.filter(function (n) { return !/^Estimated from the ring's heart readings/.test(n); }) : sel.notes).slice(0, 4).forEach(function (n) { h += '<div class="note">' + esc(n) + '</div>'; });
       if(ringSel==='activity' && isToday) h+='<button class="btn ghost" data-act="bsheet" data-id="move">Movement and workouts</button>';
       if (ringSel === 'activity' && s === null && !sel.notes.length)
-        h += '<div class="note">Movement needs both steps and active calories. Check sync for new readings.</div>';
+        h += '<div class="note">Movement needs 4 days with steps or a workout. Check sync for new readings.</div>';
       if (ringSel==='sleep' && r.unclassified) h+=line('Unclassified sleep',SC.hm(r.unclassified));
       if (ringSel === 'sleep' && r.stagesMissing) h += '<div class="note">The ring sent ' + (r.windowEstimated ? 'no sleep window or stages for this night, so the window is taken from its overnight heart readings' : 'the time in bed for this night but no sleep stages') + '. ' + (r.sleepFrom === 'heart' ? 'Time asleep is worked out from when the ring recorded sleeping heart readings and no movement.' : r.sleepFrom === 'motion' ? 'It sent too few overnight heart readings, so time asleep is worked out from the minutes you lay still.' : 'It sent too few overnight heart readings or movement readings to tell sleep from time in bed.') + ' Heart rate, HRV and temperature are measured.</div>';
       if (ringSel === 'sleep' && r.ringSent && r.ringSent.heart <= 3 && !r.ringSent.stages && r.sleepEstimated) h += '<div class="note">The ring sent almost no readings from this night (' + r.ringSent.heart + ' heart ' + (r.ringSent.heart === 1 ? 'block' : 'blocks') + '), so Lumen can\'t score it. Was the ring on and charged? If it was, share the ring log from Settings › Ring so the cause can be found.</div>';
@@ -2912,6 +2920,7 @@
         h += '<div class="row"><span class="k">' + esc(p.k) + '</span><span class="v">' + esc(p.v) + '</span><span class="bar' + (p.score !== null && p.score < 60 ? ' low' : '') + '"><i style="width:' + w + '%"></i></span></div>';
       });
       h += '</div>';
+      if (ringSel === 'activity') { var kc = calNow(r, cur); if (Number.isFinite(kc)) h += line('Active calories', num(kc) + ' kcal · shown without points'); }
       // What full marks takes in each part, the part holding the score back the most first.
       if (s !== null) {
         var full = SC.to100(sel.parts, Object.assign({ us: S.units === 'us' }, OP.plan(S, cur))), held = full[0];
@@ -2920,7 +2929,7 @@
       }
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
       if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
-      if (s !== null) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring is stricter now', 'See your last two weeks, before and now') + '</div>';
+      if (s !== null) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring has changed', 'See your last two weeks, before and now') + '</div>';
       trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', noSteps() ? 'activeCal' : 'steps', 'Movement trends'];
     } else if (sheet === 'body') {
       head = badge('pulse', 'teal') + '<span class="k"><b>Body signals</b><i>' + (isToday ? 'Last night' : 'That night') + ', against your last two weeks</i></span>';
@@ -2952,6 +2961,12 @@
     if (/^bdue/.test(a)) return dueAct(a, id);
     if (a === 'bsheet') { sheet = id; sheetIn = true; haptic(); render(); return true; }
     if (a === 'bclose') { sheet = null; render(); return true; }
+    if (a === 'bsex') { S.sex = id === 'f' ? 'f' : 'm'; cache = {}; save(); haptic(); render(); return true; }
+    if (a === 'bage') {
+      var ag = +(document.getElementById('lg-age') || {}).value;
+      if (!(ag >= 18 && ag <= 100)) { toast('Age is between 18 and 100'); return true; }
+      S.hrAge = Math.round(ag); cache = {}; save(); haptic(); render(); return true;
+    }
     if (a === 'bquick') {
       sheet = null;
       if (id === 'breathe') return qAct('qbreathe', 'slow');
@@ -3611,6 +3626,65 @@
      notice.js, optimize.js), with their own rules for when there is enough to say. Where nothing qualifies the card
      says so and shows no bars. */
   var PNAME = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Movement' }, tPts = null;
+  /* ---------- Longevity: about 90 days in one slow number (longevity.js) ---------- */
+  // The newest VO2 max there is: a measured test from the last year, else the ring maker's estimate, else Lumen's own.
+  function vo2For(d) {
+    var from = SC.addDays(d, -365), t = LS.ofType(S, 'metric').filter(function (e) { return e.name === VO2[0] && e.unit === 'mL/kg/min' && +e.value > 0 && e.day <= d && e.day >= from; }).pop();
+    if (t) return { v: +t.value, measured: true, sea: +t.value / (1 - AL.vo2Drop(S.altFt)), day: t.day };
+    for (var i = 0; i < 90; i++) { var r = S.days[SC.addDays(d, -i)]; if (r && r.vo2maker > 0) return { v: +r.vo2maker, measured: false }; }
+    var est = vo2On(d); return est ? { v: est, measured: false } : null;
+  }
+  function longOf(d) {
+    var k = 'long:' + d;
+    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: moveScoreOf, vo2: vo2For(d), age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null) });
+    return cache[k];
+  }
+  // How it moved over the last four weeks, in words.
+  function longMove(d) {
+    var P = longLine(d), now = P[P.length - 1], was = P.filter(function (p) { return p.i === 8; })[0];
+    if (!now || now.i !== 12 || !was) return 'Your last 90 days';
+    var c = now.v - was.v; return c ? (c > 0 ? 'Up ' : 'Down ') + Math.abs(c) + ' in a month' : 'Steady for a month';
+  }
+  function longLast(d) { var m = longMove(d); return m === 'Your last 90 days' ? m : 'Last 90 days · ' + lcFirst(m); }
+  // What it still waits for, in one line: the part furthest from ready.
+  function longWait(L) { var w = L.wait.slice().sort(function (a, b) { return a.have / a.need - b.have / b.need; })[0]; return w ? w.k + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit : ''; }
+  /* The card at the top of Health (Everett's pick C, Dec 22): the number over its last 13 weeks. A tap opens the detail. */
+  function longCard(d) {
+    var L = longOf(d), s = L.score, sub = s === null ? longWait(L) : longLast(d);
+    return '<button class="glass card lg-card" data-act="bsheet" data-id="longevity" aria-label="' + esc('Longevity ' + (s === null ? 'not available yet' : s) + '. ' + sub + '. Open the detail') + '">' +
+      '<span class="lg-top"><span><span class="kicker">Longevity</span><span class="lg-sub">' + esc(sub) + '</span></span><b class="sk-num' + (s === null ? ' none' : '') + '">' + (s === null ? '–' : s) + '</b></span>' + longChart(d, 74) + '</button>';
+  }
+  // The last 13 weeks as one smooth line, from the first week there is.
+  function longChart(d, H) {
+    var P = longLine(d); if (P.length < 3) return '';
+    var W = 340, v = P.map(function (p) { return p.v; }), lo = Math.min.apply(null, v) - 3, hi = Math.max.apply(null, v) + 3, i0 = P[0].i, i1 = P[P.length - 1].i;
+    var x = function (p) { return (4 + (W - 12) * (p.i - i0) / (i1 - i0)).toFixed(1); }, y = function (p) { return (6 + (H - 12) * (1 - (p.v - lo) / (hi - lo))).toFixed(1); }, l = P[P.length - 1];
+    var path = P.map(function (p, j) { if (!j) return 'M' + x(p) + ',' + y(p); var a = P[j - 1], m = ((+x(a) + +x(p)) / 2).toFixed(1); return 'C' + m + ',' + y(a) + ' ' + m + ',' + y(p) + ' ' + x(p) + ',' + y(p); }).join('');
+    return '<svg class="lg-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Longevity over ' + (i1 - i0) + ' weeks, from ' + P[0].v + ' to ' + l.v + '"><defs><linearGradient id="lgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BAF8F0" stop-opacity=".28"/><stop offset="1" stop-color="#BAF8F0" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + path + 'L' + x(l) + ',' + H + 'L' + x(P[0]) + ',' + H + 'Z" fill="url(#lgf)"/><path d="' + path + '" fill="none" stroke="#BAF8F0" stroke-width="2.2" stroke-linecap="round"/><circle cx="' + x(l) + '" cy="' + y(l) + '" r="4" fill="#BAF8F0"/></svg>';
+  }
+  function longDetail(d) {
+    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], fit = L.parts[0], drop = fit.measured ? AL.vo2Drop(S.altFt) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
+    var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' + (drop ? ' at your altitude' : '') : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
+      Movement: '100 takes 13 weeks of full Movement scores', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
+    var h = longChart(d, 92);
+    if (L.score === null) h += '<p class="pt-lead">This score needs a longer look. ' + L.wait.map(function (w) { return esc(w.k) + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit + '.'; }).join(' ') + '</p>';
+    else h += '<p class="pt-lead">' + (low.score >= 99.5 ? 'Every part is close to its best.' : esc(low.k) + ' has the most room to grow.') + '</p>';
+    h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i><small>' + p.w + '% of the score. ' + esc(say[p.k]) + '.</small></div>'; }).join('');
+    if (!S.sample && !(S.hrAge && S.sex)) h += '<div class="lg-set"><p><b>Your age and sex</b><br>Cardio fitness is compared with people like you.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (S.hrAge ? '' : '<div class="inrow">' + fld('Age', inp('lg-age', '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="bage">Save</button></div>') + '</div>';
+    if (L.cap === 'weak') h += '<p class="small muted">It stops at 80 while ' + lcFirst(L.weak) + ' is under 50.</p>';
+    if (L.score !== null && !fit.measured) h += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
+    return h + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>';
+  }
+  function longSheet(d) {
+    var s = longOf(d).score;
+    return sheetBox({ act: 'bclose', enter: sheetIn, label: 'Longevity', body: longDetail(d),
+      head: '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>Longevity</b><i>' + esc(s === null ? 'Your last 90 days' : longLast(d)) + '</i></span>' });
+  }
+  // The score at the end of each of the last 13 weeks, oldest first, for its line.
+  function longLine(d) { var out = []; for (var i = 12; i >= 0; i--) { var v = longOf(SC.addDays(d, -7 * i)).score; if (v !== null) out.push({ i: 12 - i, v: v }); } return out; }
+
   // A score's points over 7 days. Today's movement is left out until the day is over. back: 1 for the 7 days before.
   function pointsWeek(k, back) {
     var ck = 'pts:' + k + ':' + today() + ':' + (back || 0);
@@ -3687,21 +3761,17 @@
   }
   function walkedOn(d) { return LS.forDay(S, d).some(function (e) { return /^(cardio|workout)$/.test(e.type) && /\b(walk|hike)/i.test(e.activity || e.name || ''); }); }
   function trainedOn(d) { return sumOf(d).workoutMin > 0; }
-  // Goal minus average over the last 7 finished days, rounded to steps a person would use.
-  function shortBy(k, goal, unit) {
-    var a = tstat(k, spanDays(SC.addDays(today(), -1), 7));
-    return a.n ? Math.round((goal - a.avg) / unit) * unit : 0;
-  }
   // One part that costs points: what to do about it, the evidence, and the reminder that fits.
   function pointPlan(k, part) {
-    // A movement goal earns 85 of its 100, so a card about reaching the goal promises only the points up to there.
-    var gain = null, toGoal = function (short, unit) { var g = part ? part.miss - part.share * 0.15 : 0; if (short < unit || g < PO.MIN_POINTS) return false; gain = g; return true; };
+    // A movement card asks for one realistic step, and promises only the points that step earns.
+    var gain = null, step = function (curve, now, add) { gain = part ? Math.max(1, part.share * (SC.curve(now + add, SC.CURVES[curve]) - SC.curve(now, SC.CURVES[curve])) / 100) : null; };
+    var wk = { mod: 0, vig: 0, str: 0 }; spanDays(SC.addDays(today(), -1), 7).forEach(function (d) { var t = trainOf(d); if (t) { wk.mod += t.mod; wk.vig += t.vig; wk.str += t.str; } });
     var wind = { wind: true }, g = OP.plan(S, today()), none = { text: S.sample ? 'Personal comparisons stay off with sample data.' : 'No clear pattern yet. Lumen keeps checking as days arrive.' };
     var with_ = function (title, ev, rem) { ev = ev || none; return { title: ev.title || title, text: ev.text, gain: gain, bars: ev.bars || '', k: ev.k, rem: S.sample ? null : ev.rem || rem || null }; };
     var held = function (o, title) { var p = heldFor(o); return p ? { title: title || (p.factor === 'steady' ? 'Keep a steadier bedtime' : 'Have more active days'), text: NT.describe(p).text, bars: heldBars(p), k: p.k, rem: p.factor === 'steady' ? wind : { habit: 'Go for a walk', at: 1020 } } : null; };
     // Your own normal earns 75 of 100 on the heart parts: a week around it is not a week that needs recovering from.
     var atNormal = part && part.share > 0 && part.got / part.share >= 0.7;
-    if (k === 'Timing') {
+    if (k === 'Usual time') {
       var b = S.sample ? {} : bedNow(), e = null;
       if (b.from === 'nights' && !b.cbti && b.late && b.late.score > 0) {
         var to = clockMin(b.best.t + BD.BUCKET);
@@ -3711,20 +3781,26 @@
       return with_('Get to bed at a steadier time', e, wind);
     }
     if (k === 'Total sleep') return with_('Get to bed a little earlier', S.sample ? null : held('sleep', 'Get to bed a little earlier'), wind);
-    if (k === 'Falling asleep') return with_('Wind down a little earlier', S.sample ? null : factorFor('latency', true), wind);
+    if (k === 'Fell asleep') return with_('Be asleep by 11:30 PM', { text: 'Asleep between 10:00 and 11:30 PM earns these points.' }, wind);
     if (k === 'Efficiency') return with_('Give your sleep fewer interruptions', S.sample ? null : factorFor('Efficiency'), null);
-    if (k === 'HRV balance') return with_(atNormal ? 'Lift your HRV above your normal' : 'Help your HRV recover', S.sample ? null : held('hrv') || factorFor('HRV'), null);
-    if (k === 'Mean overnight heart rate') return with_(atNormal ? 'Bring your overnight heart rate below your normal' : 'Help your heart rate settle at night', S.sample ? null : held('hrv') || factorFor('Overnight heart rate', true), null);
-    if (k === 'Sleep balance') return with_('Catch up on sleep a little each night', null, wind);
-    if (k === 'Recovery from activity') return with_('Follow hard days with easier ones', null, null);
-    if (k === 'Steps') {
-      var n = shortBy('steps', g.steps, 100), w = S.sample ? null : dayGroups('steps', walkedOn);
-      // Just under the goal on average, it is the quiet days that cost the points: "10 more" would not earn them back.
-      return with_(!toGoal(n, 1) ? 'Go past your step goal' : n >= Math.max(100, g.steps * 0.05) ? 'Walk about ' + num(n) + ' more steps a day' : 'Walk a little more on your quieter days', w && { text: 'Days with a logged walk go further.', bars: pointBars([['Walk logged', num(w.on), w.on], ['No walk', num(w.off), w.off]], w.nOn + ' and ' + w.nOff + ' days') }, { habit: 'Go for a walk', at: 1020 });
+    if (k === 'HRV last night' || k === 'HRV over 7 days') return with_(atNormal ? 'Lift your HRV above your normal' : 'Help your HRV recover', S.sample ? null : held('hrv') || factorFor('HRV'), null);
+    if (k === 'Heart rate asleep') return with_(atNormal ? 'Bring your heart rate asleep down over time' : 'Help your heart rate settle at night', S.sample ? null : held('hrv') || factorFor('Overnight heart rate', true), null);
+    if (k === 'Aerobic minutes') {
+      var eq = wk.mod + 2 * wk.vig, more = Math.min(60, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
+      return with_('Add about ' + more + ' minutes of cardio this week', { text: 'You had ' + num(eq) + ' of 450 minutes in the last 7 days. Hard minutes count twice.' }, { habit: 'Easy cardio', at: 1020 });
     }
-    if (k === 'Active calories') {
-      var c = shortBy('activeCal', g.cal, 10), t = S.sample ? null : dayGroups('activeCal', trainedOn);
-      return with_(!toGoal(c, 1) ? 'Go past your calorie goal' : c >= Math.max(10, g.cal * 0.05) ? 'Burn about ' + num(c) + ' more calories a day' : 'Move a little more on your quieter days', t && { text: 'Workout days carry this number.', bars: pointBars([['Workout days', num(t.on), t.on], ['Other days', num(t.off), t.off]], t.nOn + ' and ' + t.nOff + ' days') }, { habit: 'Move for 20 minutes', at: 1020 });
+    if (k === 'Strength') {
+      var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5); step('strength', wk.str, lift);
+      return with_('Add ' + lift + ' minutes of strength this week', { text: 'You had ' + num(wk.str) + ' of 90 minutes in the last 7 days.' }, { habit: 'Strength session', at: 1020 });
+    }
+    if (k === 'Hard minutes') {
+      step('hard', wk.vig, Math.min(15, 75 - wk.vig));
+      return with_('Make one session this week harder', { text: 'You had ' + num(wk.vig) + ' of 75 hard minutes in the last 7 days. Four rounds of 4 hard minutes add 16.' }, null);
+    }
+    if (k === 'Steps') {
+      var avg = tstat('steps', spanDays(SC.addDays(today(), -1), 7)), top = S.hrAge >= 60 ? 8000 : 10000, n = avg.n ? Math.max(100, Math.min(1500, Math.ceil((top - avg.avg) / 100) * 100)) : 1000, w = S.sample ? null : dayGroups('steps', walkedOn);
+      if (avg.n) step('steps', avg.avg * 10000 / top, n * 10000 / top);
+      return with_('Walk about ' + num(n) + ' more steps a day', w && { text: 'Days with a logged walk go further.', bars: pointBars([['Walk logged', num(w.on), w.on], ['No walk', num(w.off), w.off]], w.nOn + ' and ' + w.nOff + ' days') }, { habit: 'Go for a walk', at: 1020 });
     }
     return with_(k, null, null);
   }
@@ -3744,11 +3820,13 @@
     ['readiness', 'sleep', 'activity'].forEach(function (k) {
       W[k] = pointsWeek(k);
       // During the sleep-window program bedtime belongs to the program, so nothing here asks for an earlier one.
-      var p = PO.pick(W[k], function (x) { return !(B.cbti && (x === 'Total sleep' || x === 'Sleep balance')); });
+      var p = PO.pick(W[k], function (x) { if (B.cbti && (x === 'Total sleep' || x === 'Fell asleep')) return false;
+        // Hard sessions come after a base: nobody under 150 minutes a week is told to go harder.
+        return x !== 'Hard minutes' || spanDays(SC.addDays(today(), -1), 7).reduce(function (t, d) { var v = trainOf(d); return v ? t + v.mod + 2 * v.vig : t; }, 0) >= 150; });
       if (p) { var pl = pointPlan(p.k, p.part); picks.push({ s: k, pl: pl, gain: pl.gain === null ? p.gain : pl.gain }); }
     });
     picks.sort(function (a, b) { return b.gain - a.gain; });
-    var h = pointTiles() + '<h2 class="pt-h">Costing You Points</h2>';
+    var h = longCard(today()) + pointTiles() + '<h2 class="pt-h">Costing You Points</h2>';
     picks.forEach(function (x) {
       var pl = x.pl; if (pl.k) used.push(pl.k); var gain = Math.round(x.gain);
       cards += '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b><i>' + esc(pl.text) + '</i></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + pointRemind(pl.rem) + '</div>';
@@ -3759,7 +3837,7 @@
     var N = notice(), never = neverTips(), good = N ? N.P.held.filter(function (p) { return p.good && !never[p.k]; }).sort(function (a, b) { return b.diff / b.minSize - a.diff / a.minSize; }) : [];
     good = good.filter(function (p) { return used.indexOf(p.k) < 0; })[0] || good[0];
     if (good) {
-      var part = W[good.outcome === 'sleep' ? 'sleep' : 'readiness'], pp = part.n >= MIN_T && part.parts.filter(function (p) { return p.k === (good.outcome === 'sleep' ? 'Total sleep' : 'HRV balance') && p.n; })[0], share = pp && Math.round(pp.share);
+      var part = W[good.outcome === 'sleep' ? 'sleep' : 'readiness'], pp = part.n >= MIN_T && part.parts.filter(function (p) { return p.k === (good.outcome === 'sleep' ? 'Total sleep' : 'HRV last night') && p.n; })[0], share = pp && Math.round(pp.share);
       h += '<h2 class="pt-h">Working For You</h2><div class="glass card pt-card"><div class="pt-top"><span><b>' + (good.factor === 'steady' ? 'Steady bedtimes' : 'Active days') + ', then ' + (good.outcome === 'sleep' ? 'longer nights' : 'higher HRV') + '</b><i>' +
         esc(pp ? pp.k + ' earned ' + Math.round(pp.got) + ' of ' + share + ' points.' : NT.describe(good).text) + '</i></span></div>' + (used.indexOf(good.k) < 0 ? heldBars(good) : '') + '</div>';
     }
@@ -3786,7 +3864,7 @@
       body += rows.map(function (r) {
         return '<div class="pt-part"><span>' + esc(r.p.k) + '</span><em><b>' + r.got + '</b> of ' + r.share + '</em><i><u style="width:' + (r.p.share ? Math.max(0, Math.min(100, r.p.got / r.p.share * 100)) : 0).toFixed(1) + '%"></u></i><small>' +
           esc('Latest: ' + r.p.last + (r.p.n < W.n ? ' · read on ' + r.p.n + ' of ' + W.n + ' ' + per : '')) + '</small></div>'; }).join('');
-      if (capped) body += '<div class="pt-part cap"><span>Short nights</span><em><b>−' + Math.max(1, sum - score) + '</b></em><small>A night can score only so much above its length: under 7 hours it stops at 69.</small></div>';
+      if (capped) body += '<div class="pt-part cap"><span>Short nights</span><em><b>−' + Math.max(1, sum - score) + '</b></em><small>A night can score at most 25 points above what its length earned.</small></div>';
       if (idle.length) body += '<p class="small muted">No reading this week: ' + esc(idle.map(function (p) { return lcFirst(p.k).replace(/^hRV/, 'HRV'); }).join(', ')) + '. The other parts share its points.</p>';
     }
     if (k === 'activity') body += '<p class="small muted">Today is left out until the day is over.</p>';
@@ -3805,7 +3883,7 @@
     if (tv && tv.topic) return viewTopic(end);
     if (tv && tv.area) return viewArea(end);
     var h = trendHeader(!!tv);
-    if (tTab === 'points') return h + viewPoints();
+    if (tTab === 'points') return h + viewPoints() + (sheet === 'longevity' ? longSheet(today()) : '');
     if (tTab === 'targets') return h + viewTargets();
     if (tTab === 'patterns') return h + movesBody(true);
     if (!tSearch) return h + viewTopics(end);
@@ -4596,7 +4674,7 @@
     var rows = spanDays(today(), 14).reverse().map(function (d) { return { d: d, v: CMP.map(function (c) { return scorePair(d, c[0]); }) }; }).filter(function (x) { return x.v.some(Boolean); });
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
-    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Scoring is stricter now. A night at your own normal usually lands around 80, and 85 or more takes a better one. Meeting a movement goal earns 85, and going past it earns the rest. 100 is possible, but only when every part is at its best: open a score and tap What 100 takes.</p><p class="small muted">Every day is worked out again from its own readings, so your trends compare like with like. The readings are not changed.</p></div>';
+    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Scoring now follows the largest studies on living longer. Sleep counts regular timing more, readiness leads with your heart rate asleep, and movement covers 7 days of aerobic, strength and hard minutes plus steps. Active calories no longer earn points. 100 is possible, but only when every part is at its best: open a score and tap What 100 takes.</p><p class="small muted">Before is the scoring Lumen used up to version 0.98. Every day is worked out again from its own readings, so your trends compare like with like. The readings are not changed.</p></div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +
@@ -4844,6 +4922,7 @@
       // 0.94: the rarely changed ones sit in one fold at the end of the page. Values and controls are the same.
       var rare = '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
         '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
+      rare += '<div class="subsec"><h2>Sex</h2><p class="hint first">With your age, it sets who your cardio fitness is compared with in the Longevity score.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
       rare += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
         '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div>';
@@ -4908,7 +4987,7 @@
     } else if (k === 'scorecmp') {
       h += scoreCompare();
     } else if (k === 'about') {
-      h += '<div class="glass sk-list lines">' + moreLine('xset', 'scorecmp', 'pulse', 'teal', 'Scores, before and now', 'Your last two weeks under the old and the stricter scoring') + '</div>';
+      h += '<div class="glass sk-list lines">' + moreLine('xset', 'scorecmp', 'pulse', 'teal', 'Scores, before and now', 'Your last two weeks under the old and the new scoring') + '</div>';
       h += '<div class="glass card"><p class="small muted">Lumen\'s scores follow published sleep and recovery research. They are close to the ring maker\'s idea but not the same numbers. They are for your own tracking, not medical advice.</p>';
       h += '<p class="small muted">Each part\'s share of its score is shown beside it. A part with no reading that night is left out, and the others share its weight.</p>';
       SC.METHODS.forEach(function (m) { h += '<div class="method"><b>' + esc(m.k) + ' · ' + esc(m.w) + '</b>' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'; });
