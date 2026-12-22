@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.112.0** · [Walks log themselves, and strength workouts leave the ring's live heart rate off](releases/notes-0.112.0.md)
+
 **0.111.0** · [When to put your phone away, from your own nights, and one healthy experiment at a time](releases/notes-0.111.0.md)
 
 **0.110.1** · [A nightly tag in a file can start as left out](releases/notes-0.110.1.md)

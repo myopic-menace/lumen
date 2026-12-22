@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -948,25 +948,27 @@
     if (D.more) h += '<button class="linkbtn dnmore" data-act="bduemore">' + D.more + ' more in Habits</button>';
     return h + '</div>';
   }
-  /* 0.51: workouts the ring noticed (DT.moves: 10+ minutes at brisk effort, day.moves). It doesn't guess the sport;
-     one tap logs a "Workout" with its minutes and calories, the other dismisses it. Nothing shows when a workout or
-     cardio entry already covers that time, or for the moves of a day before yesterday. */
+  /* 0.51: workouts the ring noticed (DT.moves: 10+ minutes at brisk effort, day.moves). Walks log themselves
+     (autowalk.js). For anything harder it doesn't guess the sport: one tap logs a "Workout" with its minutes and
+     calories, the other dismisses it. Nothing shows when an entry already covers that time, or for the moves of a day
+     before yesterday. */
   function movesPending() {
     var out = [], seen = S.moveSeen || {};
     [SC.addDays(today(), -1), today()].forEach(function (d) {
       var r = S.days[d]; if (!r || !r.moves) return;
       r.moves.forEach(function (m) {
-        var id = 'ring-mv-' + m.start; if (seen[id] || LS.find(S, id)) return;
-        var s = Date.parse(m.start + ':00Z'), e = Date.parse(m.end + ':00Z');
-        var cover = S.log.some(function (x) {
-          if (x.del || ['workout', 'cardio', 'strength'].indexOf(x.type) < 0 || !x.at) return false;
-          var t = Date.parse(x.at + ':00Z'), span = Math.max(15, +x.min || 0) * 60000;
-          return t - span <= e + 15 * 60000 && t + span >= s - 15 * 60000;
-        });
-        if (!cover) out.push({ id: id, day: d, m: m });
+        var id = WK.idOf(m); if (seen[id] || WK.isWalk(m)) return;
+        if (!S.log.some(function (x) { return WK.covers(x, m, S.log); })) out.push({ id: id, day: d, m: m });
       });
     });
     return out;
+  }
+  // Walks a sync just logged, said once with an Undo. They stay in Log like any other entry.
+  function walksSaid(list) {
+    if (!list || !list.length) return false;
+    var one = list.length === 1, min = list.reduce(function (a, e) { return a + e.min; }, 0);
+    toastUndo((one ? 'Walk logged' : list.length + ' walks logged') + ' · ' + min + ' min', function () { list.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); });
+    return true;
   }
   function movesCard() {
     var L = movesPending(); if (!L.length) return '';
@@ -8690,11 +8692,15 @@
      locked screen loses nothing. Samples become 5-bpm bands in S.hrz, the same shape as Health Connect sessions, so
      zones, Zone 2 minutes and Trends treat them alike. ----- */
   var liveN = 0, liveSt = null;
-  function liveWanted() { return hasNative() && !!(ringInfo && ringInfo.paired) && S.liveHr !== false; }
-  function liveBegin(title, t0, gps, again) {
+  /* 0.112: not for strength. The stream keeps the ring's sensor and Bluetooth busy for the whole session, a gripping hand
+     reads badly, and lifting earns its points from sets, not heart rate. */
+  function liveWanted(w) { return hasNative() && !!(ringInfo && ringInfo.paired) && S.liveHr !== false && !(w && w.kind === 'strength'); }
+  // The ring can't sync while it is streaming live heart rate to a workout or a breathing session.
+  function ringStreaming() { var w = S.workout; return !!(w && !w.endAt && w.kind !== 'strength' || breath && breath.running); }
+  function liveBegin(title, t0, gps, again, w) {
     if (!hasNative()) return;
     liveN = 0; liveSt = null;
-    try { liveSt = call('liveStart', { title: title, t0: t0, hr: liveWanted(), gps: !!gps, again: !!again }) || null; } catch (e) { liveSt = null; }
+    try { liveSt = call('liveStart', { title: title, t0: t0, hr: liveWanted(w), gps: !!gps, again: !!again }) || null; } catch (e) { liveSt = null; }
   }
   function liveTake(into) {
     if (!hasNative()) return null;
@@ -8718,10 +8724,10 @@
   // Back on screen with a session the phone no longer tracks (Lumen was closed): start the notification and stream again.
   function liveResume() {
     var w = S.workout; if (!w || w.endAt || !hasNative()) return;
-    if (!liveSt || liveSt.state === 'off' && liveWanted()) { liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true); if (w.pauseAt) livePause(w, Date.now()); }
+    if (!liveSt || liveSt.state === 'off' && liveWanted(w)) { liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true, w); if (w.pauseAt) livePause(w, Date.now()); }
   }
   function liveText(w) {
-    if (!liveWanted()) return '';
+    if (!liveWanted(w)) return '';
     var st = liveSt && liveSt.state || 'connecting', b = liveSt && liveSt.bpm, max = ZN.maxHr(S);
     if (b > 0 && st === 'live') return ic('heart') + '<b>' + b + '</b> bpm' + (max ? ' · Zone ' + Math.max(1, ZN.zoneOf(b, max)) : '');
     if (/^error/.test(st)) return 'No live heart rate: ' + esc(st.slice(7) || 'the ring did not answer');
@@ -8746,7 +8752,7 @@
     if (S.workout) { toast('Finish the workout in progress first'); return; }
     if (!list.length) { toast('Pick at least one exercise'); return; }
     S.workout = { kind: 'strength', t0: Date.now(), i: 0, ex: list.map(planFor) };
-    liveBegin('Strength', S.workout.t0);
+    liveBegin('Strength', S.workout.t0, false, false, S.workout);
     flowReset(); wHide = false; save();
   }
   function kgStep(x) {
@@ -8801,7 +8807,7 @@
     if (w.rest) return restView(w, now, el);
     var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = t && t.reps === c.reps && t.kg === c.kg, nx = nextOpen(w);
     var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
-      (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
+      (liveWanted(w) ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
     h += '<div class="glass card"><div class="between"><h2 class="df-name" style="margin:0">' + esc(exName(x)) + '</h2></div>' +
       '<p class="small muted" style="margin:4px 0 8px">' + (x.fresh ? 'First time logging this. Set the numbers once and Lumen remembers them.' : 'Last time: ' + esc(setsText({ sets: x.target, mode: x.mode }))) + '</p>';
     x.done.forEach(function (st, i) {
@@ -9019,7 +9025,7 @@
     var r = w.rest, left = r.at + r.len - now, go = left <= 0, up = upcoming(w), u = up[0], x = w.ex[w.i], c = x.cur;
     if (!u) { w.rest = null; restSync(w); return viewWorkout(); }
     var h = '<div class="wrest' + (go ? ' go' : '') + '"><div class="whead"><span class="k"><b>' + esc(exName(x)) + '</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
-      (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
+      (liveWanted(w) ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
     var setNo = 'Set ' + (u.k + 1) + ' of ' + x.target.length;
     if (!go) {
       var frac = Math.max(0, Math.min(1, left / r.len));
@@ -10399,25 +10405,26 @@
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
         var since = 0, b = +S.ringBuiltTo || 0;
         if (b > 0) { var bd = new Date(b * 1000); since = new Date(bd.getFullYear(), bd.getMonth(), bd.getDate() - 1).getTime() / 1000; }
-        var out = RG.build(t, calWeight().kg, since), n = 0, committed = false;
+        var out = RG.build(t, calWeight().kg, since), n = 0, committed = false, walks = [];
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
-          S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)) });
+          S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)), log: S.log.map(function (e) { return Object.assign({}, e); }) });
           dropSample();
           var stepsWas = movedNow();
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
           // 0.51: daytime stress and restorative time against your own still daytime normal (daytime.js).
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
           stepsSeen(stepsWas);
+          walks = WK.run(S, LS, today());
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
-          if (!saveNow()) { S = original; cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
+          if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
         }
         var ack = call('ringSaved', { transfer: transfer, prune: committed });
         if (!(ack && ack.ok)) throw new Error(ack && ack.error || 'The phone could not confirm this save. Tap Sync now to retry.');
-        return n;
+        return { days: n, walks: walks };
       });
   }
   function ringSync(quiet, replay) {
@@ -10433,10 +10440,11 @@
       var transfer = rinfo.pendingTransfer;
       if (!transfer) throw new Error('The phone could not confirm this transfer. Tap Sync now to retry.');
       ringMsg = 'Saving ring readings on this phone'; keepInputs(true); // a number half typed on the Ring page stays
-      return applyTransfer(o, rinfo, transfer).then(function (n) {
+      return applyTransfer(o, rinfo, transfer).then(function (got) {
+        var n = got.days;
         ringBusy = false; ringEnd = { ok: true, days: n, events: !!o.events };
         ringMsg = n ? 'Ring synced: ' + n + (n === 1 ? ' day' : ' days') + ' updated' : o.events ? 'Ring synced. A night shows once the ring has analysed it.' : 'Ring synced. Nothing new yet.';
-        refreshNative(); if (!quiet) toast(ringMsg); keepInputs(true);
+        refreshNative(); if (!walksSaid(got.walks) && !quiet) toast(ringMsg); keepInputs(true);
       });
     }).catch(function (e) { ringFailure('Could not finish sync: ' + e.message, quiet); }).finally(finishAuto);
   }
@@ -10449,7 +10457,7 @@
     var p = ringInfo.pendingTransfer;
     if (p && replayed !== p) { replayed = p; ringSync(true, true); return; }
     if (ringInfo.handback) return; // the ring was handed back: only Sync now reaches for it again
-    if ((S.workout && !S.workout.endAt) || (breath && breath.running)) return; // the ring is streaming live heart rate
+    if (ringStreaming()) return;
     if (Date.now() - Math.max(ringInfo.lastSync || 0, autoAt) > 30 * 60000) { autoAt = Date.now(); ringSync(true); }
   }
 
@@ -10505,8 +10513,7 @@
     phoneFresh(); refreshNative();
     if (hasNative()) { if (bgNewer()) reloadState(); takeActions(); }
     if (pullPaired()) {
-      // The ring can't sync while it is streaming live heart rate to a workout or a breathing session.
-      if ((S.workout && !S.workout.endAt) || (breath && breath.running)) PTR.note = 'The ring is busy with your workout';
+      if (ringStreaming()) PTR.note = 'The ring is busy with your workout';
       else { PTR.ring = true; if (!ringBusy) ringSync(true); }
     }
     hcAuto(true, true);

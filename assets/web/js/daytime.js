@@ -6,7 +6,7 @@
    - stressMin / restoreMin / stressDay: daytime minutes that look like stress (heart rate up and HRV down while you
      sit still) or recovery (heart rate low and HRV up while still), against your own daytime baseline
    - resilience (in the app, from 14 days of the above plus sleep recovery)
-   - moves: stretches of 10 minutes or more at 3.5 MET or above, offered as workouts to log
+   - moves: stretches of 10 minutes or more at 3.5 MET or above; walks log themselves (autowalk.js), the rest are offered
    - the high-heart-rate-at-rest threshold handed to the background check
 
    Nothing here is a diagnosis: the words are "looked like stress", never "you were stressed", and readings right
