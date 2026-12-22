@@ -10777,6 +10777,7 @@
     });
     return rows.length ? '<div class="kicker" style="margin-top:12px">How far to trust them</div>' + rows.join('') : '';
   }
+  var RING_READ = 126; // the version that last changed how ring readings are worked out
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
@@ -10784,9 +10785,13 @@
       }).then(function (t) {
         // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
+        // Once, after the 0.126 corrections, all of it is read, so the nights still on the phone are corrected too. Only
+        // the nights: the calories, movement and daytime heart rate of days already saved stay as they are.
         var since = 0, b = +S.ringBuiltTo || 0;
         if (b > 0) { var bd = new Date(b * 1000); since = new Date(bd.getFullYear(), bd.getMonth(), bd.getDate() - 1).getTime() / 1000; }
-        var out = RG.build(t, calWeight().kg, since), n = 0, committed = false, walks = [];
+        var redo = since > 0 && S.ringRead !== RING_READ;
+        var out = RG.build(t, calWeight().kg, redo ? 0 : since), n = 0, committed = false, walks = [];
+        if (redo) RG.nightsOnly(out.days, RG.localDay(since));
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
@@ -10799,6 +10804,7 @@
           stepsSeen(stepsWas);
           walks = WK.run(S, LS, today());
           S.ringSyncs = (S.ringSyncs || 0) + 1;
+          S.ringRead = RING_READ;
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;

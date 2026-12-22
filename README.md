@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.126.0** · [Every reading traced from the ring to the screen, and what was wrong fixed](releases/notes-0.126.0.md) · [where each reading comes from](docs/READINGS.md)
+**0.128.0** · [The last two weeks of nights are corrected too](releases/notes-0.128.0.md) · [where each reading comes from](docs/READINGS.md)
 
 **0.122.0** · [Lumen says why your ring won't sync, and turns Bluetooth on for you](releases/notes-0.122.0.md)
 
