@@ -69,7 +69,7 @@ function log(A) { return A.st().log.filter(function (e) { return !e.del; }); }
   check('without heart rate from the ring', C.live.length > 0 && C.live.every(function (x) { return x.hr === false; }) && !/id="whr"|for heart rate/.test(C.html()), C);
   var W = base(); W.workout = { kind: 'cardio', activity: 'Run', t0: NOW - 60000 };
   var E = open(W); E.tab('log');
-  check('a run still shows it', /id="whr"/.test(E.html()), E);
+  check('a run still shows it', /id="whero"/.test(E.html()) && /Connecting to the ring/.test(E.html()), E);
 
   // 0.125: a stair climber is read by the ring's exercise measurement; heart rate read beat by beat before is kept, not counted.
   E = open(base()); E.tab('log'); E.click('fmstart', 'Stair climber');
@@ -78,7 +78,11 @@ function log(A) { return A.st().log.filter(function (e) { return !e.del; }); }
   var t0 = E.st().workout.t0, i; E.phone.beats = [];
   E.clock.now = t0 + 1200000;
   for (i = 0; i <= 1200; i += 2) E.phone.beats.push([t0 + i * 1000, 170]);
-  E.ctx.Lumen._wTick(); E.tab('log'); E.click('fwend'); E.click('fwsave');
+  E.ctx.Lumen._wTick(); E.tab('log');
+  check('the heart rate leads the screen', /class="hrbig"><b>170<\/b>/.test(E.html()) && /<b>170<\/b><span>average/.test(E.html()) && /<b>170<\/b><span>highest/.test(E.html()) && /data-act="fwoff"/.test(E.html()), E);
+  E.phone.beats.push([t0 + 1201000, 0]); E.clock.now += 1500; E.ctx.Lumen._wTick(); E.tab('log');
+  check('with no clear reading it shows no number', /No clear heart rate right now/.test(E.html()) && !/class="hrbig"/.test(E.html()), E);
+  E.phone.beats.pop(); E.click('fwend'); E.click('fwsave');
   var hid = 'lumen-' + t0, stair = log(E)[0];
   check('saved as measured by it', E.st().hrz[hid].ex === 1 && Object.keys(E.st().hrz[hid].bins).join() === '170', E);
   E.click('ledit', stair.id);
