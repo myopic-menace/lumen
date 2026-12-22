@@ -116,6 +116,17 @@ run(evState, function (A) {
   check('0.113.1: and it can not be logged twice from there', A.saved().log.filter(function (x) { return x.name === 'Huel Shake' && !x.del; }).length === 3);
 });
 
+// 0.115.1: another food at 11:05 stands in for the 11:00 shake.
+var bowl = JSON.parse(JSON.stringify(evState));
+bowl.log.push({ id: 'a4', type: 'food', name: 'Rice Bowl', kcal: 330, meal: 'lunch', day: TODAY, at: TODAY + 'T11:05', mod: 1, src: 'lumen' });
+run(bowl, function (A) {
+  check('0.115.1: Today does not ask for the 11:00 shake after a meal', !/fd-next/.test(A.html()));
+  A.tab('log'); A.click('lpane', 'food');
+  check('0.115.1: the checklist closes it, not missed, and counts 2 of 4', /2 of 4 today/.test(A.html()) && /<b>11:00 Shake<\/b><small>Covered by other food/.test(A.html()) && !/Not logged/.test(A.html()));
+  A.click('lzopen', 'r1@11:00');
+  check('0.115.1: it can still be logged, with nothing to skip', /data-act="lznow" data-id="r1@11:00"/.test(A.html()) && !/data-act="lzskip"/.test(A.html()));
+});
+
 // A phone that chose Meals: her day, with a usual lunch saved and yesterday's lunch logged.
 var herState = { days: nights, log: [
   { id: 'b1', type: 'food', name: 'Greek Yogurt', kcal: 150, meal: 'breakfast', day: TODAY, at: TODAY + 'T07:30', mod: 1, src: 'lumen' },

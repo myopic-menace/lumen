@@ -81,8 +81,51 @@
       else i++;
     }
   }
+  /* Other food fits into the plan (0.115.1), when the routines are how you eat (MAIN kcal or more planned a day).
+     First by time: a sitting of a third of a serving or more closes the empty slot nearest to it, if that is within the
+     hour after or was still being asked for, and any other slot still being asked for. A meal at 12:30 means no 1:00 one.
+     Then by calories: what you ate beyond the plan closes more empty slots, the earliest first, each once more than half
+     of it is covered, so the later ones carry the rest of your usual day. Food with no calories saved changes nothing, a skip lowers what was eaten, and nothing is ever added.
+     Worked out from the entries each time, so an edit or a delete puts it right by itself. */
+  var MAIN = 1200, SERVING = 150, REST = 60, SITTING = 30;
+  // Food outside the slots, joined into sittings: things eaten within half an hour of each other are one meal.
+  function sittings(S, out, entries) {
+    var used = {}, known = {}, list = [];
+    out.forEach(function (s) { known[s.key] = 1; if (s.entry) used[s.entry.id] = 1; });
+    (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && e.kcal > 0 && !used[e.id] && !(e.slot && known[e.slot]); })
+      .map(function (e) { return { min: dayMinute(S, String(e.at).slice(11, 16)), kcal: +e.kcal }; })
+      .sort(function (a, b) { return a.min - b.min; })
+      .forEach(function (e) { var l = list[list.length - 1]; if (l && e.min - l.min <= SITTING) { l.min = e.min; l.kcal += e.kcal; } else list.push(e); });
+    return list;
+  }
+  function cover(S, out, entries) {
+    var kcal = {}, plan = 0, extra = 0;
+    settings(S).routines.forEach(function (r) {
+      var it = ((S.items && S.items.food) || []).filter(function (i) { return i && i.id === r.food && !i.del; })[0];
+      kcal[r.id] = it && it.kcal > 0 ? +it.kcal : 0;
+    });
+    out.forEach(function (s) { plan += kcal[s.routine.id]; });
+    if (plan < MAIN) return;
+    (entries || []).forEach(function (e) { if (e && e.type === 'food' && !e.del && e.kcal > 0) extra += +e.kcal; });
+    out.forEach(function (s) {
+      var k = kcal[s.routine.id];
+      if (s.state === 'done') extra -= k && Number.isFinite(s.entry.kcal) ? k : s.entry.kcal > 0 ? s.entry.kcal : 0;
+      else if (s.state === 'skipped') extra -= k;
+    });
+    sittings(S, out, entries).forEach(function (m) {
+      var near = out.filter(function (s) {
+        var k = kcal[s.routine.id];
+        return (s.state === 'open' || s.state === 'later') && k >= SERVING && m.kcal >= k / 3 && s.min < m.min + REST && s.min >= m.min - WAIT;
+      }).sort(function (a, b) { return Math.abs(a.min - m.min) - Math.abs(b.min - m.min) || a.min - b.min; });
+      near.forEach(function (s, i) { if (!i || s.min <= m.min) { s.state = 'covered'; extra -= kcal[s.routine.id]; } });
+    });
+    out.forEach(function (s) {
+      var k = kcal[s.routine.id];
+      if (s.state !== 'done' && s.state !== 'covered' && s.state !== 'skipped' && k >= SERVING && extra > k / 2) { s.state = 'covered'; extra -= k; }
+    });
+  }
   /* The slots of one day, in time order across routines.
-     state: done (an entry has this slot), skipped, due (the latest open slot whose time has come, for up to two hours and
+     state: done (an entry has this slot), skipped, covered (other food stands in for it), due (the latest open slot whose time has come, for up to two hours and
      only while nothing after it is ticked or skipped), open (one that went by without being logged; it can still be
      ticked on the Food page), later (still to come, never asked about early). On a past day nothing is due or later. */
   function slots(S, day, entries, nowStamp) {
@@ -102,6 +145,7 @@
     var known = {}; out.forEach(function (s) { known[s.key] = 1; });
     var free = (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && !(e.slot && known[e.slot]); });
     if (free.length) st.routines.forEach(function (r) { fill(S, r, out.filter(function (s) { return s.routine === r && !s.entry; }), free); });
+    cover(S, out, entries);
     if (isToday) {
       var open = out.filter(function (s) { return s.state === 'open'; });
       var last = open[open.length - 1], after = last && out.some(function (s) { return s.min > last.min && (s.state === 'done' || s.state === 'skipped'); });
@@ -111,9 +155,9 @@
   }
   // For the Today card: the slot that is due. Null between times: Today never asks ahead (Ev, Dec 22 2026).
   function next(list) { return list.filter(function (s) { return s.state === 'due'; })[0] || null; }
-  function count(list) { return { done: list.filter(function (s) { return s.state === 'done'; }).length, all: list.length }; }
+  function count(list) { return { done: list.filter(function (s) { return s.state === 'done'; }).length, all: list.filter(function (s) { return s.state !== 'covered'; }).length }; }
   /* Notifications for the next `days` days: one per slot of a routine with reminders on, not for a slot already
-     done or skipped. Key f:<routine id>:<day>:<HHMM>, so the phone can give it a Had It button. */
+     done, skipped or covered by other food. Key f:<routine id>:<day>:<HHMM>, so the phone can give it a Had It button. */
   function reminders(S, now, days, forDay, today) {
     var st = settings(S), out = [];
     if (st.mode !== 'times') return out;
@@ -123,7 +167,7 @@
       st.routines.forEach(function (r) {
         if (!r.remind) return;
         (r.times || []).filter(okTime).forEach(function (t) {
-          if (list && list.some(function (s) { return s.key === key(r, t) && (s.state === 'done' || s.state === 'skipped'); })) return;
+          if (list && list.some(function (s) { return s.key === key(r, t) && (s.state === 'done' || s.state === 'skipped' || s.state === 'covered'); })) return;
           var at = new Date(LS.stampFor(S, day, t)).getTime();
           if (at > now) out.push({ at: at, key: 'f:' + r.id + ':' + day + ':' + t.replace(':', ''), title: slotName(r, t), text: r.name, taken: true });
         });
