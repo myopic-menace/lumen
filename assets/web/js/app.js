@@ -897,7 +897,7 @@
   }
   // The one next thing: something late, a quiz that is due, a fast log, a habit, a check-in, else the next workout.
   function trainingDue() {
-    if (S.workout || dayMode() === 'mvd' || S.quizDone?.evening === HB.today(S)) return null;
+    if (S.workout || gymOn() || dayMode() === 'mvd' || S.quizDone?.evening === HB.today(S)) return null;
     var log = LS.summary(S, today());
     return log.workoutMin || log.strength.length ? null : trainingNext();
   }
@@ -1193,6 +1193,7 @@
     if (met.page === 'tonight') return viewTonight();
     if (met.page === 'supps') return viewSuppTiming();
     if (met.page === 'roadmap') return viewRoadmap();
+    if (met.page === 'gym') return viewGym();
     if (met.page === 'roadstep') return viewRoadStep();
     if (met.page === 'roadset') return viewRoadSet();
     if (met.page === 'roadfit') return viewRoadFit();
@@ -1769,16 +1770,17 @@
     tvPick = null; render(true);
   }
   function metAct(a, id) {
+    if (/^mgym/.test(a)) return gymAct(a);
     if (rmAct(a, id)) return true;
     if (coachAct(a, id)) return true;
     if (a === 'mopen') {
       if (id === 'roadmap' && !S.sample && !S.longPlan?.seen) { S.longPlan = Object.assign({}, S.longPlan, { seen: true }); save(); }
       // A page opened from the Roadmap goes back to the Roadmap, and from there to where the Roadmap was opened.
       var from = met && (met.page === 'roadmap' || met.from === 'roadmap') && id !== 'roadmap' ? 'roadmap' : null, home = from ? (met.page === 'roadmap' ? met.back : met.home) : undefined;
-      if (id === 'roadmap' && tab !== 'today') { haptic(); go('today', null, { page: 'roadmap', back: tab }); return true; }
+      if ((id === 'roadmap' || id === 'gym') && tab !== 'today') { haptic(); go('today', null, { page: id, back: tab }); return true; }
       if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
       if (met && met.page === 'coach' && id === 'cbti') from = 'coach';
-      met = /^(all|tonight|supps|roadmap|trials|coach|cbti|lastweek)$/.test(id) ? { page: id, from: from, home: home } : TM[id] ? { k: id, range: met && met.range || 30, from: from, home: home } : null;
+      met = /^(all|tonight|supps|roadmap|gym|trials|coach|cbti|lastweek)$/.test(id) ? { page: id, from: from, home: home } : TM[id] ? { k: id, range: met && met.range || 30, from: from, home: home } : null;
       tvPick = null; sheet = null; haptic(); render(true); return true;
     }
     if (a === 'mback') { haptic(); metBack(); return true; }
@@ -1952,8 +1954,80 @@
       pushes: S.sample ? 0 : W.week.filter(function (o) { return o.past && QZ.gear(S, o.d) === 'push'; }).length };
     var o = LD.today(x), st = roadStep('steps');
     if (st) { var want = LD.stepsToday(st.ask, W.sum, W.n, W.dow), main = R.plan.steps[0].k === 'steps'; if (!o && main) o = { k: 'steps', kind: 'steps', steps: want, ask: Math.round(st.ask) }; }
+    o = gymDay(o);
     if (o) { o.legs = x.legs; o.trained = (x.today.mod || 0) + (x.today.vig || 0) + (x.today.str || 0) >= 10; }
     return cache[k] = o;
+  }
+  /* ---------- the weekday gym plan (gymplan.js, docs/PROGRESSION.md): Everett's pick, Dec 22 2026, a page of its own that
+     opens from one line on Today. S.gymPlan = { on }: undefined until answered. The weeks, sessions and weights all come
+     from the log. ---------- */
+  function gymOn() { return !S.sample && !!(S.gymPlan && S.gymPlan.on); }
+  function gymWeek() { var k = 'gym:' + today(); return cache[k] || (cache[k] = GP.week(LF.monday(today()), LS.ofType(S, 'strength'), today(), trainOf)); }
+  // Today's part: { kind: lift | easy, done, s, list, min, small }. Null on a weekend, or with the plan off.
+  function gymToday() {
+    var o = gymOn() && gymWeek().filter(function (x) { return x.today; })[0]; if (!o) return null;
+    var small = QZ.gear(S, today()) === 'mvd' || !!nsCtx().low;
+    if (o.kind === 'easy') {
+      var past = LS.ofType(S, 'cardio').filter(function (e) { return e.activity === 'Treadmill' && e.day < today() && e.day >= SC.addDays(today(), -28); });
+      return Object.assign({ small: small, min: small ? 10 : GP.easyMin(past) }, o);
+    }
+    var list = GP.list(o.s).slice(0, small ? 3 : 5), plans = list.map(planFor), sets = plans.reduce(function (t, x) { return t + x.target.length; }, 0);
+    return Object.assign({ small: small, list: list, plans: plans, min: 5 * Math.round((sets * 3 + 5) / 5) }, o);
+  }
+  // The roadmap's day with the plan on: the same session the Gym page shows. Rest, illness and an earned hard session stay.
+  function gymDay(o) {
+    if (!gymOn() || o && o.kind === 'rest') return o;
+    var G = gymToday(); if (!G) return o && o.k === 'strength' ? null : o;
+    if (G.done) return o && o.k === 'steps' ? o : { kind: 'done' }; if (G.kind === 'easy' && o && o.k === 'hard') return o;
+    return { k: G.kind === 'lift' ? 'strength' : 'easy', min: G.min, kind: G.small ? 'small' : 'normal', why: G.small ? nsCtx().low || 'mvd' : undefined };
+  }
+  function gymName(k) { return k === 'lift' ? 'Full body' : 'Easy treadmill'; }
+  function gymStart() {
+    if (S.workout) { openLogDay(today()); wHide = false; render(true); return true; }
+    var G = gymToday(); if (!G) return true;
+    var o = G.kind === 'easy' && roadToday(); if (o && o.k === 'hard') return roadStart('hard');
+    openLogDay(today()); if (G.kind === 'lift') startStrength(G.list); else startCardio('Treadmill', G.min);
+    render(true); return true;
+  }
+  function gymAct(a) {
+    if (a === 'mgymgo') { haptic(); return gymStart(); }
+    if (a === 'mgymon' || a === 'mgymoff') {
+      var was = S.gymPlan, on = a === 'mgymon'; S.gymPlan = { on: on }; cache = {}; save(); haptic();
+      if (!on) metBack(); else render(true);
+      toastUndo(on ? 'Gym plan on' : 'Gym plan off', function () { S.gymPlan = was; cache = {}; save(); render(); }); return true;
+    }
+    return false;
+  }
+  function gymRest() { return !!S.restDays?.[today()] || !!LS.checkin(S, today())?.issue; }
+  // One line on Today and on the Movement page.
+  function gymSay() {
+    var G = gymToday(), n = SC.addDays(LF.monday(today()), 7); if (!gymOn()) return ['Weekday gym plan', 'Lumen picks the workout and the weights'];
+    if (!G) return ['Gym', 'Next: Monday, ' + lcFirst(gymName(GP.kind(n)))];
+    return [gymName(G.kind), gymRest() ? 'Resting today' : G.done ? 'Done today' : (G.kind === 'lift' ? G.list.length + ' exercises · about ' + G.min + ' minutes' : G.min + ' minutes')];
+  }
+  function gymLine() { if (S.sample || S.gymPlan && !S.gymPlan.on) return ''; var t = gymSay(); return moreLine('mopen', 'gym', 'lift', 'violet', t[0], t[1]); }
+  function viewGym() {
+    var h = roadHead('Gym'), week = gymWeek(), G = gymToday(), nd = today(), marks = FT.marks(LS.ofType(S, 'metric')).filter(function (m) { return /^(leg|chest|lat)$/.test(m.k) && !m.last; });
+    var bench = !marks.length ? '' : '<div class="glass sk-list"><button class="simple-row" data-act="mroadfit">' + badge('flag', 'teal', true) + '<span><b>Add your benchmarks</b><small>' + esc(cap(marks.map(function (m) { return m.name.split(',')[0].toLowerCase(); }).join(', '))) + ' set your first weights</small></span>' + CHEV + '</button></div>';
+    var strip = '<div class="gym-week">' + week.map(function (o) { return '<span class="' + (o.done ? 'd' : '') + (o.today ? ' t' : '') + '">' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '<b>' + (o.done ? 'Done' : o.past ? 'Off' : o.kind === 'lift' ? 'Lift' : 'Easy') + '</b></span>'; }).join('') + '</div>';
+    if (S.sample) return h + samplePill();
+    if (!gymOn()) return h + '<div class="glass card lr-big gym"><span class="kicker">Monday to Friday</span><h2>Your weekday gym plan</h2><p>Full body on Monday, Wednesday and Friday. Easy treadmill on Tuesday and Thursday. Lumen sets the weights and changes them as you go.</p>' + strip + '<button class="btn" data-act="mgymon">Start the plan</button>' + (S.gymPlan ? '' : '<button class="btn ghost" data-act="mgymoff">Not for me</button>') + '</div>' + bench;
+    h += '<div class="glass card lr-big gym"><span class="kicker">Today</span>';
+    if (!G) h += '<h2>Weekend</h2><p>Nothing planned. Next is ' + lcFirst(gymName('lift')) + ' on Monday.</p>';
+    else if (G.done) h += '<h2>' + gymName(G.kind) + '</h2><p class="gym-when">Done for today</p>';
+    else if (gymRest()) h += '<h2>Rest</h2><p>The plan waits for you. Nothing is lost.</p>';
+    else {
+      var hd = G.kind === 'easy' && roadToday(), hard = hd && hd.k === 'hard', st = hard && roadStep('hard'); LV.use({ esc: esc, ic: ic });
+      h += '<h2>' + (hard ? 'Hard minutes' : gymName(G.kind)) + '</h2><p class="gym-when">' + (hard && st ? esc(LV.hardSay(st.ask)) : G.kind === 'lift' ? 'About ' + G.min + ' minutes' : G.min + ' minutes, at a pace you can talk at') + '</p>';
+      if (G.kind === 'lift') h += '<div class="gym-ex">' + G.plans.map(function (x) { var s = x.target[0]; return '<div><b>' + esc(exName(x)) + '</b><span>' + x.target.length + ' × ' + s.reps + (s.kg === undefined ? '' : ' at ' + toShow({ unit: 'kg' }, s.kg) + ' ' + esc(LS.shownUnit('kg', S.units))) + '</span></div>'; }).join('') + '</div>';
+      h += '<button class="btn" data-act="mgymgo">' + (S.workout ? 'Continue' : 'Start') + '</button>';
+    }
+    h += strip + '</div>' + bench + '<div class="glass card lr-big gym"><span class="kicker">This week</span><div class="gym-days">' + week.map(function (o) {
+      var es = o.done ? LS.forDay(S, o.d) : [], lifts = es.filter(function (e) { return e.type === 'strength'; }).length, tr = o.done && trainOf(o.d) || {};
+      var sub = o.done ? 'Done · ' + (o.kind === 'lift' && lifts ? lifts + (lifts === 1 ? ' exercise' : ' exercises') : Math.round(o.kind === 'lift' ? tr.str : tr.mod + tr.vig) + ' minutes') : o.past ? 'Not done' : o.today && G ? (G.kind === 'lift' ? G.list.length + ' exercises' : G.min + ' minutes') : o.kind === 'lift' ? 'Weights come from your last workout' : 'A pace you can talk at';
+      return '<div' + (o.d === nd ? ' class="t"' : '') + '><i>' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '</i><span><b>' + gymName(o.kind) + '</b><small>' + sub + '</small></span>' + (o.done ? ic('check') : '') + '</div>';
+    }).join('') + '</div></div>';
+    return h + '<button class="linkbtn gym-off" data-act="mgymoff">Turn the plan off</button>';
   }
   // What a Push day's extra is worth if one day a week goes that way, in the score's own terms.
   function pushWorth(R, o) {
@@ -2145,6 +2219,7 @@
   }
   function roadStart(k, min) {
     if (S.workout) { openLogDay(today()); wHide = false; render(true); return true; }
+    var G = k !== 'hard' && k !== 'steps' && gymToday(); if (G && !G.done && G.kind === (k === 'strength' ? 'lift' : 'easy')) return gymStart();
     openLogDay(today());
     if (k === 'steps') { startCardio('Walk', min || 10); render(true); return true; }
     flowAct('fopen', 'move'); return k === 'strength' ? flowAct('fstr') : true;
@@ -2172,9 +2247,11 @@
   }
   /* Its step on Today: one line for the one next step, only at an hour it fits. Null when today has nothing left to ask. */
   function roadNext(min, night) {
-    if (S.sample || S.workout || !S.longPlan?.now) return null;
+    if (S.sample || S.workout) return null;
+    var G = gymToday(); if (G && !G.done && !gymRest() && RM.fitsNow(G.kind === 'lift' ? 'strength' : 'cardio', min, night)) { var t = gymSay(); return { text: t[0], sub: t[1], act: 'mopen', id: 'gym', btn: 'Open' }; }
+    if (!S.longPlan?.now) return null;
     var R = road(), o = roadToday(), st = roadStep('steps'), k; LV.use({ esc: esc, ic: ic });
-    if (o && o.min && LP.TRACKS[o.k]) {
+    if (o && o.min && LP.TRACKS[o.k] && !G) {
       k = o.k === 'strength' ? 'strength' : 'cardio'; if (!RM.fitsNow(k, min, night)) return null;
       var hs = roadStep('hard'), t = o.k === 'hard' && hs ? LV.hardSay(hs.ask) : LV.session(o.k, o.min);
       return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.kind === 'small' ? (o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : 'From your roadmap · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start' };
@@ -2588,7 +2665,7 @@
   }
   function roadmapRow() {
     if (S.sample) return '';
-    return '<button class="week-entry" data-act="mopen" data-id="roadmap"><span>Longevity roadmap</span>'+CHEV+'</button>';
+    return (S.sample || S.gymPlan && !S.gymPlan.on ? '' : '<button class="week-entry" data-act="mopen" data-id="gym"><span>' + esc(gymSay().slice(0, gymOn() ? 2 : 1).join(' · ')) + '</span>' + CHEV + '</button>') + '<button class="week-entry" data-act="mopen" data-id="roadmap"><span>Longevity roadmap</span>'+CHEV+'</button>';
   }
   // When today's step count and active calories last changed, for the line under Today. Kept in the saved state.
   // was: { steps, cal } from movedNow() before the read.
@@ -2753,6 +2830,7 @@
       add('Go to','Discoveries','How your nights compare after each tag','spark','teal','patterns tags sleep hrv',()=>{ go('trends'); auroraAction('discover'); });
       add('Go to','Workout recap','Minutes each week and heart rate zones','walk','peri','week weekly zones workout',()=>{ go('trends'); auroraAction('week'); });
     }
+    if (!S.sample) add('Go to','Gym','Your weekday gym plan and today\'s workout','lift','violet','gym plan weekday lift strength workout treadmill benchmarks',()=>{ go('today'); metAct('mopen','gym'); });
     if (!S.sample) add('Go to','Longevity roadmap','Your steps this week, blood work and fitness check','flag','aqua','this week roadmap focus plan goal longevity look-back fitness check',()=>{ go('today'); metAct('mopen','roadmap'); });
     add('Go to','Habits','Today\'s habits','check','aqua','habit routine',()=>go('habits'));
     add('Go to','To-dos','Open tasks','check','peri','todo task list',()=>go('habits'));
@@ -2875,7 +2953,7 @@
       var dbt = SC.debt(S.days, cur, sleepNeedH(cur)); if (dbt && dbt.min >= DEBT_SAY) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' short over two weeks · an earlier night or a nap pays it back');
       // A review put off with Later keeps one quiet way back while its draft waits.
       if (!S.sample && reviewDrafts[HB.today(S)] && nextShown?.key !== 'qstart:evening' && S.quizDone?.evening !== HB.today(S)) rows += moreLine('qstart', 'evening', 'moon', 'violet', 'Evening review', 'Resume where you left off');
-      rows += weekLine();
+      rows += gymLine() + weekLine();
     } else {
       var es = LS.forDay(S, cur).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && e.type !== 'cycle' && e.type !== 'glp' && !isBath(e) && !SX.isSexual(e) && !CR.isCare(e); }), ls = LS.summary(S, cur);
       rows += moreLine('tolog', '', 'pen', 'peri', 'Log for this day',
@@ -8641,7 +8719,7 @@
     if (mvOther) h += '<div class="glass card" style="margin-top:12px">' + fld('What are you doing?', inp('mv-name', '', ' placeholder="Pickleball, yoga, yard work"')) + '<button class="btn" data-act="fmgo">Start</button></div>';
     h+='</details>';
     var sd = strengthDays()[0];
-    h += '<div class="glass sk-list"><button class="simple-row" data-act="fstr">' + badge('lift', 'violet', true) + '<span><b>Strength</b><small>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Push, pull, legs or full body, with weights or bodyweight') + '</small></span>' + CHEV + '</button></div>';
+    h += '<div class="glass sk-list">' + (S.sample ? '' : '<button class="simple-row" data-act="mopen" data-id="gym">' + badge('lift', 'teal', true) + '<span><b>' + esc(gymSay()[0]) + '</b><small>' + esc(gymSay()[1]) + '</small></span>' + CHEV + '</button>') + '<button class="simple-row" data-act="fstr">' + badge('lift', 'violet', true) + '<span><b>Strength</b><small>' + (sd ? 'Next up: ' + esc(sd.list.slice(0, 2).map(exName).join(', ')) + (sd.list.length > 2 ? ' and ' + (sd.list.length - 2) + ' more' : '') : 'Push, pull, legs or full body, with weights or bodyweight') + '</small></span>' + CHEV + '</button></div>';
     return h + '<p class="small muted" style="margin-top:12px">Tap a type and the timer starts after a 3 second countdown.</p>';
   }
   // 0.41 built-in workouts: push, pull, legs and full body, with weights or bodyweight picked here, at the start.
@@ -8703,7 +8781,7 @@
     if (last && last.sets.some(function (s) { return s.side; })) return null;
     var c = LS.checkin(S, d) || {}, m = !x.variant && (x.mode || 'total') === 'total' && GP.machine(x.exercise), best = m && m.mark && LS.ofType(S, 'metric').filter(function (e) { return e.name === m.mark && e.unit === 'lb' && +e.value > 0 && e.day <= d && e.day >= SC.addDays(d, -84); }).pop();
     var calm = c.issue ? 'ill' : MV.soreHits(x, c.soreAt).length ? 'sore' : c.energy <= 2 || c.sore >= 4 ? 'tired' : S.longPlan && S.longPlan.light === LF.monday(d) ? 'light' : '';
-    var n = GP.next(past, { day: d, step: kgStep(x), body: x.mode === 'bodyweight', best: best ? LS.fromUS(+best.value, 'kg') : 0, calm: calm, sets: x.sets, reps: x.reps });
+    var n = GP.next(past, { day: d, step: kgStep(x), body: x.mode === 'bodyweight', best: best ? LS.fromUS(+best.value, 'kg') : 0, calm: calm, grow: gymOn(), sets: x.sets, reps: x.reps });
     n.last = last ? last.sets : null; return n;
   }
   var GYM_WHY = { bench: 'Set from your fitness check, a little under your best. Change it if it feels wrong.', find: 'Pick a weight you could lift about 13 times. Lumen takes it from there.', first: 'First time. Lumen takes it from there.',
@@ -8792,7 +8870,7 @@
     return st && st.loadStepKg > 0 ? st.loadStepKg : GP.stepFor(x.exercise, S.units === 'us');
   }
   // A workout begun before 0.113 has no separate last time: its targets were last time's sets.
-  function lastLine(x) { return 'Last time: ' + setsText({ sets: x.last || x.target, mode: x.mode }) + '.' + (GYM_WHY[x.why] ? ' ' + GYM_WHY[x.why].replace(/^Last time /, 'That ') : ''); }
+  function lastLine(x) { return 'Last time: ' + setsText({ sets: x.last || x.target, mode: x.mode }); }
   function sameAsLast(x, i, c) { var l = (x.last || x.target)[i]; return !x.fresh && !!l && l.reps === c.reps && l.kg === c.kg; }
   function loadUnit(x) { return LS.shownUnit('kg', S.units) + (x.mode === 'perHand' ? ' per hand' : ''); }
   function curSet(x) { var t = x.target[x.done.length] || x.done[x.done.length - 1] || x.target[x.target.length - 1]; return { reps: t.reps, kg: t.kg }; }
@@ -8829,7 +8907,7 @@
         (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '') +
         (w.gps ? '<p class="livehr" id="wgps">' + gpsText(w) + '</p>' : '') +
         '<div class="wbtns"><button data-act="' + (w.pauseAt ? 'fwgo' : 'fwpause') + '"><span class="rbtn aq">' + ic(w.pauseAt ? 'play' : 'pause') + '</span>' + (w.pauseAt ? 'Resume' : 'Pause') + '</button>' +
-        '<button data-act="fwend"><span class="rbtn rose">' + ic('stop') + '</span>End</button></div>' +
+        '<button data-act="fwend"><span class="rbtn rose">' + ic('stop') + '</span>End</button></div>' + (w.offSay ? '<p class="small off-say" role="status">' + esc(w.offSay) + '</p>' : '') + offBtns('fwoff') +
         '<p class="small muted" style="text-align:center">The timer keeps counting with the screen off or Lumen closed.</p>' +
         '<div class="chips" style="justify-content:center;margin-top:14px"><button class="chip" data-act="fwhide">Log something else</button></div></div>';
     }
@@ -8844,15 +8922,15 @@
     var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
       (liveWanted(w) ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
     h += '<div class="glass card"><div class="between"><h2 class="df-name" style="margin:0">' + esc(exName(x)) + '</h2></div>' +
-      '<p class="small muted" style="margin:4px 0 8px">' + esc(x.fresh ? GYM_WHY[x.why] || 'First time logging this. Set the numbers once and Lumen remembers them.' : lastLine(x)) + '</p>';
+      '<p class="small muted" style="margin:4px 0 8px">' + esc(x.say || (x.fresh ? GYM_WHY[x.why] || 'First time logging this. Set the numbers once and Lumen remembers them.' : lastLine(x))) + '</p>';
     x.done.forEach(function (st, i) {
-      h += '<button class="line setrow" data-act="fsundo" data-id="' + i + '" aria-label="Take back set ' + (i + 1) + '"><span class="t">Set ' + (i + 1) + '</span><span class="k"><b>' + (st.kg !== undefined ? toShow({ unit: 'kg' }, st.kg) + ' ' + LS.shownUnit('kg', S.units) + ' × ' : '') + st.reps + '</b></span><span class="tick done">' + ic('check') + '</span></button>';
+      h += '<button class="line setrow" data-act="fsundo" data-id="' + i + '" aria-label="Take back set ' + (i + 1) + '"><span class="t">Set ' + (i + 1) + '</span><span class="k"><b>' + (st.kg !== undefined ? toShow({ unit: 'kg' }, st.kg) + ' ' + LS.shownUnit('kg', S.units) + ' × ' : '') + st.reps + '</b>' + (st.feel === 'easy' ? '<i>Too easy</i>' : st.feel === 'hard' ? '<i>Kicked my butt</i>' : '') + '</span><span class="tick done">' + ic('check') + '</span></button>';
     });
     if (full && n) h += '<button class="btn" data-act="' + (nx >= 0 ? 'fsnext' : 'fwend') + '">' + (nx >= 0 ? 'Next: ' + esc(exName(w.ex[nx])) : 'Finish workout') + '</button>';
     h += '<div class="setbox"><div class="between"><span class="kicker" style="margin:0;color:var(--aqua)">' + (full && n ? 'Extra set' : 'Set ' + (n + 1)) + '</span><span class="small muted">' + (same && !x.fresh ? 'same as last time' : x.mode === 'perHand' ? 'each hand' : '') + '</span></div><div class="stp2">' +
       (x.mode === 'bodyweight' ? '' : '<div class="stp"><button data-act="fskg" data-id="-" aria-label="Less weight">−</button><span><b>' + (c.kg !== undefined ? toShow({ unit: 'kg' }, c.kg) : '–') + '</b><i>' + esc(LS.shownUnit('kg', S.units)) + '</i></span><button data-act="fskg" data-id="+" aria-label="More weight">+</button></div>') +
       '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>' +
-      '<button class="btn' + (full && n ? ' ghost' : '') + '" data-act="fsdone">' + ic('check') + 'Set done</button></div></div>';
+      '<button class="btn' + (full && n ? ' ghost' : '') + '" data-act="fsdone">' + ic('check') + 'Set done</button>' + offBtns('fsdone') + '</div></div>';
     if (w.ex.length > 1) {
       h += '<div class="glass card lines"><div class="kicker" style="margin:0 0 6px">Up next</div>';
       w.ex.forEach(function (o, j) {
@@ -9033,18 +9111,34 @@
   }
   // A set is done (in Lumen or from the notification): log it, move on to the next exercise once this one is full,
   // and start the rest if there is anything left to lift.
-  function doneSet(w, t) {
+  // feel: easy or hard when a set was off; nothing means it was about right.
+  function doneSet(w, t, feel) {
     var x = w.ex[w.i], o = { reps: x.cur.reps }, plan = x.target[x.done.length];
     if (x.mode !== 'bodyweight' && x.cur.kg !== undefined) o.kg = x.cur.kg;
     // The reps it was meant to have, unless a heavier weight was chosen on purpose.
     if (plan && !(o.kg > plan.kg)) o.goal = plan.reps;
+    if (feel) o.feel = feel;
+    x.say = '';
     x.done.push(o); w.lastSet = t;
-    if (x.done.length < x.target.length) { var tp = x.target[x.done.length - 1], nc = curSet(x); if (tp && o.kg !== undefined && o.kg !== tp.kg) nc.kg = o.kg; x.cur = nc; }
+    if (x.done.length < x.target.length) { var tp = x.target[x.done.length - 1], nc = curSet(x); if (tp && o.kg !== undefined && o.kg !== tp.kg) nc.kg = o.kg;
+      if (feel || o.goal > o.reps) {
+        var a = GP.adjust(o, nc, kgStep(x), x.fresh); x.say = nextSay(o, a, nc); nc = a;
+        // The rest of this exercise follows, so its goals are the ones asked for.
+        for (var q = x.done.length; q < x.target.length; q++) x.target[q] = Object.assign({}, x.target[q], a);
+      }
+      x.cur = nc; }
     else { var nx = nextOpen(w); if (nx >= 0) w.i = nx; }
     w.rest = upcoming(w).length ? { at: t, len: restSec() * 1000 } : null;
     w.restEdit = false;
     restSync(w);
   }
+  // "Up 5 lb for the next set."
+  function nextSay(was, now, plan) {
+    var kg = now.kg !== undefined && was.kg !== undefined ? now.kg - was.kg : 0, r = now.reps - plan.reps;
+    return Math.abs(kg) > 0.01 ? (kg > 0 ? 'Up ' : 'Down ') + toShow({ unit: 'kg' }, Math.abs(kg)) + ' ' + LS.shownUnit('kg', S.units) + ' for the next set.' : r ? Math.abs(r) + (r > 0 ? ' more' : ' fewer') + ' reps for the next set.' : 'Same again.';
+  }
+  // Two buttons beside Set done, for a set that was off (Everett's pick: only if off).
+  function offBtns(act) { return '<div class="offb"><button class="btn ghost" data-act="' + act + '" data-id="easy">Too easy</button><button class="btn ghost" data-act="' + act + '" data-id="hard">Kicking my butt</button></div>'; }
   // Taps on the notification's buttons while Lumen was behind the lock screen, in the order they came.
   function restActs(w) {
     if (!hasNative() || !w || w.kind !== 'strength' || w.endAt) return false;
@@ -9071,7 +9165,7 @@
         '<div class="rnum"><b id="wrest" role="timer" aria-label="Rest left">' + mmss(left + 999) + '</b><button class="rof" data-act="fsrest" aria-label="Rest length ' + mmss(r.len) + '. Tap to change">left of ' + mmss(r.len) + '</button></div></div>' +
         '<div class="radj"><button class="chip" data-act="fqminus">−15 s</button><button class="chip" data-act="fqplus">+15 s</button></div>';
       h += '<div class="glass card rnext"><div class="kicker">Up next · ' + esc(u.j === w.i ? setNo : exName(x)) + '</div><div class="between"><b class="rset">' + esc(setDesc(x, c)) + '</b><button class="linkbtn" data-act="fqedit">' + (w.restEdit ? 'Done' : 'Change') + '</button></div>' +
-        '<p class="small muted">' + esc(x.fresh ? 'First time logging this exercise' : sameAsLast(x, u.k, c) ? 'Same as last time' : lastLine(x)) + '</p>' +
+        '<p class="small muted">' + esc(x.say || x.fresh ? x.say || 'First time logging this exercise' : sameAsLast(x, u.k, c) ? 'Same as last time' : lastLine(x)) + '</p>' +
         (w.restEdit ? steppers(x, c) : '') + '</div>';
       h += '<button class="btn ghost rskip" data-act="fqskip">Skip rest, I\'m lifting</button>';
     } else {
@@ -9081,7 +9175,7 @@
         var d = x.done[i], cur = i === x.done.length;
         return '<span class="' + (d ? 'done' : cur ? 'cur' : '') + '"><i>Set ' + (i + 1) + (d ? ' ✓' : cur ? ' · now' : '') + '</i><b>' + esc(d ? (d.kg !== undefined ? toShow({ unit: 'kg' }, d.kg) + ' × ' : '') + d.reps : setDesc(x, cur ? c : t0).replace(/ (lb|kg)( each hand)? × /, ' × ')) + '</b></span>';
       }).join('') + '</div>';
-      h += '<div class="glass card rgocard">' + steppers(x, c) + '<button class="btn rdone" data-act="fsdone">' + ic('check') + 'Set ' + (u.k + 1) + ' done</button></div>';
+      h += '<div class="glass card rgocard">' + steppers(x, c) + '<button class="btn rdone" data-act="fsdone">' + ic('check') + 'Set ' + (u.k + 1) + ' done</button>' + offBtns('fsdone') + '</div>';
       h += '<button class="linkbtn rall" data-act="fqskip">Show all exercises</button>';
     }
     var dn = x.done.length ? x.done : [];
@@ -9137,7 +9231,7 @@
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual' }, { at: at }));
     } else {
       var rows = w.ex.filter(function (x) { return x.done.length; });
-      rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff, note: w.note }, { at: start })); });
+      rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff || GP.effort(x.done), note: w.note }, { at: start })); });
     }
     S.workout = null; wHide = false; save(); haptic(); render();
     toastUndo((w.kind === 'cardio' ? w.activity : done.length + (done.length === 1 ? ' exercise' : ' exercises')) + ' saved', function () { done.forEach(function (e) { LS.remove(S, e.id); }); if (S.hrz) delete S.hrz['lumen-' + w.t0]; if (fitId && S.fitWalks) { delete S.fitWalks[fitId]; cache = {}; } save(); render(); toast('Taken back'); });
@@ -9277,6 +9371,11 @@
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); livePause(w, now); }
       else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); livePause(w, now); }
       else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; w.endAt = null; w.retype = false; save(); livePause(w, now); }
+      else if (a === 'fwoff') {
+        var easy = id === 'easy', by = easy ? 5 : -5, left = w.goalMin && Math.max(10, w.goalMin + by);
+        if (left && !w.offN) { by = left - w.goalMin; w.goalMin = left; } else by = 0;
+        w.offN = 1; w.effort = id; w.offSay = (easy ? 'Go a little faster or steeper, as long as you can still talk.' : 'Slow down until you can talk in full sentences.') + (by ? ' ' + Math.abs(by) + ' minutes ' + (by > 0 ? 'more' : 'less') + ' today.' : ''); save();
+      }
       else if (a === 'fweffort') { w.effort = w.effort === id ? undefined : id; save(); keepInputs(); return true; }
       else if (a === 'fwnote') { w.noteOpen = !w.noteOpen; save(); keepInputs(); return true; }
       else if (a === 'fwretype') { w.retype = !w.retype; keepInputs(); return true; }
@@ -9285,9 +9384,9 @@
       else if (w.kind !== 'strength') return false;
       else {
         var x = w.ex[w.i];
-        if (a === 'fskg') { var st = kgStep(x), kg = (x.cur.kg || 0) + (id === '+' ? st : -st); x.cur.kg = kg > 0.01 ? Math.round(kg * 1000) / 1000 : undefined; }
+        if (a === 'fskg') { var st = kgStep(x), mc = GP.machine(x.exercise), kg = x.cur.kg === undefined && id === '+' && mc && x.mode === 'total' ? GP.snap(LS.fromUS(mc.light, 'kg'), st) : (x.cur.kg || 0) + (id === '+' ? st : -st); x.cur.kg = kg > 0.01 ? Math.round(kg * 1000) / 1000 : undefined; }
         else if (a === 'fsreps') x.cur.reps = Math.max(1, Math.min(200, x.cur.reps + (id === '+' ? 1 : -1)));
-        else if (a === 'fsdone') doneSet(w, now);
+        else if (a === 'fsdone') doneSet(w, now, id === 'easy' || id === 'hard' ? id : '');
         else if (a === 'fsundo') { x.done.splice(+id, 1); }
         else if (a === 'fsrest') { S.restSec = RESTS[(RESTS.indexOf(restSec()) + 1) % RESTS.length]; if (w.rest) { w.rest.len = S.restSec * 1000; restSync(w); } toast('Rest ' + mmss(S.restSec * 1000) + ' between sets'); }
         else if (a === 'fqplus' || a === 'fqminus') { if (w.rest) { w.rest.len = Math.max(15000, w.rest.len + (a === 'fqplus' ? 15000 : -15000)); restSync(w); } }

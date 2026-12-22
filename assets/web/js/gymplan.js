@@ -10,13 +10,13 @@
   var GAP = 14, LONG = 28, KEEP = 84;       // days off before the weight eases back, and how far back sessions count
   var FEEL = { easy: 6, ok: 8, hard: 9 };   // a set's answer on the 1 to 10 effort scale the log already has
 
-  // jump: the usual step on that machine in lb. mark: the benchmark that sets its first weight.
+  // jump: the usual step on that machine in lb. light: where the first tap on + starts when it is new, in lb. mark: the benchmark that sets its first weight.
   var MACHINES = {
-    leg: { exercise: 'Leg press', jump: 10, mark: 'Leg press · 8 reps' },
-    chest: { exercise: 'Chest press', jump: 5, mark: 'Chest press · 8 reps' },
-    lat: { exercise: 'Lat pulldown', jump: 5, mark: 'Lat pulldown · 8 reps' },
-    row: { exercise: 'Seated row', jump: 5 }, shoulder: { exercise: 'Shoulder press', jump: 5 },
-    curl: { exercise: 'Seated leg curl', jump: 5 }, ext: { exercise: 'Leg extension', jump: 5 }
+    leg: { exercise: 'Leg press', jump: 10, light: 90, mark: 'Leg press · 8 reps' },
+    chest: { exercise: 'Chest press', jump: 5, light: 40, mark: 'Chest press · 8 reps' },
+    lat: { exercise: 'Lat pulldown', jump: 5, light: 50, mark: 'Lat pulldown · 8 reps' },
+    row: { exercise: 'Seated row', jump: 5, light: 40 }, shoulder: { exercise: 'Shoulder press', jump: 5, light: 20 },
+    curl: { exercise: 'Seated leg curl', jump: 5, light: 40 }, ext: { exercise: 'Leg extension', jump: 5, light: 40 }
   };
   // Two full body sessions in turn. The three benchmark lifts carry the plan; the other two change.
   var LIFTS = { A: ['leg', 'chest', 'lat', 'shoulder', 'curl'], B: ['leg', 'chest', 'row', 'ext', 'lat'] };
@@ -50,7 +50,7 @@
   function week(mon, strength, today, done) {
     var out = [], next = which(strength, today), add = function (n) { var t = new Date(mon + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
     for (var i = 0; i < 5; i++) {
-      var d = add(i), k = kind(d), got = d <= today && done(d) || {}, ok = k === 'lift' ? got.str >= 12 : (got.mod || 0) + (got.vig || 0) >= 10;
+      var d = add(i), k = kind(d), got = d <= today && done(d) || {}, ok = k === 'lift' ? got.str >= 6 : (got.mod || 0) + (got.vig || 0) >= 10;
       var o = { d: d, kind: k, done: !!ok, today: d === today, past: d < today };
       if (k === 'lift') {
         o.s = told((strength || []).filter(function (e) { return e.day === d; })) || (d < today ? null : next);
@@ -124,8 +124,8 @@
     else o.kg = set.kg;
     return o;
   }
-  // A session's sets on the log's 1 to 10 effort scale, or undefined when none was rated.
-  function effort(sets) { var r = sets.filter(function (s) { return FEEL[s.feel]; }); return r.length ? Math.round(r.reduce(function (t, s) { return t + FEEL[s.feel]; }, 0) / r.length) : undefined; }
+  // A session's sets on the log's 1 to 10 effort scale, or undefined when none was rated. An unrated set beside a rated one was fine.
+  function effort(sets) { return sets.some(function (s) { return FEEL[s.feel]; }) ? Math.round(sets.reduce(function (t, s) { return t + (FEEL[s.feel] || FEEL.ok); }, 0) / sets.length) : undefined; }
 
   /* ---------- the easy days ----------
      past: earlier cardio on the plan's easy days, { min, effort }, oldest first. Two fine ones in a row add 5 minutes. */

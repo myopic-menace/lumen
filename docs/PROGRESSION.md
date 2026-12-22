@@ -27,6 +27,19 @@ The step is the one saved for that exercise, else 5 lb (10 lb on the leg press),
 themselves, such as a lighter first one, keep their shape. Exercises logged left and right separately are only repeated.
 A workout never uses the ring's scores to add weight.
 
+## The weekday gym plan (since 0.115)
+
+The Gym page opens from one line on Today, and is off until someone starts it (`S.gymPlan`). Monday, Wednesday and Friday are
+full body on machines, two sessions in turn; Tuesday and Thursday are an easy treadmill, 15 to 45 minutes at a pace you can
+talk at. The weekend is free. With the plan on, the roadmap asks for the same session that day, so there are never two. A
+rest day, illness or a low reading comes first, and a small day is the first three exercises or 10 minutes. After four
+sessions an exercise gets a third set.
+
+**Only if off.** Set done means the set was about right, and stores no rating. "Too easy" and "Kicking my butt" also finish
+the set, are kept as `feel`, and move the remaining sets by one step (two when the exercise is new). Missed reps count as
+hard. For cardio the same two answers change the time by 5 minutes, once. A machine with no weight yet jumps to a light
+start on the first tap of plus (`light` in `js/gymplan.js`, Lumen's own choice).
+
 ## Who this is for
 
 Healthy adults doing ordinary gym or home training for general fitness. It is not for rehab, for anyone
