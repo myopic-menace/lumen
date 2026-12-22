@@ -6662,7 +6662,7 @@
   }
   function fdSlotRow(x) {
     const e = x.entry, k = esc(x.key), late = x.state === 'due' ? FY.dayMinute(S, fdNow().slice(11,16)) - x.min : 0;
-    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : late < 0 ? 'Coming up' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
+    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
     let h = '<div class="fd-row '+x.state+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="lztick" data-id="'+k+'" aria-label="'+esc(x.name)+(e ? ', had it. Tap to take it back' : ', mark as had')+'">'+(e ? ic('check') : x.state === 'skipped' ? '<i>–</i>' : '')+'</button>'+
       '<button class="fd-nm" data-act="lzopen" data-id="'+k+'" aria-expanded="'+(fdOpen === x.key)+'"><b>'+esc(x.name)+'</b><small>'+esc(sub)+'</small></button>'+
       (x.state === 'due' ? '<button class="btn sm fd-had" data-act="lzhad" data-id="'+k+'">Had It</button>' : '')+'</div>';
@@ -6746,20 +6746,20 @@
     }
     return false;
   }
-  // Today: the next food, with its button (Ev's pick A). Times: the slot that's due or comes within the hour.
+  // Today: the next food, with its button (Ev's pick A). Times: the slot that's due, never one still to come.
   // Meals: the meal of this hour while it's empty, when there is a usual or yesterday's to repeat.
   function foodNextCard() {
     const fd = FY.settings(S), d = today(), foods = LS.forDay(S, d);
     if (fd.mode === 'times') {
-      const list = FY.slots(S, d, foods, fdNow()), x = FY.next(list, fdNow(), S); if (!x) return '';
+      const list = FY.slots(S, d, foods, fdNow()), x = FY.next(list); if (!x) return '';
       const c = FY.count(list), late = FY.dayMinute(S, fdNow().slice(11, 16)) - x.min;
       return '<div class="glass card fd-next"><span class="kicker">Food · Next '+esc(FY.labelOf(x.routine))+'</span><div class="between"><span class="k"><h2 class="df-name">'+esc(x.name)+'</h2><p class="muted small">'+
-        (x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : late < 0 ? 'At ' + FY.clock(x.time) : 'Due now') : 'At ' + FY.clock(x.time))+' · '+c.done+' of '+c.all+' so far</p></span>'+
+        (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now')+' · '+c.done+' of '+c.all+' so far</p></span>'+
         '<span class="fd-two"><button class="linkbtn" data-act="lzskip" data-id="'+esc(x.key)+'">Skip</button><button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></span></div></div>';
     }
     if (fd.mode !== 'meals') return '';
     const m = LS.mealFor(new Date().getHours());
-    if (m === 'snack' || foods.some(e => e.type === 'food' && e.meal === m) || FY.skips(S, d).indexOf('meal@' + m) >= 0) return '';
+    if (m === 'snack' || foods.some(e => e.type === 'food' && (MEALS.includes(e.meal) ? e.meal : LS.mealFor(+e.at.slice(11,13))) === m) || FY.skips(S, d).indexOf('meal@' + m) >= 0) return '';
     const u = fdUsual(m), y = u ? [] : fdYesterday(m); if (!u && !y.length) return '';
     const what = u ? String(u.name).replace(/^my usual [a-z]+:\s*/i, '') : y.map(e => e.name).join(' + ');
     return '<div class="glass card fd-next"><span class="kicker">Food · '+cap(m)+' Next</span><div class="between"><span class="k"><h2 class="df-name">'+esc(what)+'</h2><p class="muted small">'+(u ? 'Your usual' : 'Same as yesterday')+'</p></span>'+
@@ -11115,7 +11115,7 @@
     const food=LS.forDay(S,d).filter(e=>e.type==='food'), last=food.length?food[food.length-1].at.slice(11,16):'';
     if (!food.length) gap('food','No food logged '+(past?'that day':'today'),'',[['qcorrect','food','Add it'],['qseen','food:none','Didn’t eat']],seen.food?'Didn’t eat':'');
     else if (a.complete || !S.foodComplete?.[d]) {
-      const dinner=FY.settings(S).mode==='meals' && !food.some(e=>e.meal==='dinner') && !FY.skips(S,d).includes('dinner');
+      const dinner=FY.settings(S).mode==='meals' && !food.some(e=>(MEALS.includes(e.meal)?e.meal:LS.mealFor(+e.at.slice(11,13)))==='dinner') && !FY.skips(S,d).includes('meal@dinner');
       gap('food',dinner?'No dinner logged':last<'15:00'?'No food logged after '+clock(last):'Is all your food logged?',
         food.length+(food.length===1?' entry':' entries')+' · last at '+clock(last),[['qcorrect','food','Add it'],['qcomplete','','That’s all']],a.complete?'Food log confirmed':'');
     }

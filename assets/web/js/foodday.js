@@ -4,7 +4,8 @@
      meals     Breakfast, Lunch, Dinner and Snacks (how Lumen worked before 0.92)
      times     your own routines: a food at set times, each one a tap ("11:00 Shake")
    A routine is { id, food (saved food id), name, label, times: ['07:00', ...], remind }. A logged entry belongs to a
-   slot through e.slot = '<routine id>@HH:MM'. Skipping a slot (or a meal) is S.foodSkip[day] = [keys]; skipped is
+   slot through e.slot = '<routine id>@HH:MM', or, since 0.113.1, because it is the routine's food logged any other way
+   (search, scan, voice, a favorite) near that time: see fill(). That match is worked out each time, never saved. Skipping a slot (or a meal) is S.foodSkip[day] = [keys]; skipped is
    never shown as missed, and nothing here ever counts against you. Pure logic only: app.js draws it. */
 (function (root) {
   'use strict';
@@ -22,10 +23,22 @@
     var f = S.foodDay || {};
     return { mode: MODES.indexOf(f.mode) >= 0 ? f.mode : 'timeline', routines: Array.isArray(f.routines) ? f.routines.filter(function (r) { return r && r.id && !r.del; }) : [] };
   }
-  // "Huel Shake" -> "Shake"; the label a slot is called by ("11:00 Shake").
+  function words(name) { return String(name || '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean); }
+  // Any Huel you drink is the same bottle, whatever flavor or edition was picked; Huel's bars, pots and greens are not.
+  function huelDrink(w) { return w.indexOf('huel') >= 0 && !/\b(bars?|hot|savou?ry|pasta|noodles?|mac|granola|cookies?|snacks?|greens|gummies|vitamins?)\b/.test(w.join(' ')); }
+  // Words that change the flavor or the package, not the food.
+  var LOOSE = /^(chocolate|vanilla|strawberry|banana|berry|coffee|caramel|salted|mocha|flavou?r|flavou?red|bottle|bottled|shake|drink|ready|to|powder|edition)$/;
+  function sameFood(a, b) {
+    var x = words(a), y = words(b), core = function (w) { return w.filter(function (t) { return !LOOSE.test(t); }).sort().join(' '); };
+    if (!x.length || !y.length) return false;
+    return x.join(' ') === y.join(' ') || huelDrink(x) && huelDrink(y) || !!core(x) && core(x) === core(y);
+  }
+  // "Huel Shake" -> "Shake"; the label a slot is called by ("11:00 Shake"). "Huel Black Edition" is a Huel, not an Edition.
   function labelOf(r) {
     var l = String(r.label || '').trim();
     if (l) return l;
+    var n = words(r.name);
+    if (huelDrink(n) && n[n.length - 1] !== 'shake') return 'Huel';
     var w = String(r.name || 'Food').trim().split(/\s+/);
     return w[w.length - 1].charAt(0).toUpperCase() + w[w.length - 1].slice(1);
   }
@@ -46,10 +59,32 @@
   }
   // How long a slot nobody touched stays asked for. After that it was not eaten, and the next one gets its turn.
   var WAIT = 120;
+  // How far from a slot's time (early or late, in minutes) the food can be logged and still count as that slot.
+  var NEAR = 120;
+  /* Entries of the routine's food that nobody tied to a slot fill its empty ones, each entry one slot, in order: as many
+     as fit within NEAR, then the closest times. A skipped slot can fill too, since having it after all beats the skip. */
+  function fill(S, r, open, free) {
+    var saved = ((S.items && S.items.food) || []).filter(function (i) { return i && i.id === r.food; })[0], names = [r.name, saved && saved.name];
+    var es = free.filter(function (e) { return names.some(function (n) { return sameFood(n, e.name); }); })
+      .map(function (e) { return { e: e, min: dayMinute(S, String(e.at).slice(11, 16)) }; }).sort(function (a, b) { return a.min - b.min; });
+    var n = es.length, m = open.length, best = [], i, j;
+    for (i = 0; i <= n; i++) { best.push([]); for (j = 0; j <= m; j++) best[i].push(0); }
+    function gain(i, j) { var d = Math.abs(es[i].min - open[j].min); return d <= NEAR ? 1e5 - d : -1; }
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
+      var g = gain(i, j);
+      best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], g < 0 ? 0 : g + best[i + 1][j + 1]);
+    }
+    for (i = 0, j = 0; i < n && j < m;) {
+      var w = gain(i, j);
+      if (w >= 0 && best[i][j] === w + best[i + 1][j + 1]) { open[j].entry = es[i].e; open[j].state = 'done'; free.splice(free.indexOf(es[i].e), 1); i++; j++; }
+      else if (best[i][j] === best[i][j + 1]) j++;
+      else i++;
+    }
+  }
   /* The slots of one day, in time order across routines.
-     state: done (an entry has this slot), skipped, due (the latest open slot that has come, or comes within 15
-     minutes, for up to two hours and only while nothing after it is ticked or skipped), open (one that went by without
-     being logged; it can still be ticked on the Food page), later (still to come). On a past day nothing is due or later. */
+     state: done (an entry has this slot), skipped, due (the latest open slot whose time has come, for up to two hours and
+     only while nothing after it is ticked or skipped), open (one that went by without being logged; it can still be
+     ticked on the Food page), later (still to come, never asked about early). On a past day nothing is due or later. */
   function slots(S, day, entries, nowStamp) {
     var st = settings(S), sk = skips(S, day), current = nowStamp && LS.dayOf(S, nowStamp);
     var isToday = current === day, past = current && day < current;
@@ -60,10 +95,13 @@
     st.routines.forEach(function (r) {
       (r.times || []).filter(okTime).forEach(function (t) {
         var k = key(r, t), e = byKey[k], minute = dayMinute(S, t);
-        out.push({ key: k, routine: r, time: t, min: minute, name: slotName(r, t), entry: e || null, state: e ? 'done' : sk.indexOf(k) >= 0 ? 'skipped' : minute <= nowM + 15 ? 'open' : 'later' });
+        out.push({ key: k, routine: r, time: t, min: minute, name: slotName(r, t), entry: e || null, state: e ? 'done' : sk.indexOf(k) >= 0 ? 'skipped' : minute <= nowM ? 'open' : 'later' });
       });
     });
     out.sort(function (a, b) { return a.min - b.min || String(a.key).localeCompare(String(b.key)); });
+    var known = {}; out.forEach(function (s) { known[s.key] = 1; });
+    var free = (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && !(e.slot && known[e.slot]); });
+    if (free.length) st.routines.forEach(function (r) { fill(S, r, out.filter(function (s) { return s.routine === r && !s.entry; }), free); });
     if (isToday) {
       var open = out.filter(function (s) { return s.state === 'open'; });
       var last = open[open.length - 1], after = last && out.some(function (s) { return s.min > last.min && (s.state === 'done' || s.state === 'skipped'); });
@@ -71,13 +109,8 @@
     }
     return out;
   }
-  // For the Today card: the slot that is due, or the next one within the hour. Null when there is nothing to do.
-  function next(list, nowStamp, S) {
-    var nowM = dayMinute(S, nowStamp.slice(11, 16));
-    var due = list.filter(function (s) { return s.state === 'due'; })[0];
-    if (due) return due;
-    return list.filter(function (s) { return s.state === 'later' && s.min - nowM <= 60; })[0] || null;
-  }
+  // For the Today card: the slot that is due. Null between times: Today never asks ahead (Ev, Dec 22 2026).
+  function next(list) { return list.filter(function (s) { return s.state === 'due'; })[0] || null; }
   function count(list) { return { done: list.filter(function (s) { return s.state === 'done'; }).length, all: list.length }; }
   /* Notifications for the next `days` days: one per slot of a routine with reminders on, not for a slot already
      done or skipped. Key f:<routine id>:<day>:<HHMM>, so the phone can give it a Had It button. */
@@ -103,7 +136,7 @@
     var seen = {};
     return (list || []).filter(function (t) { if (!okTime(t) || seen[t]) return false; seen[t] = 1; return true; }).sort();
   }
-  var api = { MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, find: find, labelOf: labelOf,
+  var api = { MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, find: find, labelOf: labelOf, sameFood: sameFood,
     short: short, clock: clock, slotName: slotName, key: key, skips: skips, setSkip: setSkip, okTime: okTime, cleanTimes: cleanTimes, mins: mins, dayMinute: dayMinute };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoodDay = api;

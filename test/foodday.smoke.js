@@ -103,6 +103,19 @@ run(evState, function (A) {
   check('and to Meals', A.saved().foodDay.mode === 'meals');
 });
 
+// 0.113.1: the 11:00 one logged with the normal Log (the food search), not the checklist.
+run(evState, function (A) {
+  A.tab('log'); A.click('lpane', 'food'); A.click('lzfind'); A.click('lfood', 'fhuel');
+  var mine = A.saved().log.filter(function (x) { return x.name === 'Huel Shake' && x.at === TODAY + 'T11:24' && !x.del; });
+  check('0.113.1: a shake logged through the food search is saved once, as a plain entry', mine.length === 1 && !mine[0].slot);
+  A.tab('today');
+  check('0.113.1: Today no longer asks for the 11:00 shake, nor for the 1:00 one ahead of time', !/fd-next/.test(A.html()));
+  A.tab('log'); A.click('lpane', 'food');
+  check('0.113.1: the checklist ticks it', /3 of 5 today/.test(A.html()) && /<b>11:00 Shake<\/b><small>Had it 11:24 AM/.test(A.html()));
+  A.click('lzhad', 'r1@11:00');
+  check('0.113.1: and it can not be logged twice from there', A.saved().log.filter(function (x) { return x.name === 'Huel Shake' && !x.del; }).length === 3);
+});
+
 // A phone that chose Meals: her day, with a usual lunch saved and yesterday's lunch logged.
 var herState = { days: nights, log: [
   { id: 'b1', type: 'food', name: 'Greek Yogurt', kcal: 150, meal: 'breakfast', day: TODAY, at: TODAY + 'T07:30', mod: 1, src: 'lumen' },
