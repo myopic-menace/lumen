@@ -364,6 +364,10 @@ try {
     }
     await act('vback');
     await act('vtab','explore'); await capture('trends-explore');
+    assert.ok(await page.evaluate(() => { const t = [...document.querySelectorAll('.topic')]; return t.length >= 4 && t.every(c => c.scrollWidth <= c.clientWidth+1 && [...c.querySelectorAll('button')].every(b => b.getBoundingClientRect().height >= 44 && b.scrollWidth <= b.clientWidth+1)); }), 'every topic fits its card at '+width);
+    await act('vtopic','sleep'); await capture('trends-topic');
+    assert.ok(await page.locator('.tpcard .pin-chart').count() >= 3, 'a topic shows its charts at '+width);
+    await act('vopen','sleep:total');
     // One chart, whole, with its lengths of time and its two questions above the dock.
     const chartFits = () => page.evaluate(() => {
       const dock = document.querySelector('#tabs').getBoundingClientRect().top, c = document.querySelectorAll('.ex-card .tchart'), v = document.querySelector('.ex-card .chgv'), r = [...document.querySelectorAll('[data-range]')];
@@ -372,30 +376,30 @@ try {
     });
     assert.ok(await chartFits(), 'the change and the entire chart fit on screen at '+width);
     // Exercise visible controls, including search and the chart's return path.
-    await act('vbrowse'); await page.locator('#tq').click();
+    await act('vtab','explore'); await act('vbrowse'); await page.locator('#tq').click();
     assert.ok(await page.locator('#tq').evaluate(el => document.activeElement === el));
     await page.locator('#tq').fill('heart'); await capture('trends-search');
     assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'tq' && document.querySelectorAll('#tlist .trow').length >= 2 && !document.querySelector('#tlist .ptile')), 'search keeps the cursor and narrows the list at '+width);
     await act('vopen','recovery:rhr');
-    assert.equal(await page.locator('.ex-bar h2').textContent(), 'Resting heart rate', 'a found metric becomes the chart at '+width);
-    await act('vbrowse'); await act('vgrp','activity'); await capture('trends-browse');
+    assert.equal(await page.locator('.ex-name h2').textContent(), 'Resting heart rate', 'a found metric becomes the chart at '+width);
+    await act('vtab','explore'); await act('vbrowse'); await act('vgrp','activity'); await capture('trends-browse');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .ptile, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
     await act('vopen','activity:steps'); await capture('trends-movement');
     const picked = () => page.locator('.ex-range [aria-pressed="true"]').getAttribute('data-range');
     await page.locator('[data-range="7"]').click();
-    await act('vbrowse'); await act('vopen','recovery:hrv');
+    await act('vtab','explore'); await act('vbrowse'); await act('vopen','recovery:hrv');
     assert.equal(await picked(), '7', 'the range stays when the metric changes');
-    await page.locator('[data-range="30"]').click(); await act('vbrowse');
+    await page.locator('[data-range="30"]').click(); await act('vtab','explore'); await act('vbrowse');
     await page.locator('.ptile[data-id="recovery:hrv"]').click(); await capture('trends-area');
     assert.ok(await chartFits(), 'a chart opened from the list fits on screen at '+width);
     assert.match(await page.locator('.mwhat').textContent(), /Heart rate variability/, 'the chart says what its number is at '+width);
     // Seven weekday columns inside their card, wide enough to read.
     assert.ok(await page.evaluate(() => { const d = document.querySelector('.ex-week'), c = d.closest('.card').getBoundingClientRect(), b = [...d.querySelectorAll('.pt-cols > div, .wkbars > div')].map(e => e.getBoundingClientRect()); return b.length === 7 && b.every(r => r.left >= c.left-1 && r.right <= c.right+1 && r.width >= 20); }), 'the weekday bars sit inside the card at '+width);
-    await act('vbrowse'); await act('vopen','sleep:total');
-    assert.equal(await page.locator('.ex-bar h2').textContent(), 'Time asleep');
+    await act('vtab','explore'); await act('vbrowse'); await act('vopen','sleep:total');
+    assert.equal(await page.locator('.ex-name h2').textContent(), 'Time asleep');
     await act('vaffects'); await capture('trends-affects'); await act('vback');
-    assert.equal(await page.locator('.ex-bar h2').textContent(), 'Time asleep');
-    await act('vbrowse'); await act('vgrp','recovery');
+    assert.equal(await page.locator('.ex-name h2').textContent(), 'Time asleep');
+    await act('vtab','explore'); await act('vbrowse'); await act('vgrp','recovery');
     await page.locator('#metric-groups [data-id="recovery:hrv"]').click();
     await act('vcmp'); await capture('trends-compare-sheet');
     await act('vcmpset','total'); await capture('trends-compare');
@@ -405,7 +409,7 @@ try {
     await capture('trends-all-targets');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.tgrow')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1 && e.querySelector('.tgp').getBoundingClientRect().right <= e.getBoundingClientRect().right+1); }), 'each target is one row with its standing at '+width);
     await act('vtab','explore'); await act('settings'); await act('setback');
-    assert.equal(await page.locator('.ex-card').count(),1,'Settings opened from Trends goes back to it');
+    assert.ok(await page.locator('.topic').count() >= 4,'Settings opened from Trends goes back to it');
     // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
     // A fixed clock, so the planted nights (and whether the pattern holds up) don't change with the day CI runs.
     await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
