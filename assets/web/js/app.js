@@ -9037,6 +9037,26 @@
     if (st === 'live') return 'No clear heart rate from the ring right now';
     return 'Connecting to the ring for heart rate…';
   }
+  /* 0.127: heart rate leads the screen in a cardio workout (Everett's pick, "Big number"): the number, its zone, where in
+     the zones it sits, then the workout's average and highest. Without a clear reading it says so and shows no number. */
+  var ZHUE = ['#9FD0F5', '#8FE6D8', '#A9B6FF', '#CDA8F2', '#F2A3C0'];
+  function hrHero(w) {
+    var st = liveSt && liveSt.state || 'connecting', b = st === 'live' && liveSt.bpm > 0 ? liveSt.bpm : 0, max = ZN.maxHr(S), z = b && max ? ZN.zoneOf(b, max) : 0, R = max ? ZN.ranges(max) : null, sm = hrSummary(w.hr), h = '';
+    if (b) {
+      h = '<div class="hrbig"><b>' + b + '</b><span>bpm</span></div>';
+      if (R) h += '<p class="hrzone">' + (z ? 'Zone ' + ZN.NAMES[z - 1].replace(/^Zone /, '').replace(/ · (.)/, function (x, c) { return ' · ' + c.toUpperCase(); }) : 'Below zone 1') + '</p><p class="hrrange">' +
+        (z ? R[z - 1][0] + (R[z - 1][1] ? ' to ' + R[z - 1][1] + ' bpm' : ' bpm and up') : 'Zone 1 starts at ' + R[0][0] + ' bpm') + '</p>';
+      else h += '<p class="hrrange">Add your age in Settings to see your zones.</p>';
+    } else {
+      var err = /^error/.test(st), say = err ? ['No heart rate from the ring', st.slice(7) || 'The ring did not answer.'] : st === 'ended' ? ['Live heart rate ended', 'Your workout is still recording.'] :
+        st === 'live' ? ['No clear heart rate right now', 'Rest your hand lightly instead of gripping. Your workout is still recording.'] : ['Connecting to the ring', 'Your workout is already recording.'];
+      h = '<div class="hrnone"><b>' + say[0] + '</b><p>' + esc(say[1]) + '</p></div>';
+    }
+    if (R) h += '<div class="hrstrip" aria-hidden="true">' + ZHUE.map(function (c, i) { return '<i style="background:' + c + '"' + (z === i + 1 ? ' class="on"' : '') + '></i>'; }).join('') +
+      ZHUE.map(function (c, i) { return '<span' + (z === i + 1 ? ' class="on"' : '') + '>' + (i + 1) + '</span>'; }).join('') + (z ? '<em style="left:' + (Math.max(0, Math.min(1, (b / max - 0.5) / 0.5)) * 100).toFixed(1) + '%"></em>' : '') + '</div>';
+    h += '<div class="hrfacts"><div><b>' + (sm ? sm.avg : '–') + '</b><span>average</span></div><div><b>' + (sm ? sm.max : '–') + '</b><span>highest</span></div></div>';
+    return '<div class="hrin' + (z ? ' lit' : '') + '"' + (z ? ' style="--z:' + ZHUE[z - 1] + '"' : '') + '>' + h + '</div>';
+  }
   // Samples [[ms, bpm]] to 5-bpm bands in seconds; each sample stands for the time to the next one, at most 10 s.
   function hrBands(list) {
     var bins = {}, xs = (list || []).slice().sort(function (a, b) { return a[0] - b[0]; });
@@ -9094,10 +9114,15 @@
           '<details class="more"><summary>' + esc(range) + '</summary>' + whenField(start) + fld('Minutes', inp('wf-min', Math.max(1, Math.round(el / 60000)), ' type="number" inputmode="numeric"')) + '</details></div>' +
           finishTail(w, 'Save workout');
       }
+      if (liveWanted(w)) return '<div class="wlive hrw"><div class="hrhead"><div class="hrname" role="heading" aria-level="2">' + esc(name) + '</div><span>' + (w.pauseAt ? '<i>Paused</i>' : '') + '<b id="wtime">' + mmss(el) + '</b></span></div>' +
+        (w.goalMin ? '<p class="small muted"><span id="walk-target">' + walkTarget(w, el) + '</span></p>' : '') + (w.gps ? '<p class="small muted" id="wgps">' + gpsText(w) + '</p>' : '') +
+        '<div id="whero">' + hrHero(w) + '</div>' +
+        '<div class="row2 hrbtns"><button class="btn" data-act="' + (w.pauseAt ? 'fwgo' : 'fwpause') + '">' + (w.pauseAt ? 'Resume' : 'Pause') + '</button><button class="btn ghost" data-act="fwend">End</button></div>' +
+        (w.offSay ? '<p class="small off-say" role="status">' + esc(w.offSay) + '</p>' : '') + offBtns('fwoff') +
+        '<div class="chips" style="justify-content:center"><button class="chip" data-act="fwhide">Log something else</button></div></div>';
       return '<div class="wlive"><div class="whead">' + badge(cio[0], cio[1]) + '<span class="k"><b>' + esc(name) + '</b><i>Started ' + esc(clock(start.slice(11))) + '</i></span><span class="chip rec' + (w.pauseAt ? ' off' : '') + '"><i></i>' + (w.pauseAt ? 'Paused' : 'Recording') + '</span></div>' +
         '<div class="bigtime" id="wtime">' + mmss(el) + '</div><p class="small muted" style="text-align:center">'+
           (w.goalMin ? '<span id="walk-target">'+walkTarget(w,el)+'</span>' : 'elapsed')+'</p>' +
-        (liveWanted() ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '') +
         (w.gps ? '<p class="livehr" id="wgps">' + gpsText(w) + '</p>' : '') +
         '<div class="wbtns"><button data-act="' + (w.pauseAt ? 'fwgo' : 'fwpause') + '"><span class="rbtn aq">' + ic(w.pauseAt ? 'play' : 'pause') + '</span>' + (w.pauseAt ? 'Resume' : 'Pause') + '</button>' +
         '<button data-act="fwend"><span class="rbtn rose">' + ic('stop') + '</span>End</button></div>' + (w.offSay ? '<p class="small off-say" role="status">' + esc(w.offSay) + '</p>' : '') + offBtns('fwoff') +
@@ -9392,7 +9417,7 @@
   function wTick() {
     var w = S.workout;
     if (!w) { clearInterval(wTimer); wTimer = null; return; }
-    if (!w.endAt && now0() >= w.t0 && (!w.lastTake || Date.now() - w.lastTake >= 1000)) { w.lastTake = Date.now(); liveResume(); liveTake(w); var lh = document.getElementById('whr'); if (lh) lh.innerHTML = liveText(w); var lg = document.getElementById('wgps'); if (lg) lg.innerHTML = gpsText(w); if (w.test && mileTick(w)) return; }
+    if (!w.endAt && now0() >= w.t0 && (!w.lastTake || Date.now() - w.lastTake >= 1000)) { w.lastTake = Date.now(); liveResume(); liveTake(w); var lh = document.getElementById('whr'), he = document.getElementById('whero'), hh = he ? hrHero(w) : ''; if (lh) lh.innerHTML = liveText(w); if (he && he.shown !== hh) { he.innerHTML = hh; he.shown = hh; } var lg = document.getElementById('wgps'); if (lg) lg.innerHTML = gpsText(w); if (w.test && mileTick(w)) return; }
     var now = Date.now(), c = document.getElementById('wcount'), t = document.getElementById('wtime'), r = document.getElementById('wrest');
     if (c) { if (now >= w.t0) { haptic(); render(); } else c.textContent = Math.ceil((w.t0 - now) / 1000); return; }
     if (t) t.textContent = mmss(wElapsed(w, now));
