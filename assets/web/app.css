@@ -3526,3 +3526,10 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .nttip .stepact .btn { padding: 0 16px; font-size: 14.5px !important; letter-spacing: 0 !important; text-transform: none !important; }
 .view .ex-ask .btn { padding: 0 8px; letter-spacing: 0 !important; }
 .badge { flex: none; }
+
+/* Scores, before and now: a day a line, the old score quiet and the new one in bold. */
+.sc-row { display: grid; grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr)); gap: 0 8px; align-items: baseline; padding: 9px 0; font-size: 14.5px; }
+.sc-row + .sc-row { border-top: 1px solid var(--line); } .sc-h { font-size: 13px; color: var(--muted); padding-top: 0; }
+.sc-v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .sc-v i { font-style: normal; color: var(--muted); } .sc-v b { display: inline-block; min-width: 2.1em; font-weight: 600; }
+.sc-a .sc-d { font-weight: 600; } .sc-key { margin: 10px 0 0; }
+.sc-row .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

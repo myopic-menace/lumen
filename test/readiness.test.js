@@ -96,9 +96,9 @@ t('movement distinguishes missing observations from measured zero', () => {
 t('0.78: a day the ring covered without a step count is scored on active calories, and says so', () => {
   // A ring that Lumen reads itself sends active calories and no steps, so past days never had a Movement score.
   const ring = SC.activity({ d: { activeCal: 300, activityHours: 17, activityWeightKg: 80 } }, 'd', { cal: 400 });
-  assert.strictEqual(ring.score, 75);
+  assert.strictEqual(ring.score, 64);
   assert.ok(ring.notes.some(n => /Scored on active calories alone/.test(n)), ring.notes.join(' | '));
-  assert.deepStrictEqual(ring.parts.map(p => p.score), [null, 75]);
+  assert.deepStrictEqual(ring.parts.map(p => p.score), [null, 63.75]);
   // Part of a day is still not a score, and neither is a lone measure from anywhere else (an unfinished sync).
   const part = SC.activity({ d: { activeCal: 300, activityHours: 9, activityWeightKg: 80 } }, 'd', { cal: 400 });
   assert.strictEqual(part.score, null);
@@ -107,7 +107,7 @@ t('0.78: a day the ring covered without a step count is scored on active calorie
   assert.strictEqual(SC.activity({ d: { steps: 9000 } }, 'd').score, null);
   // With both measures nothing changes.
   const both = SC.activity({ d: { steps: 8000, activeCal: 200, activityHours: 17 } }, 'd', { steps: 8000, cal: 400 });
-  assert.strictEqual(both.score, 80);
+  assert.strictEqual(both.score, 68);
   assert.ok(!both.notes.some(n => /alone/.test(n)));
 });
 
@@ -188,5 +188,30 @@ t('0.83: a temperature difference is said in the unit the person reads, and flag
   assert.ok(c.notes.some(x => /temperature \+0\.6 °C and breathing 1\.5 breaths\/min faster/.test(x)), c.notes.join(' | '));
   assert.ok(f.notes.some(x => /temperature \+1\.1 °F and breathing 1\.5 breaths\/min faster/.test(x)) && !f.notes.some(x => /°C/.test(x)), f.notes.join(' | '));
   assert.deepStrictEqual(SC.illness(days, day(0), {}).flag, SC.illness(days, day(0), { us: true }).flag);
+});
+t('0.99: an ordinary night is good, not top; one high HRV night is not a 97; a poor night still scores low', () => {
+  const days = {}, ord = i => night('ring', { hrv: 50 + (i % 5) - 2, hrAvg: 55 + (i % 3) - 1, tempDev: 0.05, activeCal: 400, activityHours: 18, total: 7.75 * 3600, efficiency: 89 });
+  for (let i = -60; i <= 0; i++) days[day(i)] = ord(i + 60);
+  days[day(0)] = Object.assign(ord(2), { hrAvg: 55 });
+  const now = SC.readiness(days, day(0)).score, was = SC.readiness(days, day(0), { rules: 'before' }).score;
+  assert.ok(was >= 92, 'before ' + was); assert.ok(now >= 76 && now <= 86, 'now ' + now);
+  days[day(0)] = Object.assign(ord(2), { hrv: 62, hrAvg: 54 });
+  const high = SC.readiness(days, day(0)), hz = high.parts[0].score;
+  for (let i = -6; i < 0; i++) days[day(i)].hrv = 62;
+  assert.ok(SC.readiness(days, day(0)).parts[0].score >= hz || hz === 100, 'a high week backs the night up');
+  days[day(0)] = Object.assign(ord(2), { hrv: 40, hrAvg: 60, efficiency: 78, total: 5.5 * 3600 });
+  assert.ok(SC.readiness(days, day(0)).score < 50, 'poor ' + SC.readiness(days, day(0)).score);
+});
+t('0.99: a lone high night counts for half its rise; a low one counts in full', () => {
+  const days = {};
+  for (let i = -60; i < 0; i++) days[day(i)] = night('ring', { hrv: 50 * Math.exp((i % 2 ? 1 : -1) * 0.1) });
+  const at = hrv => { days[day(0)] = night('ring', { hrv }); return SC.readiness(days, day(0)).parts[0].score; };
+  const up = at(50 * Math.exp(0.15)), down = at(50 * Math.exp(-0.15));
+  assert.ok(up > 80 && up < 88, 'up ' + up); assert.ok(down > 30 && down < 40, 'down ' + down);
+});
+t('0.99: meeting a goal earns 85, half as much again earns 100, and the old scoring is still there to compare', () => {
+  const at = (f, x) => SC.activity({ d: { steps: 8000 * f, activeCal: 400 * f } }, 'd', Object.assign({ steps: 8000, cal: 400 }, x)).score;
+  assert.deepStrictEqual([0, 0.5, 1, 1.25, 1.5, 3].map(f => at(f)), [0, 43, 85, 93, 100, 100]);
+  assert.deepStrictEqual([0, 0.5, 1, 1.5].map(f => at(f, { rules: 'before' })), [0, 50, 100, 100]);
 });
 console.log(n + ' readiness tests passed');
