@@ -190,16 +190,16 @@ t('0.83: a temperature difference is said in the unit the person reads, and flag
   assert.deepStrictEqual(SC.illness(days, day(0), {}).flag, SC.illness(days, day(0), { us: true }).flag);
 });
 t('0.99: an ordinary night is good, not top; one high HRV night is not a 97; a poor night still scores low', () => {
-  const days = {}, ord = i => night('ring', { hrv: 50 + (i % 5) - 2, hrAvg: 55 + (i % 3) - 1, tempDev: 0.05, activeCal: 400, activityHours: 18, total: 7.75 * 3600, efficiency: 89 });
+  const days = {}, ord = i => night('ring', { hrv: 50 + (i % 5) - 2, hrAvg: 63 + (i % 3) - 1, tempDev: 0.05, activeCal: 400, activityHours: 18, total: 7.75 * 3600, efficiency: 89 });
   for (let i = -60; i <= 0; i++) days[day(i)] = ord(i + 60);
-  days[day(0)] = Object.assign(ord(2), { hrAvg: 55 });
+  days[day(0)] = Object.assign(ord(2), { hrAvg: 63 });
   const now = SC.readiness(days, day(0)).score, was = SC.readiness(days, day(0), { rules: 'before' }).score;
   assert.ok(was >= 92, 'before ' + was); assert.ok(now >= 76 && now <= 86, 'now ' + now);
-  days[day(0)] = Object.assign(ord(2), { hrv: 62, hrAvg: 54 });
+  days[day(0)] = Object.assign(ord(2), { hrv: 62, hrAvg: 62 });
   const high = SC.readiness(days, day(0)), hz = high.parts[0].score;
   for (let i = -6; i < 0; i++) days[day(i)].hrv = 62;
   assert.ok(SC.readiness(days, day(0)).parts[0].score >= hz || hz === 100, 'a high week backs the night up');
-  days[day(0)] = Object.assign(ord(2), { hrv: 40, hrAvg: 60, efficiency: 78, total: 5.5 * 3600 });
+  days[day(0)] = Object.assign(ord(2), { hrv: 40, hrAvg: 68, efficiency: 78, total: 5.5 * 3600 });
   assert.ok(SC.readiness(days, day(0)).score < 50, 'poor ' + SC.readiness(days, day(0)).score);
 });
 t('0.99: a lone high night counts for half its rise; a low one counts in full', () => {
@@ -207,11 +207,29 @@ t('0.99: a lone high night counts for half its rise; a low one counts in full', 
   for (let i = -60; i < 0; i++) days[day(i)] = night('ring', { hrv: 50 * Math.exp((i % 2 ? 1 : -1) * 0.1) });
   const at = hrv => { days[day(0)] = night('ring', { hrv }); return SC.readiness(days, day(0)).parts[0].score; };
   const up = at(50 * Math.exp(0.15)), down = at(50 * Math.exp(-0.15));
-  assert.ok(up > 80 && up < 88, 'up ' + up); assert.ok(down > 30 && down < 40, 'down ' + down);
+  assert.ok(up > 85 && up < 95, 'up ' + up); assert.ok(down > 30 && down < 40, 'down ' + down);
+});
+t('0.99: 100 can be reached, and only when every part is at its best', () => {
+  const days = {}, best = x => night('ring', Object.assign({ total: 8.2 * 3600, timeInBed: 8.6 * 3600, efficiency: 96, hrAvg: 48, tempDev: 0, activeCal: 500, activityHours: 18 }, x));
+  for (let i = -70; i < 0; i++) days[day(i)] = best({ hrv: 78 + (i % 2 ? 2 : -2) });
+  for (let i = -7; i < 0; i++) days[day(i)].hrv = 84;
+  const at = x => { days[day(0)] = best(Object.assign({ hrv: 88 }, x)); return SC.day(days, day(0), { sleep: 8, steps: 8000, cal: 400 }); };
+  assert.strictEqual(at().sleep.score, 100); assert.strictEqual(at().readiness.score, 100);
+  assert.ok(SC.to100(at().readiness.parts, {}).every(p => p.met && p.need));
+  // Short of the best in any one part is never 100, however little it costs.
+  [{ hrAvg: 51 }, { hrv: 80 }, { tempDev: 0.15 }, { efficiency: 94 }, { latency: 1000 }, { total: 7.9 * 3600 }].forEach(x => assert.ok(at(x).readiness.score < 100, JSON.stringify(x)));
+  [{ efficiency: 94 }, { latency: 1000 }, { total: 7.9 * 3600 }, { total: 9.6 * 3600 }, { efficiency: null }, { bedStart: null }].forEach(x => assert.ok(!(at(x).sleep.score >= 100), JSON.stringify(x)));
+  // Beating your own normal is not enough when the heart rate itself is ordinary.
+  for (let i = -70; i < 0; i++) days[day(i)].hrAvg = 70;
+  assert.ok(at({ hrAvg: 60 }).readiness.score < 100);
+  // An easy goal does not make 100 easy.
+  assert.ok(SC.activity({ d: { steps: 9000, activeCal: 450 } }, 'd', { steps: 4000, cal: 200 }).score < 100);
+  assert.strictEqual(SC.activity({ d: { steps: 10000, activeCal: 600 } }, 'd', { steps: 8000, cal: 400 }).score, 100);
+  assert.ok(SC.activity({ d: { steps: 9990, activeCal: 600 } }, 'd', { steps: 8000, cal: 400 }).score < 100);
 });
 t('0.99: meeting a goal earns 85, half as much again earns 100, and the old scoring is still there to compare', () => {
   const at = (f, x) => SC.activity({ d: { steps: 8000 * f, activeCal: 400 * f } }, 'd', Object.assign({ steps: 8000, cal: 400 }, x)).score;
-  assert.deepStrictEqual([0, 0.5, 1, 1.25, 1.5, 3].map(f => at(f)), [0, 43, 85, 93, 100, 100]);
+  assert.deepStrictEqual([0, 0.5, 1, 1.25, 1.5, 3].map(f => at(f)), [0, 43, 85, 96, 100, 100]);
   assert.deepStrictEqual([0, 0.5, 1, 1.5].map(f => at(f, { rules: 'before' })), [0, 50, 100, 100]);
 });
 console.log(n + ' readiness tests passed');

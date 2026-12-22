@@ -2911,6 +2911,12 @@
         h += '<div class="row"><span class="k">' + esc(p.k) + '</span><span class="v">' + esc(p.v) + '</span><span class="bar' + (p.score !== null && p.score < 60 ? ' low' : '') + '"><i style="width:' + w + '%"></i></span></div>';
       });
       h += '</div>';
+      // What full marks takes in each part, the part holding the score back the most first.
+      if (s !== null) {
+        var full = SC.to100(sel.parts, Object.assign({ us: S.units === 'us' }, OP.plan(S, cur))), held = full[0];
+        h += '<details class="more to100"><summary>What 100 takes</summary><p class="small muted">' + (s === 100 ? 'Every part was at its best.' : held && held.lost >= .5 ? 'Holding this score back most: ' + esc(lcFirst(held.k).replace(/^hRV/, 'HRV')) + '.' : 'Every part is close to its best.') + ' A score is 100 only when every part below is met.</p>' +
+          full.map(function (x) { return '<div class="row"><span class="k entry"><b>' + esc(x.k) + '</b><i>' + esc(x.need) + '</i></span><span class="v">' + (x.met ? 'Met' : '−' + Math.max(1, Math.round(x.lost))) + '</span></div>'; }).join('') + '</details>';
+      }
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
       if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'pulse', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
       if (s !== null) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring is stricter now', 'See your last two weeks, before and now') + '</div>';
@@ -4564,7 +4570,7 @@
     var rows = spanDays(today(), 14).reverse().map(function (d) { return { d: d, v: CMP.map(function (c) { return scorePair(d, c[0]); }) }; }).filter(function (x) { return x.v.some(Boolean); });
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
-    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Scoring is stricter now. A night at your own normal usually lands around 80, and 85 or more takes a better one. Meeting a movement goal earns 85, and going past it earns the rest.</p><p class="small muted">Every day is worked out again from its own readings, so your trends compare like with like. The readings are not changed.</p></div>';
+    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Scoring is stricter now. A night at your own normal usually lands around 80, and 85 or more takes a better one. Meeting a movement goal earns 85, and going past it earns the rest. 100 is possible, but only when every part is at its best: open a score and tap What 100 takes.</p><p class="small muted">Every day is worked out again from its own readings, so your trends compare like with like. The readings are not changed.</p></div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +

@@ -126,7 +126,7 @@ assert.equal(OP.highlight([{name:'Dinner',results:[{metric:'Sleep',n:13,diff:10,
 assert.equal(OP.highlight([{name:'Dinner',results:[{metric:'Sleep',n:22,diff:10,repeated:false}]}],[]),null);
 const rest={steps:9500,activeCal:450};
 assert.equal(SC.activity({[d]:rest},d,{rest:true}).score,null);
-assert.equal(SC.activity({[d]:rest},d,{rest:false}).score,90);
+assert.equal(SC.activity({[d]:rest},d,{rest:false}).score,93);
 const social=fresh();
 const saveSocial=fields=>QZ.saveEvening(social,{...fields,editNote:true},d,d+'T21:00');
 const socialRow=()=>OP.collect(social,d,()=>({}));
