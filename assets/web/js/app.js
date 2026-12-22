@@ -1971,6 +1971,11 @@
      from the log. ---------- */
   function gymOn() { return !S.sample && !!(S.gymPlan && S.gymPlan.on); }
   function gymWeek() { var k = 'gym:' + today(); return cache[k] || (cache[k] = GP.week(LF.monday(today()), LS.ofType(S, 'strength'), today(), trainOf)); }
+  // Someone who tested the seated row and has never done the lat pulldown gets the row in its place.
+  function gymRow() {
+    var has = function (k) { var m = GP.MACHINES[k]; return LS.ofType(S, 'metric').some(function (e) { return e.name === m.mark; }) || LS.ofType(S, 'strength').some(function (e) { return e.exercise === m.exercise; }); };
+    return LS.ofType(S, 'metric').some(function (e) { return e.name === GP.MACHINES.row.mark; }) && !has('lat');
+  }
   // Today's part: { kind: lift | easy, done, s, list, min, small }. Null on a weekend, or with the plan off.
   function gymToday() {
     var o = gymOn() && gymWeek().filter(function (x) { return x.today; })[0]; if (!o) return null;
@@ -1979,7 +1984,7 @@
       var past = LS.ofType(S, 'cardio').filter(function (e) { return e.activity === 'Treadmill' && e.day < today() && e.day >= SC.addDays(today(), -28); });
       return Object.assign({ small: small, min: small ? 10 : GP.easyMin(past) }, o);
     }
-    var list = GP.list(o.s).slice(0, small ? 3 : 5), plans = list.map(planFor), sets = plans.reduce(function (t, x) { return t + x.target.length; }, 0);
+    var list = GP.list(o.s, gymRow()).slice(0, small ? 3 : 5), plans = list.map(planFor), sets = plans.reduce(function (t, x) { return t + x.target.length; }, 0);
     return Object.assign({ small: small, list: list, plans: plans, min: 5 * Math.round((sets * 3 + 5) / 5) }, o);
   }
   // The roadmap's day with the plan on: the same session the Gym page shows. Rest, illness and an earned hard session stay.
@@ -2015,7 +2020,7 @@
   }
   function gymLine() { if (S.sample || S.gymPlan && !S.gymPlan.on) return ''; var t = gymSay(); return moreLine('mopen', 'gym', 'lift', 'violet', t[0], t[1]); }
   function viewGym() {
-    var h = roadHead('Gym'), week = gymWeek(), G = gymToday(), nd = today(), marks = FT.marks(LS.ofType(S, 'metric')).filter(function (m) { return /^(leg|chest|lat)$/.test(m.k) && !m.last; });
+    var h = roadHead('Gym'), week = gymWeek(), G = gymToday(), nd = today(), marks = FT.marks(LS.ofType(S, 'metric')).filter(function (m) { return (/^(leg|chest)$/.test(m.k) || m.k === 'lat' && !gymRow()) && !m.last; });
     var bench = !marks.length ? '' : '<div class="glass sk-list"><button class="simple-row" data-act="mroadfit">' + badge('flag', 'teal', true) + '<span><b>Add your benchmarks</b><small>' + esc(cap(marks.map(function (m) { return m.name.split(',')[0].toLowerCase(); }).join(', '))) + ' set your first weights</small></span>' + CHEV + '</button></div>';
     var strip = '<div class="gym-week">' + week.map(function (o) { return '<span class="' + (o.done ? 'd' : '') + (o.today ? ' t' : '') + '">' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '<b>' + (o.done ? 'Done' : o.past ? 'Off' : o.kind === 'lift' ? 'Lift' : 'Easy') + '</b></span>'; }).join('') + '</div>';
     if (S.sample) return h + samplePill();
@@ -2217,12 +2222,14 @@
     FT.MARKS.forEach(function (m) {
       var s = v('rf-' + m[0]); if (!s || bad) return; var n = m[0] === 'plank' ? FT.hold(s) : +s;
       if (kg && m[2] === 'lb') n = n * 2.20462;
+      var reps = m[2] === 'lb' ? +(v('rf-' + m[0] + '-r') || 8) : 8, did = reps === 8 ? '' : s + (kg ? ' kg' : ' lb') + ' × ' + reps;
+      if (did && !(n = FT.eight(n, reps))) { bad = 'Reps are between 1 and 20'; return; }
       if (!(n >= m[4] && n <= m[5])) { bad = 'Check ' + lcFirst(m[3]); return; }
-      out.push({ name: m[1], value: Math.round(n * 10) / 10, unit: m[2] });
+      out.push(Object.assign({ name: m[1], value: Math.round(n * 10) / 10, unit: m[2] }, did ? { method: did } : {}));
     });
     if (bad) { toast(bad); return; } if (!out.length) { toast('Nothing filled in yet'); return; }
     var at = day === today() ? nowAt(day) : day + 'T12:00', es = out.map(function (o) { return LS.add(S, 'metric', o, { at: at }); });
-    fitForm = null; cache = {}; save(); roadFolds.fit = true; met = roadHome(); render(true);
+    fitForm = null; cache = {}; save(); roadFolds.fit = true; if (met && met.gym) metBack(); else met = roadHome(); render(true);
     toastUndo(es.length + (es.length === 1 ? ' result saved' : ' results saved'), function () { es.forEach(function (e) { LS.remove(S, e.id); }); cache = {}; save(); render(); });
   }
   function roadStart(k, min) {
@@ -2238,7 +2245,7 @@
     if (a === 'mroadabout') { roadFolds.parts = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
     if (a === 'mroadstep') { roadGo('roadstep', { step: id }); return true; }
     if (a === 'mroadset') { roadGo('roadset'); return true; }
-    if (a === 'mroadfit') { fitForm = null; roadGo('roadfit'); return true; }
+    if (a === 'mroadfit') { fitForm = null; roadGo('roadfit', met && met.page === 'gym' ? { from: 'gym', gym: true } : {}); return true; }
     if (a === 'mroadfitsave') { fitSave(); return true; }
     if (a === 'mroadslots') return keep({ slots: Math.max(1, Math.min(3, +id || 2)) });
     if (a === 'mroadlight') return keep({ light: id === 'on' ? LF.monday(today()) : null });

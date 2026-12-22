@@ -15,7 +15,7 @@
     leg: { exercise: 'Leg press', jump: 10, light: 90, mark: 'Leg press · 8 reps' },
     chest: { exercise: 'Chest press', jump: 5, light: 40, mark: 'Chest press · 8 reps' },
     lat: { exercise: 'Lat pulldown', jump: 5, light: 50, mark: 'Lat pulldown · 8 reps' },
-    row: { exercise: 'Seated row', jump: 5, light: 40 }, shoulder: { exercise: 'Shoulder press', jump: 5, light: 20 },
+    row: { exercise: 'Seated row', jump: 5, light: 40, mark: 'Seated row · 8 reps' }, shoulder: { exercise: 'Shoulder press', jump: 5, light: 20 },
     curl: { exercise: 'Seated leg curl', jump: 5, light: 40 }, ext: { exercise: 'Leg extension', jump: 5, light: 40 }
   };
   // Two full body sessions in turn. The three benchmark lifts carry the plan; the other two change.
@@ -42,10 +42,12 @@
   // The session done longest ago comes next, so a missed day never skips one.
   function which(strength, before) {
     var last = { A: '', B: '' };
-    (strength || []).forEach(function (e) { if (before && e.day >= before) return; var s = told([e]); if (s && e.day > last[s]) last[s] = e.day; });
+    var by = {}; (strength || []).forEach(function (e) { if (!(before && e.day >= before)) (by[e.day] = by[e.day] || []).push(e); });
+    Object.keys(by).forEach(function (d) { var s = told(by[d]); if (s && d > last[s]) last[s] = d; });
     return last.B < last.A ? 'B' : 'A';
   }
-  function list(s) { return LIFTS[s].map(function (k) { return Object.assign({ k: k, mode: 'total', variant: '' }, MACHINES[k]); }); }
+  // row: the seated row stands in for the lat pulldown, for someone who does that one instead.
+  function list(s, row) { return LIFTS[s].map(function (k) { return row && k === 'lat' ? 'row' : k; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).map(function (k) { return Object.assign({ k: k, mode: 'total', variant: '' }, MACHINES[k]); }); }
   /* The five days of the week that starts `mon`. done(day): { str, mod } minutes in the log. */
   function week(mon, strength, today, done) {
     var out = [], next = which(strength, today), add = function (n) { var t = new Date(mon + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };

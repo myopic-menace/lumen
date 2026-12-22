@@ -13,7 +13,9 @@ A set can carry `goal` (the reps it was meant to have) and `feel` (`easy`, `ok`,
 whole workout counts: 6 or less is easy, 9 or more is hard. With no rating, finishing the reps counts as fine.
 
 1. **New exercise:** 2 sets of 10 (or the built-in workout's own sets and reps). Leg press, chest press and lat pulldown
-   start at 85% of the 8-rep best in the fitness check, if it is under 84 days old. Otherwise the person picks a weight.
+   start at 85% of the 8-rep best in the fitness check, if it is under 84 days old. So does the seated row. A best set of
+   other reps (1 to 20) is turned into its weight for 8 with the Epley formula. Someone with a seated row result who has
+   never done the lat pulldown gets the row in its place. Otherwise the person picks a weight.
 2. **It hurt last time:** 70% of the weight and at most 2 sets.
 3. **More than 14 days off:** 90% of the weight, 80% after 28 days, one set fewer when there are three or more.
 4. **Already done today:** the same.

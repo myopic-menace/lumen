@@ -16,6 +16,15 @@ t('the two sessions take turns, and a missed day skips neither', () => {
   log.push({ day: add(D, 2), exercise: 'seated row' }); assert.strictEqual(G.which(log), 'A');
   log.push({ day: add(D, 4), exercise: 'Seated row', del: true }); assert.strictEqual(G.which(log), 'A');
 });
+t('a session is told by its whole day, and a seated row can stand in for the lat pulldown', () => {
+  assert.strictEqual(G.which(['Leg press', 'Seated row', 'Shoulder press'].map(exercise => ({ day: D, exercise }))), 'B');
+  assert.deepStrictEqual(['A', 'B'].map(s => G.list(s, true).map(x => x.k).join()), ['leg,chest,row,shoulder,curl', 'leg,chest,row,ext']);
+  assert.ok(G.list('A').some(x => x.k === 'lat'));
+});
+t('a best set of any reps counts as its weight for 8', () => {
+  const F = require('../assets/web/js/fitness.js'), r = Math.round;
+  assert.deepStrictEqual([F.eight(200, 8), r(F.eight(200, 12)), r(F.eight(200, 15)), r(F.eight(200, 5)), F.eight(200, 21), F.eight(0, 8)], [200, 221, 237, 184, null, null]);
+});
 t('a benchmark sets the first weight under the best, on a weight the stack has', () => {
   const p = next([], D, { best: 100 * LB }); assert.deepStrictEqual(p.lb, [85, 85]); assert.deepStrictEqual(p.reps, [10, 10]);
   assert.ok(next([], D, { best: 6 * LB }).lb[0] <= 6); assert.strictEqual(next([], D).lb[0], null);

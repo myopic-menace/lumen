@@ -30,7 +30,7 @@
     ['TSH','mIU/L','Other blood work'],['Testosterone, total','ng/dL','Other blood work'],['Creatinine','mg/dL','Other blood work'],['eGFR','mL/min/1.73m²','Other blood work'],
     ['ALT','U/L','Other blood work'],['Uric acid','mg/dL','Other blood work'],['Vitamin B12','pg/mL','Other blood work'],['Omega-3 index','%','Other blood work'],
     ['Ketones','mmol/L','Blood sugar'],['Pain','/10','Body'],['Mood','/5','Mind'],['Screen time','min','Daily'],['Time outdoors','min','Daily'],['Sauna','min','Daily'],['Cold exposure','min','Daily'],
-    ['Leg press · 8 reps','lb','Fitness'],['Chest press · 8 reps','lb','Fitness'],['Lat pulldown · 8 reps','lb','Fitness']
+    ['Leg press · 8 reps','lb','Fitness'],['Chest press · 8 reps','lb','Fitness'],['Lat pulldown · 8 reps','lb','Fitness'],['Seated row · 8 reps','lb','Fitness']
   ];
   function plan(S,d) {
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();

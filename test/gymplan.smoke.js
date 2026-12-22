@@ -56,6 +56,10 @@ check('the weekend asks for nothing', /Nothing planned/.test(B.text()) && !/data
 B = page(14, s => { s.gymPlan = { on: true }; s.restDays = { '2026-12-14': true }; }); all.push(B); B.click('mopen', 'gym');
 check('a rest day waits', /The plan waits/.test(B.text()) && !/data-act="mgymgo"/.test(B.els.view.innerHTML), B);
 B.click('mgymoff'); check('the plan turns off', B.st().gymPlan.on === false && !/data-id="gym"/.test(B.els.view.innerHTML), B);
+B = page(14, s => { s.gymPlan = { on: true }; }); all.push(B); B.click('mopen', 'gym'); B.click('mroadfit');
+B.field('rf-leg', '200'); B.field('rf-leg-r', '15'); B.field('rf-chest', '80'); B.field('rf-row', '70'); B.field('rf-row-r', '12'); B.click('mroadfitsave');
+let ms = B.st().log.filter(e => e.type === 'metric'); check('a best set of 15 is kept with what was really done', ms.length === 3 && Math.round(ms[0].value) === 237 && ms[0].method === '200 lb × 15', B);
+check('saving comes back to the plan with weights, a row for the pulldown and nothing left to add', /Seated row 2 × 10 at 65 lb/.test(B.text()) && /Leg press 2 × 10 at 200 lb/.test(B.text()) && !/Lat pulldown/.test(B.text()) && !/Add your benchmarks/.test(B.text()), B);
 check('no errors on the Gym page', all.every(q => !q.errors.length), all.find(q => q.errors.length));
 check('no errors', !A.errors.length, A);
 console.log(n - bad + ' of ' + n + ' passed'); if (bad) process.exit(1);

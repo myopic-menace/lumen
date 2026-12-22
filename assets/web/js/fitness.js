@@ -27,7 +27,9 @@
   var TESTS = { run15: '1.5 mile run', run2: '2 mile run', shuttle: '20 m shuttle run' };
   // The marks that never change the score. names match OP.measures.
   var MARKS = [['push', 'Push-ups in one set', 'reps', 'Push-ups in one set', 1, 200], ['plank', 'Plank hold', 'sec', 'Plank', 5, 1800],
-    ['leg', 'Leg press · 8 reps', 'lb', 'Leg press, 8 reps', 5, 1500], ['chest', 'Chest press · 8 reps', 'lb', 'Chest press, 8 reps', 5, 800], ['lat', 'Lat pulldown · 8 reps', 'lb', 'Lat pulldown, 8 reps', 5, 600]];
+    ['leg', 'Leg press · 8 reps', 'lb', 'Leg press, 8 reps', 5, 1500], ['chest', 'Chest press · 8 reps', 'lb', 'Chest press, 8 reps', 5, 800], ['lat', 'Lat pulldown · 8 reps', 'lb', 'Lat pulldown, 8 reps', 5, 600], ['row', 'Seated row · 8 reps', 'lb', 'Seated row, 8 reps', 5, 600]];
+  // A set of 1 to 20 reps as the weight for 8 (Epley: a rep is worth a thirtieth of the best single). Null outside that.
+  function eight(w, reps) { return !(w > 0 && reps >= 1 && reps <= 20) ? null : reps === 8 ? w : w * (30 + reps) / 38; }
   /* First and newest of each mark, oldest entry first. entries: metric entries. */
   function marks(entries) {
     return MARKS.map(function (m) {
@@ -35,6 +37,6 @@
       return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: +L[0].value, day: L[0].day } : null, last: L.length ? { v: +L[L.length - 1].value, day: L[L.length - 1].day } : null };
     });
   }
-  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks };
+  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks, eight: eight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenFitness = api;
 })(this);
