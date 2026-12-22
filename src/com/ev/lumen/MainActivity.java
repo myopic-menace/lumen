@@ -925,7 +925,12 @@ public class MainActivity extends Activity {
             case "hcWriteAllAsk": {
                 final int cb = a.getInt("cb");
                 if (!HealthImport.available(this)) { callback(cb, HealthImport.status(this).put("ok", true).toString()); return "{\"pending\":true}"; }
-                ui.post(new Runnable() { @Override public void run() { hcCb = cb; requestPermissions(HealthWrite.allPerms(), REQ_HC); } });
+                ui.post(new Runnable() { @Override public void run() {
+                    List<String> miss = HealthWrite.missing(MainActivity.this);
+                    if (miss.isEmpty()) { try { callback(cb, HealthImport.status(MainActivity.this).put("ok", true).toString()); } catch (Exception e) { callback(cb, err(e)); } return; }
+                    hcCb = cb;
+                    requestPermissions(miss.toArray(new String[0]), REQ_HC);
+                } });
                 return "{\"pending\":true}";
             }
             case "hcWriteAll": {

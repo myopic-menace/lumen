@@ -43,8 +43,21 @@
   function avg(p) { return p && p.v[1] ? p.v[0] / p.v[1] : null; }
   function sum(p) { return Array.isArray(p.v) ? p.v[0] : p.v; }
 
+  // What Lumen itself wrote there never comes back in (0.120: HealthImport leaves it out too).
+  var OWN = 'com.ev.lumen';
+  function others(raw) {
+    var out = Object.assign({}, raw);
+    ['sleep', 'ex'].forEach(function (k) { if (raw[k]) out[k] = raw[k].filter(function (x) { return !x || x.o !== OWN; }); });
+    Object.keys(raw).forEach(function (k) {
+      var m = raw[k]; if (!m || typeof m !== 'object' || Array.isArray(m) || k === 'status' || k === 'counts') return;
+      if (!Object.keys(m).some(function (d) { return m[d] && m[d][OWN]; })) return;
+      out[k] = {}; Object.keys(m).forEach(function (d) { var b = Object.assign({}, m[d]); delete b[OWN]; if (Object.keys(b).length) out[k][d] = b; });
+    });
+    return out;
+  }
   /* raw: the object HealthImport.read returns. Out: { days: {date: fields}, apps: {pkg: n}, counts }. */
   function build(raw) {
+    raw = others(raw);
     var days = {}, apps = {};
     function rec(d) { return days[d] = days[d] || {}; }
     function used(app) { apps[app] = (apps[app] || 0) + 1; }
@@ -219,7 +232,7 @@
     var out = { entries: [], steps: {} }, log = (S && S.log) || [], days = (S && S.days) || {}, ids = {};
     log.forEach(function (e) { ids[e.id] = 1; });
     (raw.ex || []).forEach(function (x) {
-      if (!(x.min > 0) || x.min > 1440 || x.type === 17 || !Number.isFinite(x.s) || x.o === 'com.ev.lumen') return; // Lumen's own entries, written there, never come back in
+      if (!(x.min > 0) || x.min > 1440 || x.type === 17 || !Number.isFinite(x.s) || x.o === OWN) return; // Lumen's own entries, written there, never come back in
       var id = 'hc-' + String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60) + '-' + x.s;
       if (ids[id]) return;
       var at = stampOf(x.s, x.off || 0), t = minsOf(at), min = Math.round(x.min);

@@ -174,7 +174,7 @@
     render(!hasNative());
     if (phoneLater) afterPaint(syncPhone);
     if (logDraftVals) fillLogDraft(logDraftVals);
-    if (hasNative()) { autoSync(); hcAuto(); autoGitHub(); }
+    if (hasNative()) { autoSync(); hcAuto(); autoGitHub(); setTimeout(hcShareAsk, 1500); }
   }
   function validateShape(o) {
     const obj = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -394,7 +394,7 @@
     if (retryWrite || pullActions()) saveNow(); else syncPhone();
   }
   // Coming back to Lumen: widget taps come in, the ring syncs if it has been a while, and anything half typed stays.
-  L.resume = function () { if (blocked) return; phoneFresh(); updateSky(); skSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); };
+  L.resume = function () { if (blocked) return; phoneFresh(); hcFull = true; updateSky(); skSky(); refreshNative(); if (bgNewer()) reloadState(); takeActions(); keepInputs(true); autoSync(); hcAuto(); autoGitHub(); setTimeout(hcShareAsk, 1500); };
   /* 0.52: the morning summary runs Lumen's page a second time in the background and saves what it read from the ring.
      When this page was only hidden (not closed) at the time, what it holds is older than the saved file, and its next
      save would put last night back out of the records. So coming back, it reads the file again first. */
@@ -11140,6 +11140,8 @@
     const old=S;
     clearTimeout(exportTimer); exportTimer=null;
     S=next; cache={}; S.exportAuto=false; S.ghAuto=false;
+    // What this phone's Health Connect holds is this phone's fact, not the backup's.
+    if (S.hcw || old.hcw) { const W=HW.state(old); S.hcw={...S.hcw,done:{...W.done},days:{...W.days},ask:W.ask,look:W.look}; hcFull=true; }
     if (!saveNow(true)) { S=old; cache={}; return false; }
     clearReviewDrafts(); clearLogDraft(); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
     go('today'); return true;
@@ -12032,32 +12034,75 @@
       save();
     }, function () { hcSexBusy = false; });
   }
-  /* Optional write of weight, body fat, water, food and workouts (hcwrite.js plans it, HealthWrite.syncAll writes it). */
-  var hcAllBusy = false;
+  /* Sharing to Health Connect: what is logged here and what the ring measured (hcwrite.js plans it, HealthWrite.syncAll
+     writes it). hcSeen is what other apps have there, from the newest read; days and workouts wait for it, so nothing
+     another app already has is written a second time. hcFull: look at every day once, not only the last 30. */
+  var hcAllBusy = false, hcSeen = null, hcFull = true, hcLook = null;
   function hcAllSync(skip = []) {
     if (!hasNative() || hcAllBusy || blocked || S.sample || !S.hcw?.on) return;
-    const target = S.hcw, batch = HW.plan(S, today(), 300, skip);
-    if (!batch.put.length && !batch.del.length) return;
+    const st = hcStatus(); if (!st || !st.available) return;
+    HW.upgrade(S);
+    const target = S.hcw, kinds = st.writeKinds || [], look = kinds.concat(st.granted || []).join(' ') + (st.history ? ' +past' : '');
+    // Access changed: days left to another app, and distances the phone held back, get another look.
+    const again = target.look !== look;
+    if (again) hcFull = true;
+    const batch = HW.plan(S, today(), 300, skip, { today: LS.localStamp(new Date()).slice(0, 10), now: Date.now(), kinds, seen: hcSeen, all: hcFull, again });
+    if (batch.needs) hcLookFor(batch.needs);
+    if (!batch.put.length && !batch.del.length) {
+      if (Object.keys(batch.mark).length || Object.keys(batch.days).length) { HW.done(S, batch.mark, batch.days); save(); return; }
+      if (!batch.needs && !batch.more && !skip.length) {
+        hcFull = false;
+        if (again) { if (target.look && kinds.includes('distance') && !/\bdistance\b/.test(target.look)) HW.resend(S, e => e.km > 0); target.look = look; save(); }
+      }
+      return;
+    }
     hcAllBusy = true;
     callAsync('hcWriteAll', {items:batch.put, del:batch.del}).then(function (o) {
       hcAllBusy = false;
       if (!o?.ok || S.hcw !== target || blocked) return;
-      const skipped = o.skipped || [], mark = HW.confirmed(batch, skipped);
+      const skipped = o.skipped || [], mark = HW.confirmed(batch, skipped), days = HW.confirmedDays(batch, skipped);
       // save() itself schedules syncPhone. Saving an empty receipt would
       // repeat denied writes forever and rebuild every reminder on each pass.
-      if (Object.keys(mark).length) { HW.done(S, mark); save(); }
+      if (Object.keys(mark).length || Object.keys(days).length) { HW.done(S, mark, days); save(); }
       else if (batch.more && skipped.length) {
         setTimeout(() => { if (S.hcw === target) hcAllSync(skip.concat(skipped)); }, 500);
       }
     }, function () { hcAllBusy = false; });
   }
+  // Read what other apps have, back to a day. At most every 15 minutes for the same stretch.
+  function hcLookFor(day) {
+    if (hcReading || hcBusy || hcLook && hcLook.day <= day && Date.now() - hcLook.at < 15 * 60e3) return;
+    hcLook = { day: day, at: Date.now() };
+    const age = Math.round((Date.parse(today()) - Date.parse(day)) / 864e5) + 3;
+    hcReading = true;
+    callAsync('hcRead', age <= 60 ? { days: Math.max(7, age) } : { years: Math.max(10, Math.ceil(age / 365)) }).then(function (o) {
+      if (o && o.ok) hcSeen = HW.seen(o, today());
+    }).finally(function () { hcReading = false; hcAllSync(); });
+  }
+  function hcShareOn(o) {
+    if (!o || !(o.writeKinds || []).length) return false;
+    HW.state(S).on = true; HW.upgrade(S); hcFull = true; save(); render(); hcAllSync();
+    return true;
+  }
+  /* 0.120: sharing needs no visit to Settings. The first time Lumen opens with records in it, the phone's own prompt
+     comes up once; allowing it is the whole setup. Someone who turned sharing off is not asked. */
+  function hcShareAsk() {
+    if (!hasNative() || bgOnly || blocked || S.sample || overlay() || document.visibilityState === 'hidden') return;
+    const W = HW.state(S); if (W.ask === 2 || (!W.on && Object.keys(W.done).length)) return;
+    if (!Object.keys(S.days || {}).length && !(S.log || []).length) return;
+    const st = hcStatus(); if (!st || !st.available || !st.writeKinds) return;
+    W.ask = 2; save();
+    callAsync('hcWriteAllAsk', {}).then(function (o) { if (hcShareOn(o)) toast('Your health data is now shared with Health Connect'); });
+  }
   function hcStatus() { try { return hasNative() ? call('hcStatus') : null; } catch (e) { return null; } }
+  var HCW_NAMES = { weight: 'weight', fat: 'body fat', water: 'water', food: 'food', exercise: 'workouts', distance: 'distance', sleep: 'sleep', hr: 'heart rate', rhr: 'resting heart rate', hrv: 'HRV',
+    resp: 'breathing', spo2: 'blood oxygen', temp: 'temperature', steps: 'steps', active: 'active calories', bp: 'blood pressure', vo2: 'VO2 max' };
   function hcCard() {
     var st = hcStatus();
     if (!st) return '';
     var h = kick('Read from Health Connect') + '<div class="glass card" id="hc">';
     if (!st.available) return h + '<p class="hint first">Health Connect needs Android 14 or later.</p></div>';
-    h += '<p class="hint first">' + (S.hcLast ? '<span class="pill ok">Imported</span> ' : '') + 'Brings in what other apps saved: sleep, heart rate, steps and workouts. Lumen only reads it.</p>';
+    h += '<p class="hint first">' + (S.hcLast ? '<span class="pill ok">Imported</span> ' : '') + 'Brings in what other apps saved: sleep, heart rate, steps and workouts.</p>';
     if (hcPending) {
       var p = hcPending.p;
       h += '<div class="glass card" style="margin:10px 0"><b>Ready to bring in ' + p.days + ' days</b><p class="small muted">' + esc((p.first || '') + ' to ' + (p.last || '')) + ', from ' + esc(p.apps.join(', ') || 'no app') + '. ' +
@@ -12075,9 +12120,11 @@
     h += '<details class="more how"><summary>What it brings in</summary><p class="hint first">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. It stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details></div>';
     var wk = st.writeKinds || [];
     h += kick('Write to Health Connect') + '<div class="glass card">';
-    h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Share what you log', 'Weight, body fat, water, food and workouts you log in Lumen, so other apps can use them.' + (S.hcw && S.hcw.on && wk.length < 5 ? ' Not allowed yet: ' + ['weight', 'fat', 'water', 'food', 'exercise'].filter(function (k) { return wk.indexOf(k) < 0; }).join(', ') + '.' : ''));
+    h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Share my health data', 'Sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, active calories, workouts, food, water, weight and blood pressure, past days included, so other apps can use them.');
+    var held = Object.keys(HCW_NAMES).filter(function (k) { return wk.indexOf(k) < 0 && (k !== 'temp' || st.sdk >= 35); });
+    if (S.hcw && S.hcw.on && wk.length && held.length) h += '<div class="inrow hcrest"><p class="hint">Not allowed yet: ' + held.map(function (k) { return HCW_NAMES[k]; }).join(', ') + '.</p><button class="btn ghost slim" data-act="xhcwrest">Allow the rest</button></div>';
     h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Share sexual activity', 'Only the time and whether protection was used. Partner or solo is never shared.');
-    h += '<p class="hint">Both stay off unless you switch them on. Edits and deletes follow. What came from Health Connect is never written back.</p>';
+    h += '<p class="hint">Edits and deletes follow. Anything another app already has there is left to that app, so nothing counts twice.</p>';
     h += '<details class="more how"><summary>More options</summary>';
     if (S.hcLast) h += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
     if (st.granted.length) h += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
@@ -12105,6 +12152,7 @@
     // the roadmap start from months of nights instead of waiting weeks. It only fills what a day doesn't have.
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
+      if (o && o.ok) hcSeen = HW.seen(o, today());
       if (blocked || S.hcAuto === false || !o || !o.ok) return;
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = movedNow(), zn = 0;
       try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
@@ -12129,7 +12177,7 @@
       if (added.length === 1) toast('Logged from Health Connect: ' + (added[0].activity || added[0].name) + ', ' + added[0].min + ' min');
       else if (added.length) toast('Logged ' + added.length + ' workouts from Health Connect');
       else if (force && !quiet) toast('Steps updated');
-    }).finally(function(){ hcReading=false; finishAuto(); });
+    }).finally(function(){ hcReading=false; finishAuto(); hcAllSync(); });
   }
   function hcRead() {
     hcBusy = true; hcMsg = 'Reading…'; render();
@@ -12272,13 +12320,13 @@
         var W = HW.state(S);
         if (W.on) { W.on = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
         callAsync('hcWriteAllAsk', {}).then(function (o) {
-          if (o && (o.writeKinds || []).length) {
-            // From the last 30 days on, so the record other apps see starts with some history.
-            W.on = true; if (!W.since) W.since = SC.addDays(today(), -30); save(); render(); toast('What you log will be written to Health Connect'); hcAllSync();
-          } else { render(); toast('Health Connect did not allow writing'); }
+          W.ask = 2;
+          if (hcShareOn(o)) toast('Your health data is now shared with Health Connect');
+          else { render(); toast('Health Connect did not allow writing'); }
         });
         return true;
       }
+      if (a === 'xhcwrest') { callAsync('hcWriteAllAsk', {}).then(function (o) { if (!hcShareOn(o)) render(); }); return true; }
       if (a === 'xhcsex') {
         if (S.hcWriteSex) { S.hcWriteSex = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
         callAsync('hcWriteAsk', {}).then(function (o) {
