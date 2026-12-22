@@ -11750,7 +11750,7 @@
         if (Math.abs(x) < 12) return;
         under = document.createElement('div'); under.className = 'swund'; under.setAttribute('aria-hidden', 'true');
         under.style.top = row.offsetTop + 'px'; under.style.height = row.offsetHeight + 'px';
-        card.classList.add('swiping'); row.classList.add('swrow'); card.insertBefore(under, card.firstChild);
+        card.classList.add('swiping'); row.classList.add('swrow'); card.appendChild(under);
         try { row.setPointerCapture(e.pointerId); } catch (_) { }
       }
       word = swipeCan(kind, id, x > 0); dx = word ? x : x / 5;
