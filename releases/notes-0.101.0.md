@@ -7,3 +7,4 @@ New Sleep, Readiness and Movement scores, built from the largest studies on livi
 - **Active calories** stay on Today against your goal, but earn no points.
 - **Workouts matter now:** a workout Lumen doesn't know about can't earn points, so log it or let Health Connect bring it in. Logged sets count as 3 minutes each.
 - **Past days** are worked out again the same way, and your readings are not changed. Tap any score, then Scoring has changed, to compare your last two weeks.
+- **To-dos:** typing "every friday" now makes it repeat, a repeating to-do you tick has Undo, Coming up is in date order, and widget times say AM or PM.
