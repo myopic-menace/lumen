@@ -199,6 +199,8 @@
     var maxEpochs = Math.round(r.timeInBed / 30);
     if (ph.length > maxEpochs) ph = ph.slice(0, maxEpochs);  // the last byte is padded
     if (ph.length >= 20) {
+      // The order of the stages, as runs of equal length pieces (a awake, l light, d deep, r REM): "a4l22d18...".
+      r.hyp = ph.map(function (p) { return p[0]; }).join('').replace(/(.)\1*/g, function (x) { return x[0] + x.length; });
       var ep = r.timeInBed / ph.length, c = { deep: 0, light: 0, rem: 0, awake: 0 };
       ph.forEach(function (p) { c[p]++; });
       r.deep = Math.round(c.deep * ep); r.rem = Math.round(c.rem * ep); r.light = Math.round(c.light * ep); r.awake = Math.round(c.awake * ep);
@@ -503,10 +505,10 @@
       // 0.68: a later sync that only finds a shorter, rougher night for a day never replaces a fuller one already saved.
       if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && !(r.timeInBed >= rec.timeInBed * 0.6) && !(r.deep !== undefined && rec.deep === undefined)) {
         r = Object.assign({}, r);
-        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','bdi','bdiSource','resp','respSource','tempC','sleepSource'].forEach(function (k) { delete r[k]; });
+        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','bdi','bdiSource','resp','respSource','tempC','sleepSource'].forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';

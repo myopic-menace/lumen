@@ -66,6 +66,7 @@ TZ=America/Denver node test/supp-setup.smoke.js | tail -1
 TZ=America/Denver node test/bathroom.test.js | tail -1
 TZ=America/Denver node test/sexual.test.js | tail -1
 TZ=America/Denver node test/qol.smoke.js | tail -1
+TZ=America/Denver node test/hcshare.smoke.js | tail -1
 TZ=America/Denver node test/qol2.smoke.js | tail -1
 TZ=America/Denver node test/bedtime.test.js | tail -1
 TZ=America/Denver node test/remtimes.test.js | tail -1
