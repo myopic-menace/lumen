@@ -37,6 +37,7 @@ Part of the `"lumenImport": 1` file (`ingredients.js`). Opened from Log, Supplem
 ```
 
 - `same` lists other names for the tag. If one of them is already logged or set up, that tag is used.
+- `"nightly": false` shows the nightly row as left out, so only the past is added unless the person taps it.
 - The past becomes its own `est` rule. It ends the day before the first rule the tag already had.
 - A preference already chosen is kept. A recurring one only gains what it lacks.
 - Every row can be left out, and the start of a past can be changed, before anything is saved.
