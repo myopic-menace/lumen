@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.106.3** · [Overnight food reminders and reliable record deletion](releases/notes-0.106.3.md)
+
 **0.106.2** · [Fixes from a top-to-bottom test: after midnight, numbers with commas, workouts and travel](releases/notes-0.106.2.md)
 
 **0.106.1** · [Old code and styling cleared out, nothing changed on screen](releases/notes-0.106.1.md)
