@@ -675,13 +675,16 @@ async function backupAndSync() {
   const state=fresh(), d=HB.today(state);
   state.gearHistory={[HB.addDays(d,-1)]:'focus'};
   const B=app(state);
-  B.click('qstart','morning'); B.click('qnext'); B.click('qnext');
+  B.click('qstart','morning');
+  check('the gratitude journal is on the first page of the morning check-in',B.html().includes('q-g0') && B.html().indexOf('q-g0')<B.html().indexOf('ci-energy'),B);
+  B.click('qnext');
+  check('one tap leads on to the gear',/data-id="gear:mvd"/.test(B.html()) && !B.html().includes('q-g0'),B);
   B.click('qback');
   check('on-screen Back returns from gear to gratitude',B.html().includes('q-g0'),B);
   B.click('qnext'); B.click('qset','gear:mvd');
   B.reject=raw=>JSON.parse(raw).quizDone?.morning===d;
   B.click('qnext'); B.reject=null;
-  B.ctx.Lumen.back(); B.ctx.Lumen.back(); B.click('qclose'); B.flush();
+  B.ctx.Lumen.back(); B.click('qclose'); B.flush();
   check('discard after refused write leaves gear history intact',B.st().dismissedQuiz?.morning===d &&
     JSON.stringify(B.st().gearHistory)===JSON.stringify(state.gearHistory),B);
 }

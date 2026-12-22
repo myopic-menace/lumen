@@ -4,6 +4,8 @@
 
 **0.103.0** · [Habits and to-dos in one list, with days on top, quicker adding and swipes](releases/notes-0.103.0.md)
 
+**0.101.1** · [Three good things first on the morning check-in](releases/notes-0.101.1.md)
+
 **0.101.0** · [New Sleep, Readiness and Movement scores and a Longevity score, built from the largest studies on living longer](releases/notes-0.101.0.md)
 
 **0.100.0** · [Explore shows your topics, and says in words what changed](releases/notes-0.100.0.md)

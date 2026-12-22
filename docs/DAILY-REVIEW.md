@@ -28,8 +28,9 @@ On today's Log, tap the amount next to water or your last named caffeine entry. 
 
 ## In the morning
 
-1. Open **Today → Morning check-in**. Slide **Energy** (drained to wired) and **Stress** (calm to overwhelmed). Each has five steps and starts as *Not set*; a line above them reads the two together, such as *Drained but calm*. Set one, both or neither. **Clear** next to a slider takes that answer back.
-2. Tap a sleep description, then **Save morning**. Everything is optional. **Add mood or feelings** lets you describe mood separately or select words such as *content*, *on edge* or *focused*. Lumen only assigns a mood score if you pick one. **More options** includes gratitude and the daily plan.
-3. **Today → Edit morning** updates the original morning entry and keeps its timestamp. **Log → Check-in** records a fresh observation. Morning energy, stress and mood remain separate from later readings. Older combined sleep and energy entries still count in morning comparisons.
+1. Open **Today → Morning check-in**. **Three good things**, the gratitude journal, is always first. Write one, two or three, or leave it blank. Lines you typed but did not save are kept for the rest of the day.
+2. Slide **Energy** (drained to wired) and **Stress** (calm to overwhelmed). Each has five steps and starts as *Not set*; a line above them reads the two together, such as *Drained but calm*. Set one, both or neither. **Clear** next to a slider takes that answer back.
+3. Tap a sleep description, then **Save morning**. Everything is optional. **Add mood or feelings** lets you describe mood separately or select words such as *content*, *on edge* or *focused*. Lumen only assigns a mood score if you pick one. Good things alone are enough to save. **Today's gear** leads to the daily plan.
+4. **Today → Edit morning** updates the original morning entry and its good things, and keeps the timestamp. **Log → Check-in** records a fresh observation. Morning energy, stress and mood remain separate from later readings. Older combined sleep and energy entries still count in morning comparisons.
 
 **Today → Last night in context** appears when there’s a recorded bedtime, sleep duration and a relevant log. It shows the time between logged events and bed. When at least five earlier nights in the prior 14 days used the same source, it compares sleep duration with that average. **Compare across nights** opens the 90-day analysis.

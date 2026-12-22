@@ -3577,6 +3577,11 @@ html:has(.view.review-open) #fade { display: none; }
 .tpcard .pin-chart { display: block; width: 100%; height: auto; } .tpcard .pin-chart path { display: none; } .tpcard .pin-chart polyline { stroke-width: 1.1; } .tpcard .pin-chart circle { r: 1.8px; }
 .view .topic .tphd + .tpsame { padding-top: 0; }
 
+/* 0.101.1: the gratitude journal opens the morning check-in, in a card of its own. */
+.view .goodthings { margin-bottom: 16px; }
+.view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
+.view .goodthings .field { margin-top: 10px; }
+
 /* Habits as one list (0.103, Ev's pick A): seven days on top, one add box, the day in order, swipe a row. */
 .view .glass.card.dstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 10px 8px 8px; }
 .dstrip button { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 66px; padding: 6px 0; border-radius: 14px; color: var(--sk-muted); font: 400 13px/1.2 var(--sk-body); }
