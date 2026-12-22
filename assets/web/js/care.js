@@ -91,7 +91,7 @@
   }
   function skinText(e) {
     var n = (e.steps || []).length, sk = e.skipped || [];
-    return cap(e.routine || 'routine') + ' routine · ' + (e.night ? e.night + ' · ' : '') + n + (n === 1 ? ' step' : ' steps') + (sk.length ? ' · left out: ' + sk.join(', ').toLowerCase() : '');
+    return cap(e.routine || 'routine') + ' routine' + (e.night ? ' · ' + e.night : '') + (n ? ' · ' + n + (n === 1 ? ' step' : ' steps') : '') + (sk.length ? ' · left out: ' + sk.join(', ').toLowerCase() : '');
   }
   function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -143,6 +143,41 @@
       }
     });
     return out;
+  }
+
+  /* ---------- the evening review's care questions ----------
+     Teeth and skincare that are not logged for the day, morning and evening apart, one question each. What is logged is
+     never asked about. "No" is kept in S.careNo[day] = { oral: ['evening'], skin: [...] }; a question left alone keeps
+     nothing, so that day stays unknown. Neither changes a score, a streak or a comparison.
+     S.care.ask = { oral, skin }: false turns that question off. Morning skincare is only asked about once there is a
+     morning routine. A habit for the same thing already asks, so its question stays away. */
+  var ASK = [['oral', 'Teeth', /\bbrush(ing)?\b.*\bteeth\b|\bteeth\b|\boral care\b/i], ['skin', 'Skincare', /\bskin ?care\b/i]];
+  function asks(S, k) { return !(S.care && S.care.ask && S.care.ask[k] === false); }
+  function setAsk(S, k, on) { S.care = S.care || {}; S.care.ask = S.care.ask || {}; if (on) delete S.care.ask[k]; else S.care.ask[k] = false; }
+  function slotOf(e, day) { return e.type === 'skin' ? e.routine : e.day === day && e.at.slice(0, 10) === day && +e.at.slice(11, 13) < 15 ? 'morning' : 'evening'; }
+  function saidNo(S, day, k) { var n = S.careNo && S.careNo[day] && S.careNo[day][k]; return Array.isArray(n) ? n : []; }
+  function setNo(S, day, k, slots) {
+    S.careNo = S.careNo || {};
+    var d = S.careNo[day] || (S.careNo[day] = {});
+    if (slots && slots.length) d[k] = slots.slice(); else delete d[k];
+    if (!Object.keys(d).length) delete S.careNo[day];
+  }
+  // [{ k, name, miss, logged, no, night }]: miss = the parts of the day with no entry and no answer.
+  function askList(S, day, entries, habitNames) {
+    return ASK.filter(function (A) { return asks(S, A[0]) && !(habitNames || []).some(function (n) { return A[2].test(n || ''); }); }).map(function (A) {
+      var k = A[0], logged = (entries || []).filter(function (e) { return !e.del && e.type === k; }).map(function (e) { return slotOf(e, day); });
+      var slots = k === 'oral' || routine(S, 'morning') || rotation(S, 'morning') ? ['morning', 'evening'] : ['evening'];
+      var no = saidNo(S, day, k).filter(function (s) { return logged.indexOf(s) < 0; }), rn = k === 'skin' ? rotNight(S, 'evening', day, S.log) : null;
+      return { k: k, name: A[1], logged: logged, no: no, night: rn && rn.night.name, miss: slots.filter(function (s) { return logged.indexOf(s) < 0 && no.indexOf(s) < 0; }) };
+    });
+  }
+  // What a one-tap yes records. Brushing only: floss and the rest are never assumed. Skincare: the saved steps.
+  function askEntry(S, k, slot, day) {
+    if (k === 'oral') return { steps: ['brush'] };
+    var rn = rotNight(S, slot, day, S.log), f = { routine: slot, steps: rn ? rn.night.steps.slice() : routine(S, slot) || undefined };
+    if (rn) f.night = rn.night.name;
+    if (!f.steps) delete f.steps;
+    return f;
   }
 
   // Counts for Trends. A kind with no entry that day stays null (unknown), never 0.
@@ -309,7 +344,7 @@
 
   var api = { ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
     word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, symptomText: symptomText,
-    rotation: rotation, setRotation: setRotation, rotNight: rotNight, routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, reminders: reminders,
+    rotation: rotation, setRotation: setRotation, rotNight: rotNight, routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, ASK: ASK, asks: asks, setAsk: setAsk, setNo: setNo, askList: askList, slotOf: slotOf, askEntry: askEntry, reminders: reminders,
     cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
     exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD, MARKERS: MARKERS, markers: markers };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCare = api;
