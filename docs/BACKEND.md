@@ -53,7 +53,7 @@ fields of their type. Values are stored in metric and shown in US units when `un
 | workout | name, min, kcal, effort (older, free-form) |
 | strength | exercise, variant, mode (total, perHand, bodyweight), sets [{reps, kg, side}], effort 1–10, note |
 | cardio | activity, min, km, effort 1–10, source (manual or device), note |
-| mood | the check-in: score (how you feel) 1–5, energy, stress, sore 1–5, issue (pain, illness, injury), tags (context), note |
+| mood | the check-in: score (how you feel) 1–5, energy, stress, sore 1–5, night (trouble falling or staying asleep, both, neither), soreAt (back, legs, arms, or none), issue (pain, illness, injury), tags (context), note |
 | note | kind (note, gratitude, evening), text |
 | metric | name, value, unit: any other number (blood pressure, glucose, ...) |
 | habit | item (habit id), name, value: one per habit per day |

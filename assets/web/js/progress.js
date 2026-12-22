@@ -5,6 +5,7 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var MV = root.LumenMove || (typeof require === 'function' ? require('./movement.js') : null);
 
   var WINDOW_DAYS = 42;      // comparable sessions older than six weeks don't count
   var EASY = 7;              // effort 7 or less of 10: about three reps left in reserve
@@ -35,6 +36,7 @@
     opts = opts || {};
     var day = opts.day, list = comparable(S, key, day), last = list[list.length - 1], prev = list[list.length - 2];
     var strength = key[0] === 's', ci = checkin(S, day), why = [];
+    var sore = list.length ? MV.soreHits(last, ci && ci.soreAt) : [];
     if (!last) return null;
     var out = { key: key, last: last, basedOn: list.length, options: {} };
     out.options.repeat = plan(last, 'repeat');
@@ -44,6 +46,7 @@
 
     // Order matters: what the person says comes first, then missing or thin evidence.
     if (ci && ci.issue) { delete out.options.progress; out.action = 'ease'; why.push('You noted ' + ci.issue + ' today. Lumen never suggests more through ' + ci.issue + '.'); }
+    else if (sore.length) { out.action = 'ease'; out.sore = sore; why.push('You said your ' + sore.join(' and ') + (sore.length === 1 && sore[0] === 'back' ? ' is' : ' are') + ' sore today, and this works ' + (sore.length === 1 && sore[0] === 'back' ? 'it' : 'them') + '.'); }
     else if (daysBetween(last.day, day) > 14) { out.action = 'ease'; why.push('It has been ' + daysBetween(last.day, day) + ' days since the last ' + label(last) + '.'); }
     else if (list.length < 2) { out.action = 'hold'; why.push('Only one recent session to compare. Repeat it to set a baseline.'); }
     else if (prev.day === last.day || (strength && (prev.sets.length !== last.sets.length ||
