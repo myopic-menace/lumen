@@ -81,12 +81,23 @@
       else i++;
     }
   }
-  /* Other food fits into the plan (0.115.1). When the routines are how you eat (MAIN kcal or more planned a day), what you
-     ate beyond the plan stands in for slots still empty, the earliest first, so the food's own time closes and the later
-     ones carry the rest of your usual day. A slot closes once more than half of it is covered: that rounds what is left
-     to whole servings. Food with no calories saved changes nothing, a skip lowers what was eaten, and nothing is ever added.
+  /* Other food fits into the plan (0.115.1), when the routines are how you eat (MAIN kcal or more planned a day).
+     First by time: a sitting of a third of a serving or more closes the empty slot nearest to it, if that is within the
+     hour after or was still being asked for, and any other slot still being asked for. A meal at 12:30 means no 1:00 one.
+     Then by calories: what you ate beyond the plan closes more empty slots, the earliest first, each once more than half
+     of it is covered, so the later ones carry the rest of your usual day. Food with no calories saved changes nothing, a skip lowers what was eaten, and nothing is ever added.
      Worked out from the entries each time, so an edit or a delete puts it right by itself. */
-  var MAIN = 1200, SERVING = 150;
+  var MAIN = 1200, SERVING = 150, REST = 60, SITTING = 30;
+  // Food outside the slots, joined into sittings: things eaten within half an hour of each other are one meal.
+  function sittings(S, out, entries) {
+    var used = {}, known = {}, list = [];
+    out.forEach(function (s) { known[s.key] = 1; if (s.entry) used[s.entry.id] = 1; });
+    (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && e.kcal > 0 && !used[e.id] && !(e.slot && known[e.slot]); })
+      .map(function (e) { return { min: dayMinute(S, String(e.at).slice(11, 16)), kcal: +e.kcal }; })
+      .sort(function (a, b) { return a.min - b.min; })
+      .forEach(function (e) { var l = list[list.length - 1]; if (l && e.min - l.min <= SITTING) { l.min = e.min; l.kcal += e.kcal; } else list.push(e); });
+    return list;
+  }
   function cover(S, out, entries) {
     var kcal = {}, plan = 0, extra = 0;
     settings(S).routines.forEach(function (r) {
@@ -101,9 +112,16 @@
       if (s.state === 'done') extra -= k && Number.isFinite(s.entry.kcal) ? k : s.entry.kcal > 0 ? s.entry.kcal : 0;
       else if (s.state === 'skipped') extra -= k;
     });
+    sittings(S, out, entries).forEach(function (m) {
+      var near = out.filter(function (s) {
+        var k = kcal[s.routine.id];
+        return (s.state === 'open' || s.state === 'later') && k >= SERVING && m.kcal >= k / 3 && s.min < m.min + REST && s.min >= m.min - WAIT;
+      }).sort(function (a, b) { return Math.abs(a.min - m.min) - Math.abs(b.min - m.min) || a.min - b.min; });
+      near.forEach(function (s, i) { if (!i || s.min <= m.min) { s.state = 'covered'; extra -= kcal[s.routine.id]; } });
+    });
     out.forEach(function (s) {
       var k = kcal[s.routine.id];
-      if (s.state !== 'done' && s.state !== 'skipped' && k >= SERVING && extra > k / 2) { s.state = 'covered'; extra -= k; }
+      if (s.state !== 'done' && s.state !== 'covered' && s.state !== 'skipped' && k >= SERVING && extra > k / 2) { s.state = 'covered'; extra -= k; }
     });
   }
   /* The slots of one day, in time order across routines.
