@@ -406,8 +406,17 @@ check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 n
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Trends starts with Points and the four parts', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['points','explore','targets','patterns'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /Costing You Points/.test(A.text()) && clean(A), A);
-check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 94 Up 18 Sleep 100 Up 7 Movement 92 Up 5/.test(A.text()), A);
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Walk about 600 more steps a day No clear pattern yet\. Lumen keeps checking as days arrive\. \+6 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 84 Up 19 Sleep 97 Up 11 Movement 80 Up 4/.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /Walk about 600 more steps a day No clear pattern yet\. Lumen keeps checking as days arrive\. \+5 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+(function () {
+  var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
+  C.click('settings'); C.click('xset', 'scorecmp');
+  check('0.99: the last two weeks are shown under both scorings, from the same readings', /Last two weeks/i.test(C.text()) && (C.html().match(/class="sc-row"/g) || []).length >= 10 && /Readiness was/.test(C.text()) && clean(C), C);
+  check('0.99: no ring maker scores says how to get them, and nothing is saved', /holds its own scores/.test(C.text()) && JSON.stringify(C.st().days) === had, C);
+  var M = usual(); Object.keys(M.days).forEach(function (d) { M.days[d].makerSleep = 78; });
+  C = app(M, { clock: { now: NOON } }); C.click('settings'); C.click('xset', 'scorecmp');
+  check('0.99: ring maker scores are set beside both', /Sleep · ring maker 78 Lumen before \d+, now \d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
+})();
 check('Health lists the other areas and says plainly what has no readings yet', /Other areas/i.test(A.text()) &&
   /Cardio fitness/.test(A.text()) && /Strength No lifting logged yet/.test(A.text()) && /Nutrition No meals logged this week/.test(A.text()) &&
   /Bloodwork No lab results logged/.test(A.text()) && /data-act="measure-open"/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);

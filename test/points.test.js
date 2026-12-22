@@ -28,7 +28,7 @@ t('a week still adds up when parts come and go', () => {
   near(sum(w.parts.map(p => p.share)), 100); near(sum(w.parts.map(p => p.got)), 60); assert.deepEqual(w.parts.map(p => p.n), [2, 1]);
 });
 t('the ceiling on a short night is kept apart, and counts toward sleeping longer', () => {
-  const S = SC.sleepScore({ '2026-12-21': { total: 6.5 * 3600, efficiency: 95, latency: 300 } }, '2026-12-21', { sleep: 8 });
+  const S = SC.sleepScore({ '2026-12-21': { total: 6.9 * 3600, efficiency: 95, latency: 300 } }, '2026-12-21', { sleep: 8 });
   assert.equal(S.score, 69);
   const w = PO.week([S, S, S, S]); near(sum(w.parts.map(p => p.got)) - w.cap, 69, 1e-6); assert.ok(w.cap > 5);
   const p = PO.pick(w); assert.equal(p.k, 'Total sleep'); assert.ok(p.gain > w.cap);

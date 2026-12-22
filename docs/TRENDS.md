@@ -60,3 +60,19 @@ up, and the exploratory comparisons in a fold.
 `js/app.js` (`calTile`, `moveConsole`, `quickStarts`, `viewPoints`, `pointPlan`,
 `metricList`, `viewArea`, `viewTargets`, `movesBody`). Starred
 metrics are saved as `S.trendPins`.
+
+## Scoring (0.99.0)
+
+`js/score.js` holds two sets of rules. `NOW` is in use; `BEFORE` is the scoring up to 0.98, kept only for Settings, How
+scores work, Scores before and now (`goals.rules === 'before'`). No score is ever saved, so a change of rules rescales
+every past day the same way and the readings stay as they were.
+
+The old rules gave a night at your own normal about 93 for readiness, because HRV and heart rate at normal earned 88 and
+92 and every "nothing wrong" part earned 100. Now normal earns 75 on both, those two parts weigh more, the "nothing
+wrong" parts weigh less, and a high HRV night after an ordinary week counts for half its rise. Sleep efficiency and
+timing have to be better for full marks. A movement goal earns 85 when met.
+
+100 is reachable and means every part is at its best (`whole100`); a rounded 99.6 reads 99, and so does a score missing
+a part it needs. The last points use fixed ranges where the evidence gives one: 7 to 9 hours asleep, 95% asleep, an
+overnight heart rate of 50 or lower, at least 10,000 steps and 500 active calories. HRV stays on the person's own
+normal, since healthy people differ too much for one target. `to100` lists what each part takes and what it costs.

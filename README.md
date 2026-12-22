@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md) · [Adaptive Today concept](docs/today-adaptive-concept.png)
 
+**0.99.0** · [Stricter scores, with your last two weeks before and now](releases/notes-0.99.0.md)
+
 **0.98.0** · [The heart icon, a simpler Explore, a calmer tab bar, meals that clear themselves](releases/notes-0.98.0.md)
 
 **0.97.1** · [Right sleep time on the scores widget](releases/notes-0.97.1.md)

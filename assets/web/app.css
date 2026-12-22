@@ -3519,6 +3519,13 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .nttip .stepact .linkbtn { margin-left: 0; } .view .nttip .stepact { column-gap: 16px; }
 .view .nttip .stepact .btn { padding: 0 16px; font-size: 14.5px !important; letter-spacing: 0 !important; text-transform: none !important; }
 .badge { flex: none; }
+
+/* Scores, before and now: a day a line, the old score quiet and the new one in bold. */
+.sc-row { display: grid; grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr)); gap: 0 8px; align-items: baseline; padding: 9px 0; font-size: 14.5px; }
+.sc-row + .sc-row { border-top: 1px solid var(--line); } .sc-h { font-size: 13px; color: var(--muted); padding-top: 0; }
+.sc-v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .sc-v i { font-style: normal; color: var(--muted); } .sc-v b { display: inline-block; min-width: 2.1em; font-weight: 600; }
+.sc-a .sc-d { font-weight: 600; } .sc-key { margin: 10px 0 0; }
+.sc-row .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .view .glass.card.ex-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
 .view .ex-bar h2 { flex: 1; min-width: 0; margin: 0; font: 500 18px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
 .ex-bar .chip { flex: none; min-height: 44px; } .ex-bar .chip .ic { width: 16px; height: 16px; margin: 0 0 0 5px; }
