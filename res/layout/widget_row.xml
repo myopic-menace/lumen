@@ -1,20 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
-    <!-- The mark: an open circle, a filled tick, or a count ("5/20", "×2") that shrinks to fit. -->
-    <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">
-        <ImageView android:id="@+id/mark_ic" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
-            android:src="@drawable/widget_ring" />
-        <TextView android:id="@+id/mark" style="@style/W.Label" android:layout_width="36dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
-            android:gravity="start|center_vertical" android:textColor="@color/w_teal" android:ellipsize="none"
-            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"
-            android:visibility="gone" />
-    </FrameLayout>
-    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
-        android:paddingTop="3dp" android:paddingBottom="3dp">
-        <TextView android:id="@+id/name" style="@style/W.Name" android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/sub" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="1dp" />
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <!-- The thin line between two rows of one list; the first row has none. -->
+    <ImageView android:id="@+id/rule" android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/w_line" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
+        <!-- The mark: an open box, a filled tick, or a count ("5/20", "×2") that shrinks to fit. -->
+        <FrameLayout android:layout_width="40dp" android:layout_height="wrap_content">
+            <ImageView android:id="@+id/mark_ic" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="start|center_vertical"
+                android:src="@drawable/widget_ring" />
+            <ImageView android:id="@+id/mark" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_gravity="start|center_vertical" android:visibility="gone" />
+        </FrameLayout>
+        <ImageView android:id="@+id/name" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_weight="1" />
     </LinearLayout>
 </LinearLayout>

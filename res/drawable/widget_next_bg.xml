@@ -1,17 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The one next step (0.91 Duskfall): a smaller raised surface inside the widget, a step lighter, with the same
-     inset light edge along the top and left. 12dp corners. Duskfall has no outlines, so the gradient edge is gone. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle"><solid android:color="#40000000" /><corners android:radius="12dp" /></shape>
-    </item>
-    <item android:right="1dp" android:bottom="1.5dp">
-        <shape android:shape="rectangle"><solid android:color="#26FFFFFF" /><corners android:radius="12dp" /></shape>
-    </item>
-    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1.5dp">
-        <shape android:shape="rectangle">
-            <gradient android:type="linear" android:angle="305" android:startColor="#161C2C" android:endColor="#10141F" />
-            <corners android:radius="11dp" />
-        </shape>
-    </item>
-</layer-list>
+<!-- The one next step: a tile inside the card, so it has the faint outline only (Duskfall 2.1). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0DFFFFFF" />
+    <stroke android:width="1dp" android:color="#21FFFFFF" />
+    <corners android:radius="18dp" />
+</shape>
