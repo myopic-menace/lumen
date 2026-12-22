@@ -6744,8 +6744,8 @@
   }
   function fdSlotRow(x) {
     const e = x.entry, k = esc(x.key), late = x.state === 'due' ? FY.dayMinute(S, fdNow().slice(11,16)) - x.min : 0;
-    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
-    let h = '<div class="fd-row '+x.state+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="lztick" data-id="'+k+'" aria-label="'+esc(x.name)+(e ? ', had it. Tap to take it back' : ', mark as had')+'">'+(e ? ic('check') : x.state === 'skipped' ? '<i>–</i>' : '')+'</button>'+
+    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'covered' ? 'Covered by other food' : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
+    let h = '<div class="fd-row '+(x.state === 'covered' ? 'skipped' : x.state)+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="lztick" data-id="'+k+'" aria-label="'+esc(x.name)+(e ? ', had it. Tap to take it back' : ', mark as had')+'">'+(e ? ic('check') : x.state === 'skipped' || x.state === 'covered' ? '<i>–</i>' : '')+'</button>'+
       '<button class="fd-nm" data-act="lzopen" data-id="'+k+'" aria-expanded="'+(fdOpen === x.key)+'"><b>'+esc(x.name)+'</b><small>'+esc(sub)+'</small></button>'+
       (x.state === 'due' ? '<button class="btn sm fd-had" data-act="lzhad" data-id="'+k+'">Had It</button>' : '')+'</div>';
     if (fdOpen === x.key) {
@@ -6753,7 +6753,7 @@
       h += '<div class="chips fd-chips fd-in">'+(x.state === 'done' ? '<button class="chip" data-act="lzundo" data-id="'+k+'">Take It Back</button>' :
         x.state === 'skipped' ? '<button class="chip" data-act="lzunskip" data-id="'+k+'">Undo Skip</button>' :
         (isT ? '<button class="chip on" data-act="lznow" data-id="'+k+'">Now</button>' : '')+'<button class="chip" data-act="lzat" data-id="'+k+'">At '+FY.short(x.time)+'</button>'+
-        '<button class="chip" data-act="lzhalf" data-id="'+k+'">Half</button><button class="chip" data-act="lzskip" data-id="'+k+'">Skip</button><button class="chip" data-act="lzother" data-id="'+k+'">Other Food</button>')+'</div>';
+        '<button class="chip" data-act="lzhalf" data-id="'+k+'">Half</button>'+(x.state === 'covered' ? '' : '<button class="chip" data-act="lzskip" data-id="'+k+'">Skip</button>')+'<button class="chip" data-act="lzother" data-id="'+k+'">Other Food</button>')+'</div>';
     }
     return h;
   }
