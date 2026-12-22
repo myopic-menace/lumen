@@ -122,7 +122,7 @@
     var drop = AL.vo2Drop(x.altFt), hrSea = x.rest + (hr - x.rest) * (1 - drop);
     var sea = 132.853 - 0.0769 * x.kg * 2.20462 - 0.3877 * x.age + (x.sex === 'm' ? 6.315 : 0) - 3.2649 * mins - 0.1565 * hrSea;
     if (!(sea >= 12 && sea <= 85)) return { why: 'hr' };
-    return done('mile', sea * (1 - drop), x, { min: r1(mins), hr: Math.round(hr) });
+    return done('mile', sea * (1 - drop), x, { min: r1(mins), sec: Math.round(mins * 60), hr: Math.round(hr) });
   }
 
   // How a sea-level figure reads at an altitude, with its range.

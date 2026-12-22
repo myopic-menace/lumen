@@ -576,6 +576,7 @@
     $view.classList.toggle('review-open', !!reviewing);
     // The check-ins take the whole screen: no tab bar, and the same mountain as Today behind them.
     document.documentElement.classList.toggle('ck-am', quiz?.kind==='morning'); document.documentElement.classList.toggle('ck-pm', quiz?.kind==='evening');
+    mileScreen();
     $view.classList.toggle('today-home', tab === 'today' && !support && !met && !quiz && !breath && !scan && cur === today());
     const keepPatterns = !anim && tab === 'trends' && document.getElementById('more-patterns')?.open;
     // The sky is on the screen Lumen opens on and nowhere else: Today, whichever day it shows.
@@ -1833,8 +1834,8 @@
      feeds them the person's own readings, keeps S.longPlan and answers taps. ---------- */
   var LP = window.LumenPlan, LD = window.LumenLongDay, BW = window.LumenLongLabs, LF = window.LumenLongFeed, FT = window.LumenFitness, LV = window.LumenLongView;
   var roadC = {}, roadFolds = {}, fitForm = null;
-  // A walk test, once the VO2 max estimate has one: the action that opens it, or nothing.
-  function walkTest() { return ''; }
+  // The timed mile (viewMile): the action that opens it, or nothing where there is no GPS or a doctor has to clear them first.
+  function walkTest() { return hasNative() && !S.sample && roadSafe() !== false ? 'bmile' : ''; }
   function roadSaved() { return S.sample ? null : S.longPlan || null; }
   function roadSlots() { var n = +(S.longPlan || {}).slots; return n >= 1 && n <= 3 ? n : 2; }
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
@@ -2814,6 +2815,7 @@
     if (/^bdue/.test(a)) return dueAct(a, id);
     if (a === 'bsheet') { sheet = id; sheetIn = true; haptic(); render(); return true; }
     if (a === 'bclose') { sheet = null; render(); return true; }
+    if (a === 'bmile') return mileOpen();
     if (a === 'bsex') { S.sex = id === 'f' ? 'f' : 'm'; cache = {}; save(); haptic(); render(); return true; }
     if (a === 'bage') {
       var ag = +(document.getElementById('lg-age') || {}).value;
@@ -2889,8 +2891,9 @@
     if (f) {
       h += '<div class="stats">' + [['At ' + (ft ? fmtNum(Math.round(ft)) + ' ft' : 'sea level'), f.v]].concat(ft && f.sea !== f.v ? [['At sea level', f.sea]] : [])
         .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + x[1].toFixed(1) + ' <small>mL/kg/min</small></div></div>'; }).join('') + '</div>' +
-        '<p class="small" style="margin:10px 0 14px">Most likely ' + Math.round(f.lo) + ' to ' + Math.round(f.hi) + (ft ? ' at your altitude' : '') + '. It is an estimate from your pace and heart rate, not a lab test.</p>';
+        '<p class="small" style="margin:10px 0 14px">Most likely ' + Math.round(f.lo) + ' to ' + Math.round(f.hi) + (ft ? ' at your altitude' : '') + '. It is an estimate ' + (f.src === 'mile' ? 'from your timed mile on ' + nice(f.day, true) : 'from your pace and heart rate') + ', not a lab test.</p>';
     } else h += '<p class="small">' + (fitOn() || n ? n + ' of ' + FW.NEED + ' walks so far. ' : '') + 'Start a walk or run in Lumen and it works out your cardio fitness from your pace and your ring\'s heart rate. It needs ' + FW.NEED + ' steady ones of 10 minutes or more, on fairly level ground.</p>';
+    if (walkTest()) h += '<button class="btn ghost" style="margin:0 0 6px" data-act="bmile">Walk a timed mile</button>';
     if (hasNative()) h += setTog('walk', 'teal', 'Use my walks and runs', 'Uses your location only during a walk or run you start here. Where you went is never saved.', 'xfit', '', S.fitAuto === true);
     return h + '</div>';
   }
@@ -5008,7 +5011,8 @@
     if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') return fhd + strengthForm();
     if (logType || logEdit) return fhd + logForm();
     if (flow === 'tag') return viewTag();
-    if (S.workout && !wHide) return viewWorkout();
+    if (S.workout && !wHide) return S.workout.test ? viewMileWalk(S.workout) : viewWorkout();
+    if (flow === 'mile') return viewMile();
     if (flow === 'events' || flow === 'other') return eventPicker(d);
     if (flow === 'food') return rcp ? viewRecipe() : viewFood();
     if (flow === 'supp') return viewSupp();
@@ -5018,7 +5022,7 @@
     if (flow === 'cycle') return cycleOn() ? viewCycle() : '';
     if (flow === 'glp') return glpOn() ? viewGlp() : '';
     if (flow === 'care') return viewCare();
-    if (flow === 'move') return S.workout ? viewWorkout() : viewMove();
+    if (flow === 'move') return S.workout ? S.workout.test ? viewMileWalk(S.workout) : viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
   }
   var tagDraft = null;
@@ -8612,6 +8616,143 @@
     return h;
   }
 
+  /* ----- the timed mile (a pace coach while walking, a range for your age as the result). It is an
+     ordinary cardio workout with test: 'mile', so it survives Lumen closing and is saved like any walk. First hold: GPS
+     and the ring get ready while you stand still. Then the mile, which ends by itself. FW.mile does the math. ----- */
+  var wakeOn = false, BRISK = [1.45, 2.1]; // metres a second: below it a walk is easy, above it most people run
+  function mileKg() { var e = LS.ofType(S, 'weight').filter(function (x) { return x.day <= today() && x.kg > 0; }).pop(); return e ? e.kg : null; }
+  function mileOf(w) { return wDist(w) < FW.MILE ? { why: 'short' } : FW.mile(Object.assign(fitInput(w), { kg: mileKg(), age: S.hrAge, sex: S.sex })); }
+  function mileNights() { var n = 0; for (var i = 0; i < 14; i++) if (restHR(S.days[SC.addDays(today(), -i)]) != null) n++; return n; }
+  function mileOpen() {
+    var busy = S.workout && !S.workout.test;
+    go('log'); logDay = today(); wHide = false; if (!S.workout) flow = 'mile';
+    render(true); if (busy) toast('Finish the workout in progress first');
+    return true;
+  }
+  // The walk takes the whole screen, and the screen stays on while it runs: a coach you cannot see is no use.
+  function mileScreen() {
+    var w = S.workout, on = !!(w && w.test && tab === 'log' && !wHide && !support && !panel && !overlay() && !bundle && !logType && !logEdit && flow !== 'tag');
+    document.documentElement.classList.toggle('mile-on', on);
+    var wake = on && !w.endAt; if (wake === wakeOn || !hasNative()) return;
+    wakeOn = wake; try { call('screenOn', { on: wake }); } catch (e) { }
+  }
+  function viewMile() {
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Back to Log">' + ic('back') + '</button><h2>Fitness walk</h2></div>';
+    if (roadSafe() === false) return h + '<div class="glass card"><p><b>See a doctor before this walk.</b></p><p class="small muted">You told Lumen about a heart condition or symptoms when you move. Change the answer on your roadmap once they clear you.</p></div>';
+    h += '<div class="glass card"><h2 class="df-name">One mile, as fast as you can walk</h2><p class="small">Walk, don’t run. It takes about 15 minutes and ends by itself.</p><ul class="mile-tips"><li>Pick a level route with open sky.</li><li>Wear your ring and carry your phone.</li><li>Push hardest at the end, where your heart rate counts most.</li></ul></div>';
+    var need = '', wait = '', nights = mileNights();
+    if (!(ringInfo && ringInfo.paired)) wait = '<p>This needs your ring’s heart rate. Pair the ring with Lumen first.</p><button class="btn ghost" data-act="xset" data-id="ring">Ring settings</button>';
+    else if (S.liveHr === false) wait = '<p>Live heart rate is off, and this needs it.</p><button class="btn ghost" data-act="fwmhr">Turn it on</button>';
+    else if (nights < 5) wait = '<p>It needs five nights of resting heart rate from the last two weeks. You have ' + nights + ' so far.</p>';
+    if (!mileKg()) need += fld('Weight <i>' + esc(LS.shownUnit('kg', S.units)) + '</i>', inp('mile-kg', '', ' type="number" step="any" inputmode="decimal"'));
+    if (!S.hrAge) need += fld('Age', inp('mile-age', '', ' type="number" inputmode="numeric"'));
+    if (S.sex !== 'm' && S.sex !== 'f') need += '<label class="field"><span>Sex</span><select id="mile-sex"><option value="">Choose</option><option value="m">Male</option><option value="f">Female</option></select></label>';
+    if (wait) return h + '<div class="glass card">' + wait + '</div>';
+    if (need) h += '<div class="glass card"><p class="small">The result is worked out from these too.</p>' + need + '</div>';
+    return h + '<p class="small muted">Skip it if a doctor told you to limit exercise. Stop if you get chest pain, feel faint or can’t catch your breath. Medicine that slows the heart, such as a beta blocker, makes the result read wrong.</p>' +
+      '<button class="btn" data-act="fwmgo">Get ready</button><p class="small muted">Uses your location only during the walk. Where you went is never saved.</p>';
+  }
+  function mileGo() {
+    if (S.workout) { render(); return true; }
+    var kg = parseFloat(val('mile-kg')), age = +val('mile-age'), sex = val('mile-sex');
+    if (!mileKg()) {
+      if (S.units === 'us') kg = LS.fromUS(kg, 'kg');
+      if (!(kg >= 30 && kg <= 300)) { toast('Type your weight first'); return true; }
+    } else kg = 0;
+    if (!S.hrAge && !(age >= 18 && age <= 100)) { toast('Age is between 18 and 100'); return true; }
+    if (S.sex !== 'm' && S.sex !== 'f' && !sex) { toast('Choose your sex first'); return true; }
+    if (kg) LS.add(S, 'weight', { kg: Math.round(kg * 100) / 100, source: 'manual' }, { at: stampOf(Date.now()) });
+    if (!S.hrAge) S.hrAge = Math.round(age);
+    if (S.sex !== 'm' && S.sex !== 'f') S.sex = sex;
+    cache = {}; save();
+    callAsync('locAsk', {}).then(function (o) {
+      if (!o || !o.allowed) { toast('This needs precise location. If Android doesn’t ask, allow it for Lumen in the phone’s Settings.', true); return; }
+      if (S.workout) return;
+      S.workout = { kind: 'cardio', activity: 'Walk', gps: true, test: 'mile', hold: true, t0: Date.now() };
+      liveBegin('Fitness walk', S.workout.t0, true); flowReset(); wHide = false; save(); render(true);
+    });
+    return true;
+  }
+  function mileAct(a) {
+    var w = S.workout;
+    if (a === 'fwmgo') return mileGo();
+    if (a === 'fwmhr') { S.liveHr = true; save(); render(); return true; }
+    if (!w || !w.test || w.endAt) return true;
+    if (a === 'fwmretry') { liveBegin('Fitness walk', w.t0, true, true); render(); }
+    else if (a === 'fwmstart' && w.hold && mileReady(w).ok) {
+      // Only what comes after this counts: standing still moves GPS a little.
+      w.hold = false; w.t0 = Date.now(); w.fix = []; w.hr = []; w.lastTake = 0; save(); livePause(w, w.t0); haptic(); render(true);
+    } else if (a === 'fwmstop') ask('Stop the walk?', 'A result needs the full mile. You can still save this as an ordinary walk.', 'Stop', function () { if (S.workout === w && !w.endAt) { liveTake(w); mileEnd(w, Date.now()); } }, true);
+    return true;
+  }
+  function mileEnd(w, at) { w.endAt = at; liveFinish(w); save(); haptic(); render(true); }
+  function mileReady(w) {
+    var now = Date.now(), f = (w.fix || []).slice(-1)[0], g = liveSt && liveSt.gps || '', st = liveSt && liveSt.state || '', b = liveSt && liveSt.bpm;
+    var o = { gps: !!f && now - f[0] < 15000 && !/^error/.test(g), hr: st === 'live' && b > 0, gpsText: 'Looking…', hrText: 'Connecting…', bad: /^error/.test(st) || st === 'ended' };
+    if (o.gps) o.gpsText = 'Found'; else if (/^error/.test(g)) o.gpsText = /permission/.test(g) ? 'Needs precise location' : g.slice(7) || 'Not working';
+    if (o.hr) o.hrText = b + ' bpm'; else if (o.bad) o.hrText = 'The ring did not answer';
+    o.ok = o.gps && o.hr; return o;
+  }
+  function mileNow(w) {
+    var now = Date.now(), f = w.fix || [], last = f[f.length - 1], m = wDist(w), us = S.units === 'us', unit = us ? FW.MILE : 1000, v = null, low = BRISK[0], g = liveSt && liveSt.gps || '', b = liveSt && liveSt.state === 'live' && liveSt.bpm;
+    if (last && now - last[0] <= 15000) {
+      var a = f.filter(function (x) { return x[0] >= last[0] - 30000; })[0], secs = (last[0] - a[0]) / 1000, all = (last[0] - f[0][0]) / 1000;
+      if (secs >= 15) v = (last[1] - a[1]) / secs;
+      // After a quarter mile the walk sets its own pace: slipping behind it is slow, and nobody is told all the way round to speed up.
+      if (v !== null && m > FW.MILE / 4) low = m / all * 0.93;
+    }
+    var word = /^error/.test(g) ? 'No GPS' : last && now - last[0] > 15000 || !last && wElapsed(w, now) > 15000 ? 'Looking for GPS' : v === null ? 'Walk fast' : v > BRISK[1] ? 'Walk, don’t run' : v < low ? 'A little quicker' : m >= FW.MILE * 0.75 ? 'Hold it to the end' : 'Good pace';
+    var pts = [[0.9, 3], [BRISK[0], 36], [BRISK[1], 84], [2.5, 97]], pos = v === null ? null : Math.max(3, SC.curve(v, pts)), left = Math.max(0, FW.MILE - m);
+    return { word: word, pos: pos, pct: Math.min(100, m / FW.MILE * 100), time: mmss(wElapsed(w, now)), left: (left / unit).toFixed(2) + (us ? ' miles left' : ' km left'),
+      line: (v > 0.3 ? '<b>' + mmss(unit / v * 1000) + '</b> ' + (us ? 'a mile' : 'a km') : 'Finding your pace') + ', ' + (b > 0 ? '<b>' + b + '</b> bpm' : 'waiting for heart rate') };
+  }
+  // Once a second from wTick. True when the screen was drawn again.
+  function mileTick(w) {
+    var byId = function (i) { return document.getElementById(i); };
+    if (w.hold) { var r = mileReady(w), was = byId('mile-ready'); if (was && was.getAttribute('data-was') !== [r.gpsText, r.hrText, r.ok].join()) { render(); return true; } return false; }
+    var f = w.fix || [], add = w.fixAdd || 0;
+    if (f.length && w.goalAdd !== add) { w.goalAdd = add; try { call('liveGoal', { m: f[0][1] + FW.MILE - add }); } catch (e) { } }
+    if (wDist(w) >= FW.MILE) {
+      var hit = f.filter(function (x) { return x[1] - f[0][1] >= FW.MILE; })[0];
+      mileEnd(w, hit[0]); return true;
+    }
+    var o = mileNow(w), set = function (i, t) { var e = byId(i); if (e && e.innerHTML !== t) e.innerHTML = t; };
+    set('mile-word', o.word); set('mile-line', o.line); set('mile-left', o.left); set('mile-time', o.time);
+    var k = byId('mile-mark'), bar = byId('mile-bar'); if (k) { k.style.opacity = o.pos === null ? 0 : 1; if (o.pos !== null) k.style.left = o.pos.toFixed(1) + '%'; } if (bar) bar.style.width = o.pct.toFixed(1) + '%';
+    return false;
+  }
+  function mileHead(t, act) { return '<div class="fhdr"><h2>' + t + '</h2><button class="iconbtn" data-act="' + act + '" aria-label="Close">' + ic('close') + '</button></div>'; }
+  function mileRows(list) { return '<div class="glass card mile-rows">' + list.map(function (x) { return '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '</div>'; }
+  function viewMileWalk(w) {
+    if (w.endAt) return viewMileDone(w);
+    if (w.hold) {
+      var r = mileReady(w);
+      return '<div class="mile">' + mileHead('Fitness walk', 'fwcancel') + '<div class="mile-mid" id="mile-ready" data-was="' + esc([r.gpsText, r.hrText, r.ok].join()) + '"><span class="mile-word" aria-live="polite">' + (r.ok ? 'Ready' : 'Getting ready') + '</span><p class="mile-sub">' + (r.ok ? 'Start when you are ready to walk.' : 'Stand still in the open for a moment.') + '</p></div>' +
+        mileRows([['GPS', r.gpsText], ['Heart rate', r.hrText]]) + (r.bad ? '<button class="btn ghost" data-act="fwmretry">Try the ring again</button>' : '') + '<button class="btn" data-act="fwmstart"' + (r.ok ? '' : ' disabled') + '>Start the mile</button></div>';
+    }
+    var o = mileNow(w);
+    return '<div class="mile">' + mileHead('Fitness walk', 'fwmstop') + '<div class="mile-mid"><span class="mile-word" id="mile-word" aria-live="polite">' + o.word + '</span>' +
+      '<div><div class="mile-gauge" aria-hidden="true"><u></u><i id="mile-mark" style="' + (o.pos === null ? 'opacity:0;left:50%' : 'left:' + o.pos.toFixed(1) + '%') + '"></i></div><div class="mile-ends"><span>Slower</span><span>Brisk</span><span>Running</span></div></div>' +
+      '<p class="mile-sub" id="mile-line">' + o.line + '</p></div>' +
+      '<div class="glass card"><div class="mile-ends top"><span id="mile-left">' + o.left + '</span><span id="mile-time">' + o.time + '</span></div><span class="mile-bar"><u id="mile-bar" style="width:' + o.pct.toFixed(1) + '%"></u></span></div>' +
+      '<button class="btn ghost" data-act="fwmstop">Stop the walk</button></div>';
+  }
+  function fitterThan(p) { return p >= 95 ? 'Fitter than about 19 in 20 people your age' : p < 5 ? 'Less fit than most people your age' : 'Fitter than about ' + Math.min(9, Math.max(1, Math.round(p / 10))) + ' in 10 people your age'; }
+  var MILE_TIP = { gps: 'Try a route with open sky, away from tall buildings and thick trees.', hr: 'Make sure the ring is snug, and wear it on the hand you don’t hold the phone in.', hill: 'Pick a more level route next time.', pace: 'Walk it next time, as fast as you can.', slow: 'Try again on a day you can walk quicker.', easy: 'Walk as fast as you can next time.', 'short': 'It needs the full mile.' };
+  function viewMileDone(w) {
+    var o = mileOf(w), secs = Math.round(wElapsed(w, Date.now()) / 1000);
+    if (!o.sea) return '<div class="mile">' + mileHead('Fitness walk', 'fwdrop') + '<div class="glass card"><h2 class="df-name">No result this time</h2><p>' + esc(o.why === 'pace' ? 'That mile was fast enough to be a run' : FW.WHY[o.why]) + '.</p>' + (MILE_TIP[o.why] ? '<p class="small muted">' + MILE_TIP[o.why] + '</p>' : '') + '</div>' +
+      mileRows([['Distance', kmText(wDist(w))], ['Time', mmss(secs * 1000)]]) + '<div class="mile-end"><button class="btn" data-act="fwsave">Save as a walk</button><button class="btn danger" data-act="fwdrop">Discard</button></div></div>';
+    var ft = homeFt() || o.altFt, x = FW.shown(o, ft), k = x.v / x.sea, e = [5, 25, 50, 75, 95].map(function (p) { return LG.needed(p, S.hrAge, S.sex) * k; });
+    var pos = function (v) { return Math.max(0, SC.curve(v, e.map(function (y, i) { return [y, i * 25]; }))); }, a = pos(x.lo), b = pos(x.hi);
+    // The number stays inside the card at either end of the scale.
+    return '<div class="mile">' + mileHead('Cardio fitness', 'fwdrop') + '<div class="glass card"><div class="kicker">At ' + (x.v === x.sea ? 'sea level' : 'your altitude') + '</div><p class="mile-say">' + fitterThan(LG.percentile(x.sea, S.hrAge, S.sex)) + '</p>' +
+      '<div class="mile-scale" role="img" aria-label="' + x.v.toFixed(1) + ', most likely ' + Math.round(x.lo) + ' to ' + Math.round(x.hi) + '"><i></i><i></i><i></i><i></i><u style="left:' + a.toFixed(1) + '%;width:' + Math.max(4, b - a).toFixed(1) + '%"></u><b style="left:' + Math.min(93, Math.max(7, pos(x.v))).toFixed(1) + '%">' + x.v.toFixed(1) + '</b><span>Low</span><span>Fair</span><span>Good</span><span>High</span></div>' +
+      '<p class="mile-sub">The colored part is where the real value most likely is, ' + Math.round(x.lo) + ' to ' + Math.round(x.hi) + '.</p></div>' +
+      mileRows((x.v === x.sea ? [] : [['At sea level', x.sea.toFixed(1)]]).concat([['One mile', mmss(o.sec * 1000)], ['Heart rate at the end', o.hr + ' bpm']])) +
+      '<div class="mile-end"><p class="small muted">An estimate, not a lab test. The real value is in this range for about two people in three.</p><button class="btn" data-act="fwsave">Save</button></div></div>';
+  }
+
   /* ----- 0.60 rest between sets (Ev, Dec 16: "the timer is so small", and it should be plain when the next set
      starts). After Set done the rest fills the screen with a big countdown; at 0:00 it turns into "Lift now" with the
      next set's numbers, a big Set done button and the time gone past the rest. On the phone the rest end is an alarm
@@ -8708,7 +8849,7 @@
   function wTick() {
     var w = S.workout;
     if (!w) { clearInterval(wTimer); wTimer = null; return; }
-    if (!w.endAt && now0() >= w.t0 && (!w.lastTake || Date.now() - w.lastTake >= 1000)) { w.lastTake = Date.now(); liveResume(); liveTake(w); var lh = document.getElementById('whr'); if (lh) lh.innerHTML = liveText(w); var lg = document.getElementById('wgps'); if (lg) lg.innerHTML = gpsText(w); }
+    if (!w.endAt && now0() >= w.t0 && (!w.lastTake || Date.now() - w.lastTake >= 1000)) { w.lastTake = Date.now(); liveResume(); liveTake(w); var lh = document.getElementById('whr'); if (lh) lh.innerHTML = liveText(w); var lg = document.getElementById('wgps'); if (lg) lg.innerHTML = gpsText(w); if (w.test && mileTick(w)) return; }
     var now = Date.now(), c = document.getElementById('wcount'), t = document.getElementById('wtime'), r = document.getElementById('wrest');
     if (c) { if (now >= w.t0) { haptic(); render(); } else c.textContent = Math.ceil((w.t0 - now) / 1000); return; }
     if (t) t.textContent = mmss(wElapsed(w, now));
@@ -8735,7 +8876,9 @@
       if (!S.hrz || typeof S.hrz !== 'object' || Array.isArray(S.hrz)) S.hrz = {};
       S.hrz['lumen-' + w.t0] = { at: start, min: Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), name: w.kind === 'strength' ? 'Strength' : w.activity, bins: hrBands(w.hr) };
     }
-    if (w.gps && fitActivity(w.activity)) { var fo = FW.quiet(fitInput(w)); if (fo.sea) { fitId = 'w' + w.t0; FW.keep(S, fitId, start.slice(0, 10), fo); cache = {}; } }
+    if (w.gps && fitActivity(w.activity)) { var fo = w.test ? mileOf(w) : { };
+      // A mile that gave no result still counts as an ordinary walk, for someone who turned those on.
+      if (!fo.sea && (!w.test || S.fitAuto === true)) fo = FW.quiet(fitInput(w)); if (fo.sea) { fitId = (fo.kind === 'mile' ? 'm' : 'w') + w.t0; FW.keep(S, fitId, start.slice(0, 10), fo); cache = {}; } }
     if (w.kind === 'cardio') {
       var at = document.getElementById('lf-at') ? readWhen({ at: start }) : start, mins = parseFloat(val('wf-min'));
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual' }, { at: at }));
@@ -8867,6 +9010,7 @@
         save(); toast(tn + ' saved. It is at the top next time.');
       }
       else if (a === 'fstpldel') { ask('Remove this routine?', 'Past workouts stay.', 'Remove', function () { S.wTemplates = (S.wTemplates || []).filter(function (t) { return t.id !== id; }); save(); render(); }, true); return true; }
+      else if (/^fwm[a-z]+$/.test(a)) return mileAct(a);
       else if (a === 'fwshow') { wHide = false; flowReset(); logType = logEdit = null; }
       else if (a === 'fwhide') { wHide = true; save(); }
       else if (!w) return false;
