@@ -61,18 +61,26 @@ up, and the exploratory comparisons in a fold.
 `metricList`, `viewArea`, `viewTargets`, `movesBody`). Starred
 metrics are saved as `S.trendPins`.
 
-## Scoring (0.99.0)
+## Scoring (0.102.0)
 
-`js/score.js` holds two sets of rules. `NOW` is in use; `BEFORE` is the scoring up to 0.98, kept only for Settings, How
-scores work, Scores before and now (`goals.rules === 'before'`). No score is ever saved, so a change of rules rescales
-every past day the same way and the readings stay as they were.
+`js/score.js` turns readings into the three daily scores; `js/longevity.js` adds up a day's training and works out the
+long-term Longevity score. `BEFORE` is the scoring up to 0.98, kept only for Settings, How scores work, Scores before and
+now (`goals.rules === 'before'`). No score is ever saved, so a change of rules rescales every past day the same way and
+the readings stay as they were.
 
-The old rules gave a night at your own normal about 93 for readiness, because HRV and heart rate at normal earned 88 and
-92 and every "nothing wrong" part earned 100. Now normal earns 75 on both, those two parts weigh more, the "nothing
-wrong" parts weigh less, and a high HRV night after an ordinary week counts for half its rise. Sleep efficiency and
-timing have to be better for full marks. A movement goal earns 85 when met.
+Every curve (`CURVES`) is flat past the point where large studies stop finding more benefit, so 100 never rewards
+overdoing it. The directions come from the studies named in `METHODS`; the exact points and weights are Lumen's own
+judgment, and no study has tested these scores as a whole.
 
-100 is reachable and means every part is at its best (`whole100`); a rounded 99.6 reads 99, and so does a score missing
-a part it needs. The last points use fixed ranges where the evidence gives one: 7 to 9 hours asleep, 95% asleep, an
-overnight heart rate of 50 or lower, at least 10,000 steps and 500 active calories. HRV stays on the person's own
-normal, since healthy people differ too much for one target. `to100` lists what each part takes and what it costs.
+- **Sleep (one night):** length 45, closeness to the usual time 25, efficiency 18, time asleep by 12. At most 25 points
+  above the length's own points. `sleepSpan` scores 28 or 90 nights, where regular timing and average length weigh the same.
+- **Readiness:** heart rate asleep 35, HRV last night 20, HRV over 7 days 20, temperature 12.5, breathing 12.5. Normal is
+  the 60 nights before the last 7 (`normal`). Two illness signs stop it at 40. Sleep has its own score and is not counted
+  here, except in an early estimate before there is a normal.
+- **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Active calories earn nothing. Rest
+  days are left out of the step average. Today's score fades out the day about to leave the window (`activityLive`).
+- **Longevity (90 days):** cardio fitness 35, sleep 25, movement 25, resting heart rate 15, multiplied together so a weak
+  part pulls it down. It stops at 80 with a part under 50, and at 90 without a measured VO2 max.
+
+100 means every part is at its best (`whole100`); a rounded 99.6 reads 99, and so does a score missing a part it needs.
+`to100` lists what each part takes and what it costs.

@@ -28,23 +28,23 @@ t('a week still adds up when parts come and go', () => {
   near(sum(w.parts.map(p => p.share)), 100); near(sum(w.parts.map(p => p.got)), 60); assert.deepEqual(w.parts.map(p => p.n), [2, 1]);
 });
 t('the ceiling on a short night is kept apart, and counts toward sleeping longer', () => {
-  const S = SC.sleepScore({ '2026-12-21': { total: 6.9 * 3600, efficiency: 95, latency: 300 } }, '2026-12-21', { sleep: 8 });
-  assert.equal(S.score, 69);
-  const w = PO.week([S, S, S, S]); near(sum(w.parts.map(p => p.got)) - w.cap, 69, 1e-6); assert.ok(w.cap > 5);
+  const S = SC.sleepScore({ '2026-12-21': { total: 5.5 * 3600, efficiency: 95, latency: 300, bedStart: '2026-12-20T22:30', bedEnd: '2026-12-21T04:50' } }, '2026-12-21', { sleep: 8 });
+  assert.equal(S.score, 50);
+  const w = PO.week([S, S, S, S]); near(sum(w.parts.map(p => p.got)) - w.cap, 50, .51); assert.ok(w.cap > 0);
   const p = PO.pick(w); assert.equal(p.k, 'Total sleep'); assert.ok(p.gain > w.cap);
 });
 t('real scores: parts and ceiling add up for every scored day', () => {
   const days = {}; LP.ingestFile(days, 's.json', JSON.stringify(SM.make('2026-12-21', 60))); let c = 0;
-  Object.keys(days).forEach(d => { const s = SC.day(days, d, { sleep: 8, steps: 8000, cal: 400 }); ['sleep', 'readiness', 'activity'].forEach(k => {
+  Object.keys(days).forEach(d => { const s = SC.day(days, d, { sleep: 8, train: () => ({ mod: 30, vig: 5, str: 10 }) }); ['sleep', 'readiness', 'activity'].forEach(k => {
     const x = PO.day(s[k]); if (!x) return; c++; near(sum(x.parts.map(p => p.got)) - x.cap, s[k].score, .51); near(sum(x.parts.map(p => p.share)), 100, 1e-6); }); });
   assert.ok(c > 100);
 });
 t('the biggest loss a person can act on, 3 points or more, from 4 scored days', () => {
-  const x = { score: 50, parts: [P('Last night\'s sleep', 40, 0), P('HRV balance', 30, 80), P('Sleep balance', 30, 90)] };
+  const x = { score: 50, parts: [P('Last night\'s sleep', 40, 0), P('HRV last night', 30, 80), P('Efficiency', 30, 90)] };
   assert.equal(PO.pick(PO.week([x, x, x])), null);
-  const p = PO.pick(PO.week([x, x, x, x])); assert.equal(p.k, 'HRV balance'); near(p.gain, 6);
-  assert.equal(PO.pick(PO.week([x, x, x, x]), k => k !== 'HRV balance').k, 'Sleep balance');
-  const y = { score: 99, parts: [P('Steps', 60, 97), P('Active calories', 40, 100)] }; assert.equal(PO.pick(PO.week([y, y, y, y])), null);
+  const p = PO.pick(PO.week([x, x, x, x])); assert.equal(p.k, 'HRV last night'); near(p.gain, 6);
+  assert.equal(PO.pick(PO.week([x, x, x, x]), k => k !== 'HRV last night').k, 'Efficiency');
+  const y = { score: 99, parts: [P('Steps', 60, 97), P('Strength', 40, 100)] }; assert.equal(PO.pick(PO.week([y, y, y, y])), null);
 });
 t('rounded points still add up', () => {
   assert.deepEqual(PO.whole([33.4, 33.3, 33.3]), [34, 33, 33]); assert.equal(sum(PO.whole([10.5, 20.5, 30.5, 8.4])), 70); assert.deepEqual(PO.whole([]), []);
