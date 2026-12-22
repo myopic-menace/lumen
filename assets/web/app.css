@@ -3616,7 +3616,7 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
 .hrow[data-press] { touch-action: pan-y; }
 .view .glass.card.hlist.swiping, .view details.glass.card.swiping { overflow: clip !important; }
 .swrow { z-index: 1; position: relative; border-color: transparent !important; } .swrow > * { pointer-events: none; }
-.swrow::before { content: ""; position: absolute; z-index: -1; inset: -1px calc(-1 * var(--sk-pad)) 0; background: #161D33; }
+.swrow::before { content: ""; position: absolute; z-index: -1; inset: -2px calc(-1 * var(--sk-pad)) 0; background: #1D2539; }
 .hrow[data-press] .tick.ring:not(.done) { border-color: transparent !important; background: none !important; } .hrow .tick.ring .pring { position: absolute; inset: -3.5px; }
 .view details.glass.card#done-habits { padding-top: 6px; padding-bottom: 6px; } #done-habits > summary { border-top: 0; }
 .swund { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 var(--sk-pad); font: 500 15px/1.2 var(--sk-body); color: var(--sk-text); background: rgba(255, 255, 255, .06); }
