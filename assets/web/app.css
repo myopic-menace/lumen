@@ -3375,58 +3375,68 @@ dialog.df-ask .df-row > :focus-visible { outline-offset: 0; }
 }
 
 /* =====================================================================================================================
-   0.95 Duskfall 2.0 (Ev's standard, Dec 21 2026; replaces 1.1). New: Fan art at the top of Today and nowhere else,
-   frosted glass on the cards over it, Readiness as the one glass number, 22px card corners, an Outline Glass tab bar.
+   0.95 Duskfall 2.0 (Ev's standard, Dec 21 2026; replaces 1.1): 22px card corners and an Outline Glass tab bar.
+   0.96 replaces its Fan art and glass number on Today with Lumen's own sky and open number (Ev's design handoff, Dec 21).
    html.sk-under is on while Today (any day, or the first run) is on screen; app.js render() sets it.
 
-   The art and the cards scroll together, so nothing is blurred live: the art, its blurred copy (behind the glass) and
-   its brightened copy (inside the number) are pictures drawn from the standard by tools/duskfall-art, and each card
-   shows the part of the blurred copy that is behind it (app.js skArt sets --fx and --fy). A live blur on every card cost
-   frames on the phone and came in late while a card was still arriving (see 0.85).
+   The sky scrolls with the page and nothing on it is blurred: the cards start below the ridge line, where the picture is
+   almost plain. Its four pictures are drawn by tools/today-sky/sky.py, already mixed with the page colour.
    ===================================================================================================================== */
-/* ---------- Backdrop and art ---------- */
-html.sk-under #bg { background: linear-gradient(var(--sk-sky-top), #0D1529 46%, #0B1224 62%, var(--sk-sky)) !important; }
-/* One unit of the art: 412 of them across a phone, a little larger or smaller at the extremes. */
-.view.sk-home { --u: max(clamp(.85px, calc(100vw / 412), 1.3px), calc(100vw / 692)); --dim: max(0px, calc(var(--st) - 30px)); isolation: isolate; }
-.view.sk-home::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 520px; z-index: -1; pointer-events: none;
-  /* The dimming behind the title: 60% down to 84 units, full by 180, and lower still under a tall status bar. */
-  background: linear-gradient(rgba(0, 0, 0, .4), rgba(0, 0, 0, .4) calc(84 * var(--u) + var(--dim)), rgba(0, 0, 0, .338) calc(108 * var(--u) + var(--dim)), rgba(0, 0, 0, .2) calc(132 * var(--u) + var(--dim)), rgba(0, 0, 0, .062) calc(156 * var(--u) + var(--dim)), transparent calc(180 * var(--u) + var(--dim))),
-    url(img/fan.webp) 50% 0 / calc(412 * var(--u)) calc(612 * var(--u)) no-repeat;
-  -webkit-mask-image: linear-gradient(#000 330px, transparent); mask-image: linear-gradient(#000 330px, transparent); }
-@media (min-width: 536px) { .view.sk-home::before { background-image: linear-gradient(rgba(0, 0, 0, .56), rgba(0, 0, 0, .56) 110px, transparent 234px), url(img/fan-wide.webp); background-size: auto, calc(692 * var(--u)) calc(612 * var(--u)); } }
-/* The veil under the clock would cut the art off, so on Today it waits until the page has moved. */
+/* ---------- Backdrop and sky ---------- */
+html.sk-under #bg { background: linear-gradient(#04091A, #141F38 55%, #000103) !important; }
+/* One unit of the sky: 412 of them across a phone, a little larger or smaller at the extremes. */
+.view.sk-home { --u: clamp(.85px, calc(100vw / 412), 1.3px); isolation: isolate; }
+.view > .sk-sky { position: absolute; left: 0; top: 0; width: 100%; height: calc(520 * var(--u)); z-index: -1; pointer-events: none; animation: none !important;
+  -webkit-mask-image: linear-gradient(#000 calc(300 * var(--u)), transparent); mask-image: linear-gradient(#000 calc(300 * var(--u)), transparent); }
+.sk-sky img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+/* The veil under the clock would cut the sky off, so on Today it waits until the page has moved. */
 html.sk-under body::before { opacity: 0; transition: opacity .3s; }
 html.sk-under.sk-moved body::before { opacity: 1; }
-/* Words on the art: the title, the date and the number's label. */
-.sk-home .chdr, .sk-on-art { text-shadow: 0 0 5px rgba(0, 1, 3, .6), 0 1px 14px rgba(0, 1, 3, .85); }
+/* Words on the sky: the title, the date and the note beside the number. */
+.sk-home .chdr, .sk-on-art { text-shadow: 0 0 6px rgba(0, 1, 3, .7), 0 1px 14px rgba(0, 1, 3, .9); }
 .sk-home .chdr .sub.ck { color: var(--sk-text-art) !important; }
 .sk-home .chdr .pill { color: var(--sk-text); background: rgba(9, 13, 27, .6); text-shadow: none; }
 
-/* ---------- Frosted Glass: the cards that start over the art (app.js skArt adds the class) ---------- */
-.view .sk-frost.sk-frost { position: relative; border: 0 !important; box-shadow: none !important; overflow: visible;
-  background: var(--sk-frost), url(img/fan-frost.webp) calc((100vw - 692 * var(--u)) / 2 - var(--fx, 0px)) calc(-1 * var(--fy, 0px)) / calc(692 * var(--u)) calc(612 * var(--u)) no-repeat !important; }
-.view .sk-frost.sk-frost::before { content: "" !important; display: block !important; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border-radius: inherit; padding: 1.3px; background: var(--sk-outline); opacity: .62; pointer-events: none;
+/* ---------- Glass: Today's cards from the number down to Pinned. No outline, no shadow, no blur. ----------
+   Pinned and everything after it (.au-head ~, and the closing list) stay soft and raised. */
+.view.sk-home :is(.glass, .nstep, .duenow, .cnote):not(.today-list, .au-head ~ *, .au-head ~ * *, :is(.glass, .nstep, .duenow, .sheetwrap) *) {
+  --sk-tint: rgba(9, 13, 27, .5); border: 0 !important; box-shadow: none !important;
+  background: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(var(--sk-tint), var(--sk-tint)) !important; }
+/* A card above the number, or on a first run with no number at all, lies on the sky itself, so it is more solid. */
+.view.sk-home > :is(.glass, .nstep, .duenow, .cnote):not(.sk-hero ~ *, .au-head ~ *) { --sk-tint: rgba(9, 13, 27, .82); }
+.view.sk-home:not(:has(> .sk-hero)) > .au-pins > .au-pin { box-shadow: none !important; background: rgba(9, 13, 27, .82) !important; }
+.view.sk-home :is(.glass, .nstep, .duenow, .cnote):not(.today-list, .au-head ~ *, .au-head ~ * *, .sheetwrap *) :is(.muted, small, i, .kicker, .sk-sub), .view.sk-home .cnote { color: var(--sk-muted-frost); }
+.view.sk-home :is(.glass, .duenow):not(.today-list, .au-head ~ *, .au-head ~ * *, .sheetwrap *) .kicker { color: var(--sk-muted-frost) !important; }
+.view.sk-home .cnote { border-radius: var(--sk-r); padding: 14px var(--sk-pad); margin-bottom: var(--sk-gap); }
+/* The two round header buttons are glass too, and keep their outline. */
+.view.sk-home > .chdr .iconbtn { position: relative; border: 0 !important; box-shadow: none !important; background: var(--sk-frost) !important; }
+.view.sk-home > .chdr .iconbtn::before { content: "" !important; display: block !important; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border-radius: inherit; padding: 1.3px; background: var(--sk-outline); opacity: .62; pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.view .sk-frost :is(.muted, small, i, .kicker, .sk-sub), .view .cnote.sk-frost { color: var(--sk-muted-frost); }
-.view .sk-frost .kicker { color: var(--sk-muted-frost) !important; }
-.view .nstep.sk-frost > summary.today-action small, .view .sk-frost.nstep .kicker { color: var(--sk-soft) !important; }
-.view .cnote.sk-frost { border-radius: var(--sk-r); padding: 14px var(--sk-pad); margin-bottom: var(--sk-gap); }
 @media (prefers-reduced-transparency: reduce) {
-  .view .sk-frost.sk-frost { background: #0E1424 !important; }
+  .view.sk-home :is(.glass, .nstep, .duenow, .cnote):not(.today-list, .au-head ~ *, .au-head ~ * *, :is(.glass, .nstep, .duenow, .sheetwrap) *), .view.sk-home > .chdr .iconbtn, .view.sk-home:not(:has(> .sk-hero)) > .au-pins > .au-pin { background: #0E1424 !important; }
   #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: #0E1424 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 
-/* ---------- Readiness: the glass number, on the art itself ---------- */
-.sk-home > .chdr { margin-bottom: 100px; }
-.view .sk-hero.sk-on-art { display: flex !important; align-items: center; gap: 22px; width: 100%; min-height: 0; margin: 0 0 24px; padding: 0 !important; background: none !important; border: 0; box-shadow: none !important; text-align: left; color: var(--sk-text); }
-.sk-on-art .sk-hx { position: relative; flex: 0 1 auto; gap: 5px; }
-/* The note can be a sentence, and the brightest edge of the fan runs behind it: the art is dimmed there, softly. */
-.sk-on-art .sk-hx::before { content: ""; position: absolute; inset: -2px -6px -2px -2px; z-index: -1; border-radius: 40px; background: rgba(0, 1, 3, .42); box-shadow: 0 0 22px 10px rgba(0, 1, 3, .42); }
-.sk-on-art .sk-hx .sk-say { font-size: 18px; line-height: 1.3; color: var(--sk-text); }
-.sk-gnum { position: relative; display: block; flex: none; line-height: 0; }
+/* ---------- Readiness: the open number, straight on the sky ---------- */
+.view .sk-hero.sk-on-art { display: flex !important; align-items: center; gap: 20px; width: 100%; min-height: 206px; margin: 0 !important; padding: 0 !important; background: none !important; border: 0; box-shadow: none !important; text-align: left; color: var(--sk-text); }
+.sk-on-art .sk-hx { flex: 1 1 0; gap: 4px; }
+.sk-on-art .sk-hx .sk-say { font-size: 15.5px; line-height: 1.35; color: var(--sk-text); }
+.sk-gnum { display: block; flex: none; line-height: 0; }
 .sk-gnum svg { display: block; overflow: visible; }
-.sk-gnum i { position: absolute; inset: 0; background: url(img/fan-digits.webp) calc((100vw - 692 * var(--u)) / 2 - var(--fx, 0px)) calc(-1 * var(--fy, 0px)) / calc(692 * var(--u)) calc(612 * var(--u)) no-repeat; }
-.sk-gnum svg + i + svg { position: absolute; left: 0; top: 0; }
+
+/* ---------- Sleep and Movement: the score, its line, and the week as seven bars ---------- */
+.view .sk-tiles { gap: 16px !important; margin-bottom: 16px; }
+.view .sk-tile { gap: 0; min-height: 182px; padding: 16px 17px 0 !important; }
+.sk-tv { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 9px; row-gap: 4px; margin: 7px 0 6px; }
+.view .sk-tile .sk-num { font: 500 49px/.95 var(--sk-display) !important; letter-spacing: -.03em; padding-right: .06em; color: transparent !important; background: linear-gradient(100deg, #BAF8F0, #B4C0FF 55%, #E4C0F4); -webkit-background-clip: text; background-clip: text; }
+.view .sk-tile .sk-num.none { color: var(--sk-muted-frost) !important; background: none; }
+.view .sk-tile .sk-sub { font-size: 13.5px; line-height: 1.35; white-space: normal; overflow: visible; }
+.sk-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: end; margin-top: auto; min-height: 70px; }
+.sk-wk > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.sk-wk i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: rgba(180, 192, 255, .34); }
+.sk-wk em { min-height: 24px; padding-top: 3px; font: 400 12.5px/17px var(--sk-body); font-style: normal; color: var(--sk-muted-frost); }
+.sk-wk .on i { background: linear-gradient(#BAF8F0, #B4C0FF, #E4C0F4); }
+.sk-wk .on em { font-weight: 600; color: #fff; }
 
 /* ---------- Tab bar: Outline Glass on every tab ---------- */
 #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: var(--sk-frost-nav) !important; border: 0 !important; box-shadow: none !important;
@@ -3438,7 +3448,7 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 
 /* ---------- Sizes that moved in 2.0 ---------- */
 .kicker, .stat .l, .setkick, .hdr .sub, .hdr .sub.ck, .phpill, .today-home .sub.ck { font-size: 11.5px !important; }
-.sk-tile .sk-num, .view .au-pin > span b, .view .sk-line .sk-lv b, .view .sk-sleep .sk-big b { font-size: 29px !important; }
+.view .au-pin > span b, .view .sk-line .sk-lv b, .view .sk-sleep .sk-big b { font-size: 29px !important; }
 .sk-tiles, .sk-pair, .cy-bento, .au-pins { gap: var(--sk-gap); }
 .view .today-next { gap: var(--sk-gap); margin-bottom: var(--sk-gap); }
 .bar, .bar.wide, .sk-tile .bar { height: 6px; }

@@ -66,17 +66,26 @@ try {
         small: [...document.querySelectorAll('.sk-sub, .sk-say, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
-    // 0.95 Duskfall 2.0: art, frosted cards and one glass number on Today; a card starting past 520px is raised; no other
-    // tab has any of it; and the number's frost lines up with the art behind it.
+    // 0.96: Today has its own sky (two pictures at most, the lower one opaque), one open number, and glass cards with no
+    // outline or shadow down to Pinned. No other tab has any of it.
     const glass = () => page.evaluate(() => {
-      const v = document.querySelector('#view'), top = e => e.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop;
+      const v = document.querySelector('#view'), pics = [...v.querySelectorAll('.sk-sky img')], home = v.classList.contains('sk-home'), head = v.querySelector('.au-head');
       const cards = [...v.querySelectorAll('.glass, .nstep, .duenow')].filter(e => !e.parentElement.closest('.glass, .nstep, .duenow'));
-      return {art: getComputedStyle(v, '::before').backgroundImage.includes('fan'), numbers: document.querySelectorAll('.sk-gnum').length,
-        wrong: cards.filter(e => e.classList.contains('sk-frost') !== (v.classList.contains('sk-home') && top(e) < 520)).map(e => e.className)};
+      const isGlass = e => { const c = getComputedStyle(e); return c.backgroundImage.includes('214, 226, 255') && c.boxShadow === 'none' && c.borderTopWidth === '0px' && c.backdropFilter === 'none'; };
+      return {sky: pics.map(e => e.getAttribute('src')), opaque: !pics.length || getComputedStyle(pics[0]).opacity === '1', loaded: pics.every(e => e.complete && e.naturalWidth === 824),
+        numbers: document.querySelectorAll('.sk-gnum').length, wrong: cards.filter(e => isGlass(e) !== (home && !!(head.compareDocumentPosition(e) & 2))).map(e => e.className)};
     });
     await settle();
-    assert.deepEqual(await glass(), {art:true, numbers:1, wrong:[]}, 'Today is the art screen at '+width);
-    for (const t of ['log','habits','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {art:false, numbers:0, wrong:[]}, t+' has no art at '+width); }
+    // 8:15 AM is between sunrise and morning.
+    assert.deepEqual(await glass(), {sky:['img/sky-sunrise.webp','img/sky-morning.webp'], opaque:true, loaded:true, numbers:1, wrong:[]}, 'Today has the sky at '+width);
+    for (const t of ['log','habits','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {sky:[], opaque:true, loaded:true, numbers:0, wrong:[]}, t+' has no sky at '+width); }
+    // The light follows the clock without a redraw, and Night mode's own hour has no say in it.
+    await tab('today');
+    const at = async (h, m = 0) => { await page.clock.setFixedTime(new Date(2026, 11, 16, h, m)); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(150); return (await glass()).sky.map(x => x.slice(8, -5)).join(); };
+    assert.deepEqual([await at(4,59), await at(6,30), await at(9), await at(13), await at(15,59), await at(16), await at(0)], ['far','sunrise','morning','midday','midday,far','far','far']);
+    await at(8, 15);
+    // The whole week is on each tile: seven letters, no wider than their bars, and the tile's line is never cut off.
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.sk-tile')].every(t => t.querySelectorAll('.sk-wk em').length === 7 && [t, ...t.querySelectorAll('.sk-sub, .sk-wk')].every(e => e.scrollWidth <= e.clientWidth + 1))), 'the tiles hold their week at '+width);
     await tab('today'); await settle();
     // One search from the header: it opens focused, narrows as you type, and Cancel returns to Today.
     await act('au-jump');
