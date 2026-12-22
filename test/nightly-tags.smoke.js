@@ -44,6 +44,15 @@ const FILE = JSON.stringify({ lumenImport: 1, nightsAway: [{ from: '2030-02-08',
   ok('a stay can be added', B.st().nightsAway.some(x => x.from === '2030-05-10' && x.to === '2030-05-11'), B);
   B.click('awnightdel', '2030-05-10'); ok('and removed', B.st().nightsAway.length === 2, B);
   B.undo(); ok('with Undo', B.st().nightsAway.length === 3, B);
+  // Away turns on by itself on the first day, and off again.
+  const C = app(B.st(), { native: true, clock: { now: new Date('2030-04-06T09:00:00').getTime() } });
+  C.click('settings'); C.click('xset', 'away');
+  ok('Away is on by itself on the first day', /Away now until Apr 7/.test(C.text()) && /back home/.test(C.text()), C);
+  C.clock.now = new Date('2030-04-08T09:00:00').getTime(); C.click('settings'); C.click('settings'); C.click('xset', 'away');
+  ok('and off after the day home, naming the next one', !/Away now/.test(C.text()) && /Turns on by itself May 10/.test(C.text()), C);
+  C.clock.now = new Date('2030-05-11T09:00:00').getTime(); C.click('settings'); C.click('settings'); C.click('xset', 'away'); C.click('awback');
+  ok('home early ends it, and keeps the night slept away', !LS.awayOn(C.st(), '2030-05-11') && LS.awayNight(C.st(), '2030-05-10') && !/Away now/.test(C.text()), C);
+  assert.deepStrictEqual(C.errors, []);
   assert.deepStrictEqual(B.errors, []);
   console.log(n + ' nightly tag screen checks passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

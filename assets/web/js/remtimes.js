@@ -87,7 +87,7 @@
   // The entry that answers this reminder on a day, or null when there is none or no telling which.
   function entryFor(S, t, day) {
     var es = LS.forDay(S, day), l;
-    if (t.kind === 'food') { l = FY.slots(S, day, es, null); var s = l.filter(function (x) { return 'f:' + x.key === t.key; })[0]; return s && s.entry || null; }
+    if (t.kind === 'food') { l = FY.slots(S, day, es, null); var s = l.filter(function (x) { return 'f:' + x.key === t.key; })[0]; return s && s.entry && s.time === t.time ? s.entry : null; } // a slot moved for the day says nothing about its usual time
     if (t.kind === 'habit') l = es.filter(function (e) { return e.type === 'habit' && e.item === t.id; });
     else l = es.filter(function (e) { return t.id === 'oral' ? e.type === 'oral' : e.type === 'skin' && e.routine === t.id; });
     return l.length === 1 ? l[0] : null;

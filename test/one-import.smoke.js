@@ -27,6 +27,17 @@ const FILE = JSON.stringify({ lumenImport: 1,
   A.click('fkrotsave');
   const rot = A.st().care.skin.rot.evening;
   ok('a weekday moves from one night to the other', rot[0].days === 20 && rot[1].days === 11 && !rot[2].days, A);
+  // Leaving out a product drops its step, and a row can start left out.
+  const F = JSON.parse(FILE); F.habits.push({ name: 'Cold rinse', add: false }); F.nightsAway = [{ from: '2030-06-05' }, { from: '2030-06-04', add: false }];
+  const B = app(S, { native: true, clock: { now: new Date('2030-03-04T20:00:00').getTime() } });
+  B.tab('log'); B.click('fopen', 'supp'); B.click('figpick'); await B.cb(B.openCb, { ok: true, text: JSON.stringify(F), name: 'all.json' });
+  const chip = n => new RegExp('aria-pressed="(\\w+)" aria-label="Add ' + n + '" data-act="figskip" data-id="(\\d+)"').exec(B.html());
+  ok('rows can start as left out', chip('Cold rinse')[1] === 'false' && chip('Jun 4')[1] === 'false' && chip('Jun 5')[1] === 'true', B);
+  B.click('figskip', chip('Example clay')[2]); B.click('figok');
+  const b = B.st();
+  ok('what is left out stays out, its step too', !LS.items(b, 'habit').some(h => h.name === 'Cold rinse') && !LS.items(b, 'skincare').some(p => p.name === 'Example clay') &&
+    b.care.skin.rot.evening[0].steps.join() === 'Cream' && b.nightsAway.length === 1 && b.nightsAway[0].from === '2030-06-05', B);
+  assert.deepStrictEqual(B.errors, []);
   assert.deepStrictEqual(A.errors, []);
   console.log(n + ' one-file import checks passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

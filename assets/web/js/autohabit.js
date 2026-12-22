@@ -7,6 +7,7 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var MP = root.LumenMealPlan || (typeof require === 'function' ? require('./mealplan.js') : null);
   var HB = root.LumenHabits || (typeof require === 'function' ? require('./habits.js') : null);
   var LOOK = 14; // days checked back from today: late syncs and edits land within this
 
@@ -65,7 +66,7 @@
       if (b === null) return isToday ? 'open' : 'unknown';
       if (r.k === 'bed') { var t = r.t < 720 ? r.t + 1440 : r.t; return b <= t ? 'met' : 'miss'; }
       var food = LS.forDay(S, day).filter(function (e) { return e.type === 'food' && e.at; });
-      if (!food.length) return 'unknown';
+      if (!food.length || MP.list(S, day).length) return 'unknown'; // a meal planned ahead is never held against you
       var last = Math.max.apply(null, food.map(function (e) { return at(e.at); })), bed = at(N.bedStart);
       if (last === null || bed === null) return 'unknown';
       return bed - last >= r.n * 3600000 ? 'met' : 'miss';

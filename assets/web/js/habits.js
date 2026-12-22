@@ -6,6 +6,7 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
   var EPS = 1e-6;
 
   /* ---------- dates ---------- */
@@ -461,7 +462,7 @@
   // Away (Settings > Away): the habits and supplements picked there stay quiet on those days.
   function awayMuted(S, day, id) {
     var a = S.away;
-    return !!(a && a.from && day >= a.from && (!a.to || day <= a.to) && (a.mute || []).indexOf(id) >= 0);
+    return !!a && (a.mute || []).indexOf(id) >= 0 && LS.awayOn(S, day);
   }
   function reminders(S, now, days) {
     now = now || Date.now(); days = days || 7;
@@ -474,7 +475,7 @@
       var day = addDays(start, i);
       habitsFor(S, day, true).forEach(function (x) {
         if (x.h.avoid || x.done || x.no || !x.scheduled || x.excused || (x.week !== null && x.week >= 1) || awayMuted(S, day, x.h.id)) return;
-        (x.h.remind || []).forEach(function (m) { var at = when(day, m); if (at > now) out.push({ at: at, key: 'h:' + x.h.id + ':' + day + ':' + m, title: x.h.name, text: x.h.kind === 'check' ? 'Habit' : 'Habit · ' + x.value + ' of ' + x.h.goal + (x.h.unit ? ' ' + x.h.unit : '') }); });
+        (x.h.remind || []).forEach(function (m) { var at = when(day, LD.move(S, day, m)); if (at > now) out.push({ at: at, key: 'h:' + x.h.id + ':' + day + ':' + m, title: x.h.name, text: x.h.kind === 'check' ? 'Habit' : 'Habit · ' + x.value + ' of ' + x.h.goal + (x.h.unit ? ' ' + x.h.unit : '') }); });
       });
     }
     LS.items(S, 'todo').forEach(function (t) {
