@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -555,7 +555,7 @@
     panel='';
     support = null;
     closeOverlays();
-    weekOpen=false; logAll = false; bulk = null; bundle = null; entMenu = null; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = tPts = null; dice = null; habOpen = todoOpen = null; press = null; resetForms(); flowReset(); haptic();
+    weekOpen=false; logAll = false; bulk = null; bundle = null; entMenu = null; grpOpen = {}; tab = t; met = page; setSub = null; awayDraft = null; repeatTime = null; sheet = null; sheetIn = false; tv = trendView; tvPick = tPts = null; dice = null; habOpen = todoOpen = null; press = null; resetForms(); flowReset(); haptic();
     [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     render(true);
   }
@@ -2750,8 +2750,10 @@
   }
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
-    const list=LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp')
-      .map(e=>({...entryShown(e,false),at:e.at,icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
+    const list=LR.rows(S,LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp'))
+      .map(r=>r.group?{name:LR.title(S,r.group),detail:LR.names(r.group),at:r.group[0].at,type:'supplement'}:
+        {...entryShown(r.e,false),at:r.e.at,type:r.e.type,note:r.note})
+      .map(e=>({...e,detail:[e.detail,e.note&&goodText(e.note)].filter(Boolean).join(' · '),icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
     if(night?.total>0) list.push({name:'Sleep',detail:nightText(night),icon:'moon',at:wake==null?'':d+'T'+hm2(wake%1440)});
     list.sort((a,b)=>a.at.localeCompare(b.at));
     return panelHead('Daily timeline')+'<div class="between"><button class="chip" data-act="au-prev" aria-label="Previous day">←</button>'+nice(d,true)+
@@ -5495,6 +5497,9 @@
     });
     if (more) h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>' + (type === 'food' ? 'More nutrients' : 'More details') + '</summary>' + more + '</details>';
     if (type === 'food' && (e ? e.db : pre.db)) h += '<p class="small muted">Nutrition from ' + esc(e ? e.db : pre.db) + (logForm.base ? '. Change the amount and Lumen scales the numbers you left alone.' : '') + '</p>';
+    // The gratitude folded into a morning check-in is edited with it.
+    var good = LR.gratitude(S, e);
+    if (good) h += '<label class="field"><span>Good things <i>optional</i></span><textarea id="lf-good" rows="4">' + esc(good.text) + '</textarea></label>';
     h += whenField(e ? e.at : flow === 'food' ? flowStamp() : nowAt(logDay));
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in your usuals.'); }
     if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', 'Every food you log becomes a usual, one tap next time. This keeps it at the front.');
@@ -6129,7 +6134,16 @@
       else if (a === 'lsave') {
         var isStr = logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength';
         var r = isStr ? readStrength() : pickedMode() ? readPicked() : readForm(), added = null;
-        if (logEdit) { var at0 = (LS.find(S, logEdit) || {}).at; r.fields.at = r.at; RT.edited(S, LS.update(S, logEdit, r.fields), at0); toast('Saved'); }
+        if (logEdit) {
+          var was = LS.find(S, logEdit) || {}, at0 = was.at, good = LR.gratitude(S, was), goodEl = good && document.getElementById('lf-good');
+          r.fields.at = r.at; RT.edited(S, LS.update(S, logEdit, r.fields), at0);
+          // Its gratitude is saved with it, and moves with it.
+          if (goodEl) {
+            if (!goodEl.value.trim()) LS.remove(S, good.id);
+            else if (goodEl.value !== good.text || r.at !== at0) LS.update(S, good.id, Object.assign({ text: goodEl.value }, r.at !== at0 ? { at: r.at } : {}));
+          }
+          toast('Saved');
+        }
         else {
           added = RT.saw(S, LS.add(S, logType, r.fields, { at: r.at }), r.at !== nowAt(logDay || today()));
           if (added.type === 'food' && logForm.fav) { var fv = savedFood(added.name); if (fv) LS.saveItem(S, 'food', { id: fv.id, fav: true }); }
@@ -6168,6 +6182,7 @@
         } catch (err) { toast(err.message || 'Nothing was moved'); }
         return true;
       }
+      else if (a === 'lgroup') { var gids = id.split(' '), shut = gids.some(function (g) { return grpOpen[g]; }); gids.forEach(function (g) { if (shut) delete grpOpen[g]; else grpOpen[g] = 1; }); entMenu = null; }
       else if (a === 'lmenu') { entMenu = entMenu === id ? null : id; }
       else if (a === 'ldup') { entMenu = null; logAgain(id); }
       else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
@@ -6251,7 +6266,7 @@
 
   /* 37.1 Entry actions: the ⋯ button (or a long press) on a Log row offers Edit, Log again now and Delete.
      Log again makes a new entry with a fresh id at today's date and the current time; Delete can be undone. */
-  var entMenu = null, bulk = null, logAll = false;
+  var entMenu = null, bulk = null, logAll = false, grpOpen = {};
   function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note', 'cycle', 'glp'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc'; }
   function logAgain(id) {
     var e = LS.find(S, id); if (!canRepeat(e)) return;
@@ -7034,6 +7049,29 @@
     var st = [[s.kcal > 0 ? num(s.kcal) : '–', 'kcal']].concat(cand.map(function (c) { return [c[2], c[0] === 'supps' && cand.length === 3 ? 'supps' : c[3]]; }));
     return '<div class="logstats n' + st.length + '" role="group" aria-label="Logged so far">' + st.map(function (x) { return '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
   }
+  function rowTime(e) {
+    var tm = e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? 'All day' : clock(e.at.slice(11));
+    return '<time>'+esc(tm.replace(/ [AP]M$/,''))+(/ [AP]M$/.test(tm)?'<small>'+tm.slice(-2)+'</small>':'')+'</time>';
+  }
+  // One entry on the day's list. note: the gratitude saved with a morning check-in, shown as its last line.
+  function logRow(e, note) {
+    var f = entryShown(e, false), id = esc(e.id);
+    var h = '<button class="tl-row" data-act="ledit" data-id="'+id+'">'+rowTime(e)+entryBadge(e)+
+      '<span><b>'+esc(f.name)+'</b>'+(f.detail ? '<small>'+esc(f.detail)+'</small>' : '')+(note ? '<small>'+esc(goodText(note))+'</small>' : '')+'</span></button>';
+    // Long press: the row's small menu, as on Habits.
+    if (entMenu === e.id) h += '<div class="chips emenu tl-menu"><button class="chip" data-act="ledit" data-id="' + id + '">Edit</button>' +
+      (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + id + '">Log again now</button>' : '') +
+      '<button class="chip" data-act="ldelu" data-id="' + id + '">Delete</button></div>';
+    return h;
+  }
+  function goodText(note) { return 'Good things: ' + QZ.goodLines(note.text).join(' · '); }
+  // Supplements and meds taken together: one row. A tap lists them, each still its own entry to edit or delete.
+  function logGroup(g) {
+    var on = g.some(function (e) { return grpOpen[e.id]; });
+    return '<button class="tl-row tl-group" data-act="lgroup" data-id="'+esc(g.map(function (e) { return e.id; }).join(' '))+'" aria-expanded="'+on+'">'+rowTime(g[0])+entryBadge(g[0])+
+      '<span class="k"><b>'+esc(LR.title(S,g))+'</b>'+(on ? '' : '<small>'+esc(LR.names(g))+'</small>')+'</span>'+ic('down')+'</button>'+
+      (on ? '<div class="tl-sub">'+g.map(function (e) { return logRow(e); }).join('')+'</div>' : '');
+  }
   function logHome(d, s) {
     const w = S.workout;
     let h = '<div class="trend-head"><h1>Log</h1><button class="chip" data-act="lweek" aria-label="Recent days">'+
@@ -7053,7 +7091,7 @@
     if (fsearch) h += searchResults();
     var es = LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); });
     if (s.issue) h+=line('Progression paused',s.issue)+'<button class="btn ghost" data-act="issue-clear">Mark symptoms resolved</button>';
-    const full=!!bulk;
+    const full=!!bulk, rows=bulk ? [] : LR.rows(S,es);
     if (!bulk) {
       // 0.73: search leads the page as one field, with the microphone inside it.
       h+='<div class="logfind"><button class="lf-open" data-act="fopen" data-id="events" aria-label="Search events">'+ic('search')+
@@ -7065,8 +7103,8 @@
       // A fold that was drawn empty was never closed by hand, so the day's first entry opens it.
       const fold=document.getElementById('log-history');
       const open=d!==today() || logAll || entMenu || (fold && fold.getAttribute('data-n')!=='0' ? fold.open : es.length > 0);
-      h+='<details class="pin-history" data-n="'+es.length+'" id="log-history"'+(open?' open':'')+'><summary class="glass"><b>'+
-        (d===today()?'Today so far':esc(nice(d)))+'</b><span>'+es.length+(es.length===1?' entry':' entries')+'</span>'+ic('down')+'</summary>'+
+      h+='<details class="pin-history" data-n="'+rows.length+'" id="log-history"'+(open?' open':'')+'><summary class="glass"><b>'+
+        (d===today()?'Today so far':esc(nice(d)))+'</b><span>'+rows.length+(rows.length===1?' entry':' entries')+'</span>'+ic('down')+'</summary>'+
         logStats(d,s);
     }
     h += '<div class="glass card dlog' + (full ? '' : ' slim') + '"><div class="dlogh"><h2>Entries</h2>' +
@@ -7078,28 +7116,10 @@
       (es.length > 1 ? '<button class="chip" data-act="lbulk">Move to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
     if (!es.length) h += '<div class="empty-log">' + ic('pen') + '<b>' + (d === today() ? 'Nothing logged yet today' : 'Nothing logged that day') + '</b><span>Choose a category above to log your first entry.</span></div>';
     if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
-    es.forEach(function (e) {
-      var f = bulk ? fmtEntry(e) : entryShown(e, full);
-      if (bulk) {
-        var on = bulk.ids.indexOf(e.id) >= 0;
-        h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(f.name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
-        return;
-      }
-      if (!full) {
-        var tm = e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? 'All day' : clock(e.at.slice(11));
-        h += '<button class="tl-row" data-act="ledit" data-id="'+esc(e.id)+'"><time>'+esc(tm.replace(/ [AP]M$/,''))+(/ [AP]M$/.test(tm)?'<small>'+tm.slice(-2)+'</small>':'')+'</time>'+entryBadge(e)+
-          '<span><b>'+esc(f.name)+'</b>'+(f.detail ? '<small>'+esc(f.detail)+'</small>' : '')+'</span></button>';
-        // Long press: the row's small menu, as on Habits.
-        if (entMenu === e.id) h += '<div class="chips emenu tl-menu"><button class="chip" data-act="ledit" data-id="' + esc(e.id) + '">Edit</button>' +
-          (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + esc(e.id) + '">Log again now</button>' : '') +
-          '<button class="chip" data-act="ldelu" data-id="' + esc(e.id) + '">Delete</button></div>';
-        return;
-      }
-      h += '<div class="erow2"><button class="erow" data-act="ledit" data-id="' + esc(e.id) + '">' + entryBadge(e) + '<span class="k"><b>' + esc(f.name) + '</b>' + (f.detail ? '<i>' + esc(f.detail) + '</i>' : '') + '</span><span class="t">' + esc(e.backfilled?'Review':clock(e.at.slice(11))) + '</span></button>' +
-        '<button class="iconbtn sm emore" data-act="lmenu" data-id="' + esc(e.id) + '" aria-label="More for ' + esc(f.name) + '" aria-expanded="' + (entMenu === e.id) + '">' + ic('dots') + '</button></div>';
-      if (entMenu === e.id) h += '<div class="chips emenu"><button class="chip" data-act="ledit" data-id="' + esc(e.id) + '">Edit</button>' +
-        (canRepeat(e) ? '<button class="chip" data-act="ldup" data-id="' + esc(e.id) + '">Log again now</button>' : '') +
-        '<button class="chip" data-act="ldelu" data-id="' + esc(e.id) + '">Delete</button></div>';
+    if (!bulk) rows.reverse().forEach(function (r) { h += r.group ? logGroup(r.group) : logRow(r.e, r.note); });
+    else es.forEach(function (e) {
+      var on = bulk.ids.indexOf(e.id) >= 0;
+      h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(fmtEntry(e).name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
     });
     if (bulk && bulk.mode === 'unit') h += unitFixForm();
     else if (bulk) {

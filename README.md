@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.119.0** · [Supplements logged together are one entry, and gratitude sits in the morning check-in](releases/notes-0.119.0.md)
+
 **0.117.0** · [A late start moves the day, and a planned dinner makes its own room](releases/notes-0.117.0.md)
 
 **0.112.0** · [Walks log themselves, and strength workouts leave the ring's live heart rate off](releases/notes-0.112.0.md)
