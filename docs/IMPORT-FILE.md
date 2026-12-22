@@ -18,3 +18,5 @@ a file, or with any Import button. A page shows every row first. It only adds wh
 - `habits`: every day unless there are `days` or `perWeek`. `avoid: true` is a habit to avoid. A habit already on the list
   under its name, or a name in `same`, is left alone.
 - `tags` and `nightsAway`: see [NIGHTLY-TAGS.md](NIGHTLY-TAGS.md).
+- `"add": false` on a supplement, skincare product, habit or stay shows it as left out until the person taps it.
+- A skincare product left out in the preview also loses its step (same name) in the rotation.

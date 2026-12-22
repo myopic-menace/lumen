@@ -121,4 +121,20 @@ t('a tag with nightly off only gets its past, until the person turns the nightly
   const later = IG.plan(S, IG.parse(file), LS); later.rows[0].skip = false; IG.apply(S, later, LS);
   assert.equal(mode(S, '2030-03-01', 'foot bath'), 'recurring');
 });
+t('Away follows a planned stay by itself, through the day home, and ends early when told', () => {
+  const HB = require('../assets/web/js/habits.js'), S = LS.migrate({ days: {} }), on = () => ['11', '12', '13', '14', '15'].map(d => LS.awayOn(S, '2030-06-' + d));
+  LS.addNightsAway(S, '2030-06-12', '2030-06-13');
+  assert.deepStrictEqual(on(), [false, true, true, true, false]);
+  assert.equal(LS.awayNight(S, '2030-06-14'), false, 'the day home is slept at home');
+  assert.deepStrictEqual(LS.usualTags(S, '2030-06-12'), ['Away']); // Away never set up
+  S.away = { tags: ['Hotel'], mute: ['x'] };
+  assert.deepStrictEqual(LS.usualTags(S, '2030-06-12'), ['Hotel']); assert.deepStrictEqual(LS.usualTags(S, '2030-06-15'), []);
+  assert.ok(HB.awayMuted(S, '2030-06-14', 'x') && !HB.awayMuted(S, '2030-06-15', 'x') && !HB.awayMuted(S, '2030-06-14', 'y'));
+  LS.endStay(S, '2030-06-13'); assert.deepStrictEqual(on(), [false, true, false, false, false]); assert.equal(LS.awayNight(S, '2030-06-13'), false);
+  LS.addNightsAway(S, '2030-06-20', '2030-06-20'); LS.endStay(S, '2030-06-21');
+  assert.ok(LS.awayNight(S, '2030-06-20') && !LS.awayOn(S, '2030-06-21'), 'home on the last day keeps the night');
+  LS.addNightsAway(S, '2030-07-01', '2030-07-01'); LS.endStay(S, '2030-07-01'); assert.ok(!LS.awayOn(S, '2030-07-01'));
+  const T = LS.migrate({ days: {} }); LS.addNightsAway(T, '2030-06-12', '2030-06-12'); LS.toggleUsualTag(T, 'Hotel', '2030-06-12');
+  assert.deepStrictEqual(T.away.tags, ['Away', 'Hotel']); assert.ok(!LS.awayOn(T, '2030-06-14'));
+});
 console.log(n + ' nightly tag tests passed');
