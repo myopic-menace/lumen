@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -246,6 +246,7 @@
     saveDue = false; clearTimeout(saveT); saveT = null;
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
+    if (!restoring && !S.sample) try { RT.note(S, today()); } catch (e) { }
     try {
       persistState(S);
     } catch (e) {
@@ -270,6 +271,8 @@
     var r = null; try { r = call('takeActions'); } catch (e) { r = null; }
     if (r && Array.isArray(r.items) && r.items.length) phoneFresh();
     var n = r && Array.isArray(r.items) && r.items.length ? applyPhoneLogs(r.items) + HB.applyActions(S, r.items) : 0;
+    // A tap on a widget or a reminder happened at its own moment (remtimes.js).
+    if (n) r.items.forEach(function (a) { if (a && a.type === 'habitTap' && a.ts) RT.ticked(S, a.id, a.day, a.ts); });
     if (n) cache = {};
     // A replay may have no new changes but still needs a durable save and acknowledgement.
     return n || (r && Array.isArray(r.items) ? r.items.length : 0);
@@ -1018,7 +1021,7 @@
     }
     if (a === 'bduehab') {
       var hx = HB.findItem(S, 'habit', id); if (!hx) return true;
-      var was = HB.values(S, id)[d] || 0; HB.tap(S, id, d); save(); haptic(); render();
+      var was = HB.values(S, id)[d] || 0; HB.tap(S, id, d); RT.ticked(S, id, d); save(); haptic(); render();
       toastUndo(hx.name + (HB.habit(hx).kind === 'amount' ? ' +' + num1(HB.habit(hx).step || 1) : ' done'), function () { HB.setValue(S, id, d, was); save(); render(); });
       return true;
     }
@@ -6126,9 +6129,9 @@
       else if (a === 'lsave') {
         var isStr = logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength';
         var r = isStr ? readStrength() : pickedMode() ? readPicked() : readForm(), added = null;
-        if (logEdit) { r.fields.at = r.at; LS.update(S, logEdit, r.fields); toast('Saved'); }
+        if (logEdit) { var at0 = (LS.find(S, logEdit) || {}).at; r.fields.at = r.at; RT.edited(S, LS.update(S, logEdit, r.fields), at0); toast('Saved'); }
         else {
-          added = LS.add(S, logType, r.fields, { at: r.at });
+          added = RT.saw(S, LS.add(S, logType, r.fields, { at: r.at }), r.at !== nowAt(logDay || today()));
           if (added.type === 'food' && logForm.fav) { var fv = savedFood(added.name); if (fv) LS.saveItem(S, 'food', { id: fv.id, fav: true }); }
         }
         logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; clearLogDraft(); save();
@@ -6434,6 +6437,7 @@
     if (!at && flow === 'food' && flowAt) at = flowAt;
     if (!at && logDay && logDay < today()) { chooseRepeatTime(id, false); return; }
     var e = LS.logSaved(S, 'food', id, { at: at || nowAt(logDay || today()), meal: flow === 'food' && foodMeal || undefined });
+    RT.saw(S, e, !!at);
     if (flow === 'events') flowReset();
     save();
     if (flow === 'food' && tab === 'log') { rememberFood([e]); haptic(); render(); return; }
@@ -6518,8 +6522,8 @@
       }
       if (a === 'natodo') { HB.finish(S, id, { day: d }); save(); toast('Done'); }
       else if (a === 'nafood') { logDay = today(); quickFood(id); return true; }
-      else if (a === 'nahabit') { HB.tap(S, id, d); save(); }
-      else if (a === 'nafocus') { NS.done(S, d, id === 'small'); save(); toast(id === 'small' ? 'Small version done. That counts as a full day.' : 'Done'); }
+      else if (a === 'nahabit') { HB.tap(S, id, d); RT.ticked(S, id, d); save(); }
+      else if (a === 'nafocus') { var fh = NS.done(S, d, id === 'small') && NS.focus(S); if (fh) RT.ticked(S, fh.id, d); save(); toast(id === 'small' ? 'Small version done. That counts as a full day.' : 'Done'); }
       else if (a === 'nafsize') { NS.choose(S, d, id); save(); }
       else if (a === 'nalight') {
         var Hl = LS.saveItem(S, 'habit', { name: 'Morning daylight', tod: 'morning', created: d, cue: 'Within 30 minutes of waking', small: 'Two minutes at an open door or window',
@@ -6844,6 +6848,7 @@
       NUTR.forEach(n => { if (Number.isFinite(e[n])) e[n] = Math.round(e[n] / 2 * 10) / 10; });
       e.qty = Number.isFinite(+e.qty) && +e.qty > 0 ? +e.qty / 2 : 0.5;
     }
+    if (when !== 'slot') RT.saw(S, e, false);
     e.slot = k; FY.setSkip(S, d, k, false); fdOpen = null; save(); haptic(); render();
     toastUndo(FY.slotName(x.r, t) + (half ? ', half,' : '') + ' logged at ' + clock(e.at.slice(11)), () => { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
@@ -6943,6 +6948,7 @@
     const slot = FY.slots(S, day, LS.forDay(S, day), null).filter(s => s.key === x.key)[0]; if (slot && slot.entry) return 0;
     const at = tapDay === day ? stamp : LS.stampFor(S, day, slot ? slot.time : x.t), it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
     const e = it ? LS.logSaved(S, 'food', it.id, { at: at }) : LS.add(S, 'food', { name: x.r.name, meal: LS.mealFor(+at.slice(11, 13)) }, { at: at });
+    if (at === stamp) RT.saw(S, e, false, a.ts);
     e.slot = x.key; FY.setSkip(S, day, x.key, false); return 1;
   }
 
@@ -8585,12 +8591,12 @@
     var x = care;
     if (x.edit) {
       var old = LS.find(S, x.edit);
-      if (old) { Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === null) f[k] = ''; }); f.at = f.at || flowAt || old.at; LS.update(S, x.edit, f); }
+      if (old) { Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === null) f[k] = ''; }); var at0 = old.at; f.at = f.at || flowAt || at0; RT.edited(S, LS.update(S, x.edit, f), at0); }
       careClose(); save(); haptic(); render(); toast('Saved'); return;
     }
-    var at = f.at || flowStamp(); delete f.at;
+    var own = !!(f.at || flowAt), at = f.at || flowStamp(); delete f.at;
     Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === null || f[k] === '') delete f[k]; });
-    var e = LS.add(S, type, f, { at: at });
+    var e = RT.saw(S, LS.add(S, type, f, { at: at }), own);
     if (!stay) careClose();
     save(); haptic(); render();
     toastUndo(said, function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
@@ -9561,7 +9567,7 @@
     delete S.htimer;
     if (!HB.findItem(S, 'habit', t.id)) return 0;
     var mins = Math.min(720, Math.round((Date.now() - t.t0) / 6000) / 10);
-    if (mins > 0) HB.setValue(S, t.id, t.day, (HB.values(S, t.id)[t.day] || 0) + mins);
+    if (mins > 0) { HB.setValue(S, t.id, t.day, (HB.values(S, t.id)[t.day] || 0) + mins); RT.ticked(S, t.id, t.day, 0, t.t0); }
     return mins;
   }
   function hTick() {
@@ -9684,6 +9690,7 @@
     }
     if (timerOn(id)) { timerStop(); was = HB.values(S, id)[d] || 0; }
     if (H.sched === 'weekTotal') HB.tap(S, id, d); else HB.setValue(S, id, d, Math.max(was, HB.dayTarget(H)));
+    RT.ticked(S, id, d);
     save(); haptic(); render(); doneToast(x, was, d);
   }
   function repeatWords(t) {
@@ -10166,7 +10173,7 @@
       else if (a === 'topen') { if (pressGuard()) return true; if (HB.findItem(S, 'todo', id)) { resetForms(); todoOpen = id; anim = true; } }
       else if (a === 'tback') { todoOpen = null; resetForms(); anim = true; }
       else if (a === 'htap' && pressGuard()) return true;
-      else if (a === 'htap') { var Ht = HB.findItem(S, 'habit', id); if (Ht && Ht.auto) { toast('Lumen ticks this one from your data'); return true; } var before = HB.values(S, id)[d] || 0; HB.tap(S, id, d); save(); if (!habOpen && !wasDone(Ht, before, d)) doneToast(Ht, before, d); }
+      else if (a === 'htap') { var Ht = HB.findItem(S, 'habit', id); if (Ht && Ht.auto) { toast('Lumen ticks this one from your data'); return true; } var before = HB.values(S, id)[d] || 0; HB.tap(S, id, d); RT.ticked(S, id, d); save(); if (!habOpen && !wasDone(Ht, before, d)) doneToast(Ht, before, d); }
       else if (a === 'htimer') {
         if (timerOn(id)) { var mins = timerStop(); save(); toast(mins > 0 ? 'Added ' + num1(mins) + ' min' : 'Timer stopped'); }
         else { timerStop(); S.htimer = { id: id, day: HB.today(S), t0: Date.now() }; save(); }
@@ -11347,6 +11354,20 @@
     }
     return out;
   }
+  /* 0.118: a better reminder time, asked here (Everett's pick, Dec 22 2026). remtimes.js decides when; nothing moves without
+     a yes. Days away, unwell, resting, gentle or started late say nothing about the usual time. */
+  function remOff(d) {
+    const late=window.LumenDay?.shiftOn;
+    return LS.awayOn(S,d) || LS.awayNight(S,d) || !!LS.checkin(S,d)?.issue || !!S.restDays?.[d] || HB.settings(S).lowDays.includes(d) || !!(late && late(S,d));
+  }
+  function remGap(q) {
+    const d=q.day, was=q.a.seen?.r;
+    if (d!==HB.today(S)) return null;
+    if (was) return {key:'r',title:was.title,sub:'',picks:[],done:was.done};
+    const p=RT.propose(S,d,remOff); if (!p) return null;
+    return {key:'r',p,title:'Move '+(p.kind==='food'?'the '+p.name:'your '+p.name+' reminder')+' to '+clockMin(p.to)+'?',name:p.name,sub:'',done:'',
+      picks:[['qremind','move','Move it'],['qremind','keep','Keep '+clockMin(p.cur)]]};
+  }
   function gapRow(g) {
     return g.done?'<div class="gap set">'+ic('check')+'<span><b>'+esc(g.title.replace(/^(No food logged.*|No dinner logged|Is all your food logged\?)$/,'Food'))+'</b><small>'+esc(g.done)+'</small></span><button class="linkbtn" data-act="qregap" data-id="'+esc(g.key)+'" aria-label="Change '+esc(g.title)+'">Change</button></div>'
       :'<div class="gap'+(g.key==='food' || g.picks.length>2?'':' one')+'"><b>'+esc(g.title)+'</b>'+(g.sub?'<small>'+esc(g.sub)+'</small>':'')+'<div class="chips">'+g.picks.map(([act,id,label])=>'<button class="chip" data-act="'+act+'" data-id="'+esc(id)+'">'+label+'</button>').join('')+'</div></div>';
@@ -11407,6 +11428,7 @@
     let bye='<div class="field"><textarea id="q-line" rows="2" aria-label="What stood out" placeholder="'+(past?'What stood out that day':'What stood out today')+'">'+esc(a.line||'')+'</textarea></div>';
     if (!past) bye+=ask('One thing for tomorrow')+'<div class="chips">'+tomorrowPicks(a,d).map(([key,name])=>'<button class="chip'+(a.tom?.key===key?' on':'')+'" aria-pressed="'+(a.tom?.key===key)+'" data-act="qtomorrow" data-id="'+esc(key)+'">'+esc(name)+'</button>').join('')+'</div>'+
       '<div class="field">'+inp('q-tom',a.tomNew||'',' maxlength="120" aria-label="Something else for tomorrow" placeholder="Something else"')+'</div>';
+    const rem=remGap(q); if (rem) h+=card('Reminder',gapRow(rem));
     h+=card(past?'One line':'Before you go',bye);
 
     // What only feeds trends stays available, folded, so nothing that could be logged before is lost.
@@ -11624,6 +11646,11 @@
       if (v==='done') { HB.finish(S,x,{day:d}); seen['t:'+x]={done:1}; }
       else { seen['t:'+x]={due:t.due}; LS.saveItem(S,'todo',{id:x,due:HB.addDays(d,1)}); }
       save();
+    } else if (a==='qremind') {
+      const g=remGap(quiz), u=g?.p && RT.answer(S,g.p,id==='move',d); if (!u) return true;
+      seen.r={title:g.name,done:(id==='move'?'Moved to ':'Kept at ')+clockMin(u.to),u}; save();
+    } else if (a==='qregap' && id==='r') {
+      if (seen.r) RT.undo(S,seen.r.u); delete seen.r; save();
     } else if (a==='qregap') {
       const k=id.slice(0,1), key=id.slice(2), was=seen[id];
       if (id==='food') { delete quiz.a.complete; }
@@ -11682,7 +11709,7 @@
         return true;
       }
       if (quiz.kind==='morning' && a==='qclear') { delete quiz.a[id]; rememberMorning(); haptic(); render(); return true; }
-      if (quiz.kind==='evening' && ['qseen','qsupp','qcare','qhabit','qtask','qregap','qtomorrow'].includes(a)) return gapAct(a,id,d);
+      if (quiz.kind==='evening' && ['qseen','qsupp','qcare','qhabit','qtask','qregap','qremind','qtomorrow'].includes(a)) return gapAct(a,id,d);
       if (a==='qcorrect') {
         // An edit can change portions and invalidate a staged complete-day answer.
         delete quiz.a.complete; rememberReview();
