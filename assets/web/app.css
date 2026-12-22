@@ -3532,3 +3532,19 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .ex-bar .star { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; }
 .view .ex-card .mwhat { margin: 10px 0 10px; padding-top: 10px; border-top: 1px solid var(--sk-line); }
 .fd-two { display: flex; align-items: center; gap: 4px; flex: none; } .fd-two .linkbtn { min-height: 44px; min-width: 44px; padding: 0 10px; }
+
+/* 0.99.1: Ev's two screenshots of Dec 21 2026, and the same kinds of slips found on the other screens. */
+.view .night-h { margin: 26px 0 12px; }
+.chip { align-items: center; }
+/* Evening review: the art runs to both screen edges, and the bar of buttons sits clear of the fade behind the tabs,
+   with its glow whole. The questions fade out above the buttons instead of being cut. */
+.review-pane .dawn-art { margin-left: calc(-1 * var(--sk-gutter)); margin-right: calc(-1 * var(--sk-gutter)); }
+.view.review-open { overflow: visible; }
+html:has(.view.review-open) #fade { display: none; }
+#review-scroll { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+.q-discard { display: block; margin: 10px 0 4px; min-height: 44px; }
+/* A card that is only one folding row (More in Settings, Key markers, More options): its row was taller than the card,
+   so the text was cut at the top and bottom. */
+.view .glass.card.fold1 > details.more > summary { margin: 0; }
+.view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
+.view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }

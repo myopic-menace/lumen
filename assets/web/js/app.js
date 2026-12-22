@@ -2649,8 +2649,8 @@
     const tasks=HB.habitsFor(S,d).filter(x=>countsToday(x)&&x.h.tod==='evening');
     const t=HB.todosFor(S,SC.addDays(d,1)).today.slice().sort((a,b)=>(a.time>=0?a.time:1440)-(b.time>=0?b.time:1440))[0];
     if(S.quizDone?.evening===d) return '<div class="au-goodnight">Good night'+(tasks.length?' · '+tasks.filter(x=>x.done).length+' of '+tasks.length+' evening habits complete':'')+'</div><button class="chip" data-act="qstart" data-id="evening">Edit evening review</button>';
-    return (tasks.length?'<h2>Before bed</h2><div class="glass card hlist au-bed">'+tasks.map(x=>habitRow(x,d)).join('')+'</div>':'')+
-      (t?'<h2>Tomorrow</h2><div class="glass card">'+(t.time>=0?clockMin(t.time)+' · ':'')+esc(t.name)+'</div>':'');
+    return (tasks.length?'<h2 class="night-h">Before bed</h2><div class="glass card hlist au-bed">'+tasks.map(x=>habitRow(x,d)).join('')+'</div>':'')+
+      (t?'<h2 class="night-h">Tomorrow</h2><div class="glass card">'+(t.time>=0?clockMin(t.time)+' · ':'')+esc(t.name)+'</div>':'');
   }
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
@@ -10685,7 +10685,7 @@
     if (!past && (habits.length || todo.length)) extras+=reviewSection('tasks','Habits and tasks · '+(habits.length+todo.length)+' open','<p class="small muted">Tap to record immediately.</p>'+chips('qhab',habits.map(x=>x.h))+chips('qtodo',todo));
     if (!past && supp.length) extras+=reviewSection('supp','Supplements and medications','<p class="small muted">No entry for '+esc(supp.join(', '))+'. Use Log to record what you took and when.</p><button class="btn ghost" data-act="qcorrect" data-id="supp">Open log</button>');
     extras+=reviewSection('journal','Journal',fld(past?'What stood out that day?':'What stood out today?', '<textarea id="q-line" rows="2">'+esc(a.line||'')+'</textarea>'));
-    if (reviewDrafts[d]) extras+='<button class="linkbtn" data-act="qdiscard">Discard draft</button>';
+    if (reviewDrafts[d]) extras+='<button class="linkbtn q-discard" data-act="qdiscard">Discard draft</button>';
     h+='<div class="glass card">'+extras+'</div></section>';
     const finalPage=page===3;
     return '<div id="review-scroll">'+h+'</div><div class="qnav review-actions">'+

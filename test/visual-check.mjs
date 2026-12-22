@@ -118,6 +118,8 @@ try {
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.tricols > div')].map(e => e.getBoundingClientRect()); return c.length === 3 && c.every(r => Math.abs(r.top-c[0].top) < 2) && c[2].right <= document.querySelector('.tri').getBoundingClientRect().right; }), 'measured, this week and next week sit in one row at '+width);
     await act('mrmphase','1'); await capture('roadmap-phase');
     await act('mback'); await act('settings'); await capture('settings');
+    // The More row fits inside its own card.
+    assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
     for (const k of ['you','mode','floor','away','alerts','wind','dice','ring','food','export','hidden','about']) {
       // The rarely used pages sit under More, which stays open on the way back.
@@ -175,6 +177,12 @@ try {
         scroll.scrollWidth<=scroll.clientWidth+2;
     }), 'review fields must not overlap the footer or the navigation');
     await act('qadvance'); await capture('review-demand');
+    // Each answer sits in the middle of its box, the art reaches both screen edges, and the tab bar's fade is off the buttons.
+    assert.deepEqual(await page.evaluate(() => {
+      const off = [...document.querySelectorAll('.demand-choices .chip')].filter(c => { const g = document.createRange(); g.selectNodeContents(c); const t = g.getBoundingClientRect(), r = c.getBoundingClientRect(); return Math.abs((t.top - r.top) - (r.bottom - t.bottom)) > 3; });
+      const art = document.querySelector('.review-pane:not([hidden]) .dawn-art').getBoundingClientRect();
+      return {off:off.length, art:[Math.round(art.left), Math.round(innerWidth - art.right)], fade:getComputedStyle(document.getElementById('fade')).display};
+    }), {off:0, art:[0,0], fade:'none'}, 'the evening review step 2 is laid out cleanly at '+width);
     await page.locator('[data-review="feeling"] > summary').click();
     await page.locator('#ci-energy').fill('4'); await page.locator('#ci-stress').fill('4'); await capture('evening-feelings');
     await act('qdayword','Steady');
