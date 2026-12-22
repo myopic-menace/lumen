@@ -2958,3 +2958,15 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .try-dots { margin-top: 18px; } .lr-big .try-dots p { margin: 0 0 4px; font-size: 14px; } .try-dots > div:not(.lr-pr) { position: relative; height: 58px; margin-bottom: 12px; border-bottom: 1px solid var(--sk-line); }
 .try-dots i { position: absolute; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #b4c0ff; } .try-dots .a i { background: var(--sk-a1); } .try-dots u { position: absolute; bottom: 0; width: 2px; height: 56px; background: #fff; }
 .try-yn { margin-top: 12px; } .try-ask p { margin: 8px 0 0; font: 400 17px/1.35 var(--sk-body); color: var(--sk-text); }
+
+/* 0.115 The Gym page: the weekday plan (js/gymplan.js), and the two answers for a set that was off */
+.lr-big.gym p.gym-when { font-size: 17px; color: var(--sk-a1); }
+.gym-ex { margin-top: 14px; } .gym-ex > div { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid var(--sk-line); font: 400 16px/1.3 var(--sk-body); } .gym-ex > div:first-child { border: 0; }
+.gym-ex b { font-weight: 500; color: var(--sk-text); min-width: 0; } .gym-ex span { flex: none; color: var(--sk-soft); font-variant-numeric: tabular-nums; }
+.gym-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 18px; } .gym-week span { padding: 9px 0; border-radius: 14px; background: rgba(var(--sk-fg), .06); text-align: center; font: 400 13px/1.25 var(--sk-body); color: var(--sk-muted-frost); }
+.gym-week b { display: block; margin-top: 2px; font-weight: 500; font-size: 14px; color: var(--sk-text); } .gym-week .d b { color: var(--sk-a1); } .gym-week .t { box-shadow: inset 0 0 0 1.5px var(--sk-a1); }
+.gym-days { margin-top: 6px; } .gym-days > div { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--sk-line); } .gym-days > div:first-child { border: 0; } .gym-days > div:last-child { padding-bottom: 0; }
+.gym-days i { flex: 0 0 40px; font: 400 15px/1.3 var(--sk-body); color: var(--sk-muted-frost); } .gym-days .t i { color: var(--sk-a1); } .gym-days span { flex: 1; min-width: 0; } .gym-days b { display: block; font: 500 17px/1.25 var(--sk-body); color: var(--sk-text); } .gym-days small { font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-soft); } .gym-days .ic { width: 20px; height: 20px; color: var(--sk-a1); }
+.gym-off { display: block; min-height: 44px; margin: 14px auto 0; }
+.offb { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; margin: 10px 0 12px; } .view .offb .btn.ghost { margin: 0; white-space: nowrap; min-height: 48px; padding: 0 4px; font-size: 13px; letter-spacing: .02em; }
+.view p.off-say { text-align: center; color: var(--sk-a1); }
