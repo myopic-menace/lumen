@@ -606,7 +606,7 @@ public class MainActivity extends Activity {
                 new StateDisk(getFilesDir()).preserve();
                 return o.put("ok", true).toString();
             case "saveState": writeState(a.getString("state")); return "{\"ok\":true}";
-            case "pickImport": return launch(a.getInt("cb"), REQ_IMPORT, open(true), null);
+            case "pickImport": return launch(a.getInt("cb"), REQ_IMPORT, open(true));
             case "clearImport": wipe(importDir()); return null;
             case "saveBackup": {
                 pendingBackup = a.getString("text");
@@ -614,15 +614,9 @@ public class MainActivity extends Activity {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/json");
                 i.putExtra(Intent.EXTRA_TITLE, a.optString("name", "lumen-backup.json"));
-                return launch(a.getInt("cb"), REQ_SAVE, i, null);
+                return launch(a.getInt("cb"), REQ_SAVE, i);
             }
-            case "openBackup": return launch(a.getInt("cb"), REQ_OPEN, open(false), null);
-            case "buzz": {
-                // The rest timer is up: two short pulses, felt with the phone in a pocket.
-                android.os.Vibrator vb = getSystemService(android.os.VibratorManager.class).getDefaultVibrator();
-                if (vb != null && vb.hasVibrator()) vb.vibrate(android.os.VibrationEffect.createWaveform(new long[] { 0, 180, 120, 180 }, -1));
-                return null;
-            }
+            case "openBackup": return launch(a.getInt("cb"), REQ_OPEN, open(false));
             case "haptic":
                 ui.post(new Runnable() { @Override public void run() { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } });
                 return null;
@@ -707,7 +701,6 @@ public class MainActivity extends Activity {
             case "ringPair": return ring(a.getInt("cb"), RING_PAIR);
             case "ringSync": return ring(a.getInt("cb"), RING_SYNC);
             // Distance for the cardio fitness estimate: asked for only when the owner turns that on.
-            case "locStatus": return o.put("ok", true).put("allowed", Track.allowed(this)).toString();
             case "locAsk": {
                 final int cb = a.getInt("cb");
                 if (Track.allowed(this)) { callback(cb, "{\"ok\":true,\"allowed\":true}"); return "{\"pending\":true}"; }
@@ -762,11 +755,11 @@ public class MainActivity extends Activity {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/json");
                 i.putExtra(Intent.EXTRA_TITLE, "lumen-ring-key.json");
-                return launch(a.getInt("cb"), REQ_KEYSAVE, i, null);
+                return launch(a.getInt("cb"), REQ_KEYSAVE, i);
             }
             case "ringKeyRestore": {
                 if (Secrets.has(this, RingLink.KEY)) throw new IllegalStateException("Lumen already has a key for a ring.");
-                return launch(a.getInt("cb"), REQ_KEYOPEN, open(false), null);
+                return launch(a.getInt("cb"), REQ_KEYOPEN, open(false));
             }
             case "shareText": {
                 // Plain text the owner chose to share (the appointment summary) goes to whichever app they pick.
@@ -818,7 +811,7 @@ public class MainActivity extends Activity {
                 }
                 if (a.optBoolean("auto")) { callback(cb, "{\"ok\":false,\"noFolder\":true}"); return "{\"pending\":true}"; }
                 pendingExport = files;
-                return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), null);
+                return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE));
             }
             case "setReminders": return Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
             case "setWidget": return Phone.setWidget(this, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
@@ -847,11 +840,11 @@ public class MainActivity extends Activity {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/octet-stream");
                 i.putExtra(Intent.EXTRA_TITLE, Vault.NAME);
-                return launch(a.getInt("cb"), REQ_SAVE, i, null);
+                return launch(a.getInt("cb"), REQ_SAVE, i);
             }
             case "vaultOpen": {
                 vaultPass = a.getString("pass");
-                return launch(a.getInt("cb"), REQ_VOPEN, open(false), null);
+                return launch(a.getInt("cb"), REQ_VOPEN, open(false));
             }
             case "bgSet": Background.set(this, a.getJSONObject("cfg")); return "{\"ok\":true}";
             case "bgStatus": return Background.status(this).toString();
@@ -978,7 +971,7 @@ public class MainActivity extends Activity {
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                     .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you had or did");
                 if (vi.resolveActivity(getPackageManager()) == null) { callback(a.getInt("cb"), "{\"ok\":false,\"error\":\"none\"}"); return "{\"pending\":true}"; }
-                return launch(a.getInt("cb"), REQ_VOICE, vi, null);
+                return launch(a.getInt("cb"), REQ_VOICE, vi);
             }
             case "foodGet": { JSONObject st = settings(); o.put("net", st.optBoolean("foodNet", true)); o.put("ownKey", st.optString("fdcKey", "").length() > 0);
                 o.put("fatsecret", st.optString("fsKey", "").length() > 0 && st.optString("fsSecret", "").length() > 0); return o.toString(); }
@@ -1027,7 +1020,6 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- settings (plain, no secrets) ---------- */
-    private File settingsFile() { return new File(getFilesDir(), "settings.json"); }
     private FoodLookup.Keys foodKeys() {
         JSONObject st = settings();
         return new FoodLookup.Keys(st.optString("fdcKey", ""), st.optString("fsKey", ""), st.optString("fsSecret", ""));
@@ -1235,7 +1227,7 @@ public class MainActivity extends Activity {
         return i;
     }
 
-    private String launch(final int cb, final int req, final Intent i, Object unused) {
+    private String launch(final int cb, final int req, final Intent i) {
         ui.post(new Runnable() {
             @Override public void run() {
                 requestCb.put(req, cb);

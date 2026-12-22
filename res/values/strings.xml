@@ -18,9 +18,4 @@
     <string name="scores_desc">Readiness, sleep and movement scores for today. Read only.</string>
     <string name="activity_title">Activity</string>
     <string name="activity_desc">Movement score, steps, active calories and cardio this week against your targets. Read only.</string>
-    <!-- Sample numbers for the Health at a glance picker preview. Units two <small> steps down (0.64), like the
-         widget's own 0.62 RelativeSizeSpan. -->
-    <string name="preview_sleep">7<small><small>h</small></small> 32<small><small>m</small></small></string>
-    <string name="preview_hrv">46 <small><small>ms</small></small></string>
-    <string name="preview_rhr">52 <small><small>bpm</small></small></string>
 </resources>

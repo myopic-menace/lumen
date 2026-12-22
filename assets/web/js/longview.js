@@ -14,7 +14,6 @@
   var esc, ic;
   function use(h) { esc = h.esc; ic = h.ic; }
   function num(v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function round5(v) { return Math.max(5, Math.round(v / 5) * 5); }
   function hm(h) { var m = Math.round(h * 12) * 5; return Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + m % 60 + 'm' : ''); }
   function clock(m) { m = ((Math.round(m / 5) * 5) % 1440 + 1440) % 1440; var H = Math.floor(m / 60); return (H % 12 || 12) + ':' + (m % 60 < 10 ? '0' : '') + m % 60 + (H < 12 ? ' AM' : ' PM'); }
   function when(d, o) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC', month: 'long', day: 'numeric' }, o)); }

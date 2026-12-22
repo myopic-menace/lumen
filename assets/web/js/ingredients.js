@@ -21,7 +21,6 @@
   ];
   var MASS = { g: 1000, mg: 1, mcg: 0.001, 'µg': 0.001, ug: 0.001 };
   var UNITS = ['mg', 'mcg', 'g', 'IU', '%', 'ml', 'mcg DFE', 'mg NE', 'mcg RAE', 'mg DFE', 'CFU'];
-  var FORMS = ['gummy', 'capsule', 'tablet', 'softgel', 'scoop', 'drop', 'spray', 'pill', 'ml', 'chewable', 'lozenge', 'packet'];
   var PLURAL = { gummy: 'gummies', capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', scoop: 'scoops', drop: 'drops', spray: 'sprays',
     pill: 'pills', ml: 'ml', chewable: 'chewables', lozenge: 'lozenges', packet: 'packets' };
   var SLOTS = ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'];
@@ -263,7 +262,7 @@
   function strip(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
 
   var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply,
-    UNITS: UNITS, FORMS: FORMS, PLURAL: PLURAL, SKIN_KINDS: SKIN_KINDS };
+    UNITS: UNITS, PLURAL: PLURAL, SKIN_KINDS: SKIN_KINDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenIngredients = api;
 })(this);
