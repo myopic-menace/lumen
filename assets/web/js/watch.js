@@ -167,6 +167,6 @@
     return H.filter(function (e) { return /^\d{4}-\d\d-\d\d$/.test(e.next || '') && gap(today, e.next) <= 30 && !H.some(function (o) { return o !== e && same(e, o) && (o.day > e.day || o.day === e.day && o.at > e.at); }); })
       .map(function (e) { return { id: e.id, name: name(e), day: e.next, late: e.next < today }; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; });
   }
-  var api = { look: look, acked: acked, holdHard: holdHard, bodyState: bodyState, due: due, isSign: isSign, REST: REST };
+  var api = { look: look, pressure: pressure, acked: acked, holdHard: holdHard, bodyState: bodyState, due: due, isSign: isSign, REST: REST };
   if (node) module.exports = api; else root.LumenWatch = api;
 })(this);

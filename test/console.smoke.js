@@ -144,7 +144,9 @@ function usual() {
   const s = usual();
   s.weekFocus = { week: ago(6), k: 'steps' };
   const a = app(s, { clock: { now: NOON } });
-  check('the Longevity roadmap opens in one tap', /class="line week-entry" data-act="mopen" data-id="roadmap"/.test(a.html()),a);
+  check('on a Sunday one row opens the week', /class="line week-entry" data-act="mopen" data-id="whole"/.test(a.html()) && !/data-id="roadmap"/.test(a.html()),a);
+  const mon = app(usual(), { clock: { now: NOON + 864e5 } });
+  check('and on other days the Longevity roadmap opens in one tap', /class="line week-entry" data-act="mopen" data-id="roadmap"/.test(mon.html()),mon);
   check('no shortcut row is rendered', !/class="quick"/.test(a.html()), a);
 }
 
@@ -231,7 +233,7 @@ A.ring('activity');
 check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
 A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
-check('one next step and a single This week row', /One next step/.test(A.text()) && /Longevity roadmap Your Sunday look-back is ready/.test(A.text()) && !/Foundation/.test(A.text()),A);
+check('one next step and a single This week row', /One next step/.test(A.text()) && /Your week (Your look-back|\d+ (areas? )?(better|worse))/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
 check('the first screen comes in this order', ['class="sk-hero sk-on-art', 'class="sk-tiles"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings stays out of the four-tab dock', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
