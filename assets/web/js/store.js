@@ -279,7 +279,7 @@
     if (S.days && typeof S.days === 'object') Object.keys(S.days).forEach(function (d) {
       var r = S.days[d];
       if (r && r.src === 'ring' && r.sleepSource === 'ring' && r.stagesMissing && r.timeInBed > 0 && r.timeInBed < 3 * 3600)
-        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','bdi','bdiSource','resp','respSource','tempC','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
+        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','bdi','bdiSource','resp','respSource','tempC','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
     });
     S.v = SCHEMA;
     return S;

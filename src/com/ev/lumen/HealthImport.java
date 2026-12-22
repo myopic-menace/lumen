@@ -40,11 +40,12 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /* Reads the history other apps (the ring maker's app above all) saved in Health Connect.
-   Reading only; the one optional write (sexual activity, off unless switched on) is in HealthWrite. Android 14+.
+   Reading only; what Lumen writes there is in HealthWrite, and never comes back in through here. Android 14+.
    Samples are summed per day and per source app here, so only small daily totals cross
    into the web view. LumenHC (hc.js) turns them into Lumen's day records. */
 final class HealthImport {
     static final String P = "android.permission.health.";
+    static final String OWN = "com.ev.lumen";
     static final String[] BASE = { P + "READ_SLEEP", P + "READ_HEART_RATE", P + "READ_HEART_RATE_VARIABILITY", P + "READ_RESTING_HEART_RATE",
         P + "READ_STEPS", P + "READ_ACTIVE_CALORIES_BURNED", P + "READ_TOTAL_CALORIES_BURNED", P + "READ_RESPIRATORY_RATE",
         P + "READ_OXYGEN_SATURATION", P + "READ_EXERCISE" };
@@ -110,7 +111,9 @@ final class HealthImport {
             if (!l.await(180, TimeUnit.SECONDS)) throw new IOException("Health Connect did not answer in time.");
             if (res[1] != null) throw (Exception) res[1];
             ReadRecordsResponse<T> r = (ReadRecordsResponse<T>) res[0];
-            for (T x : r.getRecords()) { sink.take(x); n++; }
+            // Lumen's own records are left out, so nothing it shared is read back as news. Its own workouts do pass: the heart
+            // rate other apps saved during them gives their zones, and hc.js knows them by their source.
+            for (T x : r.getRecords()) { if (!(x instanceof ExerciseSessionRecord) && OWN.equals(origin(x))) continue; sink.take(x); n++; }
             tok = r.getNextPageToken();
         } while (tok != -1);
         return n;
