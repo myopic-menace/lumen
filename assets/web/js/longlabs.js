@@ -7,29 +7,37 @@
    target is one the doctor set. No medicine, dose or supplement is ever suggested. */
 (function (root) {
   'use strict';
+  /* doc: past this a result goes to the doctor when no lab range was typed with it: LDL 190 and ApoB 130 (severe or high in
+     the 2018 and 2026 US cholesterol guidelines), triglycerides 500, HbA1c 6.5 and fasting glucose 126 or under 70 (ADA
+     2026), blood pressure 140 over 90 (stage 2, AHA 2025), and the usual lower limit for hemoglobin. re: other
+     usual names for the same test. week: home readings swing, so a day counts as the average of its last 7 days. */
   // aim: only a direction, used when the doctor has set no target. wobble: share (or points, when pts) two tests can differ by chance.
   var M = {
-    'LDL-C': { unit: 'mg/dL', aim: 100, down: 1, wobble: 0.2, helps: ['easy'], food: 'fiber' },
-    'ApoB': { unit: 'mg/dL', aim: 80, down: 1, wobble: 0.2, helps: ['easy'], food: 'fiber' },
-    'Triglycerides': { unit: 'mg/dL', aim: 100, down: 1, wobble: 0.5, helps: ['easy', 'hard'] },
-    'HbA1c': { unit: '%', aim: 5.4, down: 1, wobble: 0.4, pts: 1, helps: ['strength', 'easy'], food: 'walk' },
-    'Fasting glucose': { unit: 'mg/dL', aim: 90, down: 1, wobble: 0.15, helps: ['strength', 'easy'], food: 'walk' },
-    'Systolic BP': { unit: 'mmHg', aim: 120, down: 1, wobble: 0.08, helps: ['easy', 'regular'] },
-    'hs-CRP': { unit: 'mg/L', aim: 2, down: 1, wobble: 1, helps: [] },
-    'Hemoglobin': { unit: 'g/dL', wobble: 0.08, helps: [] }
+    'LDL-C': { unit: 'mg/dL', aim: 100, down: 1, wobble: 0.2, helps: ['easy'], food: 'fiber', doc: { hi: 189 }, re: /^ldl([- ]?c| cholesterol)?$/ },
+    'ApoB': { unit: 'mg/dL', aim: 80, down: 1, wobble: 0.2, helps: ['easy'], food: 'fiber', doc: { hi: 129 }, re: /^apo ?b$|^apolipoprotein b$/ },
+    'Triglycerides': { unit: 'mg/dL', aim: 100, down: 1, wobble: 0.5, helps: ['easy', 'hard'], doc: { hi: 499 }, re: /^triglycerides?$|^tg$/ },
+    'HbA1c': { unit: '%', aim: 5.4, down: 1, wobble: 0.4, pts: 1, helps: ['strength', 'easy'], food: 'walk', doc: { hi: 6.4 }, re: /^(hb|ha?emoglobin )?a1c$/ },
+    'Fasting glucose': { unit: 'mg/dL', aim: 90, down: 1, wobble: 0.15, helps: ['strength', 'easy'], food: 'walk', doc: { lo: 70, hi: 125 }, re: /^(fasting (blood )?(glucose|sugar)|glucose,? \(?fasting\)?|fbs|fpg)$/ },
+    'Systolic BP': { unit: 'mmHg', aim: 120, down: 1, wobble: 0.08, helps: ['easy', 'regular'], doc: { hi: 139 }, re: /^systolic( bp| blood pressure| pressure)?$|^sbp$/, week: 1 },
+    'Diastolic BP': { unit: 'mmHg', aim: 80, down: 1, wobble: 0.08, helps: ['easy', 'regular'], doc: { hi: 89 }, re: /^diastolic( bp| blood pressure| pressure)?$|^dbp$/, week: 1 },
+    'hs-CRP': { unit: 'mg/L', aim: 2, down: 1, wobble: 1, helps: [], re: /^(hs|high[- ]sensitivity)[- ]?(crp|c-reactive protein)$/ },
+    'Hemoglobin': { unit: 'g/dL', wobble: 0.08, helps: [], doc: { lo: 12, loM: 13 }, re: /^(ha?emoglobin|hgb|hb)$/ }
   };
   var LEAN = 1.25, STALE = 52;
-  function read(list, week) {
+  // The name used here for a test typed under another usual one, or ''. A plain "Glucose" is not taken for a fasting one.
+  function nameOf(n) { if (M[n]) return n; n = String(n || '').toLowerCase().trim(); return Object.keys(M).filter(function (k) { return M[k].re.test(n); })[0] || ''; }
+  function sameUnit(a, b) { var f = function (u) { return String(u || '').toLowerCase().replace(/\s/g, ''); }; return f(a) === f(b); }
+  function read(list, week, sex) {
     var by = {}, rows = [], fx = { lean: {}, noHard: false }, food = null;
     (list || []).forEach(function (x) { if (M[x.name] && x.value > 0 && x.week <= week) (by[x.name] = by[x.name] || []).push(x); });
     Object.keys(M).forEach(function (n) {
       var L = by[n]; if (!L) return; L.sort(function (a, b) { return a.week - b.week || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0); });
-      var m = M[n], x = L[L.length - 1], p = L[L.length - 2], aim = x.target || m.aim, age = week - x.week, r = { name: n, unit: m.unit, value: x.value, age: age, was: p ? p.value : null, helps: m.helps, moved: null, ranged: !!(x.lo || x.hi) };
-      var out = (x.hi && x.value > x.hi) || (x.lo && x.value < x.lo), off = aim && x.value > aim;
+      var m = M[n], x = L[L.length - 1], p = L[L.length - 2], aim = x.target || m.aim, age = week - x.week, r = { name: n, unit: m.unit, value: x.value, age: age, was: p ? p.value : null, helps: m.helps, moved: null, ranged: !!(x.lo || x.hi) }, dc = !r.ranged && m.doc || {}, lo = x.lo || sex === 'm' && dc.loM || dc.lo, hi = x.hi || dc.hi;
+      var out = (hi && x.value > hi) || (lo && x.value < lo), off = aim && x.value > aim;
       if (p) { var d = x.value - p.value, big = m.pts ? Math.abs(d) >= m.wobble : Math.abs(d) >= p.value * m.wobble; r.moved = !big ? 'same' : m.down && d < 0 ? 'better' : m.down ? 'worse' : d < 0 ? 'down' : 'up'; }
       r.state = age > STALE ? 'old' : n === 'hs-CRP' && x.value > 10 ? 'repeat' : out ? 'doctor' : off ? 'watch' : 'fine';
       // A result a year old is shown, and asks for a new one, but no longer steers anything.
-      if (r.state === 'doctor' && n === 'Hemoglobin' && x.lo && x.value < x.lo) fx.noHard = true;
+      if (r.state === 'doctor' && n === 'Hemoglobin' && lo && x.value < lo) { fx.noHard = true; fx.noHardWhy = 'hemoglobin'; }
       if (r.state === 'watch' || (r.state === 'doctor' && off)) { m.helps.forEach(function (k) { fx.lean[k] = LEAN; }); if (m.food && !food) food = { k: m.food, name: n }; }
       r.again = r.state === 'old' || r.state === 'repeat' ? 0 : Math.max(0, (r.state === 'fine' ? 52 : 13) - age);
       rows.push(r);
@@ -45,16 +53,30 @@
   }
   function fromLog(entries, day) {
     var t0 = Date.parse(day + 'T00:00:00Z');
-    return (entries || []).filter(function (e) { return e && !e.del && M[e.name] && e.unit === M[e.name].unit && +e.value > 0 && e.day <= day && !/^[<>≤≥]/.test(String(e.entered || '')); }).map(function (e) {
+    var out = (entries || []).filter(function (e) { var k = e && !e.del && nameOf(e.name); return k && sameUnit(e.unit, M[k].unit) && +e.value > 0 && e.day <= day && !/^[<>≤≥]/.test(String(e.entered || '')); }).map(function (e) {
       var b = bounds(e.reference), n = /\d+(?:\.\d+)?/.exec(String(e.target || ''));
-      return { name: e.name, value: +e.value, week: -Math.round((t0 - Date.parse(e.day + 'T00:00:00Z')) / 6048e5), day: e.day, lo: b.lo, hi: b.hi, target: n ? +n[0] : undefined };
+      return { name: nameOf(e.name), value: +e.value, week: -Math.round((t0 - Date.parse(e.day + 'T00:00:00Z')) / 6048e5), day: e.day, lo: b.lo, hi: b.hi, target: n ? +n[0] : undefined };
     });
+    return weekly(out);
+  }
+  // Blood pressure: one result a day, the average of the days with readings in the week up to it.
+  function weekly(L) {
+    var by = {}, avg = function (a) { return a.reduce(function (t, v) { return t + v; }, 0) / a.length; };
+    L.forEach(function (x) { if (M[x.name].week) { var o = by[x.name] = by[x.name] || {}; (o[x.day] = o[x.day] || []).push(x); } });
+    var rest = L.filter(function (x) { return !M[x.name].week; });
+    Object.keys(by).forEach(function (n) {
+      Object.keys(by[n]).sort().forEach(function (d, i, D) {
+        var near = D.filter(function (o) { return o <= d && Date.parse(d) - Date.parse(o) < 7 * 864e5; }), L = by[n][d];
+        rest.push(Object.assign({}, L[L.length - 1], { value: Math.round(avg(near.map(function (o) { return avg(by[n][o].map(function (x) { return x.value; })); }))) }));
+      });
+    });
+    return rest;
   }
   // The newest result of a test that could not be read: in another unit, or written only as a limit. Never compared.
   function skipped(entries, day) {
-    var by = {}; (entries || []).forEach(function (e) { if (e && !e.del && M[e.name] && e.day <= day && (!by[e.name] || e.at >= by[e.name].at)) by[e.name] = e; });
+    var by = {}; (entries || []).forEach(function (e) { var k = e && !e.del && e.day <= day && nameOf(e.name); if (k && (!by[k] || e.at >= by[k].at)) by[k] = e; });
     return Object.keys(M).filter(function (n) { return by[n] && !fromLog([by[n]], day).length; }).map(function (n) { return { name: n, entered: String(by[n].entered || by[n].value) + ' ' + (by[n].unit || ''), day: by[n].day }; });
   }
-  var api = { read: read, skipped: skipped, fromLog: fromLog, bounds: bounds, MARKERS: M };
+  var api = { read: read, skipped: skipped, fromLog: fromLog, bounds: bounds, nameOf: nameOf, MARKERS: M };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenLongLabs = api;
 })(this);

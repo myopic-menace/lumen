@@ -102,4 +102,19 @@ t('a roadmap habit ticks only for its own kind of training', () => {
   const S = LS.migrate({ days: { '2026-12-15': { steps: 4000 } }, imports: [] }), rule = { k: 'workout', n: 10, of: 'mod' }, ctx = m => ({ today: '2026-12-16', train: () => m });
   assert.equal(HA.valid(rule).of, 'mod'); assert.equal(HA.valid({ k: 'workout', n: 10, of: 'x' }).of, undefined); assert.equal(HA.check(S, rule, '2026-12-15', ctx({ mod: 12, vig: 0, str: 0 })), 'met'); assert.equal(HA.check(S, rule, '2026-12-15', ctx({ mod: 0, vig: 0, str: 40 })), 'miss'); assert.equal(HA.check(S, rule, '2026-12-16', ctx({ mod: 0 })), 'open');
 });
+
+/* ---------- 0.124 ---------- */
+t('a small day carries its reason in words, and coming back from an injury means easy movement only', () => {
+  const L = D.today({ steps: [{ k: 'strength', ask: 40 }, { k: 'hard', ask: 16 }, { k: 'easy', ask: 90 }], dow: 1, done: {}, today: {}, low: 'You slept 4 hours.' }); assert.equal(L.kind, 'small'); assert.equal(L.why, 'You slept 4 hours.');
+  const C = s => D.today({ steps: s, dow: 1, done: {}, today: {}, care: 'You logged an injury lately.', mode: 'push' });
+  assert.equal(C([{ k: 'strength', ask: 40 }, { k: 'easy', ask: 90 }]).k, 'easy'); assert.equal(C([{ k: 'strength', ask: 40 }]).k, 'easy'); assert.ok(C([{ k: 'hard', ask: 16 }]).min <= 10);
+});
+t('blood pressure is a week’s average, and other names and spellings of a test are read', () => {
+  const e = (name, value, unit, day, x) => Object.assign({ name, value, unit, day, at: day + 'T09:00' }, x), r = (l, sex) => B.read(B.fromLog(l, '2026-12-20'), 0, sex).rows[0];
+  assert.equal(r([e('Systolic BP', 150, 'mmHg', '2026-12-18'), e('Systolic BP', 130, 'mmHg', '2026-12-18'), e('Systolic BP', 120, 'mmHg', '2026-12-20')]).value, 130);
+  assert.equal(r([e('LDL', 120, 'mg/dl', '2026-12-01')]).name, 'LDL-C'); assert.equal(r([e('Glucose', 120, 'mg/dL', '2026-12-01')]), undefined); assert.equal(r([e('A1C', 6.6, '%', '2026-12-01')]).state, 'doctor');
+  assert.equal(r([e('LDL-C', 195, 'mg/dL', '2026-12-01')]).state, 'doctor'); assert.equal(r([e('LDL-C', 195, 'mg/dL', '2026-12-01', { reference: '<200' })]).state, 'watch');
+  assert.equal(r([e('Hemoglobin', 12.4, 'g/dL', '2026-12-01')], 'm').state, 'doctor'); assert.equal(r([e('Hemoglobin', 12.4, 'g/dL', '2026-12-01')], 'f').state, 'fine');
+  assert.equal(B.read(B.fromLog([e('Hemoglobin', 11, 'g/dL', '2026-12-01')], '2026-12-20'), 0).fx.noHardWhy, 'hemoglobin');
+});
 console.log('longday.test.js: ' + n + ' checks passed');
