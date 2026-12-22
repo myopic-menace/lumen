@@ -325,7 +325,9 @@
      Reads a date and a time off the end of what was typed, the way people write them, and leaves the rest as the
      to-do. Only the end is read, so a word like "sun" or "may" in the middle of a to-do stays put. "every friday",
      "every mon wed fri", "every weekday" and "every day" make it repeat. Returns
-     { name, due ('' when none), time (-1 when none) }, plus repeat, every and days when it repeats. */
+     { name, due ('' when none), time (-1 when none) }, plus repeat, every and days when it repeats.
+     gone(time), when given, says whether that time has passed today: "call mom 8am" typed at 9 PM is for tomorrow,
+     and "water plants 8am every day" starts tomorrow. A day that was typed is kept. */
   var WDN = [['monday', 'mon'], ['tuesday', 'tue', 'tues'], ['wednesday', 'wed'], ['thursday', 'thu', 'thur', 'thurs'], ['friday', 'fri'], ['saturday', 'sat'], ['sunday', 'sun']];
   var MONS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   function wdIndex(w) { for (var i = 0; i < 7; i++) if (WDN[i].indexOf(w) >= 0) return i; return -1; }
@@ -337,7 +339,7 @@
     for (var i = 0; i < w.length; i++) { var k = wdIndex(w[i]); if (k < 0) return 0; mask |= 1 << k; }
     return mask;
   }
-  function parseQuick(text, day) {
+  function parseQuick(text, day, gone) {
     var s = String(text || '').replace(/\s+/g, ' ').trim(), due = '', time = -1, m, guard = 0, rep = null;
     function cut(re) { var r = re.exec(s); if (!r) return null; var rest = s.slice(0, r.index).replace(/[\s,;:-]+$/, ''); if (!rest) return null; s = rest; return r; }
     while (guard++ < 3) {
@@ -375,7 +377,9 @@
       if (!hit) break;
       s = s.replace(/\s(?:by|before)$/i, ''); // "report by 5pm" is due then, so the word goes with the time
     }
-    if (time >= 0 && !due) due = day;
+    var next = time >= 0 && gone && gone(time);
+    if (time >= 0 && !due) due = next ? addDays(day, 1) : day;
+    else if (next && rep && due === day) due = firstDue(rep, addDays(day, 1));
     return Object.assign({ name: s, due: due, time: time }, rep || {});
   }
 

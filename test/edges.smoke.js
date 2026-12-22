@@ -57,5 +57,10 @@ function phone(S, clock, extra) {
     const hr = new Date(first.at).getHours(), day = first.key.split(':')[2]; assert.ok(hr < 3, 'bedtime past midnight, was ' + hr);
     assert.equal(day, '2026-12-18'); assert.equal(new Date(first.at).getDate(), 19);
   });
+  await t('"call mom 8am" typed at 9 PM is saved for tomorrow; Today keeps it today; after midnight it is this morning', async () => {
+    const add = (when, chip) => { const A = phone(blank(), at(when)); A.tab('habits'); if (chip) A.click('taddwhen', chip); A.field('tquick', 'call mom 8am'); A.click('tquick'); const x = LS.items(A.st(), 'todo').filter(i => i.name === 'call mom')[0] || {}; return [x.due, x.time]; };
+    assert.deepEqual(add('2026-12-22T21:00'), ['2026-12-23', 480]); assert.deepEqual(add('2026-12-22T07:00'), ['2026-12-22', 480]);
+    assert.deepEqual(add('2026-12-22T21:00', 'today'), ['2026-12-22', 480]); assert.deepEqual(add('2026-12-23T01:00'), ['2026-12-23', 480]);
+  });
   console.log(n + ' edge case page tests passed');
 })().catch(e => { console.error('FAIL ' + (e.stack || e)); process.exit(1); });

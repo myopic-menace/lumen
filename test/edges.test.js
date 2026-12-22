@@ -41,6 +41,14 @@ t('a to-do due by a time or day does not keep a dangling "by"', () => {
   [['finish report by 5pm', 'finish report', '2026-12-22', 1020], ['pay rent before tomorrow', 'pay rent', '2026-12-23', -1], ['send card friday by 5pm', 'send card', '2026-12-25', 1020], ['send card by friday 5pm', 'send card', '2026-12-25', 1020], ['stop by', 'stop by', '', -1], ['call mom at 8am', 'call mom', '2026-12-22', 480]]
     .forEach(([s, name, due, time]) => { const q = HB.parseQuick(s, '2026-12-22'); assert.deepEqual([q.name, q.due, q.time], [name, due, time], s); });
 });
+t('a time already gone today means tomorrow, unless a day was typed', () => {
+  const now = 21 * 60, gone = m => (m < 180 ? m + 1440 : m) < now, q = s => { const r = HB.parseQuick(s, '2026-12-22', gone); return [r.name, r.due, r.time]; }; // a Tuesday, 9 PM
+  assert.deepEqual(q('call mom 8am'), ['call mom', '2026-12-23', 480]); assert.deepEqual(q('call mom 10pm'), ['call mom', '2026-12-22', 1320]); assert.deepEqual(q('call mom 9pm'), ['call mom', '2026-12-22', 1260]);
+  assert.deepEqual(q('lock up 1am'), ['lock up', '2026-12-22', 60]);
+  assert.deepEqual(q('call mom today 8am'), ['call mom', '2026-12-22', 480]); assert.deepEqual(q('call mom friday 8am'), ['call mom', '2026-12-25', 480]);
+  assert.deepEqual(q('water plants 8am every day'), ['water plants', '2026-12-23', 480]); assert.deepEqual(q('bins 8am every tuesday'), ['bins', '2026-12-29', 480]); assert.deepEqual(q('bins 8am every friday'), ['bins', '2026-12-25', 480]);
+  assert.deepEqual(q('call mom'), ['call mom', '', -1]);
+});
 t('flying west across a Sunday midnight keeps the roadmap week', () => {
   const W = [], who = { age: 40, sex: 'm', okHard: null };
   for (let i = 0; i < 10; i++) W.push({ any: true, sd: 60, h: 6.4, dsd: 50, eff: 88, on: 23.6, bpm: 60, mod: 60, vig: 0, str: 20, steps: 5000, min: 0, sore: 0 });

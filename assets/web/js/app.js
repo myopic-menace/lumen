@@ -6172,9 +6172,9 @@
   function nextAction(onToday) {
     var o, ok = function (x) { return !nextSkipped(x); };
     var d = HB.today(S), hr = new Date().getHours(), T = HB.todosFor(S, d);
-    var from = LS.dayStartOf(S), late0 = function (m) { return m < from ? m + 1440 : m; }, nowMin = late0(hr * 60 + new Date().getMinutes()); // minutes into the day Lumen is showing
+    var nowMin = lateMin(hr * 60 + new Date().getMinutes()); // minutes into the day Lumen is showing
     if (LS.checkin(S,today())?.issue) if (ok(o = {text:'Progression paused',sub:'Review today’s symptoms',act:'nacheck',id:'',btn:'Review'})) return o;
-    var late = T.overdue.concat(T.today.filter(function (t) { return t.time >= 0 && late0(t.time) <= nowMin; })).filter(function (t) { return ok({ act: 'natodo', id: t.id }); })[0];
+    var late = T.overdue.concat(T.today.filter(function (t) { return t.time >= 0 && lateMin(t.time) <= nowMin; })).filter(function (t) { return ok({ act: 'natodo', id: t.id }); })[0];
     if (late) if (ok(o = { text: late.name, sub: late.due < d ? 'To-do, late' : 'To-do, due now', act: 'natodo', id: late.id, btn: 'Done' })) return o;
     var qd = S.sample ? null : QZ.due(S, d);
     if (qd === 'setup') if (ok(o = { text: 'Set up Lumen', sub: 'One minute: your goals, daily floor and sleep times', act: 'qstart', id: 'setup', btn: 'Start' })) return o;
@@ -9015,8 +9015,11 @@
   var add = { mode: 'todo', when: null, open: false, text: '' };
   function addClear(shut) { add.text = ''; add.when = null; if (shut) { add.open = false; add.mode = 'todo'; } }
   // What the box would save as a to-do: what was typed, with a tapped date button winning over a typed date.
+  // Has this clock time passed in the day Lumen is showing? That day runs on past midnight, so 1 AM is still ahead at 9 PM.
+  function timeGone(m) { return lateMin(m) < lateMin(new Date().getHours() * 60 + new Date().getMinutes()); }
+  function lateMin(m) { return m < LS.dayStartOf(S) ? m + 1440 : m; }
   function addTodo(q) {
-    var td = HB.today(S), Q = HB.parseQuick(q, td), t = { name: Q.name, list: todoList };
+    var td = HB.today(S), Q = HB.parseQuick(q, td, timeGone), t = { name: Q.name, list: todoList };
     if (add.when === 'none') return t;
     var due = add.when ? HB.addDays(td, addDay(add.when)) : Q.due;
     if (due) t.due = due;
