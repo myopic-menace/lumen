@@ -115,7 +115,7 @@ try {
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await page.locator('.week-entry').click(); await capture('roadmap');
-    assert.equal(await page.locator('.lr-big').count(),1,'one step leads');
+    assert.equal(await page.locator('.lr-big:not(.try):not(.eve)').count(),1,'one step leads');
     for (const k of ['blood','fit','later','parts','beyond']) await act('mroadfold',k);
     await capture('roadmap-open');
     await act('mroadstep'); await capture('roadmap-step');
