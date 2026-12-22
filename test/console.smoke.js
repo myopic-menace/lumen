@@ -1127,7 +1127,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   LS.saveItem(es, 'habit', { name: 'Evening walk', tod: 'evening', created: ago(20) });
   LS.saveItem(es, 'habit', { name: 'No screens after 9', tod: 'evening', created: ago(20) });
   var E1 = app(es, { clock: { now: new Date(2026, 11, 13, 21, 5).getTime() } });
-  var dueBox = (/class="glass card duenow">([\s\S]*?)<h2>Before bed/.exec(E1.html()) || ['', ''])[1];
+  var dueBox = (/class="glass card duenow">([\s\S]*?)<h2[^>]*>Before bed/.exec(E1.html()) || ['', ''])[1];
   check('0.82: at night an evening habit shows once, under Before bed, not also in Due now', /Before bed/.test(E1.text()) && (E1.text().match(/Evening walk/g) || []).length === 1 && /Stretch/.test(dueBox) && !/Evening walk|more in Habits/.test(dueBox), E1);
   var E2 = app(es, { clock: { now: new Date(2026, 11, 13, 18, 30).getTime() } });
   check('0.82: before night falls it is still in Due now, where one tap does it', !/Before bed/.test(E2.text()) && /class="glass card duenow">[\s\S]*Evening walk/.test(E2.html()), E2);
