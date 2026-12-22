@@ -10,6 +10,8 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
+  var MP = root.LumenMealPlan || (typeof require === 'function' ? require('./mealplan.js') : null);
   // Keep late-night slots after the evening, even on a daylight-saving transition.
   function dayMinute(S, t) {
     var m = mins(t);
@@ -47,6 +49,23 @@
   function clock(t) { var m = mins(t); return short(t) + (m < 720 ? ' AM' : ' PM'); }
   function slotName(r, t) { return short(t) + ' ' + labelOf(r); }
   function key(r, t) { return r.id + '@' + t; }
+  function hhmm(m) { m = (m % 1440 + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  /* A routine's times on one day: [{ t, min, time, drop }]. t is the saved time and names the slot; time is when it falls
+     that day. After a late start (0.117) each moves by as much as the day did, and none goes past the usual last time.
+     That last time itself stays if the one before it leaves the routine's own smallest gap; the rest drop, never stacked.
+     A food with one time a day only moves when you slept through it. */
+  function dayTimes(S, r, day) {
+    var by = LD.shiftOn(S, day), l = (r.times || []).filter(okTime).map(function (t) { return { t: t, min: dayMinute(S, t), time: t }; }).sort(function (a, b) { return a.min - b.min; });
+    if (!by || !l.length) return l;
+    var last = l[l.length - 1], end = last.min, gap = 1440, kept = null;
+    if (l.length === 1) { if (end < LD.wokeAt(S, day)) { last.min += by; last.time = hhmm(last.min); } return l; }
+    l.forEach(function (x, i) { if (i) gap = Math.min(gap, x.min - l[i - 1].min); });
+    l.forEach(function (x) {
+      if (x.min + by <= end) { x.min += by; x.time = hhmm(x.min); kept = x; }
+      else if (x !== last || end < LD.wokeAt(S, day) || kept && end - kept.min < Math.max(30, gap)) x.drop = true;
+    });
+    return l;
+  }
   function skips(S, day) { return (S.foodSkip && S.foodSkip[day]) || []; }
   function setSkip(S, day, k, on) {
     S.foodSkip = S.foodSkip || {};
@@ -98,20 +117,71 @@
       .forEach(function (e) { var l = list[list.length - 1]; if (l && e.min - l.min <= SITTING) { l.min = e.min; l.kcal += e.kcal; } else list.push(e); });
     return list;
   }
-  function cover(S, out, entries) {
-    var kcal = {}, plan = 0, extra = 0;
+  /* A planned meal (0.117, mealplan.js) saves its calories ahead: as many slots close as it covers, rounded to whole
+     servings. Ones that already went by come first, then whichever leaves the shortest wait between what is left, so the
+     rest stay spread out up to the meal. What a late start or a skip already freed is used before any slot closes. */
+  function hold(S, out, plans, kcal, freed) {
+    var closed = 0;
+    plans.forEach(function (p) {
+      var rem = p.kcal - freed; freed = Math.max(0, -rem);
+      while (rem > 0) {
+        var live = out.filter(function (s) { return s.state !== 'covered' && s.state !== 'skipped'; });
+        if (!live.length) return;
+        var pts = live.map(function (s) { return s.min; }).concat(plans.map(function (x) { return dayMinute(S, x.at); }), out[0].min - 300); // the first of the day is the last to go
+        var end = out[out.length - 1].min; if (!pts.some(function (m) { return m > end; })) pts.push(end + 120);
+        var best = live.filter(function (s) { var k = kcal[s.routine.id]; return s.state !== 'done' && k >= SERVING && rem > k / 2; }).map(function (s) {
+          var before = -1e9, after = 1e9;
+          pts.forEach(function (m) { if (m < s.min) before = Math.max(before, m); else if (m > s.min) after = Math.min(after, m); });
+          return { s: s, wait: s.stale ? -1 : after - before };
+        }).sort(function (a, b) { return a.wait - b.wait || (a.wait < 0 ? a.s.min - b.s.min : b.s.min - a.s.min); })[0];
+        if (!best) return;
+        best.s.state = 'covered'; best.s.plan = p.name; closed += kcal[best.s.routine.id]; rem -= kcal[best.s.routine.id];
+      }
+    });
+    return closed;
+  }
+  /* What was eaten for each planned meal: the food logged from it, or other food within an hour and a half before its
+     time and three hours after. Returns [{ plan, entries }]. */
+  function planned(S, day, entries) {
+    var st = settings(S), taken = {}, plans = MP.list(S, day);
+    var foods = (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at; });
+    return plans.map(function (p) {
+      var m = dayMinute(S, p.at), tied = foods.some(function (e) { return e.plan === p.id; });
+      var l = foods.filter(function (e) {
+        if (taken[e.id] || e.plan && e.plan !== p.id) return false;
+        var d = dayMinute(S, String(e.at).slice(11, 16)) - m;
+        if (e.plan !== p.id && (d < -90 || d > 180 || e.slot || !tied && Number.isFinite(e.kcal) && e.kcal < 100 || st.routines.some(function (r) { return sameFood(r.name, e.name); }))) return false;
+        return taken[e.id] = true;
+      });
+      return { plan: p, entries: l };
+    });
+  }
+  function cover(S, day, out, entries, dropped) {
+    var kcal = {}, plan = 0, extra = 0, freed = 0;
     settings(S).routines.forEach(function (r) {
       var it = ((S.items && S.items.food) || []).filter(function (i) { return i && i.id === r.food && !i.del; })[0];
       kcal[r.id] = it && it.kcal > 0 ? +it.kcal : 0;
     });
-    out.forEach(function (s) { plan += kcal[s.routine.id]; });
+    out.concat(dropped).forEach(function (s) { plan += kcal[s.routine.id]; });
     if (plan < MAIN) return;
     (entries || []).forEach(function (e) { if (e && e.type === 'food' && !e.del && e.kcal > 0) extra += +e.kcal; });
     out.forEach(function (s) {
       var k = kcal[s.routine.id];
       if (s.state === 'done') extra -= k && Number.isFinite(s.entry.kcal) ? k : s.entry.kcal > 0 ? s.entry.kcal : 0;
-      else if (s.state === 'skipped') extra -= k;
+      else if (s.state === 'skipped') { extra -= k; freed += k; }
     });
+    dropped.forEach(function (s) { extra -= kcal[s.routine.id]; freed += kcal[s.routine.id]; });
+    var meals = planned(S, day, entries), ate = {};
+    if (meals.length && out.length) {
+      meals.forEach(function (m) {
+        extra += Math.max(0, m.plan.kcal - m.entries.reduce(function (n, e) { return n + (e.kcal > 0 ? +e.kcal : 0); }, 0));
+        m.entries.forEach(function (e) { ate[e.id] = 1; });
+      });
+      var closed = hold(S, out, meals.map(function (m) { return m.plan; }), kcal, freed);
+      extra -= closed;
+      // A planned meal that already made its room doesn't close the slot beside it as well.
+      if (closed) entries = entries.filter(function (e) { return !ate[e.id]; });
+    }
     sittings(S, out, entries).forEach(function (m) {
       var near = out.filter(function (s) {
         var k = kcal[s.routine.id];
@@ -134,18 +204,19 @@
     var nowM = isToday ? dayMinute(S, nowStamp.slice(11, 16)) : past ? 1e9 : -1;
     var byKey = {};
     (entries || []).forEach(function (e) { if (e && e.type === 'food' && !e.del && e.slot && !byKey[e.slot]) byKey[e.slot] = e; });
-    var out = [];
+    var out = [], dropped = [];
     st.routines.forEach(function (r) {
-      (r.times || []).filter(okTime).forEach(function (t) {
-        var k = key(r, t), e = byKey[k], minute = dayMinute(S, t);
-        out.push({ key: k, routine: r, time: t, min: minute, name: slotName(r, t), entry: e || null, state: e ? 'done' : sk.indexOf(k) >= 0 ? 'skipped' : minute <= nowM ? 'open' : 'later' });
+      dayTimes(S, r, day).forEach(function (x) {
+        var k = key(r, x.t), e = byKey[k], minute = x.min;
+        if (x.drop && !e) { dropped.push({ routine: r }); return; }
+        out.push({ key: k, routine: r, time: x.time, min: minute, stale: nowM - minute > WAIT, name: slotName(r, x.time), entry: e || null, state: e ? 'done' : sk.indexOf(k) >= 0 ? 'skipped' : minute <= nowM ? 'open' : 'later' });
       });
     });
     out.sort(function (a, b) { return a.min - b.min || String(a.key).localeCompare(String(b.key)); });
     var known = {}; out.forEach(function (s) { known[s.key] = 1; });
     var free = (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && !(e.slot && known[e.slot]); });
     if (free.length) st.routines.forEach(function (r) { fill(S, r, out.filter(function (s) { return s.routine === r && !s.entry; }), free); });
-    cover(S, out, entries);
+    cover(S, day, out, entries, dropped);
     if (isToday) {
       var open = out.filter(function (s) { return s.state === 'open'; });
       var last = open[open.length - 1], after = last && out.some(function (s) { return s.min > last.min && (s.state === 'done' || s.state === 'skipped'); });
@@ -163,24 +234,25 @@
     if (st.mode !== 'times') return out;
     for (var i = 0; i < days; i++) {
       var p = today.split('-'), d0 = new Date(+p[0], +p[1] - 1, +p[2] + i), day = d0.getFullYear() + '-' + pad(d0.getMonth() + 1) + '-' + pad(d0.getDate());
-      var list = i === 0 ? slots(S, day, forDay(day), null) : null;
+      var list = i === 0 || MP.list(S, day).length ? slots(S, day, forDay(day), i === 0 ? LS.localStamp(new Date(now)) : null) : null;
       st.routines.forEach(function (r) {
         if (!r.remind) return;
-        (r.times || []).filter(okTime).forEach(function (t) {
-          if (list && list.some(function (s) { return s.key === key(r, t) && (s.state === 'done' || s.state === 'skipped' || s.state === 'covered'); })) return;
-          var at = new Date(LS.stampFor(S, day, t)).getTime();
-          if (at > now) out.push({ at: at, key: 'f:' + r.id + ':' + day + ':' + t.replace(':', ''), title: slotName(r, t), text: r.name, taken: true });
+        dayTimes(S, r, day).forEach(function (x) {
+          var t = x.t;
+          if (x.drop || list && list.some(function (s) { return s.key === key(r, t) && (s.state === 'done' || s.state === 'skipped' || s.state === 'covered'); })) return;
+          var at = new Date(LS.stampFor(S, day, x.time)).getTime();
+          if (at > now) out.push({ at: at, key: 'f:' + r.id + ':' + day + ':' + t.replace(':', ''), title: slotName(r, x.time), text: r.name, taken: true });
         });
       });
     }
-    return out;
+    return out.sort(function (a, b) { return a.at - b.at; });
   }
   function find(S, id) { return settings(S).routines.filter(function (r) { return r.id === id; })[0] || null; }
   function cleanTimes(list) {
     var seen = {};
     return (list || []).filter(function (t) { if (!okTime(t) || seen[t]) return false; seen[t] = 1; return true; }).sort();
   }
-  var api = { MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, find: find, labelOf: labelOf, sameFood: sameFood,
+  var api = { MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, planned: planned, find: find, labelOf: labelOf, sameFood: sameFood,
     short: short, clock: clock, slotName: slotName, key: key, skips: skips, setSkip: setSkip, okTime: okTime, cleanTimes: cleanTimes, mins: mins, dayMinute: dayMinute };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoodDay = api;

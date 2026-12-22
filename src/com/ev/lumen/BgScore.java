@@ -122,6 +122,8 @@ final class BgScore {
                         return "{\"ok\":true}";
                     }
                     case "saveState": new StateDisk(c.getFilesDir()).write(a.getString("state")); savedAt = System.currentTimeMillis(); return "{\"ok\":true}";
+                    // A late start moves the day's reminders, so the morning read hands the list over again.
+                    case "setReminders": return Phone.setReminders(c, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
                     case "summaryDone": reply.reply(a); return "{\"ok\":true}";
                     case "logError": App.logError(c, "summary js: " + a.optString("msg")); return null;
                     default: return null;

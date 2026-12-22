@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
 
   var GOALS = [['sleep', 'Sleep better'], ['energy', 'More energy'], ['fitness', 'Get fitter'], ['food', 'Eat better'], ['habits', 'Keep habits'], ['calm', 'Less stress'], ['focus', 'Better focus']];
   // The daily floor: the few things that count as a win on a hard day.
@@ -346,7 +347,7 @@
       var d = new Date(base.getTime()); d.setDate(d.getDate() + i);
       var key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
       if (S.dismissedQuiz?.morning!==key && R.morning && done(S).morning !== key) {
-        var mm = hm(P.wake, 420) + 30, at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
+        var mm = LD.move(S, key, hm(P.wake, 420) + 30), at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
         if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, act:'morning', title: 'Morning check-in', text: 'How do you feel this morning?' });
       }
       if (S.dismissedQuiz?.evening!==key && R.evening && done(S).evening !== key) {

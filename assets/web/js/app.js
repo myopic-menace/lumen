@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -64,7 +64,7 @@
       var ri = call('ringStatus') || {}, tr = ri.pendingTransfer;
       ringInfo = ri;
       (tr ? applyTransfer({ ok: true }, ri, tr).catch(function (e) { try { call('logError', { msg: 'summary transfer: ' + e.message }); } catch (x) { } }) : Promise.resolve())
-        .then(function () { done(morningSummary()); }, function () { done(null); });
+        .then(function () { if (DS.shiftOn(S, today())) try { call('setReminders', reminderArgs()); } catch (e) { } done(morningSummary()); }, function () { done(null); });
     } catch (e) { try { call('logError', { msg: 'summary: ' + e.message }); } catch (x) { } done(null); }
   };
   // The calendar day Lumen last drew for. When it changes (left open overnight, or opened again the next morning),
@@ -341,20 +341,24 @@
       asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
   }
   var REMIND_DAYS = 28;
-  // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
-  function syncPhone() {
-    if (blocked || bgOnly) return false;
-    if (!hasNative()) return;
-    try {
+  // Every reminder still to come, for the phone to schedule.
+  function reminderArgs() {
       try { bedNow(); } catch (e) { }
       var nudge = S.diceNudgeAt > Date.now() ? [{ at: S.diceNudgeAt, key: 'd:' + S.diceNudgeAt, act: 'dice', title: 'Time to roll the dice', text: 'Pick one thing, then back to your break.' }] : [];
       var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
       try { srem = srem.concat(FY.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); }, today())); } catch (e) { }
       try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
+      return { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
+  }
+  // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
+  function syncPhone() {
+    if (blocked || bgOnly) return false;
+    if (!hasNative()) return;
+    try {
       try { hcSexSync(); } catch (e) { }
       try { hcAllSync(); } catch (e) { }
-      phoneOnce('setReminders', { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) });
+      phoneOnce('setReminders', reminderArgs());
       try { phoneOnce('bgSet', { cfg: bgConfig() }); } catch (e) { }
       var wd = HB.widgetData(S, Date.now()), nx = null;
       try { nx = nextAction(); } catch (e) { nx = null; }
@@ -907,7 +911,8 @@
   // Minutes into Lumen's day: after midnight, until the day turns over, it keeps counting past 24 hours.
   function partNow() { var nowS = LS.localStamp(new Date()); return nowS.slice(0, 10) === today() ? +nowS.slice(11, 13) * 60 + +nowS.slice(14, 16) : 1440 + +nowS.slice(11, 13) * 60; }
   // Has this habit's part of the day come? An evening habit isn't the next thing to do in the morning.
-  function partDue(h) { return (PART[h.tod] || 0) <= partNow(); }
+  function partAt(h) { return h.tod === 'afternoon' ? DS.move(S, today(), PART.afternoon) : PART[h.tod] || 0; }
+  function partDue(h) { return partAt(h) <= partNow(); }
   // Close to bed: from 90 minutes before the wind-down starts, and through the small hours. No time to start moving.
   function nearBed() { try { var now = new Date(), hr = now.getHours(); return hr < 4 || hr * 60 + now.getMinutes() >= QZ.windDown(S, today()).at - 90; } catch (e) { return false; } }
   function dueNow() {
@@ -920,6 +925,7 @@
     suppActive().forEach(function (x) {
       suppSlots(x).forEach(function (sl) {
         var t = todOf(sl)[2], m = t ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : 0;
+        if (t && !x.med) m = DS.move(S, d, m);
         if (st[x.id + '|' + sl] || m > nm + 30 || skip === 'nasupp:' + x.id) return;
         (slots[sl] || (slots[sl] = [])).push(x);
       });
@@ -927,7 +933,7 @@
     TOD.forEach(function (t) { if (slots[t[0]]) out.supps.push({ slot: t[0], label: t[1], items: slots[t[0]] }); });
     var list = HB.habitsFor(S, d, true).filter(function (x) {
       var h = x.h;
-      return countsToday(x) && x.began && !x.done && !x.skipped && !x.no && !h.auto && h.kind !== 'timer' && (PART[h.tod] || 0) <= nm && !(bed && h.tod === 'evening');
+      return countsToday(x) && x.began && !x.done && !x.skipped && !x.no && !h.auto && h.kind !== 'timer' && partAt(h) <= nm && !(bed && h.tod === 'evening');
     }).map(function (x) {
       var h = x.h, sub = h.kind === 'amount' ? num1(x.value) + ' of ' + num1(x.target) + (h.unit ? ' ' + h.unit : '') : x.target > 1 ? num1(x.value) + ' of ' + x.target + ' times' : '';
       return { kind: 'h', id: h.id, name: (h.emoji ? h.emoji + ' ' : '') + h.name, sub: sub, amount: h.kind === 'amount' };
@@ -2107,7 +2113,7 @@
   }
   function trySkip(d) { return LS.awayNight(S, d) || !!LS.summary(S, d).issue || LS.forDay(S, d).some(function (e) { return e.type === 'alcohol' && e.drinks > 0; }); }
   // The day's last food, only on days whose food log is confirmed: an unconfirmed day is unknown, never early.
-  function lastFood(d) { var f = S.foodComplete && S.foodComplete[d] ? OP.timing(S, d).factors['Last food'] : null; return tryNum(f); }
+  function lastFood(d) { if (MX.list(S, d).length) return null; var f = S.foodComplete && S.foodComplete[d] ? OP.timing(S, d).factors['Last food'] : null; return tryNum(f); }
   function tryDid(t) {
     return function (d) {
       if (t.id === 'meal') { var f = lastFood(d); return f === null ? null : f <= t.a + 15 ? 1 : 0; }
@@ -5520,6 +5526,8 @@
   }
   function searchResults() {
     var f = fsearch, h = '<div class="fsearch glass card">';
+    if (f.plan) h += fdPlanFound(f.plan);
+    if (f.plan && (f.plan.meal || fdPlanning)) return h + '</div>';
     if (f.jump && f.jump.length) h += '<div class="kicker">Go to</div><div class="chips" style="margin-bottom:6px">' + f.jump.map(function (j) { return '<button class="chip" data-act="' + j.act + '" data-id="' + esc(j.id) + '">' + esc(j.label) + '</button>'; }).join('') + '</div>';
     if (f.types && f.types.length) h += '<div class="chips" style="margin-bottom:6px">' + f.types.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">Log ' + esc(LS.TYPES[t].label.toLowerCase()) + '</button>'; }).join('') + '</div>';
     if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + unitFor(x.qty || 1, x.unit) : '', x.kcal); }).join('');
@@ -5542,7 +5550,14 @@
   function foodSearch(q) {
     q = String(q || '').trim();
     if (q.length < 2) { toast('Type at least two letters'); return; }
+    if (fdPlanShow(q)) return;
     searchOnline(q, true);
+  }
+  // "Dinner out at 6" is a plan, not a food to look up. Anything short of a named meal still offers the search below it.
+  function fdPlanShow(q) {
+    var p = fdPlanOf(q); if (!p || !p.meal && !fdPlanning) return false;
+    fsearch = { q: q, mine: [], basics: [], types: [], jump: [], results: [], notes: [], live: true, done: true, plan: p };
+    voiceRes = null; keepInputs(); return true;
   }
   function searchOnline(q, voiceFirst) {
     var heard = voiceFirst ? VO.parse(q, S) : { items: [], unknown: [] }, parts = voiceFirst ? VO.pieces(q, []).length : 1;
@@ -5582,6 +5597,10 @@
     });
   }
   function voiceShow(text, parsed) {
+    if (!parsed && fdPlanOf(text) && (fdPlanning || fdPlanOf(text).meal)) {
+      if (flow !== 'food') { flowReset(); flow = 'food'; logType = logEdit = null; if (tab !== 'log') go('log'); }
+      if (fdPlanShow(text)) return;
+    }
     var r = parsed || VO.parse(text, S);
     fsearch = null;
     voiceRes = { text: text, items: r.items.map(function (x) { x.on = !x.needs; return x; }), unknown: r.unknown, meal: r.meal };
@@ -5691,7 +5710,7 @@
         return;
       }
       var sug = FD.suggest(q, LS.items(S, 'food'), 7), w = q.toLowerCase().split(/\s+/);
-      fsearch = { q: q, mine: sug.mine, basics: sug.basics, types: [], jump: searchJumps(w).slice(0, 3), results: [], notes: [], live: true, done: true };
+      fsearch = { q: q, mine: sug.mine, basics: sug.basics, types: [], jump: searchJumps(w).slice(0, 3), results: [], notes: [], live: true, done: true, plan: fdPlanOf(q) };
       var html = searchResults();
       if (old) old.outerHTML = html;
       else { var nx = box.nextElementSibling, at = nx && nx.matches('p.small') ? nx : box; at.insertAdjacentHTML('afterend', html); }
@@ -6521,7 +6540,7 @@
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; fdPlanning = false; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
@@ -6677,7 +6696,9 @@
   function foodDiary(d, s) {
     const foods = LS.forDay(S,d).filter(e => e.type === 'food'), fd = FY.settings(S);
     let h = fdQuick(d);
+    h += fdLate(d);
     if (fd.mode === 'times') h += fdRoutines(d, foods);
+    h += fdPlans(d, foods);
     // 0.89: calories only up here (Ev's pick, Dec 20); protein and the rest stay in Meal quality below and on Health.
     h += '<div class="pin-head"><span class="kicker">'+(d===today()?'Today so far':esc(nice(d)))+'</span><span class="small muted">'+foods.length+(foods.length===1?' entry':' entries')+'</span></div>'+
       '<div class="logstats n1" role="group" aria-label="Logged so far"><div><b>'+(s.kcal > 0 ? num(s.kcal) : '–')+'</b><span>kcal</span></div></div>';
@@ -6745,9 +6766,51 @@
       return '<section class="glass card fd-rt"><div class="between"><h2 class="df-name">'+esc(r.name)+'</h2><small class="muted">'+c.done+' of '+c.all+(d === today() ? ' today' : '')+'</small></div>'+list.map(fdSlotRow).join('')+'</section>';
     }).join('');
   }
+  // 0.117: a late start moves the day's times (dayshift.js). One line says so, with the way back.
+  function fdLate(d) {
+    const l = DS.late(S, d); if (!l || d !== today()) return '';
+    const by = (l.min >= 60 ? Math.floor(l.min/60) + ' h' : '') + (l.min % 60 ? (l.min >= 60 ? ' ' : '') + l.min % 60 + ' min' : '');
+    return DS.off(S, d) ? '<p class="small muted">Usual times today. <button class="linkbtn" data-act="lzlate" data-id="on">Move them ' + by + ' later</button></p>' :
+      '<p class="small muted">You woke at ' + esc(QZ.clock12(l.wake)) + ', so today moved ' + by + ' later. <button class="linkbtn" data-act="lzlate" data-id="off">Use my usual times</button></p>';
+  }
+  /* 0.117: a meal still to come, such as "dinner out at 6" (mealplan.js). Typed or said in the food search, then shown
+     here with the calories it saves. The set times before it make the room. */
+  var fdPlanning = false;
+  function fdPlans(d, foods) {
+    const l = FY.planned(S, d, foods), t = d === today() && FY.settings(S).mode === 'times' && FY.settings(S).routines.length;
+    return (l.length ? '<section class="glass card fd-rt"><div class="between"><h2>Planned</h2></div>' + l.map(fdPlanRow).join('') + '</section>' : '') +
+      (t ? '<button class="linkbtn" data-act="lzpnew">Plan a later meal</button>' : '');
+  }
+  function fdPlanRow(m) {
+    const p = m.plan, e = m.entries[0], k = 'p:' + esc(p.id), open = fdOpen === 'p:' + p.id;
+    let h = '<div class="fd-row '+(e ? 'done' : 'later')+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="'+(e ? 'lzopen' : 'lzphad')+'" data-id="'+(e ? k : esc(p.id))+'" aria-label="'+esc(p.name)+(e ? ', had it' : ', mark as had')+'">'+(e ? ic('check') : '')+'</button>'+
+      '<button class="fd-nm" data-act="lzopen" data-id="'+k+'" aria-expanded="'+open+'"><b>'+esc(p.name)+'</b><small>'+esc(e ? 'Had it ' + clock(e.at.slice(11)) : FY.clock(p.at) + ' · ' + num(p.kcal) + ' kcal saved')+'</small></button></div>';
+    if (open) h += '<div class="chips fd-chips fd-in">'+(e ? '' : '<button class="chip on" data-act="lzphad" data-id="'+esc(p.id)+'">Had It</button><button class="chip" data-act="lzfind">Log the Food</button>'+
+      '<button class="chip" data-act="lzpless" data-id="'+esc(p.id)+'">100 Less</button><button class="chip" data-act="lzpmore" data-id="'+esc(p.id)+'">100 More</button>')+'<button class="chip" data-act="lzpdrop" data-id="'+esc(p.id)+'">Remove</button></div>';
+    return h;
+  }
+  // The planned meal in what was typed or said, or null. Only for food at set times, and only on today's page.
+  function fdPlanOf(q) {
+    if (FY.settings(S).mode !== 'times' || (logDay || today()) !== today()) return null;
+    const p = MX.parse(q, FY.dayMinute(S, fdNow().slice(11, 16))); if (!p) return null;
+    p.day = SC.addDays(today(), p.add);
+    if (p.kcal === null) {
+      const from = SC.addDays(today(), -120), by = {}, rs = FY.settings(S).routines;
+      S.log.forEach(e => {
+        if (e.type !== 'food' || e.del || !(e.kcal > 0) || e.slot || e.day < from || rs.some(r => FY.sameFood(r.name, e.name))) return;
+        const min = +e.at.slice(11, 13) * 60 + +e.at.slice(14, 16), l = by[e.day] ||= [], z = l.find(x => Math.abs(x.min - min) <= 30);
+        if (z) z.kcal += +e.kcal; else l.push({ min: min, kcal: +e.kcal });
+      });
+      p.kcal = MX.usual(Object.values(by).flat(), p.at);
+    }
+    return p;
+  }
+  function fdPlanFound(p) {
+    return '<div class="kicker">Plan ahead</div><button class="fsrow" data-act="lzplan"><b>'+esc(p.name)+'</b><i>'+esc((p.add ? 'Tomorrow, ' : '') + FY.clock(p.at) + ' · saves ' + num(p.kcal) + ' kcal')+'</i></button><div class="chips"><button class="chip aq" data-act="lzplan">Plan It</button></div>';
+  }
   function fdSlotRow(x) {
     const e = x.entry, k = esc(x.key), late = x.state === 'due' ? FY.dayMinute(S, fdNow().slice(11,16)) - x.min : 0;
-    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'covered' ? 'Covered by other food' : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
+    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'covered' ? (x.plan ? 'Saved for ' + x.plan.charAt(0).toLowerCase() + x.plan.slice(1) : 'Covered by other food') : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
     let h = '<div class="fd-row '+(x.state === 'covered' ? 'skipped' : x.state)+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="lztick" data-id="'+k+'" aria-label="'+esc(x.name)+(e ? ', had it. Tap to take it back' : ', mark as had')+'">'+(e ? ic('check') : x.state === 'skipped' || x.state === 'covered' ? '<i>–</i>' : '')+'</button>'+
       '<button class="fd-nm" data-act="lzopen" data-id="'+k+'" aria-expanded="'+(fdOpen === x.key)+'"><b>'+esc(x.name)+'</b><small>'+esc(sub)+'</small></button>'+
       (x.state === 'due' ? '<button class="btn sm fd-had" data-act="lzhad" data-id="'+k+'">Had It</button>' : '')+'</div>';
@@ -6772,8 +6835,9 @@
   // Log one slot: now, or at its own time (a past day always uses its own time), whole or half.
   function fdLog(k, when, half) {
     const x = fdSlot(k); if (!x) { toast('That time was removed'); return; }
-    const d = fdDay(), stamp = when === 'slot' || d !== LS.dayOf(S, fdNow()) ? LS.stampFor(S, d, x.t) : fdNow();
-    if (FY.slots(S, d, LS.forDay(S, d), fdNow()).some(s => s.key === k && s.entry)) { toast('Already logged'); return; }
+    const d = fdDay(), slot = FY.slots(S, d, LS.forDay(S, d), fdNow()).filter(s => s.key === k)[0], t = slot ? slot.time : x.t; // t: where a late start put it
+    const stamp = when === 'slot' || d !== LS.dayOf(S, fdNow()) ? LS.stampFor(S, d, t) : fdNow();
+    if (slot && slot.entry) { toast('Already logged'); return; }
     const it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
     const e = it ? LS.logSaved(S, 'food', it.id, { at: stamp }) : LS.add(S, 'food', { name: x.r.name, meal: LS.mealFor(+stamp.slice(11, 13)) }, { at: stamp });
     if (half) {
@@ -6781,13 +6845,33 @@
       e.qty = Number.isFinite(+e.qty) && +e.qty > 0 ? +e.qty / 2 : 0.5;
     }
     e.slot = k; FY.setSkip(S, d, k, false); fdOpen = null; save(); haptic(); render();
-    toastUndo(FY.slotName(x.r, x.t) + (half ? ', half,' : '') + ' logged at ' + clock(e.at.slice(11)), () => { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+    toastUndo(FY.slotName(x.r, t) + (half ? ', half,' : '') + ' logged at ' + clock(e.at.slice(11)), () => { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
   function fdAct(a, id) {
     const d = fdDay();
     if (a === 'lzopen') { fdOpen = fdOpen === id ? null : id; haptic(); render(); return true; }
-    if (a === 'lzfind' || a === 'lzscan' || a === 'lzvoice') {
-      flowReset(); flow = 'food'; foodMeal = LS.mealFor(new Date().getHours()); foodSlot = null; fsearch = voiceRes = null; haptic();
+    if (a === 'lzlate') { DS.setOff(S, d, id === 'off'); save(); haptic(); render(); toast(id === 'off' ? 'Usual times today' : 'Times moved later'); return true; }
+    if (a === 'lzplan') {
+      const f = fsearch && fsearch.plan; if (!f) return true;
+      const p = MX.put(S, f.day, { id: LS.uid(), name: f.name, at: f.at, kcal: f.kcal });
+      flowReset(); logPane = 'food'; fsearch = voiceRes = null; save(); haptic(); render(true);
+      toastUndo(p.name + (f.add ? ' planned for tomorrow, ' : ' planned for ') + FY.clock(p.at), () => { MX.drop(S, f.day, p.id); save(); render(); toast('Plan removed'); });
+      return true;
+    }
+    if (/^lzp(had|less|more|drop)$/.test(a)) {
+      const p = MX.list(S, d).filter(x => x.id === id)[0]; if (!p) return true;
+      if (a === 'lzpless' || a === 'lzpmore') { MX.put(S, d, Object.assign({}, p, { kcal: Math.max(100, Math.min(5000, p.kcal + (a === 'lzpless' ? -100 : 100))) })); save(); haptic(); render(); return true; }
+      fdOpen = null;
+      if (a === 'lzpdrop') { MX.drop(S, d, id); save(); haptic(); render(); toastUndo(p.name + ' removed', () => { MX.put(S, d, p); save(); render(); }); return true; }
+      const at = d === today() && FY.dayMinute(S, fdNow().slice(11, 16)) >= FY.dayMinute(S, p.at) - 90 && FY.dayMinute(S, fdNow().slice(11, 16)) <= FY.dayMinute(S, p.at) + 90 ? fdNow() : LS.stampFor(S, d, p.at);
+      if (at > fdNow()) { toast('That is still to come'); render(); return true; }
+      const e = LS.add(S, 'food', { name: p.name, kcal: p.kcal, meal: LS.mealFor(+at.slice(11, 13)) }, { at: at });
+      e.plan = p.id; save(); haptic(); render();
+      toastUndo(p.name + ' logged at ' + clock(e.at.slice(11)), () => { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      return true;
+    }
+    if (a === 'lzfind' || a === 'lzscan' || a === 'lzvoice' || a === 'lzpnew') {
+      flowReset(); flow = 'food'; foodMeal = LS.mealFor(new Date().getHours()); foodSlot = null; fsearch = voiceRes = null; fdPlanning = a === 'lzpnew'; haptic();
       if (a === 'lzscan') { startScan(); return true; }
       render(true);
       if (a === 'lzvoice') voiceStart();
@@ -6856,8 +6940,8 @@
     // A notification scheduled before the upgrade can carry the calendar date of an overnight slot.
     const tapDay = LS.dayOf(S, stamp);
     const day = a.day === stamp.slice(0, 10) && a.day > tapDay && FY.mins(x.t) < LS.dayStartOf(S) ? tapDay : a.day;
-    if (FY.slots(S, day, LS.forDay(S, day), null).some(s => s.key === x.key && s.entry)) return 0;
-    const at = tapDay === day ? stamp : LS.stampFor(S, day, x.t), it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
+    const slot = FY.slots(S, day, LS.forDay(S, day), null).filter(s => s.key === x.key)[0]; if (slot && slot.entry) return 0;
+    const at = tapDay === day ? stamp : LS.stampFor(S, day, slot ? slot.time : x.t), it = LS.items(S, 'food').filter(i => i.id === x.r.food)[0];
     const e = it ? LS.logSaved(S, 'food', it.id, { at: at }) : LS.add(S, 'food', { name: x.r.name, meal: LS.mealFor(+at.slice(11, 13)) }, { at: at });
     e.slot = x.key; FY.setSkip(S, day, x.key, false); return 1;
   }
@@ -7053,11 +7137,12 @@
     if (foodSlot) foodAdded.forEach(function (id) { var e = LS.find(S, id); if (e && !e.slot) { e.slot = foodSlot; FY.setSkip(S, e.day, foodSlot, false); save(); } });
     var added = foodAdded.map(function (id) { return LS.find(S, id); }), n = Object.create(null);
     added.forEach(function (e) { var k = String(e.name).toLowerCase(); n[k] = (n[k] || 0) + 1; });
-    var h = flowHead('Add '+meal, whenText());
-    h += '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search, or say what you had" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+    var h = fdPlanning ? flowHead('Plan a later meal', '') : flowHead('Add '+meal, whenText());
+    h += '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="' + (fdPlanning ? 'Dinner out at 6' : 'Search, or say what you had') + '" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
     if (fsearch) h += searchResults();
+    if (fdPlanning && !fsearch && !voiceRes) return h + '<p class="small muted">Type or say the meal and the time. Add the calories if you know them.</p>';
     if (!fsearch && !voiceRes) {
       h += '<div id="food-lists"><div class="seg food-tabs">'+['saved','recent','recipes'].map(k =>
         '<button data-act="fflist" data-id="'+k+'" aria-pressed="'+(k===foodList)+'"'+(k===foodList?' class="on"':'')+'>'+(k==='saved'?'Favorites':cap(k))+'</button>').join('')+'</div>';
@@ -7240,7 +7325,7 @@
           var day = SC.addDays(d0, i);
           if (i === 0 && st[x.id + '|' + sl]) continue;
           if (HB.awayMuted(S, day, x.id)) continue;
-          var p = day.split('-'), hm = t.split(':'), next = +hm[0] * 60 + +hm[1] < LS.dayStartOf(S) ? 1 : 0, at = new Date(+p[0], +p[1] - 1, +p[2] + next, +hm[0], +hm[1]).getTime(); // after midnight still belongs to that evening
+          var p = day.split('-'), hm = +t.slice(0, 2) * 60 + +t.slice(3), next = hm < LS.dayStartOf(S) ? 1 : 0, at = new Date(+p[0], +p[1] - 1, +p[2] + next, 0, x.med ? hm : DS.move(S, day, hm)).getTime(); // after midnight still belongs to that evening
           if (at > now) out.push({ at: at, key: 's:' + x.id + ':' + day + ':' + sl, title: x.name, text: [doseText(x), todOf(sl)[1].toLowerCase(), x.med ? 'medication' : ''].filter(Boolean).join(' · '), taken: !x.med });
         }
       });
