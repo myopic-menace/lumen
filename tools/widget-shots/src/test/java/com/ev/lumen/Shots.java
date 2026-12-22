@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.RemoteViews;
-import android.widget.TextView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -27,7 +26,7 @@ import java.nio.file.Files;
 
 /* Run by tools/widget-shots/shots.sh. Draws the real widget code and layouts to PNGs (clear outside the widget), one
    per fixture, widget and size, and writes tree.txt (each view's id, text, size and whether it takes a tap) so two
-   versions can be compared, and draws the add-widget picker previews (widget_preview_*). In a fixture, __TODAY__ stands for Lumen's current day. */
+   versions can be compared. In a fixture, __TODAY__ stands for Lumen's current day. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, application = android.app.Application.class, qualifiers = "w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,34 +55,32 @@ public class Shots {
             String txt = raw.replace("__TODAY__", today);
             Files.write(new File(app.getFilesDir(), "widget.json").toPath(), txt.getBytes(StandardCharsets.UTF_8));
             for (String[] s : SIZES) {
-                for (int i = 1; i < s.length; i++) {
-                    RemoteViews rv = "today".equals(s[0]) ? Widget.render(app, Integer.parseInt(s[i].split("x")[0])) : "health".equals(s[0]) ? HealthWidget.render(app)
-                        : "scores".equals(s[0]) ? ScoresWidget.render(app) : ActivityWidget.render(app);
+                for (int i = 1; i < s.length; i++) for (int g = 0; g < 2; g++) {
+                    // Twice: with the widget's own card, and as Prism asks for it, with no card because Prism draws the glass.
+                    Words.Spot at = new Words.Spot(Integer.parseInt(s[i].split("x")[0]), Integer.parseInt(s[i].split("x")[1]), g == 1);
+                    RemoteViews rv = "today".equals(s[0]) ? Widget.render(app, at) : "health".equals(s[0]) ? HealthWidget.render(app, at)
+                        : "scores".equals(s[0]) ? ScoresWidget.render(app, at) : ActivityWidget.render(app, at);
                     // A launcher gets the views through a parcel, so send them through one here too.
                     android.os.Parcel pc = android.os.Parcel.obtain();
                     rv.writeToParcel(pc, 0); pc.setDataPosition(0);
                     rv = RemoteViews.CREATOR.createFromParcel(pc); pc.recycle();
                     int w = Integer.parseInt(s[i].split("x")[0]), h = Integer.parseInt(s[i].split("x")[1]);
-                    View v = draw(app, rv, w, h, new File(out, name + "-" + s[0] + "-" + s[i] + ".png"));
-                    if (i == 1) { dump.println("## " + name + " " + s[0]); tree(v, dump, ""); }
+                    View v = draw(app, rv, w, h, new File(out, name + "-" + s[0] + "-" + s[i] + (g == 1 ? "-glass" : "") + ".png"));
+                    if (i == 1 && g == 0) { dump.println("## " + name + " " + s[0]); tree(v, dump, ""); }
                 }
-            }
-        }
-        // The add-widget picker previews (previewLayout): no code and no widget.json, just the layout as it is.
-        int[] prev = { R.layout.widget_preview_today, R.layout.widget_preview_health, R.layout.widget_preview_scores, R.layout.widget_preview_activity };
-        for (int k = 0; k < SIZES.length; k++) {
-            for (int i = 1; i < SIZES[k].length; i++) {
-                RemoteViews rv = new RemoteViews(app.getPackageName(), prev[k]);
-                int w = Integer.parseInt(SIZES[k][i].split("x")[0]), h = Integer.parseInt(SIZES[k][i].split("x")[1]);
-                View v = draw(app, rv, w, h, new File(out, "preview-" + SIZES[k][0] + "-" + SIZES[k][i] + ".png"));
-                if (i == 1) { dump.println("## preview " + SIZES[k][0]); tree(v, dump, ""); }
             }
         }
         dump.close();
     }
 
+    /* A launcher builds a widget's views with a restricted context of the app's, and Android's text views skip an app's
+       own fonts (res/font) in one. Without this the pictures show letters that no phone will. */
+    static Context launcher(Context app) {
+        return new android.content.ContextWrapper(app) { @Override public boolean isRestricted() { return true; } };
+    }
+
     static View draw(Context app, RemoteViews rv, int wdp, int hdp, File to) throws Exception {
-        Context c = new ContextThemeWrapper(app, android.R.style.Theme_DeviceDefault);
+        Context c = new ContextThemeWrapper(launcher(app), android.R.style.Theme_DeviceDefault);
         float d = c.getResources().getDisplayMetrics().density;
         FrameLayout parent = new FrameLayout(c);
         View v = rv.apply(c, parent);
@@ -134,7 +131,7 @@ public class Shots {
     static void tree(View v, PrintWriter p, String in) {
         String id = "";
         try { if (v.getId() != View.NO_ID) id = v.getResources().getResourceEntryName(v.getId()); } catch (Exception e) { }
-        String t = v instanceof TextView ? " \"" + ((TextView) v).getText() + "\"" : "";
+        String t = v.getContentDescription() != null ? " \"" + v.getContentDescription() + "\"" : "";
         p.println(in + v.getClass().getSimpleName() + (id.isEmpty() ? "" : " #" + id) + t + (v.getVisibility() == View.VISIBLE ? "" : " hidden")
             + (v.hasOnClickListeners() ? " TAP" : "") + " [" + v.getWidth() + "x" + v.getHeight() + " at " + v.getLeft() + "," + v.getTop() + "]");
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) tree(((ViewGroup) v).getChildAt(i), p, in + "  ");

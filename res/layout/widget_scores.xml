@@ -1,38 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Today's scores (0.51): readiness, sleep and movement side by side, read-only. Sized so all four lines fit a
-     one-row widget (0.76: the word under each score used to be cut off there). -->
+<!-- Today's scores (0.51): readiness, sleep and movement side by side, read-only. The words are pictures (Words.java): Android skips an app's own fonts in a widget's text views. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/s_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/widget_bg"
-    android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="6dp">
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="20dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp">
-            <TextView android:id="@+id/s_v1" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text"
- />
-            <TextView android:id="@+id/s_l1" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="15dp" android:layout_marginTop="-3dp" android:gravity="center" android:ellipsize="none"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11.5sp" android:autoSizeStepGranularity="0.5sp" />
-            <TextView android:id="@+id/s_w1" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="14dp" android:layout_marginTop="-1dp" android:gravity="center" android:ellipsize="none"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="10.5sp" android:autoSizeStepGranularity="0.5sp" />
-        </LinearLayout>
-        <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginTop="9dp" android:layout_marginBottom="4dp" android:background="@color/w_line" />
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp">
-            <TextView android:id="@+id/s_v2" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text"
- />
-            <TextView android:id="@+id/s_l2" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="15dp" android:layout_marginTop="-3dp" android:gravity="center" android:ellipsize="none"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11.5sp" android:autoSizeStepGranularity="0.5sp" />
-            <TextView android:id="@+id/s_w2" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="14dp" android:layout_marginTop="-1dp" android:gravity="center" android:ellipsize="none"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="10.5sp" android:autoSizeStepGranularity="0.5sp" />
-        </LinearLayout>
-        <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginTop="9dp" android:layout_marginBottom="4dp" android:background="@color/w_line" />
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp">
-            <TextView android:id="@+id/s_v3" style="@style/W.Num" android:textSize="25sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_text"
- />
-            <TextView android:id="@+id/s_l3" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="15dp" android:layout_marginTop="-3dp" android:gravity="center" android:ellipsize="none"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11.5sp" android:autoSizeStepGranularity="0.5sp" />
-            <TextView android:id="@+id/s_w3" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="14dp" android:layout_marginTop="-1dp" android:gravity="center" android:ellipsize="none"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="10.5sp" android:autoSizeStepGranularity="0.5sp" />
-        </LinearLayout>
+        <ImageView android:id="@+id/s_c1" android:layout_width="0dp" android:layout_height="match_parent" android:scaleType="centerInside" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" />
+        <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/w_line" />
+        <ImageView android:id="@+id/s_c2" android:layout_width="0dp" android:layout_height="match_parent" android:scaleType="centerInside" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" />
+        <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/w_line" />
+        <ImageView android:id="@+id/s_c3" android:layout_width="0dp" android:layout_height="match_parent" android:scaleType="centerInside" android:layout_weight="1" android:paddingStart="4dp" android:paddingEnd="4dp" />
     </LinearLayout>
-    <TextView android:id="@+id/s_asof" style="@style/W.Foot" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
-        android:textSize="10sp" />
+    <ImageView android:id="@+id/s_asof" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="centerInside" android:layout_marginTop="6dp" />
 </LinearLayout>

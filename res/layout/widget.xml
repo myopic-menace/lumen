@@ -1,34 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Today: the one next step, then habits and to-dos. The words are pictures (Words.java): Android skips an app's own fonts in a widget's text views. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="12dp">
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="20dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
-        android:gravity="center_vertical" android:paddingBottom="8dp">
-        <TextView android:id="@+id/title" style="@style/W.Title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:text="@string/widget_title" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        android:gravity="center_vertical" android:paddingBottom="6dp">
+        <ImageView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_weight="1" />
         <!-- Water: one tap logs the usual glass (the app applies it next time it opens). -->
-        <TextView android:id="@+id/water_btn" style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textColor="@color/w_teal" android:background="@drawable/widget_btn_line"
-            android:paddingStart="11dp" android:paddingEnd="11dp" android:minHeight="48dp" android:gravity="center"
-            android:visibility="gone" android:contentDescription="Log a glass of water" />
+        <ImageView android:id="@+id/water_btn" android:layout_width="wrap_content" android:layout_height="48dp" android:scaleType="centerInside"
+            android:background="@drawable/widget_btn_line" android:paddingStart="14dp" android:paddingEnd="14dp" android:visibility="gone" />
     </LinearLayout>
     <!-- The one next step. Tapping it does it: a habit or to-do is ticked here, anything else opens Lumen at that step. -->
     <LinearLayout android:id="@+id/next_box" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_next_bg"
-        android:paddingStart="12dp" android:paddingEnd="6dp" android:paddingTop="4dp" android:paddingBottom="4dp"
+        android:paddingStart="14dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="4dp"
         android:layout_marginBottom="6dp" android:visibility="gone">
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
-            android:paddingTop="4dp" android:paddingBottom="4dp">
-            <TextView android:id="@+id/next_text" style="@style/W.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" />
-            <TextView android:id="@+id/next_sub" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" />
-        </LinearLayout>
-        <TextView android:id="@+id/next_btn" style="@style/W.Btn" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="@drawable/widget_btn"
-            android:paddingStart="12dp" android:paddingEnd="12dp" android:minHeight="48dp" android:gravity="center" android:layout_marginStart="6dp" />
+        <ImageView android:id="@+id/next_text" android:layout_width="0dp" android:layout_height="wrap_content" android:scaleType="fitStart" android:layout_weight="1" />
+        <ImageView android:id="@+id/next_btn" android:layout_width="wrap_content" android:layout_height="48dp" android:scaleType="centerInside"
+            android:background="@drawable/widget_btn" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginStart="8dp" />
     </LinearLayout>
-    <TextView android:id="@+id/empty" style="@style/W.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textSize="13sp" android:paddingStart="4dp" android:visibility="gone" />
+    <ImageView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" android:visibility="gone" />
     <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" />
+        android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" android:requiresFadingEdge="vertical" android:fadingEdgeLength="18dp" />
 </LinearLayout>

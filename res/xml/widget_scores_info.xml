@@ -5,5 +5,5 @@
     android:minResizeWidth="140dp" android:minResizeHeight="60dp"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
     android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_scores"
-    android:previewLayout="@layout/widget_preview_scores" android:previewImage="@drawable/widget_preview_scores"
+    android:previewImage="@drawable/widget_preview_scores"
     android:description="@string/scores_desc" />

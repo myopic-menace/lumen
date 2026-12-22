@@ -1812,8 +1812,8 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
   font-weight:550; text-decoration:none; color:var(--text); margin:0; text-align:center;
 }
 .one-goal .goal-mark { font-size:14px; color:var(--text2); }
-.goal-links { margin:10px 2px 0; }
-.goal-links > details.more, .goal-links > .simple-row { border-top:1px solid var(--edge); margin:0; }
+.goal-links { margin:10px 0 0; }
+.goal-links > details.more { margin:0; border-top:0; }
 .goal-links > details.more > summary, .goal-links .simple-row b { font-size:16px; font-weight:500; color:var(--text); }
 .goal-links > details.more > summary { min-height:54px; }
 .goal-links p { font-size:15px; line-height:1.5; color:var(--text2); }
@@ -2203,7 +2203,8 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/jost-400.woff2) format('woff2'); }
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/jost-500.woff2) format('woff2'); }
 @font-face { font-family: "Jost"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/jost-600.woff2) format('woff2'); }
-/* 0.95: these are now the Duskfall 2.0 tokens (Ev's standard, Dec 21 2026; replaces 1.1). One palette, no picker.
+/* Duskfall 2.0's tokens (Ev's standard, Dec 21 2026) with 2.1's changes (0.101, Dec 22 2026): one card, --sk-glass with
+   --sk-shadow, on every screen and in the tab bar; pill buttons. One palette, no picker.
    The names keep the sk- prefix, as the standard asks. */
 :root {
   color-scheme: dark;
@@ -2215,7 +2216,7 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
   --sk-ok: #9FFFE6; --sk-near: #C3D4FF; --sk-low: #FFB0C8;
   --sk-fg: 255, 255, 255; --sk-sheen: 255, 255, 255; --sk-panel: 5, 8, 16; --sk-edge-a: 0;
   --sk-drop: rgba(0, 0, 0, .55); --sk-star: 232, 238, 255;
-  --sk-r: 22px; --sk-r-pill: 999px; --sk-r-btn: 12px; --sk-r-nav: 22px; --sk-r-sheet: 22px; --sk-r-check: 7px;
+  --sk-r: 22px; --sk-r-pill: 999px; --sk-r-btn: 999px; --sk-r-field: 12px; --sk-r-nav: 22px; --sk-r-sheet: 22px; --sk-r-check: 7px;
   --sk-display: "Jost", system-ui, sans-serif; --sk-body: "Jost", system-ui, -apple-system, sans-serif;
   --sk-ls: .16em; --sk-sh: 1; --sk-blur-px: 22px; --sk-sat: 1; --sk-sheet-a: .96; --sk-gk: 1;
   --sk-spring: cubic-bezier(.45, .05, .25, 1); --sk-spring2: cubic-bezier(.45, .05, .25, 1);
@@ -2225,18 +2226,14 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { backgroun
   --sk-mint: var(--sk-a1); --sk-blue: var(--sk-a2); --sk-violet: var(--sk-a3); --sk-mint-soft: var(--sk-soft);
   --sk-aurora: linear-gradient(90deg, var(--sk-a1), var(--sk-a2) 55%, var(--sk-a3));
   --sk-aurora-diag: linear-gradient(135deg, var(--sk-a1), var(--sk-a2) 55%, var(--sk-a3));
-  --sk-sheen-l: linear-gradient(145deg, rgba(var(--sk-sheen), .07), rgba(var(--sk-sheen), 0));
-  --sk-fill-l: linear-gradient(rgba(var(--sk-panel), .38), rgba(var(--sk-panel), .38));
-  --sk-glass: var(--sk-sheen-l), var(--sk-fill-l);
+  --sk-glass: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .46), rgba(9, 13, 27, .46));
   --sk-glass-sheet: linear-gradient(145deg, rgba(var(--sk-sheen), .07), rgba(var(--sk-sheen), 0)), linear-gradient(rgba(9, 13, 25, .96), rgba(9, 13, 25, .96));
   --sk-edge: transparent; --sk-line: rgba(var(--sk-fg), .1); --sk-track: rgba(var(--sk-fg), .16);
   --sk-blur: blur(22px);
-  --sk-shadow: -5px -6px 16px rgba(255, 255, 255, .095), 8px 11px 19px -3px #000000cf, 2px 4px 6px #00000061, inset 1px 1px 1px #ffffff20, inset -1px -2px 3px #00000038;
+  --sk-line-in: inset 0 0 0 1px rgba(255, 255, 255, .13); /* the faint outline, just inside the edge */
+  --sk-shadow: var(--sk-line-in), -5px -6px 16px rgba(255, 255, 255, .09), 8px 11px 19px -3px rgba(0, 0, 0, .8), 2px 4px 6px rgba(0, 0, 0, .38);
   --sk-glowc: color-mix(in srgb, var(--sk-a2) 45%, transparent);
   --sk-inner: transparent;
-  --sk-frost: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .46), rgba(9, 13, 27, .46));
-  --sk-frost-nav: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .82), rgba(9, 13, 27, .82));
-  --sk-outline: linear-gradient(140deg, #fff, rgba(227, 234, 255, .42) 45%, rgba(243, 235, 255, .75));
   /* The older names, pointed at Duskfall so every screen follows. */
   --base: var(--sk-sky); --navy: var(--sk-sky-top); --card: #0A0E18; --raised: #0E1322; --sunk: #04070F; --sel: rgba(255, 255, 255, .12); --plum: #0E1322; --hi: rgba(255, 255, 255, .3); --div: var(--sk-line);
   --text: #F4F6FA; --text2: var(--sk-muted); --muted: var(--sk-muted); --mist: var(--sk-muted); --ink: var(--sk-ink);
@@ -3014,7 +3011,7 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { transform
 :focus-visible { outline: 2px solid var(--sk-a2); outline-offset: 2px; }
 
 /* ---------- 04 Chips: 12px corners. A chosen chip takes the gradient and ink. ---------- */
-.chip { min-height: 44px; padding: 0 16px; border-radius: var(--sk-r-btn) !important; font: 400 14px/1.2 var(--sk-body); color: var(--sk-text); background: rgba(var(--sk-fg), .07); border: 1px solid rgba(var(--sk-fg), .28); box-shadow: none; animation: none !important; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 22px !important; font: 400 14px/1.2 var(--sk-body); color: var(--sk-text); background: rgba(var(--sk-fg), .07); border: 1px solid rgba(var(--sk-fg), .28); box-shadow: none; animation: none !important; }
 .chip.on, .chip.aq, .chip[aria-pressed="true"] { color: var(--sk-ink) !important; background: linear-gradient(90deg, var(--sk-a1), var(--sk-a3)) border-box !important; border-color: transparent !important; font-weight: 600; }
 .chip.on .ic, .chip.aq .ic { color: var(--sk-ink); }
 .view .daynav .chip { background: none !important; border: 0 !important; }
@@ -3049,7 +3046,7 @@ input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top:
 .logfind .lf-open { border-radius: var(--sk-r-btn); }
 .logsearch, .tfind .logsearch { padding-left: 18px !important; }
 .view input[type=text], .view input[type=number], .view input[type=search], .view input[type=time], .view input[type=date], .view input[type=email], .view input[type=url], .view input[type=password], .view textarea, .view select {
-  border-radius: var(--sk-r-btn); font-family: var(--sk-body); }
+  border-radius: var(--sk-r-field); font-family: var(--sk-body); }
 .view .logsearch input, .view .logfind input, .view .jump-field input { border-radius: 0; }
 .view input:focus, .view textarea:focus, .view select:focus { border-color: var(--sk-a2) !important; }
 
@@ -3128,8 +3125,8 @@ html .view.enter > :nth-child(n+6) { animation-delay: calc(var(--sk-stagger) * 5
 :is(.row2, .sk-pair, .cy-btns) > :is(.btn, .fab) .ic { width: 18px; height: 18px; flex: none; }
 :is(.row2, .sk-pair, .cy-btns, .df-row) > :is(.btn, .fab), .view .sk-pair .fab { letter-spacing: .06em !important; }
 /* A standalone metric (the measure page's headline): 37px light, the gradient is the key number's. */
-.view .chgv { font: 300 37px/1.1 var(--sk-display) !important; letter-spacing: 0; font-variant-numeric: tabular-nums; background: var(--sk-aurora); -webkit-background-clip: text; background-clip: text; color: transparent !important; width: fit-content; }
-.view .chgv small { -webkit-text-fill-color: var(--sk-muted); color: var(--sk-muted); font: 400 15px var(--sk-body); }
+.view .chgv { font: 300 37px/1.1 var(--sk-display) !important; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--sk-text); }
+.view .chgv small { color: var(--sk-muted); font: 400 15px var(--sk-body); }
 /* A habit's or a to-do's own name stays as it was typed, even where it is the sheet's heading. */
 .dmid h2 { font: 400 23px/1.25 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; }
 /* Names and sentences someone wrote (a habit, a food, a trial, a goal) stay as typed where they head a page or sheet. */
@@ -3146,8 +3143,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 /* A sentence that leads a card (the Targets week) stays in sentence case at body-heading size. */
 .view h2.week-lead { font: 400 19px/1.35 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; }
 /* The ideal bedtime is the page's clock: light numbers (sk-clock), the gradient for the one key number. */
-.view .bedbig { font-family: var(--sk-display) !important; font-weight: 300 !important; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
-  background: var(--sk-aurora); -webkit-background-clip: text; background-clip: text; color: transparent !important; width: fit-content; margin-left: auto; margin-right: auto; }
+.view .bedbig { font-family: var(--sk-display) !important; font-weight: 300 !important; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--sk-text); }
 /* One-tap add on a row: a round gradient icon button (sk-icon-btn sk-a) with ink. */
 .view .quick-plus { border-radius: 50% !important; background: linear-gradient(135deg, var(--sk-a1), var(--sk-a2)) !important; color: var(--sk-ink) !important; border: 0 !important; box-shadow: none !important; }
 .view .quick-plus .ic { color: var(--sk-ink); stroke: currentColor; }
@@ -3397,25 +3393,10 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .sk-home .chdr .sub.ck { color: var(--sk-text-art) !important; }
 .sk-home .chdr .pill { color: var(--sk-text); background: rgba(9, 13, 27, .6); text-shadow: none; }
 
-/* ---------- Glass: Today's cards from the number down to Pinned. No outline, no shadow, no blur. ----------
-   Pinned and everything after it (.au-head ~, and the closing list) stay soft and raised. */
-.view.sk-home :is(.glass, .nstep, .duenow, .cnote):not(.today-list, .au-head ~ *, .au-head ~ * *, :is(.glass, .nstep, .duenow, .sheetwrap) *) {
-  --sk-tint: rgba(9, 13, 27, .5); border: 0 !important; box-shadow: none !important;
-  background: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(var(--sk-tint), var(--sk-tint)) !important; }
-/* A card above the number, or on a first run with no number at all, lies on the sky itself, so it is more solid. */
-.view.sk-home > :is(.glass, .nstep, .duenow, .cnote):not(.sk-hero ~ *, .au-head ~ *) { --sk-tint: rgba(9, 13, 27, .82); }
-.view.sk-home:not(:has(> .sk-hero)) > .au-pins > .au-pin { box-shadow: none !important; background: rgba(9, 13, 27, .82) !important; }
-.view.sk-home :is(.glass, .nstep, .duenow, .cnote):not(.today-list, .au-head ~ *, .au-head ~ * *, .sheetwrap *) :is(.muted, small, i, .kicker, .sk-sub), .view.sk-home .cnote { color: var(--sk-muted-frost); }
-.view.sk-home :is(.glass, .duenow):not(.today-list, .au-head ~ *, .au-head ~ * *, .sheetwrap *) .kicker { color: var(--sk-muted-frost) !important; }
-.view.sk-home .cnote { border-radius: var(--sk-r); padding: 14px var(--sk-pad); margin-bottom: var(--sk-gap); }
-/* The two round header buttons are glass too, and keep their outline. */
-.view.sk-home > .chdr .iconbtn { position: relative; border: 0 !important; box-shadow: none !important; background: var(--sk-frost) !important; }
-.view.sk-home > .chdr .iconbtn::before { content: "" !important; display: block !important; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border-radius: inherit; padding: 1.3px; background: var(--sk-outline); opacity: .62; pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-@media (prefers-reduced-transparency: reduce) {
-  .view.sk-home :is(.glass, .nstep, .duenow, .cnote):not(.today-list, .au-head ~ *, .au-head ~ * *, :is(.glass, .nstep, .duenow, .sheetwrap) *), .view.sk-home > .chdr .iconbtn, .view.sk-home:not(:has(> .sk-hero)) > .au-pins > .au-pin { background: #0E1424 !important; }
-  #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: #0E1424 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-}
+/* ---------- A card above the number, or on a first run with no number at all, lies on the sky itself, so it is more solid. ---------- */
+.view.sk-home > :is(.glass, .nstep, .duenow, .cnote):not(.sk-hero ~ *, .au-head ~ *), .view.sk-home:not(:has(> .sk-hero)) > .au-pins > .au-pin {
+  background: linear-gradient(145deg, rgba(214, 226, 255, .14), rgba(160, 170, 230, .04)), linear-gradient(rgba(9, 13, 27, .82), rgba(9, 13, 27, .82)) !important; }
+.view.sk-home .cnote { border-radius: var(--sk-r); padding: 14px var(--sk-pad); margin-bottom: var(--sk-gap); color: var(--sk-muted-frost); background: var(--sk-glass); box-shadow: var(--sk-shadow); }
 
 /* ---------- Readiness: the open number, straight on the sky ---------- */
 .view .sk-hero.sk-on-art { display: flex !important; align-items: center; gap: 20px; width: 100%; min-height: 206px; margin: 0 !important; padding: 0 !important; background: none !important; border: 0; box-shadow: none !important; text-align: left; color: var(--sk-text); }
@@ -3428,8 +3409,8 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .sk-tiles { gap: 16px !important; margin-bottom: 16px; }
 .view .sk-tile { gap: 0; min-height: 182px; padding: 16px 17px 0 !important; }
 .sk-tv { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 9px; row-gap: 4px; margin: 7px 0 6px; }
-.view .sk-tile .sk-num { font: 500 49px/.95 var(--sk-display) !important; letter-spacing: -.03em; padding-right: .06em; color: transparent !important; background: linear-gradient(100deg, #BAF8F0, #B4C0FF 55%, #E4C0F4); -webkit-background-clip: text; background-clip: text; }
-.view .sk-tile .sk-num.none { color: var(--sk-muted-frost) !important; background: none; }
+.view .sk-tile .sk-num { font: 300 49px/.95 var(--sk-display) !important; letter-spacing: -.02em !important; }
+.view .sk-tile .sk-num.none { color: var(--sk-muted-frost) !important; }
 .view .sk-tile .sk-sub { font-size: 13.5px; line-height: 1.35; white-space: normal; overflow: visible; }
 .sk-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: end; margin-top: auto; min-height: 70px; }
 .sk-wk > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -3438,9 +3419,9 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .sk-wk .on i { background: linear-gradient(#BAF8F0, #B4C0FF, #E4C0F4); }
 .sk-wk .on em { font-weight: 600; color: #fff; }
 
-/* ---------- Tab bar: the cards' dark glass, no colour and no outline (0.98). The underline is its only accent. ---------- */
-#tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: var(--sk-frost-nav) !important; border: 0 !important; box-shadow: none !important;
-  -webkit-backdrop-filter: blur(20px) saturate(1.35) !important; backdrop-filter: blur(20px) saturate(1.35) !important; }
+/* ---------- Tab bar: the same card as everywhere else. It floats over moving content, so it is the one that blurs. ---------- */
+#tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { background: var(--sk-glass) !important; border: 0 !important; box-shadow: var(--sk-shadow) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; backdrop-filter: blur(20px) saturate(1.3) !important; }
 #tabs::before { content: none; }
 #tabs button { color: var(--sk-muted-frost) !important; }
 #tabs button.on { color: var(--sk-a1) !important; }
@@ -3455,7 +3436,7 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .iconbtn, .chdr .gear, .hdr .find, .chdr .find, .addb { width: 46px; height: 46px; }
 .seg > .sk-ind, .view .seg > .sk-ind { border-radius: 3px; }
 /* Small tiles inside a card keep the 12px corners of buttons and chips. */
-.cy-sd, .cy-flow button, .view .tile, .line.bline { border-radius: var(--sk-r-btn); }
+.cy-sd, .cy-flow button, .view .tile, .line.bline { border-radius: var(--sk-r-field); }
 .fd-scan:active { transform: scale(1.045); }
 .view .cy-today.cy-today { margin-bottom: var(--sk-gap) !important; }
 /* Words where a pinned reading will be are not a number, so they are set as words and never break inside one. */
@@ -3466,7 +3447,7 @@ html.sk-under.sk-moved body::before { opacity: 1; }
    ========================================================================== */
 .view .pt-h { font: 400 14px/1.3 var(--sk-display) !important; letter-spacing: .16em !important; text-transform: uppercase; color: var(--sk-text); margin: 26px 0 12px; }
 .view .pt-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.view .pt-tile { min-height: 94px; padding: 11px 12px; border-radius: 16px; text-align: left; color: var(--sk-text); background: rgba(255, 255, 255, .06); }
+.view .pt-tile { min-height: 94px; padding: 11px 12px; border-radius: var(--sk-r); text-align: left; color: var(--sk-text); background: var(--sk-glass); box-shadow: var(--sk-shadow); }
 .pt-tile span, .pt-tile small { display: block; font: 400 13.5px/1.3 var(--sk-body); color: var(--sk-muted-frost); }
 .pt-tile b { display: block; font: 300 29px/1.2 var(--sk-display); font-variant-numeric: tabular-nums; }
 .pt-tile small.up { color: var(--sk-good, #9FFFE6); } .pt-tile small.dn { color: var(--sk-low, #FFB0C8); }
@@ -3476,7 +3457,7 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .pt-top > span b { display: block; font: 400 18px/1.28 var(--sk-body); text-wrap: balance; }
 .pt-top > span i { display: block; margin-top: 3px; font: 400 14px/1.35 var(--sk-body); color: var(--sk-muted); }
 .view .pt-gain { flex: none; min-width: 44px; min-height: 44px; padding: 0; text-align: right; font: 400 13px/1.25 var(--sk-body); color: var(--sk-muted-frost); }
-.pt-gain b { display: block; font: 300 29px/1 var(--sk-display); color: #BAF8F0; font-variant-numeric: tabular-nums; }
+.pt-gain b { display: block; font: 300 29px/1 var(--sk-display); color: var(--sk-text); font-variant-numeric: tabular-nums; }
 .pt-bars { margin-top: 10px; }
 .pt-bar { display: grid; grid-template-columns: minmax(0, 7.6em) minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 27px; font: 400 14px/1.25 var(--sk-body); color: var(--sk-muted-frost); }
 .pt-bar i { display: block; height: 10px; } .pt-bar u { display: block; height: 100%; border-radius: 0 5px 5px 0; background: #7180B8; } .pt-bar.w u { background: #BAF8F0; }
@@ -3545,17 +3526,17 @@ html:has(.view.review-open) #fade { display: none; }
 .view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
 .view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }
 
+/* ==========================================================================
    Longevity: the card at the top of Health, and its detail
    ========================================================================== */
 .view .lg-card { display: block !important; width: 100%; margin: 0 0 16px !important; padding: 17px var(--sk-pad) 12px !important; text-align: left; color: var(--sk-text); }
 .lg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 6px; } .lg-top > span { min-width: 0; } .lg-top .kicker { display: block; margin: 0; }
-.view .lg-card .sk-num { flex: none; font: 500 54px/.95 var(--sk-display) !important; letter-spacing: -.03em; padding-right: .06em; color: transparent !important; background: linear-gradient(100deg, #BAF8F0, #C9CCFF); -webkit-background-clip: text; background-clip: text; }
-.view .lg-card .sk-num.none { color: var(--sk-muted-frost) !important; background: none; }
+.view .lg-card .sk-num { flex: none; font: 300 54px/.95 var(--sk-display) !important; letter-spacing: -.02em !important; }
+.view .lg-card .sk-num.none { color: var(--sk-muted-frost) !important; }
 .lg-sub { display: block; margin-top: 4px; font: 400 13.5px/1.35 var(--sk-body); color: var(--sk-muted-frost); }
 .lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
 .pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
 .lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
-=======
 /* Explore as topics (0.100, Ev's pick B+D): the topic on top, what changed in words under it, the rest in one line. */
 .view .ex-name { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 8px; }
 .view .ex-name h2 { flex: 1; min-width: 0; margin: 0; font: 500 21px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
@@ -3577,7 +3558,42 @@ html:has(.view.review-open) #fade { display: none; }
 .tpcard .pin-chart { display: block; width: 100%; height: auto; } .tpcard .pin-chart path { display: none; } .tpcard .pin-chart polyline { stroke-width: 1.1; } .tpcard .pin-chart circle { r: 1.8px; }
 .view .topic .tphd + .tpsame { padding-top: 0; }
 
-/* ===================================================================
+/* ==============================================================================================================
+   0.102 Duskfall 2.1 (Ev's One look picks, Dec 22 2026): one frosted card everywhere with a faint outline and a raised
+   shadow, mint capitals for card titles, light white numbers, pill buttons. The card itself is the --sk-glass and
+   --sk-shadow tokens. Only the tab bar blurs: behind the cards is a plain fade, where a blur would look the same.
+   ===================================================================================================================== */
+/* The cards are frosted glass on every screen now, so their secondary text is the lighter one everywhere. */
+.view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .nstep, .daily-meter, .logstats, .week-view.tgt, .cnote), .sheet .glass { --sk-muted: var(--sk-muted-frost); --muted: var(--sk-muted-frost); --text2: var(--sk-muted-frost); --mist: var(--sk-muted-frost); }
+/* Titles of cards, sections and sheets: mint, wide capitals. Page titles stay white and larger. */
+h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker,
+.view .week-view > .kicker, .view .week-view .health-more, .view .pin-history > summary b, .view .pt-h, .view.sk-home .kicker {
+  font: 500 12.5px/1.35 var(--sk-display) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase !important; color: var(--sk-soft) !important; }
+/* A tile or a chip-sized thing inside a card has the outline only: raised on raised looks muddy. */
+.view :is(.glass, .duenow, .nstep, .hlist) :is(.glass, .iconbtn, .addb, .fd-scan, .logfind, .logsearch):not(.sheetwrap *), .sheet :is(.iconbtn, .addb) { box-shadow: var(--sk-line-in) !important; }
+.iconbtn, .chdr .gear, .hdr .find, .chdr .find, .addb { background: var(--sk-glass) !important; }
+.chip:not(.on, .aq, [aria-pressed="true"]) { border-color: rgba(255, 255, 255, .13); }
+.logfind, .jump-top .logsearch.jump-field, .logsearch { border-radius: var(--sk-r-pill) !important; }
+/* A page's own title is white; the sentences and names that lead a card are read, not labels, so they stay as written. */
+.fhdr h2:not(.ttlin) { font: 400 min(18px, 4.6vw)/1.3 var(--sk-display) !important; color: var(--sk-text) !important; }
+:is(.view .pt-bed, .view .pt-aff, .view .ex-week, .view .ex-name, .dmid) h2, .view h2.week-lead, h2.df-name, .view h2.df-name, .fhdr .ttlin { color: var(--sk-text) !important; }
+/* The small tiles name what they show in the same mint capitals, a little closer together so the words fit. */
+.view .au-pin > span:first-child { color: var(--sk-soft) !important; }
+.view .pt-tile > span { font: 500 min(11.5px, 2.8vw)/1.45 var(--sk-display); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-soft); }
+.view .topic .tphd b { font: 500 12.5px/1.35 var(--sk-display); letter-spacing: var(--sk-ls); text-transform: uppercase; color: var(--sk-soft); }
+.view .sk-tile { padding: min(20px, 4.8vw) min(20px, 4.8vw) 0 !important; }
+:is(.logfind, .logsearch) .iconbtn { box-shadow: var(--sk-line-in) !important; }
+#pin-results { margin-top: 14px; } #pin-results > p { margin: 14px 0; }
+@media (prefers-reduced-transparency: reduce) {
+  :root { --sk-glass: linear-gradient(#0E1424, #0E1424); }
+  #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+/* Narrow phones: a tile's title and a pair of buttons tighten before a word breaks or touches the edge. */
+@media (max-width: 380px) {
+  .cy-tile .kicker { font-size: 11.5px !important; letter-spacing: .05em !important; }
+  :is(.row2, .sk-pair, .cy-btns, .df-row) > :is(.btn, .fab) { font-size: 12.5px !important; letter-spacing: .02em !important; padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 340px) { :is(.row2, .sk-pair) > .btn .ic { display: none; } }
 
 /* 0.101.1: the gratitude journal opens the morning check-in, in a card of its own. */
 .view .goodthings { margin-bottom: 16px; }
