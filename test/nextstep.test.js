@@ -33,7 +33,9 @@ t('a normal day offers the full version with its cue', () => {
 
 t('never miss twice: after a missed day the step shrinks on its own', () => {
   const { S, h } = setup();
-  HB.setValue(S, h.id, '2026-12-12', 1); // done Saturday, missed Sunday
+  HB.setValue(S, h.id, '2026-12-12', 1); // done Saturday, nothing logged Sunday
+  assert.strictEqual(NS.step(S, today, {}).size, 'full'); // a blank day is unknown, not a miss
+  HB.setNo(S, h.id, '2026-12-13', true);
   const st = NS.step(S, today, {});
   assert.strictEqual(st.size, 'small'); assert.strictEqual(st.key, 'miss'); assert.strictEqual(st.text, 'Step outside for two minutes');
   // An excused day (away) is not a miss.
@@ -78,8 +80,10 @@ t('consistency, not streaks: small days count, today only once it is done', () =
   ['2026-12-08', '2026-12-09', '2026-12-11', '2026-12-12'].forEach(d => HB.setValue(S, h.id, d, 1));
   NS.done(S, '2026-12-13', true);
   const c = NS.consistency(S, NS.focus(S), today);
-  // Dec 1 to 13: 13 counted days, 5 done.
-  assert.strictEqual(c.n, 13); assert.strictEqual(c.pct, 38);
+  assert.strictEqual(c.n, 5); assert.strictEqual(c.pct, 100); // blank days are left out
+  ['2026-12-05', '2026-12-06', '2026-12-07'].forEach(d => HB.setNo(S, h.id, d, true));
+  const c2 = NS.consistency(S, NS.focus(S), today);
+  assert.strictEqual(c2.n, 8); assert.strictEqual(c2.pct, 63);
   assert.strictEqual(c.week, 0); // Monday: this week starts today
   NS.done(S, today, false);
   assert.strictEqual(NS.consistency(S, NS.focus(S), today).week, 1);

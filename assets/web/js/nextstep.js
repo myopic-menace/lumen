@@ -41,13 +41,13 @@
     return h.kind === 'check' ? 'The two-minute version of ' + h.name.charAt(0).toLowerCase() + h.name.slice(1) : h.name + ': just ' + unitTxt(h, smallGoal(h));
   }
 
-  // The last scheduled day before `day` that counted: 'done', 'miss' or null (nothing counted yet).
+  // The last scheduled day before `day` that anyone can speak for: 'done', 'miss' or null. Blank days are passed over.
   function lastResult(S, h, day) {
     var v = HB.values(S, h.id), began = h.created || null;
     for (var i = 1; i <= 14; i++) {
       var d = addDays(day, -i);
       if (began && d < began) return null;
-      if (!HB.scheduled(h, d) || HB.excused(S, h, d)) continue;
+      if (!HB.scheduled(h, d) || HB.excused(S, h, d) || HB.unknown(h, v[d], d)) continue;
       return HB.complete(h, v[d], d) ? 'done' : (began || Object.keys(v).some(function (k) { return k < d; })) ? 'miss' : null;
     }
     return null;
@@ -74,7 +74,7 @@
     if (!h) return null;
     var v = HB.values(S, h.id)[day] || 0, sz = size(S, h, day, ctx), small = sz.size === 'small';
     return { h: h, size: sz.size, why: sz.why, key: sz.key, chosen: !!sz.chosen, cue: h.cue || '', text: small ? smallText(h) : fullText(h, day), other: small ? fullText(h, day) : smallText(h),
-      done: HB.complete(h, v, day), mini: (h.minis || []).indexOf(day) >= 0, scheduled: HB.scheduled(h, day) && !HB.excused(S, h, day) };
+      done: HB.complete(h, v, day), mini: (h.minis || []).indexOf(day) >= 0, scheduled: HB.scheduled(h, day) && !HB.excused(S, h, day) && !HB.saidNo(h, day) };
   }
 
   // Done: the full version ticks the habit to its target, the small one to its small goal and marks the day.
@@ -90,7 +90,7 @@
     return true;
   }
 
-  /* Consistency instead of a streak: the share of counted days done over the last n (small days count), and how
+  /* Consistency instead of a streak: the share of logged days done over the last n (small days count), and how
      many days this week the person showed up. */
   function consistency(S, h, day, n) {
     n = n || 28;
@@ -100,7 +100,7 @@
       if (began && d < began) break;
       if (!HB.scheduled(h, d) || HB.excused(S, h, d)) continue;
       var c = HB.complete(h, v[d], d);
-      if (d === day && !c) continue; // today isn't over
+      if (!c && (d === day || HB.unknown(h, v[d], d))) continue; // today isn't over, and a blank day is unknown
       cnt++; if (c) { ok++; if (d >= wkStart) wk++; }
     }
     return { pct: cnt ? Math.round(100 * ok / cnt) : null, n: cnt, week: wk };
