@@ -177,8 +177,8 @@ t('widget rows for today and tomorrow, and taps made while closed', () => {
   assert.deepStrictEqual(Object.keys(W.days), ['2026-12-12', '2026-12-13']);
   assert.deepStrictEqual(W.days['2026-12-12'].habits.map(x => x.name), ['Stretch', 'Water']);
   assert.strictEqual(W.days['2026-12-12'].habits[1].step, 2);
-  assert.deepStrictEqual(W.days['2026-12-12'].todos.map(x => x.name + '|' + x.sub), ['Call the bank|10:00']);
-  assert.deepStrictEqual(W.days['2026-12-13'].todos.map(x => x.sub), ['late · 10:00']);
+  assert.deepStrictEqual(W.days['2026-12-12'].todos.map(x => x.name + '|' + x.sub), ['Call the bank|10:00 AM']);
+  assert.deepStrictEqual(W.days['2026-12-13'].todos.map(x => x.sub), ['late · 10:00 AM']);
   const n2 = HB.applyActions(S, [
     { type: 'habitTap', id: h.id, day: '2026-12-12', ts: T0 }, { type: 'habitTap', id: w.id, day: '2026-12-12', ts: T0 },
     { type: 'todoFinish', id: td.id, day: '2026-12-12', ts: T0 }, { type: 'habitTap', id: 'gone', day: '2026-12-12' }, { type: 'bogus', id: 'x', day: '2026-12-12' }]);
@@ -305,6 +305,13 @@ t('0.49 quick add reads a date and time off the end only', () => {
   const q = (x) => HB.parseQuick(x, '2026-12-15'); // a Tuesday
   assert.deepStrictEqual(q('Call Sam tomorrow 5pm'), { name: 'Call Sam', due: '2026-12-16', time: 1020 });
   assert.deepStrictEqual(q('Call Sam at 5:30 p.m. tomorrow'), { name: 'Call Sam', due: '2026-12-16', time: 1050 });
+  // Repeats, and several weekdays without "every" left alone.
+  assert.deepStrictEqual(q('Trash every friday'), { name: 'Trash', due: '2026-12-18', time: -1, repeat: 'weekdays', days: 16 });
+  assert.deepStrictEqual(q('Gym every mon, wed and fri 6am'), { name: 'Gym', due: '2026-12-16', time: 360, repeat: 'weekdays', days: 21 });
+  assert.deepStrictEqual(q('Inbox every weekday'), { name: 'Inbox', due: '2026-12-15', time: -1, repeat: 'weekdays', days: 31 });
+  assert.deepStrictEqual(q('Water plants every day'), { name: 'Water plants', due: '2026-12-15', time: -1, repeat: 'days', every: 1 });
+  assert.deepStrictEqual(q('Gym mon wed fri'), { name: 'Gym mon wed fri', due: '', time: -1 });
+  assert.deepStrictEqual(q('Check every option'), { name: 'Check every option', due: '', time: -1 });
   assert.deepStrictEqual(q('Meet 17:30'), { name: 'Meet', due: '2026-12-15', time: 1050 });
   assert.deepStrictEqual(q('Water plants friday'), { name: 'Water plants', due: '2026-12-18', time: -1 });
   assert.strictEqual(q('Haircut tues').due, '2026-12-22'); // the same weekday means next week
