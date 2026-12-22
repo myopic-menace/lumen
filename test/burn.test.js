@@ -64,4 +64,12 @@ t('a workout across midnight finds the ring\'s calories on both days', () => {
   const s = S([cardio('Cycle', '23:45', 30, { src: 'hc' })], Object.assign(day(five(1425, 15, 50)), { '2026-12-12': { burn5: five(0, 15, 50) } }));
   assert.strictEqual(run(s).activeCalLogged, 232 - 100);
 });
+t('only heart rate from the ring\'s exercise measurement is used (zones.js)', () => {
+  const Z = require('../assets/web/js/zones.js'), s = S([cardio('StairMaster', '18:00', 30)]);
+  s.hrz = { 'lumen-1': { at: D + 'T18:00', min: 30, bins: { 60: 1700 } } }; // single beats in motion: far too low
+  const ctx = { session: e => Z.sessionFor(s, e) };
+  assert.strictEqual(run(s, ctx).activeCalLogged, 280);
+  s.hrz['lumen-1'] = { at: D + 'T18:00', min: 30, ex: 1, bins: { 135: 1700 } };
+  assert.ok(run(s, ctx).activeCalLogged > 280);
+});
 console.log('burn: ' + n + ' tests passed');

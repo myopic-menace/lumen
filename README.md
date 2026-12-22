@@ -6,6 +6,8 @@
 
 **0.122.0** · [Lumen says why your ring won't sync, and turns Bluetooth on for you](releases/notes-0.122.0.md)
 
+**0.125.0** · [Workout heart rate from the ring's exercise measurement](releases/notes-0.125.0.md)
+
 **0.121.0** · [Share with AI: one file of everything, for any AI app](releases/notes-0.121.0.md) · [how it works](docs/SHARE-WITH-AI.md)
 
 **0.119.0** · [Supplements logged together are one entry, and gratitude sits in the morning check-in](releases/notes-0.119.0.md)

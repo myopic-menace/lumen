@@ -51,4 +51,20 @@ t('a day and a span need a max and recorded heart rate', () => {
   assert.strictEqual(ZN.forEntry(S, { at: '2026-12-13T12:00', min: 30 }), null);
 });
 
+t('the session behind a workout, and its average', () => {
+  const S = { hrMax: 190, hrz: { 'lumen-1': { at: '2026-06-01T10:00', min: 30, ex: 1, bins: { '85': 900, '95': 900 } } } };
+  const e = { at: '2026-06-01T10:00', min: 30 };
+  assert.strictEqual(ZN.sessionFor(S, e).id, 'lumen-1');
+  assert.strictEqual(ZN.average(S.hrz['lumen-1'].bins), 93);
+  assert.strictEqual(ZN.average({}), null);
+  assert.strictEqual(ZN.sessionFor(S, { at: '2026-06-01T15:00', min: 30 }), null);
+  assert.strictEqual(ZN.forEntry({ hrz: S.hrz }, e), null);
+  assert.ok(ZN.forEntry(S, e) && ZN.day(S, '2026-06-01') && ZN.span(S, '2026-06-01', '2026-06-01').sessions === 1);
+  delete S.hrz['lumen-1'].ex; // read beat by beat, before 0.125: kept, never counted
+  assert.strictEqual(ZN.forEntry(S, e), null);
+  assert.strictEqual(ZN.day(S, '2026-06-01'), null);
+  assert.strictEqual(ZN.span(S, '2026-06-01', '2026-06-01').sessions, 0);
+  assert.strictEqual(ZN.sessionFor(S, e, true).id, 'lumen-1');
+});
+
 console.log(n + ' heart rate zone checks passed');

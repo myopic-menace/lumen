@@ -746,7 +746,7 @@ public class MainActivity extends Activity {
             // 0.51: a workout or breathing session in progress, with live heart rate from the ring.
             case "liveStart": {
                 boolean hr = a.optBoolean("hr") && RingLink.paired(this) && hasRingPermissions() && !ringBusy;
-                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr, a.optBoolean("gps"), a.optBoolean("again")).toString();
+                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr, a.has("act") ? new int[]{ a.optInt("act"), a.optInt("rest"), a.optInt("max") } : null, a.optBoolean("gps"), a.optBoolean("again")).toString();
             }
             case "liveTake": return Live.take(a.optInt("from", 0), a.optInt("fromFix", 0)).toString();
             case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";

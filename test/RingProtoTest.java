@@ -36,6 +36,25 @@ public class RingProtoTest {
         eq("live beat ibi", 600, beat[1]);
         eq("live beat bpm", 100, beat[0]);
         eq("live beat invalid", null, RingProto.liveBeat(ps("2f0828020001000058" + "22").get(0)) == null ? null : "beat");
+        // one missed beat, or a hand that hides every other beat now and then, never shows as a heart rate
+        RingProto.Beats bs = new RingProto.Beats();
+        eq("beats: too few", 0, bs.add(1000, 0) + bs.add(1000, 1000) + bs.add(1000, 2000));
+        eq("beats: middle", 60, bs.add(1000, 3000));
+        eq("beats: one missed beat", 60, bs.add(2000, 5000));
+        eq("beats: after a gap", 0, bs.add(1000, 30000));
+        RingProto.Beats mix = new RingProto.Beats(); int said = 0;
+        for (int i = 0; i < 20; i++) said += mix.add(i % 2 == 0 ? 353 : 706, i * 600L);
+        eq("beats: no agreement", 0, said);
+        // workout heart rate (0.125): reference project exercise_start and feature_latest
+        eq("workout settings", "2f0729030e003732be", RingProto.hex(RingProto.reqWorkoutHr(14, 55, 190)));
+        eq("workout mode", "2f03220302", RingProto.hex(RingProto.reqSetFeatureMode(RingProto.FEATURE_EXERCISE_HR, RingProto.MODE_REQUESTED)));
+        eq("workout latest", "2f022403", RingProto.hex(RingProto.reqFeatureLatest(3)));
+        eq("workout settings taken", true, RingProto.accepted(ps("2f032a0300").get(0)));
+        eq("workout settings refused", false, RingProto.accepted(ps("2f032a0301").get(0)));
+        eq("workout bpm", 170, RingProto.workoutBpm(ps("2f0f2503000202000005100" + "01daa00ab1b").get(0)));
+        eq("workout bpm not available", 0, RingProto.workoutBpm(ps("2f0f250302000000000510001daa00ab1b").get(0)));
+        eq("workout bpm none yet", 0, RingProto.workoutBpm(ps("2f0f250300020200000510001d0000ab1b").get(0)));
+        eq("workout bpm is not a beat", null, RingProto.liveBeat(ps("2f0f250300020200000510001daa00ab1b").get(0)) == null ? null : "beat");
         eq("battery", "0c00", RingProto.hex(RingProto.reqBattery()));
         // Ring 5 packs several frames in one notification
         List<RingProto.Packet> many = RingProto.parseMany(RingProto.unhex("0d01591302aabb2f022e00ff"));
