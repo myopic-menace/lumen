@@ -85,8 +85,8 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
   const food = require('../assets/web/js/foodday.js');
   const list = food.slots(state, day, [], tomorrow+'T00:30');
   check('overnight food stays due and sorts last', list.map(x=>x.time).join() === '03:00,23:00,00:30' && list[2].state === 'due');
-  const before = food.slots(state, day, [{type:'food',slot:'shake@23:00'}], day+'T23:45');
-  check('Today sees a shake due across midnight', food.next(before, day+'T23:45', state)?.time === '00:30');
+  const dueAt = t => food.next(food.slots(state, day, [{type:'food',slot:'shake@23:00'}], t));
+  check('Today sees a shake due across midnight, and not before its time (0.113.1)', dueAt(tomorrow+'T00:30')?.time === '00:30' && dueAt(day+'T23:45') === null);
   for (const [start, time, date] of [[180,'00:00',tomorrow],[180,'02:59',tomorrow],[180,'03:00',day],[180,'23:59',day],[0,'00:30',day],[300,'04:00',tomorrow]]) {
     const s = {plan:{dayStart:start},foodDay:{mode:'times',routines:[{id:'r',name:'Shake',times:[time],remind:true}]}};
     const r = food.reminders(s, +new Date(day+'T00:00')-1, 1, ()=>[], day)[0];
