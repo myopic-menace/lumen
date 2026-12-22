@@ -15,6 +15,8 @@
    And habits, and weekdays for the nights of a skincare rotation:
      habits: [{ name, same, when: 'morning'|'afternoon'|'evening', days: ['mon', ...] or perWeek: 3, avoid, cue, small }]
      rotation: { evening: [{ name, days: ['mon', 'wed'], steps: [...] }, ...] }
+   Any row can start as left out in the preview with "add": false. A step named after a skincare product that is left
+   out is dropped from the rotation too.
    A habit already on the list under its name or one of the names in same is left alone.
    A tag is only ever set to repeat (LS.tagRules). An answer already logged always wins over it. */
 (function (root) {
@@ -134,6 +136,8 @@
     return mask === 127 ? 'every day' : mask === 31 ? 'weekdays' : mask === 96 ? 'weekends' : WEEK.filter(function (w, i) { return mask & 1 << i; }).join(', ');
   }
 
+  function ask(x, o) { if (x.add === false) o.ask = true; return o; }
+
   // Read the file into a clean list of supplements and skincare products. Throws with a plain reason when the
   // file is not an import file. Rows that can't be used are listed in skipped with why.
   function parse(text) {
@@ -152,7 +156,7 @@
       if (x.note) s.note = str(x.note, 200);
       if (x.med === true) s.med = true;
       s.when = slots(x.when);
-      out.supplements.push(s);
+      out.supplements.push(ask(x, s));
     });
     (Array.isArray(j.skincare) ? j.skincare : []).forEach(function (x, i) {
       var name = x && str(x.name, 80);
@@ -163,7 +167,7 @@
       if (x.note) p.note = str(x.note, 200);
       if (+x.spf >= 1 && +x.spf <= 100) p.spf = Math.round(+x.spf);
       if (x.addToRoutine === true) p.addToRoutine = true;
-      out.skincare.push(p);
+      out.skincare.push(ask(x, p));
     });
     (Array.isArray(j.habits) ? j.habits : []).forEach(function (x, i) {
       var name = x && str(x.name, 80);
@@ -176,7 +180,7 @@
       else if (+x.perWeek >= 1 && +x.perWeek <= 7) { h.sched = 'perWeek'; h.perWeek = Math.round(+x.perWeek); }
       if (x.cue) h.cue = str(x.cue, 120);
       if (x.small) h.small = str(x.small, 160);
-      out.habits.push(h);
+      out.habits.push(ask(x, h));
     });
     // A rotating routine: { evening: [{ name, steps: [...], days }, ...], morning: [...] }, 2 to 8 nights each.
     out.rotation = {};
@@ -198,7 +202,7 @@
     (Array.isArray(j.nightsAway) ? j.nightsAway : []).forEach(function (x, i) {
       var to = x && (x.to || x.from);
       if (!x || !isDay(x.from) || !isDay(to) || to < x.from) { out.skipped.push('Nights away ' + (i + 1) + ': check the dates'); return; }
-      out.nights.push({ from: x.from, to: to });
+      out.nights.push(ask(x, { from: x.from, to: to }));
     });
     (Array.isArray(j.tags) ? j.tags : []).forEach(function (x, i) {
       var name = x && str(x.name, 40).replace(/\s+/g, ' ');
@@ -341,6 +345,7 @@
       rows.push({ kind: 'habit', name: it ? it.name : x.name, act: it ? 'same' : 'add', what: it ? [it.archived ? 'archived, and kept that way' : 'your habit is kept'] : [how, when].filter(Boolean), src: x });
     });
     if (LS && data.tags) planNights(S, data, LS, rows);
+    rows.forEach(function (r) { if (r.src.ask && r.act !== 'same' && r.kind !== 'past') r.skip = true; });
     var n = function (a) { return rows.filter(function (r) { return r.act === a; }).length; };
     return { rows: rows, adds: n('add'), fills: n('fill'), same: n('same'), skipped: data.skipped || [] };
   }
@@ -349,17 +354,21 @@
   function apply(S, P, LS, opts) {
     var now = (opts && opts.now) || Date.now(), done = { added: 0, filled: 0 };
     S.items.skincare = S.items.skincare || [];
+    var out = P.rows.filter(function (r) { return r.kind === 'skincare' && r.skip; }).map(function (r) { return r.src.name.slice(0, 40).toLowerCase(); });
     P.rows.forEach(function (r) {
       if (r.act === 'same' || r.skip) return;
       if (r.kind === 'nights' || r.kind === 'tag' || r.kind === 'past') { applyNights(S, r, LS, done); return; }
       var s = r.src, f;
       if (r.kind === 'rotation') {
         S.care = S.care || {}; S.care.skin = S.care.skin || {}; S.care.skin.rot = S.care.skin.rot || {};
-        if (!(Array.isArray(S.care.skin.rot[s.when]) && S.care.skin.rot[s.when].length >= 2)) { S.care.skin.rot[s.when] = s.nights; done.added++; }
+        if (!(Array.isArray(S.care.skin.rot[s.when]) && S.care.skin.rot[s.when].length >= 2)) {
+          var L = s.nights.map(function (n) { return Object.assign({}, n, { steps: n.steps.filter(function (t) { return out.indexOf(t.toLowerCase()) < 0; }) }); }).filter(function (n) { return n.steps.length; });
+          if (L.length >= 2) { S.care.skin.rot[s.when] = L; done.added++; }
+        }
         return;
       }
       if (r.kind === 'habit') {
-        f = Object.assign({}, s, { created: (opts && opts.today) || localDay(now) }); delete f.same;
+        f = Object.assign({}, s, { created: (opts && opts.today) || localDay(now) }); delete f.same; delete f.ask;
         LS.saveItem(S, 'habit', f, { now: now }); done.added++;
         return;
       }

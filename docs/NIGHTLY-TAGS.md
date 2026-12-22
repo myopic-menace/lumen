@@ -23,7 +23,9 @@ answer always wins, and one tap on Skip in the tag screen answers no for that ni
 
 `[{ from, to }]`, the first and last **night** slept away. A night belongs to the day it starts on.
 `LS.awayNight(S, day)` also counts the dates in Settings, Away. When those run through the day home after a planned
-stay, that last day is not a night away. The list does not quiet reminders; the Away dates do that.
+stay, that last day is not a night away. Away also turns on by itself
+from the first day of a planned stay through the day home (`LS.awayOn`, `LS.stayOn`): away usuals, quiet reminders. "I'm
+back home" ends a stay early (`LS.endStay`).
 
 ## Import file
 

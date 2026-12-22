@@ -691,8 +691,10 @@
   }
   /* Away: a date range (from, to inclusive; no end = until you say you're back) with its own usual tags and a
      list of habits and supplements whose reminders stay quiet. It changes suggestions and reminders only; nothing
-     is logged for you, and the days are not marked as anything until you confirm tags yourself. */
-  function awayOn(S, day) {
+     is logged for you, and the days are not marked as anything until you confirm tags yourself.
+     Nights away planned ahead turn it on by themselves, from the first day through the day home (stayOn). */
+  function awayOn(S, day) { return rangeOn(S, day) || !!stayOn(S, day); }
+  function rangeOn(S, day) {
     var a = S.away;
     return !!(a && a.from && day && day >= a.from && (!a.to || day <= a.to));
   }
@@ -702,12 +704,24 @@
     return (Array.isArray(S.nightsAway) ? S.nightsAway : []).filter(function (a) { return a && a.from && a.to && a.from <= a.to; })
       .sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; });
   }
+  // The planned stay a day belongs to, its day home included. back: the day the person said they were home early.
+  function stayOn(S, day) {
+    return day && nightsAway(S).filter(function (a) { return day >= a.from && day <= addDaysIso(a.to, 1) && !(a.back && day >= a.back); })[0] || null;
+  }
+  // "I'm back home" during a planned stay: tonight and later nights of it are no longer away.
+  function endStay(S, day) {
+    var x = stayOn(S, day); if (!x) return false;
+    S.nightsAway = nightsAway(S).filter(function (a) { return a.from !== x.from; });
+    if (x.from < day) S.nightsAway.push(Object.assign({}, x, { to: x.to < day ? x.to : addDaysIso(day, -1), back: day }));
+    S.nightsAway = nightsAway(S);
+    return true;
+  }
   function planned(S, day) { return nightsAway(S).some(function (a) { return day >= a.from && day <= a.to; }); }
   // Slept away on the night that starts on this day? The Away dates count too, but when their last day follows a planned
   // night away, that is the day home.
   function awayNight(S, day) {
     if (planned(S, day)) return true;
-    return awayOn(S, day) && !(S.away.to === day && planned(S, addDaysIso(day, -1)));
+    return rangeOn(S, day) && !(S.away.to === day && planned(S, addDaysIso(day, -1)));
   }
   // Adds one stay. Touching or overlapping stays become one. Returns false when every night was already there.
   function addNightsAway(S, from, to) {
@@ -721,8 +735,9 @@
     S.nightsAway = keep.concat([a]); S.nightsAway = nightsAway(S);
     return true;
   }
+  function awaySet(S) { return S.away && Array.isArray(S.away.tags) ? S.away.tags : ['Away']; }
   function usualTags(S, day) {
-    var list = day && awayOn(S, day) ? (S.away.tags || []) : S.tagUsuals;
+    var list = day && awayOn(S, day) ? awaySet(S) : S.tagUsuals;
     var names = Array.isArray(list) ? list : [], seen = Object.create(null);
     return names.map(tagName).filter(function (n) {
       var k = n.toLowerCase(); if (!k || seen[k]) return false; seen[k] = true; return true;
@@ -733,7 +748,7 @@
     if (!name) throw new Error('Type or choose a tag');
     var names = usualTags(S, day), key = name.toLowerCase(), at = names.findIndex(function (n) { return n.toLowerCase() === key; });
     if (at >= 0) names.splice(at, 1); else names.push(name);
-    if (day && awayOn(S, day)) S.away.tags = names; else S.tagUsuals = names;
+    if (day && awayOn(S, day)) { S.away = S.away || { mute: [] }; S.away.tags = names; } else S.tagUsuals = names;
     return at < 0;
   }
   function confirmUsualTags(S, day, at) {
@@ -1129,7 +1144,7 @@
   }
 
   var api = { doseUnit: doseUnit, doseWords: doseWords,
-    tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, awayNight: awayNight, nightsAway: nightsAway, addNightsAway: addNightsAway, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
+    tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, stayOn: stayOn, endStay: endStay, awayNight: awayNight, nightsAway: nightsAway, addNightsAway: addNightsAway, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,

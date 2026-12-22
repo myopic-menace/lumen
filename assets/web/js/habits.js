@@ -462,7 +462,7 @@
   // Away (Settings > Away): the habits and supplements picked there stay quiet on those days.
   function awayMuted(S, day, id) {
     var a = S.away;
-    return !!(a && a.from && day >= a.from && (!a.to || day <= a.to) && (a.mute || []).indexOf(id) >= 0);
+    return !!a && (a.mute || []).indexOf(id) >= 0 && LS.awayOn(S, day);
   }
   function reminders(S, now, days) {
     now = now || Date.now(); days = days || 7;
