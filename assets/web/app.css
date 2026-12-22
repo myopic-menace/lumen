@@ -3594,3 +3594,8 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
   :is(.row2, .sk-pair, .cy-btns, .df-row) > :is(.btn, .fab) { font-size: 12.5px !important; letter-spacing: .02em !important; padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 340px) { :is(.row2, .sk-pair) > .btn .ic { display: none; } }
+
+/* 0.101.1: the gratitude journal opens the morning check-in, in a card of its own. */
+.view .goodthings { margin-bottom: 16px; }
+.view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
+.view .goodthings .field { margin-top: 10px; }

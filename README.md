@@ -4,6 +4,8 @@
 
 **0.102.0** · [Your One look picks, on every screen and widget](releases/notes-0.102.0.md)
 
+**0.101.1** · [Three good things first on the morning check-in](releases/notes-0.101.1.md)
+
 **0.101.0** · [New Sleep, Readiness and Movement scores and a Longevity score, built from the largest studies on living longer](releases/notes-0.101.0.md)
 
 **0.100.0** · [Explore shows your topics, and says in words what changed](releases/notes-0.100.0.md)
