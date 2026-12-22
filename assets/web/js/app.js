@@ -4691,6 +4691,13 @@
       var sel = tags.some(function (x) { return x.toLowerCase() === n.toLowerCase(); });
       return '<button class="chip' + (sel ? ' on' : '') + '" aria-pressed="' + sel + '" data-act="awtag" data-id="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
       '<div class="inrow">' + '<input id="aw-tag" class="inbox" maxlength="40" autocomplete="off" placeholder="Another tag" aria-label="Another tag">' + '<button class="btn ghost" data-act="awtagadd">Add</button></div></div>';
+    // Nights away planned ahead: tags marked "Not on nights away" are off on these, whether or not Away is on.
+    var stays = LS.nightsAway(S).filter(function (x) { return x.to >= t; });
+    h += '<div class="hsec"><span class="kicker">Nights away ahead</span><span>Tags set to "Not on nights away" are off on these nights. A night belongs to the day it starts.</span></div>';
+    h += '<div class="glass card">' + (stays.length ? '<div class="lines">' + stays.map(function (x) {
+      var n = Math.round((Date.parse(x.to) - Date.parse(x.from)) / 864e5) + 1, name = igSpan(x.from, x.to);
+      return '<div class="line"><span class="k"><b>' + esc(name) + '</b><i>' + esc(x.from.slice(0, 4) + ' · ' + n + (n === 1 ? ' night' : ' nights')) + '</i></span><button class="chip" data-act="awnightdel" data-id="' + esc(x.from) + '" aria-label="' + esc('Remove ' + name) + '">Remove</button></div>'; }).join('') + '</div>' : '') +
+      '<div class="pairrow">' + fld('First night', '<input id="an-from" type="date">') + fld('Last night', '<input id="an-to" type="date">') + '</div><button class="btn ghost" data-act="awnightadd">Add nights away</button></div>';
     var mute = a.mute || [], rows = [];
     LS.items(S, 'habit').filter(function (x) { return !x.archived && (x.remind || []).length; }).forEach(function (x) { rows.push([x.id, (x.emoji ? x.emoji + ' ' : '') + x.name, 'Habit reminder', 'check']); });
     LS.items(S, 'supplement').filter(function (x) { return x.remind && !x.paused; }).forEach(function (x) { rows.push([x.id, x.name, x.med ? 'Medication reminder' : 'Supplement reminder', 'pill']); });
@@ -4717,6 +4724,14 @@
     } else if (a === 'awtagadd') {
       var n = LS.tagName(val('aw-tag')); if (!n) { toast('Type a tag first'); return true; }
       if (A.tags.map(function (x) { return x.toLowerCase(); }).indexOf(n.toLowerCase()) < 0) A.tags.push(n); save();
+    } else if (a === 'awnightadd') {
+      var nf = val('an-from'), nt = val('an-to') || nf;
+      if (!IG.isDay(nf)) { toast('Pick the first night away'); return true; }
+      if (!IG.isDay(nt) || nt < nf) { toast('The last night comes after the first'); return true; }
+      toast(LS.addNightsAway(S, nf, nt) ? igSpan(nf, nt) + ' added' : 'Those nights are already there'); save();
+    } else if (a === 'awnightdel') {
+      var nb = LS.nightsAway(S); S.nightsAway = nb.filter(function (x) { return x.from !== id; }); save();
+      toastUndo('Nights away removed', function () { S.nightsAway = nb; save(); render(); });
     } else if (a === 'awmute') {
       var j = A.mute.indexOf(id); if (j >= 0) A.mute.splice(j, 1); else A.mute.push(id); save();
     } else return false;
@@ -5145,24 +5160,29 @@
         '<button class="chip aq" data-act="ltagstop" data-id="' + esc(t.name) + '">Stop</button><button class="x" data-act="ltagdrop" data-id="' + esc(t.name) + '" aria-label="' + esc('Discard the ' + t.name + ' timer') + '">×</button></div>';
     }).join('') + '</div>';
   }
+  function estRules(name) { return (Array.isArray(S.tagRules)?S.tagRules:[]).filter(r=>r && r.est && LS.tagName(r.name).toLowerCase()===name.toLowerCase()); }
   function tagPreference() {
     const names=tagTargets();
     if (names.length!==1 || tagDraft.edit) return '';
-    const mode=LS.tagRules(S,today()).get(names[0].toLowerCase())?.mode || 'unspecified';
+    const rule=LS.tagRules(S,today(),true).get(names[0].toLowerCase()), mode=rule?.mode || 'unspecified';
+    const more=mode!=='recurring'?'':'<div class="chips"><button class="chip'+(rule.home?' on':'')+'" data-act="ltagrulehome" aria-pressed="'+!!rule.home+'">Not on nights away</button></div>'+
+      '<b>Usual length</b><div class="chips tagmins">'+[0,15,30,45,60].concat(rule.min && ![15,30,45,60].includes(rule.min)?[rule.min]:[]).map(m=>'<button class="chip sm'+(m===(rule.min||0)?' on':'')+'" data-act="ltagrulemin" data-id="'+m+'" aria-pressed="'+(m===(rule.min||0))+'">'+(m?m+' min':'None')+'</button>').join('')+'</div>';
+    const est=estRules(names[0])[0];
+    const past=est?'<p class="small muted">Past nights are estimated from '+esc(igDay(est.from))+' through '+esc(igDay(est.to))+'.</p><div class="chips"><button class="chip" data-act="ltagestdel">Remove the estimate</button></div>':'';
     return '<div class="rule-options"><b>When left blank</b><div class="chips">'+
       ['recurring','occasional','unspecified'].map(m=>'<button class="chip'+(m===mode?' on':'')+'" data-act="ltagrule" data-id="'+m+'" aria-pressed="'+(m===mode)+'">'+cap(m)+'</button>').join('')+
-      '</div><small>Recurring assumes yes. Occasional assumes no. Unspecified stays unknown. Changes apply from today.</small></div>';
+      '</div>'+more+'<small>Recurring assumes yes. Occasional assumes no. Unspecified stays unknown. Changes apply from today.</small>'+past+'</div>';
   }
   function ruleRows(day) {
-    const rules=Array.from(LS.tagRules(S,day).values());
+    const eff=LS.tagRules(S,day), rules=Array.from(LS.tagRules(S,day,true).values());
     if (!rules.length) return '<p class="small muted">Choose a tag to set how it repeats. Blank days stay unknown until you choose.</p>';
     return ['recurring','occasional'].map(mode=>{
       const rows=rules.filter(r=>r.mode===mode);
       if (!rows.length) return '';
-      const usual=mode==='recurring';
       return '<section class="glass card"><h2>'+cap(mode)+'</h2>'+rows.map(r=>{
-        const e=LS.dayTag(S,day,r.name.toLowerCase());
-        const status=e ? (e.status==='yes'?'Logged'+tagTimeText(e,day):'Skipped') : usual?'Assumed yes':'Assumed no';
+        const e=LS.dayTag(S,day,r.name.toLowerCase()), now=eff.get(LS.tagName(r.name).toLowerCase()), usual=now.mode==='recurring';
+        const status=e ? (e.status==='yes'?'Logged'+tagTimeText(e,day):'Skipped') : now.out==='away'?'Off, a night away':now.out?'Off this night'+(r.est?', estimated':'') :
+          usual?'Assumed yes'+(r.min?', '+minText(r.min)+(r.note?' '+r.note:''):'')+(r.est?', estimated':''):'Assumed no';
         const action=e ? (e.status==='no'?'Undo':'Details') : usual?'Skip':'Add';
         return '<div class="rule-row"><button data-act="ltagfocus" data-id="'+esc(r.name)+'"><b>'+esc(r.name)+'</b><small>'+esc(status)+'</small></button>'+
           '<button class="chip" data-act="'+(action==='Details'?'ltagfocus':'ltagexception')+'" data-id="'+esc(r.name)+'">'+action+'</button></div>';
@@ -5761,6 +5781,19 @@
         LS.setTagRule(S,names[0],id,today());
         tagDraft.sel=[names[0]]; tagDraft.name=''; tagDraft.typed=false;
         save(); render(); toast('Preference saved for '+names[0]); return true;
+      }
+      if (flow==='tag' && a==='ltagestdel') {
+        const n=tagTargets()[0], gone=n?estRules(n):[], was=S.tagRules;
+        if (!gone.length) return true;
+        tagReadTime(); S.tagRules=was.filter(r=>!gone.includes(r)); save(); render();
+        toastUndo('Estimated past nights removed',()=>{ S.tagRules=S.tagRules.concat(gone); save(); render(); }); return true;
+      }
+      if (flow==='tag' && (a==='ltagrulehome' || a==='ltagrulemin')) {
+        const names=tagTargets(), rule=names.length===1 && !tagDraft.edit && LS.tagRules(S,today(),true).get(names[0].toLowerCase());
+        if (!rule || rule.mode!=='recurring') return true;
+        tagReadTime();
+        LS.setTagRule(S,names[0],'recurring',today(),a==='ltagrulehome'?{home:!rule.home}:{min:+id,note:+id===rule.min?rule.note:undefined});
+        save(); render(); toast('Saved for '+names[0]+', from today'); return true;
       }
       if (flow==='tag' && a==='ltagfocus') {
         tagDraft.sel=[id]; tagDraft.name=''; tagDraft.typed=false;
@@ -7119,7 +7152,7 @@
   var igPending = null;
   function igOpen(text, file) {
     try {
-      var data = IG.parse(text), P = IG.plan(S, data);
+      var data = IG.parse(text), P = IG.plan(S, data, LS);
       openLogDay(today()); wHide = false; flowAct('fopen', 'supp');
       igPending = { data: data, plan: P, file: file || 'import file' };
       render(); window.scrollTo(0, 0);
@@ -7130,10 +7163,46 @@
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
     inp.onchange = function () { var f = inp.files[0]; if (f) f.text().then(function (t) { igOpen(t, f.name); }); }; inp.click();
   }
+  // A file with only nights away and nightly tags gets its own words, and leads to the tag screen instead of supplements.
+  function igNightly(P) { return P.rows.length > 0 && P.rows.every(function (r) { return ['nights', 'tag', 'past'].indexOf(r.kind) >= 0; }); }
+  function igSpan(a, b) { return nice(a, true) + (b !== a ? ' to ' + nice(b, true) : ''); }
+  // Dates outside this year carry the year.
+  function igDay(d) { return nice(d, true) + (d.slice(0, 4) !== today().slice(0, 4) ? ', ' + d.slice(0, 4) : ''); }
+  function igReadDates() {
+    igPending.plan.rows.forEach(function (r, i) {
+      var v = r.kind === 'past' && r.act === 'add' && document.getElementById('ig-from-' + i) ? val('ig-from-' + i) : '';
+      if (!v) return;
+      if (IG.isDay(v) && v <= r.to) r.from = v; else toast('Pick a day up to ' + igDay(r.to));
+    });
+  }
+  function igNights(P) {
+    var h = '', part = function (k) { return P.rows.filter(function (r) { return r.kind === k; }); };
+    var pick = function (r) { return r.act === 'same' ? '<span class="t muted">Already here</span>'
+      : '<button class="chip' + (r.skip ? '' : ' on') + '" aria-pressed="' + !r.skip + '" aria-label="' + esc('Add ' + (r.name || igSpan(r.src.from, r.src.to))) + '" data-act="figskip" data-id="' + P.rows.indexOf(r) + '">' + (r.skip ? 'Left out' : r.act === 'fill' ? 'Filling in' : 'Adding') + '</button>'; };
+    var row = function (r, title, sub) { return '<div class="line"><span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + pick(r) + '</div>'; };
+    var tags = part('tag'), past = part('past'), nights = part('nights');
+    if (tags.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Every night from now on</span>' + tags.map(function (r) {
+      var t = r.src;
+      return row(r, r.name, r.own ? 'You already chose how this tag repeats, so that is kept' : 'From ' + igDay(t.from) + (t.min ? ' · ' + minText(t.min) + (t.note ? ' ' + t.note : '') : '') + (t.home ? ' · not on nights away' : ''));
+    }).join('') + '</div>';
+    if (past.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Past nights, estimated</span>' + past.map(function (r) {
+      if (r.act === 'same') return row(r, r.name, 'These nights are already set');
+      var n = IG.pastNights(S, igPending.data, LS, r), i = P.rows.indexOf(r);
+      return row(r, r.name, n.on + (n.on === 1 ? ' night' : ' nights') + ' through ' + igDay(r.to) + (n.off.length ? '. Off on ' + n.off.map(function (d) { return nice(d, true); }).join(', ') : '') + (n.kept ? '. ' + n.kept + ' you already answered ' + (n.kept === 1 ? 'is' : 'are') + ' kept' : '')) +
+        (r.skip ? '' : '<div class="ig-start">' + fld('Starts', '<input id="ig-from-' + i + '" type="date" max="' + esc(r.to) + '" value="' + esc(r.from) + '" aria-label="' + esc(r.name + ' starts') + '">') + '</div>');
+    }).join('') + '<p class="small muted">Change a start date if you remember it better. You can also turn off a single night later: open that day in Log, tap Tag, then Skip.</p></div>';
+    if (nights.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Nights away</span>' + nights.map(function (r) {
+      return row(r, igSpan(r.src.from, r.src.to), r.src.from.slice(0, 4) + (r.src.from !== r.src.to ? ' · both nights included' : ' · one night')); }).join('') + '</div>';
+    return h;
+  }
+  // Back from the preview: to the supplements list, or for a nightly file to the tag screen.
+  function igClose(P) { igPending = null; if (igNightly(P)) { flowReset(); flow = 'tag'; tagDraft = { day: today(), name: '', sel: [], when: 'day' }; } }
   function igView() {
-    var P = igPending.plan, h = flowHead('Import supplements and skincare', null);
+    var P = igPending.plan, nightly = igNightly(P), h = flowHead(nightly ? 'Look over your nights' : 'Import supplements and skincare', null);
+    var live = P.rows.filter(function (r) { return !r.skip; });
+    P = Object.assign({}, P, { adds: live.filter(function (r) { return r.act === 'add'; }).length, fills: live.filter(function (r) { return r.act === 'fill'; }).length });
     var lab = { add: 'New', fill: 'Fills in', same: 'Already here' };
-    h += '<div class="glass card"><p class="small muted" style="margin-top:0">From ' + esc(igPending.file) + '. ' + [P.adds ? P.adds + ' to add' : '', P.fills ? P.fills + ' to fill in' : '', P.same ? P.same + ' already here' : ''].filter(Boolean).join(', ') + '. Nothing is logged, and nothing you set up is changed.</p></div>';
+    h += '<div class="glass card"><p class="small muted" style="margin-top:0">From ' + esc(igPending.file) + '. ' + [P.adds ? P.adds + ' to add' : '', P.fills ? P.fills + ' to fill in' : '', P.same ? P.same + ' already here' : ''].filter(Boolean).join(', ') + (nightly ? '. Nothing is added until you tap the button below, and an answer you already logged always wins.' : '. Nothing is logged, and nothing you set up is changed.') + '</p></div>' + igNights(igPending.plan);
     [['supplement', 'Supplements and meds'], ['skincare', 'Skincare products'], ['rotation', 'Skincare rotations']].forEach(function (g) {
       var rows = P.rows.filter(function (r) { return r.kind === g[0]; });
       if (!rows.length) return;
@@ -7142,17 +7211,19 @@
       }).join('') + '</div>';
     });
     if (P.skipped.length) h += '<p class="hint">Left out: ' + esc(P.skipped.join('; ')) + '</p>';
-    h += (P.adds || P.fills ? '<button class="btn" data-act="figok">' + (P.adds ? 'Add ' + P.adds + (P.fills ? ' and fill in ' + P.fills : '') : 'Fill in ' + P.fills) + '</button>' : '<p class="small muted">Everything in this file is already in Lumen.</p>') +
+    h += (P.adds || P.fills ? '<button class="btn" data-act="figok">' + (P.adds ? 'Add ' + P.adds + (P.fills ? ' and fill in ' + P.fills : '') : 'Fill in ' + P.fills) + '</button>' : '<p class="small muted">' + (P.rows.some(function (r) { return r.skip; }) ? 'Everything is left out.' : 'Everything in this file is already in Lumen.') + '</p>') +
       '<button class="btn ghost" data-act="figno">' + (P.adds || P.fills ? 'Cancel' : 'Close') + '</button>';
     return h;
   }
   function igApply() {
-    var before = JSON.stringify({ s: S.items.supplement, k: S.items.skincare || [], c: S.care && S.care.skin || null });
+    var before = JSON.stringify({ s: S.items.supplement, k: S.items.skincare || [], c: S.care && S.care.skin || null, t: S.tagRules, n: S.nightsAway }), P = igPending.plan;
     var done = IG.apply(S, igPending.plan, LS);
-    igPending = null; save(); haptic(); render();
+    igClose(P); save(); haptic(); render(true);
     toastUndo([done.added ? done.added + ' added' : '', done.filled ? done.filled + ' filled in' : ''].filter(Boolean).join(', ') || 'Nothing changed', function () {
       var b = JSON.parse(before); S.items.supplement = b.s; S.items.skincare = b.k;
       S.care = S.care || {}; if (b.c) S.care.skin = b.c; else delete S.care.skin;
+      if (b.t) S.tagRules = b.t; else delete S.tagRules;
+      if (b.n) S.nightsAway = b.n; else delete S.nightsAway;
       save(); render(); toast('Import undone');
     });
   }
@@ -8953,7 +9024,7 @@
       if (nt && ci) ci.note = nt.value;
       if (wn && w) w.note = wn.value;
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
-      else if (a === 'fback' && igPending) igPending = null;
+      else if (a === 'fback' && igPending) igClose(igPending.plan);
       else if (a === 'fback') { fsearch = voiceRes = null; if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'cycle' && cy && cy.back && cy.back.length) cyBack(); else if (flow === 'glp' && gp && gp.page && GL.settings(S).dose) { gp = {}; flowAt = null; } else if (flow === 'glp' && glpFrom === 'cycle' && cycleOn()) { flowReset(); flow = 'cycle'; cy = { page: 'home', back: [] }; } else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }
@@ -8981,8 +9052,9 @@
         }
       }
       else if (a === 'figpick') { igPick(); return true; }
-      else if (a === 'figok') { if (igPending) igApply(); return true; }
-      else if (a === 'figno') { igPending = null; }
+      else if (a === 'figok') { if (igPending) { igReadDates(); igApply(); } return true; }
+      else if (a === 'figno') { if (igPending) igClose(igPending.plan); }
+      else if (a === 'figskip') { if (igPending) { igReadDates(); var ir = igPending.plan.rows[+id]; if (ir) ir.skip = !ir.skip; } }
       else if (a === 'fsupp' || a === 'fsuppdrop' || a === 'fsuppall' || a === 'fsuppskip') {
         var at = flowStamp(), st = suppState(LS.dayOf(S, at)), sup = LS.items(S, 'supplement');
         if (a === 'fsuppall') {
@@ -12268,6 +12340,7 @@
   });
   $view.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'rf-test') { fitForm = { day: val('rf-day') || today(), test: e.target.value }; keepInputs(); return; }
+    if (igPending && /^ig-from-/.test(e.target && e.target.id || '')) { igReadDates(); render(); return; }
     if (e.target && e.target.id === 'vs-note') { supportNote(e.target.value); return; }
     if (e.target && e.target.id === 'hf-auto') {
       var ak = e.target.value; habitForm.autoK = ak; keepInputs();

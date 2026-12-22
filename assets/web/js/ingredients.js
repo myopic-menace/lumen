@@ -6,7 +6,13 @@
    day's nutrient totals too, marked as from supplements.
 
    The import (lumenImport: 1) is merge-only: it adds items that are not there, and fills in only what an
-   existing item is missing. It never logs, deletes, or changes a dose, a time, a reminder or a count. */
+   existing item is missing. It never logs, deletes, or changes a dose, a time, a reminder or a count.
+
+   It can also hold nights away and tags that repeat every night, with an estimated past:
+     nightsAway: [{ from, to }]                     first and last night slept away
+     tags: [{ name, same: [other names for it], from, min, note, home: true (not on nights away),
+              past: { from, off: [days it did not happen] } }]
+   A tag is only ever set to repeat (LS.tagRules). An answer already logged always wins over it. */
 (function (root) {
   'use strict';
   var commas = (root.LumenParse || require('./parse.js')).commas; // "1,250" is 1250, "1,5" is 1.5
@@ -120,7 +126,8 @@
     try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch (err) { throw new Error('That file is not valid JSON'); }
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('That is not a Lumen import file');
     if (j.lumenImport !== 1) throw new Error(j.lumenImport ? 'This import file is from a newer Lumen. Update the app first.' : 'That is not a Lumen import file (it needs "lumenImport": 1)');
-    var out = { supplements: [], skincare: [], skipped: [] };
+    var out = { supplements: [], skincare: [], skipped: [], nights: [], tags: [] };
+    parseNights(j, out);
     (Array.isArray(j.supplements) ? j.supplements : []).forEach(function (x, i) {
       var name = x && str(x.name, 80);
       if (!name) { out.skipped.push('Supplement ' + (i + 1) + ': no name'); return; }
@@ -151,8 +158,105 @@
       }).filter(function (n) { return n.steps.length; }).slice(0, 8);
       if (L.length >= 2) out.rotation[w] = L; else if (j.rotation[w]) out.skipped.push('The ' + w + ' rotation needs at least two nights with steps');
     });
-    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length) throw new Error('The file has no supplements, skincare products or routines in it');
+    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length && !out.nights.length && !out.tags.length)
+      throw new Error('The file has no supplements, skincare products or routines in it');
     return out;
+  }
+
+  /* ---------- nights away and nightly tags ---------- */
+  function isDay(d) { return typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && isFinite(Date.parse(d + 'T12:00:00Z')) && new Date(d + 'T12:00:00Z').toISOString().slice(0, 10) === d; }
+  function addDay(d, n) { return new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function parseNights(j, out) {
+    (Array.isArray(j.nightsAway) ? j.nightsAway : []).forEach(function (x, i) {
+      var to = x && (x.to || x.from);
+      if (!x || !isDay(x.from) || !isDay(to) || to < x.from) { out.skipped.push('Nights away ' + (i + 1) + ': check the dates'); return; }
+      out.nights.push({ from: x.from, to: to });
+    });
+    (Array.isArray(j.tags) ? j.tags : []).forEach(function (x, i) {
+      var name = x && str(x.name, 40).replace(/\s+/g, ' ');
+      if (!name) { out.skipped.push('Tag ' + (i + 1) + ': no name'); return; }
+      if (!isDay(x.from)) { out.skipped.push(name + ': no start date'); return; }
+      var t = { name: name, from: x.from, same: (Array.isArray(x.same) ? x.same : []).map(function (n) { return str(n, 40); }).filter(Boolean) };
+      if (x.min >= 1 && x.min <= 1440) t.min = Math.round(x.min);
+      if (t.min && x.note) t.note = str(x.note, 40);
+      if (x.home === true) t.home = true;
+      if (x.past) {
+        if (isDay(x.past.from) && x.past.from < x.from) t.past = { from: x.past.from, off: (Array.isArray(x.past.off) ? x.past.off : []).filter(isDay) };
+        else out.skipped.push(name + ', past nights: check the start date');
+      }
+      out.tags.push(t);
+    });
+  }
+  // The tag to use: the one of these names already on the phone (the most logged, then one set up), else the file's.
+  function tagFor(S, LS, t) {
+    var names = [t.name].concat(t.same).map(function (n) { return n.toLowerCase(); }), n = {}, best = '';
+    LS.ofType(S, 'dailyTag').forEach(function (e) {
+      var k = LS.tagName(e.name).toLowerCase();
+      if (names.indexOf(k) < 0) return;
+      n[k] = n[k] || { name: LS.tagName(e.name), c: 0 }; n[k].c++;
+      if (!best || n[k].c > n[best].c) best = k;
+    });
+    if (best) return n[best].name;
+    var set = (Array.isArray(S.tagRules) ? S.tagRules : []).map(function (r) { return r && r.name; }).concat(Array.isArray(S.tagUsuals) ? S.tagUsuals : [])
+      .filter(function (x) { return x && names.indexOf(LS.tagName(x).toLowerCase()) >= 0; });
+    return set.length ? LS.tagName(set[0]) : t.name;
+  }
+  function planNights(S, data, LS, rows) {
+    // Nights away are counted with the file's own stays added, as they will be once it is applied.
+    var T = { away: S.away, nightsAway: LS.nightsAway(S).slice() };
+    data.nights.forEach(function (a) {
+      rows.push({ kind: 'nights', name: '', act: LS.addNightsAway(T, a.from, a.to) ? 'add' : 'same', what: [], src: a });
+    });
+    data.tags.forEach(function (t) {
+      var name = tagFor(S, LS, t), key = name.toLowerCase();
+      var all = (Array.isArray(S.tagRules) ? S.tagRules : []).filter(function (r) { return r && r.from && LS.tagName(r.name).toLowerCase() === key; })
+        .sort(function (a, b) { return a.from < b.from ? -1 : 1; }), had = all.filter(function (r) { return !r.est; }), guessed = all.length > had.length;
+      var last = had[had.length - 1], own = !!last && last.mode !== 'recurring', fill = {}, act = 'add';
+      if (t.home) fill.home = true;
+      if (t.min) { fill.min = t.min; if (t.note) fill.note = t.note; }
+      if (last && !own) {
+        if (last.min) { delete fill.min; delete fill.note; } // a length set by hand stays, with its own words
+        if (last.home) delete fill.home;
+        act = Object.keys(fill).length ? 'fill' : had[0].from <= t.from ? 'same' : 'fill';
+      }
+      if (own) act = 'same';
+      rows.push({ kind: 'tag', name: name, act: act, own: own, what: [], src: t, fill: fill, last: own ? null : last, first: had[0] && had[0].from });
+      if (!t.past) return;
+      // The past stops where the first thing already set for this tag, or the nightly tag itself, begins.
+      var first = had[0] && had[0].from < t.from ? had[0].from : t.from, to = addDay(first, -1);
+      rows.push({ kind: 'past', name: name, act: !guessed && t.past.from <= to ? 'add' : 'same', what: [], src: t, from: t.past.from, to: to });
+    });
+  }
+  // The past nights of a row, one by one: how many are on, the ones off, and the ones already answered (kept as they are).
+  function pastNights(S, data, LS, row) {
+    var T = { away: S.away, nightsAway: LS.nightsAway(S).slice() }, out = { on: 0, off: [], kept: 0 };
+    data.nights.forEach(function (a) { LS.addNightsAway(T, a.from, a.to); });
+    for (var d = row.from; d <= row.to; d = addDay(d, 1)) {
+      if (LS.dayTag(S, d, row.name.toLowerCase())) out.kept++;
+      else if (row.src.past.off.indexOf(d) >= 0 || row.src.home && LS.awayNight(T, d)) out.off.push(d);
+      else out.on++;
+    }
+    return out;
+  }
+  function applyNights(S, r, LS, done) {
+    var t = r.src;
+    if (r.kind === 'nights') { if (LS.addNightsAway(S, t.from, t.to)) done.added++; return; }
+    S.tagRules = Array.isArray(S.tagRules) ? S.tagRules.slice() : [];
+    if (r.kind === 'past') {
+      var p = { name: r.name, mode: 'recurring', from: r.from, to: r.to, est: true };
+      ['home', 'min', 'note'].forEach(function (k) { if (t[k]) p[k] = t[k]; });
+      if (t.past.off.length) p.off = t.past.off.slice();
+      S.tagRules.push(p); done.added++; return;
+    }
+    // Already repeating since a later day: fill in what is missing there. Otherwise a new rule takes over on the day.
+    if (r.last && r.last.from >= t.from) {
+      S.tagRules = S.tagRules.map(function (x) { return x && x.from === r.last.from && !x.est && LS.tagName(x.name).toLowerCase() === r.name.toLowerCase() ? Object.assign({}, x, r.fill) : x; });
+      if (r.first > t.from) S.tagRules.push(strip({ name: r.name, mode: 'recurring', from: t.from, to: addDay(r.first, -1), home: t.home, min: t.min, note: t.note }));
+    } else {
+      var L = r.last || {};
+      S.tagRules.push(strip({ name: r.name, mode: 'recurring', from: t.from, home: L.home || t.home, min: L.min || t.min, note: L.min ? L.note : t.note }));
+    }
+    if (r.act === 'add') done.added++; else done.filled++;
   }
 
   function findByName(list, name) {
@@ -163,7 +267,7 @@
   function blank(v) { return v === undefined || v === null || v === '' || Array.isArray(v) && !v.length; }
 
   // What the import would do, without changing anything: rows of { kind, name, act: 'add'|'fill'|'same', what: [...] }.
-  function plan(S, data) {
+  function plan(S, data, LS) {
     var rows = [], items = S.items || {}, routine = S.care && S.care.skin || {};
     data.supplements.forEach(function (s) {
       var it = findByName(items.supplement, s.name), what = [];
@@ -201,6 +305,7 @@
       var L = data.rotation[w], have = routine.rot && Array.isArray(routine.rot[w]) && routine.rot[w].length >= 2;
       rows.push({ kind: 'rotation', name: (w === 'evening' ? 'Evening' : 'Morning') + ' rotation', act: have ? 'same' : 'add', what: have ? ['your rotation is kept'] : [L.map(function (n) { return n.name; }).join(', then ')], src: { when: w, nights: L } });
     });
+    if (LS && data.tags) planNights(S, data, LS, rows);
     var n = function (a) { return rows.filter(function (r) { return r.act === a; }).length; };
     return { rows: rows, adds: n('add'), fills: n('fill'), same: n('same'), skipped: data.skipped || [] };
   }
@@ -210,7 +315,8 @@
     var now = (opts && opts.now) || Date.now(), done = { added: 0, filled: 0 };
     S.items.skincare = S.items.skincare || [];
     P.rows.forEach(function (r) {
-      if (r.act === 'same') return;
+      if (r.act === 'same' || r.skip) return;
+      if (r.kind === 'nights' || r.kind === 'tag' || r.kind === 'past') { applyNights(S, r, LS, done); return; }
       var s = r.src, f;
       if (r.kind === 'rotation') {
         S.care = S.care || {}; S.care.skin = S.care.skin || {}; S.care.skin.rot = S.care.skin.rot || {};
@@ -262,7 +368,7 @@
   }
   function strip(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
 
-  var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply,
+  var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply, pastNights: pastNights, isDay: isDay,
     UNITS: UNITS, PLURAL: PLURAL, SKIN_KINDS: SKIN_KINDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenIngredients = api;

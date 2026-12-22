@@ -2944,7 +2944,9 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .mile-tips { margin: 12px 0 0; padding-left: 20px; } .mile-tips li { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .mile-gauge i { transition: none; } }
 
-/* 0.110 The evening on Today: one step at a time (js/evening.js) */
+/* 0.111 The evening on Today: one step at a time (js/evening.js) */
 .lr-big.eve p.eve-when { margin: 0 0 10px; font-size: 17px; color: var(--sk-a1); }
 .eve .linkbtn.why { display: block; margin-top: 10px; text-align: left; }
 .eve-more { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin: 10px 0 -8px; padding: 0; border: 0; background: none; font: 500 15px/1.3 var(--sk-body); color: var(--sk-a1); text-align: left; }
+/* 0.109: a start date under a past tag in the import preview keeps clear of the line below it. */
+.ig-start { margin:-4px 0 14px }
