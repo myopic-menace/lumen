@@ -7,6 +7,7 @@
    of the data (phone and a backup, later another device) can be merged entry by entry. */
 (function (root) {
   'use strict';
+  var commas = (root.LumenParse || require('./parse.js')).commas; // "1,250" is 1250, "1,5" is 1.5
   // Thousands separators from score.js when it is loaded (the app), or the plain call it stands for (a Node test).
   var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
   // Products with several ingredients (optional: the day's totals leave them out if it isn't loaded).
@@ -292,7 +293,7 @@
       var v = input[f.k];
       if (v === '' || v === null || v === undefined) { if (f.req) errs.push(f.label || f.k); else if (partial) out[f.k] = undefined; return; }
       if (f.kind === 'n') {
-        v = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+        v = typeof v === 'number' ? v : parseFloat(commas(v));
         if (!isFinite(v) || (f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max)) { errs.push(f.label || f.k); return; }
         v = Math.round(v * 1000) / 1000;
       } else if (f.kind === 'b') v = !!v;

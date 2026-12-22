@@ -60,6 +60,7 @@ public final class Phone extends BroadcastReceiver {
         }
         o.put("items", fresh);
         o.put("bundle", Math.max(0, Math.min(30, bundle)));
+        o.put("zone", java.util.TimeZone.getDefault().getID());
         writeJson(c, "reminders.json", o);
         schedule(c);
         return true;
@@ -139,6 +140,18 @@ public final class Phone extends BroadcastReceiver {
     }
 
     /* ---------- reminders ---------- */
+    /* After a flight the reminders keep their clock times without Lumen being opened first. */
+    private static void moveZone(Context c) throws Exception {
+        JSONObject o = readJson(c, "reminders.json");
+        JSONArray l = o.optJSONArray("items");
+        java.util.TimeZone to = java.util.TimeZone.getDefault();
+        String was = o.optString("zone");
+        if (l == null || was.isEmpty() || was.equals(to.getID())) return;
+        java.util.TimeZone from = java.util.TimeZone.getTimeZone(was);
+        for (int i = 0; i < l.length(); i++) { JSONObject r = l.getJSONObject(i); r.put("at", Fired.moved(r.optLong("at"), from, to)); }
+        o.put("zone", to.getID());
+        writeJson(c, "reminders.json", o);
+    }
     static void schedule(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent pi = PendingIntent.getBroadcast(c, 1, new Intent(c, Phone.class).setAction(ACT_ALARM), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -283,6 +296,7 @@ public final class Phone extends BroadcastReceiver {
                 cancelDone(c.getSystemService(NotificationManager.class), i.getIntExtra("nid", 0));
             } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
             else if (ACT_WATER.equals(a)) Widget.water(c);
+            else if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) moveZone(c);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);

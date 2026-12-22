@@ -2,6 +2,7 @@
    month calendar, stats history, temperature, logging several period days at once, symptoms, and the GLP-1 log.
    Synthetic data only: six past cycles of 26 to 34 days and a period that started yesterday. */
 'use strict';
+require('./noon.js');
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
 function el(id) {
@@ -54,7 +55,9 @@ setTimeout(function () {
 
   click({ 'data-act': 'fypage', 'data-id': 'cal' });
   check('the calendar shows two months with the legend', (html().match(/class="glass card cy-mon"/g) || []).length === 2 && /Ovulation, est\./.test(html()));
+  const first = TODAY.slice(8) === '01'; if (first) click({ 'data-act': 'fymon', 'data-id': '-1' }); // on the 1st, yesterday is a month back
   check('yesterday and today are period days, today is marked', new RegExp('class="cy-d per" data-act="fyday" data-id="' + start + '"').test(html()) && new RegExp('class="cy-d per now" data-act="fyday" data-id="' + TODAY + '"').test(html()));
+  if (first) click({ 'data-act': 'fymon', 'data-id': '0' });
   check('the rest of the period and the next fertile window are estimates', /class="cy-d pper fut"/.test(html()) && /class="cy-d fer fut"/.test(html()) && /class="cy-d ov fut"/.test(html()));
   click({ 'data-act': 'fymon', 'data-id': '1' });
   check('later months page forward', (html().match(/class="glass card cy-mon"/g) || []).length === 2);

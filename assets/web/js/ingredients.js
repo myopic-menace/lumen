@@ -9,6 +9,7 @@
    existing item is missing. It never logs, deletes, or changes a dose, a time, a reminder or a count. */
 (function (root) {
   'use strict';
+  var commas = (root.LumenParse || require('./parse.js')).commas; // "1,250" is 1250, "1,5" is 1.5
 
   // Ingredient names that match a food nutrient, with that nutrient's unit.
   var NUTR = [
@@ -94,9 +95,9 @@
     String(text || '').split(/\n|;/).forEach(function (l) {
       l = l.trim();
       if (!l) return;
-      var m = /^(.*?)[\s:,=-]+(\d+(?:[.,]\d+)?)\s*(mcg dfe|mcg rae|mg ne|mg dfe|mg|mcg|µg|μg|ug|g|iu|%|ml|cfu)?\.?$/i.exec(l);
+      var m = /^(.*?)[\s:,=-]+([1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)\s*(mcg dfe|mcg rae|mg ne|mg dfe|mg|mcg|µg|μg|ug|g|iu|%|ml|cfu)?\.?$/i.exec(l);
       if (!m || !m[1].trim()) { bad.push(l); return; }
-      raw.push({ n: m[1].trim().replace(/[\s:,=-]+$/, ''), a: +m[2].replace(',', '.'), u: m[3] || 'mg' });
+      raw.push({ n: m[1].trim().replace(/[\s:,=-]+$/, ''), a: +commas(m[2]), u: m[3] || 'mg' });
     });
     return { ings: cleanIngs(raw, div), bad: bad };
   }

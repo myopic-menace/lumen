@@ -21,7 +21,7 @@ function fakeDate(clock) {
   return Fake;
 }
 /* One running copy of the app. o.native: run behind the phone bridge (else as a plain page with localStorage);
-   o.ring: what the ring reports; o.hc: Health Connect is there; o.clock: { now }. */
+   o.ring: what the ring reports; o.answer(method, args): the phone's own reply, or undefined for the usual one; o.hc: Health Connect is there; o.clock: { now }. */
 function app(state, o) {
   o = o || {};
   var clock = o.clock || { now: Date.now() };
@@ -31,7 +31,8 @@ function app(state, o) {
   var doc = { getElementById: function (id) { return A.els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); },
     addEventListener: function () {}, visibilityState: 'visible' };
   var bridge = { call: function (tok, m, json) {
-    var a = JSON.parse(json);
+    var a = JSON.parse(json), own = o.answer && o.answer(m, a);
+    if (own !== undefined && own !== null) return typeof own === 'string' ? own : JSON.stringify(own);
     switch (m) {
       case 'getState': return JSON.stringify({ state: A.state });
       case 'saveState': A.state = a.state; return '{"ok":true}';

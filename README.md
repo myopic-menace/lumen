@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.106.2** · [Fixes from a top-to-bottom test: after midnight, numbers with commas, workouts and travel](releases/notes-0.106.2.md)
+
 **0.106.1** · [Old code and styling cleared out, nothing changed on screen](releases/notes-0.106.1.md)
 
 **0.106.0** · [Cardio fitness from your walks and runs, at your altitude and at sea level](releases/notes-0.106.0.md)

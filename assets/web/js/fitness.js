@@ -19,6 +19,11 @@
     var m = /^\s*(\d{1,2}):([0-5]\d)\s*$/.exec(String(t || '')); if (m) return +m[1] + m[2] / 60;
     m = /^\s*(\d{1,2}(?:\.\d+)?)\s*$/.exec(String(t || '')); return m ? +m[1] : null;
   }
+  // A hold in seconds: "1:15", a bare number under 10 as minutes ("2"), and from 10 up as seconds ("120").
+  function hold(t) {
+    var s = String(t || '').trim(); if (s.indexOf(':') >= 0) { var m = minutes(s); return m === null ? null : m * 60; }
+    return /^\d+(?:\.\d+)?$/.test(s) ? (+s < 10 ? +s * 60 : +s) : null;
+  }
   var TESTS = { run15: '1.5 mile run', run2: '2 mile run', shuttle: '20 m shuttle run' };
   // The marks that never change the score. names match OP.measures.
   var MARKS = [['push', 'Push-ups in one set', 'reps', 'Push-ups in one set', 1, 200], ['plank', 'Plank hold', 'sec', 'Plank', 5, 1800],
@@ -30,6 +35,6 @@
       return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: +L[0].value, day: L[0].day } : null, last: L.length ? { v: +L[L.length - 1].value, day: L[L.length - 1].day } : null };
     });
   }
-  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, TESTS: TESTS, MARKS: MARKS, marks: marks };
+  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenFitness = api;
 })(this);

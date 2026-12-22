@@ -46,6 +46,8 @@
      past the one before (the look-back compares against it). */
   function step(saved, day, make, opt) {
     var mon = monday(day), prev = null, at = null;
+    // Flying west over midnight on a Sunday puts the clock back in the week just finished: this week's plan carries on.
+    if (saved && saved.week > mon && saved.week <= add(mon, 7)) mon = saved.week;
     if (saved && saved.week && saved.now) {
       if (saved.week === mon) { prev = saved.prev || null; at = mon; }
       else if (saved.week < mon) {

@@ -80,9 +80,13 @@
       var p = s.split(':').map(Number);
       return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 3600 + p[1] * 60;
     }
-    s = s.replace(',', '.');
-    var n = parseFloat(s);
+    var n = parseFloat(commas(s));
     return isFinite(n) ? n : null;
+  }
+  /* A typed number's commas: "1,250" and "12,500.5" are thousands, "1,5" is a decimal comma. Returns text with neither. */
+  function commas(v) {
+    var s = String(v);
+    return /(^|[^\d.,])[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
   }
   function dayOf(v) {
     if (!v) return null;
@@ -302,7 +306,7 @@
     return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
   }
 
-  var api = { mergeNaps: mergeNaps, parseCSV: parseCSV, ingestFile: ingestFile, ingestRows: ingestRows, num: num, dayOf: dayOf, norm: norm, median: median };
+  var api = { mergeNaps: mergeNaps, parseCSV: parseCSV, ingestFile: ingestFile, ingestRows: ingestRows, num: num, commas: commas, dayOf: dayOf, norm: norm, median: median };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenParse = api;
 })(this);

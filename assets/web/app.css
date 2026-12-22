@@ -318,7 +318,7 @@ button.moves { display: flex; align-items: center; gap: 10px; } .moves .k { flex
 .card details.more.wk { display: block; margin: 0; border: 0; } .card details.more.wk > summary { padding: 0; color: var(--text); font-size: 15px; font-weight: 500; }
 .wkbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; padding-top: 14px; }
 .wkbars div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
-.wkbars i { display: block; width: 100%; max-width: 26px; border-radius: 6px; opacity: .85; } .wkbars .wv { color: var(--text); font-size: 12px; white-space: nowrap; }
+.wkbars i { display: block; width: 100%; max-width: 26px; border-radius: 6px; opacity: .85; } .wkbars .wv { color: var(--text); font-size: 12px; line-height: 1.2; } .wkbars > div { min-width: 0; text-align: center; }
 .line.find { align-items: flex-start; } .eff { text-align: right; flex: none; } .eff b { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .cmp { margin-top: 8px; font-size: 14px; } .cmp i { font-style: normal; font-size: 12px; } .cmp b { font-size: 15px; font-weight: 600; }
 .cbar { height: 10px; border-radius: 5px; background: rgba(211, 239, 247, .1); margin-top: 6px; overflow: hidden; } .cbar i { display: block; height: 100%; border-radius: 5px; }

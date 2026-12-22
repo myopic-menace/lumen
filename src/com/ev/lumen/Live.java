@@ -35,7 +35,7 @@ final class Live {
     static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, boolean gps, boolean again) {
         stopStream();
         synchronized (samples) { samples.clear(); }
-        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; active = true;
+        title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; pausedNow = false; active = true;
         note(c);
         if (gps) Track.begin(c, again); else Track.finish(c);
         if (hr) {
@@ -69,7 +69,7 @@ final class Live {
         stopStream();
         JSONObject o = take(0, 0);
         Track.finish(c);
-        state = "off"; bpm = 0; active = false;
+        state = "off"; bpm = 0; pausedNow = false; active = false;
         Rest.clear(c);
         try { c.getSystemService(NotificationManager.class).cancel(ID); } catch (Exception ignored) { }
         synchronized (samples) { samples.clear(); }

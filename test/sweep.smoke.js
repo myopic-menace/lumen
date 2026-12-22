@@ -1,5 +1,6 @@
 /* Checks from the 0.13.1 whole-app sweep: odd first-run states, Today on a day with no ring data, the entry index, deferred saves. */
 'use strict';
+require('./noon.js');
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var LS = require('../assets/web/js/store.js');
 global.LumenStore = LS;

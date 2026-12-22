@@ -373,6 +373,7 @@
         }
       }
       if (!hit) break;
+      s = s.replace(/\s(?:by|before)$/i, ''); // "report by 5pm" is due then, so the word goes with the time
     }
     if (time >= 0 && !due) due = day;
     return Object.assign({ name: s, due: due, time: time }, rep || {});
@@ -388,6 +389,8 @@
     function cut(re) { var x = re.exec(s); if (!x || !s.slice(0, x.index).trim()) return null; s = s.slice(0, x.index).replace(/[\s,;:-]+$/, ''); return x; }
     function week(mask) { if (mask === 127) return; o.sched = 'days'; o.days = mask; }
     while (guard++ < 4) {
+      // "Sleep by 10pm": the time is part of what the habit is, so it stays in the name.
+      if (/\s(?:by|before|after|until|till|past|to)\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*[ap]\.?m\.?$/i.test(s)) break;
       if (!o.remind.length && (m = cut(/\s(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\.?$/i))) o.remind = [(+m[1] % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + (+m[2] || 0)];
       else if ((m = cut(/\s(?:every|each|in the)\s(morning|afternoon|evening|night|day)$/i))) o.tod = o.tod || PART[m[1].toLowerCase()];
       else if ((m = /\severy\s([a-z][a-z,& ]*?)(?:\s(morning|afternoon|evening|night))?$/i.exec(s)) && wdMask(m[1])) { if (!cut(/\severy\s[a-z][a-z,& ]*$/i)) break; week(wdMask(m[1])); if (m[2]) o.tod = PART[m[2].toLowerCase()]; }
