@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.108.0** · [The evening review asks about teeth and skincare you haven't logged](releases/notes-0.108.0.md)
+**0.109.0** · [Nightly tags that know when you are away, and past nights filled in from a file](releases/notes-0.109.0.md)
 
 **0.107.0** · [A timed mile walk with a pace coach, and your cardio fitness range for your age](releases/notes-0.107.0.md)
 

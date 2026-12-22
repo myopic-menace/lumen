@@ -2943,3 +2943,6 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .mile-end { margin-top: auto; }
 .mile-tips { margin: 12px 0 0; padding-left: 20px; } .mile-tips li { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .mile-gauge i { transition: none; } }
+
+/* 0.109: a start date under a past tag in the import preview keeps clear of the line below it. */
+.ig-start { margin:-4px 0 14px }
