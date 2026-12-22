@@ -226,12 +226,6 @@
     for (var i = 1; i < 800; i++) { var d = addDays(from, i); if (matches(t, d)) return d; }
     return addDays(from, 1);
   }
-  // The chore's first date on or after day, keeping its own rhythm.
-  function rollTo(t, day) {
-    if (interval(t)) { for (var k = 0; k < 5000; k++) { var s = step(t, t.due, k); if (s >= day) return s; } return day; }
-    for (var i = 0; i < 800; i++) { var d = addDays(day, i); if (matches(t, d)) return d; }
-    return day;
-  }
   // When a repeat with no date of its own starts: its first weekday or day of the month on or after `from`.
   function firstDue(t, from) {
     if (!t.repeat || t.repeat === 'none' || interval(t)) return from;

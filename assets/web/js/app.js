@@ -814,7 +814,6 @@
   }
   function gearBtn() { return '<button class="iconbtn gear" data-act="settings" aria-label="Settings">' + ICON.gear + '</button>'; }
   var CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-  function bandCls(sc) { return sc === null || sc === undefined ? 'none' : sc >= 70 ? 'good' : sc >= 60 ? 'fair' : 'low'; }
   // One score dial. big: the readiness hero (136 px, caption inside). Otherwise a 46 px dial for a tile.
   function dial(sc, big, cap) {
     var S0 = big ? 136 : 46, R = big ? 56 : 19, W = big ? 11 : 6, c = S0 / 2, C = 2 * Math.PI * R, off = sc === null ? C : C * (1 - sc / 100);
@@ -823,12 +822,6 @@
       '<circle class="rg" cx="' + c + '" cy="' + c + '" r="' + R + '" fill="none" stroke="' + colorFor(sc) + '" stroke-width="' + W + '" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '" data-off="' + off.toFixed(1) + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>' +
       '<text class="num" x="' + c + '" y="' + (big ? 76 : 28) + '">' + (sc === null ? '–' : sc) + '</text>' +
       (big ? '<text class="cap" x="' + c + '" y="95">' + esc(cap.toUpperCase()) + '</text>' : '') + '</svg>';
-  }
-  function ring(k, label, s, extra, big) {
-    var sc = s.score, bd = (big ? [SC.band(sc), extra].filter(Boolean).join(' · ') : extra || SC.band(sc)) || 'No data';
-    var open = '<button class="ring ' + (big ? 'big' : 'tile') + (ringSel === k ? ' on' : '') + '" data-ring="' + k + '" aria-label="' + esc(label + ' ' + (sc === null ? 'no score' : sc) + ', ' + bd) + '">';
-    if (big) return open + dial(sc, true, label) + '<span class="bd ' + bandCls(sc) + '">' + esc(bd) + '</span></button>';
-    return open + dial(sc, false) + '<span class="tx"><span class="lbl">' + label + '</span><span class="bd ' + bandCls(sc) + '">' + esc(bd) + '</span></span>' + CHEV + '</button>';
   }
   // How a number compares with the average of the 14 days before it (needs at least 5 of them).
   function usual(d, get) {
@@ -845,7 +838,6 @@
 
   // What is open in the sheet over Today: 'score' (the dial in ringSel), 'move', 'body', 'floor', 'train' or 'mode'.
   var sheet = null, sheetIn = false;
-  var UP = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>';
   // The notes under a readiness score: its own, then the night's, because readiness is built on that night. Movement's
   // notes stay on the Movement sheet (0.78: its note on the days it counts was showing under Readiness).
   function dayNotes(sc) {
@@ -1193,7 +1185,7 @@
     var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
     h += '<div class="chips mchips">' + have.map(function (x) { return '<button class="chip' + (x === k ? ' on' : '') + '" data-act="mopen" data-id="' + x + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
     var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
-    var night = ['steps', 'activeCal'].indexOf(k) < 0, t = new Date(d + 'T12:00:00Z');
+    var night = ['steps', 'activeCal'].indexOf(k) < 0;
     h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
       '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + (c ? deltaChip(c) : '') + '</div>' +
       '<p class="small muted">' + (u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + '–' + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || '') + '</p>';
@@ -1502,7 +1494,6 @@
 
   // The weekly review: last Monday to Sunday against the week before. Opened from Today early in the week.
   function lastWeek() { var end = LB.lastSunday(today()); return LB.week(S, end, { sleep: function (d) { return scores(d).sleep.score; }, readiness: function (d) { return scores(d).readiness.score; } }); }
-  function weekRowDue() { var end = LB.lastSunday(today()), wd = new Date(today() + 'T12:00:00Z').getUTCDay(); return !S.sample && wd >= 1 && wd <= 3 && S.weekSeen !== end && Object.keys(S.days).length >= 10; }
   function viewLastWeek() {
     var W = lastWeek(), h = metricHead('Last week');
     S.weekSeen = W.end;
@@ -1669,8 +1660,8 @@
   }
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return fmtNum(Math.round(v)); };
-    var cardio = wk.reduce(function (a, x) { return a + x.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = wk.filter(function (x) { return x.lifts.length; }).length;
-    var aer = g.aerobic || 150, str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = liveScores(d).activity.score;
+    var lifts = wk.filter(function (x) { return x.lifts.length; }).length;
+    var str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = liveScores(d).activity.score;
     function bar(label, now, goal, unit) {
       var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
       return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
@@ -1929,8 +1920,8 @@
     var v = ch('hrv'), p = ch('rhr'); return !!(v && p && !v.steady && !v.up && !p.steady && p.up);
   }
   function roadModel() {
-    var R = road(), P = R.plan, L = longOf(today()), W = roadWeek(R), o = roadToday(), b = bedNow(), sun = W.dow === 6, now = trainOf(today()) || {}, i;
-    var center = W.week.map(function (x) { var r = S.days[x.d]; return r && r.total > 0 ? SC.midpoint(r) : null; }), rs = roadStep('regular'), ls = roadStep('longer');
+    var R = road(), P = R.plan, L = longOf(today()), W = roadWeek(R), o = roadToday(), b = bedNow(), sun = W.dow === 6, now = trainOf(today()) || {};
+    var rs = roadStep('regular'), ls = roadStep('longer');
     // A night is on time when its middle is near the middle of the last four weeks.
     var mids = spanDays(today(), 28).map(function (d) { var r = S.days[d]; return r && r.total > 0 && !r.sleepEstimated ? SC.midpoint(r) : null; }).filter(function (v) { return v !== null; }), mid = mids.length ? mids.reduce(function (t, v) { return t + v; }, 0) / mids.length : null;
     var ok = function (d) { var r = S.days[d]; if (!r || !(r.total > 0) || r.sleepEstimated) return null; var m = SC.midpoint(r); return { regular: mid !== null && m !== null && Math.abs(m - mid) <= (rs ? rs.ask : 30), longer: r.total / 3600 >= (ls ? ls.ask : 7) - 0.05 }; };
@@ -2142,7 +2133,7 @@
   // One plain line for the next-step card when nothing is due. It changes through the day: the readiness read in
   // the morning, the steps still open after that, the wind-down in the evening, else the week's focus.
   function coachText() {
-    var now = new Date(), hr = now.getHours(), nm = hr * 60 + now.getMinutes(), d = today(), g = OP.plan(S, d), r = S.days[d] || {};
+    var now = new Date(), hr = now.getHours(), nm = hr * 60 + now.getMinutes(), d = today(), g = OP.plan(S, d);
     var n = function (v) { return fmtNum(Math.round(v)); };
     if (!S.sample) {
       var b = bedNow(), w = QZ.windDown(S, d);
@@ -2234,25 +2225,6 @@
     if (rd.why === 'heart') return 'No heart readings';
     if (rd.why === 'sleep') return 'Not enough from the ring';
     return 'Building your baseline';
-  }
-  // One score, said honestly: the number when Lumen has one and a dash when it does not, and under it what the
-  // number is (Lumen's own score, a partial estimate, sample data) or why there is none. Never a zero, never
-  // an older day's number standing in for today's.
-  function scoreTile(k, d, r, sc, isToday) {
-    var s = sc[k].score, night = r.total > 0, sub, name = k === 'sleep' ? 'Sleep' : 'Readiness';
-    if (k === 'activity') {
-      name = 'Movement';
-      var cal = calNow(r, d);
-      sub = cal == null ? (OP.plan(S,d).rest ? 'Rest day' : s !== null && sc.activity.live ? 'From yesterday so far' : 'Awaiting data') : num(cal) + ' active kcal';
-    } else if (k === 'readiness') sub = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · baseline ' + Math.min(sc.readiness.have, 6) + ' of 7') : sc.readiness.partial ? 'Partial estimate' : SC.band(s)) : night ? readyWhy(sc.readiness) : waitText(isToday);
-    else {
-      // A ring night with no stages: the time in bed is what the ring measured, so say that instead of a sleep total.
-      var asleep = night ? nightText(r) + napTxt(r) : '';
-      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
-    }
-    const warn = k === 'readiness' && sc.readiness.partial || k === 'sleep' && (r.stagesMissing || r.sleepEstimated);
-    return '<button class="glass card sc' + (k === 'sleep' ? ' sl' : k === 'activity' ? ' ac' : '') + (s === null ? ' none' : warn ? ' estimate' : '') + '" data-ring="' + k + '" style="--fill:'+(s??0)+'%" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + ', open the detail') + '">' +
-      '<span class="kicker">' + name + '</span><b class="scv">' + (s === null ? '–' : s) + '</b><i>' + esc(sub) + '</i></button>';
   }
   /* The Readiness number (0.96): Jost Light digits (0.102, Duskfall 2.1: white, no gradient), set by their ink, in
      thousandths of an em. They are outlines rather than text so the phone's text size, or a font still loading, cannot
@@ -2353,21 +2325,6 @@
   function energyNow(d) {
     var g = OP.plan(S, d), r = S.days[d] || {}, w = tstat('weight', spanDays(d, 60)).pts.slice(-1)[0];
     return { g: g, r: r, E: CL.energy(calNow(r, d), g.cal, g.mode === 'rest', w ? w.v : (S.goals && S.goals.weightLb ? S.goals.weightLb / 2.2046 : null)) };
-  }
-  // Today's bar: active calories so far against the day's calorie target (Settings › Goals and units). Steps stay in
-  // Day details and the movement sheet. No reading yet says so in words, with no bar.
-  function calProgress(d, r) {
-    const g = OP.plan(S, d), cal = calNow(r, d), known = Number.isFinite(cal) && cal >= 0;
-    const target = g.mode !== 'rest' && g.cal > 0;
-    const count = known ? num(cal) + (target ? ' / ' + num(g.cal) : '') + ' active kcal' : 'No active calories yet';
-    // What is left is said in the goal's own unit. A rest day has no goal and nothing is ever "behind".
-    const left = known && target ? Math.round(g.cal - cal) : null;
-    const label = !target ? (g.mode === 'rest' ? 'Rest day · no goal' : '') : !known ? num(g.cal) + ' kcal goal' :
-      left > 0 ? num(left) + ' left' : left < 0 ? 'Goal met · ' + num(-left) + ' over' : 'Goal met';
-    const pct = known && target ? Math.min(100, cal * 100 / g.cal) : null;
-    return '<button class="mvc cal-progress" data-act="bsheet" data-id="move" aria-label="' + esc(count + ', ' + label + ', open movement details') + '">' +
-      '<span class="mvt"><b>' + esc(count) + '</b><em>' + esc(label) + '</em></span>' +
-      (pct === null ? '' : '<span class="bar wide' + (pct >= 100 ? ' done' : '') + '"><i style="width:' + pct + '%"></i></span>') + '</button>';
   }
   function moveConsole(d, isToday) {
     var X = energyNow(d), E = X.E, g = X.g, r = X.r, steps = r.steps !== null && r.steps !== undefined && isFinite(r.steps) ? num(r.steps) + ' steps' : '';
@@ -2888,7 +2845,7 @@
   }
   /* ---------- Trends: a summary first, then one area, then one measure at a time ---------- */
   // tv: null (overview), { area, m } (one area, one measure charted) or { moves: true }. tvPick: the day picked on the chart.
-  var tv = null, tvPick = null, tvFind = null, sumC = {}, habC = {};
+  var tv = null, tvPick = null, sumC = {}, habC = {};
   function sumOf(d) { return sumC[d] || (sumC[d] = LS.summary(S, d)); }
   function vo2On(d) {
     var mx = ZN.maxHr(S); if (!mx) return null;
@@ -3359,11 +3316,6 @@
     return '<button class="simple-row" data-act="'+act+'" data-id="'+id+'">'+(icon || '')+
       '<span><b>'+esc(title)+(flag ? ' <em class="flagpill">'+esc(flag)+'</em>' : '')+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</span>'+CHEV+'</button>';
   }
-  function auroraArt(icon) {
-    return '<div class="dawn-art" aria-hidden="true">'+ic(icon)+
-      '<svg viewBox="0 0 320 68" preserveAspectRatio="none">'+Array.from({length:10},(_,i)=>
-        '<path opacity="'+(0.15+i*.06)+'" d="M-5 '+(25+i*2)+' C95 '+(94-i*4)+' 142 '+(4+i*4)+' 226 35 S290 16 332 '+(8+i*2)+'"/>').join('')+'</svg></div>';
-  }
   function completionMeter(n,total,label) {
     if (!total) return '';
     return '<div class="daily-meter"><b>'+n+' of '+total+' '+label+'</b><progress aria-label="'+label+'" value="'+n+'" max="'+total+'"></progress></div>';
@@ -3686,13 +3638,12 @@
     return PO.groups(a, b);
   }
   function walkedOn(d) { return LS.forDay(S, d).some(function (e) { return /^(cardio|workout)$/.test(e.type) && /\b(walk|hike)/i.test(e.activity || e.name || ''); }); }
-  function trainedOn(d) { return sumOf(d).workoutMin > 0; }
   // One part that costs points: what to do about it, the evidence, and the reminder that fits.
   function pointPlan(k, part) {
     // A movement card asks for one realistic step, and promises only the points that step earns.
     var gain = null, step = function (curve, now, add) { gain = part ? Math.max(1, part.share * (SC.curve(now + add, SC.CURVES[curve]) - SC.curve(now, SC.CURVES[curve])) / 100) : null; };
     var wk = { mod: 0, vig: 0, str: 0 }; spanDays(SC.addDays(today(), -1), 7).forEach(function (d) { var t = trainOf(d); if (t) { wk.mod += t.mod; wk.vig += t.vig; wk.str += t.str; } });
-    var wind = { wind: true }, g = OP.plan(S, today()), none = { text: S.sample ? 'Personal comparisons stay off with sample data.' : 'No clear pattern yet. Lumen keeps checking as days arrive.' };
+    var wind = { wind: true }, none = { text: S.sample ? 'Personal comparisons stay off with sample data.' : 'No clear pattern yet. Lumen keeps checking as days arrive.' };
     var with_ = function (title, ev, rem) { ev = ev || none; return { title: ev.title || title, text: ev.text, gain: gain, bars: ev.bars || '', k: ev.k, rem: S.sample ? null : ev.rem || rem || null }; };
     var held = function (o, title) { var p = heldFor(o); return p ? { title: title || (p.factor === 'steady' ? 'Keep a steadier bedtime' : 'Have more active days'), text: NT.describe(p).text, bars: heldBars(p), k: p.k, rem: p.factor === 'steady' ? wind : { habit: 'Go for a walk', at: 1020 } } : null; };
     // Your own normal earns 75 of 100 on the heart parts: a week around it is not a week that needs recovering from.
@@ -4502,10 +4453,6 @@
       return true;
     }
     if (a === 'vlistoff') { tSearch = false; tQ = ''; tv = tvPick = null; haptic(); render(true); return true; }
-    if (a === 'vchip') {
-      const cx = id.indexOf(':'); if (!tv?.area) return true;
-      tv = { ...tv, area: id.slice(0, cx), m: id.slice(cx + 1), cmp: tv.cmp === id.slice(cx + 1) ? undefined : tv.cmp }; tvPick = null; haptic(); render(); return true;
-    }
     if (a === 'vrem') {
       if (id === 'wind') { const P0 = QZ.profile(S); (P0.wind = P0.wind || {}).on = true; save(); haptic(); render(); toast('Wind-down nudge on'); askNotify(); return true; }
       const cut = id.indexOf('|'), at = +id.slice(0, cut);
@@ -4546,7 +4493,7 @@
     if (a === 'vtipwind') { openSet('wind'); return true; }
     if (a === 'vpout') { pOut = id; haptic(); render(); return true; }
     if (a==='vmoves' && tab==='today') { go('trends',{moves:true,fromToday:true,page:met && met.page==='all' ? {page:'all'} : null}); return true; }
-    if (a === 'vmoves') { tv = null; tTab = 'patterns'; tvFind = null; haptic(); render(true); return true; }
+    if (a === 'vmoves') { tv = null; tTab = 'patterns'; haptic(); render(true); return true; }
     if (a==='vback' && tv?.fromToday) { go('today', null, tv.page || null); return true; }
     if (a === 'vback') {
       if (tv?.from) tTab = tv.from;
@@ -4556,7 +4503,7 @@
     if (a === 'vmeasure') { tv.m = id; delete tv.cmp; tvPick = null; haptic(); render(true); return true; }
     if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
-    if (a === 'vfind') { tvFind = tvFind === id ? null : id; haptic(); render(); return true; }
+
     if (a === 'vday') { if (S.days[id]) { cur = id; go('today'); } else openLogDay(id); return true; }
     return false;
   }
@@ -5926,18 +5873,6 @@
       else if (a === 'lmenu') { entMenu = entMenu === id ? null : id; }
       else if (a === 'ldup') { entMenu = null; logAgain(id); }
       else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
-      else if (a === 'lsupp') {
-        var it = null; LS.items(S, 'supplement').forEach(function (x) { if (x.id === id) it = x; });
-        if (it) { LS.add(S, 'supplement', { name: it.name, dose: it.dose, unit: it.unit, ings: it.ings && it.ings.length ? it.ings : undefined }, { at: nowAt(logDay) }); save(); toast(it.name + ' logged'); }
-      }
-      else if (a === 'lhabit') {
-        var on = LS.forDay(S, logDay).some(function (e) { return e.type === 'habit' && e.item === id; });
-        LS.checkHabit(S, id, logDay, !on, { at: nowAt(logDay) }); save();
-      }
-      else if (a === 'laddhabit') { var hn = val('lnewhabit'); if (!hn) { toast('Name the habit first'); return; } LS.saveItem(S, 'habit', { name: hn }); save(); }
-      else if (a === 'laddtodo') { var tn = val('lnewtodo'); if (!tn) { toast('Write the to-do first'); return; } LS.saveItem(S, 'todo', { name: tn, due: val('lnewdue') }); save(); }
-      else if (a === 'ltodo') { var td = null; LS.items(S, 'todo').forEach(function (x) { if (x.id === id) td = x; }); if (td) { LS.finishTodo(S, id, !td.done, { at: nowAt(logDay) }); save(); } }
-      else if (a === 'ldroptodo') { ask('Delete this to-do?', '', 'Delete', function () { LS.dropItem(S, 'todo', id); save(); render(); }, true); return true; }
       else return false;
     } catch (err) { toast(err.message); return true; }
     haptic(); render(a === 'ledit' || a === 'ladd'); return true;
@@ -6305,7 +6240,7 @@
   /* ---------- lighter logging: food usuals, supplements, check-in, workouts with a live timer ---------- */
   // Each big tile opens one short screen made for that thing. The plain forms stay for editing an entry, for the
   // things under More, and for adding a workout after the fact.
-  var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, moreOpen = false, wHide = false, wTimer = null;
+  var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, mvPast = false, sPick = null, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
   function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
@@ -6767,7 +6702,6 @@
       (bulk ? '' : '<button class="iconbtn sm" data-act="lall" aria-label="Log tools" aria-expanded="' + !!logAll + '">' + ic('dots') + '</button>') + '</div>';
     // forDay is chronological. Reverse the copy so every entry is visible, newest first.
     es.reverse();
-    const allN = es.length;
     if (bulk && bulk.day !== d) bulk = null;
     if (logAll && !bulk) h += '<div class="chips logtools"><button class="chip" data-act="night-tag">' + ic('moon') + 'Tag last night</button>' + (bundleDays(d).length ? '<button class="chip" data-act="lbun">Repeat from another day</button>' : '') +
       (es.length > 1 ? '<button class="chip" data-act="lbulk">Move to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
@@ -6970,7 +6904,6 @@
     var md = hrs[Math.floor(hrs.length / 2)];
     return md < 12 ? 'Morning' : md < 17 ? 'Afternoon' : md < 21 ? 'Evening' : 'Bedtime';
   }
-  function suppTaken(d) { var m = {}; LS.forDay(S, d).forEach(function (e) { if (e.type === 'supplement' && !e.skipped) m[String(e.name).toLowerCase()] = e; }); return m; }
   function todKey(label) { return (TOD.filter(function (t) { return t[1] === label; })[0] || TOD[4])[0]; }
   // The day's doses of an item: one per time of day picked for it (doses), else its single usual time.
   function suppSlots(x) {
@@ -7115,7 +7048,7 @@
     toast(msg);
   }
   /* ----- import file: supplements with ingredients and skincare products (lumenImport: 1). Merge-only, with a preview. ----- */
-  var igPending = null, igUndo = null;
+  var igPending = null;
   function igOpen(text, file) {
     try {
       var data = IG.parse(text), P = IG.plan(S, data);
@@ -7166,7 +7099,7 @@
   function viewSupp() {
     if (igPending) return igView();
     if (sForm) return suppFormView();
-    var d = LS.dayOf(S, flowStamp()), sup = LS.items(S, 'supplement'), tk = suppTaken(d), h = flowHead('Supplements & meds', null);
+    var d = LS.dayOf(S, flowStamp()), sup = LS.items(S, 'supplement'), h = flowHead('Supplements & meds', null);
     if (!sup.length) return h + '<div class="glass card"><h2>Set up your list</h2><p class="small muted">Add the supplements and medications you take, with the dose and the time of day. Adding one does not log it. Once your list is set up, one tap marks a dose taken.</p>' +
       '<button class="btn" data-act="fpnew">Add to my list</button><button class="btn ghost" data-act="figpick">Import a list from a file</button><button class="btn ghost" data-act="ladd" data-id="supplement">Just log a one-off dose</button></div>';
     if (!suppEdit) {
@@ -7304,8 +7237,6 @@
     '<path class="lq" d="M4 27c6-4 11-1 17-3s9-5 16-3 11 4 17 1 6 4 2 6-13 3-20 2-14 2-21 1-15-1-11-4z"/>'
   ];
   function bristolPic(n) { return '<svg class="bpic" viewBox="0 0 64 40" aria-hidden="true">' + BRISTOL_SVG[n - 1] + '</svg>'; }
-  // The tile keeps one fixed line; today's entries are listed in the day's log below.
-  function bathSub() { return 'Stool or urine'; }
   function bathDetail(e) {
     var bits = e.type === 'stool' ? [e.bristol ? 'Type ' + e.bristol + ', ' + BR.bristolWord(e.bristol).toLowerCase() : 'No type noted'] : [e.color ? 'Shade ' + e.color + ' of 8, ' + BR.urineWord(e.color).toLowerCase() : 'No shade noted'];
     if (e.flags && e.flags.length) bits.push(e.flags.join(', ').toLowerCase());
@@ -7483,7 +7414,6 @@
   /* ----- sexual health: activity (with a partner or solo, protection), libido and morning erection ----- */
   // sx: { kind: 'sexual'|'libido', with, protection, libido, erection, edit: entry id when changing one }
   var sx = null;
-  function sexSub() { return 'Activity or libido'; }
   function sexChips(act, list, cur) {
     return '<div class="chips">' + list.map(function (x) {
       var on = cur === x[0];
@@ -7502,14 +7432,6 @@
     if (es.length) return cycleDetail(es[es.length - 1]);
     var st = CY.status(S.log, today());
     return st.periods ? 'Day ' + st.day + ' · ' + CY.PHASE[st.phase] : 'Period days, symptoms, ovulation tests';
-  }
-  // One calm line for Today: cycle day, phase, and the next period's window once two cycles are known.
-  function cycleLine() {
-    var st = CY.status(S.log, today());
-    if (!st.periods) return 'Log your period to start';
-    if (st.day > 90) return 'Log your period to pick it back up';
-    var nx = st.enough && st.phase !== 'period' ? (st.phase === 'late' ? '' : st.next.inDays <= 0 ? ' · period due about now' : ' · period around ' + nice(st.next.day, true)) : '';
-    return 'Day ' + st.day + ' · ' + CY.PHASE[st.phase].replace(' (estimate)', '') + nx;
   }
   /* 0.87 Cycle page (Ev's picks, Dec 20 2026, from his wife's notes): Bento home (Cycle C), Month calendar (A), Stats
      history with bars (A), Temperature compared across cycles (B), Log Period by picking the days (B). Period days
@@ -8822,7 +8744,6 @@
       if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
       else if (a === 'fback' && igPending) igPending = null;
       else if (a === 'fback') { fsearch = voiceRes = null; if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'cycle' && cy && cy.back && cy.back.length) cyBack(); else if (flow === 'glp' && gp && gp.page && GL.settings(S).dose) { gp = {}; flowAt = null; } else if (flow === 'glp' && glpFrom === 'cycle' && cycleOn()) { flowReset(); flow = 'cycle'; cy = { page: 'home', back: [] }; } else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
-      else if (a === 'fmore') moreOpen = !moreOpen;
       else if (a === 'fwhen') flowWhen = !flowWhen;
       else if (a === 'fwhenok') { flowAt = readWhen(null); flowWhen = false; }
       else if (a === 'fwhennow') { flowAt = null; flowWhen = false; }
@@ -9813,7 +9734,6 @@
       }
       // The long-press menu on a row: Edit, Tomorrow (a to-do) or Skip today (a habit), Delete.
       else if (a === 'tpmore' || a === 'hpmore') { press = { kind: a[0], id: id, t: Date.now() }; }
-      else if (a === 'tpclose') press = null;
       else if (a === 'ttomorrow') {
         var Tm = HB.findItem(S, 'todo', id); if (!Tm) return true;
         var was0 = { due: Tm.due || '', snooze: Tm.snooze || '' }, tmr = HB.addDays(HB.today(S), 1);
@@ -9924,7 +9844,6 @@
   function ringCard() {
     var r = ringInfo, h = '<div id="ring" class="rwrap">';
     if (!hasNative()) return h + '<div class="glass card"><h2>Ring <span class="pill">App only</span></h2><p class="muted small">Ring setup and sync work in the Lumen app on your phone.</p></div></div>';
-    var status = '<p class="small" id="ringmsg" role="status">' + esc(ringBusy ? ringMsg : ringError || ringMsg) + '</p>';
     if (r && r.paired) {
       var b = r.battery !== undefined && r.battery >= 0 ? r.battery : null, fresh = !!S.ringSetup && !r.keySaved;
       if (fresh) h += stepper(5);
@@ -10892,7 +10811,7 @@
   function viewQuiz() {
     if (quiz.kind==='evening') return eveningReview(quiz);
     if (quiz.kind==='morning') return morningQuiz(quiz);
-    var q = quiz, a = q.a, n = QSTEPS[q.kind], d = HB.today(S), h = '';
+    var q = quiz, a = q.a, n = QSTEPS[q.kind], h = '';
     h += '<div class="hdr"><h1><span class="sub">' + esc(QTITLE[q.kind]) + ' · ' + (q.step + 1) + ' of ' + n + '</span>';
     var body = '';
     if (q.kind === 'setup') {

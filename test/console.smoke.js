@@ -208,7 +208,7 @@ function usual() {
 // Owner preference: the score summary scrolls with Today rather than remaining pinned.
 {
   const css = fs.readFileSync(path.join(web, 'app.css'), 'utf8');
-  const summaryRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /\.daily-summary\s*$/.test(m[1].trim()));
+  const summaryRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /\.sk-(?:hero|tiles)\s*(?:,|$)/.test(m[1].trim()));
   if (!summaryRules.length || summaryRules.some(m => /position\s*:\s*(?:sticky|fixed)\b/.test(m[2]))) {
     throw new Error('Today score summary must scroll normally');
   }

@@ -43,7 +43,6 @@
   }
 
   /* ---------- eyes ---------- */
-  function eyeText(e) { return word(EYE, e.care) + (e.side && e.side !== 'both' ? ' · ' + lc(word(SIDES, e.side)) + ' eye' : ''); }
   function symptomText(e) {
     return [e.side && e.side !== 'both' ? word(SIDES, e.side) + ' eye' : '', e.severity ? SEVERITY[e.severity - 1] : ''].filter(Boolean).join(' · ');
   }
@@ -308,7 +307,7 @@
   var LAB_HEAD = ['date', 'time', 'name', 'value', 'value_as_entered', 'unit_as_entered', 'reference_interval', 'source_or_conditions', 'target', 'id'];
 
   var api = { ORAL: ORAL, EYE: EYE, SIDES: SIDES, EYE_SYMPTOMS: EYE_SYMPTOMS, SYMPTOMS: SYMPTOMS, SEVERITY: SEVERITY, SKIN_DEFAULT: SKIN_DEFAULT, EXAMS: EXAMS, RX_FIELDS: RX_FIELDS, TYPES: TYPES,
-    word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, eyeText: eyeText, symptomText: symptomText,
+    word: word, isCare: isCare, isHistory: isHistory, trimList: trimList, oralSteps: oralSteps, oralText: oralText, lastOf: lastOf, symptomText: symptomText,
     rotation: rotation, setRotation: setRotation, rotNight: rotNight, routine: routine, setRoutine: setRoutine, skinEntry: skinEntry, skinText: skinText, title: title, detail: detail, daySummary: daySummary, dayStats: dayStats, REMIND: REMIND, remindTimes: remindTimes, setRemind: setRemind, reminders: reminders,
     cleanRx: cleanRx, rxText: rxText, history: history, sameUnit: sameUnit, isResult: isResult, bounded: bounded, asEntered: asEntered, readValue: readValue, labs: labs, forRanges: forRanges,
     exportRows: exportRows, EXPORT_HEAD: EXPORT_HEAD, labRows: labRows, LAB_HEAD: LAB_HEAD, MARKERS: MARKERS, markers: markers };

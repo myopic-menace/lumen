@@ -45,7 +45,7 @@
      Returns { plan, P, save } where save is what to keep. now is this week's plan, prev last week's (it decides sizes),
      past the one before (the look-back compares against it). */
   function step(saved, day, make, opt) {
-    var mon = monday(day), prev = null, at = null, i;
+    var mon = monday(day), prev = null, at = null;
     if (saved && saved.week && saved.now) {
       if (saved.week === mon) { prev = saved.prev || null; at = mon; }
       else if (saved.week < mon) {

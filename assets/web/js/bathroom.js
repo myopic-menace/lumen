@@ -33,8 +33,6 @@
 
   function bristolWord(n) { var b = BRISTOL[n - 1]; return b ? b.word : ''; }
   function urineWord(n) { var u = URINE[Math.round(n) - 1]; return u ? u.word : ''; }
-  function bristolBand(n) { return n <= 2 ? 'on the hard side' : n <= 4 ? 'in the usual range' : 'on the loose side'; }
-  function urineBand(n) { return n <= 3 ? 'well hydrated' : n <= 5 ? 'okay, could drink a bit more' : 'drink some water'; }
 
   /* ---------- photo helper ---------- */
   // px: RGBA bytes (Uint8ClampedArray or array), w x h. The guide box is the middle half of the frame:
@@ -279,7 +277,7 @@
   }
 
   var api = { BRISTOL: BRISTOL, URINE: URINE, STOOL_FLAGS: STOOL_FLAGS, URINE_FLAGS: URINE_FLAGS, WATCH: WATCH,
-    bristolWord: bristolWord, urineWord: urineWord, bristolBand: bristolBand, urineBand: urineBand,
-    analyze: analyze, analyzeBoth: analyzeBoth, dayStats: dayStats, nightTrips: nightTrips, _otsu: otsu };
+    bristolWord: bristolWord, urineWord: urineWord,
+    analyze: analyze, analyzeBoth: analyzeBoth, dayStats: dayStats, nightTrips: nightTrips };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenBathroom = api;
 })(this);
