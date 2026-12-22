@@ -112,11 +112,12 @@ var want = NT.patterns(S1.days, DAY).list.find(function (p) { return p.k === 'st
 check('the made-up history has the planted pattern in it', want.status === 'held' && want.good);
 var A = app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: NOON } });
 A.tab('trends'); A.click('vtab','metrics');
-check('Metrics shows the metric list', /id="tlist"/.test(A.html()) && A.html().indexOf('data-act="vgrp"') < A.html().indexOf('class="glass card ntc"') && clean(A), A);
-check('under it, one pattern that held up, labelled as observed', /class="glass card ntc" data-act="vmoves"/.test(A.html()) && /Observed a pattern that held up On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()), A);
-check('with its size as a range, and the one thing worth repeating', /About \d+ min longer, somewhere between \d+ min and \d+ min\. Worth repeating: bed between 10:\d\d and 11:\d\d PM tonight\./.test(A.text()), A);
+check('Explore opens on a chart', /class="tchart"/.test(A.html()) && clean(A), A);
+A.click('vtab','points');
+check('Points shows one pattern that held up, with both groups as bars', /Working For You Steady bedtimes, then longer nights/.test(A.text()) && /Steady bedtime 7h \d\dm Off by more 6h \d\dm \d+ and \d+ nights/.test(A.text()) && clean(A), A);
+check('and never says it caused anything', /Patterns are hints, not proof\./.test(A.text()) && !STRONG.test(A.text()), A);
 A.click('vmoves');
-check('a held pattern has both real comparison groups and more evidence', /See comparison/.test(A.text()) && /Steady bedtime · \d+ nights/.test(A.text()) && /More patterns/.test(A.text()),A);
+check('a held pattern has both real comparison groups and more evidence', /See comparison/.test(A.text()) && /Steady bedtime 7h \d\dm Off by more 6h \d\dm \d+ and \d+ nights/.test(A.text()) && /More patterns/.test(A.text()),A);
 check('the evidence page leads with patterns that held up', /data-id="patterns" class="on"/.test(A.html()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Everything Lumen compared') && clean(A), A);
 check('a pattern says what was seen, on how many later nights, and that it is not proof', /Observed \d+ later nights A steady bedtime and time asleep On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()) &&
   /First seen in your nights from \w+ \d+ to \w+ \d+, then checked on later nights it was not picked from/.test(A.text()) && /not proof of what caused it/.test(A.text()), A);
@@ -143,8 +144,8 @@ check('the older comparisons are still there, under their own heading', /Everyth
 A.click('vtipoff');
 check('Not now puts the suggestion away for two weeks', A.st().noticeOff.until === HB.addDays(DAY, 14) && A.st().noticeOff.k === 'steady-sleep' && !/class="glass card nttip"/.test(A.html()) && /Hidden for two weeks/.test(A.els.toast.innerHTML) && />Never suggest</.test(A.els.toast.innerHTML), A);
 check('the observation itself stays', /A steady bedtime and time asleep/.test(A.text()), A);
-A.click('vtab', 'metrics');
-check('and Trends no longer repeats it', /class="glass card ntc"/.test(A.html()) && !/Worth repeating/.test(A.text()), A);
+A.click('vtab', 'points');
+check('and Points does not suggest it either', !/Worth repeating/.test(A.text()) && clean(A), A);
 var later = app(A.st(), { native: true, clock: { now: new Date(2026, 11, 28, 10, 0).getTime() } });
 later.tab('trends'); later.click('vmoves');
 check('two weeks on with no new nights, the patterns have too few recent nights to say anything', clean(later) && /Patterns that held up/.test(later.text()), later);
@@ -186,12 +187,12 @@ var S0 = nights(DAY, 120, { steady: 0, weekend: 0, noise: 0.5, seed: 3 });
 check('the made-up history with no effect has no pattern and no earned forecast', NT.patterns(S0.days, DAY).held.length === 0 && NT.forecast(S0.days, DAY).status === 'abstain');
 var Z = settle(app(JSON.parse(JSON.stringify(S0)), { native: true, clock: { now: EVENING } }));
 check('Today gives the step with no reason attached', /Start winding down/.test(Z.text()) && !/Seen in your own nights/.test(Z.text()), Z);
-Z.tab('trends'); Z.click('vtab','metrics');
-check('Trends shows no pattern card', !/class="glass card ntc"/.test(Z.html()) && /id="tlist"/.test(Z.html()), Z);
+Z.tab('trends');
+check('Points claims nothing is working', !/Working For You/.test(Z.text()) && /Costing You Points/.test(Z.text()) && clean(Z), Z);
 Z.click('vmoves');
 check('the page says none has held up, and that there is nothing to do', /Patterns that held up None yet/.test(Z.text()) && /There is nothing to do\. It keeps checking as nights arrive\./.test(Z.text()) && !/class="glass card nttip"/.test(Z.html()), Z);
-check('and that there is no forecast, with both misses shown', /Forecast tonight No forecast Checked on \d+ nights it had not seen, Lumen’s estimate missed by \d+ min on average and your plain four-week average by \d+ min\. That is not better, so Lumen shows no forecast\./.test(Z.text()), Z);
-check('with no forecast there is no forecast number: only measured and planned', !/tonight, an estimate/.test(Z.html()) && /last night, measured/.test(Z.html()) && /Planned \dh \d\dm target,/.test(Z.text()), Z);
+check('0.97: a forecast that has not earned its place is one line under what was checked, with both misses', /Checked, nothing to report · 5/.test(Z.text()) && /Tonight’s forecast No forecast Checked on \d+ nights it had not seen, Lumen’s estimate missed by \d+ min on average and your plain four-week average by \d+ min\. That is not better, so Lumen shows no forecast\./.test(Z.text()), Z);
+check('with no forecast there is no forecast number', !/tonight, an estimate/.test(Z.html()) && !/Forecast tonight/.test(Z.text()), Z);
 
 /* ---------- missing and stale data ---------- */
 var S2 = nights(DAY, 20, { steady: 0.6, weekend: 1.3 });
