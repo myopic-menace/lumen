@@ -112,7 +112,7 @@ var want = NT.patterns(S1.days, DAY).list.find(function (p) { return p.k === 'st
 check('the made-up history has the planted pattern in it', want.status === 'held' && want.good);
 var A = app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: NOON } });
 A.tab('trends'); A.click('vtab','metrics');
-check('Explore opens on a chart', /class="tchart"/.test(A.html()) && clean(A), A);
+check('Explore opens on the topics', /data-act="vtopic"/.test(A.html()) && clean(A), A);
 A.click('vtab','points');
 check('Points shows one pattern that held up, with both groups as bars', /Working For You Steady bedtimes, then longer nights/.test(A.text()) && /Steady bedtime 7h \d\dm Off by more 6h \d\dm \d+ and \d+ nights/.test(A.text()) && clean(A), A);
 check('and never says it caused anything', /Patterns are hints, not proof\./.test(A.text()) && !STRONG.test(A.text()), A);

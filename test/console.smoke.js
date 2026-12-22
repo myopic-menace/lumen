@@ -446,7 +446,11 @@ check('0.77: the week page says what is compared, in words, and draws the seven 
 A.click('vopen','sleep:total');
 check('back from the chart goes to sleep, then this week against your usual, then Points', A.back() && /Your usual, \d+h \d+m/.test(A.text()) && A.back() && /Last 7 days/i.test(A.text()) && A.back() && /Costing You Points/.test(A.text()),A);
 A.click('vtab','metrics');
-check('0.98: Explore opens on one chart, with its name and one way to change it', count(A, /class="tchart"/g) === 1 && count(A, /class="glass card ex-bar"/g) === 1 && count(A, /<button[^>]*data-act="vbrowse"/g) === 1 && /<h2>HRV<\/h2>/.test(A.html()) && !/id="tlist"/.test(A.html()), A);
+check('0.100: Explore opens on the topics, in their fixed order, with no list and no chart', (function () { var ids = (A.html().match(/data-act="vtopic" data-id="[a-z]+"/g) || []).map(function (x) { return x.replace(/.*data-id="|"/g, ''); }); return ids.length >= 3 && ids.join() === ['sleep', 'recovery', 'stress', 'activity', 'body', 'habits', 'food', 'gut', 'sexual', 'care', 'labs'].filter(function (k) { return ids.indexOf(k) >= 0; }).join(); })() && /About the same: /.test(A.text()) && !/class="tchart"/.test(A.html()) && !/id="tlist"/.test(A.html()) && clean(A), A);
+A.click('vtopic', 'sleep');
+check('0.100: a topic shows a card for each of its metrics, and its chart comes back to it', /<h2>Sleep<\/h2>/.test(A.html()) && count(A, /class="glass card tpcard"/g) >= 4 && clean(A), A);
+A.click('vopen', 'sleep:deep');
+check('0.100: Back goes chart, topic, topics', /<h2>Deep sleep<\/h2>/.test(A.html()) && A.back() && /<h2>Sleep<\/h2>/.test(A.html()) && A.back() && /data-act="vtopic"/.test(A.html()), A);
 A.click('vall');
 check('All metrics shows the starred ones, then the groups with none open', count(A, /class="ptile"/g) === 3 && ['sleep', 'recovery', 'activity', 'body', 'habits', 'food', 'gut', 'sexual'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && !/id="metric-groups" hidden/.test(A.html()) && !/class="trow"/.test(A.html()), A);
 A.click('vgrp', 'recovery');
@@ -477,7 +481,7 @@ A.click('vstar', 'total');
 check('and puts it back', A.st().trendPins[0] === 'total', A);
 A.click('vcmp'); A.click('vcmpset', 'hrv');
 check('a second metric lays over the chart, dashed, and says it uses its own scale', count(A, /<path class="over"/g) >= 1 && /HRV · \d+ average, on its own scale/.test(A.text()) && /Compared with HRV/.test(A.text()), A);
-check('back lifts the second metric off, then returns to Points', A.back() === true && !/class="over"/.test(A.html()) && /class="tchart"/.test(A.html()) && A.back() === true && /Costing You Points/.test(A.text()), A);
+check('back leaves the chart and its second metric for the topics, then goes to Points', A.back() === true && !/class="over"/.test(A.html()) && /data-act="vtopic"/.test(A.html()) && A.back() === true && /Costing You Points/.test(A.text()), A);
 A.click('vtab', 'targets');
 check('Targets: this week against each target, in plain words', /This week against your targets/.test(A.text()) && /Sleep (On target|Close|Behind) \d+h \d+m a night of \d+h( \d+m)? \d of \d nights?/.test(A.text()) && /Active calories ([\d,]+ to go|On target|Behind) [\d,]+ kcal of [\d,]+/.test(A.text()) && !/Optimization/.test(A.text()) && clean(A), A);
 check('and the last four weeks against the four before', /Last 4 weeks, compared with the 4 before/.test(A.text()) && /data-act="vopen" data-id="recovery:hrv"/.test(A.html()), A);
@@ -529,7 +533,7 @@ check('two nights are not a trend: it says so instead of drawing one', /Only 2 n
 // Logged days only, no ring.
 S = fresh(); for (var i = 0; i < 6; i++) LS.add(S, 'food', { name: 'Oats', kcal: 300 }, { at: ago(i) + 'T08:00' });
 A = app(S, { clock: { now: NOON } }); A.tab('trends'); A.click('vtab','metrics');
-check('no ring at all: Explore opens on something that was logged', count(A, /class="tchart"/g) === 1 && /<h2>Calories<\/h2>/.test(A.html()) && clean(A), A);
+check('no ring at all: Explore has the topic that was logged and names the empty ones', /data-act="vtopic" data-id="food"/.test(A.html()) && !/data-act="vtopic" data-id="sleep"/.test(A.html()) && /Nothing recorded yet for sleep/.test(A.text()) && clean(A), A);
 A.click('vall'); A.click('vgrp', 'food');
 check('and what was logged has its numbers', /data-act="vopen" data-id="food:kcal"><span class="tn">Calories<\/span>.*?<b class="tvv">300/.test(A.html()), A);
 
@@ -564,14 +568,14 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
   // Older links keep working.
   a.tab('trends');
   a.click('vtab', 'overview'); check('0.97: an old link to Overview opens Points', /Costing You Points/.test(a.text()), a);
-  a.click('vtab', 'metrics'); check('0.97: an old link to Metrics opens Explore', /class="glass card ex-card"/.test(a.html()), a);
+  a.click('vtab', 'metrics'); check('0.97: an old link to Metrics opens Explore', /data-act="vtopic"/.test(a.html()), a);
   a.click('vbrowse'); a.click('vopen', 'sleep:total');
-  check('0.98: picking from the list changes the chart, closes the list, and shows the goal', /<h2>Time asleep<\/h2>/.test(a.html()) && !/id="tlist"/.test(a.html()) && !/data-act="vback"/.test(a.html()) && /goal/.test(a.text()) && count(a, /class="tchart"/g) === 1, a);
+  check('0.98: picking from the list opens its chart and shows the goal', /<h2>Time asleep<\/h2>/.test(a.html()) && !/id="tlist"/.test(a.html()) && /data-act="vback"/.test(a.html()) && /goal/.test(a.text()) && count(a, /class="tchart"/g) === 1, a);
   a.click('vaffects', 'total');
   check('0.97: What affects it opens the comparisons for that metric', /What goes with time asleep/.test(a.text()) && /data-id="patterns" class="on"/.test(a.html()), a);
   check('0.97: and back returns to its chart', a.back() === true && /<h2>Time asleep<\/h2>/.test(a.html()) && /data-id="explore" class="on"/.test(a.html()), a);
+  check('0.100: and back again to the full list it was picked from', a.back() === true && /id="tlist"/.test(a.html()), a);
   a.click('vtab', 'points'); a.click('vtab', 'explore');
-  check('0.97: Explore opens on the chart that was open last', /<h2>Time asleep<\/h2>/.test(a.html()), a);
   check('0.97: reading Trends saves nothing in the log', JSON.stringify(a.st().log) === JSON.stringify(ws.log), a);
   // Sample data has points, but never a comparison or a reminder.
   const smp = JSON.parse(JSON.stringify(ws)); smp.sample = true;
@@ -1039,10 +1043,14 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var hrvRow = function (A) { return (/<button class="trow" data-act="vopen" data-id="recovery:hrv">(?:(?!<\/button>).)*<\/button>/.exec(A.html()) || [''])[0]; };
   var C1 = app(hrvShift(-2), { clock: { now: NOON } }); C1.tab('trends'); C1.click('vtab', 'metrics'); C1.click('vall'); C1.click('vgrp', 'recovery');
   check('0.80: HRV 2 ms lower over a month, when single nights swing by more, reads steady on Metrics', /<b class="tvv">43 <small>ms<\/small><\/b><em class="dx flat">steady<\/em>/.test(hrvRow(C1)) && !/↓|↑/.test(hrvRow(C1)), C1);
+  C1.click('vtab', 'explore');
+  check('0.100: Explore names it among what stayed about the same', /About the same: [^.]*HRV/.test(C1.text()) && !/HRV [↓↑]/.test(C1.text()), C1);
   C1.click('vopen', 'recovery:hrv');
   check('0.80: its chart page gives the size and says it is within the normal range, with no arrow', /43 ms average 2 ms lower than the 30 days before, within your normal range/.test(C1.text()) && !/[↓↑] 2 ms/.test(C1.text()) && /class="chgline flat"/.test(C1.html()) && clean(C1), C1);
   var C2 = app(hrvShift(-6), { clock: { now: NOON } }); C2.tab('trends'); C2.click('vtab', 'metrics'); C2.click('vall'); C2.click('vgrp', 'recovery');
   check('0.80: a drop bigger than the nightly swings is still called a drop', /<em class="dx [a-z]+">↓ 6 ms<\/em>/.test(hrvRow(C2)), C2);
+  C2.click('vtab', 'explore');
+  check('0.100: Explore says the drop in words', /HRV ↓ 6 ms lower 39 ms/.test(C2.text()), C2);
   C2.click('vopen', 'recovery:hrv');
   check('0.80: and its chart page says so with the arrow', /39 ms average ↓ 6 ms lower than the 30 days before/.test(C2.text()) && !/within your normal range/.test(C2.text()), C2);
 
