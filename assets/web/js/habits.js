@@ -293,6 +293,8 @@
     });
     function byDue(a, b) { return (a.flagged ? 0 : 1) - (b.flagged ? 0 : 1) || String(a.due || '').localeCompare(String(b.due || '')) || (a.time || 0) - (b.time || 0) || (a.order || 0) - (b.order || 0); }
     Object.keys(out).forEach(function (k) { out[k].sort(byDue); });
+    // Coming up is a calendar: by date first, a flag only leads within its day.
+    out.upcoming.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
     return out;
   }
 
@@ -327,14 +329,22 @@
 
   /* ---------- quick add: "Call Sam tomorrow 5pm" ----------
      Reads a date and a time off the end of what was typed, the way people write them, and leaves the rest as the
-     to-do. Only the end is read, so a word like "sun" or "may" in the middle of a to-do stays put. Returns
-     { name, due ('' when none), time (-1 when none) }. */
+     to-do. Only the end is read, so a word like "sun" or "may" in the middle of a to-do stays put. "every friday",
+     "every mon wed fri", "every weekday" and "every day" make it repeat. Returns
+     { name, due ('' when none), time (-1 when none) }, plus repeat, every and days when it repeats. */
   var WDN = [['monday', 'mon'], ['tuesday', 'tue', 'tues'], ['wednesday', 'wed'], ['thursday', 'thu', 'thur', 'thurs'], ['friday', 'fri'], ['saturday', 'sat'], ['sunday', 'sun']];
   var MONS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   function wdIndex(w) { for (var i = 0; i < 7; i++) if (WDN[i].indexOf(w) >= 0) return i; return -1; }
   function monIndex(w) { w = w.replace(/\.$/, ''); if (w === 'sept') return 8; var i = MONS.indexOf(w.slice(0, 3)); return i >= 0 && (w.length === 3 || 'january february march april may june july august september october november december'.split(' ')[i] === w) ? i : -1; }
+  // The weekday mask for "friday", "mon wed fri", "mon, wed and fri", "weekday" or "day"; 0 when any word is something else.
+  function wdMask(words) {
+    var w = words.toLowerCase().replace(/\band\b|&|,/g, ' ').trim().split(/\s+/), mask = 0;
+    if (w.length === 1 && /^(day|weekday)$/.test(w[0])) return w[0] === 'day' ? 127 : 31;
+    for (var i = 0; i < w.length; i++) { var k = wdIndex(w[i]); if (k < 0) return 0; mask |= 1 << k; }
+    return mask;
+  }
   function parseQuick(text, day) {
-    var s = String(text || '').replace(/\s+/g, ' ').trim(), due = '', time = -1, m, guard = 0;
+    var s = String(text || '').replace(/\s+/g, ' ').trim(), due = '', time = -1, m, guard = 0, rep = null;
     function cut(re) { var r = re.exec(s); if (!r) return null; var rest = s.slice(0, r.index).replace(/[\s,;:-]+$/, ''); if (!rest) return null; s = rest; return r; }
     while (guard++ < 3) {
       var hit = false;
@@ -346,7 +356,13 @@
         else if ((m = cut(/(?:^|\s)(?:at\s+)?(noon|midday)$/i))) { time = 720; hit = true; }
       }
       if (!due && !hit) {
-        if ((m = cut(/(?:^|\s)(today|tonight|tod|tomorrow|tmrw|tmr)$/i))) { due = /^to(day|night|d)$/i.test(m[1]) ? day : addDays(day, 1); hit = true; }
+        if ((m = /(?:^|\s)every\s+([a-z][a-z,& ]*)$/i.exec(s)) && wdMask(m[1])) {
+          var mask = wdMask(m[1]);
+          if (cut(/(?:^|\s)every\s+[a-z][a-z,& ]*$/i)) { rep = mask === 127 ? { repeat: 'days', every: 1 } : { repeat: 'weekdays', days: mask }; due = firstDue(rep, day); hit = true; }
+        }
+        // Several days with no "every" could mean this week or every week: left as typed.
+        else if (/(?:^|\s)([a-z]+),?\s+(?:and\s+|&\s*)?([a-z]+)$/i.test(s) && wdIndex(RegExp.$1.toLowerCase()) >= 0 && wdIndex(RegExp.$2.toLowerCase()) >= 0) break;
+        else if ((m = cut(/(?:^|\s)(today|tonight|tod|tomorrow|tmrw|tmr)$/i))) { due = /^to(day|night|d)$/i.test(m[1]) ? day : addDays(day, 1); hit = true; }
         else if ((m = cut(/(?:^|\s)in\s+(\d{1,3})\s+(day|days|week|weeks)$/i))) { due = addDays(day, +m[1] * (/week/i.test(m[2]) ? 7 : 1)); hit = true; }
         else if ((m = cut(/(?:^|\s)next\s+week$/i))) { due = addDays(weekOf(day, 'monday'), 7); hit = true; }
         else if ((m = /(?:^|\s)(?:(on|next|this|by)\s+)?([a-z]+)\.?$/i.exec(s)) && wdIndex(m[2].toLowerCase()) >= 0 && (m[1] || m[2].length > 4 || ['mon', 'tue', 'tues', 'wed', 'thu', 'thur', 'thurs', 'fri'].indexOf(m[2].toLowerCase()) >= 0)) {
@@ -365,7 +381,7 @@
       if (!hit) break;
     }
     if (time >= 0 && !due) due = day;
-    return { name: s, due: due, time: time };
+    return Object.assign({ name: s, due: due, time: time }, rep || {});
   }
 
   /* ---------- "Pick one for me": the dice ----------
@@ -430,6 +446,7 @@
 
   /* ---------- the home-screen widget ----------
      Rows for today and tomorrow, so the widget can roll over to a new day on its own. */
+  function clock12(min) { var h = Math.floor(min / 60); return (h % 12 || 12) + ':' + (min % 60 < 10 ? '0' : '') + min % 60 + (h < 12 ? ' AM' : ' PM'); }
   function widgetData(S, now) {
     now = now || Date.now();
     var d0 = today(S, now), out = { dayStart: settings(S).dayStart, made: now, days: {} };
@@ -442,7 +459,7 @@
         return { id: H.id, name: (H.emoji ? H.emoji + ' ' : '') + H.name, sub: sub.join(' · '), kind: H.kind, value: x.value, target: x.target || 1, step: H.step || 1, avoid: !!H.avoid, limit: H.limit || 0, done: x.done && (!!x.value || H.avoid) };
       });
       var T = todosFor(S, d, now), todos = T.overdue.concat(T.today).map(function (t) {
-        return { id: t.id, name: (t.flagged ? '⚑ ' : '') + t.name, sub: (t.due < d ? 'late' : '') + (t.time >= 0 ? (t.due < d ? ' · ' : '') + Math.floor(t.time / 60) + ':' + (t.time % 60 < 10 ? '0' : '') + t.time % 60 : ''), due: t.due || '', nextDue: nextDue(t, d) || '', timeLabel: t.time >= 0 ? Math.floor(t.time / 60) + ':' + (t.time % 60 < 10 ? '0' : '') + t.time % 60 : '', done: false };
+        return { id: t.id, name: (t.flagged ? '⚑ ' : '') + t.name, sub: (t.due < d ? 'late' : '') + (t.time >= 0 ? (t.due < d ? ' · ' : '') + clock12(t.time) : ''), due: t.due || '', nextDue: nextDue(t, d) || '', timeLabel: t.time >= 0 ? clock12(t.time) : '', done: false };
       }).concat(T.done.filter(function (t) { return (t.doneAt || '').slice(0, 10) === d; }).map(function (t) { return { id: t.id, name: t.name, sub: '', done: true }; })).slice(0, 25);
       out.days[d] = { habits: habits, todos: todos };
     });

@@ -9678,7 +9678,14 @@
         });
       }
       else if (a === 'tdone' && pressGuard()) return true;
-      else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); if (t.done) HB.unfinish(S, id); else HB.finish(S, id, { day: d }); save(); }
+      else if (a === 'tdone') { var t = HB.findItem(S, 'todo', id); 
+        if (t.done) { HB.unfinish(S, id); save(); }
+        else {
+          var td1 = HB.finish(S, id, { day: d }); save();
+          // A repeating to-do jumps to its next date instead of staying under Done, so a wrong tap needs its own way back.
+          if (!td1.done && !td1.quest) toastUndo(td1.name + ' done · next ' + nice(td1.due), function () { try { HB.unfinish(S, id, { day: d }); save(); render(); } catch (e) { } });
+        }
+      }
       else if (a === 'tundo') { HB.unfinish(S, id); save(); }
       else if (a === 'tnew') { resetForms(); todoEdit = 'new'; }
       else if (a === 'tedit') { if (HB.findItem(S, 'todo', id)) { resetForms(); press = null; habOpen = null; todoOpen = id; anim = true; } }
@@ -9688,10 +9695,11 @@
         var Q = HB.parseQuick(q, HB.today(S)), nt = { name: Q.name, list: todoList };
         if (Q.due) nt.due = Q.due;
         if (Q.time >= 0) { nt.time = Q.time; nt.remind = true; }
+        if (Q.repeat) { nt.repeat = Q.repeat; if (Q.every) nt.every = Q.every; if (Q.days) nt.days = Q.days; }
         var made = LS.saveItem(S, 'todo', nt); save();
         if (Q.time >= 0) askNotify();
-        var whenT = Q.due ? (Q.due === HB.today(S) ? 'today' : Q.due === HB.addDays(HB.today(S), 1) ? 'tomorrow' : nice(Q.due)) + (Q.time >= 0 ? ', ' + clock(hm2(Q.time)) : '') : '';
-        if (whenT) toastUndo('Added for ' + whenT, function () { try { LS.saveItem(S, 'todo', { id: made.id, due: '', time: -1, remind: false }); LS.saveItem(S, 'todo', { id: made.id, name: q }); save(); render(); } catch (e) { } }, 'Keep as typed');
+        var whenT = Q.due ? (Q.due === HB.today(S) ? 'today' : Q.due === HB.addDays(HB.today(S), 1) ? 'tomorrow' : nice(Q.due)) + (Q.time >= 0 ? ', ' + clock(hm2(Q.time)) : '') + (Q.repeat ? ', repeats' : '') : '';
+        if (whenT) toastUndo('Added for ' + whenT, function () { try { LS.saveItem(S, 'todo', { id: made.id, due: '', time: -1, remind: false, repeat: 'none' }); LS.saveItem(S, 'todo', { id: made.id, name: q }); save(); render(); } catch (e) { } }, 'Keep as typed');
         else toast('Added');
       }
       else if (a === 'tnewlist' || a === 'tnewcheck') { var ln = val('tnewlist'); if (!ln) { toast('Name the list first'); return true; } todoList = LS.saveItem(S, 'list', { name: ln, type: a === 'tnewcheck' ? 'checklist' : 'tasks' }).id; save(); }
