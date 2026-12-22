@@ -180,10 +180,41 @@
     var o = m.plan.steps.slice(1);
     return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + (m.sunday ? look(m) : '') + big(m) +
       (o.length ? '<h2 class="lr-sec">Also this week</h2>' + card(o.map(function (s) { return row('mroadstep', s.k, NAMES[s.k], ask(s, m), ic('chev'), s.paused ? undefined : part(s, m)); }).join('')) : '') +
-      (m.sunday ? '' : look(m)) + once(m) + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
+      (m.sunday ? '' : look(m)) + once(m) + (m.tryout ? tryCard(m.tryout) : '') + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
       fold(m, 'fit', 'Monthly fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : 'Show', function () { return check(m); }) +
       fold(m, 'later', 'What comes next', 'Show', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', 'Show', function () { return '<div class="glass card">' + m.parts + '</div>'; }) + fold(m, 'beyond', 'Not in the score', 'Show', beyond) + '</div>';
   }
+
+  /* ---------- experiments: one card on the roadmap itself, one idea at a time (Everett's pick) ---------- */
+  function dots(L, lo, hi, avg, cls) {
+    var at = function (v) { return Math.round((4 + (v - lo) / (hi - lo || 1) * 92) / 4) * 4; }, n = {}, top = 0; L.forEach(function (v) { top = Math.max(top, n[at(v)] = (n[at(v)] || 0) + 1); }); n = {};
+    var up = Math.min(9, 44 / Math.max(1, top - 1)); // a tall pile closes up instead of leaving its row
+    return '<div class="' + cls + '">' + L.map(function (v) { var x = at(v); n[x] = (n[x] || 0) + 1; return '<i style="left:' + x + '%;bottom:' + (3 + (n[x] - 1) * up).toFixed(1) + 'px"></i>'; }).join('') + '<u style="left:' + (4 + (avg - lo) / (hi - lo || 1) * 92).toFixed(1) + '%"></u></div>';
+  }
+  var SAID = { helps: 'It looks like this helps you', worse: 'Your numbers were worse with it', no: 'No difference worth chasing', unclear: 'Too close to call', few: 'Too few nights to tell' };
+  function outcome(r, o, names) {
+    if (r.verdict === 'few') return '<p>Some nights had no reading, or no answer. You can try it again later.</p>';
+    var f = function (v) { return Math.round(v * 10) / 10; }, all = r.on.concat(r.off), lo = Math.floor(Math.min.apply(null, all)), hi = Math.ceil(Math.max.apply(null, all)), sure = r.verdict === 'helps' || r.verdict === 'worse';
+    return '<p class="eve-when">' + cap(o.name) + ': about ' + f(Math.abs(r.diff)) + ' ' + o.unit + ' ' + (r.diff < 0 ? (o.unit === 'min' ? 'less' : 'lower') : o.unit === 'min' ? 'more' : 'higher') + (sure ? '' : ', which could be chance') + '</p>' +
+      '<div class="try-two"><div><b>' + f(r.a) + '</b><span>' + names[0] + ', ' + o.unit + '</span></div><div><b>' + f(r.b) + '</b><span>' + names[1] + ', ' + o.unit + '</span></div></div>' +
+      '<div class="try-dots" aria-hidden="true"><p>' + names[0] + '</p>' + dots(r.on, lo, hi, r.a, 'a') + '<p>' + names[1] + '</p>' + dots(r.off, lo, hi, r.b, '') + '<div class="lr-pr"><span>' + lo + ' ' + o.unit + '</span><span>' + hi + ' ' + o.unit + '</span></div></div>' +
+      '<p class="try-small">' + r.on.length + ' nights against ' + r.off.length + '. Other things may have changed too, so this is a good hint, not proof.</p>';
+  }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  /* t.kind: offer | back (days that already happened) | wait (collecting them) | run | end. t.x: the idea, t.o: its reading. */
+  function tryCard(t) {
+    var x = t.x, tag = '<span class="try-tag' + (x.basis === 'guess' ? ' g' : '') + '">' + (x.basis === 'guess' ? 'Reasonable guess' : 'Studied') + '</span>', b = function (c, act, id, s) { return '<button class="btn' + c + '" data-act="mroadtry' + act + '" data-id="' + id + '">' + s + '</button>'; };
+    var src = x.src ? ' <a href="' + x.src[1] + '" target="_blank" rel="noopener">' + x.src[0] + '</a>' : '', more = t.many ? b(' ghost', 'skip', '', 'Show another') : '', h = '<div class="glass card lr-big try"><span class="kicker">';
+    if (t.kind === 'offer') return h + 'Try an experiment</span><div>' + tag + '</div><h2>' + x.name + '</h2><p class="eve-when">' + esc(t.act) + '</p><p>' + x.why + src + '</p>' + (x.care ? '<p>' + x.care + '</p>' : '') +
+      '<p>Lumen compares your ' + t.o.name + ' with the nights before you start. It takes about 3 weeks.</p>' + b('', 'start', t.id, 'Start this one') + more + '</div>';
+    if (t.kind === 'back') return h + 'From days you already had</span><h2>' + (t.r.verdict === 'helps' ? 'Finishing early looks good for you' : SAID[t.r.verdict].replace('with it', 'after early meals')) + '</h2>' + outcome(t.r, t.o, ['Last meal before ' + t.cut, 'Last meal later']) + more + '</div>';
+    if (t.kind === 'wait') return h + 'Your last meal</span><h2>Does eating earlier calm your heart at night?</h2><p>Lumen is finding out from days you already log, so there is nothing to change.</p><i class="lr-bar"><u style="width:' + Math.round(Math.min(1, t.n / t.of) * 100) + '%"></u></i><p class="try-small">' +
+      (t.n < t.of ? t.n + ' of ' + t.of + ' days so far. A day counts once you tap “That’s all” for food in the evening review.' : 'Your last meals are at nearly the same time every day, so there is nothing to compare yet.') + '</p>' + more + '</div>';
+    if (t.kind === 'run') return h + 'Your experiment · day ' + t.r.day + '</span><h2>' + esc(t.act) + '</h2><p>' + (t.id === 'meal' ? 'Lumen checks this from your food log. Tap “That’s all” in the evening review so the day counts.' : x.auto ? 'Lumen checks this from your breathing sessions, so there is nothing extra to log.' : x.ask) + '</p>' +
+      (x.auto ? '' : yesNo(t)) + '<i class="lr-bar"><u style="width:' + Math.round(t.r.nights / t.r.need * 100) + '%"></u></i><p class="try-small">' + t.r.nights + ' of ' + t.r.need + ' nights. A missed night only adds a night. Results wait until the end, because early ones are often luck.</p>' + b(' ghost', 'stop', '', 'Stop this experiment') + '</div>';
+    return h + x.name + '</span><h2>' + SAID[t.r.verdict] + '</h2>' + outcome(t.r, t.o, ['With it', 'Before']) + (t.r.verdict === 'helps' ? b('', 'keep', t.id, t.keep) : '') + b(' ghost', 'next', '', 'Show the next idea') + '</div>';
+  }
+  function yesNo(t) { return '<div class="chips try-yn">' + [['y', 'Yes', 1], ['n', 'No', 0]].map(function (c) { return '<button class="chip' + (t.last === c[2] ? ' on' : '') + '" aria-pressed="' + (t.last === c[2]) + '" data-act="mroadtrydid" data-id="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'; }
 
   /* ---------- a step's own page ---------- */
   function strip(s, m) {
@@ -200,7 +231,7 @@
     var s = m.plan.steps.filter(function (x) { return x.k === k; })[0]; if (!s) return null;
     var end = LP.top(k, { age: m.age }), at = Math.max(0.03, Math.min(1, (s.goal - FROM[k]) / (end - FROM[k]))), mon = LP.goalIn(s, { age: m.age }, 4), done = s.goal === end;
     var w = worth(s), src = SRC[k], sleep = s.area === 'sleep';
-    return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + strip(s, m) +
+    return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + strip(s, m) + (sleep && m.eve && !s.paused ? '<p class="lr-day">Tonight: phone away by <b>' + clock(m.eve.away) + '</b>, lights out at <b>' + clock(m.eve.bed) + '</b>.</p>' : '') +
       (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : m.has.habit[k] ? '<p class="lr-hint">' + ic('check') + 'In your habits. It ticks itself off and grows with the step.</p>' : '<button class="btn" data-act="mroadhabit" data-id="' + k + '">Add to my habits</button>') +
       (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn ghost" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div>' +
       '<div class="glass card"><span class="kicker">Where this goes</span><i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') + '</div>' +
@@ -232,6 +263,6 @@
       [['leg', 'Leg press'], ['chest', 'Chest press'], ['lat', 'Lat pulldown']].map(function (x) { return h.fld(x[1] + ', ' + (kg ? 'kg' : 'lb') + ' for 8 reps', h.inp('rf-' + x[0], '', ' type="number" step="any" inputmode="decimal"')); }).join('') + '</div>' +
       '<p class="lr-p">For the machines, use the most you can lift 8 times with good form. Stop if anything hurts.</p><button class="btn" data-act="mroadfitsave">Save results</button></div>';
   }
-  var api = { use: use, page: page, stepPage: stepPage, setPage: setPage, fitPage: fitPage, NAMES: NAMES, SMALL: SMALL, FOOD: FOOD, ask: ask, worth: worth, dayLine: dayLine, session: session, hardSay: hardSay, sizeName: sizeName };
+  var api = { use: use, page: page, yesNo: yesNo, stepPage: stepPage, setPage: setPage, fitPage: fitPage, NAMES: NAMES, SMALL: SMALL, FOOD: FOOD, ask: ask, worth: worth, dayLine: dayLine, session: session, hardSay: hardSay, sizeName: sizeName };
   if (node) module.exports = api; else root.LumenLongView = api;
 })(this);

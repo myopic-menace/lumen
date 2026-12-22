@@ -420,7 +420,8 @@
       else if (a === 'nacheck') naAct('nacheck', '');
       else if (a === 'nafood') { openLogDay(today()); openSavedFood(id); render(); }
       else if (a === 'voice') { tab = 'log'; logDay = HB.today(S); go('log'); voiceStart(); }
-      else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', /^(slow|box|4-7-8|sigh)$/.test(id) ? id : '4-7-8'); }
+      else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', /^(slow|box|4-7-8|sigh)$/.test(id) ? id : '4-7-8'); eveBreath(); }
+      else if (a === 'tonight') { tab = 'today'; go('today'); met = { page: 'tonight' }; render(true); }
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
       else if (a === 'flow' && /^(food|supp|checkin|move|cycle|glp)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
@@ -1282,18 +1283,69 @@
     // During CBT-I the sleep window's start is tonight's bedtime: the plan, bedtime doses and the nudge all follow it.
     var cw = cbWindow();
     if (cw) b = Object.assign({}, b, { target: cw.start, start: cw.start, end: cw.start, cbti: true });
-    else { var rb = roadBed(); if (rb !== null && rb < b.target) b = Object.assign({}, b, { asleep: b.asleep + (b.target - rb) * 60 * (b.eff || 0.9), target: rb, start: rb - 15, end: rb + 15 }); }
+    else { var rb = roadBed(); if (rb !== null && rb < b.target) b = Object.assign({}, b, { asleep: b.asleep + (b.target - rb) * 60 * (b.eff || 0.9), target: rb, start: rb - 15, end: rb + 15, road: true }); }
     bedC = { day: today(), n: Object.keys(S.days).length, b: b };
     S.bedPlan = { day: today(), target: b.target };
+    eveOf(b);
     return b;
+  }
+  /* The evening counted back from that bedtime (evening.js): warm and dim, grayscale, breathe, phone away. null until
+     there are nights or setup times to go by. The reminders read it through S.bedPlan. */
+  var EV = window.LumenEvening;
+  function eveOf(b) {
+    if (b.from === 'setup' && !QZ.setupDone(S)) return null;
+    var said = 0; for (var i = 0; i < 14; i++) if (/falling|both/.test((LS.checkin(S, SC.addDays(today(), -i)) || {}).night || '')) said++;
+    var p = EV.plan({ bed: b, days: S.days, today: today(), said: said, own: (QZ.profile(S).wind || {}).own });
+    if (!p) return null;
+    var f = EV.phone(S.sample ? null : S.evePhone, p, today()); if (!S.sample) S.evePhone = f;
+    p.warm = f.warm; p.grey = f.grey; p.auto = EV.auto(f); p.old = !!f.set && !p.auto;
+    Object.assign(S.bedPlan, { warm: p.warm, grey: p.grey, breathe: p.breathe, away: p.away, bed: p.bed, auto: p.auto });
+    return p;
+  }
+  function eveNow() { return eveOf(bedNow()); }
+  function eveMin() { var n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return m < 720 ? m + 1440 : m; }
+  // On Today from half an hour before the first step until an hour after lights out.
+  function eveShown() {
+    if (S.sample || !Object.keys(S.days).length || (QZ.profile(S).wind || {}).card === false) return null; // without any day Today is the start page
+    try { var p = eveNow(), m = eveMin(); return p && m >= Math.min(p.warm, p.bed - 180) - 30 && m <= p.bed + 60 ? p : null; } catch (e) { return null; }
+  }
+  // A session started from the evening plan runs as long as the plan says.
+  function eveBreath() { try { var p = eveNow(), m = eveMin(); if (breath && p && p.mins && m >= p.breathe - 60 && m <= p.bed + 60) { breath.min = p.mins; render(true); } } catch (e) { } }
+  function breathedSince(at) { return LS.forDay(S, HB.today(S)).some(function (e) { return e.type === 'breath' && BD.clockMin(e.at) !== null && (BD.clockMin(e.at) < 720 ? 1440 : 0) + BD.clockMin(e.at) >= at; }); }
+  // One thing at a time (Everett's pick): the step to do now, else the next one and how long until it.
+  function eveCard() {
+    var p = eveShown(); if (!p) return '';
+    var m = eveMin(), n = EV.now(p, m, p.auto), L = {}, k = n.at, isNow = true; EV.steps(p).forEach(function (x) { L[x.k] = x; });
+    if (k === 'breathe' && breathedSince(p.breathe - 30)) k = 'away';
+    else if (!k || (k !== 'breathe' && k !== 'away' && k !== 'bed' && m - L[k].at >= 15)) { k = n.next; isNow = false; if (k === 'breathe' && breathedSince(p.breathe - 30)) k = 'away'; }
+    var x = L[k], left = x.at - m, when = k === 'bed' ? 'Sleep well' : isNow ? (k === 'away' ? 'Lights out at ' + clockMin(p.bed) : k === 'breathe' ? 'Then phone away at ' + clockMin(p.away) : 'Phone away at ' + clockMin(p.away)) :
+      'At ' + clockMin(x.at) + ', in ' + (left < 60 ? left + ' min' : Math.floor(left / 60) + ' hr' + (left % 60 ? ' ' + left % 60 + ' min' : ''));
+    var why = noticeWhy('steady');
+    return '<div class="glass card lr-big eve"><span class="kicker">' + (isNow ? 'Now' : 'Next tonight') + '</span><h2>' + esc(x.text) + '</h2><p class="eve-when">' + esc(when) + '</p>' + (k === 'bed' ? '' : '<p>' + esc(x.why) + '</p>') +
+      (why && !isNow ? '<button class="linkbtn why" data-act="vmoves">' + esc(why) + '</button>' : '') +
+      (k === 'breathe' && isNow ? '<button class="btn" data-act="nabreathe" data-id="">Start breathing</button>' : '') +
+      (k === 'bed' ? '' : '<button class="eve-more" data-act="mopen" data-id="tonight"><span>See the whole evening</span>' + CHEV + '</button>') + '</div>';
+  }
+  // The four reminders, on Tonight and in Settings. Breathing is the wind-down nudge people already have.
+  function eveToggles(p) {
+    var W = QZ.profile(S).wind || {}, w = QZ.windDown(S, today());
+    return toggle('xwind', W.on !== false, 'Wind-down nudge', 'At ' + clockMin(w.at) + '. It opens a breathing session.') + (p ? toggle('xevaway', !!W.away, 'Put the phone away', 'At ' + clockMin(p.away) + '.') +
+      (p.auto ? '' : toggle('xevwarm', !!W.warm, 'Warm and dim the screen', 'At ' + clockMin(p.warm) + '.') + toggle('xevgrey', !!W.grey, 'Turn on grayscale', 'At ' + clockMin(p.grey) + '.')) : '');
+  }
+  function evePhoneCard(p) {
+    if (S.sample) return '';
+    var t = 'Night Light from <b>' + esc(clockMin(p.warm)) + '</b>, grayscale from <b>' + esc(clockMin(p.grey)) + '</b>.';
+    return '<div class="glass card"><h2>' + (p.auto ? 'Your phone is set' : p.old ? 'New times for your phone' : 'Set these once in your phone') + '</h2><p>' + t + '</p><p class="small muted">' +
+      (p.auto ? 'Lumen leaves these two off Today, and tells you here if the times should move. Turning the brightness down is still up to you.' : 'Night Light is under Display. Grayscale is part of Bedtime mode on most Android phones. Bedtime mode can also silence Lumen’s reminders, so check what it lets through.') + '</p>' +
+      '<button class="btn ghost" data-act="xevset" data-id="' + (p.auto ? 'off' : 'on') + '">' + (p.auto ? 'Show them on Today again' : p.old ? 'I’ve set the new times' : 'I’ve set these') + '</button></div>';
   }
   function bedSupps() { return suppActive().filter(function (x) { return !x.med && suppSlots(x).indexOf('bedtime') >= 0; }); }
   function tonightRows() {
-    var b = bedNow(), w = QZ.windDown(S, today());
-    return BD.plan(b, bedSupps(), w.lead);
+    var b = bedNow(), p = eveNow();
+    return BD.plan(b, bedSupps(), p ? EV.steps(p) : QZ.windDown(S, today()).lead);
   }
   function viewTonight() {
-    var b = bedNow(), w = QZ.windDown(S, today()), on = (QZ.profile(S).wind || {}).on !== false;
+    var b = bedNow(), ev = eveNow();
     var h = metricHead('Tonight'), cw = cbWindow();
     if (cw) h += '<div class="glass card brief bedhero"><span class="kicker">Sleep window · CBT-I</span><div class="bedbig">' + esc(shortClock(cw.start)) + '–' + esc(clockMin(cw.end)) + '</div>' +
       '<p class="small muted">In bed no earlier than ' + esc(clockMin(cw.start)) + ', and only once sleepy. Up at ' + esc(clockMin(cw.end)) + '.</p></div>';
@@ -1317,7 +1369,7 @@
       var late = x.kind === 'caffeine' && caf && BD.clockMin(caf.at) > x.at;
       return '<div class="tl2"><span class="tm' + (nm > x.at ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k"><b>' + esc(x.text) + '</b>' + (x.sub ? '<i>' + esc(late ? 'Caffeine logged after this' : x.sub) + '</i>' : '') + '</span>' +
         (done ? '<span class="tick on">' + ic('check') + '</span>' : x.kind === 'supp' ? '<button class="chip" data-act="msupp" data-id="' + esc(x.id) + '">Taken</button>' : x.kind === 'wind' ? '<button class="chip aq" data-act="bquick" data-id="breathe">Breathe</button>' : '') + '</div>';
-    }).join('') + toggle('xwind', on, 'Wind-down nudge', 'A notification at ' + clockMin(w.at) + ' that opens a breathing session.') + '</div>';
+    }).join('') + '</div>' + (ev ? evePhoneCard(ev) : '') + '<div class="glass card"><h2>Remind me</h2>' + eveToggles(ev) + (S.sample ? '' : toggle('xevcard', (QZ.profile(S).wind || {}).card !== false, 'Show the next step on Today', 'In the evening, one step at a time.')) + '</div>';
     h += '<button class="btn ghost" data-act="mopen" data-id="supps">When to take my supplements</button>';
     return h;
   }
@@ -1945,7 +1997,7 @@
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort(), H = LS.items(S, 'habit').filter(function (x) { return !x.archived && x.road; }), has = { habit: {}, food: false };
     H.forEach(function (x) { if (LP.TRACKS[x.road]) has.habit[x.road] = true; else if (R.labs.food && x.road === 'food-' + R.labs.food.k) has.food = true; });
     return { score: L.score, range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
-      nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
+      nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
       age: +S.hrAge || (S.sample ? 40 : 0), today: today(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, has: has, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
@@ -1955,6 +2007,87 @@
     LV.use({ esc: esc, ic: ic }); var m = roadModel(), more = '';
     if (!S.sample && (S.weekFocus?.trial || S.trials?.length)) more = '<div class="glass sk-list">' + weekLink('mopen', 'trials', 'Your experiments') + '</div>';
     return roadHead('Roadmap', !S.sample) + samplePill() + LV.page(m) + more;
+  }
+  /* Experiments (tryout.js) live in one card on the roadmap. S.tryout = { i, now: { id, start, a, bed, did }, past }. */
+  var TR = window.LumenTryout;
+  function tryNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  // The reading of the night that follows day d.
+  function tryRead(out, bed) {
+    return function (d) {
+      var r = S.days[SC.addDays(d, 1)]; if (!r) return null;
+      if (out === 'hr' || out === 'hrv') return tryNum(SC.signal(r, out === 'hr' ? 'hrAvg' : 'hrv'));
+      if (r.sleepEstimated || r.windowEstimated) return null;
+      if (out === 'latency') return tryNum(r.latency) === null ? null : r.latency / 60;
+      var m = BD.clockMin(r.bedStart); return m === null ? null : Math.max(0, (m < 720 ? m + 1440 : m) - bed);
+    };
+  }
+  function trySkip(d) { return LS.awayNight(S, d) || !!LS.summary(S, d).issue || LS.forDay(S, d).some(function (e) { return e.type === 'alcohol' && e.drinks > 0; }); }
+  // The day's last food, only on days whose food log is confirmed: an unconfirmed day is unknown, never early.
+  function lastFood(d) { var f = S.foodComplete && S.foodComplete[d] ? OP.timing(S, d).factors['Last food'] : null; return tryNum(f); }
+  function tryDid(t) {
+    return function (d) {
+      if (t.id === 'meal') { var f = lastFood(d); return f === null ? null : f <= t.a + 15 ? 1 : 0; }
+      if (t.id === 'breathe') return LS.forDay(S, d).some(function (e) { var m = BD.clockMin(e.at); return e.type === 'breath' && e.min >= 3 && m !== null && (m < 720 ? m + 1440 : m) >= t.bed - 150; }) ? 1 : 0;
+      var v = (t.did || {})[d]; return v === 0 || v === 1 ? v : null;
+    };
+  }
+  function trySay(id, a) { return TR.ITEMS[id].act.replace('{a}', id === 'breathe' ? a : clockMin(a)); }
+  var TRY_KEEP = { meal: 'Make it a habit', walk: 'Make it a habit', away: 'Keep it, with a reminder', grey: 'Keep it, with a reminder', breathe: 'Keep it, with a reminder' };
+  // Every idea that fits today, as { id, a }: nothing already done most days, and nothing that would be a step back.
+  function tryIdeas(p) {
+    var end = SC.addDays(today(), -1), days14 = spanDays(end, 14), have = {}, weak = {}, off = {}, a = {}, part = function (l, k) { var x = (l || []).filter(function (y) { return y.k === k; })[0]; return x ? x.score : undefined; };
+    Object.keys(TR.OUT).forEach(function (o) { var f = tryRead(o, p.bed); have[o] = days14.filter(function (d) { return f(d) !== null; }).length; });
+    var sc = scores(today()); weak.hr = part(sc.readiness.parts, 'Heart rate asleep'); weak.hrv = part(sc.readiness.parts, 'HRV last night'); weak.latency = p.fall.min === null ? undefined : Math.max(0, 100 - 2 * p.fall.min);
+    var foods = spanDays(end, 28).map(lastFood).filter(function (v) { return v !== null; }).sort(function (x, y) { return x - y; });
+    a.meal = foods.length >= 7 ? TR.mealTime(foods[foods.length >> 1], p.bed) : null; a.away = p.away; a.grey = p.grey; a.breathe = Math.max(5, p.mins); a.walk = 0;
+    if (a.meal === null) off.meal = true;
+    var br = tryDid({ id: 'breathe', bed: p.bed }); if (days14.filter(function (d) { return br(d) === 1; }).length >= 6) off.breathe = true;
+    if (EV.auto(S.evePhone)) off.grey = true; // gray every evening already
+    if (S.gear && dayMode() === 'rest') off.walk = true;
+    return TR.offer(have, weak, off, (S.tryout || {}).past, today()).map(function (id) { return { id: id, a: a[id] }; });
+  }
+  // What the card shows, or null: no sample data, no CBT-I program, and a month of nights to compare with.
+  function tryNow() {
+    if (S.sample || cbOn()) return null;
+    var T = S.tryout || {}, t = T.now, o;
+    if (t && TR.ITEMS[t.id]) {
+      o = TR.OUT[TR.ITEMS[t.id].out]; var r = TR.result(t, today(), tryRead(TR.ITEMS[t.id].out, t.bed), tryDid(t), trySkip);
+      return { kind: r.done ? 'end' : 'run', id: t.id, x: TR.ITEMS[t.id], o: o, r: r, act: trySay(t.id, t.a), keep: TRY_KEEP[t.id], last: (t.did || {})[SC.addDays(today(), -1)] };
+    }
+    var p = eveNow(); if (!p || nightCount() < 28) return null;
+    var L = tryIdeas(p).map(function (x) { return { kind: 'offer', id: x.id, x: TR.ITEMS[x.id], o: TR.OUT[TR.ITEMS[x.id].out], act: trySay(x.id, x.a), a: x.a, bed: p.bed }; });
+    // The last meal is also answered from days that already happened, asking for nothing.
+    var f = tryRead('hr'), rows = spanDays(SC.addDays(today(), -1), 90).filter(function (d) { return !trySkip(d); }).map(function (d) { return { v: f(d), at: lastFood(d) }; }).filter(function (x) { return x.v !== null && x.at !== null; }), back = TR.lookBack(rows);
+    if (back) L.unshift({ kind: 'back', id: 'meal', x: TR.ITEMS.meal, o: TR.OUT.hr, r: back, cut: clockMin(back.cut) });
+    else if (LS.ofType(S, 'food').some(function (e) { return e.day >= SC.addDays(today(), -14); })) L.splice(1, 0, { kind: 'wait', x: TR.ITEMS.meal, n: rows.length, of: 28 });
+    if (!L.length) return null;
+    return Object.assign(L[(T.i || 0) % L.length], { many: L.length > 1 });
+  }
+  function tryAct(a, id) {
+    var T = S.tryout = S.tryout || {}, t = T.now, c;
+    if (a === 'skip') T.i = (T.i || 0) + 1;
+    else if (a === 'start') { c = tryNow(); if (!c || c.kind !== 'offer' || c.id !== id) return true; T.now = { id: id, start: today(), a: c.a, bed: c.bed, did: {} }; T.i = 0; toast('Started. Tonight is night one.'); }
+    else if (a === 'did' && t) { var y = SC.addDays(today(), -1), v = id === 'y' ? 1 : 0; if (y < t.start) return true; t.did = t.did || {}; if (t.did[y] === v) delete t.did[y]; else t.did[y] = v; }
+    else if (t && /^(stop|next|keep)$/.test(a)) {
+      var was = JSON.stringify(T); c = tryNow();
+      if (a !== 'stop' && c.kind !== 'end') return true;
+      (T.past = T.past || []).push({ id: t.id, start: t.start, end: today(), verdict: a === 'stop' ? 'stopped' : c.r.verdict, diff: a === 'stop' ? null : Math.round((c.r.diff || 0) * 10) / 10, kept: a === 'keep' });
+      delete T.now; T.i = 0;
+      if (a === 'keep') {
+        if (t.id === 'meal' || t.id === 'walk') LS.saveItem(S, 'habit', Object.assign({ created: today(), sched: 'daily' }, t.id === 'meal' ? { name: 'Last meal 3 hours before bed', auto: { k: 'meal', n: 3 } } : { name: 'Walk 10 minutes after my last meal' }));
+        else { var P = QZ.profile(S), W = P.wind = P.wind || {}; W[{ away: 'away', grey: 'grey', breathe: 'on' }[t.id]] = true; askNotify(); }
+      }
+      save(); haptic(); render();
+      if (a === 'stop') toastUndo('Experiment stopped', function () { S.tryout = JSON.parse(was); save(); render(); }); else if (a === 'keep') toast(t.id === 'meal' || t.id === 'walk' ? 'Added to your habits' : 'Reminder on');
+      return true;
+    }
+    save(); haptic(); render(); return true;
+  }
+  // The one tap an experiment needs, on Today the morning after, until it is answered.
+  function tryAsk() {
+    var T = S.tryout, t = T && T.now, y = SC.addDays(today(), -1); if (S.sample || !t || !TR.ITEMS[t.id] || TR.ITEMS[t.id].auto || y < t.start || (t.did || {})[y] !== undefined) return '';
+    var c = tryNow(); if (!c || c.kind !== 'run') return '';
+    return '<div class="glass card try-ask"><span class="kicker">Your experiment</span><p>' + TR.ITEMS[t.id].ask + '</p>' + LV.yesNo({}) + '</div>';
   }
   function viewRoadStep() { LV.use({ esc: esc, ic: ic }); var h = LV.stepPage(met.step, roadModel()); if (!h) { met = roadHome(); return viewRoadmap(); } return roadHead(LV.NAMES[met.step]) + h; }
   function viewRoadSet() { LV.use({ esc: esc, ic: ic }); return roadHead('Roadmap settings') + LV.setPage(roadModel()); }
@@ -2017,6 +2150,7 @@
     if (a === 'mroadslots') return keep({ slots: Math.max(1, Math.min(3, +id || 2)) });
     if (a === 'mroadlight') return keep({ light: id === 'on' ? LF.monday(today()) : null });
     if (a === 'mroadheart' || a === 'mroadsigns') { var q = Object.assign({}, S.longPlan?.ask); q[a === 'mroadheart' ? 'heart' : 'signs'] = id === 'y' ? 'y' : 'n'; return keep({ ask: q }); }
+    if (/^mroadtry/.test(a)) return tryAct(a.slice(8), id);
     if (a === 'mroadgo') { var o = roadToday(); return roadStart(id, o && o.k === id ? o.min : 0); }
     if (a === 'mroadhabit' || a === 'mroadfood') {
       if (S.sample) { toast('Sample data is showing'); return true; }
@@ -2146,6 +2280,7 @@
     var n = function (v) { return fmtNum(Math.round(v)); };
     if (!S.sample) {
       var b = bedNow(), w = QZ.windDown(S, d);
+      if ((nm >= w.at - 90 || hr < 4) && eveShown()) return null; // the evening card on Today says it
       if (nm >= w.at - 90 || hr < 4) return { text: 'Start winding down at ' + clockMin(w.at) + '.', sub: 'Bed by ' + clockMin(b.target) + ' tonight.', why: noticeWhy('steady') };
     }
     if (g.mode === 'mvd' || g.mode === 'rest') return null;
@@ -2394,7 +2529,7 @@
     }
     if (issue) return stepPanel(cap(issue) + ' logged: progression is paused', '', '<button class="btn" data-act="tolog">Review check-in</button>');
     // After the evening review the day is finished: say so, and offer nothing more to do.
-    if (S.quizDone?.evening === day) return '<div class="today-done" role="status">' + ic('check') + '<span><b>Done for today</b><small>Evening review saved. Nothing else is needed tonight.</small></span></div>';
+    if (S.quizDone?.evening === day) return '<div class="today-done" role="status">' + ic('check') + '<span><b>Done for today</b><small>Evening review saved. ' + (eveShown() ? 'Nothing left to log.' : 'Nothing else is needed tonight.') + '</small></span></div>';
     const quiet = S.restDays?.[day];
     if (!quiet) {
       const fc = focusStep();
@@ -2419,8 +2554,8 @@
   // Today's row for the roadmap: the week's first step, or the look-back on a Sunday.
   function weekLine() {
     if (S.sample) return '';
-    var st = road().plan.steps[0], sun = new Date(today() + 'T12:00:00Z').getUTCDay() === 0; LV.use({ esc: esc, ic: ic });
-    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>Longevity roadmap</b><i>' + esc(sun ? 'Your Sunday look-back is ready' : st ? LV.NAMES[st.k] + ' · ' + lcFirst(LV.ask(st, { bed: bedNow().target })) : 'The steps that raise your score most') + '</i></span>' + CHEV + '</button>';
+    var st = road().plan.steps[0], sun = new Date(today() + 'T12:00:00Z').getUTCDay() === 0, trying = S.tryout && S.tryout.now ? tryNow() : null; LV.use({ esc: esc, ic: ic });
+    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>Longevity roadmap</b><i>' + esc(sun ? 'Your Sunday look-back is ready' : trying ? (trying.kind === 'end' ? 'Your experiment has a result' : 'Experiment day ' + trying.r.day + ' · ' + lcFirst(trying.act)) : st ? LV.NAMES[st.k] + ' · ' + lcFirst(LV.ask(st, { bed: bedNow().target })) : 'The steps that raise your score most') + '</i></span>' + CHEV + '</button>';
   }
   /* One changing section: the morning check-in first and alone; after it the one next step with whatever else is
      due right now under it, one tap each. After the evening review the day is done and nothing more is asked. */
@@ -2715,7 +2850,7 @@
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
     h += skHero(cur, r, sc, isToday, notes) + stale + (isToday && cycleOn() ? cycleTodayCard() : '') + '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
     if (!isToday) h += moveConsole(cur, false);
-    if (isToday) h += statinCard() + foodNextCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
+    if (isToday) h += statinCard() + tryAsk() + eveCard() + foodNextCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
     var rows = '';
     // Today's lower half is one short list, in the same rows as Health. Each row is the only way to its page.
     // Last night's numbers open from the Sleep score; Last week lives on Health.
@@ -4524,12 +4659,12 @@
   function windCard() {
     var w = QZ.windDown(S, today()), W = QZ.profile(S).wind || {}, on = W.on !== false;
     var h = '<div class="glass card solo" id="wind">';
-    h += toggle('xwind', on, 'Nudge me to start winding down', 'One notification each evening. Tapping it opens a 4-7-8 breathing session.');
+    h += eveToggles(eveNow());
     if (!w.fromRing && !QZ.setupDone(S)) return h + '<p class="hint">Lumen times it from your nights once it has 5 nights of ring data, or from the bedtime you give in setup.</p></div>';
     if (on) {
       h += '<div class="bigline"><b>' + esc(QZ.clock12(w.at)) + '</b><i>for bed by ' + esc(QZ.clock12(w.target)) + '</i></div>';
-      h += '<div class="field"><span>How long before bed</span><div class="chips">' + [30, 45, 60, 90].map(function (n) {
-        return '<button class="chip' + (w.lead === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + n + ' min</button>'; }).join('') + '</div></div>';
+      h += '<div class="field"><span>How long before bed</span><div class="chips">' + [0, 30, 45, 60, 90].map(function (n) {
+        return '<button class="chip' + (w.own === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + (n ? n + ' min' : 'Lumen’s estimate') + '</button>'; }).join('') + '</div></div>';
       h += '<details class="more how"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your sleep plan is ' + QZ.hmLen(w.need) + '. Estimated sleep in this window is '+QZ.hmLen(w.expected)+'.'
         : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.short ? ' That is more than your usual bedtime allows, so Lumen aims a little earlier, an hour at most.' : '') + '</p></details>';
     }
@@ -6227,7 +6362,8 @@
       var due = bedSupps().filter(function (x) { var at = BD.doseAt(b.target, x); return !sst[x.id + '|bedtime'] && nmx >= at - 20 && nmx <= b.target + 60 && ok({ act: 'nasupp', id: x.id }); })[0];
       if (due) if (ok(o = { text: due.name, sub: 'Due ' + clockMin(BD.doseAt(b.target, due)) + ' · bed by ' + clockMin(b.target), act: 'nasupp', id: due.id, btn: 'Taken' })) return o;
       var w = QZ.windDown(S, today()), breathed = LS.forDay(S, d).some(function (e) { return e.type === 'breath' && BD.clockMin(e.at) >= w.at - 30; });
-      if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
+      if (onToday && eveShown()) { if (nmx >= w.at - 10) return null; } // the evening card has it from here
+      else if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
     } catch (e) { }
     if (S.restDays?.[today()]) return null;
     // The roadmap's step for today comes after time-sensitive prompts, sized for the kind of day picked this morning.
@@ -6277,7 +6413,7 @@
         NS.setFocus(S, Hl.id); save(); toast('Morning daylight is your focus habit');
       }
       else if (a === 'nacheck') { openLogDay(today()); flow = 'checkin'; render(); return true; }
-      else if (a === 'nabreathe') { qAct('qbreathe', '4-7-8'); return true; }
+      else if (a === 'nabreathe') { qAct('qbreathe', '4-7-8'); eveBreath(); return true; }
       else if (a === 'nasupp') return metAct('msupp', id);
       else return false;
     } catch (err) { toast(err.message); return true; }
@@ -11750,7 +11886,12 @@
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
       if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
-      if (a === 'xwindlead') { var P1 = QZ.profile(S); P1.wind = P1.wind || {}; P1.wind.lead = +id || 45; save(); render(); toast('Nudge ' + P1.wind.lead + ' minutes before bed'); return true; }
+      if (a === 'xwindlead') { var P1 = QZ.profile(S); P1.wind = P1.wind || {}; if (+id) P1.wind.own = +id; else delete P1.wind.own; save(); render(); toast(+id ? 'Nudge ' + id + ' minutes before bed' : 'Lumen picks the time'); return true; }
+      if (/^xev(away|warm|grey|card)$/.test(a)) {
+        var P2 = QZ.profile(S), W2 = P2.wind = P2.wind || {}, k2 = a.slice(3); W2[k2] = k2 === 'card' ? W2.card === false : !W2[k2]; save(); haptic(); render();
+        toast(k2 === 'card' ? (W2.card ? 'Shown on Today in the evening' : 'Off Today') : W2[k2] ? 'Reminder on' : 'Reminder off'); if (k2 !== 'card' && W2[k2]) askNotify(); return true;
+      }
+      if (a === 'xevset') { eveNow(); if (S.evePhone) { if (id === 'on') S.evePhone.set = { warm: S.evePhone.warm, grey: S.evePhone.grey }; else delete S.evePhone.set; eveNow(); } save(); haptic(); render(); return true; }
       if (a === 'xmonth') { range = 'month'; monSel = null; go('trends'); return true; }
       if (a === 'xmon') { var m0 = monSel || LB.defaultMonth(today()), m1 = LB.shift(m0, +id || 0); if (m1 <= today().slice(0, 7)) monSel = m1; haptic(); render(true); return true; }
       if (a === 'xunhide') {

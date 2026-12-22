@@ -132,7 +132,7 @@ t('wind-down: enough sleep keeps the usual bedtime; it can be turned off or reti
   nights(S, '22:00', '07:00', 8 * 3600, 10);
   let w = QZ.windDown(S, '2026-12-12');
   assert.strictEqual(w.target, 22 * 60); assert.strictEqual(w.need, 8 * 3600); assert.ok(!w.short);
-  QZ.profile(S).wind = { lead: 60 };
+  QZ.profile(S).wind = { own: 60 };
   assert.strictEqual(QZ.windDown(S).at, 21 * 60);
   QZ.profile(S).wind = { on: false };
   assert.strictEqual(QZ.windDown(S).on, false);

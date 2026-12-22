@@ -281,8 +281,9 @@
      the last 14 nights with ring data (5 at least), else the times from setup. Sleep need is the
      median of the longer half of the last 30 nights (what they get on a good night), between 7 and 9
      hours, unless they set it. Bed target: early enough for that need before the usual wake-up, but
-     never more than an hour earlier than usual, so it moves bedtime gently. The nudge comes `lead`
-     minutes (45 unless set) before it. Minutes count from midnight; past midnight counts as late. */
+     never more than an hour earlier than usual, so it moves bedtime gently. The nudge comes at the
+     evening plan's breathing time (S.bedPlan, evening.js), or 45 minutes before bed without one; W.own is
+     the lead the person chose instead. Minutes count from midnight; past midnight counts as late. */
   function clockMin(iso) { var m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] * 60 + +m[2] : null; }
   function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
   function windDown(S, today, raw) {
@@ -309,9 +310,9 @@
     // During the CBT-I program the sleep window sets bedtime: never earlier than the window allows.
     var C = S.cbti;
     if (!raw && C && C.start && C.win > 0 && !C.done && !C.stopped) target = wake + 1440 - C.win;
-    var lead = [30, 45, 60, 90].indexOf(W.lead) >= 0 ? W.lead : 45;
+    var own = [30, 45, 60, 90].indexOf(W.own) >= 0 ? W.own : 0, lead = own || (!raw && bp && bp.breathe > 0 && bp.target === target ? target - bp.breathe : 45);
     return { on: W.on !== false && (fromRing || setupDone(S)), fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
-      windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, short: forNeed < bed };
+      windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, own: own, short: forNeed < bed };
   }
   function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
@@ -319,7 +320,16 @@
   function reminders(S, now, days, dayStart) {
     var P = profile(S), out = [], R = P.remind || {};
     now = now || Date.now();
-    var w = windDown(S);
+    var w = windDown(S), W = P.wind || {}, bp = S.bedPlan;
+    // The evening's other times, each off until it is turned on. Warm and gray stay quiet once the phone does them itself.
+    if (bp && bp.away > 0) [['warm', bp.auto ? 0 : bp.warm, 'Warm and dim your screen'], ['grey', bp.auto ? 0 : bp.grey, 'Turn on grayscale'], ['away', bp.away, 'Put your phone away']].forEach(function (x) {
+      if (!W[x[0]] || !x[1]) return;
+      for (var j = -1; j < (days || 7); j++) {
+        var e = new Date(now); e.setHours(0, 0, 0, 0); e.setDate(e.getDate() + j);
+        var k = e.getFullYear() + '-' + (e.getMonth() < 9 ? '0' : '') + (e.getMonth() + 1) + '-' + (e.getDate() < 10 ? '0' : '') + e.getDate(); e.setHours(0, x[1], 0, 0);
+        if (e.getTime() > now) out.push({ at: e.getTime(), key: 'e' + x[0] + ':' + k, act: 'tonight', title: x[2], text: x[0] === 'away' ? 'Lights out at ' + clock12(bp.bed) + '.' : 'Phone away at ' + clock12(bp.away) + '.' });
+      }
+    });
     if (w.on) {
       var wb = new Date(now); wb.setHours(0, 0, 0, 0);
       for (var j = -1; j < (days || 7); j++) { // from yesterday: its nudge can fall after midnight
