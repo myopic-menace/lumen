@@ -19,3 +19,5 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 **Time.** An event with several readings carries the time of its last one; the rest are counted back (5 minutes for heart, 30 seconds for temperature, 1 second for oxygen). The ring's own clock events date everything. The phone's anchor is used only where the ring's differ from it by over an hour or are missing. After a flat battery, readings follow the anchor on their side of the restart; between several restarts they are left out.
 
 **Workout calories.** Typed calories first, then trusted heart rate (share of heart rate reserve times VO2 max), then the 2024 Compendium of Physical Activities by kind and effort. The ring's own calories for those minutes are taken off. The ring's figure stays in `activeCalRing`, the added part in `activeCalLogged`.
+
+**Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights only.

@@ -36,5 +36,23 @@ for (var m = 600; m <= 22 * 60; m += 10) { var b = [1]; for (k = 0; k < 10; k++)
   check('blood oxygen says it is an estimate', /An estimate from the ring's light readings/.test(A.text()), A);
   A.click('mopen', 'total');
   check('sleep without stages says how it was worked out', /worked out from overnight heart readings and movement/.test(A.text()), A);
+
+  // Once after the 0.126 corrections, the nights still on the phone are read again; nothing else of a saved day changes.
+  var two = L.slice(), N = 864000;
+  for (var q = 1; q <= 3; q++) L.forEach(function (l) { var f = l.split(' '); f[2] = +f[2] - q * N; if (f[1] === '76') f[3] = le32(S - q * N) + le32(E - q * N); if (f[1] === '42') f[3] = le32(BED - q * 86400) + '0000000000'; two.push(f.join(' ')); });
+  var saved = LS.migrate({ days: { '2026-12-08': { src: 'ring', hrSource: 'ring', hrAvg: 57, total: 27000, sleepSource: 'ring', sleepFrom: 'heart', stagesMissing: true, timeInBed: 28800, bedStart: '2026-12-07T22:00:00-07:00', bedEnd: '2026-12-08T06:00:00-07:00', hrNight: [[0, 55], [200, 56], [400, 56], [600, 56], [800, 56], [1000, 57]], activeCal: 123, activeCalSource: 'ring', activityHours: 20, steps: 4000 } },
+    imports: [], sample: false, ringBuiltTo: NOW / 1000 - 3600, profile: { setupAt: new Date(NOW - 9e9).toISOString(), wake: '06:40', bed: '22:00', floor: ['meal'] } });
+  o.clock.now = NOW; o.ring = { paired: true, battery: 80, lastSync: NOW };
+  var B = app(saved, o); P.cb = null;
+  B.ctx.fetch = function () { return Promise.resolve({ ok: true, text: function () { return Promise.resolve(two.join('\n') + '\n'); } }); };
+  async function sync() { P.cb = null; o.clock.now += 40 * 60000; B.ctx.Lumen.resume(); o.ring.pendingTransfer = 't' + o.clock.now; await B.cb(P.cb, { ok: true, events: 50 }); await settle(B); }
+  await sync();
+  var p = B.st().days['2026-12-08'];
+  check('a night from before is corrected', Math.min.apply(null, p.hrNight.map(function (x) { return x[1]; })) === 47, B);
+  check('its calories and steps stay as saved', p.activeCal === 123 && p.steps === 4000 && p.activeCalRing === undefined, B);
+  var RG = B.ctx.LumenRing || B.ctx.window.LumenRing, build = RG.build, from = [];
+  RG.build = function (t, kg, since) { from.push(since); return build(t, kg, since); };
+  await sync();
+  check('and only once: the next sync reads just the newest days', from.length === 1 && from[0] > 0 && B.st().ringRead === 126, B);
   console.log('readings: ' + n + ' checks');
 })();

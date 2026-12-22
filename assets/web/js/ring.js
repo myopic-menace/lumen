@@ -542,7 +542,8 @@
       var nt = night(P.events, ns[d]);
       if (nt) res[d] = nt;
     });
-    var nap = naps(P.events, toUnix, ns, first);
+    var nap = naps(P.events, toUnix, ns, first), part = first ? localDay(first) : null;
+    delete nap[part];
     Object.keys(nap).forEach(function (d) { (res[d] = res[d] || {}).ringNaps = nap[d]; });
     // Daytime heart rate in 5-minute bins and workouts from movement (daytime.js). The day the kept readings start
     // in is partial, so it is left as it was saved.
@@ -550,14 +551,13 @@
     if (DT) {
       var asleep = Object.keys(ns).map(function (d) { return [ns[d].s, ns[d].e]; });
       Object.keys(nap).forEach(function (d) { nap[d].forEach(function (x) { asleep.push([Date.parse(x.start) / 1000, Date.parse(x.end) / 1000]); }); });
-      var part = first ? localDay(first) : null;
       var bins = DT.bins(P.events, toUnix, asleep, first), mv = DT.moves(P.events, toUnix, first, weightKg || 75);
       Object.keys(bins).forEach(function (d) { if (d !== part) (res[d] = res[d] || {}).hrDay = bins[d]; });
       Object.keys(mv).forEach(function (d) { if (d !== part) (res[d] = res[d] || {}).moves = mv[d]; });
     }
     var act = activity(P.events, toUnix, weightKg || 75, first);
     Object.keys(act).forEach(function (d) {
-      if (act[d].secs < 4 * 3600) return;  // too little of the day to count
+      if (d === part || act[d].secs < 4 * 3600) return;  // too little of the day to count
       var a = res[d] = res[d] || {};
       a.activeCal = a.activeCalRing = Math.round(act[d].cal);  // burn.js adds logged workouts to activeCal
       if (act[d].met.length) a.burn5 = act[d].met;
@@ -592,7 +592,6 @@
         var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined && days[k].tempHow === r.tempHow; }).sort().slice(-14)
           .map(function (k) { return days[k].tempC; });
         // Only against nights read the same way, so a change of method never looks like a fever.
-        if (hist.length < 3 && rec.tempDevSource === 'ring') { delete rec.tempDev; delete rec.tempDevSource; }
         if (hist.length >= 3) rec.tempDevSource='ring';
         if (hist.length >= 3) rec.tempDev = Math.round((r.tempC - mean(hist)) * 100) / 100;
       }
@@ -601,7 +600,17 @@
     return n;
   }
 
-  var api = { nightTemp: nightTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  // Before `day`, keep the night of each built day and drop what belongs to the daytime.
+  function nightsOnly(days, day) {
+    Object.keys(days).forEach(function (d) {
+      if (d >= day) return;
+      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves', 'ringNaps'].forEach(function (k) { delete days[d][k]; });
+      if (!Object.keys(days[d]).length) delete days[d];
+    });
+    return days;
+  }
+
+  var api = { nightsOnly: nightsOnly, nightTemp: nightTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);
