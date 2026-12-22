@@ -339,6 +339,18 @@ try {
     await tab('today');
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector("#view").textContent)), 'nothing from Care is on Today at '+width);
     await tab('habits'); await capture('habits');
+    // 0.103: the add box keeps the keyboard while its date buttons are tapped, and a swipe finishes or moves a to-do.
+    await page.tap('#tquick'); await page.keyboard.type('Post the parcel'); await page.tap('[data-act="taddwhen"][data-id="tom"]');
+    assert.deepEqual(await page.evaluate(()=>[document.activeElement.id,document.activeElement.value,document.querySelector('#addmore p').textContent]), ['tquick','Post the parcel','Post the parcel · Tomorrow'], 'add box at '+width);
+    assert.ok(await page.evaluate(()=>document.getElementById('view').scrollWidth<=document.getElementById('view').clientWidth), 'the open add box fits at '+width);
+    await page.keyboard.press('Enter'); await page.evaluate(()=>document.activeElement.blur()); await page.waitForTimeout(350);
+    const touch=await page.context().newCDPSession(page);
+    const swipe=async(name,dx)=>{ const [x,y]=await page.evaluate(name=>{ const r=[...document.querySelectorAll('.hrow[data-press]')].find(e=>e.textContent.includes(name)); r.scrollIntoView({block:'center'}); const b=r.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2]; },name);
+      const send=(type,at)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:at===undefined?[]:[{x:x+at,y}]}); await send('touchStart',0); for(let i=1;i<=6;i++) await send('touchMove',dx*i/6); await send('touchEnd'); await page.waitForTimeout(120); };
+    const parcel=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).items.todo.find(t=>t.name==='Post the parcel'));
+    await swipe('Post the parcel',50); assert.equal((await parcel()).done, undefined, 'a short swipe does nothing at '+width);
+    await swipe('Post the parcel',120); assert.equal((await parcel()).done, true, 'a swipe right finishes a to-do at '+width);
+    assert.ok(await page.evaluate(()=>!document.querySelector('.fhdr, .swund')), 'and does not open its page at '+width);
     await tab('trends'); await capture('trends');
     // Points: the four parts of Trends in one row, three equal tiles, and what costs the most with nothing cut off.
     assert.ok(await page.evaluate(() => {

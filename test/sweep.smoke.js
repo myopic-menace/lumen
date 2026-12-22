@@ -92,9 +92,9 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
   t.click('fsuppskip',morning.id+'|morning'); t.click('fsuppall','morning'); t.flush();
   check('group completion leaves skipped doses alone',/1 of 2 taken/.test(t.text()) && t.st().log.filter(e=>!e.del && e.skipped).length===1,t);
   t.tab('habits');
-  check('next habit has a direct action',/Mark done/i.test(t.text()),t);
+  check('a habit has a direct action',t.html().includes('data-act="htap" data-id="'+habit.id+'"'),t);
   t.click('htap',habit.id); t.flush();
-  check('completed habits remain reachable',/Completed · 1/.test(t.text()) && !/Mark done/i.test(t.text()),t);
+  check('completed habits remain reachable',/Done · 1/.test(t.text()),t);
   const h=fresh();
   for (let i=0;i<14;i++) if (i!==2) h.days[ago(i)]={total:(i<7?8:7)*3600,sleepSource:'ring'};
   const u=app(h); u.tab('trends'); u.click('vweek','total');
@@ -154,7 +154,7 @@ S = fresh(); var h2 = LS.saveItem(S, 'habit', { name: 'Read' });
 A = app(S); A.tab('habits'); A.flush();
 var before = A.saves;
 A.click('htap', h2.id);
-check('a tap draws before it writes', A.saves === before && /1 of 1 done/.test(A.text()), A);
+check('a tap draws before it writes', A.saves === before && /1 of 1 habit done/.test(A.text()), A);
 A.flush();
 check('and the write follows through the direct call', A.saves === before + 1 && A.raw > 0 && HB.values(A.st(), h2.id)[HB.today(A.st())] === 1);
 // A storage failure must not turn a deferred write into a clean state.
@@ -191,7 +191,7 @@ var cold = app(Q.st(), false, Q.actions.slice());
 check('cold replay acknowledges the saved receipt without toggling twice', cold.actions.length === 0 && HB.values(cold.st(),qh.id)[qa.day] === 1, cold);
 
 // 6. A to-do with a time but no date is due today, so its reminder can fire.
-A.click('hseg', 'todos'); A.flush(); A.click('tnew'); A.flush();
+A.click('tnew'); A.flush();
 A.field('tf-name', 'Call back'); A.field('tf-time', '17:30'); A.field('tf-due', ''); A.field('tf-notes', ''); A.field('tf-list', ''); A.field('tf-repeat', 'none'); A.field('tf-every', ''); A.field('tf-mdays', ''); A.field('tf-subs', '');
 A.click('tsave'); A.flush();
 var td = A.st().items.todo.filter(function (x) { return x.name === 'Call back'; })[0];

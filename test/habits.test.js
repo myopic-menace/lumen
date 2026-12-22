@@ -305,6 +305,12 @@ t('0.49 quick add reads a date and time off the end only', () => {
   const q = (x) => HB.parseQuick(x, '2026-12-15'); // a Tuesday
   assert.deepStrictEqual(q('Call Sam tomorrow 5pm'), { name: 'Call Sam', due: '2026-12-16', time: 1020 });
   assert.deepStrictEqual(q('Call Sam at 5:30 p.m. tomorrow'), { name: 'Call Sam', due: '2026-12-16', time: 1050 });
+  const hq = (x) => { const o = HB.parseHabit(x); return [o.name, o.tod, o.sched, o.days || o.perWeek || o.perDay || 0, o.remind.join()].join('|'); };
+  assert.strictEqual(hq('Read 20 pages every evening'), 'Read 20 pages|evening|daily|0|');
+  assert.strictEqual(hq('Gym every mon wed fri 6am'), 'Gym|morning|days|21|360');
+  assert.strictEqual(hq('Strength 3 days a week'), 'Strength|anytime|perWeek|3|');
+  assert.strictEqual(hq('Brush teeth twice a day'), 'Brush teeth|anytime|daily|2|');
+  assert.strictEqual(hq('Every day'), 'Every day|anytime|daily|0|');
   // Repeats, and several weekdays without "every" left alone.
   assert.deepStrictEqual(q('Trash every friday'), { name: 'Trash', due: '2026-12-18', time: -1, repeat: 'weekdays', days: 16 });
   assert.deepStrictEqual(q('Gym every mon, wed and fri 6am'), { name: 'Gym', due: '2026-12-16', time: 360, repeat: 'weekdays', days: 21 });

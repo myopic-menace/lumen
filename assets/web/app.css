@@ -3600,6 +3600,29 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
 .view .goodthings h2 { margin: 0 0 4px; } .view .goodthings p { margin: 0; }
 .view .goodthings .field { margin-top: 10px; }
 
+/* Habits as one list (0.103, Ev's pick A): seven days on top, one add box, the day in order, swipe a row. */
+.view .glass.card.dstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 10px 8px 8px; }
+.dstrip button { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 66px; padding: 6px 0; border-radius: 14px; color: var(--sk-muted); font: 400 13px/1.2 var(--sk-body); }
+.dstrip .on { background: rgba(255, 255, 255, .12); color: var(--sk-text); font-weight: 500; }
+.dstrip svg { width: 36px; max-width: 88%; height: auto; overflow: visible; } .dstrip circle { fill: none; stroke-width: 2.6; } .dstrip .trk { stroke: var(--sk-track); } .dstrip .arc { stroke: url(#skRing); stroke-linecap: round; }
+.dstrip text { font: 500 12px var(--sk-body); fill: var(--sk-text); text-anchor: middle; } .dstrip path { fill: none; stroke: var(--sk-text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dsum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin: 0 0 14px; font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-muted); }
+.dsum .hgentle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 500; } .dsum .hgentle .ic { width: 15px; height: 15px; }
+.view .addbox .logsearch { margin: 0; } .addbox { margin-bottom: 6px; }
+#addmore:empty { display: none; } #addmore .chips { margin: 12px 0 0; gap: 8px; } #addmore p { margin: 12px 0 4px; overflow-wrap: anywhere; } #addmore .linkbtn { min-height: 40px; }
+.view > .addbox + .mchips { margin-top: 14px; margin-bottom: 0; }
+/* A habit's tick is round and a to-do's is square, so the two read apart in one list. */
+.hrow[data-press="hpmore"] .tick { border-radius: 50% !important; }
+.hrow[data-press] { touch-action: pan-y; }
+.view .glass.card.hlist.swiping, .view details.glass.card.swiping { overflow: clip !important; }
+.swrow { z-index: 1; position: relative; border-color: transparent !important; } .swrow > * { pointer-events: none; }
+.swrow::before { content: ""; position: absolute; z-index: -1; inset: -2px calc(-1 * var(--sk-pad)) 0; background: #1D2539; }
+.hrow[data-press] .tick.ring:not(.done) { border-color: transparent !important; background: none !important; } .hrow .tick.ring .pring { position: absolute; inset: -3.5px; }
+.view details.glass.card#done-habits { padding-top: 6px; padding-bottom: 6px; } #done-habits > summary { border-top: 0; }
+.swund { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 var(--sk-pad); font: 500 15px/1.2 var(--sk-body); color: var(--sk-text); background: rgba(255, 255, 255, .06); }
+.swund.l { justify-content: flex-end; } .swund.no { background: none; }
+.swund.go.r { background: #BAF8F0; color: var(--sk-ink); } .swund.go.l { background: #B4C0FF; color: var(--sk-ink); }
+
 /* 0.104: the check-ins (Everett's picks of Dec 22 2026: morning one question at a time, evening filled in by Lumen).
    They take the whole screen, with the same mountain as Today faint behind them. */
 html.ck-am #tabs, html.ck-pm #tabs { display: none; }
