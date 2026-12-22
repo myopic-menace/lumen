@@ -8045,7 +8045,8 @@
     h += '<div class="kicker">Reminders</div><div class="glass card">' + CR.REMIND.map(function (R) {
       var m = rm[R[0]];
       return '<label class="field"><span>' + esc(R[1]) + ' <i>optional</i></span><input id="ck-rm-' + R[0] + '" type="time" value="' + (m >= 0 ? pad(Math.floor(m / 60)) + ':' + pad(m % 60) : '') + '"></label>';
-    }).join('') + '<p class="small muted" style="margin:0 0 10px">Leave a time empty for no reminder. A routine already logged that day isn\'t reminded.</p><button class="btn sm" data-act="fkremsave">Save reminders</button></div>';
+    }).join('') + '<p class="small muted" style="margin:0 0 10px">Leave a time empty for no reminder. A routine already logged that day isn\'t reminded.</p><button class="btn sm" data-act="fkremsave">Save reminders</button></div>' +
+      '<div class="kicker">Evening review</div><div class="glass card">' + CR.ASK.map(function (A) { return toggle('fkask', CR.asks(S, A[0]), 'Ask about ' + A[1].toLowerCase(), 'Only when it is not logged that day.').replace('data-act="fkask"', 'data-act="fkask" data-id="' + A[0] + '"'); }).join('') + '</div>';
     return h + '<p class="small muted carefoot">' + UNKNOWN + ' None of this is shown on Today.</p>';
   }
 
@@ -8246,7 +8247,7 @@
     var x = { direct: direct, edit: e.id, note: e.note, up: care && !direct ? care.page : null };
     if (e.type === 'oral') { x.page = 'oral'; x.steps = CR.oralSteps(e.steps); }
     else if (e.type === 'eye') { x.page = 'eye'; x.kind = e.care; x.side = e.side || 'both'; }
-    else if (e.type === 'skin') { x.page = 'skin'; x.when = e.routine; x.night = e.night; x.off = (e.skipped || []).slice(); x.all = skinSteps(e.routine).filter(function (s) { return has(e.steps, s) || has(e.skipped, s); }); (e.steps || []).concat(e.skipped || []).forEach(function (s) { if (!has(x.all, s)) x.all.push(s); }); }
+    else if (e.type === 'skin') { x.page = 'skin'; x.when = e.routine; x.night = e.night; x.off = (e.skipped || []).slice(); x.all = skinSteps(e.routine).filter(function (s) { return has(e.steps, s) || has(e.skipped, s); }); (e.steps || []).concat(e.skipped || []).forEach(function (s) { if (!has(x.all, s)) x.all.push(s); }); if (!x.all.length) x.all = skinSteps(e.routine); }
     else if (e.type === 'symptom') { x.page = 'symptom'; x.name = e.name; x.area = e.area; x.side = e.side; x.severity = e.severity; }
     else { x.page = 'exam'; x.kind = e.kind; x.day = e.day; x.title = e.title; x.provider = e.provider; x.result = e.result; x.next = e.next; x.rx = e.rx ? JSON.parse(JSON.stringify(e.rx)) : null; }
     care = x;
@@ -8288,6 +8289,7 @@
       CR.REMIND.forEach(function (R) { var t = val('ck-rm-' + R[0]), m = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3) : null; CR.setRemind(S, R[0], m); });
       save(); toast('Reminders saved');
     }
+    else if (a === 'fkask') { CR.setAsk(S, id, !CR.asks(S, id)); save(); }
     else if (a === 'fkostep') { x.steps = has(x.steps, id) ? x.steps.filter(function (s) { return s !== id; }) : CR.oralSteps(x.steps.concat([id])); }
     else if (a === 'fkside') x.side = id;
     else if (a === 'fkeyekind') x.kind = id;
@@ -10938,6 +10940,17 @@
         food.length+(food.length===1?' entry':' entries')+' · last at '+clock(last),[['qcorrect','food','Add it'],['qcomplete','','That’s all']],a.complete?'Food log confirmed':'');
     }
     if (!past) {
+      // Teeth and skincare come before the doses, so a long supplement list never folds them away.
+      const names=LS.items(S,'habit').filter(h=>!h.archived).map(h=>h.name), said={morning:'This morning',evening:'Tonight'};
+      for (const c of CR.askList(S,d,LS.forDay(S,d),names)) {
+        const was=(seen['c:'+c.k]?.ids||[]).filter(id=>{const e=LS.find(S,id);return e && !e.del;}), yes=was.map(id=>CR.slotOf(LS.find(S,id),d));
+        const done=yes.length?yes.length>1?'This morning and tonight':said[yes[0]]:c.no.length?'No':'';
+        if (!done && !c.miss.length) continue;
+        const both=c.miss.length>1, other=c.logged.length?'Logged '+(c.logged.includes('morning')?'this morning':'tonight'):'Not logged today';
+        const picks=both?[['morning','This morning'],['evening','Tonight'],['both','Both'],['no','No']]:[[c.miss[0],c.miss[0]==='morning'?'This morning':'Tonight'],['no','No']];
+        gap('c:'+c.k,c.k==='oral'?'Brushed your teeth?':'Did your skincare?',[other,c.k==='skin' && c.miss.includes('evening')?c.night && 'Tonight: '+c.night:''].filter(Boolean).join(' · '),
+          picks.map(([v,label])=>['qcare',v+':'+c.k,label]),done);
+      }
       const slots=suppState(d);
       for (const x of suppActive().filter(x=>!HB.awayMuted(S,d,x.id))) for (const slot of suppSlots(x)) {
         const id=x.id+'|'+slot, e=slots[id], mine=e && seen['s:'+id]===e.id;
@@ -10960,7 +10973,7 @@
   }
   function gapRow(g) {
     return g.done?'<div class="gap set">'+ic('check')+'<span><b>'+esc(g.title.replace(/^(No food logged.*|No dinner logged|Is all your food logged\?)$/,'Food'))+'</b><small>'+esc(g.done)+'</small></span><button class="linkbtn" data-act="qregap" data-id="'+esc(g.key)+'" aria-label="Change '+esc(g.title)+'">Change</button></div>'
-      :'<div class="gap'+(g.key==='food'?'':' one')+'"><b>'+esc(g.title)+'</b>'+(g.sub?'<small>'+esc(g.sub)+'</small>':'')+'<div class="chips">'+g.picks.map(([act,id,label])=>'<button class="chip" data-act="'+act+'" data-id="'+esc(id)+'">'+label+'</button>').join('')+'</div></div>';
+      :'<div class="gap'+(g.key==='food' || g.picks.length>2?'':' one')+'"><b>'+esc(g.title)+'</b>'+(g.sub?'<small>'+esc(g.sub)+'</small>':'')+'<div class="chips">'+g.picks.map(([act,id,label])=>'<button class="chip" data-act="'+act+'" data-id="'+esc(id)+'">'+label+'</button>').join('')+'</div></div>';
   }
   // Ideas for tomorrow: the next workout, two open to-dos without a date, an early night. A pick becomes a to-do for tomorrow.
   function tomorrowPicks(a, d) {
@@ -11218,6 +11231,15 @@
         const now=nowAt(d), usual=d+'T'+(todOf(slot)[2] || now.slice(11)), at=v==='skip' || usual>now?now:usual;
         seen['s:'+x]=LS.add(S,'supplement',suppEntry(it,slot,v==='skip'?{skipped:true}:null),{at}).id; save();
       }
+    } else if (a==='qcare') {
+      const c=CR.askList(S,d,LS.forDay(S,d)).find(c=>c.k===x); if (!c) return true;
+      if (v==='no') { CR.setNo(S,d,x,c.no.concat(c.miss)); seen['c:'+x]={no:1}; }
+      else {
+        // The morning's goes in at the usual morning time, tonight's now. Neither is ever later than now.
+        const now=nowAt(d), am=d+'T'+todOf('morning')[2];
+        seen['c:'+x]={ids:(v==='both'?['morning','evening']:[v]).filter(s=>c.miss.includes(s)).map(s=>LS.add(S,x,CR.askEntry(S,x,s,d),{at:s==='morning' && am<now?am:now}).id)};
+      }
+      save();
     } else if (a==='qhabit') {
       const h=HB.habit(HB.findItem(S,'habit',x)), was=HB.values(S,x)[d] || 0;
       if (v==='done') { HB.setValue(S,x,d,HB.dayTarget(h)); save(); seen['h:'+x]={was}; } else seen['h:'+x]={no:1};
@@ -11229,6 +11251,7 @@
     } else if (a==='qregap') {
       const k=id.slice(0,1), key=id.slice(2), was=seen[id];
       if (id==='food') { delete quiz.a.complete; }
+      else if (k==='c') { for (const e of was?.ids||[]) LS.remove(S,e); CR.setNo(S,d,key,[]); }
       else if (was && k==='s') LS.remove(S,was);
       else if (was && k==='h' && !was.no) HB.setValue(S,key,d,was.was);
       else if (was && k==='t') { if (was.done) HB.unfinish(S,key,{day:d}); else LS.saveItem(S,'todo',{id:key,due:was.due}); }
@@ -11263,7 +11286,7 @@
           }, true);
           return true;
         }
-        if (d!==quiz.day && ['qsupp','qhabit','qtask','qtomorrow'].includes(a)) return true;
+        if (d!==quiz.day && ['qsupp','qcare','qhabit','qtask','qtomorrow'].includes(a)) return true;
         d=quiz.day;
       }
       keepQuiz();
@@ -11283,7 +11306,7 @@
         return true;
       }
       if (quiz.kind==='morning' && a==='qclear') { delete quiz.a[id]; rememberMorning(); haptic(); render(); return true; }
-      if (quiz.kind==='evening' && ['qseen','qsupp','qhabit','qtask','qregap','qtomorrow'].includes(a)) return gapAct(a,id,d);
+      if (quiz.kind==='evening' && ['qseen','qsupp','qcare','qhabit','qtask','qregap','qtomorrow'].includes(a)) return gapAct(a,id,d);
       if (a==='qcorrect') {
         // An edit can change portions and invalidate a staged complete-day answer.
         delete quiz.a.complete; rememberReview();
