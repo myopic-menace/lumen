@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.121.0** · [Share with AI: one file of everything, for any AI app](releases/notes-0.121.0.md) · [how it works](docs/SHARE-WITH-AI.md)
+
 **0.119.0** · [Supplements logged together are one entry, and gratitude sits in the morning check-in](releases/notes-0.119.0.md)
 
 **0.117.0** · [A late start moves the day, and a planned dinner makes its own room](releases/notes-0.117.0.md)

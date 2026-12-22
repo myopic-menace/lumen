@@ -112,6 +112,12 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Share with AI: hands the one file just made to the app picked in the share sheet, and to no other. -->
+        <provider
+            android:name=".ShareFile"
+            android:authorities="com.ev.lumen.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- The strength rest timer: its alarm and the notification's +15 s, Skip rest and Set done buttons. -->
         <receiver android:name=".Rest" android:exported="false" />
         <receiver android:name=".Background" android:exported="false">

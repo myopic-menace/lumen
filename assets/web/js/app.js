@@ -4780,7 +4780,7 @@
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
   }
-  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', floor: 'Daily floor', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', export: 'Export and backup', hidden: 'Hidden suggestions', about: 'How scores work', scorecmp: 'Scores, before and now' };
+  var SETPAGES = { you: 'Goals and units', mode: 'Day mode', floor: 'Daily floor', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', dice: 'Pick one for me', away: 'Away', ring: 'Ring', hc: 'Health Connect', food: 'Food', export: 'Export and backup', aishare: 'Share with AI', hidden: 'Hidden suggestions', about: 'How scores work', scorecmp: 'Scores, before and now' };
   /* The last two weeks under the scoring used before and the one in use, worked out from the same readings, and both
      against the ring maker's own scores for the days an export brought them. Today's movement is still going, so it is left out. */
   var CMP = [['readiness', 'Readiness', 'makerReadiness'], ['sleep', 'Sleep', 'makerSleep'], ['activity', 'Movement', 'makerActivity']];
@@ -4850,6 +4850,7 @@
       (awayT ? '' : awayR) +
       srow('wind', 'Wind-down nudge', !wOn ? 'Off' : (w.fromRing || QZ.setupDone(S)) ? 'On, at ' + QZ.clock12(w.at) : 'On, once Lumen knows your sleep times', 'moon', 'violet') +
       srow('dice', 'Pick one for me', pool + ' in the dice today · ' + (nd ? 'nudge after ' + (nd === 60 ? 'an hour' : nd + ' min') : 'no nudge'), 'dice', 'aqua') +
+      srow('aishare', 'Share with AI', S.aiShare === true ? 'On' : 'Off', 'phone', 'teal') +
       srow('hidden', 'Hidden suggestions', nh ? nh + ' hidden for good' : 'None hidden', 'ban', 'peri') + srow('about', 'How scores work', 'Methods and sources', 'info', 'aqua') + '</div></details></div>';
     h += '<p class="small muted setfoot">Lumen ' + esc(L.version) + ' · ' + ((gh && gh.net) || foodNet ? 'internet on only for ' + [gh && gh.net ? 'GitHub export' : '', foodNet ? 'food search' : ''].filter(Boolean).join(' and ') : 'internet off') + ' · data stays on this phone</p>';
     return h;
@@ -5118,6 +5119,7 @@
         (days.length || S.log.length ? '<details class="more"><summary>Delete all records</summary><p class="small muted">Clears your Lumen history, routines and preferences. Connected sources can sync again. Save a backup first.</p><button class="btn danger" data-act="wipe">Delete all records</button></details>' : '') + '</div>';
       h += vaultCard();
       h += exportCard();
+    } else if (k === 'aishare') { h += aiPage();
     } else if (k === 'hidden') {
       var nk = neverKeys();
       h += '<div class="glass card lines"><p class="small muted">Suggestions you chose never to see again. “Not today” and “Not now” hide one for a while; “Never suggest” in the message that follows puts it here. Your data is not changed either way.</p>';
@@ -5518,7 +5520,7 @@
      Private areas (bathroom, sexual health) are never offered here. */
   var SET_SYN = { you: 'goals units metric imperial lb kg profile', wind: 'bedtime wind down sleep nudge reminder', dice: 'dice random pick',
     away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', hc: 'health connect sync steps import', food: 'food lookup barcode online',
-    export: 'export backup restore github folder csv', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
+    export: 'export backup restore github folder csv', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
     words = words.filter(function (w) { return w.length > 2; });
     if (!words.length) return [];
@@ -10831,6 +10833,76 @@
   $view.addEventListener('touchcancel', pullEnd, { passive: true });
   L.pull = { place: pullPlace, refresh: pullRefresh, state: function () { return { busy: PTR.busy, said: PTR.said, cls: PTR.el ? PTR.el.className : '' }; } };
 
+  /* ---------- 0.121 Share with AI (aishare.js, docs/SHARE-WITH-AI.md) ----------
+     Everett's ask, Dec 22 2026: one button that hands everything Lumen knows to an AI app, as fresh as it can be. It lives
+     on its own Settings page, off until switched on, so it is out of the way the rest of the time. A tap reads the ring and
+     Health Connect first (as a pull to refresh does), then opens the phone's share sheet with one text file. A ring that is
+     out of reach never blocks it: the file goes out with what the phone has and says how old that is. */
+  var AI = window.LumenAIShare, AISH = { busy: false, ring: false, hc: false, ready: false, guard: null }, AI_WAIT_MS = 90000;
+  function aiOpen() { return tab === 'data' && setSub === 'aishare' && !document.hidden; }
+  function aiPage() {
+    var on = S.aiShare === true, h = '<div class="glass card"><p class="hint first">Makes one text file of everything in Lumen and opens your phone\'s share sheet. Pick any AI app, then ask it about your health.</p>' +
+      toggle('aishareon', on, 'Share with AI', on ? 'The button is below.' : 'Shows the button on this page.') + '</div>';
+    if (!on) return h;
+    h += '<div class="glass card">';
+    if (S.sample) return h + '<p class="hint first">Lumen is showing sample data. Bring in your own first.</p></div>';
+    if (AISH.busy) h += '<p class="hint first" role="status" id="' + (AISH.ring && ringBusy ? 'ringmsg' : 'aimsg') + '">' + esc(AISH.ring && ringBusy ? ringMsg || 'Reading your ring' : 'Checking Health Connect') + '</p><button class="btn" disabled>Getting the latest…</button><button class="btn ghost" data-act="aisharenow">Share now</button>';
+    else h += '<button class="btn" data-act="aishare">' + (AISH.ready ? 'Open the share sheet' : 'Share with AI') + '</button>' + (AISH.ready ? '<p class="hint" role="status">Your file is ready.</p>' : S.aiShareAt ? '<p class="hint">Last file made ' + esc(ago(S.aiShareAt)) + '.</p>' : '');
+    return h + '<details class="more"><summary>What is in the file</summary><p class="small muted">Scores, sleep, heart, movement, food, supplements and medications, workouts, habits, check-ins, notes, labs, and the bathroom, cycle and sexual health logs. Older days are averages so it fits in a chat.</p>' +
+      '<p class="small muted">App keys, tokens and passwords are never in it. Lumen sends nothing itself: the file goes only to the app you pick, and that app\'s privacy rules apply from then on.</p></details></div>';
+  }
+  function aiFresh() {
+    var r = ringInfo, out = {}, st = hcStatus();
+    if (r && r.paired) out.ring = (r.lastSync ? 'last read ' + LS.localStamp(new Date(r.lastSync)).replace('T', ' ') : 'not read yet') + (AISH.ringTried && !(ringEnd && ringEnd.ok) ? '. It could not be reached just now, so newer readings may be missing' : '') + '.';
+    if (st && st.available) out.hc = S.hcAuto === false || !(st.granted || []).length ? 'not in use.' : AISH.hcRead ? 'read just now.' : 'not read just now.';
+    return out;
+  }
+  function aiPlans() {
+    var out = [];
+    try { if (S.longPlan) { var st = road().plan.steps.filter(function (s) { return !s.paused; }).map(function (s) { return LV.NAMES[s.k]; }).filter(Boolean); if (st.length) out.push('Longevity roadmap, steps being worked on now: ' + st.join(', ') + '.'); } } catch (e) { }
+    if (gymOn()) out.push('Follows Lumen\'s weekday gym plan.');
+    var an = anchorNow(); if (an !== null) out.push('Fixed wake time: ' + clockMin(an) + '.');
+    return out;
+  }
+  function aiText() {
+    var d = today(), mx = ZN.maxHr(S), zone = ''; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { }
+    return AI.build({ S: S, today: d, now: LS.localStamp(new Date()).replace('T', ' '), zone: zone, scores: function (k) { return k === d ? liveScores(k) : scores(k); }, longevity: longOf, resting: restHR, vo2: vo2For(d),
+      maxHr: mx, targets: OP.plan(S, d), plans: aiPlans(), fresh: aiFresh() }).text;
+  }
+  function aiStart() {
+    if (AISH.busy || S.sample) return;
+    if (AISH.ready) { AISH.ready = false; aiSend(); return; }
+    AISH.busy = true; AISH.ringTried = AISH.ring = false; if (!ringBusy) ringEnd = null;
+    phoneFresh(); refreshNative();
+    if (hasNative()) { if (bgNewer()) reloadState(); takeActions(); }
+    if (pullPaired() && !ringInfo.handback && !ringStreaming()) { AISH.ring = AISH.ringTried = true; if (!ringBusy) ringSync(true); }
+    hcAuto(true, true); AISH.hcRead = hcReading;
+    clearTimeout(AISH.guard); AISH.guard = setTimeout(function () { aiDone(); }, AI_WAIT_MS);
+    render(); aiSettle();
+  }
+  // Called whenever a ring sync or a Health Connect read ends (finishAuto), and once right after the tap.
+  function aiSettle() { if (AISH.busy && !(AISH.ring && ringBusy) && !hcReading) aiDone(); }
+  function aiDone() {
+    if (!AISH.busy) return;
+    clearTimeout(AISH.guard); AISH.busy = false; if (hcReading) AISH.hcRead = false;
+    // Left the page or the app while it was reading: no share sheet over something else. The button opens it instead.
+    if (!aiOpen()) { AISH.ready = true; if (!document.hidden) toast('Your file is ready in Settings, Share with AI'); return; }
+    aiSend();
+  }
+  function aiSend() {
+    var text = '', name = AI.fileName(today()), o;
+    try { text = aiText(); } catch (e) { toast('Could not make the file: ' + e.message); try { if (hasNative()) call('logError', { msg: 'share with AI: ' + e.message }); } catch (x) { } render(); return; }
+    if (hasNative()) { try { o = call('shareFile', { name: name, text: text, subject: 'My health data from Lumen' }); } catch (e) { o = null; } if (!o || !o.ok) { toast(o && o.error || 'Could not open the share sheet'); render(); return; } }
+    else { var ln = document.createElement('a'); ln.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); ln.download = name; ln.click(); }
+    S.aiShareAt = Date.now(); save(); render();
+  }
+  function aiToggle() {
+    S.aiShare = S.aiShare !== true;
+    if (!S.aiShare) { clearTimeout(AISH.guard); AISH.busy = AISH.ready = false; try { if (hasNative()) call('shareFileClear'); } catch (e) { } }
+    save(); render();
+  }
+  L.aiShare = { text: aiText, state: function () { return { busy: AISH.busy, ready: AISH.ready }; } };
+
   /* ---------- export ---------- */
   var COLS = [
     ['date', function (d) { return d; }],
@@ -10892,7 +10964,7 @@
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {
-    pullSettle();
+    pullSettle(); aiSettle();
     if (waiting && !ringBusy && !hcReading) {
       waiting=false; clearTimeout(waitTimer); autoGitHub();
     }
@@ -12662,6 +12734,9 @@
         ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed ' + o.files + ' files to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
       });
     }
+    else if (a === 'aishareon') aiToggle();
+    else if (a === 'aishare') aiStart();
+    else if (a === 'aisharenow') aiDone();
     else if (a === 'exauto') {
       S.exportAuto = !S.exportAuto; S.exportError = '';
       if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = null; exportAgain = false; }

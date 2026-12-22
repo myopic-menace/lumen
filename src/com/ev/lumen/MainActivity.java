@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         dropHabitsFolder();
+        ShareFile.clear(this, 24 * 3600000L); // a shared file is only kept for a day
         density = getResources().getDisplayMetrics().density;
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
@@ -784,6 +785,19 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"ok\":true}";
             }
+            case "shareFile": {
+                // Share with AI: one text file, offered to whichever app the owner picks. That app gets to read this file only.
+                final Uri file = ShareFile.write(this, a.getString("name"), a.getString("text"));
+                final Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, file)
+                    .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject", "Lumen")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri(a.optString("subject", "Lumen"), file)); // carries the read permission through the chooser
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(Intent.createChooser(send, "Share with AI")); }
+                    catch (Exception e) { App.logError(MainActivity.this, "share file: " + e); }
+                } });
+                return "{\"ok\":true}";
+            }
+            case "shareFileClear": ShareFile.clear(this, 0); return "{\"ok\":true}";
             case "ringLogShare": {
                 // The ring log (steps, status codes, message kinds; no key, no readings) goes to whichever app the owner picks.
                 String log = RingLink.read(this, "trace.txt");

@@ -126,7 +126,7 @@ try {
     // The More row fits inside its own card.
     assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
-    for (const k of ['you','mode','floor','away','alerts','wind','dice','ring','food','export','hidden','about']) {
+    for (const k of ['you','mode','floor','away','alerts','wind','dice','ring','food','export','aishare','hidden','about']) {
       // The rarely used pages sit under More, which stays open on the way back.
       if (k==='mode') { await page.locator('#setmore > summary').click(); await capture('settings-more'); }
       await act('xset',k); await capture('settings-'+k);
