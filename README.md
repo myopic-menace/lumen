@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.129.0** · [Whole health: twelve areas on one wheel, and one Sunday summary](releases/notes-0.129.0.md) · [how each is rated](docs/WHOLE-HEALTH.md)
+
 **0.128.0** · [The last two weeks of nights are corrected too](releases/notes-0.128.0.md) · [where each reading comes from](docs/READINGS.md)
 
 **0.122.0** · [Lumen says why your ring won't sync, and turns Bluetooth on for you](releases/notes-0.122.0.md)

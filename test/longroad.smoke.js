@@ -62,7 +62,9 @@ close.click('mroadstep', 'easy'); check('the step says why it stayed', /Last wee
 /* ---------- Sunday ---------- */
 A = open(person({ end: '2026-12-14' }), '2026-12-14'); S = A.st(); [2, 4].forEach(function (i) { LS.add(S, 'cardio', { activity: 'Bike', min: 45 }, { at: add('2026-12-14', i) + 'T17:00' }); }); A = open(S, '2026-12-20', 18);
 check('Sunday looks back at the week and says what happens from tomorrow', /Sunday look-back/.test(A.text()) && /From tomorrow it/.test(A.text()) && clean(A), A);
-A.back(); check('and Today points to it', /Longevity roadmap Your Sunday look-back is ready/.test(A.text()), A);
+A.back(); check('and Today has one Sunday row', /Your week (Your look-back|\d+ )/.test(A.text()) && !/Longevity roadmap/.test(A.text()), A);
+A.click('mopen', 'whole'); check('which carries the same look-back', /Sunday look-back/.test(A.text()) && /From tomorrow it/.test(A.text()) && /Your one next step/.test(A.text()) && clean(A), A);
+A.click('mopen', 'roadmap'); A.back(); check('and the roadmap goes back to it', /Whole health/.test(A.text()), A);
 
 /* ---------- settings and safety ---------- */
 A = open(person()); A.click('mroadset'); A.click('mroadslots', '1'); A.back(); check('one step at a time, if that is enough', !/Also this week/.test(A.text()), A);
