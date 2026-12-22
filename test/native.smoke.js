@@ -138,9 +138,7 @@ flush(function () {
           nat.state = JSON.stringify(S0); ctx.__lumenBoot('T');
           flush(function () {
             click({ 'data-tab': 'habits' }, els.tabs);
-            check('Habits tab lists the habits', /Stretch/.test(html()) && !/Call the bank/.test(html()));
-            click({ 'data-act': 'hseg', 'data-id': 'todos' });
-            check('and the to-dos on the other half', /Call the bank/.test(html()));
+            check('Habits tab lists the habits and the to-dos', /Stretch/.test(html()) && /Call the bank/.test(html()));
             flush(function () {
               click({ 'data-act': 'tdone', 'data-id': 'hb-t1' });
               var st3 = JSON.parse(nat.state);

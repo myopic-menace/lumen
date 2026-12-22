@@ -47,9 +47,7 @@ function count(re) { return (html().match(re) || []).length; }
 (async function () {
   ctx.__lumenBoot('T');
   tabTo('habits');
-  check('with no habits, To-dos opens first', /data-id="todos" class="on"/.test(html()) && /Call the bank/.test(html()));
-  click('hseg', 'habits');
-  check('picking Habits sticks', /data-id="habits" class="on"/.test(html()));
+  check('with no habits, the to-dos are listed and there is no week', /Call the bank/.test(html()) && !/dstrip/.test(html()));
   tabTo('log');
   check('Log shows Browse directly', /Browse/.test(html()) && /data-id="bath"/.test(html()));
   check('the timeline has no separate sexual health tile', !/data-id="sex"/.test(html()));
