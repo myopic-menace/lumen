@@ -3526,6 +3526,7 @@ html:has(.view.review-open) #fade { display: none; }
 .view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
 .view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }
 
+/* ==========================================================================
    Longevity: the card at the top of Health, and its detail
    ========================================================================== */
 .view .lg-card { display: block !important; width: 100%; margin: 0 0 16px !important; padding: 17px var(--sk-pad) 12px !important; text-align: left; color: var(--sk-text); }
@@ -3536,7 +3537,6 @@ html:has(.view.review-open) #fade { display: none; }
 .lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
 .pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
 .lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
-=======
 /* Explore as topics (0.100, Ev's pick B+D): the topic on top, what changed in words under it, the rest in one line. */
 .view .ex-name { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 8px; }
 .view .ex-name h2 { flex: 1; min-width: 0; margin: 0; font: 500 21px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
@@ -3594,5 +3594,3 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
   :is(.row2, .sk-pair, .cy-btns, .df-row) > :is(.btn, .fab) { font-size: 12.5px !important; letter-spacing: .02em !important; padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 340px) { :is(.row2, .sk-pair) > .btn .ic { display: none; } }
-=======
-/* ===================================================================
