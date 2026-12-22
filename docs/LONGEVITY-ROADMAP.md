@@ -89,4 +89,18 @@ studies and which are judgments. Lumen only suggests; it never changes the phone
   the phone does by itself; while it matches, both steps and their reminders stay quiet.
 - The two sleep steps on the roadmap name tonight's phone time.
 
+## Experiments (0.113)
+
+One card on the roadmap itself (`tryCard()` in `longview.js`, `tryNow()` and `tryAct()` in `app.js`, the arithmetic in
+`js/tryout.js`), one idea at a time, kept in `S.tryout = { i, now: { id, start, a, bed, did }, past }`.
+
+- Every idea is expected to help, and nobody is ever asked for a less healthy day to compare with. A change is done every
+  day and 21 nights with it are compared with up to 28 nights before it. "Studied" or "Reasonable guess" is always shown.
+- Nights away, with a symptom logged, or after alcohol are left out. A day without an answer is unknown, never a no.
+- The verdict comes only at the end. It needs 2.4 standard errors, widened because neighbouring nights resemble each other,
+  and a difference worth acting on. `test/tryout.test.js` measures how often it is wrong on made-up people.
+- The last meal is also compared across days that already happened: early against late, split at the person's own middle,
+  on days with a confirmed food log. An earlier meal is only offered to someone who usually eats within about 2 hours of bed.
+- Never a supplement, medicine, dose or symptom. Off during the CBT-I program and with sample data.
+
 Experiments begun before 0.105 run on under Your experiments, linked from the roadmap while there are any.

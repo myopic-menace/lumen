@@ -187,7 +187,9 @@
 
   /* ---------- experiments: one card on the roadmap itself, one idea at a time (Everett's pick) ---------- */
   function dots(L, lo, hi, avg, cls) {
-    var n = {}; return '<div class="' + cls + '">' + L.map(function (v) { var x = Math.round((4 + (v - lo) / (hi - lo || 1) * 92) / 4) * 4; n[x] = (n[x] || 0) + 1; return '<i style="left:' + x + '%;bottom:' + (3 + (n[x] - 1) * 9) + 'px"></i>'; }).join('') + '<u style="left:' + (4 + (avg - lo) / (hi - lo || 1) * 92).toFixed(1) + '%"></u></div>';
+    var at = function (v) { return Math.round((4 + (v - lo) / (hi - lo || 1) * 92) / 4) * 4; }, n = {}, top = 0; L.forEach(function (v) { top = Math.max(top, n[at(v)] = (n[at(v)] || 0) + 1); }); n = {};
+    var up = Math.min(9, 44 / Math.max(1, top - 1)); // a tall pile closes up instead of leaving its row
+    return '<div class="' + cls + '">' + L.map(function (v) { var x = at(v); n[x] = (n[x] || 0) + 1; return '<i style="left:' + x + '%;bottom:' + (3 + (n[x] - 1) * up).toFixed(1) + 'px"></i>'; }).join('') + '<u style="left:' + (4 + (avg - lo) / (hi - lo || 1) * 92).toFixed(1) + '%"></u></div>';
   }
   var SAID = { helps: 'It looks like this helps you', worse: 'Your numbers were worse with it', no: 'No difference worth chasing', unclear: 'Too close to call', few: 'Too few nights to tell' };
   function outcome(r, o, names) {
