@@ -1,52 +1,32 @@
-// Today's movement score as a rolling 24 hours: yesterday's steps and active calories fade out across the day.
+// Today's movement while the day is still going: the last 7 days, with the day about to leave fading out.
 const assert = require('assert');
 const SC = require('../assets/web/js/score.js');
 let pass = 0; function t(name, fn) { try { fn(); pass++; } catch (e) { console.error('FAIL ' + name); throw e; } }
-const goals = { steps: 8000, cal: 400 };
-const y = '2026-12-15', d = '2026-12-16';
+const d = '2026-12-16', at = n => SC.addDays(d, n);
+const days = () => { const o = {}; for (let i = -10; i < 0; i++) o[at(i)] = { steps: 9000, activeCal: 500 }; o[d] = { steps: 200, activeCal: 10 }; return o; };
+const some = x => x < d ? { mod: 30, vig: 5, str: 8 } : null;
+const live = (o, f, g) => SC.activityLive(o, d, Object.assign({ train: some }, g), f);
 
-t('early morning is not zero: most of yesterday carries over', () => {
-  const days = { [y]: { steps: 9000, activeCal: 500 }, [d]: { steps: 200, activeCal: 10 } };
-  const a = SC.activityLive(days, d, goals, 0.28); // about 6:40 AM
-  assert.ok(a.score >= 70, 'score ' + a.score);
-  assert.ok(a.live);
-  assert.ok(/last 24 hours/.test(a.notes[0]));
-  assert.ok(/from yesterday/.test(a.parts[0].v));
+t('early morning starts where yesterday ended', () => {
+  const a = live(days(), 0.02), y = SC.activity(days(), at(-1), { train: some });
+  assert.ok(Math.abs(a.score - y.score) <= 1, a.score + ' ' + y.score); assert.ok(a.live && !y.live);
+  assert.ok(/last 7 days/.test(a.notes[0]));
 });
-t('the carry-over fades and is gone by the end of the day', () => {
-  const days = { [y]: { steps: 9000, activeCal: 500 }, [d]: { steps: 2000, activeCal: 100 } };
-  const s = [0, 0.25, 0.5, 0.75, 1].map(f => SC.activityLive(days, d, goals, f).score);
-  for (let i = 1; i < s.length; i++) assert.ok(s[i] <= s[i - 1], s.join(','));
-  const end = SC.activityLive(days, d, goals, 1);
-  assert.strictEqual(end.score, Math.round(0.85 * 25));
-  assert.ok(!end.notes.some(n => /last 24 hours/.test(n)));
-  assert.ok(!/from yesterday/.test(end.parts[0].v));
+t('the oldest day fades, never drops', () => {
+  const s = [0, 0.25, 0.5, 0.75, 1].map(f => live(Object.assign(days(), { [d]: { steps: 9000 * f } }), f).score);
+  for (let i = 1; i < s.length; i++) assert.ok(s[i] <= s[i - 1] && s[i - 1] - s[i] <= 6, s.join(','));
 });
-t('the day\'s own score is unchanged (Trends and history keep it)', () => {
-  const days = { [y]: { steps: 9000, activeCal: 500 }, [d]: { steps: 2000, activeCal: 100 } };
-  const own = SC.activity(days, d, goals);
-  assert.strictEqual(own.score, Math.round(0.85 * 25));
-  assert.ok(!own.live);
+t('a workout today counts at once', () => {
+  const g = { train: x => x === d ? { mod: 40, vig: 0, str: 0 } : some(x) };
+  assert.ok(live(days(), 0.5, g).score > live(days(), 0.5).score);
 });
-t('no reading today yet: carry-over only, said plainly', () => {
-  const days = { [y]: { steps: 8000, activeCal: 400 } };
-  const a = SC.activityLive(days, d, goals, 0.5);
-  assert.strictEqual(a.score, 43);
-  assert.ok(a.notes.some(n => /No readings yet today/.test(n)));
+t('no steps yet today is not a quiet day', () => {
+  const o = days(); delete o[d]; const p = live(o, 0.5).parts.find(x => x.k === 'Steps'); assert.strictEqual(p.v, '9,000 a day');
 });
-t('no yesterday: today alone, no carry note', () => {
-  const days = { [d]: { steps: 4000, activeCal: 200 } };
-  const a = SC.activityLive(days, d, goals, 0.2);
-  assert.strictEqual(a.score, 43);
-  assert.ok(!a.notes.some(n => /last 24 hours/.test(n)));
-});
-t('nothing on either day is null; a rest day pauses the score', () => {
-  assert.strictEqual(SC.activityLive({}, d, goals, 0.3), null);
-  const days = { [y]: { steps: 9000, activeCal: 500 }, [d]: { steps: 200, activeCal: 10 } };
-  assert.strictEqual(SC.activityLive(days, d, Object.assign({ rest: true }, goals), 0.3).score, null);
-});
-t('the 24-hour total is capped at 100 per part', () => {
-  const days = { [y]: { steps: 30000, activeCal: 2000 }, [d]: { steps: 30000, activeCal: 2000 } };
-  assert.strictEqual(SC.activityLive(days, d, goals, 0.1).score, 100);
+t('a rest day does not pause the score', () => { assert.ok(live(days(), 0.5, { restOn: x => x === d }).score > 0); });
+t('no steps at all leaves the workouts to score; neither gives no score', () => {
+  const o = days(); Object.keys(o).forEach(k => delete o[k].steps);
+  const a = live(o, 0.5); assert.ok(a.score > 0 && a.parts[2].score === null); assert.strictEqual(live(o, 0.5, { train: () => null }).score, null);
+  assert.strictEqual(SC.activityLive({}, d, {}, 0.3), null);
 });
 console.log(pass + ' live movement tests passed');

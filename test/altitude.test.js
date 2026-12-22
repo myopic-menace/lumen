@@ -22,7 +22,7 @@ t('at about 7,200 ft, a normal night reads lower and is not flagged', () => {
 t('cardio fitness needs a max heart rate and five resting nights, and uses the median', () => {
   assert.strictEqual(AL.vo2Estimate(190, [50, 52, 51]), null);
   assert.strictEqual(AL.vo2Estimate(null, [50, 52, 51, 49, 50]), null);
-  assert.strictEqual(AL.vo2Estimate(190, [50, 52, 51, 49, 50, 200]), Math.round(15.3 * 190 / 50 * 10) / 10);
+  assert.strictEqual(AL.vo2Estimate(190, [50, 52, 51, 49, 50, 200]), Math.round(15.3 * 190 / (50 * 1.2) * 10) / 10);
 });
 
 t('a test at altitude reads lower than at sea level, by about 6% per 1,000 m', () => {

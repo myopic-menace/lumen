@@ -8,11 +8,11 @@
   'use strict';
   var MIN_DAYS = 4, MIN_POINTS = 3;
   // Parts nobody can act on directly, or that another score already covers. They still show in the score's own list.
-  var SKIP = { 'Last night\'s sleep': 1, 'Body temperature': 1, 'Recovery index': 1 };
+  var SKIP = { 'Last night\'s sleep': 1, 'Body temperature': 1, 'Breathing rate': 1 };
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
   /* One day. x: { score, parts: [{ k, w, score, v }] } from score.js. Returns null when the day has no score.
-     cap: points the score lost to a ceiling rather than to a part (a night under 7 hours stops at 69). */
+     cap: points the score lost to a ceiling rather than to a part (a night stops 25 points above its length). */
   function day(x) {
     if (!x || !num(x.score)) return null;
     var on = x.parts.filter(function (p) { return num(p.score); }), W = on.reduce(function (t, p) { return t + p.w; }, 0);

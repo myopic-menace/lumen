@@ -3526,6 +3526,17 @@ html:has(.view.review-open) #fade { display: none; }
 .view .glass.card.fold1 > details.more[open] > summary { margin-bottom: 6px; }
 .view .glass.card.fold1.setmore > details.more > summary { min-height: 60px; }
 
+   Longevity: the card at the top of Health, and its detail
+   ========================================================================== */
+.view .lg-card { display: block !important; width: 100%; margin: 0 0 16px !important; padding: 17px var(--sk-pad) 12px !important; text-align: left; color: var(--sk-text); }
+.lg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 6px; } .lg-top > span { min-width: 0; } .lg-top .kicker { display: block; margin: 0; }
+.view .lg-card .sk-num { flex: none; font: 500 54px/.95 var(--sk-display) !important; letter-spacing: -.03em; padding-right: .06em; color: transparent !important; background: linear-gradient(100deg, #BAF8F0, #C9CCFF); -webkit-background-clip: text; background-clip: text; }
+.view .lg-card .sk-num.none { color: var(--sk-muted-frost) !important; background: none; }
+.lg-sub { display: block; margin-top: 4px; font: 400 13.5px/1.35 var(--sk-body); color: var(--sk-muted-frost); }
+.lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
+.pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
+.lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
+=======
 /* Explore as topics (0.100, Ev's pick B+D): the topic on top, what changed in words under it, the rest in one line. */
 .view .ex-name { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 8px; }
 .view .ex-name h2 { flex: 1; min-width: 0; margin: 0; font: 500 21px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
@@ -3547,8 +3558,8 @@ html:has(.view.review-open) #fade { display: none; }
 .tpcard .pin-chart { display: block; width: 100%; height: auto; } .tpcard .pin-chart path { display: none; } .tpcard .pin-chart polyline { stroke-width: 1.1; } .tpcard .pin-chart circle { r: 1.8px; }
 .view .topic .tphd + .tpsame { padding-top: 0; }
 
-/* =====================================================================================================================
-   0.101 Duskfall 2.1 (Ev's One look picks, Dec 22 2026): one frosted card everywhere with a faint outline and a raised
+/* ==============================================================================================================
+   0.102 Duskfall 2.1 (Ev's One look picks, Dec 22 2026): one frosted card everywhere with a faint outline and a raised
    shadow, mint capitals for card titles, light white numbers, pill buttons. The card itself is the --sk-glass and
    --sk-shadow tokens. Only the tab bar blurs: behind the cards is a plain fade, where a blur would look the same.
    ===================================================================================================================== */
@@ -3583,3 +3594,5 @@ h2, .fhdr h2, .sk-h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2,
   :is(.row2, .sk-pair, .cy-btns, .df-row) > :is(.btn, .fab) { font-size: 12.5px !important; letter-spacing: .02em !important; padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 340px) { :is(.row2, .sk-pair) > .btn .ic { display: none; } }
+=======
+/* ===================================================================

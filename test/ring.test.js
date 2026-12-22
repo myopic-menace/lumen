@@ -101,7 +101,7 @@ var rd = {};
 for (var z = 1; z <= 9; z++) rd['2026-12-' + (z < 10 ? '0' : '') + z] = { src: 'ring', hrv: 44 + (z % 3), hrvSource: 'ring', hrvCount: 60, hrAvg: 52 + (z % 2), hrSource: 'ring', hrCount: 60, timeInBed: 28800, total: 28800, sleepEstimated: true, stagesMissing: true, bedStart: '2026-12-0' + z + 'T22:30:00-07:00', bedEnd: '2026-12-0' + z + 'T06:30:00-07:00' };
 var rs = SC.day(rd, '2026-12-09', {});
 eq('stage-less night: readiness is a number', true, typeof rs.readiness.score === 'number');
-eq('stage-less night: readiness is partial', true, rs.readiness.partial);
+eq('stage-less night: readiness is whole, since sleep is scored on its own', false, rs.readiness.partial);
 eq('stage-less night: no sleep score', null, rs.sleep.score);
 var hcEst = JSON.parse(JSON.stringify(rd)); Object.keys(hcEst).forEach(function (k) { delete hcEst[k].stagesMissing; });
 eq('other estimated nights still give no readiness', null, SC.day(hcEst, '2026-12-09', {}).readiness.score);
