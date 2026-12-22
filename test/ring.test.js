@@ -50,7 +50,7 @@ eq('window skips old night', undefined, R.build('W ' + (S + 10) + '\n' + text, 8
 eq('no anchors means undated', false, R.build('E 5d 100 3728\n', 75).dated);
 
 // merge: ring fields replace export fields; temperature deviation needs 3 earlier nights
-var days = { '2026-12-08': { tempC: 33.8 }, '2026-12-09': { tempC: 33.9 }, '2026-12-10': { tempC: 34.0, steps: 9000 }, '2026-12-11': { hrv: 30, steps: 7000 } };
+var days = { '2026-12-08': { tempC: 33.8, tempHow: 'probe' }, '2026-12-09': { tempC: 33.9, tempHow: 'probe' }, '2026-12-10': { tempC: 34.0, tempHow: 'probe', steps: 9000 }, '2026-12-11': { hrv: 30, steps: 7000 } };
 eq('merged', 1, R.merge(days, out.days));
 eq('ring hrv replaces', 44, days['2026-12-11'].hrv);
 eq('steps kept', 7000, days['2026-12-11'].steps);
@@ -190,5 +190,67 @@ R.merge(keep, { '2026-12-11': { total: 4560, timeInBed: 4560, stagesMissing: tru
 eq('a shorter night never replaces a fuller one', [25000, 'heart', undefined, 300], [keep['2026-12-11'].total, keep['2026-12-11'].sleepFrom, keep['2026-12-11'].hrAvg, keep['2026-12-11'].activeCal]);
 var LS11 = require('../assets/web/js/store.js'), st = LS11.migrate({ days: { '2026-12-16': { src: 'ring', sleepSource: 'ring', total: 4560, timeInBed: 4560, stagesMissing: true, sleepEstimated: true, hrAvg: 112, activeCal: 120 } } });
 eq('a saved short ring night is taken back out on load', [undefined, undefined, 120], [st.days['2026-12-16'].total, st.days['2026-12-16'].hrAvg, st.days['2026-12-16'].activeCal]);
+
+// 12. 0.126: every reading sits at its own time.
+var U12 = Date.UTC(2026, 11, 11, 5, 30) / 1000, E12 = S + 8 * 36000, A12 = 'A ' + S + ' ' + U12, W12 = 'E 76 ' + (E12 + 50) + ' ' + le32(S) + le32(E12);
+function night12(lines) { return R.build([A12, W12].concat(lines).join('\n') + '\n', 80).days['2026-12-11']; }
+var L12 = [];
+// 7 readings to an event; one of them has the lowest 5 minutes of the night, 46 among 58s
+for (var t12 = S + 7 * 3000, i12 = 0; t12 <= E12 - 3000; t12 += 7 * 3000, i12++) { var p12 = []; for (var q12 = 0; q12 < 7; q12++) p12.push(i12 === 5 && q12 === 2 ? 46 : 58, 40); L12.push('E 5d ' + t12 + ' ' + hx(p12)); }
+var n12 = night12(L12), low12 = n12.hrNight.filter(function (p) { return p[1] === 46; });
+eq('lowest 5 minutes are kept, not averaged with the 35 around them', 1, low12.length);
+near('and it sits at its own time', 1000 * (38 * 3000) / (E12 - S), low12[0][0], 1);
+// an event that ends after the window: only the readings inside the night count
+var e12 = night12(L12.concat(['E 5d ' + (E12 + 6000) + ' ' + hx([50, 60, 90, 20, 95, 20])]));
+eq('readings after waking stay out, the last one asleep stays in', [n12.hrCount + 1, 58], [e12.hrCount, Math.max.apply(null, e12.hrNight.map(function (p) { return p[1]; }))]);
+// an event that ends just after the start: its first readings were before bed
+var b12 = night12(L12.concat(['E 5d ' + (S + 1500) + ' ' + hx([99, 20, 98, 20, 57, 41])]));
+eq('readings before bed stay out', [n12.hrCount + 1, 58], [b12.hrCount, Math.max.apply(null, b12.hrNight.map(function (p) { return p[1]; }))]);
+
+// skin temperature: the sleep series wins over the several sensors of 0x46, by the second warmest steady stretch
+function c12(c) { var v = Math.round(c * 100); return [v & 255, v >> 8]; }
+var T12 = [];
+for (var k12 = 1; k12 <= 240; k12++) T12.push('E 75 ' + (S + k12 * 300) + ' ' + hx(c12(k12 > 60 && k12 <= 90 ? 35.4 : k12 > 120 && k12 <= 150 ? 35.2 : 34.8)));
+T12.push('E 46 ' + (S + 30000) + ' ' + hx(c12(31).concat(c12(38), c12(39))));
+var tn = night12(L12.concat(T12));
+eq('temperature: second warmest steady stretch', [35.4, 'peak'], [R.nightTemp([].concat(Array(60).fill(34.8), Array(60).fill(35.4), Array(60).fill(34.8))), tn.tempHow]);
+near('temperature: 0x46 sensors stay out of it', 35.4, tn.tempC, 0.001);
+eq('temperature: only the first 0x46 sensor without the series', [34.36, 'probe'], [night12(L12.concat(['E 46 ' + (S + 30000) + ' ' + hx(c12(34.36).concat(c12(38), c12(39)))])).tempC, night12(L12.concat(['E 46 ' + (S + 30000) + ' ' + hx(c12(34.36))])).tempHow]);
+eq('temperature: too few stretches', null, R.nightTemp(Array(100).fill(35)));
+var md12 = { '2026-12-08': { tempC: 33.8 }, '2026-12-09': { tempC: 33.9 }, '2026-12-10': { tempC: 34 } };
+R.merge(md12, { '2026-12-11': tn });
+eq('temperature: no change against nights read another way', undefined, md12['2026-12-11'].tempDev);
+
+// breathing: a few restless samples don't move the night
+var B12 = []; for (var m12 = 1; m12 <= 90; m12++) B12.push('E 6a ' + (S + m12 * 3000) + ' ' + hx([110, 0, 0, 0, m12 % 10 ? 112 : 240, 0, 3, 1, 0, 0]));
+eq('breathing is the middle sample', 14, night12(L12.concat(B12)).resp);
+
+// blood oxygen: dips only inside unbroken readings, per hour of readings
+function ox12(f, gapAfter) { var o = []; for (var s = 0; s < 3 * 3600; s += 30) { var v = [0]; for (var z = 0; z < 30; z++) v.push(f(s + z)); o.push('E 6f ' + (S + 6000 + (s + 29 + (gapAfter && s >= gapAfter ? 3600 : 0)) * 10) + ' ' + hx(v)); } return o; }
+var o1 = night12(L12.concat(ox12(function (s) { return s % 600 >= 400 && s % 600 < 430 ? 90 : 96; })));
+near('oxygen: 6 dips an hour are counted', 6, o1.bdi, 0.3); eq('oxygen: the ring gave the number', undefined, o1.spo2Est);
+var o2 = night12(L12.concat(ox12(function (s) { return s < 5400 ? 96 : 92; }, 5400)));
+eq('oxygen: a lower stretch after a gap is no dip', 0, o2.bdi);
+var o3 = night12(L12.concat(ox12(function (s) { return s % 40 === 0 ? 85 : 96; })));
+eq('oxygen: single odd seconds are no dips', 0, o3.bdi);
+var R3 = []; for (var r3 = 0; r3 < 900; r3++) R3.push('E 8b ' + (S + 6000 + r3 * 10) + ' ' + hx([0, 0x52, 0, 9]));
+eq('oxygen: from the light ratio is marked an estimate', true, night12(L12.concat(R3)).spo2Est);
+
+// 13. 0.126: clock. The phone's anchor pairs "now" with an older reading; the ring's own time wins.
+var ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1036000, unix: U12 + 3600 + 900, phone: true }], []);
+eq('the ring\'s own time beats the phone\'s late one', U12 + 3000, ck(1030000));
+eq('the phone\'s anchor alone still dates readings', U12 + 10, R.clock([{ ds: 0, unix: U12, phone: true }], [])(100));
+// flat battery: 10 hours passed on the clock, 1 hour on the counter, one restart in between
+var two = [{ ds: 0, unix: U12 }, { ds: 36000, unix: U12 + 36000 }];
+eq('before the restart: the earlier time', U12 + 2500, R.clock(two, [30000])(25000));
+eq('after the restart: the later time', U12 + 36000 - 500, R.clock(two, [30000])(31000));
+eq('between two restarts: not known', null, R.clock(two, [10000, 30000])(20000));
+var F13 = parse13(); function parse13() { return R.parse('A 5000 ' + U12 + '\nE 41 4000 0400000032020c03010001020100\n'); }
+eq('restart events are read', [4000], F13.boots);
+
+// 14. 0.126: a daytime window with no sleep reading in it is a rest on the sofa, not a nap.
+var D14 = 'A ' + S + ' ' + (Date.UTC(2026, 11, 16, 20, 0) / 1000), W14 = 'E 76 ' + (S + 19000) + ' ' + le32(S) + le32(S + 18000);
+function nap14(l) { var d = R.build([D14, W14].concat(l).join('\n') + '\n', 80).days['2026-12-16']; return d && d.ringNaps ? d.ringNaps.length : 0; }
+eq('nap needs a sleep reading', [0, 1], [nap14([]), nap14(['E 5d ' + (S + 9000) + ' ' + hx([60, 40])])]);
 
 console.log(n + ' ring tests passed');

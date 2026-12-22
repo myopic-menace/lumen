@@ -259,4 +259,9 @@ t('an export taken partway through today does not freeze today: later Health Con
   assert.strictEqual(days['2026-12-13'].activeCal, 560);
 });
 
+t('a day total comes from the app with the fullest one, not the most records', () => {
+  const b = HC.build({ status: 'ok', steps: { '2026-12-11': { 'com.band': [900, 400], 'com.phone': [9100, 30] } }, activeCal: { '2026-12-11': { 'com.band': [40, 90], 'com.phone': [420, 6] } } });
+  assert.deepStrictEqual([b.days['2026-12-11'].steps, b.days['2026-12-11'].stepsSource, b.days['2026-12-11'].activeCal], [9100, 'com.phone', 420]);
+});
+
 console.log('\n' + n + ' Health Connect tests passed');

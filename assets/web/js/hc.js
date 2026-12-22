@@ -30,12 +30,14 @@
   }
 
   // One day's values from several apps: the ring maker's app first, else the app with the most samples.
-  function pick(byApp) {
+  // total: for a day's running total the most samples can still be the app that was only on for part of the day, so the
+  // fullest total wins there.
+  function pick(byApp, total) {
     if (!byApp) return null;
     if (byApp[RING_APP]) return { app: RING_APP, v: byApp[RING_APP] };
     var best = null;
     Object.keys(byApp).forEach(function (k) {
-      var v = byApp[k], n = Array.isArray(v) ? v[1] : v;
+      var v = byApp[k], n = Array.isArray(v) ? v[total ? 0 : 1] : v;
       if (!best || n > best.n) best = { app: k, v: v, n: n };
     });
     return best && { app: best.app, v: best.v };
@@ -83,7 +85,7 @@
       used(p.app);
     });
 
-    function each(key, fn) { var m = raw[key] || {}; Object.keys(m).forEach(function (d) { var p = pick(m[d]); if (p) { fn(d, p); used(p.app); } }); }
+    function each(key, fn, total) { var m = raw[key] || {}; Object.keys(m).forEach(function (d) { var p = pick(m[d], total); if (p) { fn(d, p); used(p.app); } }); }
     // Preserve separate time windows so daylight samples never become overnight baselines.
     each('hrN', function (d, p) { var r = rec(d); r.hrSource = p.app; r.hrCount = p.v[1]; r.hrAvg = r1(avg(p)); if (p.v[2] !== undefined) r.hrLow = Math.round(p.v[2]); });
     each('rhr', function (d, p) { var r = rec(d); r.hrRestSource = p.app; r.hrRest = r1(avg(p)); });
@@ -94,9 +96,9 @@
     each('spo2N', function (d, p) { rec(d).spo2Source = p.app; rec(d).spo2 = r1(avg(p)); });
     each('spo2', function (d, p) { var r = rec(d); r.spo2Day = r1(avg(p)); });
     each('temp', function (d, p) { rec(d).tempDevSource = p.app; rec(d).tempDev = Math.round(avg(p) * 100) / 100; });
-    each('steps', function (d, p) { rec(d).stepsSource = p.app; rec(d).steps = Math.round(sum(p)); });
-    each('activeCal', function (d, p) { rec(d).activeCalSource = p.app; rec(d).activeCal = Math.round(sum(p)); });
-    each('totalCal', function (d, p) { rec(d).totalCalSource = p.app; rec(d).totalCal = Math.round(sum(p)); });
+    each('steps', function (d, p) { rec(d).stepsSource = p.app; rec(d).steps = Math.round(sum(p)); }, true);
+    each('activeCal', function (d, p) { rec(d).activeCalSource = p.app; rec(d).activeCal = Math.round(sum(p)); }, true);
+    each('totalCal', function (d, p) { rec(d).totalCalSource = p.app; rec(d).totalCal = Math.round(sum(p)); }, true);
     // Heart rate through the whole day: only the average, for days with no night value.
     each('hr', function (d, p) { var r = rec(d); r.hrDaySource = p.app; r.hrDayAvg = r1(avg(p)); });
 
