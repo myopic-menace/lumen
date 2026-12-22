@@ -1,0 +1,90 @@
+/* Lumen Longevity roadmap, one day at a time (docs/LONGEVITY-ROADMAP.md). The week's steps say how much; this says what
+   today's share is, for the kind of day picked in the morning: Push, Normal or a minimum viable day.
+   A Push day makes the session bigger or brings in the step that helps most, inside a limit for the week. Its reward is
+   the work itself: the minutes score like any others, and a week that reaches the next size moves up early. Nothing is
+   ever added for only picking Push. Low readings, illness and soreness come before the kind of day. Plain JS, no DOM. */
+(function (root) {
+  'use strict';
+  var FIELD = { easy: 'mod', hard: 'vig', strength: 'str' }, WALK_PER_MIN = 110;
+  function round5(v) { return Math.round(v / 5) * 5; }
+  // How a week's minutes split into sessions: [how many, how long each]. Hard sessions also say how they are built.
+  function sessions(k, ask) {
+    var n;
+    if (k === 'easy') { n = ask <= 105 ? 3 : ask <= 180 ? 4 : 5; return [n, Math.max(5, round5(ask / n))]; }
+    if (k === 'strength') { n = ask > 60 ? 3 : 2; return [n, Math.max(5, round5(ask / n))]; }
+    if (k === 'hard') { var h = rounds(ask); return [h[0], h[1] * h[2]]; }
+    return [7, 0];
+  }
+  // [times a week, rounds, minutes a round]
+  function rounds(m) { return m < 12 ? [1, 2, 4] : m < 20 ? [1, 4, 4] : m < 28 ? [2, 3, 4] : m < 40 ? [2, 4, 4] : m < 54 ? [3, 4, 4] : m < 68 ? [3, 5, 4] : [3, 5, 5]; }
+
+  /* x: { steps: this week's plan steps, later: steps waiting (plan.later), keep: { mod, str } what is already kept a week,
+          done: { mod, vig, str } this week before today, today: { mod, vig, str, steps }, dow: 0 Monday to 6 Sunday,
+          mode: 'push' | 'focus' | 'mvd' | 'rest' | null, base: { mod, vig, str } an average recent week,
+          ill, low: '' or why, legs: sore legs, back: sore back, hardYesterday, trainedYesterday, pushes: Push days so far this week }
+     Returns { k, min, kind, extra, second, add, why, room } or null when no training step is left for today.
+     kind: rest, small, normal, push, free (on pace, nothing needed today), done. */
+  function today(x) {
+    var T = x.today || {}, D = x.done || {}, mode = x.mode || 'focus';
+    if (x.ill || mode === 'rest') return { kind: 'rest', why: x.ill ? 'ill' : 'rest' };
+    var left = 7 - x.dow, held = x.low ? 'low' : '';
+    var L = (x.steps || []).filter(function (s) { return FIELD[s.k] && !s.paused; }).map(function (s) {
+      var f = FIELD[s.k], ss = sessions(s.k, s.ask), sofar = (D[f] || 0) + (T[f] || 0), rest = Math.max(0, s.ask - sofar), did = (T[f] || 0) >= Math.min(10, ss[1] * 0.5);
+      return { k: s.k, ask: s.ask, len: ss[1], rest: rest, togo: Math.ceil(rest / ss[1] - 0.2), did: did, met: rest <= s.ask * 0.05, sofar: sofar };
+    });
+    // A missed day is spread over the days that are left, never more than a quarter on top of a usual session. What still
+    // does not fit is let go: reach says what the week can come to.
+    L.forEach(function (s) { var most = s.len * 1.25; if (s.k !== 'hard' && s.togo > left) { s.len = Math.max(5, s.len, Math.floor(Math.min(most, s.rest / left) / 5) * 5); s.more = true; } s.reach = Math.min(s.ask, s.sofar + left * (s.k === 'hard' ? s.len : most)); });
+    var trained = L.some(function (s) { return s.did; }) || (T.mod || 0) + (T.vig || 0) + (T.str || 0) >= 20;
+    // What the week may still hold: a fifth past the plan (or past an average recent week, when that is more).
+    var ask = function (k, b) { var s = (x.steps || []).filter(function (y) { return y.k === k && !y.paused; })[0]; return Math.max(s ? s.ask : 0, (x.base || {})[b] || 0); };
+    var planned = ask('easy', 'mod') + 2 * ask('hard', 'vig') + ask('strength', 'str'), sofar = function (o) { return (o.mod || 0) + 2 * (o.vig || 0) + (o.str || 0); };
+    var due = L.reduce(function (t, s) { return t + (s.k === 'hard' ? 2 : 1) * s.rest; }, 0), cap = planned + Math.max(20, Math.min(75, planned * 0.2)), room = Math.max(0, cap - sofar(D) - sofar(T) - due);
+    var open = L.filter(function (s) { return !s.met && !s.did; });
+    // Hard work waits out a hard day before it, low readings, sore legs and a minimum day. An easy session stands in.
+    var hard = open.filter(function (s) { return s.k === 'hard'; })[0], noHard = x.hardYesterday || held || x.legs || mode === 'mvd';
+    if (noHard) open = open.filter(function (s) { return s !== hard; });
+    // A sore back leaves lifting for another day.
+    if (x.back) open = open.filter(function (s) { return s.k !== 'strength'; });
+    if (mode === 'mvd' || held) {
+      if (trained) return { kind: 'done', why: held };
+      var s0 = open[0] || (hard ? { k: 'easy', len: 20 } : null); if (!s0) return L.length && L.every(function (s) { return s.met; }) ? { kind: 'done' } : null;
+      return { k: s0.k, min: Math.min(10, s0.len), kind: 'small', why: held || 'mvd', wanted: mode === 'push' ? 'push' : '', full: s0.len };
+    }
+    if (mode === 'push' && x.dow >= 0) {
+      var full = (x.pushes || 0) >= 3 ? 'week' : room < 5 ? 'room' : '', plain = full && normal(); if (full) return plain && Object.assign(plain, { wanted: 'push', why: full });
+      // The day a hard session belongs on. Its size stays what was earned.
+      var p = hard && !noHard && !trained ? hard : open[0], o;
+      if (p && !trained) {
+        o = { k: p.k, min: p.len, kind: 'push' };
+        if (p.k === 'hard') { var e = Math.min(15, round5(room)); if (e >= 5) o.add = { k: 'easy', min: e }; return o; }
+        o.extra = Math.max(5, Math.min(20, round5(p.len * 0.5), Math.floor(room / 5) * 5)); o.min += o.extra;
+        return o;
+      }
+      // Already trained, or nothing in the plan is left: one more useful thing, short.
+      var q = open.filter(function (s) { return s.k !== 'hard'; })[0], k = q ? q.k : T.str > 0 || x.back ? 'easy' : 'strength';
+      if (k === 'easy' && !q && x.legs) return { kind: 'done', wanted: 'push', why: 'legs' };
+      return { k: k, min: Math.max(10, Math.min(q ? q.len : 20, 20, Math.floor(room / 5) * 5 || 10)), kind: 'push', second: true, extra: 0 };
+    }
+    return normal();
+    function normal() {
+      if (L.length && L.every(function (s) { return s.met; })) return { kind: 'done' };
+      if (trained) return { kind: 'done' };
+      if (!open.length) return hard ? { kind: 'free', why: x.hardYesterday ? 'hard' : 'sore' } : null;
+      var sum = open.reduce(function (t, s) { return t + s.togo; }, 0);
+      // Fewer sessions than days left, and a session yesterday: today can be free.
+      if (x.trainedYesterday && sum < left) return { kind: 'free', why: 'pace', togo: sum };
+      var s = open[0]; return { k: s.k, min: Math.max(5, Math.min(s.len, round5(s.rest) || 5)), kind: 'normal', spread: !!s.more, reach: s.reach < s.ask * 0.95 ? Math.floor(s.reach / 5) * 5 : null, ask: s.ask };
+    }
+  }
+  /* Today's steps, so the week still averages its goal: a little more after short days, a little less after long ones, and
+     never outside 90 to 115% of the goal. sum and n: steps on the days of this week before today that have a count. */
+  function stepsToday(ask, sum, n, dow) {
+    if (!(ask > 0)) return null; if (!n) return ask;
+    var want = (7 * ask - sum / n * dow) / (7 - dow); return Math.round(Math.max(ask * 0.9, Math.min(ask * 1.15, want)) / 100) * 100;
+  }
+  // Steps still to walk, in minutes of walking. Null when nothing counts them or the day is met.
+  function walkLeft(ask, have) { return ask > 0 && have != null && have < ask * 0.97 ? Math.max(5, round5((ask - have) / WALK_PER_MIN)) : null; }
+  var api = { today: today, sessions: sessions, rounds: rounds, walkLeft: walkLeft, stepsToday: stepsToday, FIELD: FIELD };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenLongDay = api;
+})(this);

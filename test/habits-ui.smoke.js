@@ -70,10 +70,10 @@ function count(re) { return (html().match(re) || []).length; }
 (async function () {
   ctx.__lumenBoot('T');
   tabTo('habits');
-  check('Habits opens on the habits half with a summary and the week', /class="seg hseg"/.test(html()) && /0 of 3 done/.test(html()) && /Read/.test(html()) && /No soda/.test(html()) && !/Call the bank/.test(html()) && /data-act="hdice"/.test(html()));
+  check('Habits opens as one list: the week, a count, habits and to-dos', count(/data-act="hday"/g) === 7 && /0 of 3 habits done/.test(html()) && /Read/.test(html()) && /No soda/.test(html()) && /Call the bank/.test(html()) && /data-act="hdice"/.test(html()));
   check('a habit with a run shows its streak', /3-day streak|class="flame"/.test(html()));
   click('htap', read.id);
-  check('a tap ticks a habit and the summary follows', val(read.id) === 1 && /1 of 3 done/.test(html()));
+  check('a tap ticks a habit and the summary follows', val(read.id) === 1 && /1 of 3 habits done/.test(html()));
   click('htap', water.id); click('htap', water.id);
   check('an amount habit counts up', val(water.id) === 2 && /2<\/b> of 8|2 of 8/.test(html().replace(/<[^>]+>/g, '')));
 
@@ -86,7 +86,7 @@ function count(re) { return (html().match(re) || []).length; }
   check('and take one back', val(water.id) === 6);
   click('hdicex', water.id);
   check('a habit can be left out of the dice', item('habit', water.id).dice === 'out');
-  check('android back leaves the page for the list', ctx.window.Lumen.back() === true && /class="seg hseg"/.test(html()));
+  check('android back leaves the page for the list', ctx.window.Lumen.back() === true && /id="tquick"/.test(html()));
   click('hopen', walk.id);
   click('htimer', walk.id);
   check('a timed habit starts a timer that is saved', st().htimer && st().htimer.id === walk.id && /data-act="htimer"/.test(html()));
@@ -95,7 +95,7 @@ function count(re) { return (html().match(re) || []).length; }
   click('hback');
 
   // To-dos
-  click('hseg', 'todos');
+  
   check('To-dos groups late, today and anytime, and keeps later ones folded', /Renew registration/.test(html()) && /Call the bank/.test(html()) && /Duolingo lesson/.test(html()) && /Late/.test(html()) && /Anytime/.test(html()) && !/Book the dentist/.test(html()));
   click('tlatershow');
   check('later to-dos show when asked', /Book the dentist/.test(html()));
@@ -108,7 +108,7 @@ function count(re) { return (html().match(re) || []).length; }
   var steps = item('todo', bank.id).subtasks || item('todo', bank.id).steps || [];
   check('a step can be added', steps.length === 1 && /Find the account number/.test(html()));
   click('tsnz', 'tom');
-  check('snoozing until tomorrow moves it out of today', !/class="seg hseg"/.test(html()) || !new RegExp('data-act="tdone" data-id="' + bank.id + '"').test(html()));
+  check('snoozing until tomorrow moves it out of today', !/id="tquick"/.test(html()) || !new RegExp('data-act="tdone" data-id="' + bank.id + '"').test(html()));
   if (/data-act="tback"/.test(html())) click('tback');
   click('tunsnz', bank.id);
 
@@ -181,7 +181,7 @@ function count(re) { return (html().match(re) || []).length; }
   click('setback');
   check('Settings then shows the ring as paired', /Ring paired|Paired/.test(html()));
   // Lists can be deleted; their to-dos move to the plain list and Undo puts both back.
-  tabTo('habits'); click('hseg', 'todos');
+  tabTo('habits'); 
   els.tnewlist.value = 'Groceries'; click('tnewlist');
   var gl = st().items.list.filter(function (l) { return l.name === 'Groceries' && !l.del; })[0];
   check('a list is added and selected', !!gl);
@@ -197,7 +197,7 @@ function count(re) { return (html().match(re) || []).length; }
   after = st();
   check('Undo brings the list and its to-do back', !after.items.list.filter(function (l) { return l.id === gl.id; })[0].del && after.items.todo.filter(function (t) { return t.id === milk.id; })[0].list === gl.id);
   // A self-checking habit: chosen on the habit form, ticked from the data, and a tap leaves it alone.
-  click('hseg', 'habits'); click('hnew');
+  click('hnew');
   check('the habit form offers Checks itself', /id="hf-auto"/.test(html()) && /Steps reach/.test(html()));
   els['hf-name'].value = 'Ten thousand'; els['hf-auto'].value = 'steps'; els['hf-auton'].value = '10000';
   var S1 = JSON.parse(nat.state); S1.days[d] = { steps: 10400 }; nat.state = JSON.stringify(S1); ctx.__lumenBoot('T'); tabTo('habits'); click('hnew');
@@ -210,15 +210,36 @@ function count(re) { return (html().match(re) || []).length; }
   click('htap', ten.id);
   check('a tap does not untick it', st().log.some(function (e) { return e.type === 'habit' && e.item === ten.id && e.day === d && !e.del; }) && /ticks this one from your data/.test(els.toast.textContent));
   // 0.49: quick add reads a date and time off the end.
-  click('hseg', 'todos'); click('tlist', '');
+  click('tlist', '');
   els.tquick.value = 'Call Sam tomorrow 5pm'; click('tquick');
   var sam = st().items.todo.filter(function (t) { return t.name === 'Call Sam' && !t.del; })[0];
   check('quick add turns "tomorrow 5pm" into a due date and a reminder', sam && sam.due === HB.addDays(d, 1) && sam.time === 1020 && sam.remind === true && /Added for tomorrow, 5:00 PM/.test(els.toast.innerHTML));
   els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
   sam = st().items.todo.filter(function (t) { return t.id === sam.id; })[0];
   check('"Keep as typed" undoes the reading', sam.name === 'Call Sam tomorrow 5pm' && !sam.due && !(sam.time >= 0));
+  // 0.103: date buttons win over a typed date, and a habit can be added in the same box.
+  click('taddwhen', 'tom'); els.tquick.value = 'Buy stamps friday'; click('tquick');
+  var stamps = st().items.todo.filter(function (t) { return t.name === 'Buy stamps'; })[0];
+  check('a date button sets the date', stamps && stamps.due === HB.addDays(d, 1));
+  click('taddwhen', 'none'); els.tquick.value = 'Buy tape friday'; click('tquick');
+  check('No date keeps it undated', st().items.todo.some(function (t) { return t.name === 'Buy tape' && !t.due; }));
+  click('taddmode', 'habit'); els.tquick.value = 'Floss every evening'; click('tquick');
+  var floss = st().items.habit.filter(function (x) { return x.name === 'Floss'; })[0];
+  check('a habit is added in one line', floss && floss.tod === 'evening' && floss.sched === 'daily' && /Habit added: Floss/.test(els.toast.innerHTML));
+  els.toast.onclick({ target: { getAttribute: function (a) { return a === 'data-undo' ? '1' : null; } } });
+  check('and Undo takes it away', !HB.findItem(st(), 'habit', floss.id));
+  els.tquick.value = 'Gym every mon wed 6am'; click('taddfull');
+  check('All options opens the full form with what was typed', /New habit/.test(html()) && /value="Gym"/.test(html()) && /value="06:00"/.test(html()));
+  click('hcancel');
+  els.tquick.value = 'Trash every friday'; click('taddfull');
+  check('and the same for a to-do', /New to-do/.test(html()) && /value="Trash"/.test(html()) && /value="weekdays" selected/.test(html()));
+  click('tcancel'); els.tquick.value = '';
+  // An earlier day shows its habits only.
+  click('hday', ago(1));
+  check('an earlier day lists habits, not to-dos', /Back to today/.test(html()) && /class="hrow/.test(html()) && !/id="tquick"/.test(html()) && !/data-act="tdone"/.test(html()));
+  click('htoday');
   // Gentle day: only essentials count, and nothing reads as missed.
-  click('hseg', 'habits');
+  
   check('the Habits summary offers a gentle day', /data-act="hgentle"/.test(html()) && /Make today a gentle day/.test(html()));
   click('hgentle');
   check('a gentle day is saved and shown', (st().plan.lowDays || []).indexOf(d) >= 0 && /Gentle day · Undo/.test(html()) && /Resting, gentle day/.test(html()));
@@ -236,13 +257,13 @@ function count(re) { return (html().match(re) || []).length; }
   check('and brought back', html().indexOf('Ten pages before bed') >= 0);
   click('hback');
   // Archived habits can be found and brought back.
-  var S2 = st(); S2.items.habit.forEach(function (x) { if (x.id === soda.id) x.archived = true; }); nat.state = JSON.stringify(S2); ctx.__lumenBoot('T'); tabTo('habits'); click('hseg', 'habits');
+  var S2 = st(); S2.items.habit.forEach(function (x) { if (x.id === soda.id) x.archived = true; }); nat.state = JSON.stringify(S2); ctx.__lumenBoot('T'); tabTo('habits'); 
   check('archived habits are listed under Archived', /Archived · 1/.test(html()) && html().indexOf('data-act="hunarch" data-id="' + soda.id + '"') >= 0);
   click('hunarch', soda.id);
   check('Bring back puts it back on the list', !st().items.habit.filter(function (x) { return x.id === soda.id; })[0].archived && !/Archived · /.test(html()));
   // 0.50: one tap opens a page where everything is done, editing included, and changes save as they're made.
   function change(id, v) { els[id].value = v; els.view.handlers.change({ target: els[id] }); }
-  click('hseg', 'todos'); click('topen', bank.id);
+  click('topen', bank.id);
   check('a to-do page edits in place: name, notes, When, Delete, and no pencil', /id="tf-name"/.test(html()) && /id="tf-notes"/.test(html()) && /id="tf-due"/.test(html()) && /data-act="tdelete"/.test(html()) && !/data-act="tedit"/.test(html()));
   els['tf-time'].value = ''; els['tf-repeat'].value = 'none'; els['tf-due'].value = d;
   change('tf-name', 'Call the credit union');
@@ -257,7 +278,7 @@ function count(re) { return (html().match(re) || []).length; }
   longPress('tpmore', sam.id);
   check('a long press opens a small menu on that to-do', /class="chips emenu pmenu"/.test(html()) && html().indexOf('data-act="tdelete" data-id="' + sam.id + '"') >= 0 && html().indexOf('data-act="ttomorrow" data-id="' + sam.id + '"') >= 0 && html().indexOf('data-act="tedit" data-id="' + sam.id + '"') >= 0);
   click('topen', sam.id);
-  check('the tap that ends the long press does not open the to-do', /class="seg hseg"/.test(html()) && !/id="tf-name"/.test(html()));
+  check('the tap that ends the long press does not open the to-do', /id="tquick"/.test(html()) && !/id="tf-name"/.test(html()));
   longPress('tpmore', sam.id); click('ttomorrow', sam.id);
   check('Tomorrow moves it to tomorrow', item('todo', sam.id).due === HB.addDays(d, 1) && !/pmenu/.test(html()));
   longPress('tpmore', sam.id); click('tdelete', sam.id);
@@ -268,14 +289,14 @@ function count(re) { return (html().match(re) || []).length; }
   check('Edit in the menu opens its page', /id="tf-name"/.test(html()) && /Call Sam tomorrow 5pm/.test(html()));
   click('tback');
   // A habit's page carries its settings, saved as they change; a long press on a habit row opens the same small menu.
-  click('hseg', 'habits'); click('hopen', read.id);
+  click('hopen', read.id);
   els['hf-auto'].value = ''; els['hf-sched'].value = 'daily';
   check('a habit page has its settings inline', /id="hf-sched"/.test(html()) && /id="hf-tod"/.test(html()) && /data-act="hdelete"/.test(html()));
   change('hf-name', 'Read a book');
   check('renaming a habit on its page saves it', item('habit', read.id).name === 'Read a book');
   change('hf-sched', 'perWeek');
   check('a schedule change saves and shows its own field', item('habit', read.id).sched === 'perWeek' && /id="hf-perweek"/.test(html()));
-  check('android back still leaves the page', ctx.window.Lumen.back() === true && /class="seg hseg"/.test(html()));
+  check('android back still leaves the page', ctx.window.Lumen.back() === true && /id="tquick"/.test(html()));
   longPress('hpmore', read.id);
   check('a long press on a habit opens Edit, Skip today and Delete', html().indexOf('data-act="hedit" data-id="' + read.id + '"') >= 0 && html().indexOf('data-act="hpskip" data-id="' + read.id + '"') >= 0 && html().indexOf('data-act="hdelete" data-id="' + read.id + '"') >= 0);
   click('hdelete', read.id);

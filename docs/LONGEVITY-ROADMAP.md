@@ -1,0 +1,75 @@
+# The Longevity roadmap (0.105)
+
+One or two things to work on this week, picked for what would raise the Longevity score most from where someone is now.
+It replaces the four-phase plan and the weekly focus. It never changes the score: `js/longevity.js` owns the formula.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `js/longplan.js` | The rules: a weekly copy of the score, which steps, how big, what comes later, the range for half a year |
+| `js/longfeed.js` | Turns nights, steps and training into Monday to Sunday weeks, and moves the saved plan on a week at a time |
+| `js/longday.js` | Today's share, for a Push, Normal, minimum viable or rest day |
+| `js/longlabs.js` | Blood work: what a result leans the plan toward, what goes to a doctor, whether a change is real |
+| `js/fitness.js` | VO2 max from a timed run or a shuttle test, and the strength marks |
+| `js/longview.js` | The pages, as HTML from plain data |
+| `js/app.js` | Feeds them the person's own readings (`road`, `roadToday`, `roadModel`), keeps `S.longPlan`, answers `mroad*` taps |
+
+`S.longPlan = { week, prev, now, slots, light, ask: { heart, signs }, seen }`. `now` is this week's plan, `prev` last week's.
+Tests: `longplan.test.js` (thousands of made-up people), `longday.test.js`, `longroad.smoke.js` (every page and tap).
+
+## Choosing steps
+
+Six steps: a steadier bedtime, more sleep, easy cardio, hard minutes, strength, daily steps. Each is ranked by the points
+it should add in 13 weeks over the effort it takes, with at most one an area. A step under way keeps its place unless
+another is worth twice as much. One, two (the default) or three run at once.
+
+- Hard minutes open after 4 weeks of 120 easy minutes and two safety questions. A yes to either means a doctor first.
+- Tops, past which more adds no points: 300 easy minutes, 75 hard, 90 strength, 10,000 steps (8,000 from age 60), 7.5 hours.
+- Illness pauses training and the next week restarts at about 60%. Travel does not count as missed.
+
+## Goals that follow what really happened
+
+A week is not met or missed; it has a share. (Everett, Dec 22 2026: "It shouldn't just be a binary.")
+
+| Share of the goal | Next week |
+|---|---|
+| 110% or more | Grows more than usual, never twice running |
+| 95% or more | Grows a little; after three growing weeks a training goal stays put for one |
+| 85 to 95% | Stays, or grows by a small step when the trend is up or three close weeks passed in a row |
+| 50 to 85% | One such week after good ones changes nothing. With a reason in the week itself (small days, soreness, short sleep) it also stays, once. Otherwise it moves toward the real three-week average |
+| Under 50% | Moves further toward that average |
+
+Growth is capped against the last four real weeks. Hard minutes move only along 8, 16, 24, 32, 48, 60, 75, after two full
+weeks. A sleep goal is never eased below 6 hours. The month's goal (`goalIn`) comes from the same rules, so day, week and
+month agree. Each step carries one line saying why its size changed. A plan first made after a Tuesday can be raised by that
+part week but not lowered.
+
+Inside the week, a missed day is spread over the days left, at most a quarter on top of a usual session. What still does not
+fit is let go, and the page says what the week can come to.
+
+## The kind of day
+
+- **Push:** the day's session grows by up to half (20 minutes at most), or the earned hard session comes up with a few easy
+  minutes after it. The week may hold a fifth past the plan, and three Push days. The reward is the work itself: the minutes
+  score like any others, and a week that passes the next size moves up early. Picking Push alone adds nothing.
+- **Minimum viable day:** ten minutes, and it counts.
+- **Rest day:** nothing asked. Rest, illness, low readings, sore legs and a hard day before it all come before Push.
+
+## Blood work
+
+A result never changes the score. It leans the order of the steps by a quarter, can add one food or walking habit, and is
+compared with the last result only past normal lab-to-lab wobble. Anything outside the lab's own range says to show a doctor;
+low hemoglobin also holds hard minutes back. Results over a year old stop steering. Never medicines, doses or supplements.
+
+## The outlook
+
+Always a range beside "change nothing", never one number and never years of life. The low end is a body that answers slowly
+and 6 weeks in 10 met; the high end a quick one and 19 in 20.
+
+## Elsewhere in Lumen
+
+Today shows one row and, at an hour that fits, the day's session as the one next step. `roadDaily` feeds the same goals to the
+Movement sheet, Targets and tonight's bedtime, so no screen asks for something different. A step added to Habits ticks itself
+off and grows with the step. `walkTest()` in `app.js` is where the guided walk test plugs in.
+Experiments begun before 0.105 run on under Your experiments, linked from the roadmap while there are any.

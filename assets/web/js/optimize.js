@@ -29,7 +29,8 @@
     ['hs-CRP','mg/L','Other blood work'],['Vitamin D (25-OH)','ng/mL','Other blood work'],['Ferritin','ng/mL','Other blood work'],['Hemoglobin','g/dL','Other blood work'],
     ['TSH','mIU/L','Other blood work'],['Testosterone, total','ng/dL','Other blood work'],['Creatinine','mg/dL','Other blood work'],['eGFR','mL/min/1.73m²','Other blood work'],
     ['ALT','U/L','Other blood work'],['Uric acid','mg/dL','Other blood work'],['Vitamin B12','pg/mL','Other blood work'],['Omega-3 index','%','Other blood work'],
-    ['Ketones','mmol/L','Blood sugar'],['Pain','/10','Body'],['Mood','/5','Mind'],['Screen time','min','Daily'],['Time outdoors','min','Daily'],['Sauna','min','Daily'],['Cold exposure','min','Daily']
+    ['Ketones','mmol/L','Blood sugar'],['Pain','/10','Body'],['Mood','/5','Mind'],['Screen time','min','Daily'],['Time outdoors','min','Daily'],['Sauna','min','Daily'],['Cold exposure','min','Daily'],
+    ['Leg press · 8 reps','lb','Fitness'],['Chest press · 8 reps','lb','Fitness'],['Lat pulldown · 8 reps','lb','Fitness']
   ];
   function plan(S,d) {
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();
@@ -38,7 +39,7 @@
     // The adaptive step goal (app.js moves it weekly in S.stepAuto) wins over a typed goal while it is on. The roadmap's
     // own weekly ramp, when it sets steps, is already adaptive and comes first.
     const auto=!rm.steps && S.stepAuto && S.stepAuto.on!==false && S.stepAuto.goal>0 ? {steps:S.stepAuto.goal} : {};
-    const g=Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},rm,auto,{rest:!!S.restDays?.[d]});
+    const g=Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},rm,auto,rm.stepsOn && rm.stepsOn.day===d && rm.stepsOn.n>0 ? {steps:rm.stepsOn.n} : {},{rest:!!S.restDays?.[d]});
     // The day's mode scales the movement targets: Push asks a quarter more, a minimum viable day about 60%.
     const mode=g.rest ? 'rest' : S.gear && S.gear.day===d ? S.gear.mode : S.gearHistory?.[d] || 'focus';
     const f=mode==='push' ? 1.25 : mode==='mvd' ? 0.6 : 1;

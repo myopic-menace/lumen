@@ -28,6 +28,8 @@ Sessions older than 42 days are ignored.
 
 1. **Pain, illness or injury** ticked on the last check-in, or on the day being planned: **ease back**.
    Lumen never suggests more when you have said something hurts or you are ill.
+   Next comes **a sore place** (back, legs or arms, from the morning check-in) that the exercise works: **ease back**, and Today
+   suggests a workout that spares it first. The built-in split that is next skips it too.
 2. **A gap of more than 14 days** since the last session: **ease back**.
 3. **Fewer than two comparable sessions**: **hold** (repeat to set a baseline).
 4. **No effort rating on the last session**: **hold**. Lumen will not guess how hard it was.

@@ -233,9 +233,9 @@ A.click('lsave');
 apo = of(A, 'metric').filter(function (e) { return e.name === 'ApoB'; });
 check('correcting it replaces the written value too', apo[1].value === 84 && apo[1].entered === undefined && /ApoB 84 mg\/dL/.test(A.text()), A);
 A.click('fback'); A.click('fback');
-A.tab('today'); A.click('mopen', 'roadmap'); A.click('mopen', 'rmfull');
-check('the roadmap judges ApoB, in the unit its range is written in', /ApoB · 84 mg\/dL/.test(A.text()), A);
-check('but judges the mmol/L result against nothing: it shows the older mg/dL one and says so', /LDL-C · 118 mg\/dL/.test(A.text()) && /Not compared with these ranges: LDL-C 2\.9 mmol\/L \(Dec 8\)/.test(A.text()), A);
+A.tab('today'); A.click('mopen', 'roadmap'); A.click('mroadfold', 'blood');
+check('the roadmap reads ApoB against the range typed with it', /ApoB [^·]{0,160}84 mg\/dL/.test(A.text()), A);
+check('and compares the mmol/L result with nothing: it says so and keeps the older mg/dL one', /LDL-C .*118 mg\/dL/.test(A.text()) && /Not compared: LDL-C 2\.9 mmol\/L \(Dec 8\)/.test(A.text()), A);
 
 /* ---------- care history: dated records, apart from the daily log ---------- */
 A.tab('log'); A.click('fopen', 'care'); A.click('fkgo', 'exams'); A.click('fkexamadd');

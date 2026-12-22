@@ -93,6 +93,8 @@
       { k: 'stress', label: 'Stress (1 to 5)', kind: 'n', min: 1, max: 5 },
       { k: 'sore', label: 'Soreness (1 none to 5 a lot)', kind: 'n', min: 1, max: 5 },
       { k: 'sleepFeel', label: 'How you slept (1 to 5)', kind: 'n', min: 1, max: 5 },
+      { k: 'night', label: 'Trouble sleeping', kind: 'o', opts: ['neither', 'falling asleep', 'staying asleep', 'both'] },
+      { k: 'soreAt', label: 'Sore places (back, legs, arms, or none)', kind: 'l' },
       { k: 'issue', label: 'Anything wrong?', kind: 'o', opts: ['pain', 'illness', 'injury', 'resolved'] },
       { k: 'tags', label: 'Context (travel, late night...)', kind: 'l' },
       { k: 'note', label: 'Note', kind: 'x' }] },
@@ -208,6 +210,8 @@
       { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
       // auto: a rule Lumen checks itself (see autohabit.js); nodata: days that rule had nothing to go on.
       { k: 'auto', kind: 'j' }, { k: 'nodata', kind: 'j' },
+      // road: the Longevity roadmap step this habit follows; its size changes with the step.
+      { k: 'road', kind: 't' },
       // One-next-step engine (nextstep.js): the cue it is tied to, its small version, up to three ways to do it, and
       // the days the small version was done (they count in full).
       { k: 'cue', kind: 't' }, { k: 'small', kind: 't' }, { k: 'smallGoal', label: 'the small goal', kind: 'n', min: 0, max: 1e6 }, { k: 'menu', kind: 'j' }, { k: 'minis', kind: 'j' }],
@@ -882,7 +886,7 @@
     forDay(S, day).forEach(function (e) {
       if (e.type !== 'mood') return;
       result = result || {};
-      ['energy','sore','score','stress','sleepFeel','issue'].forEach(function (k) {
+      ['energy','sore','soreAt','night','score','stress','sleepFeel','issue'].forEach(function (k) {
         if (e[k] != null) result[k] = e[k];
       });
       if (result.issue === 'resolved') delete result.issue;
@@ -1024,9 +1028,9 @@
       H.done.forEach(function (x) { todos.push([x.name, '', 'done', x.day, 'habits app']); });
     }
     put('lumen-todos.csv', 'text/csv', csv(['todo', 'due', 'status', 'done_at', 'source'], todos));
-    var moods = of('mood').map(function (e) { return [e.day, time(e), e.score, e.energy, e.stress, e.tags, e.note, 'lumen', e.sleepFeel, e.issue, e.sore]; });
-    if (H) Object.keys(H.moods).forEach(function (d) { moods.push([d, '', H.moods[d].score, '', '', H.moods[d].tags, '', 'habits app','','','']); });
-    put('lumen-mood.csv', 'text/csv', csv(['date', 'time', 'mood', 'energy', 'stress', 'tags', 'note', 'source', 'slept', 'issue', 'soreness'], moods.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : 1; })));
+    var moods = of('mood').map(function (e) { return [e.day, time(e), e.score, e.energy, e.stress, e.tags, e.note, 'lumen', e.sleepFeel, e.issue, e.sore, e.night, e.soreAt]; });
+    if (H) Object.keys(H.moods).forEach(function (d) { moods.push([d, '', H.moods[d].score, '', '', H.moods[d].tags, '', 'habits app','','','','','']); });
+    put('lumen-mood.csv', 'text/csv', csv(['date', 'time', 'mood', 'energy', 'stress', 'tags', 'note', 'source', 'slept', 'issue', 'soreness', 'trouble_sleeping', 'sore_places'], moods.sort(function (a, b) { return (a[0] + a[1]) < (b[0] + b[1]) ? -1 : 1; })));
     var tr = [];
     of('cardio').forEach(function (e) { tr.push([e.day, time(e), 'cardio', e.activity, '', '', '', '', '', '', '', e.min, e.km, e.km === undefined ? '' : r1(e.km, US.km[1]), e.effort, e.source || 'manual', e.note]); });
     of('strength').forEach(function (e) { (e.sets || []).forEach(function (x, i) {

@@ -144,7 +144,7 @@ function usual() {
   const s = usual();
   s.weekFocus = { week: ago(6), k: 'steps' };
   const a = app(s, { clock: { now: NOON } });
-  check('This week opens in one tap without showing the numeric target', /class="line week-entry" data-act="mopen" data-id="roadmap"/.test(a.html()) && !/Roadmap · Steps a day/.test(a.text()),a);
+  check('the Longevity roadmap opens in one tap', /class="line week-entry" data-act="mopen" data-id="roadmap"/.test(a.html()),a);
   check('no shortcut row is rendered', !/class="quick"/.test(a.html()), a);
 }
 
@@ -231,7 +231,7 @@ A.ring('activity');
 check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
 A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
-check('one next step and a single This week row', /One next step/.test(A.text()) && /This week Review ready/.test(A.text()) && !/Foundation/.test(A.text()),A);
+check('one next step and a single This week row', /One next step/.test(A.text()) && /Longevity roadmap Your Sunday look-back is ready/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
 check('the first screen comes in this order', ['class="sk-hero sk-on-art', 'class="sk-tiles"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('Settings stays out of the four-tab dock', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
@@ -239,7 +239,7 @@ A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
 A.click('bclose');
 A.click('bsheet', 'move');
-check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of 7,000/.test(A.text()) && /min walk/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
+check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of [\d,]+/.test(A.text()) && /min walk/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
 A.click('bclose');
 
 /* ---------- a day still under way: the ring's running total counts, and the widgets say which day they are ---------- */
@@ -304,63 +304,46 @@ check('back to today', /Sunday, Dec 13/.test(A.text()) && /class="sk-hero sk-on-
 A = app(nights(fresh(), DAY, 40), { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 13, 10, 31).getTime(), battery: 12 } });
 check('synced this morning with a low battery', /Ring synced at 10:31 AM · ring battery 12%/.test(A.text()) && !/class="syncline stale"/.test(A.html()), A);
 
-/* ---------- Roadmap: this week first ---------- */
-A = app(usual(), { clock: { now: NOON } });
+/* ---------- experiments: the ones begun before the roadmap changed run on (the roadmap itself: longroad.smoke.js) ---------- */
+var trialStart = { id: 'tr1', k: 'sleep', text: 'Use the same wind-down reminder each night', evidence: '', start: DAY, base: { from: ago(7), to: ago(1) }, review: HB.addDays(DAY, 7) };
+S = usual(); S.weekFocus = { week: ago(6), k: 'sleep', trial: JSON.parse(JSON.stringify(trialStart)) };
+A = app(S, { clock: { now: NOON } });
 A.click('mopen', 'roadmap');
-check('This week has a back button and settings', /<h1>This week<\/h1>/.test(A.html()) && /data-act="mback"/.test(A.html()) && /data-act="settings"/.test(A.html()) && clean(A), A);
-check('one action is suggested from the walking target', /One focus Walk after lunch/.test(A.text()) && /Why this goal/.test(A.text()) && /data-act="mgoalstart"/.test(A.html()), A);
-check('no scores, phase labels or projections on the action screen', !/Foundation|What changes next|Peak score|Next phase|tricols/.test(A.html()) && /Full plan/.test(A.text()), A);
-A.click('mopen','rmfull');
-check('Full plan still leads with the phase and week', /class="phpill"><b>Foundation<\/b><i>Week 3 of 6<\/i>/.test(A.html()),A);
-check('measured, this week and next week are three labelled numbers', /class="tricols"><div><span>Last (7|14) days<\/span><b>[\d,]+<\/b><\/div><div class="now"><span>This week<\/span><b>7,000<\/b><\/div><div><span>Next week<\/span><b>[\d,]+<\/b><\/div>/.test(A.html()), A);
-check('and the card says which is measured and which is planned', /Average measured · targets planned · this week is Dec 11–17/.test(A.text()), A);
-check('what changes next is dated and called a plan, not a prediction', /What changes next (From Friday, Dec 18|Every target holds next week)/.test(A.text()) && /Planned targets, not predictions\./.test(A.text()), A);
-check('the focus details are reachable in the full plan', /Steps a day/.test(A.text()),A);
-check('the four phases can still be inspected', count(A,/data-act="mrmphase"/g)===4 && /chip on" data-act="mrmphase" data-id="0"/.test(A.html()),A);
-A.click('mrmphase', 2);
-check('a phase chip shows that phase\'s dates and what it is about', /Raise the ceiling · planned/.test(A.text()) && /One hard interval session a week/.test(A.text()), A);
-
-check('the full plan keeps every target, the Peak score and Labs', /Full plan/.test(A.text()) && /Peak score/.test(A.text()) && /ApoB/.test(A.text()) && /next week/.test(A.text()) && /aria-label="Back to This week"/.test(A.html()), A);
-check('back from the full plan is the Roadmap, and back again is Today', A.back() === true && /One focus/.test(A.text()) && A.back() === true && /class="sk-tiles"/.test(A.html()), A);
-A.click('mopen', 'roadmap'); A.click('mopen', 'week');
-check('the weekly review opens from the Roadmap', /Weekly review/.test(A.text()) && /One focus for the week/.test(A.text()), A);
-A.click('mweekfocus', 'sleep');
+check('the roadmap links to an experiment only when there is one', /data-act="mopen" data-id="trials"/.test(A.html()), A);
 var originalTrial = A.st().weekFocus.trial;
-check('focus saves a specific experiment', originalTrial && originalTrial.text, A);
-A.click('mopen','week');
+A.click('mopen','trials');
 check('review shows matched coverage', /matching weekdays out of 7/.test(A.text()), A);
 A.click('mtrial','Keep');
 check('keep preserves the experiment', A.st().weekFocus.trial.text === originalTrial.text, A);
-A.click('mopen','roadmap');
-check('the Roadmap asks whether the experiment happened today', /Did it today\?/.test(A.text()) && /data-act="mtrialdid"/.test(A.html()), A);
+A.click('mopen','trials');
+check('the page asks whether the experiment happened today', /Did it today\?/.test(A.text()) && /data-act="mtrialdid"/.test(A.html()), A);
 A.click('mtrialdid','yes');
 check('a yes is saved for today only', A.st().weekFocus.trial.did && Object.values(A.st().weekFocus.trial.did).join() === '1' && /yes on 1 of 1 days answered/.test(A.text()), A);
 A.click('mtrialdid','yes');
 check('tapping it again clears the answer (unknown, not missed)', !Object.keys(A.st().weekFocus.trial.did).length, A);
 A.click('mtrialdid','yes');
-A.click('mopen','week'); A.click('mtrial','Adjust');
+A.click('mopen','trials'); A.click('mtrial','Adjust');
 check('adjust chooses a different action', A.st().weekFocus.trial.text !== originalTrial.text, A);
-A.click('mopen','week'); A.click('mtrial','Drop');
+A.click('mopen','trials'); A.click('mtrial','Drop');
 check('drop clears the experiment', !A.st().weekFocus.trial && !A.st().weekFocus.k, A);
 check('the history keeps the adjusted and dropped trials, linked, with the keep review', A.st().trials.length === 2 && A.st().trials[0].status === 'adjusted' &&
   A.st().trials[0].reviews.length === 1 && A.st().trials[1].status === 'dropped' && A.st().trials[1].prev === A.st().trials[0].id, A);
-A.click('mopen','week');
-check('past experiments show in the weekly review', /Past experiments · 2/.test(A.text()), A);
-A.click('mweekfocus','sleep'); A.click('mopen','week'); A.click('mtrial','Pause');
+A.click('mopen','trials');
+check('past experiments stay readable', /Past experiments · 2/.test(A.text()), A);
+S = A.st(); S.weekFocus = { week: ago(6), k: 'sleep', trial: Object.assign({}, trialStart, { id: 'tr3' }) }; A = app(S, { clock: { now: NOON } });
+A.click('mopen','trials'); A.click('mtrial','Pause');
 check('pause ends it without a restart', !A.st().weekFocus.trial && A.st().trials[2].status === 'paused', A);
-A.click('mopen','week');
+A.click('mopen','trials');
 check('and offers Resume', /data-act="mtrialresume"/.test(A.html()), A);
 A.click('mtrialresume', '2');
 check('resume starts a linked trial', A.st().weekFocus.trial && A.st().weekFocus.trial.prev === A.st().trials[2].id && A.st().trials[2].status === 'resumed', A);
-A.click('mopen','week'); A.click('mtrial','Drop');
-A.click('mopen','week'); A.click('mweekfocus','sleep');
-/* 38.2 and 38.4: the experiment is judged against a fixed week before it began, and re-picking it keeps it */
+A.click('mopen','trials'); A.click('mtrial','Drop');
+S = A.st(); S.weekFocus = { week: ago(6), k: 'sleep', trial: Object.assign({}, trialStart, { id: 'tr5' }) }; A = app(S, { clock: { now: NOON } });
+/* 38.2 and 38.4: the experiment is judged against a fixed week before it began, however long it runs */
 var running = A.st().weekFocus.trial;
 check('a new experiment fixes its baseline week and review day', running.base.to === ago(1) && running.base.from === ago(7) && running.review === HB.addDays(DAY, 7), A);
-A.click('mopen','roadmap'); A.click('mtrialdid','yes'); A.click('mopen','week');
+A.click('mopen','trials'); A.click('mtrialdid','yes');
 check('in the first week the review says a full week is needed, and gives no advice yet', /A full week is needed before comparing\. The first one ends Dec 19\./.test(A.text()) && /Before: Dec 6–Dec 12 · now: Dec 6–Dec 12/.test(A.text()) && !/One adjustment/.test(A.text()), A);
-A.click('mweekfocus','sleep');
-check('picking the running focus again keeps its start, its answers and its id', A.st().weekFocus.trial.id === running.id && A.st().weekFocus.trial.start === DAY && A.st().weekFocus.trial.did[DAY] === 1 && A.st().trials.length === 4, A);
 (function () {
   // Three weeks on: steadily longer nights since the experiment began, and it was done most days.
   var S3 = A.st(), later = HB.addDays(DAY, 21), noon3 = new Date(2027, 0, 3, 10, 42).getTime();
@@ -369,41 +352,36 @@ check('picking the running focus again keeps its start, its answers and its id',
   for (var j = 1; j <= 20; j++) S3.weekFocus.trial.did[HB.addDays(later, -j)] = j % 5 ? 1 : 0;
   S3.weekFocus.week = '2026-12-28';
   var B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
   check('after full weeks: the week before it began against the last 7 days, which never overlap', /the week before you started → 8h \d\dm in the last 7 days/.test(B.text()) && /Before: Dec 6–Dec 12 · now: Dec 27–Jan 2/.test(B.text()) && /The two weeks never overlap/.test(B.text()), B);
   check('a steady gain on the matching weekdays is called clear, with its size and a caution', /Clearly better than the week before you started, by about 7\d min on matching weekdays\. Other things changed too/.test(B.text()), B);
   check('adherence is counted from answers only', /You did it on 17 of 21 days you answered \(6 of 7 in the last 7 days\)/.test(B.text()), B);
   // The same weeks with no change in sleep, done almost every day: a plateau, and one adjustment.
   for (var k2 = 1; k2 <= 28; k2++) { var r4 = S3.days[HB.addDays(later, -k2)]; if (r4) r4.total = 7 * 3600 + (k2 % 3) * 300; }
   B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
   check('kept up and steady for weeks is named a plateau, with one adjustment', /inside your normal day-to-day spread/.test(B.text()) && /held steady for 3 weeks: a plateau for this change\. One adjustment: Adjust/.test(B.text()) && count(B, /One adjustment/g) === 1, B);
   // Mostly not done: the numbers are not blamed on the idea.
   Object.keys(S3.weekFocus.trial.did).forEach(function (d, i) { S3.weekFocus.trial.did[d] = i % 4 ? 0 : 1; });
   B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
   check('mostly not done: says so instead of judging the idea', /so the numbers can't say much about it yet\. One adjustment: make it smaller/.test(B.text()), B);
   // Nights missing: thin data, not a failed week.
   for (var k3 = 1; k3 <= 5; k3++) delete S3.days[HB.addDays(later, -k3)];
   B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'week');
+  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
   check('missing nights are left out and called thin data', /Only 1 of 7 weekdays has a reading both before and now\. That is too little to compare, not a failed week\./.test(B.text()) && /1 matching weekday out of 7, 6 left out for a missing reading/.test(B.text()), B);
   // 38.4 A paused experiment stays paused across weeks until it is resumed by hand.
   B.click('mtrial', 'Pause');
   var S4 = B.st();
   B = app(S4, { clock: { now: noon3 + 9 * 864e5 } });
-  B.click('mopen', 'roadmap');
+  B.click('mopen', 'trials');
   check('a paused experiment does not restart by itself in a later week', !B.st().weekFocus.trial && !/Did it today\?/.test(B.text()) && B.st().trials[B.st().trials.length - 1].status === 'paused', B);
 })();
-check('an experiment chosen in advanced review keeps its focus', /Wind down before bed/.test(A.text()) && A.st().weekFocus.k === 'sleep', A);
-A.click('mback');
 S = nights(fresh(), DAY, 9);
 A = app(S, { clock: { now: NOON } });
-check('This week is available while collecting night readings', /This week/.test(A.text()), A);
 A.click('mopen', 'roadmap');
-check('the starter goal needs no ring baseline', /Walk after lunch/.test(A.text()) && !/14 nights/.test(A.text()), A);
-A.click('mopen','rmfull');
-check('and the Roadmap invents no targets', /Lumen builds your roadmap from 14 nights or more\. It has 9\./.test(A.text()) && !/class="tricols"/.test(A.html()) && !A.st().roadmap, A);
+check('nine nights: the roadmap opens, gives no score and invents none', /<h1>Roadmap<\/h1>/.test(A.html()) && /Your score is still filling in/.test(A.text()) && /9 of 28 nights/.test(A.text()) && !A.st().roadmap && clean(A), A);
 
 /* ---------- Trends: one change and its chart ---------- */
 A = app(usual(), { clock: { now: NOON } });
@@ -601,7 +579,7 @@ A.click('setback');
 check('its back button returns to Today', /class="sk-tiles"/.test(A.html()), A);
 A.click('mopen', 'roadmap'); A.click('settings'); A.click('xset', 'you');
 check('a Settings page opened from the Roadmap', /Goals and units/.test(A.text()), A);
-check('Android back: the Settings list, then the Roadmap again', A.back() === true && /Export and backup/.test(A.text()) && A.back() === true && /One focus/.test(A.text()), A);
+check('Android back: the Settings list, then the Roadmap again', A.back() === true && /Export and backup/.test(A.text()) && A.back() === true && /<h1>Roadmap<\/h1>/.test(A.html()), A);
 A.tab('trends'); A.click('settings');
 check('from Settings, back returns to Trends', A.back() === true && /Costing You Points/.test(A.text()), A);
 A.click('settings'); A.tab('today');
@@ -613,7 +591,7 @@ check('the freshness line opens the ring page, and back returns to Today', /Ring
 A = app(usual(), { native: true, clock: { now: NOON } });
 ['today', 'log', 'habits', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
 A.click('mopen', 'roadmap');
-check('and the Roadmap', /One focus/.test(A.text()) && clean(A), A);
+check('and the Roadmap', /This week’s step/.test(A.text()) && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
 /* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM, as in Habits) ---------- */
@@ -634,72 +612,6 @@ A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 steps/.test(A.text()), A);
 A.tab('trends'); A.click('vopen', 'activity:steps');
 check('after midnight, yesterday counts as a full day in Trends', /Last 30 days · Nov 14–Dec 13/.test(A.text()) && !/Today is left out/.test(A.text()), A);
-// The roadmap's week turns over on its own day.
-clock = { now: new Date(2026, 11, 17, 23, 59).getTime() };
-S = usual(); S.weekFocus = { week: '2026-12-14', k: 'steps' }; // the same measure on both sides of midnight
-A = app(S, { clock: clock }); A.click('mopen', 'roadmap'); A.click('mopen','rmfull');
-var nextWk = (A.html().match(/<span>Next week<\/span><b>([\d,]+)<\/b>/) || [])[1];
-clock.now = new Date(2026, 11, 18, 3, 1).getTime();
-A.click('mrmphase', 0);
-check('at the end of the roadmap week, next week\'s planned target becomes this week\'s', !!nextWk && new RegExp('<span>This week</span><b>' + nextWk + '</b>').test(A.html()) && /this week is Dec 18–24/.test(A.text()) && /Week 4 of 6/.test(A.text()), A);
-
-/* The Sunday review belongs to the ending week. Next week's choice is scheduled. */
-{
-  const s = usual(), start = ago(6), next = HB.addDays(DAY,1);
-  s.weeklyGoals = {[start]:{key:'walk'},[ago(13)]:{key:'walk'}};
-  for (const i of [1,2,7,8]) LS.add(s,'cardio',{activity:'Walk',min:15},{at:ago(i)+'T12:30'});
-  const a=app(s,{clock:{now:NOON}});
-  a.click('mopen','roadmap');
-  check('two saved walking days, no competing projections',/2 of 3 walks done/.test(a.text()) && !/Peak|phase|Next week/.test(a.text()),a);
-  a.click('mgoalsize','small');
-  check('a lighter day offers five minutes with no workout logged',/Start 5-minute walk/.test(a.text()) && !a.st().workout,a);
-  a.click('mgoalmark');
-  check('manually finishing adds a day, not a workout',/Goal met for the week/.test(a.text()) && !LS.forDay(a.st(),DAY).length,a);
-  a.click('mgoalmark');
-  check('undo removes only the checkmark',/2 of 3/.test(a.text()),a);
-  a.click('mgoalstart');
-  check('the real walk timer opens with the selected goal',a.st().workout?.goalMin===5 && a.st().workout.activity==='Walk',a);
-  a.ctx.Lumen._wShift(310000); a.click('fwend'); a.click('fwsave');
-  a.tab('today'); a.click('mopen','roadmap');
-  check('a completed short walk counts in full',/3 of 3 walks done/.test(a.text()) && /Counted from your log/.test(a.text()),a);
-  a.click('mopen','week');
-  check('review uses distinct days from the two calendar weeks', /You did all 3 walks/.test(a.text()) && /1 more than the week before/.test(a.text()) && /Keep the same goal/.test(a.text()),a);
-  a.click('mgoalkeep');
-  check('keep schedules the same focus for Monday',a.st().weeklyGoals[next].key==='walk' && !a.st().weeklyGoals[next].done,a);
-  a.click('mgoalchange'); a.click('mgoalchoose','protein');
-  check('switching next week leaves this week intact',a.st().weeklyGoals[next].key==='protein' && a.st().weeklyGoals[start].key==='walk' && /You did all 3 walks/.test(a.text()),a);
-  const b=app(a.st(),{clock:{now:NOON+86400000}});
-  b.click('mopen','roadmap');
-  check('Monday brings the new goal and a fresh tally',/Add protein at breakfast/.test(b.text()) && /0 of 3 days done/.test(b.text()),b);
-  b.click('mopen','week');
-  check('Monday review still looks at Sunday and shows the scheduled choice',/You did all 3 walks/.test(b.text()) && /This week Add protein at breakfast/.test(b.text()),b);
-  b.back(); b.click('mgoalstart');
-  check('breakfast shortcut opens the diary for breakfast',/Add breakfast/.test(b.text()),b);
-}
-{
-  const s=fresh();
-  const a=app(s,{clock:{now:NOON}});
-  a.click('mopen','roadmap'); a.click('mgoalchange');
-  check('Back closes the chooser before leaving This week',a.back() && /One focus/.test(a.text()),a);
-  a.click('mopen','week');
-  check('missing readings produce no invented change',count(a,/More data needed/g)===2 && !/You did all/.test(a.text()),a);
-  const light=usual(); light.gear={day:DAY,mode:'mvd'}; light.weeklyGoals={[ago(6)]:{key:'walk'}};
-  const b=app(light,{clock:{now:NOON}}); b.click('mopen','roadmap');
-  check('a low energy day defaults to the shorter version',/Start 5-minute walk/.test(b.text()),b);
-  b.click('mgoalsize','full');
-  check('choosing the full version still works',/Start 10-minute walk/.test(b.text()),b);
-  // Already active: six 30-minute stair sessions in the last four weeks, and no saved week yet.
-  const fit=usual(); for (const i of [2,5,9,12,16,20]) LS.add(fit,'cardio',{activity:'Stairs',min:30},{at:ago(i)+'T17:00'});
-  const f=app(fit,{clock:{now:NOON}}); f.click('mopen','roadmap');
-  check('an active person is not sent back to a 10-minute walk',/Keep your cardio going/.test(f.text()) && !/Walk after lunch/.test(f.text()) && /Choose a 30-minute session/.test(f.text()),f);
-  f.click('mopen','week'); f.click('mgoallight');
-  const nx=f.st().weeklyGoals[HB.addDays(DAY,1)] ;
-  check('the review can choose a lighter week, saved with the same focus',!!nx && nx.light===true && nx.chosen===true,f);
-  light.restDays={[DAY]:true};
-  const c=app(light,{clock:{now:NOON}}); c.click('mopen','roadmap');
-  check('a rest day never prompts a workout',/Taking a break/.test(c.text()) && !/mgoalstart/.test(c.html()),c);
-}
-
 /* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
 function old027() {
   var S = usual(); delete S.stepsAt; delete S.calAt;
@@ -717,10 +629,9 @@ var before = old027();
 A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
 check('a 0.27 state opens on the new Today', /class=\"sk-tiles\"/.test(A.html()) && /\d+ \/ [\d,]+ kcal/.test(A.text()) && clean(A), A);
 check('with no saved calorie time, nothing claims when calories were updated', !/calories updated at/.test(A.text()), A);
-A.click('mopen', 'roadmap'); A.click('mopen','rmfull');
-check('its roadmap carries on in the same week', /Week 3 of 6/.test(A.text()) && A.st().roadmap.start === before.roadmap.start, A);
-A.click('mopen', 'rmfull');
-check('and its lab result is still in Labs with its value and unit', /ApoB · 82 mg\/dL/.test(A.text()), A);
+A.click('mopen', 'roadmap'); A.click('mroadfold', 'blood');
+check('its roadmap start is kept', A.st().roadmap.start === before.roadmap.start, A);
+check('and its lab result is on the new one with its value and unit', /ApoB .*82 mg\/dL/.test(A.text()), A);
 A.tab('trends'); A.tab('log'); A.tab('habits'); A.tab('today');
 A.click('bsheet', 'mode'); A.click('mmode', 'mvd'); // any change, so the app saves
 var after = A.st();
@@ -771,8 +682,8 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   }
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
   check('and lands on Today with the restored numbers', /class=\"sk-tiles\"/.test(C.html()) && /\d+ \/ [\d,]+ kcal/.test(C.text()) && clean(C), C);
-  C.click('mopen', 'roadmap'); C.click('mopen','rmfull');
-  check('the Roadmap is the restored one', /Foundation/.test(C.text()) && /Week 3 of 6/.test(C.text()), C);
+  C.click('mopen', 'roadmap');
+  check('the Roadmap opens on the restored readings', /This week’s step/.test(C.text()) && clean(C), C);
   C.tab('trends');
   C.click('vopen', 'sleep:total');
   check('Trends reads the restored nights', /26 of 30 nights recorded/.test(C.text()), C);
@@ -1059,19 +970,21 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   C2.click('vopen', 'recovery:hrv');
   check('0.80: and its chart page says so with the arrow', /39 ms average ↓ 6 ms lower than the 30 days before/.test(C2.text()) && !/within your normal range/.test(C2.text()), C2);
 
-  // The weekly review: this week against the week before, with a focus saved for the week.
+  // The roadmap's tired-week note: last week against the week before.
   function weekOf(hrv, pulse) {
     var s = nights(fresh(), DAY, 30), W = [-6, 4, 0, 7, -3, -5, 3], Q = [-2, 1, 0, 3, -1, -2, 1];
     for (var i = 0; i < 14; i++) { var r = s.days[ago(i)]; delete r.hrRest; delete r.hrNight; r.hrv = 45 + W[i % 7] + (i < 7 ? hrv : 0); r.hrLow = 55 + Q[i % 7] + (i < 7 ? pulse : 0); }
-    s.weeklyGoals = {}; s.weeklyGoals[ago(6)] = { key: 'walk' };
     return s;
   }
-  var W1 = app(weekOf(-2, 1), { clock: { now: NOON } }); W1.click('mopen', 'roadmap'); W1.click('mopen', 'week');
-  check('0.80: a week 2 ms and 1 bpm off the last one, inside the nightly swings, is a steady week', /Weekly review/.test(W1.text()) && /Recovery Steady/.test(W1.text()) && !/HRV fell|HRV down|pulse up/.test(W1.text()) && !/<button class="btn" data-act="mgoallight"/.test(W1.html()) && clean(W1), W1);
-  var W2 = app(weekOf(-9, 5), { clock: { now: NOON } }); W2.click('mopen', 'roadmap'); W2.click('mopen', 'week');
-  check('0.80: a real dip is still named, and a lighter week is offered first', /Recovery HRV down, pulse up/.test(W2.text()) && /HRV fell and resting pulse rose this week\./.test(W2.text()) && /<button class="btn" data-act="mgoallight"/.test(W2.html()), W2);
-  var W3 = app(weekOf(-9, 1), { clock: { now: NOON } }); W3.click('mopen', 'roadmap'); W3.click('mopen', 'week');
-  check('0.80: HRV alone is reported but is not a reason to go lighter', /Recovery HRV down/.test(W3.text()) && !/pulse up/.test(W3.text()) && !/HRV fell and resting pulse rose/.test(W3.text()), W3);
+  var MONDAY = NOON + 864e5, tired = function (x) { var W = app(x, { clock: { now: MONDAY } }); W.click('mopen', 'roadmap'); return W; };
+  var W1 = tired(weekOf(-2, 1));
+  check('0.80: a week 2 ms and 1 bpm off the last one, inside the nightly swings, is no reason to go lighter', !/Your body looks tired/.test(W1.text()) && clean(W1), W1);
+  var W2 = tired(weekOf(-9, 5));
+  check('0.80: a real dip is named, and a lighter week is offered', /HRV fell and resting pulse rose last week\./.test(W2.text()) && /data-act="mroadlight" data-id="on"/.test(W2.html()), W2);
+  W2.click('mroadlight', 'on');
+  check('taking it shrinks the training and says so', /A lighter week\./.test(W2.text()) && !/Your body looks tired/.test(W2.text()) && W2.st().longPlan.light === HB.addDays(DAY, 1), W2);
+  var W3 = tired(weekOf(-9, 1));
+  check('0.80: HRV alone is not a reason to go lighter', !/HRV fell and resting pulse rose/.test(W3.text()), W3);
 
   // Weight is kept in kilograms and read in pounds (the default units): the chart, its axis and its change all say pounds.
   function weighed(units) {
@@ -1144,12 +1057,12 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.82: at night an evening habit shows once, under Before bed, not also in Due now', /Before bed/.test(E1.text()) && (E1.text().match(/Evening walk/g) || []).length === 1 && /Stretch/.test(dueBox) && !/Evening walk|more in Habits/.test(dueBox), E1);
   var E2 = app(es, { clock: { now: new Date(2026, 11, 13, 18, 30).getTime() } });
   check('0.82: before night falls it is still in Due now, where one tap does it', !/Before bed/.test(E2.text()) && /class="glass card duenow">[\s\S]*Evening walk/.test(E2.html()), E2);
-  // Habits: each part of the day counts all of its habits, so the parts add up to the total.
+  // Habits: one list by part of the day, and what is done moves under Done.
   var hs = JSON.parse(JSON.stringify(es)); LS.saveItem(hs, 'habit', { name: 'Morning daylight', tod: 'morning', created: ago(20) });
   var H1 = app(hs, { clock: { now: NOON } }); H1.tab('habits');
-  check('0.82: the part-of-day counts include the habit shown as Up next and add up to the total', /0 of 4 done/.test(H1.text()) && /Up next/.test(H1.text()) && /Morning 0 of 2/.test(H1.text()) && /Evening 0 of 2/.test(H1.text()), H1);
-  H1.click('htap', (/class="glass card dawn-hero[^"]*">[\s\S]*?data-act="htap" data-id="([^"]+)"/.exec(H1.html()) || [])[1]);
-  check('0.82: and they still add up after the first one is done', /1 of 4 done/.test(H1.text()) && /Up next Stretch Morning · 1 of 2 /.test(H1.text()) && /Evening 0 of 2/.test(H1.text()) && /Completed · 1/.test(H1.text()), H1);
+  check('0.103: the count covers every habit due, in the order of the day', /0 of 4 habits done/.test(H1.text()) && /Morning .*Stretch.*Evening .*Evening walk/.test(H1.text()), H1);
+  H1.click('htap', hs.items.habit.filter(function (x) { return x.name === 'Stretch'; })[0].id);
+  check('0.103: a habit done moves under Done and the count follows', /1 of 4 habits done/.test(H1.text()) && /Done · 1 .*Stretch/.test(H1.text()), H1);
   // Workout recap: an empty day has no number over it.
   var R1 = app(usual(), { clock: { now: NOON } }); R1.tab('trends'); R1.click('au-week');
   check('0.82: the workout recap leaves days with nothing logged blank instead of printing 0', /class="au-bars"/.test(R1.html()) && /<span class="none"><i style="height:2px"><\/i>M<\/span>/.test(R1.html()) && !/<span[^>]*>0<i/.test(R1.html()), R1);
@@ -1273,16 +1186,16 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('Today has no Longevity card', !/lg-card/.test(L1.html()), L1);
   L1.tab('trends');
   check('Health opens with Longevity above the three averages, with its line', /class="glass card lg-card"[\s\S]*class="lg-chart"[\s\S]*class="pt-tiles"/.test(L1.html()) && /Longevity Last 90 days · (up|down|steady)[^·]* \d+ /.test(L1.text()) && clean(L1), L1);
-  L1.click('bsheet', 'longevity');
+  L1.click('mopen', 'roadmap'); L1.click('mroadfold', 'parts');
   check('its detail lists the four parts and asks for age and sex', count(L1, /class="pt-part"/g) === 4 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
   L1.click('bsex', 'f'); fieldOf(L1, 'lg-age', '7'); L1.click('bage');
   check('an age that cannot be right is not saved', !L1.st().hrAge && L1.st().sex === 'f', L1);
   fieldOf(L1, 'lg-age', '40'); L1.click('bage');
   check('with both, cardio fitness is compared with people of that age', L1.st().hrAge === 40 && !/Your age and sex/.test(L1.text()) && /% of people your age/.test(L1.text()) && /Cardio fitness is an estimate here, so the score stops at 90/.test(L1.text()), L1);
-  check('Back closes the detail and stays on Health', L1.back() && !/class="sheetwrap/.test(L1.html()) && /lg-card/.test(L1.html()), L1);
+  check('Back returns to Health', L1.back() && /lg-card/.test(L1.html()), L1);
   var L2 = app(lived(12), { clock: { now: NOON } }); L2.tab('trends');
   check('too few days: a dash and how far along it is', /<b class="sk-num none">–<\/b>/.test(L2.html()) && !/lg-chart/.test(L2.html()) && /has \d+ of \d+ (weeks|nights)/.test(L2.text()), L2);
-  L2.click('bsheet', 'longevity');
+  L2.click('mopen', 'roadmap'); L2.click('mroadfold', 'parts');
   check('and the detail says what each part waits for', /This score needs a longer look\. Sleep has \d+ of 28 nights\./.test(L2.text()) && clean(L2), L2);
 
   console.log(n + ' clear console checks run');

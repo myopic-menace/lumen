@@ -384,6 +384,29 @@
     return Object.assign({ name: s, due: due, time: time }, rep || {});
   }
 
+  /* ---------- a habit in one line: "Read 20 pages every evening" ----------
+     Reads how often, the part of the day and a clock time off the end, and leaves the rest as the name. A time becomes a
+     reminder and, when no part of the day was given, sets that too. Returns { name, tod, sched, remind } plus days,
+     perWeek or perDay when they apply. */
+  function parseHabit(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim(), o = { name: '', tod: '', sched: 'daily', remind: [] }, m, guard = 0;
+    var PART = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'evening', day: '' }, NUM = { once: 1, twice: 2 };
+    function cut(re) { var x = re.exec(s); if (!x || !s.slice(0, x.index).trim()) return null; s = s.slice(0, x.index).replace(/[\s,;:-]+$/, ''); return x; }
+    function week(mask) { if (mask === 127) return; o.sched = 'days'; o.days = mask; }
+    while (guard++ < 4) {
+      if (!o.remind.length && (m = cut(/\s(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\.?$/i))) o.remind = [(+m[1] % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + (+m[2] || 0)];
+      else if ((m = cut(/\s(?:every|each|in the)\s(morning|afternoon|evening|night|day)$/i))) o.tod = o.tod || PART[m[1].toLowerCase()];
+      else if ((m = /\severy\s([a-z][a-z,& ]*?)(?:\s(morning|afternoon|evening|night))?$/i.exec(s)) && wdMask(m[1])) { if (!cut(/\severy\s[a-z][a-z,& ]*$/i)) break; week(wdMask(m[1])); if (m[2]) o.tod = PART[m[2].toLowerCase()]; }
+      else if ((m = cut(/\s(?:on\s)?weekdays$/i))) week(31);
+      else if ((m = cut(/\s(?:([1-7])\s(?:days|times|x)|(once|twice))\s(?:a|per)\sweek$/i))) { var w = +m[1] || NUM[m[2].toLowerCase()]; if (w < 7) { o.sched = 'perWeek'; o.perWeek = w; } }
+      else if ((m = cut(/\s(?:([1-9]|1\d|20)\stimes|(once|twice))\s(?:a|per)\sday$/i))) o.perDay = +m[1] || NUM[m[2].toLowerCase()];
+      else break;
+    }
+    if (!o.tod) { var t = o.remind[0]; o.tod = t === undefined ? 'anytime' : t < 180 ? 'evening' : t < 720 ? 'morning' : t < 1020 ? 'afternoon' : 'evening'; }
+    o.name = s;
+    return o;
+  }
+
   /* ---------- "Pick one for me": the dice ----------
      What the dice can land on today: habits still open (never ones to avoid, done, excused or off-schedule ones)
      and to-dos that are late, due today or have no date. dice: 'in' or 'out' is the person's choice for that
@@ -514,7 +537,7 @@
     habit: habit, dayTarget: dayTarget, scheduled: scheduled, excused: excused, values: values, complete: complete,
     setValue: setValue, tap: tap, skip: skip, weekProgress: weekProgress, streak: streak, habitsFor: habitsFor,
     matches: matches, nextDue: nextDue, firstDue: firstDue, finish: finish, unfinish: unfinish, todosFor: todosFor, listOf: listOf,
-    habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, inDice: inDice, dicePool: dicePool, rollDice: rollDice, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, findItem: findItem
+    habitStats: habitStats, gentle: gentle, setGentle: setGentle, habitNotes: habitNotes, addHabitNote: addHabitNote, parseQuick: parseQuick, parseHabit: parseHabit, inDice: inDice, dicePool: dicePool, rollDice: rollDice, reminders: reminders, awayMuted: awayMuted, widgetData: widgetData, applyActions: applyActions, findItem: findItem
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHabits = api;
 })(this);
