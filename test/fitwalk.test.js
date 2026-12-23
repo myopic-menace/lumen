@@ -35,6 +35,12 @@ t('the mile gives the same person the same sea-level figure wherever they walk i
   const who = { kg: 80, age: 45, sex: 'm' }, go = ft => FW.mile(Object.assign(walk({ speed: FW.MILE / 14, mins: 14.5, altFt: ft }), who)).sea;
   near(go(7000), go(0), 0.3); near(go(9500), go(0), 0.3);
 });
+t('outside 30 to 69 the timed mile is read from pace and heart rate, not the equation', () => {
+  const at = age => FW.mile(Object.assign(walk({ speed: FW.MILE / 14, mins: 14.5, altFt: 5000 }), { kg: 60, age, sex: 'f' }));
+  [22, 29, 70, 78].forEach(a => { const o = at(a); assert.strictEqual(o.kind, 'timed'); near(o.sea, 42, 1.5, a + ': '); near(o.min, 14, 0.05); });
+  assert.strictEqual(at(30).kind, 'mile'); assert.strictEqual(at(69).kind, 'mile');
+  const S = {}; FW.keep(S, 'm1', '2026-12-10', at(22)); const b = FW.best(S, '2026-12-17', 0); assert.strictEqual(b.src, 'mile'); assert.strictEqual(b.plus, 6);
+});
 t('it says why when it cannot tell', () => {
   const who = { kg: 80, age: 45, sex: 'f' }, W = (o, f) => { const x = Object.assign(walk(o), who); if (f) f(x); return x; };
   assert.strictEqual(FW.quiet(W({ mins: 7 })).why, 'short');
