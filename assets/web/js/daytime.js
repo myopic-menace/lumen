@@ -92,10 +92,12 @@
     runs.forEach(function (r) {
       var len = r.last - r.first + 1;
       if (len < 10 || len > 300) return;
-      var s = r.first * 60, e = (r.last + 1) * 60, avg = mean(r.ms);
+      var s = r.first * 60, e = (r.last + 1) * 60, avg = mean(r.ms), all = [];
+      // Calories come from every minute of it, the easy ones in between too: the brisk minutes alone read too high.
+      for (var m = r.first; m <= r.last; m++) if (met[m] !== undefined) all.push(met[m]);
       var iso = function (u) { var d = new Date(u * 1000); return localDay(u) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
       var day = localDay(s);
-      (out[day] = out[day] || []).push({ start: iso(s), end: iso(e), min: len, met: Math.round(avg * 10) / 10, kcal: Math.round((avg - 1) * (kg || 75) * len / 60) });
+      (out[day] = out[day] || []).push({ start: iso(s), end: iso(e), min: len, met: Math.round(avg * 10) / 10, kcal: Math.round(Math.max(0, mean(all) - 1) * (kg || 75) * len / 60) });
     });
     return out;
   }
@@ -104,9 +106,9 @@
      heart rate and RMSSD while still (under 1.5 MET now and in the 15 minutes before). Needs 40 still bins. */
   function baseline(days, day) {
     var hr = [], rm = [];
-    for (var i = 0; i <= 14; i++) {
-      var r = days[addDays(day, -i)]; if (!r || !Array.isArray(r.hrDay)) continue;
-      if (i === 0 && hr.length >= 40) break;
+    for (var i = 1; i <= 15; i++) {
+      if (i === 15 && hr.length >= 40) break; // the day itself comes last, and only while the days before are too few
+      var r = days[i === 15 ? day : addDays(day, -i)]; if (!r || !Array.isArray(r.hrDay)) continue;
       r.hrDay.forEach(function (b) { if (still(b)) { hr.push(b[1]); if (b[2] > 0) rm.push(b[2]); } });
     }
     if (hr.length < 40) return null;

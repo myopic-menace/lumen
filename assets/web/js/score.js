@@ -596,7 +596,7 @@
   function hm(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm'; }
   /* A skin temperature difference in words. Nights keep it in °C; `us` (the person reads US units) says it in °F.
      It is a difference from their own usual, so it scales by 1.8 and never adds 32. The thresholds stay in °C. */
-  function tempDiff(c, us) { var x = us ? c * 1.8 : c; return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + (us ? ' °F' : ' °C'); }
+  function tempDiff(c, us) { var x = us ? c * 1.8 : c, t = Math.abs(x).toFixed(1); return (x >= 0 || +t === 0 ? '+' : '−') + t + (us ? ' °F' : ' °C'); }
   // A length of time inside a sentence: "45 min" under an hour (never "0h 45m"), "1h 20m" from there.
   function span(sec) { var m = Math.round(sec / 60); return m < 60 ? m + ' min' : hm(sec); }
 

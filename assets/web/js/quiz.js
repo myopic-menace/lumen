@@ -123,7 +123,8 @@
     var gap = function (x) { return Math.round((Date.parse(day) - Date.parse(x.day)) / 864e5); };
     var old = all.filter(function (x) { return gap(x) > 2; }), from = old.length ? old : all;
     from.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
-    return from.length ? from[Math.round(Date.parse(day) / 864e5) * 7 % from.length] : null;
+    // Seven on each day, one where the list is a multiple of seven: that would be the same one every day.
+    return from.length ? from[Math.round(Date.parse(day) / 864e5) * (from.length % 7 ? 7 : 1) % from.length] : null;
   }
   /* The one thing for tomorrow, picked in the evening: a new to-do due tomorrow, or an open one given that date.
      Picking another, or none, takes the first one back, unless it is already done. */
@@ -300,7 +301,7 @@
     var wake = fromRing ? Math.round(med(wakes)) : hm(P.wake, 420);
     // A wake anchor from the sleep coach wins: bedtime is planned back from it.
     if (S.wakeAnchor > 0) wake = S.wakeAnchor;
-    var totals = keys.slice(-30).map(function (d) { return D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
+    var totals = keys.slice(-30).map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
     var effs = keys.slice(-30).map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
     var need = W.need > 0 ? W.need : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
     need = Math.max(7 * 3600, Math.min(9 * 3600, need));

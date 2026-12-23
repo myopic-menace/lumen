@@ -213,9 +213,10 @@ public final class Background extends BroadcastReceiver {
             new Thread(new Runnable() { @Override public void run() {
                 boolean ok = false;
                 try {
-                    // A sync in the last two hours (Lumen was opened) already has this morning's night.
+                    // A sync in the last half hour (Lumen was opened) already has this morning's night. An older one may have been
+                    // made half way through it: a look at 5:45, then more sleep.
                     String last = RingLink.read(c, "lastSync");
-                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 2 * 3600000L) {
+                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 30 * 60000L) {
                         RingLink.trace(c, "=== Morning read · Lumen " + BuildConfig.VERSION);
                         new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
                     }

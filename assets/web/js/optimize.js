@@ -32,7 +32,8 @@
     ['Ketones','mmol/L','Blood sugar'],['Pain','/10','Body'],['Mood','/5','Mind'],['Screen time','min','Daily'],['Time outdoors','min','Daily'],['Sauna','min','Daily'],['Cold exposure','min','Daily'],
     ['Leg press · 8 reps','lb','Fitness'],['Chest press · 8 reps','lb','Fitness'],['Lat pulldown · 8 reps','lb','Fitness'],['Seated row · 8 reps','lb','Fitness']
   ];
-  function plan(S,d) {
+  // base: the goals as they were set, before the day's mode makes them larger or smaller.
+  function plan(S,d,base) {
     const key=Object.keys(S.plans||{}).filter(k=>k<=d).sort().pop();
     // The roadmap's current phase sets the daily targets while it is on (app.js keeps S.roadmap.daily current).
     const rm=S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.start<=d ? S.roadmap.daily : {};
@@ -43,7 +44,7 @@
     // The day's mode scales the movement targets: Push asks a quarter more, a minimum viable day about 60%.
     const mode=g.rest ? 'rest' : S.gear && S.gear.day===d ? S.gear.mode : S.gearHistory?.[d] || 'focus';
     const f=mode==='push' ? 1.25 : mode==='mvd' ? 0.6 : 1;
-    if (f!==1) { g.steps=Math.round(g.steps*f/100)*100; g.cal=Math.round(g.cal*f/10)*10; }
+    if (f!==1 && !base) { g.steps=Math.round(g.steps*f/100)*100; g.cal=Math.round(g.cal*f/10)*10; }
     g.mode=mode;
     return g;
   }

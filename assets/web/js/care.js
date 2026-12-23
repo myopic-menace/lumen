@@ -316,7 +316,7 @@
     { name: 'HDL-C', unit: 'mg/dL', every: 12, group: 'Heart', re: /^hdl(-?c| cholesterol)?$/ },
     { name: 'Triglycerides', unit: 'mg/dL', every: 12, group: 'Heart', re: /triglycer|^tg$/ },
     { name: 'HbA1c', unit: '%', every: 12, group: 'Metabolic', re: /a1c/ },
-    { name: 'Fasting glucose', unit: 'mg/dL', every: 12, group: 'Metabolic', re: /glucose/ },
+    { name: 'Fasting glucose', unit: 'mg/dL', every: 12, group: 'Metabolic', re: /^(?!.*(non-?fasting|estimated|average|\beag\b|urine))(?=.*fasting|(?!.*(\bafter\b|\bpost|random|tolerance|\bogtt|\bhours?\b|\bhr\b))).*glucose/ },
     { name: 'Fasting insulin', unit: 'uIU/mL', every: 12, group: 'Metabolic', re: /insulin/ },
     { name: 'hs-CRP', unit: 'mg/L', every: 12, group: 'Metabolic', re: /crp|c-reactive/ },
     { name: 'eGFR', unit: 'mL/min/1.73m²', every: 12, group: 'Kidney and liver', re: /egfr|glomerular/ },

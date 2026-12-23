@@ -168,8 +168,8 @@
       if (eff !== null) rec.efficiency = eff <= 1 ? eff * 100 : eff;
       if (m.bedStart) rec.bedStart = String(m.bedStart);
       if (m.bedEnd) rec.bedEnd = String(m.bedEnd);
-      if (rec.efficiency === undefined && rec.total && rec.timeInBed) rec.efficiency = 100 * rec.total / rec.timeInBed;
       if (!rec.total && rec.deep !== undefined && rec.rem !== undefined && rec.light !== undefined) rec.total = rec.deep + rec.rem + rec.light;
+      if (rec.efficiency === undefined && rec.total && rec.timeInBed) rec.efficiency = 100 * rec.total / rec.timeInBed;
       if (!Object.keys(rec).length) return;
       /* A period the person deleted in the maker's app, or one the maker marked as rest (lying still, not asleep), is
          not sleep. It is never the night, not even on a day with nothing else, and its times and heart numbers are

@@ -77,7 +77,7 @@
         return isToday ? 'open' : num(D.steps) > 0 || num(D.activeCal) > 0 ? 'miss' : 'unknown';
       }
       var mins = 0, lift = false;
-      LS.forDay(S, day).forEach(function (e) { if (e.type === 'cardio' && e.min > 0) mins += e.min; if (e.type === 'strength') { lift = true; if (e.min > 0) mins += e.min; } });
+      LS.forDay(S, day).forEach(function (e) { if ((e.type === 'cardio' || e.type === 'workout') && e.min > 0) mins += e.min; if (e.type === 'strength') { lift = true; if (e.min > 0) mins += e.min; } });
       if (mins >= r.n || (lift && !(mins > 0))) return 'met';
       if (isToday) return 'open';
       // No workout logged is only a miss on a day the phone or ring was recording movement; otherwise nobody knows.

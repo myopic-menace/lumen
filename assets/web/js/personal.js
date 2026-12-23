@@ -140,7 +140,7 @@
        feasibility how close a typical miss is to the range, in the person's own day-to-day spread
        relevance   the size of the difference against the outcome's own spread
      One is returned, never a list of things to raise. Nothing is returned when progression is paused, when no
-     comparison held up, or when recent days already sit in range on most days. opts.never: { exposureKey: 1 }. */
+     comparison held up, or when recent days already sit in range on most days. opts.never: { exposureKey: 1 }, opts.today: the day still under way. */
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; }
   function bottleneck(rows, outcomeK, opts) {
     opts = opts || {};
@@ -153,7 +153,8 @@
       res.held++;
       var E = r.exposure, plateau = r.status === 'plateau';
       var lo = plateau ? r.cut[0] : r.best === 0 ? -Infinity : r.cut[r.best - 1], hi = plateau || r.best === 2 ? Infinity : r.cut[r.best];
-      var recent = rows.slice(-res.days).map(function (x) { return x.data[E.key]; }).filter(Boolean).map(function (v) { return v.v; });
+      // Today is still under way: its steps so far are not a low day. Last night is over, so night measures keep it.
+      var recent = rows.filter(function (x) { return !(E.lag && x.d === opts.today); }).slice(-res.days).map(function (x) { return x.data[E.key]; }).filter(Boolean).map(function (v) { return v.v; });
       if (recent.length < 5) return;
       var below = recent.filter(function (v) { return v < lo; }), above = recent.filter(function (v) { return v >= hi; }), out = below.length + above.length;
       var L = pairs(rows, O, E).list, sx = sd(L.map(function (q) { return q.x; })) || 1, sy = sd(L.map(function (q) { return q.y; })) || 1;
