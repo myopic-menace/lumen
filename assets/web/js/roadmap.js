@@ -31,7 +31,7 @@
   var LABS = [
     { name: 'ApoB', unit: 'mg/dL', hi: 80, note: 'under 80; some aim under 60' },
     { name: 'HbA1c', unit: '%', hi: 5.4, note: 'under 5.4' },
-    { name: 'Fasting glucose', unit: 'mg/dL', lo: 72, hi: 90, note: '72 to 90' },
+    { name: 'Fasting glucose', unit: 'mg/dL', lo: 70, hi: 99, note: '70 to 99' },
     { name: 'Triglycerides', unit: 'mg/dL', hi: 100, note: 'under 100' },
     { name: 'HDL-C', unit: 'mg/dL', lo: 50, note: 'over 50' },
     { name: 'LDL-C', unit: 'mg/dL', hi: 100, note: 'under 100' },

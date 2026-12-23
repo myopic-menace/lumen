@@ -168,4 +168,33 @@ t('an ordinary night is good, not top; a high week backs up a high night; a poor
   for (let i = -6; i < 0; i++) days[day(i)].hrv = 50;
   assert.ok(SC.readiness(days, day(0)).score < 50, 'poor ' + SC.readiness(days, day(0)).score);
 });
+// Four 28-day cycles; the second half runs warmer, faster and with a lower HRV, as it does after ovulation.
+function cycles() {
+  const days = {}, side = d => { const c = (((Date.parse(d) - Date.parse(day(0))) / 864e5 + 20) % 28 + 28) % 28; return c < 12 ? 'before' : c > 15 ? 'after' : null; };
+  for (let i = -112; i <= 0; i++) { const a = side(day(i)) === 'after', w = (i * 7 % 3); days[day(i)] = night('ring', { hrAvg: (a ? 58 : 54) + w * 0.4, hrv: (a ? 44 : 52) + w, tempDev: (a ? 0.35 : -0.1) + w * 0.02, resp: (a ? 14.6 : 14) + w * 0.05 }); }
+  return { days, side };
+}
+t('0.133: nights after ovulation are compared with nights like them', () => {
+  const { days, side } = cycles(), x = { side }; assert.strictEqual(side(day(0)), 'after');
+  days[day(0)] = Object.assign({}, days[day(0)], { tempDev: 0.5 });
+  const plain = SC.readiness(days, day(0), {}), fair = SC.readiness(days, day(0), x);
+  assert.ok(fair.score >= plain.score + 5, plain.score + ' to ' + fair.score); assert.strictEqual(SC.illness(days, day(0), x).flag, false); assert.strictEqual(SC.illness(days, day(0), x).signs.length, 0);
+  assert.ok(fair.notes.includes('Compared with the same half of your earlier cycles.')); assert.ok(!plain.notes.some(v => /same half/.test(v)));
+});
+t('0.133: real illness is still flagged in either half', () => {
+  const { days, side } = cycles();
+  days[day(0)] = Object.assign({}, days[day(0)], { tempDev: 1.2, hrAvg: 66, resp: 16.5, hrv: 28 });
+  assert.strictEqual(SC.illness(days, day(0), { side }).flag, true); assert.ok(SC.readiness(days, day(0), { side }).score <= 40);
+  const { days: b } = cycles(), d = day(-12); assert.strictEqual(side(d), 'before'); b[d] = Object.assign({}, b[d], { tempDev: 0.8, hrAvg: 62 });
+  assert.strictEqual(SC.illness(b, d, { side }).flag, true);
+});
+t('0.133: under 7 nights from the same half, the usual normal is used', () => {
+  const { days, side } = cycles(); Object.keys(days).forEach(d => { if (d < day(-20)) delete days[d]; });
+  assert.deepStrictEqual(SC.readiness(days, day(0), { side }).score, SC.readiness(days, day(0), {}).score);
+});
+t('0.133: a cool night costs nothing, a warm one still does', () => {
+  const at = v => { const days = {}; for (let i = -30; i < 0; i++) days[day(i)] = night('ring', { resp: 14, tempDev: 0 }); days[day(0)] = night('ring', { resp: 14, tempDev: v }); return SC.readiness(days, day(0)).score; };
+  assert.strictEqual(at(-0.9), at(0)); assert.ok(at(0.9) < at(0));
+});
+
 console.log(n + ' readiness tests passed');

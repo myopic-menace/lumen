@@ -6,14 +6,16 @@
   var PER = [7, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 13];
   function r1(v) { return Math.round(v * 10) / 10; }
   /* Each returns mL/kg/min as measured where it was run, or null when the numbers can't be right.
-     1.5 miles: 483 / minutes + 3.5 (George et al., 1993).
+     1.5 miles: 483 / minutes + 3.5 (the American College of Sports Medicine's running equation over that distance).
      2 miles: 99.7 - 3.35 x minutes for men, 72.9 - 1.77 x minutes for women (Mello et al., 1984), from runs of about
      10 to 19 minutes for men; slower than 22 is outside what it was made from, so it gives nothing.
-     Shuttle: 6 x top speed - 24.4, with level 1 at 8.5 km/h and 0.5 more each level (Léger et al., 1988). */
+     Shuttle: 6 x top speed - 27.4, with level 1 at 8.5 km/h and 0.5 more each level. That is the equation of Léger et al.,
+     1988 (31.025 + 3.238 V - 3.248 A + 0.1536 A V) with the age held at 18, as they say to do for adults. It read 24.4
+     here until 0.133, which was 3 too high at every level. */
   function run15(min) { return min >= 7 && min <= 30 ? r1(483 / min + 3.5) : null; }
   function run2(min, sex) { return !(min >= 9.5 && min <= 22) ? null : sex === 'm' ? r1(99.7 - 3.35 * min) : sex === 'f' ? r1(72.9 - 1.77 * min) : null; }
   function level(shuttles) { var n = shuttles, i = 0; while (i < PER.length && n >= PER[i]) n -= PER[i++]; return i; }
-  function shuttle(total) { var L = level(total); return L >= 1 && total <= 155 ? r1(6 * (8 + 0.5 * L) - 24.4) : null; }
+  function shuttle(total) { var L = level(total); return L >= 1 && total <= 155 ? r1(6 * (8 + 0.5 * L) - 27.4) : null; }
   // "12:45", "12.45" is not a time: a dot is read as part of a minute. Minutes, or null.
   function minutes(t) {
     var m = /^\s*(\d{1,2}):([0-5]\d)\s*$/.exec(String(t || '')); if (m) return +m[1] + m[2] / 60;

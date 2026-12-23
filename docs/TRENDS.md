@@ -73,18 +73,21 @@ the readings stay as they were.
 
 Every curve (`CURVES`) is flat past the point where large studies stop finding more benefit, so 100 never rewards
 overdoing it. The directions come from the studies named in `METHODS`; the exact points and weights are Lumen's own
-judgment, and no study has tested these scores as a whole.
+judgment, and no study has tested these scores as a whole. [RESEARCH-CHECK.md](RESEARCH-CHECK.md) lists each rule, its
+source and whether it held up.
 
 - **Sleep (one night):** length 45, closeness to the usual time 25, efficiency 18, time asleep by 12. At most 25 points
   above the length's own points. `sleepSpan` scores 28 or 90 nights, where regular timing and average length weigh the same.
 - **Readiness:** heart rate asleep 35, HRV last night 20, HRV over 7 days 20, temperature 12.5, breathing 12.5. Normal is
-  the 60 nights before the last 7 (`normal`). Two illness signs stop it at 40. Sleep has its own score and is not counted
+  the 60 nights before the last 7 (`normal`), or, with cycle tracking on, the same half of earlier cycles (`sameHalf`).
+  Only warmth costs temperature points. Two illness signs stop it at 40. Sleep has its own score and is not counted
   here, except in an early estimate before there is a normal.
 - **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Active calories earn nothing. Rest
   days are left out of the step average. Today's score fades out the day about to leave the window (`activityLive`).
 - **Longevity (90 days):** cardio fitness 35, sleep 25, movement 25, resting heart rate 15, multiplied together so a weak
   part pulls it down. It stops at 80 with a part under 50, and at 90 without a measured VO2 max. A test at altitude is compared
-  as it would read at sea level (`vo2Drop`), and Lumen's own estimate allows for heart rate running lower asleep.
+  as it would read at sea level (`vo2Drop`). Without a test, `altitude.js` estimates it from age, sex, height, weight,
+  resting heart rate and training, and gives nothing when one is missing.
 
 100 means every part is at its best (`whole100`); a rounded 99.6 reads 99, and so does a score missing a part it needs.
 `to100` lists what each part takes and what it costs.
