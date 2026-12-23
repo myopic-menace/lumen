@@ -1,0 +1,14 @@
+{
+  "app": "com.ev.lumen",
+  "home": "^Today$",
+  "errorFiles": ["files/errors.log"],
+  "minutes": 24,
+  "explore": 28,
+  "tour": [
+    { "name": "Today", "steps": ["Today"] },
+    { "name": "Log", "steps": ["Log"] },
+    { "name": "Habits", "steps": ["Habits"] },
+    { "name": "Trends", "steps": ["Trends"] },
+    { "name": "Settings", "steps": ["Today", "~^Settings"], "see": "Goals and units", "explore": 45 }
+  ]
+}
