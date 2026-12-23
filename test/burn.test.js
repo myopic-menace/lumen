@@ -31,8 +31,8 @@ t('a walk the ring saw keeps the ring\'s figure; hands on a treadmill rail do no
   assert.strictEqual(run(S([cardio('Walk', '18:00', 30, { src: 'ring' })])).activeCalLogged, undefined);
 });
 t('heart rate wins over the kind of workout, and needs half the session', () => {
-  const rec = { at: D + 'T18:00', min: 30, bins: { 135: 1700 } }; // 137.5 bpm: 64.6% of reserve
-  const want = Math.round((137.5 - 60) / 120 * 41.5 * 80 / 1000 * 5 * 30);
+  const rec = { at: D + 'T18:00', min: 30, bins: { 135: 1700 } }; // beats 135 to 139, so 137 bpm: 64.2% of reserve
+  const want = Math.round((137 - 60) / 120 * 41.5 * 80 / 1000 * 5 * 30);
   assert.strictEqual(run(S([cardio('StairMaster', '18:00', 30)]), { session: () => ({ rec }) }).activeCalLogged, want);
   const thin = { at: D + 'T18:00', min: 30, bins: { 135: 600 } };
   assert.strictEqual(run(S([cardio('StairMaster', '18:00', 30)]), { session: () => ({ rec: thin }) }).activeCalLogged, 280);

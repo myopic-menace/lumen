@@ -36,7 +36,8 @@
   function kindOf(name) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0].test(name || '')) return { met: KINDS[i][1], foot: !!KINDS[i][2], lift: KINDS[i][1] === KINDS[9][1] }; return { met: OTHER }; }
   function effortMet(m, effort) { return effort > 0 ? (effort <= 4 ? m[0] : effort <= 7 ? m[1] : m[2]) : m[1]; }
 
-  function addDays(day, n) { var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  var SCD = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null); // the same answer by arithmetic
+  var addDays = SCD && SCD.addDays || function (day, n) { var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   function minOf(at) { var m = /T(\d\d):(\d\d)/.exec(at || ''); return m ? +m[1] * 60 + +m[2] : null; }
 
   // What the ring counted from minute a to b of a day; either end can run past midnight.
@@ -57,17 +58,28 @@
     var secs = 0, vo2 = 0;
     Object.keys(rec.bins).forEach(function (b) {
       var s = +rec.bins[b]; if (!(s > 0)) return;
-      var share = Math.max(0, Math.min(1, (+b + 2.5 - ctx.rest) / (ctx.max - ctx.rest)));
+      var share = Math.max(0, Math.min(1, (+b + 2 - ctx.rest) / (ctx.max - ctx.rest))); // a band holds beats b to b + 4
       secs += s; vo2 += s * share * (ctx.vo2 - 3.5);
     });
     if (secs < min * 30) return null;
     return vo2 / secs * ctx.kg / 1000 * 5 * min; // 5 kcal for each litre of oxygen
   }
 
-  // The day's workouts: [{ day, from, min, kcal, foot, exact }]. exact: `from` is known to be the start.
-  function sessions(S, day, ctx) {
-    var out = [], lifts = [];
+  /* The log's workouts by the calendar day they started on, in the log's own order. run() reads three weeks of days on
+     every save: looking through the whole log for each of them was the slowest part of saving once the log held a year. */
+  function byDate(S) {
+    var by = {};
     (S.log || []).forEach(function (e) {
+      if (!e || e.del || e.type !== 'strength' && e.type !== 'cardio' && e.type !== 'workout') return;
+      var d = String(e.at).slice(0, 10); (by[d] = by[d] || []).push(e);
+    });
+    return by;
+  }
+  // The day's workouts: [{ day, from, min, kcal, foot, exact }]. exact: `from` is known to be the start.
+  // by: byDate(S) when the caller already has it.
+  function sessions(S, day, ctx, by) {
+    var out = [], lifts = [];
+    (by ? by[day] || [] : S.log || []).forEach(function (e) {
       if (!e || e.del || String(e.at).slice(0, 10) !== day) return;
       var t = minOf(e.at); if (t === null) return;
       if (e.type === 'strength') { lifts.push({ t: t, sets: (e.sets || []).length || 1, effort: e.effort }); return; }
@@ -92,9 +104,9 @@
   }
 
   // Calories to add to the ring's figure for a day.
-  function extra(S, day, ctx) {
+  function extra(S, day, ctx, by) {
     var claimed = [], sum = 0;
-    sessions(S, day, ctx).sort(function (a, b) { return b.kcal - a.kcal; }).forEach(function (w) {
+    sessions(S, day, ctx, by).sort(function (a, b) { return b.kcal - a.kcal; }).forEach(function (w) {
       // A typed time can be the start or the end. The reading in which the ring saw more is the careful one.
       if (!w.exact && ringKcal(S.days, day, w.from - w.min, w.from) > ringKcal(S.days, day, w.from, w.from + w.min)) w.from -= w.min;
       var seen = ringKcal(S.days, day, w.from, w.from + w.min), free = 0;
@@ -108,13 +120,13 @@
   /* Bring activeCal up to date for the last three weeks. ctx: { kg, rest, max, vo2, session(entry) -> { rec } or null }.
      Returns how many days changed. */
   function run(S, ctx, today) {
-    var n = 0, from = addDays(today, -KEEP);
+    var n = 0, from = addDays(today, -KEEP), by = null;
     if (S.sample || !S.days || !(ctx.kg > 0)) return 0;
     Object.keys(S.days).forEach(function (d) {
       var r = S.days[d]; if (!r || r.activeCalRing === undefined) return;
       if (d < from) { delete r.burn5; return; }
       if (r.activeCalSource !== 'ring') return;
-      var add = Math.round(extra(S, d, ctx)), v = r.activeCalRing + add;
+      var add = Math.round(extra(S, d, ctx, by || (by = byDate(S)))), v = r.activeCalRing + add;
       if (add) r.activeCalLogged = add; else delete r.activeCalLogged;
       if (r.activeCal !== v) { r.activeCal = v; n++; }
     });

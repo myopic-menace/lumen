@@ -22,7 +22,8 @@
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
   function mad(a, m) { return median(a.map(function (x) { return Math.abs(x - m); })); }
   function mean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  var SCD = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null); // the same answer by arithmetic
+  var addDays = SCD && SCD.addDays || function (day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
   /* Every beat with its time: events carry the time of their last beat; earlier beats are counted back by their
      intervals. Invalid beats (0) break a run, so RMSSD never spans a gap. [{ t, ibi }] sorted. */
@@ -154,12 +155,15 @@
      minutes) and stress load (stressed minutes), 50 / 30 / 20. An imported level is used for days before Lumen had
      its own. Needs 7 days of each. { level, score, parts } or null. readinessOf(d) gives a day's readiness score. */
   function resilience(days, day, readinessOf) {
-    var rd = [], rest = [], str = [];
+    var rd = [], rest = [], str = [], seen = [];
     for (var i = 0; i < 14; i++) {
       var d = addDays(day, -i), r = days[d]; if (!r) continue;
-      var s = readinessOf ? readinessOf(d) : null; if (s !== null && s !== undefined) rd.push(s);
+      seen.push(d);
       if (r.stressMin !== undefined && r.restoreMin !== undefined && r.stressSource === 'ring') { rest.push(r.restoreMin); str.push(r.stressMin); }
     }
+    // The readiness scores are only needed once there is a week of daytime readings to set them against. Working out
+    // fourteen of them for a day that can have no answer was most of what Explore did for anyone without those readings.
+    if (rest.length >= 7) seen.forEach(function (d) { var s = readinessOf ? readinessOf(d) : null; if (s !== null && s !== undefined) rd.push(s); });
     if (rd.length < 7 || rest.length < 7) {
       var own = days[day] && days[day].resilience;
       return own ? { level: own, imported: true } : null;

@@ -12,6 +12,9 @@
   var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
   // Products with several ingredients (optional: the day's totals leave them out if it isn't loaded).
   var IG = root.LumenIngredients || (typeof require === 'function' ? require('./ingredients.js') : null);
+  // score.js steps a plain date with arithmetic (the same answer, much sooner); without it, the route through Date.
+  var SCD = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+  var addDaysIso = SCD && SCD.addDays || function (d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
   var SCHEMA = 2;
 
@@ -223,7 +226,9 @@
       { k: 'every', label: 'N (1 to 999)', kind: 'n', min: 1, max: 999 }, { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'monthDays', kind: 'j' }, { k: 'fromCompletion', kind: 'b' },
       { k: 'flagged', kind: 'b' }, { k: 'quest', kind: 'b' }, { k: 'subtasks', kind: 'j' }, { k: 'done', kind: 'b' }, { k: 'doneAt', kind: 't' },
       { k: 'lastDone', kind: 't' }, { k: 'doneCount', kind: 'n', min: 0, max: 1e9 }, { k: 'todayCount', kind: 'n', min: 0, max: 1e6 },
-      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
+      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
+      // dom: the day of the month a monthly or yearly repeat began on (29 to 31), kept while due is still domDue (habits.js anchor).
+      { k: 'dom', kind: 'n', min: 1, max: 31 }, { k: 'domDue', kind: 't' }],
     list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
     supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' },
       { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
@@ -448,7 +453,6 @@
     }).sort(function (a, b) { return (b.x.fav ? 1 : 0) - (a.x.fav ? 1 : 0) || b.score - a.score || String(a.x.name).localeCompare(String(b.x.name)); })
       .slice(0, n || 12).map(function (o) { return o.x; });
   }
-  function addDaysIso(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
   function find(S, id) { for (var i = 0; i < S.log.length; i++) if (S.log[i].id === id) return S.log[i]; return null; }
 
@@ -793,7 +797,14 @@
     return n;
   }
   function forDay(S, day) { return (index(S).byDay[day] || []).slice(); }
-  function ofType(S, type) { return live(S.log).filter(function (e) { return e.type === type; }).sort(byTime); }
+  /* Every live entry of one kind, in time order. Kept with the index until the log changes: a screen asks for the
+     weights, the health numbers or the workouts many times over, and each time was a pass over the whole log and a sort.
+     The caller gets its own copy, as before. */
+  function ofType(S, type) {
+    var ix = index(S), T = ix.byType || (ix.byType = {}), l = T[type];
+    if (!l) { l = []; for (var i = 0; i < S.log.length; i++) { var e = S.log[i]; if (e && !e.del && e.type === type) l.push(e); } T[type] = l.sort(byTime); }
+    return l.slice();
+  }
   function days(S) {
     var seen = {};
     Object.keys(index(S).byDay).forEach(function (d) { seen[d] = 1; });

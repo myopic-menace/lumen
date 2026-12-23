@@ -10,7 +10,10 @@
   var EPS = 1e-6;
 
   /* ---------- dates ---------- */
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // Stepping a date through Date and back was most of what a streak, a save or the health watch spent: score.js steps a
+  // plain calendar date with arithmetic and gives exactly the same answer (it takes this route for anything else).
+  var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+  var addDays = SC && SC.addDays || function (day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   function dow(day) { return (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7; } // Monday 0
   function bit(day) { return 1 << dow(day); }
   function weekOf(day, start) { var s = start === 'sunday' ? 6 : 0; return addDays(day, -((dow(day) - s + 7) % 7)); }
@@ -52,8 +55,9 @@
     return h.sched === 'weekTotal' ? 0 : Math.max(EPS, h.goal);
   }
   function scheduled(h, day) { return h.avoid || h.sched !== 'days' || ((h.days || 127) & bit(day)) !== 0; }
-  function excused(S, h, day) {
-    var P = settings(S);
+  // P: the settings, when the caller already has them (a streak asks this for every day of a habit's history).
+  function excused(S, h, day, P) {
+    P = P || settings(S);
     if ((h.skips || []).indexOf(day) >= 0) return true;
     if (h.auto && (h.nodata || []).indexOf(day) >= 0) return true; // a self-checking habit with no data that day
     for (var i = 0; i < P.away.length; i++) if (day >= P.away[i].from && (!P.away[i].to || day <= P.away[i].to)) return true;
@@ -128,9 +132,9 @@
   // not enough. A no breaks it, and so does a miss that Lumen checked itself.
   function streak(S, h, day) {
     h = habit(h);
-    var v = values(S, h.id), floor = floorDay(h, v, day), n = 0;
+    var v = values(S, h.id), floor = floorDay(h, v, day), n = 0, P = settings(S);
     if (weekly(h)) {
-      var cur = weekOf(day, settings(S).weekStart);
+      var cur = weekOf(day, P.weekStart);
       for (var wk = cur; addDays(wk, 6) >= floor; wk = addDays(wk, -7)) {
         var r = weekResult(S, h, v, wk, floor);
         if (r > 0) n++; else if (r < 0 && wk !== cur) break;
@@ -138,7 +142,7 @@
       return n;
     }
     for (var d = day; d >= floor; d = addDays(d, -1)) {
-      if (!scheduled(h, d) || excused(S, h, d)) continue;
+      if (!scheduled(h, d) || excused(S, h, d, P)) continue;
       if (complete(h, v[d], d)) n++;
       else if (!h.avoid && !saidNo(h, d) && (!h.auto || d === day)) continue;
       else break;
@@ -227,11 +231,21 @@
     }
   }
   function interval(t) { return ['days', 'weeks', 'months', 'years'].indexOf(t.repeat) >= 0; }
-  function step(t, day, k) {
+  /* The day of the month a monthly or yearly repeat is tied to. A due date is kept as it lands, so the 31st becomes
+     the 28th in February, and counting on from the 28th it stayed the 28th for good. finish() now keeps the day it
+     began on (dom). It is trusted only while the due date is still the one Lumen set then (domDue): a date changed by
+     hand starts from its own day. 0 for every other repeat. */
+  function anchor(t) {
+    if (t.repeat !== 'months' && t.repeat !== 'years' || !t.due) return 0;
+    return t.dom >= 1 && t.dom <= 31 && t.domDue === t.due ? t.dom : parts(t.due)[2];
+  }
+  function step(t, day, k, dom) {
     var n = Math.max(1, t.every || 1) * k;
     if (t.repeat === 'weeks') return addDays(day, 7 * n);
-    if (t.repeat === 'months') return addMonths(day, n);
-    if (t.repeat === 'years') return addMonths(day, 12 * n);
+    if (t.repeat === 'months' || t.repeat === 'years') {
+      var s = addMonths(day, t.repeat === 'years' ? 12 * n : n), p = parts(s);
+      return dom ? fmt(p[0], p[1], Math.min(dom, daysIn(p[0], p[1]))) : s;
+    }
     return addDays(day, n);
   }
   function nextDue(t, done) {
@@ -239,7 +253,7 @@
     var from = !t.due || t.due < done ? done : t.due;
     if (interval(t)) {
       if (t.fromCompletion || !t.due) return step(t, done, 1);
-      for (var k = 1; k < 5000; k++) { var s = step(t, t.due, k); if (s > from) return s; }
+      for (var k = 1, dom = anchor(t); k < 5000; k++) { var s = step(t, t.due, k, dom); if (s > from) return s; }
       return step(t, done, 1);
     }
     for (var i = 1; i < 800; i++) { var d = addDays(from, i); if (matches(t, d)) return d; }
@@ -268,7 +282,7 @@
     else if (L.type === 'checklist') { f.done = true; f.doneAt = at; }
     else {
       var nd = nextDue(t, day);
-      if (nd) { f.prevDue = t.due || 'none'; f.due = nd; f.subtasks = subs; f.snooze = ''; }
+      if (nd) { f.prevDue = t.due || 'none'; f.due = nd; f.subtasks = subs; f.snooze = ''; var dom = t.fromCompletion ? 0 : anchor(t); if (dom > 28) { f.dom = dom; f.domDue = nd; } else if (t.dom !== undefined) f.dom = f.domDue = undefined; }
       else { f.done = true; f.doneAt = at; }
     }
     LS.saveItem(S, 'todo', f, { now: now });
@@ -283,7 +297,7 @@
     var f = { id: id };
     if (t.quest) { if (t.lastDone !== day || !t.todayCount) return t; f.todayCount = t.todayCount - 1; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); }
     else if (t.done) { f.done = false; f.doneAt = ''; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); }
-    else if (t.prevDue && t.lastDone === day) { f.due = t.prevDue === 'none' ? undefined : t.prevDue; f.prevDue = undefined; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); }
+    else if (t.prevDue && t.lastDone === day) { f.due = t.prevDue === 'none' ? undefined : t.prevDue; f.prevDue = undefined; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); if (t.dom !== undefined) f.domDue = f.due; }
     else return t;
     LS.saveItem(S, 'todo', f, { now: now });
     var mine = S.log.filter(function (e) { return e.type === 'todo' && e.item === id && e.day === day && !e.del; });

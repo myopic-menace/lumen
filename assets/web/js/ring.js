@@ -81,7 +81,7 @@
      since (unix seconds, optional): only events from then on are decoded; older lines are skipped after a quick look
      at their time. Clock anchors are always read, so every kept event still gets a date. */
   function parse(text, since) {
-    var ev = [], anchors = [], boots = [], seen = {}, windowDs = 0, lines = String(text || '').split('\n'), later = [];
+    var ev = [], anchors = [], boots = [], seen = {}, windowDs = 0, lines = String(text || '').split('\n'), later = [], clocks = [];
     var now = Date.now() / 1000 + 86400;
     function anchorOk(a) { return a.unix > 1577836800 && a.unix < now; }
     // Pass 1: anchors only (the 'A' lines and the ring's own clock events), so the cut can be put in ring time.
@@ -89,19 +89,31 @@
       var line = lines[i];
       if (line.charCodeAt(0) === 65) { var a = line.trim().split(' '); if (a.length >= 3) anchors.push({ ds: +a[1], unix: +a[2], phone: true }); }
       else if (line.charCodeAt(0) === 87) { var w = line.trim().split(' '); if (w.length >= 2) windowDs = Math.max(windowDs, +w[1]); }
-      else if (line.charCodeAt(0) === 69) later.push(line);
+      else if (line.charCodeAt(0) === 69) {
+        later.push(line);
+        // "E 42 " and "E 85 ": the ring's own clock events, set aside here so finding the cut reads only these.
+        if (since > 0 && line.charCodeAt(1) === 32 && line.charCodeAt(4) === 32 && (line.charCodeAt(2) === 52 && line.charCodeAt(3) === 50 || line.charCodeAt(2) === 56 && line.charCodeAt(3) === 53)) clocks.push(line);
+      }
     }
     var cutDs = -Infinity;
     if (since > 0) {
       var good = anchors.filter(anchorOk);
-      later.forEach(function (l) { if (/^E (42|85) /.test(l)) { var f = l.trim().split(' '), d = decode[parseInt(f[1], 16)](bytes(f[3] || '')); if (d && anchorOk({ unix: d.unix })) good.push({ ds: +f[2], unix: d.unix }); } });
+      clocks.forEach(function (l) { var f = l.trim().split(' '), d = decode[parseInt(f[1], 16)](bytes(f[3] || '')); if (d && anchorOk({ unix: d.unix })) good.push({ ds: +f[2], unix: d.unix }); });
       if (good.length) {
         var best = good[0]; good.forEach(function (g) { if (Math.abs(g.unix - since) < Math.abs(best.unix - since)) best = g; });
         cutDs = best.ds + (since - best.unix) * 10;
         windowDs = Math.max(windowDs, Math.round(cutDs));
       }
     }
+    var cutting = cutDs > -Infinity;
     later.forEach(function (line) {
+      /* The cut first, read off the line as it is written ("E <kind> <time> <body>"). In an everyday sync most of the
+         file is older than the cut, and taking every one of those lines apart to find that out was most of the time
+         spent reading. A line written any other way goes through the full reading below, as before. */
+      if (cutting) {
+        var a = line.indexOf(' ', 2), b = a > 2 ? line.indexOf(' ', a + 1) : -1;
+        if (b > a + 1 && +line.slice(a + 1, b) < cutDs) { var kind = parseInt(line.slice(2, a), 16); if (!STRONG[kind] && kind !== 0x41) return; }
+      }
       var f = line.trim().split(' ');
       if (f.length < 3) return;
       var ts = +f[2], tag = parseInt(f[1], 16);
@@ -249,6 +261,13 @@
     return runs.filter(function (r) { var len = r.end - r.start; return len >= (least || NIGHT) && len <= 16 * 36000; });
   }
 
+  /* The readings that can have anything to say about a night: from an hour before it to 12 hours after it (stages arrive
+     hours later, and an event holds up to 127 readings counted back from its own time). ev is in time order, so this is
+     two look-ups. Working a night out from these, not from the whole two weeks each time, gives the same night sooner. */
+  function around(ev, n) {
+    function from(t) { var lo = 0, hi = ev.length; while (lo < hi) { var mid = (lo + hi) >> 1; if (ev[mid].ts < t) lo = mid + 1; else hi = mid; } return lo; }
+    return ev.slice(from(n.start - 36000), from(n.end + 12 * 36000 + 1));
+  }
   function night(ev, n) {
     var inWin = function (ts) { return ts > n.start && ts <= n.end; };
     var r = { timeInBed: Math.round(n.e - n.s), bedStart: localIso(n.s), bedEnd: localIso(n.e) };
@@ -580,7 +599,7 @@
     var ns = nights(P.events, toUnix);
     Object.keys(ns).forEach(function (d) {
       if (ns[d].s < first) return;
-      var nt = night(P.events, ns[d]);
+      var nt = night(around(P.events, ns[d]), ns[d]);
       if (nt) res[d] = nt;
     });
     var nap = naps(P.events, toUnix, ns, first), part = first ? localDay(first) : null;

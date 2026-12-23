@@ -9,6 +9,28 @@ function t(name, f) { f(); n++; console.log('  ok ' + name); }
 function fresh() { return LS.migrate({ days: {} }); }
 const T0 = new Date(2026, 11, 12, 15, 0).getTime(); // Sat Dec 12 2026, 3 PM local
 
+t('a monthly to-do on the 31st stays on the last day, through finishing, undo and a date changed by hand', () => {
+  const S = LS.migrate({ days: {} }), t = LS.saveItem(S, 'todo', { name: 'Pay rent', due: '2027-01-31', repeat: 'months', every: 1 });
+  const due = () => S.items.todo.filter(x => x.id === t.id)[0].due;
+  HB.finish(S, t.id, { day: '2027-01-31', now: Date.UTC(2027, 0, 31, 19) }); assert.strictEqual(due(), '2027-02-28');
+  HB.finish(S, t.id, { day: '2027-02-28', now: Date.UTC(2027, 1, 28, 19) }); assert.strictEqual(due(), '2027-03-31');   // was the 28th for good
+  HB.finish(S, t.id, { day: '2027-03-31', now: Date.UTC(2027, 2, 31, 19) }); assert.strictEqual(due(), '2027-04-30');
+  HB.finish(S, t.id, { day: '2027-04-30', now: Date.UTC(2027, 3, 30, 19) }); assert.strictEqual(due(), '2027-05-31');
+  HB.unfinish(S, t.id, { day: '2027-04-30', now: Date.UTC(2027, 3, 30, 20) }); assert.strictEqual(due(), '2027-04-30');
+  HB.finish(S, t.id, { day: '2027-04-30', now: Date.UTC(2027, 3, 30, 21) }); assert.strictEqual(due(), '2027-05-31');
+  LS.saveItem(S, 'todo', { id: t.id, due: '2027-05-10' });                                                                  // the person moves it to the 10th
+  HB.finish(S, t.id, { day: '2027-05-10', now: Date.UTC(2027, 4, 10, 19) }); assert.strictEqual(due(), '2027-06-10');
+  // An ordinary day of the month keeps nothing extra.
+  const u = LS.saveItem(S, 'todo', { name: 'Water filter', due: '2027-01-15', repeat: 'months', every: 2 });
+  HB.finish(S, u.id, { day: '2027-01-15', now: Date.UTC(2027, 0, 15, 19) });
+  const U = S.items.todo.filter(x => x.id === u.id)[0];
+  assert.strictEqual(U.due, '2027-03-15'); assert.strictEqual(U.dom, undefined);
+  // Moved by hand to the 10th, finished, then taken back: it is the 10th that comes back, not the old 31st.
+  HB.unfinish(S, t.id, { day: '2027-05-10', now: Date.UTC(2027, 4, 10, 20) }); assert.strictEqual(due(), '2027-05-10');
+  HB.finish(S, t.id, { day: '2027-05-10', now: Date.UTC(2027, 4, 10, 21) }); assert.strictEqual(due(), '2027-06-10');
+  assert.strictEqual(S.items.todo.filter(x => x.id === t.id)[0].dom, undefined);
+});
+
 t('dates: weekdays, weeks, months', () => {
   assert.strictEqual(HB.dow('2026-12-14'), 0); // Monday
   assert.strictEqual(HB.weekOf('2026-12-12', 'monday'), '2026-12-07');
@@ -118,6 +140,13 @@ t('repeating to-dos: intervals, weekdays, month days, last day of month', () => 
   assert.strictEqual(HB.nextDue({ repeat: 'monthDays', monthDays: [31], due: '2027-01-31' }, '2027-01-31'), '2027-02-28');
   assert.strictEqual(HB.nextDue({ repeat: 'quarter', due: '2026-10-01' }, '2026-10-01'), '2027-01-01');
   assert.strictEqual(HB.nextDue({ repeat: 'none' }, '2026-12-12'), null);
+  // A monthly repeat on the 31st lands on the last day of a shorter month, then goes back to the 31st.
+  assert.strictEqual(HB.nextDue({ repeat: 'months', every: 1, due: '2027-02-28', dom: 31, domDue: '2027-02-28' }, '2027-02-28'), '2027-03-31');
+  assert.strictEqual(HB.nextDue({ repeat: 'months', every: 1, due: '2027-02-28', dom: 31, domDue: '2027-02-28' }, '2027-04-02'), '2027-04-30'); // two missed
+  assert.strictEqual(HB.nextDue({ repeat: 'months', every: 1, due: '2027-02-28' }, '2027-02-28'), '2027-03-28');           // set on the 28th itself
+  assert.strictEqual(HB.nextDue({ repeat: 'months', every: 1, due: '2027-02-15', dom: 31, domDue: '2027-02-28' }, '2027-02-15'), '2027-03-15'); // moved by hand since
+  assert.strictEqual(HB.nextDue({ repeat: 'years', every: 1, due: '2029-02-28', dom: 29, domDue: '2029-02-28' }, '2029-02-28'), '2030-02-28');
+  assert.strictEqual(HB.nextDue({ repeat: 'years', every: 1, due: '2031-02-28', dom: 29, domDue: '2031-02-28' }, '2031-02-28'), '2032-02-29');
 });
 
 t('finishing: one-off, repeat (with undo), side quest, checklist', () => {

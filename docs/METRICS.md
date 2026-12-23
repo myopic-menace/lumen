@@ -16,5 +16,8 @@
 
 - Source: the ring's exercise measurement (feature 0x03, set to "requested", newest value asked for every 2 seconds). Requests and replies follow the open_oura reference project. Single beats (feature 0x02) are used only for breathing sessions, as the middle of the last beats.
 - No value from the ring, or a reply that has not changed at all for 30 seconds, is shown as no clear heart rate. The last number is never kept on screen past 15 seconds.
-- Saved in `S.hrz['lumen-' + start]` as seconds per 5 bpm band, with `ex: 1`. Records without `ex` were read beat by beat before 0.125: kept, shown as not counted, and left out of zones and training minutes.
+- Only readings from while the workout was running count (0.133.4): `S.workout.gaps` holds each pause and each wait between End and Keep going as `[from, to]`, and `wSpans(w)` gives the stretches in between. `ZN.bands` and `ZN.summary` (zones.js) leave out everything outside them, so a pause or a finish screen left open adds nothing to the zones, the average or the calories.
+- Saved in `S.hrz['lumen-' + start]` as seconds per 5 bpm band, with `ex: 1`, and since 0.133.4 with `avg` and `peak`, the readings' own average and highest (the bands alone say them to within a few beats, so an older record still reads "About").
+- A band holds the whole beats b to b + 4. Where a zone starts inside one, `ZN.split` shares its seconds by how many of the five beats fall on each side; `ZN.ranges` lists the beats `ZN.zoneOf` puts in each zone, so the range on screen and the zone shown always agree.
+- A session counts for the day its workout is logged on: before 3 AM (the day's start) that is the evening before, in `ZN.day` and `ZN.span` as in the log. Records without `ex` were read beat by beat before 0.125: kept, shown as not counted, and left out of zones and training minutes.
 - The ring log (Settings > Ring) says how often the ring was asked and how many readings came, never the heart rate itself.

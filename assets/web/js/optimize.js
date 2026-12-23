@@ -220,8 +220,16 @@
   }
 
   // Match earlier/later days without replacement. Block by time, context, weekend and measurement method.
+  /* One part of a bucket's key. A day is sorted into a bucket for every factor and every measure, some forty thousand
+     times a draw, and writing each key as JSON was the slowest thing in Trends. Joined text says the same: nothing and
+     null read alike, as they did in JSON, and a text never reads like anything that is not one. */
+  const SEP='\u0001';
+  function part(x) { return x==null ? '\u0000' : typeof x==='string' ? '\u0002'+x : JSON.stringify(x); }
   function patterns(rows) {
     const cases=rows.slice(0,-1).map((row,i)=>({...row,next:rows[i+1],i}));
+    // Once a day, not once a factor: whether it is a weekend, and what the day after measured.
+    const weekends=cases.map(r=>[0,6].includes(new Date(r.d+'T12:00Z').getUTCDay()));
+    const nexts=cases.map(r=>Object.entries(r.next.data).map(([metric,v])=>[metric,v,part(metric)+SEP+part(v.source)]));
     const names=[...new Set(cases.flatMap(r=>Object.keys(r.factors)))];
     const result=[], bundles=new Map();
     for (const name of names) {
@@ -243,12 +251,13 @@
       if (Math.min(count,item.other)<7) { item.reason='Need seven observed days on each side.'; continue; }
       const buckets=new Map();
       for (const r of obs) {
-        const weekend=[0,6].includes(new Date(r.d+'T12:00Z').getUTCDay());
+        const weekend=weekends[r.i];
         const half=r.i<cases.length/2?0:1;
-        for (const [metric,v] of Object.entries(r.next.data)) {
-          const key=JSON.stringify([metric,v.source,r.context,weekend,half,r.data[name]?.source,
-            gap?r.bedSource:null,
-            name==='Steps logged'?r.data.Steps?.source:name==='Previous sleep'?r.data.Sleep?.source:null]);
+        const rest=SEP+part(r.context)+SEP+weekend+SEP+half+SEP+part(r.data[name]?.source)+SEP+
+          part(gap?r.bedSource:null)+SEP+
+          part(name==='Steps logged'?r.data.Steps?.source:name==='Previous sleep'?r.data.Sleep?.source:null);
+        for (const [metric,v,head] of nexts[r.i]) {
+          const key=head+rest;
           if (!buckets.has(key)) buckets.set(key,{metric,half,unit:v.unit,a:[],b:[]});
           buckets.get(key)[high(r)?'a':'b'].push({i:r.i,v:v.v,factors:r.factors});
         }
