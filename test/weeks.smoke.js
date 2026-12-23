@@ -65,5 +65,14 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   check('hours later nobody is warm at all', !Object.keys(seen).some(k => /night$/.test(k) && /You’re warm/.test(seen[k])));
   const next = Object.keys(seen).filter(k => { const m = /One next step Stretch /.exec(seen[k]); return m && (seen[k].match(/Stretch/g) || []).length > 1; });
   check('the next step is not listed again under Due now', !next.length, next.map(k => seen[k])[0]);
+  // Nights saved before 0.133.1 kept only the longest part. One sync corrects them, and nothing else of a saved day.
+  const s2 = P.A.st(), NIGHT = /^(total|timeInBed|bed|sleep|stages|window|eff|lat|wakes|ringSent|hr[A-Z]|hrv|spo2|bdi|resp|temp|stress|restore|src)/, rest = r => JSON.stringify(Object.keys(r).filter(k => k === 'hrDay' || !NIGHT.test(k)).sort().map(k => [k, r[k]]));
+  s2.ringRead = 126; const a = s2.days[day(8)], b = s2.days[day(9)], kept = {};
+  Object.assign(a, { total: 190 * 60, timeInBed: 200 * 60, bedStart: day(8) + 'T03:20:00-07:00' }); delete a.wakes; Object.keys(b).forEach(k => { if (NIGHT.test(k) && k !== 'hrDay' && k !== 'src') delete b[k]; });
+  Object.keys(s2.days).forEach(d => { kept[d] = rest(s2.days[d]); });
+  P.state = s2; clock.now += 45 * MIN; await P.open(); const E = P.st().days, late = day(DAYS - 2);
+  const wrong = Object.keys(plan).filter(i => { const t = plan[i].true, r = E[day(+i)] || {}; return t === null ? r.total : !(Math.abs(r.total / 60 - t) <= 25); }).map(i => day(+i) + ' ' + (E[day(+i)] || {}).total / 60 + ' for ' + plan[i].true);
+  check('nights saved too short are corrected by one sync', !wrong.length && P.st().ringRead > 126, wrong.join('\n'));
+  const moved = Object.keys(kept).filter(d => d < late && rest(E[d]) !== kept[d]); check('and the rest of those days stays as saved', !moved.length, moved.map(d => d + '\n' + kept[d].slice(0, 300) + '\n' + rest(E[d]).slice(0, 300)).join('\n'));
   console.log(n - bad + ' of ' + n + ' checks passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

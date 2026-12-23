@@ -10920,7 +10920,7 @@
     });
     return rows.length ? '<div class="kicker" style="margin-top:12px">How far to trust them</div>' + rows.join('') : '';
   }
-  var RING_READ = 126; // the version that last changed how ring readings are worked out
+  var RING_READ = 133; // the version that last changed how ring readings are worked out
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
@@ -10928,7 +10928,7 @@
       }).then(function (t) {
         // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
-        // Once, after the 0.126 corrections, all of it is read, so the nights still on the phone are corrected too. Only
+        // Once, after the 0.126 corrections and again after 0.133 (broken nights), all of it is read, so the nights still on the phone are corrected too. Only
         // the nights: the calories, movement and daytime heart rate of days already saved stay as they are.
         var since = 0, b = +S.ringBuiltTo || 0;
         if (b > 0) { var bd = new Date(b * 1000); since = new Date(bd.getFullYear(), bd.getMonth(), bd.getDate() - 1).getTime() / 1000; }
