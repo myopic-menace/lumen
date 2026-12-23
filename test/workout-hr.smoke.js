@@ -1,5 +1,5 @@
 /* A workout's heart rate, through the real app: only what was read while the workout was running counts. Readings taken
-   while it was paused, or after End while the finish screen was open, are recovery: before 0.133.2 they were counted into
+   while it was paused, or after End while the finish screen was open, are recovery: before 0.133.4 they were counted into
    the zones, the average and the calories, so a run saved a few minutes late read as an easier run. */
 'use strict';
 var app = require('./page.fixture.js'), LS = require('../assets/web/js/store.js');
@@ -61,5 +61,11 @@ for (s = 0; s < 780; s += 2) W.workout.hr.push([NOW - 900000 + s * 1000, 145]);
 E = open(W); E.tab('log'); E.phone.beats = []; E.click('fwend'); E.click('fwsave');
 rec = E.st().hrz['lumen-' + (NOW - 900000)];
 check('an older workout in progress still saves its heart rate', rec && rec.bins[145] === 780 && rec.avg === 145, E);
+
+// A workout from another app at half past midnight, months ago, and nothing else on record. It counts for the evening
+// before (the day runs to 3 AM), and Trends still finds it when it looks back for the newest reading.
+var Z = base(); Z.hrz = { 'hc-1': { at: '2026-09-01T00:30', min: 40, name: 'Run', bins: { 120: 600, 125: 900, 140: 900 } } };
+E = open(Z); E.tab('trends'); E.click('vtab', 'explore'); E.click('vtopic', 'activity');
+check('a workout after midnight long ago is found, on the evening it belongs to', /Zone 2 minutes 25 min Latest, Aug 31/.test(E.text()) && !E.errors.length, E);
 
 console.log(n - bad + ' of ' + n + ' workout heart rate checks passed');

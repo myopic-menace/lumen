@@ -55,7 +55,7 @@
   }
   function counts(id, rec) { return !!rec && (id.indexOf('lumen-') !== 0 || rec.ex === 1); }
   /* The day a session counts for: the day its workout is logged on. Lumen's day starts at 3 AM unless changed (store.js
-     dayOf), so a workout at half past midnight belongs to the evening before, in the log and here alike. Before 0.133.2
+     dayOf), so a workout at half past midnight belongs to the evening before, in the log and here alike. Before 0.133.4
      its zone minutes showed up a day later than the workout they came from. */
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null), SCD = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
   function startOf(S) { return LS && LS.dayStartOf ? LS.dayStartOf(S) : 180; }

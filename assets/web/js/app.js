@@ -3445,13 +3445,13 @@
   function areaOf(k) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i][0] === k) return AREAS[i]; return null; }
   function areaKeys(A) { return A[0] === 'labs' ? xmeasures() : A[4]; }
   function areaFor(k) { for (var i = 0; i < AREAS.length; i++) if (areaKeys(AREAS[i]).indexOf(k) >= 0) return AREAS[i]; return null; }
-  /* The first day Lumen holds anything for (a night, a log entry, a workout's heart rate, a measured walk). No measure
-     has a reading before it. */
+  /* The day before the first one Lumen holds anything for (a night, a log entry, a workout's heart rate, a measured
+     walk). No measure has a reading before it. Empty when nothing is held at all. */
   function dataStart() {
     if (cache.dataStart === undefined) {
       var first = Object.keys(S.days).concat(LS.days(S).slice(0, 1), Object.keys(S.hrz || {}).map(function (k) { return String(S.hrz[k] && S.hrz[k].at || '').slice(0, 10); }),
         Object.keys(S.fitWalks || {}).map(function (k) { return String(S.fitWalks[k] && S.fitWalks[k].d || ''); })).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); }).sort()[0];
-      cache.dataStart = first || '';
+      cache.dataStart = first ? SC.addDays(first, -1) : ''; // a day earlier: a workout before 3 AM counts for the evening before
     }
     return cache.dataStart;
   }
@@ -3462,7 +3462,7 @@
     var m = TM[k];
     if (m.days) { for (var j = m.days.length - 1; j >= 0; j--) if (m.days[j] <= end) return { d: m.days[j], v: m.get(m.days[j]) }; return null; }
     var key = 'back:' + end, L = cache[key];
-    if (!L) { L = cache[key] = []; var first = dataStart(); if (first) for (var i = 0; i < 730; i++) { var x = SC.addDays(end, -i); if (x < first) break; L.push(x); } }
+    if (!L) { L = cache[key] = []; var first = dataStart(); for (var i = 0; i < 730; i++) { var x = SC.addDays(end, -i); if (first && x < first) break; L.push(x); } }
     for (var n = 0; n < L.length; n++) { var d = L[n], v = m.get(d); if (v !== null && v !== undefined && isFinite(v)) return { d: d, v: +v }; }
     return null;
   }
@@ -9095,7 +9095,7 @@
   function wGap(w, from, to) { if (to > from) (w.gaps = w.gaps || []).push([from, to]); }
   function wStop(w, key, now) { if (w.pauseAt) { w.paused = (w.paused || 0) + now - w.pauseAt; wGap(w, w.pauseAt, now); w.pauseAt = null; } w[key] = now; }
   /* The stretches a workout was running, [[from, to]] in ms: from its start to its end (or the pause it is in, or now),
-     without its pauses. Heart rate counts only inside these (zones.js bands). A workout paused before 0.133.2 kept no
+     without its pauses. Heart rate counts only inside these (zones.js bands). A workout paused before 0.133.4 kept no
      record of when, so its pauses still count, as they did. */
   function wSpans(w, now) {
     var end = w.endAt || w.pauseAt || now || Date.now(), out = [], at = w.t0;

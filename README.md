@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.133.4** · [Workout heart rate counts only while you're moving, and saving is twice as fast](releases/notes-0.133.4.md)
+
 **0.133.3** · [The last two weeks of broken nights are corrected too](releases/notes-0.133.3.md)
 
 **0.133.2** · [The timed mile reads right under 30 and over 69](releases/notes-0.133.2.md)
