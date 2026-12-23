@@ -12,8 +12,9 @@
     { k: 'Heart rate asleep', w: 'Readiness 35%', t: 'The level first: an average of 47 bpm or lower is full marks, 51 earns 90, 56 earns 75 and 61 earns 58. Then each beat above your own normal costs 9.', src: 'Zhang et al., 2016 and Quer et al., 2020 (level); Buchheit, 2014 (change). 47 asleep stands for about 50 by day' },
     { k: 'HRV last night', w: 'Readiness 20%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation above it is full marks. There is no fixed target, because healthy people differ too much.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
     { k: 'HRV over 7 days', w: 'Readiness 20%', t: 'The same normal, with the average of your last 7 nights. An average moves less than one night, so half a standard deviation above is full marks.', src: 'Plews et al., 2012-2013' },
-    { k: 'Body temperature', w: 'Readiness 12.5%', t: 'Night skin temperature within 0.3 °C (0.5 °F) of your normal is full marks; 0.5 °C (0.9 °F) away earns 75 and is flagged, and 1 °C (1.8 °F) earns 20.', src: 'Mason et al., 2022 (wearable temperature and illness)' },
+    { k: 'Body temperature', w: 'Readiness 12.5%', t: 'Night skin temperature up to 0.3 °C (0.5 °F) above your normal is full marks; 0.5 °C (0.9 °F) above earns 75 and is flagged, and 1 °C (1.8 °F) earns 20. A cooler night costs nothing: a cool room does that, and only warmth goes with illness.', src: 'Mason et al., 2022; Phipps et al., 2024 (wearable temperature and illness)' },
     { k: 'Breathing rate', w: 'Readiness 12.5%', t: 'Up to half a breath a minute above your normal is full marks, one breath earns 70 and two earn 20.', src: 'Lumen, from wearable illness studies' },
+    { k: 'Across a cycle', w: 'Readiness', t: 'With cycle tracking on, heart rate, HRV, temperature and breathing are compared with earlier nights from the same half of the cycle, once there are 7. The body runs warmer and the heart 2 to 4 beats faster after ovulation, and that is normal.', src: 'Goodale et al., 2019; Alzueta et al., 2022' },
     { k: 'Two warning signs', w: 'Readiness limit', t: 'When two of temperature, breathing, heart rate and HRV point to illness on the same night, readiness stops at 40.', src: 'Lumen' },
     { k: 'Aerobic minutes', w: 'Movement 40%', t: 'The last 7 days. 450 moderate minutes is full marks, with each hard minute counting as two. 150 earns 50 and 300 earns 85. Zone 2 and zone 3 count as moderate, zones 4 and 5 as hard. More than 450 adds nothing.', src: 'Lee et al., 2022 (116,221 adults over 30 years)' },
     { k: 'Strength', w: 'Movement 25%', t: '90 minutes over 7 days is full marks, 60 earns 85 and 40 earns 65. Sets logged without a time count as 3 minutes each.', src: 'Momma et al., 2022; three US cohorts in BJSM, 2026' },
@@ -91,7 +92,7 @@
     var W = parts.reduce(function (a, p) { return a + (p.score === null ? 0 : p.w); }, 0);
     var NEED = { 'Total sleep': '7h 15m to 9h 00m', 'Usual time': 'Within 15 minutes of your usual', 'Efficiency': '92% or more of the time in bed asleep', 'Fell asleep': 'Between 10:00 and 11:30 PM',
       'Heart rate asleep': 'An average of 47 bpm or lower, and not above your normal', 'HRV last night': 'Well above your own normal', 'HRV over 7 days': 'Clearly above your own normal',
-      'Body temperature': 'Within ' + (goals.us ? '0.5 °F' : '0.3 °C') + ' of your normal', 'Breathing rate': 'No more than half a breath above your normal', 'Last night\'s sleep': 'A sleep score of 100',
+      'Body temperature': 'No more than ' + (goals.us ? '0.5 °F' : '0.3 °C') + ' above your normal', 'Breathing rate': 'No more than half a breath above your normal', 'Last night\'s sleep': 'A sleep score of 100',
       'Aerobic minutes': '450 minutes in 7 days, hard ones counting twice', 'Strength': '90 minutes in 7 days', 'Steps': (goals.age >= 60 ? '8,000' : '10,000') + ' a day on average', 'Hard minutes': '75 minutes in 7 days' };
     return parts.filter(function (p) { return p.score !== null; }).map(function (p) { return { k: p.k, need: NEED[p.k] || '', met: p.score >= 100 - 1e-6, lost: W ? p.w / W * (100 - p.score) : 0 }; }).sort(function (a, b) { return b.lost - a.lost; });
   }
@@ -136,10 +137,11 @@
   function sameRing(pkg) { if (pkg) RING_FAMILY[pkg] = 1; }
   function family(s) { return RING_FAMILY[s] ? 'ring' : s; }
   var HEART = ['lnHrv', 'hrv', 'hrAvg'];
-  function history(days, day, f, win, info) {
+  // keep(date, nights back): leaves nights out, for a baseline from only some of them.
+  function history(days, day, f, win, info, keep) {
     var out = [], fam = [], heart = HEART.includes(f) && days[day], me = heart ? source(days[day], f) : null;
     for (var i = 1; i <= win; i++) {
-      var r = days[addDays(day, -i)], v = r ? val(r, f) : null;
+      var on = addDays(day, -i), r = days[on], v = r && (!keep || keep(on, i)) ? val(r, f) : null;
       if (v === null || v === undefined) continue;
       if (!heart || source(r, f) === me) out.push(v);
       else if (family(source(r, f)) === family(me) && family(me) === 'ring') fam.push(v);
@@ -213,15 +215,28 @@
      a much lower HRV, each against your own last 30 nights (7 needed). One sign alone is ordinary variation.
      x.drank: drinks were logged the evening before. Alcohol does all four of these by itself, so that night is not
      flagged (0.79, from the research notes: "illness flag excluding alcohol nights"); `drank` says why. */
+  /* Earlier nights from the same half of the menstrual cycle, or null. x.side(date) says which half (cycle.js); it is
+     only there when cycle tracking is on. The last week is left out, so a night is never compared with its own neighbours. */
+  function sameHalf(days, day, f, x) {
+    var me = x && x.side ? x.side(day) : null; if (!me) return null;
+    var h = history(days, day, f, 120, null, function (d, i) { return i > 7 && x.side(d) === me; });
+    return h.length >= 7 ? h : null;
+  }
+  // The night's temperature change, less what the same half of earlier cycles runs at.
+  function warmth(days, day, x) {
+    var t = days[day] && typeof days[day].tempDev === 'number' ? days[day].tempDev : null, b = t === null ? null : sameHalf(days, day, 'tempDev', x);
+    return b ? t - mean(b) : t;
+  }
   function illness(days, day, x) {
     var r = days[day], signs = [];
     if (!r) return { flag: false, signs: signs };
-    if (typeof r.tempDev === 'number' && r.tempDev >= 0.5) signs.push('temperature ' + tempDiff(r.tempDev, x && x.us));
-    var rb = history(days, day, 'resp', 30);
+    var t = warmth(days, day, x);
+    if (t !== null && t >= 0.5) signs.push('temperature ' + tempDiff(t, x && x.us));
+    var rb = sameHalf(days, day, 'resp', x) || history(days, day, 'resp', 30);
     if (typeof r.resp === 'number' && rb.length >= 7 && r.resp - mean(rb) >= 1) signs.push('breathing ' + (Math.round((r.resp - mean(rb)) * 10) / 10) + ' breaths/min faster');
-    var hb = history(days, day, 'hrAvg', 30), h = signal(r, 'hrAvg');
+    var hb = sameHalf(days, day, 'hrAvg', x) || history(days, day, 'hrAvg', 30), h = signal(r, 'hrAvg');
     if (h && hb.length >= 7 && h - mean(hb) >= 3) signs.push('heart rate ' + Math.round(h - mean(hb)) + ' bpm higher');
-    var vb = history(days, day, 'lnHrv', 30);
+    var vb = sameHalf(days, day, 'lnHrv', x) || history(days, day, 'lnHrv', 30);
     if (signal(r, 'hrv') && vb.length >= 7) { var z = (Math.log(r.hrv) - mean(vb)) / Math.max(sd(vb) || 0, 0.05); if (z <= -1) signs.push('HRV well below normal'); }
     if (x && x.drank) return { flag: false, signs: signs, drank: signs.length >= 2 };
     return { flag: signs.length >= 2, signs: signs };
@@ -414,8 +429,10 @@
   }
 
   /* Your normal for one signal: the 60 nights before the last 7, so a week that drifts is measured against what came
-     before it. Until those hold 7 nights, every earlier night in the 67 counts. */
-  function normal(days, day, f, info) {
+     before it. Until those hold 7 nights, every earlier night in the 67 counts. With cycle tracking on, the same half of
+     earlier cycles comes first. */
+  function normal(days, day, f, info, x) {
+    var half = sameHalf(days, day, f, x); if (half) { if (info) info.half = true; return half; }
     var all = history(days, day, f, 67, info), i = {}, wk = history(days, day, f, 7, i);
     // history lists the newest first, one source at a time, so the week's own nights lead the list.
     var older = !i.bridged && !(info && info.bridged) ? all.slice(wk.length) : all;
@@ -426,7 +443,7 @@
     var r = days[day]; if (!r) return null;
     var parts = [], notes = [], info = {}, hv = signal(r, 'hrv'), hr = signal(r, 'hrAvg');
     // How it moves: nights so far, and whether there are enough of them for a normal.
-    var hBase = hr ? normal(days, day, 'hrAvg', info) : [], vBase = hv ? normal(days, day, 'lnHrv', info) : [];
+    var hBase = hr ? normal(days, day, 'hrAvg', info, goals) : [], vBase = hv ? normal(days, day, 'lnHrv', info, goals) : [];
     function hrPart(min) { return hBase.length < min ? null : clamp(curve(hr, C.hr) - 9 * Math.max(0, hr - mean(hBase)), 0, 100); }
     function zOf(v, floor) { return (v - mean(vBase)) / Math.max(sd(vBase) || 0, floor); }
     var hrS = hr ? hrPart(7) : null, nightS = null, weekS = null, weekV = '–';
@@ -445,9 +462,11 @@
     parts.push({ k: 'HRV last night', w: 20, score: nightS, v: hv ? Math.round(hv) + ' ms' : '–' });
     parts.push({ k: 'HRV over 7 days', w: 20, score: weekS, v: weekV });
     var t = typeof r.tempDev === 'number' ? r.tempDev : null, tv = t === null ? '–' : tempDiff(t, goals && goals.us);
-    parts.push({ k: 'Body temperature', w: 12.5, score: t === null ? null : curve(Math.abs(t), C.temp), v: tv });
-    if (t !== null && t >= 0.5) notes.push('Body temperature is ' + tv + ' from normal. Watch for signs of getting sick.');
-    var rb = typeof r.resp === 'number' && r.resp > 0 ? normal(days, day, 'resp') : [], up = rb.length >= 7 ? r.resp - mean(rb) : null;
+    // Only warmth costs points: illness raises it, while a cool room or a loose ring lowers it.
+    var warm = warmth(days, day, goals);
+    parts.push({ k: 'Body temperature', w: 12.5, score: warm === null ? null : curve(Math.max(0, warm), C.temp), v: tv });
+    if (warm !== null && warm >= 0.5) notes.push('Body temperature is ' + tempDiff(warm, goals && goals.us) + ' from normal. Watch for signs of getting sick.');
+    var rb = typeof r.resp === 'number' && r.resp > 0 ? normal(days, day, 'resp', null, goals) : [], up = rb.length >= 7 ? r.resp - mean(rb) : null;
     parts.push({ k: 'Breathing rate', w: 12.5, score: up === null ? null : curve(Math.max(0, up), C.resp), v: typeof r.resp === 'number' && r.resp > 0 ? Math.round(r.resp * 10) / 10 + ' a minute' : '–' });
     // Context without points: sleep has its own score, and yesterday's effort shows up in the heart readings.
     var y = days[addDays(day, -1)], lb = y && val(y, 'activeCal') != null ? history(days, addDays(day, -1), 'activeCal', 14) : [], med = median(lb);
@@ -478,6 +497,7 @@
     }
     if (nightS === null || hrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
     if (info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
+    if (info.half) notes.push('Compared with the same half of your earlier cycles.');
     var ill = illness(days, day, goals), value = whole100(combine(parts), parts, ['Heart rate asleep', 'HRV last night', 'HRV over 7 days']);
     if (ill.flag) { value = Math.min(value, 40); notes.unshift('Possible early signs of illness: ' + ill.signs.join(' and ') + '. Take it easy, and watch for symptoms.'); }
     else if (ill.drank) notes.unshift('Last night shows ' + ill.signs.join(' and ') + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');

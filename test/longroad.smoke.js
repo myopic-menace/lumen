@@ -97,4 +97,13 @@ A.click('mroadgo', 'easy'); check('a session starts from the step', clean(A) && 
 /* ---------- sample data ---------- */
 S = LS.migrate({ days: {}, imports: [], sample: true }); P.ingestFile(S.days, 's.json', JSON.stringify(SM.make(DAY, 60))); A = app(S, { clock: at(DAY) }); before = JSON.stringify(A.st() && A.st().longPlan); A.click('mopen', 'roadmap');
 check('sample data shows a plan, says it is a sample and saves nothing', clean(A) && /sample/i.test(A.text()) && JSON.stringify(A.st().longPlan) === before, A);
+/* ---------- 0.133: an estimate needs a height and a weight ---------- */
+A = open(person()); check('with no height or weight it asks, once, for both', count(A, /Add your height and weight/g) === 1 && clean(A), A);
+A.click('mwhopen', 'weight'); check('the ask opens the height field', /Height, feet/.test(A.text()) && clean(A), A); A.back(); check('and Back returns to the roadmap', /<h1>Roadmap/.test(A.html()), A);
+S = person(); S.heightCm = 178; A = open(S); check('then only for the weight', /Add your weight/.test(A.text()) && !/Add your height/.test(A.text()), A); A.click('mwhgo', 'kg'); check('which opens the weight form', /Weight/.test(A.text()) && clean(A), A);
+LS.add(S, 'weight', { kg: 79 }, { at: DAY + 'T07:00' }); A = open(S); check('and then for neither', !/Add your (height|weight)/.test(A.text()) && clean(A), A);
+
+A = app(person(), { clock: at(DAY) }); A.tab('trends'); A.click('vtab', 'metrics'); A.click('vall'); A.click('vgrp', 'activity'); A.click('vopen', 'activity:vo2est');
+check('the empty chart says what the estimate needs', /once it knows your height and weight\./.test(A.text()) && /data-act="mwhopen" data-id="weight"/.test(A.html()) && clean(A), A);
+
 console.log(n + ' longevity roadmap checks run');

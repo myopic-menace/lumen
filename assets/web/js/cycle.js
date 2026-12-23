@@ -70,6 +70,19 @@
     }
     return null;
   }
+  /* Which side of ovulation each day falls on, for comparing a night with nights like it: 'after' or 'before', and null
+     for the days around it and wherever it is not known. After ovulation the body runs warmer, the heart a little
+     faster and breathing quicker for about two weeks, and none of that is illness or poor recovery. The current cycle
+     is judged by the usual length, so it needs two complete ones. A period that is late is still after. */
+  function sides(log, today) {
+    var P = periods(log, today), st = status(log, today), memo = {};
+    return function (day) {
+      if (day in memo) return memo[day];
+      var ph = phaseOf(P, day), n = st.enough ? dnum(day) - dnum(st.lastStart) + 1 : 0, ov = st.avgLen - 14;
+      if (!ph && n >= 1 && n <= st.avgLen + 14 && day <= today) ph = day <= st.lastEnd ? 'period' : Math.abs(n - ov) <= 2 ? 'fertile' : n < ov ? 'follicular' : 'luteal';
+      return memo[day] = !ph || ph === 'fertile' ? null : ph === 'luteal' ? 'after' : 'before';
+    };
+  }
   // Ring and day numbers by phase over complete past cycles: { phase: { hrv, hrLow, tempDev, total (s), n } }.
   // Only once two complete cycles are known; a phase with fewer than 3 nights is left out.
   function byPhase(log, days, today) {
@@ -167,7 +180,7 @@
     return r.length >= 2 ? { n: r.length, rise: Math.round(r.reduce(function (s, x) { return s + x; }, 0) / r.length * 100) / 100 } : null;
   }
 
-  var api = { history: history, marks: marks, tempCycles: tempCycles, tempRise: tempRise, BLEED: BLEED, FLOW: FLOW, SYMPTOMS: SYMPTOMS, PHASE: PHASE, periods: periods, status: status, phaseOf: phaseOf, byPhase: byPhase, symptomCounts: symptomCounts, entries: entries };
+  var api = { sides: sides, history: history, marks: marks, tempCycles: tempCycles, tempRise: tempRise, BLEED: BLEED, FLOW: FLOW, SYMPTOMS: SYMPTOMS, PHASE: PHASE, periods: periods, status: status, phaseOf: phaseOf, byPhase: byPhase, symptomCounts: symptomCounts, entries: entries };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenCycle = api;
 })(this);

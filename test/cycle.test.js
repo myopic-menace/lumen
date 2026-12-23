@@ -99,4 +99,14 @@ t('0.87 temperature by cycle day and the rise after ovulation', () => {
   assert.strictEqual(CY.tempRise(C.slice(0, 2)), null, 'one cycle is not a pattern');
 });
 
+t('which half of a cycle a day is in: before, after, or not known', () => {
+  const log = []; period(log, '2026-09-01', 5); period(log, '2026-09-29', 5); period(log, '2026-10-27', 5);
+  const f = CY.sides(log, '2026-11-20');
+  assert.strictEqual(f('2026-09-02'), 'before'); assert.strictEqual(f('2026-09-24'), 'after'); assert.strictEqual(f('2026-09-15'), null, 'around ovulation');
+  assert.strictEqual(f('2026-08-20'), null, 'before the first period logged'); assert.strictEqual(f('2026-11-04'), 'before'); assert.strictEqual(f('2026-11-18'), 'after');
+  assert.strictEqual(CY.sides(log, '2026-11-28')('2026-11-27'), 'after', 'a late period is still after'); assert.strictEqual(CY.sides(log, '2027-02-01')('2027-01-30'), null, 'long gone is not known');
+  assert.strictEqual(CY.sides([], '2026-11-20')('2026-11-18'), null);
+  const one = []; period(one, '2026-10-27', 5); assert.strictEqual(CY.sides(one, '2026-11-20')('2026-11-18'), null, 'one period is not a pattern');
+});
+
 console.log(n + ' cycle tests passed');
