@@ -226,7 +226,9 @@
       { k: 'every', label: 'N (1 to 999)', kind: 'n', min: 1, max: 999 }, { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'monthDays', kind: 'j' }, { k: 'fromCompletion', kind: 'b' },
       { k: 'flagged', kind: 'b' }, { k: 'quest', kind: 'b' }, { k: 'subtasks', kind: 'j' }, { k: 'done', kind: 'b' }, { k: 'doneAt', kind: 't' },
       { k: 'lastDone', kind: 't' }, { k: 'doneCount', kind: 'n', min: 0, max: 1e9 }, { k: 'todayCount', kind: 'n', min: 0, max: 1e6 },
-      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] }],
+      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
+      // dom: the day of the month a monthly or yearly repeat began on (29 to 31), kept while due is still domDue (habits.js anchor).
+      { k: 'dom', kind: 'n', min: 1, max: 31 }, { k: 'domDue', kind: 't' }],
     list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
     supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' },
       { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },

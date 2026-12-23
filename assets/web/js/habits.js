@@ -231,11 +231,21 @@
     }
   }
   function interval(t) { return ['days', 'weeks', 'months', 'years'].indexOf(t.repeat) >= 0; }
-  function step(t, day, k) {
+  /* The day of the month a monthly or yearly repeat is tied to. A due date is kept as it lands, so the 31st becomes
+     the 28th in February, and counting on from the 28th it stayed the 28th for good. finish() now keeps the day it
+     began on (dom). It is trusted only while the due date is still the one Lumen set then (domDue): a date changed by
+     hand starts from its own day. 0 for every other repeat. */
+  function anchor(t) {
+    if (t.repeat !== 'months' && t.repeat !== 'years' || !t.due) return 0;
+    return t.dom >= 1 && t.dom <= 31 && t.domDue === t.due ? t.dom : parts(t.due)[2];
+  }
+  function step(t, day, k, dom) {
     var n = Math.max(1, t.every || 1) * k;
     if (t.repeat === 'weeks') return addDays(day, 7 * n);
-    if (t.repeat === 'months') return addMonths(day, n);
-    if (t.repeat === 'years') return addMonths(day, 12 * n);
+    if (t.repeat === 'months' || t.repeat === 'years') {
+      var s = addMonths(day, t.repeat === 'years' ? 12 * n : n), p = parts(s);
+      return dom ? fmt(p[0], p[1], Math.min(dom, daysIn(p[0], p[1]))) : s;
+    }
     return addDays(day, n);
   }
   function nextDue(t, done) {
@@ -243,7 +253,7 @@
     var from = !t.due || t.due < done ? done : t.due;
     if (interval(t)) {
       if (t.fromCompletion || !t.due) return step(t, done, 1);
-      for (var k = 1; k < 5000; k++) { var s = step(t, t.due, k); if (s > from) return s; }
+      for (var k = 1, dom = anchor(t); k < 5000; k++) { var s = step(t, t.due, k, dom); if (s > from) return s; }
       return step(t, done, 1);
     }
     for (var i = 1; i < 800; i++) { var d = addDays(from, i); if (matches(t, d)) return d; }
@@ -272,7 +282,7 @@
     else if (L.type === 'checklist') { f.done = true; f.doneAt = at; }
     else {
       var nd = nextDue(t, day);
-      if (nd) { f.prevDue = t.due || 'none'; f.due = nd; f.subtasks = subs; f.snooze = ''; }
+      if (nd) { f.prevDue = t.due || 'none'; f.due = nd; f.subtasks = subs; f.snooze = ''; var dom = t.fromCompletion ? 0 : anchor(t); if (dom > 28) { f.dom = dom; f.domDue = nd; } else if (t.dom !== undefined) f.dom = f.domDue = undefined; }
       else { f.done = true; f.doneAt = at; }
     }
     LS.saveItem(S, 'todo', f, { now: now });
@@ -287,7 +297,7 @@
     var f = { id: id };
     if (t.quest) { if (t.lastDone !== day || !t.todayCount) return t; f.todayCount = t.todayCount - 1; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); }
     else if (t.done) { f.done = false; f.doneAt = ''; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); }
-    else if (t.prevDue && t.lastDone === day) { f.due = t.prevDue === 'none' ? undefined : t.prevDue; f.prevDue = undefined; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); }
+    else if (t.prevDue && t.lastDone === day) { f.due = t.prevDue === 'none' ? undefined : t.prevDue; f.prevDue = undefined; f.doneCount = Math.max(0, (t.doneCount || 1) - 1); if (t.dom !== undefined) f.domDue = f.due; }
     else return t;
     LS.saveItem(S, 'todo', f, { now: now });
     var mine = S.log.filter(function (e) { return e.type === 'todo' && e.item === id && e.day === day && !e.del; });

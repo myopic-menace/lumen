@@ -112,4 +112,18 @@ t('the session behind a workout, and its average', () => {
   assert.strictEqual(ZN.sessionFor(S, e, true).id, 'lumen-1');
 });
 
+t('a workout after midnight counts for the evening before, like its log entry', () => {
+  const S = { hrAge: 40, hrz: { 'lumen-1': { at: '2026-12-14T00:30', min: 30, ex: 1, bins: { '115': 1800 } }, 'lumen-2': { at: '2026-12-14T03:00', min: 20, ex: 1, bins: { '115': 1200 } } } };
+  assert.strictEqual(Math.round(ZN.day(S, '2026-12-13')[2]), 30);   // 12:30 AM is still the 13th
+  assert.strictEqual(Math.round(ZN.day(S, '2026-12-14')[2]), 20);   // 3:00 AM starts the 14th
+  assert.strictEqual(ZN.span(S, '2026-12-13', '2026-12-13').sessions, 1);
+  assert.strictEqual(ZN.span(S, '2026-12-14', '2026-12-14').sessions, 1);
+  S.hrz['hc-x'] = { at: '2026-12-15', min: 10, bins: { '115': 600 } };   // no time of day: it stays on its date
+  assert.strictEqual(Math.round(ZN.day(S, '2026-12-15')[2]), 10); assert.strictEqual(ZN.span(S, '2026-12-15', '2026-12-15').sessions, 1);
+  delete S.hrz['hc-x'];
+  S.plan = { dayStart: 0 };                                           // a day that starts at midnight
+  assert.strictEqual(ZN.day(S, '2026-12-13'), null);
+  assert.strictEqual(Math.round(ZN.day(S, '2026-12-14')[2]), 50);
+});
+
 console.log(n + ' heart rate zone checks passed');

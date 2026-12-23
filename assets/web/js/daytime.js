@@ -155,12 +155,15 @@
      minutes) and stress load (stressed minutes), 50 / 30 / 20. An imported level is used for days before Lumen had
      its own. Needs 7 days of each. { level, score, parts } or null. readinessOf(d) gives a day's readiness score. */
   function resilience(days, day, readinessOf) {
-    var rd = [], rest = [], str = [];
+    var rd = [], rest = [], str = [], seen = [];
     for (var i = 0; i < 14; i++) {
       var d = addDays(day, -i), r = days[d]; if (!r) continue;
-      var s = readinessOf ? readinessOf(d) : null; if (s !== null && s !== undefined) rd.push(s);
+      seen.push(d);
       if (r.stressMin !== undefined && r.restoreMin !== undefined && r.stressSource === 'ring') { rest.push(r.restoreMin); str.push(r.stressMin); }
     }
+    // The readiness scores are only needed once there is a week of daytime readings to set them against. Working out
+    // fourteen of them for a day that can have no answer was most of what Explore did for anyone without those readings.
+    if (rest.length >= 7) seen.forEach(function (d) { var s = readinessOf ? readinessOf(d) : null; if (s !== null && s !== undefined) rd.push(s); });
     if (rd.length < 7 || rest.length < 7) {
       var own = days[day] && days[day].resilience;
       return own ? { level: own, imported: true } : null;

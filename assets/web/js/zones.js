@@ -54,6 +54,14 @@
     return { avg: Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length), max: Math.max.apply(null, v), min: Math.min.apply(null, v) };
   }
   function counts(id, rec) { return !!rec && (id.indexOf('lumen-') !== 0 || rec.ex === 1); }
+  /* The day a session counts for: the day its workout is logged on. Lumen's day starts at 3 AM unless changed (store.js
+     dayOf), so a workout at half past midnight belongs to the evening before, in the log and here alike. Before 0.133.2
+     its zone minutes showed up a day later than the workout they came from. */
+  var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null), SCD = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+  function startOf(S) { return LS && LS.dayStartOf ? LS.dayStartOf(S) : 180; }
+  // Before the day's start. A stamp with no time in it, or one that can't be read, is not early.
+  function early(at, ds) { return at.length >= 16 && at.charCodeAt(10) === 84 && +at.slice(11, 13) * 60 + +at.slice(14, 16) < ds; }
+  function dayOf(S, at) { at = String(at); var c = at.slice(0, 10); return early(at, startOf(S)) ? SCD.addDays(c, -1) : c; }
   function stamp(ms, off) { var d = new Date(ms + (off || 0) * 1000); return d.toISOString().slice(0, 16); }
   // Keep the bands from a Health Connect read. Returns how many sessions were new or changed.
   function collect(S, raw, today) {
@@ -71,9 +79,11 @@
   // Minutes in each zone on one day (index 0 below zone 1), or null when no session that day had heart rate.
   function day(S, d) {
     var max = maxHr(S); if (!max || !S.hrz) return null;
-    var out = null;
+    // Trends asks this for every day it draws, so the two dates a session can carry are found once, not for each session.
+    var out = null, ds = startOf(S), next = ds > 0 ? SCD.addDays(d, 1) : '';
     Object.keys(S.hrz).forEach(function (k) {
-      var r = S.hrz[k]; if (!counts(k, r) || String(r.at).slice(0, 10) !== d) return;
+      var r = S.hrz[k]; if (!counts(k, r)) return;
+      var at = String(r.at), c = at.slice(0, 10); if (c === d ? early(at, ds) : c !== next || !early(at, ds)) return;
       var z = split(r.bins, max); out = out || [0, 0, 0, 0, 0, 0];
       for (var i = 0; i < 6; i++) out[i] += z[i] / 60;
     });
@@ -109,7 +119,7 @@
     var max = maxHr(S), out = { mins: [0, 0, 0, 0, 0, 0], sessions: 0, max: max };
     if (!max || !S.hrz) return out;
     Object.keys(S.hrz).forEach(function (k) {
-      var r = S.hrz[k], d = String(r && r.at).slice(0, 10); if (!counts(k, r) || d < from || d > to) return;
+      var r = S.hrz[k], d = r ? dayOf(S, r.at) : ''; if (!counts(k, r) || d < from || d > to) return;
       var z = split(r.bins, max); out.sessions++;
       for (var i = 0; i < 6; i++) out.mins[i] += z[i] / 60;
     });
