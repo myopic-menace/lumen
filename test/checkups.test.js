@@ -14,7 +14,7 @@ t('each one only shows for the people it is for', () => {
   const on = (k, sex, ages) => { for (let a = 19; a < 95; a++) assert.equal(!!get(k, { age: a, sex }), a >= ages[0] && a <= ages[1], k + ' ' + sex + a); };
   on('breast', 'f', [40, 74]); on('breast', 'm', [99, 0]); on('cervix', 'f', [21, 65]); on('colon', 'm', [45, 75]); on('zoster', 'm', [50, 200]); on('rsv', 'f', [75, 200]); on('hepb', 'm', [19, 59]); on('hepc', 'm', [19, 79]);
   on('breast', null, [99, 0]); on('lung', 'm', [99, 0]);
-  assert.ok(get('lung', { age: 60, smoked: true })); assert.ok(get('aorta', { age: 70, smoked: true })); assert.ok(!get('aorta', { age: 70, sex: 'f', smoked: true }));
+  assert.ok(get('lung', { age: 60, heavy: true })); assert.ok(!get('lung', { age: 60, smoked: true })); assert.ok(get('aorta', { age: 70, smoked: true })); assert.ok(!get('aorta', { age: 70, sex: 'f', smoked: true }));
 });
 t('a dated record is counted from its day, and the clinic\'s own date wins', () => {
   const td = d => ({ log: [exam('vaccination', 'Tdap', d)] });
@@ -47,5 +47,39 @@ t('doses, once-only shots and tests with their own timing', () => {
 t('home blood pressure readings count', () => {
   const l = [{ type: 'metric', name: 'Blood pressure systolic', value: 118, day: '2026-10-01' }];
   assert.equal(st('bp', { age: 45, log: l }), 'ok'); assert.equal(st('bp', { log: [{ ...l[0], day: '2024-06-01' }] }), 'ok');
+});
+t('every question has answers, and every answer is one the rules can read', () => {
+  for (const I of CK.ITEMS) {
+    const q = CK.question(I.k), x = { age: Math.max(30, I.min || 0), sex: I.sex || 'f', smoked: true, heavy: true }; assert.ok(q.title && q.opts.length > 1, I.k);
+    for (const [c] of q.opts) { const a = CK.answer(I.k, c, T), i = get(I.k, { ...x, answers: { [I.k]: a } }); assert.ok(i, I.k + c); if (c === 'never') assert.equal(i.state, 'due', I.k); if (/^(year|season|two|yes)$/.test(c) && I.k !== 'colon' && I.k !== 'cervix') assert.ok(/ok|soon|unsure/.test(i.state), I.k + c); assert.ok(typeof CK.lastSay(i) === 'string'); }
+    assert.equal(get(I.k, { ...x, answers: { [I.k]: CK.answer(I.k, 'unsure', T) } }).state, 'unsure', I.k);
+  }
+});
+t('only what Lumen can\'t tell is asked, and never twice', () => {
+  let x = X({ log: [exam('dental', '', '2026-09-01'), exam('vaccination', 'Tdap', '2020-01-01')] }), q = CK.questions(x);
+  assert.deepEqual(q, ['eye', 'flu', 'hepb', 'bp', 'hepc', 'hiv']);
+  q.forEach(k => { x.answers[k] = CK.answer(k, 'unsure', T); }); assert.deepEqual(CK.questions(x), []);
+  assert.deepEqual(CK.questions(X({ age: 60 }))[0], 'smoke'); assert.ok(!CK.questions(X({ age: 60, smoked: false })).includes('smoke'));
+});
+t('the kind of test is asked when it decides', () => {
+  const x = X({ age: 60, smoked: false, answers: { colon: CK.answer('colon', 'mid', T) } }); assert.equal(CK.list(x).find(i => i.k === 'colon').state, 'unsure'); assert.ok(CK.questions(x).includes('colon:test'));
+  const s = c => { const y = { ...x, answers: { colon: CK.answer('colon:test', c, T, x.answers.colon) } }; assert.ok(!CK.questions(y).includes('colon:test')); return CK.list(y).find(i => i.k === 'colon').state; };
+  assert.equal(s('Colonoscopy'), 'ok'); assert.equal(s('FIT'), 'due'); assert.equal(s('unsure'), 'unsure');
+});
+t('flu answers follow the season, not the calendar year', () => {
+  const f = (c, d) => st('flu', { today: d, answers: { flu: CK.answer('flu', c, d) } });
+  assert.equal(f('season', T), 'ok'); assert.equal(f('before', T), 'due'); assert.equal(f('season', '2026-02-01'), 'ok'); assert.equal(f('before', '2026-06-01'), 'ok');
+});
+t('"last year" and "2 to 5 years ago" leave no gap between them, whatever the month', () => {
+  for (const d of ['2026-01-02', '2026-06-15', T]) { const a = CK.range('last', d), b = CK.range('mid', d), g = (Date.parse(a.from) - Date.parse(b.to)) / 864e5; assert.equal(g, 1, d); }
+});
+t('news gives each day something newly comes due, once', () => {
+  const log = [exam('dental', '', '2026-01-10'), exam('vaccination', 'Td', '2017-01-10'), exam('eye exam', '', '2024-06-01')];
+  assert.deepEqual(CK.news(X({ log }), 28), ['2027-01-10']); assert.deepEqual(CK.news(X({ log, today: '2027-01-10' }), 28), [], 'already due is not news');
+  assert.deepEqual(CK.news(X({ today: '2026-08-20', answers: { flu: { none: true } } }), 28), ['2026-09-01']);
+});
+t('two shingles shots: one said, one had', () => {
+  assert.equal(st('zoster', { age: 60, answers: { zoster: { doses: 1 } } }), 'due'); assert.equal(st('zoster', { age: 60, answers: { zoster: { doses: 2 } } }), 'ok');
+  assert.equal(CK.lastSay(get('zoster', { age: 60, answers: { zoster: { doses: 1 } } })), '1 of 2 doses so far');
 });
 console.log('\n' + n + ' checkups tests passed');

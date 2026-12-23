@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.132.0** · [Checkups due, and balance after the gym](releases/notes-0.132.0.md) · [checkups](docs/CHECKUPS.md) · [balance](docs/BALANCE.md)
+
 **0.131.0** · [Stress and time outside shape your one next step](releases/notes-0.131.0.md) · [how](docs/STRESS-AND-OUTSIDE.md)
 
 **0.130.1** · [Workout heart rate with the screen off, and other fixes from a deep audit](releases/notes-0.130.1.md)

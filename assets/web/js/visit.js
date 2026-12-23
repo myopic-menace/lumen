@@ -29,7 +29,7 @@
     });
     return out;
   }
-  /* x: { date, items, note, symptoms, numbers, labs, care } as the app gathers them. */
+  /* x: { date, items, note, checks (lines ready to print), symptoms, numbers, labs, care } as the app gathers them. */
   function build(x) {
     var S = [];
     if (x.items && x.items.length) S.push({ t: 'Medications and supplements', lines: x.items.map(function (i) {
@@ -38,6 +38,7 @@
     }) });
     var q = String(x.note || '').trim();
     if (q) S.push({ t: 'Questions and notes', lines: q.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean) });
+    if (x.checks && x.checks.length) S.push({ t: 'Checkups to ask about', lines: x.checks });
     if (x.symptoms && x.symptoms.length) S.push({ t: 'Symptoms, last 30 days', lines: x.symptoms.map(function (s) { return s.name + ': ' + s.n + (s.n === 1 ? ' day' : ' days') + (s.last ? ', last ' + s.last : ''); }) });
     if (x.numbers && x.numbers.length) S.push({ t: 'Numbers, last 30 days', lines: x.numbers.map(function (n) { return n.label + ': ' + n.now + (n.before ? ' (the 30 days before: ' + n.before + ')' : ''); }) });
     if (x.labs && x.labs.length) S.push({ t: 'Recent labs', lines: x.labs.map(function (l) { return l.name + ': ' + l.value + ' (' + l.day + ')' + (l.flag ? ', ' + l.flag : ''); }) });

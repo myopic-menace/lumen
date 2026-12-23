@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -368,6 +368,7 @@
       try { srem = srem.concat(FY.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); }, today())); } catch (e) { }
       try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
       srem = srem.concat(weekReminders(Date.now()));
+      try { srem = srem.concat(checkReminders(Date.now())); } catch (e) { }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       return { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
   }
@@ -452,6 +453,7 @@
       else if (a === 'breathe') { tab = 'today'; go('today'); qAct('qbreathe', /^(slow|box|4-7-8|sigh)$/.test(id) ? id : '4-7-8'); eveBreath(); }
       else if (a === 'tonight') { tab = 'today'; go('today'); met = { page: 'tonight' }; render(true); }
       else if (a === 'whole') wholeOpen('trends');
+      else if (a === 'checkups') go('today', null, { page: 'checks' });
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
       else if (a === 'flow' && /^(food|supp|checkin|move|cycle|glp)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
@@ -1227,6 +1229,8 @@
     if (met.page === 'supps') return viewSuppTiming();
     if (met.page === 'roadmap') return viewRoadmap();
     if (met.page === 'gym') return viewGym();
+    if (met.page === 'checks') return viewChecks();
+    if (met.page === 'balance') return viewBalance();
     if (met.page === 'roadstep') return viewRoadStep();
     if (met.page === 'roadset') return viewRoadSet();
     if (met.page === 'roadfit') return viewRoadFit();
@@ -1706,7 +1710,7 @@
     });
     var labs = CR.labs(S.log).slice(0, 8).map(function (g) { return { name: g.name, value: (g.latest.entered || String(g.latest.value)) + (g.latest.unit ? ' ' + g.latest.unit : ''), day: nice(g.latest.day, true) }; });
     var care = CR.history(S.log).slice(0, 4).map(function (e) { return { title: CR.title(e), day: nice(e.day, true) }; });
-    return VS.build({ date: nice(d), items: items, note: (S.visit || {}).note, symptoms: symptoms, numbers: numbers, labs: labs, care: care });
+    return VS.build({ date: nice(d), items: items, note: (S.visit || {}).note, symptoms: symptoms, numbers: numbers, labs: labs, care: care, checks: checkNotes() });
   }
   function viewVisit() {
     var V = visitData(), h = flowHead('Appointment summary', null);
@@ -1823,6 +1827,9 @@
     return rd >= 85 ? 'Readiness ' + rd + ': a good day to push if you feel like it.' : rd < 60 ? 'Readiness ' + rd + ': a minimum viable day or rest may fit better today.' : 'Readiness ' + rd + ': a normal day fits.';
   }
   function metBack() {
+    if (bal && met?.page === 'balance') { balStop(); render(true); return; }
+    if (met?.q) { met.q = null; render(true); return; } // a question opened from the checkups list
+    if (met?.back === 'care') { met = null; openLogDay(today()); wHide = false; flowAct('fopen', 'care'); render(true); return; }
     if (met?.back?.page) { met = met.back; tvPick = null; render(true); return; } // opened from a page that is itself open
     if (met?.back) { var mb = met.back; met = null; tvPick = null; go(mb); return; }
     met = met?.from ? { page: met.from, back: met.home } : null;
@@ -1831,6 +1838,8 @@
   function metAct(a, id) {
     if (/^mgym/.test(a)) return gymAct(a);
     if (/^mwh/.test(a)) return wholeAct(a, id);
+    if (/^mck/.test(a)) return checkAct(a, id);
+    if (/^mbal/.test(a)) return balAct(a, id);
     if (rmAct(a, id)) return true;
     if (coachAct(a, id)) return true;
     if (a === 'mopen') {
@@ -1838,6 +1847,7 @@
       // A page opened from the Roadmap goes back to the Roadmap, and from there to where the Roadmap was opened.
       var from = met && (met.page === 'roadmap' || met.from === 'roadmap') && id !== 'roadmap' ? 'roadmap' : null, home = from ? (met.page === 'roadmap' ? met.back : met.home) : undefined;
       if (id === 'whole') { wholeOpen(tab === 'trends' ? 'trends' : null); return true; }
+      if (/^(checks|balance)$/.test(id)) { var here = tab === 'today' ? met : flow === 'care' ? 'care' : tab; balStop(); haptic(); go('today', null, { page: id, back: here || undefined }); return true; }
       if (met && /^wh/.test(met.page || '')) { met = { page: id, back: met }; tvPick = null; haptic(); render(true); return true; }
       if ((id === 'roadmap' || id === 'gym') && tab !== 'today') { haptic(); go('today', null, { page: id, back: tab }); return true; }
       if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
@@ -2090,7 +2100,7 @@
       if (G.kind === 'lift') h += '<div class="gym-ex">' + G.plans.map(function (x) { var s = x.target[0]; return '<div><b>' + esc(exName(x)) + '</b><span>' + x.target.length + ' × ' + s.reps + (s.kg === undefined ? '' : ' at ' + toShow({ unit: 'kg' }, s.kg) + ' ' + esc(LS.shownUnit('kg', S.units))) + '</span></div>'; }).join('') + '</div>';
       h += '<button class="btn" data-act="mgymgo">' + (S.workout ? 'Continue' : 'Start') + '</button>';
     }
-    h += strip + '</div>' + bench + '<div class="glass card lr-big gym"><span class="kicker">This week</span><div class="gym-days">' + week.map(function (o) {
+    h += strip + '</div>' + '<div class="glass sk-list"><button class="simple-row" data-act="mopen" data-id="balance">' + badge('walk', 'violet', true) + '<span><b>Balance and mobility</b><small>' + (balDone(nd) ? 'Done today' : G && G.done && !gymRest() ? 'You’re warm. Five moves, 5 minutes' : 'Five moves, 5 minutes, after the gym') + '</small></span>' + CHEV + '</button></div>' + bench + '<div class="glass card lr-big gym"><span class="kicker">This week</span><div class="gym-days">' + week.map(function (o) {
       var es = o.done ? LS.forDay(S, o.d) : [], lifts = es.filter(function (e) { return e.type === 'strength'; }).length, tr = o.done && trainOf(o.d) || {};
       var sub = o.done ? 'Done · ' + (o.kind === 'lift' && lifts ? lifts + (lifts === 1 ? ' exercise' : ' exercises') : Math.round(o.kind === 'lift' ? tr.str : tr.mod + tr.vig) + ' minutes') : o.past ? 'Not done' : o.today && G ? (G.kind === 'lift' ? G.list.length + ' exercises' : G.min + ' minutes') : o.kind === 'lift' ? 'Weights come from your last workout' : 'A pace you can talk at';
       return '<div' + (o.d === nd ? ' class="t"' : '') + '><i>' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '</i><span><b>' + gymName(o.kind) + '</b><small>' + sub + '</small></span>' + (o.done ? ic('check') : '') + '</div>';
@@ -2930,6 +2940,8 @@
     }
     if (!S.sample) add('Go to','Gym','Your weekday gym plan and today\'s workout','lift','violet','gym plan weekday lift strength workout treadmill benchmarks',()=>{ go('today'); metAct('mopen','gym'); });
     add('Go to','Whole health','Twelve areas, what needs work and your one next step','pulse','aqua','whole health wheel areas overall sleep fitness strength blood pressure food weight waist height mood digestion teeth checkups week sunday summary',()=>{ metAct('mopen','whole'); });
+    if (!S.sample) add('Go to','Checkups','Visits, screenings and vaccines due','clip','peri','checkups vaccines shots flu tetanus dentist dental eye exam screening mammogram colon due preventive',()=>metAct('mopen','checks'));
+    if (!S.sample) add('Go to','Balance and mobility','Five moves after the gym, and the one-leg stand','walk','violet','balance mobility stretch stretching flexibility one leg stand test hip ankle',()=>metAct('mopen','balance'));
     if (!S.sample) add('Go to','Longevity roadmap','Your steps this week, blood work and fitness check','flag','aqua','this week roadmap focus plan goal longevity look-back fitness check',()=>{ go('today'); metAct('mopen','roadmap'); });
     add('Go to','Habits','Today\'s habits','check','aqua','habit routine',()=>go('habits'));
     add('Go to','To-dos','Open tasks','check','peri','todo task list',()=>go('habits'));
@@ -5081,6 +5093,7 @@
     h += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary notification', 'Sleep, readiness and your one next step, after the morning read.');
     h += how('The morning read is one short Bluetooth read a day, after the time you set. If the ring is out of reach it tries again every 20 minutes until noon. The summary is worked out on this phone the same way as Today. Turning the summary on also turns on the morning read.') + '</div>';
     if (!S.sample) h += kick('Sunday') + '<div class="glass card">' + toggle('xalweek', sundayOn(), 'Your week in health', 'Sunday at 10 AM: what got better, and your one next step.') + '</div>';
+    if (S.checks && !S.sample) h += kick('Checkups') + '<div class="glass card">' + toggle('xalcheck', S.checks.remind !== false, 'When something comes due', 'Once, at 10 AM that day. It doesn’t repeat.') + '</div>';
     h += kick('Heart rate') + '<div class="glass card">' + toggle('xalhr', !!B.hr.on, 'Heart rate up while sitting still', 'Offers two minutes of slow breathing when it stays high.');
     if (B.hr.on) {
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
@@ -5101,6 +5114,7 @@
       toast(B.move.on ? 'Move nudges on' : 'Move nudges off');
     }
     else if (a === 'xalmoveask') { callAsync('moveAsk', {}).then(function () { syncPhone(); render(); }); return true; }
+    else if (a === 'xalcheck') { checkSet(function (C) { C.remind = C.remind === false; }); if (S.checks.remind) askNotify(); toast(S.checks.remind ? 'Lumen will tell you once' : 'Checkup reminders off'); }
     else if (a === 'xalweek') { S.wholeWeek = !sundayOn(); if (S.wholeWeek) askNotify(); toast(S.wholeWeek ? 'Your week comes on Sundays at 10 AM' : 'Sunday summary off'); }
     else if (a === 'xalafter') B.move.after = [45, 60, 90, 120].indexOf(+id) >= 0 ? +id : 60;
     else if (a === 'xalhours') {
@@ -6578,7 +6592,7 @@
      'tip:<pattern>' for the Patterns suggestion, 'limit:<exposure>' for the one-thing ranking) to { label, at }.
      Settings → Hidden suggestions lists them with Show again. Safety prompts and first-run setup can't be hidden. */
   var nextShown = null;
-  var NEVER_LABEL = { 'next:qstart:morning': 'Morning check-in', 'next:qstart:evening': 'Evening review', 'next:bquick:move': 'Movement suggestions on Today', 'next:nabreathe:': 'Start winding down', 'next:nacalm:': 'Breathing on a stressful day', 'next:naoutside:': 'Time outside' };
+  var NEVER_LABEL = { 'next:qstart:morning': 'Morning check-in', 'next:qstart:evening': 'Evening review', 'next:bquick:move': 'Movement suggestions on Today', 'next:nabreathe:': 'Start winding down', 'next:nacalm:': 'Breathing on a stressful day', 'next:naoutside:': 'Time outside', 'next:mopen:balance': 'Balance after the gym' };
   function neverCan(key) { return key !== 'next:nacheck:' && key !== 'next:qstart:setup'; }
   function neverOn(key) { return neverCan(key) && !!(S.neverSuggest && S.neverSuggest[key]); }
   function neverHide(key, label) {
@@ -6614,6 +6628,7 @@
     // 0.75.1: training keeps to its own part of the day (RM.fitsNow), so evenings stay for winding down.
     if (onToday) {
       if ((o = calmNext(false, 'breathe')) && ok(o)) return o;
+      if ((o = balNext()) && ok(o)) return o;
       let night = null; try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
       o = roadNext(hr * 60 + new Date().getMinutes(), night); if (o && ok(o)) return o;
       if ((o = calmNext(false, 'outside')) && ok(o)) return o;
@@ -8502,6 +8517,7 @@
     h += '<div class="kicker">Records</div><div class="glass card lines">' +
       careRow('labs', 'flask', 'teal', 'Labs and measurements', G.length ? G.length + (G.length === 1 ? ' test' : ' tests') + ' · latest ' + G[0].name + ', ' + nice(G[0].latest.day, true) : 'Results as written, with unit and range') +
       careRow('visit', 'clip', 'aqua', 'Appointment summary', 'What you take, your questions, symptoms and numbers, to share') +
+      careRow('checks', 'check', 'teal', 'Checkups', checkLine()).replace('data-act="fkgo"', 'data-act="mopen"') +
       careRow('exams', 'clip', 'peri', 'Care history', H.length ? H.length + (H.length === 1 ? ' record' : ' records') + ' · latest ' + CR.title(H[0]) + ', ' + nice(H[0].day, true) : 'Exams, prescriptions, vaccinations, screenings') + '</div>';
     var rm = CR.remindTimes(S);
     h += '<div class="kicker">Reminders</div><div class="glass card">' + CR.REMIND.map(function (R) {
@@ -9233,8 +9249,8 @@
   // The walk takes the whole screen, and the screen stays on while it runs: a coach you cannot see is no use.
   function mileScreen() {
     var w = S.workout, on = !!(w && w.test && tab === 'log' && !wHide && !support && !panel && !overlay() && !bundle && !logType && !logEdit && flow !== 'tag');
-    document.documentElement.classList.toggle('mile-on', on);
-    var wake = on && !w.endAt; if (wake === wakeOn || !hasNative()) return;
+    document.documentElement.classList.toggle('mile-on', on || balOn());
+    var wake = on && !w.endAt || balOn(); if (wake === wakeOn || !hasNative()) return;
     wakeOn = wake; try { call('screenOn', { on: wake }); } catch (e) { }
   }
   function viewMile() {
@@ -12728,6 +12744,8 @@
       plan: function (d) { var g = OP.plan(S, d); return { protein: g.protein > 0 ? g.protein : kg ? Math.round(kg * 1.2) : OP.DV.protein, fiber: g.fiber > 0 ? g.fiber : OP.DV.fiber }; },
       checkin: function (d) { return LS.checkin(S, d); }, no: function (d) { return ((S.careNo || {})[d] || {}).oral || []; },
       labs: function (d) { return BW.read(BW.fromLog(metrics, d), 0, S.sex).rows; }, due: function (d) { return WA.due(S.log, d, CR.title); },
+      // The checkups page, once its questions are answered. Null leaves the rating to the visits on file.
+      checks: function (d) { return S.sample || !S.checks || !S.checks.list || !S.hrAge ? null : CK.list(Object.assign(checkCtx(), { today: d })); },
       len: function (cm) { return S.units === 'us' ? (Math.round(cm / 2.54 * 10) / 10) + ' in' : (Math.round(cm * 10) / 10) + ' cm'; }, nice: function (d) { return ageOf(d); } });
   }
   // How old a reading is, in the fewest words that are still exact.
@@ -12770,7 +12788,7 @@
       mood: go('Check in with how you feel', 'Ten days with a mood give a rating.', 'Check in'),
       gut: go('Log your next bathroom visit', 'Seven days with a stool type give a rating.', 'Log a visit'),
       teeth: go('Log your brushing tonight', 'Morning and night on 7 days give a rating.', 'Log it'),
-      check: go('Add your last checkup and dental visit', 'Add when the next one is due, and Lumen will remind you.', 'Add a visit') }[k];
+      check: go('See which checkups are due', 'A few quick questions, and a rough guess is fine.', 'Start') }[k];
     var good = a.state === 2, R = function (re) { return a.rows.some(function (r) { return re.test(r.join(' ')); }); };
     return {
       sleep: page('Go to bed at the same time', good ? 'Within half an hour, most nights.' : 'Within half an hour every night, early enough for 7 hours or more.', 'tonight', 'Tonight’s plan'),
@@ -12784,7 +12802,7 @@
       mood: go('A walk outside and someone you trust', good ? 'They keep a good stretch going.' : 'A steady bedtime helps too. If low days keep coming, talk to your doctor or a therapist. It is very treatable.', 'Check in'),
       gut: go('Fiber, water and a walk', good ? 'Keep them steady.' : 'Add fiber slowly over a week or two. If it doesn’t settle in a few weeks, tell your doctor.', 'Log a visit'),
       teeth: go('Floss right after brushing at night', 'Two minutes of brushing, morning and night, comes first.', 'Log it'),
-      check: go(good ? 'Nothing to book' : /dental/.test(a.say) ? 'Book a dental visit' : /Blood work/.test(a.say) ? 'Ask for a repeat blood test' : 'Book a checkup', good ? 'Add the next date when you book it.' : 'If you have been, add the visit here.', 'Open checkups') }[k];
+      check: S.checks && S.checks.list && / due$/.test(a.say) ? go('Book what is due', a.say + '.', 'Open checkups') : go(good ? 'Nothing to book' : /dental/.test(a.say) ? 'Book a dental visit' : /Blood work/.test(a.say) ? 'Ask for a repeat blood test' : 'Book a checkup', good ? 'Add the next date when you book it.' : 'If you have been, add the visit here.', 'Open checkups') }[k];
   }
   function whWheel(P, sel) {
     var cx = 176, cy = 162, r0 = 38, R = [58, 80, 104], known = WH.tally(P).known, pt = function (r, a) { return (cx + r * Math.sin(a)).toFixed(1) + ',' + (cy - r * Math.cos(a)).toFixed(1); };
@@ -12835,7 +12853,8 @@
       save(); haptic(); render(); toast('Saved'); return true;
     }
     if (a === 'mwhgo') {
-      if (id === 'check' || id === 'blood') safetyAct(id === 'check' ? 'exams' : 'labs');
+      if (id === 'check') { metAct('mopen', 'checks'); return true; }
+      if (id === 'blood') safetyAct('labs');
       else if (id === 'bp') { openLogDay(today()); logAct('ladd', 'metric'); }
       else if (id === 'teeth') L.runAction('careoral');
       else if (id === 'sleep') metAct('mopen', 'tonight');
@@ -12854,6 +12873,202 @@
       if (isSunday(d) && at > now && S.wholeSeen !== d) out.push({ at: at, key: 'sun:' + d, act: 'whole', title: 'Your week in health', text: 'See what got better, and your one next step.' });
     }
     return out;
+  }
+
+  /* ---------- checkups (checkups.js, docs/CHECKUPS.md): Everett's pick, Dec 23 2026, one question at a time ----------
+     S.checks = { a: answers by item, smoke, list: the questions are over or put off, nosex, remind: false turns the one
+     notification off }. Exact dates go to the care history; only rough answers are kept here. Nothing of it is on Today. */
+  function checkCtx() { var C = S.checks || {}; return { today: today(), age: +S.hrAge || null, sex: S.sex || null, log: S.log, answers: C.a || {}, smoked: C.smoke === undefined ? undefined : /^(some|heavy)$/.test(C.smoke), heavy: C.smoke === 'heavy' }; }
+  function checkList() { return S.sample || !S.checks ? [] : cache.checks || (cache.checks = CK.list(checkCtx())); }
+  function checkSet(f) { S.checks = Object.assign({}, S.checks, { a: Object.assign({}, S.checks && S.checks.a) }); f(S.checks); cache = {}; save(); }
+  function checkLast(i) { var t = CK.lastSay(i); return /^\d{4}-/.test(t) ? 'Last on ' + nice(t, true) + ', ' + t.slice(0, 4) : t; }
+  function checkWhen(d) { return new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); }
+  function checkLine() {
+    var L = checkList(), due = L.filter(function (i) { return i.state === 'due'; }), un = L.filter(function (i) { return i.state === 'unsure'; }).length;
+    return !S.checks || !L.length ? 'What is due for your age and sex, in a few taps' : due.length ? due.slice(0, 2).map(function (i) { return i.name; }).join(', ') + (due.length > 2 ? ' and ' + (due.length - 2) + ' more' : '') + ' due' : un ? 'Nothing due that Lumen knows of' : 'Nothing due';
+  }
+  function checkAsk(key, first, n, of) {
+    var Q = CK.question(key), I = CK.item(key.split(':')[0]), test = /:test$/.test(key), day = !first && I && !test && !I.series, h = '';
+    h += first ? '<u class="mile-bar ck-prog"><u style="width:' + Math.round(100 * n / of) + '%"></u></u>' : '';
+    h += '<h2 class="ck-ask">' + esc(Q.title) + '</h2><p class="ck-say">' + esc(Q.say) + '</p>';
+    if (day) h += '<div class="glass card">' + fld('The date, if you know it', '<input id="ck-when" type="date" max="' + today() + '" value="' + today() + '">') + '<button class="btn" data-act="mckday" data-id="' + key + '">Save this date</button></div>';
+    h += '<div class="ck-opts">' + Q.opts.concat([['unsure', 'Not sure']]).map(function (o) { return '<button class="ck-opt" data-act="mckans" data-id="' + key + '|' + o[0] + '"><span>' + esc(o[1]) + '</span></button>'; }).join('') + '</div>';
+    return h + '<div class="ck-foot">' + (first && met.was && met.was.length ? '<button class="linkbtn" data-act="mckback">Back</button>' : '') + (I && !test ? '<button class="linkbtn" data-act="mckans" data-id="' + key + '|no">Doesn’t fit me</button>' : '') + (first ? '<button class="linkbtn" data-act="mcklist">Not now</button>' : '') + '</div>';
+  }
+  function viewChecks() {
+    var h = roadHead('Checkups'), C = S.checks || {};
+    if (S.sample) return h + samplePill() + '<div class="glass card"><p>With your own data, a few quick questions show which checkups and vaccines are due.</p></div>';
+    if (!S.hrAge || !S.sex && !C.nosex) return h + '<div class="glass card">' + ageSexAsk().replace('Cardio fitness is compared with people like you.', 'They decide which checkups and vaccines fit you.') + (S.hrAge ? '<button class="linkbtn" data-act="mcknosex">Skip</button>' : '') + '</div>';
+    if (S.hrAge < 19) return h + '<div class="glass card"><p>This page starts at age 19. Before that, your doctor or your parents’ records are the better guide.</p></div>';
+    if (met.q) return h + checkAsk(met.q);
+    var x = checkCtx(), Q = CK.questions(x), done = (met.was || []).length;
+    if (Q.length && !C.list) return h + checkAsk(Q[0], true, done + 1, done + Q.length);
+    var L = CK.list(x), row = function (i, btn) {
+      var s = [i.state === 'due' && i.ask ? 'Ask your doctor if it fits you' : i.say, checkLast(i)].concat(i.state === 'soon' ? 'Due in ' + checkWhen(i.next) : i.state === 'ok' && i.next ? 'Next in ' + checkWhen(i.next) : i.state === 'unsure' && i.last ? 'The exact date decides if it’s due' : []).filter(Boolean);
+      return '<div><span><b>' + esc(i.name) + '</b>' + s.map(function (t) { return '<small>' + esc(t) + '</small>'; }).join('') + '</span><button class="chip" data-act="mckopen" data-id="' + i.k + '" aria-label="' + btn + ', ' + esc(i.name) + '">' + btn + '</button></div>';
+    };
+    if (done && !Q.length) h += '<h2 class="ck-ask">That’s everything</h2><p class="ck-say">Here is what’s left for you.</p>';
+    if (Q.length) h += '<button class="btn" data-act="mckgo">' + (Q.length === 1 ? 'Answer 1 quick question' : 'Answer ' + Q.length + ' quick questions') + '</button>';
+    [['due', 'Due now', 'Had it'], ['soon', 'Coming up', 'Had it'], ['unsure', 'Not sure', 'Add'], ['ok', 'Up to date', 'Change']].forEach(function (g) {
+      var l = L.filter(function (i) { return i.state === g[0]; }); if (l.length) h += '<div class="glass card lr-big ck-list ' + g[0] + '"><span class="kicker">' + g[1] + '</span>' + l.map(function (i) { return row(i, g[2]); }).join('') + '</div>';
+    });
+    var out = Object.keys(C.a || {}).filter(function (k) { return C.a[k].no && CK.item(k); });
+    if (out.length) h += '<details class="more"><summary>Left out: ' + out.length + '</summary>' + out.map(function (k) { return '<button class="erow" data-act="mckin" data-id="' + k + '"><span class="k"><b>' + esc(CK.item(k).name) + '</b><i>Tap to bring it back</i></span></button>'; }).join('') + '</details>';
+    return h + '<p class="small muted">From US guidance for your age and sex. Your doctor may want something different. What’s due is also in your appointment summary.</p>';
+  }
+  function checkAct(a, id) {
+    var k = String(id || '').split('|')[0].split(':')[0], c = String(id || '').split('|')[1];
+    if (S.sample || !met || met.page !== 'checks') return true;
+    if (a === 'mcknosex') checkSet(function (C) { C.nosex = true; });
+    else if (a === 'mcklist') checkSet(function (C) { C.list = true; });
+    else if (a === 'mckgo') { met.was = []; checkSet(function (C) { C.list = false; }); }
+    else if (a === 'mckin') checkSet(function (C) { delete C.a[k]; });
+    else if (a === 'mckopen') met.q = k;
+    else if (a === 'mckback') { var w = met.was && met.was.pop(); if (w) { S.checks = JSON.parse(w); cache = {}; save(); } }
+    else if (a === 'mckans' || a === 'mckday') {
+      var key = id.split('|')[0], before = JSON.stringify(S.checks || {}), was = S.checks && S.checks.a && S.checks.a[k], made = null, I = CK.item(k), told = !!met.q;
+      if (a === 'mckday') {
+        var d = val('ck-when'); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > today() || d < '1900') { toast('Pick a day up to today'); return true; }
+        // A blood pressure check is not a visit of its own, so its day is kept as an answer.
+        if (I.kind !== 'bp') made = LS.add(S, 'exam', { kind: I.kind, title: I.name }, { at: d + 'T12:00' });
+        checkSet(function (C) { if (I.doses && was && was.doses) C.a[k] = { doses: Math.min(I.doses, was.doses + 1) }; else if (I.kind === 'bp') C.a[k] = { from: d, to: d }; else delete C.a[k]; });
+      } else checkSet(function (C) { if (key === 'smoke') { if (c === 'unsure') C.smoke = ''; else C.smoke = c; } else C.a[k] = CK.answer(key, c, today(), was); });
+      if (told) {
+        met.q = CK.questions(checkCtx()).filter(function (q) { return q === k + ':test' && q !== key; })[0] || null;
+        if (!met.q) toastUndo(c === 'no' ? 'Left out' : 'Saved', function () { S.checks = JSON.parse(before); if (made) LS.remove(S, made.id); cache = {}; save(); render(); });
+      } else (met.was = met.was || []).push(before);
+      if (!told && !CK.questions(checkCtx()).length) checkSet(function (C) { C.list = true; });
+    }
+    haptic(); render(true); return true;
+  }
+  /* One notification on the day something newly comes due, and never a second one for it. Its words name nothing, because a
+     lock screen shows them. Only for someone who has used the page. */
+  function checkReminders(now) {
+    if (S.sample || !S.checks || S.checks.remind === false || !S.hrAge) return [];
+    var c = calToday(), k = 'checknews:' + c, days = cache[k] || (cache[k] = CK.news(Object.assign(checkCtx(), { today: c }), REMIND_DAYS));
+    return days.map(function (d) { var p = d.split('-'); return { at: new Date(+p[0], +p[1] - 1, +p[2], 10, 0).getTime(), key: 'chk:' + d, act: 'checkups', title: 'Something new is due', text: 'Open Lumen to see what.' }; }).filter(function (r) { return r.at > now; });
+  }
+  // For the appointment summary: what is due or coming up, then what they can't place.
+  function checkNotes() {
+    var L = checkList(), un = L.filter(function (i) { return i.state === 'unsure'; });
+    return L.filter(function (i) { return i.state === 'due' || i.state === 'soon'; }).map(function (i) { var t = checkLast(i); return i.name + ': ' + (i.state === 'due' ? 'due' : 'due in ' + checkWhen(i.next)) + (i.ask ? ', if it fits me' : '') + (t ? '. ' + t : '') + '.'; })
+      .concat(un.length ? 'I’m not sure when I last had: ' + un.map(function (i) { return lcFirst(i.name).replace(/^(rSV|hIV)/, function (s) { return s.toUpperCase(); }).replace(/^hepatitis ([bc])/i, function (s, l) { return 'hepatitis ' + l.toUpperCase(); }); }).join(', ') + '.' : []);
+  }
+
+  /* ---------- balance and mobility (balance.js, docs/BALANCE.md): Everett's pick, Dec 23 2026, one move a screen after the
+     gym ----------
+     A finished session is the daily tag "Balance and mobility"; the monthly one-leg stand is two ordinary measurements, so
+     both show, edit and delete like the rest. bal is the session on screen and is never saved. */
+  var bal = null, balSore = null;
+  function balDone(d) { return (LS.dayTag(S, d, BL.TAG.toLowerCase()) || {}).status === 'yes'; }
+  function balWeek() { var n = 0; for (var i = 0; i < 7; i++) if (balDone(SC.addDays(today(), -i))) n++; return n; }
+  // The day's gym session: { at } in ms once it is logged, { } when only the ring saw it, null before it.
+  function gymAfter() {
+    var L = LS.forDay(S, today()).filter(function (e) { return e.type === 'strength' || e.type === 'cardio' && /treadmill|elliptical|stair|row(er|ing)|stationary|spin/i.test(e.activity || ''); }).map(function (e) { return e.at; }).sort(), G = gymToday();
+    return L.length ? { at: new Date(L[L.length - 1]).getTime() } : G && G.done ? {} : null;
+  }
+  function balSpots() { var a = (LS.checkin(S, today()) || {}).soreAt; return Array.isArray(a) ? a : balSore && balSore.day === today() ? balSore.at : []; }
+  function balTests() { return BL.tests(LS.ofType(S, 'metric')); }
+  // While they are still warm, up to three times a week. Not on a rest, sick or small day.
+  function balNext() {
+    if (S.sample || S.workout || nearBed() || gymRest() || dayMode() === 'mvd' || balDone(today()) || balWeek() >= BL.WEEK) return null;
+    var g = gymAfter(); if (!g || g.at && Date.now() - g.at > 4 * 36e5) return null;
+    return { text: '5 minutes of balance', sub: 'You’re warm from the gym, so it’s the best time', act: 'mopen', id: 'balance', btn: 'Open' };
+  }
+  function balOn() { return !!(bal && met && met.page === 'balance' && tab === 'today' && !support && !panel && !overlay()); }
+  function balRow(m) { return '<div><b>' + esc(m.name) + (m.was ? '<small>Instead of ' + esc(lcFirst(m.was)) + '</small>' : '') + '</b><span>' + (m.secs ? m.secs + ' s each side' : m.n + ' ' + m.unit) + '</span></div>'; }
+  function viewBalance() {
+    var h = roadHead('Balance'); if (S.sample) return h + samplePill();
+    if (bal) return bal.test ? viewBalStand() : viewBalMove();
+    var done = balDone(today()), warm = gymAfter(), at = balSpots(), M = BL.moves(at), sw = M.filter(function (m) { return m.was; }), T = balTests(), t = T[T.length - 1], due = BL.due(T, today()), rest = gymRest();
+    var asked = Array.isArray((LS.checkin(S, today()) || {}).soreAt);
+    h += '<div class="glass card lr-big gym"><span class="kicker">' + (done ? 'Today' : warm ? 'After today’s workout' : 'After the gym') + '</span><h2>5 minutes of balance and mobility</h2><p class="gym-when">' + (done ? 'Done for today' : rest ? 'Resting today' : warm ? 'You’re warm, so it’s the best time' : 'Best when you’re warm. Any time works') + '</p>' +
+      (rest && !done ? '' : '<button class="btn' + (done ? ' ghost' : '') + '" data-act="mbalgo">' + (done ? 'Do it again' : 'Start') + '</button>') + '</div>';
+    h += '<div class="glass card lr-big gym"><span class="kicker">Five moves</span><div class="gym-ex bal">' + M.map(balRow).join('') + '</div>' +
+      (asked ? '' : '<p class="bal-q">Sore anywhere? Lumen swaps the moves that would bother it.</p><div class="chips">' + QZ.SORE.slice(1).map(function (s) { var on = at.indexOf(s[0]) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="mbalsore" data-id="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>') +
+      '<p class="small muted">Stay near a wall or counter. Stop if anything hurts.</p></div>';
+    h += '<div class="glass card lr-big gym"><span class="kicker">One-leg stand</span>';
+    if (t) h += '<div class="bal-pair"><div><b>' + t.left + ' s</b><span>Left leg</span></div><div><b>' + t.right + ' s</b><span>Right leg</span></div></div><p>' + esc(nice(t.day, true)) + '. ' + esc(BL.averageSay(+S.hrAge)) + '</p>' + (BL.low(t, +S.hrAge) ? '<p>Under 10 seconds is worth mentioning to your doctor.</p>' : '') + balChart(T);
+    else h += '<h2>How long can you stand on one leg?</h2><p>Once a month, about 3 minutes. It shows whether your balance is holding up.</p>';
+    if (!rest) h += '<button class="btn' + (due ? '' : ' ghost') + '" data-act="mbaltest">' + (!t ? 'Time it' : due ? 'Time this month’s' : 'Time it again') + '</button>';
+    return h + (t && !due ? '<p class="small muted">Next one around ' + esc(nice(SC.addDays(t.day, BL.EVERY), true)) + '.</p>' : '') + '</div>';
+  }
+  function balChart(T) {
+    var P = BL.trend(T).slice(-24); if (P.length < 2) return '';
+    var x = function (p) { return (6 + 288 * (Date.parse(p.day) - Date.parse(P[0].day)) / (Date.parse(P[P.length - 1].day) - Date.parse(P[0].day))).toFixed(1); }, y = function (p) { return (50 - 42 * p.v / BL.CAP).toFixed(1); }, a = P[0], b = P[P.length - 1];
+    return '<p class="bal-q">Your weaker leg since ' + esc(checkWhen(a.day)) + '</p><svg class="bal-line" viewBox="0 0 300 56" role="img" aria-label="From ' + a.v + ' to ' + b.v + ' seconds"><path d="' + P.map(function (p, i) { return (i ? 'L' : 'M') + x(p) + ' ' + y(p); }).join('') + '"/><circle cx="' + x(b) + '" cy="' + y(b) + '" r="4"/></svg><div class="bal-ax"><span>' + a.v + ' s</span><span>' + b.v + ' s</span></div>';
+  }
+  function balScreen(top, title, how, n, unit, foot) {
+    return '<div class="mile bal-run"><div class="ck-head"><button class="linkbtn" data-act="mbalend">Stop</button><span class="small muted">' + top + '</span></div><h1 class="ck-ask">' + esc(title) + '</h1><p class="ck-say">' + esc(how) + '</p><div class="bal-dial"><b id="bal-n">' + n + '</b><span id="bal-u">' + esc(unit) + '</span></div><div class="mile-end">' + foot + '</div></div>';
+  }
+  function balUnit(r) { return r.wait > 0 ? 'Switch sides' : 'seconds, ' + r.side + ' side'; }
+  function viewBalMove() {
+    var m = bal.M[bal.i], r = bal.run, last = bal.i === bal.M.length - 1, next = last ? 'Finish' : 'Next move';
+    var b = !m.secs ? '<button class="btn" data-act="mbalnext" data-id="did">' + next + '</button><button class="btn ghost" data-act="mbalnext">Skip</button>' : r ? '<p class="small muted">Switches sides and moves on by itself.</p><button class="btn ghost" data-act="mbalnext">Skip</button>' : '<button class="btn" data-act="mbalrun">Start the timer</button><button class="btn ghost" data-act="mbalnext">Skip</button>';
+    return balScreen('Move ' + (bal.i + 1) + ' of ' + bal.M.length, m.name, m.how, m.secs ? r ? Math.ceil(r.left / 1000) : m.secs : m.n, m.secs ? r ? balUnit(r) : 'seconds, left side' : m.unit, b);
+  }
+  // The one-leg stand: best of three on each leg, stopped by a tap or at 45 seconds.
+  function viewBalStand() {
+    var s = bal, L = s.got[s.side], best = L.length ? Math.max.apply(null, L) : 0, leg = s.side === 'left' ? 'Left leg' : 'Right leg', more = best < BL.CAP && L.length < BL.TRIES, onward = s.side === 'left' ? 'On to the right leg' : 'Save';
+    var how = 'Barefoot by a wall, arms crossed. Lift the other foot and look at one spot.', top = L.length && !s.t0 ? 'Try ' + L.length + ' of ' + BL.TRIES : 'Try ' + (L.length + 1) + ' of ' + BL.TRIES;
+    if (s.t0) return balScreen(top, leg, 'Tap when your foot comes down or your arms open.', balCount(), balWord(), '<button class="btn bal-down" data-act="mbaldown">' + (Date.now() < s.t0 ? 'Cancel' : 'Foot down') + '</button>');
+    if (!L.length) return balScreen(top, 'Stand on your ' + lcFirst(leg), how, 0, 'seconds, stops at ' + BL.CAP, '<button class="btn" data-act="mbaltry">Start</button>');
+    return balScreen(top, leg, 'Best so far: ' + best + ' seconds.', L[L.length - 1], 'seconds', (more ? '<button class="btn" data-act="mbaltry">Try again</button>' : '') + '<button class="btn' + (more ? ' ghost' : '') + '" data-act="mbalside">' + onward + '</button><button class="linkbtn" data-act="mbaldrop">Don’t count that one</button>');
+  }
+  function balCount() { var t = Date.now() - bal.t0; return t < 0 ? Math.ceil(-t / 1000) : Math.min(BL.CAP, Math.floor(t / 1000)); }
+  function balWord() { return Date.now() < bal.t0 ? 'Get ready' : 'seconds'; }
+  function balTimer(on) { if (bal && bal.timer) { clearInterval(bal.timer); bal.timer = null; } if (on && bal) { bal.last = Date.now(); bal.timer = setInterval(balTick, 200); } }
+  function balStop() { balTimer(false); bal = null; }
+  function balTick() {
+    if (!balOn()) { balStop(); return; }
+    var now = Date.now(), gap = now - bal.last, n = document.getElementById('bal-n'), u = document.getElementById('bal-u'), r = bal.run; bal.last = now;
+    if (bal.test) {
+      if (!bal.t0) return balTimer(false);
+      // The phone slept or Lumen was left: how long that foot was up is anyone's guess, so the try doesn't count.
+      if (gap > 1500) { bal.t0 = 0; balTimer(false); render(); toast('The timer was interrupted. Try that one again.'); return; }
+      if (now >= bal.t0 && !bal.live) { bal.live = true; haptic(); render(); return; }
+      if (now - bal.t0 >= BL.CAP * 1000) { balDown(); return; }
+      if (n) n.textContent = balCount(); if (u) u.textContent = balWord(); return;
+    }
+    if (!r) return balTimer(false);
+    var side = r.side; BL.tick(r, gap);
+    if (r.done) { balNextMove(true); return; }
+    if (r.side !== side) haptic(); if (bal.waited && !r.wait) haptic(); bal.waited = !!r.wait;
+    if (n) n.textContent = Math.ceil(r.left / 1000); if (u && u.textContent !== balUnit(r)) u.textContent = balUnit(r);
+  }
+  function balDown() {
+    var t = Math.floor((Date.now() - bal.t0) / 1000); bal.t0 = 0; bal.live = false; balTimer(false);
+    if (t >= 1) bal.got[bal.side].push(Math.min(BL.CAP, t)); else toast('Too short to count');
+    haptic(); render();
+  }
+  function balNextMove(did) {
+    balTimer(false); bal.run = null; if (did) bal.did++; haptic();
+    if (bal.i < bal.M.length - 1) { bal.i++; render(true); return; }
+    var n = bal.did; balStop();
+    if (n < 3) { render(true); toast('Nothing logged. Three moves or more count.'); return; }
+    var d = HB.today(S), had = balDone(d), e = LS.setDayTag(S, BL.TAG, 'yes', d, nowAt(d)); cache = {}; save(); render(true);
+    if (had) toast('Done'); else toastUndo('Balance logged', function () { LS.remove(S, e.id); cache = {}; save(); render(); });
+  }
+  function balAct(a, id) {
+    if (S.sample || !met || met.page !== 'balance') return true;
+    if (a === 'mbalsore') { var at = balSpots().slice(), i = at.indexOf(id); if (i < 0) at.push(id); else at.splice(i, 1); balSore = { day: today(), at: at }; haptic(); render(); return true; }
+    if (a === 'mbalgo') { balStop(); bal = { M: BL.moves(balSpots()), i: 0, did: 0 }; }
+    else if (a === 'mbaltest') { balStop(); bal = { test: true, side: 'left', got: { left: [], right: [] }, t0: 0 }; }
+    else if (!bal) { render(); return true; }
+    else if (a === 'mbalend') balStop();
+    else if (a === 'mbalrun') { bal.run = BL.start(bal.M[bal.i]); balTimer(true); }
+    else if (a === 'mbalnext') { balNextMove(id === 'did'); return true; }
+    else if (a === 'mbaltry') { bal.t0 = Date.now() + 5000; bal.live = false; balTimer(true); }
+    else if (a === 'mbaldown') { if (Date.now() < bal.t0) { bal.t0 = 0; balTimer(false); } else { balDown(); return true; } }
+    else if (a === 'mbaldrop') bal.got[bal.side].pop();
+    else if (a === 'mbalside') {
+      if (bal.side === 'left') bal.side = 'right';
+      else {
+        var g = bal.got, at2 = nowAt(today()), es = ['left', 'right'].map(function (s) { return LS.add(S, 'metric', { name: BL.NAMES[s], value: Math.max.apply(null, g[s]), unit: 'sec' }, { at: at2 }); });
+        balStop(); cache = {}; save(); haptic(); render(true); toastUndo('One-leg stand saved', function () { es.forEach(function (e) { LS.remove(S, e.id); }); cache = {}; save(); render(); }); return true;
+      }
+    }
+    haptic(); render(!/^mbal(run|try|down|drop)$/.test(a)); return true;
   }
 
   /* ---------- the health watch (watch.js, docs/HEALTH-WATCH.md) ----------

@@ -142,6 +142,15 @@
     },
     check: function (x, end) {
       var V = x.log.filter(function (e) { return !e.del && e.type === 'exam' && e.day <= end; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }), last = function (k) { return V.filter(function (e) { return e.kind === k; }).pop(); }, Q = x.due(end), late = Q.filter(function (q) { return q.late; });
+      /* With the checkups page answered, its list decides: one that is due needs work, and nothing due is only "good"
+         when at least half of them are known. */
+      var L = x.checks ? x.checks(end) : null;
+      if (L && L.length) {
+        var D = L.filter(function (i) { return i.state === 'due'; }), known = L.filter(function (i) { return i.state !== 'unsure'; }).length;
+        if (!D.length && !late.length && known * 2 < L.length) return { so: 'too many not sure yet', rows: [['Known', known + ' of ' + L.length]] };
+        return { day: end, say: late.length ? late[0].name + ' is past its date' : D.length ? D[0].name + (D.length > 1 ? ' and ' + (D.length - 1) + ' more due' : ' is due') : x.labsDue && end === x.today ? 'Blood work is due again' : 'Nothing due that Lumen knows of',
+          rows: D.slice(0, 5).map(function (i) { return [i.name, 'Due']; }).concat([['Known', known + ' of ' + L.length]]), pts: late.length ? 15 : D.length || x.labsDue && end === x.today ? 50 : 100 };
+      }
       if (!V.length) return { so: 'no visits on file', rows: [['Visits on file', 'None']] };
       var d = last('dental'), c = last('checkup'), fresh = function (e, n) { return !!e && gap(e.day, end) <= n; }, all = fresh(d, 365) && fresh(c, 730);
       if (!d && !c && !Q.length) return { so: 'no checkup or dental visit on file', rows: [['Last checkup', 'Not on file'], ['Last dental visit', 'Not on file']] };

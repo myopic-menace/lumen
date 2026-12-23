@@ -7,9 +7,14 @@
    to have or skip something: the doctor decides.
 
    list(x) -> [{ k, name, kind, say, state: 'due' | 'soon' | 'ok' | 'unsure', next, last, ask }], the most pressing first.
-     x: { today, age, sex: 'm' | 'f' | null, log, answers: { key: { none: true } | { from, to } | { doses, from, to } | { no: true } }, smoked }
-     An item set aside by the person (no: true), or already covered by a surgery or a doctor's word, is left out.
-   range(choice, today) -> the days a rough answer spans. */
+     x: { today, age, sex: 'm' | 'f' | null, log, smoked, heavy,
+          answers: { key: { none: true } | { from, to, test } | { doses } | { done: true } | { no: true } | { skip: true } } }
+     An item set aside by the person (no: true) is left out. skip: they aren't sure, so it isn't asked again by itself.
+     smoked: ever. heavy: about a pack a day for 20 years, and within the last 15 years.
+   questions(x) -> the keys still to ask about; 'colon:test' asks which kind the last one was, 'smoke' whether they smoked.
+   question(key) -> { title, say, opts: [[choice, label]] }   answer(key, choice, today, was) -> what to keep.
+   news(x, n) -> the days within n days from now on which something newly comes due.
+   lastSay(item) -> when it was last done, as well as Lumen knows. range(choice, today) -> the days a rough answer spans. */
 (function (root) {
   'use strict';
   var SOON = 60;
@@ -30,7 +35,7 @@
     { k: 'breast', name: 'Mammogram', kind: 'screening', re: /mammo/i, sex: 'f', min: 40, max: 74, every: 24, say: 'Every 2 years, ages 40 to 74' },
     { k: 'cervix', name: 'Cervical screening', kind: 'screening', re: /\bpap\b|cervical|\bhpv test/i, sex: 'f', min: 21, max: 65, say: 'Every 3 to 5 years, by the test', by: [[/hpv|co-?test/i, 60], [/\bpap\b/i, 36]], least: 36, most: 60, youngMost: 36 },
     { k: 'bone', name: 'Bone density scan', kind: 'screening', re: /bone density|dexa|dxa/i, sex: 'f', min: 65, once: true, say: 'From age 65', ask: true },
-    { k: 'lung', name: 'Lung cancer scan', kind: 'screening', re: /lung/i, smoked: true, min: 50, max: 80, every: 12, say: 'Yearly for some people who smoked', ask: true },
+    { k: 'lung', name: 'Lung cancer scan', kind: 'screening', re: /lung/i, heavy: true, min: 50, max: 80, every: 12, say: 'Yearly for some people who smoked a lot', ask: true },
     { k: 'aorta', name: 'Belly artery ultrasound', kind: 'screening', re: /\baaa\b|aort/i, smoked: true, sex: 'm', min: 65, max: 75, once: true, say: 'Once, ages 65 to 75, for men who smoked' },
     { k: 'hepc', name: 'Hepatitis C test', kind: 'screening', re: /\bhep(atitis)?\.? ?c\b|\bhcv\b/i, max: 79, once: true, say: 'Once for most adults' },
     { k: 'hiv', name: 'HIV test', kind: 'screening', re: /\bhiv\b/i, max: 65, once: true, say: 'At least once' }
@@ -44,9 +49,9 @@
   }
   function range(c, today) {
     var y = +today.slice(0, 4);
-    return { year: { from: y + '-01-01', to: today }, last: { from: y - 1 + '-01-01', to: y - 1 + '-12-31' }, mid: { from: months(today, -60), to: months(today, -24) }, long: { from: '1900-01-01', to: months(today, -60) }, never: { none: true } }[c] || null;
+    return { year: { from: y + '-01-01', to: today }, last: { from: y - 1 + '-01-01', to: y - 1 + '-12-31' }, mid: { from: months(today, -72), to: y - 2 + '-12-31' }, long: { from: '1900-01-01', to: months(today, -60) }, never: { none: true } }[c] || null;
   }
-  function fits(I, x) { return x.age >= Math.max(19, I.min || 0) && x.age <= (I.max || 200) && (!I.sex || I.sex === x.sex) && (!I.smoked || x.smoked === true); }
+  function fits(I, x) { return x.age >= Math.max(19, I.min || 0) && x.age <= (I.max || 200) && (!I.sex || I.sex === x.sex) && (!I.smoked || x.smoked === true) && (!I.heavy || x.heavy === true); }
   // Every record of an item, oldest first. A home blood pressure reading is not a clinic's, but it does the same job.
   function records(I, x) {
     return (x.log || []).filter(function (e) {
@@ -70,7 +75,7 @@
     if (a && a.no) return null;
     // The newest thing known wins: a dated record over an older rough answer.
     if (e && !(a && a.from && a.from > e.day)) span = { from: e.day, to: e.day }; else if (a && a.from) { span = { from: a.from, to: a.to }; e = null; } else if (a && a.none) none = true;
-    var out = function (s, next) { return { state: s, next: next || null, last: span }; };
+    var out = function (s, next) { return { state: s, next: next || null, last: span, none: none, doses: I.doses ? Math.max(R.length, a && a.doses || 0) : null, test: a && a.test || '' }; };
     if (e && /^\d{4}-\d\d-\d\d$/.test(e.next || '')) return out(e.next <= T ? 'due' : e.next <= days(T, SOON) ? 'soon' : 'ok', e.next);
     if (I.season) {
       // A season runs from September. From April there is nothing to do until the next one.
@@ -83,7 +88,7 @@
     if (I.doses) { var n = Math.max(R.length, a && a.doses || 0); return n >= I.doses ? out('ok') : n || none ? out('due') : out('unsure'); }
     if (I.once) return span ? out('ok') : none ? out('due') : out('unsure');
     if (!span) return none ? out('due') : out('unsure');
-    var L = lasts(I, x, e), first = months(span.from, L[0]), latest = months(span.to, L[1]);
+    var L = lasts(I, x, e || a && a.test && { title: a.test }), first = months(span.from, L[0]), latest = months(span.to, L[1]);
     if (latest <= T) return out('due', latest);
     if (first > T) return out(first <= days(T, SOON) ? 'soon' : 'ok', first);
     return out('unsure', first);
@@ -94,6 +99,58 @@
     return ITEMS.filter(function (I) { return fits(I, x); }).map(function (I) { var s = state(I, x); return s && Object.assign({ k: I.k, name: I.name, kind: I.kind, say: I.say, ask: !!I.ask }, s); }).filter(Boolean)
       .sort(function (a, b) { return ORDER[a.state] - ORDER[b.state] || (a.next || '9') .localeCompare(b.next || '9') || 0; });
   }
-  var api = { ITEMS: ITEMS, list: list, range: range, months: months, SOON: SOON };
+  /* ---------- asking ---------- */
+  var ASK = { dental: 'When was your last dental visit?', eye: 'When was your last eye exam?', flu: 'When was your last flu shot?', td: 'When was your last tetanus booster?', hepb: 'Have you had the hepatitis B shots?',
+    zoster: 'How many shingles shots have you had?', pneumo: 'Have you had a pneumonia shot?', rsv: 'Have you had an RSV shot?', bp: 'When was your blood pressure last checked?', colon: 'When was your last colon cancer screening?',
+    breast: 'When was your last mammogram?', cervix: 'When was your last cervical screening?', bone: 'Have you had a bone density scan?', lung: 'When was your last lung cancer scan?', aorta: 'Have you had an ultrasound of your belly artery?',
+    hepc: 'Have you had a hepatitis C test?', hiv: 'Have you had an HIV test?' };
+  var TESTS = { colon: [['Colonoscopy', 'Colonoscopy'], ['Cologuard', 'Stool DNA test, such as Cologuard'], ['FIT', 'Yearly stool test, or FIT']], cervix: [['Pap', 'Pap only'], ['HPV', 'HPV, or both together']] };
+  var WHEN = [['year', 'This year'], ['last', 'Last year'], ['mid', '2 to 5 years ago'], ['long', 'Longer ago'], ['never', 'Never']];
+  function item(k) { return ITEMS.filter(function (I) { return I.k === k; })[0] || null; }
+  function question(key) {
+    if (key === 'smoke') return { title: 'Have you ever smoked?', say: 'Two of the scans are only for people who did.', opts: [['never', 'No, or hardly ever'], ['some', 'Yes, lightly or long ago'], ['heavy', 'Yes, about a pack a day for 20 years, and in the last 15 years']] };
+    var k = key.split(':')[0], I = item(k); if (!I) return null;
+    if (/:test$/.test(key)) return TESTS[k] ? { title: 'Which test was it?', say: 'It decides when the next one is due.', opts: TESTS[k] } : null;
+    return { title: ASK[k], say: I.say + '. ' + (I.series || I.once || I.doses ? 'If you don’t know, that’s fine.' : 'A rough guess is fine.'),
+      opts: I.season ? [['season', 'Since September'], ['before', 'Before that'], ['never', 'Never']] : I.doses ? [['two', 'Both doses'], ['one', 'One dose'], ['never', 'None yet']] : I.series || I.once ? [['yes', 'Yes'], ['never', 'No']] : k === 'bp' ? WHEN.slice(0, 4) : WHEN };
+  }
+  function answer(key, c, today, was) {
+    var k = key.split(':')[0], I = item(k); if (!I) return null;
+    if (c === 'unsure') return /:test$/.test(key) ? Object.assign({}, was, { test: '' }) : { skip: true };
+    if (/:test$/.test(key)) return Object.assign({}, was, { test: c });
+    if (c === 'no') return { no: true };
+    if (c === 'never') return { none: true };
+    if (I.season) { var y = +today.slice(0, 4), start = (+today.slice(5, 7) >= 9 ? y : y - 1) + '-09-01'; return c === 'season' ? { from: start, to: today } : { from: '1900-01-01', to: days(start, -32) }; }
+    if (I.doses) return { doses: c === 'two' ? 2 : 1 };
+    if (I.series) return { done: true };
+    return I.once ? { from: '1900-01-01', to: today } : range(c, today);
+  }
+  function questions(x) {
+    var A = x.answers || {}, q = x.age >= 50 && x.age <= 80 && x.smoked === undefined ? ['smoke'] : [], L = {};
+    list(x).forEach(function (i) { L[i.k] = i; });
+    ITEMS.forEach(function (I) {
+      var i = L[I.k], a = A[I.k]; if (!i || i.state !== 'unsure') return;
+      if (!a) q.push(I.k); else if (a.from && TESTS[I.k] && a.test === undefined) q.push(I.k + ':test');
+    });
+    return q;
+  }
+  function news(x, n) {
+    var log = (x.log || []).filter(function (e) { return e && !e.del && (e.type === 'exam' || e.type === 'metric' && /systolic/i.test(e.name || '')); }), out = [], was = null;
+    for (var i = 0; i <= n; i++) {
+      var d = days(x.today, i), due = {}; list(Object.assign({}, x, { today: d, log: log })).forEach(function (k) { if (k.state === 'due') due[k.k] = 1; });
+      if (was && Object.keys(due).some(function (k) { return !was[k]; })) out.push(d);
+      was = due;
+    }
+    return out;
+  }
+  // '' when nothing is known. A dated record comes back as its day, for the app to write out.
+  function lastSay(i) {
+    if (i.doses) return i.doses >= 2 ? '' : '1 of 2 doses so far';
+    if (i.none) return 'None yet'; if (!i.last) return '';
+    var a = i.last.from, b = i.last.to, I = item(i.k);
+    if (a === b) return a; if (I.once) return 'You said yes'; if (I.season) return a > '1900-01-01' ? 'Had it this season' : 'Not this season';
+    return a < '1901' ? 'Last in ' + b.slice(0, 4) + ' or before' : 'Last in ' + a.slice(0, 4) + (a.slice(0, 4) === b.slice(0, 4) ? '' : ' to ' + b.slice(0, 4));
+  }
+  var api = { ITEMS: ITEMS, list: list, range: range, months: months, SOON: SOON, item: item, question: question, questions: questions, answer: answer, news: news, lastSay: lastSay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCheckups = api;
 })(this);
