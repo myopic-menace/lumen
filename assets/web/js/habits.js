@@ -10,7 +10,10 @@
   var EPS = 1e-6;
 
   /* ---------- dates ---------- */
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // Stepping a date through Date and back was most of what a streak, a save or the health watch spent: score.js steps a
+  // plain calendar date with arithmetic and gives exactly the same answer (it takes this route for anything else).
+  var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+  var addDays = SC && SC.addDays || function (day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   function dow(day) { return (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7; } // Monday 0
   function bit(day) { return 1 << dow(day); }
   function weekOf(day, start) { var s = start === 'sunday' ? 6 : 0; return addDays(day, -((dow(day) - s + 7) % 7)); }
@@ -52,8 +55,9 @@
     return h.sched === 'weekTotal' ? 0 : Math.max(EPS, h.goal);
   }
   function scheduled(h, day) { return h.avoid || h.sched !== 'days' || ((h.days || 127) & bit(day)) !== 0; }
-  function excused(S, h, day) {
-    var P = settings(S);
+  // P: the settings, when the caller already has them (a streak asks this for every day of a habit's history).
+  function excused(S, h, day, P) {
+    P = P || settings(S);
     if ((h.skips || []).indexOf(day) >= 0) return true;
     if (h.auto && (h.nodata || []).indexOf(day) >= 0) return true; // a self-checking habit with no data that day
     for (var i = 0; i < P.away.length; i++) if (day >= P.away[i].from && (!P.away[i].to || day <= P.away[i].to)) return true;
@@ -128,9 +132,9 @@
   // not enough. A no breaks it, and so does a miss that Lumen checked itself.
   function streak(S, h, day) {
     h = habit(h);
-    var v = values(S, h.id), floor = floorDay(h, v, day), n = 0;
+    var v = values(S, h.id), floor = floorDay(h, v, day), n = 0, P = settings(S);
     if (weekly(h)) {
-      var cur = weekOf(day, settings(S).weekStart);
+      var cur = weekOf(day, P.weekStart);
       for (var wk = cur; addDays(wk, 6) >= floor; wk = addDays(wk, -7)) {
         var r = weekResult(S, h, v, wk, floor);
         if (r > 0) n++; else if (r < 0 && wk !== cur) break;
@@ -138,7 +142,7 @@
       return n;
     }
     for (var d = day; d >= floor; d = addDays(d, -1)) {
-      if (!scheduled(h, d) || excused(S, h, d)) continue;
+      if (!scheduled(h, d) || excused(S, h, d, P)) continue;
       if (complete(h, v[d], d)) n++;
       else if (!h.avoid && !saidNo(h, d) && (!h.auto || d === day)) continue;
       else break;

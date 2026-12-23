@@ -20,9 +20,48 @@ t('zones split at 50/60/70/80/90 percent of max', () => {
   assert.deepStrictEqual(ZN.ranges(200)[1], [120, 139]);
 });
 
-t('bands are counted into zones by their middle', () => {
+t('the ranges shown are the beats zoneOf puts in each zone, for every max', () => {
+  // 187: zone 2 starts at 112.2, so 112 is still zone 1. Rounding said "112 to 130" while the live zone said 1.
+  assert.deepStrictEqual(ZN.ranges(187), [[94, 112], [113, 130], [131, 149], [150, 168], [169, null]]);
+  for (let max = 120; max <= 230; max++) {
+    const R = ZN.ranges(max);
+    for (let b = 30; b <= 235; b++) {
+      const z = ZN.zoneOf(b, max);
+      if (!z) assert.ok(b < R[0][0], max + ': ' + b + ' is below zone 1');
+      else assert.ok(b >= R[z - 1][0] && (R[z - 1][1] === null || b <= R[z - 1][1]), max + ': ' + b + ' is in zone ' + z);
+    }
+  }
+});
+
+t('a band inside one zone counts there; a band a zone line cuts is shared by its beats', () => {
+  // Max 180: zone 3 starts at 126. 115 to 119 and 145 to 149 sit inside a zone. 125 to 129 has one beat under the line.
   const z = ZN.split({ '115': 600, '125': 300, '145': 120, '170': 60 }, 180);
-  assert.deepStrictEqual(z, [0, 0, 600, 300, 120, 60]);
+  assert.deepStrictEqual(z, [0, 0, 660, 240, 120, 60]);
+  assert.strictEqual(z.reduce((a, b) => a + b, 0), 1080);
+});
+
+t('a workout\'s samples count only while it was running', () => {
+  const t0 = 1e12, at = (s, bpm) => [t0 + s * 1000, bpm], run = [];
+  for (let s = 0; s < 600; s += 2) run.push(at(s, 150));           // 10 minutes at 150
+  const rest = []; for (let s = 600; s < 900; s += 2) rest.push(at(s, 95));   // 5 minutes of recovery after End
+  const all = run.concat(rest);
+  // With no spans every sample counts, as before.
+  assert.deepStrictEqual(ZN.bands(all), { 150: 600, 95: 300 });
+  assert.strictEqual(ZN.summary(all).avg, 132);
+  // Ended at 10:00: the recovery is left out of the zones, the average and the lowest.
+  const ended = [[t0, t0 + 600000]];
+  assert.deepStrictEqual(ZN.bands(all, ended), { 150: 600 });
+  assert.deepStrictEqual(ZN.summary(all, ended), { avg: 150, max: 150, min: 150 });
+  // Paused from 4:00 to 6:00: those two minutes are out, and the sample before the pause stops at the pause.
+  const paused = [[t0, t0 + 240000], [t0 + 360000, t0 + 600000]];
+  assert.deepStrictEqual(ZN.bands(all, paused), { 150: 480 });
+  // A sample before the start (the countdown) is out, and one sample never stands for more than 10 seconds.
+  assert.deepStrictEqual(ZN.bands([at(-5, 100), at(0, 120), at(60, 120)], [[t0, t0 + 120000]]), { 120: 12 });
+  // The last sample before the end stands for what is left of the workout, 2 seconds at most.
+  assert.deepStrictEqual(ZN.bands([at(0, 120), at(2, 120)], [[t0, t0 + 3000]]), { 120: 3 });
+  assert.strictEqual(ZN.summary(run.slice(0, 11)), null);
+  // Out of range readings are never counted.
+  assert.deepStrictEqual(ZN.bands([at(0, 20), at(2, 240), at(4, 131)]), { 130: 2 });
 });
 
 t('sessions are kept from a read, re-reads change nothing, and old ones drop', () => {
@@ -55,9 +94,15 @@ t('the session behind a workout, and its average', () => {
   const S = { hrMax: 190, hrz: { 'lumen-1': { at: '2026-06-01T10:00', min: 30, ex: 1, bins: { '85': 900, '95': 900 } } } };
   const e = { at: '2026-06-01T10:00', min: 30 };
   assert.strictEqual(ZN.sessionFor(S, e).id, 'lumen-1');
-  assert.strictEqual(ZN.average(S.hrz['lumen-1'].bins), 93);
+  assert.strictEqual(ZN.average(S.hrz['lumen-1'].bins), 92); // beats 85 to 89 and 95 to 99: 87 and 97
   assert.strictEqual(ZN.average({}), null);
   assert.strictEqual(ZN.sessionFor(S, { at: '2026-06-01T15:00', min: 30 }), null);
+  // A session that runs past midnight is still found from the next day's side, and a bad time finds nothing.
+  S.hrz['lumen-2'] = { at: '2026-06-02T23:50', min: 40, ex: 1, bins: { '120': 600 } };
+  assert.strictEqual(ZN.sessionFor(S, { at: '2026-06-03T00:10', min: 20 }).id, 'lumen-2');
+  assert.strictEqual(ZN.sessionFor(S, { at: '2026-06-02T23:30', min: 30 }).id, 'lumen-2');
+  assert.strictEqual(ZN.sessionFor(S, { at: 'nonsense', min: 30 }), null);
+  delete S.hrz['lumen-2'];
   assert.strictEqual(ZN.forEntry({ hrz: S.hrz }, e), null);
   assert.ok(ZN.forEntry(S, e) && ZN.day(S, '2026-06-01') && ZN.span(S, '2026-06-01', '2026-06-01').sessions === 1);
   delete S.hrz['lumen-1'].ex; // read beat by beat, before 0.125: kept, never counted

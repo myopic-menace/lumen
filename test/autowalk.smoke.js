@@ -86,13 +86,13 @@ function log(A) { return A.st().log.filter(function (e) { return !e.del; }); }
   var hid = 'lumen-' + t0, stair = log(E)[0];
   check('saved as measured by it', E.st().hrz[hid].ex === 1 && Object.keys(E.st().hrz[hid].bins).join() === '170', E);
   E.click('ledit', stair.id);
-  check('the workout says what was read', /About 173 bpm on average<\/b>/.test(E.html()) && /data-act="lhrclear"/.test(E.html()), E);
+  check('the workout says what was read, not what its bands round to', /<b>170 bpm on average, 170 highest<\/b>/.test(E.html()) && E.st().hrz[hid].avg === 170 && E.st().hrz[hid].peak === 170 && /data-act="lhrclear"/.test(E.html()), E);
   E.click('lhrclear', hid);
   check('a wrong one can be cleared, the workout stays', !E.st().hrz[hid] && log(E).length === 1 && !/lhrclear/.test(E.html()), E);
   E.undo(); check('with Undo', E.st().hrz[hid] && E.st().hrz[hid].ex === 1, E);
   var O = base(); O.log.push({ id: 'old1', type: 'cardio', at: '2026-12-10T09:00', activity: 'Stair climber', min: 20 }); O.hrz = { 'lumen-5': { at: '2026-12-10T09:00', min: 20, name: 'Stair climber', bins: { '90': 1200 } } };
   O = open(O); O.tab('log'); O.click('ledit', 'old1');
-  check('an older reading is marked as not counted', /About 93 bpm on average, not counted/.test(O.html()) && !!O.st().hrz['lumen-5'], O);
+  check('an older reading is marked as not counted', /About 92 bpm on average, not counted/.test(O.html()) && !!O.st().hrz['lumen-5'], O);
 
   console.log(n - bad + ' of ' + n + ' automatic walk page checks passed');
 })().catch(function (e) { console.error(e); process.exitCode = 1; });

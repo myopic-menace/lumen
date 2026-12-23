@@ -17,11 +17,41 @@
     return null;
   }
   function zoneOf(bpm, max) { var f = bpm / max, z = 0; for (var i = 0; i < EDGES.length; i++) if (f >= EDGES[i] - 1e-9) z = i + 1; return z; }
-  // Seconds in zones 1..5 (index 0 = below zone 1) for one session's bands. A band counts by its middle.
+  /* Seconds in zones 1..5 (index 0 = below zone 1) for one session's bands. A band holds the whole beats b to b + 4.
+     When a zone starts inside it, its seconds are shared out by how many of those five fall on each side, so a zone
+     line that cuts a band never moves all of it up or down. */
   function split(bins, max) {
     var out = [0, 0, 0, 0, 0, 0];
-    Object.keys(bins || {}).forEach(function (b) { var s = +bins[b]; if (s > 0) out[zoneOf(+b + 2.5, max)] += s; });
+    Object.keys(bins || {}).forEach(function (b) {
+      var s = +bins[b]; if (!(s > 0)) return;
+      var lo = zoneOf(+b, max), hi = zoneOf(+b + 4, max);
+      if (lo === hi) { out[lo] += s; return; }
+      for (var k = 0; k < 5; k++) out[zoneOf(+b + k, max)] += s / 5;
+    });
     return out;
+  }
+  /* A workout's own samples [[ms, bpm]] as 5-bpm bands in seconds. Each sample stands for the time to the next one,
+     10 seconds at most, and only while the workout was running: spans is [[fromMs, toMs]], the stretches between its
+     start, its pauses and its end (none given: every sample counts). Heart rate while paused, or after End and before
+     Save, is recovery and belongs to no zone. */
+  function inSpan(t, spans) { if (!spans) return [-Infinity, Infinity]; for (var i = 0; i < spans.length; i++) if (t >= spans[i][0] && t < spans[i][1]) return spans[i]; return null; }
+  function kept(list, spans) {
+    return (list || []).filter(function (x) { return x && x[1] >= 30 && x[1] <= 230 && inSpan(x[0], spans); }).sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function bands(list, spans) {
+    var bins = {}, xs = kept(list, spans);
+    for (var i = 0; i < xs.length; i++) {
+      var sp = inSpan(xs[i][0], spans), until = i + 1 < xs.length ? Math.min(xs[i + 1][0], sp[1]) : Math.min(xs[i][0] + 2000, sp[1]);
+      var secs = Math.min(10, (until - xs[i][0]) / 1000), b = Math.floor(xs[i][1] / 5) * 5;
+      if (secs > 0) bins[b] = Math.round(((bins[b] || 0) + secs) * 10) / 10;
+    }
+    return bins;
+  }
+  // The same samples in one line: average, highest and lowest. null with under 12 of them.
+  function summary(list, spans) {
+    var v = kept(list, spans).map(function (x) { return x[1]; });
+    if (v.length < 12) return null;
+    return { avg: Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length), max: Math.max.apply(null, v), min: Math.min.apply(null, v) };
   }
   function counts(id, rec) { return !!rec && (id.indexOf('lumen-') !== 0 || rec.ex === 1); }
   function stamp(ms, off) { var d = new Date(ms + (off || 0) * 1000); return d.toISOString().slice(0, 16); }
@@ -54,8 +84,12 @@
   function sessionFor(S, e, all) {
     if (!S.hrz || !e || !e.at) return null;
     var t = Date.parse(e.at.slice(0, 16) + ':00Z'), em = (e.min > 0 ? e.min : 30) * 60000, best = null;
+    if (!isFinite(t)) return null;
+    // Only a session within a day of the workout can overlap it, and the dates say so without reading every time.
+    var lo = new Date(t - 864e5).toISOString().slice(0, 10), hi = new Date(t + em).toISOString().slice(0, 10);
     Object.keys(S.hrz).forEach(function (k) {
       var r = S.hrz[k]; if (!r || !all && !counts(k, r)) return;
+      var d = String(r.at).slice(0, 10); if (!(r.min > 1440) && (d < lo || d > hi)) return;
       var s = Date.parse(String(r.at).slice(0, 16) + ':00Z'), rm = r.min * 60000;
       if (s < t + em && t < s + rm && (!best || Math.abs(s - t) < best.gap)) best = { gap: Math.abs(s - t), id: k, r: r };
     });
@@ -67,7 +101,7 @@
   }
   // The average heart rate of a session's bands, or null.
   function average(bins) {
-    var n = 0, sum = 0; Object.keys(bins || {}).forEach(function (b) { var s = +bins[b]; if (s > 0) { n += s; sum += s * (+b + 2.5); } });
+    var n = 0, sum = 0; Object.keys(bins || {}).forEach(function (b) { var s = +bins[b]; if (s > 0) { n += s; sum += s * (+b + 2); } }); // b to b + 4: the middle is b + 2
     return n ? Math.round(sum / n) : null;
   }
   // Totals over days from..to (inclusive): minutes per zone and how many sessions had heart rate.
@@ -81,8 +115,10 @@
     });
     return out;
   }
-  function ranges(max) { return EDGES.map(function (e, i) { return [Math.round(max * e), i < 4 ? Math.round(max * EDGES[i + 1]) - 1 : null]; }); }
+  // The whole beats each zone covers, the way zoneOf counts them: 112.2 is where zone 2 starts, so 113 is its first beat.
+  function first(max, e) { return Math.ceil(max * e - 1e-9); }
+  function ranges(max) { return EDGES.map(function (e, i) { return [first(max, e), i < 4 ? first(max, EDGES[i + 1]) - 1 : null]; }); }
 
-  var api = { EDGES: EDGES, NAMES: NAMES, maxHr: maxHr, zoneOf: zoneOf, split: split, collect: collect, day: day, forEntry: forEntry, sessionFor: sessionFor, counts: counts, average: average, span: span, ranges: ranges };
+  var api = { EDGES: EDGES, NAMES: NAMES, maxHr: maxHr, zoneOf: zoneOf, split: split, collect: collect, day: day, forEntry: forEntry, sessionFor: sessionFor, counts: counts, average: average, span: span, ranges: ranges, bands: bands, summary: summary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenZones = api;
 })(this);

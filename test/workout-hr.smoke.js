@@ -1,0 +1,65 @@
+/* A workout's heart rate, through the real app: only what was read while the workout was running counts. Readings taken
+   while it was paused, or after End while the finish screen was open, are recovery: before 0.133.2 they were counted into
+   the zones, the average and the calories, so a run saved a few minutes late read as an easier run. */
+'use strict';
+var app = require('./page.fixture.js'), LS = require('../assets/web/js/store.js');
+var n = 0, bad = 0;
+function check(name, ok, A) { n++; console.log((ok ? '  ok ' : 'FAIL ') + name); if (!ok) { bad++; process.exitCode = 1; if (A) console.log(A.text().slice(0, 900)); } }
+var NOW = new Date(2026, 11, 10, 15, 0).getTime();
+function open(state) {
+  var o = { native: true, clock: { now: NOW }, ring: { paired: true, battery: 80, lastSync: NOW } }, P = { live: [], beats: null };
+  o.answer = function (m, a) {
+    if (m === 'liveStart') { P.live.push(a); return { state: a.hr ? 'connecting' : 'off', bpm: 0, n: 0, samples: [] }; }
+    if (m === 'liveTake' && P.beats) return { state: 'live', ex: true, bpm: P.beats.length ? P.beats[P.beats.length - 1][1] : 0, n: P.beats.length, samples: P.beats.slice(a.from || 0) };
+    if (m === 'liveTake') return { state: 'connecting', bpm: 0, n: 0, samples: [] };
+  };
+  var A = app(state, o); A.phone = P; A.o = o;
+  return A;
+}
+function base() { return LS.migrate({ days: {}, imports: [], sample: false, hrAge: 30, profile: { setupAt: new Date(NOW - 9e9).toISOString(), wake: '06:40', bed: '22:00', floor: ['meal'] } }); }
+function log(A) { return A.st().log.filter(function (e) { return !e.del; }); }
+
+var E = open(base()); E.tab('log'); E.click('fmstart', 'Run');
+var t0 = E.st().workout.t0; E.phone.beats = [];
+// The ring reads every 2 seconds from `from` to `to` (seconds into the workout), and the page looks once at the end.
+function read(from, to, bpm) { for (var s = from; s < to; s += 2) E.phone.beats.push([t0 + s * 1000, bpm]); E.clock.now = t0 + to * 1000; E.ctx.Lumen._wTick(); }
+read(-2, 0, 80);                       // one reading during the countdown
+read(0, 600, 150);                     // 10 minutes running
+E.click('fwpause'); read(600, 720, 100);   // 2 minutes paused at a light
+E.click('fwgo'); read(720, 1200, 160);     // 8 more minutes
+E.tab('log');
+check('while it runs, the average and highest are the running readings', /<b>154<\/b><span>average/.test(E.html()) && /<b>160<\/b><span>highest/.test(E.html()), E);
+E.click('fwend');
+// The finish screen stays open for 5 minutes while the ring keeps reading a heart that is slowing down.
+for (var s = 1200; s < 1500; s += 2) E.phone.beats.push([t0 + s * 1000, 90]);
+E.clock.now = t0 + 1500000;
+E.tab('log');
+check('the finish screen says the same', /Heart rate 154 average, 160 max/.test(E.text()), E);
+E.click('fwsave');
+var rec = E.st().hrz['lumen-' + t0], run = log(E)[0];
+check('the workout is 18 minutes: the pause is not part of it', run && run.type === 'cardio' && run.min === 18 && rec.min === 18, E);
+check('only the running readings are in its bands', rec && JSON.stringify(rec.bins) === JSON.stringify({ 150: 600, 160: 480 }), E);
+check('its average and peak are the readings themselves', rec.avg === 154 && rec.peak === 160);
+var ZN = E.ctx.LumenZones, z = ZN.forEntry(E.st(), run).map(Math.round);
+check('18 minutes in zones, none of them recovery', z.reduce(function (a, b) { return a + b; }, 0) === 18 && z[0] === 0 && z[1] === 0, E);
+
+// Keep going after End: the minutes in between are a pause too.
+E = open(base()); E.tab('log'); E.click('fmstart', 'Run');
+t0 = E.st().workout.t0; E.phone.beats = [];
+read(0, 300, 140);
+E.click('fwend');
+for (s = 300; s < 420; s += 2) E.phone.beats.push([t0 + s * 1000, 95]);
+E.clock.now = t0 + 420000; E.click('fwresume');
+read(420, 720, 170);
+E.click('fwend'); E.click('fwsave');
+rec = E.st().hrz['lumen-' + t0];
+check('End, then Keep going: the wait in between is left out', rec && JSON.stringify(rec.bins) === JSON.stringify({ 140: 300, 170: 300 }) && rec.min === 10 && rec.avg === 155, E);
+
+// A workout that was already paused when this version arrived has no record of when: it still saves.
+var W = base(); W.workout = { kind: 'cardio', activity: 'Run', t0: NOW - 900000, paused: 120000, hr: [], hrEx: true };
+for (s = 0; s < 780; s += 2) W.workout.hr.push([NOW - 900000 + s * 1000, 145]);
+E = open(W); E.tab('log'); E.phone.beats = []; E.click('fwend'); E.click('fwsave');
+rec = E.st().hrz['lumen-' + (NOW - 900000)];
+check('an older workout in progress still saves its heart rate', rec && rec.bins[145] === 780 && rec.avg === 145, E);
+
+console.log(n - bad + ' of ' + n + ' workout heart rate checks passed');

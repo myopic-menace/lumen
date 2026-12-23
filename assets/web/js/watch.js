@@ -19,7 +19,8 @@
   var node = typeof module !== 'undefined' && module.exports;
   var AL = node ? require('./altitude.js') : root.LumenAltitude, BW = node ? require('./longlabs.js') : root.LumenLongLabs;
   var REST = 30;
-  function add(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  var SCD = node ? require('./score.js') : root.LumenScore; // its addDays steps a plain date with arithmetic: the same answer, much sooner
+  var add = SCD && SCD.addDays || function (d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   function gap(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
   function mean(a) { return a.reduce(function (t, v) { return t + v; }, 0) / a.length; }
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length % 2 ? a[a.length >> 1] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2; }
@@ -81,7 +82,9 @@
     if (recent(o) && +o.value < lim) push('oxygen', 'now', o.at + o.value, 'Take your oxygen again', 'You logged ' + o.value + '%, which is low' + (x.altFt > 1600 ? ' even for your altitude' : '') + '. Warm your hand, sit still for a few minutes and take it again. If it stays under ' + lim + '%, call your doctor today. If you are short of breath, confused or your lips look blue, call 911.', 'Blood oxygen ' + o.value + '% on ' + o.day + '.');
 
     /* ---- worth a visit ---- */
-    var flagged = function (type, flag, n) { return uniq(L.filter(function (e) { return e.type === type && e.day > add(T, -n) && (e.flags || []).indexOf(flag) >= 0; }).map(function (e) { return e.day; })); };
+    // Each cut-off date is worked out once, not again for every entry it is held against.
+    var d7 = add(T, -7), d14 = add(T, -14), d84 = add(T, -84);
+    var flagged = function (type, flag, n) { var cut = add(T, -n); return uniq(L.filter(function (e) { return e.type === type && e.day > cut && (e.flags || []).indexOf(flag) >= 0; }).map(function (e) { return e.day; })); };
     var blood = flagged('stool', 'Saw blood', 30), tar = sym.filter(function (q) { return TARRY.test(q.name); }).map(function (q) { return q.day; }), bl = uniq(blood.concat(tar)), bd = bl[bl.length - 1];
     if (bl.length) push('blood', bd >= y && (bl.length > 1 || tar.indexOf(bd) >= 0) ? 'now' : 'visit', bd, 'Tell your doctor about the blood', 'You logged ' + (blood.length ? 'blood in your stool' : 'black or tarry stool') + ' on ' + days(bl.length) + ' in the last 30. It is often something small, but it should always be checked. Go to an emergency room if it is heavy or won’t stop, if the stool is black and tarry, or if you feel dizzy or have strong belly pain.', (blood.length ? 'Blood in stool' : 'Black stool') + ' on ' + days(bl.length) + ' in 30, last ' + bd + '.');
     var red = flagged('urine', 'Reddish or brown', 30), burn = flagged('urine', 'Burning', 7);
@@ -91,7 +94,7 @@
     var loose = function (d) { return !!stool[d] && mean(stool[d]) >= 6; }, water = function (d) { return !!stool[d] && Math.max.apply(null, stool[d]) === 7; }, end = water(T) ? T : y;
     if (water(end) && water(add(end, -1)) && water(add(end, -2))) push('loose', 'visit', end, 'Three days of watery stools', 'Drink plenty, with some salt and sugar in it, such as broth or an oral rehydration drink. More than two days without getting better is worth a call to your doctor. Go today if there is blood, a fever over 102 °F, strong pain, or you can hardly pee.', 'Watery stools for 3 days or more, last ' + end + '.');
     else {
-      var K = Object.keys(stool), now = K.filter(function (q) { return q > add(T, -28); }), old = K.filter(function (q) { return q <= add(T, -28); });
+      var K = Object.keys(stool), now = K.filter(function (q) { return q > month; }), old = K.filter(function (q) { return q <= month; });
       if (now.length >= 10 && old.length >= 10 && now.filter(loose).length >= now.length * 0.6 && old.filter(loose).length <= old.length * 0.25) push('stool', 'visit', now.sort().pop(), 'Your stools have changed', 'They have been loose on most days for about four weeks, and were not before. A change that lasts this long is worth telling your doctor.', 'Loose stools on ' + now.filter(loose).length + ' of ' + now.length + ' days logged in 4 weeks, a change from before.');
     }
     // The same symptom on 8 days or more, over three weeks or longer, and still going.
@@ -99,7 +102,7 @@
     var last = Object.keys(by).map(function (k) { return { n: by[k].n, d: uniq(by[k].d) }; }).filter(function (q) { var e = q.d[q.d.length - 1]; return q.d.length >= 8 && gap(q.d[0], e) >= 20 && gap(e, T) <= 5; }).sort(function (p, q) { return q.d.length - p.d.length; });
     if (last.length) push('lasting', 'visit', last[0].n.toLowerCase(), last[0].n + ' that isn’t going away', 'You logged it on ' + last[0].d.length + ' of the last 28 days. Something that lasts three weeks is worth a visit, even when it is mild.', last[0].n + ' on ' + last[0].d.length + ' of the last 28 days.');
     // Low mood for two weeks. Days, not entries, so one bad afternoon does not count twice.
-    var M = {}; L.forEach(function (e) { if (e.type === 'mood' && e.day > add(T, -14) && typeof e.score === 'number') (M[e.day] = M[e.day] || []).push(e.score); });
+    var M = {}; L.forEach(function (e) { if (e.type === 'mood' && e.day > d14 && typeof e.score === 'number') (M[e.day] = M[e.day] || []).push(e.score); });
     var md = Object.keys(M).sort(), low = md.filter(function (q) { return mean(M[q]) <= 2; });
     if (md.length >= 6 && low.length >= md.length * 0.7 && gap(low[0], low[low.length - 1]) >= 9) push('mood', 'visit', low[low.length - 1], 'Two low weeks', 'Your mood was down on ' + low.length + ' of the ' + md.length + ' days you logged. That is long enough to talk to your doctor or a therapist, and it is very treatable. Until then: a walk outside most days, a steady bedtime, and one person you trust. If it ever feels like too much, call or text 988 at any hour.', 'Low mood on ' + low.length + ' of ' + md.length + ' days logged in two weeks.');
     var P = pressure(L, add(T, -60));
@@ -107,16 +110,16 @@
       var hs = P.s >= 130, hd = P.d >= 80;
       if ((hs || hd) && P.days.length >= 3) push('bp-avg', 'visit', P.days[P.days.length - 1], 'Your blood pressure runs high', 'It averages ' + (P.s || '?') + ' over ' + (P.d || '?') + ' across your last ' + P.days.length + ' days of readings. Under 130 over 80 is the goal. Show your doctor these numbers. Easy cardio, less salt, less alcohol and steady sleep all bring it down.', 'Home blood pressure averages ' + (P.s || '?') + '/' + (P.d || '?') + ' over ' + P.days.length + ' days.');
       else if ((hs || hd) && gap(P.days[P.days.length - 1], T) <= 14) push('bp-week', 'visit', P.days[P.days.length - 1], 'Check your blood pressure for a week', 'Your last reading was a little high (' + (P.s || '?') + ' over ' + (P.d || '?') + '). One reading says little. Sit for five minutes, take two readings a minute apart, morning and evening, for a week. Lumen works out the average and tells you if it needs a visit.', 'Blood pressure ' + (P.s || '?') + '/' + (P.d || '?') + ' on ' + P.days[P.days.length - 1] + '.');
-      else if ((P.s && P.s < 90 || P.d && P.d < 60) && sym.some(function (q) { return DIZZY.test(q.name) && q.day > add(T, -7); })) push('bp-low', 'visit', P.days[P.days.length - 1], 'Low blood pressure and dizziness', 'Your readings average ' + (P.s || '?') + ' over ' + (P.d || '?') + ' and you logged feeling dizzy. Tell your doctor this week. Drink enough and stand up slowly.', 'Blood pressure averages ' + (P.s || '?') + '/' + (P.d || '?') + ', with dizziness logged.');
+      else if ((P.s && P.s < 90 || P.d && P.d < 60) && sym.some(function (q) { return DIZZY.test(q.name) && q.day > d7; })) push('bp-low', 'visit', P.days[P.days.length - 1], 'Low blood pressure and dizziness', 'Your readings average ' + (P.s || '?') + ' over ' + (P.d || '?') + ' and you logged feeling dizzy. Tell your doctor this week. Drink enough and stand up slowly.', 'Blood pressure averages ' + (P.s || '?') + '/' + (P.d || '?') + ', with dizziness logged.');
     }
     // Blood work outside its range: said once here, so it is not left for someone to find on a page.
     var labs = (x.rows || []).filter(function (q) { return q.state === 'doctor' && q.age <= 12 && !/ BP$/.test(q.name); }), seen = labs.map(function (q) { return q.name; });
-    var rest = {}; L.forEach(function (e) { if (e.type === 'metric' && e.reference && e.day > add(T, -84) && +e.value > 0 && !BW.MARKERS[e.name] && !/^[<>≤≥~]/.test(String(e.entered || ''))) if (!rest[e.name] || e.at >= rest[e.name].at) rest[e.name] = e; });
+    var rest = {}; L.forEach(function (e) { if (e.type === 'metric' && e.reference && e.day > d84 && +e.value > 0 && !BW.MARKERS[e.name] && !/^[<>≤≥~]/.test(String(e.entered || ''))) if (!rest[e.name] || e.at >= rest[e.name].at) rest[e.name] = e; });
     var off = labs.map(function (q) { return q.name + ' ' + q.value + ' ' + q.unit; }).concat(Object.keys(rest).filter(function (n) { var e = rest[n], q = BW.bounds(e.reference); return q.hi && +e.value > q.hi || q.lo && +e.value < q.lo; }).map(function (n) { seen.push(n); return n + ' ' + rest[n].value + (rest[n].unit ? ' ' + rest[n].unit : ''); }));
     if (off.length) push('labs', 'visit', seen.sort().join(), off.length === 1 ? 'A result to show your doctor' : off.length + ' results to show your doctor', off.slice(0, 4).join(', ') + (off.length > 4 ? ' and ' + (off.length - 4) + ' more' : '') + (off.length === 1 ? ' is' : ' are') + ' outside the usual range. One result can be off by chance, so your doctor may want to repeat it before deciding anything.', 'Outside the range: ' + off.join(', ') + '.');
     // Weight falling without a reason Lumen knows of.
     if (!x.glp) {
-      var W = L.filter(function (e) { return e.type === 'weight' && e.kg > 0; }), w1 = W.filter(function (e) { return e.day > add(T, -14); }).map(function (e) { return e.kg; }), w0 = W.filter(function (e) { var q = gap(e.day, T); return q >= 45 && q <= 330; }).map(function (e) { return e.kg; });
+      var W = L.filter(function (e) { return e.type === 'weight' && e.kg > 0; }), w1 = W.filter(function (e) { return e.day > d14; }).map(function (e) { return e.kg; }), w0 = W.filter(function (e) { var q = gap(e.day, T); return q >= 45 && q <= 330; }).map(function (e) { return e.kg; });
       if (w1.length && w0.length >= 2) { var was = median(w0), pc = Math.round((was - median(w1)) / was * 100); if ((was - median(w1)) / was >= 0.05) push('weight', 'visit', 'loss', 'Your weight is down ' + pc + '%', 'That is over the last months. If you meant to lose it, well done, and keep up protein and strength so you lose fat and not muscle. If you weren’t trying, tell your doctor soon: losing 5% without trying should be looked into.', 'Weight down ' + pc + '% over the last months.'); }
     }
     var nights = []; for (var i = 0; i < 14; i++) { var rec = (x.days || {})[add(T, -i)]; if (rec && rec.spo2 > 60) nights.push(rec.spo2); }

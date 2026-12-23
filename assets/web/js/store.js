@@ -12,6 +12,9 @@
   var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
   // Products with several ingredients (optional: the day's totals leave them out if it isn't loaded).
   var IG = root.LumenIngredients || (typeof require === 'function' ? require('./ingredients.js') : null);
+  // score.js steps a plain date with arithmetic (the same answer, much sooner); without it, the route through Date.
+  var SCD = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+  var addDaysIso = SCD && SCD.addDays || function (d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
   var SCHEMA = 2;
 
@@ -448,7 +451,6 @@
     }).sort(function (a, b) { return (b.x.fav ? 1 : 0) - (a.x.fav ? 1 : 0) || b.score - a.score || String(a.x.name).localeCompare(String(b.x.name)); })
       .slice(0, n || 12).map(function (o) { return o.x; });
   }
-  function addDaysIso(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
   function find(S, id) { for (var i = 0; i < S.log.length; i++) if (S.log[i].id === id) return S.log[i]; return null; }
 
@@ -793,7 +795,14 @@
     return n;
   }
   function forDay(S, day) { return (index(S).byDay[day] || []).slice(); }
-  function ofType(S, type) { return live(S.log).filter(function (e) { return e.type === type; }).sort(byTime); }
+  /* Every live entry of one kind, in time order. Kept with the index until the log changes: a screen asks for the
+     weights, the health numbers or the workouts many times over, and each time was a pass over the whole log and a sort.
+     The caller gets its own copy, as before. */
+  function ofType(S, type) {
+    var ix = index(S), T = ix.byType || (ix.byType = {}), l = T[type];
+    if (!l) { l = []; for (var i = 0; i < S.log.length; i++) { var e = S.log[i]; if (e && !e.del && e.type === type) l.push(e); } T[type] = l.sort(byTime); }
+    return l.slice();
+  }
   function days(S) {
     var seen = {};
     Object.keys(index(S).byDay).forEach(function (d) { seen[d] = 1; });

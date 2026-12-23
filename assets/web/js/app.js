@@ -1086,7 +1086,11 @@
     var rs = resilienceOf(d); if (rs) bits.push('resilience ' + rs.level);
     return cap(bits.join(' · '));
   }
-  function resilienceOf(d) { return DT ? DT.resilience(S.days, d, function (k) { return S.days[k] ? scores(k).readiness.score : null; }) : null; }
+  function resilienceOf(d) {
+    var k = 'resil:' + d; // Today's line and Trends both ask, Trends for every day it draws
+    if (!(k in cache)) cache[k] = DT ? DT.resilience(S.days, d, function (x) { return S.days[x] ? scores(x).readiness.score : null; }) : null;
+    return cache[k];
+  }
   // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
   /* How long the night was, said the way it was measured: stages from the ring or an app, an estimate from the ring's
      heart readings and movement when no stages came (0.65), or only the time in bed. */
@@ -3404,17 +3408,25 @@
     return XM;
   }
   // The sexual health log is private too: Log and Trends only.
-  function sexOf(d) { return SX.dayStats(LS.forDay(S, d)); }
+  /* A day's entries boiled down for Trends (care, bathroom, sexual health, lifting), kept until the log changes: each
+     area has several measures that read the same day, over and over. */
+  function perDay(key, d, make) {
+    var M = cache.perDay; if (!M || M.rev !== LS.revision() || M.log !== S.log) M = cache.perDay = { rev: LS.revision(), log: S.log, by: {} };
+    var k = key + d; return k in M.by ? M.by[k] : (M.by[k] = make());
+  }
+  function sexOf(d) { return perDay('sex:', d, function () { return SX.dayStats(LS.forDay(S, d)); }); }
   // Lifting in Trends: sets and volume (reps x load as logged) on days with a strength entry; bodyweight work has no volume.
   function liftOf(d) {
-    var es = LS.forDay(S, d).filter(function (e) { return e.type === 'strength'; }), v = null, n = 0;
-    es.forEach(function (e) { n += (e.sets || []).length; var x = LS.volume(e); if (x !== null) v = (v || 0) + x; });
-    return { sets: es.length ? n : null, vol: v };
+    return perDay('lift:', d, function () {
+      var es = LS.forDay(S, d).filter(function (e) { return e.type === 'strength'; }), v = null, n = 0;
+      es.forEach(function (e) { n += (e.sets || []).length; var x = LS.volume(e); if (x !== null) v = (v || 0) + x; });
+      return { sets: es.length ? n : null, vol: v };
+    });
   }
   // Care entries in Trends: counts on days with an entry; a day without one is unknown, not zero.
-  function careOf(d) { return CR.dayStats(LS.forDay(S, d)); }
+  function careOf(d) { return perDay('care:', d, function () { return CR.dayStats(LS.forDay(S, d)); }); }
   // The bathroom log is private: it shows on Log and in Trends, never on Today.
-  function bathOf(d) { return BR.dayStats(LS.forDay(S, d)); }
+  function bathOf(d) { return perDay('bath:', d, function () { return BR.dayStats(LS.forDay(S, d)); }); }
   function isBath(e) { return e.type === 'stool' || e.type === 'urine'; }
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep24', 'napMin', 'debt', 'sleep', 'deep', 'rem', 'bed', 'eff']],
@@ -3433,14 +3445,33 @@
   function areaOf(k) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i][0] === k) return AREAS[i]; return null; }
   function areaKeys(A) { return A[0] === 'labs' ? xmeasures() : A[4]; }
   function areaFor(k) { for (var i = 0; i < AREAS.length; i++) if (areaKeys(AREAS[i]).indexOf(k) >= 0) return AREAS[i]; return null; }
-  // The newest reading of a measure, looking back up to two years: for numbers that are logged now and then.
+  /* The first day Lumen holds anything for (a night, a log entry, a workout's heart rate, a measured walk). No measure
+     has a reading before it. */
+  function dataStart() {
+    if (cache.dataStart === undefined) {
+      var first = Object.keys(S.days).concat(LS.days(S).slice(0, 1), Object.keys(S.hrz || {}).map(function (k) { return String(S.hrz[k] && S.hrz[k].at || '').slice(0, 10); }),
+        Object.keys(S.fitWalks || {}).map(function (k) { return String(S.fitWalks[k] && S.fitWalks[k].d || ''); })).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); }).sort()[0];
+      cache.dataStart = first || '';
+    }
+    return cache.dataStart;
+  }
+  /* The newest reading of a measure, looking back up to two years: for numbers that are logged now and then. Explore
+     asks this for every measure with nothing recent, so the days to look through are listed once, and never reach back
+     past the first day there is anything at all (with a month of history that is a month to read, not two years). */
   function latestOf(k, end) {
     var m = TM[k];
     if (m.days) { for (var j = m.days.length - 1; j >= 0; j--) if (m.days[j] <= end) return { d: m.days[j], v: m.get(m.days[j]) }; return null; }
-    for (var i = 0; i < 730; i++) { var d = SC.addDays(end, -i), v = m.get(d); if (v !== null && v !== undefined && isFinite(v)) return { d: d, v: +v }; }
+    var key = 'back:' + end, L = cache[key];
+    if (!L) { L = cache[key] = []; var first = dataStart(); if (first) for (var i = 0; i < 730; i++) { var x = SC.addDays(end, -i); if (x < first) break; L.push(x); } }
+    for (var n = 0; n < L.length; n++) { var d = L[n], v = m.get(d); if (v !== null && v !== undefined && isFinite(v)) return { d: d, v: +v }; }
     return null;
   }
-  function spanDays(end, n) { var out = []; for (var i = n - 1; i >= 0; i--) out.push(SC.addDays(end, -i)); return out; }
+  // The n days ending with end, oldest first. Every measure of a page asks for the same ones, so they are listed once.
+  function spanDays(end, n) {
+    var key = 'span:' + end + ':' + n, L = cache[key];
+    if (!L) { L = cache[key] = []; for (var i = n - 1; i >= 0; i--) L.push(SC.addDays(end, -i)); }
+    return L.slice();
+  }
   function medianOf(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
   // One measure over a list of days: the days that have it, and their average (the median for bedtime).
   function tstat(k, list) {
@@ -5632,8 +5663,8 @@
      its minutes and effort. */
   function ringHrRow(e) {
     var x = ZN.sessionFor(S, e, true); if (!x || x.id.indexOf('lumen-') !== 0) return '';
-    var avg = ZN.average(x.rec.bins); if (!avg) return '';
-    return '<div class="between hrclear"><span class="small">Heart rate from the ring<br><b>About ' + avg + ' bpm on average' + (ZN.counts(x.id, x.rec) ? '' : ', not counted') + '</b></span><button class="chip" data-act="lhrclear" data-id="' + esc(x.id) + '">Clear</button></div>';
+    var exact = x.rec.avg >= 30 && x.rec.avg <= 230, avg = exact ? Math.round(x.rec.avg) : ZN.average(x.rec.bins); if (!avg) return '';
+    return '<div class="between hrclear"><span class="small">Heart rate from the ring<br><b>' + (exact ? '' : 'About ') + avg + ' bpm on average' + (exact && x.rec.peak >= avg ? ', ' + Math.round(x.rec.peak) + ' highest' : '') + (ZN.counts(x.id, x.rec) ? '' : ', not counted') + '</b></span><button class="chip" data-act="lhrclear" data-id="' + esc(x.id) + '">Clear</button></div>';
   }
   function logForm() {
     if (pickedMode()) return pickedForm();
@@ -9061,7 +9092,17 @@
 
   /* ----- a workout in progress: kept in the saved state, so it survives the screen turning off or Lumen closing ----- */
   function wElapsed(w, now) { return Math.max(0, (w.endAt || w.pauseAt || now) - w.t0 - (w.paused || 0)); }
-  function wStop(w, key, now) { if (w.pauseAt) { w.paused = (w.paused || 0) + now - w.pauseAt; w.pauseAt = null; } w[key] = now; }
+  function wGap(w, from, to) { if (to > from) (w.gaps = w.gaps || []).push([from, to]); }
+  function wStop(w, key, now) { if (w.pauseAt) { w.paused = (w.paused || 0) + now - w.pauseAt; wGap(w, w.pauseAt, now); w.pauseAt = null; } w[key] = now; }
+  /* The stretches a workout was running, [[from, to]] in ms: from its start to its end (or the pause it is in, or now),
+     without its pauses. Heart rate counts only inside these (zones.js bands). A workout paused before 0.133.2 kept no
+     record of when, so its pauses still count, as they did. */
+  function wSpans(w, now) {
+    var end = w.endAt || w.pauseAt || now || Date.now(), out = [], at = w.t0;
+    (w.gaps || []).slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (g) { if (g[0] > at) out.push([at, Math.min(g[0], end)]); at = Math.max(at, g[1]); });
+    if (end > at) out.push([at, end]);
+    return out;
+  }
   function startCardio(name,goalMin) {
     name = String(name || '').trim().slice(0, 60);
     if (!name) { toast('Name the workout first'); return; }
@@ -9122,7 +9163,9 @@
     if (!hasNative()) return null;
     var o = null; try { o = call('liveTake', { from: liveN, fromFix: into && into.fixN || 0 }); } catch (e) { o = null; }
     if (!o) return null;
-    if ((o.n || 0) < liveN) liveN = 0; // the phone started over (Lumen was closed): nothing is double counted
+    // The phone started over (Lumen was closed) and holds fewer than this page has taken: take what it has from the
+    // start, or its first readings would be skipped. Nothing is counted twice: only newer readings are kept below.
+    if ((o.n || 0) < liveN) { liveN = 0; try { o = call('liveTake', { from: 0, fromFix: into && into.fixN || 0 }) || o; } catch (e) { } }
     if (into) { if (o.ex) into.hrEx = true; into.hr = into.hr || []; var hrAt = into.hr.length ? into.hr[into.hr.length - 1][0] : 0; (o.samples || []).forEach(function (x) { if (+x[0] > hrAt && into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); } // the phone may hand some over again after Lumen was closed
     if (into && into.gps && o.fix) {
       // The phone counts from zero again if Lumen was closed in between: carry on from the distance so far.
@@ -9158,7 +9201,7 @@
      the zones it sits, then the workout's average and highest. Without a clear reading it says so and shows no number. */
   var ZHUE = ['#9FD0F5', '#8FE6D8', '#A9B6FF', '#CDA8F2', '#F2A3C0'];
   function hrHero(w) {
-    var st = liveSt && liveSt.state || 'connecting', b = st === 'live' && liveSt.bpm > 0 ? liveSt.bpm : 0, max = ZN.maxHr(S), z = b && max ? ZN.zoneOf(b, max) : 0, R = max ? ZN.ranges(max) : null, sm = hrSummary(w.hr), h = '';
+    var st = liveSt && liveSt.state || 'connecting', b = st === 'live' && liveSt.bpm > 0 ? liveSt.bpm : 0, max = ZN.maxHr(S), z = b && max ? ZN.zoneOf(b, max) : 0, R = max ? ZN.ranges(max) : null, sm = hrSummary(w), h = '';
     if (b) {
       h = '<div class="hrbig"><b>' + b + '</b><span>bpm</span></div>';
       if (R) h += '<p class="hrzone">' + (z ? 'Zone ' + ZN.NAMES[z - 1].replace(/^Zone /, '').replace(/ · (.)/, function (x, c) { return ' · ' + c.toUpperCase(); }) : 'Below zone 1') + '</p><p class="hrrange">' +
@@ -9174,20 +9217,10 @@
     h += '<div class="hrfacts"><div><b>' + (sm ? sm.avg : '–') + '</b><span>average</span></div><div><b>' + (sm ? sm.max : '–') + '</b><span>highest</span></div></div>';
     return '<div class="hrin' + (z ? ' lit' : '') + '"' + (z ? ' style="--z:' + ZHUE[z - 1] + '"' : '') + '>' + h + '</div>';
   }
-  // Samples [[ms, bpm]] to 5-bpm bands in seconds; each sample stands for the time to the next one, at most 10 s.
-  function hrBands(list) {
-    var bins = {}, xs = (list || []).slice().sort(function (a, b) { return a[0] - b[0]; });
-    for (var i = 0; i < xs.length; i++) {
-      var secs = i + 1 < xs.length ? Math.min(10, (xs[i + 1][0] - xs[i][0]) / 1000) : 2, b = Math.floor(xs[i][1] / 5) * 5;
-      if (secs > 0 && xs[i][1] >= 30 && xs[i][1] <= 230) bins[b] = Math.round(((bins[b] || 0) + secs) * 10) / 10;
-    }
-    return bins;
-  }
-  function hrSummary(list) {
-    var v = (list || []).map(function (x) { return x[1]; }).filter(function (x) { return x >= 30 && x <= 230; });
-    if (v.length < 12) return null;
-    return { avg: Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length), max: Math.max.apply(null, v), min: Math.min.apply(null, v) };
-  }
+  /* A workout's samples as 5-bpm bands in seconds, and in one line (zones.js). Only while it was running: heart rate
+     taken while it was paused, or after End while the finish screen was open, is recovery and counts for nothing. */
+  function hrBands(w) { return ZN.bands(w.hr, wSpans(w)); }
+  function hrSummary(w) { return ZN.summary(w.hr, wSpans(w)); }
   function startStrength(list) {
     if (S.workout) { toast('Finish the workout in progress first'); return; }
     if (!list.length) { toast('Pick at least one exercise'); return; }
@@ -9526,8 +9559,8 @@
       '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>';
   }
   function hrLine(w) {
-    var x = hrSummary(w.hr); if (!x) return '';
-    var max = ZN.maxHr(S), z = max ? ZN.split(hrBands(w.hr), max) : null, zt = '';
+    var x = hrSummary(w); if (!x) return '';
+    var max = ZN.maxHr(S), z = max ? ZN.split(hrBands(w), max) : null, zt = '';
     if (z) { var best = 1; for (var i = 2; i <= 5; i++) if (z[i] > z[best]) best = i; zt = ' · mostly zone ' + best; }
     return '<p class="small muted" style="text-align:center">Heart rate ' + x.avg + ' average, ' + x.max + ' max' + zt + '</p>';
   }
@@ -9557,9 +9590,11 @@
     var w = S.workout, start = stampOf(w.t0), fitId = null, done = [], eff = w.effort ? EFFORT[w.kind][w.effort] : undefined;
     if (w.kind !== 'cardio' && !w.ex.some(function (x) { return x.done.length; })) { toast('No sets done yet. Keep going, or discard it.'); return; }
     liveFinish(w);
-    if (hrSummary(w.hr)) {
+    var hs = hrSummary(w);
+    if (hs) {
       if (!S.hrz || typeof S.hrz !== 'object' || Array.isArray(S.hrz)) S.hrz = {};
-      S.hrz['lumen-' + w.t0] = { at: start, min: Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), name: w.kind === 'strength' ? 'Strength' : w.activity, bins: hrBands(w.hr) };
+      // avg and peak are the readings themselves; the bands alone can only say them to within a few beats.
+      S.hrz['lumen-' + w.t0] = { at: start, min: Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), name: w.kind === 'strength' ? 'Strength' : w.activity, bins: hrBands(w), avg: hs.avg, peak: hs.max };
       if (w.hrEx) S.hrz['lumen-' + w.t0].ex = 1;
     }
     if (w.gps && fitActivity(w.activity)) { var fo = w.test ? mileOf(w) : { };
@@ -9709,7 +9744,7 @@
       else if (a === 'fwpause') { w.pauseAt = now; save(); livePause(w, now); }
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); livePause(w, now); }
       else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); livePause(w, now); }
-      else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; w.endAt = null; w.retype = false; save(); livePause(w, now); }
+      else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; wGap(w, w.endAt, now); w.endAt = null; w.retype = false; save(); livePause(w, now); }
       else if (a === 'fwoff') {
         var easy = id === 'easy', by = easy ? 5 : -5, left = w.goalMin && Math.max(10, w.goalMin + by);
         if (left && !w.offN) { by = left - w.goalMin; w.goalMin = left; } else by = 0;
