@@ -53,6 +53,6 @@ for (var m = 600; m <= 22 * 60; m += 10) { var b = [1]; for (k = 0; k < 10; k++)
   var RG = B.ctx.LumenRing || B.ctx.window.LumenRing, build = RG.build, from = [];
   RG.build = function (t, kg, since) { from.push(since); return build(t, kg, since); };
   await sync();
-  check('and only once: the next sync reads just the newest days', from.length === 1 && from[0] > 0 && B.st().ringRead === 126, B);
+  check('and only once: the next sync reads just the newest days', from.length === 1 && from[0] > 0 && B.st().ringRead === 133, B);
   console.log('readings: ' + n + ' checks');
 })();
