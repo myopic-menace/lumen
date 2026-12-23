@@ -78,6 +78,7 @@
       { k: 'km', label: 'Distance', kind: 'n', min: 0, max: 1000, unit: 'km' },
       { k: 'effort', label: 'Effort (1 easy to 10 all out)', kind: 'n', min: 1, max: 10 },
       { k: 'source', label: 'Source', kind: 'o', opts: ['manual', 'device'], hide: true },
+      { k: 'out', label: 'Outside', kind: 'b', hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },
     // Sets: [{ reps, kg, side }]. mode: total (the whole external load), perHand (each dumbbell or
     // hand), bodyweight (no external load: reps and variant only, no volume).
@@ -603,7 +604,7 @@
     'People': ['Argument', 'Celebration', 'Date night', 'Family time', 'Friends over', 'Hosted guests', 'Kids up at night', 'Long phone call', 'Party',
       'Social event', 'Time alone', 'Visited family'],
     'Light and outdoors': ['Afternoon sunlight', 'Beach', 'Cold day', 'Hot day', 'Late sunlight', 'Morning sunlight', 'Poor air quality',
-      'Pollen high', 'Rainy day', 'Snow', 'Thunderstorm', 'Time in nature'],
+      'Pollen high', 'Rainy day', 'Snow', 'Thunderstorm', 'Time in nature', 'Time outside'],
     'Screens': ['Doomscrolling', 'Gaming', 'Late screen time', 'Night mode on', 'Phone out of bedroom', 'TV in the evening'],
     // Symptoms and interventions are kept by kind (body area, type of help), so they can be seen together on their own.
     'Symptoms': {

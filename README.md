@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.131.0** · [Stress and time outside shape your one next step](releases/notes-0.131.0.md) · [how](docs/STRESS-AND-OUTSIDE.md)
+
 **0.130.1** · [Workout heart rate with the screen off, and other fixes from a deep audit](releases/notes-0.130.1.md)
 
 **0.129.0** · [Whole health: twelve areas on one wheel, and one Sunday summary](releases/notes-0.129.0.md) · [how each is rated](docs/WHOLE-HEALTH.md)
