@@ -40,6 +40,11 @@ final class BgScore {
     /* When this page last saved the records (0: never in this process). Lumen's own page may be alive but hidden
        meanwhile; it reads this through ringStatus and loads the file again before it saves over it. */
     static volatile long savedAt = 0;
+    /* How often Lumen's own page has saved. What was logged there after this page read the records would be lost in this
+       page's save, so that save is turned down (0.130.1). The ring readings stay waiting, and Lumen takes them itself. */
+    static volatile int appSaves = 0;
+    static final Object DISK = new Object(); // the two pages never write the records at the same time
+    private static final String BEHIND = "Lumen is open and has newer records";
 
     interface Done { void done(); }
 
@@ -92,6 +97,7 @@ final class BgScore {
     /* The page's way back: the saved state, the ring files, and the finished line. Nothing else answers. */
     static final class Bridge {
         final Context c; final String token; final Reply reply;
+        private volatile int read = -1; // appSaves when the records were read
         Bridge(Context c, String token, Reply reply) { this.c = c; this.token = token; this.reply = reply; }
         boolean ok(String tok) { return tok != null && MessageDigest.isEqual(tok.getBytes(), token.getBytes()); }
 
@@ -102,7 +108,8 @@ final class BgScore {
                 JSONObject a = new JSONObject(argsJson == null ? "{}" : argsJson), o = new JSONObject();
                 switch (method) {
                     case "getState": {
-                        String st = new StateDisk(c.getFilesDir()).read();
+                        String st;
+                        synchronized (DISK) { read = appSaves; st = new StateDisk(c.getFilesDir()).read(); }
                         return st == null ? o.put("missing", true).toString() : o.put("state", st).toString();
                     }
                     case "ringStatus": {
@@ -121,7 +128,9 @@ final class BgScore {
                         if (a.optBoolean("prune")) { try { RingLink.pruneSyncedEvents(c); } catch (Exception e) { App.logError(c, "summary ring cleanup: " + e.getMessage()); } }
                         return "{\"ok\":true}";
                     }
-                    case "saveState": new StateDisk(c.getFilesDir()).write(a.getString("state")); savedAt = System.currentTimeMillis(); return "{\"ok\":true}";
+                    case "saveState": save(a.getString("state")); return "{\"ok\":true}";
+                    // The night is in the records now, so the widgets show it too, before Lumen is opened.
+                    case "setWidget": return !appOnScreen && Phone.setWidget(c, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
                     // A late start moves the day's reminders, so the morning read hands the list over again.
                     case "setReminders": return Phone.setReminders(c, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
                     case "summaryDone": reply.reply(a); return "{\"ok\":true}";
@@ -134,10 +143,18 @@ final class BgScore {
             }
         }
 
+        private void save(String state) throws Exception {
+            synchronized (DISK) {
+                if (appOnScreen || read != appSaves) throw new Exception(BEHIND);
+                new StateDisk(c.getFilesDir()).write(state);
+                savedAt = System.currentTimeMillis();
+            }
+        }
+
         @JavascriptInterface
         public String saveState(String tok, String state) {
             if (!ok(tok)) return null;
-            try { if (state == null || state.isEmpty()) throw new Exception("Nothing to save"); new StateDisk(c.getFilesDir()).write(state); savedAt = System.currentTimeMillis(); return "{\"ok\":true}"; }
+            try { if (state == null || state.isEmpty()) throw new Exception("Nothing to save"); save(state); return "{\"ok\":true}"; }
             catch (Exception e) { App.logError(c, "summary saveState: " + e); return "{\"ok\":false}"; }
         }
     }
@@ -172,6 +189,7 @@ final class BgScore {
 
     /* o: { title, text } from the page, or null when it could not finish. */
     static void post(Context c, JSONObject o) {
+        if (appOnScreen) return; // opened meanwhile: Today shows the night itself
         try {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Morning summary", NotificationManager.IMPORTANCE_DEFAULT));

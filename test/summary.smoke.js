@@ -27,6 +27,7 @@ function run(stateOf, ring) {
     if (tok !== 'B') return null;
     if (m === 'getState') return JSON.stringify({ state: state });
     if (m === 'ringStatus') return JSON.stringify(ring || { paired: true });
+    if (m === 'setWidget') { got.widget = JSON.parse(json).data; return '{"ok":true}'; }
     if (m === 'summaryDone') { got.summary = JSON.parse(json); return '{"ok":true}'; }
     return null;
   }, saveState: function () { got.saved++; return '{"ok":true}'; } };
@@ -48,5 +49,9 @@ function withNight(ctx) {
   check('sample data never makes a notification', b.summary && b.summary.skip === true);
   var c = await run(function (ctx) { return ctx.LumenStore.migrate({ days: {}, imports: [], sample: false }); });
   check('with no night it says so plainly, never a made-up score', c.summary && /not in yet/.test(c.summary.title) && !/\d/.test(c.summary.title));
+  // 0.130.1: after a morning read the widgets get last night too, and a save the phone turns down leaves the reading waiting.
+  var ring = { paired: true, pendingTransfer: '7', eventsUrl: '/ring/events' };
+  var e = await run(withNight, ring);
+  check('with a ring read waiting, the widgets get the new scores', e.calls.indexOf('setWidget') > 0 && e.calls.indexOf('setWidget') < e.calls.indexOf('summaryDone') && e.widget && e.widget.days && e.widget.scores.cells.length === 3 && e.widget.scores.cells[0].v !== '–');
   console.log(n + ' morning summary checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

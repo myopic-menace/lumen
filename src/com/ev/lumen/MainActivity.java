@@ -178,7 +178,9 @@ public class MainActivity extends Activity {
     private void handleBack() {
         if (!booted || web == null) { finish(); return; }
         web.evaluateJavascript("(function(){try{return Lumen.back()}catch(e){return false}})()", new ValueCallback<String>() {
-            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
+            // Lumen steps aside like any app sent to the back, instead of closing: closing would end the live heart rate
+            // of a workout, cut a ring sync off from its page and make the next opening start from nothing.
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v) && !moveTaskToBack(true)) finish(); }
         });
     }
 
@@ -204,7 +206,7 @@ public class MainActivity extends Activity {
         io.shutdown();
         ringExec.shutdown();
         Live.stopStream();
-        Track.finish(getApplicationContext());
+        Track.stop(getApplicationContext());
         net.shutdown();
         super.onDestroy();
     }
@@ -352,7 +354,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int code, final Intent data) {
         super.onActivityResult(req, code, data);
         final Integer cb = requestCb.remove(req);
-        if (cb == null) return;
+        if (cb == null) { if (code == RESULT_OK && data != null) orphan(req, data); return; }
         if (req == REQ_BTON) { callback(cb, code == RESULT_OK ? "{\"ok\":true}" : "{\"ok\":false,\"cancelled\":true}"); return; } // answers without data
         if (code != RESULT_OK || data == null) {
             if (req == REQ_KEYSAVE || req == REQ_SAVE) pendingBackup = null; // don't keep the ring key in memory
@@ -368,10 +370,7 @@ public class MainActivity extends Activity {
         }
         final Uri uri = data.getData();
         if (req == REQ_IMPORT) {
-            final List<Uri> uris = new ArrayList<>();
-            ClipData clip = data.getClipData();
-            if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
-            else if (uri != null) uris.add(uri);
+            final List<Uri> uris = picked(data);
             io.execute(new Runnable() { @Override public void run() { callback(cb, stage(uris).toString()); } });
         } else if ((req == REQ_SAVE || keySave) && uri != null) {
             final String text = pendingBackup; pendingBackup = null;
@@ -383,7 +382,7 @@ public class MainActivity extends Activity {
                         os.flush();
                         if (keySave) RingLink.write(MainActivity.this, "keySaved", String.valueOf(System.currentTimeMillis()));
                         callback(cb, "{\"ok\":true}");
-                    } catch (Exception e) { callback(cb, err(e)); }
+                    } catch (Exception e) { drop(uri); callback(cb, err(e)); }
                 }
             });
         } else if (req == REQ_VOPEN && uri != null) {
@@ -442,6 +441,34 @@ public class MainActivity extends Activity {
             final JSONArray files = pendingExport; pendingExport = null;
             io.execute(new Runnable() { @Override public void run() { writeExport(cb, uri, files); } });
         } else callback(cb, "{\"ok\":false,\"cancelled\":true}");
+    }
+
+    private static List<Uri> picked(Intent data) {
+        List<Uri> uris = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        return uris;
+    }
+
+    /* Android closed Lumen while its file picker was open, and brought it back with the answer (0.130.1). A picked file
+       opens the way a shared one does. A new file has nothing to go in it any more: an empty one would look like a
+       backup, so it goes, and Lumen says so. */
+    private void orphan(int req, Intent data) {
+        if (req == REQ_IMPORT) {
+            final List<Uri> uris = picked(data);
+            if (!uris.isEmpty()) io.execute(new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
+        } else if ((req == REQ_SAVE || req == REQ_KEYSAVE) && data.getData() != null) {
+            final Uri u = data.getData();
+            io.execute(new Runnable() { @Override public void run() { drop(u); } });
+            android.widget.Toast.makeText(this, "Not saved. Your phone closed Lumen meanwhile. Please save again.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+    /* Takes away a file Lumen just made and could not fill. One that already holds something is left alone. */
+    private void drop(Uri u) {
+        try (android.os.ParcelFileDescriptor f = getContentResolver().openFileDescriptor(u, "r")) { if (f == null || f.getStatSize() != 0) return; }
+        catch (Exception e) { return; }
+        try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception ignored) { }
     }
 
     private static String err(Exception e) {
@@ -608,7 +635,7 @@ public class MainActivity extends Activity {
     }
 
     private void writeState(String state) throws IOException {
-        new StateDisk(getFilesDir()).write(state);
+        synchronized (BgScore.DISK) { BgScore.appSaves++; new StateDisk(getFilesDir()).write(state); }
     }
 
     private String dispatch(String method, final JSONObject a) throws Exception {

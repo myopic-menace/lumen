@@ -17,8 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /* A workout or breathing session in progress (0.51): the ongoing notification with its running timer (the "live
    activity" on the lock screen), and live heart rate from the ring while it lasts. Samples are kept here, one every
    2 seconds at most (since 0.125 from the ring's exercise measurement, see RingLink.live), so a page paused behind the lock screen loses nothing: it takes them when it comes back and
-   when the session is saved. Nothing is written to disk; closing Lumen ends the stream (the timer in the saved
-   workout carries on). */
+   when the session is saved. Track keeps Lumen running with the screen off meanwhile (0.130.1). Nothing is written to
+   disk; closing Lumen ends the stream (the timer in the saved workout carries on). */
 final class Live {
     private Live() { }
     static final String CHANNEL = "workout";
@@ -38,15 +38,16 @@ final class Live {
 
     static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, final int[] workout, boolean gps, boolean again) {
         stopStream();
-        synchronized (samples) { samples.clear(); }
+        if (!again) synchronized (samples) { samples.clear(); } // asked again in the same workout: what the page has not taken yet stays
         title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; state = hr ? "connecting" : "off"; pausedNow = false; active = true; exercise = hr && workout != null;
         note(c);
-        if (gps) Track.begin(c, again); else Track.finish(c);
+        Track.begin(c, gps, hr, again);
         if (hr) {
             final AtomicBoolean s = new AtomicBoolean(false);
             stop = s;
             new Thread(new Runnable() { @Override public void run() {
-                // A link that drops mid-workout is made again; five failures in a row end it.
+                /* A link that drops mid-workout is made again. After five failures in a row Lumen says so, and keeps trying
+                   every half minute: the ring may only have been left in a locker or out of reach for a while. */
                 final int[] failed = { 0 };
                 final long end = System.currentTimeMillis() + MAX_MS;
                 while (!s.get()) {
@@ -62,14 +63,17 @@ final class Live {
                             }
                             @Override public void state(String st) { if (stop == s) state = st; }
                         }, s, end - System.currentTimeMillis(), workout);
-                        if (stop == s) { state = "ended"; note(c); }
+                        if (stop == s) over(c);
                         return;
                     } catch (Exception e) {
-                        App.logError(c, "live hr: " + e.getMessage());
                         if (stop != s) return;
-                        if (++failed[0] >= 5) { state = "error: " + (e.getMessage() == null ? e.toString() : e.getMessage()); note(c); return; }
-                        state = "connecting"; note(c);
-                        try { Thread.sleep(3000); } catch (InterruptedException x) { return; }
+                        // A ring read that was already going finishes first; that says nothing about the link.
+                        boolean waiting = RingLink.BUSY.get() && failed[0] < 5;
+                        if (!waiting && ++failed[0] <= 5) App.logError(c, "live hr: " + e.getMessage());
+                        if (System.currentTimeMillis() >= end) { over(c); return; }
+                        boolean lost = failed[0] >= 5;
+                        state = lost ? "error: " + (e.getMessage() == null ? e.toString() : e.getMessage()) : "connecting"; note(c);
+                        for (int i = 0; i < (lost ? 30 : 3) && !s.get(); i++) try { Thread.sleep(1000); } catch (InterruptedException x) { return; }
                     }
                 }
             } }, "lumen-live-hr").start();
@@ -77,6 +81,9 @@ final class Live {
         return take(0, 0);
     }
 
+    private static void over(Context c) { state = "ended"; Track.heartOver(c); note(c); }
+
+    /* Also when Lumen is closed: what the page has not taken yet waits here for it to open again. */
     static void stopStream() { AtomicBoolean s = stop; stop = null; if (s != null) s.set(true); }
 
     static synchronized JSONObject end(Context c) {
@@ -148,7 +155,7 @@ final class Live {
         } catch (Exception e) { App.logError(c, "live note: " + e.getMessage()); }
     }
 
-    /* The notification as it stands now. Track shows this same one while it measures a walk. */
+    /* The notification as it stands now. Track shows this same one while it runs. */
     static Notification current(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_LOW);

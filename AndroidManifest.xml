@@ -6,7 +6,7 @@
      Camera: only while you scan a food barcode or ask for a bathroom photo suggestion. Vibrate and exact alarms also serve the strength rest timer, so it buzzes and chimes with the screen off. Internet for food search and barcode lookup is a separate switch.
      Location: only if you turn on the cardio fitness estimate, and only during a walk or run you start in Lumen. It works out how far you went; where you went is never saved.
      Voice logging: no microphone permission; the phone's own speech input app listens and hands back the words.
-     Health Connect: read only, to bring in history other apps saved there. Lumen never writes to it. -->
+     Health Connect: to bring in what other apps saved there and, only after you allow it, to share what Lumen holds. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ev.lumen">
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
@@ -22,7 +22,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <!-- Finish a ring sync after leaving Lumen. Neither of these asks the owner anything. -->
+    <!-- Finish a ring sync after leaving Lumen, and keep the heart rate of a workout with the screen off. Neither of these asks the owner anything. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
@@ -142,7 +142,7 @@
             </intent-filter>
         </receiver>
         <service android:name=".RingHold" android:exported="false" android:foregroundServiceType="connectedDevice" />
-        <service android:name=".Track" android:exported="false" android:foregroundServiceType="location" />
+        <service android:name=".Track" android:exported="false" android:foregroundServiceType="location|connectedDevice" />
         <service android:name=".Background$RingJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Background$DayJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Widget" android:exported="false" android:label="@string/widget_title">
