@@ -253,7 +253,7 @@ var D14 = 'A ' + S + ' ' + (Date.UTC(2026, 11, 16, 20, 0) / 1000), W14 = 'E 76 '
 function nap14(l) { var d = R.build([D14, W14].concat(l).join('\n') + '\n', 80).days['2026-12-16']; return d && d.ringNaps ? d.ringNaps.length : 0; }
 eq('nap needs a sleep reading', [0, 1], [nap14([]), nap14(['E 5d ' + (S + 9000) + ' ' + hx([60, 40])])]);
 
-// 0.132.1: a night broken by a long spell awake is one night, whether the ring sends windows or only heart blocks.
+// 0.133.1: a night broken by a long spell awake is one night, whether the ring sends windows or only heart blocks.
 // spans: [[from, to]] in minutes from midnight of Dec 11, 2026 (local). sent: also send a bedtime period for each.
 function broken(spans, sent) {
   var ds = function (m) { return S + 60000 + m * 600; }, L = ['A ' + ds(0) + ' ' + Date.UTC(2026, 11, 11, 7) / 1000];

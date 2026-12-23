@@ -164,7 +164,7 @@
   }
 
   /* ---------- nights ---------- */
-  // 0.132.1: a night broken by a long spell awake is one night. Its parts are joined (joinParts) instead of keeping only
+  // 0.133.1: a night broken by a long spell awake is one night. Its parts are joined (joinParts) instead of keeping only
   // the longest, which showed 3 hours for a night of 6.
   function nights(ev, toUnix) {
     var sent = {}, parts = [], marks = sleepPoints(ev);
@@ -616,7 +616,7 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       // 0.68: a later sync that only finds a shorter, rougher night for a day never replaces a fuller one already saved.
-      // 0.132.1: nor does the end of a broken night, when a later sync no longer reads back to its first part.
+      // 0.133.1: nor does the end of a broken night, when a later sync no longer reads back to its first part.
       var tail = r.bedStart && rec.bedStart && r.total < rec.total && Date.parse(r.bedStart) - Date.parse(rec.bedStart) > 18e5 && Math.abs(Date.parse(r.bedEnd) - Date.parse(rec.bedEnd)) < 18e5;
       if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && (tail || !(r.timeInBed >= rec.timeInBed * 0.6)) && !(r.deep !== undefined && rec.deep === undefined)) {
         r = Object.assign({}, r);

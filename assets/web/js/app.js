@@ -489,7 +489,9 @@
     if (!(k in cache)) cache[k] = S.sample ? SAMPLE_WEEK[new Date(d + 'T12:00:00Z').getUTCDay()] : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); });
     return cache[k];
   }
-  function scorePlan(d) { return Object.assign(OP.plan(S, d), { train: trainOf, restOn: function (x) { return !!(S.restDays && S.restDays[x]); }, age: +S.hrAge || null }); }
+  function scorePlan(d) { return Object.assign(OP.plan(S, d), { train: trainOf, restOn: function (x) { return !!(S.restDays && S.restDays[x]); }, age: +S.hrAge || null, side: cycleSide() }); }
+  // Which half of the menstrual cycle a day falls in, for a fair comparison (score.js). Null when cycle tracking is off.
+  function cycleSide() { if (S.sample || !cycleOn()) return null; return cache.side || (cache.side = CY.sides(S.log, today())); }
   function scores(d) {
     if (!cache[d]) {
       var s = SC.day(S.days, d, Object.assign(scorePlan(d), { drank: drankBefore(d), us: S.units === 'us' })), none = function () { return { score: null, parts: [], notes: [] }; };
@@ -1272,9 +1274,9 @@
     }
     if (k === 'vo2est') {
       var drop = AL.vo2Drop(S.altFt);
-      h += '<p class="small" style="margin:10px 0 0">Estimated from your max heart rate (' + (ZN.maxHr(S) || '–') + ' bpm) and your resting heart rate, a rough guide that follows the trend better than the number.' +
+      h += '<p class="small" style="margin:10px 0 0">' + (vo2Needs() ? 'Lumen can estimate this once it knows your ' + vo2Needs() + '.' : 'A rough estimate from your age, sex, height, weight, resting heart rate and training. For most people it lands within about ' + AL.VO2_PLUS + ' of a real test, so a walk or run test tells you more.') +
         (drop ? ' At ' + fmtNum(Math.round(S.altFt)) + ' ft, a treadmill test reads about ' + Math.round(drop * 100) + '% lower than it would at sea level, so compare with tests taken at the same altitude.' : '') + '</p>';
-      if (!ZN.maxHr(S)) h += '<button class="btn ghost" data-act="xsethr">Set your max heart rate or age</button>';
+      h += vo2NeedBtn();
     }
     if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
       var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
@@ -1491,7 +1493,7 @@
       var word = st.sri >= SL.SRI_TOP ? 'Among the most regular sleepers' : st.sri >= SL.SRI_GOAL ? 'Regular' : 'Room to steady it';
       h += '<div class="stats"><div class="stat well"><div class="l">Regularity index</div><div class="n">' + st.sri + ' <small>of 100</small></div></div>' +
         (st.mid !== null ? '<div class="stat well"><div class="l">Sleep midpoint moves</div><div class="n">±' + st.mid + ' <small>min</small></div></div>' : '') + '</div>' +
-        '<p class="small muted">' + esc(word + '. Over the last ' + st.sriDays + ' days with nights in a row. Aim for ' + SL.SRI_GOAL + ' or more; ' + SL.SRI_TOP + '+ matches the most regular fifth in the large UK Biobank studies, where regular sleep predicted longer life better than sleep length did.') + '</p>';
+        '<p class="small muted">' + esc(word + '. Over the last ' + st.sriDays + ' days with nights in a row. Aim for ' + SL.SRI_GOAL + ' or more; ' + SL.SRI_TOP + '+ is about where the most regular fifth sat in a large UK study, where regular sleep predicted longer life better than sleep length did. Trackers work this out a little differently, so read it as a guide.') + '</p>';
     } else h += '<p class="small muted">Needs about a week of nights in a row. Days without the ring are left out, never guessed.</p>';
     if (lo) h += '<div class="line srow">' + badge('moon', 'violet', true) + '<span class="k"><b>Lights out by ' + esc(clockMin(lo.target)) + '</b><i>' +
       esc('At the latest ' + clockMin(lo.latest) + ' for 7 hours asleep before ' + clockMin(an) + (lo.fromRing ? ', allowing your usual ' + lo.latency + ' min to fall asleep.' : '.') + ' Earlier is better.') + '</i></span></div>';
@@ -1796,7 +1798,7 @@
     if (S.sample || g.mode !== 'focus' || nextSkipped({ act: 'mmode', id: 'mvd' })) return null;
     var hr = new Date().getHours(); if (hr >= 14) return null;
     var r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
-    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
+    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag : false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
   }
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return fmtNum(Math.round(v)); };
@@ -1983,7 +1985,7 @@
   function roadSlots() { var n = +(S.longPlan || {}).slots; return n >= 1 && n <= 3 ? n : 2; }
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
   function roadSafe() { var A = (S.longPlan || {}).ask || {}; return A.heart === 'y' || A.signs === 'y' ? false : A.heart === 'n' && A.signs === 'n' ? true : null; }
-  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
+  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
   function legsSore(d) { var c = S.sample ? null : LS.checkin(S, d), at = c && c.soreAt; return Array.isArray(at) ? at.filter(function (x) { return x === 'legs' || x === 'back'; }) : []; }
   function roadDays() {
     return { days: S.days, train: trainOf, rest: function (d) { return !!S.restDays?.[d]; }, ill: bodyOff, away: function (d) { return LS.awayOn(S, d); },
@@ -1992,10 +1994,9 @@
   // What the plan for the week starting `mon` is worked out from. A test counts the moment it is typed in; Lumen's own
   // estimate is held for the week, so a new night never reshuffles the steps midweek.
   function roadFor(mon, labs) {
-    var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx }, hr = ZN.maxHr(S);
+    var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx, noSize: t || !/^(height|weight|height and weight)$/.test(vo2Needs()) ? '' : vo2Needs() };
     if (t && t.measured) { who.vo2 = t.sea || t.v; who.vo2wk = Math.max(0, Math.round((Date.parse(today()) - Date.parse(t.day)) / 6048e5)); }
     else { var g = vo2For(SC.addDays(mon, -1)); if (g && !g.measured) who.guess = g.sea || g.v; }
-    if (hr > 0) who.maxHr = +hr.max || +hr || undefined;
     return { who: who, weeks: LF.weeks(roadDays(), mon), sickNow: mon === LF.monday(today()) && bodyOff(today()) };
   }
   // Nights spent awake need a different fix than more time in bed: three of the last seven check-ins that say so hold it back.
@@ -2676,7 +2677,7 @@
   function nsCtx() {
     var d = today(), r = S.days[d], g = OP.plan(S, d), morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
     var low = S.sample ? null : MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
-    return { illness: r && !S.sample ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
+    return { illness: r && !S.sample ? SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
   }
   function focusStep() {
     var d = HB.today(S), st = NS.step(S, d, nsCtx());
@@ -3216,10 +3217,32 @@
   var tv = null, tvPick = null, sumC = {}, habC = {};
   function sumOf(d) { return sumC[d] || (sumC[d] = LS.summary(S, d)); }
   function vo2On(d) {
-    var mx = ZN.maxHr(S); if (!mx) return null;
-    var rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); }
-    return AL.vo2Estimate(mx, rs);
+    var sea = vo2Sea(d); return sea ? Math.round(sea * (1 - AL.vo2Drop(homeFt())) * 10) / 10 : null;
   }
+  // Lumen's estimate without any test, at sea level (altitude.js): age, sex, size, resting heart rate and training.
+  function vo2Sea(d) {
+    var k = 'sea:' + d; if (k in cache) return cache[k];
+    var b = bodySize(d), rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); }
+    return cache[k] = rs.length < 5 ? null : AL.vo2Estimate({ age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), kg: b.kg, cm: b.cm, rest: rs, min: weekMinutes(d) });
+  }
+  // Height, and the newest weight up to a day (before the first weigh-in, that one: a height and weight change slowly).
+  function bodySize(d) {
+    var W = cache.kgs || (cache.kgs = LS.ofType(S, 'weight').filter(function (e) { return e.kg > 0; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; })), w = W.filter(function (e) { return e.day <= d; }).pop() || W[0];
+    return { cm: +S.heightCm || (S.sample ? 178 : null), kg: w ? w.kg : S.sample ? 78 : null };
+  }
+  // Aerobic minutes a week over the last 8 weeks, or since the first day there is anything, two weeks at least.
+  function weekMinutes(d) {
+    var first = cache.firstDay || (cache.firstDay = Object.keys(S.days).concat(S.log.length ? S.log.map(function (e) { return e.day; }) : []).filter(Boolean).sort()[0] || d), n = 0, m = 0;
+    for (var i = 0; i < 56; i++) { var x = SC.addDays(d, -i); if (i >= 14 && x < first) break; n++; var t = trainOf(x); if (t) m += (t.mod || 0) + (t.vig || 0); }
+    return m / n * 7;
+  }
+  // What the estimate still needs, as a few plain words, or ''.
+  function vo2Needs() {
+    if (S.sample) return ''; var b = bodySize(today()), L = [+S.hrAge ? '' : 'age', S.sex ? '' : 'sex', b.cm ? '' : 'height', b.kg ? '' : 'weight'].filter(Boolean);
+    return L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1];
+  }
+  function vo2NeedBtn() { var n = vo2Needs(); return !n ? '' : '<button class="btn ghost" data-act="' + (n === 'weight' ? 'mwhgo' : 'mwhopen') + '" data-id="' + (n === 'weight' ? 'kg' : /age|sex/.test(n) ? 'fit' : 'weight') + '">Add your ' + n + '</button>'; }
+  function vo2NeedCard() { var n = vo2Needs(); return !n ? '' : '<div class="glass card"><p class="small">Lumen can estimate this once it knows your ' + n + '.</p>' + vo2NeedBtn() + '</div>'; }
   /* Cardio fitness from walks and runs started in Lumen (fitwalk.js): off until the owner turns it on, since it asks for
      the phone's location. The distance comes from Track.java; the places never reach this page. */
   function fitOn() { return S.fitAuto === true && hasNative(); }
@@ -3301,7 +3324,7 @@
       chg: function (x) { return Math.abs(tempShown(x)).toFixed(1) + ' ' + tempUnit(); }, better: 0, pts: true, dec: 1, small: 0.15, zero: true, hi: 'Warmest', lo: 'Coolest' },
     // Overnight blood oxygen, read against what is usual at your home altitude (altitude.js).
     spo2: { name: 'Blood oxygen', say: 'blood oxygen', unit: '% overnight', tu: '%', get: ringV('spo2'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, ptsUnit: '%', small: 0.5, band: true, hi: 'Highest', lo: 'Lowest' },
-    // Cardio fitness, estimated from max heart rate and the median resting heart rate of the 14 nights to that day.
+    // Cardio fitness, estimated without a test (vo2Sea), as it would read at home.
     vo2est: { name: 'Cardio fitness', say: 'cardio fitness estimate', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: vo2On, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 },
     resp: { name: 'Breathing', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
     weight: { name: 'Weight', say: 'weight', unit: '', get: function (d) { return sumOf(d).weightKg; }, fmt: function (v) { return toShow({ unit: 'kg' }, v) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return String(toShow({ unit: 'kg' }, v)); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); },
@@ -3812,7 +3835,7 @@
     // Cardio fitness: the estimate moves slowly, so say the newest value and when it was, plus its direction if known.
     const vo = newestPoint('vo2est'), voX = weekReading('vo2est'), fit = fitOf(t);
     if (fit) rows.push(weekLink('vopen','activity:vo2walk','Cardio fitness', fit.v.toFixed(1)+' mL/kg/min · from your walks', badge('heart','rose')));
-    else put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? (ZN.maxHr(S) ? 'No estimate yet · it needs resting heart rate readings' : 'Add your age or max heart rate to see it') :
+    else put(!vo, 'Cardio fitness', weekLink('vopen','activity:vo2est','Cardio fitness', !vo ? (vo2Needs() ? 'Add your ' + vo2Needs() + ' to see it' : 'No estimate yet · it needs resting heart rate readings') :
       TM.vo2est.fmt(vo.v)+' mL/kg/min · '+(voX.change ? voX.delta : vo.d === t ? 'today' : 'last '+nice(vo.d,true)), badge('heart','rose')));
     // Strength: lifting days this week against the usual week (the previous four).
     const lift7 = tstat('liftSets', spanDays(t,7)).n, lift28 = tstat('liftSets', spanDays(SC.addDays(t,-7),28)).n, lastLift = newestPoint('liftSets');
@@ -3879,13 +3902,13 @@
   var PNAME = { readiness: 'Readiness', sleep: 'Sleep', activity: 'Movement' }, tPts = null;
   /* ---------- Longevity: about 90 days in one slow number (longevity.js) ---------- */
   // The newest VO2 max there is: a measured test from the last year, else the estimate from walks, else the ring maker's
-  // estimate, else Lumen's own from heart rates alone. sea is what it would read at sea level, where that is known.
+  // estimate, else Lumen's own from size, heart rate and training. sea is what it would read at sea level, where that is known.
   function vo2For(d) {
     var from = SC.addDays(d, -365), t = LS.ofType(S, 'metric').filter(function (e) { return e.name === VO2[0] && e.unit === 'mL/kg/min' && +e.value > 0 && e.day <= d && e.day >= from; }).pop();
     if (t) return { v: +t.value, measured: true, sea: +t.value / (1 - AL.vo2Drop(S.altFt)), day: t.day };
     var f = fitOf(d); if (f) return { v: f.v, measured: false, sea: f.sea, day: f.day, lo: f.lo, hi: f.hi, src: f.src };
     for (var i = 0; i < 90; i++) { var r = S.days[SC.addDays(d, -i)]; if (r && r.vo2maker > 0) return { v: +r.vo2maker, measured: false }; }
-    var est = vo2On(d); return est ? { v: est, measured: false } : null;
+    var est = vo2Sea(d); return est ? { v: vo2On(d), measured: false, sea: est, src: 'body' } : null;
   }
   function longOf(d) {
     var k = 'long:' + d;
@@ -3929,6 +3952,7 @@
     else h += '<p class="pt-lead">' + (low.score >= 99.5 ? 'Every part is close to its best.' : esc(low.k) + ' has the most room to grow.') + '</p>';
     h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i><small>' + p.w + '% of the score. ' + esc(say[p.k]) + '.</small></div>'; }).join('');
     if (!S.sample && !(S.hrAge && S.sex)) h += ageSexAsk();
+    else if (!vo && vo2Needs()) h += vo2NeedBtn();
     if (L.cap === 'weak') h += '<p class="small muted">It stops at 80 while ' + lcFirst(L.weak) + ' is under 50.</p>';
     if (L.score !== null && !fit.measured) h += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
     return h + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>';
@@ -4371,7 +4395,7 @@
     var m = TM[k], L = changeLead(k, end, A), a = L.a, list = L.list;
     const what = MEAN[k] ? '<p class="mwhat">' + esc(MEAN[k]) + '</p>' : '';
     let h = trendHeader(true) + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + what + '</div>';
-    if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : k === 'vo2est' || k === 'vo2walk' ? fitCard() : '') + moreIn(A, k, end);
+    if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : k === 'vo2est' || k === 'vo2walk' ? (k === 'vo2est' ? vo2NeedCard() : '') + fitCard() : '') + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
 
     // The picked day: its number, what was logged, and a way into that day.
@@ -4400,7 +4424,7 @@
         return '<div' + (far && i === ws[ws.length - 1].i ? ' class="lo"' : '') + '><span class="wv">' + (w.avg === null ? '–' : esc((m.ax || m.fmt)(w.avg))) + '</span><i style="height:' + Math.round(f * 64) + 'px"></i><span>' + WDN[i].slice(0, 3) + '</span></div>'; }).join('') + '</div></div>';
     }
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
-    if (k === 'vo2est' || k === 'vo2walk') h += fitCard();
+    if (k === 'vo2est' || k === 'vo2walk') h += (k === 'vo2est' ? vo2NeedCard() : '') + fitCard();
     h += '<div class="kicker">Look closer</div><div class="glass card lines ex-more">' +
       weekLink('vaffects', k, 'What affects it', 'What your own days say goes with it', badge('spark', 'teal', true)) +
       weekLink('vcmp', '', tv.cmp && TM[tv.cmp] ? 'Compared with ' + TM[tv.cmp].name : 'Compare with another metric', tv.cmp && TM[tv.cmp] ? 'Tap to change it or stop' : 'Draws a second line on the chart', badge('pulse', 'peri', true)) + '</div>';
@@ -12766,7 +12790,7 @@
       food: function (d) { if (!S.foodComplete || !S.foodComplete[d]) return null; var o = {}; ['protein', 'fiber', 'sodium', 'satFat'].forEach(function (k) { o[k] = confirmedNutrient(d, k); }); return o; },
       plan: function (d) { var g = OP.plan(S, d); return { protein: g.protein > 0 ? g.protein : kg ? Math.round(kg * 1.2) : OP.DV.protein, fiber: g.fiber > 0 ? g.fiber : OP.DV.fiber }; },
       checkin: function (d) { return LS.checkin(S, d); }, no: function (d) { return ((S.careNo || {})[d] || {}).oral || []; },
-      labs: function (d) { return BW.read(BW.fromLog(metrics, d), 0, S.sex).rows; }, due: function (d) { return WA.due(S.log, d, CR.title); },
+      labs: function (d) { return BW.read(BW.fromLog(metrics, d), 0, S.sex, S.altFt).rows; }, due: function (d) { return WA.due(S.log, d, CR.title); },
       // The checkups page, once its questions are answered. Null leaves the rating to the visits on file.
       checks: function (d) { return S.sample || !S.checks || !S.checks.list || !S.hrAge ? null : CK.list(Object.assign(checkCtx(), { today: d })); },
       len: function (cm) { return S.units === 'us' ? (Math.round(cm / 2.54 * 10) / 10) + ' in' : (Math.round(cm * 10) / 10) + ' cm'; }, nice: function (d) { return ageOf(d); } });
@@ -12865,7 +12889,7 @@
   }
   function wholeAct(a, id) {
     if (a === 'mwhsel') { if (WH.KEYS.indexOf(id) >= 0) whSel = id; haptic(); render(); return true; }
-    if (a === 'mwhopen') { whSel = id; met = { page: 'wharea', area: id, back: met && met.page === 'whole' ? met : { page: 'whole', back: 'trends' } }; haptic(); render(true); return true; }
+    if (a === 'mwhopen') { whSel = id; met = { page: 'wharea', area: id, back: met && (met.page === 'whole' || met.page === 'roadmap') ? met : { page: 'whole', back: 'trends' } }; haptic(); render(true); return true; }
     if (a === 'mwhsize') {
       var us = S.units === 'us', f = parseFloat(val('wh-ft')), i = parseFloat(val('wh-in')) || 0, h = us ? (f > 0 ? (f * 12 + i) * 2.54 : 0) : parseFloat(val('wh-cm')) || 0, w = (parseFloat(val('wh-waist')) || 0) * (us ? 2.54 : 1), did = false;
       if (h && !(h >= 120 && h <= 230) || us && (i < 0 || i >= 12)) { toast('Check your height'); return true; }
@@ -12879,6 +12903,7 @@
       if (id === 'check') { metAct('mopen', 'checks'); return true; }
       if (id === 'blood') safetyAct('labs');
       else if (id === 'bp') { openLogDay(today()); logAct('ladd', 'metric'); }
+      else if (id === 'kg') { openLogDay(today()); logAct('ladd', 'weight'); }
       else if (id === 'teeth') L.runAction('careoral');
       else if (id === 'sleep') metAct('mopen', 'tonight');
       else { openLogDay(today()); wHide = false; flowAct('fopen', { str: 'move', food: 'food', mood: 'checkin', gut: 'bath' }[id] || 'checkin'); render(); }

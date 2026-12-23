@@ -9,7 +9,9 @@
   'use strict';
   /* doc: past this a result goes to the doctor when no lab range was typed with it: LDL 190 and ApoB 130 (severe or high in
      the 2018 and 2026 US cholesterol guidelines), triglycerides 500, HbA1c 6.5 and fasting glucose 126 or under 70 (ADA
-     2026), blood pressure 140 over 90 (stage 2, AHA 2025), and the usual lower limit for hemoglobin. re: other
+     2026), blood pressure 140 over 90 (stage 2, AHA 2025), and the usual lower limit for hemoglobin, raised for the home
+     altitude (WHO, 2024). Fasting glucose from 70 to 100 carried the same risk throughout in 102 studies (Emerging Risk
+     Factors Collaboration, 2010), so nothing under 100 is something to work on. re: other
      usual names for the same test. week: home readings swing, so a day counts as the average of its last 7 days. */
   // aim: only a direction, used when the doctor has set no target. wobble: share (or points, when pts) two tests can differ by chance.
   var M = {
@@ -17,7 +19,7 @@
     'ApoB': { unit: 'mg/dL', aim: 80, down: 1, wobble: 0.2, helps: ['easy'], food: 'fiber', doc: { hi: 129 }, re: /^apo ?b$|^apolipoprotein b$/ },
     'Triglycerides': { unit: 'mg/dL', aim: 100, down: 1, wobble: 0.5, helps: ['easy', 'hard'], doc: { hi: 499 }, re: /^triglycerides?$|^tg$/ },
     'HbA1c': { unit: '%', aim: 5.4, down: 1, wobble: 0.4, pts: 1, helps: ['strength', 'easy'], food: 'walk', doc: { hi: 6.4 }, re: /^(hb|ha?emoglobin )?a1c$/ },
-    'Fasting glucose': { unit: 'mg/dL', aim: 90, down: 1, wobble: 0.15, helps: ['strength', 'easy'], food: 'walk', doc: { lo: 70, hi: 125 }, re: /^(fasting (blood )?(glucose|sugar)|glucose,? \(?fasting\)?|fbs|fpg)$/ },
+    'Fasting glucose': { unit: 'mg/dL', aim: 99, down: 1, wobble: 0.15, helps: ['strength', 'easy'], food: 'walk', doc: { lo: 70, hi: 125 }, re: /^(fasting (blood )?(glucose|sugar)|glucose,? \(?fasting\)?|fbs|fpg)$/ },
     'Systolic BP': { unit: 'mmHg', aim: 120, down: 1, wobble: 0.08, helps: ['easy', 'regular'], doc: { hi: 139 }, re: /^systolic( bp| blood pressure| pressure)?$|^sbp$/, week: 1 },
     'Diastolic BP': { unit: 'mmHg', aim: 80, down: 1, wobble: 0.08, helps: ['easy', 'regular'], doc: { hi: 89 }, re: /^diastolic( bp| blood pressure| pressure)?$|^dbp$/, week: 1 },
     'hs-CRP': { unit: 'mg/L', aim: 2, down: 1, wobble: 1, helps: [], re: /^(hs|high[- ]sensitivity)[- ]?(crp|c-reactive protein)$/ },
@@ -27,17 +29,21 @@
   // The name used here for a test typed under another usual one, or ''. A plain "Glucose" is not taken for a fasting one.
   function nameOf(n) { if (M[n]) return n; n = String(n || '').toLowerCase().trim(); return Object.keys(M).filter(function (k) { return M[k].re.test(n); })[0] || ''; }
   function sameUnit(a, b) { var f = function (u) { return String(u || '').toLowerCase().replace(/\s/g, ''); }; return f(a) === f(b); }
-  function read(list, week, sex) {
+  // What thinner air adds to the lower limit for hemoglobin, in g/dL (WHO, 2024). Blood carries more of it higher up.
+  function hbUp(ft) { var m = (+ft || 0) * 0.3048, T = [[4500, 3.3], [4000, 2.9], [3500, 2.5], [3000, 2.1], [2500, 1.8], [2000, 1.4], [1500, 1.1], [1000, 0.8], [500, 0.4]]; for (var i = 0; i < T.length; i++) if (m >= T[i][0]) return T[i][1]; return 0; }
+  function read(list, week, sex, altFt) {
     var by = {}, rows = [], fx = { lean: {}, noHard: false }, food = null;
     (list || []).forEach(function (x) { if (M[x.name] && x.value > 0 && x.week <= week) (by[x.name] = by[x.name] || []).push(x); });
     Object.keys(M).forEach(function (n) {
       var L = by[n]; if (!L) return; L.sort(function (a, b) { return a.week - b.week || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0); });
-      var m = M[n], x = L[L.length - 1], p = L[L.length - 2], aim = x.target || m.aim, age = week - x.week, r = { name: n, unit: m.unit, value: x.value, age: age, was: p ? p.value : null, helps: m.helps, moved: null, ranged: !!(x.lo || x.hi) }, dc = !r.ranged && m.doc || {}, lo = x.lo || sex === 'm' && dc.loM || dc.lo, hi = x.hi || dc.hi;
+      var m = M[n], x = L[L.length - 1], p = L[L.length - 2], aim = x.target || m.aim, age = week - x.week, r = { name: n, unit: m.unit, value: x.value, age: age, was: p ? p.value : null, helps: m.helps, moved: null, ranged: !!(x.lo || x.hi) }, dc = !r.ranged && m.doc || {}, base = x.lo || sex === 'm' && dc.loM || dc.lo, lo = !x.lo && n === 'Hemoglobin' && base ? Math.round((base + hbUp(altFt)) * 10) / 10 : base, hi = x.hi || dc.hi;
       var out = (hi && x.value > hi) || (lo && x.value < lo), off = aim && x.value > aim;
       if (p) { var d = x.value - p.value, big = m.pts ? Math.abs(d) >= m.wobble : Math.abs(d) >= p.value * m.wobble; r.moved = !big ? 'same' : m.down && d < 0 ? 'better' : m.down ? 'worse' : d < 0 ? 'down' : 'up'; }
       r.state = age > STALE ? 'old' : n === 'hs-CRP' && x.value > 10 ? 'repeat' : out ? 'doctor' : off ? 'watch' : 'fine';
+      // Low only for the altitude: worth showing a doctor, not a reason to hold training back.
+      r.high = r.state === 'doctor' && lo !== base && x.value < lo && x.value >= base;
       // A result a year old is shown, and asks for a new one, but no longer steers anything.
-      if (r.state === 'doctor' && n === 'Hemoglobin' && lo && x.value < lo) { fx.noHard = true; fx.noHardWhy = 'hemoglobin'; }
+      if (r.state === 'doctor' && n === 'Hemoglobin' && base && x.value < base) { fx.noHard = true; fx.noHardWhy = 'hemoglobin'; }
       if (r.state === 'watch' || (r.state === 'doctor' && off)) { m.helps.forEach(function (k) { fx.lean[k] = LEAN; }); if (m.food && !food) food = { k: m.food, name: n }; }
       r.again = r.state === 'old' || r.state === 'repeat' ? 0 : Math.max(0, (r.state === 'fine' ? 52 : 13) - age);
       rows.push(r);

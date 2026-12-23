@@ -90,7 +90,7 @@ t('ranges read as labs write them, and limits or other units are named rather th
 
 /* ---------- fitness check ---------- */
 t('run and shuttle results turn into a VO2 max, or nothing when they can\'t be right', () => {
-  assert.equal(FT.run15(12), 43.8); assert.equal(FT.run15(3), null); assert.equal(FT.run2(15, 'm'), 49.5); assert.equal(FT.run2(18, 'f'), 41); assert.equal(FT.run2(15, null), null); assert.equal(FT.shuttle(50), 41.6); assert.equal(FT.shuttle(3), null);
+  assert.equal(FT.run15(12), 43.8); assert.equal(FT.run15(3), null); assert.equal(FT.run2(15, 'm'), 49.5); assert.equal(FT.run2(18, 'f'), 41); assert.equal(FT.run2(15, null), null); assert.equal(FT.shuttle(50), 38.6); assert.equal(FT.shuttle(3), null);
   assert.equal(FT.level(7), 1); assert.equal(FT.level(14), 1); assert.equal(FT.level(15), 2); assert.equal(FT.minutes('12:45'), 12.75); assert.equal(FT.minutes('12:75'), null); assert.equal(FT.minutes('abc'), null);
 });
 t('marks keep the first try beside the newest', () => {
@@ -116,5 +116,13 @@ t('blood pressure is a week’s average, and other names and spellings of a test
   assert.equal(r([e('LDL-C', 195, 'mg/dL', '2026-12-01')]).state, 'doctor'); assert.equal(r([e('LDL-C', 195, 'mg/dL', '2026-12-01', { reference: '<200' })]).state, 'watch');
   assert.equal(r([e('Hemoglobin', 12.4, 'g/dL', '2026-12-01')], 'm').state, 'doctor'); assert.equal(r([e('Hemoglobin', 12.4, 'g/dL', '2026-12-01')], 'f').state, 'fine');
   assert.equal(B.read(B.fromLog([e('Hemoglobin', 11, 'g/dL', '2026-12-01')], '2026-12-20'), 0).fx.noHardWhy, 'hemoglobin');
+});
+t('fasting glucose under 100 is fine, and hemoglobin is read for the home altitude', () => {
+  const r = (name, value, unit, sex, ft, x) => { const o = B.read(B.fromLog([Object.assign({ name, value, unit, day: '2026-12-01', at: '2026-12-01T09:00' }, x)], '2026-12-20'), 0, sex, ft); return Object.assign({ hold: o.fx.noHard }, o.rows[0]); };
+  assert.equal(r('Fasting glucose', 93, 'mg/dL').state, 'fine'); assert.equal(r('Fasting glucose', 99, 'mg/dL').state, 'fine'); assert.equal(r('Fasting glucose', 104, 'mg/dL').state, 'watch'); assert.equal(r('Fasting glucose', 66, 'mg/dL').state, 'doctor');
+  assert.equal(r('Hemoglobin', 13.6, 'g/dL', 'm', 0).state, 'fine'); assert.equal(r('Hemoglobin', 15, 'g/dL', 'm', 7000).state, 'fine');
+  const high = r('Hemoglobin', 13.6, 'g/dL', 'm', 7000); assert.equal(high.state, 'doctor'); assert.ok(high.high); assert.equal(high.hold, false, 'low only for the altitude never stops training');
+  const low = r('Hemoglobin', 12.6, 'g/dL', 'm', 7000); assert.equal(low.state, 'doctor'); assert.ok(!low.high); assert.equal(low.hold, true);
+  assert.equal(r('Hemoglobin', 13.6, 'g/dL', 'm', 7000, { reference: '13-17' }).state, 'fine', 'the lab\'s own range wins');
 });
 console.log('longday.test.js: ' + n + ' checks passed');

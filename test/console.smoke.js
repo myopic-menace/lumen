@@ -1180,7 +1180,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   T2.back(); T2.tab('trends'); T2.click('vtab', 'metrics'); T2.click('vall'); T2.click('vgrp', 'body'); T2.click('vopen', 'body:tempDev');
   check('0.83: and so does its chart', /<small>°C average<\/small>/.test(T2.html()) && /A rise of half a degree or more/.test(T2.text()) && !/°F/.test(T2.text()), T2);
   T2.tab('data'); T2.click('xset', 'about');
-  check('0.83: How scores work gives the flag in both', /0\.5 °C \(0\.9 °F\) away earns 75 and is flagged/.test(T2.text()), T2);
+  check('0.83: How scores work gives the flag in both', /0\.5 °C \(0\.9 °F\) above earns 75 and is flagged/.test(T2.text()), T2);
 
   // Longevity: the card at the top of Health, its detail, and age and sex, which cardio fitness is compared by.
   function lived(len) { var s = nights(fresh(), DAY, len); for (var i = 0; i < len; i++) { var r = s.days[ago(i)]; if (!r) continue; r.steps = 9000; if (i % 7 === 2) LS.add(s, 'cardio', { activity: 'Bike', min: 45 }, { at: ago(i) + 'T17:00' }); } s.days[DAY].vo2maker = 44; return s; }

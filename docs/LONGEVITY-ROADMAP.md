@@ -62,7 +62,7 @@ fit is let go, and the page says what the week can come to.
 
 A result never changes the score. It leans the order of the steps by a quarter, can add one food or walking habit, and is
 compared with the last result only past normal lab-to-lab wobble. Anything outside the lab's own range says to show a doctor;
-with no range typed, the limits in `longlabs.js` apply. Low hemoglobin also holds hard minutes back, and so do very high blood
+with no range typed, the limits in `longlabs.js` apply, and the one for hemoglobin rises with the home altitude. Low hemoglobin also holds hard minutes back, and so do very high blood
 pressure, fainting, chest pain or breathlessness logged in the last 14 days. Blood pressure counts as the average of a week.
 Results over a year old stop steering. Never medicines, doses or supplements.
 

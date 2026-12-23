@@ -9,8 +9,9 @@
      on: hour asleep (24.5 is 12:30 AM); bpm: average heart rate asleep; mod, vig, str: minutes in the week;
      steps: a day, or null when nothing counts them; sick, away: the week does not count for or against;
      min: days picked as a minimum viable day; sore: days with real soreness. Night fields are null in a week with too few nights.
-   who: { age, sex, vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), maxHr, guess (an unmeasured
-   reading to use instead of the estimate), okHard: true | false | null, labFx (longlabs.js) }.
+   who: { age, sex, vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), guess (Lumen's
+   estimate at sea level when there is no test; without either, fitness is left out), noSize: 'height', 'weight' or both when the estimate only
+   waits for those, okHard: true | false | null, labFx (longlabs.js) }.
    Plain JS, no DOM. */
 (function (root) {
   'use strict';
@@ -37,14 +38,10 @@
     var p = [[40, cv(w.mod + 2 * w.vig, C.aerobic)], [25, cv(w.str, C.strength)], [20, w.steps == null ? null : cv(w.steps * (age >= 60 ? 1.25 : 1), C.steps)], [15, cv(w.vig, C.hard)]].filter(function (x) { return x[1] !== null; });
     return Math.round(p.reduce(function (t, x) { return t + x[0] * x[1]; }, 0) / p.reduce(function (t, x) { return t + x[0]; }, 0));
   }
-  function maxHr(who) { return who.maxHr || (who.age ? 208 - 0.7 * who.age : null); }
-  // Lumen's own estimate when there is no test (15.3 x max / resting; resting is the lowest asleep plus 20%, and
-  // the lowest is about 4 beats under the average).
-  function estVo2(who, bpm) { var m = maxHr(who); return m && bpm ? 15.3 * m / (1.2 * (bpm - 4)) : null; }
   function score(P) {
     var W = P.weeks.slice(-SPAN), who = P.who, bs = known(W.map(function (w) { return w.bpm; })).sort(function (a, b) { return a - b; });
-    var bpm = bs.length >= 4 ? (bs[(bs.length - 1) >> 1] + bs[bs.length >> 1]) / 2 : null, last = known(W.slice(-2).map(function (w) { return w.bpm; }));
-    var tested = who.vo2 > 0 && (who.vo2wk || 0) <= 52, v = tested ? who.vo2 : who.guess || estVo2(who, avg(last)), pct = v ? LG.percentile(v, who.age, who.sex) : null;
+    var bpm = bs.length >= 4 ? (bs[(bs.length - 1) >> 1] + bs[bs.length >> 1]) / 2 : null;
+    var tested = who.vo2 > 0 && (who.vo2wk || 0) <= 52, v = tested ? who.vo2 : who.guess || null, pct = v ? LG.percentile(v, who.age, who.sex) : null;
     var mp = known(W.map(function (w) { return movePts(w, who.age); })), mv = mp.length >= 6 ? avg(mp) : null, sl = sleepPts(W);
     var parts = { fit: { w: 35, s: pct === null ? null : cv(pct, FIT), v: v, pct: pct, tested: tested }, sleep: { w: 25, s: sl }, move: { w: 25, s: mv }, bpm: { w: 15, s: bpm === null ? null : cv(bpm, C.hr), v: bpm } };
     if (sl === null || mv === null || bpm === null) return { score: null, raw: null, parts: parts };
@@ -131,6 +128,7 @@
     opt = opt || {}; var slots = clamp(opt.slots || 2, 1, 3), who = P.who, n = P.weeks.length, last = P.weeks[n - 1], sc = score(P), r = recent(P), once = [];
     // Things to do once. They unlock parts of the score and never use up a step.
     if (!(who.age >= 18) || !who.sex) once.push({ k: 'about', why: 'fit' });
+    else if (who.noSize) once.push({ k: 'size', what: who.noSize, why: 'fit' });
     var nights = known(P.weeks.slice(-SPAN).map(function (w) { return w.h; })).length, wks = n;
     if (nights < 4) once.push({ k: 'nights', have: nights * 7, need: 28 });
     if (wks < 6) once.push({ k: 'weeks', have: wks, need: 6 });
@@ -303,6 +301,6 @@
     var a = f(0.6, 0.5), b = f(0.8, 1), c = f(0.95, 1.3), d = [score(P).raw]; for (var i = 1; i <= weeks; i++) d.push(ahead(P, {}, i, 1));
     return { low: a, mid: b, high: c, drift: d };
   }
-  var api = { score: score, plan: plan, follow: follow, range: range, recent: recent, stage: stage, gains: gains, ahead: ahead, hardGate: hardGate, credit: credit, goalIn: goalIn, top: top, TRACKS: TRACKS, AREA: AREA, estVo2: estVo2, movePts: movePts, sleepPts: sleepPts };
+  var api = { score: score, plan: plan, follow: follow, range: range, recent: recent, stage: stage, gains: gains, ahead: ahead, hardGate: hardGate, credit: credit, goalIn: goalIn, top: top, TRACKS: TRACKS, AREA: AREA, movePts: movePts, sleepPts: sleepPts };
   if (node) module.exports = api; else root.LumenPlan = api;
 })(this);

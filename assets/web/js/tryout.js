@@ -10,7 +10,7 @@
   /* out: the reading of the night after. auto: Lumen sees it in the log; the rest is one tap a day. */
   var ITEMS = {
     meal: { name: 'Finish eating earlier', out: 'hr', basis: 'tested', auto: true, act: 'Finish eating by {a}', care: 'Eat as much as usual, just earlier. If you take medicine with food or for blood sugar, ask your doctor first.',
-      why: 'In a study of 39 adults, stopping 3 hours before bed for 7 weeks made the heart rate drop more at night.', src: ['Grimaldi, 2026', 'https://pubmed.ncbi.nlm.nih.gov/41674465/'] },
+      why: 'In a study of 39 adults, stopping 3 hours before bed for 7 and a half weeks made the heart rate drop more at night.', src: ['Grimaldi, 2026', 'https://pubmed.ncbi.nlm.nih.gov/41674465/'] },
     away: { name: 'Phone away before bed', out: 'latency', basis: 'tested', act: 'Put your phone away at {a}', ask: 'Was your phone away on time last night?',
       why: 'In a study of 38 students, no phone for the last half hour took about 12 minutes off falling asleep. They timed it themselves.', src: ['He, 2020', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7010281/'] },
     breathe: { name: 'Slow breathing before bed', out: 'hrv', basis: 'tested', auto: true, act: 'Breathe slowly for {a} minutes before bed',
