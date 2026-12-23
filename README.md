@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.132.1** · [Broken nights count in full, and clearer words on odd days](releases/notes-0.132.1.md)
+
 **0.132.0** · [Checkups due, and balance after the gym](releases/notes-0.132.0.md) · [checkups](docs/CHECKUPS.md) · [balance](docs/BALANCE.md)
 
 **0.131.0** · [Stress and time outside shape your one next step](releases/notes-0.131.0.md) · [how](docs/STRESS-AND-OUTSIDE.md)

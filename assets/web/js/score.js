@@ -209,6 +209,7 @@
     return { score:score, parts:parts, notes:notes };
   }
 
+  function listed(a) { return a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   /* Early illness signs: two or more of a raised temperature, faster breathing, a higher overnight heart rate and
      a much lower HRV, each against your own last 30 nights (7 needed). One sign alone is ordinary variation.
      x.drank: drinks were logged the evening before. Alcohol does all four of these by itself, so that night is not
@@ -319,8 +320,8 @@
     if (ringHeart && r.sleepEstimated) notes.push('Partial estimate · the ring sent no sleep stages for this night, so sleep is not part of it.');
     if (info && info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
     var ill = illness(days, day, goals);
-    if (ill.flag) notes.unshift('Possible early signs of illness: ' + ill.signs.join(' and ') + '. Take it easy, and watch for symptoms.');
-    else if (ill.drank) notes.unshift('Last night shows ' + ill.signs.join(' and ') + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');
+    if (ill.flag) notes.unshift('Possible early signs of illness: ' + listed(ill.signs) + '. Take it easy, and watch for symptoms.');
+    else if (ill.drank) notes.unshift('Last night shows ' + listed(ill.signs) + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');
     const value=combine(parts);
     return { score:value, parts, notes, partial:hrvS===null || rhrS===null || sl?.score==null };
   }
@@ -479,8 +480,8 @@
     if (nightS === null || hrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
     if (info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
     var ill = illness(days, day, goals), value = whole100(combine(parts), parts, ['Heart rate asleep', 'HRV last night', 'HRV over 7 days']);
-    if (ill.flag) { value = Math.min(value, 40); notes.unshift('Possible early signs of illness: ' + ill.signs.join(' and ') + '. Take it easy, and watch for symptoms.'); }
-    else if (ill.drank) notes.unshift('Last night shows ' + ill.signs.join(' and ') + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');
+    if (ill.flag) { value = Math.min(value, 40); notes.unshift('Possible early signs of illness: ' + listed(ill.signs) + '. Take it easy, and watch for symptoms.'); }
+    else if (ill.drank) notes.unshift('Last night shows ' + listed(ill.signs) + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');
     return { score: value, parts: parts, notes: notes, partial: nightS === null || hrS === null };
   }
 
