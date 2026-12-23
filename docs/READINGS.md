@@ -20,4 +20,6 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Workout calories.** Typed calories first, then trusted heart rate (share of heart rate reserve times VO2 max), then the 2024 Compendium of Physical Activities by kind and effort. The ring's own calories for those minutes are taken off. The ring's figure stays in `activeCalRing`, the added part in `activeCalLogged`.
 
+**Broken nights.** Parts of sleep with a spell awake between them are one night: up to 3 hours awake, or 5 when sleep came back before 6 AM. Time asleep is the parts added up, and the spell awake is listed. An extra part counts only when it starts between 9 PM and 9 AM, lasts half an hour (an hour before the main part) and the ring's own sleep readings fill at least half of it. Under 3 hours in all is not a night.
+
 **Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights only.

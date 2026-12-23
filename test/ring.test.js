@@ -253,4 +253,35 @@ var D14 = 'A ' + S + ' ' + (Date.UTC(2026, 11, 16, 20, 0) / 1000), W14 = 'E 76 '
 function nap14(l) { var d = R.build([D14, W14].concat(l).join('\n') + '\n', 80).days['2026-12-16']; return d && d.ringNaps ? d.ringNaps.length : 0; }
 eq('nap needs a sleep reading', [0, 1], [nap14([]), nap14(['E 5d ' + (S + 9000) + ' ' + hx([60, 40])])]);
 
+// 0.133.1: a night broken by a long spell awake is one night, whether the ring sends windows or only heart blocks.
+// spans: [[from, to]] in minutes from midnight of Dec 11, 2026 (local). sent: also send a bedtime period for each.
+function broken(spans, sent) {
+  var ds = function (m) { return S + 60000 + m * 600; }, L = ['A ' + ds(0) + ' ' + Date.UTC(2026, 11, 11, 7) / 1000];
+  spans.forEach(function (p) {
+    for (var m = p[0] + 5; m <= p[1]; m += 5) L.push('E 5d ' + ds(m) + ' ' + hx([52, 40]));
+    if (sent) L.push('E 76 ' + (ds(p[1]) + 60) + ' ' + le32(ds(p[0])) + le32(ds(p[1])));
+  });
+  return R.build(L.join('\n') + '\n', 80).days;
+}
+[true, false].forEach(function (sent) {
+  var how = sent ? ', from bedtime periods' : ', from heart blocks', b1 = broken([[-75, 105], [200, 400]], sent), n1 = b1['2026-12-11'];
+  eq('broken night: one night' + how, ['2026-12-11'], Object.keys(b1));
+  near('broken night: both parts count as asleep' + how, 380 * 60, n1.total, 600);
+  near('broken night: in bed from the first part to the last' + how, 475 * 60, n1.timeInBed, 600);
+  eq('broken night: the spell awake is listed' + how, ['2026-12-11T01:45', 95], [n1.wakes[0].at, n1.wakes[0].min]);
+  var b2 = broken([[-90, 70], [235, 385]], sent)['2026-12-11'];
+  near('broken night: two parts under 3 hours still make a night' + how, 310 * 60, b2.total, 600);
+  var b3 = broken([[-60, 400], [780, 840]], sent);
+  near('broken night: an afternoon nap stays a nap' + how, 460 * 60, b3['2026-12-11'].timeInBed, 600);
+  eq('broken night: and is listed as one' + how, 1, b3['2026-12-11'].ringNaps.length);
+  var b4 = broken([[-160, -130], [-60, 400]], sent)['2026-12-11'];
+  near('broken night: dozing before bed does not move the bedtime' + how, 460 * 60, b4.timeInBed, 600);
+  eq('broken night: an hour or two alone is not a night' + how, undefined, (broken([[60, 180]], sent)['2026-12-11'] || {}).total);
+});
+
+near('broken night: awake from midnight to 4 is still one night', 270 * 60, broken([[-85, 15], [230, 400]], true)['2026-12-11'].total, 600);
+// A later sync that starts reading at midnight sees only the second part. The fuller night stays.
+var whole = {}, tailOnly = broken([[200, 400]], true); R.merge(whole, broken([[-75, 105], [200, 400]], true)); var was = whole['2026-12-11'].total;
+R.merge(whole, tailOnly); eq('broken night: its second part alone does not replace it', was, whole['2026-12-11'].total);
+
 console.log(n + ' ring tests passed');
