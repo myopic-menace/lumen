@@ -164,32 +164,68 @@
   }
 
   /* ---------- nights ---------- */
+  // 0.133.1: a night broken by a long spell awake is one night. Its parts are joined (joinParts) instead of keeping only
+  // the longest, which showed 3 hours for a night of 6.
   function nights(ev, toUnix) {
-    var byStart = {};
+    var sent = {}, parts = [], marks = sleepPoints(ev);
+    function part(x, est) {
+      var s = toUnix(x.start), en = toUnix(x.end);
+      if (s !== null && en !== null && en > s) parts.push({ start: x.start, end: x.end, s: s, e: en, est: est });
+    }
+    function clash(x) { return parts.some(function (p) { return x.start < p.end && x.end > p.start; }); }
     ev.forEach(function (e) {
-      // 0.68: a window under 3 hours is a nap or a rest, never the night (naps() picks it up). Everett's ring sent a
-      // 1 h 16 m afternoon window that stood in for his night, with one heart block in it.
-      if (e.tag !== 0x76 || !(e.end - e.start >= 3 * 36000) || e.end - e.start > 20 * 36000) return;
-      if (!byStart[e.start] || byStart[e.start].end < e.end) byStart[e.start] = e;  // the ring can re-send a longer window
+      if (e.tag !== 0x76 || !(e.end - e.start >= PART) || e.end - e.start > 20 * 36000) return;
+      if (!sent[e.start] || sent[e.start].end < e.end) sent[e.start] = e;  // the ring can re-send a longer window
     });
-    var best = {};
-    Object.keys(byStart).forEach(function (k) {
-      var p = byStart[k], s = toUnix(p.start), en = toUnix(p.end);
-      if (s === null || en === null || en <= s) return;
-      var day = localDay(en);
-      if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en };
+    // 0.68: a window under 3 hours is a nap or a rest, never the night by itself (naps() picks it up). Everett's ring
+    // sent a 1 h 16 m afternoon window that stood in for his night, with one heart block in it. As part of a night it
+    // counts only when the ring's own sleep readings fill at least half of it.
+    Object.keys(sent).map(function (k) { return sent[k]; }).sort(function (x, y) { return (y.end - y.start) - (x.end - x.start); }).forEach(function (w) {
+      if (clash(w)) return;
+      if (w.end - w.start < NIGHT) {
+        var seen = {};
+        marks.forEach(function (t) { if (t > w.start && t <= w.end) seen[Math.floor((t - w.start - 1) / 3000)] = 1; });
+        if (Object.keys(seen).length < (w.end - w.start) / 6000) return;
+      }
+      part(w, false);
     });
     // A ring that leaves sleep analysis to the phone may send no bedtime period for a night. Its 5-minute HRV blocks
-    // are written while it sees sleep, so a long unbroken run of them still marks the night well enough to date its
-    // heart rate, HRV and temperature. Only for days with no bedtime period, and always flagged as estimated.
-    sleepRuns(ev).forEach(function (p) {
-      var s = toUnix(p.start), en = toUnix(p.end);
-      if (s === null || en === null || en <= s) return;
-      var day = localDay(en);
-      if (best[day] && !best[day].est) return;
-      if (!best[day] || (best[day].end - best[day].start) < (p.end - p.start)) best[day] = { start: p.start, end: p.end, s: s, e: en, est: true };
+    // are written while it sees sleep, so a long run of them still marks the night well enough to date its heart rate,
+    // HRV and temperature. Only where there is no bedtime period, and always flagged as estimated.
+    sleepRuns(ev, PART).forEach(function (r) { if (!clash(r)) part(r, true); });
+    var best = {};
+    joinParts(parts).forEach(function (n) {
+      var day = localDay(n.e), b = best[day];
+      if (!b || (b.est && !n.est) || (!b.est === !n.est && b.end - b.start < n.end - n.start)) best[day] = n;
     });
     return best;
+  }
+  /* Parts of sleep into nights. From the longest down, each takes in its neighbours while the spell awake between them
+     is 3 hours at most, or 5 when sleep came back before 6 AM. A neighbour has to start between 9 PM and 9 AM (naps() has the rest of the day), and an earlier
+     one has to last an hour, so dozing on the sofa before bed doesn't move the bedtime. A night has 3 hours of sleep in
+     it at least, and 16 hours from end to end at most. */
+  var NIGHT = 3 * 36000, PART = 18000;
+  function joinParts(parts) {
+    var left = parts.slice().sort(function (a, b) { return a.start - b.start; }), out = [];
+    var len = function (p) { return p.end - p.start; };
+    var near = function (a, b) { var h = new Date(b.s * 1000).getHours(); return b.start - a.end <= (h >= 21 || h < 6 ? 5 * 36000 : NIGHT); };
+    var dark = function (p) { var h = new Date(p.s * 1000).getHours(); return h >= 21 || h < 9; };
+    while (left.length) {
+      var i = 0;
+      left.forEach(function (p, k) { if (len(p) > len(left[i])) i = k; });
+      var got = [left[i]], lo = i - 1, hi = i + 1;
+      if (len(left[i]) >= NIGHT || dark(left[i])) {
+        while (hi < left.length && dark(left[hi]) && near(got[got.length - 1], left[hi]) && left[hi].end - got[0].start <= 16 * 36000) got.push(left[hi++]);
+        while (lo >= 0 && dark(left[lo]) && len(left[lo]) >= 36000 && near(left[lo], got[0]) && got[got.length - 1].end - left[lo].start <= 16 * 36000) got.unshift(left[lo--]);
+      }
+      left = left.filter(function (p) { return got.indexOf(p) < 0; });
+      if (got.reduce(function (s, p) { return s + len(p); }, 0) < NIGHT) continue;
+      var a = got[0], z = got[got.length - 1], n = { start: a.start, end: z.end, s: a.s, e: z.e };
+      if (got.every(function (p) { return p.est; })) n.est = true;
+      if (got.length > 1) n.parts = got;
+      out.push(n);
+    }
+    return out;
   }
   /* The moments the ring itself marked as asleep, in ring time (deciseconds): the end of each 5-minute heart block
      (0x5d) with a reading in it, each sleep-period sample (0x6a) and each sleep temperature (0x75). The ring writes
@@ -203,13 +239,14 @@
     });
     return pts.sort(function (a, b) { return a - b; });
   }
-  /* Runs of those moments with no gap over 45 minutes (a spell awake in the night), 3 to 16 hours long. */
-  function sleepRuns(ev) {
+  /* Runs of those moments with no gap over 45 minutes (a spell awake in the night), 3 to 16 hours long, or
+     from `least` for the parts of a broken night. */
+  function sleepRuns(ev, least) {
     var runs = [], cur = null;
     sleepPoints(ev).forEach(function (t) {
       if (!cur || t - cur.end > 27000) { cur = { start: t - 3000, end: t }; runs.push(cur); } else cur.end = t;
     });
-    return runs.filter(function (r) { var len = r.end - r.start; return len >= 3 * 36000 && len <= 16 * 36000; });
+    return runs.filter(function (r) { var len = r.end - r.start; return len >= (least || NIGHT) && len <= 16 * 36000; });
   }
 
   function night(ev, n) {
@@ -252,7 +289,7 @@
       if (hs) {
         r.total = hs.total; r.efficiency = Math.min(100, Math.round(100 * hs.total / r.timeInBed)); r.sleepFrom = hs.from;
         if (!n.est && hs.latency !== null) r.latency = hs.latency;
-      } else { r.total = r.timeInBed; r.sleepEstimated = true; }
+      } else { r.total = Math.round(n.parts ? n.parts.reduce(function (s, p) { return s + p.e - p.s; }, 0) : r.timeInBed); r.sleepEstimated = true; }
     }
 
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
@@ -364,7 +401,9 @@
       for (var k = 0; k < e.met.length; k++) {
         var t = at(e.ts - (e.met.length - k) * 600);
         if (t < 0 || t >= mins) continue;
-        seen[t] = 1; if (e.met[k] >= 1.5) moved[t] = 1;
+        // Sitting still in the spell between two parts of a night is not sleep.
+        var ts = n.start + t * 600 + 300;
+        seen[t] = 1; if (e.met[k] >= 1.5 || (n.parts && !n.parts.some(function (p) { return ts > p.start && ts <= p.end; }))) moved[t] = 1;
       }
     });
     var asleep = 0, covered = 0, run = 0, onset = -1;
@@ -432,9 +471,11 @@
       }
     } else {
       mv.forEach(function (t) { if (t > n.s + 1200 && t < n.e - 600) runs.push([t - 60, t]); });
+      if (n.parts) for (var g = 1; g < n.parts.length; g++) runs.push([n.parts[g - 1].e, n.parts[g].s]);
+      runs.sort(function (a, b) { return a[0] - b[0]; });
     }
     var out = [];
-    runs.forEach(function (r) { var p = out[out.length - 1]; if (p && r[0] - p[1] < 180) p[1] = r[1]; else out.push([r[0], r[1]]); });
+    runs.forEach(function (r) { var p = out[out.length - 1]; if (p && r[0] - p[1] < 180) p[1] = Math.max(p[1], r[1]); else out.push([r[0], r[1]]); });
     return out.filter(function (r) { return r[1] - r[0] >= 120; }).slice(0, 8).map(function (r) {
       return { at: localIso(r[0]).slice(0, 16), min: Math.round((r[1] - r[0]) / 60), moved: mv.some(function (t) { return t >= r[0] - 120 && t <= r[1] + 120; }) };
     });
@@ -575,7 +616,9 @@
     Object.keys(ringDays).sort().forEach(function (d) {
       var r = ringDays[d], rec = days[d] = days[d] || {};
       // 0.68: a later sync that only finds a shorter, rougher night for a day never replaces a fuller one already saved.
-      if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && !(r.timeInBed >= rec.timeInBed * 0.6) && !(r.deep !== undefined && rec.deep === undefined)) {
+      // 0.133.1: nor does the end of a broken night, when a later sync no longer reads back to its first part.
+      var tail = r.bedStart && rec.bedStart && r.total < rec.total && Date.parse(r.bedStart) - Date.parse(rec.bedStart) > 18e5 && Math.abs(Date.parse(r.bedEnd) - Date.parse(rec.bedEnd)) < 18e5;
+      if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && (tail || !(r.timeInBed >= rec.timeInBed * 0.6)) && !(r.deep !== undefined && rec.deep === undefined)) {
         r = Object.assign({}, r);
         ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'].forEach(function (k) { delete r[k]; });
       }
