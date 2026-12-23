@@ -152,4 +152,25 @@ B = stepAt(FS, 10, 30);
 check('an evening focus habit is not the next step in the morning', !/read a paper book/i.test(B.step) && !/data-act="nafocus"/.test(B.html()), B);
 B = stepAt(FS, 17, 30);
 check('it is in the evening', /One next step .*read a paper book/i.test(B.step) && /data-act="nafocus"/.test(B.html()), B);
+/* Stress and time outside shape the step (calm.js). */
+(function () {
+  var s = person(); LS.add(s, 'mood', { stress: 4, energy: 3 }, { at: SAT + 'T09:00', src: 'morning' }); B = stepAt(s, 10, 30);
+  check('a stressed check-in puts slow breathing before training', /One next step Breathe slowly for 5 minutes You checked in as stressed/.test(B.step) && !/easy minutes/.test(B.step) && clean(B), B);
+  B.click('nacalm');
+  check('its button opens the sighing pattern at five minutes', /Sighing/.test(B.text()) && /class="chip on" data-act="qbmin" data-id="5"/.test(B.html()), B);
+  B = stepAt(s, 10, 30); B.click('naskip', 'nacalm:');
+  check('Not today brings back the training, outside if it can be', /One next step \d+ easy minutes Outside if you can · From your roadmap/.test(B.text()), B);
+  LS.add(s, 'breath', { pattern: 'sigh', min: 5 }, { at: SAT + 'T10:00' }); LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: SAT + 'T08:00' }); B = stepAt(s, 10, 30);
+  check('with breathing and training done, the stressful day asks for time outside', /One next step Get outside for 20 minutes You checked in as stressed/.test(B.step), B);
+  B.click('naoutside'); var E = B.st().log.filter(function (e) { return e.type === 'dailyTag' && e.name === 'Time outside' && !e.del; });
+  check('Done logs it once and it is not asked again', E.length === 1 && E[0].status === 'yes' && !E[0].min && !/Get outside for/.test(B.text()), B);
+  B.undo(); check('Undo takes it back', !B.st().log.some(function (e) { return e.name === 'Time outside' && !e.del; }), B);
+  B = stepAt(s, 17, 0); check('outside is not asked for after dark', !/Get outside for/.test(B.text()), B);
+  s = person(); LS.add(s, 'mood', { stress: 5, energy: 3 }, { at: SAT + 'T09:00', src: 'morning' }); B = stepAt(s, 10, 30);
+  check('an overwhelmed morning offers a minimum viable day first', /One next step Overwhelmed this morning/.test(B.step), B);
+  s = person(); LS.add(s, 'mood', { stress: 2, energy: 3 }, { at: SAT + 'T09:00', src: 'morning' }); LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: SAT + 'T08:00' }); B = stepAt(s, 13, 0);
+  check('a calm day asks for time outside only after everything else', /One next step Get outside for 20 minutes Nothing outside is logged/.test(B.step), B);
+  LS.setDayTag(s, 'Morning sunlight', 'yes', '2026-12-18', '2026-12-18T09:00'); B = stepAt(s, 13, 0);
+  check('and not when yesterday had some', !/Get outside for/.test(B.text()), B);
+})();
 console.log('nextstep.smoke.js: ' + n + ' checks passed');

@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -1786,7 +1786,7 @@
     if (S.sample || g.mode !== 'focus' || nextSkipped({ act: 'mmode', id: 'mvd' })) return null;
     var hr = new Date().getHours(); if (hr >= 14) return null;
     var r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
-    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, energy: morning ? morning.energy : null });
+    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
   }
   function moveDetail() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return fmtNum(Math.round(v)); };
@@ -2324,11 +2324,11 @@
     if (o && o.min && LP.TRACKS[o.k] && !G) {
       k = o.k === 'strength' ? 'strength' : 'cardio'; if (!RM.fitsNow(k, min, night)) return null;
       var hs = roadStep('hard'), t = o.k === 'hard' && hs ? LV.hardSay(hs.ask) : LV.session(o.k, o.min);
-      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.kind === 'small' ? (o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : 'From your roadmap · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start' };
+      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.kind === 'small' ? (o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + 'From your roadmap · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start' };
     }
     if (st && min >= 660) {
       var left = LD.walkLeft(OP.plan(S, today()).steps, (S.days[today()] || {}).steps);
-      if (left && left <= 45 && RM.fitsNow('walk', min, night)) return { text: 'Walk for ' + Math.min(left, 30) + ' minutes', sub: 'From your roadmap · ' + fmtNum(OP.plan(S, today()).steps - Math.round(S.days[today()].steps)) + ' steps to today’s ' + fmtNum(OP.plan(S, today()).steps), act: 'mroadgo', id: 'steps', btn: 'Start' };
+      if (left && left <= 45 && RM.fitsNow('walk', min, night)) return { text: 'Walk for ' + Math.min(left, 30) + ' minutes', sub: outHint() + 'From your roadmap · ' + fmtNum(OP.plan(S, today()).steps - Math.round(S.days[today()].steps)) + ' steps to today’s ' + fmtNum(OP.plan(S, today()).steps), act: 'mroadgo', id: 'steps', btn: 'Start' };
     }
     return null;
   }
@@ -2642,7 +2642,7 @@
      flag, a minimum viable or rest day, or low readiness, sleep or energy (the same signals as the MVD offer). */
   function nsCtx() {
     var d = today(), r = S.days[d], g = OP.plan(S, d), morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
-    var low = S.sample ? null : MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: false, energy: morning ? morning.energy : null });
+    var low = S.sample ? null : MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
     return { illness: r && !S.sample ? SC.illness(S.days, d, { drank: drankBefore(d) }).flag : false, mode: g.mode, low: low ? low.text.replace(/\.?$/, '.') : null };
   }
   function focusStep() {
@@ -2656,6 +2656,22 @@
       '<button class="linkbtn" data-act="nafsize" data-id="' + (small ? 'full' : 'small') + '">' + (small ? 'Do the full version' : 'Small version today') + '</button>' +
       skipStep(), st.cue);
   }
+  /* Stress and time outside (calm.js). last: only the offer that waits behind everything else. The breathing step comes
+     before training and the outside one after it, so a stressful day never adds a second thing to do at once. */
+  function calmCtx(last) {
+    var d = HB.today(S), L = LS.forDay(S, d), min = partNow(), at = function (e) { return +e.at.slice(11, 13) * 60 + +e.at.slice(14, 16) + (e.at.slice(0, 10) > d ? 1440 : 0); };
+    var out = function (x) { return LS.forDay(S, x).some(CA.isOutside); }, rated = L.filter(function (e) { return e.type === 'mood' && e.stress >= 1; }).sort(function (a, b) { return at(a) - at(b); }).pop();
+    var light = HB.habitsFor(S, d, true).filter(function (x) { return !x.h.avoid && /daylight|sunlight|outside|outdoors/i.test(x.h.name || ''); });
+    return { last: last, min: min, rating: rated ? { v: rated.stress, min: at(rated) } : null, tag: (LS.dayTag(S, d, 'stressful day') || {}).status === 'yes', ring: S.days[d], small: dayMode() === 'mvd',
+      breathed: L.some(function (e) { return e.type === 'breath' && e.min >= 1; }), today: out(d) || light.some(function (x) { return x.done; }), yesterday: out(SC.addDays(d, -1)), habit: light.length > 0 };
+  }
+  function calmNext(last, only) {
+    if (S.sample || S.workout || nearBed()) return null;
+    var o = CA.step(calmCtx(last)); if (!o || only && o.k !== only) return null;
+    return o.k === 'breathe' ? { text: o.title, sub: o.sub, act: 'nacalm', id: '', btn: 'Breathe' } : { text: o.title, sub: o.sub, act: 'naoutside', id: '', btn: 'Done' };
+  }
+  // Easy walking or cardio can be the time outside too, while it is light and nothing outside is logged yet.
+  function outHint() { var x = calmCtx(); return CA.fits(x.min) && !x.today ? 'Outside if you can · ' : ''; }
   function skipStep() {
     return '<button class="linkbtn" data-act="naskip" data-id="' + esc(nextShown.key) + '">Not today</button>';
   }
@@ -2702,6 +2718,7 @@
     if (!n && quiet) return '';
     const tn = n || nearBed() || roadFree() ? null : trainingDue();
     if (tn && !nextSkipped({ act: 'bquick', id: 'move' })) n = { text: tn.name, sub: tn.word + ' · ' + tn.plan, act: 'bquick', id: 'move', btn: 'Start' };
+    if (!n && (n = calmNext(true)) && nextSkipped(n)) n = null;
     if (n) {
       nextShown = { key: n.act + ':' + (n.id || ''), text: n.text };
       return stepPanel(n.text, n.sub, '<button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' + skipStep());
@@ -6561,7 +6578,7 @@
      'tip:<pattern>' for the Patterns suggestion, 'limit:<exposure>' for the one-thing ranking) to { label, at }.
      Settings → Hidden suggestions lists them with Show again. Safety prompts and first-run setup can't be hidden. */
   var nextShown = null;
-  var NEVER_LABEL = { 'next:qstart:morning': 'Morning check-in', 'next:qstart:evening': 'Evening review', 'next:bquick:move': 'Movement suggestions on Today', 'next:nabreathe:': 'Start winding down' };
+  var NEVER_LABEL = { 'next:qstart:morning': 'Morning check-in', 'next:qstart:evening': 'Evening review', 'next:bquick:move': 'Movement suggestions on Today', 'next:nabreathe:': 'Start winding down', 'next:nacalm:': 'Breathing on a stressful day', 'next:naoutside:': 'Time outside' };
   function neverCan(key) { return key !== 'next:nacheck:' && key !== 'next:qstart:setup'; }
   function neverOn(key) { return neverCan(key) && !!(S.neverSuggest && S.neverSuggest[key]); }
   function neverHide(key, label) {
@@ -6596,8 +6613,10 @@
     // The roadmap's step for today comes after time-sensitive prompts, sized for the kind of day picked this morning.
     // 0.75.1: training keeps to its own part of the day (RM.fitsNow), so evenings stay for winding down.
     if (onToday) {
+      if ((o = calmNext(false, 'breathe')) && ok(o)) return o;
       let night = null; try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
       o = roadNext(hr * 60 + new Date().getMinutes(), night); if (o && ok(o)) return o;
+      if ((o = calmNext(false, 'outside')) && ok(o)) return o;
     }
     var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
@@ -6641,6 +6660,11 @@
       }
       else if (a === 'nacheck') { openLogDay(today()); flow = 'checkin'; render(); return true; }
       else if (a === 'nabreathe') { qAct('qbreathe', '4-7-8'); eveBreath(); return true; }
+      else if (a === 'nacalm') { qAct('qbreathe', 'sigh'); if (breath) breath.min = 5; render(true); return true; }
+      else if (a === 'naoutside') {
+        var oe = LS.setDayTag(S, 'Time outside', 'yes', d, nowAt(d)); save(); haptic(); render();
+        toastUndo('Time outside logged', function () { LS.remove(S, oe.id); save(); render(); }); return true;
+      }
       else if (a === 'nasupp') return metAct('msupp', id);
       else return false;
     } catch (err) { toast(err.message); return true; }
@@ -9480,7 +9504,7 @@
       if (!fo.sea && (!w.test || S.fitAuto === true)) fo = FW.quiet(fitInput(w)); if (fo.sea) { fitId = (fo.kind === 'mile' ? 'm' : 'w') + w.t0; FW.keep(S, fitId, start.slice(0, 10), fo); cache = {}; } }
     if (w.kind === 'cardio') {
       var at = document.getElementById('lf-at') ? readWhen({ at: start }) : start, mins = parseFloat(val('wf-min'));
-      done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual' }, { at: at }));
+      done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual', out: w.gps && wDist(w) >= 300 || undefined }, { at: at }));
     } else {
       var rows = w.ex.filter(function (x) { return x.done.length; });
       rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff || GP.effort(x.done), note: w.note }, { at: start })); });

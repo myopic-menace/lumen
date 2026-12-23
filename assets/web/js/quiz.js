@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var CA = root.LumenCalm || (typeof require === 'function' ? require('./calm.js') : null);
   var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
 
   var GOALS = [['sleep', 'Sleep better'], ['energy', 'More energy'], ['fitness', 'Get fitter'], ['food', 'Eat better'], ['habits', 'Keep habits'], ['calm', 'Less stress'], ['focus', 'Better focus']];
@@ -12,7 +13,7 @@
     ['breathe', 'A breathing session'], ['checkin', 'Check in']];
   var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
   // The evening's one-tap question. Each is an ordinary daily tag, so it is compared with sleep and the scores like any other.
-  var HELPED = [['Late caffeine', 'Late caffeine'], ['Sat most of the day', 'Long sitting'], ['Walk', 'A walk'], ['Stressful day', 'Stress']];
+  var HELPED = [['Late caffeine', 'Late caffeine'], ['Sat most of the day', 'Long sitting'], ['Walk', 'A walk'], ['Time outside', 'Time outside'], ['Stressful day', 'Stress']];
   var NIGHTS = [['neither', 'No, slept through'], ['falling asleep', 'Falling asleep'], ['staying asleep', 'Staying asleep'], ['both', 'Both']];
   var SORE = [['none', 'No'], ['back', 'Back'], ['legs', 'Legs'], ['arms', 'Arms']];
   var GEARS = { push: 'Push', focus: 'Normal', mvd: 'Minimum viable day' }; // 'focus' is the normal day (its old name)
@@ -146,8 +147,8 @@
     Object.keys(T).sort().slice(0, -7).forEach(function (k) { delete T[k]; });
   }
 
-  /* What helped or hurt today. helped() gives each of the four 'yes', 'no' or null: what was tapped, then what is saved,
-     then what Lumen can see for itself (caffeine at 2 PM or later, a logged walk), then a tag's own assumed answer. */
+  /* What helped or hurt today. helped() gives each of them 'yes', 'no' or null: what was tapped, then what is saved,
+     then what Lumen can see for itself (caffeine at 2 PM or later, a logged walk, sunlight or a workout outside), then a tag's own assumed answer. */
   function helped(S, answers, day) {
     var log = LS.forDay(S, day), rules = LS.tagRules(S, day), out = {};
     HELPED.forEach(function (h) {
@@ -155,7 +156,8 @@
       if (v === undefined) v = (LS.dayTag(S, day, low(k)) || {}).status;
       if (v !== 'yes' && v !== 'no') {
         v = k === 'Late caffeine' && log.some(function (e) { return e.type === 'caffeine' && (e.at.slice(0, 10) > day || e.at.slice(11, 13) >= '14'); }) ||
-          k === 'Walk' && log.some(function (e) { return e.type === 'cardio' && /\bwalk/i.test(e.activity); }) ? 'yes' : null;
+          k === 'Walk' && log.some(function (e) { return e.type === 'cardio' && /\bwalk/i.test(e.activity); }) ||
+          k === 'Time outside' && log.some(CA.isOutside) ? 'yes' : null;
         if (!v && rules.has(low(k))) v = rules.get(low(k)).mode === 'recurring' ? 'yes' : 'no';
       }
       out[k] = v;

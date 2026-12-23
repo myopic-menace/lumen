@@ -204,11 +204,11 @@ t('sore places steer training: that exercise eases back, and the next built-in s
   // Every built-in exercise is known to use something.
   for (const eq of ['weights', 'bodyweight']) for (const k of ['push', 'pull', 'legs', 'full']) for (const x of MV.PROGRAMS[eq][k]) assert.ok(MV.uses(x).length, x.exercise);
 });
-t('what helped or hurt: one tap answers all four, logged things count, and it can be taken back', () => {
+t('what helped or hurt: one tap answers them all, logged things count, and it can be taken back', () => {
   const S = fresh(), day = '2026-12-22', a = {};
-  assert.deepEqual(QZ.helped(S, a, day), { 'Late caffeine': null, 'Sat most of the day': null, Walk: null, 'Stressful day': null });
+  assert.deepEqual(QZ.helped(S, a, day), { 'Late caffeine': null, 'Sat most of the day': null, Walk: null, 'Time outside': null, 'Stressful day': null });
   QZ.setHelped(S, a, 'Walk', day);
-  assert.deepEqual(a, { Walk: 'yes', 'Late caffeine': 'no', 'Sat most of the day': 'no', 'Stressful day': 'no' });
+  assert.deepEqual(a, { Walk: 'yes', 'Late caffeine': 'no', 'Sat most of the day': 'no', 'Time outside': 'no', 'Stressful day': 'no' });
   QZ.setHelped(S, a, 'Stressful day', day); assert.equal(a.Walk, 'yes'); assert.equal(a['Stressful day'], 'yes');
   QZ.setHelped(S, a, 'Stressful day', day); QZ.setHelped(S, a, 'Walk', day);
   assert.ok(Object.values(QZ.helped(S, a, day)).every(v => v === null), 'taking back the last pick is no answer, not "none"');
@@ -220,6 +220,9 @@ t('what helped or hurt: one tap answers all four, logged things count, and it ca
   QZ.saveEvening(S, { answers: b }, day, day + 'T21:00');
   const tag = k => (LS.dayTag(S, day, k) || {}).status;
   assert.deepEqual(['late caffeine', 'walk', 'stressful day', 'sat most of the day'].map(tag), ['yes', 'yes', 'yes', 'no']);
+  // A run outside with GPS, or sunlight logged, lights up time outside. A walk alone could have been on a treadmill.
+  const O = fresh(); LS.add(O, 'cardio', { activity: 'Walk', min: 20 }, { at: day + 'T12:00' }); assert.equal(QZ.helped(O, {}, day)['Time outside'], null);
+  LS.add(O, 'cardio', { activity: 'Run', min: 20, out: true }, { at: day + 'T13:00' }); assert.equal(QZ.helped(O, {}, day)['Time outside'], 'yes');
   // A tag with its own standing answer is not overruled by a tap on another one.
   const R = fresh(), c = {}; LS.setTagRule(R, 'Walk', 'recurring', '2026-12-01');
   QZ.setHelped(R, c, 'Stressful day', day); assert.equal(c.Walk, undefined); assert.equal(QZ.helped(R, c, day).Walk, 'yes');
