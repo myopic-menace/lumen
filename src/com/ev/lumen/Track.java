@@ -18,6 +18,7 @@ import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -29,9 +30,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/* Distance for a walk or run started in Lumen, for the cardio fitness estimate (fitwalk.js). Only runs after the owner
-   turned that on, only while the workout runs, and its notification shows the whole time. Every 5 seconds it keeps the
-   time, the distance so far and the height; the places themselves are never stored, logged or handed to the page. */
+/* Keeps Lumen running while a workout or breathing session started in it is measured. Its notification shows the whole
+   time. Two reasons, alone or together:
+
+   - Live heart rate from the ring (Live.java, 0.130.1). Without this Android stops Lumen a few seconds after the screen
+     goes off, the ring lets go, and the heart rate of the rest of the workout is lost.
+   - Distance for a walk or run, for the cardio fitness estimate (fitwalk.js). Only after the owner turned that on. Every
+     5 seconds it keeps the time, the distance so far and the height; the places themselves are never stored, logged or
+     handed to the page. */
 public final class Track extends Service implements LocationListener, SensorEventListener {
     static final long EVERY = 5000, MAX_MS = Live.MAX_MS;
 
@@ -39,6 +45,8 @@ public final class Track extends Service implements LocationListener, SensorEven
     private static final List<Double> heights = new ArrayList<Double>();   // GPS height above sea level
     private static volatile String state = "off";
     private static volatile boolean wanted = false, up = false;
+    private static volatile boolean gps = false, pulse = false, anew = false; // what it runs for; anew: the distance starts at zero
+    private static PowerManager.WakeLock awake;
     private static volatile double goal = 0; // metres at which to buzz, 0 for none
 
     private Dist dist;
@@ -49,21 +57,45 @@ public final class Track extends Service implements LocationListener, SensorEven
     static boolean allowed(Context c) { return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
 
     /* Called with Lumen on screen, right after the workout's notification is up. */
-    static void begin(Context c, boolean again) {
-        if (again && wanted) return; // the page asked again for the heart rate only: the distance carries on
-        synchronized (fixes) { fixes.clear(); heights.clear(); }
-        state = "off"; wanted = false; goal = 0;
-        if (!allowed(c)) { state = "error: Lumen has no permission for precise location"; return; }
-        wanted = true; state = "looking";
+    static void begin(Context c, boolean distance, boolean heart, boolean again) {
+        pulse = heart && c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        // The page asked again for the heart rate only: a distance being measured carries on.
+        if (!(again && distance && wanted && gps)) {
+            synchronized (fixes) { fixes.clear(); heights.clear(); }
+            state = "off"; goal = 0;
+            gps = distance && allowed(c);
+            anew = gps;
+            if (gps) state = "looking"; else if (distance) state = "error: Lumen has no permission for precise location";
+        }
+        wanted = gps || pulse;
+        if (!wanted) { stop(c); return; }
+        stayAwake(c, pulse);
         try { c.startForegroundService(new Intent(c, Track.class)); }
-        catch (Exception e) { wanted = false; state = "error: " + e.getMessage(); App.logError(c, "track: " + e.getMessage()); }
+        catch (Exception e) { App.logError(c, "track: " + e.getMessage()); if (!up) { wanted = false; if (gps) state = "error: " + e.getMessage(); gps = false; } }
     }
     static void finish(Context c) {
-        wanted = false; goal = 0;
-        // A service told to stop before it has shown its notification takes Lumen down with it; it sees wanted is off and ends itself.
-        if (up) try { c.stopService(new Intent(c, Track.class)); } catch (Exception ignored) { }
+        goal = 0; stop(c);
         synchronized (fixes) { fixes.clear(); heights.clear(); }
         state = "off";
+    }
+    /* Lumen was closed: measuring ends, and what the page has not taken yet waits for it to open again. */
+    static void stop(Context c) {
+        wanted = gps = pulse = false; stayAwake(c, false);
+        // A service told to stop before it has shown its notification takes Lumen down with it; it sees wanted is off and ends itself.
+        if (up) try { c.stopService(new Intent(c, Track.class)); } catch (Exception ignored) { }
+    }
+    /* The heart rate has ended by itself, after its longest time: only a distance still being measured goes on. */
+    static void heartOver(Context c) { pulse = false; stayAwake(c, false); if (!gps) stop(c); }
+    /* The ring is asked for a value every 2 seconds, which a sleeping processor would not do. */
+    private static synchronized void stayAwake(Context c, boolean on) {
+        try {
+            if (awake == null) {
+                if (!on) return;
+                awake = c.getApplicationContext().getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lumen:workout");
+                awake.setReferenceCounted(false);
+            }
+            if (on) awake.acquire(MAX_MS); else if (awake.isHeld()) awake.release();
+        } catch (RuntimeException e) { App.logError(c, "workout hold: " + e.getMessage()); }
     }
 
     /* The timed mile: buzz once when the distance gets there, also with the screen off and the page asleep. */
@@ -105,12 +137,16 @@ public final class Track extends Service implements LocationListener, SensorEven
     public int onStartCommand(Intent i, int flags, int id) {
         try {
             Notification n = Live.current(this);
-            startForeground(Live.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            boolean place = gps; // read once: finish() can clear it at any moment
+            boolean ring = pulse || !place && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+            startForeground(Live.ID, n, (place || !ring ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0) | (ring ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0));
             up = true;
             if (!wanted) { stopSelf(); return START_NOT_STICKY; }
-            listen();
+            if (!place) quiet();
+            else if (anew || !listening) { anew = false; listen(); }
         } catch (Exception e) {
-            state = "error: " + e.getMessage(); App.logError(this, "track: " + e.getMessage()); stopSelf();
+            if (gps) state = "error: " + e.getMessage();
+            App.logError(this, "track: " + e.getMessage()); stopSelf();
         }
         return START_NOT_STICKY;
     }
@@ -119,7 +155,7 @@ public final class Track extends Service implements LocationListener, SensorEven
         quiet();
         dist = new Dist(); lastKept = 0; startedAt = System.currentTimeMillis();
         LocationManager lm = getSystemService(LocationManager.class);
-        if (lm == null || !lm.getAllProviders().contains(LocationManager.GPS_PROVIDER)) { state = "error: This phone has no GPS"; stopSelf(); return; }
+        if (lm == null || !lm.getAllProviders().contains(LocationManager.GPS_PROVIDER)) { state = "error: This phone has no GPS"; gps = false; if (!pulse) stopSelf(); return; }
         if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) state = "error: Location is off on this phone";
         lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, this, Looper.getMainLooper());
         listening = true;
@@ -138,7 +174,7 @@ public final class Track extends Service implements LocationListener, SensorEven
     @Override
     public void onLocationChanged(Location l) {
         long now = System.currentTimeMillis();
-        if (!wanted || now - startedAt > MAX_MS) { quiet(); stopSelf(); return; }
+        if (!wanted || !gps || now - startedAt > MAX_MS) { quiet(); if (!pulse) stopSelf(); return; }
         if (!dist.add(l.getElapsedRealtimeNanos() / 1000000L, l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 999f, l.hasSpeed() ? l.getSpeed() : -1)) return;
         state = "live";
         if (goal > 0 && dist.metres() >= goal) arrived();
@@ -161,6 +197,6 @@ public final class Track extends Service implements LocationListener, SensorEven
     @Override public void onAccuracyChanged(Sensor s, int a) { }
 
     // Lumen swiped away from recents: the heart rate stream ends with it, so this does too.
-    @Override public void onTaskRemoved(Intent i) { wanted = false; stopSelf(); }
+    @Override public void onTaskRemoved(Intent i) { Live.stopStream(); stop(this); stopSelf(); }
     @Override public void onDestroy() { up = false; quiet(); stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy(); }
 }

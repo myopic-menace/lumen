@@ -25,7 +25,7 @@ function fakeDate(clock) {
 function app(state, o) {
   o = o || {};
   var clock = o.clock || { now: Date.now() };
-  var A = { els: {}, state: state ? JSON.stringify(state) : '', timers: [], errors: [], clock: clock, store: {} };
+  var A = { els: {}, state: state ? JSON.stringify(state) : '', timers: [], ticks: [], errors: [], clock: clock, store: {} };
   ['view', 'tabs', 'toast', 'filein', 'app'].forEach(function (id) { A.els[id] = el(id); });
   A.els.view.querySelectorAll = function () { return []; };
   var doc = { getElementById: function (id) { return A.els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); },
@@ -48,7 +48,7 @@ function app(state, o) {
     }
   }, saveState: function (tok, s) { A.state = s; return '{"ok":true}'; } };
   var ctx = { window: null, document: doc, requestAnimationFrame: function (f) { A.timers.push(f); }, setTimeout: function (f, ms) { if (!(ms >= 6000)) A.timers.push(f); return 1; }, clearTimeout: function () {},
-    setInterval: function () { return 1; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: fakeDate(clock), confirm: function () { return true; }, Blob: function () {},
+    setInterval: function (f) { A.ticks.push(f); return A.ticks.length; }, clearInterval: function () {}, console: console, Promise: Promise, JSON: JSON, Math: Math, Date: fakeDate(clock), confirm: function () { return true; }, Blob: function () {},
     URL: { createObjectURL: function () { return ''; } } };
   // No network at all: there is no fetch to call, and anything that tried would throw.
   if (o.native) ctx.LumenNative = bridge;

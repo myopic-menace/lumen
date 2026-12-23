@@ -22,6 +22,10 @@ import java.nio.charset.StandardCharsets;
    menus and newer branded foods). Only the barcode number or the search words are sent, with the person's
    own API keys where they added them: no account, no name. */
 final class FoodLookup {
+    /* Android reads a JSON null as the word "null" (0.130.1): a food without a brand was called "null". */
+    static String str(JSONObject o, String k) { return str(o, k, ""); }
+    static String str(JSONObject o, String k, String none) { return o.isNull(k) ? none : o.optString(k, none); }
+
     static final String API = "https://world.openfoodfacts.org/api/v2/product/";
 
     static JSONObject lookup(String code) throws Exception {
@@ -58,11 +62,11 @@ final class FoodLookup {
         String sfx = serving ? "_serving" : "_100g";
         JSONObject o = new JSONObject();
         o.put("ok", true); o.put("found", true); o.put("code", code);
-        String name = p.optString("product_name", "").trim(), brand = p.optString("brands", "").split(",")[0].trim();
+        String name = str(p, "product_name", "").trim(), brand = str(p, "brands", "").split(",")[0].trim();
         if (name.isEmpty()) name = brand.isEmpty() ? "Food " + code : brand;
         else if (!brand.isEmpty() && !name.toLowerCase().contains(brand.toLowerCase())) name = brand + " " + name;
         o.put("name", name.length() > 80 ? name.substring(0, 80) : name);
-        if (serving) { o.put("qty", 1); o.put("unit", "serving"); o.put("serving", p.optString("serving_size", "")); }
+        if (serving) { o.put("qty", 1); o.put("unit", "serving"); o.put("serving", str(p, "serving_size", "")); }
         else { o.put("qty", 100); o.put("unit", "g"); }
         put(o, "kcal", n, "energy-kcal" + sfx, 1, 0);
         put(o, "protein", n, "proteins" + sfx, 1, 1);
@@ -190,12 +194,12 @@ final class FoodLookup {
         if (foods == null) return out;
         for (int i = 0; i < foods.length(); i++) {
             JSONObject f = foods.optJSONObject(i); if (f == null) continue;
-            String type = f.optString("dataType", "");
+            String type = str(f, "dataType", "");
             double[] v = new double[N.length]; boolean[] has = new boolean[N.length];
             JSONArray fn = f.optJSONArray("foodNutrients");
             for (int k = 0; fn != null && k < fn.length(); k++) {
                 JSONObject x = fn.optJSONObject(k); if (x == null) continue;
-                String num = x.optString("nutrientNumber", "");
+                String num = str(x, "nutrientNumber", "");
                 for (int j = 0; j < N.length; j++) if (N[j][1].equals(num) && !has[j]) {
                     double val = x.optDouble("value", Double.NaN);
                     if (!Double.isNaN(val) && val >= 0) { v[j] = val; has[j] = true; }
@@ -203,28 +207,28 @@ final class FoodLookup {
             }
             if (!has[0]) continue; // no calories: skip
             double factor = 1; String serving = "", unit = "g"; double qty = 100;
-            String su = f.optString("servingSizeUnit", "").toLowerCase(Locale.US);
+            String su = str(f, "servingSizeUnit", "").toLowerCase(Locale.US);
             double ss = f.optDouble("servingSize", 0);
             if ("Branded".equals(type) && ss > 0 && (su.equals("g") || su.equals("grm") || su.equals("ml") || su.equals("mlt"))) {
                 factor = ss / 100; qty = 1; unit = "serving";
-                String hh = f.optString("householdServingFullText", "").trim();
+                String hh = str(f, "householdServingFullText", "").trim();
                 serving = (hh.isEmpty() ? "" : hh + ", ") + fmt(ss) + (su.startsWith("m") ? " ml" : " g");
             } else {
                 JSONArray ms = f.optJSONArray("foodMeasures"); JSONObject best = null;
                 for (int k = 0; ms != null && k < ms.length(); k++) {
                     JSONObject m = ms.optJSONObject(k); if (m == null || m.optDouble("gramWeight", 0) <= 0) continue;
-                    String t = m.optString("disseminationText", "");
+                    String t = str(m, "disseminationText", "");
                     if (t.isEmpty() || t.toLowerCase(Locale.US).contains("not specified")) continue;
                     if (best == null || m.optInt("rank", 999) < best.optInt("rank", 999)) best = m;
                 }
                 if (best != null) {
                     double g = best.optDouble("gramWeight");
-                    factor = g / 100; qty = 1; unit = "serving"; serving = best.optString("disseminationText") + ", " + fmt(g) + " g";
+                    factor = g / 100; qty = 1; unit = "serving"; serving = str(best, "disseminationText") + ", " + fmt(g) + " g";
                 }
             }
             JSONObject o = new JSONObject();
-            String brand = f.optString("brandName", f.optString("brandOwner", "")).trim();
-            String name = nice(f.optString("description", "Food"));
+            String brand = str(f, "brandName", str(f, "brandOwner", "")).trim();
+            String name = nice(str(f, "description", "Food"));
             if ("Branded".equals(type) && !brand.isEmpty() && !name.toLowerCase(Locale.US).contains(brand.toLowerCase(Locale.US))) name = nice(brand) + " " + name;
             o.put("id", "fdc:" + f.optLong("fdcId"));
             o.put("name", name.length() > 90 ? name.substring(0, 90) : name);
@@ -232,9 +236,9 @@ final class FoodLookup {
             if ("Branded".equals(type) && !brand.isEmpty()) o.put("brand", nice(brand));
             // USDA's older restaurant and brand entries: SR Legacy writes the brand in capitals ("McDONALD'S, BIG MAC",
             // "Candies, HERSHEY, KIT KAT"), FNDDS puts the chain in brackets ("Big Mac (McDonalds)").
-            String raw = f.optString("description", "");
+            String raw = str(f, "description", "");
             if ("SR Legacy".equals(type) && raw.matches(".*\\b[A-Z][A-Z'&.-]{2,}\\b.*") || "Survey (FNDDS)".equals(type) && raw.matches(".*\\([A-Z][^)]*\\)\\s*$")) o.put("named", true);
-            String pub = f.optString("publishedDate", f.optString("modifiedDate", ""));
+            String pub = str(f, "publishedDate", str(f, "modifiedDate", ""));
             if (pub.matches("\\d{4}-.*")) o.put("year", Integer.parseInt(pub.substring(0, 4)));
             o.put("qty", qty); o.put("unit", unit); if (!serving.isEmpty()) o.put("serving", serving);
             for (int j = 0; j < N.length; j++) if (has[j]) {
@@ -259,26 +263,26 @@ final class FoodLookup {
         for (int i = 0; ps != null && i < ps.length(); i++) {
             JSONObject p = ps.optJSONObject(i); if (p == null) continue;
             JSONObject q = new JSONObject(p.toString());
-            q.put("product_name", textOf(p.opt("product_name"), p.optString("product_name_en", "")));
+            q.put("product_name", textOf(p.opt("product_name"), str(p, "product_name_en", "")));
             q.put("brands", tagText(p.opt("brands")));
             JSONObject n = p.optJSONObject("nutriments");
             double sq = p.optDouble("serving_quantity", 0);
             // Per-serving values from per-100 g ones when the label serving is in grams or ml.
             if (n != null && !n.has("energy-kcal_serving") && n.has("energy-kcal_100g") && sq > 0 && sq <= 2000
-                && !p.optString("serving_size", "").isEmpty()) {
+                && !str(p, "serving_size", "").isEmpty()) {
                 JSONObject m = new JSONObject(n.toString());
                 java.util.Iterator<String> it = n.keys();
                 while (it.hasNext()) { String k = it.next(); if (k.endsWith("_100g") && !Double.isNaN(n.optDouble(k, Double.NaN))) m.put(k.substring(0, k.length() - 5) + "_serving", n.getDouble(k) * sq / 100); }
                 q.put("nutriments", m);
             }
-            JSONObject o = parse(p.optString("code", "0"), new JSONObject().put("status", 1).put("product", q));
+            JSONObject o = parse(str(p, "code", "0"), new JSONObject().put("status", 1).put("product", q));
             if (!o.optBoolean("found") || !o.has("kcal")) continue;
             o.remove("found"); o.remove("ok");
-            o.put("id", "off:" + p.optString("code", String.valueOf(i)));
-            if (p.optString("code", "").matches("\\d{6,14}")) o.put("barcode", p.optString("code"));
+            o.put("id", "off:" + str(p, "code", String.valueOf(i)));
+            if (str(p, "code", "").matches("\\d{6,14}")) o.put("barcode", str(p, "code"));
             o.remove("code");
             o.put("db", "Open Food Facts");
-            String brand = q.optString("brands", "").split(",")[0].trim();
+            String brand = str(q, "brands", "").split(",")[0].trim();
             if (!brand.isEmpty()) o.put("brand", brand);
             int scans = p.optInt("unique_scans_n", 0);
             if (scans > 0) o.put("scans", scans);
@@ -291,7 +295,7 @@ final class FoodLookup {
 
     private static String textOf(Object v, String alt) {
         if (v instanceof String) return (String) v;
-        if (v instanceof JSONObject) { JSONObject j = (JSONObject) v; String e = j.optString("en", j.optString("main", "")); if (!e.isEmpty()) return e; java.util.Iterator<String> it = j.keys(); if (it.hasNext()) return j.optString(it.next()); }
+        if (v instanceof JSONObject) { JSONObject j = (JSONObject) v; String e = str(j, "en", str(j, "main", "")); if (!e.isEmpty()) return e; java.util.Iterator<String> it = j.keys(); if (it.hasNext()) return str(j, it.next()); }
         return alt;
     }
     // "Ben & Jerry's" stays as it is; ["en:ben-jerry-s", "unilever"] becomes "Ben Jerry S, Unilever".
@@ -317,12 +321,12 @@ final class FoodLookup {
         for (JSONArray l : lists) for (int i = 0; l != null && i < l.length(); i++) all.add(l.getJSONObject(i));
         Set<String> seen = new HashSet<>();
         for (JSONObject o : all) {
-            String n = o.optString("name").toLowerCase(Locale.US);
-            if (!seen.add(n + "|" + o.optString("serving"))) continue;
+            String n = str(o, "name").toLowerCase(Locale.US);
+            if (!seen.add(n + "|" + str(o, "serving"))) continue;
             String key = n.replaceAll("[^a-z0-9]+", " ").trim();
             boolean dup = false;
             for (JSONObject k : kept) {
-                if (!k.optString("name").toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", " ").trim().equals(key)) continue;
+                if (!str(k, "name").toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", " ").trim().equals(key)) continue;
                 double a = k.optDouble("kcal", -1), b = o.optDouble("kcal", -2);
                 if (Math.abs(a - b) <= Math.max(5, 0.05 * Math.max(a, b))) { dup = true; break; }
             }

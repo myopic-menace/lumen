@@ -64,7 +64,7 @@
       var ri = call('ringStatus') || {}, tr = ri.pendingTransfer;
       ringInfo = ri;
       (tr ? applyTransfer({ ok: true }, ri, tr).catch(function (e) { try { call('logError', { msg: 'summary transfer: ' + e.message }); } catch (x) { } }) : Promise.resolve())
-        .then(function () { if (DS.shiftOn(S, today())) try { call('setReminders', reminderArgs()); } catch (e) { } done(morningSummary()); }, function () { done(null); });
+        .then(function () { if (DS.shiftOn(S, today())) try { call('setReminders', reminderArgs()); } catch (e) { } if (tr) try { ringInfo = call('ringStatus') || ri; call('setWidget', { data: widgetArgs() }); } catch (e) { } done(morningSummary()); }, function () { done(null); });
     } catch (e) { try { call('logError', { msg: 'summary: ' + e.message }); } catch (x) { } done(null); }
   };
   // The calendar day Lumen last drew for. When it changes (left open overnight, or opened again the next morning),
@@ -371,6 +371,17 @@
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       return { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
   }
+  // What the home screen widgets show, per day.
+  function widgetArgs() {
+    var wd = HB.widgetData(S, Date.now()), nx = null;
+    try { nx = nextAction(); } catch (e) { nx = null; }
+    if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
+    var wday = HB.today(S); wd.water = { ml: usualWater(), us: S.units === 'us', day: wday, total: LS.summary(S, wday).waterMl || 0 };
+    try { wd.health = healthCells(); } catch (e) { }
+    try { wd.scores = scoreCells(); } catch (e) { }
+    try { wd.activity = activityCells(); } catch (e) { }
+    return wd;
+  }
   // Hand the phone what it needs while Lumen is closed: upcoming reminders and the widget's rows.
   function syncPhone() {
     if (blocked || bgOnly) return false;
@@ -380,13 +391,7 @@
       try { hcAllSync(); } catch (e) { }
       phoneOnce('setReminders', reminderArgs());
       try { phoneOnce('bgSet', { cfg: bgConfig() }); } catch (e) { }
-      var wd = HB.widgetData(S, Date.now()), nx = null;
-      try { nx = nextAction(); } catch (e) { nx = null; }
-      if (nx) wd.next = { day: HB.today(S), text: nx.text, sub: nx.sub, act: nx.act, id: nx.id, btn: nx.btn };
-      var wday = HB.today(S); wd.water = { ml: usualWater(), us: S.units === 'us', day: wday, total: LS.summary(S, wday).waterMl || 0 };
-      try { wd.health = healthCells(); } catch (e) { }
-      try { wd.scores = scoreCells(); } catch (e) { }
-      try { wd.activity = activityCells(); } catch (e) { }
+      var wd = widgetArgs();
       phoneOnce('setWidget', { data: wd }, JSON.stringify(Object.assign({}, wd, { made: 0 }))); // made is only the time this was built
     } catch (e) { }
   }
@@ -2808,11 +2813,16 @@
     return (tasks.length?'<h2 class="night-h">Before bed</h2><div class="glass card hlist au-bed">'+tasks.map(x=>habitRow(x,d)).join('')+'</div>':'')+
       (t?'<h2 class="night-h">Tomorrow</h2><div class="glass card">'+(t.time>=0?clockMin(t.time)+' · ':'')+esc(t.name)+'</div>':'');
   }
+  // A habit is saved for its day, at noon. Its real moment shows when Lumen knows it, and no time when it doesn't.
+  function habitWhen(e) {
+    const h=HB.findItem(S,'habit',e.item);
+    return {name:e.name||h?.name||'Habit',at:e.did||'',detail:h&&HB.habit(h).kind!=='check'&&e.value>0?num1(e.value)+(h.unit?' '+h.unit:h.kind==='timer'?' min':''):''};
+  }
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
     const list=LR.rows(S,LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp'))
       .map(r=>r.group?{name:LR.title(S,r.group),detail:LR.names(r.group),at:r.group[0].at,type:'supplement'}:
-        {...entryShown(r.e,false),at:r.e.at,type:r.e.type,note:r.note})
+        {...entryShown(r.e,false),...(r.e.type==='habit'?habitWhen(r.e):{at:r.e.at}),type:r.e.type,note:r.note})
       .map(e=>({...e,detail:[e.detail,e.note&&goodText(e.note)].filter(Boolean).join(' · '),icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
     if(night?.total>0) list.push({name:'Sleep',detail:nightText(night),icon:'moon',at:wake==null?'':d+'T'+hm2(wake%1440)});
     list.sort((a,b)=>a.at.localeCompare(b.at));
@@ -5005,7 +5015,7 @@
     return B;
   }
   function bgConfig() {
-    var B = bgS(), busy = S.workout ? Date.now() + 4 * 3600e3 : 0;
+    var B = bgS(), busy = S.workout ? (S.workout.t0 || Date.now()) + 4 * 3600e3 : 0; // the same all workout long, so the phone is not handed new settings with every save
     // Away with reminders muted keeps move nudges quiet too.
     var away = LS.awayOn(S, today()) && !!S.away && (S.away.mute || []).length > 0;
     var bpm = null; try { bpm = hrAlertBpm(); } catch (e) { bpm = null; }
@@ -5338,6 +5348,7 @@
     var fhd = '<div class="fhdr"><button class="iconbtn" data-act="lcancel" aria-label="Back to Log">' + ic('back') + '</button><h2>Log</h2></div>';
     if (logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength') return fhd + strengthForm();
     if (logType || logEdit) return fhd + logForm();
+    if (flow === 'cycle' && !cycleOn() || flow === 'glp' && !glpOn()) flowReset(); // switched off meanwhile: the log itself, never an empty page
     if (flow === 'tag') return viewTag();
     if (S.workout && !wHide) return S.workout.test ? viewMileWalk(S.workout) : viewWorkout();
     if (flow === 'mile') return viewMile();
@@ -5347,8 +5358,8 @@
     if (flow === 'checkin') return viewCheckin();
     if (flow === 'bath') return viewBath();
     if (flow === 'sex') return viewSex();
-    if (flow === 'cycle') return cycleOn() ? viewCycle() : '';
-    if (flow === 'glp') return glpOn() ? viewGlp() : '';
+    if (flow === 'cycle') return viewCycle();
+    if (flow === 'glp') return viewGlp();
     if (flow === 'care') return viewCare();
     if (flow === 'move') return S.workout ? S.workout.test ? viewMileWalk(S.workout) : viewWorkout() : viewMove();
     return logHome(d, LS.summary(S, d));
@@ -6177,8 +6188,8 @@
         flowReset(); flow = 'tag'; tagDraft = { day: tag.day, name: '', sel: [LS.tagName(tag.name)], edit: tag.id, when: tag.timed ? 'time' : 'day', at: tag.at.slice(11, 16), min: tag.min == null ? null : tag.min }; render(true); return true;
       }
       else if (a === 'ledit' && isBath(LS.find(S, id) || {})) { var be = LS.find(S, id); flowReset(); flow = 'bath'; bath = bathNew(); bath.kind = be.type; bath.edit = be.id; bath.flags[be.type] = (be.flags || []).slice(); bath.pick[be.type] = be.type === 'stool' ? be.bristol : be.color; flowAt = be.at; }
-      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'cycle') { var ye = LS.find(S, id); flowReset(); flow = 'cycle'; cy = { page: ye.flow && !(ye.symptoms || []).length && !ye.ovTest && !ye.note ? 'period' : 'sym', back: [], day: ye.day, end: SC.addDays(ye.day, 3) > today() ? today() : SC.addDays(ye.day, 3) }; }
-      else if (a === 'ledit' && (LS.find(S, id) || {}).type === 'glp') { var ge = LS.find(S, id); flowReset(); flow = 'glp'; gp = ge.dose ? { page: 'dose', edit: ge.id } : {}; if (ge.dose) flowAt = ge.at; }
+      else if (a === 'ledit' && cycleOn() && (LS.find(S, id) || {}).type === 'cycle') { var ye = LS.find(S, id); flowReset(); flow = 'cycle'; cy = { page: ye.flow && !(ye.symptoms || []).length && !ye.ovTest && !ye.note ? 'period' : 'sym', back: [], day: ye.day, end: SC.addDays(ye.day, 3) > today() ? today() : SC.addDays(ye.day, 3) }; }
+      else if (a === 'ledit' && glpOn() && (LS.find(S, id) || {}).type === 'glp') { var ge = LS.find(S, id); flowReset(); flow = 'glp'; gp = ge.dose ? { page: 'dose', edit: ge.id } : {}; if (ge.dose) flowAt = ge.at; }
       else if (a === 'ledit' && SX.isSexual(LS.find(S, id))) { var xe = LS.find(S, id); flowReset(); flow = 'sex'; sx = { kind: xe.type, edit: xe.id, with: xe.with, protection: xe.protection, libido: xe.libido, erection: xe.erection }; flowAt = xe.at; }
       else if (a === 'ledit' && CR.isCare(LS.find(S, id))) { var ce = LS.find(S, id), inCare = flow === 'care' && care; if (!inCare) flowReset(); flow = 'care'; careEdit(ce, !inCare); flowAt = ce.type === 'exam' ? null : ce.at; flowWhen = false; }
       else if (a === 'ledit') { logEdit = id; logType = null; logForm.sets = null; var le = LS.find(S, id); logForm.mode = le && le.mode || null; }
@@ -9025,7 +9036,7 @@
     var o = null; try { o = call('liveTake', { from: liveN, fromFix: into && into.fixN || 0 }); } catch (e) { o = null; }
     if (!o) return null;
     if ((o.n || 0) < liveN) liveN = 0; // the phone started over (Lumen was closed): nothing is double counted
-    if (into) { if (o.ex) into.hrEx = true; into.hr = into.hr || []; (o.samples || []).forEach(function (x) { if (into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); }
+    if (into) { if (o.ex) into.hrEx = true; into.hr = into.hr || []; var hrAt = into.hr.length ? into.hr[into.hr.length - 1][0] : 0; (o.samples || []).forEach(function (x) { if (+x[0] > hrAt && into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); } // the phone may hand some over again after Lumen was closed
     if (into && into.gps && o.fix) {
       // The phone counts from zero again if Lumen was closed in between: carry on from the distance so far.
       if ((o.fixN || 0) < (into.fixN || 0)) { into.fixN = 0; into.fixAdd = into.fix && into.fix.length ? into.fix[into.fix.length - 1][1] : 0; o = call('liveTake', { from: o.n || 0, fromFix: 0 }) || o; }
@@ -9042,7 +9053,10 @@
   // Back on screen with a session the phone no longer tracks (Lumen was closed): start the notification and stream again.
   function liveResume() {
     var w = S.workout; if (!w || w.endAt || !hasNative()) return;
-    if (!liveSt || liveSt.state === 'off' && liveWanted(w)) { liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true, w); if (w.pauseAt) livePause(w, Date.now()); }
+    if (!liveSt || liveSt.state === 'off' && liveWanted(w)) {
+      if (!liveSt) liveTake(w); // measured after this page last looked
+      liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true, w); if (w.pauseAt) livePause(w, Date.now());
+    }
   }
   function liveText(w) {
     if (!liveWanted(w)) return '';
@@ -11141,7 +11155,7 @@
       return o;
     });
   }
-  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if (needsWrite() && !saveNow()) return; if (exportTimer) writeFolder(true); });
+  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer) writeFolder(true); });
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {

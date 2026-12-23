@@ -188,6 +188,12 @@ public final class Phone extends BroadcastReceiver {
         Fired.prune(m, System.currentTimeMillis());
         return m;
     }
+    private static boolean overdue(Context c) {
+        JSONArray l = readJson(c, "reminders.json").optJSONArray("items");
+        long now = System.currentTimeMillis();
+        for (int i = 0; l != null && i < l.length(); i++) if (l.optJSONObject(i).optLong("at") <= now) return true;
+        return false;
+    }
     private static void fire(Context c) throws Exception {
         JSONObject o = readJson(c, "reminders.json");
         java.util.Map<String, Long> fired = firedOf(o);
@@ -204,6 +210,8 @@ public final class Phone extends BroadcastReceiver {
             JSONObject r = l.getJSONObject(i);
             if (r.optLong("at") > now + Math.max(30000L, window)) { keep.put(r); continue; }
             if (now - r.optLong("at") > 6 * 3600000L) continue; // long missed (phone off): drop quietly
+            // A set food time is only asked about for two hours, here as in Lumen (foodday.js, WAIT).
+            if (r.optString("key").startsWith("f:") && now - r.optLong("at") > 2 * 3600000L) continue;
             String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
             if (Fired.shown(fired, key, r.optLong("at"))) continue;
             if (!key.isEmpty()) fired.put(key, r.optLong("at"));
@@ -297,7 +305,9 @@ public final class Phone extends BroadcastReceiver {
             } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
             else if (ACT_WATER.equals(a)) Widget.water(c);
             else if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) moveZone(c);
-            // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again
+            // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again, and a reminder
+            // that came due while the phone was off shows now instead of with the next one, hours later (0.130.1).
+            if (!ACT_ALARM.equals(a) && !ACT_DONE.equals(a) && !ACT_TAP.equals(a) && !ACT_WATER.equals(a) && overdue(c)) fire(c);
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);
         if (!ACT_TAP.equals(a)) Widget.updateAll(c);

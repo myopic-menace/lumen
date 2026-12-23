@@ -23,6 +23,10 @@ import javax.crypto.spec.SecretKeySpec;
    Requests are signed with OAuth 1.0 (HMAC-SHA1) using the person's Consumer Key and Consumer Secret, so no
    token server and no IP allow-list are needed. Only the search words or a food id are sent. */
 final class FatSecret {
+    /* Android reads a JSON null as the word "null" (0.130.1): a food without a brand was called "null". */
+    static String str(JSONObject o, String k) { return str(o, k, ""); }
+    static String str(JSONObject o, String k, String none) { return o.isNull(k) ? none : o.optString(k, none); }
+
     static final String API = "https://platform.fatsecret.com/rest/server.api";
     private static final SecureRandom RNG = new SecureRandom();
 
@@ -68,7 +72,7 @@ final class FatSecret {
         JSONObject e = r.optJSONObject("error");
         if (e == null) return;
         int c = e.optInt("code");
-        String m = e.optString("message", "error " + c);
+        String m = str(e, "message", "error " + c);
         if (c == 2 || c == 3 || c == 4 || c == 5 || c == 8 || c == 9 || c == 13 || c == 14) throw new Exception("the key in Settings was not accepted (" + m + ")");
         if (c == 21) throw new Exception("FatSecret wants this phone's address allowed (" + m + ")");
         if (c == 22 || c == 23) throw new Exception("FatSecret's daily limit is used up for now");
@@ -91,17 +95,17 @@ final class FatSecret {
         JSONArray fs = list(foods.opt("food"));
         for (int i = 0; i < fs.length(); i++) {
             JSONObject f = fs.optJSONObject(i); if (f == null) continue;
-            Matcher m = DESC.matcher(f.optString("food_description", ""));
+            Matcher m = DESC.matcher(str(f, "food_description", ""));
             if (!m.find()) continue;
             String per = m.group(1).trim();
             JSONObject o = new JSONObject();
-            String name = f.optString("food_name", "Food").trim(), brand = f.optString("brand_name", "").trim();
+            String name = str(f, "food_name", "Food").trim(), brand = str(f, "brand_name", "").trim();
             if (!brand.isEmpty() && !name.toLowerCase(Locale.US).contains(brand.toLowerCase(Locale.US))) name = brand + " " + name;
-            o.put("id", "fs:" + f.optString("food_id"));
-            o.put("fsId", f.optString("food_id"));
+            o.put("id", "fs:" + str(f, "food_id"));
+            o.put("fsId", str(f, "food_id"));
             o.put("name", name.length() > 90 ? name.substring(0, 90) : name);
             o.put("db", "FatSecret");
-            o.put("kind", "Brand".equalsIgnoreCase(f.optString("food_type")) ? "Branded" : "Generic");
+            o.put("kind", "Brand".equalsIgnoreCase(str(f, "food_type")) ? "Branded" : "Generic");
             if (!brand.isEmpty()) o.put("brand", brand);
             Matcher g = GRAMS.matcher(per);
             if (g.find()) { o.put("qty", Double.parseDouble(g.group(1))); o.put("unit", g.group(2)); }
@@ -130,13 +134,13 @@ final class FatSecret {
             for (int i = 0; i < ss.length() && pick == null; i++) {
                 JSONObject s = ss.optJSONObject(i); if (s == null) continue;
                 double amt = s.optDouble("metric_serving_amount", 0);
-                if (amt > 0 && s.optString("metric_serving_unit", "").equalsIgnoreCase(g.group(2))) { pick = s; scale = Double.parseDouble(g.group(1)) / amt; }
+                if (amt > 0 && str(s, "metric_serving_unit", "").equalsIgnoreCase(g.group(2))) { pick = s; scale = Double.parseDouble(g.group(1)) / amt; }
             }
         } else {
             String w = want.replace(" ", "").toLowerCase(Locale.US);
             for (int i = 0; i < ss.length() && pick == null; i++) {
                 JSONObject s = ss.optJSONObject(i); if (s == null) continue;
-                if (!w.isEmpty() && s.optString("serving_description", "").replace(" ", "").toLowerCase(Locale.US).equals(w)) pick = s;
+                if (!w.isEmpty() && str(s, "serving_description", "").replace(" ", "").toLowerCase(Locale.US).equals(w)) pick = s;
             }
             if (pick == null && ss.length() == 1) pick = ss.optJSONObject(0);
         }
