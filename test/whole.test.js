@@ -119,4 +119,8 @@ check('the roadmap leads where it has a say', WH.next(all(2, { sleep: 0, food: 0
 check('another area that needs work', WH.next(all(2, { food: 0 }), { step: 'easy' }).k === 'food');
 check('with little known, the easiest reading', WH.next(mk({ move: 1 }), { step: 'easy' }).k === 'sleep' && WH.next(mk({ move: 1 }), { step: 'easy' }).why === 'ask');
 check('all good and nothing to do', WH.next(all(2), {}).why === 'keep');
+/* with the checkups page answered, its list decides */
+var CL2 = function (L) { return st({ x: { checks: function () { return L; } } }, 'check'); }, I = function (s) { return { name: 'Flu shot', state: s }; };
+check('one due needs some work', CL2([I('due'), I('ok')]).state === 1 && /Flu shot is due/.test(CL2([I('due'), I('ok')]).say)); check('nothing due and most known is good', CL2([I('ok'), I('unsure')]).state === 2);
+check('mostly unknown is not rated', CL2([I('ok'), I('unsure'), I('unsure')]).state === null); check('not used yet: the visits on file decide', /no visits/.test(CL2(null).so));
 console.log('whole.test.js: ' + n + ' checks passed');

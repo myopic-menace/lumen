@@ -597,7 +597,7 @@
       'Hot shower before bed', 'Humidifier on', 'Late bedtime', 'Late nap', 'Nap', 'New pillow or bedding', 'No alarm', 'Noise at night',
       'Partner in bed', 'Pet in bed', 'Reading before bed', 'Screens in bed', 'Slept alone', 'Slept in',
       'Window open', 'Woke to an alarm'],
-    'Movement': ['Evening walk', 'Hard workout', 'Hike', 'Late workout', 'Long run', 'Mobility work', 'Morning walk', 'Rest day', 'Sat most of the day',
+    'Movement': ['Balance and mobility', 'Evening walk', 'Hard workout', 'Hike', 'Late workout', 'Long run', 'Mobility work', 'Morning walk', 'Rest day', 'Sat most of the day',
       'Sports', 'Stood most of the day', 'Stretching', 'Swim', 'Yard work', 'Yoga'],
     'Mind and mood': ['Anxious', 'Big deadline', 'Bored', 'Busy day', 'Calm day', 'Creative work', 'Deep work', 'Frustrated', 'Grateful', 'Happy', 'Irritable',
       'Journaling', 'Lonely', 'Overwhelmed', 'Productive', 'Racing thoughts at bedtime', 'Sad', 'Stressful day', 'Therapy'],

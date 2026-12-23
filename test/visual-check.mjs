@@ -459,6 +459,31 @@ try {
     await act('vtipoff');
     assert.equal(await page.locator('.nttip').count(),0,'Not now puts the suggestion away');
     assert.equal(await page.locator('.ntp').count(),1,'the observation stays');
+    // Checkups, one question then the list, and balance, one move filling the screen with its button in view.
+    await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 15));
+    await page.evaluate(() => {
+      const S = LumenStore.migrate({days:{},imports:[],sample:false}); S.hrAge = 60; S.sex = 'f'; S.gymPlan = {on:true}; S.profile = {setupAt:'2026-10-01T08:00'};
+      LumenStore.add(S,'strength',{exercise:'Leg press',sets:[{reps:10,kg:80}]},{at:'2026-12-16T11:30'});
+      [['10-14',26,31],['11-15',30,38]].forEach(([d,l,r]) => { LumenStore.add(S,'metric',{name:LumenBalance.NAMES.left,value:l,unit:'sec'},{at:'2026-'+d+'T12:00'}); LumenStore.add(S,'metric',{name:LumenBalance.NAMES.right,value:r,unit:'sec'},{at:'2026-'+d+'T12:00'}); });
+      localStorage.setItem('lumen.state',JSON.stringify(S));
+    });
+    await page.reload({waitUntil:'networkidle'});
+    await page.evaluate(() => Lumen.runAction('checkups')); await capture('checkups-smoke');
+    await act('mckans','smoke|heavy'); await capture('checkups-question');
+    await act('mckans','dental|long'); await act('mckans','eye|year'); await act('mckans','flu|before'); await act('mckans','td|mid'); await capture('checkups-mid');
+    await act('mcklist'); await capture('checkups-list');
+    await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('checkups-list-end');
+    await act('mckopen','dental'); await capture('checkups-had-it');
+    await act('mback'); await act('mback');
+    await capture('today-after-gym');
+    await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
+    await act('mbalsore','legs'); await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('balance-end');
+    const whole = () => page.evaluate(() => { const b = document.querySelector('.bal-run .btn').getBoundingClientRect(), l = [...document.querySelectorAll('.bal-run button')].pop().getBoundingClientRect(); return b.height >= 44 && l.bottom <= innerHeight && getComputedStyle(document.getElementById('tabs')).display === 'none'; });
+    await act('mbalgo'); await capture('balance-move'); assert.ok(await whole(),'a move fits the screen at '+width);
+    await act('mbalrun'); await capture('balance-timer'); await act('mbalnext'); await act('mbalnext'); await capture('balance-swap'); assert.ok(await whole(),'a counted move fits the screen at '+width);
+    await act('mbalend'); await act('mbaltest'); await capture('stand-start'); assert.ok(await whole(),'the one-leg stand fits the screen at '+width);
+    await act('mbaltry'); await capture('stand-ready'); assert.ok(await whole(),'the stop button fits at '+width);
+    await act('mbaldown');
     assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);
     await page.close();
   }
