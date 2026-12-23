@@ -13,13 +13,14 @@ full paper could not be opened, so the rule stands on its summary or on earlier 
 | Cool nights | A night 0.9 °C under normal lost most of the temperature points | Only warmth costs points | Mason et al., 2022; Phipps et al., 2024 |
 | Fasting glucose | The aim was 90 | Under 100. Risk was level from 70 to 100 mg/dL | Emerging Risk Factors Collaboration, 2010 (102 studies) |
 | Hemoglobin | One lower limit at every altitude | The limit rises with the home altitude. Only a value under the sea-level limit holds hard minutes back | WHO, 2024 |
+| Timed mile under 30 or over 69 | The equation comes from people aged 30 to 69. It read 16 to 23% too high in college students and about 10 mL/kg/min too low in active women of 70 to 79 | The same walk is read from its pace and heart rate | Kline et al., 1987; Dolgener et al., 1994; Rev Bras Cineantropom Desempenho Hum 2009;11(3) (30 women) |
 | 1.5 mile run | Right number, wrong name on it | Credited to the ACSM running equation | ACSM |
 
 ## Held up
 
 | Rule | Source |
 |---|---|
-| Fitness percentiles | FRIEND, 2015. A 2022 update reads 1.5 to 4.6 lower, so the older table is the stricter one. Its full table was not read |
+| Fitness percentiles | FRIEND, 2015. A 2022 update reads 1.5 to 4.6 lower, so the older table is the stricter one: a man of 30 to 39 needs 42.4 for the middle here and 39.7 there. Only its 10th, 50th and 90th percentiles were found, in a second-hand copy |
 | Sleep length, regularity and efficiency | Regularity index values depend on how they are worked out, so the page now calls them a guide |
 | 150 / 300 / 450 aerobic minutes, hard ones double | Lee et al., 2022 |
 | Strength minutes | Momma et al., 2022; BJSM, 2026 |
@@ -28,10 +29,17 @@ full paper could not be opened, so the rule stands on its summary or on earlier 
 | HbA1c aim of 5.4 | Selvin et al., 2010: lowest risk at 5.0 to 5.5 |
 | LDL, ApoB, triglycerides, blood pressure | 2025 and 2026 US guidelines |
 | How much hard minutes add | Milanovic et al., 2015 |
+| 2-mile run | Mello et al., 1984: both equations match (44 men, 17 women; within about 3) |
+| Resting heart rate falls about 3 beats with training | Reimers et al., 2018: 3.3 on average across all studies |
 | Experiment cards | He 2020; Laborde 2019; Grimaldi 2026 |
 
-Not read again: the one-mile walk (Kline, 1987), 2-mile run (Mello, 1984) and maximum heart rate (Tanaka, 2001) equations,
-and the pooled resting heart rate change used only in the outlook (Reimers, 2018).
+The per-kilogram form of the one-mile equation was checked in textbooks, since only the abstract of the paper is open. Maximum
+heart rate from age (Tanaka et al., 2001) can be off by about 10 beats for anyone, so a measured one always wins.
+
+## Whole health and the health watch
+
+Their cutoffs were read against the sources named in [WHOLE-HEALTH.md](WHOLE-HEALTH.md) and [HEALTH-WATCH.md](HEALTH-WATCH.md)
+and nothing needed changing. The ones marked there as Lumen's guess are still guesses.
 
 ## Still judgment
 

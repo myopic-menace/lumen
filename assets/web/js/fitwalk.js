@@ -17,7 +17,7 @@
   var MILE = 1609.344, KEEP = 120, NEED = 5, DAYS = 60, USE = 8;
   var ASLEEP = 1.2; // awake resting heart rate over the lowest asleep, as in altitude.js
   var SPAN = 180000, SETTLE = 180000, LAG = 20000; // heart rate takes a few minutes to settle, then trails pace a little
-  var PLUS = { mile: 5, six: 7, quiet: 6 };
+  var PLUS = { mile: 5, timed: 6, six: 7, quiet: 6 }, KLINE = [30, 69];
 
   function r1(x) { return Math.round(x * 10) / 10; }
   function mean(a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
@@ -100,7 +100,10 @@
     return s.v ? done('six', s.v, x, { m: Math.round(at(x.fix, b, 1) - x.fix[0][1]), hr: Math.round(s.hr) }) : s;
   }
   /* One mile as fast as you can walk (Kline et al. 1987): time, heart rate over the last quarter, weight, age and sex.
-     x adds kg, age and sex ('m' or 'f'). */
+     x adds kg, age and sex ('m' or 'f').
+     The equation was made from people aged 30 to 69. In college students it read 16 to 23% too high (Dolgener et al.,
+     1994), and in active women of 70 to 79 about 10 too low (30 women, 2009). Outside those ages the same walk is read from its
+     pace and heart rate instead, like an ordinary walk: kind 'timed'. */
   function mile(x) {
     var bad = ready(x); if (bad) return { why: bad };
     if (!(x.kg >= 30 && x.kg <= 300)) return { why: 'kg' };
@@ -119,6 +122,10 @@
     var h0 = height(x.fix, t0), h1 = height(x.fix, t); if (h0 !== null && h1 !== null && Math.abs(h1 - h0) > 16) return { why: 'hill' };
     var bs = beats(x.hr, q, t); if (bs.length < (t - q) / 9000) return { why: 'hr' };
     var hr = mean(bs), share = (hr - x.rest) / (x.max - x.rest); if (share < 0.3) return { why: 'easy' };
+    if (x.age < KLINE[0] || x.age > KLINE[1]) {
+      var q2 = quiet(x); if (q2.why) return q2;
+      return done('timed', q2.sea * (1 - AL.vo2Drop(x.altFt)), x, { min: r1(mins), sec: Math.round(mins * 60), hr: Math.round(hr) });
+    }
     var drop = AL.vo2Drop(x.altFt), hrSea = x.rest + (hr - x.rest) * (1 - drop);
     var sea = 132.853 - 0.0769 * x.kg * 2.20462 - 0.3877 * x.age + (x.sex === 'm' ? 6.315 : 0) - 3.2649 * mins - 0.1565 * hrSea;
     if (!(sea >= 12 && sea <= 85)) return { why: 'hr' };
@@ -153,7 +160,7 @@
       var q = within(S, day, DAYS).filter(function (y) { return y.kind === 'quiet'; }).slice(-USE); if (q.length < NEED) return null;
       o = { kind: 'quiet', sea: r1(median(q.map(function (y) { return y.sea; }))), d: q[q.length - 1].d };
     }
-    var out = shown(o, altFt); out.day = o.d; out.src = o.kind; return out;
+    var out = shown(o, altFt); out.day = o.d; out.src = o.kind === 'timed' ? 'mile' : o.kind; return out;
   }
 
   var WHY = {

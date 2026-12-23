@@ -9541,7 +9541,7 @@
     }
     if (w.gps && fitActivity(w.activity)) { var fo = w.test ? mileOf(w) : { };
       // A mile that gave no result still counts as an ordinary walk, for someone who turned those on.
-      if (!fo.sea && (!w.test || S.fitAuto === true)) fo = FW.quiet(fitInput(w)); if (fo.sea) { fitId = (fo.kind === 'mile' ? 'm' : 'w') + w.t0; FW.keep(S, fitId, start.slice(0, 10), fo); cache = {}; } }
+      if (!fo.sea && (!w.test || S.fitAuto === true)) fo = FW.quiet(fitInput(w)); if (fo.sea) { fitId = (fo.kind === 'mile' || fo.kind === 'timed' ? 'm' : 'w') + w.t0; FW.keep(S, fitId, start.slice(0, 10), fo); cache = {}; } }
     if (w.kind === 'cardio') {
       var at = document.getElementById('lf-at') ? readWhen({ at: start }) : start, mins = parseFloat(val('wf-min'));
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual', out: w.gps && wDist(w) >= 300 || undefined }, { at: at }));
