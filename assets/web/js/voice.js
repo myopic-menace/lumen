@@ -20,6 +20,10 @@
     [/\bred bull/, 'Red Bull', 80], [/\bcelsius/, 'Celsius', 200], [/\bmonster|\benergy drinks?/, 'Energy drink', 160], [/\bpre.?workout/, 'Pre-workout', 200],
     [/\bdiet (coke|cola)|\bcoke zero/, 'Diet cola', 46], [/\b(coke|cola|pepsi|dr\.? pepper|mountain dew)\b/, 'Cola', 34]];
   var BOOZE = /\b(beers?|ipas?|lagers?|wines?|ciders?|seltzers?|shots?|whiske?y|bourbon|vodka|tequila|rum|gin|cocktails?|margaritas?|mimosas?|martinis?|drinks?)\b/;
+  // Words that sound like a drink and hold no alcohol: a flu shot, a root beer, a soft drink, vinegar.
+  var DRY = /\b(flu|allergy|b-? ?12|vitamin|vaccine|covid|booster|tetanus|shingles|pneumonia|hepatitis|cortisone|steroid|insulin|testosterone|semaglutide|ozempic|wegovy|zepbound|mounjaro|ginger|turmeric|wellness|immunity|energy|protein|espresso|coffee) shots?\b|\bshots? of (espresso|coffee|ginger|turmeric|insulin|b-? ?12|vitamin)|\b(energy|protein|sports?|soft|electrolyte|recovery|hydration|collagen|coffee|chocolate|yogurt|probiotic|fruit|juice|malt) drinks?\b|\bdrinks? of (water|milk|juice)\b|\b(root|ginger|birch) beers?\b|\b(non|zero)[- ]?alcohol(ic)?\b|\balcohol[- ]free\b|\b(cider|wine) vinegar\b/;
+  // No caffeine to speak of: decaf and herbal teas are logged as what they are, not as a coffee or a black tea.
+  var NOCAF = /\bdecaf|\bcaffeine[- ]free\b|\b(herbal|chamomile|camomile|peppermint|spearmint|mint|rooibos|hibiscus|ginger|turmeric|lemon balm|valerian|sleepytime) (herbal )?teas?\b/;
   var CARDIO = [[/\b(ran|run|running|jog|jogged|jogging)\b/, 'Run'], [/\b(walk|walked|walking)\b/, 'Walk'], [/\b(bike|biked|biking|cycling|cycled|bike ride|spin)\b/, 'Bike'],
     [/\b(swim|swam|swimming)\b/, 'Swim'], [/\b(hike|hiked|hiking)\b/, 'Hike'], [/\b(row|rowed|rowing)\b/, 'Row'], [/\belliptical\b/, 'Elliptical'],
     [/\btreadmill\b/, 'Treadmill'], [/\b(stairs|stair ?master|stair climber)\b/, 'Stairs']];
@@ -138,14 +142,14 @@
       }
       // Alcohol
       if (/\bno (alcohol|drinks?|booze)\b/.test(p)) { out.push({ type: 'alcohol', fields: { drinks: 0 }, label: 'Alcohol', detail: 'none today' }); return; }
-      if (BOOZE.test(rest) && !/\b(energy|protein|sports) drinks?\b/.test(rest) && !/\bshots? of espresso\b/.test(rest) && !/\bdrinks? of water\b/.test(rest)) {
+      if (BOOZE.test(rest) && !DRY.test(rest)) {
         var bn = rest.replace(/\b(glass|glasses|pint|pints|bottle|bottles|can|cans|of)\b/g, '').replace(/\s+/g, ' ').trim();
         out.push({ type: 'alcohol', fields: { drinks: q || 1, name: bn }, label: 'Alcohol', detail: (q || 1) + ' ' + bn });
         return;
       }
       // Caffeine
       var cm = p.match(/(\d+)\s*mg\b(?:\s+(?:of\s+)?caffeine)?/);
-      for (var i = 0; i < CAFF.length; i++) if (CAFF[i][0].test(rest) || cm && /caffeine/.test(p)) {
+      for (var i = 0; i < CAFF.length; i++) if (CAFF[i][0].test(rest) && (cm || !NOCAF.test(rest)) || cm && /caffeine/.test(p)) {
         var nm = cm && /caffeine/.test(p) && !CAFF[i][0].test(rest) ? 'Caffeine' : CAFF[i][1], mg = cm ? +cm[1] : Math.round((q || 1) * CAFF[i][2]);
         var sf = matchItem(foods, rest);
         if (sf && toks(sf.name).join(' ') === toks(rest).join(' ')) break; // a coffee you saved as a food logs as that food

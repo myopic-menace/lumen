@@ -38,12 +38,13 @@
   }
 
   /* One row a day, oldest first, for the days up to and including `end`. A night belongs to the day it ended on.
-     Missing readings are null: a missing night is not a short night and a missing step count is not zero. */
+     Missing readings are null: a missing night is not a short night and a missing step count is not zero. A night that is
+     only time in bed says nothing about time asleep. */
   function rows(days, end, n) {
     var out = [];
     for (var i = (n || WINDOW) - 1; i >= 0; i--) {
       var d = addDays(end, -i), r = days[d] || {};
-      out.push({ d: d, sleep: r.total > 0 ? r.total / 3600 : null, bed: bedMin(r), hrv: r.hrv > 0 ? r.hrv : null, steps: r.steps >= 0 && r.steps !== null && r.steps !== undefined ? r.steps : null,
+      out.push({ d: d, sleep: r.total > 0 && !r.sleepEstimated ? r.total / 3600 : null, bed: bedMin(r), hrv: r.hrv > 0 ? r.hrv : null, steps: r.steps >= 0 && r.steps !== null && r.steps !== undefined ? r.steps : null,
         src: r.sleepSource || r.src || 'unknown', hsrc: r.hrvSource || r.src || 'unknown', ssrc: r.stepsSource || r.stepsSrc || r.src || 'unknown' });
     }
     return out;

@@ -1429,9 +1429,10 @@
     h += drinkCards();
     var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
     var taken = suppState(today()), caf = LS.forDay(S, today()).filter(function (e) { return e.type === 'caffeine'; }).pop();
+    var cafMin = caf ? BD.clockMin(caf.at) + (caf.at.slice(0, 10) > today() && BD.clockMin(caf.at) < 720 ? 1440 : 0) : 0; // after midnight is later, not earlier
     h += '<div class="glass card"><div class="between"><h2>Tonight\'s plan</h2></div>' + tonightRows().map(function (x) {
-      var done = x.kind === 'supp' ? !!taken[x.id + '|bedtime'] : x.kind === 'caffeine' ? (nm > x.at && !(caf && BD.clockMin(caf.at) > x.at)) : false;
-      var late = x.kind === 'caffeine' && caf && BD.clockMin(caf.at) > x.at;
+      var done = x.kind === 'supp' ? !!taken[x.id + '|bedtime'] : x.kind === 'caffeine' ? (nm > x.at && !(caf && cafMin > x.at)) : false;
+      var late = x.kind === 'caffeine' && caf && cafMin > x.at;
       return '<div class="tl2"><span class="tm' + (nm > x.at ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k"><b>' + esc(x.text) + '</b>' + (x.sub ? '<i>' + esc(late ? 'Caffeine logged after this' : x.sub) + '</i>' : '') + '</span>' +
         (done ? '<span class="tick on">' + ic('check') + '</span>' : x.kind === 'supp' ? '<button class="chip" data-act="msupp" data-id="' + esc(x.id) + '">Taken</button>' : x.kind === 'wind' ? '<button class="chip aq" data-act="bquick" data-id="breathe">Breathe</button>' : '') + '</div>';
     }).join('') + '</div>' + (ev ? evePhoneCard(ev) : '') + '<div class="glass card"><h2>Remind me</h2>' + eveToggles(ev) + (S.sample ? '' : toggle('xevcard', (QZ.profile(S).wind || {}).card !== false, 'Show the next step on Today', 'In the evening, one step at a time.')) + '</div>';
@@ -1658,7 +1659,7 @@
       for (var i = 1; i <= 90; i++) {
         var dd = SC.addDays(d, -i), r = S.days[SC.addDays(dd, 1)]; if (!r) continue;
         var cs = LS.forDay(S, dd).filter(function (e) { return e.type === 'caffeine'; }); if (!cs.length) continue;
-        nights.push({ yes: cs.some(function (e) { return e.at.slice(11, 16) >= '14:00'; }), hrv: SC.signal(r, 'hrv') || null, rhr: restHR(r), sleep: scores(SC.addDays(dd, 1)).sleep.score });
+        nights.push({ yes: cs.some(function (e) { return e.at.slice(11, 16) >= '14:00' || e.at.slice(0, 10) > dd; }), hrv: SC.signal(r, 'hrv') || null, rhr: restHR(r), sleep: scores(SC.addDays(dd, 1)).sleep.score });
       }
       var NA = VS.nightsAfter(nights, 3), sl = NA.rows.filter(function (x) { return x.k === 'sleep'; })[0];
       h += '<div class="glass card"><div class="line srow">' + badge('bolt', 'peri', true) + '<span class="k"><b>About ' + left.mg + ' mg of caffeine still active at ' + esc(clockMin(b.target)) + '</b><i>Of ' + left.of + ' mg today, at a typical 5-hour half-life (people range from about 3 to 7).' +
@@ -1703,7 +1704,7 @@
   function bodyOff(d) { return /^(ill|rest)$/.test(bodyOf(d).k); }
   function visitData() {
     var d = today(), since = SC.addDays(d, -29), items = suppActive().map(function (x) {
-      var days = {}; LS.ofType(S, 'supplement').forEach(function (e) { if (e.day >= since && String(e.name).toLowerCase() === String(x.name).toLowerCase()) days[e.day] = 1; });
+      var days = {}; LS.ofType(S, 'supplement').forEach(function (e) { if (e.day >= since && !e.skipped && isDoseOf(x, e)) days[e.day] = 1; });
       var ings = Array.isArray(x.ings) && x.ings.length ? x.ings.map(function (g) { return g.n + ' ' + IG.fmtAmt(g.a) + (g.u ? ' ' + g.u : ''); }).join(', ') + ' per ' + (x.form || 'unit') : '';
       return { name: x.name + (x.brand ? ' (' + x.brand + ')' : ''), med: !!x.med, dose: doseText(x), times: suppSlots(x).map(function (s) { return s === 'bedtime' ? 'at bedtime' : todOf(s)[1].toLowerCase(); }).join(', '),
         taken: Object.keys(days).length, of: 30, ings: ings, doc: String(x.doc || '').trim() };
@@ -3397,7 +3398,8 @@
     ms.forEach(function (e) {
       var body = e.type === 'measure', name = body ? cap(e.site) : String(e.name || '').trim(), unit = body ? 'cm' : String(e.unit || '').trim(), v = body ? +e.cm : +e.value;
       if (!name || !isFinite(v)) return;
-      var k = xkey(name, unit); (by[k] = by[k] || { name: name, unit: unit, days: {} }).days[e.day] = v;
+      // Kept in cm and known by cm (a pinned one stays pinned); shown in inches with US units, like on its own page.
+      var k = xkey(name, unit), inch = body && S.units === 'us'; (by[k] = by[k] || { name: name, unit: inch ? 'in' : unit, days: {}, inch: inch }).days[e.day] = inch ? Math.round(v / 2.54 * 10) / 10 : v;
     });
     Object.keys(by).sort().forEach(function (k) {
       var o = by[k], dec = Object.keys(o.days).some(function (d) { return o.days[d] % 1; }) ? 1 : 0;
@@ -4515,7 +4517,7 @@
     return '<div class="line observation"><span class="k"><b>'+esc(title)+'</b><i>'+esc(text)+'</i></span></div>';
   }
   function planCard() {
-    const g=OP.plan(S,today());
+    const g=OP.plan(S,today(),true); // as set: a push or minimum day's own numbers must not be saved as the goal
     // Label and unit are one string in OP.goals ("Sleep · hours"); the unit is shown quieter beside the label.
     const field=k=>{ const [name,lo,hi]=OP.goals[k], p=name.split(' · ');
       return fld(esc(p[0].replace('Active calories','Active'))+(p[1]?' <i>'+esc(p[1])+'</i>':''),inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'+(OP.goals[k][3]?'':' placeholder="Off"'))); };
@@ -4529,7 +4531,7 @@
         cw.from==='typed' ? (cw.day ? 'typed in ring settings, '+nice(cw.day,true) : 'typed in ring settings') : 'a default until you log your weight'));
   }
   function planSave() {
-    const g={};
+    const g={}, was=OP.plan(S,today(),true).steps;
     for (const [k,[name,lo,hi,def]] of Object.entries(OP.goals)) {
       const v=val('goal-'+k);
       if (!v && !def) continue;
@@ -4539,7 +4541,7 @@
       g[k]=+v;
     }
     (S.plans ||= {})[today()]=g;
-    const fixed=stepAutoOn() && S.stepAuto?.goal && g.steps!==S.stepAuto.goal;
+    const fixed=stepAutoOn() && S.stepAuto?.goal && g.steps!==was && g.steps!==S.stepAuto.goal;
     if (fixed) S.stepAuto=Object.assign({},S.stepAuto,{on:false});
     const profile=QZ.profile(S);
     (profile.wind ||= {}).need=g.sleep*3600;
@@ -4661,7 +4663,7 @@
     }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
     // 35.3 / 35.5 One thing that looks like it is holding this outcome back, with how it was chosen. Never a list.
     var hid = {}; neverKeys().forEach(function (k) { var m = /^limit:([a-z]+):([a-z]+)$/.exec(k); if (m && m[1] === O.k) hid[m[2]] = 1; });
-    var BN = cache[pk0 + ':bn'] || (cache[pk0 + ':bn'] = PE.bottleneck(rows, O.k, { paused: !!((LS.checkin(S, today()) || {}).issue || (S.restDays || {})[today()]), never: hid }));
+    var BN = cache[pk0 + ':bn'] || (cache[pk0 + ':bn'] = PE.bottleneck(rows, O.k, { paused: !!((LS.checkin(S, today()) || {}).issue || (S.restDays || {})[today()]), never: hid, today: today() }));
     if (BN.status === 'one' || BN.reason !== 'weak') h += '<div class="kicker" style="margin-top:14px">One thing to look at</div>';
     if (BN.status === 'one') {
       var bt = PE.bottleneckText(BN), pk = BN.pick, pct = function (v) { return Math.round(v * 100) + '%'; };
@@ -7434,8 +7436,8 @@
   function rcpTotals(f) {
     var tot = {}, unknown = {}, y = +f.yield > 0 ? +f.yield : 0;
     f.ings.forEach(function (g) {
-      var it = LS.items(S, 'food').filter(function (x) { return x.id === g.id; })[0] || g.snap || {}, base = +it.qty > 0 ? +it.qty : 1, k = (+g.qty >= 0 ? +g.qty : base) / base;
-      NUTR.forEach(function (n) { if (it[n] === undefined) unknown[n] = 1; else tot[n] = (tot[n] || 0) + it[n] * k; });
+      var it = LS.items(S, 'food').filter(function (x) { return x.id === g.id; })[0] || g.snap || {}, base = +it.qty > 0 ? +it.qty : 1, blank = String(g.qty === undefined || g.qty === null ? '' : g.qty).trim() === '', k = (+g.qty >= 0 ? +g.qty : base) / base;
+      NUTR.forEach(function (n) { if (blank || it[n] === undefined) unknown[n] = 1; else tot[n] = (tot[n] || 0) + it[n] * k; });
     });
     var per = {};
     NUTR.forEach(function (n) { if (!unknown[n] && tot[n] !== undefined && y) per[n] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(n) >= 0 ? Math.round(tot[n] / y) : Math.round(tot[n] / y * 10) / 10; });
@@ -7482,6 +7484,8 @@
       if (!nm) { toast('Name the recipe first'); return true; }
       if (!(+f.yield > 0)) { toast('Say how many servings it makes'); return true; }
       if (!f.ings.length) { toast('Add at least one food'); return true; }
+      var gap = f.ings.filter(function (g) { return String(g.qty === undefined || g.qty === null ? '' : g.qty).trim() === ''; })[0];
+      if (gap) { toast('Say how much ' + (gap.name || 'of each food') + ' it takes'); return true; }
       var per = rcpTotals(f), same = LS.items(S, 'food').filter(function (i) { return String(i.name).toLowerCase() === nm.toLowerCase() && i.id !== f.id; })[0];
       if (same && !same.recipe) { toast('A saved food already has that name'); return true; }
       var flds = { id: f.id || (same && same.id), name: nm, qty: 1, unit: 'serving', portions: '1:1', recipe: { yield: +f.yield, at: today(), ings: f.ings.map(function (g) {
@@ -7501,7 +7505,7 @@
   // The group a supplement shows under: the time of day picked for it, or else when it is usually taken.
   function suppGroup(x) {
     if (x.tod) return todOf(x.tod)[1];
-    var hrs = []; S.log.forEach(function (e) { if (e.type === 'supplement' && !e.del && String(e.name).toLowerCase() === String(x.name).toLowerCase()) hrs.push(+e.at.slice(11, 13)); });
+    var hrs = []; S.log.forEach(function (e) { if (e.type === 'supplement' && !e.del && isDoseOf(x, e)) hrs.push(+e.at.slice(11, 13)); });
     if (!hrs.length) return 'Any time';
     hrs.sort(function (a, b) { return a - b; });
     var md = hrs[Math.floor(hrs.length / 2)];
@@ -7525,10 +7529,17 @@
   function suppActive() { return LS.items(S, 'supplement').filter(function (x) { return !x.paused; }); }
   // Which logged entry answers which dose that day (taken or skipped). Entries that name their dose go there first;
   // the rest fill the earliest open doses in order, so a list logged before doses existed still reads right.
+  // Whether a logged dose is this item's: by its name, or by one it had before it was renamed, unless another item on
+  // the list has that name now. Without this a renamed medication read as not taken today.
+  function isDoseOf(x, e) {
+    var n = String(e.name).toLowerCase();
+    if (n === String(x.name).toLowerCase()) return true;
+    return Array.isArray(x.was) && x.was.indexOf(n) >= 0 && !LS.items(S, 'supplement').some(function (o) { return o.id !== x.id && String(o.name).toLowerCase() === n; });
+  }
   function suppState(d) {
     var by = {}, es = LS.forDay(S, d).filter(function (e) { return e.type === 'supplement'; });
     LS.items(S, 'supplement').forEach(function (x) {
-      var nm = String(x.name).toLowerCase(), slots = suppSlots(x), mine = es.filter(function (e) { return String(e.name).toLowerCase() === nm; });
+      var slots = suppSlots(x), mine = es.filter(function (e) { return isDoseOf(x, e); });
       var rest = [];
       mine.forEach(function (e) { var k = x.id + '|' + e.slot; if (e.slot && slots.indexOf(e.slot) >= 0 && !by[k]) by[k] = e; else rest.push(e); });
       rest.forEach(function (e) { var open = slots.filter(function (sl) { return !by[x.id + '|' + sl]; })[0]; if (open) by[x.id + '|' + open] = e; });
@@ -7538,8 +7549,8 @@
   // Doses left on hand: the count you entered, less every dose marked taken since you counted.
   function suppStock(x) {
     if (!(x.stock >= 0) || x.stock === undefined) return null;
-    var nm = String(x.name).toLowerCase(), since = x.stockAt || '', used = 0;
-    S.log.forEach(function (e) { if (!e.del && e.type === 'supplement' && !e.skipped && String(e.name).toLowerCase() === nm && e.at >= since) used++; });
+    var since = x.stockAt || '', used = 0;
+    S.log.forEach(function (e) { if (!e.del && e.type === 'supplement' && !e.skipped && e.at >= since && isDoseOf(x, e)) used++; });
     var left = Math.max(0, x.stock - used), per = suppSlots(x).length;
     return { left: left, days: Math.floor(left / per) };
   }
@@ -7633,6 +7644,8 @@
     if (f.doc !== undefined) fields.doc = String(f.doc || '').trim().slice(0, 300);
     // A new count on hand starts the count-down from now; leaving it as it was keeps counting from the last count.
     if (stk === '') fields.stock = ''; else if (+stk !== f.stock0) { fields.stock = +stk; fields.stockAt = LS.localStamp(new Date()); }
+    var old = f.id && LS.items(S, 'supplement').filter(function (x) { return x.id === f.id; })[0], on = old ? String(old.name).toLowerCase() : '';
+    if (on && on !== name.toLowerCase()) fields.was = (old.was || []).concat(on).filter(function (n, i, a) { return n !== name.toLowerCase() && a.indexOf(n) === i; }).slice(-10);
     var it = LS.saveItem(S, 'supplement', fields);
     var took = null;
     if (!f.id && f.took) {

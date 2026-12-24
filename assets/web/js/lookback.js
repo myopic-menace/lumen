@@ -40,7 +40,7 @@
     var M = [
       { k: 'readiness', label: 'Readiness', get: function (d) { return D[d] ? read.readiness(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
       { k: 'sleep', label: 'Sleep score', get: function (d) { return D[d] ? read.sleep(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
-      { k: 'total', label: 'Sleep a night', get: day('total'), better: 0, fmt: hm, diff: function (x) { return Math.round(Math.abs(x) / 60) + ' min'; } },
+      { k: 'total', label: 'Sleep a night', get: function (d) { return D[d] && D[d].sleepEstimated ? null : day('total')(d); }, better: 0, fmt: hm, diff: function (x) { return Math.round(Math.abs(x) / 60) + ' min'; } },
       { k: 'bed', label: 'Usual bedtime', get: function (d) { return D[d] ? bedMins(D[d].bedStart) : null; }, roll: median, better: 0, fmt: clock, diff: function (x) { return Math.round(Math.abs(x)) + ' min ' + (x > 0 ? 'later' : 'earlier'); } },
       { k: 'hrv', label: 'HRV', get: d=>D[d]?.src==='hc' && !D[d].hrvSource?null:day('hrv')(d), better: 0, fmt: function (v) { return Math.round(v) + ' ms'; } },
       { k: 'hrLow', label: 'Lowest heart rate', get: d=>D[d]?.src==='hc' && !D[d].hrSource?null:day('hrLow')(d), better: 0, fmt: function (v) { return Math.round(v) + ' bpm'; }, diff: function (x) { return Math.abs(Math.round(x * 10) / 10) + ' bpm'; } },
@@ -126,8 +126,9 @@
       var m = {}; LS.ofType(S, type).forEach(function (e) { if (e.day < a || e.day > b) return; var k = pick(e); if (!k) return; k = String(k); var key = k.toLowerCase(); m[key] = m[key] || { name: k, days: {} }; m[key].days[e.day] = 1; });
       Object.keys(m).forEach(function (k) { m[k].n = Object.keys(m[k].days).length; }); return m;
     }
-    var supNow = names('supplement', from, to, function (e) { return e.name; }), supPrev = names('supplement', prev[0], prev[prev.length - 1], function (e) { return e.name; });
-    var supOld = names('supplement', pFrom, addDays(from, -1), function (e) { return e.name; });
+    var dose = function (e) { return e.skipped ? null : e.name; }; // a dose skipped on purpose was not taken
+    var supNow = names('supplement', from, to, dose), supPrev = names('supplement', prev[0], prev[prev.length - 1], dose);
+    var supOld = names('supplement', pFrom, addDays(from, -1), dose);
     var tag = function (e) { return e.status === 'yes' ? LS.tagName(e.name) : null; };
     var tagNow = names('dailyTag', from, to, tag), tagOld = names('dailyTag', pFrom, addDays(from, -1), tag);
     var symNow = names('symptom', from, to, function (e) { return e.name; }), symOld = names('symptom', pFrom, addDays(from, -1), function (e) { return e.name; });
