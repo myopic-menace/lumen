@@ -13,4 +13,5 @@ for (let i = 1; i < 20; i++) {
   LS.add(S, 'caffeine', { name: 'Coffee', mg: 80 }, { at: ago(i) + 'T09:00' });
   LS.add(S, 'water', { ml: 350 }, { at: ago(i) + 'T09:01' });
 }
+S.hcw = { on: false, v: 2, ask: 2, done: {}, days: {} }; // the phone's Health Connect question has been answered
 process.stdout.write(JSON.stringify(S));

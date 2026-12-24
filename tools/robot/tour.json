@@ -43,6 +43,8 @@
     { "name": "Reminders", "steps": ["Settings", "Reminders and nudges"] },
     { "name": "Food settings", "steps": ["Settings", "~^Food"] },
     { "name": "Export and backup", "steps": ["Settings", "Export and backup"] },
-    { "name": "More settings", "steps": ["Settings", "~^More"], "see": "How scores work|Share with AI", "explore": 30 }
+    { "name": "More settings", "steps": ["Settings", "~^More"], "see": "Daily floor", "explore": 30 },
+    { "name": "Share with AI", "steps": ["Settings", "~^More", "Share with AI"] },
+    { "name": "How scores work", "steps": ["Settings", "~^More", "How scores work"] }
   ]
 }
