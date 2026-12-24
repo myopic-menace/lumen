@@ -35,7 +35,9 @@
   // Which area each health watch item belongs to. "Take it again" items are not here: one reading is not a rating.
   var CAP = { 'bp-avg': 'bp', labs: 'blood', mood: 'mood', blood: 'gut', loose: 'gut', stool: 'gut', weight: 'weight', 'night-oxygen': 'sleep' };
 
-  function add(d, n) { return SC.addDays(d, n); }
+  // The last answer is kept: a rating asks for the same first day again for every line in the log.
+  var addD, addN, addV;
+  function add(d, n) { if (d !== addD || n !== addN) { addV = SC.addDays(d, n); addD = d; addN = n; } return addV; }
   function gap(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
   function mean(a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; }
   function sd(a) { var m = mean(a); return Math.sqrt(a.reduce(function (t, v) { return t + (v - m) * (v - m); }, 0) / (a.length - 1)); }
