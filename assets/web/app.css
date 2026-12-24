@@ -3114,3 +3114,6 @@ input::placeholder, input { text-overflow: ellipsis; }
 .view .bpin .field span { white-space: normal; overflow: visible; }
 .view .bpin input { font-size: 28px !important; font-weight: 600; text-align: center; min-height: 64px; min-width: 0; width: 100%; padding-inline: 6px; font-variant-numeric: tabular-nums; }
 .bpin > b { font-size: 26px; font-weight: 400; opacity: .6; line-height: 64px; } .view .bpin + .small { margin-top: 12px; }
+
+/* ===== 0.138: one-tap choices at the top of a log form ===== */
+.quickpick { margin: 2px 0 16px; } .view .bpin + .small, .view .field + .lastone { margin: -4px 0 14px !important; } .view .bpin + .small { margin-top: 12px !important; }

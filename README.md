@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.138.0** · [Everything that isn't food, logged faster](releases/notes-0.138.0.md)
+
 **0.137.3** · [Blood pressure in one go, tapped, typed or said](releases/notes-0.137.3.md)
 
 **0.137.2** · [Two small fixes, for sleep from Health Connect and for typed food](releases/notes-0.137.2.md)

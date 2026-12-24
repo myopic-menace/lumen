@@ -8,6 +8,7 @@
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
   var BP = root.LumenBP || (typeof require === 'function' ? require('./bp.js') : null);
+  var SD = root.LumenSaid || (typeof require === 'function' ? require('./said.js') : null);
   var FD = root.LumenFoods || (typeof require === 'function' ? require('./foods.js') : null);
 
   var NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -310,11 +311,12 @@
   }
   function parse(text, S, opts) {
     opts = opts || {};
+    var jr = SD.journal(text); if (jr) return { items: [jr], unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     var raw = BP.mark(String(text || '').toLowerCase().replace(/[’']/g, '')), units = S && S.units === 'us' ? 'us' : 'metric';
     var foods = (S && S.items && S.items.food || []).filter(function (x) { return !x.del; }),
       sups = (S && S.items && S.items.supplement || []).filter(function (x) { return !x.del; });
     raw = timeLists(' '.concat(raw).replace(/[’']/g, '').replace(/\bm ?& ?ms?\b/g, 'mms').replace(/^.*$/, plainer).replace(new RegExp('\\b(?:no|without) ' + OFFS + '(?: or ' + OFFS + ')? (?=(?:[a-z]+ ){0,3}(?:sandwich|burger|cheeseburger|salad|sub|burrito|bowl|wrap|toast|tacos?|nachos|pizza)\\b)([^,;.]*)', 'g'), function (m, a, b, r) { return r + ' sans' + a + (b ? ' sans' + b : ''); }).replace(/\b(?:no|without|hold the) ([a-z]+) (?:or|and|no) (?:no )?([a-z]+)/g, function (m, a, b) { var O = new RegExp('^' + OFFS + '$'); return O.test(a) && O.test(b) ? 'no ' + a + ' no ' + b : m; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(/\b(coffee|tea|espresso|americano|cold brew) with (?:a (?:little|splash of|bit of) |some )?((?:oat|almond|soy|skim|whole|2%|coconut) )?milk\b/g, '$1, 2 tbsp $2milk').replace(/\b(2 tbsp (?:[a-z]+ )?milk) and sugar\b/g, '$1, 1 tsp sugar').replace(/\bnever ending\b/g, '').replace(/\bcup (?:o |of )?noodles?\b/g, 'instant ramen').replace(/\b(?:way )?(?:too much|a lot of|lots of|a ton of) pizza\b/g, '4 slices of pizza').replace(/\b(?:two|2|three|3) rolls?,? (?=(?:a |an |one |1 )?(?:california|spicy|tuna|salmon|eel|rainbow|dragon|shrimp|philly|philadelphia))/g, '').replace(/\b(bacon|sausage|ham),? egg,? and cheese on (?:a |an )?(?:[a-z]+ )?(?:bagel|muffin|biscuit|croissant|roll|toast|bread)\b/g, '$1 egg and cheese sandwich').replace(/^.*$/, sharedPlates).replace(/\b(?:picked at|nibbled(?: on| at)?|tasted|sampled) (?:some |a few |the |a |my )?/g, 'a few bites of ').replace(/\b(?:way )?(?:too much|too many|a ton of|tons of|a lot of|lots of) (?=[a-z])(?!at\b|for\b|last\b|today\b|food\b)/g, 'large ').replace(/ on (?:christmas|thanksgiving|easter|new years?)(?: (?:eve|day|morning|night))?\b/g, ' ').replace(PEOPLE, ' ').replace(WHOSE, ' ').replace(PLACES, ' ').replace(/\s+/g, ' ').trim());
-    raw = clocks(raw);
+    raw = clocks(SD.mark(raw));
     raw = raw.replace(new RegExp('([^,;.]*?) with (' + TOP + '(?:(?:,? and |, | )' + TOP + ')*)(?=$|[,;.]| and | at | for | last | yesterday| this | today| tonight)', 'g'), function (m, host) {
       if (KEEP.some(function (k) { return m.indexOf(k) >= 0; })) return m;
       var h = FD.find(FD.amount(tidy(host.replace(/sharedby\d/, '').trim())).rest); return h && h.x.est ? host : m;
@@ -346,7 +348,10 @@
     if (w) {
       var wv = +w[1], kg = /^k/.test(w[2] || '') ? wv : /^(lb|pound)/.test(w[2] || '') || units === 'us' ? wv / 2.20462 : wv;
       // Kept as finely as the weight form keeps it: rounded to 0.1 kg, 184.6 lb came back as 184.5.
-      if (kg >= 20 && kg <= 400) out.push({ type: 'weight', fields: { kg: Math.round(kg * 1000) / 1000 }, label: 'Weight', detail: w[1] + ' ' + (w[2] || (units === 'us' ? 'lb' : 'kg')) });
+      if (kg >= 20 && kg <= 400) {
+        var bf = /\b(?:body ?fat|bf)(?: (?:is|was|at|of))?:? (\d{1,2}(?:\.\d+)?)|\b(\d{1,2}(?:\.\d+)?) ?(?:%|percent) body ?fat/.exec(raw), fat = bf && +(bf[1] || bf[2]);
+        out.push({ type: 'weight', fields: Object.assign({ kg: Math.round(kg * 1000) / 1000 }, fat >= 2 && fat <= 75 ? { fatPct: fat } : {}), label: 'Weight', detail: w[1] + ' ' + (w[2] || (units === 'us' ? 'lb' : 'kg')) + (fat >= 2 && fat <= 75 ? ', body fat ' + fat + '%' : '') });
+      }
       else left.push(w[0]);
     } else if (/\bweigh(?:t|ed)?\b/.test(raw) && /\d{4}/.test(raw)) left.push(raw.trim());
     var fm = raw.match(/\b(?:feel|feeling|felt|mood(?: is| was)?)\s+(?:like\s+(?:a\s+)?)?(?:(\d)(?:\s*(?:\/|out of)\s*(?:5|five))?|([a-z]+))/);
@@ -373,6 +378,7 @@
     /* "Big Mac 560", "500 calorie burrito", "300 calories": the number is the calories, whatever the list says. And "burger no bun"
        is the burger less its bun. Both are taken off the words, then put on the food the rest of them named. */
     function piece(p0, pi, div) {
+      if (other1(p0, pi)) return;
       var off = [], n0 = out.length, u0 = unknown.length, kc = null, bareNo = false, each = 1, whole = raw.trim() === p0, m;
       // "Steak no sides", "latte without cinnamon": left off, whatever it is, when a food comes first.
       if ((m = /^(.*?[a-z]{3}.*?) (?:no|without|minus|hold the) ([a-z]+(?: [a-z]+)?)$/.exec(p0)) && !/^(?:sugar|added|fat|salt|pulp|cal|calorie|calories|carb|ice|alcohol|caffeine|idea|clue|thanks|problem|reason|one|more|beers?|drinks?|wine|dinner|lunch|breakfast|food|snacks?)\b/.test(m[2]) && !NOT.test(m[1]) && known(FD.amount(tidy(m[1].replace(/\bsans[a-z]+\b/g, ' '))).rest)) { p0 = m[1]; off.push(m[2]); }
@@ -438,6 +444,29 @@
     // The same food at another number of calories, the rest in step.
     function timed(f, k) { var r = k / f.kcal; ['protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(function (n) { if (f[n] !== undefined) f[n] = Math.round(f[n] * r * 10) / 10; }); f.kcal = k; }
     function cap1(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+    // Anything that isn't food: a health number, a size, a symptom, teeth, lifts. True when it was one of those.
+    function other1(p0, pi) {
+      var said = p0.trim(), list = opts.doses && SD.doses(said), got = list && opts.doses(list), wh = clock ? when(said, S, clock) : { rest: said };
+      if (!got || !got.length) {
+        if (matchItem(foods, wh.rest) && toks(matchItem(foods, wh.rest).name).join(' ') === toks(wh.rest).join(' ')) return false; // a food you saved by that name
+        got = SD.read(wh.rest, S, units === 'us');
+        // One of your tags, unless the words already say something fuller: "sauna" is the tag, "sauna 20 min" the minutes.
+        var tag = (!got || !got.length || got[0].needs) && (opts.tags || []).filter(function (t) { return t.toLowerCase() === wh.rest.trim(); })[0];
+        if (tag) got = [{ type: 'dailyTag', fields: { name: tag, status: 'yes' }, label: tag, detail: 'tag' }];
+      }
+      if (!got) return false;
+      if (wh.at) seenAt[pi] = { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open };
+      if (!got.length) { left.push(said); other = true; return true; }
+      got.forEach(function (x) {
+        var wt = x.type === 'weight' && out.filter(function (o) { return o.type === 'weight'; })[0];
+        if (wt) { Object.keys(x.fields).forEach(function (k) { if (wt.fields[k] === undefined) { wt.fields[k] = x.fields[k]; wt.detail += ', ' + x.label.toLowerCase() + ' ' + x.detail; } }); return; }
+        var was = x.type === 'oral' && out.filter(function (o) { return o.type === 'oral'; })[0], mood = x.type === 'mood' && out.filter(function (o) { return o.type === 'mood'; })[0];
+        if (was) { x.fields.steps.forEach(function (s) { if (was.fields.steps.indexOf(s) < 0) was.fields.steps.push(s); }); was.detail += ', ' + x.detail; }
+        else if (mood) { Object.keys(x.fields).forEach(function (k) { if (mood.fields[k] === undefined) { mood.fields[k] = x.fields[k]; mood.detail += ', ' + x.detail; } }); }
+        else put(x);
+      });
+      return true;
+    }
     function piece1(p0, pi, div) {
       if (clock) { var wh = when(p0, S, clock); p0 = wh.rest; seenAt[pi] = wh.at ? { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open } : null; }
       var p = tidy(p0);

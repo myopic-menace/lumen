@@ -148,7 +148,7 @@ t('a number said with a food is its calories', () => {
 });
 
 t('a number is not calories after words that are no food', () => {
-  ['vitamin d 2000', 'magnesium 400', 'ibuprofen 400', 'bench 225', 'pushups 100', 'squat 225'].forEach(s => { const r = V.parse(s, fresh(), N); assert.strictEqual(r.items.length, 0, s); assert.ok(r.other && r.left.length === 1, s); });
+  ['vitamin d 2000', 'magnesium 400', 'ibuprofen 400', 'bench 225', 'squat 225'].forEach(s => { const r = V.parse(s, fresh(), N); assert.strictEqual(r.items.length, 0, s); assert.ok(r.other && r.left.length === 1, s); });
   assert.strictEqual(V.parse('blorp 400', fresh(), N).items.length, 0); assert.strictEqual(one('vitamin water').type, 'food'); assert.strictEqual(one('iron skillet cornbread').type, 'food');
 });
 
