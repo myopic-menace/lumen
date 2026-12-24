@@ -20,7 +20,7 @@ import org.json.JSONObject;
    app stays closed. */
 public final class Widget extends AppWidgetProvider {
     @Override
-    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); }
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); Phone.nextDay(c); }
 
     // Resized (the top line is worded for the room it has), or told that the launcher draws the glass.
     @Override
@@ -33,6 +33,17 @@ public final class Widget extends AppWidgetProvider {
         HealthWidget.updateAll(c);
         ScoresWidget.updateAll(c);
         ActivityWidget.updateAll(c);
+        Phone.nextDay(c);
+    }
+
+    /* Is any of the four widgets on the home screen? */
+    static boolean any(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        for (Class<?> w : new Class<?>[] { Widget.class, ScoresWidget.class, HealthWidget.class, ActivityWidget.class }) {
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, w));
+            if (ids != null && ids.length > 0) return true;
+        }
+        return false;
     }
 
     static RemoteViews render(Context c, Words.Spot at) {

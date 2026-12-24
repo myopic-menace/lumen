@@ -22,7 +22,7 @@ public final class HealthWidget extends AppWidgetProvider {
     private static final int[] CELL = { R.id.h_c1, R.id.h_c2, R.id.h_c3, R.id.h_c4 };
 
     @Override
-    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); }
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); Phone.nextDay(c); }
 
     // Resized, or told that the launcher draws the glass.
     @Override

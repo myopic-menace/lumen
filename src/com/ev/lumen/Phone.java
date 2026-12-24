@@ -31,6 +31,7 @@ public final class Phone extends BroadcastReceiver {
     static final String ACT_DONE = "com.ev.lumen.DONE";
     static final String ACT_TAP = "com.ev.lumen.WIDGET_TAP";
     static final String ACT_WATER = "com.ev.lumen.WATER";
+    static final String ACT_DAY = "com.ev.lumen.NEW_DAY";
 
     static File file(Context c, String n) { return new File(c.getFilesDir(), n); }
 
@@ -126,6 +127,15 @@ public final class Phone extends BroadcastReceiver {
         return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
     }
 
+    /* When Lumen's day next moves on. */
+    private static long dayEnds(Context c) {
+        int ds = readJson(c, "widget.json").optInt("dayStart", 180);
+        Calendar k = Calendar.getInstance();
+        k.set(Calendar.HOUR_OF_DAY, ds / 60); k.set(Calendar.MINUTE, ds % 60); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
+        if (k.getTimeInMillis() <= System.currentTimeMillis()) k.add(Calendar.DAY_OF_MONTH, 1);
+        return k.getTimeInMillis();
+    }
+
     /* A widget's numbers were written for `day`, and Lumen's day has moved on since. No day (an older Lumen): not old. */
     static boolean isOldDay(Context c, String day) { return day != null && !day.isEmpty() && !day.equals(today(c)); }
 
@@ -152,6 +162,16 @@ public final class Phone extends BroadcastReceiver {
         o.put("zone", to.getID());
         writeJson(c, "reminders.json", o);
     }
+    /* What the widgets show changes only when the app hands over new numbers, on a tap, and when Lumen's day moves on.
+       The last one needs a clock. This one waits until the phone is awake anyway, where a widget that refreshes itself
+       every half hour (updatePeriodMillis, until 0.133.6) woke the phone all day and night, once for each widget. */
+    static void nextDay(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 6, new Intent(c, Phone.class).setAction(ACT_DAY), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (!Widget.any(c)) { am.cancel(pi); return; }
+        am.setWindow(AlarmManager.RTC, dayEnds(c), 10 * 60000L, pi);
+    }
+
     static void schedule(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent pi = PendingIntent.getBroadcast(c, 1, new Intent(c, Phone.class).setAction(ACT_ALARM), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -307,7 +327,7 @@ public final class Phone extends BroadcastReceiver {
             else if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) moveZone(c);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again, and a reminder
             // that came due while the phone was off shows now instead of with the next one, hours later (0.130.1).
-            if (!ACT_ALARM.equals(a) && !ACT_DONE.equals(a) && !ACT_TAP.equals(a) && !ACT_WATER.equals(a) && overdue(c)) fire(c);
+            if (!ACT_ALARM.equals(a) && !ACT_DONE.equals(a) && !ACT_TAP.equals(a) && !ACT_WATER.equals(a) && !ACT_DAY.equals(a) && overdue(c)) fire(c);
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);
         if (!ACT_TAP.equals(a)) Widget.updateAll(c);

@@ -230,7 +230,9 @@
     const cases=rows.slice(0,-1).map((row,i)=>({...row,next:rows[i+1],i}));
     // Once a day, not once a factor: whether it is a weekend, and what the day after measured.
     const weekends=cases.map(r=>[0,6].includes(new Date(r.d+'T12:00Z').getUTCDay()));
-    const nexts=cases.map(r=>Object.entries(r.next.data).map(([metric,v])=>[metric,v,part(metric)+SEP+part(v.source)]));
+    // The measure and its source as a number, so sorting a day into its bucket joins no text per measure.
+    const heads=new Map(), headOf=k=>{ if (!heads.has(k)) heads.set(k,heads.size); return heads.get(k); };
+    const nexts=cases.map(r=>Object.entries(r.next.data).map(([metric,v])=>[metric,v,headOf(part(metric)+SEP+part(v.source))]));
     const names=[...new Set(cases.flatMap(r=>Object.keys(r.factors)))];
     const result=[], bundles=new Map();
     for (const name of names) {
@@ -250,27 +252,32 @@
       }
       result.push(item);
       if (Math.min(count,item.other)<7) { item.reason='Need seven observed days on each side.'; continue; }
-      const buckets=new Map();
+      const buckets=[], lanes=new Map();
       for (const r of obs) {
         const weekend=weekends[r.i];
         const half=r.i<cases.length/2?0:1;
-        const rest=SEP+part(r.context)+SEP+weekend+SEP+half+SEP+part(r.data[name]?.source)+SEP+
+        const rest=part(r.context)+SEP+weekend+SEP+half+SEP+part(r.data[name]?.source)+SEP+
           part(gap?r.bedSource:null)+SEP+
           part(name==='Steps logged'?r.data.Steps?.source:name==='Previous sleep'?r.data.Sleep?.source:null);
+        let lane=lanes.get(rest);
+        if (!lane) lanes.set(rest,lane=[]);
+        const side=high(r)?'a':'b';
         for (const [metric,v,head] of nexts[r.i]) {
-          const key=head+rest;
-          if (!buckets.has(key)) buckets.set(key,{metric,half,unit:v.unit,a:[],b:[]});
-          buckets.get(key)[high(r)?'a':'b'].push({i:r.i,v:v.v,factors:r.factors});
+          let bucket=lane[head];
+          if (!bucket) buckets.push(bucket=lane[head]={metric,half,unit:v.unit,a:[],b:[]});
+          bucket[side].push({i:r.i,v:v.v,factors:r.factors});
         }
       }
       const groups=new Map();
-      for (const {metric,half,unit,a,b} of buckets.values()) {
+      for (const {metric,half,unit,a,b} of buckets) {
         for (const x of a) {
           if (!b.length) break;
-          b.sort((u,v)=>Math.abs(u.i-x.i)-Math.abs(v.i-x.i));
-          if (Math.abs(b[0].i-x.i)>21) continue;
+          // The nearest day still free, the earlier one of two equally near. Both lists run in date order.
+          let at=0;
+          while (at+1<b.length && Math.abs(b[at+1].i-x.i)<Math.abs(b[at].i-x.i)) at++;
+          if (Math.abs(b[at].i-x.i)>21) continue;
           if (!groups.has(metric)) groups.set(metric,{metric,unit,pairs:[]});
-          const y=b.shift();
+          const y=b.splice(at,1)[0];
           groups.get(metric).pairs.push({half,a:x.v,b:y.v,high:x.factors,low:y.factors});
         }
       }
