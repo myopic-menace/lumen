@@ -76,6 +76,8 @@ public final class Sim {
         /* Its workout heart rate: refused, none yet (0), or a value; frozen repeats one reply; drop ends the mode or the link. */
         public volatile boolean noWorkout = false, frozen = false;
         public volatile int bpm = 0, mode3 = 1, tick = 0;
+        /* The kind of workout it was told, and the only kind it gives a number for (0: any). */
+        public volatile int kind = -1, only = 0;
         public void loseLink() { BluetoothGatt g = link; if (g != null) { unlink(g); g.cb.onConnectionStateChange(g, 8, BluetoothProfile.STATE_DISCONNECTED); } }
         /* large: knows the large history batch. eat: the notification (counted over the ring's life) that is lost on the way.
            dropAt: the one at which the link goes. bent: its large batches hold something else than its normal ones. */
@@ -180,8 +182,8 @@ public final class Sim {
                 }
                 else if (!in) out.add(f(0x2f, 0x2f, 1));
                 else if (ext == 0x41) { if (hates) Sim.lose(this); else if (large) largeBatch(q, out); }
-                else if (ext == 0x29) out.add(f(0x2f, 0x2a, q[3], noWorkout ? 1 : 0));
-                else if (ext == 0x24) { if (!frozen) tick++; out.add(f(0x2f, 0x25, q[3], mode3 == 2 ? 0 : 2, 2, 2, tick & 0xff, 0, 5, 16, 0, 29, bpm, 0, 0, 0)); }
+                else if (ext == 0x29) { kind = (q[4] & 0xff) | ((q[5] & 0xff) << 8); out.add(f(0x2f, 0x2a, q[3], noWorkout ? 1 : 0)); }
+                else if (ext == 0x24) { if (!frozen) tick++; out.add(f(0x2f, 0x25, q[3], mode3 == 2 ? 0 : 2, 2, 2, tick & 0xff, 0, 5, 16, 0, 29, only == 0 || only == kind ? bpm : 0, 0, 0, 0)); }
                 else if (ext == 0x20 && q[3] == 3) out.add(f(0x2f, 0x21, 3, mode3, 0, 0, 0));
                 else if (ext == 0x22) { if (q[3] == 3) mode3 = q[4]; out.add(f(0x2f, 0x23, q[3], 0)); }
                 else if (ext == 0x26) out.add(f(0x2f, 0x27, q[3], 0));

@@ -83,6 +83,15 @@
     document.documentElement.style.setProperty('--st', t + 'px');
     document.documentElement.style.setProperty('--sb', b + 'px');
   };
+  /* 0.134: how much larger the phone draws text (Settings, Font size), as --tz. A page can't ask, so a hidden word is
+     measured. Labels with a fixed place to fit, like the days along the Habits strip, stop growing at a point. */
+  function textSize() {
+    var el = document.createElement('div'); if (!el.style || !document.body || !document.body.appendChild) return;
+    el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;font:100px/1 sans-serif'; el.textContent = 'M';
+    document.body.appendChild(el);
+    var fit = function () { document.documentElement.style.setProperty('--tz', String(Math.max(1, Math.min(2, Math.round(el.offsetHeight) / 100 || 1)))); };
+    fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(el);
+  }
   /* 0.89.2: the keyboard's height, from the phone (MainActivity). The page ends at the top of the keyboard, the tab bar
      steps out of the way, and the field being typed in is brought into view. If the phone already made the page
      shorter for the keyboard, only the part it did not cover is taken off, so the room is never made twice. */
@@ -145,6 +154,7 @@
 
   var blocked = false, recovering = false;
   function boot() {
+    textSize();
     try {
       var raw;
       if (hasNative()) {
@@ -5676,7 +5686,7 @@
     }).join('');
     var recent = [], seen = {};
     LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
-    return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose one, or type your own below</option>' + opts + '</select></label>' +
+    return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose, or type your own</option>' + opts + '</select></label>' +
       (recent.length ? '<div class="kicker">Recent</div><div class="chips">' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '');
   }
   // Common glass and bottle sizes (and your usual amount first) under the water amount: a tap fills it in.
@@ -5735,7 +5745,7 @@
   var NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'];
   var fsearch = null, foodCache = {};
   function foodSearchBox(pre) {
-    return '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search foods, e.g. Huel or a Big Mac" value="' + esc((fsearch && fsearch.q) || '') + '">' +
+    return '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search foods" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
       (pre.miss ? '<p class="small scanmiss" role="status">' + ic('info') + '<span>' + esc(pre.miss) + '</span></p>' : pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
   }
@@ -9216,7 +9226,8 @@
   /* 0.125: a workout uses the ring's exercise measurement, which wants the kind of activity (the ring maker's numbers,
      65535 for any other) and the span heart rate can move in. The top of the span is kept wide, so a max set too low
      never cuts off a real reading. Breathing sits still and is read beat by beat. */
-  var RING_KIND = [[/stair|step/i, 48], [/elliptical/i, 7], [/hike/i, 21], [/walk/i, 14], [/run|jog/i, 12], [/cycl|bike/i, 5], [/\brow/i, 11], [/swim/i, 13]];
+  // 0.133.9: a treadmill, the gym plan's own easy day, was sent as "any other". It is a walk to the ring; so is a ruck.
+  var RING_KIND = [[/stair|step/i, 48], [/elliptical/i, 7], [/hik(e|ing)/i, 21], [/walk/i, 14], [/\brun|jog/i, 12], [/treadmill|\bruck/i, 14], [/cycl|bik(e|ing)|\bride|riding|\bspin|peloton/i, 5], [/\brow/i, 11], [/swim/i, 13]];
   function ringWorkout(name) {
     var k = RING_KIND.filter(function (x) { return x[0].test(name); })[0], age = S.hrAge >= 10 && S.hrAge <= 100 ? +S.hrAge : 0;
     return { act: k ? k[1] : 65535, rest: Math.round(Math.max(35, Math.min(100, restMedian(today()) || 60))), max: Math.round(Math.max(150, Math.min(230, Math.max(230 - (age || 30), ZN.maxHr(S) || 0)))) };
@@ -9261,7 +9272,8 @@
     if (b > 0 && st === 'live') return ic('heart') + '<b>' + b + '</b> bpm' + (max ? ' · Zone ' + Math.max(1, ZN.zoneOf(b, max)) : '');
     if (/^error/.test(st)) return 'No live heart rate: ' + esc(st.slice(7) || 'the ring did not answer');
     if (st === 'ended') return 'Live heart rate ended';
-    if (st === 'live') return 'No clear heart rate from the ring right now';
+    if (st === 'waiting') return 'Finishing the ring sync, then heart rate starts';
+    if (st === 'live') return w.hr && w.hr.length || liveSt.quiet >= 60 ? 'No clear heart rate from the ring right now' : 'Finding your heart rate…';
     return 'Connecting to the ring for heart rate…';
   }
   /* 0.127: heart rate leads the screen in a cardio workout (Everett's pick, "Big number"): the number, its zone, where in
@@ -9275,9 +9287,14 @@
         (z ? R[z - 1][0] + (R[z - 1][1] ? ' to ' + R[z - 1][1] + ' bpm' : ' bpm and up') : 'Zone 1 starts at ' + R[0][0] + ' bpm') + '</p>';
       else h += '<p class="hrrange">Add your age in Settings to see your zones.</p>';
     } else {
-      var err = /^error/.test(st), say = err ? ['No heart rate from the ring', st.slice(7) || 'The ring did not answer.'] : st === 'ended' ? ['Live heart rate ended', 'Your workout is still recording.'] :
+      // Says which of these it is: waiting for a sync, looking, lost for a moment, or a ring that has given nothing at all.
+      var err = /^error/.test(st), had = !!(w.hr && w.hr.length), quiet = liveSt && liveSt.quiet || 0, none = st === 'live' && !had && quiet >= 60,
+        say = err ? ['No heart rate from the ring', (st.slice(7) || 'The ring did not answer.') + (/settings\.$/.test(st) ? '' : ' Lumen keeps trying.')] : st === 'ended' ? ['Live heart rate ended', 'Your workout is still recording.'] :
+        st === 'waiting' ? ['Finishing the ring sync', 'Heart rate starts by itself right after. Your workout is already recording.'] :
+        none ? ['No heart rate from the ring yet', 'It is connected but gives no number. Lumen keeps starting it over. Check that the ring is snug.'] :
+        st === 'live' && !had ? ['Finding your heart rate', 'This can take a minute. Your workout is already recording.'] :
         st === 'live' ? ['No clear heart rate right now', 'Rest your hand lightly instead of gripping. Your workout is still recording.'] : ['Connecting to the ring', 'Your workout is already recording.'];
-      h = '<div class="hrnone"><b>' + say[0] + '</b><p>' + esc(say[1]) + '</p></div>';
+      h = '<div class="hrnone"><b>' + say[0] + '</b><p>' + esc(say[1]) + '</p>' + (err || none || st === 'ended' || st === 'live' && quiet >= 60 ? '<button class="linkbtn" data-act="fwhr">Try again</button>' : '') + '</div>';
     }
     if (R) h += '<div class="hrstrip" aria-hidden="true">' + ZHUE.map(function (c, i) { return '<i style="background:' + c + '"' + (z === i + 1 ? ' class="on"' : '') + '></i>'; }).join('') +
       ZHUE.map(function (c, i) { return '<span' + (z === i + 1 ? ' class="on"' : '') + '>' + (i + 1) + '</span>'; }).join('') + (z ? '<em style="left:' + (Math.max(0, Math.min(1, (b / max - 0.5) / 0.5)) * 100).toFixed(1) + '%"></em>' : '') + '</div>';
@@ -9626,7 +9643,7 @@
       '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>';
   }
   function hrLine(w) {
-    var x = hrSummary(w); if (!x) return '';
+    var x = hrSummary(w); if (!x) return liveWanted(w) && w.kind === 'cardio' && w.t0 && wElapsed(w, Date.now()) >= 60000 ? '<p class="small muted" style="text-align:center">No heart rate came from the ring for this workout</p>' : '';
     var max = ZN.maxHr(S), z = max ? ZN.split(hrBands(w), max) : null, zt = '';
     if (z) { var best = 1; for (var i = 2; i <= 5; i++) if (z[i] > z[best]) best = i; zt = ' · mostly zone ' + best; }
     return '<p class="small muted" style="text-align:center">Heart rate ' + x.avg + ' average, ' + x.max + ' max' + zt + '</p>';
@@ -9808,6 +9825,8 @@
         if (a === 'fwdrop') { ask('Discard this workout?', 'Nothing from it is saved.', 'Discard', function () { wDrop(); render(true); }, true); return true; }
         wDrop();
       }
+      // Asks the ring from the start: what it has read so far stays with the workout.
+      else if (a === 'fwhr') { liveTake(w); liveBegin(w.activity, now - wElapsed(w, now), w.gps, true, w); }
       else if (a === 'fwpause') { w.pauseAt = now; save(); livePause(w, now); }
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); livePause(w, now); }
       else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); livePause(w, now); }
@@ -10413,7 +10432,7 @@
     h += '<details class="more nsfold"' + (nsUsed ? ' open' : '') + '><summary>Focus habit, cue and small version</summary>';
     h += toggle('hffocus', isFocus, 'My focus habit', 'Today shows one step for it each day. Most habits take about two months to feel automatic, so one at a time.');
     h += fld('Cue <i>optional</i>', inp('hf-cue', H.cue, ' placeholder="After my morning coffee"'));
-    h += fld('Small version <i>for hard days</i>', inp('hf-small', H.small, ' placeholder="' + esc(NS.smallText(HB.habit(Object.assign({}, H, { name: H.name || 'it', small: '' })))) + '"'));
+    h += fld('Small version <i>for hard days</i>', inp('hf-small', H.small, ' placeholder="' + esc(NS.smallText(HB.habit(Object.assign({}, H, { name: H.name || 'it', small: '' }))).replace(/^(The two-minute version) of .*/, '$1')) + '"'));
     if ((habitForm.kind || H.kind) !== 'check') h += fld('Small goal', inp('hf-smallgoal', H.smallGoal, ' type="number" inputmode="decimal" step="any"'));
     h += fld('Ways to do it <i>up to three, one per line, optional</i>', '<textarea id="hf-menu" rows="3">' + esc((H.menu || []).join('\n')) + '</textarea>');
     h += '<p class="small muted" style="margin:0 0 14px">Doing the small version counts as a full day. After a day you didn’t do it, Lumen offers the small one, so one miss never turns into two.</p></details>';

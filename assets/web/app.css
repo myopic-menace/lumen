@@ -3040,3 +3040,38 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .bal-ax { display: flex; justify-content: space-between; font-size: 14px; color: var(--sk-muted); font-variant-numeric: tabular-nums; }
 .bal-dial { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 190px; text-align: center; } .bal-dial b { font: 300 min(150px, 40vw)/1 var(--sk-display); color: var(--sk-text); font-variant-numeric: tabular-nums; } .bal-dial span { margin-top: 10px; font-size: 19px; color: var(--sk-soft); }
 .bal-run .mile-end { text-align: center; } .bal-run .btn { width: 100%; } .bal-run .btn + .btn { margin-top: 10px; } .bal-run .btn.bal-down { min-height: 96px; font-size: 18px; } .bal-run .linkbtn { min-height: 44px; }
+
+/* ===== 0.134: small phones and larger text (test/look-check.mjs) =====
+   Rows grow and buttons move onto their own line when the words need it, instead of being cut or running over a neighbour. */
+.row2, .offb { display: flex; flex-wrap: wrap; } .row2 > .btn { flex: 1 1 calc(50% - 6px); min-width: max-content; }
+.view .offb .btn.ghost { width: auto; flex: 2 1 auto; min-width: max-content; padding: 0 4px; font-size: 13px !important; letter-spacing: .02em !important; }
+.view .row2 > .btn:has(.ic) { padding-inline: 8px; letter-spacing: .02em !important; } .view .offb .btn.ghost + .btn.ghost { flex-grow: 3; }
+.view .today-list .line .k i, .view .dlog .simple-row small, .view .tl-row span small, .view .dnrow b { display: block; -webkit-line-clamp: none; overflow: visible; }
+.view .dnrow i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; }
+.trow, .trow.four, .trow.day { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; }
+.trow .tn { flex: 1 1 0; min-width: min-content; white-space: normal; overflow: visible; } .trow > .spark { flex: none; } .trow .tvv { min-width: 60px; } .trow .dx { min-width: 62px; overflow: visible; }
+.grid2 .field span, .grid3 .field span { white-space: normal; overflow: visible; } .grid2, .grid3 { align-items: end; }
+.stats3 .l { white-space: normal; }
+.setrow { grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr) minmax(76px, 1.15fr); }
+.cy-flow button { font-size: calc(13px * min(1, 1.1 / var(--tz, 1))); }
+.dstrip button { font-size: calc(13px * min(1, 1.12 / var(--tz, 1))); } .wkbars .wv { font-size: calc(12px * min(1, 1.1 / var(--tz, 1))); }
+.sc-row { font-size: calc(14.5px * min(1, 1.1 / var(--tz, 1))); } .sc-h { font-size: calc(13px * min(1, 1.1 / var(--tz, 1))); }
+.view .chips > .chip { max-width: 100%; }
+.view .when { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(105px * var(--tz, 1))), 1fr)); }
+.view .scale5 button { font-size: calc(12.5px * min(1, 1.1 / var(--tz, 1))); } .view .cy-flow button { font-size: calc(12.5px * min(1, 1.05 / var(--tz, 1))); }
+.view .dstrip button { font-size: calc(13px / var(--tz, 1)); }
+.view .pt-tile > span { font-size: calc(11.5px * min(1, 1.1 / var(--tz, 1))); }
+@media (max-width: 370px) { .view .pt-tile > span { font-size: calc(11px / var(--tz, 1)); letter-spacing: 0; } }
+.view .chips > .chip { white-space: normal; text-align: left; }
+.grid2:has(input[type=date], input[type=time]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(105px * var(--tz, 1))), 1fr)); }
+.view :is(.when, .grid2) input:is([type=date], [type=time]) { padding-inline: 8px; }
+input::placeholder, input { text-overflow: ellipsis; }
+.sbar .btn { width: auto; flex: none; min-width: 120px; }
+.view .seg button { font-size: calc(14px * min(1, 1.12 / var(--tz, 1))) !important; }
+.view .cy-flow button { font-size: calc(12px * min(1, 1.05 / var(--tz, 1))); padding-inline: 0; }
+.view .dstrip button { font-size: calc(12.5px / var(--tz, 1)); }
+@media (max-width: 340px) { .view .seg button { font-size: calc(13px / var(--tz, 1)) !important; } .view :is(.when, .grid2, .pairrow, .fl2) input:is([type=date], [type=time]) { padding-inline: 6px; font-size: 15px; } }
+.pairrow:has(input[type=date], input[type=time]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(112px * var(--tz, 1))), 1fr)); }
+.hset .fl2 { flex-wrap: wrap; } .hset .fl2 .field { flex: 1 1 calc(105px * var(--tz, 1)); } .hset .fl2 input { padding-inline: 8px; }
+.fd-add { flex-wrap: wrap; } .fd-add input[type=time] { min-width: calc(110px * var(--tz, 1)); }
+.view .ex-range button { font-size: calc(14px / var(--tz, 1)); }

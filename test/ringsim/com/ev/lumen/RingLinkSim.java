@@ -307,7 +307,8 @@ ok("nothing waits on an older ring", timesOnly || third < 4000);
             fresh(); Sim.tapMs = 300;
             final Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
             pairThenSync(); closeParked();
-            RingLink.write(ctx, "featuresOn", "2026-01-01");
+            final String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+            RingLink.write(ctx, "featuresOn", day);
             RingLink.ASK_MS = 100; RingLink.SAME_MS = 700; RingLink.CHECK_MS = 600;
             r.asked.clear(); r.bpm = 0;
             Hr h = new Hr();
@@ -327,7 +328,7 @@ ok("nothing waits on an older ring", timesOnly || third < 4000);
             h.stop();
             eq("ends without an error", null, h.error);
             eq("back to automatic", 1, r.mode3);
-            eq("the day's setup is left as it was", "2026-01-01", RingLink.read(ctx, "featuresOn").trim());
+            eq("the day's setup is left as it was", day, RingLink.read(ctx, "featuresOn").trim());
             eq("no link left open after a workout", 0, Sim.live);
             ok("the ring log never holds the heart rate", logged("workout heart rate ended: asked ") && !logged("170"));
             // Refused: an error, and no number.
@@ -337,6 +338,30 @@ ok("nothing waits on an older ring", timesOnly || third < 4000);
             r.noWorkout = false; h = new Hr(); h.start(new int[]{ 48, 55, 190 }); h.until("live"); r.loseLink(); h.thread.join(15000);
             ok("a lost link ends it: " + h.error, h.error != null && !h.thread.isAlive() && !RingLink.BUSY.get());
             RingLink.ASK_MS = 2000; RingLink.SAME_MS = 30000; RingLink.CHECK_MS = 30000;
+        } });
+
+        // 22. A ring that takes the workout but gives no number (0.133.9): started over as walking, then running, and said when nothing helps.
+        if (!timesOnly) run(22, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
+            pairThenSync(); closeParked();
+            RingLink.ASK_MS = 100; RingLink.NONE_MS = 900;
+            RingLink.write(ctx, "featuresOn", "2026-01-01"); r.asked.clear();
+            r.bpm = 120; r.only = 14;
+            Hr h = new Hr(); h.start(new int[]{ 65535, 55, 190 }); h.until("live");
+            ok("the ring's other measurements are on first", r.asked.indexOf("2f03220b01") >= 0 && r.asked.indexOf("2f03220b01") < r.asked.indexOf("2f072903ffff3732be"));
+            Thread.sleep(700); eq("nothing for a kind it doesn't know", 0, h.got.size());
+            Thread.sleep(1500);
+            eq("started over as walking", 14, r.kind); ok("and the numbers come", h.got.size() > 2 && h.got.get(0) == 120);
+            // Lost for a while in the middle: started over as the same kind, which worked.
+            r.asked.clear(); r.bpm = 0; Thread.sleep(1300); eq("the kind that worked is kept", 14, r.kind); ok("and asked for again", r.asked.indexOf("2f0729030e003732be") >= 0);
+            int had = h.got.size(); r.bpm = 131; Thread.sleep(600); ok("readings carry on", h.got.size() > had);
+            h.stop(); eq("ends without an error", null, h.error); eq("back to automatic", 1, r.mode3);
+            ok("the ring log says so, without the heart rate", logged("no number for") && logged("started over as kind 14") && !logged("131"));
+            // A ring that never gives one: said plainly, after each kind twice.
+            r.only = 99; h = new Hr(); h.start(new int[]{ 14, 55, 190 }); h.thread.join(20000);
+            ok("said plainly: " + h.error, h.error != null && h.error.contains("isn't giving a heart rate") && h.got.isEmpty() && !RingLink.BUSY.get());
+            RingLink.ASK_MS = 2000; RingLink.NONE_MS = 45000;
         } });
 
         // 16. A long night, read with large batches once they are shown to match (0.130). Nothing missing, nothing twice.

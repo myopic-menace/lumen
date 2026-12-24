@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.133.9** · [Live heart rate on the treadmill, and nothing cut off on small phones or with larger text](releases/notes-0.133.9.md)
+
 **0.133.8** · [Typing or saying what to log works for whole sentences, with the time you said](releases/notes-0.133.8.md)
 
 **0.133.7** · [Long work finishes in the background, and one failed request no longer ends the rest](releases/notes-0.133.7.md)

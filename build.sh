@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.133.8}"
-CODE="${CODE:-182}"
+VERSION="${VERSION:-0.133.9}"
+CODE="${CODE:-183}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -127,7 +127,7 @@ mkdir -p $B/rsim
 javac -nowarn -d $B/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 # In parts, side by side: each waits in real time for its pretend ring.
 pids=()
-for part in 1-6 7-9 10-13 14-16 17 18 19 20-21; do java -cp $B/rsim com.ev.lumen.RingLinkSim $part > $B/rsim/$part.log 2>&1 & pids+=($!); done
+for part in 1-6 7-9 10-13 14-16 17 18 19 20-21 22; do java -cp $B/rsim com.ev.lumen.RingLinkSim $part > $B/rsim/$part.log 2>&1 & pids+=($!); done
 for pid in "${pids[@]}"; do wait "$pid" || { cat $B/rsim/*.log; exit 1; }; done
 grep -h "tests passed" $B/rsim/*.log
 

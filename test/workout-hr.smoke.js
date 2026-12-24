@@ -68,4 +68,26 @@ var Z = base(); Z.hrz = { 'hc-1': { at: '2026-09-01T00:30', min: 40, name: 'Run'
 E = open(Z); E.tab('trends'); E.click('vtab', 'explore'); E.click('vtopic', 'activity');
 check('a workout after midnight long ago is found, on the evening it belongs to', /Zone 2 minutes 25 min Latest, Aug 31/.test(E.text()) && !E.errors.length, E);
 
+// 0.133.9: every kind of cardio Lumen offers goes to the ring as the kind it is, the treadmill above all.
+[['Treadmill', 14], ['Walk', 14], ['Run', 12], ['Treadmill run', 12], ['StairMaster', 48], ['Stair climber', 48], ['Cycle', 5], ['Hike', 21], ['Row', 11], ['Elliptical', 7], ['Swim', 13], ['Spin class', 5], ['Peloton', 5], ['Ruck', 14], ['Pickleball', 65535], ['Crunches', 65535]].forEach(function (x) {
+  E = open(base()); E.tab('log'); E.click('fmstart', x[0]); var a = E.phone.live[0] || {};
+  check(x[0] + ' is kind ' + x[1], a.act === x[1] && a.hr === true && a.max >= 150, E);
+});
+// Why there is no number, in words, and a way to ask again.
+E = open(base()); E.tab('log'); E.click('fmstart', 'Treadmill'); t0 = E.st().workout.t0;
+var live = { state: 'waiting', bpm: 0, n: 0, samples: [] }, was = E.o.answer;
+E.o.answer = function (m, a) { return m === 'liveTake' ? live : was(m, a); };
+function shows(o, sec) { live = Object.assign({ bpm: 0, n: 0, samples: [], ex: true }, o); E.clock.now = t0 + sec * 1000; E.ctx.Lumen._wTick(); E.tab('log'); return E.text(); }
+check('a sync going on is named', /Finishing the ring sync Heart rate starts by itself/.test(shows({ state: 'waiting' }, 5)), E);
+check('the first minute is looking, not a hand held wrong', /Finding your heart rate/.test(shows({ state: 'live', quiet: 20 }, 25)) && !/gripping|Try again/.test(E.text()), E);
+check('a ring that never gives one is said, with Try again', /No heart rate from the ring yet/.test(shows({ state: 'live', quiet: 70 }, 75)) && /data-act="fwhr"/.test(E.html()) && !/gripping/.test(E.text()), E);
+check('a refused or lost ring says why and that Lumen keeps trying', /The ring wasn.t found\. Lumen keeps trying\./.test(shows({ state: "error: The ring wasn't found." }, 80)) && /fwhr/.test(E.html()), E);
+check('ended has a way back', /Live heart rate ended/.test(shows({ state: 'ended' }, 85)) && /fwhr/.test(E.html()), E);
+var starts = E.phone.live.length; E.click('fwhr');
+check('Try again asks the ring from the start, in the same workout', E.phone.live.length === starts + 1 && E.phone.live[starts].again === true && E.phone.live[starts].act === 14 && Math.abs(E.phone.live[starts].t0 - t0) < 50, E);
+check('a number shows with its zone', /<b>128<\/b><span>bpm/.test((shows({ state: 'live', quiet: 0, bpm: 128, n: 1, samples: [[t0 + 89000, 128]] }, 90), E.html())) && /Zone \d/.test(E.text()), E);
+check('lost after readings, it may be the hand', /Rest your hand lightly/.test(shows({ state: 'live', quiet: 20, n: 1 }, 120)), E);
+E = open(base()); E.tab('log'); E.click('fmstart', 'Treadmill'); t0 = E.st().workout.t0; E.clock.now = t0 + 1500000; E.click('fwend');
+check('a workout with no readings says so when it ends', /No heart rate came from the ring for this workout/.test(E.text()), E);
+
 console.log(n - bad + ' of ' + n + ' workout heart rate checks passed');
