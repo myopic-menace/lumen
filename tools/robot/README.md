@@ -1,13 +1,13 @@
 # Robot tester
 
-Before a release goes out, a robot installs the real, signed APK on an Android emulator and uses it like a person would. **"Publish release" runs it first and publishes only when it passes** (`.github/workflows/robot.yml`). It takes about 20 minutes. A pull request that brings an APK runs it too, so a problem shows before merging.
+Before a release goes out, a robot installs the real, signed APK on an Android emulator and uses it like a person would. **"Publish release" runs it first and publishes only when it passes** (`.github/workflows/robot.yml`). It takes 10 to 20 minutes. A pull request that brings an APK runs it too, so a problem shows before merging.
 
 What it does:
 1. **Tour.** Visits every screen named in `tour.json`, each time from the same fresh start, then tries the buttons it finds there, least-tried first.
 2. **Phone changes.** Turns the phone, sets the largest text, switches light and dark, leaves and comes back, and lets Android close the app in the background.
 3. **Update.** Installs the version people have now, then this one over it, and opens it.
 
-What counts as a problem: a crash, a freeze, an error in the page, an empty screen, words like `undefined` or `NaN`, a screen it could not reach, and a screen back does not lead out of. Anything that could be the emulator being slow has to happen twice.
+What counts as a problem: a crash, a freeze, an error in the page, an empty screen, words like `undefined` or `NaN`, a screen it could not reach, and a screen back does not lead out of. Anything that could be the emulator being slow has to happen twice. In pictures from the emulator a web page can look cut and repeated; that is the emulator, not the app.
 
 ## When it fails
 Open the run (Actions > Publish release, or Robot tester). The summary lists each problem with the steps before it. The `robot` files at the bottom have pictures, and the words on every screen (`*.txt`). They are in the job's log too: save it with `gh api repos/<owner>/<repo>/actions/jobs/<job id>/logs > log`, then `python3 tools/robot/report.py unpack log <folder>`.
