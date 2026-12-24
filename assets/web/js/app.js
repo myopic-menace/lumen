@@ -6632,7 +6632,7 @@
   var VARIANTS = ['Barbell', 'Dumbbell', 'Kettlebell', 'Cable', 'Machine', 'Smith machine', 'Band', 'Incline', 'Decline', 'Close grip', 'Wide grip', 'Single-arm', 'Single-leg', 'Paused', 'Tempo', 'Assisted', 'Weighted'];
   function strengthForm() {
     var e = logEdit ? LS.find(S, logEdit) : null, pre = e || logForm.pre || {};
-    if (!logForm.sets) logForm.sets = (pre.sets && pre.sets.length ? pre.sets : [{ reps: '' }]).map(function (x) { return { reps: x.reps, kg: x.kg, side: x.side || '' }; });
+    if (!logForm.sets) logForm.sets = (pre.sets && pre.sets.length ? pre.sets : [{ reps: '' }]).map(function (x) { return { reps: x.reps, kg: x.kg, side: x.side || '', goal: x.goal, feel: x.feel }; });
     var mode = logForm.mode || pre.mode || 'total', unit = LS.shownUnit('kg', S.units);
     var names = {}, vars = {}; LS.ofType(S, 'strength').forEach(function (x) { names[x.exercise] = 1; if (x.variant) vars[x.variant] = 1; });
     VARIANTS.forEach(function (v) { vars[v] = 1; });
@@ -6658,7 +6658,7 @@
   function readSets() {
     var mode = logForm.mode || 'total';
     return logForm.sets.map(function (x, i) {
-      var r = val('lf-r' + i), k = val('lf-k' + i), o = { reps: r === '' ? 0 : +r, side: val('lf-s' + i) };
+      var r = val('lf-r' + i), k = val('lf-k' + i), o = { reps: r === '' ? 0 : +r, side: val('lf-s' + i), goal: x.goal, feel: x.feel };
       if (mode !== 'bodyweight' && k !== '') {
         var n = parseFloat(P.commas(k));
         if (S.units === 'us' && typeof x.kg === 'number' && String(toShow({ unit: 'kg' }, x.kg)) === String(n)) o.kg = x.kg; // unchanged: no rounding drift
@@ -6671,7 +6671,7 @@
     var e = logEdit ? LS.find(S, logEdit) : null;
     return { fields: { exercise: val('lf-exercise'), variant: val('lf-variant'), mode: logForm.mode || 'total', sets: readSets(), effort: val('lf-effort'), note: val('lf-note') }, at: readWhen(e) };
   }
-  function keepSets() { if (logForm.sets) logForm.sets = readSets().map(function (x, i) { return { reps: x.reps || '', kg: x.kg, side: x.side }; }); }
+  function keepSets() { if (logForm.sets) logForm.sets = readSets().map(function (x, i) { return { reps: x.reps || '', kg: x.kg, side: x.side, goal: x.goal, feel: x.feel }; }); }
 
   var ACTION_WORD = { repeat: 'Repeat', progress: 'Progress', ease: 'Ease back', hold: 'Hold steady' };
   function planText(p) { return p.sets ? setsText(p) : p.min + ' min' + (p.km ? ' · ' + toShow({ unit: 'km' }, p.km) + ' ' + LS.shownUnit('km', S.units) : ''); }

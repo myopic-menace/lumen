@@ -38,7 +38,7 @@ function app(state, o) {
       case 'saveState': A.state = a.state; return '{"ok":true}';
       case 'ringStatus': return JSON.stringify(Object.assign({ paired: false, pendingPair: false, keySaved: false, busy: false }, o.ring || {}));
       case 'githubGet': return JSON.stringify({ net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: '' });
-      case 'hcStatus': return JSON.stringify({ available: !!o.hc, granted: o.hc ? ['READ_STEPS'] : [] });
+      case 'hcStatus': return JSON.stringify({ available: !!o.hc, granted: o.hc ? ['READ_STEPS'] : [], missing: o.hc ? ['READ_SLEEP'] : [], writeKinds: [] });
       case 'hcRead': A.readId = a.cb; return '{"pending":true}';
       case 'foodGet': return JSON.stringify({ net: false });
       case 'takeActions': return JSON.stringify({ items: [] });

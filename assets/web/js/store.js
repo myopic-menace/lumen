@@ -475,6 +475,7 @@
     if (fields && fields.at !== undefined && !stampOk(fields.at)) throw new Error('Check the time');
     var c = clean(TYPES[e.type].fields, fields || {}, true);
     if (c.errors.length) throw new Error(complaint(TYPES[e.type].fields, fields, c.errors, S.units));
+    if (e.type === 'strength' && c.value.sets) c.value.sets = cleanSets(c.value.sets, 'mode' in c.value ? c.value.mode : e.mode);
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     if (fields && fields.at) { e.at = fields.at; e.day = dayOf(S, fields.at); }
