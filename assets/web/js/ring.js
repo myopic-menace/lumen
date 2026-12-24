@@ -220,13 +220,15 @@
     var len = function (p) { return p.end - p.start; };
     var near = function (a, b) { var h = PL.hour(b.s); return b.start - a.end <= (h >= 21 || h < 6 ? 5 * 36000 : NIGHT); };
     var dark = function (p) { var h = PL.hour(p.s); return h >= 21 || h < 9; };
+    // An early bedtime: from 7 PM, an hour and a half or more, and awake 45 minutes at most before the rest.
+    var early = function (a, b) { return PL.hour(a.s) >= 19 && len(a) >= 54000 && b.start - a.end <= 27000; };
     while (left.length) {
       var i = 0;
       left.forEach(function (p, k) { if (len(p) > len(left[i])) i = k; });
       var got = [left[i]], lo = i - 1, hi = i + 1;
       if (len(left[i]) >= NIGHT || dark(left[i])) {
         while (hi < left.length && dark(left[hi]) && near(got[got.length - 1], left[hi]) && left[hi].end - got[0].start <= 16 * 36000) got.push(left[hi++]);
-        while (lo >= 0 && dark(left[lo]) && len(left[lo]) >= 36000 && near(left[lo], got[0]) && got[got.length - 1].end - left[lo].start <= 16 * 36000) got.unshift(left[lo--]);
+        while (lo >= 0 && (dark(left[lo]) || early(left[lo], got[0])) && len(left[lo]) >= 36000 && near(left[lo], got[0]) && got[got.length - 1].end - left[lo].start <= 16 * 36000) got.unshift(left[lo--]);
       }
       left = left.filter(function (p) { return got.indexOf(p) < 0; });
       if (got.reduce(function (s, p) { return s + len(p); }, 0) < NIGHT) continue;
@@ -641,15 +643,16 @@
      - Lumen is closed, it is before 11:40 and the newest reading is itself sleep, or
      - the readings end over an hour before the usual wake-up, with under 7 hours asleep, the last sleep in them is
        3 hours old at most (a later part would still join it, see joinParts), and there were under 10 minutes of moving
-       about since: a trip to the bathroom, not an early start. With shifts: under 4 hours asleep and
-       asleep within the last half hour. */
+       about since: a trip to the bathroom, not an early start. Sleep that
+       began in the day, and any while working shifts: under 4 hours asleep, and asleep within the last half hour.
+     until: when it is taken as it is if no sync comes: the next 11:40 AM, or 4 hours on for sleep by day. */
   function openNight(out, o) {
     var n = out.lastNight, r = n && out.days[n.day];
     if (!r || !(r.total > 0) || n.day === o.done || o.have) return null;
     var h = PL.hour(n.s), gap = out.newest - Math.max(n.e, n.asleepTo), open;
     if (o.bg && asleepNow(out)) open = true;
-    else if (o.shift) open = r.total < 4 * 3600 && gap <= 1800;
-    else if (h >= 18 || h < 6) {
+    else if (o.shift || h >= 6 && h < 18) open = r.total < 4 * 3600 && gap <= 1800 && !(n.moved >= 10);
+    else {
       var ahead = (Math.round(o.wake) - PL.minute(n.s) + 1440) % 1440; // minutes from falling asleep to the usual wake-up
       open = out.newest < n.s + ahead * 60 - 3600 && r.total < 7 * 3600 && gap <= NIGHT / 10 && !(n.moved >= 10);
     }
@@ -657,7 +660,8 @@
     var rec = {}, left = {};
     Object.keys(r).forEach(function (k) { (NIGHT_KEYS.indexOf(k) >= 0 ? rec : left)[k] = r[k]; });
     if (Object.keys(left).length) out.days[n.day] = left; else delete out.days[n.day];
-    return { day: n.day, to: localIso(Math.max(n.e, n.asleepTo)).slice(0, 16), read: Math.round(out.newest), rec: rec };
+    return { day: n.day, to: localIso(Math.max(n.e, n.asleepTo)).slice(0, 16), read: Math.round(out.newest), rec: rec,
+      until: Math.round(out.newest + (h >= 6 && h < 18 ? 4 * 3600 : ((700 - PL.minute(out.newest) + 1440) % 1440 || 1440) * 60)) };
   }
   // The newest reading is sleep, give or take the 10 minutes the ring gathers movement in, and the morning isn't over.
   function asleepNow(out) {

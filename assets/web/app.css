@@ -3104,3 +3104,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 .ffname { gap: 10px; } .ffname input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(var(--sk-fg), .06); color: var(--text); font: inherit; font-size: 16px; } .ffname .btn.sm { width: auto; flex: none; margin: 0; } .ffname .linkbtn { flex: none; margin: 0; }
 .fdren { display: inline-block; min-height: 44px; margin: 0; padding: 0; }
 .food-lists .line .chip { flex: none; }
+
+/* ===== 0.137.1: the whole name shows while it is changed; no line above the first row of a card without a heading ===== */
+.ffname { flex-wrap: wrap; justify-content: flex-end; padding-block: 10px; } .ffname input { flex: 1 0 100%; }
+.view .duenow:not(.due-fold) > .dnrow:first-child { border-top: 0; }

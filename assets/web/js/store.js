@@ -588,6 +588,7 @@
     var e = find(S, id);
     if (!e || e.del) return false;
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
+    if (e.type === 'food') unportion(S, e);
     var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
     Object.keys(e).forEach(function (k) { delete e[k]; });
     Object.keys(keep).forEach(function (k) { e[k] = keep[k]; });
@@ -894,21 +895,49 @@
     }
     var f = { name: e.name, uses: 1, lastUsed: e.at };
     ITEM_KINDS[kind].forEach(function (d) { if (d.k !== 'name' && d.k !== 'meal' && e[d.k] !== undefined) f[d.k] = e[d.k]; });
-    if (kind === 'food' && e.qty > 0) f.portions = e.qty + ':1';
+    // One from Lumen's own list starts at the list's helping, so "a whole pizza" once doesn't make eight slices the usual.
+    var FD = root.LumenFoods || (typeof require === 'function' ? require('./foods.js') : null), own = kind === 'food' && e.qty > 0 && !e.barcode && FD && FD.usual(e.name);
+    // The same food with a number typed for the day has the list's makeup, only more or less of it.
+    var alike = own && !e.db && e.kcal > 0 && own.kcal > 0 && e.carbs !== undefined && e.fat !== undefined && Math.abs(e.carbs / e.kcal - own.carbs / own.kcal) < .004 && Math.abs(e.fat / e.kcal - own.fat / own.kcal) < .004;
+    if (own && (e.db === own.db || e.db === 'Lumen estimate' || alike)) { Object.assign(f, own); f.portions = f.qty + ':1'; }
+    else if (kind === 'food' && e.qty > 0) {
+      // Saved by the drink, and never as half of one: "2 beers" or "half a bagel" the first time doesn't make that the usual.
+      if (e.drinks > 0 && e.qty > 1 && !/oz|ml|cup/i.test(e.unit || '') || e.qty < 1 && e.qty >= .5 && /^(?:bottle|can|bagel|sandwich|burger|burrito|bar|donut|muffin|cookie|egg|bowl|plate|wrap|glass|drink|slice|serving|small|medium|large)/i.test(e.unit || '')) timesFood(f, 1);
+      f.portions = f.qty + ':1';
+    }
     saveItem(S, kind, f, { now: now });
   }
-  // Remembered portions: a saved food keeps the amount you log most often, with its numbers, so one tap logs your usual.
+  // A saved food at another amount, its numbers in step.
+  function timesFood(it, qty) {
+    var r = qty / it.qty; it.qty = qty;
+    FOOD_NUTR.forEach(function (k) { if (it[k] !== undefined) it[k] = k === 'kcal' || k === 'sodium' || k === 'caffeine' ? Math.round(it[k] * r) : Math.round(it[k] * r * 100) / 100; });
+  }
+  /* Remembered portions: a saved food moves to another amount once that is clearly the usual: logged three times or more, and more
+     often than the amount it has. Once is never enough ("half a huel"), and an entry never changes what one of it holds: a number
+     typed for one day ("huel 200") stays with that day. Only editing the saved food does that. */
   function portion(it, e) {
     if (!(e.qty > 0)) return;
-    var m = {}; String(it.portions || '').split(',').forEach(function (p) { var a = p.split(':'); if (+a[0] > 0) m[a[0]] = +a[1] || 0; });
-    m[e.qty] = (m[e.qty] || 0) + 1;
-    var keys = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }).slice(0, 6), best = keys[0];
-    if (m[e.qty] === m[best]) best = String(e.qty);
-    it.portions = keys.map(function (k) { return k + ':' + m[k]; }).join(',');
-    if (+best === +e.qty) {
+    if (!(it.qty > 0) || it.kcal === undefined && +it.qty === +e.qty) { // saved by name alone: the first numbers fill it in
+      if (!(it.qty > 0) && it.kcal !== undefined) return;
       it.qty = e.qty; if (e.unit) it.unit = e.unit;
-      FOOD_NUTR.forEach(function (k) { if (e[k] !== undefined) it[k] = e[k]; else delete it[k]; });
+      FOOD_NUTR.forEach(function (k) { if (e[k] !== undefined) it[k] = e[k]; });
     }
+    var u = function (x) { return String(x || '').toLowerCase().replace(/ \(.*$/, '').replace(/s$/, ''); };
+    if (u(it.unit) !== u(e.unit)) return; // "8 oz" of something kept by the bottle says nothing about bottles
+    var m = {}; String(it.portions || '').split(',').forEach(function (p) { var a = p.split(':'); if (+a[0] > 0) m[a[0]] = +a[1] || 0; });
+    if (!m[it.qty]) m[it.qty] = Math.max(1, (it.uses || 1) - 1);
+    m[e.qty] = (m[e.qty] || 0) + 1;
+    // ^amount: what it was set to, before it moved. An edit makes the first amount and the saved one differ, and then it no longer counts.
+    var set = parseFloat(it.portions) === +it.qty && /,\^([\d.]+)/.exec(it.portions || '');
+    var from = +it.qty, moved = +e.qty !== from && m[e.qty] >= 3 && m[e.qty] > m[from];
+    if (moved) timesFood(it, e.qty);
+    it.portions = Object.keys(m).sort(function (a, b) { return (+b === +it.qty) - (+a === +it.qty) || m[b] - m[a]; }).slice(0, 6).map(function (k) { return k + ':' + m[k]; }).join(',') + (moved || set ? ',^' + (set ? set[1] : from) : '') + (moved ? ',@' + from + '=' + e.id : ''); // which log moved it, so its Undo moves it back
+  }
+  function unportion(S, e) {
+    var it = foodCalled(S, e.name), back = it && /,@([\d.]+)=(.+)$/.exec(it.portions || '');
+    if (!it || !it.portions) return;
+    if (back && back[2] === e.id) timesFood(it, +back[1]);
+    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] === +e.qty && a[1] > 1 ? a[0] + ':' + (a[1] - 1) : p; }).join(',');
   }
 
   /* ---------- meal combos: several saved foods logged as one ---------- */

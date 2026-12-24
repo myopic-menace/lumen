@@ -83,6 +83,20 @@ async function closed(st, ring, now, lastSync) {
     ok('sleeping in: the morning summary waits until the night is over, noon at the latest');
   }
 
+  { // Sleep by day, looked at in the middle.
+    const day = i => ({ s: at(addDay(D0, i), 540), e: at(addDay(D0, i), 990), hr: 54, rm: 48 }), ring = new Ring(at(addDay(D0, -1), 720)), S = []; for (let i = 0; i < N; i++) S.push(day(i));
+    S.forEach(x => ring.sleep(x)); ring.minutes(at(addDay(D0, -1), 720), at(last, 1300), t => S.some(x => t >= x.s && t < x.e) ? .9 : 1.7); for (let t = at(D0, -600); t < at(last, 1300); t += 216e5) ring.clock(t);
+    const st = state(); st.profile.wake = '16:30'; st.profile.bed = '09:00'; const clock = { now: at(D0, 1020) }, P = new Phone(st, clock, ring, () => null); await P.settle();
+    for (let i = 0; i < N - 1; i++) await P.at(at(addDay(D0, i), 1020), false);
+    await P.at(at(last, 735), false); assert(/Your night isn't over yet/.test(P.A.text()) && !(P.st().days[last] || {}).total, P.A.text().slice(0, 300));
+    await P.at(at(last, 1020), false); assert(P.st().days[last].total > 7 * 3600 && !P.st().nightOpen);
+    // Fell asleep at 8 PM, a look at 11:50 PM: still the same night after midnight, and the day before keeps its own.
+    const R = life(400), E = new Ring(at(addDay(D0, -1), 720)); E.ev = R.ev.filter(e => e[0] < at(last, -240) || e[0] > at(last, 0)); const n0 = { s: at(last, -240), e: at(last, 400), hr: 54, rm: 48 }; E.ev = E.ev.filter(e => e[0] < n0.s || !/^E (5d|6a|75|8b|76) /.test(e[1])); E.sleep(n0);
+    const Q = await upTo(E); await Q.at(at(last, -10), false); const was = Q.st().days[addDay(last, -1)].total; assert(was > 7 * 3600); await Q.at(at(last, 5), true); assert.strictEqual(Q.st().days[addDay(last, -1)].total, was);
+    await Q.at(at(last, 430), false); assert(Q.st().days[last].total > 10 * 3600, Q.st().days[last].total / 3600);
+    ok('sleep by day waits too, and a night begun at 8 PM never lands on the day before');
+  }
+
   /* A flight. Days before it stay on the clock they were lived on. */
   const walks = st => st.log.filter(e => !e.del && e.type === 'cardio').map(e => e.at + ' ' + e.min), noon = t => { const m = (t - at(iso(t), 0)) / 6e4; return m >= 725 && m < 750; };
   const days = st => Object.keys(st.days).filter(d => d < last).map(d => { const r = st.days[d]; return [d, r.bedStart, r.bedEnd, r.total, r.activeCal, r.activityHours, (r.moves || []).map(m => m.start).join()].join(' '); });
@@ -109,7 +123,7 @@ async function closed(st, ring, now, lastSync) {
     assert.strictEqual(PL.note(zones, t0), false); assert.deepStrictEqual(zones, [{ at: 0, tz: 'America/Denver' }]);
     PL.use(zones); assert.strictEqual(PL.wall(t0), '2026-11-12T12:05'); const plain = PL.iso(t0);
     setZone('Asia/Tokyo');
-    assert.strictEqual(PL.note(zones, t0 + 9e4, { tz: 'Asia/Tokyo', at: t0 + 5e4 }), true); assert.strictEqual(zones[1].at, t0 + 5e4, 'the phone knows when it changed');
+    assert.strictEqual(PL.note(zones, t0 + 9e4, { tz: 'Japan', at: t0 + 5e4 }), true); assert.strictEqual(zones[1].at, t0 + 5e4, 'the phone knows when it changed');
     PL.use(zones); assert.strictEqual(PL.iso(t0), plain); assert.strictEqual(PL.wall(t0 + 6e4).slice(0, 10), '2026-11-13');
     assert.strictEqual(new Date(PL.dayBefore(t0) * 1000).toISOString(), '2026-11-11T07:00:00.000Z', 'midnight the day before, in Denver');
     PL.note(zones, t0 + 40 * 864e2); assert.strictEqual(zones.length, 1, 'old changes go');

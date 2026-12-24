@@ -51,7 +51,7 @@ const seed = (now, times) => {
   const it = () => A.st().items.food.filter(f => f.id === A.food)[0];
   check('it is renamed everywhere it is used', it().name === 'Lunch bottle' && A.st().foodDay.routines[0].name === 'Lunch bottle' && /Lunch bottle/.test(A.text()));
   A.click('ffedit'); A.click('xhearlog', '2 shake'); check('the old name logs it under the new one, and makes no second usual', A.last().name === 'Lunch bottle' && A.last().kcal === 600 && A.st().items.food.length === 1, JSON.stringify(A.last()));
-  A.tab('today'); const n0 = A.foods().length; A.click('ltfood', A.food); check('on Today one tap logs a usual, by its new name, and the kcal follow', /Lunch bottle/.test(A.html()) && A.foods().length === n0 + 1 && /1,200 kcal so far/.test(A.text()), A.text().slice(0, 600)); A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzfind');
+  A.tab('today'); const n0 = A.foods().length; A.click('ltfood', A.food); check('on Today one tap logs a usual, by its new name, and the kcal follow', /Lunch bottle/.test(A.html()) && A.foods().length === n0 + 1 && /900 kcal so far/.test(A.text()), A.text().slice(0, 600)); A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzfind');
   A.click('ffname', A.food); A.field('ff-name', ' '); A.click('ffnamed', A.food); check('an empty name changes nothing', it().name === 'Lunch bottle');
   A.field('ff-name', 'Bottle'); A.click('ffnamed', A.food); A.undo(); check('Undo gives the name back', it().name === 'Lunch bottle');
 }
@@ -60,6 +60,6 @@ const seed = (now, times) => {
   LS.saveItem(s, 'habit', { name: 'Stretch', tod: 'morning', created: '2026-12-01' }); LS.saveItem(s, 'habit', { name: 'No scrolling in bed', tod: 'evening', created: '2026-12-01' }); LS.saveItem(s, 'todo', { name: 'Call the dentist', due: '2026-12-07', created: '2026-12-01' });
   const at = h => { const A = app(JSON.parse(JSON.stringify(s)), { clock: { now: new Date(2026, 11, 9, h, 20).getTime() } }); A.tab('today'); return A; }, B = at(17);
   check('Due now is one closed line that counts', /<details class="glass card duenow due-fold" data-fold="due"><summary>/.test(B.html()) && / left<\/span>/.test(B.html()));
-  check('a habit for the evening waits for it', !/No scrolling/.test(B.html()) && /No scrolling/.test(at(18).html())); check('a late to-do does not lead the evening, and stays in the fold', !/One next step<\/small><b>Call the dentist/.test(B.html()) && /Call the dentist/.test(B.html()));
+  check('after 5 PM a morning habit is no longer the next step', !/Stretch/.test((B.text().split('One next step')[1] || '').slice(0, 60)), B.text().slice(0, 500)); check('a habit for the evening waits for it', !/No scrolling/.test(B.html()) && /No scrolling/.test(at(18).html())); check('a late to-do does not lead the evening, and stays in the fold', !/One next step<\/small><b>Call the dentist/.test(B.html()) && /Call the dentist/.test(B.html()));
 }
 console.log(n - bad + ' of ' + n + ' checks passed'); process.exit(bad ? 1 : 0);

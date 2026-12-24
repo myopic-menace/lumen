@@ -201,7 +201,7 @@ t('remembered portions and the meal guess', () => {
   LS.add(S, 'food', { name: 'Huel', qty: 1, unit: 'bottle', kcal: 400, meal: 'lunch' }, { at: '2026-05-20T12:00' });
   LS.add(S, 'food', { name: 'Huel', qty: 2, unit: 'bottle', kcal: 800 }, { at: '2026-05-21T12:00' });
   let it = LS.items(S, 'food')[0];
-  assert.strictEqual(it.qty, 2); // a tie goes to the latest
+  assert.strictEqual(it.qty, 1); assert.strictEqual(it.kcal, 400); // once is not a habit
   LS.add(S, 'food', { name: 'Huel', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-05-22T12:00' });
   LS.add(S, 'food', { name: 'Huel', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-05-23T12:00' });
   LS.add(S, 'food', { name: 'Huel', qty: 3, unit: 'bottle', kcal: 1200 }, { at: '2026-05-24T12:00' });
@@ -209,6 +209,27 @@ t('remembered portions and the meal guess', () => {
   assert.strictEqual(it.qty, 1); assert.strictEqual(it.kcal, 400);
   const e = LS.logSaved(S, 'food', it.id, { at: '2026-05-25T08:10' });
   assert.strictEqual(e.meal, 'breakfast'); assert.strictEqual(e.kcal, 400);
+});
+
+t('a usual changes only when it is edited, or when another amount is clearly the usual', () => {
+  const S = fresh(), at = i => ({ at: '2026-05-' + (10 + i) + 'T12:00' });
+  LS.saveItem(S, 'food', { name: 'Shake', qty: 1, unit: 'bottle', kcal: 400, protein: 35 });
+  const it = () => { const x = LS.items(S, 'food').filter(f => f.name === 'Shake')[0]; return [x.qty, x.kcal, x.protein]; };
+  LS.add(S, 'food', { name: 'Shake', qty: 1, unit: 'bottle', kcal: 930, protein: 81 }, at(0)); assert.deepStrictEqual(it(), [1, 400, 35]); // a number typed for one day
+  LS.add(S, 'food', { name: 'Shake', qty: .5, unit: 'bottle', kcal: 200 }, at(1)); assert.deepStrictEqual(it(), [1, 400, 35]);
+  LS.add(S, 'food', { name: 'Shake', qty: 8, unit: 'oz', kcal: 250 }, at(2)); assert.deepStrictEqual(it(), [1, 400, 35]);
+  [3, 4, 5].forEach(i => LS.add(S, 'food', { name: 'Shake', qty: 2, unit: 'bottles', kcal: 800 }, at(i))); assert.deepStrictEqual(it(), [2, 800, 70]);
+  // The first time it is logged doesn't make half of one, or two beers, the usual.
+  LS.add(S, 'food', { name: 'Bagel', qty: .5, unit: 'bagel', kcal: 135 }, at(6)); LS.add(S, 'food', { name: 'Beer', qty: 2, unit: 'cans', kcal: 310, drinks: 2 }, at(6));
+  const g = n => LS.items(S, 'food').filter(f => f.name === n)[0]; assert.deepStrictEqual([g('Bagel').qty, g('Bagel').kcal, g('Beer').qty, g('Beer').kcal, g('Beer').drinks], [1, 270, 1, 155, 1]);
+  // From Lumen's list: the ordinary helping, whatever was logged first.
+  global.LumenFoods = require('../assets/web/js/foods.js');
+  LS.add(S, 'food', { name: 'Pizza, any kind', qty: 8, unit: 'slice (14 in)', kcal: 2480, db: 'Lumen estimate' }, at(6)); assert.deepStrictEqual([g('Pizza, any kind').qty, g('Pizza, any kind').kcal], [2, 620]);
+  // Undo on the log that moved a usual moves it back, and later ones count from there.
+  LS.saveItem(S, 'food', { name: 'Bar', qty: 1, unit: 'bar', kcal: 200 }); const two = [6, 7, 8].map(i => LS.add(S, 'food', { name: 'Bar', qty: 2, unit: 'bars', kcal: 400 }, at(i))); assert.strictEqual(g('Bar').qty, 2); LS.remove(S, two[2].id); assert.deepStrictEqual([g('Bar').qty, g('Bar').kcal], [1, 200]);
+  LS.add(S, 'food', { name: 'Bar', qty: 2, unit: 'bars', kcal: 400 }, at(9)); assert.strictEqual(g('Bar').qty, 2);
+  // Saved by name alone, the first numbers fill it in.
+  LS.saveItem(S, 'food', { name: 'Stew' }); LS.add(S, 'food', { name: 'Stew', qty: 1, unit: 'bowl', kcal: 300 }, at(7)); assert.deepStrictEqual([g('Stew').qty, g('Stew').kcal], [1, 300]);
 });
 
 t('meal combos log several foods at once', () => {

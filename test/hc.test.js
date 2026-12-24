@@ -289,4 +289,18 @@ t('an afternoon nap is a nap, on its own or beside a night', () => {
   assert.ok(HC.build({ sleep: [sess(d, '2026-12-10T09:30', '2026-12-10T16:00')] }).days[d].total > 6 * 3600);
 });
 
+t('parts and pieces: an unmeasured half counts as an estimate, a piece never beats a whole night', () => {
+  const d = '2026-12-10', bare = (a, b, o) => ({ ...sess(d, a, b, o), deep: 0, rem: 0, light: 0, awake: 0, stages: 0 });
+  const x = HC.build({ sleep: [sess(d, '2026-12-09T22:30', '2026-12-10T02:00'), bare('2026-12-10T02:45', '2026-12-10T06:45')] }).days[d];
+  assert.deepStrictEqual([x.total, x.sleepEstimated, x.deep], [7.5 * 3600 - 600, true, undefined]);
+  const y = HC.build({ sleep: [sess(d, '2026-12-09T22:30', '2026-12-10T00:00', RING), sess(d, '2026-12-09T22:30', '2026-12-10T06:30')] }).days[d];
+  assert.deepStrictEqual([y.sleepSource, y.timeInBed], [FIT, 8 * 3600]);
+  // A doze in the evening is no night, and an early bedtime in two parts is one.
+  const z = HC.build({ sleep: [sess(d, '2026-12-10T21:10', '2026-12-10T21:50')] }).days[d]; assert.strictEqual(z.total, undefined); assert.strictEqual(z.hcNaps.length, 1);
+  const w = HC.build({ sleep: [sess('2026-12-09', '2026-12-09T20:45', '2026-12-09T23:30'), sess(d, '2026-12-09T23:50', '2026-12-10T05:30')] }).days;
+  assert.deepStrictEqual(Object.keys(w), [d]); assert.strictEqual(w[d].bedStart.slice(11, 16), '20:45');
+  // An hour on the sofa before bed stays a nap.
+  const v = HC.build({ sleep: [sess('2026-12-09', '2026-12-09T20:00', '2026-12-09T21:00'), sess(d, '2026-12-09T22:30', '2026-12-10T06:30')] }).days; assert.strictEqual(v[d].bedStart.slice(11, 16), '22:30');
+});
+
 console.log('\n' + n + ' Health Connect tests passed');

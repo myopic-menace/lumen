@@ -1117,21 +1117,21 @@
     if (a === 'bduemore') { go('habits'); return true; }
     return false;
   }
-  // The morning summary's one line: sleep and readiness from last night, then the one next step. Null without a night.
   /* ---------- a night still going (0.137) ----------
      S.nightOpen is the night so far: { day, to: the last sleep in it, read: the newest reading, rec }. The next ring
-     sync after getting up replaces it with the whole night. Without one it is taken as it is from 11:40, or when the
+     sync after getting up replaces it with the whole night. Without one it is taken as it is from `until` on (openNight in ring.js), or when the
      person says they are up. */
   var stillAsleep = false;
   function beforeNoon() { var d = new Date(); return d.getHours() * 60 + d.getMinutes() < 700; } // 11:40: the morning read looks for the last time after it
-  function nightOpen() { var n = S.nightOpen; return n && n.rec && n.day === today() && !(S.days[n.day] || {}).total ? n : null; }
+  function nightOpen() { var n = S.nightOpen; return n && n.rec && Date.now() / 1000 < nightUntil(n) && !(S.days[today()] || {}).total ? n : null; }
+  function nightUntil(n) { return n.until || n.read + 8 * 3600; }
   function nightTake() {
     var n = S.nightOpen, day = {}; if (!n) return;
     delete S.nightOpen;
     if (n.rec && !((S.days[n.day] || {}).total > 0)) { day[n.day] = n.rec; RG.merge(S.days, srcCheck(day, 'ring')); }
     cache = {};
   }
-  function nightSettle() { var n = S.nightOpen; if (n && (n.day !== today() || !beforeNoon())) { nightTake(); return true; } return false; }
+  function nightSettle() { var n = S.nightOpen; if (n && Date.now() / 1000 >= nightUntil(n)) { nightTake(); return true; } return false; }
   function nightCard() {
     var n = nightOpen(); if (!n) return '';
     var t = clock(n.to.slice(11));
@@ -1140,6 +1140,7 @@
   }
   // Whether the closed page should look again later: the ring still saw sleep, or the night on hold isn't finished.
   function nightWaits() { return beforeNoon() && (stillAsleep || !!nightOpen()); }
+  // The morning summary's one line: sleep and readiness from last night, then the one next step. Null without a night.
   function morningSummary() {
     if (nightWaits()) return { skip: true, wait: true };
     var d = today(), r = S.days[d];
@@ -5083,7 +5084,7 @@
     if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
 
-    if (a === 'vnightup') { S.nightUp = today(); nightTake(); saveNow(); render(); return true; }
+    if (a === 'vnightup') { if (S.nightOpen) S.nightUp = S.nightOpen.day; nightTake(); saveNow(); render(); return true; }
     if (a === 'vday') { if (S.days[id]) { cur = id; go('today'); } else openLogDay(id); return true; }
     return false;
   }
@@ -6004,10 +6005,15 @@
   // What was typed, read as entries: one tap logs it, a tap on the words opens it to check first.
   function typedRow(q, saved) { // saved: one of your own foods is worth a row too, because no list shows it
     var r; try { r = hear(q); } catch (e) { return ''; }
-    var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && x.fields.qty <= 1) return '';
+    var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && LS.items(S, 'food').some(function (f) { return f.id === x.itemId && (f.qty || 1) === x.fields.qty; })) return '';
     var say = function (i) { return i.label + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
     return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? x.label : r.items.length + ' entries') + '</b><i>' +
-      esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>';
+      esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
+  }
+  // "Steak 1200" can be calories or noon: the other way it could be meant is one tap away.
+  function eitherRow(r) {
+    var q = r.either, o = q && hear(q), x = o && o.items[0]; if (!x || o.unknown.length) return '';
+    return '<div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>Or ' + esc(x.at ? whenSaid(x) : num(x.fields.kcal) + ' kcal') + '</b><i>' + esc(x.label + ' · ' + x.detail) + '</i></button><button class="btn sm ghost" data-act="xhearlog" data-id="' + esc(q) + '">Log</button></div>';
   }
   // A food Lumen has never heard of can still be logged in one tap, by how big it was.
   var GUESS = [[200, 'Snack', 'snack'], [600, 'Meal', 'meal'], [1000, 'Big meal', 'big meal']];
@@ -7006,7 +7012,7 @@
     }
     var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : LS.quick(S, 'food', 1)[0]; // food at set times has its own card
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
-    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.no && !x.done && !x.h.avoid && partDue(x.h) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
+    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.no && !x.done && !x.h.avoid && partDue(x.h) && !(hr >= 17 && x.h.tod === 'morning') && !(x.h.tod === 'evening' && hr < (S.nightHour ?? 20) - 2) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
     if (hab) hab.streak = HB.streak(S, hab.h, d);
     if (hab) if (ok(o = { text: hab.h.name, sub: 'Habit' + (hab.streak > 1 ? ' · ' + hab.streak + '-day streak' : ''), act: 'nahabit', id: hab.h.id, btn: hab.h.kind === 'check' ? 'Tick' : '+' + (hab.h.step || 1) })) return o;
     if (!s.checkedIn) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;
@@ -7562,7 +7568,7 @@
     let none = '<p class="muted">No matching events</p>';
     if (term.length >= 4 && !rows && !picks && !said) {
       const r = hear(query.trim());
-      none = r.left.length && !r.unknown.length ? '<p class="muted">Nothing to log: that reads as something you didn’t have.</p>' : /[a-z]{3}/.test(term) ? none + guessRow(query) : none;
+      none = r.left.length && !r.unknown.length ? '<p class="muted">' + (r.other ? 'That isn’t food. Supplements, medicines and exercise have their own pages in Log.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(term) ? none + guessRow(query) : none;
     }
     return said+(picks ? '<div class="kicker">Quick add</div>'+picks : '')+
       (rows ? '<div class="kicker">Browse</div>'+rows : picks || said ? '' : none);
