@@ -3495,7 +3495,7 @@
     });
     Object.keys(by).sort().forEach(function (k) {
       var o = by[k], dec = Object.keys(o.days).some(function (d) { return o.days[d] % 1; }) ? 1 : 0;
-      TM[k] = { name: o.name, say: o.name, unit: o.unit, tu: o.unit, x: true, get: function (d) { return o.days[d] === undefined ? null : o.days[d]; },
+      TM[k] = { name: o.name, say: /^[A-Z][a-z]{3,}/.test(o.name) ? lcFirst(o.name) : o.name, unit: o.unit, tu: o.unit, x: true, get: function (d) { return o.days[d] === undefined ? null : o.days[d]; },
         fmt: function (v) { return dec ? (Math.round(v * 10) / 10).toString() : rnd(v); }, better: 0, pts: true, dec: dec, ptsUnit: o.unit ? ' ' + o.unit : '', days: Object.keys(o.days).sort() };
       XM.push(k);
     });
