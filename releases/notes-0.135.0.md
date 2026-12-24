@@ -20,6 +20,8 @@
 
 - Changing a logged strength workout checks the reps and load the way adding one does, and keeps how hard each set felt.
 - "Why these" under your best ranges names where the readings came from in plain words.
+- On a morning your ring shows signs of illness, the step target eases the way it does once you log being ill.
+- Whole health says how much strength or blood pressure changed since last month, not only that it did.
 - Ranges that go below zero read "−0.2 to +0.4", and a bedtime range across midnight says PM and AM.
 
 A new check taps through the app at random before every release.

@@ -84,7 +84,7 @@
       if (!S.length) return { so: 'no strength logged', rows: [['Strength workouts', 'None logged']] };
       if (gap(all[0].d, end) < 13 || wk < 2 && gap(S[S.length - 1].d, end) >= SPAN) return { so: 'not enough weeks yet', rows: [['Last strength workout', x.nice(S[S.length - 1].d)]] };
       var m = M.reduce(function (t, o) { return t + o.s; }, 0) / 4, n = M.filter(function (o) { return o.s > 0; }).length / 4;
-      return { day: S[S.length - 1].d, say: Math.round(m) + ' minutes a week', rows: [['Strength', Math.round(m) + ' minutes a week'], ['Strength days', (Math.round(n * 10) / 10) + ' a week']],
+      return { day: S[S.length - 1].d, say: Math.round(m) + ' minutes over ' + (Math.round(n * 10) / 10) + (Math.round(n * 10) === 10 ? ' day a week' : ' days a week'), rows: [['Strength', Math.round(m) + ' minutes a week'], ['Strength days', (Math.round(n * 10) / 10) + ' a week']],
         pts: worst([pt(m, [[0, 0], [15, LOW], [40, GOOD], [60, 100]]), pt(n, [[0, 0], [0.7, LOW], [1.75, GOOD], [2, 100]])]) };
     },
     bp: function (x, end) {
@@ -173,6 +173,8 @@
     KEYS.forEach(function (k) {
       var a = now[k], b = was[k], d = a.pts === null || b.pts === null ? 0 : a.pts - b.pts;
       a.move = k === 'blood' ? a.moved || 0 : Math.abs(d) >= (MOVED[k] || STEP) ? (d > 0 ? 1 : -1) : 0;
+      // What it was four weeks ago, where that line holds everything the rating looks at.
+      a.was = a.move && (k === 'str' || k === 'bp') && b.say !== a.say ? b.say : '';
     });
     // Something the health watch wants seen always counts as needing work, even where there is too little to rate.
     (x.watch || []).forEach(function (w) { var a = now[CAP[w.id]]; if (!a || a.cap) return; a.cap = w; a.state = 0; if (a.pts === null) { a.say = w.title; a.day = /^\d{4}-\d\d-\d\d$/.test(w.key) ? w.key : ''; } });

@@ -2045,7 +2045,7 @@
     var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx, noSize: t || !/^(height|weight|height and weight)$/.test(vo2Needs()) ? '' : vo2Needs() };
     if (t && t.measured) { who.vo2 = t.sea || t.v; who.vo2wk = Math.max(0, Math.round((Date.parse(today()) - Date.parse(t.day)) / 6048e5)); }
     else { var g = vo2For(SC.addDays(mon, -1)); if (g && !g.measured) who.guess = g.sea || g.v; }
-    return { who: who, weeks: LF.weeks(roadDays(), mon), sickNow: mon === LF.monday(today()) && bodyOff(today()) };
+    return { who: who, weeks: LF.weeks(roadDays(), mon), sickNow: mon === LF.monday(today()) && unwell(today()) };
   }
   // Nights spent awake need a different fix than more time in bed: three of the last seven check-ins that say so hold it back.
   function sleepless() { return !S.sample && spanDays(today(), 7).filter(function (d) { var n = LS.checkin(S, d)?.night; return n && n !== 'neither'; }).length >= 3; }
@@ -13242,7 +13242,7 @@
     var n = Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
     return n <= 0 ? n === 0 ? 'Today' : nice(d, true) : n === 1 ? 'Yesterday' : n < 14 ? n + ' days ago' : nice(d, true) + (d.slice(0, 4) !== today().slice(0, 4) ? ', ' + d.slice(0, 4) : '');
   }
-  function whMove(a) { return a.state === null || !a.move ? '' : a.move > 0 ? 'Better than last month' : 'Worse than last month'; }
+  function whMove(a) { return a.state === null || !a.move ? '' : (a.move > 0 ? 'Better than last month' : 'Worse than last month') + (a.was ? ', when it was ' + a.was : ''); }
   function wholeSay() { var t = WH.tally(wholeNow()); return !t.known ? 'See what each area needs' : t.work ? t.work + (t.work === 1 ? ' area needs work' : ' areas need work') : t.known + ' of 12 areas rated'; }
   function wholeRow() { return '<div class="glass sk-list wh-door">' + weekLink('mopen', 'whole', 'Whole health', wholeSay(), badge('pulse', 'aqua')) + '</div>'; }
   // Sunday in one line, for Today's row.
@@ -13306,7 +13306,7 @@
   function whStep(n) { return '<div class="glass card lr-big wh-next"><span class="kicker">Your one next step</span><h2>' + esc(n.title) + '</h2><p>' + esc(n.text) + '</p>' + (n.btn ? '<button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' : '') + '</div>'; }
   function viewWhole() {
     LV.use({ esc: esc, ic: ic });
-    var P = wholeNow(), n = wholeNext(), t = WH.tally(P), sun = isSunday() && !S.sample, m = sun ? roadModel() : null, names = function (L) { return L.map(function (k) { return '<b>' + esc(whArea(k)[1]) + '</b>'; }).join(', '); };
+    var P = wholeNow(), n = wholeNext(), t = WH.tally(P), sun = isSunday() && !S.sample, m = sun ? roadModel() : null, names = function (L) { return L.map(function (k) { return '<b>' + esc(whArea(k)[1]) + '</b>' + (P[k].was ? ' (' + esc(P[k].say) + ', was ' + esc(P[k].was) + ')' : ''); }).join(', '); };
     var sel = whSel || n.k || WH.KEYS.filter(function (k) { return P[k].state === 0; })[0] || 'sleep', a = P[sel], A = whArea(sel), mv = whMove(a);
     var h = metricHead('Whole health') + samplePill();
     if (sun) h += '<div class="glass card lr-look wh-week"><span class="kicker">Your week</span>' + (t.better.length ? '<p>Better than last month: ' + names(t.better) + '.</p>' : '') + (t.worse.length ? '<p>Worse than last month: ' + names(t.worse) + '.</p>' : '') + (t.better.length || t.worse.length ? '' : '<p>No area has clearly changed this month.</p>') + '</div>';
