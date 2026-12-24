@@ -503,7 +503,7 @@
   ["Root beer",1,"can (12 fl oz)",152,0,39.2,0,0,39.2,48,0,370,"bottle=1.4 glass=1","soda pop"],
   ["Lemon-lime soda",1,"can (12 fl oz)",151,0.3,38.3,0,0,38.2,37,0,368,"bottle=1.7 glass=1","sprite 7up pop ginger ale orange soda fanta"],
   ["Wine, white",1,"glass (5 fl oz)",121,0.1,3.8,0,0,1.4,7,0,147,"bottle=5","chardonnay"],
-  ["Cocktail",1,"drink",220,0.3,20,0.1,null,null,null,1,null,"glass=1","margarita mojito mixed drink martini"],
+  ["Cocktail",1,"drink",220,0.3,20,0.1,null,null,null,1,null,"glass=1 floz=.12","margarita mojito mixed drink martini"],
   ["IPA or strong beer",1,"can (12 fl oz)",210,2,18,0,null,null,null,1,null,"pint=1.33 bottle=1 glass=1.33","craft beer"],
   ["Light beer",1,"can (12 fl oz)",103,0.8,5.8,0,0,0.3,14,0,354,"pint=1.33 bottle=1","beer"],
   ["Hard seltzer",1,"can (12 fl oz)",100,0,2,0,null,null,null,1,null,"","white claw truly"],
@@ -600,7 +600,18 @@
   ["Party food, a plate",1,"plate",700,25,60,40,null,null,1500,1,null,"","potluck party food finger food hors d oeuvres appetizers spread"],
   ["Airplane meal",1,"tray",600,25,70,24,null,null,1200,1,null,"","airplane food plane food"],
   ["Hard cider",1,"can (12 fl oz)",200,0,24,0,null,null,null,1,null,"pint=1.33 bottle=1 glass=1.33","cider"],
-  ["Drink, any alcohol",1,"drink",160,0,8,0,null,null,null,1,null,"glass=1","alcoholic drink"]
+  ["Drink, any alcohol",1,"drink",160,0,8,0,null,null,null,1,null,"glass=1","alcoholic drink"],
+  ["Diet soda, caffeine free",1,"can (12 fl oz)",0,0,0,0,null,null,40,0,null,"bottle=1.67 glass=1","caffeinefree"],
+  ["Non-alcoholic beer",1,"can (12 fl oz)",70,1,14,0,null,null,null,1,null,"pint=1.33 bottle=1 glass=1.33","na beer alcohol free near"],
+  ["Long Island iced tea",1,"drink",290,0,24,0,null,null,null,1,null,"glass=1 floz=.08","long island"],
+  ["Mocktail",1,"drink",130,0,32,0,null,null,null,1,null,"glass=1","virgin margarita mojito daiquiri"],
+  ["Apple cider",1,"cup",120,0,29,0,null,null,null,1,null,"mug=1 glass=1.25","hot warm mulled spiced"],
+  ["Kids meal",1,"meal",520,20,62,21,null,null,null,1,null,"","fast food child"],
+  ["Banana split",1,"split",620,9,98,23,null,null,null,1,null,"","sundae ice cream"],
+  ["Short ribs, braised",1,"serving",480,38,8,33,null,null,null,1,null,"","beef wine"],
+  ["Split pea soup",1,"cup",180,10,27,4,null,null,null,1,null,"bowl=1.5","splitpea ham"],
+  ["Caramel macchiato",1,"grande (16 fl oz)",250,10,35,7,null,null,null,1,null,"tall=.75 venti=1.25 small=.75 large=1.25","coffee espresso"],
+  ["Apple cider vinegar",1,"tbsp",3,0,0.1,0,null,null,null,0,null,"glass=2 cup=2 shot=2","acv"]
   ];
   if (typeof module === 'object' && module.exports) module.exports = LIST;
   root.LumenFoodList = LIST;

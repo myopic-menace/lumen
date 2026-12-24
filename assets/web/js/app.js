@@ -5969,7 +5969,7 @@
   // What was typed, read as entries: one tap logs it, a tap on the words opens it to check first.
   function typedRow(q, saved) { // saved: one of your own foods is worth a row too, because no list shows it
     var r; try { r = hear(q); } catch (e) { return ''; }
-    var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && x.fields.qty <= 1) return '';
+    var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && LS.items(S, 'food').some(function (f) { return f.id === x.itemId && (f.qty || 1) === x.fields.qty; })) return '';
     var say = function (i) { return i.label + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
     return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? x.label : r.items.length + ' entries') + '</b><i>' +
       esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>';
@@ -6971,7 +6971,7 @@
     }
     var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : LS.quick(S, 'food', 1)[0]; // food at set times has its own card
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
-    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.no && !x.done && !x.h.avoid && partDue(x.h) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
+    var hab = HB.habitsFor(S, d, true).filter(function (x) { return x.scheduled && !x.excused && !x.skipped && !x.no && !x.done && !x.h.avoid && partDue(x.h) && !(hr >= 17 && x.h.tod === 'morning') && !(x.h.tod === 'evening' && hr < (S.nightHour ?? 20) - 2) && (x.week === null || x.week < 1); }).filter(function (x) { return ok({ act: 'nahabit', id: x.h.id }); })[0];
     if (hab) hab.streak = HB.streak(S, hab.h, d);
     if (hab) if (ok(o = { text: hab.h.name, sub: 'Habit' + (hab.streak > 1 ? ' · ' + hab.streak + '-day streak' : ''), act: 'nahabit', id: hab.h.id, btn: hab.h.kind === 'check' ? 'Tick' : '+' + (hab.h.step || 1) })) return o;
     if (!s.checkedIn) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;
@@ -7527,7 +7527,7 @@
     let none = '<p class="muted">No matching events</p>';
     if (term.length >= 4 && !rows && !picks && !said) {
       const r = hear(query.trim());
-      none = r.left.length && !r.unknown.length ? '<p class="muted">Nothing to log: that reads as something you didn’t have.</p>' : /[a-z]{3}/.test(term) ? none + guessRow(query) : none;
+      none = r.left.length && !r.unknown.length ? '<p class="muted">' + (r.other ? 'That isn’t food. Supplements, medicines and exercise have their own pages in Log.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(term) ? none + guessRow(query) : none;
     }
     return said+(picks ? '<div class="kicker">Quick add</div>'+picks : '')+
       (rows ? '<div class="kicker">Browse</div>'+rows : picks || said ? '' : none);

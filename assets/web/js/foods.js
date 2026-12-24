@@ -149,7 +149,7 @@
   });
   BASICS.forEach(function (x) { if (!x.alt && /^Pizza/.test(x.name)) x.alt = { pizza: 8, pie: 8, whole: 8 }; });
   // Standard drinks in one helping: a beer logged as food counts as alcohol too.
-  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = 1; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
+  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : 1; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
 
   // Typical caffeine by drink name, for a food or label that doesn't give it. Sizes in fl oz where the name says.
   var CAF = [
@@ -224,7 +224,7 @@
   var PART = { bite: .1, sip: .06, spoonful: .1, handful: .4, side: .6 };
   var SIZES = { tiny: .5, little: .7, small: .7, mini: .5, junior: .6, kids: .6, light: .7, medium: 1, regular: 1, normal: 1, usual: 1, average: 1, large: 1.4, big: 1.4, tall: .75, grande: 1, venti: 1.25, huge: 1.8, giant: 1.8, xl: 1.6, footlong: 2 };
   // A number or a size that is part of the name, not an amount.
-  var NAMED = /^(five guys|7 ?-?up|seven up|(3|three) musketeers|5 ?-?hour|a1\b|v8\b|7 layer|seven layer|half and half|8th|big mac|big kahuna|little caesars?|little debbie|small plates?|mini wheats|light beer|double double|double-double|quarter pounder|half pounder|7 ?-?eleven)/;
+  var NAMED = /^(five guys|7 ?-?up|seven up|(3|three) musketeers|5 ?-?hour|a1\b|v8\b|7 layer|seven layer|half and half|8th|big mac|big kahuna|little caesars?|little debbie|small plates?|mini wheats|light beer|double double|double-double|quarter pounder|half pounder|kids meals?|7 ?-?eleven)/;
   function fraction(s) {
     return s.replace(/½/g, ' 1/2').replace(/¼/g, ' 1/4').replace(/¾/g, ' 3/4').replace(/(\d)\s+(\d)\/(\d)\b/g, function (m, a, b, c) { return String(+a + b / c); })
       .replace(/\b(?:(?:three|3)[ -]quarters?)\b(?: of)?(?: an?\b)?/g, '0.75').replace(/\b(?:two|2)[ -]thirds?\b(?: of)?(?: an?\b)?/g, '0.67').replace(/\b(?:a |one |1 )?(quarter|third)(?: of)? (?:an?|the)\b/g, function (m, a) { return a === 'third' ? '0.33' : '0.25'; })
@@ -234,7 +234,7 @@
   function numOf(w) { return /^\d+\/\d+$/.test(w) ? w.split('/')[0] / w.split('/')[1] : /^[\d.]+$/.test(w) ? +w : NUMS.hasOwnProperty(w) ? NUMS[w] : null; }
   // { q, unit, size, k, rest }: q and unit are null when not said, k is what the size word does to an ordinary helping.
   function amount(text) {
-    var s = fraction(' ' + String(text || '').toLowerCase().replace(/[’']/g, '').replace(/[()]/g, ' ')).replace(/\s+/g, ' ').trim(), a = { q: null, unit: null, size: null, k: 1, rest: s }, m;
+    var s = fraction(' ' + String(text || '').toLowerCase().replace(/[’']/g, '').replace(/[()]/g, ' ')).replace(/\s+/g, ' ').trim().replace(/^(?:(?:a|an|the|my|one) )?(?:whole|entire|full) (?=(?:[a-z]+ ){0,3}pizza$)/, '1 '), a = { q: null, unit: null, size: null, k: 1, rest: s }, m;
     s = s.replace(/^(?:(?:about|around|like|maybe|roughly|probably|approximately|just|only|almost|nearly|some|the|my|her|his|their|our|other|a whole(?= [a-z])|an entire(?= [a-z])|whole|entire|a bit of|a little bit of|little bit of|a little|some of the|most of|rest of|first|second|third|last|usual|another|one more|extra|leftover|this|that|these|those)\s+)+(?=\S)/, function (x) { if (/a (little )?bit of|a little/.test(x)) a.k = .5; else if (/most of/.test(x)) a.k = .8; return ''; });
     for (var i = 0; i < 6 && !NAMED.test(s); i++) {
       if ((m = /^(\d+(?:\.\d+)?|\.\d+|\d+\/\d+)\s*x?\s*-?\s*(?=[a-z(])/.exec(s)) && !/^\d+%/.test(s)) { a.q = (a.q || 1) * numOf(m[1]); s = s.slice(m[0].length); }

@@ -94,7 +94,10 @@ function foods(day) { return st().log.filter(function (e) { return e.type === 'f
   var ri = LS.items(S, 'food').filter(function (x) { return x.name === 'Rice'; })[0], bi = LS.items(S, 'food').filter(function (x) { return x.name === 'Beans'; })[0];
   var c = LS.saveCombo(S, 'Lunch', [ri.id, bi.id], { portions: [a, b] });
   LS.add(S, 'food', { name: 'Rice', meal: 'dinner', qty: 300, unit: 'g', kcal: 390 }, { at: d + 'T18:00' });
-  check('logging a bigger portion changes the saved food', LS.items(S, 'food').filter(function (x) { return x.name === 'Rice'; })[0].qty === 300);
+  var rice = function () { return LS.items(S, 'food').filter(function (x) { return x.name === 'Rice'; })[0]; };
+  check('one bigger portion leaves the saved food alone', rice().qty === 150 && rice().kcal === 195);
+  LS.add(S, 'food', { name: 'Rice', meal: 'dinner', qty: 300, unit: 'g', kcal: 390 }, { at: d + 'T18:10' }); LS.add(S, 'food', { name: 'Rice', meal: 'dinner', qty: 300, unit: 'g', kcal: 390 }, { at: d + 'T18:20' });
+  check('three of them make it the usual', rice().qty === 300 && rice().kcal === 390);
   var es = LS.logCombo(S, c.id, { at: d + 'T13:00', meal: 'lunch' });
   check('the meal still logs the portions it was saved with', es.length === 2 && es[0].qty === 150 && es[0].kcal === 195 && es[0].meal === 'lunch' && es[1].qty === 100 && es[0].combo === c.id);
   var old = LS.saveCombo(S, 'Old', [ri.id, bi.id]);

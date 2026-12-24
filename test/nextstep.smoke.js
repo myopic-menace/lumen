@@ -143,8 +143,9 @@ LS.add(HS, 'cardio', { activity: 'Bike', min: 30 }, { at: SAT + 'T08:00' }); // 
 LS.saveItem(HS, 'habit', { name: 'Stretch on the mat', kind: 'check', tod: 'evening', created: '2026-12-01' });
 B = stepAt(HS, 10, 30);
 check('an evening habit is not the next step in the morning', !/Stretch on the mat/.test(B.step), B);
-B = stepAt(HS, 17, 30);
-check('it is from 5 PM', /One next step Stretch on the mat/.test(B.step), B);
+check('nor at 5 PM, with the evening still ahead', !/Stretch on the mat/.test(stepAt(HS, 17, 30).step), B);
+B = stepAt(HS, 18, 5);
+check('it is from 6 PM', /One next step Stretch on the mat/.test(B.step), B);
 // The same for an evening focus habit.
 var FS = person(), fh = LS.saveItem(FS, 'habit', { name: 'Read a paper book', kind: 'check', tod: 'evening', created: '2026-12-01' });
 FS.focus = { id: fh.id, since: '2026-12-01', size: {} };
