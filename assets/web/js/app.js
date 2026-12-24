@@ -2411,7 +2411,7 @@
   function whyCue(what, min, night) { return WN.cue(whyUsual(what), min, whyEnd(night)); }
   // Readiness's own note about a strained body, so this page never says less than Today does.
   function whyFlag() {
-    var s = S.days[today()] ? scores(today()).readiness : null, n = s && s.score !== null && (s.notes || []).map(function (t) { return typeof t === 'string' ? t : t && (t.text || t.t) || ''; }).filter(function (t) { return /strain|below your normal|above your normal|tired|recover/i.test(t); })[0];
+    var s = S.days[today()] ? scores(today()).readiness : null, n = s && s.score !== null && (s.notes || []).map(function (t) { return typeof t === 'string' ? t : t && (t.text || t.t) || ''; }).filter(function (t) { return /^(Your heart rate asleep is .* above|HRV is .* below|Body temperature is|Yesterday was much more active)/.test(t); })[0];
     return n ? n.replace(/, a sign.*$/, '') : '';
   }
   function whyWeek(k) {

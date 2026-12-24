@@ -61,6 +61,7 @@
   // Never "nothing says to hold back" beside a Readiness that says otherwise. flag: Readiness's own first note, when it has one.
   function bodySay(x) {
     var r = x.readiness, known = r !== null && r !== undefined;
+    if (/take it easier/.test(x.flag) && r >= 70) return x.flag;
     if (known && r < 70 || x.flag) return (x.flag ? x.flag.replace(/\.?$/, '. ') : 'Lower than a good day. ') + (x.k === 'strength' ? 'Not low enough to skip it, so stop each set with a few reps left.' : x.k === 'hard' ? 'Swap it for an easy session if the first round feels heavy.' : 'Easy movement still fits, so keep the pace gentle.');
     if (known && x.early) return 'Lumen doesn’t know your normal yet, so go by how you feel.';
     return !known ? 'Readiness has no reading yet.' : 'Nothing in it says to hold back.';
