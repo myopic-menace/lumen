@@ -22,4 +22,12 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Broken nights.** Parts of sleep with a spell awake between them are one night: up to 3 hours awake, or 5 when sleep came back before 6 AM. Time asleep is the parts added up, and the spell awake is listed. An extra part counts only when it starts between 9 PM and 9 AM, lasts half an hour (an hour before the main part) and the ring's own sleep readings fill at least half of it. Under 3 hours in all is not a night.
 
+**A night still going.** Lumen opened at 3 AM, or the morning read while someone sleeps in, finds half a night. It is kept in `S.nightOpen` and not in the day, so it has no scores, until the night is over (`openNight` in `ring.js`). With Lumen closed, that is while the newest reading is itself sleep, until 11:40. Opened by hand, it is when the readings end over an hour before the usual wake-up, with under 7 hours asleep, sleep in the last 3 hours and under 10 minutes of moving about since. The next sync replaces it with the whole night; from 11:40, or when someone says they are up, it counts as it is.
+
+**Sleep from Health Connect.** One app's sessions follow the same rules for parts of a night (`joinSleep` in `hc.js`). A session under 3 hours that starts between 9 AM and 9 PM is a nap. The ring maker's app comes first, else the app with the longest night.
+
+**Time zones.** A reading keeps the clock of the zone it was taken in (`place.js`). The phone notes when its zone changes and `S.zones` keeps those moments, so a sync after a flight builds the days before it the same as before. Around a flight, two ring walks are compared by their real moments, not the clock on the wall. Days saved before 0.137 are left as they are.
+
+**Workouts nobody ended.** Over 3 hours (10 for a hike), or an hour past its goal, Lumen asks when it ended before it can be saved. Heart rate, distance and pauses after that time are left out.
+
 **Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights only.

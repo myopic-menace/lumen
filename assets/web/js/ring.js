@@ -168,12 +168,10 @@
   }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function localDay(unix) { var d = new Date(unix * 1000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function localIso(unix) {
-    var d = new Date(Math.round(unix) * 1000), off = -d.getTimezoneOffset(), sg = off >= 0 ? '+' : '-';
-    off = Math.abs(off);
-    return localDay(unix) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + sg + pad(Math.floor(off / 60)) + ':' + pad(off % 60);
-  }
+  // The wall clock where the reading was taken: after a flight, the days before it keep their own hours (place.js).
+  var PL = root.LumenPlace || (typeof require === 'function' ? require('./place.js') : null);
+  function localDay(unix) { return PL.day(unix); }
+  function localIso(unix) { return PL.iso(unix); }
 
   /* ---------- nights ---------- */
   // 0.133.1: a night broken by a long spell awake is one night. Its parts are joined (joinParts) instead of keeping only
@@ -220,8 +218,8 @@
   function joinParts(parts) {
     var left = parts.slice().sort(function (a, b) { return a.start - b.start; }), out = [];
     var len = function (p) { return p.end - p.start; };
-    var near = function (a, b) { var h = new Date(b.s * 1000).getHours(); return b.start - a.end <= (h >= 21 || h < 6 ? 5 * 36000 : NIGHT); };
-    var dark = function (p) { var h = new Date(p.s * 1000).getHours(); return h >= 21 || h < 9; };
+    var near = function (a, b) { var h = PL.hour(b.s); return b.start - a.end <= (h >= 21 || h < 6 ? 5 * 36000 : NIGHT); };
+    var dark = function (p) { var h = PL.hour(p.s); return h >= 21 || h < 9; };
     while (left.length) {
       var i = 0;
       left.forEach(function (p, k) { if (len(p) > len(left[i])) i = k; });
@@ -522,7 +520,7 @@
       var len = e - s;
       if (len < 600 || len > 4 * 3600) return;
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
-      var h = new Date(s * 1000).getHours();
+      var h = PL.hour(s);
       if (h < 9 || h >= 21) return;
       if (seen.some(function (x) { return s < x[1] && e > x[0]; })) return;
       seen.push([s, e]);
@@ -549,7 +547,7 @@
         var o = out[day] = out[day] || { cal: 0, secs: 0, by: {} };
         o.secs += bin;
         if (m < 1.5) return;
-        var c = (m - 1) * kg * bin / 3600, w = new Date(t * 1000), five = Math.floor((w.getHours() * 60 + w.getMinutes()) / 5) * 5;
+        var c = (m - 1) * kg * bin / 3600, five = Math.floor(PL.minute(t) / 5) * 5;
         o.cal += c; o.by[five] = (o.by[five] || 0) + c;
       });
     });
@@ -625,7 +623,45 @@
       a.activeCalSource='ring';
       a.activityWeightKg = weightKg || 75;
     });
-    return { days: res, events: P.events.length, dated: true, newest: last };
+    // The newest night and the newest moment of sleep, for openNight.
+    var marks = sleepPoints(P.events), slept = marks.length ? toUnix(marks[marks.length - 1]) : null, late = Object.keys(ns).sort().pop(), moved = 0;
+    if (late) P.events.forEach(function (e) { if (e.met) e.met.forEach(function (m, k) { if (m >= 1.5 && e.ts - (e.met.length - k) * 600 > marks[marks.length - 1]) moved++; }); });
+    return { days: res, events: P.events.length, dated: true, newest: last, asleepTo: slept, lastNight: late ? { day: late, s: ns[late].s, e: ns[late].e, asleepTo: slept, moved: moved } : null };
+  }
+
+  // Every field of a day that belongs to its night.
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'];
+  /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
+     scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
+     the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
+     o.wake: the usual wake-up in minutes from midnight. o.shift: working shifts, so that says little. o.bg: read while
+     Lumen is closed. o.done: the day someone said they were up for. o.have: that
+     day already has its night, from a sync after getting up: more sleep since then just makes it longer.
+     A night is open when
+     - Lumen is closed, it is before 11:40 and the newest reading is itself sleep, or
+     - the readings end over an hour before the usual wake-up, with under 7 hours asleep, the last sleep in them is
+       3 hours old at most (a later part would still join it, see joinParts), and there were under 10 minutes of moving
+       about since: a trip to the bathroom, not an early start. With shifts: under 4 hours asleep and
+       asleep within the last half hour. */
+  function openNight(out, o) {
+    var n = out.lastNight, r = n && out.days[n.day];
+    if (!r || !(r.total > 0) || n.day === o.done || o.have) return null;
+    var h = PL.hour(n.s), gap = out.newest - Math.max(n.e, n.asleepTo), open;
+    if (o.bg && asleepNow(out)) open = true;
+    else if (o.shift) open = r.total < 4 * 3600 && gap <= 1800;
+    else if (h >= 18 || h < 6) {
+      var ahead = (Math.round(o.wake) - PL.minute(n.s) + 1440) % 1440; // minutes from falling asleep to the usual wake-up
+      open = out.newest < n.s + ahead * 60 - 3600 && r.total < 7 * 3600 && gap <= NIGHT / 10 && !(n.moved >= 10);
+    }
+    if (!open) return null;
+    var rec = {}, left = {};
+    Object.keys(r).forEach(function (k) { (NIGHT_KEYS.indexOf(k) >= 0 ? rec : left)[k] = r[k]; });
+    if (Object.keys(left).length) out.days[n.day] = left; else delete out.days[n.day];
+    return { day: n.day, to: localIso(Math.max(n.e, n.asleepTo)).slice(0, 16), read: Math.round(out.newest), rec: rec };
+  }
+  // The newest reading is sleep, give or take the 10 minutes the ring gathers movement in, and the morning isn't over.
+  function asleepNow(out) {
+    return out.asleepTo > 0 && out.newest - out.asleepTo <= 900 && PL.minute(out.newest) < 700;
   }
 
   /* Put ring days into the saved days. Ring values replace the same fields; temperature
@@ -639,7 +675,7 @@
       var tail = r.bedStart && rec.bedStart && r.total < rec.total && Date.parse(r.bedStart) - Date.parse(rec.bedStart) > 18e5 && Math.abs(Date.parse(r.bedEnd) - Date.parse(rec.bedEnd)) < 18e5;
       if (r.total !== undefined && rec.src === 'ring' && rec.timeInBed >= 3 * 3600 && (tail || !(r.timeInBed >= rec.timeInBed * 0.6)) && !(r.deep !== undefined && rec.deep === undefined)) {
         r = Object.assign({}, r);
-        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'].forEach(function (k) { delete r[k]; });
+        NIGHT_KEYS.forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
@@ -672,7 +708,7 @@
     return days;
   }
 
-  var api = { nightsOnly: nightsOnly, nightTemp: nightTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { openNight: openNight, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

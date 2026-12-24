@@ -37,8 +37,9 @@
     if (e.type === 'strength') return Math.min(end, t + lifted(log, e.at)) - Math.max(s, t) >= (end - s) / 2;
     if (e.type !== 'cardio' && e.type !== 'workout') return false;
     var len = (e.min > 0 ? e.min : 15) * 60000;
-    // Two ring stretches are measured by the same clock, so only a real overlap is the same walk.
-    if (ring) return t < end && t + len > s;
+    // Two ring stretches are measured by the same clock, so only a real overlap is the same walk. Around a flight
+    // west the clock on the wall comes by twice, so there the real moments are compared (u, daytime.js).
+    if (ring) return m.u > 0 && e.u > 0 ? e.u < m.u + (end - s) / 1000 && e.u + len / 1000 > m.u : t < end && t + len > s;
     len = Math.max(EDGE, len);
     return t - len <= end + EDGE && t + len >= s - EDGE;
   }
@@ -67,6 +68,7 @@
         if (live && ms(LS.localStamp(new Date(S.workout.t0))) < ms(m.end)) return; // its own entry is on the way
         var e = LS.add(S, 'cardio', { activity: 'Walk', min: m.min, source: 'device', note: NOTE }, { at: m.start, id: idOf(m), src: 'ring' });
         e.auto = m.min;
+        if (m.u > 0) e.u = m.u;
         added.push(e);
       });
     }

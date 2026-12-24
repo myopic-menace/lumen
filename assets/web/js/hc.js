@@ -57,6 +57,33 @@
     });
     return out;
   }
+  function slept(n) { return n.reduce(function (t, s) { return t + s.e - s.s; }, 0); }
+  /* One app's sleep sessions into nights and naps, by the ring's own rules (joinParts in ring.js, docs/READINGS.md):
+     parts up to 3 hours apart are one night, or 5 when sleep came back before 6 AM; a later part has to start between
+     9 PM and 9 AM, an earlier one has to last an hour too. A session under 3 hours starting between 9 AM and 9 PM is a
+     nap, never the night. A session with no stages doesn't join one with stages, which would turn a measured night into
+     an estimate (the ring asks for sleep readings the same way). Times of day are read with the offset each session was saved with. Returns lists of sessions
+     in order; a nap's list carries nap: true. */
+  function joinSleep(list) {
+    var H = 3600000, hour = function (s) { return new Date(s.s + (s.startOff ?? s.off ?? 0) * 1000).getUTCHours(); };
+    var dark = function (s) { return hour(s) >= 21 || hour(s) < 9; }, span = function (s) { return s.e - s.s; }, left = [], out = [];
+    var near = function (a, b) { var h = hour(b); return !a.stages === !b.stages && b.s - a.e <= (h >= 21 || h < 6 ? 5 : 3) * H; };
+    // The same sleep can be written twice, or once whole and once in pieces: the longest stands.
+    list.slice().sort(function (a, b) { return span(b) - span(a); }).forEach(function (s) { if (!left.some(function (x) { return s.s < x.e && s.e > x.s; })) left.push(s); });
+    left.sort(function (a, b) { return a.s - b.s; });
+    while (left.length) {
+      var i = 0; left.forEach(function (s, k) { if (span(s) > span(left[i])) i = k; });
+      var got = [left[i]], lo = i - 1, hi = i + 1;
+      if (span(left[i]) < 3 * H && !dark(left[i])) got.nap = true;
+      else {
+        while (hi < left.length && dark(left[hi]) && near(got[got.length - 1], left[hi]) && left[hi].e - got[0].s <= 16 * H) got.push(left[hi++]);
+        while (lo >= 0 && dark(left[lo]) && span(left[lo]) >= H && near(left[lo], got[0]) && got[got.length - 1].e - left[lo].s <= 16 * H) got.unshift(left[lo--]);
+      }
+      left = left.filter(function (s) { return got.indexOf(s) < 0; });
+      out.push(got);
+    }
+    return out;
+  }
   /* raw: the object HealthImport.read returns. Out: { days: {date: fields}, apps: {pkg: n}, counts }. */
   function build(raw) {
     raw = others(raw);
@@ -64,25 +91,48 @@
     function rec(d) { return days[d] = days[d] || {}; }
     function used(app) { apps[app] = (apps[app] || 0) + 1; }
 
-    // Sleep: the longest session from the preferred app on each wake-up day.
-    var nights = {};
+    // Sleep: one night for each wake-up day, from the ring maker's app or else the app that saw the longest one.
+    var nights = {}, bySleep = {}, dozes = [];
     (raw.sleep || []).forEach(function (s) {
       if (!s || !Number.isFinite(s.s) || !Number.isFinite(s.e) || s.e-s.s < 1800000 || s.e-s.s > 72000000) return;
-      (nights[s.d] = nights[s.d] || {})[s.o] = (nights[s.d][s.o] || []).concat([s]); });
+      (bySleep[s.o] = bySleep[s.o] || []).push(s); });
+    Object.keys(bySleep).forEach(function (a) {
+      joinSleep(bySleep[a]).forEach(function (n) {
+        if (n.nap) { dozes.push(n); return; }
+        var d = n[n.length - 1].d, by = nights[d] = nights[d] || {};
+        if (!by[a] || slept(n) > slept(by[a])) by[a] = n;
+      });
+    });
+    var len = function (s) { return Math.round((s.e - s.s) / 1000); };
     Object.keys(nights).forEach(function (d) {
-      var byApp = {}; Object.keys(nights[d]).forEach(function (a) { byApp[a] = [0, nights[d][a].length]; });
-      var p = pick(byApp), list = nights[d][p.app].slice().sort(function (a, b) { return (b.e - b.s) - (a.e - a.s); }), s = list[0];
-      var bed = Math.round((s.e - s.s) / 1000);
+      var by = nights[d], app = by[RING_APP] ? RING_APP : Object.keys(by).sort(function (a, b) { return slept(by[b]) - slept(by[a]); })[0], n = by[app], a = n[0], z = n[n.length - 1];
+      var bed = Math.round((z.e - a.s) / 1000);
       if (bed < 1800 || bed > 20 * 3600) return;
-      var r = rec(d);
-      r.sleepSource = p.app; r.bedStart = iso(s.s, s.startOff ?? s.off); r.bedEnd = iso(s.e, s.off); r.timeInBed = bed;
-      var staged = s.deep + s.rem + s.light + s.asleep;
-      if (s.stages && staged > 0 && staged <= bed) {
-        r.unclassified = s.asleep;
-        if (s.deep + s.rem + s.light > 0) { r.deep = s.deep; r.rem = s.rem; r.light = s.light; } r.total = staged; r.awake = s.awake + s.out;
-      } else { r.sleepEstimated = true; r.total = Math.max(0, bed - (s.awake || 0) - (s.out || 0)); }
+      var r = rec(d), t = { deep: 0, rem: 0, light: 0, asleep: 0, awake: 0, total: 0 }, rough = false;
+      r.sleepSource = app; r.bedStart = iso(a.s, a.startOff ?? a.off); r.bedEnd = iso(z.e, z.off); r.timeInBed = bed;
+      n.forEach(function (s, i) {
+        var staged = s.deep + s.rem + s.light + s.asleep, up = (s.awake || 0) + (s.out || 0);
+        if (i) t.awake += Math.round((s.s - n[i - 1].e) / 1000); // the spell awake between two parts
+        if (s.stages && staged > 0 && staged <= len(s)) { t.deep += s.deep; t.rem += s.rem; t.light += s.light; t.asleep += s.asleep; t.total += staged; }
+        else { rough = true; t.total += Math.max(0, len(s) - up); }
+        t.awake += up;
+      });
+      r.total = t.total;
+      if (rough) r.sleepEstimated = true;
+      else { r.unclassified = t.asleep; if (t.deep + t.rem + t.light > 0) { r.deep = t.deep; r.rem = t.rem; r.light = t.light; } r.awake = t.awake; }
       if (r.total) r.efficiency = Math.min(100, Math.round(100 * r.total / bed));
-      used(p.app);
+      used(app);
+    });
+    // Naps from the app the day's night came from, or from the one with the most of them, never two apps' at once.
+    var napBy = {};
+    dozes.forEach(function (n) { var s = n[0], b = napBy[s.d] = napBy[s.d] || {}; (b[s.o] = b[s.o] || []).push(s); });
+    Object.keys(napBy).forEach(function (d) {
+      var by = napBy[d], app = days[d] && by[days[d].sleepSource] ? days[d].sleepSource : by[RING_APP] ? RING_APP : Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; })[0];
+      rec(d).hcNaps = by[app].map(function (s) {
+        var staged = s.stages ? s.deep + s.rem + s.light + s.asleep : 0;
+        return { start: iso(s.s, s.startOff ?? s.off).slice(0, 16), end: iso(s.e, s.off).slice(0, 16), min: Math.round((staged > 0 && staged <= len(s) ? staged : len(s)) / 60) };
+      });
+      used(app);
     });
 
     function each(key, fn, total) { var m = raw[key] || {}; Object.keys(m).forEach(function (d) { var p = pick(m[d], total); if (p) { fn(d, p); used(p.app); } }); }
@@ -127,7 +177,7 @@
       var skip = key => (key === 'hrDaySource' ? h.hrDayAvg !== undefined : key.endsWith('Source') && h[key.slice(0,-6)] !== undefined) || (h.total !== undefined && /^(total|sleepSource|sleepEstimated|bedStart|bedEnd|timeInBed|deep|rem|light|unclassified|awake|efficiency)$/.test(key)) ||
         (h.hrv !== undefined && /^hrv(Source|Count)$/.test(key)) ||
         (h.hrAvg !== undefined && /^hr(Source|Count)$/.test(key));
-      return Object.keys(b).filter(k => !skip(k));
+      return Object.keys(b).filter(k => k !== 'hcNaps' && !skip(k));
   }
 
   /* Health Connect keeps changing after Lumen first reads it: running totals grow through the day, the ring
@@ -195,6 +245,12 @@
     return p;
   }
 
+  // Naps from Health Connect sit beside the ring's, and one both saw counts once. parse.js keeps the list.
+  function napsIn(h, list) {
+    var PZ = root.LumenParse || (typeof require === 'function' ? require('./parse.js') : null);
+    if (PZ) PZ.mergeNaps(h, list, 'hc');
+  }
+
   // Fill what a day doesn't have, and bring Health Connect's own running totals up to date. Returns how many days changed.
   function merge(have, built) {
     var n = 0;
@@ -210,6 +266,7 @@
         if (g[1][0] === 'steps') h.stepsSrc = 'hc';
         changed = true;
       });
+      if (b.hcNaps) { var was = JSON.stringify(h.naps || []); napsIn(h, b.hcNaps); if (JSON.stringify(h.naps || []) !== was) changed = true; }
       var fields = missing(h,b);
       fields.forEach(function (k) {
         if (h[k] !== undefined) return;
