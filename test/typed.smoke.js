@@ -16,14 +16,16 @@ check('coffee finds caffeine', /data-act="ladd" data-id="caffeine"/.test(search(
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));
 check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /No matching events/.test(search('xyzzy')));
 let was = log().length;
-check('typed words show the entry and its time', /2 beers · yesterday, about 8:00 PM/.test(search('2 beers last night')));
+check('typed words show the entry and its time', /2 cans · about 310 kcal · 2 drinks · yesterday, about 8:00 PM/.test(search('2 beers last night')));
 A.click('xhear', '2 beers last night and 2 zinc mix at 7am and didn’t have coffee');
 check('the card says each time and what is left out', /Lumen heard/.test(A.text()) && /7:00 AM/.test(A.text()) && /Not logged: “didnt have coffee”/.test(A.text()), A.text());
 check('nothing is logged before a yes', log().length === was);
 A.click('lvsave'); const got = log().slice(was);
-check('each is saved at its own time', got.length === 2 && got[0].at === '2026-12-08T20:00' && got[1].at === '2026-12-09T07:00', JSON.stringify(got));
-check('a supplement keeps what is in it', got[1] && got[1].dose === 2 && got[1].ings[0].n === 'Zinc');
-A.undo(); check('undo takes both back', log().length === was);
+check('each is saved at its own time', got.length === 3 && got[0].at === '2026-12-08T20:00' && got[1].type === 'alcohol' && got[1].drinks === 2 && got[1].at === got[0].at && got[2].at === '2026-12-09T07:00', JSON.stringify(got));
+check('a supplement keeps what is in it', got[2] && got[2].dose === 2 && got[2].ings[0].n === 'Zinc');
+A.undo(); check('undo takes them all back', log().length === was);
+check('something you did not have says so', /Nothing to log/.test(search('skipped lunch')));
+check('an unknown food can be sized from here', /data-act="xguess"/.test(search('zorbly stew thing')) || /xhear/.test(search('zorbly stew thing')));
 A.click('xhear', 'ran 5k at 6pm'); A.click('lvopen', '0'); check('adding the minutes keeps the time said', /id="lf-at" type="time" value="18:00"/.test(A.html()));
 
 A.tab('log'); A.els.view.scrollTop = 640; const id = log().filter(e => e.type === 'water')[0].id; A.click('ledit', id); check('an entry opens at its top', A.els.view.scrollTop === 0);

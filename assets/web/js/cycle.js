@@ -37,6 +37,10 @@
   // lengths (past cycles, start to start, only 15-60 days), cycles (how many complete), enough (2+ cycles for estimates) }.
   // Past this many days either way, a date for ovulation or the next period would be a guess dressed as a number.
   var WIDE = 7;
+  /* The fertile window: the five days before ovulation and that day, never after it (Wilcox et al., NEJM 1995; BMJ 2000).
+     Until 0.135.0 it was wrongly drawn as two days either side. cd: the cycle day, ov: the cycle day of ovulation. */
+  var FERTILE = 5;
+  function fertile(cd, ov) { return cd >= ov - FERTILE && cd <= ov; }
   function status(log, today) {
     var P = periods(log, today);
     if (!P.length) return { periods: 0, enough: false };
@@ -50,7 +54,7 @@
     var nextN = dnum(last.start) + avgLen, ov = avgLen - 14;
     var phase = day <= Math.max(periodLen, dnum(last.end) - dnum(last.start) + 1) ? 'period'
       : day > avgLen + spread ? 'late'
-      : Math.abs(day - ov) <= 2 ? 'fertile' : day < ov ? 'follicular' : 'luteal';
+      : fertile(day, ov) ? 'fertile' : day < ov ? 'follicular' : 'luteal';
     return { periods: P.length, cycles: lengths.length, lengths: lengths, avgLen: avgLen, periodLen: periodLen, day: day, phase: phase,
       lastStart: last.start, lastEnd: last.end, enough: lengths.length >= 2, spread: spread,
       wide: lengths.length >= 2 && spread > WIDE,
@@ -68,7 +72,7 @@
       if (n < a || n >= b || L < 15 || L > 60) continue;
       var cd = n - a + 1, ov = L - 14;
       if (n <= dnum(P[i].end)) return 'period';
-      if (Math.abs(cd - ov) <= 2) return 'fertile';
+      if (fertile(cd, ov)) return 'fertile';
       return cd < ov ? 'follicular' : 'luteal';
     }
     return null;
@@ -81,9 +85,11 @@
     var P = periods(log, today), st = status(log, today), memo = {};
     return function (day) {
       if (day in memo) return memo[day];
-      var ph = phaseOf(P, day), n = st.enough ? dnum(day) - dnum(st.lastStart) + 1 : 0, ov = st.avgLen - 14;
-      if (!ph && n >= 1 && n <= st.avgLen + 14 && day <= today) ph = day <= st.lastEnd ? 'period' : Math.abs(n - ov) <= 2 ? 'fertile' : n < ov ? 'follicular' : 'luteal';
-      return memo[day] = !ph || ph === 'fertile' ? null : ph === 'luteal' ? 'after' : 'before';
+      var x = dnum(day), off = null, n = st.enough ? x - dnum(st.lastStart) + 1 : 0;
+      for (var i = 0; i + 1 < P.length; i++) { var a = dnum(P[i].start), L = dnum(P[i + 1].start) - a; if (x >= a && x < a + L && L >= 15 && L <= 60) { if (x <= dnum(P[i].end)) return memo[day] = 'before'; off = x - a + 1 - (L - 14); } }
+      if (off === null && n >= 1 && n <= st.avgLen + 14 && day <= today) { if (day <= st.lastEnd) return memo[day] = 'before'; off = n - (st.avgLen - 14); }
+      // Two days either side of the estimate it could be either half, so it is compared with neither.
+      return memo[day] = off === null || Math.abs(off) <= 2 ? null : off > 0 ? 'after' : 'before';
     };
   }
   // Ring and day numbers by phase over complete past cycles: { phase: { hrv, hrLow, tempDev, total (s), n } }.
@@ -148,7 +154,7 @@
       for (var c = 0; c < 3; c++) {
         var cs = start + c * st.avgLen, ov = cs + st.avgLen - 15; // cycle day avgLen - 14, as in status()
         if (c > 0) for (var j = 0; j < st.periodLen; j++) if (cs + j > tn) put(cs + j, 'pper');
-        for (var f = -2; f <= 2; f++) if (ov + f > tn) put(ov + f, f === 0 ? 'ov' : 'fer');
+        for (var f = -FERTILE; f <= 0; f++) if (ov + f > tn) put(ov + f, f === 0 ? 'ov' : 'fer');
       }
     }
     return out;
@@ -184,7 +190,7 @@
     return r.length >= 2 ? { n: r.length, rise: Math.round(r.reduce(function (s, x) { return s + x; }, 0) / r.length * 100) / 100 } : null;
   }
 
-  var api = { sides: sides, history: history, marks: marks, tempCycles: tempCycles, tempRise: tempRise, BLEED: BLEED, FLOW: FLOW, SYMPTOMS: SYMPTOMS, PHASE: PHASE, periods: periods, status: status, phaseOf: phaseOf, byPhase: byPhase, symptomCounts: symptomCounts, entries: entries };
+  var api = { FERTILE: FERTILE, sides: sides, history: history, marks: marks, tempCycles: tempCycles, tempRise: tempRise, BLEED: BLEED, FLOW: FLOW, SYMPTOMS: SYMPTOMS, PHASE: PHASE, periods: periods, status: status, phaseOf: phaseOf, byPhase: byPhase, symptomCounts: symptomCounts, entries: entries };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenCycle = api;
 })(this);

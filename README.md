@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.136.0** · [A shorter Today, your usual foods on it, and food logged the way you say it](releases/notes-0.136.0.md)
+
 **0.135.0** · [Why this step and why now, and how fast your heart rate recovers](releases/notes-0.135.0.md)
 
 **0.134.0** · [Any food in one line, even a rough guess, and nothing overdue](releases/notes-0.134.0.md)

@@ -41,6 +41,8 @@
       { k: 'vitD', label: 'Vitamin D', kind: 'n', min: 0, max: 5000, unit: 'mcg', more: true },
       // Caffeine in this amount of the food or drink. Logging it also logs a caffeine entry tied to it (see cafSync).
       { k: 'caffeine', label: 'Caffeine', kind: 'n', min: 0, max: 2000, unit: 'mg', more: true },
+      // Standard drinks of alcohol in it. Logging it also logs an alcohol entry tied to it, the same way.
+      { k: 'drinks', label: 'Alcoholic drinks', kind: 'n', min: 0, max: 50, hide: true },
       { k: 'barcode', label: 'Barcode', kind: 't', hide: true },
       { k: 'db', label: 'Nutrition from', kind: 't', hide: true }] },
     supplement: { label: 'Supplement', title: 'name', fields: [
@@ -62,7 +64,9 @@
       { k: 'food', label: 'From food', kind: 't', hide: true }] },
     alcohol: { label: 'Alcohol', fields: [
       { k: 'drinks', label: 'Standard drinks (0 = none today)', kind: 'n', req: true, min: 0, max: 50 },
-      { k: 'name', label: 'What', kind: 't', pick: 'alcohol' }] },
+      { k: 'name', label: 'What', kind: 't', pick: 'alcohol' },
+      // The food entry these drinks came from, when their calories were logged too.
+      { k: 'food', label: 'From food', kind: 't', hide: true }] },
     weight: { label: 'Weight', fields: [
       { k: 'kg', label: 'Weight', kind: 'n', req: true, min: 20, max: 400, unit: 'kg' },
       { k: 'fatPct', label: 'Body fat', kind: 'n', min: 2, max: 75, unit: '%' }] },
@@ -251,13 +255,15 @@
       { k: 'fiber', kind: 'n', min: 0, max: 500 }, { k: 'sugar', kind: 'n', min: 0, max: 2000 }, { k: 'sodium', kind: 'n', min: 0, max: 50000 }, { k: 'meal', kind: 't' },
       { k: 'satFat', kind: 'n', min: 0, max: 2000 }, { k: 'chol', kind: 'n', min: 0, max: 20000 }, { k: 'potassium', kind: 'n', min: 0, max: 50000 },
       { k: 'calcium', kind: 'n', min: 0, max: 50000 }, { k: 'iron', kind: 'n', min: 0, max: 5000 }, { k: 'vitC', kind: 'n', min: 0, max: 50000 }, { k: 'vitD', kind: 'n', min: 0, max: 5000 },
-      { k: 'caffeine', kind: 'n', min: 0, max: 2000 }, { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
+      { k: 'caffeine', kind: 'n', min: 0, max: 2000 }, { k: 'drinks', kind: 'n', min: 0, max: 50 }, { k: 'db', kind: 't' }, { k: 'barcode', kind: 't' }, { k: 'fav', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
       { k: 'portions', kind: 't' },
+      // Names it had before (lower case), so entries, search and speech with an old name still find it.
+      { k: 'was', kind: 'j' },
       // A household recipe: { ings: [{ name, qty, unit, f (share of that food's saved amount) }], yield, at }.
       // The food's numbers are one serving of it, so it logs like any other food.
       { k: 'recipe', kind: 'j' }]
   };
-  var FOOD_NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'];
+  var FOOD_NUTR = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine', 'drinks'];
 
   // Metric unit -> US unit and factor (US = metric * f).
   var US = { kg: ['lb', 2.2046226218], cm: ['in', 1 / 2.54], ml: ['fl oz', 1 / 29.5735295625], km: ['mi', 0.6213711922] };
@@ -387,6 +393,7 @@
     if (!stampOk(at)) throw new Error('Check the time');
     var e = { id: opts.id || uid(now), type: type, at: at, day: dayOf(S, at), mod: now, src: opts.src || 'lumen' };
     Object.keys(c.value).forEach(function (k) { e[k] = c.value[k]; });
+    if (type === 'food' && e.name) { var known = foodCalled(S, e.name); if (known && String(known.name).toLowerCase() !== e.name.toLowerCase()) e.name = known.name; } // renamed since
     if (type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     S.log.push(e); touch();
     if (type === 'food' || type === 'supplement' && !e.skipped) remember(S, type, e, now);
@@ -394,17 +401,19 @@
     return e;
   }
   /* A food or drink with caffeine (a scanned energy drink, a coffee from the basics list) gets a caffeine entry of
-     its own, tied to it by `food`, so every caffeine view (last caffeine, the bedtime cut-off, Trends) sees it.
+     its own, tied to it by `food`, so every caffeine view (last caffeine, the bedtime cut-off, Trends) sees it. A beer or a margarita gets an alcohol entry.
      Changing the food's time or amount moves it along; deleting the food deletes it; no caffeine, no entry. */
   function cafSync(S, food, now) {
-    var link = null;
-    for (var i = 0; i < S.log.length; i++) { var x = S.log[i]; if (x.type === 'caffeine' && !x.del && x.food === food.id) { link = x; break; } }
-    var mg = food.del ? 0 : Math.round(+food.caffeine || 0);
-    if (mg < 1) { if (link) remove(S, link.id, { now: now }); return null; }
-    if (!link) return add(S, 'caffeine', { name: String(food.name || 'Food').slice(0, 200), mg: Math.min(mg, 2000), food: food.id }, { at: food.at, now: now, src: food.src });
-    link.mg = Math.min(mg, 2000); link.at = food.at; link.day = food.day; link.name = String(food.name || 'Food').slice(0, 200); link.mod = now || Date.now();
+    tied(S, food, now, 'caffeine', 'mg', Math.min(Math.round(+food.caffeine || 0), 2000), 1);
+    tied(S, food, now, 'alcohol', 'drinks', Math.min(Math.round((+food.drinks || 0) * 100) / 100, 50), .01);
+  }
+  function tied(S, food, now, type, key, amount, least) {
+    var link = null, name = String(food.name || 'Food').slice(0, 200), f;
+    for (var i = 0; i < S.log.length; i++) { var x = S.log[i]; if (x.type === type && !x.del && x.food === food.id) { link = x; break; } }
+    if (food.del || !(amount >= least)) { if (link) remove(S, link.id, { now: now }); return; }
+    if (!link) { f = { name: name, food: food.id }; f[key] = amount; add(S, type, f, { at: food.at, now: now, src: food.src }); return; }
+    link[key] = amount; link.at = food.at; link.day = food.day; link.name = name; link.mod = now || Date.now();
     touch();
-    return link;
   }
 
   function cleanSets(sets, mode) {
@@ -461,7 +470,7 @@
     S.log.forEach(function (e) { if (e.type === kind && !e.del && e.day >= cut && e.name) { var k = String(e.name).toLowerCase(); counts[k] = (counts[k] || 0) + 1; } });
     return live(S.items[kind] || []).filter(function (x) { return x.fav || String(x.lastUsed || '').slice(0, 10) >= cut; }).map(function (x) {
       var last = String(x.lastUsed || '').slice(0, 10), age = last ? Math.max(0, (Date.parse(now) - Date.parse(last)) / 864e5) : days;
-      return { x: x, score: (counts[String(x.name).toLowerCase()] || 0) + Math.max(0, 1 - age / days) * 2 };
+      return { x: x, score: [String(x.name).toLowerCase()].concat(kind === 'food' && Array.isArray(x.was) ? x.was : []).reduce(function (n, k) { return n + (counts[k] || 0); }, 0) + Math.max(0, 1 - age / days) * 2 };
     }).sort(function (a, b) { return (b.x.fav ? 1 : 0) - (a.x.fav ? 1 : 0) || b.score - a.score || String(a.x.name).localeCompare(String(b.x.name)); })
       .slice(0, n || 12).map(function (o) { return o.x; });
   }
@@ -847,10 +856,38 @@
   }
   function items(S, kind) { return live(S.items[kind] || []).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }
 
+  // The saved food a name belongs to: its name now, else a name it had before.
+  function foodCalled(S, name) {
+    var k = String(name || '').trim().toLowerCase(), l = live((S.items && S.items.food) || []);
+    return l.filter(function (x) { return String(x.name).toLowerCase() === k; })[0] || l.filter(function (x) { return Array.isArray(x.was) && x.was.indexOf(k) >= 0; })[0] || null;
+  }
+  /* Give a saved food another name. What was logged keeps the name it had. Set times that use it and saved meals that hold
+     it follow, unless they were given a name of their own. */
+  function renameFood(S, id, name, opts) {
+    var it = live(S.items.food || []).filter(function (x) { return x.id === id; })[0], to = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!it) throw new Error('That food is gone');
+    if (!to) throw new Error('Type a name first');
+    var from = String(it.name), low = to.toLowerCase(), now = (opts && opts.now) || Date.now();
+    if (from === to) return it;
+    if (live(S.items.food).some(function (x) { return x.id !== id && String(x.name).toLowerCase() === low; })) throw new Error('You already have a food called ' + to);
+    var was = (Array.isArray(it.was) ? it.was : []).concat(from.toLowerCase()).filter(function (n, i, a) { return n !== low && a.indexOf(n) === i; }).slice(-10);
+    saveItem(S, 'food', { id: id, name: to, was: was }, { now: now });
+    ((S.foodDay && S.foodDay.routines) || []).forEach(function (r) { if (r.food === id && r.name === from) r.name = to; });
+    combos(S).forEach(function (c) { var p = c.portions && c.portions[id]; if (p && p.name === from) { p.name = to; c.mod = now; } });
+    touch();
+    return it;
+  }
+  function renameCombo(S, id, name, opts) {
+    var c = combos(S).filter(function (x) { return x.id === id; })[0], to = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!c) throw new Error('That meal is gone');
+    if (!to) throw new Error('Type a name first');
+    c.name = to; c.mod = (opts && opts.now) || Date.now(); touch(); return c;
+  }
+
   // A supplement or food logged once shows up as a one-tap choice next time.
   function remember(S, kind, e, now) {
-    var key = String(e.name).toLowerCase(), list = S.items[kind];
-    for (var i = 0; i < list.length; i++) if (!list[i].del && String(list[i].name).toLowerCase() === key) {
+    var key = String(e.name).toLowerCase(), list = S.items[kind], mine = kind === 'food' ? foodCalled(S, e.name) : null;
+    for (var i = 0; i < list.length; i++) if (mine ? list[i] === mine : !list[i].del && String(list[i].name).toLowerCase() === key) {
       list[i].uses = (list[i].uses || 0) + 1; if (!(list[i].lastUsed > e.at)) list[i].lastUsed = e.at; list[i].mod = now; // an earlier day filled in later is not the last use
       if (kind === 'food') portion(list[i], e);
       return;
@@ -1171,7 +1208,7 @@
   var api = { doseUnit: doseUnit, doseWords: doseWords,
     tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, stayOn: stayOn, endStay: endStay, awayNight: awayNight, nightsAway: nightsAway, addNightsAway: addNightsAway, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, tagLib: tagLib, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
-    FOOD_NUTR: FOOD_NUTR, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
+    FOOD_NUTR: FOOD_NUTR, foodCalled: foodCalled, renameFood: renameFood, renameCombo: renameCombo, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
     merge: merge, purge: purge, files: files, csv: csv

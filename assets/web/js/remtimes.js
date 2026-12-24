@@ -53,7 +53,7 @@
     var auto = {}, l = [];
     ((S.items && S.items.habit) || []).forEach(function (h) { if (h.auto) auto[h.id] = 1; });
     (S.log || []).forEach(function (e) {
-      if (e.del || e.day < from || e.src === 'ring' || e.src === 'hc' || e.type === 'caffeine' && e.food || e.type === 'habit' && auto[e.item]) return;
+      if (e.del || e.day < from || e.src === 'ring' || e.src === 'hc' || (e.type === 'caffeine' || e.type === 'alcohol') && e.food || e.type === 'habit' && auto[e.item]) return;
       var t = made(e); if (t) l.push([t, e.id]);
     });
     l.sort(function (a, b) { return a[0] - b[0]; });
