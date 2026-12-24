@@ -26,3 +26,8 @@
 - "No sour cream", "no foam" and "protein style" come off. Banana split, kids meal, split pea soup and a few more are in the list.
 - After 5 PM the one next step is never a morning habit, and evening habits wait for 6 PM.
 - Renaming a usual shows the whole name while you type.
+
+**Sleep**
+
+- A night still going is handled for sleep by day too, and an early bedtime with a short spell awake counts as one night.
+- A night from Health Connect joins its parts even when only one of them has sleep stages, and a lone session under an hour is a nap.
