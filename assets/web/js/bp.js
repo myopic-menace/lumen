@@ -117,7 +117,7 @@
   function item(piece) {
     var m = READ.exec(piece); if (m) return { type: 'bp', fields: { sys: +m[1], dia: +m[2] }, label: 'Blood pressure', detail: words(+m[1], +m[2]) };
     m = new RegExp('^' + CALL + '(\\d{2,3})(?: over)?$').exec(piece);
-    return m && +m[1] >= 50 && +m[1] <= 300 ? { type: 'bp', fields: { sys: +m[1] }, label: 'Blood pressure', detail: m[1] + ' over ?', needs: 'the bottom number' } : null;
+    return m && +m[1] >= 50 && +m[1] <= 300 ? { type: 'bp', fields: { sys: +m[1] }, label: 'Blood pressure', detail: m[1] + ' over ?', needs: 'dia', ask: 'Add the bottom number' } : null;
   }
   // Two numbers typed in one box: "120/80", "120 80".
   function two(t) { var m = /^\s*(\d{2,3})\s*(?:\/|over|-|,|\s)\s*(\d{2,3})\s*$/i.exec(String(t || '')); return m ? { sys: +m[1], dia: +m[2] } : null; }

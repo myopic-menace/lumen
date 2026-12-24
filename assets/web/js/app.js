@@ -5804,8 +5804,49 @@
     }).join('');
     var recent = [], seen = {};
     LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !bpNamed(k) && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
-    return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose, or type your own</option><option value="bp">Blood pressure</option>' + opts + '</select></label>' +
-      (recent.length ? '<div class="kicker">Recent</div><div class="chips">' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '');
+    // The ones taken at home are a tap away, with your own recent ones first.
+    var usual = [['Glucose', 'mg/dL'], ['Body temperature', '°F'], ['Blood oxygen', '%'], ['Pulse at rest (manual)', 'bpm']].filter(function (m) { return !seen[m[0].toLowerCase()]; });
+    return '<div class="chips quickpick"><button class="chip" data-act="ladd" data-id="bp">Blood pressure</button>' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') +
+      usual.map(function (m) { return '<button class="chip" data-act="measure-usual" data-id="' + esc(m[0] + '|' + measureUnit([m[0], m[1]])) + '">' + esc(m[0].replace(/ \(manual\)/, '')) + '</button>'; }).join('') + '</div>' +
+      '<label class="field"><span>All measurements</span><select id="lf-preset"><option value="">Choose, or type your own</option><option value="bp">Blood pressure</option>' + opts + '</select></label>';
+  }
+  // Drinks a tap logs at the time shown: the ones you log, then the usual ones. The form below is for anything else.
+  function drinkChips(type) {
+    var k = type === 'caffeine' ? 'mg' : 'drinks', seen = {}, list = [];
+    var put = function (n, v, say) { var key = String(n).toLowerCase() + '|' + v; if (!n || seen[key] || list.length >= 7) return; seen[key] = 1; list.push([n, v, say || (type === 'caffeine' ? n + ' · ' + v + ' mg' : v === 1 ? n : n + ' · ' + v + ' drinks')]); };
+    LS.ofType(S, type).filter(function (e) { return e[k] > 0 && !e.food && e.name; }).slice(-40).reverse().forEach(function (e) { if (list.length < 3) put(e.name, e[k]); });
+    if (type === 'caffeine') ['Coffee', 'Espresso', 'Cold brew', 'Black tea', 'Energy drink', 'Soda'].forEach(function (n) { if (!list.some(function (l) { return l[0].toLowerCase() === n.toLowerCase(); })) put(n, CAF_MG[n.toLowerCase()]); });
+    else { ['Beer', 'Wine', 'Cocktail', 'Spirits'].forEach(function (n) { put(n, 1, n); }); list.push(['', 0, 'None today']); }
+    return '<div class="chips quickpick">' + list.map(function (l) { return '<button class="chip" data-act="lone" data-id="' + esc(l[1] + '|' + l[0]) + '">' + esc(l[2]) + '</button>'; }).join('') + '</div>';
+  }
+  // Every size on one form: fill in the ones you took. The last one of each stands behind its box.
+  function sizeForm() {
+    var u = LS.shownUnit('cm', S.units), f = LS.TYPES.measure.fields[0], last = {}; LS.ofType(S, 'measure').forEach(function (e) { last[e.site] = e; });
+    return '<div class="glass card" id="logform"><h2>Body size</h2><p class="small muted">Fill in the ones you measured.</p><div class="grid2">' + f.opts.filter(function (o) { return o !== 'other' || last.other; }).map(function (o) {
+      return '<label class="field"><span>' + esc(cap(o)) + ' (' + esc(u) + ')</span><input id="lf-size-' + o.replace(' ', '-') + '" type="number" inputmode="decimal" step="any" placeholder="' + (last[o] ? 'Last: ' + esc(toShow({ unit: 'cm' }, last[o].cm)) : '') + '"></label>'; }).join('') + '</div>' + whenField(nowAt(logDay)) +
+      '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button></div>';
+  }
+  function sizeSave() {
+    var at = readWhen(null), got = [];
+    LS.TYPES.measure.fields[0].opts.forEach(function (o) {
+      var v = val('lf-size-' + o.replace(' ', '-')); if (v === '') return;
+      var n = parseFloat(P.commas(v)), cm = S.units === 'us' ? LS.fromUS(n, 'cm') : n; if (!(cm >= 1 && cm <= 300)) throw new Error('Check ' + o);
+      got.push({ site: o, cm: cm });
+    });
+    if (!got.length) throw new Error('Type at least one size');
+    logMany(got.map(function (g) { return ['measure', g]; }), at, got.length > 1 ? got.length + ' sizes logged' : '');
+  }
+  // Logs what one tap or one form holds, closes the form, and offers to take it all back.
+  function logMany(list, at, words) {
+    var es = list.map(function (x) { return RT.saw(S, LS.add(S, x[0], x[1], { at: at }), at !== nowAt(logDay || today())); });
+    logForm.pre = {}; logType = logEdit = null; clearLogDraft(); save(); haptic(); render();
+    toastUndo(words || loggedText(es[0]), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+  }
+  // The box a form starts in, so the first thing to do on it is type.
+  var FIRST_BOX = { bp: 'lf-sys', weight: 'lf-kg', metric: '', measure: 'lf-size-waist', note: 'lf-text' };
+  function lastTime(type) {
+    var e = LS.ofType(S, type).filter(function (x) { return x.day <= today(); }).pop(); if (!e) return '';
+    return '<p class="small muted lastone">Last time: ' + esc(toShow({ unit: 'kg' }, e.kg) + ' ' + LS.shownUnit('kg', S.units)) + ', ' + esc(nice(e.day, true)) + '</p>';
   }
   // Common glass and bottle sizes (and your usual amount first) under the water amount: a tap fills it in.
   function waterPresets() {
@@ -5856,9 +5897,11 @@
   function logForm() {
     if (pickedMode()) return pickedForm();
     if (logType === 'bp' || bpEdit()) return bpForm();
+    if (logType === 'measure' && !(logForm.pre || {}).site) return sizeForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
     var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit health number' : 'Add a health number') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
     if (type === 'metric' && !e) h += metricPicker();
+    if ((type === 'caffeine' || type === 'alcohol') && !e) h += drinkChips(type);
     if (type === 'food' && !e) h += foodSearchBox(pre);
     var more = '';
     T.fields.forEach(function (f) {
@@ -5877,6 +5920,7 @@
       else if (type === 'metric' && f.k === 'value') h += '<label class="field"><span>' + lab + '</span><input id="' + id + '" inputmode="decimal" autocomplete="off" maxlength="40" placeholder="As written, such as 5.40 or &lt;0.3" value="' + esc(e ? e.entered || e.value : v === undefined ? '' : v) + '"></label>';
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
       if (type === 'water' && f.k === 'ml') h += waterPresets();
+      if (type === 'weight' && f.k === 'kg' && !e) h += lastTime('weight');
       if (type === 'food' && e && f.k === 'qty' && e.db === EST && e.qty > 0) h += '<div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip" data-act="lesize" data-id="' + z[2] + '">' + (z[2] < 1 ? 'Smaller' : z[2] > 1 ? 'Larger' : 'As logged') + '</button>'; }).join('') + '</div>';
       if (f.more) { more += h; h = keep; }
     });
@@ -5889,7 +5933,7 @@
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in your usuals.'); }
     if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', 'Every food you log becomes a usual, one tap next time. This keeps it at the front.');
     if (e && type === 'cardio') h += ringHrRow(e);
-    h += '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button>' + (e ? '<button class="btn danger" data-act="ldel" data-id="' + esc(e.id) + '">Delete</button>' : '') + '</div>';
+    h += '<button class="btn" data-act="lsave">Save</button>' + (type === 'metric' && !e ? '<button class="btn ghost" data-act="lsavemore">Save and add another</button>' : '') + '<button class="btn ghost" data-act="lcancel">Cancel</button>' + (e ? '<button class="btn danger" data-act="ldel" data-id="' + esc(e.id) + '">Delete</button>' : '') + '</div>';
     return h;
   }
   /* ---------- food search: your foods first, then USDA and Open Food Facts ---------- */
@@ -5996,9 +6040,22 @@
       else if (r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
     });
   }
+  // "Took my morning meds": the doses on the list for that time that aren't logged yet.
+  function saidDoses(q, d) {
+    var st = suppState(d), slot = { night: 'bedtime', nighttime: 'bedtime', midday: 'afternoon', noon: 'afternoon', tonight: 'evening' }[q.slot] || q.slot, now = nowAt(d).slice(11), out = [], rest = [];
+    suppActive().forEach(function (x) {
+      if (q.kind === 'med' && !x.med || q.kind === 'supp' && x.med) return;
+      suppSlots(x).forEach(function (sl) {
+        if (st[x.id + '|' + sl]) return;
+        var f = suppEntry(x, sl), it = { type: 'supplement', fields: f, label: x.name, detail: LS.doseWords(f.dose, f.unit) };
+        if (slot ? sl === slot : (todOf(sl)[2] || '00:00') <= now) out.push(it); else rest.push(it);
+      });
+    });
+    return out.length || slot ? out : rest;
+  }
   // The words read as entries, with any time in them ("at 7am", "last night") on the day the Log is showing.
   function hear(text, on) {
-    var d = on || tab === 'log' && logDay || today(), r = VO.parse(text, S, { now: LS.localStamp(new Date()), day: d, hour: new Date().getHours(), mealTimes: mealTimes() });
+    var d = on || tab === 'log' && logDay || today(), r = VO.parse(text, S, { now: LS.localStamp(new Date()), day: d, hour: new Date().getHours(), mealTimes: mealTimes(), tags: LS.allTags(S).map(function (t) { return t.name; }), doses: function (q) { return saidDoses(q, d); } });
     // On a day gone by, food without a time takes the meal that day is missing, dinner first, and says "about".
     if (d < today()) r.items.forEach(function (x) { if (x.type === 'food' && !x.at) { var m = flow === 'food' && foodMeal || r.named || mealMissing(d); x.fields.meal = m; x.at = flow === 'food' && flowAt || LS.stampFor(S, d, mealTimes()[m]); x.about = true; } });
     return r;
@@ -6111,7 +6168,7 @@
     v.items.forEach(function (x, i) {
       h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + whenSaid(x) : '')) + '</i></span></button>';
       if (x.est && x.on) h += '<p class="small muted vlike">' + esc(x.like ? 'An estimate, from ' + x.like : 'An estimate') + '</p><div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip' + ((x.size || 'usual') === z[0] ? ' on' : '') + '" data-act="lvsize" data-id="' + i + ':' + z[0] + '" aria-pressed="' + ((x.size || 'usual') === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
-      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">' + (x.type === 'bp' ? 'Add the bottom number' : 'Add the minutes for ' + esc(x.fields.activity.toLowerCase())) + '</button>';
+      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">' + (x.ask ? esc(x.ask) : 'Add the minutes for ' + esc(x.fields.activity.toLowerCase())) + '</button>';
     });
     if (v.unknown.length) {
       v.unknown.forEach(function (u, i) {
@@ -6149,6 +6206,7 @@
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
           if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
+          else if (x.type === 'dailyTag') { done.push(LS.setDayTag(S, fields.name, 'yes', LS.dayOf(S, when.at), when.at)); count++; }
           else { done.push(LS.add(S,x.type,fields,when)); count++; }
         } catch (e) { bad.push(x.label); }
       });
@@ -6607,6 +6665,9 @@
       }
       else if (a === 'lfood') { quickFood(id); return true; }
       else if (a === 'ltfood') { logDay = today(); flowReset(); quickFood(id); return true; }
+      // A size or a drink tapped on a new form is the whole entry. On one being edited it fills in the box.
+      else if (a === 'lwset' && !logEdit) { logMany([['water', { ml: S.units === 'us' ? LS.fromUS(+id, 'ml') : +id }]], readWhen(null)); return true; }
+      else if (a === 'lone' && (logType === 'caffeine' || logType === 'alcohol')) { var li = id.indexOf('|'), ln = id.slice(li + 1), lf = { name: ln }; lf[logType === 'caffeine' ? 'mg' : 'drinks'] = +id.slice(0, li); logMany([[logType, lf]], readWhen(null)); return true; }
       else if (a === 'lwset') { var wi = document.getElementById('lf-ml'); if (wi) { wi.value = id; wi.focus(); } return true; }
       else if (a === 'lcancel') { clearLogDraft(); logForm.base = null; logForm.fav = false; logForm.editNums = false; logForm.qty = logForm.meal = null; fsearch = null; logType = logEdit = null; logForm.sets = null; logForm.mode = null; }
       // Today's morning check-in is edited where it was made, since Today no longer keeps a second row for it.
@@ -6649,6 +6710,12 @@
         var cur2 = steps[sg2.key] || {};
         if (sg2.plan.sets) cur2.loadStepKg = raw > 0 ? (S.units === 'us' ? LS.fromUS(raw, 'kg') : raw) : undefined; else cur2.cardioStepMin = raw > 0 ? raw : undefined;
         steps[sg2.key] = cur2; save(); toast('Step saved');
+      }
+      else if (a === 'lsave' && logType === 'measure' && !(logForm.pre || {}).site) { sizeSave(); return true; }
+      else if (a === 'lsavemore' && logType === 'metric') { // a lab report: the next result keeps the date, time and source
+        var mr = readForm(); if (bpNamed(mr.fields.name)) return logAct('lsave');
+        var me = LS.add(S, 'metric', mr.fields, { at: mr.at }); logForm.pre = { at: mr.at, method: mr.fields.method }; save(); haptic(); render();
+        toastUndo(loggedText(me), function () { LS.remove(S, me.id); save(); keepInputs(true); toast('Taken back'); }); return true;
       }
       else if (a === 'lsave' && (logType === 'bp' || bpEdit())) { bpSave(); return true; }
       else if (a === 'lsave') {
@@ -6719,7 +6786,7 @@
       else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
       else return false;
     } catch (err) { toast(err.message); return true; }
-    haptic(); render(a === 'ledit' || a === 'ladd'); if (a === 'ladd' && id === 'bp') bpFocus('lf-sys'); return true;
+    haptic(); render(a === 'ledit' || a === 'ladd'); if (a === 'ladd' && FIRST_BOX[id]) bpFocus(FIRST_BOX[id]); return true;
   }
 
   /* ---------- strength form, next-session suggestions, one-tap food, next action ---------- */
@@ -7579,6 +7646,14 @@
     // Someone who logs their blood pressure finds it on Log itself, not two pages in.
     const cuff = QUICK.find(q => q[0] === 'bp'), used = LS.ofType(S,'metric').some(e => BP.side(e) && e.day > SC.addDays(today(),-120));
     if (used) browse.splice(1,0,cuff);
+    if (inline) {
+      // What you log often sits on Log itself: up to three more kinds, on four days or more of the last 30.
+      const days = {}, from = SC.addDays(today(),-30), of = {symptom:'care',oral:'care',eye:'care',skin:'care',breath:'breathe'};
+      S.log.forEach(e => { if (e.del || e.day < from || e.src === 'review' || e.food || e.type === 'metric' && BP.side(e) || e.type === 'note' && e.kind !== 'note') return; const t = of[e.type] || e.type; (days[t] = days[t] || new Set()).add(e.day); });
+      const more = other.filter(r => !['food','sex','cycle','glp'].includes(r[0]) && days[r[0]]?.size >= 4)
+        .sort((x,y) => days[y[0]].size - days[x[0]].size).slice(0,3);
+      browse.splice(browse.length-1,0,...more);
+    }
     if (inline) return browse.map(row).join('');
     if (flow === 'other') return '<div class="glass sk-list">' + other.map(row).join('') + '</div>';
     const quick = [];
@@ -13850,6 +13925,8 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('.wh-wheel g')) { e.preventDefault(); wholeAct('mwhsel', e.target.closest('.wh-wheel g').getAttribute('data-id')); document.querySelector('.wh-wheel g.sel')?.focus(); return; }
     if (e.key==='Enter' && e.target?.id==='q-people') { e.preventDefault(); qAct('qaddperson'); return; }
     if (e.key === 'Enter' && e.target && (e.target.id === 'lf-sys' || e.target.id === 'lf-dia')) { e.preventDefault(); if (e.target.id === 'lf-sys') bpFocus('lf-dia'); else logAct('lsave'); return; }
+    // Enter on the number that finishes a form saves it.
+    if (e.key === 'Enter' && /^lf-(kg|fatPct|mg|drinks|ml|size-[a-z-]+)$/.test(e.target?.id || '') || e.key === 'Enter' && e.target?.id === 'lf-value' && val('lf-name')) { e.preventDefault(); logAct('lsave'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
     if (e.key === 'Enter' && e.target?.id === 'event-search' && document.querySelector('#event-options [data-act="xhear"]')) { e.preventDefault(); hearTyped(e.target.value.trim()); return; }
     if (e.key === 'Escape' && e.target?.id === 'jq') { e.preventDefault(); auroraAction('close'); return; }
@@ -13983,6 +14060,10 @@
     else if (a==='measure-open') {
       if (tab!=='log') openLogDay(today());
       logAct('ladd','metric');
+    }
+    else if (a==='measure-usual') {
+      const [name,unit]=b.getAttribute('data-id').split('|');
+      document.getElementById('lf-name').value=name; document.getElementById('lf-unit').value=unit; bpFocus('lf-value');
     }
     else if (a==='measure-recent') {
       const x=LS.find(S,b.getAttribute('data-id'));
