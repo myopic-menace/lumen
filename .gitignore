@@ -7,3 +7,4 @@ dist/
 pass.txt
 !releases/*.apk
 __pycache__/
+robot-out/
