@@ -21,10 +21,24 @@
   /* x: { steps: this week's plan steps, later: steps waiting (plan.later), keep: { mod, str } what is already kept a week,
           done: { mod, vig, str } this week before today, today: { mod, vig, str, steps }, dow: 0 Monday to 6 Sunday,
           mode: 'push' | 'focus' | 'mvd' | 'rest' | null, base: { mod, vig, str } an average recent week,
-          ill, care: '' or why (easing back from an injury or illness), low: '' or why, legs: sore legs, back: sore back, hardYesterday, trainedYesterday, pushes: Push days so far this week }
-     Returns { k, min, kind, extra, second, add, why, room } or null when no training step is left for today.
+          ill, care: '' or why (easing back from an injury or illness), low: '' or why, legs: sore legs, back: sore back, liftedYesterday, hardYesterday, trainedYesterday, pushes: Push days so far this week }
+     Returns { k, min, kind, extra, second, add, why, room, pick } or null when no training step is left for today.
      kind: rest, small, normal, push, free (on pace, nothing needed today), done. */
   function today(x) {
+    var o = share(x); if (o && picked && o.k === picked.k) o.pick = picked.why; picked = null; return o;
+  }
+  /* Which open session goes first. The plan's order, except that lifting wants a day off between: not the day after
+     lifting while something else fits, and first when its days would otherwise run out and the week still fits everything. picked.why: space (lifting goes
+     first to keep that room), apart (lifting waits a day), tight (two lifting days in a row, there is no other way). */
+  var picked = null;
+  function order(open, x, left) {
+    var s = open.filter(function (o) { return o.k === 'strength'; })[0], other = open.filter(function (o) { return o.k !== 'strength' && o.k !== 'hard'; })[0]; picked = null;
+    if (!s) return open;
+    if (x.liftedYesterday) { if (!other) { if (open.length === 1) picked = { k: 'strength', why: 'tight' }; return open; } picked = { k: other.k, why: 'apart' }; return [other].concat(open.filter(function (o) { return o !== other; })); }
+    if (open[0] !== s && 2 * s.togo - 1 >= left && open.reduce(function (t, o) { return t + o.togo; }, 0) <= left && open[0].k !== 'hard') { picked = { k: 'strength', why: 'space' }; return [s].concat(open.filter(function (o) { return o !== s; })); }
+    return open;
+  }
+  function share(x) {
     var T = x.today || {}, D = x.done || {}, mode = x.mode || 'focus';
     if (x.ill || mode === 'rest') return { kind: 'rest', why: x.ill ? 'ill' : 'rest' };
     var left = 7 - x.dow, held = x.care || x.low || '';
@@ -48,6 +62,7 @@
     if (x.back) open = open.filter(function (s) { return s.k !== 'strength'; });
     // Coming back from an injury or illness: easy movement only, whatever the plan holds.
     if (x.care) open = open.filter(function (s) { return s.k === 'easy'; });
+    open = order(open, x, left);
     if (mode === 'mvd' || held) {
       if (trained) return { kind: 'done', why: held };
       var s0 = open[0] || (hard || x.care && L.some(function (s) { return !s.met; }) ? { k: 'easy', len: 20 } : null); if (!s0) return L.length && L.every(function (s) { return s.met; }) ? { kind: 'done' } : null;

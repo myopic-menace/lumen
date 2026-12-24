@@ -37,4 +37,15 @@ t('deleted entries do not count', () => {
   const log = [Object.assign(dose('2026-12-17', '5 mg'), { del: true })];
   assert.strictEqual(GL.doses(log).length, 0);
 });
+t('dose reminders: off until asked for, then every dose day, counted from the last dose', () => {
+  const log = [dose('2026-12-17', '5 mg')], on = { glp: { on: true, remind: true } };
+  assert.deepStrictEqual(GL.dueDays({ glp: { on: true } }, log, '2026-12-20', 28), []);
+  assert.deepStrictEqual(GL.dueDays(on, log, '2026-12-20', 28), ['2026-12-24', '2026-12-31', '2027-01-07', '2027-01-14']);
+  assert.deepStrictEqual(GL.dueDays(on, log.concat(dose('2026-12-23', '5 mg')), '2026-12-23', 28).slice(0, 2), ['2026-12-30', '2027-01-06']);
+  assert.deepStrictEqual(GL.dueDays(on, log, '2026-12-26', 14), ['2026-12-31', '2027-01-07']); // a day that passed is not nagged about
+  assert.deepStrictEqual(GL.dueDays(on, [], '2026-12-26', 14), []);
+  assert.deepStrictEqual(GL.dueDays({ glp: { on: false, remind: true } }, log, '2026-12-20', 28), []);
+  assert.strictEqual(GL.dueDays({ glp: { on: true, remind: true, every: 1 } }, log, '2026-12-20', 5).length, 5);
+  assert.strictEqual(GL.remindAt({ glp: { remindAt: '18:30' } }), '18:30'); assert.strictEqual(GL.remindAt({ glp: { remindAt: 'x' } }), '09:00');
+});
 console.log(n + ' GLP-1 tests passed');

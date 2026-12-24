@@ -53,6 +53,27 @@
     if (v.length < 12) return null;
     return { avg: Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length), max: Math.max.apply(null, v), min: Math.min.apply(null, v) };
   }
+  /* How far heart rate falls in the first minute after End, from the ring's own samples: the middle of the last 20 seconds
+     against the middle of 52 to 68 seconds after. Three samples on each side at least, or it says nothing; a workout that
+     ended under 60% of max (110 without one) has too little to fall from. A fall over 75 is a reading that jumped.
+     Returns { from, to, drop }, or { no: 'easy' | 'wait' | 'unclear' }; now: the time it is, for 'wait'. */
+  function recovery(list, endAt, max, now) {
+    var mid = function (a, b) { var v = (list || []).filter(function (x) { return x && x[1] >= 30 && x[1] <= 230 && x[0] >= endAt + a * 1000 && x[0] <= endAt + b * 1000; }).map(function (x) { return x[1]; }).sort(function (p, q) { return p - q; }); return v.length < 3 ? null : v[Math.floor(v.length / 2)]; };
+    var from = mid(-20, 2), to = mid(52, 68); if (from === null) return { no: 'unclear' };
+    if (from < (max ? 0.6 * max : 110)) return { no: 'easy' };
+    if (now < endAt + 68000 && !(now >= endAt + 60000 && to !== null)) return { no: 'wait', from: from };
+    if (to === null || from - to > 75 || to > from + 5) return { no: 'unclear' };
+    return { from: from, to: to, drop: Math.max(0, from - to) };
+  }
+  // Every saved one, oldest first: { at, id, from, to, drop }.
+  function recoveries(S) {
+    return Object.keys(S.hrz || {}).filter(function (k) { var r = S.hrz[k]; return r && r.ex === 1 && r.rec && r.rec.drop >= 0 && r.at; }).map(function (k) { return Object.assign({ id: k, at: S.hrz[k].at }, S.hrz[k].rec); }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+  }
+  // What is usual after a similar effort: the middle of the last 8 that ended within 15 beats. Null under 3 of them.
+  function usualDrop(list, from) {
+    var v = (list || []).filter(function (x) { return Math.abs(x.from - from) <= 15; }).slice(-8).map(function (x) { return x.drop; }).sort(function (a, b) { return a - b; });
+    return v.length < 3 ? null : { drop: Math.round((v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2), n: v.length };
+  }
   function counts(id, rec) { return !!rec && (id.indexOf('lumen-') !== 0 || rec.ex === 1); }
   /* The day a session counts for: the day its workout is logged on. Lumen's day starts at 3 AM unless changed (store.js
      dayOf), so a workout at half past midnight belongs to the evening before, in the log and here alike. Before 0.133.4
@@ -129,6 +150,6 @@
   function first(max, e) { return Math.ceil(max * e - 1e-9); }
   function ranges(max) { return EDGES.map(function (e, i) { return [first(max, e), i < 4 ? first(max, EDGES[i + 1]) - 1 : null]; }); }
 
-  var api = { EDGES: EDGES, NAMES: NAMES, maxHr: maxHr, zoneOf: zoneOf, split: split, collect: collect, day: day, forEntry: forEntry, sessionFor: sessionFor, counts: counts, average: average, span: span, ranges: ranges, bands: bands, summary: summary };
+  var api = { recovery: recovery, recoveries: recoveries, usualDrop: usualDrop, EDGES: EDGES, NAMES: NAMES, maxHr: maxHr, zoneOf: zoneOf, split: split, collect: collect, day: day, forEntry: forEntry, sessionFor: sessionFor, counts: counts, average: average, span: span, ranges: ranges, bands: bands, summary: summary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenZones = api;
 })(this);

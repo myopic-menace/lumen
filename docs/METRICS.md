@@ -26,3 +26,11 @@
 - Movement with missing days: js/score.js `movement()`: days with no readings at all are unknown. With at least 3 days' worth of readings, minutes are scaled to 7 days for the score only; the minutes shown are the real ones and a note says so.
 - Step target after illness: js/longday.js `stepsToday()`: days logged or read as unwell are left out of the week's average, and on such a day the target is never above the plan.
 - Cycle estimates: js/cycle.js `WIDE`: over 7 days either way there is no fertile window, and the next period is a range.
+
+# Heart rate recovery (0.135)
+
+How far heart rate falls in the first minute after End on the cardio screen, from the ring's exercise measurement
+(`recovery` in zones.js): the middle of the last 20 seconds against the middle of 52 to 68 seconds after. It needs three
+samples on each side, and a workout that ended at 60% of maximum or more (110 bpm when the maximum isn't known). With less
+it gives no number and says why. In 10,000 made-up noisy minutes, half came within 2 beats of the truth and 95% within 5.
+The usual is the middle of the last 8 that ended within 15 beats of this one, from 3 on. It never changes a score.

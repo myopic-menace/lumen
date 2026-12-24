@@ -3087,3 +3087,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 .fd-just { margin: 12px 0 4px; } .fd-just p { margin: 0 2px 8px; }
 .fd-next .linkbtn { display: block; margin: 8px 0 0; } .fd-leave { width: 100%; margin: 4px 0 12px; }
 .view .chips.vguess { margin: 6px 0 14px; }
+
+/* 0.135: the first minute after cardio, on the finish screen and under the zones. */
+.wrec { text-align: center; margin: 12px 0 0; color: var(--text2); } .wrec:empty { display: none; } .wrec b { display: block; font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 2px; } .wrec span { display: block; line-height: 1.4; }
+.zrec { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid rgba(211, 239, 247, .08); } .zrec .k { flex: 1; min-width: 0; } .zrec .k b { display: block; font-size: 15px; font-weight: 600; } .zrec .k i { display: block; font-style: normal; font-size: 13px; line-height: 1.4; color: var(--muted); } .zrec > b { white-space: nowrap; }

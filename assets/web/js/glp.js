@@ -34,6 +34,15 @@
     var n = dnum(d.day) + settings(S).every;
     return { day: dstr(n), inDays: n - dnum(today), last: d };
   }
+  /* Dose days still to come, for the phone's reminders: the next one and every one after it, each at S.glp.remindAt
+     (9 AM unless changed). Off until turned on. A dose logged late or early moves them all, because they count from it. */
+  function dueDays(S, log, today, n) {
+    var g = (S && S.glp) || {}, x = g.on && g.remind === true ? next(S, log, today) : null, out = []; if (!x) return out;
+    var ev = settings(S).every, d = dnum(x.day), t = dnum(today); if (d < t) d += Math.ceil((t - d) / ev) * ev;
+    for (; d < t + n; d += ev) out.push(dstr(d));
+    return out;
+  }
+  function remindAt(S) { var a = (S && S.glp && S.glp.remindAt) || ''; return /^([01]\d|2[0-3]):[0-5]\d$/.test(a) ? a : '09:00'; }
   /* Since the dose in use started: the oldest dose in the current unbroken run of the same dose text. */
   function doseSince(log, today) {
     var list = doses(log, today); if (!list.length) return null;
@@ -63,7 +72,7 @@
     return { rows: rows, doses: ds.length, peak: top.counts[best] >= 2 ? { name: top.name, day: best } : null };
   }
 
-  var api = { current: current, SITES: SITES, SYMPTOMS: SYMPTOMS, siteName: siteName, settings: settings, all: all, doses: doses, symptomsOn: symptomsOn, next: next, doseSince: doseSince, afterDose: afterDose };
+  var api = { dueDays: dueDays, remindAt: remindAt, current: current, SITES: SITES, SYMPTOMS: SYMPTOMS, siteName: siteName, settings: settings, all: all, doses: doses, symptomsOn: symptomsOn, next: next, doseSince: doseSince, afterDose: afterDose };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenGLP = api;
 })(this);

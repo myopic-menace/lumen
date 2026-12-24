@@ -121,7 +121,7 @@ function stepAt(s, h, m) { var a = app(s, { native: true, clock: { now: at(h, m)
 var B = stepAt(person(), 10, 30), wd = B.ctx.LumenQuiz.windDown(B.st(), SAT);
 check('the sample person winds down in the evening', wd.at >= 19 * 60 && wd.at <= 23 * 60, B);
 check('at 10:30 AM the next step is not the wind-down', B.step && !/Wind down before bed|winding down/i.test(B.step) && clean(B), B);
-check('it is the roadmap\'s step, with a small version that counts', /One next step \d+ easy minutes/.test(B.step) && /From your roadmap · 10 minutes at any pace counts too/.test(B.text()) && /data-act="mroadgo" data-id="easy"/.test(B.html()), B);
+check('it is the roadmap\'s step, with a small version that counts', /One next step \d+ easy minutes/.test(B.step) && /None of this week’s \d+ minutes yet, 2 days left, today included · 10 minutes at any pace counts too/.test(B.text()) && /data-act="mroadgo" data-id="easy"/.test(B.html()), B);
 check('and Today has one row for the roadmap', (B.html().match(/class="line week-entry"/g) || []).length === 1 && /Longevity roadmap Easy cardio/.test(B.text()), B);
 B = stepAt(person(), 5, 0);
 check('training is not suggested before 6 AM', !/easy minutes/.test(B.step), B);
@@ -159,7 +159,7 @@ check('it is in the evening', /One next step .*read a paper book/i.test(B.step) 
   B.click('nacalm');
   check('its button opens the sighing pattern at five minutes', /Sighing/.test(B.text()) && /class="chip on" data-act="qbmin" data-id="5"/.test(B.html()), B);
   B = stepAt(s, 10, 30); B.click('naskip', 'nacalm:');
-  check('Not today brings back the training, outside if it can be', /One next step \d+ easy minutes Outside if you can · From your roadmap/.test(B.text()), B);
+  check('Not today brings back the training, outside if it can be', /One next step \d+ easy minutes Outside if you can · None of this week’s/.test(B.text()), B);
   LS.add(s, 'breath', { pattern: 'sigh', min: 5 }, { at: SAT + 'T10:00' }); LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: SAT + 'T08:00' }); B = stepAt(s, 10, 30);
   check('with breathing and training done, the stressful day asks for time outside', /One next step Get outside for 20 minutes You checked in as stressed/.test(B.step), B);
   B.click('naoutside'); var E = B.st().log.filter(function (e) { return e.type === 'dailyTag' && e.name === 'Time outside' && !e.del; });

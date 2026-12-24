@@ -329,12 +329,14 @@ check('the strength session can be undone', logOf('strength').length === str0);
 
 // 0.6: setup and morning quizzes, the daily floor, breathing
 click({ 'data-act': 'qstart', 'data-id': 'setup' });
-check('setup quiz opens on goals', /Set up Lumen · 1 of 5/.test(html()) && /Sleep better/.test(html()));
+check('setup quiz opens on goals', /Set up Lumen · 1 of 6/.test(html()) && /Sleep better/.test(html()));
 click({ 'data-act': 'qset', 'data-id': 'goals:sleep' });
 click({ 'data-act': 'qnext' });
 check('floor step', /Your daily floor/.test(html()) && /chip on[^>]*>Log one meal/.test(html()));
 click({ 'data-act': 'qset', 'data-id': 'floor:breathe' });
 click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' });
+check('setup asks who you are, once', /About you/.test(html()) && /id="q-age"/.test(html()));
+click({ 'data-act': 'qnext' });
 check('setup asks about cycle tracking, off unless turned on', /Anything else to track/.test(html()) && /Menstrual cycle/.test(html()) && !/class="tgl on" data-act="qtog" data-id="cycle"/.test(html()));
 click({ 'data-act': 'qnext' }); click({ 'data-act': 'qnext' });
 var stq = JSON.parse(store['lumen.state']);

@@ -66,6 +66,15 @@ with no range typed, the limits in `longlabs.js` apply, and the one for hemoglob
 pressure, fainting, chest pain or breathlessness logged in the last 14 days. Blood pressure counts as the average of a week.
 Results over a year old stop steering. Never medicines, doses or supplements.
 
+## Why this, why now (0.135)
+
+`whynow.js` puts the reasons behind the next step into words. It decides nothing: `longday.js` and `gymplan.js` pick the
+step, and this says what they looked at. Every reason comes from the person's own numbers, and where there is no reading it
+says so. The usual time of day needs workouts on at least a few days of the same kind (Monday to Friday, or the weekend).
+
+`longday.js` `order()` leaves a day off between lifting days (`liftedYesterday`), but only while every session of the week
+still fits. When the week is short on days, lifting comes back to back rather than being lost.
+
 ## The outlook
 
 Always a range beside "change nothing", never one number and never years of life. The low end is a body that answers slowly

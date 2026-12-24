@@ -50,6 +50,8 @@ check('twice a week, 50 minutes', st({ tr: function (k) { return { mod: 0, vig: 
 check('once a week, 25 minutes', st({ tr: function (k) { return { mod: 0, vig: 0, str: k % 7 === 1 ? 25 : 0 }; } }, 'str').state === 1);
 check('stopped five weeks ago while still logging walks', st({ tr: function (k) { return { mod: 20, vig: 0, str: k > 35 && k % 7 === 1 ? 30 : 0 }; } }, 'str').state === 0);
 check('one first session is not a rating', st({ tr: function (k) { return { mod: 0, vig: 0, str: k === 2 ? 30 : 0 }; } }, 'str').state === null);
+var fell = st({ tr: function (k) { return { mod: 0, vig: 0, str: k % 7 === 1 || k > 28 && k % 7 === 4 ? 25 : 0 }; } }, 'str');
+check('less strength says how much, now and then', fell.move === -1 && fell.say === '25 minutes over 1 day a week' && fell.was === '50 minutes over 2 days a week', fell);
 
 /* blood pressure */
 var bp = function (s, d, days, from) { var L = []; for (var k = from || 0; k < (from || 0) + days; k++) L.push(E('metric', k, { name: 'Systolic BP', value: s, unit: 'mmHg' }), E('metric', k, { name: 'Diastolic BP', value: d, unit: 'mmHg' })); return { log: L }; };

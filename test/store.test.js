@@ -328,4 +328,14 @@ t('0.37: the day turns at 3 AM for every entry, and stamps stay true clock times
   assert.strictEqual(LS.add(S, 'water', { ml: 100 }, { at: '2026-12-14T01:30' }).day, '2026-12-14');
 });
 
+t('editing a strength entry checks the sets the same way adding one does', () => {
+  const S = LS.migrate({}, {});
+  const e = LS.add(S, 'strength', { exercise: 'Row', sets: [{ reps: 8, kg: 20, goal: 8, feel: 'hard' }, { reps: 8, kg: 20 }] }, { now: T0, at: '2026-12-11T18:00' });
+  [-3, 5000].forEach(r => assert.throws(() => LS.update(S, e.id, { sets: [{ reps: r, kg: 20 }] }), /Check the reps/));
+  assert.throws(() => LS.update(S, e.id, { sets: [{ reps: 0 }] }), /at least one set/);
+  assert.strictEqual(LS.find(S, e.id).sets.length, 2);
+  LS.update(S, e.id, { sets: [{ reps: 8, kg: 20, goal: 8, feel: 'hard' }, { reps: 0 }] });
+  assert.deepStrictEqual(LS.find(S, e.id).sets, [{ reps: 8, kg: 20, goal: 8, feel: 'hard' }]);
+});
+
 console.log(n + ' store tests passed');
