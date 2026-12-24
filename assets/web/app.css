@@ -3091,3 +3091,16 @@ input::placeholder, input { text-overflow: ellipsis; }
 /* 0.135: the first minute after cardio, on the finish screen and under the zones. */
 .wrec { text-align: center; margin: 12px 0 0; color: var(--text2); } .wrec:empty { display: none; } .wrec b { display: block; font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 2px; } .wrec span { display: block; line-height: 1.4; }
 .zrec { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid rgba(211, 239, 247, .08); } .zrec .k { flex: 1; min-width: 0; } .zrec .k b { display: block; font-size: 15px; font-weight: 600; } .zrec .k i { display: block; font-style: normal; font-size: 13px; line-height: 1.4; color: var(--muted); } .zrec > b { white-space: nowrap; }
+
+/* ===== 0.136: Today folded, and your usuals ===== */
+.due-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; list-style: none; } .due-fold > summary::-webkit-details-marker { display: none; } .due-fold > summary::after { content: none !important; }
+.due-fold > summary .kicker { margin: 0; flex: 1; } .due-fold > summary .ic { width: 20px; height: 20px; flex: none; color: var(--muted); transition: transform .2s; } .due-fold[open] > summary .ic { transform: rotate(180deg); }
+.view .due-fold > :is(.dnrow, .hrow):nth-child(2) { border-top: 0; }
+.dnchk.round { border-radius: 50% !important; }
+.view > .usuals { margin-bottom: var(--sk-gap); } .view > .today-next + .usuals, .view > .today-action + .usuals, .view > .today-then + .usuals { margin-top: var(--sk-gap); } .usuals .between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .usuals .kicker { margin: 0; }
+.view .usuals .chips.one { flex-wrap: nowrap; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 8px; margin: 6px calc(-1 * var(--sk-gut, 20px)) 0; padding: 4px var(--sk-gut, 20px); scroll-padding-inline: var(--sk-gut, 20px); }
+.usuals .chips.one::-webkit-scrollbar { display: none; }
+.view .usuals .chips.one > .chip { flex: none; display: inline-flex; align-items: center; min-height: 48px; width: max-content; max-width: 78%; white-space: normal; } .usuals .chip span { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; } .usuals .chip .ic { flex: none; }
+.ffname { gap: 10px; } .ffname input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(var(--sk-fg), .06); color: var(--text); font: inherit; font-size: 16px; } .ffname .btn.sm { width: auto; flex: none; margin: 0; } .ffname .linkbtn { flex: none; margin: 0; }
+.fdren { display: inline-block; min-height: 44px; margin: 0; padding: 0; }
+.food-lists .line .chip { flex: none; }

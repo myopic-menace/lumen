@@ -83,7 +83,7 @@
   /* Entries of the routine's food that nobody tied to a slot fill its empty ones, each entry one slot, in order: as many
      as fit within NEAR, then the closest times. A skipped slot can fill too, since having it after all beats the skip. */
   function fill(S, r, open, free) {
-    var saved = ((S.items && S.items.food) || []).filter(function (i) { return i && i.id === r.food; })[0], names = [r.name, saved && saved.name];
+    var saved = ((S.items && S.items.food) || []).filter(function (i) { return i && i.id === r.food; })[0], names = [r.name, saved && saved.name].concat(saved && Array.isArray(saved.was) ? saved.was : []);
     var es = free.filter(function (e) { return names.some(function (n) { return sameFood(n, e.name); }); })
       .map(function (e) { return { e: e, min: dayMinute(S, String(e.at).slice(11, 16)) }; }).sort(function (a, b) { return a.min - b.min; });
     var n = es.length, m = open.length, best = [], i, j;

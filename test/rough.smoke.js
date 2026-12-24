@@ -23,6 +23,10 @@ const seed = (now, times) => {
   check('an estimate is saved as one', e.db === 'Lumen estimate' && Math.abs(e.kcal - 470) < 15);
   A.click('xhear', 'pad thai'); check('an estimate offers three sizes', /An estimate/.test(A.text()) && /Small/.test(A.text()) && /Large/.test(A.text()));
   const was = +A.st().log.length; A.click('lvsize', '0:large'); A.click('lvsave'); check('large is saved bigger', A.st().log.length === was + 1 && A.last().kcal > 1000 && /^large/.test(A.last().unit), JSON.stringify(A.last()));
+  A.click('ledit', A.last().id); const ed = A.last(); ['name', 'meal', 'unit', 'kcal', 'protein', 'carbs', 'fat'].forEach(k => A.field('lf-' + k, String(ed[k]))); A.field('lf-day', ed.day); A.field('lf-at', ed.at.slice(11)); A.field('lf-qty', String(ed.qty * 2)); const k2 = A.last().kcal; A.click('lsave'); check('a changed amount changes the calories', Math.abs(A.last().kcal - k2 * 2) <= 1, k2 + ' ' + JSON.stringify(A.last()));
+  A.tab('log'); A.click('lpane', 'food'); A.click('lzfind'); A.click('xhearlog', 'nachos'); const nk = A.last().kcal; check('a guess just logged can be made larger', /data-act="lzjsize"/.test(A.html()));
+  A.click('lzjsize', 'large'); check('larger', A.last().kcal === Math.round(nk * .14) * 10); A.click('lzjsize', 'small'); check('then smaller, not both', Math.abs(A.last().kcal - nk * .7) <= 5, A.last().kcal); A.click('lzjsize', 'small'); check('and back', Math.abs(A.last().kcal - nk) <= 2); A.click('ldel', A.last().id);
+  A.tab('log'); A.click('lpane', 'food'); A.click('lzfind');
   A.click('xhear', 'took a nap'); check('what is not food is not logged', A.foods().length === 2);
   A.click('xhear', 'oatmeal and zorbly'); A.click('lvest', '0:200'); check('a size can be picked for a word Lumen does not know', /about 200 kcal/.test(A.text())); A.click('lvcancel'); A.type('zorbly'); A.click('xguess', '600'); check('an unknown food logs as a guess in one tap', A.last().name === 'Zorbly' && A.last().kcal === 600 && A.last().db === 'Lumen estimate', JSON.stringify(A.last()));
 }
@@ -34,11 +38,28 @@ const seed = (now, times) => {
 }
 { // set times: nothing overdue, one tap out, nothing lost
   const A = seed(new Date(2026, 11, 9, 11, 40), true); A.tab('today');
-  check('Today says how far along, not how late', /of 4 so far/.test(A.text()) && !/overdue|Due \d|Due now ·|missed/i.test(A.text().split('Next Shake')[1].slice(0, 120)), A.text());
+  check('Today has no due food, only the usuals', /Log what you had|Had something/.test(A.text()) && !/overdue|Due now ·|missed/i.test(A.text()), A.text());
   A.click('lzhadall'); check('the earlier ones go in at their own times', A.foods().length === 3 && A.foods().map(e => e.at.slice(11)).join() === '07:00,09:00,11:00', JSON.stringify(A.foods().map(e => e.at)));
   A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzleave');
   check('set times go off in one tap, times kept', A.st().foodDay.mode === 'timeline' && A.st().foodDay.routines[0].times.length === 4); A.undo();
   check('and come back', A.st().foodDay.mode === 'times');
   check('no errors', !A.errors.length, A.errors.join());
+}
+{ // a usual gets another name, and the old one still finds it
+  const A = seed(new Date(2026, 11, 9, 12, 40), true); A.tab('log'); A.click('lpane', 'food'); A.click('lzfind'); A.click('ffedit'); check('Edit offers every usual a new name', /data-act="ffname"/.test(A.html()));
+  A.click('ffname', A.food); A.field('ff-name', 'Lunch bottle'); A.click('ffnamed', A.food);
+  const it = () => A.st().items.food.filter(f => f.id === A.food)[0];
+  check('it is renamed everywhere it is used', it().name === 'Lunch bottle' && A.st().foodDay.routines[0].name === 'Lunch bottle' && /Lunch bottle/.test(A.text()));
+  A.click('ffedit'); A.click('xhearlog', '2 shake'); check('the old name logs it under the new one, and makes no second usual', A.last().name === 'Lunch bottle' && A.last().kcal === 600 && A.st().items.food.length === 1, JSON.stringify(A.last()));
+  A.tab('today'); const n0 = A.foods().length; A.click('ltfood', A.food); check('on Today one tap logs a usual, by its new name, and the kcal follow', /Lunch bottle/.test(A.html()) && A.foods().length === n0 + 1 && /1,200 kcal so far/.test(A.text()), A.text().slice(0, 600)); A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzfind');
+  A.click('ffname', A.food); A.field('ff-name', ' '); A.click('ffnamed', A.food); check('an empty name changes nothing', it().name === 'Lunch bottle');
+  A.field('ff-name', 'Bottle'); A.click('ffnamed', A.food); A.undo(); check('Undo gives the name back', it().name === 'Lunch bottle');
+}
+{ // what is due on Today, folded
+  const s = LS.migrate({ days: {}, imports: [], sample: false }); s.profile = { setupAt: '2026-12-01T08:00' }; s.quizDone = { morning: '2026-12-09' };
+  LS.saveItem(s, 'habit', { name: 'Stretch', tod: 'morning', created: '2026-12-01' }); LS.saveItem(s, 'habit', { name: 'No scrolling in bed', tod: 'evening', created: '2026-12-01' }); LS.saveItem(s, 'todo', { name: 'Call the dentist', due: '2026-12-07', created: '2026-12-01' });
+  const at = h => { const A = app(JSON.parse(JSON.stringify(s)), { clock: { now: new Date(2026, 11, 9, h, 20).getTime() } }); A.tab('today'); return A; }, B = at(17);
+  check('Due now is one closed line that counts', /<details class="glass card duenow due-fold" data-fold="due"><summary>/.test(B.html()) && / left<\/span>/.test(B.html()));
+  check('a habit for the evening waits for it', !/No scrolling/.test(B.html()) && /No scrolling/.test(at(18).html())); check('a late to-do does not lead the evening, and stays in the fold', !/One next step<\/small><b>Call the dentist/.test(B.html()) && /Call the dentist/.test(B.html()));
 }
 console.log(n - bad + ' of ' + n + ' checks passed'); process.exit(bad ? 1 : 0);

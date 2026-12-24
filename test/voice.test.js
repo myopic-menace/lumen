@@ -54,7 +54,7 @@ t('water amounts in ml, ounces, liters and bare numbers', () => {
 
 t('runs, walks, weight, mood, drinks and a saved supplement', () => {
   const r = V.parse('ran 3 miles in 28 minutes, took my creatine, weighed 182 pounds, feeling good, and two beers', fresh(), { hour: 20 });
-  assert.strictEqual(types(r), 'weight,mood,cardio,supplement,alcohol');
+  assert.strictEqual(types(r), 'weight,mood,cardio,supplement,food');
   assert.strictEqual(r.items[0].fields.kg, 82.554);
   assert.strictEqual(r.items[1].fields.score, 4);
   assert.deepStrictEqual(r.items[2].fields, { activity: 'Run', min: 28, km: 4.83 });
@@ -71,15 +71,16 @@ t('runs, walks, weight, mood, drinks and a saved supplement', () => {
 t('a coffee saved as a food logs as that food', () => {
   const S = fresh(); LS.saveItem(S, 'food', { name: 'Coffee', qty: 1, unit: 'cup', kcal: 5 });
   assert.strictEqual(types(V.parse('a coffee', S)), 'food');
-  assert.strictEqual(types(V.parse('a latte', S)), 'caffeine');
+  assert.strictEqual(types(V.parse('a black tea', S)), 'caffeine');
 });
 
 t('every entry it suggests passes the store checks', () => {
   const S = fresh();
   const r = V.parse('two eggs, toast, a red bull, a liter of water, 2 glasses of wine, felt 3/5, biked for an hour, weight 80 kg', S, { hour: 12 });
   r.items.forEach(i => { if (!i.needs) LS.add(S, i.type, i.fields, { at: '2026-12-12T12:00' }); });
-  assert.strictEqual(S.log.length, r.items.length);
-  assert.strictEqual(types(r), 'weight,mood,food,food,caffeine,water,alcohol,cardio');
+  assert.strictEqual(S.log.length, r.items.length + 2, 'the red bull brings its caffeine, the wine its alcohol');
+  assert.strictEqual(types(r), 'weight,mood,food,food,food,water,food,cardio');
+  assert.deepStrictEqual(S.log.filter(e => e.food).map(e => e.type + ' ' + (e.mg || e.drinks)), ['caffeine 80', 'alcohol 2']);
   assert.strictEqual(r.items[7].fields.min, 60);
 });
 
@@ -128,6 +129,29 @@ t('what did not happen is never logged', () => {
 
 t('a weight keeps its tenth of a pound', () => {
   for (let lb = 1500; lb < 2300; lb += 7) assert.strictEqual(Math.round(LS.toUS(one('weighed ' + lb / 10).fields.kg, 'kg') * 10), lb);
+});
+
+t('a drink with calories counts them, and its caffeine or alcohol', () => {
+  [['coke', 140, 34], ['large iced latte', 270, 210], ['red bull', 110, 80], ['diet coke', undefined, 46], ['coffee', undefined, 95]].forEach(([s, kcal, mg]) => { const f = one(s).fields; assert.strictEqual(f.kcal, kcal, s); assert.strictEqual(f.caffeine || f.mg, mg, s); });
+  [['2 beers', 310, 2], ['a margarita', 220, 1], ['a bottle of wine', 630, 5], ['a pint of ipa', 280, 1.33]].forEach(([s, kcal, d]) => { const f = one(s).fields; assert.strictEqual(f.kcal, kcal, s); assert.strictEqual(f.drinks, d, s); });
+  const S = fresh(), f = LS.add(S, 'food', one('2 beers').fields, { at: '2026-12-09T19:00' }), al = () => LS.ofType(S, 'alcohol').filter(e => !e.del);
+  assert.strictEqual(LS.summary(S, '2026-12-09').alcohol, 2); LS.update(S, f.id, { drinks: 1, at: '2026-12-09T20:00' }); assert.deepStrictEqual([al().length, al()[0].drinks, al()[0].at], [1, 1, '2026-12-09T20:00']);
+  LS.remove(S, f.id); assert.strictEqual(al().length, 0);
+});
+
+t('a number said with a food is its calories', () => {
+  [['big mac 560', 560], ['500 calorie burrito', 500], ['pizza 600 cal', 600], ['300 calories', 300], ['blorp 400', 400], ['sandwich 450', 450], ['huel black edition 200', 200]].forEach(([s, k]) => { const r = V.parse(s, fresh(), N); assert.strictEqual(r.items.length, 1, s); assert.strictEqual(r.items[0].fields.kcal, k, s); });
+  assert.strictEqual(one('water 500').type, 'water');
+});
+
+t('what is left off comes off', () => {
+  const k = s => one(s).fields; assert.ok(k('burger no bun').kcal < k('burger').kcal - 100); assert.ok(k('salad without dressing').kcal < k('salad').kcal); assert.ok(/no dressing/.test(k('salad without dressing').name)); assert.ok(/no mayo/.test(k('no mayo turkey sandwich').name));
+});
+
+t('leftovers and "same as last night" are what was logged then', () => {
+  const S = fresh(); LS.add(S, 'food', { name: 'Lasagna', meal: 'dinner', qty: 2, unit: 'pieces', kcal: 700 }, { at: '2026-12-08T18:30' });
+  ['leftovers', 'same as last night', 'leftovers from last night'].forEach(s => { const x = one(s, S); assert.strictEqual(x.label, 'Lasagna', s); assert.strictEqual(x.fields.kcal, 700, s); assert.strictEqual(x.at, undefined, s); });
+  assert.deepStrictEqual(V.parse('leftovers', fresh(), N).unknown.map(u => u.phrase), ['leftovers']);
 });
 
 console.log(n + ' voice tests passed');

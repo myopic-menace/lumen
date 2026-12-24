@@ -44,7 +44,7 @@ t('every tag on an older export row comes in, and once', () => {
 });
 
 t('things that only sound like a drink are not logged as alcohol', () => {
-  const kinds = s => VO.parse(s, fresh()).items.map(x => x.type);
+  const kinds = s => VO.parse(s, fresh()).items.map(x => x.fields.drinks > 0 ? 'alcohol' : x.type);
   ['got a flu shot', 'an allergy shot', 'a b12 shot', 'a ginger shot', 'a root beer', 'a ginger beer', 'a soft drink', 'an electrolyte drink', 'a recovery drink', 'a non-alcoholic beer', 'an alcohol free beer', 'apple cider vinegar']
     .forEach(s => assert.ok(!kinds(s).includes('alcohol'), s));
   ['two beers', 'a glass of wine', 'a shot of tequila', 'three drinks', 'a mixed drink', 'a gin and tonic', 'a hard cider'].forEach(s => assert.ok(kinds(s).includes('alcohol'), s));

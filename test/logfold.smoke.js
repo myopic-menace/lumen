@@ -76,7 +76,7 @@ function count(re) { return (html().match(re) || []).length; }
   click('ffundo'); click('fback'); await wait();
   check('Undo returns to the diary without the extra serving', !st().log.some(x=>!x.del && x.meal==='dinner') && /Today so far/.test(html()));
   tabTo('today');
-  check('0.37: Today has a Due now card with the to-do due today', /class="glass card duenow"/.test(html()) && /Call the bank/.test(html()));
+  check('0.37: Today has a Due now card with the to-do due today', /<details class="glass card duenow due-fold" data-fold="due"><summary>[\s\S]*?left</.test(html()) && /Call the bank/.test(html()));
   var tid = (html().match(/data-act="bduetodo" data-id="([^"]+)"/) || [])[1];
   click('bduetodo', tid);
   await wait();

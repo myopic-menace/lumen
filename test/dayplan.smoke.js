@@ -12,7 +12,7 @@ var late = clone(H.state); late.log = []; late.wakeAnchor = 400;
 late.days[H.TODAY].bedStart = H.YDAY + 'T22:30'; late.days[H.TODAY].bedEnd = H.TODAY + 'T08:40';
 
 H.run(late, function (A) {
-  check('Today asks for the 11:00 one, which is where the 9:00 one moved', /11:00 Shake/.test(A.html()));
+  check('Today offers the usuals, not a time', /class="usuals"/.test(A.html()) && !/11:00 Shake/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food'); var h = A.html();
   check('the Food page says why, and shows the moved times', /You woke at 8:40 AM, so today moved 2 h later/.test(h) && /<b>9:00 Shake/.test(h) && /<b>1:00 Shake/.test(h) && /<b>1:50 Shake/.test(h) && !/<b>7:00 Shake/.test(h) && /0 of 4 today/.test(h));
   A.click('lztick', 'r1@07:00');

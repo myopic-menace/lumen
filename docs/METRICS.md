@@ -25,6 +25,7 @@
 - Wake time for tonight: js/quiz.js `wakeFor()`: mornings of the same kind (workday or weekend) as the coming one. The last 7 when they agree within 45 minutes, else the middle of that kind in 28 nights (3 at least), else the middle of the last 14.
 - Movement with missing days: js/score.js `movement()`: days with no readings at all are unknown. With at least 3 days' worth of readings, minutes are scaled to 7 days for the score only; the minutes shown are the real ones and a note says so.
 - Step target after illness: js/longday.js `stepsToday()`: days logged or read as unwell are left out of the week's average, and on such a day the target is never above the plan.
+- Fertile window: js/cycle.js `FERTILE`: the five days before the estimated ovulation and that day (Wilcox et al., NEJM 1995; BMJ 2000), never after it. Score comparisons are not touched by it: `sides` leaves out two days either side of the estimate.
 - Cycle estimates: js/cycle.js `WIDE`: over 7 days either way there is no fertile window, and the next period is a range.
 
 # Heart rate recovery (0.135)

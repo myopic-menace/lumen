@@ -600,3 +600,44 @@ Whipped cream | 2 | tbsp | 01054*8 | tbsp=.5 | cool whip
 ~Eggplant Parmesan | 1 | piece | 11209*150+18069*20+01028*45+11549*80+04053*14 | plate=1.4 order=1.4 | parmigiana
 ~Zucchini noodles with sauce | 1 | bowl | 11478*220+11549*100+04053*10 | cup=.6 | zoodles
 Sports drink, zero sugar | 1 | bottle (20 fl oz) | =10,0,1,0 | | gatorade zero powerade propel electrolyte
+## Eating out, party plates and leftovers (0.136: ordinary restaurant helpings)
+~Appetizer sampler | 1 | platter | =1500,60,120,85,3000 | plate=.4 | sampler combo platter appetizers
+~Bloomin' onion | 1 | onion | =1950,18,123,155,4100 | petal=.02 bite=.02 | blooming onion blossom awesome outback
+~Cheddar bay biscuit | 1 | biscuit | =160,3,16,10,380 | | red lobster cheddar biscuits
+~Chicken crispers | 1 | order | =900,55,60,48,2300 | tender=.25 crisper=.25 | chilis crispy
+~Riblets | 1 | plate | =850,55,45,50,2000 | rib=.1 | applebees
+~Grand slam breakfast | 1 | plate | =900,38,82,46,2100 | half=.5 | dennys grand slam
+~All-star breakfast | 1 | plate | =1150,42,110,58,2300 | half=.5 | waffle house all star special
+~You pick two, half sandwich and soup | 1 | meal | =550,25,62,22,1600 | | panera pick two half sandwich and cup of soup
+~Soup in a bread bowl | 1 | bowl | =900,33,135,24,2300 | half=.5 | bread bowl broccoli cheddar panera
+~Monte Cristo | 1 | sandwich | =870,46,62,48,1900 | half=.5 | monte cristo sandwich
+~Italian beef sandwich | 1 | sandwich | =630,42,56,25,1800 | half=.5 | chicago italian beef
+~Hot Pocket | 1 | sandwich | =290,10,37,11,640 | pocket=1 | hot pockets lean pocket
+~Frozen meal, light | 1 | meal | =300,17,40,7,600 | | lean cuisine healthy choice smart ones frozen dinner tv dinner
+~Cake pop | 1 | pop | =170,2,23,9,110 | | starbucks
+~Chile relleno | 1 | relleno | =430,18,24,29,950 | | chili relleno rellenos
+~Combo plate, Mexican | 1 | plate | =1150,48,112,56,2600 | half=.5 | combination plate enchilada taco rice beans
+~Carne asada fries | 1 | order | =1250,58,95,70,2700 | half=.5 | loaded carne asada fries
+~Animal style fries | 1 | order | =750,19,54,42,1100 | half=.5 | in n out
+~Sushi burrito | 1 | burrito | =720,30,96,23,1500 | half=.5 |
+~Shawarma plate, chicken | 1 | plate | =880,55,85,35,1900 | half=.5 | chicken shawarma rice hummus kebab plate halal cart chicken over rice
+~Korean BBQ meal | 1 | meal | =1100,65,70,60,2200 | | korean barbecue all you can eat
+~Hot pot | 1 | meal | =850,50,70,40,2400 | | shabu shabu
+~Sashimi platter | 1 | platter | =400,65,5,12,300 | piece=.08 | sashimi assortment combo
+~Latke | 1 | latke | =150,3,15,9,200 | | latkes potato pancake potato pancakes
+~Shrimp ring | 6 | shrimp | =60,11,2,1,400 | ring=5 | cocktail shrimp platter
+~Cheese ball | 2 | tbsp | =110,4,2,10,180 | | cheeseball
+~Salad bar plate | 1 | plate | =400,16,30,25,900 | | salad bar
+~Tuna salad | 0.5 | cup | =190,16,9,10,400 | scoop=1 cup=2 | tuna salad on crackers
+~Chocolate hazelnut spread | 1 | tbsp | =100,1,11.5,6,8 | spoonful=1 tbsp=1 tsp=.33 | nutella
+~Smoothie bowl | 1 | bowl | =450,10,80,12,120 | | smoothie bowl granola
+~Smothered burrito | 1 | burrito | =1050,45,105,50,2500 | half=.5 | wet burrito green chile smothered chimichanga
+~Bacon cheeseburger | 1 | burger | =800,45,42,49,1300 | half=.5 | steakburger bacon burger green chile cheeseburger
+~Drive-in burger with toppings | 1 | burger | =590,29,62,25,1200 | half=.5 | whataburger
+~Jimmy John's turkey sub | 1 | 8-inch sub | =510,27,51,22,1200 | half=.5 inch=.125 | jimmy johns turkey tom number 4
+~Snack box | 1 | box | =450,20,40,24,900 | | protein box bistro box starbucks
+~Pastry | 1 | pastry | =380,6,45,20,320 | half=.5 | danish turnover bear claw scone
+~Party food, a plate | 1 | plate | =700,25,60,40,1500 | | potluck party food finger food hors d oeuvres appetizers spread
+~Airplane meal | 1 | tray | =600,25,70,24,1200 | | airplane food plane food
+~Hard cider | 1 | can (12 fl oz) | =200,0,24,0 | pint=1.33 bottle=1 glass=1.33 | cider
+~Drink, any alcohol | 1 | drink | =160,0,8,0 | glass=1 | alcoholic drink

@@ -147,6 +147,9 @@
     String(r[12] || '').split(' ').forEach(function (x) { var y = x.split('='); if (y[1]) { var v = +y[1], part = 1 / Math.round(1 / v); o.alt[y[0]] = Math.abs(v - part) < .004 ? part : v; } });
     BASICS.push(o);
   });
+  BASICS.forEach(function (x) { if (!x.alt && /^Pizza/.test(x.name)) x.alt = { pizza: 8, pie: 8, whole: 8 }; });
+  // Standard drinks in one helping: a beer logged as food counts as alcohol too.
+  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = 1; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
 
   // Typical caffeine by drink name, for a food or label that doesn't give it. Sizes in fl oz where the name says.
   var CAF = [
@@ -196,7 +199,7 @@
     var am = amount(q); if (am.rest && am.rest !== norm(q) && !(mine || []).concat(BASICS).some(function (x) { return score(q, x.name, x.words); })) q = am.rest;
     if (norm(q).length < 2) return out;
     var close = find(am.rest || q);
-    (mine || []).map(function (x) { var s = score(q, x.name); return { x: x, s: s ? s + 40 + Math.min(30, (x.uses || 0) * 3) + (x.fav ? 20 : 0) : 0 }; })
+    (mine || []).map(function (x) { var s = score(q, x.name, Array.isArray(x.was) ? x.was.join(' ') : ''); return { x: x, s: s ? s + 40 + Math.min(30, (x.uses || 0) * 3) + (x.fav ? 20 : 0) : 0 }; })
       .filter(function (o) { return o.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, n)
       .forEach(function (o) { seen[norm(o.x.name)] = 1; out.mine.push(o.x); });
     BASICS.map(function (x) { return { x: x, s: score(q, x.name, x.words) }; })
@@ -232,10 +235,10 @@
   // { q, unit, size, k, rest }: q and unit are null when not said, k is what the size word does to an ordinary helping.
   function amount(text) {
     var s = fraction(' ' + String(text || '').toLowerCase().replace(/[’']/g, '').replace(/[()]/g, ' ')).replace(/\s+/g, ' ').trim(), a = { q: null, unit: null, size: null, k: 1, rest: s }, m;
-    s = s.replace(/^(?:(?:about|around|like|maybe|roughly|probably|approximately|just|only|almost|nearly|some|the|my|her|his|their|our|a bit of|a little bit of|little bit of|a little|some of the|most of|rest of|first|second|third|last|usual|another|one more|extra|leftover|this|that|these|those)\s+)+(?=\S)/, function (x) { if (/a (little )?bit of|a little/.test(x)) a.k = .5; else if (/most of/.test(x)) a.k = .8; return ''; });
+    s = s.replace(/^(?:(?:about|around|like|maybe|roughly|probably|approximately|just|only|almost|nearly|some|the|my|her|his|their|our|other|a whole(?= [a-z])|an entire(?= [a-z])|whole|entire|a bit of|a little bit of|little bit of|a little|some of the|most of|rest of|first|second|third|last|usual|another|one more|extra|leftover|this|that|these|those)\s+)+(?=\S)/, function (x) { if (/a (little )?bit of|a little/.test(x)) a.k = .5; else if (/most of/.test(x)) a.k = .8; return ''; });
     for (var i = 0; i < 6 && !NAMED.test(s); i++) {
       if ((m = /^(\d+(?:\.\d+)?|\.\d+|\d+\/\d+)\s*x?\s*-?\s*(?=[a-z(])/.exec(s)) && !/^\d+%/.test(s)) { a.q = (a.q || 1) * numOf(m[1]); s = s.slice(m[0].length); }
-      else if ((m = /^([a-z]+)(?: of)?(?:\s+|$)/.exec(s)) && NUMS.hasOwnProperty(m[1]) && !(m[1] === 'double' || m[1] === 'single') && s.length > m[0].length) { a.q = m[1] === 'a' || m[1] === 'an' ? a.q || 1 : (a.q === null || a.q === 1 ? 1 : a.q) * NUMS[m[1]]; s = s.slice(m[0].length); }
+      else if ((m = /^([a-z]+)(?: of)?(?:\s+|$)/.exec(s)) && NUMS.hasOwnProperty(m[1]) && !(m[1] === 'double' || m[1] === 'single') && s.length > m[0].length) { if (m[1] === 'few' || m[1] === 'several') a.few = true; a.q = m[1] === 'a' || m[1] === 'an' ? a.q || 1 : (a.q === null || a.q === 1 ? 1 : a.q) * NUMS[m[1]]; s = s.slice(m[0].length); }
       else if ((m = /^(?:really |pretty |very |nice )?([a-z]+)(?:[ -]sized?)?\s+(?:order of |orders of )?(?=\S)/.exec(s)) && SIZES.hasOwnProperty(m[1])) { a.size = m[1]; s = s.slice(m[0].length); }
       else if (!a.unit && (m = new RegExp('^(' + UNITRE + ')(?: and a half)?\\.?(?:\\s+(of)(?: the| my| some)?\\s+|[\\s-]+|$)').exec(s)) && (m[2] || a.q !== null || s.length === m[0].length) &&
           !(/^rolls?$|^bars?$|^sticks?$|^sides?$|^balls?$|^links?$/.test(m[1]) && !m[2])) { a.unit = sing(m[1]); s = s.slice(m[0].length); }
@@ -246,7 +249,7 @@
     else if (a.q === null && (m = /\s+x\s?(\d+)$/.exec(s))) { a.q = +m[1]; s = s.slice(0, m.index); }
     if (a.q === null && /\(\d+\)\s*$/.test(text) && (m = /\s+(\d+)$/.exec(s))) { a.q = +m[1]; s = s.slice(0, m.index); }
     if (!a.size && (m = /\s+\(?(small|medium|regular|large|grande|venti|tall)\)?$/.exec(s))) { a.size = m[1]; s = s.slice(0, m.index); }
-    if (!a.size && (m = /\b(small|medium|large|footlong)\b/.exec(s))) { a.size = m[1]; s = s.replace(m[0], ' '); }
+    if (!a.size && (m = /\b(small|medium|large|footlong)\b/.exec(s) || /jersey mike/.test(s) && /\b(mini|giant)\b/.exec(s))) { a.size = m[1]; s = s.replace(m[0], ' '); }
     if (a.q && a.unit === 'foot') { a.unit = 'inch'; a.q *= 12; }
     a.rest = s.replace(/^of /, '').replace(/^(?:those|these|the|my) /, '').replace(/\s+/g, ' ').trim();
     if (a.rest === '' && a.unit === null) a.rest = String(text || '').toLowerCase().trim();
@@ -266,7 +269,7 @@
     return ALIKE[w] || w;
   }
   function toks(s) { return String(s || '').toLowerCase().replace(/['’]/g, '').replace(/chick[- ]?fil[- ]?a\b/g, 'chickfila').replace(/\bpop[- ]tart/g, 'poptart').replace(/\bin[- ]n[- ]out\b/g, 'innout').replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter(Boolean).map(stem).join(' ').split(' ').filter(Boolean); }
-  var CHAIN = /^(Firehouse Subs|Jersey Mike's|Subway|Chipotle|Chick-fil-A|McDonald's|Burger King|Wendy's|Taco Bell|KFC|Popeyes|Domino's|Pizza Hut|Papa John's|Little Caesars|Panda Express|In-N-Out|Five Guys|Costco|Panera|Starbucks)\b/;
+  var CHAIN = /^(Firehouse Subs|Jersey Mike's|Subway|Chipotle|Chick-fil-A|McDonald's|Burger King|Wendy's|Taco Bell|KFC|Popeyes|Domino's|Pizza Hut|Papa John's|Little Caesars|Panda Express|In-N-Out|Five Guys|Jimmy John's|Costco|Panera|Starbucks)\b/;
   // What has to be said for a chain's item to be the first answer.
   var CHAINS = { 'Firehouse Subs': ['firehouse'], "Jersey Mike's": ['jersey'], 'Burger King': ['king', 'bk'], 'Taco Bell': ['bell'], 'Pizza Hut': ['hut'], "Papa John's": ['papa'], 'Little Caesars': ['caesar', 'little'], 'Panda Express': ['panda'], 'In-N-Out': ['innout'], 'Five Guys': ['guy'] };
   var DF = {}, IDX = BASICS.map(function (x) {
@@ -275,7 +278,7 @@
     return { x: x, head: head, tail: tail, all: all, chain: c ? CHAINS[c[1]] || toks(c[1]) : null };
   });
   // The plain word on its own, or a common way to say it: which food it means, and sometimes how much of it.
-  var MEANS = { sushi: 'Sushi roll', sandwich: 'Sandwich, deli turkey', sub: 'Sub sandwich, Italian cold cut', burger: 'Hamburger, large with toppings', 'hamburger': 'Hamburger, large with toppings', pizza: ['Pizza, any kind', 2], 'pepperoni pizza': ['Pizza, pepperoni', 2], 'cheese pizza': ['Pizza, cheese', 2],
+  var MEANS = { 'greek yogurt granola': 'Granola and yogurt parfait', nutella: 'Chocolate hazelnut spread', starbucks: 'Latte, 2% milk', starbuck: 'Latte, 2% milk', sushi: 'Sushi roll', sandwich: 'Sandwich, deli turkey', sub: 'Sub sandwich, Italian cold cut', burger: 'Hamburger, large with toppings', 'hamburger': 'Hamburger, large with toppings', pizza: ['Pizza, any kind', 2], 'pepperoni pizza': ['Pizza, pepperoni', 2], 'cheese pizza': ['Pizza, cheese', 2],
     salad: 'Side salad with dressing', 'chicken salad sandwich': 'Sandwich, chicken salad', soup: 'Vegetable soup', pasta: 'Pasta with tomato sauce', spaghetti: 'Spaghetti with meat sauce', noodle: 'Lo mein', taco: 'Taco, soft, beef', burrito: 'Burrito, chicken', 'burrito bowl': 'Burrito bowl, chicken', 'steak burrito': 'Burrito, beef', 'chicken burrito': 'Burrito, chicken', 'chicken bowl': 'Burrito bowl, chicken', 'rice bowl': 'Burrito bowl, chicken',
     curry: 'Curry with rice', wing: 'Chicken wings, fried with sauce', 'chicken wing': 'Chicken wings, fried with sauce', 'fry': 'French fries', roll: 'Bread roll', cream: 'Half and half', 'cheese stick': 'String cheese', domino: ["Domino's pizza", 2], 'papa john': ["Papa John's pizza", 2], 'pizza hut': ['Pizza Hut pizza', 2], 'little caesar': ['Little Caesars pizza', 2], cooky: 'Chocolate chip cookie', cake: 'Cake with frosting', pie: 'Pie, any kind', chip: 'Potato chips', cereal: 'Cereal with milk', toast: 'Toast, plain', egg: 'Egg, large', steak: 'Steak, sirloin, cooked', chicken: 'Chicken breast, cooked', 'grilled chicken': 'Chicken breast, cooked',
     'chicken breast': 'Chicken breast, cooked', fish: 'Fish, white, baked', rice: 'Rice, white, cooked', bread: 'Bread, white', 'ice cream': ['Ice cream, any flavor', 2], candy: 'Candy bar', chocolate: 'Milk chocolate bar', nut: 'Mixed nuts', popcorn: ['Popcorn, buttered, microwave', .5], smoothy: 'Smoothie, fruit', milkshake: 'Milkshake', 'protein shake': 'Protein shake, ready to drink', 'protein bar': 'Protein bar', beer: 'Beer', wine: 'Wine, red',
@@ -357,17 +360,22 @@
       else if (one !== null) { f = n * one; own = true; }
       else if (ML[u] && ML[bu]) { f = n * ML[u] / ML[bu] / bq; own = true; }
       else if (ML[u] && /fl oz/.test(x.unit)) { f = n * ML[u] / 29.57 / (+(/([\d.]+) fl oz/.exec(x.unit) || [])[1] || 12); own = true; }
-      else { f = n * (PART[u] || 1); own = true; }
+      else { f = n * (u === 'handful' && bu === 'oz' ? 1 : PART[u] || 1); own = true; }
       if (own) { unit = u === 'floz' ? 'fl oz' : u; }
       return end(own ? round(n) : null);
     }
+    if (q === null && sz && alt.pizza && nouns.indexOf('pizza') >= 0 && !/^(?:big|extra)/.test(sz)) q = 1;
     if (q === null) { f = 1; // "Tacos", "cookies": more than one
       var lastw = String(words === undefined ? a.rest : words).toLowerCase().split(' ').pop();
       if (x.alt || t) if (bq === 1 && /[^s]s$/.test(lastw) && stem(lastw) === stem(bu)) { f = bu === 'taco' ? 3 : 2; a.many = true; }
       return end(null); }
-    if (nouns.indexOf(stem(bu)) >= 0) f = q / bq;
+    // "A large pizza" is the whole pizza; its size is how many ordinary slices it holds.
+    if (sz && alt.pizza && nouns.indexOf('pizza') >= 0 && /^(?:small|medium|regular|large)$/.test(sz)) return { qty: q, unit: sz + ' pizza', f: q * by('pizza') * { small: .5, medium: .75, regular: .75, large: 1 }[sz] };
+    var kind = '';
+    if (a.few && (G[bu] || ML[bu])) { f = .5; a.many = true; } // "a few chips" is half a bag, not three ounces
+    else if (nouns.indexOf(stem(bu)) >= 0) f = q / bq * (/^half /.test(x.unit) ? 2 : 1);
     else {
-      Object.keys(alt).some(function (k) { if (nouns.indexOf(stem(k)) >= 0 && !SIZES[k]) { f = q * by(k); return true; } return false; });
+      Object.keys(alt).some(function (k) { if (nouns.indexOf(stem(k)) >= 0 && !SIZES[k]) { f = q * by(k); kind = k; return true; } return false; });
       if (f === null) f = !G[bu] && !ML[bu] && bq > 1 && q >= bq && /s$/.test(String(x.unit).replace(/ \(.*/, '')) ? q / bq : q;
     }
     return end(null);
@@ -378,7 +386,7 @@
       f *= k;
       if (sz && k !== 1 && n === null) { // "2 large": count helpings of that size, so the amount still reads the way it was said
         var c = G[bu] ? null : q === null ? 1 : q;
-        if (c !== null) return { qty: c, unit: sz + (/^(small|medium|regular|large|grande|tall|venti|)$/.test(bu) ? '' : ' ' + bu), f: f };
+        if (c !== null) return { qty: c, unit: sz + (kind ? ' ' + kind : /^(small|medium|regular|large|grande|tall|venti|)$/.test(bu) ? '' : ' ' + bu), f: f };
       }
       return { qty: n !== null && k === 1 ? n : n !== null ? n : round(f * bq), unit: (sz && k !== 1 && n !== null ? sz + ' ' : '') + unit, f: f };
     }
@@ -386,9 +394,9 @@
   // Every number of a food for f helpings.
   function scaled(x, f) {
     var o = {};
-    ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine'].forEach(function (k) {
+    ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'satFat', 'chol', 'potassium', 'calcium', 'iron', 'vitC', 'vitD', 'caffeine', 'drinks'].forEach(function (k) {
       if (x[k] === undefined || x[k] === null) return;
-      var v = x[k] * f; o[k] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium', 'caffeine'].indexOf(k) >= 0 ? Math.round(v) : Math.round(v * 10) / 10;
+      var v = x[k] * f; o[k] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium', 'caffeine'].indexOf(k) >= 0 ? Math.round(v) : k === 'drinks' ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10;
     });
     if (x.est && o.kcal >= 50) o.kcal = Math.round(o.kcal / 10) * 10;
     return o;

@@ -80,6 +80,12 @@ t('0.87 calendar marks: logged days, past fertile windows, then estimates only a
   const log = []; ['2026-10-01', '2026-10-29', '2026-11-26'].forEach(d => period(log, d, 5));
   const m = CY.marks(log, '2026-11-27', '2026-10-01', '2027-01-31');
   assert.strictEqual(m['2026-11-26'], 'per'); assert.strictEqual(m['2026-10-14'], 'ov'); assert.strictEqual(m['2026-10-12'], 'fer');
+  // Five days before ovulation and that day, never after it: past and to come alike.
+  const fer = (a, b) => Object.keys(m).filter(d => d >= a && d <= b && /fer|ov/.test(m[d])).sort().join();
+  assert.strictEqual(fer('2026-10-01', '2026-10-28'), '2026-10-09,2026-10-10,2026-10-11,2026-10-12,2026-10-13,2026-10-14');
+  assert.strictEqual(fer('2026-11-28', '2026-12-23'), '2026-12-04,2026-12-05,2026-12-06,2026-12-07,2026-12-08,2026-12-09');
+  const ph = d => CY.status(log, d).phase; assert.strictEqual([ph('2026-12-03'), ph('2026-12-04'), ph('2026-12-09'), ph('2026-12-10')].join(), 'follicular,fertile,fertile,luteal');
+  const P = CY.periods(log, '2026-11-27'); assert.strictEqual(['2026-10-08', '2026-10-09', '2026-10-14', '2026-10-15'].map(d => CY.phaseOf(P, d)).join(), 'follicular,fertile,fertile,luteal');
   assert.strictEqual(m['2026-11-28'], 'pper', 'the rest of the period under way');
   assert.strictEqual(m['2026-12-09'], 'ov'); assert.strictEqual(m['2026-12-24'], 'pper');
   assert.ok(!Object.keys(m).some(d => d < '2026-11-27' && m[d] === 'pper'), 'no estimates in the past');
