@@ -285,7 +285,8 @@ public final class Background extends BroadcastReceiver {
             } }, "lumen-day-job").start();
             return true;
         }
-        @Override public boolean onStopJob(JobParameters p) { return false; }
+        // Android cut the read short, maybe with the whole app: the next one is set here, or there would be none until Lumen is opened.
+        @Override public boolean onStopJob(JobParameters p) { scheduleDay(getApplicationContext()); return false; }
     }
 
     static void checkHr(Context c, JSONObject hr) {

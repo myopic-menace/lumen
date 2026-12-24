@@ -93,7 +93,47 @@ final class HealthImport {
 
     interface Sink<T> { void take(T r); }
 
+    /* One page. Health Connect refusing it once (busy, or restarting after an update) gets one more try before it counts. */
+    private static <T extends Record> ReadRecordsResponse<T> page(HealthConnectManager m, ReadRecordsRequestUsingFilters<T> q) throws Exception {
+        try { return pageOnce(m, q); }
+        catch (HealthConnectException e) {
+            if (e.getErrorCode() == HealthConnectException.ERROR_SECURITY || e.getErrorCode() == HealthConnectException.ERROR_INVALID_ARGUMENT) throw e;
+        }
+        Thread.sleep(1500);
+        return pageOnce(m, q);
+    }
+
     @SuppressWarnings("unchecked")
+    private static <T extends Record> ReadRecordsResponse<T> pageOnce(HealthConnectManager m, ReadRecordsRequestUsingFilters<T> q) throws Exception {
+        final CountDownLatch l = new CountDownLatch(1);
+        final Object[] res = new Object[2];
+        m.readRecords(q, DIRECT, new OutcomeReceiver<ReadRecordsResponse<T>, HealthConnectException>() {
+            @Override public void onResult(ReadRecordsResponse<T> r) { res[0] = r; l.countDown(); }
+            @Override public void onError(HealthConnectException e) { res[1] = e; l.countDown(); }
+        });
+        if (!l.await(180, TimeUnit.SECONDS)) throw new IOException("Health Connect did not answer in time.");
+        if (res[1] != null) throw (Exception) res[1];
+        return (ReadRecordsResponse<T>) res[0];
+    }
+
+    /* Reads one kind for readSpan. When Health Connect won't give it, the rest is still read: the kind is named in
+       "failed" and what came of it so far is dropped, because half a day's steps look like a whole day's. No answer at
+       all ends the read, since the next kind would wait just as long. */
+    private static final class Kinds {
+        final HealthConnectManager m; final Instant from, to;
+        final JSONObject counts = new JSONObject(); final JSONArray failed = new JSONArray();
+        HealthConnectException last;
+        Kinds(HealthConnectManager m, Instant from, Instant to) { this.m = m; this.from = from; this.to = to; }
+        <T extends Record> boolean read(String kind, Class<T> cls, Sink<T> sink, Bucket... into) throws Exception {
+            try { counts.put(kind, readAll(m, cls, from, to, sink)); return true; }
+            catch (HealthConnectException e) {
+                last = e; failed.put(kind);
+                for (Bucket b : into) b.m.clear();
+                return false;
+            }
+        }
+    }
+
     static <T extends Record> int readAll(HealthConnectManager m, Class<T> cls, Instant from, Instant to, Sink<T> sink) throws Exception {
         long tok = -1;
         int n = 0;
@@ -102,15 +142,7 @@ final class HealthImport {
                 .setTimeRangeFilter(new TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(to).build())
                 .setPageSize(5000);
             if (tok != -1) b.setPageToken(tok);
-            final CountDownLatch l = new CountDownLatch(1);
-            final Object[] res = new Object[2];
-            m.readRecords(b.build(), DIRECT, new OutcomeReceiver<ReadRecordsResponse<T>, HealthConnectException>() {
-                @Override public void onResult(ReadRecordsResponse<T> r) { res[0] = r; l.countDown(); }
-                @Override public void onError(HealthConnectException e) { res[1] = e; l.countDown(); }
-            });
-            if (!l.await(180, TimeUnit.SECONDS)) throw new IOException("Health Connect did not answer in time.");
-            if (res[1] != null) throw (Exception) res[1];
-            ReadRecordsResponse<T> r = (ReadRecordsResponse<T>) res[0];
+            ReadRecordsResponse<T> r = page(m, b.build());
             // Lumen's own records are left out, so nothing it shared is read back as news. Its own workouts do pass: the heart
             // rate other apps saved during them gives their zones, and hc.js knows them by their source.
             for (T x : r.getRecords()) { if (!(x instanceof ExerciseSessionRecord) && OWN.equals(origin(x))) continue; sink.take(x); n++; }
@@ -175,6 +207,7 @@ final class HealthImport {
         final List<List<long[]>> samples = new ArrayList<>(); // per session: [time, bpm]
         int add(long s, long e) { spans.add(new long[]{ s, e, samples.size() }); samples.add(new ArrayList<long[]>()); return samples.size() - 1; }
         void sort() { Collections.sort(spans, new Comparator<long[]>() { @Override public int compare(long[] a, long[] b) { return Long.compare(a[0], b[0]); } }); }
+        void clear() { for (List<long[]> l : samples) l.clear(); }
         void sample(long t, long bpm) {
             int lo = 0, hi = spans.size() - 1, best = -1;
             while (lo <= hi) { int mid = (lo + hi) >>> 1; if (spans.get(mid)[0] <= t) { best = mid; lo = mid + 1; } else hi = mid - 1; }
@@ -210,7 +243,8 @@ final class HealthImport {
         if (!available(c)) throw new IllegalStateException("Health Connect needs Android 14 or later.");
         HealthConnectManager m = c.getSystemService(HealthConnectManager.class);
         final Instant to = Instant.now(), from = to.minusSeconds(seconds);
-        final JSONObject out = new JSONObject(), counts = new JSONObject();
+        final JSONObject out = new JSONObject();
+        final Kinds kinds = new Kinds(m, from, to);
         out.put("ok", true);
         out.put("from", from.toEpochMilli());
         out.put("to", to.toEpochMilli());
@@ -220,7 +254,7 @@ final class HealthImport {
         final Nights nights = new Nights();
         if (has(c, P + "READ_SLEEP")) {
             pr.say("Reading sleep");
-            counts.put("sleep", readAll(m, SleepSessionRecord.class, from, to, new Sink<SleepSessionRecord>() {
+            kinds.counts.put("sleep", readAll(m, SleepSessionRecord.class, from, to, new Sink<SleepSessionRecord>() {
                 @Override public void take(SleepSessionRecord r) {
                     try {
                         long s = r.getStartTime().toEpochMilli(), e = r.getEndTime().toEpochMilli();
@@ -249,7 +283,7 @@ final class HealthImport {
         final Sessions sessions = new Sessions();
         if (has(c, P + "READ_EXERCISE")) {
             pr.say("Reading workouts");
-            counts.put("ex", readAll(m, ExerciseSessionRecord.class, from, to, new Sink<ExerciseSessionRecord>() {
+            boolean whole = kinds.read("ex", ExerciseSessionRecord.class, new Sink<ExerciseSessionRecord>() {
                 @Override public void take(ExerciseSessionRecord r) {
                     if (ex.length() >= 5000) return;
                     try {
@@ -266,13 +300,14 @@ final class HealthImport {
                         ex.put(o);
                     } catch (Exception ignored) { }
                 }
-            }));
+            });
+            if (!whole) { while (ex.length() > 0) ex.remove(ex.length() - 1); sessions.spans.clear(); sessions.samples.clear(); }
         }
         sessions.sort();
         final Bucket hr = new Bucket(), hrN = new Bucket();
         if (has(c, P + "READ_HEART_RATE")) {
             pr.say("Reading heart rate");
-            counts.put("hr", readAll(m, HeartRateRecord.class, from, to, new Sink<HeartRateRecord>() {
+            boolean whole = kinds.read("hr", HeartRateRecord.class, new Sink<HeartRateRecord>() {
                 @Override public void take(HeartRateRecord r) {
                     String o = origin(r);
                     for (HeartRateRecord.HeartRateSample x : r.getSamples()) {
@@ -285,7 +320,8 @@ final class HealthImport {
                         hr.add(day(t, r.getStartZoneOffset()), o, bpm);
                     }
                 }
-            }));
+            }, hr, hrN);
+            if (!whole) sessions.clear(); // zones from half the samples would be wrong
         }
         out.put("hr", hr.json(true)); out.put("hrN", hrN.json(true));
         for (int k = 0; k < ex.length(); k++) {
@@ -299,92 +335,94 @@ final class HealthImport {
         final Bucket hrv = new Bucket(), hrvN = new Bucket();
         if (has(c, P + "READ_HEART_RATE_VARIABILITY")) {
             pr.say("Reading HRV");
-            counts.put("hrv", readAll(m, HeartRateVariabilityRmssdRecord.class, from, to, new Sink<HeartRateVariabilityRmssdRecord>() {
+            kinds.read("hrv", HeartRateVariabilityRmssdRecord.class, new Sink<HeartRateVariabilityRmssdRecord>() {
                 @Override public void take(HeartRateVariabilityRmssdRecord r) {
                     double v = r.getHeartRateVariabilityMillis();
                     if (!(v > 0 && v < 400)) return;
                     String n = nights.at(r.getTime().toEpochMilli());
                     if (n != null) hrvN.add(n, origin(r), v); else hrv.add(day(r.getTime(), r.getZoneOffset()), origin(r), v);
                 }
-            }));
+            }, hrv, hrvN);
         }
         out.put("hrv", hrv.json(false)); out.put("hrvN", hrvN.json(false));
 
         final Bucket rhr = new Bucket();
         if (has(c, P + "READ_RESTING_HEART_RATE")) {
             pr.say("Reading resting heart rate");
-            counts.put("rhr", readAll(m, RestingHeartRateRecord.class, from, to, new Sink<RestingHeartRateRecord>() {
+            kinds.read("rhr", RestingHeartRateRecord.class, new Sink<RestingHeartRateRecord>() {
                 @Override public void take(RestingHeartRateRecord r) { rhr.add(day(r.getTime(), r.getZoneOffset()), origin(r), r.getBeatsPerMinute()); }
-            }));
+            }, rhr);
         }
         out.put("rhr", rhr.json(true));
 
         final Bucket steps = new Bucket();
         if (has(c, P + "READ_STEPS")) {
             pr.say("Reading steps");
-            counts.put("steps", readAll(m, StepsRecord.class, from, to, new Sink<StepsRecord>() {
+            kinds.read("steps", StepsRecord.class, new Sink<StepsRecord>() {
                 @Override public void take(StepsRecord r) { steps.add(day(r.getStartTime(), r.getStartZoneOffset()), origin(r), r.getCount()); }
-            }));
+            }, steps);
         }
         out.put("steps", steps.json(false));
 
         final Bucket aCal = new Bucket(), tCal = new Bucket();
         if (has(c, P + "READ_ACTIVE_CALORIES_BURNED")) {
             pr.say("Reading active calories");
-            counts.put("activeCal", readAll(m, ActiveCaloriesBurnedRecord.class, from, to, new Sink<ActiveCaloriesBurnedRecord>() {
+            kinds.read("activeCal", ActiveCaloriesBurnedRecord.class, new Sink<ActiveCaloriesBurnedRecord>() {
                 @Override public void take(ActiveCaloriesBurnedRecord r) { aCal.add(day(r.getStartTime(), r.getStartZoneOffset()), origin(r), r.getEnergy().getInCalories() / 1000.0); }
-            }));
+            }, aCal);
         }
         if (has(c, P + "READ_TOTAL_CALORIES_BURNED")) {
             pr.say("Reading total calories");
-            counts.put("totalCal", readAll(m, TotalCaloriesBurnedRecord.class, from, to, new Sink<TotalCaloriesBurnedRecord>() {
+            kinds.read("totalCal", TotalCaloriesBurnedRecord.class, new Sink<TotalCaloriesBurnedRecord>() {
                 @Override public void take(TotalCaloriesBurnedRecord r) { tCal.add(day(r.getStartTime(), r.getStartZoneOffset()), origin(r), r.getEnergy().getInCalories() / 1000.0); }
-            }));
+            }, tCal);
         }
         out.put("activeCal", aCal.json(false)); out.put("totalCal", tCal.json(false));
 
         final Bucket resp = new Bucket(), respN = new Bucket();
         if (has(c, P + "READ_RESPIRATORY_RATE")) {
             pr.say("Reading breathing rate");
-            counts.put("resp", readAll(m, RespiratoryRateRecord.class, from, to, new Sink<RespiratoryRateRecord>() {
+            kinds.read("resp", RespiratoryRateRecord.class, new Sink<RespiratoryRateRecord>() {
                 @Override public void take(RespiratoryRateRecord r) {
                     double v = r.getRate(); if (!(v > 3 && v < 60)) return;
                     String n = nights.at(r.getTime().toEpochMilli());
                     if (n != null) respN.add(n, origin(r), v); else resp.add(day(r.getTime(), r.getZoneOffset()), origin(r), v);
                 }
-            }));
+            }, resp, respN);
         }
         out.put("resp", resp.json(false)); out.put("respN", respN.json(false));
 
         final Bucket spo2 = new Bucket(), spo2N = new Bucket();
         if (has(c, P + "READ_OXYGEN_SATURATION")) {
             pr.say("Reading blood oxygen");
-            counts.put("spo2", readAll(m, OxygenSaturationRecord.class, from, to, new Sink<OxygenSaturationRecord>() {
+            kinds.read("spo2", OxygenSaturationRecord.class, new Sink<OxygenSaturationRecord>() {
                 @Override public void take(OxygenSaturationRecord r) {
                     double v = r.getPercentage().getValue(); if (!(v > 50 && v <= 100)) return;
                     String n = nights.at(r.getTime().toEpochMilli());
                     if (n != null) spo2N.add(n, origin(r), v); else spo2.add(day(r.getTime(), r.getZoneOffset()), origin(r), v);
                 }
-            }));
+            }, spo2, spo2N);
         }
         out.put("spo2", spo2.json(false)); out.put("spo2N", spo2N.json(false));
 
         if (Build.VERSION.SDK_INT >= 35 && has(c, P + "READ_SKIN_TEMPERATURE")) {
             pr.say("Reading skin temperature");
             Bucket t = new Bucket();
-            counts.put("temp", V35Reader.temp(m, from, to, t));
+            V35Reader.temp(kinds, t);
             out.put("temp", t.json(false));
         } else out.put("temp", new JSONObject());
 
-        out.put("counts", counts);
+        if (kinds.last != null && kinds.counts.length() == 0) throw kinds.last;
+        out.put("counts", kinds.counts);
+        out.put("failed", kinds.failed);
         out.put("status", status(c));
         return out;
     }
 
     /* Kept apart so Android 14 never loads the Android 15 record class. */
     static final class V35Reader {
-        static int temp(HealthConnectManager m, Instant from, Instant to, final Bucket b) throws Exception {
-            return readAll(m, android.health.connect.datatypes.SkinTemperatureRecord.class, from, to, new Sink<android.health.connect.datatypes.SkinTemperatureRecord>() {
+        static void temp(Kinds kinds, final Bucket b) throws Exception {
+            kinds.read("temp", android.health.connect.datatypes.SkinTemperatureRecord.class, new Sink<android.health.connect.datatypes.SkinTemperatureRecord>() {
                 @Override public void take(android.health.connect.datatypes.SkinTemperatureRecord r) {
                     String d = day(r.getEndTime(), r.getEndZoneOffset()), o = origin(r);
                     for (android.health.connect.datatypes.SkinTemperatureRecord.Delta x : r.getDeltas()) {
@@ -392,7 +430,7 @@ final class HealthImport {
                         if (v > -10 && v < 10) b.add(d, o, v);
                     }
                 }
-            });
+            }, b);
         }
     }
 }

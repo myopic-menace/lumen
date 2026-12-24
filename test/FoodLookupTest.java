@@ -82,6 +82,25 @@ public class FoodLookupTest {
         ok("ranking: the same food from two databases shows once", FoodLookup.rank("chobani flip", da, db).length() == 1);
         boolean t2 = false; try { FoodLookup.search("x", (String) null); } catch (IllegalArgumentException e) { t2 = true; }
         ok("one-letter search refused before any network", t2);
+        // one more try after a moment's trouble, none after a plain no (a pretend database on this computer)
+        FoodLookup.pauseMs = 1;
+        final int[] asked = { 0 };
+        com.sun.net.httpserver.HttpServer db0 = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        db0.createContext("/", new com.sun.net.httpserver.HttpHandler() { public void handle(com.sun.net.httpserver.HttpExchange x) throws java.io.IOException {
+            asked[0]++;
+            String p = x.getRequestURI().getPath();
+            int code = p.equals("/no") ? 404 : p.equals("/down") || asked[0] == 1 ? 503 : 200;
+            byte[] b = "{\"a\":1}".getBytes("UTF-8");
+            x.sendResponseHeaders(code, b.length); x.getResponseBody().write(b); x.close();
+        } });
+        db0.start();
+        String at = "http://127.0.0.1:" + db0.getAddress().getPort();
+        ok("a lookup that fails once is asked again", FoodLookup.http(at + "/once", null, null).getInt("a") == 1 && asked[0] == 2);
+        asked[0] = 0; int said = 0; try { FoodLookup.http(at + "/no", null, null); } catch (FoodLookup.Answered e) { said = e.code; }
+        ok("a plain no is not", said == 404 && asked[0] == 1);
+        asked[0] = 0; said = 0; try { FoodLookup.http(at + "/down", null, null); } catch (FoodLookup.Answered e) { said = e.code; }
+        ok("a database that stays down is said to be, after two tries", said == 503 && asked[0] == 2);
+        db0.stop(0);
         System.out.println("FoodLookup: " + n + " passed");
     }
 }
