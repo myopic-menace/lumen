@@ -35,6 +35,22 @@ final class GitHubExport {
         @Override public Resp call(String method, String url, String token, String body) throws IOException { return send(method, url, token, body); }
     };
 
+    static final int TRIES = 3;
+    static long pauseMs = 1500;
+
+    /* One dropped connection or a moment's trouble at GitHub doesn't end the whole push. Everything but the per-file
+       write can be asked twice without harm: the same tree, a commit nobody points at, the branch set to the same commit. */
+    private static Resp call(String method, String url, String token, String body) throws Exception {
+        for (int i = 1; ; i++) {
+            try {
+                Resp r = http.call(method, url, token, body);
+                if (i >= TRIES || r.code != 502 && r.code != 503 && r.code != 504) return r;
+            } catch (ProtocolException e) { throw e; }
+            catch (IOException e) { if (i >= TRIES) throw e; }
+            Thread.sleep(pauseMs * i);
+        }
+    }
+
     static Result push(String owner, String repo, String branch, String dir, String token, JSONArray files, String message) throws Exception {
         if (owner == null || !owner.matches(NAME_OK) || repo == null || !repo.matches(NAME_OK)) throw new Exception("Check the owner and repository names.");
         if (token == null || token.isEmpty()) throw new Exception("Add a GitHub token first.");
@@ -48,7 +64,7 @@ final class GitHubExport {
         }
         String base = API + "/repos/" + owner + "/" + repo;
 
-        Resp r = http.call("GET", base, token, null);
+        Resp r = call("GET", base, token, null);
         if (r.code == 404) throw new Exception("GitHub can't find " + owner + "/" + repo + " with this token.");
         if (r.code == 401) throw new Exception("GitHub didn't accept the token.");
         if (r.code != 200) throw new Exception("GitHub answered " + r.code + ".");
@@ -59,7 +75,7 @@ final class GitHubExport {
         res.repo = owner + "/" + repo;
         String prefix = dir.isEmpty() ? "" : dir + "/";
 
-        Resp ref = http.call("GET", base + "/git/ref/heads/" + encodePath(branch), token, null);
+        Resp ref = call("GET", base + "/git/ref/heads/" + encodePath(branch), token, null);
         if (ref.code == 200) {
             try { return oneCommit(base, branch, prefix, token, files, message, new JSONObject(ref.body).getJSONObject("object").getString("sha"), res); }
             catch (ProtocolException e) { /* this HTTP stack can't PATCH: fall back below */ }
@@ -68,7 +84,7 @@ final class GitHubExport {
     }
 
     private static Result oneCommit(String base, String branch, String prefix, String token, JSONArray files, String message, String head, Result res) throws Exception {
-        Resp c = http.call("GET", base + "/git/commits/" + head, token, null);
+        Resp c = call("GET", base + "/git/commits/" + head, token, null);
         if (c.code != 200) throw new Exception("GitHub answered " + c.code + " reading the branch.");
         String baseTree = new JSONObject(c.body).getJSONObject("tree").getString("sha");
         JSONArray tree = new JSONArray();
@@ -76,15 +92,15 @@ final class GitHubExport {
             JSONObject f = files.getJSONObject(i);
             tree.put(new JSONObject().put("path", prefix + f.getString("name")).put("mode", "100644").put("type", "blob").put("content", f.getString("text")));
         }
-        Resp t = http.call("POST", base + "/git/trees", token, new JSONObject().put("base_tree", baseTree).put("tree", tree).toString());
+        Resp t = call("POST", base + "/git/trees", token, new JSONObject().put("base_tree", baseTree).put("tree", tree).toString());
         writeError(t, res.repo, "the files");
         String newTree = new JSONObject(t.body).getString("sha");
         if (newTree.equals(baseTree)) { res.unchanged = true; res.commit = head; res.files = files.length(); return res; }
-        Resp k = http.call("POST", base + "/git/commits", token,
+        Resp k = call("POST", base + "/git/commits", token,
             new JSONObject().put("message", message).put("tree", newTree).put("parents", new JSONArray().put(head)).toString());
         writeError(k, res.repo, "the commit");
         String commit = new JSONObject(k.body).getString("sha");
-        Resp u = http.call("PATCH", base + "/git/refs/heads/" + encodePath(branch), token, new JSONObject().put("sha", commit).put("force", false).toString());
+        Resp u = call("PATCH", base + "/git/refs/heads/" + encodePath(branch), token, new JSONObject().put("sha", commit).put("force", false).toString());
         if (u.code == 422) throw new Exception("The branch " + branch + " moved while Lumen was pushing. Try again.");
         writeError(u, res.repo, "the branch " + branch);
         res.commit = commit;
@@ -97,7 +113,7 @@ final class GitHubExport {
             JSONObject f = files.getJSONObject(i);
             String path = prefix + f.getString("name");
             String url = base + "/contents/" + encodePath(path);
-            Resp ex = http.call("GET", url + "?ref=" + URLEncoder.encode(branch, "UTF-8"), token, null);
+            Resp ex = call("GET", url + "?ref=" + URLEncoder.encode(branch, "UTF-8"), token, null);
             JSONObject put = new JSONObject();
             put.put("message", message);
             put.put("branch", branch);

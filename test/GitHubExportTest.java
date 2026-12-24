@@ -14,13 +14,16 @@ public class GitHubExportTest {
     static void ok(String name, boolean c) { if (!c) throw new AssertionError(name); n++; System.out.println("  ok " + name); }
 
     static final class Fake implements GitHubExport.Http {
+        int drops = 0, busy = 0; // how many calls fail first: a lost connection, or a 503
         boolean isPrivate = true, emptyRepo = false, sameTree = false, noPatch = false;
         List<String> calls = new ArrayList<>();
         List<String> bodies = new ArrayList<>();
-        @Override public GitHubExport.Resp call(String m, String url, String token, String body) throws ProtocolException {
+        @Override public GitHubExport.Resp call(String m, String url, String token, String body) throws java.io.IOException {
             String u = url.replace(GitHubExport.API + "/repos/me/data", "");
             calls.add(m + " " + u);
             bodies.add(body);
+            if (drops > 0) { drops--; throw new java.net.SocketException("Connection reset"); }
+            if (busy > 0) { busy--; return new GitHubExport.Resp(503, "{}"); }
             if (m.equals("GET") && u.isEmpty()) return new GitHubExport.Resp(200, "{\"private\":" + isPrivate + "}");
             if (m.equals("GET") && u.equals("/git/ref/heads/main")) return emptyRepo ? new GitHubExport.Resp(409, "{}") : new GitHubExport.Resp(200, "{\"object\":{\"sha\":\"c1\"}}");
             if (m.equals("GET") && u.equals("/git/commits/c1")) return new GitHubExport.Resp(200, "{\"tree\":{\"sha\":\"t1\"}}");
@@ -68,6 +71,16 @@ public class GitHubExportTest {
         catch (Exception e) { ok("refuses a folder with ..", e.getMessage().contains("folder")); }
         try { GitHubExport.push("me", "data", "main", "", "tok", new JSONArray().put(new JSONObject().put("name", "a/b").put("text", "")), "x"); ok("refuses a file name with a slash", false); }
         catch (Exception e) { ok("refuses a file name with a slash", e.getMessage().contains("Bad file name")); }
+
+        GitHubExport.pauseMs = 1;
+        f = new Fake(); f.drops = 2; GitHubExport.http = f;
+        r = GitHubExport.push("me", "data", "main", "", "tok", files(), "x");
+        ok("a connection that drops twice doesn't end the push", r.files == 2 && "c2".equals(r.commit) && f.calls.size() == 8);
+        f = new Fake(); f.busy = 1; GitHubExport.http = f;
+        ok("nor does GitHub being busy for a moment", GitHubExport.push("me", "data", "main", "", "tok", files(), "x").files == 2);
+        f = new Fake(); f.drops = 99; GitHubExport.http = f;
+        try { GitHubExport.push("me", "data", "main", "", "tok", files(), "x"); ok("no connection at all is said", false); }
+        catch (java.io.IOException e) { ok("no connection at all is said, after three tries", f.calls.size() == 3); }
         System.out.println(n + " GitHub export tests passed");
     }
 }

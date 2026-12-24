@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Finish a ring sync after leaving Lumen, and keep the heart rate of a workout with the screen off. Neither of these asks the owner anything. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- Finish reading Health Connect, an import or an export after leaving Lumen. This asks nothing either. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
@@ -96,6 +98,27 @@
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/comma-separated-values" />
                 <data android:mimeType="application/json" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="multipart/x-zip" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/x-csv" />
+                <data android:mimeType="text/x-csv" />
+                <data android:mimeType="text/json" />
+                <data android:mimeType="application/vnd.sqlite3" />
+                <data android:mimeType="application/x-sqlite3" />
+            </intent-filter>
+            <!-- Some apps hand a file over as plain text or as "some file". Those are only offered when the name says what it is. -->
+            <intent-filter android:label="@string/import_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+                <data android:pathSuffix=".zip" />
+                <data android:pathSuffix=".csv" />
+                <data android:pathSuffix=".json" />
+                <data android:pathSuffix=".db" />
             </intent-filter>
             <intent-filter android:label="@string/import_label">
                 <action android:name="android.intent.action.SEND" />
@@ -106,6 +129,14 @@
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/comma-separated-values" />
                 <data android:mimeType="application/json" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="multipart/x-zip" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/x-csv" />
+                <data android:mimeType="text/x-csv" />
+                <data android:mimeType="text/json" />
+                <data android:mimeType="application/vnd.sqlite3" />
+                <data android:mimeType="application/x-sqlite3" />
             </intent-filter>
         </activity>
         <!-- Health Connect shows this when you tap "Read privacy policy" on its permission screen. -->
@@ -141,6 +172,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <service android:name=".Steady" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".RingHold" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".Track" android:exported="false" android:foregroundServiceType="location|connectedDevice" />
         <service android:name=".Background$RingJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

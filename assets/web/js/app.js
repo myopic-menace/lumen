@@ -11464,21 +11464,29 @@
     }
     return res;
   }
-  function report(res) {
-    if (res.list) { igOpen(res.list.text, res.list.name); if (!res.rows) return; }
-    if (!res.rows) { toast(res.errors.length ? 'Could not read that file' : 'No ring data found in that file'); return; }
+  function report(res, unread) {
+    var not = (unread || []).length ? '. Could not read ' + unread.slice(0, 3).join(', ') + (unread.length > 3 ? ' and ' + (unread.length - 3) + ' more' : '') : '';
+    if (res.list) { igOpen(res.list.text, res.list.name); if (!res.rows) { if (not) toast(not.slice(2)); return; } }
+    if (!res.rows) { toast(not ? not.slice(2) : res.errors.length ? 'Could not read that file' : 'No ring data found in that file'); return; }
     var ex = res.extra, also = ex ? [ex.tags ? ex.tags + ' tags' : '', ex.workouts ? ex.workouts + ' workouts' : '', ex.sessions ? ex.sessions + ' sessions' : ''].filter(Boolean).join(', ') : '';
-    toast('Imported ' + fmtNum(res.rows) + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : ''));
+    toast('Imported ' + fmtNum(res.rows) + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : '') + not);
     go('today');
   }
   function finishImport(o) {
     if (!o || o.cancelled) return;
     if (!o.ok) { toast(o.error || 'Could not open the file'); return; }
-    var list = o.files || [];
+    var list = o.files || [], unread = (o.unread || []).slice();
     if (!list.length) { toast('No CSV or JSON files found'); return; }
     Promise.all(list.map(function (f) {
-      return fetch(f.url).then(function (r) { return r.text(); }).then(function (t) { return { name: f.name, text: t }; });
-    })).then(function (files) { report(importFiles(files)); if (hasNative()) call('clearImport'); })
+      return fetch(f.url).then(function (r) { return r.text(); }).then(function (t) { return { name: f.name, text: t }; })
+        .catch(function () { unread.push(f.name); return null; }); // the others still come in
+    })).then(function (files) {
+      files = files.filter(Boolean);
+      // A Lumen backup opened from another app is asked about like one picked in Settings.
+      if (files.length === 1 && /\.json$/i.test(files[0].name) && /^\s*\{\s*"lumenBackup"\s*:/.test(files[0].text)) restoreText(files[0].text, false);
+      else report(importFiles(files), unread);
+      if (hasNative()) call('clearImport');
+    })
       .catch(function (e) { toast('Import failed: ' + e.message); });
   }
   function startImport() {
@@ -12471,6 +12479,10 @@
       }
     }, function () { hcAllBusy = false; });
   }
+  // What Health Connect would not hand over this time, in words. HealthImport still brings the rest. A read with a gap is
+  // never taken as all there is: sharing waits for a whole one, and so does the first look at every year.
+  var HC_KINDS = { ex: 'workouts', hr: 'heart rate', hrv: 'HRV', rhr: 'resting heart rate', steps: 'steps', activeCal: 'active calories', totalCal: 'total calories', resp: 'breathing', spo2: 'blood oxygen', temp: 'temperature' };
+  function hcFailed(o) { return (o.failed || []).map(function (k) { return HC_KINDS[k] || k; }).join(', '); }
   // Read what other apps have, back to a day. At most every 15 minutes for the same stretch.
   function hcLookFor(day) {
     if (hcReading || hcBusy || hcLook && hcLook.day <= day && Date.now() - hcLook.at < 15 * 60e3) return;
@@ -12478,7 +12490,7 @@
     const age = Math.round((Date.parse(today()) - Date.parse(day)) / 864e5) + 3;
     hcReading = true;
     callAsync('hcRead', age <= 60 ? { days: Math.max(7, age) } : { years: Math.max(10, Math.ceil(age / 365)) }).then(function (o) {
-      if (o && o.ok) hcSeen = HW.seen(o, today());
+      if (o && o.ok && !hcFailed(o)) hcSeen = HW.seen(o, today());
     }).finally(function () { hcReading = false; aiSettle(); hcAllSync(); });
   }
   function hcShareOn(o) {
@@ -12554,7 +12566,9 @@
     // the roadmap start from months of nights instead of waiting weeks. It only fills what a day doesn't have.
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
     callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
-      if (o && o.ok) hcSeen = HW.seen(o, today());
+      var gap = !o || !o.ok || !!hcFailed(o);
+      if (!gap) hcSeen = HW.seen(o, today());
+      else hcAutoAt = Date.now() - 14 * 60e3;   // the next opening looks again, not one a quarter of an hour later
       if (blocked || S.hcAuto === false || !o || !o.ok) return;
       AISH.hcRead = true;
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = movedNow(), zn = 0;
@@ -12565,10 +12579,10 @@
       sd = sd.filter(function (d) { return built.days[d] && built.days[d].steps != null; });
       nights = HC.merge(S.days, built);
       stepsSeen(stepsWas);
-      if (backfill) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
+      if (backfill && !gap) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
       if (nights) { cache = {}; bedC = null; }
       if (backfill && nights) toast('Brought in ' + nights + ' days of history from Health Connect');
-      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else if (force && !quiet) toast('Nothing new in Health Connect'); return; }
+      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else if (force && !quiet) toast(gap ? 'Could not read ' + hcFailed(o) + ' from Health Connect' : 'Nothing new in Health Connect'); return; }
       if (S.sample) dropSample();
       var added = [];
       plan.entries.forEach(function (e) {
@@ -12589,7 +12603,8 @@
       if (!o || !o.ok) { toast((o && o.error) || 'Could not read Health Connect'); render(); return; }
       var built = HC.build(o), p = HC.preview(S.days, built);
       hcPending = { built: built, p: p };
-      if (!p.days) { hcPending = null; toast('Health Connect has no history Lumen can use yet'); }
+      if (hcFailed(o)) toast('Could not read ' + hcFailed(o) + ' this time. Read again later for the rest.');
+      if (!p.days) { hcPending = null; if (!hcFailed(o)) toast('Health Connect has no history Lumen can use yet'); }
       render();
       var el = document.getElementById('hc'); if (el && el.scrollIntoView) el.scrollIntoView();
     });

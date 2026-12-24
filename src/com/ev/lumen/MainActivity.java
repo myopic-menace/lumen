@@ -61,6 +61,8 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final ExecutorService ringExec = Executors.newSingleThreadExecutor();
     private final ExecutorService net = Executors.newSingleThreadExecutor();
+    // Food search doesn't wait behind a GitHub push, or one search behind another.
+    private final ExecutorService food = Executors.newFixedThreadPool(2);
     private volatile boolean ringBusy = false;
     private Runnable afterPerm;
     private int permCb;
@@ -167,7 +169,9 @@ public class MainActivity extends Activity {
             backCb = new OnBackInvokedCallback() { @Override public void onBackInvoked() { handleBack(); } };
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCb);
         }
-        handleIntent(getIntent());
+        // Brought back after Android closed it, or opened from the recent apps: Android hands over the old request again,
+        // and that file was dealt with then.
+        if (saved == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleIntent(getIntent());
         web.loadUrl(ORIGIN + "/app/index.html");
     }
 
@@ -208,6 +212,7 @@ public class MainActivity extends Activity {
         Live.stopStream();
         Track.stop(getApplicationContext());
         net.shutdown();
+        food.shutdown();
         super.onDestroy();
     }
 
@@ -239,7 +244,7 @@ public class MainActivity extends Activity {
         }
         if (uris.isEmpty()) return;
         intent.setAction(Intent.ACTION_MAIN); // don't import again on recreate
-        io.execute(new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
+        Steady.run(this, io, "Bringing in files", new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
     }
 
     private void deliverImport(String r) {
@@ -256,58 +261,70 @@ public class MainActivity extends Activity {
         if (l != null) for (File f : l) { if (f.isDirectory()) wipe(f); f.delete(); }
     }
 
-    /* Copy CSV and JSON files (also those inside a ZIP) into the cache so the page can fetch them at /import/<n>. */
+    /* Copy CSV and JSON files (also those inside a ZIP) into the cache so the page can fetch them at /import/<n>.
+       One file that can't be read is named in "unread" and the others still come in. */
     private JSONObject stage(List<Uri> uris) {
         JSONObject res = new JSONObject();
         try {
             File dir = importDir(); dir.mkdirs(); wipe(dir);
-            JSONArray files = new JSONArray();
+            JSONArray files = new JSONArray(), unread = new JSONArray();
             long[] total = { 0 };
+            String why = null;
             for (Uri u : uris) {
-                String name = displayName(u);
-                File tmp = new File(dir, "src-" + files.length() + "-" + System.nanoTime());
-                try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(tmp)) {
-                    if (in == null) throw new IOException("Could not open " + name);
-                    copy(in, out, MAX_TOTAL);
-                }
-                if (isZip(tmp)) {
-                    try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new FileInputStream(tmp)))) {
-                        ZipEntry e;
-                        while ((e = z.getNextEntry()) != null) {
-                            String n = e.getName();
-                            String low = n.toLowerCase(Locale.ROOT);
-                            String base = low.substring(low.lastIndexOf('/') + 1);
-                            if (!e.isDirectory() && !n.contains("..") && (base.equals("gadgetbridge") || base.endsWith(".db"))) {
-                                // A Gadgetbridge export zip carries its database as one SQLite file.
-                                File db = new File(dir, "db-" + files.length() + "-" + System.nanoTime());
-                                try (OutputStream out = new FileOutputStream(db)) { total[0] += copy(z, out, MAX_TOTAL); }
-                                if (total[0] > MAX_TOTAL) throw new IOException("The export is too large");
-                                stageDb(files, dir, db);
-                                continue;
-                            }
-                            if (e.isDirectory() || n.contains("..") || low.contains("__macosx") || !(low.endsWith(".csv") || low.endsWith(".json"))) continue;
-                            File f = new File(dir, String.valueOf(files.length()));
-                            try (OutputStream out = new FileOutputStream(f)) { total[0] += copy(z, out, MAX_FILE); }
-                            if (total[0] > MAX_TOTAL) throw new IOException("The export is too large");
-                            add(files, f, n.substring(n.lastIndexOf('/') + 1));
-                        }
-                    }
-                    tmp.delete();
-                } else if (GadgetbridgeDb.isSqlite(tmp)) {
-                    stageDb(files, dir, tmp);
-                } else {
-                    File f = new File(dir, String.valueOf(files.length()));
-                    if (!tmp.renameTo(f)) throw new IOException("Could not stage " + name);
-                    total[0] += f.length();
-                    add(files, f, name);
+                String name = "a file";
+                try { name = displayName(u); stageOne(u, name, dir, files, total); }
+                catch (Exception e) {
+                    App.logError(this, "import: " + e);
+                    if (why == null) why = e.getMessage();
+                    unread.put(name);
                 }
             }
+            if (files.length() == 0 && why != null) throw new IOException(why);
             res.put("ok", true);
             res.put("files", files);
+            res.put("unread", unread);
         } catch (Exception e) {
             try { res.put("ok", false); res.put("error", "Could not read the file: " + e.getMessage()); } catch (Exception ignored) { }
         }
         return res;
+    }
+
+    private void stageOne(Uri u, String name, File dir, JSONArray files, long[] total) throws Exception {
+        File tmp = new File(dir, "src-" + files.length() + "-" + System.nanoTime());
+        try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) throw new IOException("Could not open " + name);
+            copy(in, out, MAX_TOTAL);
+        }
+        if (isZip(tmp)) {
+            try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new FileInputStream(tmp)))) {
+                ZipEntry e;
+                while ((e = z.getNextEntry()) != null) {
+                    String n = e.getName();
+                    String low = n.toLowerCase(Locale.ROOT);
+                    String base = low.substring(low.lastIndexOf('/') + 1);
+                    if (!e.isDirectory() && !n.contains("..") && (base.equals("gadgetbridge") || base.endsWith(".db"))) {
+                        // A Gadgetbridge export zip carries its database as one SQLite file.
+                        File db = new File(dir, "db-" + files.length() + "-" + System.nanoTime());
+                        try (OutputStream out = new FileOutputStream(db)) { total[0] += copy(z, out, MAX_TOTAL); }
+                        if (total[0] > MAX_TOTAL) throw new IOException("The export is too large");
+                        stageDb(files, dir, db);
+                        continue;
+                    }
+                    if (e.isDirectory() || n.contains("..") || low.contains("__macosx") || !(low.endsWith(".csv") || low.endsWith(".json"))) continue;
+                    File f = new File(dir, String.valueOf(files.length()));
+                    try (OutputStream out = new FileOutputStream(f)) { total[0] += copy(z, out, MAX_FILE); }
+                    if (total[0] > MAX_TOTAL) throw new IOException("The export is too large");
+                    add(files, f, n.substring(n.lastIndexOf('/') + 1));
+                }
+            } finally { tmp.delete(); }
+        } else if (GadgetbridgeDb.isSqlite(tmp)) {
+            stageDb(files, dir, tmp);
+        } else {
+            File f = new File(dir, String.valueOf(files.length()));
+            if (!tmp.renameTo(f)) throw new IOException("Could not stage " + name);
+            total[0] += f.length();
+            add(files, f, name);
+        }
     }
 
     /* A Gadgetbridge database: its sample rows become one JSON file for the import (GadgetbridgeDb, gadgetbridge.js).
@@ -371,7 +388,7 @@ public class MainActivity extends Activity {
         final Uri uri = data.getData();
         if (req == REQ_IMPORT) {
             final List<Uri> uris = picked(data);
-            io.execute(new Runnable() { @Override public void run() { callback(cb, stage(uris).toString()); } });
+            Steady.run(this, io, "Bringing in files", new Runnable() { @Override public void run() { callback(cb, stage(uris).toString()); } });
         } else if ((req == REQ_SAVE || keySave) && uri != null) {
             final String text = pendingBackup; pendingBackup = null;
             io.execute(new Runnable() {
@@ -439,7 +456,7 @@ public class MainActivity extends Activity {
                 saveSettings(st);
             } catch (Exception e) { App.logError(this, "tree: " + e); }
             final JSONArray files = pendingExport; pendingExport = null;
-            io.execute(new Runnable() { @Override public void run() { writeExport(cb, uri, files); } });
+            Steady.run(this, io, "Saving your export", new Runnable() { @Override public void run() { writeExport(cb, uri, files); } });
         } else callback(cb, "{\"ok\":false,\"cancelled\":true}");
     }
 
@@ -457,7 +474,7 @@ public class MainActivity extends Activity {
     private void orphan(int req, Intent data) {
         if (req == REQ_IMPORT) {
             final List<Uri> uris = picked(data);
-            if (!uris.isEmpty()) io.execute(new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
+            if (!uris.isEmpty()) Steady.run(this, io, "Bringing in files", new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
         } else if ((req == REQ_SAVE || req == REQ_KEYSAVE) && data.getData() != null) {
             final Uri u = data.getData();
             io.execute(new Runnable() { @Override public void run() { drop(u); } });
@@ -893,7 +910,7 @@ public class MainActivity extends Activity {
                 String tree = settings().optString("tree", "");
                 if (!a.optBoolean("pick") && !tree.isEmpty() && hasTreeAccess(Uri.parse(tree), true)) {
                     final Uri t = Uri.parse(tree);
-                    io.execute(new Runnable() { @Override public void run() { writeExport(cb, t, files); } });
+                    Steady.run(this, io, "Saving your export", new Runnable() { @Override public void run() { writeExport(cb, t, files); } });
                     return "{\"pending\":true}";
                 }
                 if (a.optBoolean("auto")) { callback(cb, "{\"ok\":false,\"noFolder\":true}"); return "{\"pending\":true}"; }
@@ -969,7 +986,7 @@ public class MainActivity extends Activity {
                 final JSONArray files = a.getJSONArray("files");
                 final String msg = a.optString("message", "Lumen export");
                 final int cb = a.getInt("cb");
-                net.execute(new Runnable() {
+                Steady.run(this, net, "Sending your export to GitHub", new Runnable() {
                     @Override public void run() {
                         try {
                             GitHubExport.Result r = GitHubExport.push(st.optString("ghOwner"), st.optString("ghRepo"), st.optString("ghBranch", "main"),
@@ -1013,7 +1030,7 @@ public class MainActivity extends Activity {
             case "hcWriteAll": {
                 final int cb = a.getInt("cb");
                 final JSONArray items = a.optJSONArray("items"), del = a.optJSONArray("del");
-                io.execute(new Runnable() { @Override public void run() {
+                Steady.run(this, io, "Sharing with Health Connect", new Runnable() { @Override public void run() {
                     try { callback(cb, HealthWrite.syncAll(MainActivity.this, items, del).toString()); } catch (Exception e) { callback(cb, err(e)); }
                 } });
                 return "{\"pending\":true}";
@@ -1021,7 +1038,7 @@ public class MainActivity extends Activity {
             case "hcWriteSync": {
                 final int cb = a.getInt("cb");
                 final JSONArray items = a.optJSONArray("items"), del = a.optJSONArray("del");
-                io.execute(new Runnable() { @Override public void run() {
+                Steady.run(this, io, "Sharing with Health Connect", new Runnable() { @Override public void run() {
                     try { callback(cb, HealthWrite.sync(MainActivity.this, items, del).toString()); } catch (Exception e) { callback(cb, err(e)); }
                 } });
                 return "{\"pending\":true}";
@@ -1040,7 +1057,7 @@ public class MainActivity extends Activity {
             }
             case "hcRead": {
                 final int cb = a.getInt("cb"), years = a.optInt("years", 10), days = a.optInt("days", 0);
-                io.execute(new Runnable() { @Override public void run() {
+                Steady.run(this, io, "Reading Health Connect", new Runnable() { @Override public void run() {
                     try {
                         HealthImport.Progress quiet = new HealthImport.Progress() { @Override public void say(String m) { } };
                         JSONObject r = days > 0 ? HealthImport.readDays(MainActivity.this, days, quiet) : HealthImport.read(MainActivity.this, years, new HealthImport.Progress() {
@@ -1079,7 +1096,7 @@ public class MainActivity extends Activity {
                 final String q = a.getString("q");
                 final FoodLookup.Keys keys = foodKeys();
                 final int cb = a.getInt("cb");
-                net.execute(new Runnable() { @Override public void run() {
+                food.execute(new Runnable() { @Override public void run() {
                     try { callback(cb, FoodLookup.search(q, keys).toString()); }
                     catch (Exception e) { App.logError(MainActivity.this, "food search: " + e.getMessage()); callback(cb, err(e)); }
                 } });
@@ -1090,7 +1107,7 @@ public class MainActivity extends Activity {
                 final String id = a.getString("id"), serving = a.optString("serving", "");
                 final FoodLookup.Keys keys = foodKeys();
                 final int cb = a.getInt("cb");
-                net.execute(new Runnable() { @Override public void run() {
+                food.execute(new Runnable() { @Override public void run() {
                     try { callback(cb, FoodLookup.detail(id, keys, serving).toString()); }
                     catch (Exception e) { App.logError(MainActivity.this, "food detail: " + e.getMessage()); callback(cb, err(e)); }
                 } });
@@ -1101,7 +1118,7 @@ public class MainActivity extends Activity {
                 final String code = a.getString("code");
                 if (!code.matches("\\d{6,14}")) throw new IllegalArgumentException("That doesn't look like a food barcode.");
                 final int cb = a.getInt("cb");
-                net.execute(new Runnable() { @Override public void run() {
+                food.execute(new Runnable() { @Override public void run() {
                     try { callback(cb, FoodLookup.lookup(code).toString()); }
                     catch (Exception e) { App.logError(MainActivity.this, "food: " + e.getMessage()); callback(cb, err(e)); }
                 } });
@@ -1285,16 +1302,20 @@ public class MainActivity extends Activity {
             try (android.database.Cursor c = getContentResolver().query(kids, new String[]{ DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
                 while (c != null && c.moveToNext()) existing.put(c.getString(1), DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)));
             }
+            // One file the folder won't take doesn't keep the others, or the sealed copy below, from being written.
+            Exception bad = null;
             for (int i = 0; i < files.length(); i++) {
                 JSONObject f = files.getJSONObject(i);
                 String name = f.getString("name");
-                Uri doc = existing.get(name);
-                if (doc == null) doc = DocumentsContract.createDocument(getContentResolver(), dirDoc, f.optString("mime", "text/plain"), name);
-                if (doc == null) throw new IOException("Could not create " + name);
-                try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
-                    if (os == null) throw new IOException("Could not write " + name);
-                    os.write(f.getString("text").getBytes(StandardCharsets.UTF_8));
-                }
+                try {
+                    Uri doc = existing.get(name);
+                    if (doc == null) doc = DocumentsContract.createDocument(getContentResolver(), dirDoc, f.optString("mime", "text/plain"), name);
+                    if (doc == null) throw new IOException("Could not create " + name);
+                    try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
+                        if (os == null) throw new IOException("Could not write " + name);
+                        os.write(f.getString("text").getBytes(StandardCharsets.UTF_8));
+                    }
+                } catch (IOException | RuntimeException e) { if (bad == null) bad = e; }
             }
             JSONObject res = new JSONObject();
             res.put("ok", true);
@@ -1308,6 +1329,7 @@ public class MainActivity extends Activity {
                     res.put("vault", true);
                 } catch (Exception e) { App.logError(this, "vault: " + e); res.put("vaultError", e.getMessage()); }
             }
+            if (bad != null) throw bad;
             res.put("files", files.length());
             res.put("folder", settings().optString("treeName", "the folder"));
             callback(cb, res.toString());

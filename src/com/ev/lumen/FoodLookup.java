@@ -30,22 +30,11 @@ final class FoodLookup {
 
     static JSONObject lookup(String code) throws Exception {
         if (!code.matches("\\d{6,14}")) throw new IllegalArgumentException("That doesn't look like a food barcode.");
-        HttpURLConnection c = (HttpURLConnection) new URL(API + code + ".json?fields=product_name,brands,serving_size,serving_quantity,nutriments").openConnection();
-        try {
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "Lumen/1.0 (personal food log)");
-            c.setRequestProperty("Accept", "application/json");
-            int st = c.getResponseCode();
-            if (st == 404) return notFound(code);
-            if (st != 200) throw new IOException("The food database answered " + st + ".");
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            try (InputStream in = c.getInputStream()) {
-                byte[] b = new byte[8192]; int n; long total = 0;
-                while ((n = in.read(b)) > 0) { total += n; if (total > 2_000_000) throw new IOException("Answer too large"); bo.write(b, 0, n); }
-            }
-            return parse(code, new JSONObject(new String(bo.toByteArray(), StandardCharsets.UTF_8)));
-        } finally { c.disconnect(); }
+        try { return parse(code, http(API + code + ".json?fields=product_name,brands,serving_size,serving_quantity,nutriments", null, null)); }
+        catch (Answered e) {
+            if (e.code == 404) return notFound(code);
+            throw new IOException("The food database answered " + e.code + ".");
+        }
     }
 
     static JSONObject notFound(String code) throws Exception {
@@ -129,7 +118,9 @@ final class FoodLookup {
         } });
         Thread off = new Thread(new Runnable() { public void run() {
             try { got[1] = parseOffSearch(http(OFF_NEW + URLEncoder.encode(q, "UTF-8"), null, null)); }
-            catch (Exception e) {
+            catch (Exception e) { got[1] = new JSONArray(); }
+            // The older search is asked when the newer one fails, and when it answers with nothing.
+            if (got[1].length() == 0) {
                 try { got[1] = parseOffSearch(http(OFF_SEARCH + URLEncoder.encode(q, "UTF-8"), null, null)); }
                 catch (Exception e2) { fail[1] = "Open Food Facts search failed: " + e2.getMessage(); }
             }
@@ -145,6 +136,10 @@ final class FoodLookup {
         usda.start(); off.start(); if (fs != null) fs.start();
         long until = System.currentTimeMillis() + 20000;
         for (Thread t : new Thread[] { usda, off, fs }) if (t != null) t.join(Math.max(1, until - System.currentTimeMillis()));
+        // One still out is said to be, so a short list doesn't look like all there is.
+        String[] who = { "USDA", "Open Food Facts", "FatSecret" };
+        Thread[] asked = { usda, off, fs };
+        for (int i = 0; i < 3; i++) if (asked[i] != null && asked[i].isAlive() && fail[i] == null && got[i].length() == 0) fail[i] = who[i] + " did not answer in time.";
         JSONArray notes = new JSONArray();
         for (String f : fail) if (f != null) notes.put(f);
         JSONObject o = new JSONObject();
@@ -164,7 +159,27 @@ final class FoodLookup {
         return o;
     }
 
+    /* The database answered, but not with what was asked for. */
+    static final class Answered extends IOException {
+        final int code;
+        Answered(int code) { super("answered " + code); this.code = code; }
+    }
+
+    static final long QUICK_MS = 5000;
+    static long pauseMs = 700;
+
+    /* One dropped connection or a moment's trouble on their side gets one more try. A slow failure doesn't: someone is waiting. */
     static JSONObject http(String url, String post, String auth) throws Exception {
+        long from = System.nanoTime();
+        try { return once(url, post, auth); }
+        catch (IOException e) {
+            if (e instanceof Answered && ((Answered) e).code < 500 || (System.nanoTime() - from) / 1000000 > QUICK_MS) throw e;
+        }
+        Thread.sleep(pauseMs);
+        return once(url, post, auth);
+    }
+
+    private static JSONObject once(String url, String post, String auth) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(8000); c.setReadTimeout(15000);
@@ -177,7 +192,7 @@ final class FoodLookup {
                 c.getOutputStream().write(post.getBytes(StandardCharsets.UTF_8));
             }
             int st = c.getResponseCode();
-            if (st != 200) throw new IOException("answered " + st);
+            if (st != 200) throw new Answered(st);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {
                 byte[] b = new byte[8192]; int n; long total = 0;

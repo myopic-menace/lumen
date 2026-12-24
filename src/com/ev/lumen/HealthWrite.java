@@ -35,6 +35,7 @@ import android.os.Build;
 import android.os.OutcomeReceiver;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.Instant;
@@ -67,21 +68,19 @@ final class HealthWrite {
         if (!allowed(c)) throw new Exception("Health Connect write permission is off");
         HealthConnectManager m = c.getSystemService(HealthConnectManager.class);
         final String[] fail = { null };
+        int left = 0;
         if (items != null && items.length() > 0) {
             List<Record> recs = new ArrayList<>();
             for (int i = 0; i < items.length(); i++) {
-                JSONObject x = items.getJSONObject(i);
-                Metadata md = new Metadata.Builder().setClientRecordId("lumen-" + x.getString("id")).setClientRecordVersion(x.optLong("ver", 0)).build();
-                recs.add(new SexualActivityRecord.Builder(md, Instant.ofEpochMilli(x.getLong("ms")), protection(x.optString("prot")))
-                    .setZoneOffset(ZoneOffset.ofTotalSeconds(x.optInt("off", 0))).build());
+                // One entry Health Connect can't take doesn't keep the others out.
+                try {
+                    JSONObject x = items.getJSONObject(i);
+                    Metadata md = new Metadata.Builder().setClientRecordId("lumen-" + x.getString("id")).setClientRecordVersion(x.optLong("ver", 0)).build();
+                    recs.add(new SexualActivityRecord.Builder(md, Instant.ofEpochMilli(x.getLong("ms")), protection(x.optString("prot")))
+                        .setZoneOffset(ZoneOffset.ofTotalSeconds(x.optInt("off", 0))).build());
+                } catch (JSONException | RuntimeException e) { left++; }
             }
-            final CountDownLatch done = new CountDownLatch(1);
-            m.insertRecords(recs, DIRECT, new OutcomeReceiver<InsertRecordsResponse, HealthConnectException>() {
-                @Override public void onResult(InsertRecordsResponse r) { done.countDown(); }
-                @Override public void onError(HealthConnectException e) { fail[0] = e.getMessage(); done.countDown(); }
-            });
-            if (!done.await(30, TimeUnit.SECONDS)) throw new Exception("Health Connect did not answer");
-            if (fail[0] != null) throw new Exception(fail[0]);
+            if (!recs.isEmpty()) left += insert(m, recs);
         }
         if (del != null && del.length() > 0) {
             List<RecordIdFilter> ids = new ArrayList<>();
@@ -94,7 +93,7 @@ final class HealthWrite {
             if (!done.await(30, TimeUnit.SECONDS)) throw new Exception("Health Connect did not answer");
             if (fail[0] != null) throw new Exception(fail[0]);
         }
-        return new JSONObject().put("ok", true).put("written", items == null ? 0 : items.length()).put("deleted", del == null ? 0 : del.length());
+        return new JSONObject().put("ok", true).put("written", items == null ? 0 : items.length() - left).put("deleted", del == null ? 0 : del.length());
     }
     /* The kinds of record syncAll writes, as hcwrite.js names them, and the permission each needs. */
     static final String[][] KINDS = { { "weight", "WRITE_WEIGHT" }, { "fat", "WRITE_BODY_FAT" }, { "water", "WRITE_HYDRATION" }, { "food", "WRITE_NUTRITION" }, { "exercise", "WRITE_EXERCISE" },
@@ -255,7 +254,7 @@ final class HealthWrite {
             String p = permOf(x.optString("kind"));
             if (p == null || !HealthImport.has(c, p)) { skipped.add(x.optString("kind")); continue; }
             // A value outside what Health Connect takes (a heart rate variability of 250) is left out, not retried for ever.
-            try { recs.add(build(x)); } catch (IllegalArgumentException e) { left++; }
+            try { recs.add(build(x)); } catch (JSONException | RuntimeException e) { left++; }
         }
         int refused = recs.isEmpty() ? 0 : insert(m, recs);
         List<RecordIdFilter> ids = new ArrayList<>();
