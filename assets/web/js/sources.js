@@ -52,7 +52,7 @@
     total: 'trend', timeInBed: 'trend', efficiency: 'trend', latency: 'trend', awake: 'trend', tempC: 'trend', tempDev: 'trend', steps: 'trend', activeCal: 'trend',
     deep: 'soft', rem: 'soft', light: 'soft', spo2: 'soft', resp: 'soft', bdi: 'soft', stressMin: 'soft', restoreMin: 'soft' };
   function tier(k) { return TIER[k] || 'trend'; }
-  var TIER_WORDS = { act: 'Reliable night to night against your own baseline', trend: 'Good for trends over a week or more, not single nights', soft: 'A rough estimate: rings can be several points off, so it is never alarmed on' };
+  var TIER_WORDS = { act: 'Reliable night to night against your own normal', trend: 'Good for trends over a week or more, not single nights', soft: 'A rough estimate: rings can be several points off, so it is never alarmed on' };
   var STAGES = ['deep', 'rem', 'light'];
 
   // Where a value came from, in words. Anything else is an app's package name (Health Connect names the app).

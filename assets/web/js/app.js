@@ -1205,12 +1205,12 @@
     rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
     eff: 'The share of time in bed spent asleep. Lying still awake can read as sleep.',
     sleep: 'Lumen\'s own sleep score from how long you slept, how much of your time in bed was sleep, how fast you fell asleep and how regular the timing was.',
-    readiness: 'Lumen\'s readiness estimate from sleep, HRV, heart rate and temperature against your own baseline.',
+    readiness: 'How recovered your body looks: your heart rate and HRV asleep, temperature and breathing, against your own normal.',
     hrv: 'Heart rate variability while asleep. Compare it only with your own usual: higher than usual for you is generally a sign of good recovery.',
     rhr: 'Your lowest settled heart rate overnight. Lower than usual for you tends to go with good recovery; a jump can follow alcohol, a late meal, illness or a hard day.',
     hrAvg: 'Your average heart rate across the night.',
     hrLow: 'The single lowest heart rate reading of the night.',
-    tempDev: 'Skin temperature against your own baseline. A rise of half a degree or more can come before illness.',
+    tempDev: 'Skin temperature against your own normal. A rise of half a degree or more can come before illness.',
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
     steps: 'Steps for the day, counted by your phone or another app. The ring doesn\'t send Lumen a step count.', activeCal: 'Calories burned by moving, beyond what your body uses at rest. An estimate from the ring\'s motion, your weight and the workouts you log.', weight: 'Your logged weight.',
@@ -1229,7 +1229,7 @@
     protein: 'Protein from the food you logged. A low day can simply be a day you logged less.'
   };
   // Half a degree Celsius is about one degree Fahrenheit.
-  Object.defineProperty(MEAN, 'tempDev', { get: function () { return 'Skin temperature against your own baseline. A rise of ' + (S.units === 'us' ? 'about one degree' : 'half a degree') + ' or more can come before illness.'; }, enumerable: true });
+  Object.defineProperty(MEAN, 'tempDev', { get: function () { return 'Skin temperature against your own normal. A rise of ' + (S.units === 'us' ? 'about one degree' : 'half a degree') + ' or more can come before illness.'; }, enumerable: true });
   var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'spo2', 'vo2est', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
   // Resting heart rate: the lowest 5 minutes of a night the ring measured. Without one, the resting value another app
   // gives, then the lowest 5 minutes from an import, then the lowest reading.
@@ -1302,7 +1302,7 @@
     var night = ['steps', 'activeCal', 'stressMin', 'restoreMin', 'resil', 'vo2est'].indexOf(k) < 0;
     h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
       '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + (c ? deltaChip(c) : '') + '</div>' +
-      '<p class="small muted">' + (u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + '–' + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || '') + '</p>';
+      '<p class="small muted">' + (u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + (/^[+−-]/.test(mval(k, u.lo) + mval(k, u.hi)) || /^[+−-]/.test(mval(k, u.hi)) ? ' to ' : '–') + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || '') + '</p>';
     if (k === 'rhr') {
       var curve = Array.isArray(r.hrNight) ? r.hrNight : null;
       h += '<div class="stats">' + [['Resting', restHR(r)], ['Lowest reading', SC.val(r, 'hrLow')], ['Night average', SC.signal(r, 'hrAvg')]].filter(function (x, i) { return x[1] != null && (i !== 1 || x[1] < restHR(r)); })
@@ -1456,7 +1456,7 @@
     var h = metricHead('Tonight'), cw = cbWindow();
     if (cw) h += '<div class="glass card brief bedhero"><span class="kicker">Sleep window · CBT-I</span><div class="bedbig">' + esc(shortClock(cw.start)) + '–' + esc(clockMin(cw.end)) + '</div>' +
       '<p class="small muted">In bed no earlier than ' + esc(clockMin(cw.start)) + ', and only once sleepy. Up at ' + esc(clockMin(cw.end)) + '.</p></div>';
-    else h += '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).replace(/ [AP]M$/, '')) + '–' + esc(clockMin(b.end)) + '</div>' +
+    else h += '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).slice(-2) === clockMin(b.end).slice(-2) ? shortClock(b.start) : clockMin(b.start)) + '–' + esc(clockMin(b.end)) + '</div>' +
       '<p class="small muted">In bed by ' + esc(clockMin(b.target)) + ' gives about ' + esc(SC.hm(b.asleep)) + ' asleep before ' + (anchorNow() !== null ? 'your ' + esc(clockMin(b.wake)) + ' wake anchor' : 'your usual ' + esc(clockMin(b.wake)) + ' wake') + '.</p></div>';
     if (!cw && b.from === 'nights') {
       var sc = b.buckets.filter(function (x) { return x.n >= 2; }), top = Math.max.apply(null, sc.map(function (x) { return x.score; })), bot = Math.min.apply(null, sc.map(function (x) { return x.score; }));
@@ -4783,7 +4783,7 @@
     if (rest.length) h += detail('Not enough to say · ' + rest.length, rest.map(function (r) { return line(r.exposure.name, r.reason + (r.n ? ' ' + r.n + ' mornings' + (r.from ? ', ' + span(r.from, r.to) : '') + '.' : '')); }).join(''));
     var src = R.filter(function (r) { return r.source; })[0], excl = R.reduce(function (a, r) { return Math.max(a, r.excluded || 0); }, 0);
     h += detail('Why these', '<p class="small muted">Each range is the third of your own values that went with your best ' + esc(O.say) + ', named only when the same third came out best in both the earlier and later half of the last 120 days and stood clear of the others. ' +
-      (src ? 'One source only (' + esc(String(src.source)) + ')' + (excl ? '; ' + excl + ' mornings from other sources left out' : '') + '. ' : '') +
+      (src ? 'All from ' + (/^\[/.test(src.source) ? 'the same sources' : esc(srcName(src.source))) + (excl ? '; ' + excl + ' mornings from elsewhere left out' : '') + '. ' : '') +
       'Days with a symptom flagged are skipped. Other things can explain a link: weekends, travel, illness, a new device. This is what went together for you. It is not proof of what caused it, and not a medical target.</p>');
     h += '</div>';
     // Delayed associations describe explicit answers only.
