@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   var RUN = 6;            // average MET from which a stretch is more than a walk (brisk walking is 4 to 5)
-  var BACK = 6;           // days looked back, so a few days without opening Lumen lose nothing
+  var BACK = 13;          // days looked back: all the ring keeps, so two weeks without opening Lumen lose nothing
   var EDGE = 15 * 60000;  // slack around an entry someone typed: its time may be the start or the end
   var NOTE = 'Noticed by your ring';
 

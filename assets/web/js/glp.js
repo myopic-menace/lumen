@@ -14,6 +14,12 @@
   function siteName(k) { var s = SITES.filter(function (x) { return x[0] === k; })[0]; return s ? s[1] : ''; }
 
   function settings(S) { var g = (S && S.glp) || {}; return { on: !!g.on, name: g.name || 'GLP-1', dose: g.dose || '', every: g.every > 0 ? g.every : 7 }; }
+  /* The dose in use: the last one logged, unless the schedule was saved after it. A dose stepped up on the log is the dose
+     from then on, so the next form never offers the old one. g.at: when the schedule was last saved. */
+  function current(S, log, today) {
+    var g = (S && S.glp) || {}, d = doses(log, today)[0];
+    return d && d.at > (g.at || '') ? d.dose : g.dose || '';
+  }
   function all(log, upTo) { return (log || []).filter(function (e) { return e && !e.del && e.type === 'glp' && (!upTo || e.day <= upTo); }); }
   // Doses, newest first.
   function doses(log, upTo) { return all(log, upTo).filter(function (e) { return e.dose; }).sort(function (a, b) { return b.at < a.at ? -1 : b.at > a.at ? 1 : 0; }); }
@@ -57,7 +63,7 @@
     return { rows: rows, doses: ds.length, peak: top.counts[best] >= 2 ? { name: top.name, day: best } : null };
   }
 
-  var api = { SITES: SITES, SYMPTOMS: SYMPTOMS, siteName: siteName, settings: settings, all: all, doses: doses, symptomsOn: symptomsOn, next: next, doseSince: doseSince, afterDose: afterDose };
+  var api = { current: current, SITES: SITES, SYMPTOMS: SYMPTOMS, siteName: siteName, settings: settings, all: all, doses: doses, symptomsOn: symptomsOn, next: next, doseSince: doseSince, afterDose: afterDose };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenGLP = api;
 })(this);

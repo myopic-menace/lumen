@@ -390,7 +390,7 @@ A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Trends starts with Points and the four parts', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['points','explore','targets','patterns'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /Costing You Points/.test(A.text()) && clean(A), A);
 check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 73 Up 20 Sleep 99 Up 10 Movement 14 Down 1/.test(A.text()), A);
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Help your heart rate settle at night No clear pattern yet\. Lumen keeps checking as days arrive\. \+11 Readiness/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /Help your heart rate settle at night No clear pattern yet\. Lumen keeps checking as days arrive\. \+11 Readiness/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 finished days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -1133,7 +1133,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // Targets, "Last 4 weeks": four nights from another source with a very different HRV must not read as a change.
   var X5 = app(switched(4, 90), { clock: { now: NOON } }); X5.tab('trends'); X5.click('vtab', 'targets');
   var four = (/<button class="trow four" data-act="vopen" data-id="recovery:hrv">(?:(?!<\/button>).)*<\/button>/.exec(X5.html()) || [''])[0];
-  check('0.83: the four-week rows on Targets compare like with like too', /<b class="tvv">4[45]<small>? ?<\/small>|<b class="tvv">4[45] <small>ms<\/small><\/b>/.test(four) && /steady/.test(four) && !/↑|↓/.test(four), X5);
+  check('0.83: the four-week rows on Targets compare like with like too', /<b class="tvv">4[45]<small>? ?<\/small>|<b class="tvv">4[45] <small>ms<\/small><\/b>/.test(four) && /normal range|about the same/.test(four) && !/↑|↓/.test(four), X5);
 
   // Percent signs sit against their number.
   var X6 = app(usual(), { clock: { now: NOON } }); openSleep(X6, 'eff');

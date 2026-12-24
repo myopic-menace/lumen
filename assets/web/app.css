@@ -3075,3 +3075,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 .hset .fl2 { flex-wrap: wrap; } .hset .fl2 .field { flex: 1 1 calc(105px * var(--tz, 1)); } .hset .fl2 input { padding-inline: 8px; }
 .fd-add { flex-wrap: wrap; } .fd-add input[type=time] { min-width: calc(110px * var(--tz, 1)); }
 .view .ex-range button { font-size: calc(14px / var(--tz, 1)); }
+
+/* 0.134: the bar's buttons fill the bar, so a thumb that lands low or near an edge still counts. The icons don't move. */
+#tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { padding-block: 0; align-items: stretch; }
+#tabs button, html body:has(.today-home) #tabs button.on, html body:has(.trend-head) #tabs button.on { height: 100%; align-self: stretch; }

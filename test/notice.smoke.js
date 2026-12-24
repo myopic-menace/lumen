@@ -121,7 +121,7 @@ check('a held pattern has both real comparison groups and more evidence', /See c
 check('the evidence page leads with patterns that held up', /data-id="patterns" class="on"/.test(A.html()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Everything Lumen compared') && clean(A), A);
 check('a pattern says what was seen, on how many later nights, and that it is not proof', /Observed \d+ later nights A steady bedtime and time asleep On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()) &&
   /First seen in your nights from \w+ \d+ to \w+ \d+, then checked on later nights it was not picked from/.test(A.text()) && /not proof of what caused it/.test(A.text()), A);
-check('Patterns shows your ranges, best days and sleep against your plan', /Your ranges/.test(A.text()) && /Your best days/.test(A.text()) && /Sleep against your plan/.test(A.text()) && /data-act="vpout"/.test(A.html()), A);
+check('Patterns shows your ranges, best days and sleep against your plan', /Your ranges/.test(A.text()) && /Your best days/.test(A.text()) && /Short nights against your plan/.test(A.text()) && /data-act="vpout"/.test(A.html()), A);
 A.click('vpout', 'hrv');
 check('and switches the outcome', /data-id="hrv"/.test(A.html()) && /overnight HRV|Overnight HRV/.test(A.text()), A);
 check('nothing is worded as a cause, a diagnosis or an order', !STRONG.test(A.text().split('Everything Lumen compared')[0].replace(/not proof of cause|not proof of what caused it/g, '')), A);

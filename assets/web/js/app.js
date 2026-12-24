@@ -354,7 +354,7 @@
     return { cells: ['readiness', 'sleep', 'activity'].map(function (k) {
       var s = sc[k].score;
       return { v: s === null ? '–' : String(s), l: k === 'activity' ? 'Movement' : k === 'sleep' ? 'Sleep' : 'Readiness', w: k === 'sleep' && r.total ? SC.hm(SC.slept(r) * 60 || r.total) : word(s) };
-    }), day: d, asof: ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
+    }), day: d, asof: ringInfo && ringInfo.lastSync ? syncedAt() : 'Today' };
   }
   function activityCells() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = liveScores(d).activity.score, cal = calNow(r, d), wb = weekBudget();
@@ -367,8 +367,10 @@
     rows.push({ l: 'Cardio', v: n(wb.done || 0) + ' of ' + n(wb.goal) + ' min/wk', p: pct(wb.done || 0, wb.goal) });
     var mv = (r.moves || []).length;
     return { day: d, score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + SC.band(sc), rows: rows,
-      asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? 'Synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : 'Today' };
+      asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? syncedAt() : 'Today' };
   }
+  // When the ring was last read: the time today, the day once it isn't.
+  function syncedAt() { var t = LS.localStamp(new Date(ringInfo.lastSync)); return 'Synced ' + (t.slice(0, 10) === today() ? clock(t.slice(11)) : nice(t.slice(0, 10), true)); }
   var REMIND_DAYS = 28;
   // Every reminder still to come, for the phone to schedule.
   function reminderArgs() {
@@ -860,7 +862,8 @@
   }
 
   function viewEmpty() {
-    return skyBox + consoleHead(esc(dateKick(today())), 'Today') + todayAction() + evening(today()) + tagTimerCard() + homeBoard(today(), true) +
+    return skyBox + consoleHead(esc(dateKick(today())), 'Today') + supportCard() + (cycleOn() ? cycleTodayCard() : '') + foodNextCard() + todayAction() + evening(today()) + tagTimerCard() +
+      (glpOn() ? '<div class="glass card lines">' + moreLine('flow', 'glp', 'pill', 'violet', GL.settings(S).name, glpLine()) + '</div>' : '') + (LS.days(S).length ? homeBoard(today(), true) : '') +
       todayFold('day', 'Day details', dueCard() + movesCard() + dayRow()) + roadmapRow() +
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
@@ -1160,8 +1163,8 @@
     const source=p=>p.sleepSource||p.src||'legacy';
     const previous=usual(d,p=>!p.sleepEstimated && p.total>0 && source(p)===source(r)?p.total:null);
     const minutes=previous==null?null:Math.round((r.total-previous)/60);
-    const comparison=minutes==null?'':minutes===0?' · same as usual':
-      ' · '+Math.abs(minutes)+' min '+(minutes>0?'longer':'shorter')+' than usual';
+    const comparison=minutes==null?'':minutes===0?' · same as the two weeks before':
+      ' · '+SC.span(Math.abs(minutes)*60)+' '+(minutes>0?'longer':'shorter')+' than the two weeks before';
     const rows=events.map(([key,label])=>{
       const gap=factors[label];
       return line(key+' · '+clockMin(factors[key]),(gap<60?gap+' min':SC.hm(gap*60))+' before bed');
@@ -1258,8 +1261,8 @@
     var x = v - u.avg, small = m.small !== undefined ? m.small : Math.abs(u.avg) * 0.03;
     if (Math.abs(x) < small) return { steady: true, tone: 'flat', text: 'Usual' };
     var g = GOOD[k] || 0, text;
-    if (k === 'total' || k === 'deep' || k === 'rem') text = (x > 0 ? '+' : '−') + Math.round(Math.abs(x) * 60) + 'm';
-    else if (k === 'bed') text = Math.round(Math.abs(x)) + 'm ' + (x > 0 ? 'later' : 'earlier');
+    if (k === 'total' || k === 'deep' || k === 'rem') text = (x > 0 ? '+' : '−') + SC.span(Math.abs(x) * 3600);
+    else if (k === 'bed') text = SC.span(Math.abs(x) * 60) + ' ' + (x > 0 ? 'later' : 'earlier');
     else if (!g) text = x > 0 ? 'Above usual' : 'Below usual';
     else text = (x > 0 ? '+' : '−') + (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x)));
     return { up: x > 0, tone: !g ? 'flat' : (x > 0) === (g > 0) ? 'up' : 'dn', text: text };
@@ -2053,15 +2056,17 @@
     return cache[k] = R;
   }
   function roadStep(k) { return road().plan.steps.filter(function (s) { return s.k === k && !s.paused; })[0] || null; }
+  // A day logged as unwell, or one whose night showed the signs.
+  function unwell(d) { return !S.sample && (bodyOff(d) || !!S.days[d] && SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag); }
   // This week so far: training minutes before today, today's, and the daily steps before today.
   function roadWeek(R) {
-    var W = [], done = { mod: 0, vig: 0, str: 0 }, sum = 0, n = 0, i, now = today();
+    var W = [], done = { mod: 0, vig: 0, str: 0 }, sum = 0, n = 0, wellSum = 0, well = 0, i, now = today();
     for (i = 0; i < 7; i++) {
       var d = SC.addDays(R.mon, i), t = d <= now ? trainOf(d) : null, r = S.days[d] || {}, o = { d: d, mod: t ? t.mod || 0 : 0, vig: t ? t.vig || 0 : 0, str: t ? t.str || 0 : 0, steps: d <= now && r.steps > 0 ? Math.round(r.steps) : 0, past: d < now, today: d === now };
-      if (d < now) { done.mod += o.mod; done.vig += o.vig; done.str += o.str; if (typeof r.steps === 'number') { sum += r.steps; n++; } }
+      if (d < now) { done.mod += o.mod; done.vig += o.vig; done.str += o.str; if (typeof r.steps === 'number') { sum += r.steps; n++; if (!unwell(d)) { wellSum += r.steps; well++; } } }
       W.push(o);
     }
-    return { week: W, done: done, sum: sum, n: n, dow: (new Date(now + 'T12:00:00Z').getUTCDay() + 6) % 7 };
+    return { week: W, done: done, sum: sum, n: n, wellSum: wellSum, well: well, ill: unwell(now), dow: (new Date(now + 'T12:00:00Z').getUTCDay() + 6) % 7 };
   }
   // Today's share of the week, for the kind of day picked this morning.
   function roadToday() {
@@ -2072,7 +2077,7 @@
       ill: R.P.sickNow || !!c.illness, care: bodyNow().k === 'care' ? bodyNow().why : '', low: c.low || '', legs: sore.indexOf('legs') >= 0, back: sore.indexOf('back') >= 0, hardYesterday: ty.vig >= 8, trainedYesterday: (ty.mod || 0) + (ty.vig || 0) + (ty.str || 0) >= 20,
       pushes: S.sample ? 0 : W.week.filter(function (o) { return o.past && QZ.gear(S, o.d) === 'push'; }).length };
     var o = LD.today(x), st = roadStep('steps');
-    if (st) { var want = LD.stepsToday(st.ask, W.sum, W.n, W.dow), main = R.plan.steps[0].k === 'steps'; if (!o && main) o = { k: 'steps', kind: 'steps', steps: want, ask: Math.round(st.ask) }; }
+    if (st) { var want = LD.stepsToday(st.ask, W.wellSum, W.well, W.dow, W.ill), main = R.plan.steps[0].k === 'steps'; if (!o && main) o = { k: 'steps', kind: 'steps', steps: want, ask: Math.round(st.ask) }; }
     o = gymDay(o);
     if (o) { o.legs = x.legs; o.trained = (x.today.mod || 0) + (x.today.vig || 0) + (x.today.str || 0) >= 10; }
     return cache[k] = o;
@@ -2133,13 +2138,13 @@
   function gymSay() {
     var G = gymToday(), n = SC.addDays(LF.monday(today()), 7); if (!gymOn()) return ['Weekday gym plan', 'Lumen picks the workout and the weights'];
     if (!G) return ['Gym', 'Next: Monday, ' + lcFirst(gymName(GP.kind(n)))];
-    return [G.done ? gymDid(G.kind) : gymName(G.kind), G.done ? 'Done today' : gymRest() ? 'Resting today' : (G.kind === 'lift' ? G.list.length + ' exercises · about ' + G.min + ' minutes' : G.min + ' minutes')];
+    return [G.done ? gymDid(G.kind) : gymName(G.kind), G.done ? 'Done today' : gymRest() ? 'Resting today' : (G.kind === 'lift' ? G.list.length + ' exercises · about ' + G.min + ' minutes' : G.min + ' minutes') + (G.small ? ' · the small version today' : '')];
   }
   function gymLine() { if (S.sample || S.gymPlan && !S.gymPlan.on) return ''; var t = gymSay(); return moreLine('mopen', 'gym', 'lift', 'violet', t[0], t[1]); }
   function viewGym() {
     var h = roadHead('Gym'), week = gymWeek(), G = gymToday(), nd = today(), warm, marks = FT.marks(LS.ofType(S, 'metric')).filter(function (m) { return (/^(leg|chest)$/.test(m.k) || m.k === 'lat' && !gymRow()) && !m.last; });
     var bench = !marks.length ? '' : '<div class="glass sk-list"><button class="simple-row" data-act="mroadfit">' + badge('flag', 'teal', true) + '<span><b>Add your benchmarks</b><small>' + esc(cap(marks.map(function (m) { return m.name.split(',')[0].toLowerCase(); }).join(', '))) + ' set your first weights</small></span>' + CHEV + '</button></div>';
-    var strip = '<div class="gym-week">' + week.map(function (o) { return '<span class="' + (o.done ? 'd' : '') + (o.today ? ' t' : '') + '">' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '<b>' + (o.done ? 'Done' : o.past ? 'Off' : (o.today && G ? G.kind : o.kind) === 'lift' ? 'Lift' : 'Easy') + '</b></span>'; }).join('') + '</div>';
+    var strip = '<div class="gym-week">' + week.map(function (o) { return '<span class="' + (o.done ? 'd' : '') + (o.today ? ' t' : '') + '">' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '<b>' + (o.done ? 'Done' : o.past ? 'Not done' : (o.today && G ? G.kind : o.kind) === 'lift' ? 'Lift' : 'Easy') + '</b></span>'; }).join('') + '</div>';
     if (S.sample) return h + samplePill();
     if (!gymOn()) return h + '<div class="glass card lr-big gym"><span class="kicker">Monday to Friday</span><h2>Your weekday gym plan</h2><p>Full body on Monday, Wednesday and Friday. Easy treadmill on Tuesday and Thursday. Lumen sets the weights and changes them as you go.</p>' + strip + '<button class="btn" data-act="mgymon">Start the plan</button>' + (S.gymPlan ? '' : '<button class="btn ghost" data-act="mgymoff">Not for me</button>') + '</div>' + bench;
     h += '<div class="glass card lr-big gym"><span class="kicker">Today</span>';
@@ -2177,7 +2182,7 @@
     if (by.longer) o.sleep = Math.round(by.longer.ask * 12) / 12; else if (r.h !== null) o.sleep = Math.max(7, Math.min(8, Math.round(r.h * 4) / 4));
     if (by.easy || by.hard || r.mod + r.vig > 0) o.aerobic = Math.max(30, Math.round(((by.easy ? by.easy.ask : r.mod) + (by.hard ? by.hard.ask : r.vig)) / 5) * 5); else delete o.aerobic;
     if (by.strength) o.strength = LD.sessions('strength', by.strength.ask)[0]; else if (r.str >= 38) o.strength = r.str > 60 ? 3 : 2; else delete o.strength;
-    if (by.steps) { var W = roadWeek(R); o.steps = Math.round(by.steps.ask / 50) * 50; o.stepsOn = { day: today(), n: LD.stepsToday(by.steps.ask, W.sum, W.n, W.dow) }; } else { delete o.steps; delete o.stepsOn; }
+    if (by.steps) { var W = roadWeek(R); o.steps = Math.round(by.steps.ask / 50) * 50; o.stepsOn = { day: today(), n: LD.stepsToday(by.steps.ask, W.wellSum, W.well, W.dow, W.ill) }; } else { delete o.steps; delete o.stepsOn; }
     return o;
   }
   // While "a little more sleep" is on, tonight's bedtime moves with it, so the wind-down and the roadmap agree.
@@ -2806,8 +2811,8 @@
   function weekLine() {
     if (S.sample) return '';
     if (isSunday()) return '<button class="line week-entry" data-act="mopen" data-id="whole">' + badge('flag', 'aqua', true) + '<span class="k"><b>Your week</b><i>' + esc(weekSay()) + '</i></span>' + CHEV + '</button>';
-    var st = road().plan.steps[0], trying = S.tryout && S.tryout.now ? tryNow() : null; LV.use({ esc: esc, ic: ic });
-    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>Longevity roadmap</b><i>' + esc(trying ? (trying.kind === 'end' ? 'Your experiment has a result' : 'Experiment day ' + trying.r.day + ' · ' + lcFirst(trying.act)) : st ? LV.NAMES[st.k] + ' · ' + lcFirst(LV.ask(st, { bed: bedNow().target })) : 'The steps that raise your score most') + '</i></span>' + CHEV + '</button>';
+    var st = road().plan.steps[0], resting = unwell(today()), trying = S.tryout && S.tryout.now ? tryNow() : null; LV.use({ esc: esc, ic: ic });
+    return '<button class="line week-entry" data-act="mopen" data-id="roadmap">' + badge('flag', 'aqua', true) + '<span class="k"><b>Longevity roadmap</b><i>' + esc(trying ? (trying.kind === 'end' ? 'Your experiment has a result' : 'Experiment day ' + trying.r.day + ' · ' + lcFirst(trying.act)) : resting ? 'Resting today · it waits until you feel well' : st ? LV.NAMES[st.k] + ' · ' + lcFirst(LV.ask(st, { bed: bedNow().target })) : 'The steps that raise your score most') + '</i></span>' + CHEV + '</button>';
   }
   /* One changing section: the morning check-in first and alone; after it the one next step with whatever else is
      due right now under it, one tap each. After the evening review the day is done and nothing more is asked. */
@@ -3112,6 +3117,8 @@
     // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads in one glass card with its note beside the ring;
     // Sleep and Movement sit under it as two tiles, each with one line of text. The note is no longer a row of its own.
     var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; }), stale = staleNote(cur, r, isToday);
+    // Readiness reads the heart alone (Everett's scoring), so a short night has to be said beside a good number.
+    if (sc.readiness.score >= 70 && r.total > 0 && !r.sleepEstimated && SC.slept(r) < 330) notes.unshift('Your heart readings look normal, but you slept only ' + SC.hm(SC.slept(r) * 60) + '. Go easy today.');
     h += skHero(cur, r, sc, isToday, skNews(notes, sc.readiness.score)) + stale + (isToday && cycleOn() ? cycleTodayCard() : '') + '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
     if (!isToday) h += moveConsole(cur, false);
     if (isToday) h += safetyCard() + tryAsk() + eveCard() + foodNextCard() + todayNext() + evening(cur) + tagTimerCard() + syncFoot(true) + homeBoard(cur);
@@ -3127,7 +3134,7 @@
       if (glpOn()) rows += moreLine('flow', 'glp', 'pill', 'violet', GL.settings(S).name, glpLine());
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(); rows += moreLine('mopen', 'tonight', 'moon', 'violet', 'Tonight', cbWindow() ? 'Sleep window ' + shortClock(cbWindow().start) + '–' + clockMin(cbWindow().end) : 'Ideal bedtime ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end)); }
       var stl = stressLine(cur); if (stl) rows += moreLine('mopen', 'stressMin', 'pulse', 'violet', 'Stress and recovery', stl);
-      var dbt = SC.debt(S.days, cur, sleepNeedH(cur)); if (dbt && dbt.min >= DEBT_SAY) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' short over two weeks · an earlier night or a nap pays it back');
+      var dbt = SC.debt(S.days, cur, sleepNeedH(cur)); if (dbt && dbt.min >= DEBT_SAY) rows += moreLine('mopen', 'debt', 'moon', 'peri', 'Sleep debt', SC.hm(dbt.min * 60) + ' short over two weeks' + (SC.slept(S.days[cur]) === null ? ', last night not counted' : '') + ' · an earlier night or a nap pays it back');
       // A review put off with Later keeps one quiet way back while its draft waits.
       if (!S.sample && reviewDrafts[HB.today(S)] && nextShown?.key !== 'qstart:evening' && S.quizDone?.evening !== HB.today(S)) rows += moreLine('qstart', 'evening', 'moon', 'violet', 'Evening review', 'Resume where you left off');
       rows += gymLine() + weekLine();
@@ -3341,7 +3348,7 @@
   function hrs(v) { return SC.hm(v * 3600); }
   // Hours for a measure that is often under one (sleep debt): "45 min", then "1h 20m".
   function hrsShort(v) { return SC.span(v * 3600); }
-  function minDiff(x) { return Math.round(Math.abs(x) * 60) + ' min'; }
+  function minDiff(x) { return SC.span(Math.abs(x) * 3600); }
   function rnd(v) { return String(Math.round(v)); }
   function thousands(v) { return fmtNum(Math.round(v)); }
   /* One measure: how to read a day (null when there is nothing), how to show it, which way is better (1 up, -1 down,
@@ -3351,7 +3358,7 @@
     sleep: { name: 'Sleep score', say: 'sleep score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).sleep.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 },
     deep: { name: 'Deep sleep', say: 'deep sleep', unit: 'a night', get: ringV('deep', 3600), fmt: hrs, ax: function (v) { return Math.round(v * 60) + ' m'; }, better: 1, diff: minDiff, small: 0.05, bar: true, hi: 'Most', lo: 'Least' },
     rem: { name: 'REM sleep', say: 'REM sleep', unit: 'a night', get: ringV('rem', 3600), fmt: hrs, ax: function (v) { return Math.round(v * 60) + ' m'; }, better: 1, diff: minDiff, small: 0.05, bar: true, hi: 'Most', lo: 'Least' },
-    bed: { name: 'Bedtime', say: 'bedtime', unit: 'usual', get: bedMins, fmt: clockMin, better: 0, median: true, diff: function (x) { return Math.round(Math.abs(x)) + ' min ' + (x > 0 ? 'later' : 'earlier'); }, small: 10, hi: 'Latest', lo: 'Earliest' },
+    bed: { name: 'Bedtime', say: 'bedtime', unit: 'usual', get: bedMins, fmt: clockMin, better: 0, median: true, diff: function (x) { return SC.span(Math.abs(x) * 60) + ' ' + (x > 0 ? 'later' : 'earlier'); }, small: 10, hi: 'Latest', lo: 'Earliest' },
     hrv: { name: 'HRV', say: 'HRV', unit: 'ms', tu: 'ms HRV', get: ringV('hrv'), fmt: rnd, better: 0, pts: true, ptsUnit: ' ms', small: 1.5, band: true },
     readiness: { name: 'Readiness', say: 'readiness', unit: 'score', get: function (d) { return S.days[d] ? scores(d).readiness.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 },
     hrLow: { name: 'Lowest heart rate', say: 'lowest heart rate', unit: 'bpm', get: function (d) { return S.days[d] ? SC.val(S.days[d], 'hrLow') : null; }, fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 1, band: true },
@@ -3910,7 +3917,7 @@
     const lift7 = tstat('liftSets', spanDays(t,7)).n, lift28 = tstat('liftSets', spanDays(SC.addDays(t,-7),28)).n, lastLift = newestPoint('liftSets');
     const usual = Math.round(lift28/4*10)/10;
     put(!lastLift, 'Strength', weekLink('vopen','activity:liftSets','Strength', !lastLift ? 'No lifting logged yet' :
-      (lift7 ? lift7+' lifting day'+(lift7===1?'':'s')+' this week' : 'None this week · last '+nice(lastLift.d,true))+(lift28 ? ' · usually '+usual+' a week' : ''), badge('lift','teal')));
+      (lift7 ? lift7+' lifting day'+(lift7===1?'':'s')+' in 7 days' : 'None this week · last '+nice(lastLift.d,true))+(lift28 ? ' · usually '+usual+' a week' : ''), badge('lift','teal')));
     // Nutrition: what the food log holds this week. Days without a log are unknown, not zero.
     const pr = tstat('protein', spanDays(t,7)), kc = tstat('kcal', spanDays(t,7));
     put(!kc.n, 'Nutrition', weekLink('vopen','food:'+(pr.n ? 'protein' : 'kcal'),'Nutrition', !kc.n ? 'No meals logged this week' :
@@ -3941,7 +3948,7 @@
       const bed = nightClock(x.a.pts,false), was = nightClock(x.b.pts,false), wake = nightClock(x.a.pts,true), shift = bed != null && was != null ? bed-was : null;
       h += weekBlock(k,x,'Time asleep','a night')+
         '<div class="glass card week-panel">'+row('Your target',hrs(OP.plan(S,today()).sleep)+' a night')+
-        row('Bedtime',bed == null ? '–' : clockMin(bed),shift == null ? '' : Math.abs(shift) < 10 ? 'About the same as usual' : Math.abs(shift)+' min '+(shift < 0 ? 'earlier' : 'later')+' than usual')+
+        row('Bedtime',bed == null ? '–' : clockMin(bed),shift == null ? '' : Math.abs(shift) < 10 ? 'About the same as usual' : SC.span(Math.abs(shift) * 60)+' '+(shift < 0 ? 'earlier' : 'later')+' than usual')+
         row('Wake time',wake == null ? '–' : clockMin(wake))+'</div>'+weekSource(x,true);
     } else if (recovery) {
       const pulse = weekReading('rhr');
@@ -4130,15 +4137,15 @@
     if (k === 'Heart rate asleep') return with_(atNormal ? 'Bring your heart rate asleep down over time' : 'Help your heart rate settle at night', S.sample ? null : held('hrv') || factorFor('Overnight heart rate', true), null);
     if (k === 'Aerobic minutes') {
       var eq = wk.mod + 2 * wk.vig, more = Math.min(60, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
-      return with_('Add about ' + more + ' minutes of cardio this week', { text: 'You had ' + num(eq) + ' of 450 minutes in the last 7 days. Hard minutes count twice.' }, { habit: 'Easy cardio', at: 1020 });
+      return with_('Add about ' + more + ' minutes of cardio this week', { text: 'You had ' + num(eq) + ' of 450 minutes in the last 7 finished days. Hard minutes count twice.' }, { habit: 'Easy cardio', at: 1020 });
     }
     if (k === 'Strength') {
       var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5); step('strength', wk.str, lift);
-      return with_('Add ' + lift + ' minutes of strength this week', { text: 'You had ' + num(wk.str) + ' of 90 minutes in the last 7 days.' }, { habit: 'Strength session', at: 1020 });
+      return with_('Add ' + lift + ' minutes of strength this week', { text: 'You had ' + num(wk.str) + ' of 90 minutes in the last 7 finished days.' }, { habit: 'Strength session', at: 1020 });
     }
     if (k === 'Hard minutes') {
       step('hard', wk.vig, Math.min(15, 75 - wk.vig));
-      return with_('Make one session this week harder', { text: 'You had ' + num(wk.vig) + ' of 75 hard minutes in the last 7 days. Four rounds of 4 hard minutes add 16.' }, null);
+      return with_('Make one session this week harder', { text: 'You had ' + num(wk.vig) + ' of 75 hard minutes in the last 7 finished days. Four rounds of 4 hard minutes add 16.' }, null);
     }
     if (k === 'Steps') {
       var avg = tstat('steps', spanDays(SC.addDays(today(), -1), 7)), top = S.hrAge >= 60 ? 8000 : 10000, n = avg.n ? Math.max(100, Math.min(1500, Math.ceil((top - avg.avg) / 100) * 100)) : 1000, w = S.sample ? null : dayGroups('steps', walkedOn);
@@ -4239,6 +4246,12 @@
   /* Targets: this week, Monday to today, against each target that is set. One line a target: where you are, what the
      target is, and a plain word for how it stands. It replaces the old "Optimization" card. */
   function weekDays() { var t = today(), wd = (new Date(t + 'T12:00:00Z').getUTCDay() + 6) % 7, out = []; for (var i = wd; i >= 0; i--) out.push(SC.addDays(t, -i)); return out; }
+  // The first day Lumen knows anything about: a week that began before it is not one to be behind on.
+  function firstDay() {
+    if (cache.firstDay) return cache.firstDay;
+    var l = [Object.keys(S.days).sort()[0], LS.days(S).slice().sort()[0], (S.profile && S.profile.setupAt || '').slice(0, 10)].filter(Boolean).sort();
+    return cache.firstDay = l[0] || today();
+  }
   function targetRows() {
     var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length;
     function dayG(d) { return OP.plan(S, d); }
@@ -4252,17 +4265,17 @@
     // Active calories and steps: the week's total against the sum of each day's own target. Rest days ask for nothing.
     [['activeCal', 'cal', 'Active calories', 'kcal'], ['steps', 'steps', 'Steps', '']].forEach(function (x) {
       var done = 0, n = 0, goal = 0, pace = 0;
-      wk.forEach(function (d) { var G = dayG(d), v = TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; } if (!rest) { goal += G[x[1]]; if (d !== t) pace += G[x[1]]; } });
+      wk.forEach(function (d) { var G = dayG(d), v = TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; } if (!rest) { goal += G[x[1]]; if (d !== t && d >= firstDay()) pace += G[x[1]]; } });
       for (var i = 1; i <= left; i++) {
         var future = dayG(SC.addDays(t, i));
         if (!future.rest) goal += future[x[1]];
       }
       if (!goal || (x[0] === 'steps' && !n && noSteps())) return;
-      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? 'averaging ' + num(done / n) + ' a day' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
+      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? num(done / n) + ' a day since Monday' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
     });
     if (!S.sample) {
       var rs = wk.map(function (d) { return OP.collect(S, d, scores); }), cardio = rs.reduce(function (a, r) { return a + r.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = rs.filter(function (r) { return r.lifts.length; }).length;
-      var aer = g.aerobic || 150, str = g.strength || 2, frac = (wk.length - 1) / 7;
+      var aer = g.aerobic || 150, str = g.strength || 2, began = firstDay(), frac = Math.max(0, wk.filter(function (d) { return d >= began; }).length - 1) / 7;
       add('Cardio', cardio, aer, { pace: aer * frac, val: cardio + ' min', of: aer + ' min', note: g.aerobic ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
       add('Strength days', lifts, str, { pace: str * frac, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
       [['protein', 'Protein'], ['fiber', 'Fiber']].forEach(function (x) {
@@ -4274,6 +4287,8 @@
     }
     return { wk: wk, rows: rows };
   }
+  // Beside two numbers already rounded, the change is the difference between the two that show: 47 to 50 is 3, not 2.
+  function seenDiff(k, a, b, text) { var m = TM[k]; return m.fmt === rnd && m.pts && !m.diff && !m.chg && rnd(a) !== rnd(b) ? ptsText(m, rnd(a) - rnd(b)) : text; }
   function viewTargets() {
     const {rows:goals} = targetRows();
     const main = ['Sleep','Active calories','Steps','Protein'].map(name=>goals.find(r=>r.name===name)).filter(Boolean);
@@ -4301,7 +4316,7 @@
       var C = CL.compare(tpoints(k, list), tpoints(k, before)), a = C.a, b = C.b; if (a.n < MIN_T) return;
       var c = b.n >= MIN_T ? tchange(k, a, b) : null, u = unitOf(k), A = areaFor(k);
       rows += '<button class="trow four" data-act="vopen" data-id="' + A[0] + ':' + k + '"><span class="tn">' + esc(TM[k].name) + '</span><span class="was">' + (b.n >= MIN_T ? esc(TM[k].fmt(b.avg)) + ' →' : '') + '</span><b class="tvv">' + esc(TM[k].fmt(a.avg)) + unitTag(u) + '</b>' +
-        (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? 'steady' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(c.text))) + '</em>' : '<em class="dx">new</em>') + '</button>';
+        (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? c.near ? 'normal range' : 'about the same' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(seenDiff(k, a.avg, b.avg, c.text)))) + '</em>' : '<em class="dx">new</em>') + '</button>';
     });
     if (rows) extra += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">Last 4 weeks, compared with the 4 before</span><button class="linkbtn" data-act="vbrowse">All metrics</button></div>' + rows + '</div>';
     return h + detail('Longer trends',extra + moreChecks());
@@ -4748,10 +4763,10 @@
     }
     h += '</div>';
     var F = PE.shortfall(rows, 14);
-    h += '<div class="kicker">Sleep against your plan · last 14 nights</div><div class="glass card">';
+    h += '<div class="kicker">Short nights against your plan · last 14 nights</div><div class="glass card">';
     if (F.status !== 'ok') h += '<p class="small muted">' + esc(F.reason) + '</p>';
     else {
-      h += line(F.short ? PE.fmt(F.short, 'hm') + ' short' : 'No shortfall', F.nShort + ' of ' + F.measured + ' measured nights under your ' + PE.fmt(F.plan, 'hm') + ' plan · ' + span(F.from, F.to));
+      h += line(F.short ? PE.fmt(F.short, 'hm') + ' under, on short nights alone' : 'No short nights', F.nShort + ' of ' + F.measured + ' measured nights under your ' + PE.fmt(F.plan, 'hm') + ' plan · ' + span(F.from, F.to));
       h += line('Average', PE.fmt(F.avg, 'hm') + ' a measured night' + (F.earlier ? ' · first week ' + PE.fmt(F.earlier, 'hm') + ', second week ' + PE.fmt(F.later, 'hm') : ''));
       if (F.missing) h += '<p class="small muted">' + F.missing + (F.missing === 1 ? ' night has' : ' nights have') + ' no reading and ' + (F.missing === 1 ? 'is' : 'are') + ' not counted as short or long.</p>';
       h += '<p class="small muted">Longer nights are not subtracted from short ones. This is a measurement, not a medical judgment, and it does not change your training.</p>';
@@ -8162,9 +8177,14 @@
     return x.getUTCMonth() === y.getUTCMonth() ? nice(a, true) + '–' + y.getUTCDate() : nice(a, true) + ' to ' + nice(b, true);
   }
   function cyDays(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
+  // The phase in words. Where cycles vary by more than a week either way, only the period itself is known.
+  function cyPhase(st) { return st.wide && !/^(period|late)$/.test(st.phase) ? 'Between periods' : CY_SHORT[st.phase]; }
+  // The next period: a day, a range where it could be far off either way, or a range where that day has already passed.
+  function cyNext(st) { return st.wide || st.next.day < today() ? cyRange(st.next.from < today() ? today() : st.next.from, st.next.to) : nice(st.next.day, true); }
   // The next fertile window, estimated from the usual cycle: this cycle's if it has not passed, else the next one's.
+  // None while cycles vary too much to say, or while the period it would count from has not come.
   function cyFertile(st) {
-    if (!st.enough) return null;
+    if (!st.enough || st.wide || st.phase === 'late') return null;
     var ov = SC.addDays(st.lastStart, st.avgLen - 15); // cycle day avgLen - 14, as in CY.status
     if (SC.addDays(ov, 2) < today()) ov = SC.addDays(ov, st.avgLen);
     return { from: SC.addDays(ov, -2), to: SC.addDays(ov, 2), ov: ov };
@@ -8181,7 +8201,7 @@
     var s = '<svg class="cy-ring" viewBox="0 0 200 200" width="' + size + '" height="' + size + '" role="img" aria-label="' + esc(label) + '">' +
       '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="13"/>' +
       arc(1, logged, 'var(--sk-low)') + (st.phase === 'period' ? arc(logged + 1, (st.periodLen || 5) - logged, 'color-mix(in srgb, var(--sk-low) 45%, transparent)') : '') +
-      (st.enough ? arc(ov - 2, 5, 'var(--sk-a2)', ' opacity=".9"') : '');
+      (st.enough && !st.wide ? arc(ov - 2, 5, 'var(--sk-a2)', ' opacity=".9"') : '');
     var a = (Math.min(st.day, L) - .5) / L * 2 * Math.PI - Math.PI / 2;
     s += '<circle cx="' + (100 + r * Math.cos(a)).toFixed(1) + '" cy="' + (100 + r * Math.sin(a)).toFixed(1) + '" r="10" fill="#fff" stroke="var(--sk-sky)" stroke-width="3"/>';
     return s + '<text x="100" y="117" text-anchor="middle" class="cy-rtxt">Day ' + st.day + '</text></svg>';
@@ -8194,8 +8214,8 @@
     else if (gl && gl.inDays === 0) sub = GL.settings(S).name + ' dose today';
     else if (!st.enough) sub = 'Estimates start after two full cycles';
     else if (st.phase === 'late') sub = 'Usually ' + st.avgLen + ' days, ± ' + st.spread;
-    else { var fw = cyFertile(st); sub = fw && fw.from < st.next.day && st.phase !== 'fertile' ? 'Fertile window est. ' + nice(fw.from, true) : 'Next period est. ' + nice(st.next.day, true); }
-    var title = st.periods && st.day <= 90 ? 'Day ' + st.day + ' · ' + CY_SHORT[st.phase] : 'Cycle';
+    else { var fw = cyFertile(st); sub = fw && fw.from < st.next.day && st.phase !== 'fertile' ? 'Fertile window est. ' + nice(fw.from, true) : 'Next period est. ' + cyNext(st); }
+    var title = st.periods && st.day <= 90 ? 'Day ' + st.day + ' · ' + cyPhase(st) : 'Cycle';
     var ring = st.periods && st.day <= 90 ? cyRing(st, 60, 'Cycle day ' + st.day).replace(/<text[^]*?<\/text>/, '') : '<span class="badge c-rose">' + ic('drop') + '</span>';
     return '<button class="glass card cy-today" data-act="flow" data-id="cycle" aria-label="' + esc('Cycle, ' + title + ', ' + sub) + '">' + ring +
       '<span class="cy-tx"><span class="kicker">Cycle</span><b class="sk-num">' + esc(title) + '</b><span class="sk-sub">' + esc(sub) + '</span></span>' + CHEV + '</button>';
@@ -8218,15 +8238,15 @@
     else if (!post) {
       var r = S.days[today()] && typeof S.days[today()].tempDev === 'number' ? S.days[today()] : S.days[lastNight(today()) || ''] || {}, t = r.tempDev;
       var tw = typeof t !== 'number' ? 'No ring data yet' : Math.abs(t) < 0.15 ? 'Near your usual' : t > 0 ? 'Above your usual' : 'Below your usual';
-      var nx = st.phase === 'late' ? ['Later', 'than usual'] : st.enough ? [esc(nice(st.next.day, true)), 'Estimate'] : ['–', 'After 2 cycles'];
-      h += '<div class="cy-bento"><button class="glass card cy-big" data-act="fypage" data-id="cal" aria-label="' + esc('Cycle day ' + st.day + ', ' + CY_SHORT[st.phase] + '. Open the calendar') + '">' + cyRing(st, 132, 'Cycle day ' + st.day) + '<b class="cy-ph">' + esc(CY_SHORT[st.phase]) + '</b></button>' +
+      var nx = st.phase === 'late' ? ['Later', 'than usual'] : st.enough ? [esc(cyNext(st)), st.wide ? 'Your cycles vary a lot' : 'Estimate'] : ['–', 'After 2 cycles'];
+      h += '<div class="cy-bento"><button class="glass card cy-big" data-act="fypage" data-id="cal" aria-label="' + esc('Cycle day ' + st.day + ', ' + cyPhase(st) + '. Open the calendar') + '">' + cyRing(st, 132, 'Cycle day ' + st.day) + '<b class="cy-ph">' + esc(cyPhase(st)) + '</b></button>' +
         cyTile('fypage', 'temp', 'Temperature', typeof t === 'number' ? tempText(t) + '<i>' + tempUnit() + '</i>' : '–', tw) +
         cyTile('fypage', 'cal', 'Next Period', nx[0], nx[1]) + '</div>';
     }
     h += cyLogBtns();
     if (st.periods && !post) {
       var fw = cyFertile(st);
-      h += '<div class="sk-tiles cy-pair">' + cyTile('fypage', 'cal', 'Fertile, est.', fw ? esc(cyRange(fw.from, fw.to)) : '–', fw ? '' : 'After 2 cycles') +
+      h += '<div class="sk-tiles cy-pair">' + cyTile('fypage', 'cal', 'Fertile, est.', fw ? esc(cyRange(fw.from, fw.to)) : '–', fw ? '' : !st.enough ? 'After 2 cycles' : st.wide ? 'Your cycles vary too much' : 'After your period starts') +
         cyTile('fypage', 'cal', 'Calendar', esc(cyRange(st.lastStart, st.lastEnd)), 'Period logged') + '</div>';
       h += '<div class="between cy-sh"><h2>Cycle Stats</h2><button class="linkbtn" data-act="fypage" data-id="hist">History</button></div>';
       var e = st.enough;
@@ -8265,7 +8285,7 @@
     h += '<div class="cy-leg"><span>' + cyDrop() + 'Period</span><span><i class="cy-k pper"></i>Period, est.</span><span><i class="cy-k fer"></i>Fertile, est.</span><span><i class="cy-k ov"></i>Ovulation, est.</span></div>';
     h += '<div class="between cy-mnav"><button class="chip" data-act="fymon" data-id="-1" aria-label="Earlier months">' + ic('back') + '</button><button class="chip" data-act="fymon" data-id="0">This Month</button><button class="chip" data-act="fymon" data-id="1" aria-label="Later months">' + ic('chev') + '</button></div>';
     h += cyMonth(y, m, mk) + cyMonth(y2, m2, mk);
-    return h + '<p class="small muted carefoot">' + (st.enough ? 'Estimates come from your past cycles. They are not birth control.' : 'Estimates show after two full cycles. They are never birth control.') + ' Tap a day to log the period around it.</p>';
+    return h + '<p class="small muted carefoot">' + (st.wide ? 'Your cycles vary too much for estimates here. This is not birth control.' : st.enough && st.phase === 'late' ? 'Estimates come back once your period starts. They are not birth control.' : st.enough ? 'Estimates come from your past cycles. They are not birth control.' : 'Estimates show after two full cycles. They are never birth control.') + ' Tap a day to log the period around it.</p>';
   }
   // Stats history: one bar per complete cycle with the typical as a dashed line, then the same as a list.
   var CY_HIST = [['Cycle Length', 'Cycle'], ['Variability', 'Variability'], ['Period Length', 'Period']];
@@ -8493,9 +8513,9 @@
     if (gp.page === 'setup' || !gs.dose) return glpSetup(gs);
     if (gp.page === 'dose') return glpDose(gs);
     var n = GL.next(S, S.log, t), h = flowHead(gs.name, null);
-    var big = !n ? 'No dose logged yet' : nice(n.day), sub = !n ? '' : n.inDays === 0 ? 'today' : n.inDays === 1 ? 'tomorrow' : n.inDays > 1 ? 'in ' + n.inDays + ' days' : 'that day has passed';
+    var big = !n ? 'No dose logged yet' : n.inDays === 1 ? 'Tomorrow' : nice(n.day), sub = !n || n.inDays === 0 || n.inDays === 1 ? '' : n.inDays > 1 ? 'in ' + n.inDays + ' days' : 'that day has passed';
     h += '<div class="glass card gl-next"><span class="kicker">Next Dose</span><div class="gl-big"><b class="sk-num">' + esc(big) + '</b>' + (sub ? '<span class="sk-sub">' + esc(sub) + '</span>' : '') + '</div>' +
-      '<div class="gl-kv"><span><i>Dose</i><b>' + esc(gs.dose) + '</b></span><span><i>Last</i><b>' + (n ? esc(nice(n.last.day, true)) : '–') + '</b></span><span><i>Last site</i><b>' + (n && n.last.site ? esc(GL.siteName(n.last.site)) : '–') + '</b></span></div>' +
+      '<div class="gl-kv"><span><i>Dose</i><b>' + esc(GL.current(S, S.log, t)) + '</b></span><span><i>Last</i><b>' + (n ? esc(nice(n.last.day, true)) : '–') + '</b></span><span><i>Last site</i><b>' + (n && n.last.site ? esc(GL.siteName(n.last.site)) : '–') + '</b></span></div>' +
       '<button class="btn" data-act="fgdose">' + ic('check') + 'Log Dose</button><button class="linkbtn" data-act="fgsetup">Change dose or schedule</button></div>';
     var sy = GL.symptomsOn(S.log, t), on = sy ? sy.symptoms : [];
     h += '<h2 class="cy-sh">How Do You Feel Today?</h2>' + careChips('fgsym', GL.SYMPTOMS.map(function (s) { return [s, s]; }), on, true);
@@ -8518,7 +8538,7 @@
   function glpSetup(gs) {
     var h = flowHead(gs.dose ? 'Dose and schedule' : 'Set up ' + gs.name, null), ev = gp.every || gs.every;
     h += '<div class="glass card">' + fld('Name', '<input id="gl-name" autocomplete="off" maxlength="40" value="' + esc(gp.name !== undefined ? gp.name : gs.name) + '">') +
-      fld('Dose <i>as on your prescription</i>', '<input id="gl-dose" autocomplete="off" maxlength="40" placeholder="2.5 mg" value="' + esc(gp.dose !== undefined ? gp.dose : gs.dose) + '">') +
+      fld('Dose <i>as on your prescription</i>', '<input id="gl-dose" autocomplete="off" maxlength="40" placeholder="2.5 mg" value="' + esc(gp.dose !== undefined ? gp.dose : GL.current(S, S.log, today())) + '">') +
       '<div class="kicker" style="margin:20px 0 8px">How often</div>' + careChips('fgevery', [['7', 'Weekly'], ['14', 'Every 2 weeks'], ['1', 'Daily']], String(ev)) +
       '<button class="btn" data-act="fgsetok" style="margin-top:14px">Save</button></div>';
     return h + '<p class="small muted carefoot">This is only what Lumen shows and counts from. Lumen never suggests a dose or a change.</p>';
@@ -8526,7 +8546,7 @@
   function glpDose(gs) {
     var e = gp.edit ? LS.find(S, gp.edit) : null, h = flowHead(e ? 'Change Dose' : 'Log Dose', whenText());
     if (gp.site === undefined) { var last = GL.doses(S.log)[0]; gp.site = e ? e.site || null : null; gp.lastSite = last ? last.site : null; }
-    h += '<div class="glass card">' + fld('Dose', '<input id="gl-d" autocomplete="off" maxlength="40" value="' + esc(gp.d !== undefined ? gp.d : e ? e.dose : gs.dose) + '">') +
+    h += '<div class="glass card">' + fld('Dose', '<input id="gl-d" autocomplete="off" maxlength="40" value="' + esc(gp.d !== undefined ? gp.d : e ? e.dose : GL.current(S, S.log, today())) + '">') +
       '<div class="kicker" style="margin:20px 0 8px">Site <i>optional' + (gp.lastSite && !e ? ', last time ' + esc(GL.siteName(gp.lastSite).toLowerCase()) : '') + '</i></div>' + careChips('fgsite', GL.SITES, gp.site) +
       '<button class="btn" data-act="fgsave" style="margin-top:14px">' + (e ? 'Save Changes' : 'Save') + '</button>' + (e ? '<button class="btn ghost" data-act="fgdel" style="margin-top:10px">Remove This Dose</button>' : '') + '</div>';
     return h;
@@ -8539,9 +8559,9 @@
     if (a === 'fgsetup') { gp = { page: 'setup' }; }
     else if (a === 'fgevery') gp.every = +id;
     else if (a === 'fgsetok') {
-      var dose = String(gp.dose !== undefined ? gp.dose : GL.settings(S).dose).trim();
+      var dose = String(gp.dose !== undefined ? gp.dose : GL.current(S, S.log, today())).trim();
       if (!dose) { toast('Type the dose first'); return true; }
-      S.glp = Object.assign({}, S.glp, { on: true, name: String(gp.name || '').trim() || 'GLP-1', dose: dose, every: gp.every || GL.settings(S).every });
+      S.glp = Object.assign({}, S.glp, { on: true, name: String(gp.name || '').trim() || 'GLP-1', dose: dose, every: gp.every || GL.settings(S).every, at: nowAt(today()) });
       save(); gp = {}; haptic(); render(); toast('Saved'); return true;
     }
     else if (a === 'fgdose') { gp = { page: 'dose' }; flowAt = null; }
@@ -8549,7 +8569,7 @@
     else if (a === 'fgsite') gp.site = gp.site === id ? null : id;
     else if (a === 'fgall') gp.all = !gp.all;
     else if (a === 'fgsave') {
-      var dv = String(gp.d !== undefined ? gp.d : gp.edit ? (LS.find(S, gp.edit) || {}).dose : GL.settings(S).dose || '').trim();
+      var dv = String(gp.d !== undefined ? gp.d : gp.edit ? (LS.find(S, gp.edit) || {}).dose : GL.current(S, S.log, today())).trim();
       if (!dv) { toast('Type the dose first'); return true; }
       if (gp.edit) { LS.update(S, gp.edit, { dose: dv, site: gp.site || '', at: flowStamp() }); save(); gp = {}; flowAt = null; haptic(); render(); toast('Saved'); return true; }
       var ne = LS.add(S, 'glp', gp.site ? { dose: dv, site: gp.site } : { dose: dv }, { at: flowStamp() });
@@ -10847,7 +10867,7 @@
         h += '<div class="glass card slist">' + setLine('key', 'teal', 'Ring key saved', 'Keep that file private. Tap to save it again.', 'ringkeysave') + '</div>';
       }
       h += '<div class="glass card fold1"><details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
-        '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps aren\'t available from the ring yet, so activity uses active calories.</p>' +
+        '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. The ring sends no step count: steps come from your phone, through Health Connect.</p>' +
         '<button class="btn ghost" data-act="ringlog">Share the ring log</button>' +
         '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here. The reset is proven on Ring 4, not yet on Ring 5: if the maker\'s app still can\'t find a Ring 5 afterwards, contact Oura support.</p>' +
         '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
@@ -11098,7 +11118,8 @@
         var n = got.days;
         ringBusy = false; ringEnd = { ok: true, days: n, events: !!o.events };
         ringMsg = n ? 'Ring synced: ' + n + (n === 1 ? ' day' : ' days') + ' updated' : o.events ? 'Ring synced. A night shows once the ring has analysed it.' : 'Ring synced. Nothing new yet.';
-        refreshNative(); if (!walksSaid(got.walks) && !quiet) toast(ringMsg); keepInputs(true);
+        // The widgets were written while saving, before the phone knew when this sync ended: once more, with its time.
+        refreshNative(); syncPhone(); if (!walksSaid(got.walks) && !quiet) toast(ringMsg); keepInputs(true);
       });
     }).catch(function (e) { ringFailure('Could not finish sync: ' + e.message, quiet); }).finally(finishAuto);
   }
@@ -12606,7 +12627,7 @@
     else {
       h += '<button class="btn' + (hcPending ? ' ghost' : '') + '" data-act="xhcread">Read Health Connect now</button>';
     }
-    if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last 7 days when Lumen opens.');
+    if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last week when Lumen opens, or as far back as you were away.');
     h += '<details class="more how"><summary>What it brings in</summary><p class="hint first">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. It stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details></div>';
     var wk = st.writeKinds || [];
     h += kick('Write to Health Connect') + '<div class="glass card">';
@@ -12641,12 +12662,16 @@
     // The whole history once (and again when the past-data permission is newly allowed), so the baseline and
     // the roadmap start from months of nights instead of waiting weeks. It only fills what a day doesn't have.
     var backfill = !S.hcBackfill || (st.history && !S.hcBackfill.history);
-    callAsync('hcRead', backfill ? { years: 10 } : { days: 7 }).then(function (o) {
-      var gap = !o || !o.ok || !!hcFailed(o);
+    // Back to the last good read, a day over, so a week or two away leaves no hole in the steps. 30 days is what Health
+    // Connect gives without the past-data permission.
+    var since = S.hcGood ? Math.round((Date.parse(today()) - Date.parse(S.hcGood)) / 864e5) + 2 : 30;
+    callAsync('hcRead', backfill ? { years: 10 } : { days: Math.max(7, Math.min(30, since || 30)) }).then(function (o) {
+      var gap = !o || !o.ok || !!hcFailed(o), fresh = false;
       if (!gap) hcSeen = HW.seen(o, today());
       else hcAutoAt = Date.now() - 14 * 60e3;   // the next opening looks again, not one a quarter of an hour later
       if (blocked || S.hcAuto === false || !o || !o.ok) return;
       AISH.hcRead = true;
+      if (!gap && S.hcGood !== today()) { S.hcGood = today(); fresh = true; }
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = movedNow(), zn = 0;
       try { zn = ZN.collect(S, o, today()); } catch (x) { zn = 0; }
       if (Object.keys(built.days).length && S.sample) dropSample();
@@ -12658,7 +12683,7 @@
       if (backfill && !gap) { S.hcBackfill = { at: new Date().toISOString(), history: !!st.history, days: nights }; cache = {}; bedC = null; }
       if (nights) { cache = {}; bedC = null; }
       if (backfill && nights) toast('Brought in ' + nights + ' days of history from Health Connect');
-      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else if (force && !quiet) toast(gap ? 'Could not read ' + hcFailed(o) + ' from Health Connect' : 'Nothing new in Health Connect'); return; }
+      if (!plan.entries.length && !sd.length) { if (nights || backfill || zn) { save(); render(); } else { if (fresh) save(); if (force && !quiet) toast(gap ? 'Could not read ' + hcFailed(o) + ' from Health Connect' : 'Nothing new in Health Connect'); } return; }
       if (S.sample) dropSample();
       var added = [];
       plan.entries.forEach(function (e) {
@@ -12771,12 +12796,12 @@
       }
       if (a === 'xglp') {
         S.glp = Object.assign({}, S.glp, { on: !glpOn() }); save(); render();
-        toast(glpOn() ? 'GLP-1 log is on. Find it on Log.' : 'GLP-1 log is off and hidden');
+        toast(glpOn() ? 'GLP-1 log is on. Find it on Today, or on Log under Other.' : 'GLP-1 log is off and hidden');
         return true;
       }
       if (a === 'xcycle') {
         S.cycle = Object.assign({}, S.cycle, { on: !cycleOn(), asked: true }); save(); render();
-        toast(cycleOn() ? 'Cycle tracking is on. Find it on Log.' : 'Cycle tracking is off and hidden');
+        toast(cycleOn() ? 'Cycle tracking is on. Find it on Today, or on Log under Other.' : 'Cycle tracking is off and hidden');
         return true;
       }
       if (a === 'xhrmax') {
