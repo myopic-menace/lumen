@@ -172,6 +172,17 @@ t('a count is that many, whatever the usual amount is', () => {
   [['shake', 800], ['1 shake', 400], ['a shake', 400], ['half a shake', 200], ['one bottle of shake', 400], ['3 shakes', 1200]].forEach(([s, k]) => assert.strictEqual(one(s, S).fields.kcal, k, s));
 });
 
+t('scoops and slices are parts of a helping, so a count of the food is helpings', () => {
+  const S = fresh(); LS.saveItem(S, 'food', { name: 'Shake', qty: 2, unit: 'scoops', kcal: 400 }); const k = s => { const f = one(s, S).fields; return [f.qty, f.kcal]; };
+  const all = () => { assert.deepStrictEqual(k('a shake'), [2, 400]); assert.deepStrictEqual(k('half a shake'), [1, 200]); assert.deepStrictEqual(k('2 shakes'), [4, 800]); assert.deepStrictEqual(k('3 scoops of shake'), [3, 600]); };
+  all(); for (let i = 0; i < 6; i++) { LS.add(S, 'food', one('2 shakes', S).fields, { at: '2026-12-0' + (i + 1) + 'T12:00' }); all(); } assert.deepStrictEqual(k('shake'), [4, 800]);
+  const it = LS.items(S, 'food').filter(f => f.name === 'Shake')[0]; LS.saveItem(S, 'food', { id: it.id, qty: 3, kcal: 600 }); assert.deepStrictEqual(k('a shake'), [3, 600]); // edited since
+});
+
+t('beer and light beer stay two drinks once saved', () => {
+  const S = fresh(); ['beer', 'light beer'].forEach(s => LS.add(S, 'food', one(s, S).fields, { at: '2026-12-08T19:00' })); assert.strictEqual(one('light beer', S).fields.kcal, 100); assert.strictEqual(one('beer', S).fields.kcal, 150); assert.strictEqual(one('beer', S).label, 'Beer');
+});
+
 t('a number that could be calories or a time offers the other one', () => {
   const D = Object.assign({}, N, { now: '2026-12-09T14:10', day: '2026-12-09', hour: 14 }), S = fresh(), r = V.parse('steak 1200', S, D); assert.strictEqual(r.items[0].at.slice(11), '12:00'); assert.strictEqual(V.parse(r.either, S, D).items[0].fields.kcal, 1200);
   LS.saveItem(S, 'food', { name: 'Shake', qty: 1, unit: 'bottle', kcal: 400 }); const q = V.parse('shake 700', S, D); assert.ok(/at 7:00|700 calories/.test(q.either)); assert.ok(!V.parse('burger 560', S, D).either); assert.ok(!V.parse('sandwich 450', S, D).either);

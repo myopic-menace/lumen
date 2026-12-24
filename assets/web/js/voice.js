@@ -488,7 +488,7 @@
         // Its calories count too: a drink is a food entry with the number of drinks in it, and the alcohol entry follows it.
         // One you saved yourself keeps your numbers; one Lumen saved from an estimate is read afresh, so the second beer counts like the first.
         var bf = FD.find(DRINK.filter(function (o) { return o[0].test(rest); })[0][1]), mine = matchItem(foods, bl.rest);
-        if (mine && mine.kcal > 0 && mine.db !== 'Lumen estimate' && mine.qty > 0) { bf = { x: Object.assign({}, mine, { drinks: mine.drinks || (bf.x.drinks || 1) * (/oz|ml/i.test(mine.unit || '') ? 1 : mine.qty) }) }; }
+        if (mine && mine.kcal > 0 && !/^Lumen/.test(mine.db || '') && mine.qty > 0) { bf = { x: Object.assign({}, mine, { drinks: mine.drinks || (bf.x.drinks || 1) * (/oz|ml/i.test(mine.unit || '') ? 1 : mine.qty) }) }; }
         if (bf) {
           var ba = FD.amount(p); if (ba.q === null && !ba.unit) ba.q = 1; ba.few = false;
           if (bz) ba = { q: Math.round(bz.ml / 29.57 * (bl.q || 1) * 10) / 10, unit: 'floz', size: null, k: 1, rest: bn };

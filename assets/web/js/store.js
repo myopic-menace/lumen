@@ -927,15 +927,17 @@
     var m = {}; String(it.portions || '').split(',').forEach(function (p) { var a = p.split(':'); if (+a[0] > 0) m[a[0]] = +a[1] || 0; });
     if (!m[it.qty]) m[it.qty] = Math.max(1, (it.uses || 1) - 1);
     m[e.qty] = (m[e.qty] || 0) + 1;
+    // ^amount: what it was set to, before it moved. An edit makes the first amount and the saved one differ, and then it no longer counts.
+    var set = parseFloat(it.portions) === +it.qty && /,\^([\d.]+)/.exec(it.portions || '');
     var from = +it.qty, moved = +e.qty !== from && m[e.qty] >= 3 && m[e.qty] > m[from];
     if (moved) timesFood(it, e.qty);
-    it.portions = Object.keys(m).sort(function (a, b) { return (+b === +it.qty) - (+a === +it.qty) || m[b] - m[a]; }).slice(0, 6).map(function (k) { return k + ':' + m[k]; }).join(',') + (moved ? ',@' + from + '=' + e.id : ''); // which log moved it, so its Undo moves it back
+    it.portions = Object.keys(m).sort(function (a, b) { return (+b === +it.qty) - (+a === +it.qty) || m[b] - m[a]; }).slice(0, 6).map(function (k) { return k + ':' + m[k]; }).join(',') + (moved || set ? ',^' + (set ? set[1] : from) : '') + (moved ? ',@' + from + '=' + e.id : ''); // which log moved it, so its Undo moves it back
   }
   function unportion(S, e) {
     var it = foodCalled(S, e.name), back = it && /,@([\d.]+)=(.+)$/.exec(it.portions || '');
     if (!it || !it.portions) return;
     if (back && back[2] === e.id) timesFood(it, +back[1]);
-    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').split(',').map(function (p) { var a = p.split(':'); return +a[0] === +e.qty && a[1] > 1 ? a[0] + ':' + (a[1] - 1) : p; }).join(',');
+    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] === +e.qty && a[1] > 1 ? a[0] + ':' + (a[1] - 1) : p; }).join(',');
   }
 
   /* ---------- meal combos: several saved foods logged as one ---------- */

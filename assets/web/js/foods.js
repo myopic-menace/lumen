@@ -220,6 +220,9 @@
   var SAME = { count: 'piece', ct: 'piece', pc: 'piece', pcs: 'piece', plateful: 'plate', spoon: 'spoonful', spoons: 'spoonful', tablespoon: 'tbsp', teaspoon: 'tsp', ounce: 'oz', 'fl oz': 'floz', 'fl. oz': 'floz', floz: 'floz', lb: 'lb', pound: 'lb', gram: 'g', milliliter: 'ml',
     patties: 'patty', loaves: 'loaf', portion: 'serving', helping: 'serving', packet: 'pack', package: 'pack', boxe: 'box', bunche: 'bunch', inche: 'inch', glasse: 'glass', ball: 'scoop', dollop: 'tbsp', pat: 'tbsp', platefuls: 'plate' };
   var G = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 }, ML = { ml: 1, liter: 1000, cup: 240, tbsp: 15, tsp: 5, floz: 29.57, pint: 473, glass: 300, mug: 300, bowl: 360, can: 355, bottle: 480, scoop: 120, handful: 60, spoonful: 20 };
+  var PARTS = /^(?:scoop|slice|piece|spoonful|strip|wedge|square|serving|cracker|chip|stick|link|patty)$/;
+  // The amount a saved food had before it followed what you log (store.js keeps it in portions as ^amount).
+  function setQty(x) { var p = String(x.portions || ''), m = /,\^([\d.]+)/.exec(p); return m && parseFloat(p) === +x.qty ? +m[1] : +x.qty || 1; }
   // Part of an ordinary helping, when the food has no better answer for the unit.
   var PART = { bite: .1, sip: .06, spoonful: .1, handful: .4, side: .6 };
   var SIZES = { tiny: .5, little: .7, small: .7, mini: .5, junior: .6, kids: .6, light: .7, medium: 1, regular: 1, normal: 1, usual: 1, average: 1, large: 1.4, big: 1.4, tall: .75, grande: 1, venti: 1.25, huge: 1.8, giant: 1.8, xl: 1.6, footlong: 2 };
@@ -377,7 +380,8 @@
     else {
       Object.keys(alt).some(function (k) { if (nouns.indexOf(stem(k)) >= 0 && !SIZES[k]) { f = q * by(k); kind = k; return true; } return false; });
       // One of your own: "2 shakes" is two bottles, however many the usual is.
-      if (f === null && x.id && !x.words && bu && bu !== 'serving' && !G[bu] && !ML[bu] || f === null && x.id && !x.words && /^(?:cup|bowl|glass|mug|can|bottle|scoop)$/.test(bu)) f = q / bq;
+      // Scoops, slices and spoons are parts of a helping: "2 shakes" of 2 scoops each is 4, by the amount you set, not one Lumen moved to.
+      if (f === null && x.id && !x.words && bu) f = PARTS.test(bu) || (G[bu] || ML[bu]) && !/^(?:bowl|glass|mug|can|bottle)$/.test(bu) ? q * setQty(x) / bq : q / bq;
       if (f === null) f = !G[bu] && !ML[bu] && bq > 1 && q >= bq && /s$/.test(String(x.unit).replace(/ \(.*/, '')) ? q / bq : q;
     }
     return end(null);
