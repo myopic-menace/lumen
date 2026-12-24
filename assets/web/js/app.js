@@ -381,6 +381,7 @@
       try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
       srem = srem.concat(weekReminders(Date.now()));
       try { srem = srem.concat(checkReminders(Date.now())); } catch (e) { }
+      try { srem = srem.concat(glpReminders(Date.now())); } catch (e) { }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       return { bundle: bgS().bundle, items: HB.reminders(S, Date.now(), REMIND_DAYS).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), nudge, srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
   }
@@ -466,6 +467,7 @@
       else if (a === 'tonight') { tab = 'today'; go('today'); met = { page: 'tonight' }; render(true); }
       else if (a === 'whole') wholeOpen('trends');
       else if (a === 'checkups') go('today', null, { page: 'checks' });
+      else if (a === 'glp') { if (glpOn()) glpAct('fglpopen'); }
       else if (a === 'dice') { resetForms(); go('habits'); diceOpen(); dice.spin = true; render(); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
       else if (a === 'flow' && /^(food|supp|checkin|move|cycle|glp)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
@@ -8693,6 +8695,12 @@
     if (!n) return 'Log your first dose';
     return n.inDays === 0 ? 'Dose today' : n.inDays > 0 ? 'Next dose ' + glpWhen(n) : 'Next dose was ' + nice(n.day, true);
   }
+  // On the dose day, once. A lock screen shows it, so it never names the medicine or the dose.
+  function glpReminders(now) {
+    if (S.sample || !glpOn()) return [];
+    var t = GL.remindAt(S).split(':');
+    return GL.dueDays(S, S.log, calToday(), REMIND_DAYS).map(function (d) { var p = d.split('-'); return { at: new Date(+p[0], +p[1] - 1, +p[2], +t[0], +t[1]).getTime(), key: 'glp:' + d, act: 'glp', title: 'Your dose is due today', text: 'Tap to log it.' }; }).filter(function (r) { return r.at > now; });
+  }
   function viewGlp() {
     gp = gp || {};
     var gs = GL.settings(S), t = today();
@@ -8702,7 +8710,7 @@
     var big = !n ? 'No dose logged yet' : n.inDays === 1 ? 'Tomorrow' : nice(n.day), sub = !n || n.inDays === 0 || n.inDays === 1 ? '' : n.inDays > 1 ? 'in ' + n.inDays + ' days' : 'that day has passed';
     h += '<div class="glass card gl-next"><span class="kicker">Next Dose</span><div class="gl-big"><b class="sk-num">' + esc(big) + '</b>' + (sub ? '<span class="sk-sub">' + esc(sub) + '</span>' : '') + '</div>' +
       '<div class="gl-kv"><span><i>Dose</i><b>' + esc(GL.current(S, S.log, t)) + '</b></span><span><i>Last</i><b>' + (n ? esc(nice(n.last.day, true)) : '–') + '</b></span><span><i>Last site</i><b>' + (n && n.last.site ? esc(GL.siteName(n.last.site)) : '–') + '</b></span></div>' +
-      '<button class="btn" data-act="fgdose">' + ic('check') + 'Log Dose</button><button class="linkbtn" data-act="fgsetup">Change dose or schedule</button></div>';
+      '<button class="btn" data-act="fgdose">' + ic('check') + 'Log Dose</button><button class="linkbtn" data-act="fgsetup">Change dose or schedule</button>' + (S.glp.remind === undefined && n ? '<button class="linkbtn" data-act="fgremind">Remind me on dose days</button>' : '') + '</div>';
     var sy = GL.symptomsOn(S.log, t), on = sy ? sy.symptoms : [];
     h += '<h2 class="cy-sh">How Do You Feel Today?</h2>' + careChips('fgsym', GL.SYMPTOMS.map(function (s) { return [s, s]; }), on, true);
     var ad = GL.afterDose(S.log, t, 8);
@@ -8726,6 +8734,7 @@
     h += '<div class="glass card">' + fld('Name', '<input id="gl-name" autocomplete="off" maxlength="40" value="' + esc(gp.name !== undefined ? gp.name : gs.name) + '">') +
       fld('Dose <i>as on your prescription</i>', '<input id="gl-dose" autocomplete="off" maxlength="40" placeholder="2.5 mg" value="' + esc(gp.dose !== undefined ? gp.dose : GL.current(S, S.log, today())) + '">') +
       '<div class="kicker" style="margin:20px 0 8px">How often</div>' + careChips('fgevery', [['7', 'Weekly'], ['14', 'Every 2 weeks'], ['1', 'Daily']], String(ev)) +
+      toggle('fgremind', S.glp && S.glp.remind === true, 'Remind me on dose days', 'One notification that day. It never names the medicine.') + (S.glp && S.glp.remind === true ? fld('At', '<input id="gl-at" type="time" value="' + GL.remindAt(S) + '">') : '') +
       '<button class="btn" data-act="fgsetok" style="margin-top:14px">Save</button></div>';
     return h + '<p class="small muted carefoot">This is only what Lumen shows and counts from. Lumen never suggests a dose or a change.</p>';
   }
@@ -8740,8 +8749,13 @@
   function glpAct(a, id) {
     gp = gp || {};
     var nm = document.getElementById('gl-name'), dz = document.getElementById('gl-dose'), dd = document.getElementById('gl-d');
+    var ga = document.getElementById('gl-at'); if (ga && ga.value && ga.value !== GL.remindAt(S)) { S.glp = Object.assign({}, S.glp, { remindAt: ga.value }); save(); }
     if (nm) gp.name = nm.value; if (dz) gp.dose = dz.value; if (dd) gp.d = dd.value;
     if (a === 'fglpopen') { openLogDay(today()); flowReset(); flow = 'glp'; gp = {}; glpFrom = id === 'cycle' ? 'cycle' : null; render(); return true; }
+    if (a === 'fgremind') {
+      var gon = !(S.glp && S.glp.remind === true); S.glp = Object.assign({}, S.glp, { remind: gon }); if (gon) askNotify(); save(); haptic(); render();
+      toast(gon ? 'Lumen will remind you at ' + clock(GL.remindAt(S)) + ' on dose days' : 'Dose reminders off'); return true;
+    }
     if (a === 'fgsetup') { gp = { page: 'setup' }; }
     else if (a === 'fgevery') gp.every = +id;
     else if (a === 'fgsetok') {
@@ -11901,7 +11915,7 @@
 
   /* ---------- 0.6: quizzes, the daily floor, breathing, barcode scanning, Health Connect ---------- */
   var quiz = null, breath = null, scan = null, hcPending = null, hcBusy = false, hcMsg = '', foodNet = null;
-  var QSTEPS = { setup: 5, morning: 7, evening: 1 };
+  var QSTEPS = { setup: 6, morning: 7, evening: 1 };
   var QTITLE = { setup: 'Set up Lumen', morning: 'Morning check-in', evening: 'Evening review' };
   function overlay() { return quiz || breath || scan; }
   function closeOverlays() {
@@ -12221,6 +12235,30 @@
       '<button class="btn'+(has?'':' ghost')+'" data-act="qnext">'+(last?'Finish':has?'Continue':'Skip')+'</button></div>';
   }
 
+  /* 0.135: the four things cardio fitness, heart zones, calories and Longevity each had to ask for on their own. All
+     optional. Nothing is guessed for a blank, and an unchanged weight is not logged again. */
+  function aboutStep(a) {
+    var us = S.units === 'us', n = ' type="number" inputmode="decimal"', cm = a.cm || 0, ft = Math.floor(Math.round(cm / 2.54) / 12);
+    return '<p class="small muted">For cardio fitness, heart rate zones, calories and your Longevity score. Skip any you like.</p>' + fld('Age', inp('q-age', a.age || '', n)) +
+      '<div class="field" style="margin-bottom:16px"><span>Sex</span><div class="chips">' + qChip('sex', 'm', 'Male', a.sex === 'm') + qChip('sex', 'f', 'Female', a.sex === 'f') + '</div></div>' +
+      (us ? '<div class="grid2">' + fld('Height, feet', inp('q-ft', cm ? ft : '', n)) + fld('Inches', inp('q-in', cm ? Math.round(cm / 2.54) - ft * 12 : '', n)) + '</div>' : fld('Height, cm', inp('q-cm', cm ? Math.round(cm) : '', n))) +
+      fld('Weight, ' + LS.shownUnit('kg', S.units), inp('q-kg', a.kg ? toShow({ unit: 'kg' }, a.kg) : '', n));
+  }
+  // What is typed on that page, into a. Returns what to fix, or ''.
+  function aboutKeep(a) {
+    if (!document.getElementById('q-age')) return '';
+    var us = S.units === 'us', num = function (id) { var v = String(val(id) || '').trim(); return v === '' ? 0 : parseFloat(v.replace(',', '.')); }, age = num('q-age'), f = us ? num('q-ft') : 0, i = us ? num('q-in') : 0, cm = us ? (f || i ? (f * 12 + i) * 2.54 : 0) : num('q-cm'), w = num('q-kg'), kg = w ? LS.fromUS(w, 'kg') : 0;
+    if (!us) kg = w;
+    if (age && !(age >= 10 && age <= 100)) return 'Check your age'; if (cm && !(cm >= 120 && cm <= 230) || i < 0 || i >= 12) return 'Check your height'; if (kg && !(kg >= 30 && kg <= 300)) return 'Check your weight';
+    a.age = age ? Math.round(age) : 0; if (!cm || !a.cm || Math.abs(cm - a.cm) > 1.27) a.cm = cm ? Math.round(cm * 10) / 10 : 0;
+    if (!kg || !a.kg || toShow({ unit: 'kg' }, a.kg) !== w) a.kg = kg ? Math.round(kg * 100) / 100 : 0;
+    return '';
+  }
+  function aboutSave(a) {
+    if (a.age && a.age !== S.hrAge) S.hrAge = a.age; if (a.sex) S.sex = a.sex; if (a.cm) S.heightCm = a.cm;
+    if (a.kg && a.kg !== a.kgWas) LS.add(S, 'weight', { kg: a.kg }, { at: nowAt(today()) });
+    cache = {};
+  }
   function viewQuiz() {
     if (quiz.kind==='evening') return eveningReview(quiz);
     if (quiz.kind==='morning') return morningQuiz(quiz);
@@ -12231,8 +12269,10 @@
       if (q.step === 0) { h += 'What do you want most?'; body = '<p class="small muted">Pick any. Lumen puts those metrics first in your review.</p><div class="chips">' + QZ.GOALS.map(function (g) { return qChip('goals', g[0], g[1], has(a.goals, g[0])); }).join('') + '</div>'; }
       else if (q.step === 1) { h += 'Your daily floor'; body = '<p class="small muted">The few things that make even a hard day count. Two to four is plenty. On a minimum viable day, these are all Lumen asks for.</p><div class="chips">' + QZ.FLOOR.map(function (g) { return qChip('floor', g[0], g[1], has(a.floor, g[0])); }).join('') + '</div>'; }
       else if (q.step === 2) { h += 'Your sleep times'; body = '<p class="small muted">These times guide your check-in and evening review.</p>' + fld('Usual wake-up', '<input id="q-wake" type="time" value="' + esc(a.wake || '07:00') + '">') + fld('Usual bedtime', '<input id="q-bed" type="time" value="' + esc(a.bed || '22:30') + '">'); }
-      else if (q.step === 3) { h += 'Anything else to track?'; body = '<p class="small muted">Off unless you turn it on. What is off stays hidden everywhere in Lumen; change it any time in Settings → Goals and units.</p>' +
-        toggle('qtog', !!a.cycle, 'Menstrual cycle', 'Period days, symptoms and ovulation tests, with your cycle day and an estimate of the next period.').replace('data-act="qtog"', 'data-act="qtog" data-id="cycle"'); }
+      else if (q.step === 3) { h += 'About you'; body = aboutStep(a); }
+      else if (q.step === 4) { h += 'Anything else to track?'; body = '<p class="small muted">Off unless you turn it on. What is off stays hidden everywhere in Lumen; change it any time in Settings → Goals and units.</p>' +
+        toggle('qtog', !!a.cycle, 'Menstrual cycle', 'Period days, symptoms and ovulation tests, with your cycle day and an estimate of the next period.').replace('data-act="qtog"', 'data-act="qtog" data-id="cycle"') +
+        toggle('qtog', !!a.glp, 'GLP-1 medication', 'A page for doses and how you feel. Lumen never suggests a dose.').replace('data-act="qtog"', 'data-act="qtog" data-id="glp"'); }
       else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     }
     h += '</h1></div><div class="glass card">' + body + '</div>';
@@ -12270,6 +12310,7 @@
   function keepQuiz() {
     var a = quiz.a;
     if (quiz.kind === 'setup' && quiz.step === 2) { a.wake = val('q-wake') || a.wake; a.bed = val('q-bed') || a.bed; }
+    if (quiz.kind === 'setup' && quiz.step === 3) quiz.bad = aboutKeep(a);
     if (quiz.kind==='morning' || quiz.kind==='evening') keepFeeling(feelingState());
     if (quiz.kind === 'morning' && !quiz.step && document.getElementById('q-g0')) a.good = [val('q-g0'), val('q-g1'), val('q-g2')];
     if (quiz.kind === 'morning') rememberMorning();
@@ -12284,7 +12325,8 @@
   function startQuiz(kind, requestedDay) {
     closeOverlays();
     var P = QZ.profile(S), a = {}, step = 0;
-    if (kind === 'setup') a = { goals: (P.goals || []).slice(), floor: (P.floor || ['meal', 'walk', 'gratitude']).slice(), wake: P.wake, bed: P.bed, remindMorning: P.remind ? P.remind.morning : true, remindEvening: P.remind ? P.remind.evening : true, cycle: cycleOn() };
+    if (kind === 'setup') a = { goals: (P.goals || []).slice(), floor: (P.floor || ['meal', 'walk', 'gratitude']).slice(), wake: P.wake, bed: P.bed, remindMorning: P.remind ? P.remind.morning : true, remindEvening: P.remind ? P.remind.evening : true, cycle: cycleOn(), glp: glpOn(), age: +S.hrAge || 0, sex: S.sex || '', cm: +S.heightCm || 0, kg: S.sample ? 0 : bodySize(today()).kg || 0 };
+    if (kind === 'setup') a.kgWas = a.kg;
     const day=requestedDay || HB.today(S);
     if (kind==='morning') {
       const old=LS.forDay(S,day).find(e=>e.type==='mood' && e.src==='morning');
@@ -12314,7 +12356,7 @@
   }
   function finishQuiz() {
     var q = quiz, d = q.day, a = q.a;
-    if (q.kind === 'setup') { QZ.saveSetup(S, a); S.cycle = Object.assign({}, S.cycle, { on: !!a.cycle, asked: true }); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
+    if (q.kind === 'setup') { QZ.saveSetup(S, a); S.cycle = Object.assign({}, S.cycle, { on: !!a.cycle, asked: true }); if (!!a.glp !== glpOn()) S.glp = Object.assign({}, S.glp, { on: !!a.glp }); aboutSave(a); if (a.remindMorning || a.remindEvening) askNotify(); toast('Lumen is set up'); }
     else if (q.kind==='morning') {
       if (needsWrite() && !saveNow()) return;
       const original=S;
@@ -12499,12 +12541,13 @@
         }
         rememberReview(); keepInputs(); return true;
       }
-      if (a === 'qnext') { if (quiz.step >= QSTEPS[quiz.kind] - 1) { finishQuiz(); return true; } quiz.step++; if (quiz.kind==='morning') rememberMorning(); haptic(); render(true); return true; }
+      if (a === 'qnext') { if (quiz.kind === 'setup' && quiz.step === 3 && quiz.bad) { toast(quiz.bad); return true; } if (quiz.step >= QSTEPS[quiz.kind] - 1) { finishQuiz(); return true; } quiz.step++; if (quiz.kind==='morning') rememberMorning(); haptic(); render(true); return true; }
       if (a === 'qback') { quiz.step = Math.max(0, quiz.step - 1); haptic(); render(true); return true; }
       if (a === 'qset') {
         var i = id.indexOf(':'), f = id.slice(0, i), v = id.slice(i + 1), A = quiz.a;
         if (f === 'goals' || f === 'floor' || f === 'tags') { A[f] = A[f] || []; var k = A[f].indexOf(v); if (k >= 0) A[f].splice(k, 1); else A[f].push(v); }
         else if (f === 'gear') A.gear = v;
+        else if (f === 'sex') A.sex = A.sex === v ? '' : v;
         else A[f] = A[f] === +v ? undefined : +v;
       }
       else if (a === 'qtog') quiz.a[id] = !quiz.a[id];

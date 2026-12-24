@@ -18,6 +18,24 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
   S.glp.at = '2026-12-08T10:00'; S.glp.dose = '5 mg'; const B = open(S, '2026-12-10T09:30:00'); B.click('flow', 'glp');
   check('a schedule changed after the last dose is what counts', /Dose 5 mg/.test(B.text()), B.text());
 }
+{ // Reminders on dose days, through the page and out to the phone.
+  const S = person({ glp: { on: true, name: 'Secretname', dose: '5 mg', every: 7 } }); LS.add(S, 'glp', { dose: '5 mg' }, { at: '2026-12-03T09:00' }); let sent = null;
+  const A = open(S, '2026-12-08T10:00:00', { answer: (m, a) => { if (m === 'setReminders') { sent = a.items; return { ok: true }; } } }), mine = () => sent.filter(r => /^glp:/.test(r.key)); A.click('flow', 'glp');
+  check('no dose reminder until it is asked for, and the page offers one', !mine().length && /Remind me on dose days/.test(A.text()), A.text());
+  A.click('fgremind'); A.ctx.Lumen.resume && A.ctx.Lumen.resume(); A.flush(); const R = mine();
+  check('asked for, the phone gets every dose day at 9', R.length === 4 && new Date(R[0].at).toString().startsWith('Thu Dec 10 2026 09:00') && !/Remind me/.test(A.text()), R);
+  check('and it never names the medicine or the dose', !/Secretname|5 mg/i.test(JSON.stringify(R)), R);
+  A.click('fgsetup'); check('the switch is with the schedule, with its time', /aria-checked="true"[^>]*|class="tgl2? on"/.test(A.html()) && /id="gl-at" type="time" value="09:00"/.test(A.html()), A.html().slice(-1500));
+}
+{ // Setup asks the four things the scores need, once, and takes no for an answer.
+  const start = S => { const A = open(S, '2026-12-08T10:00:00'); A.click('qstart', 'setup'); A.click('qnext'); A.click('qnext'); A.click('qnext'); return A; }, type = (A, o) => Object.keys(o).forEach(k => A.field(k, o[k])), last = A => { for (let i = 0; i < 3; i++) A.click('qnext'); };
+  let A = start(person()); check('setup asks age, sex, height and weight', /About you/.test(A.text()) && ['q-age', 'q-ft', 'q-in', 'q-kg'].every(k => A.html().includes('id="' + k + '"')), A.text());
+  type(A, { 'q-age': '34', 'q-ft': '5', 'q-in': '14', 'q-kg': '150' }); A.click('qnext'); check('a height that can\'t be right is asked again', /About you/.test(A.text()) && /Check your height/.test(A.els.toast.innerHTML + A.els.toast.textContent));
+  type(A, { 'q-age': '34', 'q-ft': '5', 'q-in': '6', 'q-kg': '150' }); A.click('qset', 'sex:f'); type(A, { 'q-age': '34', 'q-ft': '5', 'q-in': '6', 'q-kg': '150' }); last(A); let s = A.st(), w = s.log.filter(e => e.type === 'weight');
+  check('what is typed is what is kept', s.hrAge === 34 && s.sex === 'f' && Math.abs(s.heightCm - 167.6) < 0.1 && w.length === 1 && Math.abs(w[0].kg - 68.04) < 0.02, [s.hrAge, s.sex, s.heightCm, w]);
+  A = start(s); type(A, { 'q-age': '34', 'q-ft': '5', 'q-in': '6', 'q-kg': '150' }); last(A); check('running it again logs no second weight', A.st().log.filter(e => e.type === 'weight').length === 1 && A.st().heightCm === s.heightCm);
+  A = start(person()); type(A, { 'q-age': '', 'q-ft': '', 'q-in': '', 'q-kg': '' }); last(A); s = A.st(); check('left blank, nothing is made up', !s.hrAge && !s.sex && !s.heightCm && !s.log.some(e => e.type === 'weight') && !!s.profile.setupAt, [s.hrAge, s.sex, s.heightCm]);
+}
 { // No ring, no steps.
   const S = periods(person({ cycle: { on: true, asked: true }, glp: { on: true, name: 'Example', dose: '5 mg', every: 7 } }), ['2026-09-14', '2026-10-13', '2026-11-11']); LS.add(S, 'glp', { dose: '5 mg' }, { at: '2026-12-03T09:00' }); LS.add(S, 'food', { name: 'Soup', kcal: 300 }, { at: '2026-12-01T12:00' });
   const A = open(S, '2026-12-01T10:00:00'); A.tab('today');
