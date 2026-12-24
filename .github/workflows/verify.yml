@@ -83,7 +83,7 @@ jobs:
           javac -nowarn -d verify/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java
           # In parts, side by side: each waits in real time for its pretend ring.
           pids=()
-          for part in 1-6 7-9 10-13 14-16 17 18 19 20-21; do java -cp verify/rsim com.ev.lumen.RingLinkSim $part > verify/rsim/$part.log 2>&1 & pids+=($!); done
+          for part in 1-6 7-9 10-13 14-16 17 18 19 20-21 22; do java -cp verify/rsim com.ev.lumen.RingLinkSim $part > verify/rsim/$part.log 2>&1 & pids+=($!); done
           for pid in "${pids[@]}"; do wait "$pid" || { cat verify/rsim/*.log; exit 1; }; done
           grep -h "tests passed" verify/rsim/*.log
       - name: Test food search parsing, ranking and FatSecret signing
@@ -125,3 +125,20 @@ jobs:
           name: mobile-visual-check
           path: verify/visual/
           if-no-files-found: ignore
+
+  looks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Press every button and look at every screen, on small phones and with larger text
+        run: TZ=America/Denver node test/look-check.mjs

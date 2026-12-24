@@ -789,8 +789,9 @@ public class MainActivity extends Activity {
             }
             // 0.51: a workout or breathing session in progress, with live heart rate from the ring.
             case "liveStart": {
-                boolean hr = a.optBoolean("hr") && RingLink.paired(this) && hasRingPermissions() && !ringBusy;
-                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr, a.has("act") ? new int[]{ a.optInt("act"), a.optInt("rest"), a.optInt("max") } : null, a.optBoolean("gps"), a.optBoolean("again")).toString();
+                // 0.133.9: a sync under way no longer costs a workout its heart rate. Live waits for it, also with the screen off.
+                boolean hr = a.optBoolean("hr") && RingLink.paired(this), may = hasRingPermissions();
+                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr && may, hr && !may ? "Allow Nearby devices for Lumen in Android's settings." : null, a.has("act") ? new int[]{ a.optInt("act"), a.optInt("rest"), a.optInt("max") } : null, a.optBoolean("gps"), a.optBoolean("again")).toString();
             }
             case "liveTake": return Live.take(a.optInt("from", 0), a.optInt("fromFix", 0)).toString();
             case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
@@ -816,6 +817,7 @@ public class MainActivity extends Activity {
                     if (ringBusy || RingLink.BUSY.get() || !transfer.equals(RingLink.read(this, "lastSync")))
                         throw new IOException("Ring readings changed. Tap Sync now to retry.");
                     RingLink.write(this, "savedSync", transfer);
+                    RingLink.saving(false);
                     RingHold.end(false);
                     if (a.optBoolean("prune")) {
                         try { ringExec.execute(new Runnable() {
@@ -1142,7 +1144,7 @@ public class MainActivity extends Activity {
         final boolean pair = what == RING_PAIR;
         synchronized (this) {
             if (ringBusy) { callback(cb, "{\"ok\":false,\"error\":\"The ring is already busy.\"}"); return "{\"pending\":true}"; }
-            ringBusy = true; // Reserve the request before asking for permissions.
+            ringBusy = true; RingLink.syncing = true; // Reserve the request before asking for permissions.
         }
         final Runnable job = new Runnable() {
             @Override public void run() {
@@ -1172,10 +1174,10 @@ public class MainActivity extends Activity {
                             App.logError(MainActivity.this, (pair ? "pair: " : what == RING_HANDBACK ? "hand back: " : "sync: ") + e);
                             RingLink.trace(MainActivity.this, "FAILED: " + e.getMessage());
                             try { res.put("ok", false); res.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) { }
-                        } finally { ringBusy = false; RingHold.end(saving); }
+                        } finally { RingLink.saving(saving); ringBusy = false; RingLink.syncing = false; RingHold.end(saving); }
                         callback(cb, res.toString());
                     }
-                }); } catch (RuntimeException e) { ringBusy = false; RingHold.end(false); callback(cb, err(e)); }
+                }); } catch (RuntimeException e) { ringBusy = false; RingLink.syncing = false; RingHold.end(false); callback(cb, err(e)); }
             }
         };
         ui.post(new Runnable() {
@@ -1184,7 +1186,7 @@ public class MainActivity extends Activity {
                 if (hasRingPermissions()) { job.run(); return; }
                 afterPerm = job; permCb = cb;
                 try { requestPermissions(perms, REQ_PERM); }
-                catch (RuntimeException e) { afterPerm = null; ringBusy = false; callback(cb, err(e)); }
+                catch (RuntimeException e) { afterPerm = null; ringBusy = false; RingLink.syncing = false; callback(cb, err(e)); }
             }
         });
         return "{\"pending\":true}";
@@ -1261,7 +1263,7 @@ public class MainActivity extends Activity {
         if (job == null) return;
         if (hasRingPermissions()) job.run();
         else {
-            ringBusy = false;
+            ringBusy = false; RingLink.syncing = false;
             callback(permCb, "{\"ok\":false,\"error\":\"Allow Nearby devices for Lumen and retry. If Android doesn't ask again, open Settings → Apps → Lumen → Permissions.\"}");
         }
     }

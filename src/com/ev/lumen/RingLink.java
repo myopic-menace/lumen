@@ -963,7 +963,12 @@ final class RingLink {
        null is a still hand, read beat by beat. Beats are never used in a workout: a moving hand hides some of them, and
        the rest read as a slow, believable heart rate. */
     interface Beat { void beat(int bpm); void state(String s); }
-    static long ASK_MS = 2000, SAME_MS = 30000, CHECK_MS = 30000;
+    static long ASK_MS = 2000, SAME_MS = 30000, CHECK_MS = 30000, NONE_MS = 45000;
+    /* 0.133.9: a workout waits for a sync that is under way, and for the page to have saved what it read. */
+    static volatile boolean syncing = false;
+    private static volatile long savingUntil = 0;
+    static void saving(boolean on) { savingUntil = on ? SystemClock.elapsedRealtime() + 20000 : 0; }
+    static boolean taken() { return syncing || SystemClock.elapsedRealtime() < savingUntil; }
     void live(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long maxMs, int[] workout) throws Exception {
         if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
         int feature = workout == null ? RingProto.FEATURE_DAYTIME_HR : RingProto.FEATURE_EXERCISE_HR;
@@ -974,6 +979,8 @@ final class RingLink {
             String hexKey = Secrets.get(ctx, KEY);
             if (hexKey == null) throw new Exception("No ring is paired.");
             openPaired(RingProto.unhex(hexKey));
+            // Workout heart rate leans on the ring's other measurements, movement above all: they have to be on first.
+            if (workout != null) ensureFeatures();
             // Until this ends well, the next sync puts the ring's measurements back to automatic (ensureFeatures).
             on = read(ctx, "featuresOn");
             write(ctx, "featuresOn", "");
@@ -1024,23 +1031,41 @@ final class RingLink {
             throw new Exception("The ring did not start its workout heart rate.");
     }
 
+    /* The kinds tried in turn when the ring takes the workout but gives no number: the one asked for, walking, running. */
+    static int[] kinds(int act) { return act == 14 ? new int[]{ 14, 12 } : act == 12 ? new int[]{ 12, 14 } : new int[]{ act, 14, 12 }; }
+
     /* Asks for the newest value every 2 seconds. A reply that hasn't changed at all for 30 seconds is an old value, not
-       a steady heart rate, and is not passed on. The ring log gets how it went, never the heart rate itself. */
+       a steady heart rate, and is not passed on. With no number for 45 seconds the measurement is started over, as the
+       next kind of activity if this one never gave any; when that has been round every kind twice, the link is made
+       again (Live). The ring log gets how it went, never the heart rate itself. */
     private void exercise(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long end, int[] w) throws Exception {
+        int[] kinds = kinds(w[0]);
+        int kind = 0, over = 0;
         startExercise(w);
         out.state("live");
         hush = true;
         byte[] last = null;
-        long changed = 0, check = SystemClock.elapsedRealtime() + CHECK_MS, note = 0;
+        long changed = 0, check = SystemClock.elapsedRealtime() + CHECK_MS, note = 0, heard = SystemClock.elapsedRealtime();
         int asked = 0, got = 0, silent = 0;
+        boolean ever = false;
         String how = "";
         try {
             while (!stop.get() && SystemClock.elapsedRealtime() < end) {
                 long t0 = SystemClock.elapsedRealtime();
-                if (t0 >= check) {
+                if (t0 - heard >= NONE_MS) {
+                    if (over >= 2 * kinds.length) throw new Exception("The ring is connected but isn't giving a heart rate. Check that it sits snugly.");
+                    over++;
+                    if (!ever) kind = (kind + 1) % kinds.length;
+                    hush = false;
+                    t("workout heart rate: no number for " + (t0 - heard) / 1000 + " s (" + how + "), started over as kind " + kinds[kind]);
+                    try { request(RingProto.reqSetFeatureMode(RingProto.FEATURE_EXERCISE_HR, RingProto.MODE_AUTOMATIC), ext(0x23), QUIET_MS); } catch (Exception e) { if (disconnected) throw linkLost(); }
+                    startExercise(new int[]{ kinds[kind], w[1], w[2] });
+                    hush = true;
+                    heard = SystemClock.elapsedRealtime(); check = heard + CHECK_MS; last = null;
+                } else if (t0 >= check) {
                     check = t0 + CHECK_MS;
                     RingProto.Packet st = RingProto.findExt(request(RingProto.reqParamRead(RingProto.FEATURE_EXERCISE_HR), ext(0x21), QUIET_MS), 0x21);
-                    if (st != null && st.payload.length > 2 && st.u8(2) != RingProto.MODE_REQUESTED) { hush = false; t("workout heart rate had stopped (mode " + st.u8(2) + "), started again"); startExercise(w); hush = true; }
+                    if (st != null && st.payload.length > 2 && st.u8(2) != RingProto.MODE_REQUESTED) { hush = false; t("workout heart rate had stopped (mode " + st.u8(2) + "), started again"); startExercise(new int[]{ kinds[kind], w[1], w[2] }); hush = true; }
                 }
                 RingProto.Packet p = RingProto.findExt(request(RingProto.reqFeatureLatest(RingProto.FEATURE_EXERCISE_HR), ext(0x25), QUIET_MS), 0x25);
                 asked++;
@@ -1050,10 +1075,10 @@ final class RingLink {
                     long now = SystemClock.elapsedRealtime();
                     if (last == null || !java.util.Arrays.equals(last, p.payload)) { last = p.payload; changed = now; }
                     int bpm = RingProto.workoutBpm(p);
-                    if (bpm > 0 && now - changed < SAME_MS) { got++; out.beat(bpm); }
+                    if (bpm > 0 && now - changed < SAME_MS) { got++; ever = true; over = 0; heard = now; out.beat(bpm); }
                     if (p.payload.length > 4) how = "result " + p.u8(2) + ", status " + p.u8(3) + ", state " + p.u8(4) + ", " + p.payload.length + " bytes";
                 }
-                if (t0 >= note) { note = t0 + 300000; trace(ctx, "  workout heart rate: asked " + asked + ", readings " + got + ", " + how); }
+                if (t0 >= note) { note = t0 + 300000; trace(ctx, "  workout heart rate: kind " + kinds[kind] + ", asked " + asked + ", readings " + got + ", " + how); }
                 while (!stop.get() && !disconnected && SystemClock.elapsedRealtime() - t0 < ASK_MS) Thread.sleep(100);
                 if (disconnected) throw linkLost();
             }
