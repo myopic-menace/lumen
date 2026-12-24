@@ -217,6 +217,12 @@ click({ 'data-act': 'fback' });
 check('back returns to the log', /data-act="lpane" data-id="food"/.test(html()));
 ctx.Lumen._openLogDay(ctx.LumenScore.addDays(localToday(), -1));
 click({ 'data-act': 'fopen', 'data-id': 'food' });
+// 0.134: food for a day gone by starts at a meal's usual time, shown up top, so one tap is enough; clearing it asks for the time as before.
+check('yesterday opens on dinner at its usual time', /class="chip whenchip on"[^>]*>.*?6:30 PM/.test(html()) && /class="chip on" data-act="ffmeal" data-id="dinner"/.test(html()));
+click({ 'data-act': 'lfood', 'data-id': foodId });
+check('one tap logs it on yesterday at the time shown', countShakes() === 2 && JSON.parse(store['lumen.state']).log.some(function (e) { return e.type === 'food' && !e.del && e.at === ctx.LumenScore.addDays(localToday(), -1) + 'T18:30' && e.meal === 'dinner'; }));
+click({ 'data-act': 'ffundo' });
+click({ 'data-act': 'fwhennow' });
 check('past days advertise choosing a time, not logging now', /asks for the time of each one/.test(html()) && !/adds it at your usual amount/.test(html()));
 click({ 'data-act': 'lfood', 'data-id': foodId });
 check('tapping a past-day favorite opens a time prompt without writing', countShakes() === 1 && /id="lr-time" required/.test(html()));

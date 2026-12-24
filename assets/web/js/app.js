@@ -5465,7 +5465,7 @@
   function entryShown(e, full) {
     var f = fmtEntry(e);
     if (e.type === 'food') f.detail = [e.meal && cap(e.meal), full ? foodSub(e) :
-      Number.isFinite(e.kcal) ? num(e.kcal)+' kcal' : foodAmount(e)].filter(Boolean).join(' · ');
+      Number.isFinite(e.kcal) ? kcalWords(e) : foodAmount(e)].filter(Boolean).join(' · ');
     if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
     if (isBath(e)) f.detail = bathDetail(e);
     if (SX.isSexual(e)) f.detail = SX.detail(e);
@@ -5786,10 +5786,15 @@
     var f = fsearch, h = '<div class="fsearch glass card">';
     if (f.plan) h += fdPlanFound(f.plan);
     if (f.plan && (f.plan.meal || fdPlanning)) return h + '</div>';
+    // A whole sentence is an entry to log, so the lists and the databases step back.
+    var said = f.plan && f.plan.meal ? '' : typedRow(f.q), long = said && f.q.length > 30; h += said;
+    if (long && f.live) return h + '<div class="chips"><button class="chip" data-act="xfsearch">' + ic('search') + 'Search food databases</button><button class="chip" data-act="xfmanual">Type it in myself</button></div></div>';
     if (f.jump && f.jump.length) h += '<div class="kicker">Go to</div><div class="chips" style="margin-bottom:6px">' + f.jump.map(function (j) { return '<button class="chip" data-act="' + j.act + '" data-id="' + esc(j.id) + '">' + esc(j.label) + '</button>'; }).join('') + '</div>';
     if (f.types && f.types.length) h += '<div class="chips" style="margin-bottom:6px">' + f.types.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">Log ' + esc(LS.TYPES[t].label.toLowerCase()) + '</button>'; }).join('') + '</div>';
-    if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + unitFor(x.qty || 1, x.unit) : '', x.kcal); }).join('');
-    if (f.basics && f.basics.length) h += '<div class="kicker">Common foods</div>' + f.basics.map(function (x) { return fsRow(x.id, x.name, x.qty + ' ' + unitFor(x.qty, x.unit), x.kcal, x.caffeine ? x.caffeine + ' mg caffeine' : ''); }).join('');
+    if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + unitFor(x.qty || 1, x.unit) : '', x.kcal, '', x.db === EST); }).join('');
+    if (f.basics && f.basics.length) h += '<div class="kicker">Common foods</div>' + f.basics.map(function (x) { return fsRow(x.id, x.name, x.qty + ' ' + unitFor(x.qty, x.unit), x.kcal, x.caffeine ? x.caffeine + ' mg caffeine' : '', x.est); }).join('');
+    var none = !said && !(f.mine || []).length && !(f.basics || []).length && !(f.types || []).length && !(f.jump || []).length && !(f.results || []).length && !f.plan;
+    if (none && !f.busy) h += guessRow(f.q);
     if (f.live) {
       h += '<div class="chips"><button class="chip aq" data-act="xfsearch">' + ic('search') + 'Search food databases for “' + esc(f.q) + '”</button><button class="chip" data-act="xfmanual">Type it in myself</button></div>';
       return h + '</div>';
@@ -5802,8 +5807,8 @@
     h += '<div class="chips"><button class="chip" data-act="xfmanual">Type it in myself</button><button class="chip" data-act="xfclear">Clear</button></div>';
     return h + '</div>';
   }
-  function fsRow(id, name, serving, kcal, db) {
-    return '<button class="fsrow" data-act="xfpick" data-id="' + esc(id) + '"><b>' + esc(name) + '</b><i>' + esc([serving, kcal !== undefined ? kcal + ' kcal' : '', db].filter(Boolean).join(' · ')) + '</i></button>';
+  function fsRow(id, name, serving, kcal, db, est) {
+    return '<button class="fsrow" data-act="xfpick" data-id="' + esc(id) + '"><b>' + esc(name) + '</b><i>' + esc([serving, kcal !== undefined ? (est ? 'about ' : '') + kcal + ' kcal' : '', db].filter(Boolean).join(' · ')) + '</i></button>';
   }
   function foodSearch(q) {
     q = String(q || '').trim();
@@ -5856,7 +5861,93 @@
     });
   }
   // The words read as entries, with any time in them ("at 7am", "last night") on the day the Log is showing.
-  function hear(text) { return VO.parse(text, S, { now: LS.localStamp(new Date()), day: tab === 'log' && logDay || today(), hour: new Date().getHours() }); }
+  function hear(text, on) {
+    var d = on || tab === 'log' && logDay || today(), r = VO.parse(text, S, { now: LS.localStamp(new Date()), day: d, hour: new Date().getHours(), mealTimes: mealTimes() });
+    // On a day gone by, food without a time takes the meal that day is missing, dinner first, and says "about".
+    if (d < today()) r.items.forEach(function (x) { if (x.type === 'food' && !x.at) { var m = flow === 'food' && foodMeal || r.named || mealMissing(d); x.fields.meal = m; x.at = flow === 'food' && flowAt || LS.stampFor(S, d, mealTimes()[m]); x.about = true; } });
+    return r;
+  }
+  /* ----- 0.134: food logged roughly. An estimate is marked by its db and always reads "about". ----- */
+  var EST = 'Lumen estimate';
+  // The time that was said, or worked out: "yesterday, about 6:30 PM".
+  function whenSaid(x) { var w = whenLabel(x.at).replace(/^Y/, 'y'); return x.about ? w.replace(/(\d+:\d+ \w+)$/, 'about $1') : w; }
+  function kcalWords(x) { return (x.db === EST ? 'about ' : '') + num(x.kcal) + ' kcal'; }
+  // When this person usually has each meal (the middle of the last two months, three days at least), for food logged afterwards.
+  function mealTimes() {
+    var out = { breakfast: '08:00', lunch: '12:30', dinner: '18:30', snack: '15:00' }, ok = { breakfast: [300, 660], lunch: [660, 900], dinner: [960, 1320] }, from = SC.addDays(today(), -60), by = {};
+    S.log.forEach(function (e) {
+      if (e.type !== 'food' || e.del || e.slot || e.day < from || !ok[e.meal] || e.backfilled) return;
+      var m = +e.at.slice(11, 13) * 60 + +e.at.slice(14, 16); if (m < ok[e.meal][0] || m > ok[e.meal][1]) return;
+      var k = by[e.meal] = by[e.meal] || {}; k[e.day] = Math.min(k[e.day] || 1440, m);
+    });
+    Object.keys(by).forEach(function (k) { var l = Object.keys(by[k]).map(function (d) { return by[k][d]; }).sort(function (a, b) { return a - b; }); if (l.length >= 3) { var m = Math.round(l[l.length >> 1] / 15) * 15; out[k] = (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + m % 60; } });
+    return out;
+  }
+  function mealMissing(d) {
+    var had = {}; LS.forDay(S, d).forEach(function (e) { if (e.type === 'food' && !e.slot) had[e.meal] = 1; });
+    return ['dinner', 'lunch', 'breakfast'].filter(function (m) { return !had[m]; })[0] || 'snack';
+  }
+  // Adding food: now for today; for a day gone by, the meal it is missing at its usual time.
+  function foodStart(meal) {
+    var d = logDay || today();
+    foodMeal = meal || (d < today() ? mealMissing(d) : LS.mealFor(new Date().getHours()));
+    if (d < today()) flowAt = LS.stampFor(S, d, mealTimes()[foodMeal]);
+  }
+  // Another meal picked: the time follows, unless one was set by hand.
+  function mealMoved(meal) {
+    var T = mealTimes(); if (!flowAt || !Object.keys(T).some(function (k) { return T[k] === flowAt.slice(11, 16); })) return;
+    flowAt = LS.stampFor(S, LS.dayOf(S, flowAt), T[meal]);
+    var t = document.getElementById('lf-at'), dd = document.getElementById('lf-day'); if (t) t.value = flowAt.slice(11, 16); if (dd) dd.value = flowAt.slice(0, 10);
+  }
+  // What was typed, read as entries: one tap logs it, a tap on the words opens it to check first.
+  function typedRow(q, saved) {
+    var r; try { r = hear(q); } catch (e) { return ''; }
+    var x = r.items[0]; if (!x || r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && x.fields.qty <= 1) return '';
+    var say = function (i) { return i.label + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
+    return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? x.label : r.items.length + ' entries') + '</b><i>' +
+      esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>';
+  }
+  // A food Lumen has never heard of can still be logged in one tap, by how big it was.
+  var GUESS = [[200, 'Snack', 'snack'], [600, 'Meal', 'meal'], [1000, 'Big meal', 'big meal']];
+  function guessOf(q) { var r = hear(q), u = r.unknown[0], n = u ? u.phrase : q; return { name: cap(n.trim()).slice(0, 80), at: u && u.at || (flow === 'food' ? flowAt : null), about: u && u.about, meal: flow === 'food' && foodMeal && !r.named ? foodMeal : r.meal }; }
+  function guessRow(q) {
+    return '<div class="kicker">Not in Lumen’s list. How big was it?</div><div class="chips vguess">' + GUESS.map(function (o) { return '<button class="chip" data-act="xguess" data-id="' + o[0] + '">' + o[1] + ', about ' + num(o[0]) + ' kcal</button>'; }).join('') + '</div>';
+  }
+  function logGuess(k) {
+    var q = val('lf-q') || fsearch && fsearch.q || '', o = GUESS.filter(function (x) { return x[0] === +k; })[0]; if (!q.trim() || !o) return;
+    var g = guessOf(q), now = LS.localStamp(new Date()), at = g.at && g.at <= now ? g.at : logDay && logDay < today() ? LS.stampFor(S, logDay, mealTimes()[mealMissing(logDay)]) : now;
+    fsearch = null; var box = document.getElementById('lf-q'); if (box) box.value = '';
+    var e = LS.add(S, 'food', { name: g.name, meal: g.meal || LS.mealFor(+at.slice(11, 13)), qty: 1, unit: o[2], kcal: o[0], db: EST }, { at: at });
+    if (flow === 'food') rememberFood([e]); justLogged([e]); save(); haptic(); render(); toastUndo(loggedText(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+  }
+  function logTyped(q) {
+    var r = hear(q); if (!r.items.length || r.unknown.length || r.items.some(function (i) { return i.needs; })) { voiceShow(q, r); return; }
+    if (panel) { panel = ''; jumpQ = ''; logDay = today(); }
+    if (!logDay) logDay = today();
+    voiceRes = { text: q, items: r.items.map(function (x) { x.on = true; return x; }), unknown: [], left: r.left || [], meal: r.meal, named: r.named };
+    if (flow === 'events' || flow === 'other') flowReset();
+    fsearch = null; var box = document.getElementById('lf-q'); if (box) box.value = '';
+    voiceAct('lvsave');
+  }
+  // Small, usual or large, for food whose numbers are an estimate.
+  var FSIZE = [['small', 'Small', .7], ['usual', 'Usual', 1], ['large', 'Large', 1.4]];
+  function sizeItem(x, k) {
+    var z = FSIZE.filter(function (o) { return o[0] === k; })[0]; if (!z || !x) return;
+    x.base = x.base || Object.assign({}, x.fields); x.size = k;
+    Object.assign(x.fields, FD.scaled(Object.assign({}, x.base, { est: true }), z[2]));
+    x.fields.unit = k === 'usual' ? x.base.unit : k + ' ' + String(x.base.unit || 'serving').replace(/ \(.*\)$/, '').replace(/^(small|medium|regular|large|big|grande|tall) /, '');
+    x.detail = VO.foodLine(x.fields, true);
+  }
+  /* Just logged, but eaten earlier: one tap moves it back, or halves it. Shown for a few minutes under the search. */
+  var fdJust = null;
+  function justRow() {
+    var es = fdJust && Date.now() - fdJust.t < 3 * 60000 ? fdJust.ids.map(function (id) { return LS.find(S, id); }).filter(function (e) { return e && !e.del; }) : [];
+    if (!es.length) return '';
+    return '<div class="fd-just"><p class="small muted">' + esc((es.length === 1 ? es[0].name : es.length + ' foods') + ' at ' + clock(es[0].at.slice(11))) + '. Had it earlier?</p><div class="chips">' +
+      [[30, '30 min ago'], [60, '1 h ago'], [120, '2 h ago']].map(function (o) { return '<button class="chip' + (fdJust.min === o[0] ? ' on' : '') + '" data-act="lzearly" data-id="' + o[0] + '">' + o[1] + '</button>'; }).join('') +
+      (es.length === 1 && !fdJust.half ? '<button class="chip" data-act="lzjhalf">Only half</button>' : '') + '</div></div>';
+  }
+  function justLogged(es) { var now = Date.now(); fdJust = es.length && es.every(function (e) { return e.type === 'food' && Math.abs(new Date(e.at).getTime() - now) < 2 * 60000; }) ? { ids: es.map(function (e) { return e.id; }), t: now, at: es[0].at, min: 0 } : null; }
   function voiceShow(text, parsed) {
     if (!parsed && fdPlanOf(text) && (fdPlanning || fdPlanOf(text).meal)) {
       if (flow !== 'food') { flowReset(); flow = 'food'; logType = logEdit = null; if (tab !== 'log') go('log'); }
@@ -5864,7 +5955,7 @@
     }
     var r = parsed || hear(text);
     fsearch = null;
-    voiceRes = { text: text, items: r.items.map(function (x) { x.on = !x.needs; return x; }), unknown: r.unknown, left: r.left || [], meal: r.meal };
+    voiceRes = { text: text, items: r.items.map(function (x) { x.on = !x.needs; return x; }), unknown: r.unknown, left: r.left || [], meal: r.meal, named: r.named };
     if (!logDay) logDay = today();
     logType = logEdit = null;
     if (flow === 'events' || flow === 'other') flowReset();
@@ -5875,16 +5966,19 @@
     var v = voiceRes, n = v.items.filter(function (x) { return x.on; }).length;
     var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>';
     v.items.forEach(function (x, i) {
-      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + (x.about ? 'about ' : '') + whenLabel(x.at) : '')) + '</i></span></button>';
+      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + whenSaid(x) : '')) + '</i></span></button>';
+      if (x.est && x.on) h += '<p class="small muted vlike">' + esc(x.like ? 'An estimate, from ' + x.like : 'An estimate') + '</p><div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip' + ((x.size || 'usual') === z[0] ? ' on' : '') + '" data-act="lvsize" data-id="' + i + ':' + z[0] + '" aria-pressed="' + ((x.size || 'usual') === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
       if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">Add the minutes for ' + esc(x.fields.activity.toLowerCase()) + '</button>';
     });
     if (v.unknown.length) {
-      h += '<p class="small muted" style="margin:10px 2px 6px">Not in your foods yet:</p><div class="chips">';
       v.unknown.forEach(function (u, i) {
-        h += '<button class="chip" data-act="lvfind" data-id="' + i + '">Look up ' + esc(u.phrase) + '</button><button class="chip" data-act="lvname" data-id="' + i + '">Just the name</button>';
+        h += '<p class="small muted" style="margin:10px 2px 6px">Lumen doesn’t know “' + esc(u.phrase) + '”. How big was it?</p><div class="chips">' +
+          [[200, 'Snack'], [600, 'Meal'], [1000, 'Big meal']].map(function (o) { return '<button class="chip" data-act="lvest" data-id="' + i + ':' + o[0] + '">' + o[1] + ', about ' + num(o[0]) + ' kcal</button>'; }).join('') +
+          '<button class="chip" data-act="lvfind" data-id="' + i + '">Look it up</button><button class="chip" data-act="lvname" data-id="' + i + '">Just the name</button></div>';
       });
-      h += '</div>';
     }
+    var af = v.items.filter(function (x) { return x.on && x.type === 'food' && x.about; });
+    if (af.length) h += '<div class="chips mealpick" role="group" aria-label="Which meal">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (af[0].fields.meal === m ? ' on' : '') + '" data-act="lvmeal" data-id="' + m + '">' + cap(m) + '</button>'; }).join('') + '</div>';
     if (v.left.length) h += '<p class="small muted">Not logged: ' + v.left.map(function (t) { return '“' + esc(t) + '”'; }).join(', ') + '</p>';
     if (v.items.some(function (x) { return x.guess; })) h += '<p class="small muted">Caffeine is a typical amount for that drink. Tap the entry after logging to change it.</p>';
     h += n ? '<button class="btn" data-act="lvsave">Log ' + (n === 1 ? 'it' : 'all ' + n) + '</button>' : '';
@@ -5892,19 +5986,22 @@
     return h;
   }
   function voiceAct(a, id) {
-    var v = voiceRes, i = +id;
+    var v = voiceRes, i = parseInt(id, 10);
     if (!v) return true;
     if (a === 'lvtog') { v.items[i].on = !v.items[i].on; render(); }
     else if (a === 'lvcancel') { voiceRes = null; render(); }
     else if (a === 'lvagain') { voiceRes = null; render(); voiceStart(); }
-    else if (a === 'lvname') { var u = v.unknown.splice(i, 1)[0]; v.items.push({ type: 'food', fields: { name: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), meal: v.meal }, label: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), detail: 'name only, no calories', on: true }); render(); }
+    else if (a === 'lvsize') { sizeItem(v.items[i], id.split(':')[1]); haptic(); render(); }
+    else if (a === 'lvmeal') { v.items.forEach(function (x) { if (x.type === 'food' && x.about) { x.fields.meal = id; x.at = LS.stampFor(S, LS.dayOf(S, x.at), mealTimes()[id]); if (x.at > LS.localStamp(new Date())) x.at = LS.localStamp(new Date()); } }); haptic(); render(); }
+    else if (a === 'lvest') { var ue = v.unknown.splice(i, 1)[0], kc = +id.split(':')[1], un = ue.phrase.charAt(0).toUpperCase() + ue.phrase.slice(1); v.items.push({ type: 'food', fields: { name: un, meal: v.meal, qty: 1, unit: kc === 200 ? 'snack' : kc === 600 ? 'meal' : 'big meal', kcal: kc, db: EST }, label: un, detail: 'about ' + num(kc) + ' kcal', on: true, at: ue.at || undefined, about: ue.about }); haptic(); render(); }
+    else if (a === 'lvname') { var u = v.unknown.splice(i, 1)[0]; v.items.push({ type: 'food', at: u.at || undefined, about: u.about, fields: { name: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), meal: v.meal }, label: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), detail: 'name only, no calories', on: true }); render(); }
     else if (a === 'lvfind') { var f = v.unknown.splice(i, 1)[0]; render(); searchOnline(f.phrase); }
     else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.at ? Object.assign({ at: x.at }, x.fields) : x.fields; logForm.base = null; render(); }
     else if (a === 'lvsave') {
       var at = flow === 'food' ? flowStamp() : nowAt(logDay || today()), done = [], bad = [];
       v.items.filter(x=>x.on).forEach(x=>{
         try {
-          const fields = x.type === 'food' && flow === 'food' && foodMeal ? {...x.fields,meal:foodMeal} : x.fields;
+          const fields = x.type === 'food' && flow === 'food' && foodMeal && !x.at && !v.named ? {...x.fields,meal:foodMeal} : x.fields;
           const when = {at: x.at || at}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
@@ -5913,9 +6010,10 @@
       });
       v.items = v.items.filter(function (x) { return !x.on; });
       if (!v.items.length && !v.unknown.length) voiceRes = null;
+      justLogged(done); if (flow === 'food') rememberFood(done.filter(function (e) { return e.type === 'food'; }));
       save(); haptic(); render();
       if (bad.length) toast('Could not log ' + bad.join(', '));
-      else if (done.length) toastUndo(done.length + (done.length === 1 ? ' entry' : ' entries') + ' logged', function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+      else if (done.length) toastUndo(done.length === 1 ? loggedText(done[0]) : done.length + ' entries logged', function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
     }
     return true;
   }
@@ -5934,6 +6032,12 @@
     if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
     if (id.charAt(0) !== 'm') cafFill(p);
     logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.editNums = false; logForm.fav = false;
+    if (FD.BASICS.indexOf(x) >= 0) {
+      var ask = FD.amount(fsearch && fsearch.q || ''), got = ask.q !== null || ask.unit || ask.size ? FD.share(x, ask) : null;
+      if (got && got.f > 0 && got.f <= 40) { var gq = got.f * p.qty; logForm.qty = gq >= 5 ? Math.round(gq * 10) / 10 : Math.round(gq * 100) / 100; }
+      logForm.meal = flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours()); logType = 'food'; logEdit = null; logForm.sets = null; logForm.mode = null; fsearch = null;
+      return;
+    }
     // "2 eggs" picked from the search opens at two of them: of the unit when it is an egg or one helping, never two half dozens.
     var asked = VO.leadQty(String(fsearch && fsearch.q || '').trim().toLowerCase()), un = String(p.unit || '').toLowerCase().split(' ')[0].replace(/s$/, '');
     if (asked.q > 0 && asked.q <= 20 && !/^(g|gram|ml|oz|lb|kg|fl)$/.test(un) && !(VO.leadQty(String(p.name).toLowerCase()).q > 0) && (+p.qty === 1 || un.length > 2 && asked.rest.indexOf(un) >= 0)) logForm.qty = asked.q;
@@ -6003,9 +6107,10 @@
     if (!(logForm.qty > 0)) logForm.qty = +b.qty || 1;
     if (!logForm.meal) logForm.meal = b.meal || LS.mealFor(new Date().getHours());
     var q = logForm.qty, o = scaledFood(b, q), unit = unitFor(q, String(b.unit || 'serving'));
-    var h = '<div class="glass card" id="logform"><div class="kicker">' + esc(b.db ? 'From ' + b.db : 'Your food') + '</div><h2 class="df-name" style="margin-top:2px">' + esc(b.name) + '</h2>';
+    var h = '<div class="glass card" id="logform"><div class="kicker">' + esc(b.db === EST ? 'An estimate' : b.db ? 'From ' + b.db : 'Your food') + '</div><h2 class="df-name" style="margin-top:2px">' + esc(b.name) + '</h2>';
     h += '<div class="stepper"><button class="iconbtn" data-act="lqty" data-id="-" aria-label="Less">−</button><div><b>' + esc(+q.toFixed(2)) + '</b><span>' + esc(unit) + '</span></div><button class="iconbtn" data-act="lqty" data-id="+" aria-label="More">+</button></div>';
-    h += '<div class="macros">' + [['kcal', 'kcal', ''], ['protein', 'protein', ' g'], ['carbs', 'carbs', ' g'], ['fat', 'fat', ' g']].map(function (m) {
+    if (b.db === EST) h += '<div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { var on = Math.abs(q - Math.round(b.qty * z[2] * 100) / 100) < .005; return '<button class="chip' + (on ? ' on' : '') + '" data-act="lqsize" data-id="' + z[2] + '" aria-pressed="' + on + '">' + z[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="macros' + (b.db === EST ? ' est' : '') + '">' + [['kcal', b.db === EST ? 'kcal, about' : 'kcal', ''], ['protein', 'protein', ' g'], ['carbs', 'carbs', ' g'], ['fat', 'fat', ' g']].map(function (m) {
       return '<div class="m ' + m[0] + '"><b>' + (o[m[0]] === undefined ? '–' : esc(o[m[0]]) + m[2]) + '</b><span>' + m[1] + '</span></div>'; }).join('') + '</div>';
     if (o.caffeine > 0) h += '<p class="small cafline">' + ic('bolt') + 'Caffeine ' + esc(Math.round(o.caffeine)) + ' mg' + (b.cafGuess ? ', typical for this drink. Use Edit numbers if the label says otherwise.' : '.') + ' It counts as caffeine too.</p>';
     var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat', 'caffeine'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
@@ -6208,11 +6313,11 @@
         fsearch = voiceRes = null; haptic(); render(true); return true;
       }
       if (a === 'lmealadd') {
-        flowReset(); flow = 'food'; foodMeal = id; fsearch = voiceRes = null;
+        flowReset(); flow = 'food'; foodStart(id); fsearch = voiceRes = null;
         haptic(); render(true); return true;
       }
       if (a === 'lpickfood') {
-        flowReset(); flow = 'food'; openSavedFood(id); haptic(); render(true); return true;
+        flowReset(); flow = 'food'; foodStart(); openSavedFood(id); haptic(); render(true); return true;
       }
       if (a === 'lquicktag') {
         const e = LS.find(S,id), at = nowAt(today());
@@ -6371,7 +6476,8 @@
       else if (a === 'lfav') { var ef = LS.find(S, logEdit), fi = ef && savedFood(ef.name); if (fi) { LS.saveItem(S, 'food', { id: fi.id, fav: !fi.fav }); save(); } keepInputs(); return true; }
       else if (/^lv/.test(a)) return voiceAct(a, id);
       else if (a === 'lqty') { logForm.qty = nextQty(logForm.qty, +logForm.base.qty || 1, id === '+'); keepInputs(); return true; }
-      else if (a === 'lmeal') { logForm.meal = id; keepInputs(); return true; }
+      else if (a === 'lmeal') { logForm.meal = id; keepInputs(); if (flow === 'food' && !logEdit) { foodMeal = id; mealMoved(id); } return true; }
+      else if (a === 'lqsize') { if (logForm.base) { logForm.qty = Math.round((+logForm.base.qty || 1) * +id * 100) / 100; keepInputs(); } return true; }
       else if (a === 'lnfav') { logForm.fav = !logForm.fav; keepInputs(); return true; }
       else if (a === 'lnums') { var sf = scaledFood(logForm.base, logForm.qty); sf.meal = logForm.meal; logForm.pre = sf; logForm.base = Object.assign({}, sf); logForm.editNums = true; }
       else if (a === 'lcombo') { quickCombo(id); return true; }
@@ -6724,6 +6830,7 @@
     RT.saw(S, e, !!at);
     if (flow === 'events') flowReset();
     save();
+    justLogged([e]);
     if (flow === 'food' && tab === 'log') { rememberFood([e]); haptic(); render(); return; }
     render();
     toastUndo(e.name + ' logged at ' + clock(e.at.slice(11)), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
@@ -6926,7 +7033,7 @@
   }
   // 14:05 -> 2:05 PM
   function clock(t) { var h = +String(t).slice(0, 2), m = String(t).slice(3, 5); return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM'); }
-  function whenLabel(at) { var d = LS.dayOf(S, at); return (d === today() ? '' : nice(d, true) + ', ') + clock(at.slice(11)); }
+  function whenLabel(at) { var d = LS.dayOf(S, at); return (d === today() ? '' : (d === SC.addDays(today(), -1) ? 'Yesterday' : nice(d, true)) + ', ') + clock(at.slice(11)); }
   function stampOf(ms) { return LS.localStamp(new Date(ms)); }
   function flowStamp() { return flowAt || nowAt(logDay || today()); }
   function mmss(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); }
@@ -6944,11 +7051,12 @@
       (whenText ? '<button class="chip whenchip' + (flowAt ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + esc(whenText) + ic('down') + '</button>' : '') + '</div>';
     if (flowWhen && flow !== 'supp') {
       h += '<div class="glass card">' + whenField(flowStamp());
-      if (flow === 'food') h += '<div class="chips mealpick" style="margin-top:4px">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (mealNow() === m ? ' on' : '') + '" data-act="ffmeal" data-id="' + m + '">' + cap(m) + '</button>'; }).join('') + '</div>';
+      if (flow === 'food') h += mealChips();
       h += '<div class="row2"><button class="btn" data-act="fwhenok">Use this time</button><button class="btn ghost" data-act="fwhennow">Back to now</button></div></div>';
-    }
+    } else if (flow === 'food' && logDay && logDay < today() && !rcp) h += mealChips();
     return h;
   }
+  function mealChips() { return '<div class="chips mealpick" role="group" aria-label="Which meal">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (mealNow() === m ? ' on' : '') + '" data-act="ffmeal" data-id="' + m + '" aria-pressed="' + (mealNow() === m) + '">' + cap(m) + '</button>'; }).join('') + '</div>'; }
   function whenText() { return flowAt ? whenLabel(flowAt) : (logDay || today()) === today() ? 'Now' : nice(logDay, true); }
 
   /* ----- log home ----- */
@@ -6979,7 +7087,7 @@
     return [e.qty != null ? num1(e.qty) : '', unitFor(e.qty, e.unit)].filter(Boolean).join(' ');
   }
   function foodPortion(x) {
-    return [foodAmount(x),Number.isFinite(x.kcal) ? num(x.kcal)+' kcal' : ''].filter(Boolean).join(' · ') || foodSub(x);
+    return [foodAmount(x),Number.isFinite(x.kcal) ? kcalWords(x) : ''].filter(Boolean).join(' · ') || foodSub(x);
   }
   function foodNumbers(list, key) {
     const known = list.map(e => e[key]).filter(Number.isFinite);
@@ -6992,6 +7100,7 @@
   function foodDiary(d, s) {
     const foods = LS.forDay(S,d).filter(e => e.type === 'food'), fd = FY.settings(S);
     let h = fdQuick(d);
+    if (d === today()) h += justRow();
     h += fdLate(d);
     if (fd.mode === 'times') h += fdRoutines(d, foods);
     h += fdPlans(d, foods);
@@ -7023,7 +7132,7 @@
       times: fd.routines.length ? 'Your set times sit under Search, one tap each.' : 'A food you have at set times, such as a shake at 7, 9 and 11, becomes one tap each.' }[fd.mode];
     return '<div class="pin-head"><span class="kicker">Arrange your day</span></div><div class="glass card fd-arrange"><div class="seg">'+
       [['timeline','List'],['meals','Meals'],['times','Set Times']].map(o => '<button data-act="lzmode" data-id="'+o[0]+'"'+(fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"')+'>'+o[1]+'</button>').join('')+'</div>'+
-      '<p class="small muted">'+said+'</p>'+(fd.mode === 'times' ? '<button class="linkbtn" data-act="xset" data-id="food">'+(fd.routines.length ? 'Change times and reminders' : 'Set up your times')+'</button>' : '')+'</div>';
+      '<p class="small muted">'+said+(fd.mode !== 'times' && fd.routines.length ? ' Your set times are saved. Set Times brings them back.' : '')+'</p>'+(fd.mode === 'times' ? '<button class="linkbtn" data-act="xset" data-id="food">'+(fd.routines.length ? 'Change times and reminders' : 'Set up your times')+'</button>' : '')+'</div>';
   }
   /* ----- 0.89 food by your own day (foodday.js): routines at set times, meals, or a plain timeline ----- */
   var fdOpen = null, foodSlot = null;
@@ -7031,7 +7140,7 @@
   function fdEntryRow(e) {
     const sub = [e.backfilled ? 'Review' : clock(e.at.slice(11)),foodAmount(e)].filter(Boolean).join(' · ');
     return '<button class="simple-row" data-act="ledit" data-id="'+esc(e.id)+'"><span><b>'+esc(e.name)+'</b><small>'+
-      esc(sub)+'</small></span><span>'+(Number.isFinite(e.kcal) ? num(e.kcal)+' kcal' : '–')+'</span></button>';
+      esc(sub)+'</small></span><span>'+(Number.isFinite(e.kcal) ? kcalWords(e) : '–')+'</span></button>';
   }
   function fdMeal(d, m, foods) {
     const entries = foods.filter(e => (MEALS.includes(e.meal) ? e.meal : LS.mealFor(+e.at.slice(11,13))) === m);
@@ -7060,14 +7169,16 @@
       const list = all.filter(x => x.routine.id === r.id), c = FY.count(list);
       if (!list.length) return '<div class="glass card"><h2 class="df-name">'+esc(r.name)+'</h2><p class="muted small">No times yet.</p><button class="btn ghost" data-act="xset" data-id="food">Add Times</button></div>';
       return '<section class="glass card fd-rt"><div class="between"><h2 class="df-name">'+esc(r.name)+'</h2><small class="muted">'+c.done+' of '+c.all+(d === today() ? ' today' : '')+'</small></div>'+list.map(fdSlotRow).join('')+'</section>';
-    }).join('');
+    }).join('') + (d === today() ? '<button class="btn ghost fd-leave" data-act="lzleave">Stop using set times</button>' : '');
   }
   // 0.117: a late start moves the day's times (dayshift.js). One line says so, with the way back.
+  // "3 of 5 fit before your usual last one."
+  function fits(d) { const all = FY.settings(S).routines.reduce((n, r) => n + (r.times || []).length, 0), n = FY.slots(S, d, [], null).length; return n < all ? '; ' + n + ' of ' + all + ' fit before your usual last one' : ''; }
   function fdLate(d) {
     const l = DS.late(S, d); if (!l || d !== today()) return '';
     const by = (l.min >= 60 ? Math.floor(l.min/60) + ' h' : '') + (l.min % 60 ? (l.min >= 60 ? ' ' : '') + l.min % 60 + ' min' : '');
     return DS.off(S, d) ? '<p class="small muted">Usual times today. <button class="linkbtn" data-act="lzlate" data-id="on">Move them ' + by + ' later</button></p>' :
-      '<p class="small muted">You woke at ' + esc(QZ.clock12(l.wake)) + ', so today moved ' + by + ' later. <button class="linkbtn" data-act="lzlate" data-id="off">Use my usual times</button></p>';
+      '<p class="small muted">You woke at ' + esc(QZ.clock12(l.wake)) + ', so today moved ' + by + ' later' + (FY.settings(S).mode === 'times' && FY.settings(S).routines.length ? fits(d) : '') + '. <button class="linkbtn" data-act="lzlate" data-id="off">Use my usual times</button></p>';
   }
   /* 0.117: a meal still to come, such as "dinner out at 6" (mealplan.js). Typed or said in the food search, then shown
      here with the calories it saves. The set times before it make the room. */
@@ -7088,6 +7199,7 @@
   // The planned meal in what was typed or said, or null. Only for food at set times, and only on today's page.
   function fdPlanOf(q) {
     if (FY.settings(S).mode !== 'times' || (logDay || today()) !== today()) return null;
+    if (/\b(last night|yesterday|ago|last (?:mon|tues|wednes|thurs|fri|satur|sun)day|was|for (?:breakfast|lunch|dinner) (?:i|we))\b|\d\s*(?:,|and|&)\s*\d|\b\d{1,2}(?::\d\d)? \d{1,2}(?::\d\d)?\b/i.test(q)) return null;
     const p = MX.parse(q, FY.dayMinute(S, fdNow().slice(11, 16))); if (!p) return null;
     p.day = SC.addDays(today(), p.add);
     if (p.kcal === null) {
@@ -7105,8 +7217,8 @@
     return '<div class="kicker">Plan ahead</div><button class="fsrow" data-act="lzplan"><b>'+esc(p.name)+'</b><i>'+esc((p.add ? 'Tomorrow, ' : '') + FY.clock(p.at) + ' · saves ' + num(p.kcal) + ' kcal')+'</i></button><div class="chips"><button class="chip aq" data-act="lzplan">Plan It</button></div>';
   }
   function fdSlotRow(x) {
-    const e = x.entry, k = esc(x.key), late = x.state === 'due' ? FY.dayMinute(S, fdNow().slice(11,16)) - x.min : 0;
-    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'covered' ? (x.plan ? 'Saved for ' + x.plan.charAt(0).toLowerCase() + x.plan.slice(1) : 'Covered by other food') : x.state === 'due' ? (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now') : x.state === 'open' ? 'Not logged' : FY.clock(x.time);
+    const e = x.entry, k = esc(x.key);
+    const sub = x.state === 'done' ? 'Had it ' + clock(e.at.slice(11)) : x.state === 'skipped' ? 'Skipped' : x.state === 'covered' ? (x.plan ? 'Saved for ' + x.plan.charAt(0).toLowerCase() + x.plan.slice(1) : 'Covered by other food') : x.state === 'due' || x.state === 'open' ? 'Tap if you had it' : FY.clock(x.time);
     let h = '<div class="fd-row '+(x.state === 'covered' ? 'skipped' : x.state)+'"><button class="fd-ck'+(e ? ' on' : '')+'" data-act="lztick" data-id="'+k+'" aria-label="'+esc(x.name)+(e ? ', had it. Tap to take it back' : ', mark as had')+'">'+(e ? ic('check') : x.state === 'skipped' || x.state === 'covered' ? '<i>–</i>' : '')+'</button>'+
       '<button class="fd-nm" data-act="lzopen" data-id="'+k+'" aria-expanded="'+(fdOpen === x.key)+'"><b>'+esc(x.name)+'</b><small>'+esc(sub)+'</small></button>'+
       (x.state === 'due' ? '<button class="btn sm fd-had" data-act="lzhad" data-id="'+k+'">Had It</button>' : '')+'</div>';
@@ -7144,9 +7256,38 @@
     e.slot = k; FY.setSkip(S, d, k, false); fdOpen = null; save(); haptic(); render();
     toastUndo(FY.slotName(x.r, t) + (half ? ', half,' : '') + ' logged at ' + clock(e.at.slice(11)), () => { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
   }
+  // Every time that went by without a tick, logged at its own time.
+  function fdHadAll(d) {
+    const out = [];
+    FY.slots(S, d, LS.forDay(S, d), fdNow()).filter(x => x.state === 'open' || x.state === 'due').forEach(x => {
+      const at = LS.stampFor(S, d, x.time), it = LS.items(S, 'food').filter(i => i.id === x.routine.food)[0];
+      const e = it ? LS.logSaved(S, 'food', it.id, { at: at }) : LS.add(S, 'food', { name: x.routine.name, meal: LS.mealFor(+at.slice(11, 13)) }, { at: at });
+      e.slot = x.key; out.push(e);
+    });
+    if (out.length) save();
+    return out;
+  }
   function fdAct(a, id) {
     const d = fdDay();
     if (a === 'lzopen') { fdOpen = fdOpen === id ? null : id; haptic(); render(); return true; }
+    if (a === 'lzleave') {
+      fdSave(f => { f.mode = 'timeline'; }); haptic();
+      toastUndo('Set times are off, reminders too. Your times are saved.', () => { fdSave(f => { f.mode = 'times'; }); toast('Set times are back'); }); return true;
+    }
+    if (a === 'lzhadall') {
+      const l = fdHadAll(d); if (!l.length) { render(); return true; }
+      haptic(); render(); toastUndo(l.length + (l.length === 1 ? ' entry' : ' entries') + ' logged at ' + (l.length === 1 ? 'its' : 'their') + ' own time', () => { l.forEach(e => LS.remove(S, e.id)); save(); render(); toast('Taken back'); }); return true;
+    }
+    if (a === 'lzearly' || a === 'lzjhalf') {
+      const es = (fdJust ? fdJust.ids : []).map(x => LS.find(S, x)).filter(e => e && !e.del); if (!es.length) { fdJust = null; render(); return true; }
+      if (a === 'lzjhalf') { fdJust.half = true; es.forEach(e => { const p = { qty: Number.isFinite(+e.qty) && +e.qty > 0 ? +e.qty / 2 : 0.5 }; NUTR.forEach(n => { if (Number.isFinite(e[n])) p[n] = Math.round(e[n] / 2 * 10) / 10; }); LS.update(S, e.id, p); }); }
+      else {
+        fdJust.min = +id; const at = LS.localStamp(new Date(new Date(fdJust.at).getTime() - +id * 60000));
+        es.forEach(e => LS.update(S, e.id, { at: at, meal: LS.mealFor(+at.slice(11, 13)) }));
+      }
+      save(); haptic(); render();
+      toastUndo(es.length === 1 ? loggedText(LS.find(S, es[0].id)) : es.length + ' entries moved', () => { es.forEach(e => LS.remove(S, e.id)); save(); render(); toast('Taken back'); }); return true;
+    }
     if (a === 'lzlate') { DS.setOff(S, d, id === 'off'); save(); haptic(); render(); toast(id === 'off' ? 'Usual times today' : 'Times moved later'); return true; }
     if (a === 'lzplan') {
       const f = fsearch && fsearch.plan; if (!f) return true;
@@ -7168,7 +7309,7 @@
       return true;
     }
     if (a === 'lzfind' || a === 'lzscan' || a === 'lzvoice' || a === 'lzpnew') {
-      flowReset(); flow = 'food'; foodMeal = LS.mealFor(new Date().getHours()); foodSlot = null; fsearch = voiceRes = null; fdPlanning = a === 'lzpnew'; haptic();
+      flowReset(); flow = 'food'; foodStart(); foodSlot = null; fsearch = voiceRes = null; fdPlanning = a === 'lzpnew'; haptic();
       if (a === 'lzscan') { startScan(); return true; }
       render(true);
       if (a === 'lzvoice') voiceStart();
@@ -7218,10 +7359,10 @@
     const fd = FY.settings(S), d = today(), foods = LS.forDay(S, d);
     if (fd.mode === 'times') {
       const list = FY.slots(S, d, foods, fdNow()), x = FY.next(list); if (!x) return '';
-      const c = FY.count(list), late = FY.dayMinute(S, fdNow().slice(11, 16)) - x.min;
+      const c = FY.count(list), before = list.filter(y => y.state === 'open' && y.min < x.min).length;
       return '<div class="glass card fd-next"><span class="kicker">Food · Next '+esc(FY.labelOf(x.routine))+'</span><div class="between"><span class="k"><h2 class="df-name">'+esc(x.name)+'</h2><p class="muted small">'+
-        (late > 0 ? 'Due ' + (late >= 60 ? Math.floor(late/60) + ' h ' + (late%60 ? late%60 + ' min ' : '') : late + ' min ') + 'ago' : 'Due now')+' · '+c.done+' of '+c.all+' so far</p></span>'+
-        '<span class="fd-two"><button class="linkbtn" data-act="lzskip" data-id="'+esc(x.key)+'">Skip</button><button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></span></div></div>';
+        c.done+' of '+c.all+' so far</p></span>'+
+        '<span class="fd-two"><button class="linkbtn" data-act="lzskip" data-id="'+esc(x.key)+'">Skip</button><button class="btn sm" data-act="lzhad" data-id="'+esc(x.key)+'">Had It</button></span></div>'+(before ? '<button class="linkbtn" data-act="lzhadall">Had the earlier '+(before === 1 ? 'one' : before)+' too</button>' : '')+'</div>';
     }
     if (fd.mode !== 'meals') return '';
     const m = LS.mealFor(new Date().getHours());
@@ -7304,22 +7445,13 @@
       rows += LS.items(S,'food').filter(match).slice(0,5).map(f=>result('lpickfood',f.id,f.name,foodPortion(f))).join('');
       rows += LS.allTags(S).filter(match).slice(0,5).map(t=>result('ltag',t.name,t.name,'Tag')).join('');
     }
-    const said = term.length >= 2 ? heardRow(query.trim(), d) : '';
+    const said = term.length >= 2 ? typedRow(query.trim()) : '';
     return said+(picks ? '<div class="kicker">Quick add</div>'+picks : '')+
       (rows ? '<div class="kicker">Browse</div>'+rows : picks || said ? '' : '<p class="muted">No matching events</p>');
   }
-  /* "2 beers last night" typed in a search: one row that opens the same check-it-first card as speaking does. A saved food
-     named on its own already has its row, and words with nothing to log bring none. */
-  function heardRow(q, d) {
-    let r; try { r = VO.parse(q, S, {now:LS.localStamp(new Date()), day:d, hour:new Date().getHours()}); } catch (e) { return ''; }
-    const x = r.items[0]; if (!x || (r.items.length === 1 && x.type === 'food' && !x.at && !/\d/.test(q))) return '';
-    const say = i => i.label+' · '+i.detail+(i.at ? ' · '+(i.about ? 'about ' : '')+whenLabel(i.at) : '');
-    return '<div class="kicker">Log what you typed</div><button class="simple-row" data-act="xhear" data-id="'+esc(q)+'">'+badge('pen','teal',true)+
-      '<span><b>'+esc(r.items.length === 1 ? x.label : r.items.length+' entries')+'</b><small>'+esc(r.items.length === 1 ? say(x).slice(x.label.length+3) : r.items.map(say).join(', '))+'</small></span>'+CHEV+'</button>';
-  }
   function hearTyped(q) {
     if (panel) { panel = ''; jumpQ = ''; logDay = today(); }
-    const r = VO.parse(q, S, {now:LS.localStamp(new Date()), day:logDay || today(), hour:new Date().getHours()}); if (!r.items.length) return false;
+    const r = hear(q); if (!r.items.length) return false;
     haptic(); voiceShow(q, r); return true;
   }
 
@@ -7463,7 +7595,7 @@
     if (fsearch) h += searchResults();
     if (fdPlanning && !fsearch && !voiceRes) return h + '<p class="small muted">Type or say the meal and the time. Add the calories if you know them.</p>';
     if (!fsearch && !voiceRes) {
-      h += '<div id="food-lists"><div class="seg food-tabs">'+['saved','recent','recipes'].map(k =>
+      h += justRow() + '<div id="food-lists"><div class="seg food-tabs">'+['saved','recent','recipes'].map(k =>
         '<button data-act="fflist" data-id="'+k+'" aria-pressed="'+(k===foodList)+'"'+(k===foodList?' class="on"':'')+'>'+(k==='saved'?'Favorites':cap(k))+'</button>').join('')+'</div>';
       const foods = saved ? LS.items(S,'food').slice().sort((a,b)=>Number(!!b.fav)-Number(!!a.fav) || a.name.localeCompare(b.name)) :
         foodList === 'recipes' ? recipes() : LS.items(S,'food').filter(x => x.lastUsed)
@@ -9722,7 +9854,7 @@
       var w = S.workout, now = Date.now(), nt = document.getElementById('ci-note'), wn = document.getElementById('wf-note');
       if (nt && ci) ci.note = nt.value;
       if (wn && w) w.note = wn.value;
-      if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'move' && w) wHide = false; }
+      if (a === 'fopen') { flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'food') foodStart(); if (id === 'move' && w) wHide = false; }
       else if (a === 'fback' && igPending) igClose(igPending.plan);
       else if (a === 'fback') { fsearch = voiceRes = null; if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick) sPick = null; else if (sForm) sForm = null; else if (flow === 'cycle' && cy && cy.back && cy.back.length) cyBack(); else if (flow === 'glp' && gp && gp.page && GL.settings(S).dose) { gp = {}; flowAt = null; } else if (flow === 'glp' && glpFrom === 'cycle' && cycleOn()) { flowReset(); flow = 'cycle'; cy = { page: 'home', back: [] }; } else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
       else if (a === 'fwhen') flowWhen = !flowWhen;
@@ -9734,7 +9866,7 @@
         if (f) { LS.saveItem(S,'food',{id,fav:!f.fav}); save(); }
       }
       else if (a === 'fflist') { foodEdit=false; foodList = id; fsearch = null; }
-      else if (a === 'ffmeal') { foodMeal = id; keepInputs(); return true; }
+      else if (a === 'ffmeal') { foodMeal = id; keepInputs(); mealMoved(id); render(); return true; }
       else if (/^fr[a-z]+$/.test(a)) return recipeAct(a, id);
       else if (a === 'ffopen') openSavedFood(id);
       else if (a === 'ffyest') {
@@ -11849,8 +11981,13 @@
     if (!food.length) gap('food','No food logged '+(past?'that day':'today'),'',[['qcorrect','food','Add it'],['qseen','food:none','Didn’t eat']],seen.food?'Didn’t eat':'');
     else if (a.complete || !S.foodComplete?.[d]) {
       const dinner=FY.settings(S).mode==='meals' && !food.some(e=>(MEALS.includes(e.meal)?e.meal:LS.mealFor(+e.at.slice(11,13)))==='dinner') && !FY.skips(S,d).includes('meal@dinner');
-      gap('food',dinner?'No dinner logged':last<'15:00'?'No food logged after '+clock(last):'Is all your food logged?',
-        food.length+(food.length===1?' entry':' entries')+' · last at '+clock(last),[['qcorrect','food','Add it'],['qcomplete','','That’s all']],a.complete?'Food log confirmed':'');
+      // Someone whose last food is usually at 1:50 is not asked about it as if something were missing.
+      const usualLast=[], open=past?[]:FY.settings(S).mode==='times'?FY.slots(S,d,food,LS.localStamp(new Date())).filter(x=>['open','due'].includes(x.state)):[];
+      for (let i=1;i<=14;i++) { const l=LS.forDay(S,SC.addDays(d,-i)).filter(e=>e.type==='food' && !e.backfilled); if (l.length) usualLast.push(l[l.length-1].at.slice(11,16)); }
+      usualLast.sort(); const early=last<'15:00' && !(usualLast.length>=4 && usualLast[usualLast.length>>1]<=last);
+      const one=x=>FY.short(x.time), names=open.length>1?open.slice(0,-1).map(one).join(', ')+' and '+one(open[open.length-1]):open.map(one).join('');
+      gap('food',dinner?'No dinner logged':early && !open.length?'No food logged after '+clock(last):'Is all your food logged?',
+        open.length?names+' not logged':food.length+(food.length===1?' entry':' entries')+' · last at '+clock(last),(open.length?[['qslots','had',open.length>1?'Had them':'Had it']]:[]).concat([['qcorrect','food','Add something'],['qcomplete','','That’s all']]),a.complete?'Food log confirmed':'');
     }
     if (!past) {
       // Teeth and skincare come before the doses, so a long supplement list never folds them away.
@@ -12148,6 +12285,7 @@
   function gapAct(a, id, d) {
     const seen=quiz.a.seen ||= {}, i=id.indexOf(':'), v=id.slice(0,i), x=id.slice(i+1);
     if (a==='qseen') seen[v]=x;
+    else if (a==='qslots') { const l=fdHadAll(d); render(); toastUndo(l.length+(l.length===1?' entry':' entries')+' logged at '+(l.length===1?'its':'their')+' own time',()=>{ l.forEach(e=>LS.remove(S,e.id)); save(); render(); toast('Taken back'); }); return true; }
     else if (a==='qtomorrow') {
       const pick=tomorrowPicks(quiz.a,d).find(p=>p[0]===id);
       quiz.a.tom=!pick || quiz.a.tom?.key===id?null:{key:id,name:pick[1]}; quiz.a.tomNew='';
@@ -12239,12 +12377,17 @@
         return true;
       }
       if (quiz.kind==='morning' && a==='qclear') { delete quiz.a[id]; rememberMorning(); haptic(); render(); return true; }
-      if (quiz.kind==='evening' && ['qseen','qsupp','qcare','qhabit','qtask','qregap','qremind','qtomorrow'].includes(a)) return gapAct(a,id,d);
+      if (quiz.kind==='evening' && ['qseen','qslots','qsupp','qcare','qhabit','qtask','qregap','qremind','qtomorrow'].includes(a)) return gapAct(a,id,d);
       if (a==='qcorrect') {
         // An edit can change portions and invalidate a staged complete-day answer.
         delete quiz.a.complete; rememberReview();
         openLogDay(d);
-        if (id==='food') flowAct('fopen','food');
+        if (id==='food') {
+          flowAct('fopen','food');
+          // Looked back on in the evening, what is missing is dinner, at its usual hour rather than now.
+          const at=LS.stampFor(S,d,mealTimes().dinner), now=LS.localStamp(new Date());
+          if (d===today() && mealMissing(d)==='dinner' && at<now) { foodMeal='dinner'; flowAt=at; render(true); }
+        }
         return true;
       }
       if (quiz.kind==='evening' && ['qaddperson','qperson','qpinperson','qsocial'].includes(a)) {
@@ -12745,6 +12888,8 @@
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
       if (a === 'xhear') { hearTyped(id); return true; }
+      if (a === 'xguess') { logGuess(id); return true; }
+      if (a === 'xhearlog') { logTyped(id); return true; }
       if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
       if (a === 'xwindlead') { var P1 = QZ.profile(S); P1.wind = P1.wind || {}; if (+id) P1.wind.own = +id; else delete P1.wind.own; save(); render(); toast(+id ? 'Nudge ' + id + ' minutes before bed' : 'Lumen picks the time'); return true; }
       if (/^xev(away|warm|grey|card)$/.test(a)) {

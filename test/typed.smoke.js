@@ -16,7 +16,7 @@ check('coffee finds caffeine', /data-act="ladd" data-id="caffeine"/.test(search(
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));
 check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /No matching events/.test(search('xyzzy')));
 let was = log().length;
-check('typed words show the entry and its time', /2 beers · about Dec 8, 8:00 PM/.test(search('2 beers last night')));
+check('typed words show the entry and its time', /2 beers · yesterday, about 8:00 PM/.test(search('2 beers last night')));
 A.click('xhear', '2 beers last night and 2 zinc mix at 7am and didn’t have coffee');
 check('the card says each time and what is left out', /Lumen heard/.test(A.text()) && /7:00 AM/.test(A.text()) && /Not logged: “didnt have coffee”/.test(A.text()), A.text());
 check('nothing is logged before a yes', log().length === was);

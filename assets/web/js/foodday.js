@@ -104,17 +104,19 @@
      First by time: a sitting of a third of a serving or more closes the empty slot nearest to it, if that is within the
      hour after or was still being asked for, and any other slot still being asked for. A meal at 12:30 means no 1:00 one.
      Then by calories: what you ate beyond the plan closes more empty slots, the earliest first, each once more than half
-     of it is covered, so the later ones carry the rest of your usual day. Food with no calories saved changes nothing, a skip lowers what was eaten, and nothing is ever added.
+     of it is covered, so the later ones carry the rest of your usual day. Food with no calories saved counts only by its time
+     (0.134: a lunch typed by name still stands in for the 1:00 one), and not at all when it is a drink. A skip lowers what was eaten, and nothing is ever added.
      Worked out from the entries each time, so an edit or a delete puts it right by itself. */
+  var DRINK = /\b(water|coffee|tea|latte|espresso|soda|seltzer|gum|creatine|electrolytes?|vitamins?|supplements?)\b/i;
   var MAIN = 1200, SERVING = 150, REST = 60, SITTING = 30;
   // Food outside the slots, joined into sittings: things eaten within half an hour of each other are one meal.
   function sittings(S, out, entries) {
     var used = {}, known = {}, list = [];
     out.forEach(function (s) { known[s.key] = 1; if (s.entry) used[s.entry.id] = 1; });
-    (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && e.kcal > 0 && !used[e.id] && !(e.slot && known[e.slot]); })
-      .map(function (e) { return { min: dayMinute(S, String(e.at).slice(11, 16)), kcal: +e.kcal }; })
+    (entries || []).filter(function (e) { return e && e.type === 'food' && !e.del && e.at && (e.kcal > 0 || !Number.isFinite(e.kcal) && !DRINK.test(e.name || '')) && !used[e.id] && !(e.slot && known[e.slot]); })
+      .map(function (e) { return { min: dayMinute(S, String(e.at).slice(11, 16)), kcal: +e.kcal || 0, unknown: !Number.isFinite(e.kcal) }; })
       .sort(function (a, b) { return a.min - b.min; })
-      .forEach(function (e) { var l = list[list.length - 1]; if (l && e.min - l.min <= SITTING) { l.min = e.min; l.kcal += e.kcal; } else list.push(e); });
+      .forEach(function (e) { var l = list[list.length - 1]; if (l && e.min - l.min <= SITTING) { l.min = e.min; l.kcal += e.kcal; l.unknown = l.unknown || e.unknown; } else list.push(e); });
     return list;
   }
   /* A planned meal (0.117, mealplan.js) saves its calories ahead: as many slots close as it covers, rounded to whole
@@ -185,9 +187,9 @@
     sittings(S, out, entries).forEach(function (m) {
       var near = out.filter(function (s) {
         var k = kcal[s.routine.id];
-        return (s.state === 'open' || s.state === 'later') && k >= SERVING && m.kcal >= k / 3 && s.min < m.min + REST && s.min >= m.min - WAIT;
+        return (s.state === 'open' || s.state === 'later') && k >= SERVING && (m.unknown || m.kcal >= k / 3) && s.min < m.min + REST && s.min >= m.min - WAIT;
       }).sort(function (a, b) { return Math.abs(a.min - m.min) - Math.abs(b.min - m.min) || a.min - b.min; });
-      near.forEach(function (s, i) { if (!i || s.min <= m.min) { s.state = 'covered'; extra -= kcal[s.routine.id]; } });
+      near.forEach(function (s, i) { if (!i || s.min <= m.min) { s.state = 'covered'; if (!m.unknown) extra -= kcal[s.routine.id]; } });
     });
     out.forEach(function (s) {
       var k = kcal[s.routine.id];
