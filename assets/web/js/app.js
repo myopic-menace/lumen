@@ -578,7 +578,31 @@
   };
 
   /* ---------- rendering ---------- */
-  function go(t, trendView=null, page=null) {
+  /* Going back returns to the spot you left, not to the top of the page. Each screen drawn since the last tab tap is kept
+     with how far down it was; drawing one of those again is a way back. Anything new opens at its top. */
+  let places = [], placeNow = '';
+  function placeKey() {
+    if (support) return 'support'; if (panel) return 'panel:'+panel; if (quiz) return 'quiz'; if (breath) return 'breath'; if (scan) return 'scan';
+    if (tab === 'data') return 'data:'+(setSub || '');
+    if (met) return 'met:'+[met.page || met.k, met.area, met.step, met.q].map(x => typeof x === 'object' ? !!x : x ?? '').join(':');
+    if (tab === 'today') return 'today:'+(cur || '');
+    if (tab === 'habits') return 'habits:'+(habOpen || todoOpen || (habEdit || todoEdit ? 'edit' : ''));
+    if (tab === 'trends') return 'trends:'+(range === 'month' ? 'month' : [tTab, tSearch, tPts, tv && [tv.area, tv.m, tv.week, tv.usual, tv.pattern, tv.affects, tv.topic]].join(':'));
+    return 'log:'+(logEdit || logType ? 'form' : weekOpen ? 'days' : bulk ? 'bulk' : bundle ? 'bundle' : flow ? flow+':'+(care?.page || '')+(rcp ? 'r' : '') : logPane+':'+(logDay || '')+(voiceRes ? ':said' : ''));
+  }
+  // Before a screen is drawn: note where the one on show was. Returns how far down the next one opens, or null to leave it.
+  function placeTurn() {
+    const k = placeKey(), here = places.find(p => p.k === placeNow);
+    if (k === placeNow) return null;
+    if (here) here.top = $view.scrollTop || 0;
+    placeNow = k;
+    const i = places.findIndex(p => p.k === k);
+    if (i >= 0) { places.length = i+1; return places[i].top; }
+    places.push({ k, top: 0 }); if (places.length > 24) places.shift();
+    return k === 'log:form' ? 0 : null;
+  }
+  function go(t, trendView=null, page=null, back=false) {
+    if (!back) { places = []; placeNow = ''; }
     panel='';
     support = null;
     closeOverlays();
@@ -605,6 +629,7 @@
     // 0.89.2: an in-place render while the cards are still rising leaves them rising (paint marks the redrawn ones), where
     // dropping the class made every card snap 34 px mid-rise. The class goes once the arrival is over (skSettle).
     if (anim) $view.classList.remove('enter');
+    const spot = placeTurn();
     var was = anim ? {} : dialsNow();
     const reviewing=quiz?.kind==='evening' || quiz?.kind==='morning';
     const reviewTop=reviewing && !anim ? document.getElementById('review-scroll')?.scrollTop : 0;
@@ -626,6 +651,7 @@
     if (reviewTop) document.getElementById('review-scroll').scrollTop=reviewTop;
     if (flow === 'tag' && tagDraft && tagDraft.typed && tab === 'log') tagFilter(tagDraft.name);
     if (anim) { void $view.offsetWidth; $view.classList.add('enter'); $view.scrollTop = 0; skSettle(); }
+    if (spot !== null) $view.scrollTop = spot;
     // Dials sweep in from empty on arrival. On an in-place render they start where they were, so a tile tap leaves them
     // still and a new day moves each one from its old score to the new one.
     var fresh = [].filter.call($view.querySelectorAll('.rg'), function (c) { return !c._set; });
@@ -1844,7 +1870,7 @@
     if (met?.q) { met.q = null; render(true); return; } // a question opened from the checkups list
     if (met?.back === 'care') { met = null; openLogDay(today()); wHide = false; flowAct('fopen', 'care'); render(true); return; }
     if (met?.back?.page) { met = met.back; tvPick = null; render(true); return; } // opened from a page that is itself open
-    if (met?.back) { var mb = met.back; met = null; tvPick = null; go(mb); return; }
+    if (met?.back) { var mb = met.back; met = null; tvPick = null; go(mb, null, null, true); return; }
     met = met?.from ? { page: met.from, back: met.home } : null;
     tvPick = null; render(true);
   }
@@ -3065,7 +3091,7 @@
     roadmap(); // first, so the day's targets are this week's before anything is measured against them
     var has = !!S.days[cur], r = S.days[cur] || {}, isToday = cur === today(), sc = isToday ? liveScores(cur) : scores(cur), i = days.indexOf(cur);
     var t = new Date(cur + 'T12:00:00Z');
-    var greet = sky()==='dawn'?'Good Morning':sky()==='night'?'Good Evening':new Date().getHours()<12?'Good Morning':'Good Afternoon';
+    var greet = sky()==='dawn'?'Good Morning':sky()==='night' || new Date().getHours()>=17?'Good Evening':new Date().getHours()<12?'Good Morning':'Good Afternoon';
     var h = skyBox + consoleHead(esc(dateKick(cur)), isToday ? greet : cur === SC.addDays(today(), -1) ? 'Yesterday' : WD[t.getUTCDay()], samplePill());
     if (isToday) logDay = logDay || today();
 
@@ -3370,7 +3396,7 @@
   TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   var RES_LV = ['limited', 'adequate', 'solid', 'strong', 'exceptional'];
-  TM.resil = { name: 'Resilience', say: 'resilience', unit: '1 limited to 5 exceptional', tu: 'of 5', get: function (d) { if (!S.days[d]) return null; var x = resilienceOf(d), i = x ? RES_LV.indexOf(x.level) : -1; return i < 0 ? null : i + 1; }, fmt: function (v) { return RES_LV[Math.max(0, Math.min(4, Math.round(v) - 1))]; }, better: 1, pts: true, small: 0.3 };
+  TM.resil = { name: 'Resilience', say: 'resilience', unit: '1 limited to 5 exceptional', tu: 'of 5', get: function (d) { if (!S.days[d]) return null; var x = resilienceOf(d), i = x ? RES_LV.indexOf(x.level) : -1; return i < 0 ? null : i + 1; }, fmt: function (v) { return RES_LV[Math.max(0, Math.min(4, Math.round(v) - 1))]; }, better: 1, pts: true, small: 0.3, chg: function (x) { x = Math.abs(x).toFixed(1); return x + (x === '1.0' ? ' level' : ' levels'); } };
   TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: ringV('bdi'), fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   // One point per walk or run that counted, each the estimate as it stood that day.
@@ -4958,8 +4984,8 @@
   // setMore: the More fold on the Settings list, kept open on the way back from a page inside it.
   var setSub = null, setFrom = null, setMore = false, goalMore = false;
   // Settings opens from the gear on Today, Roadmap or Trends (or a row that leads to one of its pages) and goes back there.
-  function toSettings(k) { goalMore = false; if (tab !== 'data') setMore = false; if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv }; go('data'); if (k && SETPAGES[k]) { setSub = k; render(true); } }
-  function leaveSettings() { var f = setFrom || { tab: 'today' }; setFrom = null; go(f.tab, f.tab === 'trends' ? f.tv : null, f.tab === 'today' ? f.met : null); }
+  function toSettings(k) { goalMore = false; if (tab !== 'data') setMore = false; if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv }; go('data', null, null, true); if (k && SETPAGES[k]) { setSub = k; render(true); } }
+  function leaveSettings() { var f = setFrom || { tab: 'today' }; setFrom = null; go(f.tab, f.tab === 'trends' ? f.tv : null, f.tab === 'today' ? f.met : null, true); }
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
   function srow(k, title, status, icon, color) {
     return '<button class="srow" data-act="xset" data-id="' + k + '">' + (icon ? badge(icon, color, true) : '') + '<span><b>' + esc(title) + '</b>' + (status ? '<i>' + esc(status) + '</i>' : '') + '</span>' + CHEV + '</button>';
@@ -5332,8 +5358,8 @@
   /* ---------- log ---------- */
   // Four big tiles, each with its own short screen. Breathing is never typed in: the breathing exercise logs it.
   // Log > Quick add: [type or 'tag', icon, color, short label]
-  var QUICK = [['tag', 'flag', 'aqua', 'Tag'], ['water', 'drop', 'aqua', 'Water'], ['caffeine', 'bolt', 'peri', 'Caffeine'], ['alcohol', 'glass', 'rose', 'Alcohol'],
-    ['weight', 'scale', 'teal', 'Weight'], ['measure', 'tape', 'violet', 'Body size'], ['note', 'pen', 'violet', 'Journal'], ['metric', 'flask', 'teal', 'Health number']];
+  var QUICK = [['tag', 'flag', 'aqua', 'Tag'], ['water', 'drop', 'aqua', 'Water', '', 'drink hydration glass bottle'], ['caffeine', 'bolt', 'peri', 'Caffeine', '', 'coffee tea espresso latte cold brew matcha soda energy drink'], ['alcohol', 'glass', 'rose', 'Alcohol', '', 'beer wine cocktail drinks liquor spirits cider seltzer'],
+    ['weight', 'scale', 'teal', 'Weight', '', 'weigh scale pounds lb kg body fat'], ['measure', 'tape', 'violet', 'Body size', '', 'waist hips chest neck arm thigh calf measurement inches'], ['note', 'pen', 'violet', 'Journal', '', 'note gratitude diary win'], ['metric', 'flask', 'teal', 'Health number', '', 'blood pressure bp glucose sugar temperature fever ketones cholesterol a1c lab sauna cold plunge']];
   var LOG_ORDER = ['mood', 'food', 'supplement', 'water', 'caffeine', 'alcohol', 'strength', 'cardio', 'weight', 'measure', 'note', 'metric'];
   function shown(f) { return LS.shownUnit(f.unit, S.units); }
   function toShow(f, v) { if (v === undefined || v === null) return ''; var x = S.units === 'us' ? LS.toUS(v, f.unit) : v; return Math.round(x * 10) / 10; }
@@ -5698,7 +5724,7 @@
     // The gratitude folded into a morning check-in is edited with it.
     var good = LR.gratitude(S, e);
     if (good) h += '<label class="field"><span>Good things <i>optional</i></span><textarea id="lf-good" rows="4">' + esc(good.text) + '</textarea></label>';
-    h += whenField(e ? e.at : flow === 'food' ? flowStamp() : nowAt(logDay));
+    h += whenField(e ? e.at : flow === 'food' ? flowStamp() : logForm.pre && logForm.pre.at || nowAt(logDay));
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in your usuals.'); }
     if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', 'Every food you log becomes a usual, one tap next time. This keeps it at the front.');
     if (e && type === 'cardio') h += ringHrRow(e);
@@ -5767,7 +5793,7 @@
     voiceRes = null; keepInputs(); return true;
   }
   function searchOnline(q, voiceFirst) {
-    var heard = voiceFirst ? VO.parse(q, S) : { items: [], unknown: [] }, parts = voiceFirst ? VO.pieces(q, []).length : 1;
+    var heard = voiceFirst ? hear(q) : { items: [], unknown: [] }, parts = voiceFirst ? VO.pieces(q, []).length : 1;
     if (voiceFirst && heard.items.length >= 2 || heard.items.length && (heard.unknown.length || heard.items[0].type !== 'food') || parts >= 2 && heard.items.length) { voiceShow(q, heard); return; }
     var words = q.toLowerCase().split(/\s+/), sug = FD.suggest(q, LS.items(S, 'food'), 6);
     var types = LOG_ORDER.filter(function (t) { var l = LS.TYPES[t].label.toLowerCase(); return words.some(function (w) { return w.length > 2 && l.indexOf(w) === 0; }); });
@@ -5803,14 +5829,16 @@
       else if (r && r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
     });
   }
+  // The words read as entries, with any time in them ("at 7am", "last night") on the day the Log is showing.
+  function hear(text) { return VO.parse(text, S, { now: LS.localStamp(new Date()), day: tab === 'log' && logDay || today(), hour: new Date().getHours() }); }
   function voiceShow(text, parsed) {
     if (!parsed && fdPlanOf(text) && (fdPlanning || fdPlanOf(text).meal)) {
       if (flow !== 'food') { flowReset(); flow = 'food'; logType = logEdit = null; if (tab !== 'log') go('log'); }
       if (fdPlanShow(text)) return;
     }
-    var r = parsed || VO.parse(text, S);
+    var r = parsed || hear(text);
     fsearch = null;
-    voiceRes = { text: text, items: r.items.map(function (x) { x.on = !x.needs; return x; }), unknown: r.unknown, meal: r.meal };
+    voiceRes = { text: text, items: r.items.map(function (x) { x.on = !x.needs; return x; }), unknown: r.unknown, left: r.left || [], meal: r.meal };
     if (!logDay) logDay = today();
     logType = logEdit = null;
     if (flow === 'events' || flow === 'other') flowReset();
@@ -5821,7 +5849,7 @@
     var v = voiceRes, n = v.items.filter(function (x) { return x.on; }).length;
     var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>';
     v.items.forEach(function (x, i) {
-      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.guess ? '' : '')) + '</i></span></button>';
+      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + (x.about ? 'about ' : '') + whenLabel(x.at) : '')) + '</i></span></button>';
       if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">Add the minutes for ' + esc(x.fields.activity.toLowerCase()) + '</button>';
     });
     if (v.unknown.length) {
@@ -5831,6 +5859,7 @@
       });
       h += '</div>';
     }
+    if (v.left.length) h += '<p class="small muted">Not logged: ' + v.left.map(function (t) { return '“' + esc(t) + '”'; }).join(', ') + '</p>';
     if (v.items.some(function (x) { return x.guess; })) h += '<p class="small muted">Caffeine is a typical amount for that drink. Tap the entry after logging to change it.</p>';
     h += n ? '<button class="btn" data-act="lvsave">Log ' + (n === 1 ? 'it' : 'all ' + n) + '</button>' : '';
     h += '<div class="row2"><button class="btn ghost" data-act="lvagain">Say it again</button><button class="btn ghost" data-act="lvcancel">Cancel</button></div></div>';
@@ -5844,13 +5873,16 @@
     else if (a === 'lvagain') { voiceRes = null; render(); voiceStart(); }
     else if (a === 'lvname') { var u = v.unknown.splice(i, 1)[0]; v.items.push({ type: 'food', fields: { name: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), meal: v.meal }, label: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), detail: 'name only, no calories', on: true }); render(); }
     else if (a === 'lvfind') { var f = v.unknown.splice(i, 1)[0]; render(); searchOnline(f.phrase); }
-    else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.fields; logForm.base = null; render(); }
+    else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.at ? Object.assign({ at: x.at }, x.fields) : x.fields; logForm.base = null; render(); }
     else if (a === 'lvsave') {
       var at = flow === 'food' ? flowStamp() : nowAt(logDay || today()), done = [], bad = [];
       v.items.filter(x=>x.on).forEach(x=>{
         try {
           const fields = x.type === 'food' && flow === 'food' && foodMeal ? {...x.fields,meal:foodMeal} : x.fields;
-          done.push(LS.add(S,x.type,fields,{at}));
+          const when = {at: x.at || at}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
+          // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
+          if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
+          done.push(LS.add(S,x.type,fields,when));
         } catch (e) { bad.push(x.label); }
       });
       v.items = v.items.filter(function (x) { return !x.on; });
@@ -5876,6 +5908,12 @@
     if (!(p.qty > 0)) { p.qty = 1; p.unit = p.unit || 'serving'; }
     if (id.charAt(0) !== 'm') cafFill(p);
     logForm.pre = p; logForm.base = Object.assign({}, p); logForm.qty = p.qty; logForm.editNums = false; logForm.fav = false;
+    // "2 eggs" picked from the search opens at two of them: of the unit when it is an egg or one helping, never two half dozens.
+    var asked = VO.leadQty(String(fsearch && fsearch.q || '').trim().toLowerCase()), un = String(p.unit || '').toLowerCase().split(' ')[0].replace(/s$/, '');
+    if (asked.q > 0 && asked.q <= 20 && !/^(g|gram|ml|oz|lb|kg|fl)$/.test(un) && !(VO.leadQty(String(p.name).toLowerCase()).q > 0) && (+p.qty === 1 || un.length > 2 && asked.rest.indexOf(un) >= 0)) logForm.qty = asked.q;
+    // "200 g chicken" for a food counted by weight, in ounces or grams.
+    var typed = (asked.rest.match(/^(g|oz)\b/) || [])[1];
+    if (asked.q > 0 && typed && /^(g|oz)$/.test(un)) logForm.qty = typed === un ? asked.q : un === 'oz' ? Math.round(asked.q / 28.35 * 10) / 10 : Math.round(asked.q * 28.35);
     logForm.meal = flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours());
     logType = 'food'; logEdit = null; logForm.sets = null; logForm.mode = null;
     fsearch = null;
@@ -7236,11 +7274,27 @@
       const match = x => x.name.toLowerCase().includes(term);
       const result = (act,id,title,sub) => '<button class="simple-row" data-act="'+act+'" data-id="'+esc(id)+
         '"><span><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></span>'+CHEV+'</button>';
+      rows += suppActive().filter(match).slice(0,3).map(x=>result('fopen','supp',x.name,x.med ? 'On your list of meds' : 'On your list of supplements')).join('');
       rows += LS.items(S,'food').filter(match).slice(0,5).map(f=>result('lpickfood',f.id,f.name,foodPortion(f))).join('');
       rows += LS.allTags(S).filter(match).slice(0,5).map(t=>result('ltag',t.name,t.name,'Tag')).join('');
     }
-    return (picks ? '<div class="kicker">Quick add</div>'+picks : '')+
-      (rows ? '<div class="kicker">Browse</div>'+rows : picks ? '' : '<p class="muted">No matching events</p>');
+    const said = term.length >= 2 ? heardRow(query.trim(), d) : '';
+    return said+(picks ? '<div class="kicker">Quick add</div>'+picks : '')+
+      (rows ? '<div class="kicker">Browse</div>'+rows : picks || said ? '' : '<p class="muted">No matching events</p>');
+  }
+  /* "2 beers last night" typed in a search: one row that opens the same check-it-first card as speaking does. A saved food
+     named on its own already has its row, and words with nothing to log bring none. */
+  function heardRow(q, d) {
+    let r; try { r = VO.parse(q, S, {now:LS.localStamp(new Date()), day:d, hour:new Date().getHours()}); } catch (e) { return ''; }
+    const x = r.items[0]; if (!x || (r.items.length === 1 && x.type === 'food' && !x.at && !/\d/.test(q))) return '';
+    const say = i => i.label+' · '+i.detail+(i.at ? ' · '+(i.about ? 'about ' : '')+whenLabel(i.at) : '');
+    return '<div class="kicker">Log what you typed</div><button class="simple-row" data-act="xhear" data-id="'+esc(q)+'">'+badge('pen','teal',true)+
+      '<span><b>'+esc(r.items.length === 1 ? x.label : r.items.length+' entries')+'</b><small>'+esc(r.items.length === 1 ? say(x).slice(x.label.length+3) : r.items.map(say).join(', '))+'</small></span>'+CHEV+'</button>';
+  }
+  function hearTyped(q) {
+    if (panel) { panel = ''; jumpQ = ''; logDay = today(); }
+    const r = VO.parse(q, S, {now:LS.localStamp(new Date()), day:logDay || today(), hour:new Date().getHours()}); if (!r.items.length) return false;
+    haptic(); voiceShow(q, r); return true;
   }
 
   /* The day at a glance above the timeline. Calories always lead. The rest are only the things this person actually
@@ -9990,7 +10044,10 @@
       case 'weeks': return n === 1 ? 'Weekly' : 'Every ' + n + ' weeks';
       case 'months': return n === 1 ? 'Monthly' : 'Every ' + n + ' months';
       case 'years': return n === 1 ? 'Yearly' : 'Every ' + n + ' years';
-      case 'weekdays': return 'Some weekdays';
+      case 'weekdays': {
+        var mk = (t.days || 127) & 127; if (mk === 127) return 'Daily'; if (mk === 31) return 'Weekdays'; if (mk === 96) return 'Weekends';
+        return 'Every ' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].filter(function (x, i) { return mk >> i & 1; }).join(', ');
+      }
       case 'monthDays': return 'Monthly';
       case 'quarter': return 'Each quarter';
       case 'year': return 'Each year';
@@ -10005,7 +10062,7 @@
     if (t.time >= 0 && sec !== 'later') bits.push(clock(hm2(t.time)));
     if (t.quest) bits.push('<span class="vio">' + ic('spark') + 'Side quest</span>' + (t.lastDone === d && t.todayCount ? '<s></s>' + t.todayCount + (t.todayCount === 1 ? ' time' : ' times') + ' today' : ''));
     if (!todoList && t.list) { var L = HB.findItem(S, 'list', t.list); if (L) bits.push(esc(L.name)); }
-    if (t.repeat && t.repeat !== 'none') bits.push('<span class="rep">' + ic('repeat') + esc(repeatWords(t).toLowerCase()) + '</span>');
+    if (t.repeat && t.repeat !== 'none') bits.push('<span class="rep">' + ic('repeat') + esc(t.repeat === 'weekdays' ? lcFirst(repeatWords(t)) : repeatWords(t).toLowerCase()) + '</span>');
     if (subs.length) bits.push(nd + ' of ' + subs.length + ' steps');
     if (sec === 'overdue') right = '<button class="chip sm" data-act="tlater" data-id="' + id + '">' + ic('moon') + 'Later</button>';
     else if (sec === 'later') right = '<button class="chip sm aq" data-act="tunsnz" data-id="' + id + '">Bring back</button>';
@@ -12625,6 +12682,7 @@
       if (a === 'xfmanual') { var q = fsearch && fsearch.q; fsearch = null; logType = 'food'; logEdit = null; var sc = (logForm.pre || {}).scan; logForm.pre = q ? { name: q } : {}; if (sc) logForm.pre.barcode = logForm.pre.scan = sc; logForm.base = null; logForm.fav = false; logForm.editNums = false; render(); return true; }
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
+      if (a === 'xhear') { hearTyped(id); return true; }
       if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
       if (a === 'xwindlead') { var P1 = QZ.profile(S); P1.wind = P1.wind || {}; if (+id) P1.wind.own = +id; else delete P1.wind.own; save(); render(); toast(+id ? 'Nudge ' + id + ' minutes before bed' : 'Lumen picks the time'); return true; }
       if (/^xev(away|warm|grey|card)$/.test(a)) {
@@ -13285,6 +13343,7 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('.wh-wheel g')) { e.preventDefault(); wholeAct('mwhsel', e.target.closest('.wh-wheel g').getAttribute('data-id')); document.querySelector('.wh-wheel g.sel')?.focus(); return; }
     if (e.key==='Enter' && e.target?.id==='q-people') { e.preventDefault(); qAct('qaddperson'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
+    if (e.key === 'Enter' && e.target?.id === 'event-search' && document.querySelector('#event-options [data-act="xhear"]')) { e.preventDefault(); hearTyped(e.target.value.trim()); return; }
     if (e.key === 'Escape' && e.target?.id === 'jq') { e.preventDefault(); auroraAction('close'); return; }
     if (e.key === 'Escape' && e.target?.id === 'tq') { e.preventDefault(); trendAct('vlistoff'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'tquick') { e.preventDefault(); habAct('tquick', ''); var tq = document.getElementById('tquick'); if (tq && tq.focus) tq.focus(); }

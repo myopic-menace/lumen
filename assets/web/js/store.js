@@ -322,6 +322,16 @@
     return { value: out, errors: errs };
   }
 
+  // What to say when a form can't be saved: which fields, and what is wrong with them. Limits read in the units shown.
+  function complaint(defs, input, errs, units) {
+    var say = 'Check ' + errs.join(', '), bad = defs.filter(function (f) { return errs.indexOf(f.label || f.k) >= 0; });
+    var blank = function (f) { var v = (input || {})[f.k]; return v === undefined || v === null || String(v).trim() === '' || Array.isArray(v) && !v.length; };
+    if (bad.length && bad.every(blank)) return say + ': still empty';
+    var f = bad[0]; if (bad.length !== 1 || f.kind !== 'n' || f.min === undefined || f.max === undefined) return say;
+    var show = function (v, up) { return units === 'us' && US[f.unit] ? (up ? Math.ceil : Math.floor)(toUS(v, f.unit) + (up ? -1e-6 : 1e-6)) : v; }, u = shownUnit(f.unit, units);
+    return say + ': ' + fmtNum(show(f.min, true)) + ' to ' + fmtNum(show(f.max, false)) + (u ? ' ' + u : '');
+  }
+
   /* One pass over the log, kept until the log changes: the live entries of each day in time order, and each habit's
      value per day. Every screen asks for these many times over (a day's summary, a habit's streak, the export), and with
      years of history a fresh scan each time is what made a tap feel slow. add, update, remove, merge and purge all end
@@ -370,7 +380,7 @@
     var T = TYPES[type];
     if (!T) throw new Error('Unknown kind of entry: ' + type);
     var c = clean(T.fields, fields || {}, false);
-    if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+    if (c.errors.length) throw new Error(complaint(T.fields, fields, c.errors, S.units));
     if (type === 'strength') c.value.sets = cleanSets(c.value.sets, c.value.mode);
     var now = opts.now || Date.now();
     var at = opts.at || localStamp(new Date(now));
@@ -464,7 +474,7 @@
     if (!e || e.del) throw new Error('That entry is gone');
     if (fields && fields.at !== undefined && !stampOk(fields.at)) throw new Error('Check the time');
     var c = clean(TYPES[e.type].fields, fields || {}, true);
-    if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+    if (c.errors.length) throw new Error(complaint(TYPES[e.type].fields, fields, c.errors, S.units));
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     if (fields && fields.at) { e.at = fields.at; e.day = dayOf(S, fields.at); }
@@ -498,7 +508,7 @@
       var T = TYPES[r && r.type];
       if (!T) throw new Error('Unknown kind of entry');
       var c = clean(T.fields, r.fields || {}, false);
-      if (c.errors.length) throw new Error('Check ' + c.errors.join(', '));
+      if (c.errors.length) throw new Error(complaint(T.fields, r.fields, c.errors, S.units));
       if (!stampOk(r.at)) throw new Error('Check the time');
       if (opts.notAfter && r.at > opts.notAfter) throw new Error('One of these would be later than now');
     });

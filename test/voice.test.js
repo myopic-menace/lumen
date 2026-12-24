@@ -52,7 +52,7 @@ t('water amounts in ml, ounces, liters and bare numbers', () => {
 t('runs, walks, weight, mood, drinks and a saved supplement', () => {
   const r = V.parse('ran 3 miles in 28 minutes, took my creatine, weighed 182 pounds, feeling good, and two beers', fresh(), { hour: 20 });
   assert.strictEqual(types(r), 'weight,mood,cardio,supplement,alcohol');
-  assert.strictEqual(r.items[0].fields.kg, 82.6);
+  assert.strictEqual(r.items[0].fields.kg, 82.554);
   assert.strictEqual(r.items[1].fields.score, 4);
   assert.deepStrictEqual(r.items[2].fields, { activity: 'Run', min: 28, km: 4.83 });
   assert.strictEqual(r.items[3].fields.dose, 5);
@@ -78,6 +78,52 @@ t('every entry it suggests passes the store checks', () => {
   assert.strictEqual(S.log.length, r.items.length);
   assert.strictEqual(types(r), 'weight,mood,food,food,caffeine,water,alcohol,cardio');
   assert.strictEqual(r.items[7].fields.min, 60);
+});
+
+const N = { hour: 20, now: '2026-12-09T20:10', day: '2026-12-09' }; // a Wednesday
+const one = (s, S, o) => { const r = V.parse(s, S || fresh('us'), o || N); return r.items[0] || {}; };
+const amount = (s, S) => { const x = one(s, S), f = x.fields || {}; return [f.mg, f.ml, f.drinks, f.dose, f.min].find(v => v !== undefined); };
+
+t('a time in the words is the time of the entry', () => {
+  [['coffee at 7am', '2026-12-09T07:00'], ['coffee at 7 a.m.', '2026-12-09T07:00'], ['coffee at 7', '2026-12-09T19:00'], ['coffee at noon', '2026-12-09T12:00'], ['walked 30 min at 5:15pm', '2026-12-09T17:15'],
+    ['2 beers last night at 11', '2026-12-08T23:00'], ['a beer last night at 1', '2026-12-09T01:00'], ['coffee yesterday at 7', '2026-12-08T07:00'], ['coffee 2 hours ago', '2026-12-09T18:10'], ['weighed 184.6 at 6:40am', '2026-12-09T06:40']]
+    .forEach(([s, at]) => { const x = one(s); assert.strictEqual(x.at, at, s); assert.ok(!/night|yester|ago/.test(JSON.stringify(x.fields)), s); });
+  assert.strictEqual(one('coffee').at, undefined); assert.strictEqual(one('coffee at 9pm').at, undefined, 'still to come');
+  assert.strictEqual(one('coffee at 11pm', null, { now: '2026-12-09T08:00', day: '2026-12-09' }).at, '2026-12-08T23:00');
+  assert.strictEqual(one('a beer at 1am', null, { now: '2026-12-10T01:30', day: '2026-12-09' }).at, '2026-12-10T01:00');
+});
+
+t('a day without an hour gives a time marked as a guess', () => {
+  [['coffee this morning', '2026-12-09T08:00'], ['2 beers last night', '2026-12-08T20:00'], ['2 beers yesterday', '2026-12-08T20:00'], ['coffee yesterday', '2026-12-08T12:00'], ['a beer on saturday night', '2026-12-05T20:00']]
+    .forEach(([s, at]) => { const x = one(s); assert.strictEqual(x.at, at, s); assert.strictEqual(x.about, true, s); });
+});
+
+t('one time covers everything said with it, several keep to their own', () => {
+  const r = V.parse('an egg and a coffee at 7am', fresh(), N); assert.deepStrictEqual(r.items.map(x => x.at), ['2026-12-09T07:00', '2026-12-09T07:00']); assert.strictEqual(r.items[0].fields.meal, 'breakfast');
+  assert.deepStrictEqual(V.parse('coffee at 7am, 2 beers at 6', fresh(), N).items.map(x => x.at.slice(11)), ['07:00', '18:00']);
+});
+
+t('ounces, gallons and fractions are sizes, not counts', () => {
+  [['16 oz coffee', 190], ['16 oz of cold brew', 200], ['two cups of coffee', 190], ['1 gallon of water', 3785], ['half a gallon of water', 1893], ['1/2 cup water', 120], ['two 16 oz waters', 946], ['a 12 oz beer', 1], ['a bottle of wine', 5], ['caffeine 200', 200],
+    ['an hour and a half walk', 90], ['walked for an hour and ten minutes', 70]].forEach(([s, v]) => assert.strictEqual(amount(s), v, s));
+  assert.strictEqual(one('200 g of Huel black edition').fields.kcal, 889);
+  assert.strictEqual(V.parse('200 g of toast', fresh(), N).items.length, 0);
+});
+
+t('the dose said is the dose logged', () => {
+  const S = fresh(); LS.saveItem(S, 'supplement', { name: 'Magnesium', dose: 1, unit: 'capsule' }); LS.saveItem(S, 'supplement', { name: 'Omega 3', dose: 2, unit: 'softgel' });
+  [['took 2 magnesium', 2, 'capsule'], ['magnesium', 1, 'capsule'], ['magnesium 400 mg', 400, 'mg'], ['omega 3', 2, 'softgel'], ['creatine 3 g', 3, 'g'], ['took 2 creatine', 10, 'g']]
+    .forEach(([s, d, u]) => { const f = one(s, S).fields; assert.strictEqual(f.dose, d, s); assert.strictEqual(f.unit, u, s); });
+});
+
+t('what did not happen is never logged', () => {
+  ['didn’t have coffee', "didn't have any wine", 'not feeling good', 'feeling not great', 'no coffee but a tea', 'bp 118/76', 'weight 1846', 'rum cake', 'mocha ice cream'].forEach(s => assert.strictEqual(V.parse(s, fresh('us'), N).items.length, 0, s));
+  assert.strictEqual(one("didn't drink").fields.drinks, 0);
+  assert.deepStrictEqual(V.parse('didn’t have coffee', fresh(), N).left, ['didnt have coffee']);
+});
+
+t('a weight keeps its tenth of a pound', () => {
+  for (let lb = 1500; lb < 2300; lb += 7) assert.strictEqual(Math.round(LS.toUS(one('weighed ' + lb / 10).fields.kg, 'kg') * 10), lb);
 });
 
 console.log(n + ' voice tests passed');
