@@ -3108,3 +3108,9 @@ input::placeholder, input { text-overflow: ellipsis; }
 /* ===== 0.137.1: the whole name shows while it is changed; no line above the first row of a card without a heading ===== */
 .ffname { flex-wrap: wrap; justify-content: flex-end; padding-block: 10px; } .ffname input { flex: 1 0 100%; }
 .view .duenow:not(.due-fold) > .dnrow:first-child { border-top: 0; }
+
+/* ===== 0.137.3: blood pressure, both numbers side by side ===== */
+.bpin { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; } .bpin .field { min-width: 0; }
+.view .bpin .field span { white-space: normal; overflow: visible; }
+.view .bpin input { font-size: 28px !important; font-weight: 600; text-align: center; min-height: 64px; min-width: 0; width: 100%; padding-inline: 6px; font-variant-numeric: tabular-nums; }
+.bpin > b { font-size: 26px; font-weight: 400; opacity: .6; line-height: 64px; } .view .bpin + .small { margin-top: 12px; }

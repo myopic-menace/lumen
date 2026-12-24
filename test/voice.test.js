@@ -121,7 +121,7 @@ t('the dose said is the dose logged', () => {
 });
 
 t('what did not happen is never logged', () => {
-  ['didn’t have coffee', "didn't have any wine", 'not feeling good', 'feeling not great', 'no coffee but a tea', 'bp 118/76', 'weight 1846'].forEach(s => assert.strictEqual(V.parse(s, fresh('us'), N).items.length, 0, s));
+  ['didn’t have coffee', "didn't have any wine", 'not feeling good', 'feeling not great', 'no coffee but a tea', 'bp 76/118', 'weight 1846'].forEach(s => assert.strictEqual(V.parse(s, fresh('us'), N).items.length, 0, s));
   ['rum cake', 'mocha ice cream'].forEach(s => assert.deepStrictEqual(V.parse(s, fresh('us'), N).items.map(x => x.type), ['food'], s));
   assert.strictEqual(one("didn't drink").fields.drinks, 0);
   assert.deepStrictEqual(V.parse('didn’t have coffee', fresh(), N).left, ['didnt have coffee']);

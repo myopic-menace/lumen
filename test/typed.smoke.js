@@ -12,7 +12,7 @@ const search = q => { A.tab('today'); A.tab('log'); A.click('fopen', 'events'); 
 
 check('evening starts at five', /Good Evening/.test(A.text()));
 check('coffee finds caffeine', /data-act="ladd" data-id="caffeine"/.test(search('coffee')) && /data-act="xhear" data-id="coffee"/.test(search('coffee')));
-[['beer', 'alcohol'], ['weigh', 'weight'], ['blood pressure', 'metric'], ['waist', 'measure'], ['gratitude', 'note']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="ladd" data-id="' + x[1] + '"')));
+[['beer', 'alcohol'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'metric'], ['waist', 'measure'], ['gratitude', 'note']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="ladd" data-id="' + x[1] + '"')));
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));
 check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /No matching events/.test(search('xyzzy')));
 let was = log().length;

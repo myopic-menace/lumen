@@ -7,6 +7,7 @@
 (function (root) {
   'use strict';
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var BP = root.LumenBP || (typeof require === 'function' ? require('./bp.js') : null);
   var FD = root.LumenFoods || (typeof require === 'function' ? require('./foods.js') : null);
 
   var NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -309,7 +310,7 @@
   }
   function parse(text, S, opts) {
     opts = opts || {};
-    var raw = String(text || '').toLowerCase(), units = S && S.units === 'us' ? 'us' : 'metric';
+    var raw = BP.mark(String(text || '').toLowerCase().replace(/[’']/g, '')), units = S && S.units === 'us' ? 'us' : 'metric';
     var foods = (S && S.items && S.items.food || []).filter(function (x) { return !x.del; }),
       sups = (S && S.items && S.items.supplement || []).filter(function (x) { return !x.del; });
     raw = timeLists(' '.concat(raw).replace(/[’']/g, '').replace(/\bm ?& ?ms?\b/g, 'mms').replace(/^.*$/, plainer).replace(new RegExp('\\b(?:no|without) ' + OFFS + '(?: or ' + OFFS + ')? (?=(?:[a-z]+ ){0,3}(?:sandwich|burger|cheeseburger|salad|sub|burrito|bowl|wrap|toast|tacos?|nachos|pizza)\\b)([^,;.]*)', 'g'), function (m, a, b, r) { return r + ' sans' + a + (b ? ' sans' + b : ''); }).replace(/\b(?:no|without|hold the) ([a-z]+) (?:or|and|no) (?:no )?([a-z]+)/g, function (m, a, b) { var O = new RegExp('^' + OFFS + '$'); return O.test(a) && O.test(b) ? 'no ' + a + ' no ' + b : m; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(/\b(coffee|tea|espresso|americano|cold brew) with (?:a (?:little|splash of|bit of) |some )?((?:oat|almond|soy|skim|whole|2%|coconut) )?milk\b/g, '$1, 2 tbsp $2milk').replace(/\b(2 tbsp (?:[a-z]+ )?milk) and sugar\b/g, '$1, 1 tsp sugar').replace(/\bnever ending\b/g, '').replace(/\bcup (?:o |of )?noodles?\b/g, 'instant ramen').replace(/\b(?:way )?(?:too much|a lot of|lots of|a ton of) pizza\b/g, '4 slices of pizza').replace(/\b(?:two|2|three|3) rolls?,? (?=(?:a |an |one |1 )?(?:california|spicy|tuna|salmon|eel|rainbow|dragon|shrimp|philly|philadelphia))/g, '').replace(/\b(bacon|sausage|ham),? egg,? and cheese on (?:a |an )?(?:[a-z]+ )?(?:bagel|muffin|biscuit|croissant|roll|toast|bread)\b/g, '$1 egg and cheese sandwich').replace(/^.*$/, sharedPlates).replace(/\b(?:picked at|nibbled(?: on| at)?|tasted|sampled) (?:some |a few |the |a |my )?/g, 'a few bites of ').replace(/\b(?:way )?(?:too much|too many|a ton of|tons of|a lot of|lots of) (?=[a-z])(?!at\b|for\b|last\b|today\b|food\b)/g, 'large ').replace(/ on (?:christmas|thanksgiving|easter|new years?)(?: (?:eve|day|morning|night))?\b/g, ' ').replace(PEOPLE, ' ').replace(WHOSE, ' ').replace(PLACES, ' ').replace(/\s+/g, ' ').trim());
@@ -461,7 +462,8 @@
       if (/^(?:i |we )?(?:went )?(?:out|home|over|there|out to eat|to eat|ate out|back)$/.test(p)) return;
       if (!p || /^(?:(?:i|im|my|not|am|do|dont|didnt)\s+)*(weigh|weighed|weight|feel|feeling|felt|mood)\b/.test(p) || /^(i'?m|im|i am|it was|that'?s|that is|thats|nothing|no)\b/.test(p) && !/\bno (alcohol|drinks?|booze)\b/.test(p)) { if (/^no\b/.test(p)) left.push(p); return; }
       if (/^(?:(?:for|a|my|big|late|early|quick)\s+)*(breakfast|brunch|lunch|dinner|supper|snack)$/.test(p)) return;
-      if (/^(bp|blood pressure)\b|\b\d{2,3}\s*(\/|over)\s*\d{2,3}\b/.test(p)) { left.push(p); return; } // needs its own page: two numbers, never a food
+      var bp1 = BP.item(p); if (bp1) { put(bp1); return; }
+      if (/^(bp|blood pressure)\b|\b\d{2,3}\s*(\/|over)\s*\d{2,3}\b/.test(p)) { left.push(p); return; } // numbers that can't be a reading, and never a food
       if (/\b(didnt|did not|havent|have not) (drink|drank|drunk)( any)?( alcohol| at all)?$/.test(p)) p = 'no alcohol';
       if (NOT.test(p) && !/\bno (alcohol|drinks?|booze)\b/.test(p) && !/\b(no|zero|without) (sugar|added|fat|salt|pulp|bun|cal|calorie|carb|ice)\b/.test(p)) { left.push(p); return; }
       var lq = leadQty(p), q = lq.q, rest = lq.rest, eaten = EATEN.test(p);

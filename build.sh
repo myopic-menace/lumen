@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.137.2}"
-CODE="${CODE:-190}"
+VERSION="${VERSION:-0.137.3}"
+CODE="${CODE:-191}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -73,6 +73,8 @@ TZ=America/Denver node test/qol2.smoke.js | tail -1
 TZ=America/Denver node test/bedtime.test.js | tail -1
 TZ=America/Denver node test/remtimes.test.js | tail -1
 TZ=America/Denver node test/remtimes.smoke.js | tail -1
+TZ=America/Denver node test/bp.test.js | tail -1
+TZ=America/Denver node test/bp.smoke.js | tail -1
 TZ=America/Denver node test/logrows.test.js | tail -1
 TZ=America/Denver node test/logrows.smoke.js | tail -1
 TZ=America/Denver node test/roadmap.test.js | tail -1

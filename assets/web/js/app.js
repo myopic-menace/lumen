@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -3011,6 +3011,7 @@
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
     const list=LR.rows(S,LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp'))
       .map(r=>r.group?{name:LR.title(S,r.group),detail:LR.names(r.group),at:r.group[0].at,type:'supplement'}:
+        r.bp?{name:'Blood pressure',detail:BP.text(r.bp),at:r.bp.s.at,type:'metric'}:
         {...entryShown(r.e,false),...(r.e.type==='habit'?habitWhen(r.e):{at:r.e.at}),type:r.e.type,note:r.note})
       .map(e=>({...e,detail:[e.detail,e.note&&goodText(e.note)].filter(Boolean).join(' · '),icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
     if(night?.total>0) list.push({name:'Sleep',detail:nightText(night),icon:'moon',at:wake==null?'':d+'T'+hm2(wake%1440)});
@@ -5484,7 +5485,7 @@
   // Four big tiles, each with its own short screen. Breathing is never typed in: the breathing exercise logs it.
   // Log > Quick add: [type or 'tag', icon, color, short label]
   var QUICK = [['tag', 'flag', 'aqua', 'Tag'], ['water', 'drop', 'aqua', 'Water', '', 'drink hydration glass bottle'], ['caffeine', 'bolt', 'peri', 'Caffeine', '', 'coffee tea espresso latte cold brew matcha soda energy drink'], ['alcohol', 'glass', 'rose', 'Alcohol', '', 'beer wine cocktail drinks liquor spirits cider seltzer'],
-    ['weight', 'scale', 'teal', 'Weight', '', 'weigh scale pounds lb kg body fat'], ['measure', 'tape', 'violet', 'Body size', '', 'waist hips chest neck arm thigh calf measurement inches'], ['note', 'pen', 'violet', 'Journal', '', 'note gratitude diary win'], ['metric', 'flask', 'teal', 'Health number', '', 'blood pressure bp glucose sugar temperature fever ketones cholesterol a1c lab sauna cold plunge']];
+    ['weight', 'scale', 'teal', 'Weight', '', 'weigh scale pounds lb kg body fat'], ['measure', 'tape', 'violet', 'Body size', '', 'waist hips chest neck arm thigh calf measurement inches'], ['note', 'pen', 'violet', 'Journal', '', 'note gratitude diary win'], ['bp', 'pulse', 'rose', 'Blood pressure', '', 'bp systolic diastolic cuff reading hypertension'], ['metric', 'flask', 'teal', 'Health number', '', 'glucose sugar temperature fever ketones cholesterol a1c lab sauna cold plunge']];
   var LOG_ORDER = ['mood', 'food', 'supplement', 'water', 'caffeine', 'alcohol', 'strength', 'cardio', 'weight', 'measure', 'note', 'metric'];
   function shown(f) { return LS.shownUnit(f.unit, S.units); }
   function toShow(f, v) { if (v === undefined || v === null) return ''; var x = S.units === 'us' ? LS.toUS(v, f.unit) : v; return Math.round(x * 10) / 10; }
@@ -5797,13 +5798,13 @@
     var groups = {};
     OP.measures.forEach(function (m, i) { (groups[m[2] || 'Other'] = groups[m[2] || 'Other'] || []).push([m[0], measureUnit(m), i]); });
     var opts = Object.keys(groups).sort().map(function (g) {
-      return '<optgroup label="' + esc(g) + '">' + groups[g].sort(function (a, b) { return a[0].localeCompare(b[0]); }).map(function (m) {
+      return '<optgroup label="' + esc(g) + '">' + groups[g].filter(function (m) { return !bpNamed(m[0]); }).sort(function (a, b) { return a[0].localeCompare(b[0]); }).map(function (m) {
         return '<option value="' + m[2] + '">' + esc(m[0] + ' (' + m[1] + ')') + '</option>';
       }).join('') + '</optgroup>';
     }).join('');
     var recent = [], seen = {};
-    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
-    return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose, or type your own</option>' + opts + '</select></label>' +
+    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !bpNamed(k) && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
+    return '<label class="field"><span>Common measurements</span><select id="lf-preset"><option value="">Choose, or type your own</option><option value="bp">Blood pressure</option>' + opts + '</select></label>' +
       (recent.length ? '<div class="kicker">Recent</div><div class="chips">' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '');
   }
   // Common glass and bottle sizes (and your usual amount first) under the water amount: a tap fills it in.
@@ -5821,8 +5822,40 @@
     var exact = x.rec.avg >= 30 && x.rec.avg <= 230, avg = exact ? Math.round(x.rec.avg) : ZN.average(x.rec.bins); if (!avg) return '';
     return '<div class="between hrclear"><span class="small">Heart rate from the ring<br><b>' + (exact ? '' : 'About ') + avg + ' bpm on average' + (exact && x.rec.peak >= avg ? ', ' + Math.round(x.rec.peak) + ' highest' : '') + (ZN.counts(x.id, x.rec) ? '' : ', not counted') + '</b></span><button class="chip" data-act="lhrclear" data-id="' + esc(x.id) + '">Clear</button></div>';
   }
+  /* 0.137.3: blood pressure is one reading, so both numbers are typed on one form (bp.js). A top number logged alone in an
+     older version opens here too, with the other box empty. */
+  function bpNamed(n) { return /systolic|diastolic|^(sbp|dbp|bp|blood pressure)$/i.test(String(n || '').trim()); }
+  function bpEdit() { return logEdit ? BP.of(S, LS.find(S, logEdit)) : null; }
+  function bpForm() {
+    var p = bpEdit(), pre = !p && logForm.pre || {}, s = p ? p.s && p.s.value : pre.sys, d = p ? p.d && p.d.value : pre.dia, one = p && (p.s || p.d);
+    var box = function (id, lab, v, ph) { return '<label class="field"><span>' + lab + '</span><input id="' + id + '" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="' + ph + '" value="' + esc(v === undefined ? '' : v) + '"></label>'; };
+    var last = p ? null : BP.pairs(LS.ofType(S, 'metric').filter(function (e) { return e.day <= today(); })).pop();
+    return '<div class="glass card" id="logform"><h2>' + (p ? 'Edit blood pressure' : 'Blood pressure') + '</h2><div class="bpin">' +
+      box('lf-sys', 'Top number', s, '120') + '<b aria-hidden="true">/</b>' + box('lf-dia', 'Bottom number', d, '80') + '</div>' +
+      (last ? '<p class="small muted">Last time: ' + esc(BP.text(last)) + ', ' + esc(nice(last.s.day, true)) + '</p>' : '') + whenField(one ? one.at : pre.at || nowAt(logDay)) +
+      '<details class="more"><summary>More details</summary><label class="field"><span>Source or conditions <i>optional</i></span><input id="lf-method" autocomplete="off" placeholder="Home cuff, left arm" value="' + esc(one && one.method || '') + '"></label></details>' +
+      '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button>' + (p ? '<button class="btn danger" data-act="ldel" data-id="' + esc(one.id) + '">Delete</button>' : '') + '</div>';
+  }
+  function bpSave() {
+    var p = bpEdit(), f = { sys: val('lf-sys').trim(), dia: val('lf-dia').trim(), method: val('lf-method') }, both = BP.two(f.sys) || BP.two(f.dia), at = readWhen(p && (p.s || p.d));
+    if (both) Object.assign(f, both);
+    ['sys', 'dia'].forEach(function (k) { if (typeof f[k] === 'string' && f[k] && !/^\d+(\.\d+)?$/.test(f[k])) throw new Error('Type both numbers, such as 120 and 80'); });
+    if (p) { BP.save(S, p, f, at); bpDone(); render(); toast('Saved'); return; }
+    var es = BP.add(S, f, { at: at }); bpDone(); render(); toastUndo(bpLogged(es), function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+  }
+  function bpDone() { logForm.pre = {}; logType = logEdit = null; clearLogDraft(); save(); haptic(); }
+  function bpLogged(es) { return 'Blood pressure ' + BP.words(es[0].value, es[1].value) + ' logged ' + (es[0].day === today() ? 'at ' : 'for ' + nice(es[0].day, true) + ', ') + clock(es[0].at.slice(11)); }
+  function bpOpen(pre) { logAct('ladd', 'bp'); if (pre) { logForm.pre = pre; render(); } bpFocus(pre && pre.sys ? 'lf-dia' : 'lf-sys'); }
+  function bpFocus(id) { var el = document.getElementById(id); if (el && el.focus) el.focus(); }
+  // Three digits (two when it starts with 4 to 9) finish the top number, so the cursor moves on by itself.
+  function bpTyped(el) {
+    var two = BP.two(el.value), low = document.getElementById('lf-dia'); if (!low) return;
+    if (two) { document.getElementById('lf-sys').value = two.sys; low.value = two.dia; low.focus(); }
+    else if (el.id === 'lf-sys' && !low.value && /^([1-3]\d\d|[4-9]\d)$/.test(el.value)) low.focus();
+  }
   function logForm() {
     if (pickedMode()) return pickedForm();
+    if (logType === 'bp' || bpEdit()) return bpForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
     var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit health number' : 'Add a health number') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
     if (type === 'metric' && !e) h += metricPicker();
@@ -6078,7 +6111,7 @@
     v.items.forEach(function (x, i) {
       h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + whenSaid(x) : '')) + '</i></span></button>';
       if (x.est && x.on) h += '<p class="small muted vlike">' + esc(x.like ? 'An estimate, from ' + x.like : 'An estimate') + '</p><div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip' + ((x.size || 'usual') === z[0] ? ' on' : '') + '" data-act="lvsize" data-id="' + i + ':' + z[0] + '" aria-pressed="' + ((x.size || 'usual') === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
-      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">Add the minutes for ' + esc(x.fields.activity.toLowerCase()) + '</button>';
+      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">' + (x.type === 'bp' ? 'Add the bottom number' : 'Add the minutes for ' + esc(x.fields.activity.toLowerCase())) + '</button>';
     });
     if (v.unknown.length) {
       v.unknown.forEach(function (u, i) {
@@ -6106,16 +6139,17 @@
     else if (a === 'lvest') { var ue = v.unknown.splice(i, 1)[0], kc = +id.split(':')[1], un = ue.phrase.charAt(0).toUpperCase() + ue.phrase.slice(1); v.items.push({ type: 'food', fields: { name: un, meal: v.meal, qty: 1, unit: kc === 200 ? 'snack' : kc === 600 ? 'meal' : 'big meal', kcal: kc, db: EST }, label: un, detail: 'about ' + num(kc) + ' kcal', on: true, at: ue.at || undefined, about: ue.about }); haptic(); render(); }
     else if (a === 'lvname') { var u = v.unknown.splice(i, 1)[0]; v.items.push({ type: 'food', at: u.at || undefined, about: u.about, fields: { name: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), meal: v.meal }, label: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), detail: 'name only, no calories', on: true }); render(); }
     else if (a === 'lvfind') { var f = v.unknown.splice(i, 1)[0]; render(); searchOnline(f.phrase); }
-    else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.at ? Object.assign({ at: x.at }, x.fields) : x.fields; logForm.base = null; render(); }
+    else if (a === 'lvopen') { var x = v.items.splice(i, 1)[0]; logType = x.type; logEdit = null; logForm.pre = x.at ? Object.assign({ at: x.at }, x.fields) : x.fields; logForm.base = null; render(); if (x.type === 'bp') bpFocus('lf-dia'); }
     else if (a === 'lvsave') {
-      var at = flow === 'food' ? flowStamp() : nowAt(logDay || today()), done = [], bad = [];
+      var at = flow === 'food' ? flowStamp() : nowAt(logDay || today()), done = [], bad = []; let count = 0, bpSaid = null;
       v.items.filter(x=>x.on).forEach(x=>{
         try {
           const fields = x.type === 'food' && flow === 'food' && foodMeal && !x.at && !v.named ? {...x.fields,meal:foodMeal} : x.fields;
           const when = {at: x.at || at}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
-          done.push(LS.add(S,x.type,fields,when));
+          if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
+          else { done.push(LS.add(S,x.type,fields,when)); count++; }
         } catch (e) { bad.push(x.label); }
       });
       v.items = v.items.filter(function (x) { return !x.on; });
@@ -6123,7 +6157,7 @@
       justLogged(done); if (flow === 'food') rememberFood(done.filter(function (e) { return e.type === 'food'; }));
       save(); haptic(); render();
       if (bad.length) toast('Could not log ' + bad.join(', '));
-      else if (done.length) toastUndo(done.length === 1 ? loggedText(done[0]) : done.length + ' entries logged', function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+      else if (done.length) toastUndo(count > 1 ? count + ' entries logged' : bpSaid ? bpLogged(bpSaid) : loggedText(done[0]), function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
     }
     return true;
   }
@@ -6616,9 +6650,15 @@
         if (sg2.plan.sets) cur2.loadStepKg = raw > 0 ? (S.units === 'us' ? LS.fromUS(raw, 'kg') : raw) : undefined; else cur2.cardioStepMin = raw > 0 ? raw : undefined;
         steps[sg2.key] = cur2; save(); toast('Step saved');
       }
+      else if (a === 'lsave' && (logType === 'bp' || bpEdit())) { bpSave(); return true; }
       else if (a === 'lsave') {
         var isStr = logType === 'strength' || logEdit && (LS.find(S, logEdit) || {}).type === 'strength';
         var r = isStr ? readStrength() : pickedMode() ? readPicked() : readForm(), added = null;
+        // A blood pressure typed as an ordinary health number moves to its own form, so it is never half a reading.
+        if (logType === 'metric' && bpNamed(r.fields.name)) {
+          var typed = val('lf-value'), low1 = /diastolic|^dbp$/i.test(r.fields.name), num1st = parseFloat(typed);
+          bpOpen(Object.assign({ at: r.at }, BP.two(typed) || (num1st > 0 ? low1 ? { dia: num1st } : { sys: num1st } : {}))); return true;
+        }
         if (logEdit) {
           var was = LS.find(S, logEdit) || {}, at0 = was.at, good = LR.gratitude(S, was), goodEl = good && document.getElementById('lf-good');
           r.fields.at = r.at; RT.edited(S, LS.update(S, logEdit, r.fields), at0);
@@ -6637,7 +6677,7 @@
         if (added && flow === 'food' && added.type === 'food') { rememberFood([added]); haptic(); render(); return true; }
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
-      else if (a === 'ldel') { if (LS.remove(S, id)) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
+      else if (a === 'ldel') { if (BP.whole(S, [id]).filter(function (x) { return LS.remove(S, x); }).length) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
       else if (a === 'lhrclear') {
         var hrWas = S.hrz && S.hrz[id]; if (!hrWas) return true;
         delete S.hrz[id]; cache = {}; save(); keepInputs();
@@ -6662,7 +6702,7 @@
       else if (a === 'lbungo') { if (bundle) bundleSave(); return true; }
       else if (a === 'lbulkno') { bulk = null; }
       else if (a === 'lall') { logAll = !logAll; entMenu = null; }
-      else if (a === 'lbulkpick' && bulk) { var bv = val('lb-day'); if (bv) bulk.to = bv; bulk.ids = bulk.ids.indexOf(id) >= 0 ? bulk.ids.filter(function (x) { return x !== id; }) : bulk.ids.concat([id]); }
+      else if (a === 'lbulkpick' && bulk) { var bv = val('lb-day'); if (bv) bulk.to = bv; bulk.ids = bulk.ids.indexOf(id) >= 0 ? bulk.ids.filter(function (x) { return BP.whole(S, [id]).indexOf(x) < 0; }) : bulk.ids.concat(BP.whole(S, [id])); }
       else if (a === 'lbulkgo' && bulk) {
         var toD = val('lb-day') || bulk.to;
         if (!toD || toD > today()) { toast('Pick a day up to today'); return true; }
@@ -6679,7 +6719,7 @@
       else if (a === 'ldelu') { entMenu = null; deleteWithUndo(id); }
       else return false;
     } catch (err) { toast(err.message); return true; }
-    haptic(); render(a === 'ledit' || a === 'ladd'); return true;
+    haptic(); render(a === 'ledit' || a === 'ladd'); if (a === 'ladd' && id === 'bp') bpFocus('lf-sys'); return true;
   }
 
   /* ---------- strength form, next-session suggestions, one-tap food, next action ---------- */
@@ -6758,7 +6798,7 @@
   /* 37.1 Entry actions: the ⋯ button (or a long press) on a Log row offers Edit, Log again now and Delete.
      Log again makes a new entry with a fresh id at today's date and the current time; Delete can be undone. */
   var entMenu = null, bulk = null, logAll = false, grpOpen = {};
-  function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note', 'cycle', 'glp'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc'; }
+  function canRepeat(e) { return !!e && !e.del && !e.backfilled && LS.TYPES[e.type] && ['mood', 'dailyTag', 'exam', 'note', 'cycle', 'glp'].indexOf(e.type) < 0 && e.src !== 'review' && e.src !== 'hc' && !BP.side(e); }
   function logAgain(id) {
     var e = LS.find(S, id); if (!canRepeat(e)) return;
     var f = {}; Object.keys(e).forEach(function (k) { if (['id', 'type', 'at', 'day', 'mod', 'src', 'del', 'combo', 'backfilled'].indexOf(k) < 0) f[k] = e[k]; });
@@ -6770,11 +6810,11 @@
   }
   function deleteWithUndo(id) {
     var e = LS.find(S, id); if (!e || e.del) return;
-    var copy = JSON.parse(JSON.stringify(e)), name = fmtEntry(e).name;
-    if (!LS.remove(S, id)) return;
-    if (logEdit === id) logEdit = null;
+    var ids = BP.whole(S, [id]), copies = JSON.parse(JSON.stringify(ids.map(function (x) { return LS.find(S, x); }))), name = ids.length > 1 ? 'Blood pressure' : fmtEntry(e).name;
+    if (!ids.filter(function (x) { return LS.remove(S, x); }).length) return;
+    if (ids.indexOf(logEdit) >= 0) logEdit = null;
     save(); render();
-    toastUndo(name + ' deleted', function () { if (LS.undelete(S, copy)) { save(); render(); toast('Restored'); } });
+    toastUndo(name + ' deleted', function () { if (copies.filter(function (c) { return LS.undelete(S, c); }).length) { save(); render(); toast('Restored'); } });
   }
   /* 37.5 Wrong-unit fix for the picked entries: say what the numbers really were, see each old and new value,
      then confirm. LS.reunit checks every value before changing any. */
@@ -7528,7 +7568,7 @@
       ['sex','heart','rose','Sexual health','','libido']];
     if (cycleOn()) other.push(['cycle','drop','rose','Cycle',cycleSub(d)]);
     if (glpOn()) other.push(['glp','pill','violet',GL.settings(S).name,glpLine(),'glp-1 medication injection shot dose ozempic wegovy mounjaro zepbound semaglutide tirzepatide']);
-    other.push(...QUICK.filter(q => q[0] !== 'tag'));
+    other.push(...QUICK.filter(q => q[0] !== 'tag' && !(q[0] === 'bp' && LS.ofType(S,'metric').some(e => BP.side(e) && e.day > SC.addDays(today(),-120)))));
     const row = ([id,icon,tone,title,sub,keywords,action]) => {
       if (term && ![title,sub,keywords].join(' ').toLowerCase().includes(term)) return '';
       const act = action || (id === 'breathe' ? 'bquick' : id === 'tag' ? 'ltag' : QUICK.some(q => q[0] === id) ? 'ladd' : 'fopen');
@@ -7536,6 +7576,9 @@
         badge(icon,tone,true)+'<span><b>'+esc(title)+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+
         '</span>'+(action ? '<span class="quick-plus">'+ic('plus')+'</span>' : CHEV)+'</button>';
     };
+    // Someone who logs their blood pressure finds it on Log itself, not two pages in.
+    const cuff = QUICK.find(q => q[0] === 'bp'), used = LS.ofType(S,'metric').some(e => BP.side(e) && e.day > SC.addDays(today(),-120));
+    if (used) browse.splice(1,0,cuff);
     if (inline) return browse.map(row).join('');
     if (flow === 'other') return '<div class="glass sk-list">' + other.map(row).join('') + '</div>';
     const quick = [];
@@ -7613,6 +7656,12 @@
       '<button class="chip" data-act="ldelu" data-id="' + id + '">Delete</button></div>';
     return h;
   }
+  // A blood pressure reading: both numbers on one row, opened, moved and deleted together.
+  function bpRow(p) {
+    const id=esc(p.s.id);
+    return '<button class="tl-row" data-act="ledit" data-id="'+id+'">'+rowTime(p.s)+badge('pulse','rose',true)+'<span><b>Blood pressure</b><small>'+esc([BP.text(p),p.s.method].filter(Boolean).join(' · '))+'</small></span></button>'+
+      (entMenu===p.s.id ? '<div class="chips emenu tl-menu"><button class="chip" data-act="ledit" data-id="'+id+'">Edit</button><button class="chip" data-act="ldelu" data-id="'+id+'">Delete</button></div>' : '');
+  }
   function goodText(note) { return 'Good things: ' + QZ.goodLines(note.text).join(' · '); }
   // Supplements and meds taken together: one row. A tap lists them, each still its own entry to edit or delete.
   function logGroup(g) {
@@ -7665,7 +7714,7 @@
       (es.length > 1 ? '<button class="chip" data-act="lbulk">Move to another day</button><button class="chip" data-act="lbulk" data-id="unit">Fix a wrong unit</button>' : '') + '</div>';
     if (!es.length) h += '<div class="empty-log">' + ic('pen') + '<b>' + (d === today() ? 'Nothing logged yet today' : 'Nothing logged that day') + '</b><span>Choose a category above to log your first entry.</span></div>';
     if (bulk) h += '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries that were typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
-    if (!bulk) rows.reverse().forEach(function (r) { h += r.group ? logGroup(r.group) : logRow(r.e, r.note); });
+    if (!bulk) rows.reverse().forEach(function (r) { h += r.bp ? bpRow(r.bp) : r.group ? logGroup(r.group) : logRow(r.e, r.note); });
     else es.forEach(function (e) {
       var on = bulk.ids.indexOf(e.id) >= 0;
       h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(fmtEntry(e).name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
@@ -9273,6 +9322,7 @@
     else if (a === 'fklabadd') { logAct('ladd', 'metric'); return true; }
     else if (a === 'fkmark') {
       var mk = CR.MARKERS.filter(function (m) { return m.name === id; })[0];
+      if (mk && bpNamed(mk.name)) { bpOpen(); return true; }
       logAct('ladd', 'metric');
       if (mk) { logForm.pre = { name: mk.name, unit: mk.unit }; render(); }
       return true;
@@ -12094,7 +12144,7 @@
       var d = JSON.parse(raw);
       if (!d || d.v !== 1 || !(Date.now() - d.at < 864e5) || !d.vals || typeof d.vals !== 'object') return null;
       if (d.edit) { var e = LS.find(S, d.edit); if (!e || e.del || e.mod !== d.mod) return null; logEdit = d.edit; logType = null; }
-      else if (LS.TYPES[d.type]) { logType = d.type; logEdit = null; logForm.pre = {}; } else return null;
+      else if (LS.TYPES[d.type] || d.type === 'bp') { logType = d.type; logEdit = null; logForm.pre = {}; } else return null;
       logDay = /^\d{4}-\d\d-\d\d$/.test(d.day || '') && d.day <= today() ? d.day : today();
       logForm.sets = Array.isArray(d.sets) ? d.sets : null; logForm.mode = d.mode || null;
       tab = 'log';
@@ -13480,7 +13530,7 @@
     if (a === 'mwhgo') {
       if (id === 'check') { metAct('mopen', 'checks'); return true; }
       if (id === 'blood') safetyAct('labs');
-      else if (id === 'bp') { openLogDay(today()); logAct('ladd', 'metric'); }
+      else if (id === 'bp') { openLogDay(today()); bpOpen(); }
       else if (id === 'kg') { openLogDay(today()); logAct('ladd', 'weight'); }
       else if (id === 'teeth') L.runAction('careoral');
       else if (id === 'sleep') metAct('mopen', 'tonight');
@@ -13799,6 +13849,7 @@
     // The wheel's petals are drawn shapes, so a keyboard needs telling that they are buttons.
     if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('.wh-wheel g')) { e.preventDefault(); wholeAct('mwhsel', e.target.closest('.wh-wheel g').getAttribute('data-id')); document.querySelector('.wh-wheel g.sel')?.focus(); return; }
     if (e.key==='Enter' && e.target?.id==='q-people') { e.preventDefault(); qAct('qaddperson'); return; }
+    if (e.key === 'Enter' && e.target && (e.target.id === 'lf-sys' || e.target.id === 'lf-dia')) { e.preventDefault(); if (e.target.id === 'lf-sys') bpFocus('lf-dia'); else logAct('lsave'); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'lf-q') { e.preventDefault(); foodSearch(e.target.value); }
     if (e.key === 'Enter' && e.target?.id === 'event-search' && document.querySelector('#event-options [data-act="xhear"]')) { e.preventDefault(); hearTyped(e.target.value.trim()); return; }
     if (e.key === 'Escape' && e.target?.id === 'jq') { e.preventDefault(); auroraAction('close'); return; }
@@ -14059,6 +14110,7 @@
   });
 
   $view.addEventListener('input', function (e) {
+    if (e.target && (e.target.id === 'lf-sys' || e.target.id === 'lf-dia')) { bpTyped(e.target); return; }
     if (!e.target) return;
     if (quiz?.kind==='evening' && ['q-line','q-people','q-social','q-tom'].includes(e.target.id)) { keepQuiz(); rememberReview(); }
     if (quiz?.kind==='morning' && /^q-g[0-2]$/.test(e.target.id || '')) keepQuiz();
@@ -14117,7 +14169,8 @@
     if (e.target && /^ci-(energy|stress)$/.test(e.target.id || '')) ciInput(e.target);
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-other') && e.target.value === '__other') pickOther(e.target);
     else if (e.target.id === 'lf-name' && logType === 'caffeine') { var mg = document.getElementById('lf-mg'), c = CAF_MG[String(e.target.value).toLowerCase()]; if (mg && !mg.value && c) mg.value = c; }
-    if (e.target.id === 'lf-preset' && e.target.value !== '') {
+    if (e.target.id === 'lf-preset' && e.target.value === 'bp') bpOpen();
+    else if (e.target.id === 'lf-preset' && e.target.value !== '') {
       var m = OP.measures[+e.target.value], nm = document.getElementById('lf-name'), un = document.getElementById('lf-unit');
       if (m && nm && un) { nm.value = m[0]; un.value = measureUnit(m); var vv = document.getElementById('lf-value'); if (vv) vv.focus(); }
     }

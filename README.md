@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.137.3** · [Blood pressure in one go, tapped, typed or said](releases/notes-0.137.3.md)
+
 **0.137.2** · [Two small fixes, for sleep from Health Connect and for typed food](releases/notes-0.137.2.md)
 
 **0.137.1** · [Usuals stay as you saved them, and numbers and drinks read right](releases/notes-0.137.1.md)

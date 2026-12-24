@@ -12,6 +12,7 @@
      days: { 'YYYY-MM-DD': tokens } }. Plain JS, no DOM. */
 (function (root) {
   'use strict';
+  var BP = root.LumenBP || require('./bp.js');
   var TYPES = { weight: 1, water: 1, food: 1, caffeine: 1, cardio: 1, workout: 1, strength: 1, metric: 1 };
   var EXERCISE = { cardio: 1, workout: 1, strength: 1 };
   // Cardio names to Health Connect exercise types (android.health.connect ExerciseSessionType).
@@ -42,15 +43,9 @@
   }
   function resend(S, which) { var W = state(S); (S.log || []).forEach(function (e) { if (e && !e.del && which(e)) delete W.done[e.id]; }); }
 
-  // Blood pressure is logged as two numbers. The top one carries the record; its partner is the nearest bottom one within 30 minutes.
-  function isBp(e, top) { return e.type === 'metric' && !e.del && /mm\s*hg/i.test(e.unit || '') && (top ? /systolic|^sbp$/i : /diastolic|^dbp$/i).test(e.name || '') && !(top && /diastolic/i.test(e.name)); }
+  // Blood pressure is saved as two numbers. The top one carries the record, with the bottom one of the same reading (bp.js).
+  function lowsOf(log) { var m = {}; BP.pairs(log).forEach(function (p) { m[p.s.id] = p.d; }); return m; }
   function isVo2(e) { return e.type === 'metric' && /^VO[₂2] max/i.test(e.name || '') && /^mL\/kg\/min$/i.test(e.unit || ''); }
-  function minOf(at) { return Date.parse(String(at).slice(0, 16) + ':00Z') / 60000; }
-  function lower(e, lows) {
-    var best = null, gap = 31;
-    (lows || []).forEach(function (x) { var g = Math.abs(minOf(x.at) - minOf(e.at)); if (g < gap) { gap = g; best = x; } });
-    return best;
-  }
   // The records one entry becomes. Workouts without a length can't be a session and are left out.
   function records(e, lows) {
     var p = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(e.at || ''); if (!p) return [];
@@ -72,7 +67,7 @@
     if (e.type === 'caffeine') return e.mg > 0 && !e.food ? [rec({ kind: 'food', name: String(e.name || 'Caffeine').slice(0, 100), meal: '', n: { caffeine: e.mg } })] : [];
     if (e.type === 'metric') {
       if (isVo2(e)) return [rec({ kind: 'vo2', v: +e.value })];
-      var low = isBp(e, true) ? lower(e, lows) : null;
+      var low = lows && lows[e.id];
       return low && +e.value > +low.value ? [rec({ kind: 'bp', sys: +e.value, dia: +low.value })] : [];
     }
     if (EXERCISE[e.type]) {
@@ -255,10 +250,10 @@
   function plan(S, today, limit = Infinity, skip = [], ctx = null) {
     var W = state(S), out = { put: [], del: [], mark: {}, days: {}, needs: null }, K = ctx && ctx.seen;
     if (!W.on) return out;
-    var from = W.since || '', lows = (S.log || []).filter(function (e) { return e && isBp(e, false); });
+    var from = W.since || '', lows = lowsOf(S.log);
     for (const e of S.log || []) {
       if (!e || !TYPES[e.type] || !e.day || e.day < from || e.src === 'hc') continue;
-      const had = W.done[e.id], low = !e.del && isBp(e, true) ? lower(e, lows) : null, mod = low ? Math.max(e.mod, low.mod) : e.mod;
+      const had = W.done[e.id], low = !e.del && lows[e.id], mod = low ? Math.max(e.mod, low.mod) : e.mod;
       let gone = !!e.del, put = null;
       if (ctx && EXERCISE[e.type] && !gone) {
         const day = String(e.at).slice(0, 10), looked = K && day > K.after;
