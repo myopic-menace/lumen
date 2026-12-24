@@ -71,9 +71,12 @@
     // An early bedtime: from 7 PM, an hour and a half or more, and awake 45 minutes at most before the rest.
     var early = function (a, b) { return hour(a) >= 19 && span(a) >= 1.5 * H && b.s - a.e <= 0.75 * H; };
     // The same sleep can be written twice, or once whole and once in pieces: the longest stands, or one with
-    // stages that is nearly as long (80%).
+    // stages that is nearly as long (80%), in one piece or several.
     var worth = function (s) { return span(s) * (s.stages ? 1.25 : 1); };
-    list.slice().sort(function (a, b) { return worth(b) - worth(a); }).forEach(function (s) { if (!left.some(function (x) { return s.s < x.e && s.e > x.s; })) left.push(s); });
+    var bare = function (s) {
+      return !s.stages && list.reduce(function (t, x) { return t + (x.stages ? Math.max(0, Math.min(x.e, s.e) - Math.max(x.s, s.s)) : 0); }, 0) >= 0.8 * span(s);
+    };
+    list.filter(function (s) { return !bare(s); }).sort(function (a, b) { return worth(b) - worth(a); }).forEach(function (s) { if (!left.some(function (x) { return s.s < x.e && s.e > x.s; })) left.push(s); });
     left.sort(function (a, b) { return a.s - b.s; });
     while (left.length) {
       var i = 0; left.forEach(function (s, k) { if (span(s) > span(left[i])) i = k; });
