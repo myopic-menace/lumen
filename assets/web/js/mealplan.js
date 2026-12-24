@@ -39,6 +39,8 @@
       t = pm ? p : am ? a : add ? (h >= 7 && h < 12 ? a : p) : a > now ? a : p;
     }
     if (!add && t <= now) return null;
+    // "Burrito at 11" at half past noon was this morning: nobody plans a meal for 11 at night without saying so.
+    if (!add && !ap && !pm && h <= 12 && t >= 1320 && t - 720 <= now) return null;
     var name = (s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length)).replace(/\s+/g, ' ').replace(/^[\s,.;!?-]+|[\s,.;!?-]+$/g, '')
       .replace(/^(?:(?:i'?m|i am|we'?re|we are|i'?ll|i will|we'?ll|plan|planning|going|having|have|getting|get|eating|eat|be|to|for|on|out to|a|an)\s+)+/i, '').trim();
     if (name.replace(/[^a-z]/ig, '').length < 2) return null;

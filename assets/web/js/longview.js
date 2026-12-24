@@ -112,7 +112,7 @@
     var a = m.range.low, b = m.range.high, d = m.range.drift;
     if (b <= m.score + 1 || b <= d + 1) return '<p><strong>Holding is the goal now.</strong> There is little left to gain, and plenty worth keeping.</p>';
     var by = add(m.today, 182), y = by.slice(0, 4) !== m.today.slice(0, 4);
-    return '<p>Follow the plan and expect <strong>' + (a === b ? 'about ' + a : a + ' to ' + b) + '</strong> by ' + when(by, y ? { day: undefined, year: 'numeric' } : { day: undefined }) + '. Change nothing and it stays near ' + d + '.</p>';
+    return '<p>Follow the plan and expect <strong>' + (a === b ? 'about ' + a : a + ' to ' + b) + '</strong> by ' + when(by, y ? { day: undefined, year: 'numeric' } : { day: undefined }) + '. ' + (Math.abs(d - m.score) < 3 ? 'Change nothing and it stays near ' + d : 'Keep on as you are and it ' + (d > m.score ? 'rises' : 'drops') + ' to about ' + d) + '.</p>';
   }
   function mood(m) {
     var o = m.plan.mode, t = o === 'return' ? '<b>Welcome back.</b> Last week does not count against you. Training restarts at about 60%, and sleep stays as it was.' : o === 'rest' ? '<b>Training is paused</b> while you are unwell or hurt. Nothing counts as missed.' : o === 'light' ? '<b>A lighter week.</b> Training is at about 60%. It does not count as missed.' : '';

@@ -182,6 +182,10 @@
     n = n || 8;
     var seen = {}, out = { mine: [], basics: [] };
     if (norm(q).length < 2) return out;
+    // "2 eggs": the amount in front is not part of the name, unless a name really starts with it ("2% milk").
+    var amt = /^(\d+(?:\.\d+)?|\d\/\d|an?|one|two|three|four|five|six|half an?)\s+(?:of\s+)?(\D.*)$/i.exec(String(q).trim());
+    if (amt && !(mine || []).concat(BASICS).some(function (x) { return score(q, x.name, x.words); })) q = amt[2];
+    if (norm(q).length < 2) return out;
     (mine || []).map(function (x) { var s = score(q, x.name); return { x: x, s: s ? s + 40 + Math.min(30, (x.uses || 0) * 3) + (x.fav ? 20 : 0) : 0 }; })
       .filter(function (o) { return o.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, n)
       .forEach(function (o) { seen[norm(o.x.name)] = 1; out.mine.push(o.x); });

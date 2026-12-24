@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.133.8** · [Typing or saying what to log works for whole sentences, with the time you said](releases/notes-0.133.8.md)
+
 **0.133.7** · [Long work finishes in the background, and one failed request no longer ends the rest](releases/notes-0.133.7.md)
 
 **0.133.5** · [Fixes from going through every part of the app, one at a time](releases/notes-0.133.5.md)
