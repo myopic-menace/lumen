@@ -72,6 +72,11 @@ async function closed(st, ring, now, lastSync) {
     g = await closed(g.st, ring, at(last, 580)); assert(g.done.wait, 'just up: the newest reading is still sleep');
     g = await closed(g.st, ring, at(last, 610));
     assert(!g.done.wait && !g.done.skip && /8h 45m asleep/.test(g.done.text) && g.st.days[last].total > 8.5 * 3600, JSON.stringify(g.done));
+    // Up at 6, a look at Lumen, then back to sleep: the night stays, grows, and the summary still waits.
+    const R2 = new Ring(at(addDay(D0, -1), 720)), nights = []; for (let i = 0; i < N; i++) nights.push({ s: at(addDay(D0, i), -75), e: at(addDay(D0, i), i === N - 1 ? 350 : 400), hr: 54, rm: 48 });
+    nights.push({ s: at(last, 380), e: at(last, 540), hr: 54, rm: 48 }); nights.forEach(x => R2.sleep(x)); R2.minutes(at(addDay(D0, -1), 720), at(last, 1300), t => nights.some(x => t >= x.s && t < x.e) ? .9 : 1.6); for (let t = at(D0, -600); t < at(last, 1300); t += 216e5) R2.clock(t);
+    const B = await upTo(R2); await B.at(at(last, 372), false); const first = B.st().days[last].total; assert(first > 6 * 3600);
+    g = await closed(B.st(), R2, at(last, 450)); assert(g.done.wait && g.st.days[last].total >= first && !g.st.nightOpen); g = await closed(g.st, R2, at(last, 570)); assert(!g.done.wait && g.st.days[last].total > first + 7200, JSON.stringify(g.done));
     // In bed until noon: said at the last look, with what there is.
     const late = life(780), L = await upTo(late); g = await closed(L.st(), late, at(last, 690)); assert(g.done.wait); g = await closed(g.st, late, at(last, 710));
     assert(!g.done.wait && g.st.days[last].total > 10 * 3600 && /asleep/.test(g.done.text), JSON.stringify(g.done));

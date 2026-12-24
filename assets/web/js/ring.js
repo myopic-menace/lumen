@@ -635,7 +635,8 @@
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
      o.wake: the usual wake-up in minutes from midnight. o.shift: working shifts, so that says little. o.bg: read while
-     Lumen is closed. o.done: the day someone said they were up for.
+     Lumen is closed. o.done: the day someone said they were up for. o.have: that
+     day already has its night, from a sync after getting up: more sleep since then just makes it longer.
      A night is open when
      - Lumen is closed, it is before 11:40 and the newest reading is itself sleep, or
      - the readings end over an hour before the usual wake-up, with under 7 hours asleep, the last sleep in them is
@@ -644,7 +645,7 @@
        asleep within the last half hour. */
   function openNight(out, o) {
     var n = out.lastNight, r = n && out.days[n.day];
-    if (!r || !(r.total > 0) || n.day === o.done) return null;
+    if (!r || !(r.total > 0) || n.day === o.done || o.have) return null;
     var h = PL.hour(n.s), gap = out.newest - Math.max(n.e, n.asleepTo), open;
     if (o.bg && asleepNow(out)) open = true;
     else if (o.shift) open = r.total < 4 * 3600 && gap <= 1800;

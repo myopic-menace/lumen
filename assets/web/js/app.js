@@ -1139,7 +1139,7 @@
       '<button class="btn ghost" data-act="vnightup">I\'m up for the day</button></div>';
   }
   // Whether the closed page should look again later: the ring still saw sleep, or the night on hold isn't finished.
-  function nightWaits() { return beforeNoon() && !((S.days[today()] || {}).total > 0) && (stillAsleep || !!nightOpen()); }
+  function nightWaits() { return beforeNoon() && (stillAsleep || !!nightOpen()); }
   function morningSummary() {
     if (nightWaits()) return { skip: true, wait: true };
     var d = today(), r = S.days[d];
@@ -11429,7 +11429,7 @@
           var stepsWas = movedNow();
           // 0.137: a night still going waits in S.nightOpen until it is over (openNight in ring.js).
           var usual = QZ.windDown(S, SC.addDays(today(), -1), true).wake;
-          var held = RG.openNight(out, { wake: usual, shift: DS.shiftOn(S, today()), bg: bgOnly, done: S.nightUp });
+          var held = RG.openNight(out, { wake: usual, shift: DS.shiftOn(S, today()), bg: bgOnly, done: S.nightUp, have: out.lastNight && (S.days[out.lastNight.day] || {}).total > 0 });
           stillAsleep = RG.asleepNow(out);
           if (held) S.nightOpen = held; else delete S.nightOpen;
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
