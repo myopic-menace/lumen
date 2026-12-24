@@ -52,7 +52,7 @@ class Phone {
       if (m === 'setWidget') { self.widget = a.data; return { ok: true }; }
       if (m === 'bgSet') { self.bg = a.cfg; return { ok: true }; }
       if (m === 'takeActions') { const items = self.actions || []; self.actions = []; return { items }; }
-      if (m === 'hcRead') { self.hcCb = a.cb; return { pending: true }; }
+      if (m === 'hcRead') { self.hcCb = a.cb; self.hcDays = a.days || 60; return { pending: true }; }
       if (m === 'liveStart') return { state: 'off', bpm: 0, n: 0, samples: [] };
       if (m === 'liveTake') return { state: 'off', bpm: 0, n: 0, samples: [] };
       if (m === 'logError') { console.log('LOGERROR', a.msg); }
@@ -64,8 +64,8 @@ class Phone {
   async tick() { await new Promise(r => setImmediate(() => setImmediate(() => setImmediate(() => setImmediate(r))))); this.A.flush(); }
   hcData() {
     const now = this.clock.now, d0 = iso(now), steps = {};
-    for (let i = 0; i < 8; i++) { const d = addDay(d0, -i), v = this.steps(d, now); if (v) steps[d] = { android: v }; }
-    return { ok: true, from: at(addDay(d0, -7), 0), sleep: [], ex: [], steps, counts: {}, status: {} };
+    for (let i = 0; i <= this.hcDays; i++) { const d = addDay(d0, -i), v = this.steps(d, now); if (v) steps[d] = { android: v }; }
+    return { ok: true, from: at(addDay(d0, -this.hcDays), 0), sleep: [], ex: [], steps, counts: {}, status: {} };
   }
   async settle() { // answer what the page asked the phone for
     for (let i = 0; i < 6; i++) {

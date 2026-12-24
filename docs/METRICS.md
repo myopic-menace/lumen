@@ -22,3 +22,7 @@
 - A band holds the whole beats b to b + 4. Where a zone starts inside one, `ZN.split` shares its seconds by how many of the five beats fall on each side; `ZN.ranges` lists the beats `ZN.zoneOf` puts in each zone, so the range on screen and the zone shown always agree.
 - A session counts for the day its workout is logged on: before 3 AM (the day's start) that is the evening before, in `ZN.day` and `ZN.span` as in the log. Records without `ex` were read beat by beat before 0.125: kept, shown as not counted, and left out of zones and training minutes.
 - The ring log (Settings > Ring) says how often the ring was asked and how many readings came, never the heart rate itself.
+- Wake time for tonight: js/quiz.js `wakeFor()`: mornings of the same kind (workday or weekend) as the coming one. The last 7 when they agree within 45 minutes, else the middle of that kind in 28 nights (3 at least), else the middle of the last 14.
+- Movement with missing days: js/score.js `movement()`: days with no readings at all are unknown. With at least 3 days' worth of readings, minutes are scaled to 7 days for the score only; the minutes shown are the real ones and a note says so.
+- Step target after illness: js/longday.js `stepsToday()`: days logged or read as unwell are left out of the week's average, and on such a day the target is never above the plan.
+- Cycle estimates: js/cycle.js `WIDE`: over 7 days either way there is no fertile window, and the next period is a range.

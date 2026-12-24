@@ -35,6 +35,8 @@
 
   // Where things stand on `today`: { day (cycle day, 1 = first period day), phase, avgLen, periodLen, next: { from, to, day },
   // lengths (past cycles, start to start, only 15-60 days), cycles (how many complete), enough (2+ cycles for estimates) }.
+  // Past this many days either way, a date for ovulation or the next period would be a guess dressed as a number.
+  var WIDE = 7;
   function status(log, today) {
     var P = periods(log, today);
     if (!P.length) return { periods: 0, enough: false };
@@ -51,6 +53,7 @@
       : Math.abs(day - ov) <= 2 ? 'fertile' : day < ov ? 'follicular' : 'luteal';
     return { periods: P.length, cycles: lengths.length, lengths: lengths, avgLen: avgLen, periodLen: periodLen, day: day, phase: phase,
       lastStart: last.start, lastEnd: last.end, enough: lengths.length >= 2, spread: spread,
+      wide: lengths.length >= 2 && spread > WIDE,
       minLen: recent.length ? Math.min.apply(null, recent) : null, maxLen: recent.length ? Math.max.apply(null, recent) : null,
       minPer: pl.length ? Math.min.apply(null, pl) : null, maxPer: pl.length ? Math.max.apply(null, pl) : null,
       next: { from: dstr(nextN - spread), to: dstr(nextN + spread), day: dstr(nextN), inDays: nextN - dnum(today) } };
@@ -138,7 +141,8 @@
     function put(n, k) { if (n >= a && n <= b && !out[dstr(n)]) out[dstr(n)] = k; }
     entries(log, today).forEach(function (e) { var n = dnum(e.day); if (n < a || n > b || !e.flow) return; if (BLEED[e.flow]) out[e.day] = 'per'; else if (!out[e.day]) out[e.day] = 'spot'; });
     for (var n = a; n <= Math.min(b, tn); n++) { var ph = phaseOf(P, dstr(n)); if (ph === 'fertile') put(n, isOv(P, dstr(n)) ? 'ov' : 'fer'); }
-    if (st.enough) {
+    // A late period moves everything after it, and cycles that vary this much give no date to draw.
+    if (st.enough && !st.wide && st.phase !== 'late') {
       var start = dnum(st.lastStart);
       if (st.phase === 'period') for (var k = tn + 1; k < start + st.periodLen; k++) put(k, 'pper');
       for (var c = 0; c < 3; c++) {

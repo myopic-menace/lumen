@@ -80,10 +80,11 @@
     }
   }
   /* Today's steps, so the week still averages its goal: a little more after short days, a little less after long ones, and
-     never outside 90 to 115% of the goal. sum and n: steps on the days of this week before today that have a count. */
-  function stepsToday(ask, sum, n, dow) {
+     never outside 90 to 115% of the goal. sum and n: steps on the days of this week before today that have a count,
+     days spent unwell left out: being ill is not a debt to walk off. ill: today is one, so it never asks for more. */
+  function stepsToday(ask, sum, n, dow, ill) {
     if (!(ask > 0)) return null; if (!n) return ask;
-    var want = (7 * ask - sum / n * dow) / (7 - dow); return Math.round(Math.max(ask * 0.9, Math.min(ask * 1.15, want)) / 100) * 100;
+    var want = (7 * ask - sum / n * dow) / (7 - dow); return Math.round(Math.max(ask * 0.9, Math.min(ask * (ill ? 1 : 1.15), want)) / 100) * 100;
   }
   // Steps still to walk, in minutes of walking. Null when nothing counts them or the day is met.
   function walkLeft(ask, have) { return ask > 0 && have != null && have < ask * 0.97 ? Math.max(5, round5((ask - have) / WALK_PER_MIN)) : null; }

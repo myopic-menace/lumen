@@ -290,6 +290,18 @@
      the lead the person chose instead. Minutes count from midnight; past midnight counts as late. */
   function clockMin(iso) { var m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] * 60 + +m[2] : null; }
   function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
+  /* When the coming morning starts. A workday after a weekend in bed is still a workday, so the wake time comes from
+     mornings of the same kind: the last 7 of them when they agree within 45 minutes (new hours at work), else the last
+     28 nights when 3 are of that kind, else every recent night. Four sick days in there don't move the middle. */
+  function wakeFor(D, keys, today, all) {
+    if (!today) return all;
+    var next = new Date(today + 'T12:00:00Z'), off = function (t) { var w = t.getUTCDay(); return w === 0 || w === 6; };
+    next.setUTCDate(next.getUTCDate() + 1);
+    var kind = off(next), like = function (n) { return keys.slice(-n).filter(function (d) { return D[d].bedStart && D[d].bedEnd && off(new Date(d + 'T12:00:00Z')) === kind; }).map(function (d) { return clockMin(D[d].bedEnd); }); };
+    var l = like(28), n = l.slice(-7);
+    if (n.length === 7 && Math.max.apply(null, n) - Math.min.apply(null, n) <= 45) return med(n);
+    return l.length >= 3 ? med(l) : all;
+  }
   function windDown(S, today, raw) {
     var P = profile(S), D = S.days || {}, W = P.wind || {};
     var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
@@ -298,7 +310,7 @@
     var wakes = recent.map(function (d) { return clockMin(D[d].bedEnd); });
     var fromRing = recent.length >= 5;
     var bed = fromRing ? Math.round(med(onsets)) : (function (b) { return b < 720 ? b + 1440 : b; })(hm(P.bed, 1350));
-    var wake = fromRing ? Math.round(med(wakes)) : hm(P.wake, 420);
+    var wake = fromRing ? Math.round(wakeFor(D, keys, today, med(wakes))) : hm(P.wake, 420);
     // A wake anchor from the sleep coach wins: bedtime is planned back from it.
     if (S.wakeAnchor > 0) wake = S.wakeAnchor;
     var totals = keys.slice(-30).map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
@@ -315,8 +327,15 @@
     var C = S.cbti;
     if (!raw && C && C.start && C.win > 0 && !C.done && !C.stopped) target = wake + 1440 - C.win;
     var own = [30, 45, 60, 90].indexOf(W.own) >= 0 ? W.own : 0, lead = own || (!raw && bp && bp.breathe > 0 && bp.target === target ? target - bp.breathe : 45);
-    return { on: W.on !== false && (fromRing || setupDone(S)), fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
+    var cbt = !raw && !!(C && C.start && C.win > 0 && !C.done && !C.stopped);
+    return { on: W.on !== false && (fromRing || setupDone(S)), forNeed: forNeed, cbt: cbt, fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
       windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, own: own, short: forNeed < bed };
+  }
+  // The nudge's words. When the best-scoring bedtime leaves too little for the sleep plan, it says so and says what would do.
+  function windText(w) {
+    var h = 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. ', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5;
+    if (w.cbt || under < 15 || meet >= w.target) return h + 'Estimated sleep ' + hmLen(w.expected) + ' · plan ' + hmLen(w.need) + '.';
+    return h + 'Estimated sleep ' + hmLen(w.expected) + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' under your plan of ' + hmLen(w.need) + '. Bed by ' + clock12(meet) + ' would meet it.';
   }
   function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
@@ -324,7 +343,7 @@
   function reminders(S, now, days, dayStart) {
     var P = profile(S), out = [], R = P.remind || {};
     now = now || Date.now();
-    var w = windDown(S), W = P.wind || {}, bp = S.bedPlan;
+    var w = windDown(S), W = P.wind || {}, bp = S.bedPlan, winds = {};
     // The evening's other times, each off until it is turned on. Warm and gray stay quiet once the phone does them itself.
     if (bp && bp.away > 0) [['warm', bp.auto ? 0 : bp.warm, 'Warm and dim your screen'], ['grey', bp.auto ? 0 : bp.grey, 'Turn on grayscale'], ['away', bp.away, 'Put your phone away']].forEach(function (x) {
       if (!W[x[0]] || !x[1]) return;
@@ -339,9 +358,11 @@
       for (var j = -1; j < (days || 7); j++) { // from yesterday: its nudge can fall after midnight
         var wd = new Date(wb.getTime()); wd.setDate(wd.getDate() + j);
         var wk = wd.getFullYear() + '-' + (wd.getMonth() < 9 ? '0' : '') + (wd.getMonth() + 1) + '-' + (wd.getDate() < 10 ? '0' : '') + wd.getDate();
+        // Each evening has its own morning: a weekend's wake time says nothing about a workday's.
+        var wx = (j < 0 ? 'y' : '') + (wd.getDay() === 5 || wd.getDay() === 6 ? 'off' : 'work'); w = winds[wx] || (winds[wx] = windDown(S, wk));
         wd.setHours(0, w.at, 0, 0); // the evening's date, even when the nudge falls after midnight
         if (wd.getTime() > now) out.push({ at: wd.getTime(), key: 'w:' + wk, act: 'breathe', title: 'Time to wind down',
-          text: 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. Estimated sleep ' + hmLen(w.expected) + ' · plan ' + hmLen(w.need) + '.' });
+          text: windText(w) });
       }
     }
     if (!setupDone(S) || (!R.morning && !R.evening)) return out;
@@ -364,6 +385,6 @@
 
   var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, HELPED, NIGHTS, SORE, helped, setHelped, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
     profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, pastGood: pastGood, saveTomorrow: saveTomorrow, saveEvening: saveEvening,
-    setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, clock12: clock12, hmLen: hmLen };
+    setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, windText: windText, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
 })(this);
