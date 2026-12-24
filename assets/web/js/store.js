@@ -232,6 +232,8 @@
     list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
     supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' },
       { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
+      // was: names it had before, so doses logged under them still count as its own ([name, ...]).
+      { k: 'was', kind: 'j' },
       // doses: times of day it is taken (two or more = a dose each); paused: off the list for now, nothing deleted;
       // stock: doses on hand when counted at stockAt; remind: a notification at each dose's time.
       { k: 'doses', kind: 'j' }, { k: 'paused', kind: 'b' }, { k: 'stock', kind: 'n', min: 0, max: 1e6 }, { k: 'stockAt', kind: 't' }, { k: 'remind', kind: 'b' }, { k: 'lead', kind: 'n', min: 0, max: 240 },
@@ -838,7 +840,7 @@
   function remember(S, kind, e, now) {
     var key = String(e.name).toLowerCase(), list = S.items[kind];
     for (var i = 0; i < list.length; i++) if (!list[i].del && String(list[i].name).toLowerCase() === key) {
-      list[i].uses = (list[i].uses || 0) + 1; list[i].lastUsed = e.at; list[i].mod = now;
+      list[i].uses = (list[i].uses || 0) + 1; if (!(list[i].lastUsed > e.at)) list[i].lastUsed = e.at; list[i].mod = now; // an earlier day filled in later is not the last use
       if (kind === 'food') portion(list[i], e);
       return;
     }

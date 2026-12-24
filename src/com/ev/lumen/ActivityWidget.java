@@ -24,7 +24,7 @@ public final class ActivityWidget extends AppWidgetProvider {
     private static final int[] ROW = { R.id.a_r1, R.id.a_r2, R.id.a_r3 };
 
     @Override
-    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); }
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); Phone.nextDay(c); }
 
     // Resized, or told that the launcher draws the glass.
     @Override

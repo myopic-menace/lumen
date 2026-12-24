@@ -112,7 +112,7 @@
       var days = [x.startDay];
       // A tag kept over several days (sick from Monday to Wednesday) is a tag on each of them, up to a month.
       if (!at && x.endDay && x.endDay > x.startDay) { for (var d = addDays(x.startDay, 1), n = 0; d <= x.endDay && n < 31; d = addDays(d, 1), n++) days.push(d); }
-      var base = idOf('tag', has(r, 'id') ? r : {}, x.key + '|' + i);
+      var base = idOf('tag', has(r, 'id') ? r : {}, x.key + '|' + i) + (i && has(r, 'id') ? '-t' + i : ''); // several tags on one row share its id
       days.forEach(function (day, k) {
         var when = k === 0 && at ? at : day + 'T12:00';
         var f = { name: x.name, status: 'yes' };

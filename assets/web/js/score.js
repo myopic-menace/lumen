@@ -120,6 +120,14 @@
     var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10);
   }
 
+  /* The day before, remembered: a baseline steps back through the same nights for every score and every measure. */
+  var YESTERDAY = new Map();
+  function priorDay(day) {
+    var b = YESTERDAY.get(day);
+    if (b === undefined) { if (YESTERDAY.size > 5000) YESTERDAY.clear(); YESTERDAY.set(day, b = addDays(day, -1)); }
+    return b;
+  }
+
   /* values of field f on the `win` days before `day` */
   function signal(r,f) {
     if (!r) return null;
@@ -140,8 +148,9 @@
   // keep(date, nights back): leaves nights out, for a baseline from only some of them.
   function history(days, day, f, win, info, keep) {
     var out = [], fam = [], heart = HEART.includes(f) && days[day], me = heart ? source(days[day], f) : null;
-    for (var i = 1; i <= win; i++) {
-      var on = addDays(day, -i), r = days[on], v = r && (!keep || keep(on, i)) ? val(r, f) : null;
+    for (var i = 1, on = day; i <= win; i++) {
+      on = priorDay(on);
+      var r = days[on], v = r && (!keep || keep(on, i)) ? val(r, f) : null;
       if (v === null || v === undefined) continue;
       if (!heart || source(r, f) === me) out.push(v);
       else if (family(source(r, f)) === family(me) && family(me) === 'ring') fam.push(v);
@@ -596,7 +605,7 @@
   function hm(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm'; }
   /* A skin temperature difference in words. Nights keep it in °C; `us` (the person reads US units) says it in °F.
      It is a difference from their own usual, so it scales by 1.8 and never adds 32. The thresholds stay in °C. */
-  function tempDiff(c, us) { var x = us ? c * 1.8 : c; return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + (us ? ' °F' : ' °C'); }
+  function tempDiff(c, us) { var x = us ? c * 1.8 : c, t = Math.abs(x).toFixed(1); return (x >= 0 || +t === 0 ? '+' : '−') + t + (us ? ' °F' : ' °C'); }
   // A length of time inside a sentence: "45 min" under an hour (never "0h 45m"), "1h 20m" from there.
   function span(sec) { var m = Math.round(sec / 60); return m < 60 ? m + ' min' : hm(sec); }
 
