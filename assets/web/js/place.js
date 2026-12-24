@@ -12,6 +12,8 @@
   var list = [], fmt = {}, offs = {};
 
   function here() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
+  // One place under two names, such as Asia/Calcutta on the phone and Asia/Kolkata here.
+  function same(a, b) { try { return a === b || new Intl.DateTimeFormat('en-US', { timeZone: a }).resolvedOptions().timeZone === new Intl.DateTimeFormat('en-US', { timeZone: b }).resolvedOptions().timeZone; } catch (e) { return false; } }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
   /* Add the phone's zone when it differs from the newest one on the list. seen: { tz, at } from the phone, which hears
@@ -20,7 +22,7 @@
     var tz = here(), last = zones[zones.length - 1];
     while (zones.length > 1 && zones[1].at < nowSec - KEEP) zones.shift();
     if (!tz || last && last.tz === tz) return false;
-    var at = !last ? 0 : seen && seen.tz === tz && seen.at > last.at && seen.at <= nowSec ? seen.at : nowSec;
+    var at = !last ? 0 : seen && same(seen.tz, tz) && seen.at > last.at && seen.at <= nowSec ? seen.at : nowSec;
     zones.push({ at: Math.round(at), tz: tz });
     return zones.length > 1;
   }

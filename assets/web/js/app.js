@@ -1117,21 +1117,21 @@
     if (a === 'bduemore') { go('habits'); return true; }
     return false;
   }
-  // The morning summary's one line: sleep and readiness from last night, then the one next step. Null without a night.
   /* ---------- a night still going (0.137) ----------
      S.nightOpen is the night so far: { day, to: the last sleep in it, read: the newest reading, rec }. The next ring
-     sync after getting up replaces it with the whole night. Without one it is taken as it is from 11:40, or when the
+     sync after getting up replaces it with the whole night. Without one it is taken as it is from `until` on (openNight in ring.js), or when the
      person says they are up. */
   var stillAsleep = false;
   function beforeNoon() { var d = new Date(); return d.getHours() * 60 + d.getMinutes() < 700; } // 11:40: the morning read looks for the last time after it
-  function nightOpen() { var n = S.nightOpen; return n && n.rec && n.day === today() && !(S.days[n.day] || {}).total ? n : null; }
+  function nightOpen() { var n = S.nightOpen; return n && n.rec && Date.now() / 1000 < nightUntil(n) && !(S.days[today()] || {}).total ? n : null; }
+  function nightUntil(n) { return n.until || n.read + 8 * 3600; }
   function nightTake() {
     var n = S.nightOpen, day = {}; if (!n) return;
     delete S.nightOpen;
     if (n.rec && !((S.days[n.day] || {}).total > 0)) { day[n.day] = n.rec; RG.merge(S.days, srcCheck(day, 'ring')); }
     cache = {};
   }
-  function nightSettle() { var n = S.nightOpen; if (n && (n.day !== today() || !beforeNoon())) { nightTake(); return true; } return false; }
+  function nightSettle() { var n = S.nightOpen; if (n && Date.now() / 1000 >= nightUntil(n)) { nightTake(); return true; } return false; }
   function nightCard() {
     var n = nightOpen(); if (!n) return '';
     var t = clock(n.to.slice(11));
@@ -1140,6 +1140,7 @@
   }
   // Whether the closed page should look again later: the ring still saw sleep, or the night on hold isn't finished.
   function nightWaits() { return beforeNoon() && (stillAsleep || !!nightOpen()); }
+  // The morning summary's one line: sleep and readiness from last night, then the one next step. Null without a night.
   function morningSummary() {
     if (nightWaits()) return { skip: true, wait: true };
     var d = today(), r = S.days[d];
@@ -5083,7 +5084,7 @@
     if (a === 'vpick' && tab === 'today' && met) { met.pick = met.pick === id ? null : id; haptic(); render(); return true; }
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
 
-    if (a === 'vnightup') { S.nightUp = today(); nightTake(); saveNow(); render(); return true; }
+    if (a === 'vnightup') { if (S.nightOpen) S.nightUp = S.nightOpen.day; nightTake(); saveNow(); render(); return true; }
     if (a === 'vday') { if (S.days[id]) { cur = id; go('today'); } else openLogDay(id); return true; }
     return false;
   }

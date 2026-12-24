@@ -61,13 +61,15 @@
   /* One app's sleep sessions into nights and naps, by the ring's own rules (joinParts in ring.js, docs/READINGS.md):
      parts up to 3 hours apart are one night, or 5 when sleep came back before 6 AM; a later part has to start between
      9 PM and 9 AM, an earlier one has to last an hour too. A session under 3 hours starting between 9 AM and 9 PM is a
-     nap, never the night. A session with no stages doesn't join one with stages, which would turn a measured night into
-     an estimate (the ring asks for sleep readings the same way). Times of day are read with the offset each session was saved with. Returns lists of sessions
+     nap, never the night, and so is one under an hour with no other sleep near it. A piece under an hour with no stages
+     doesn't join a night that has them; a longer one does, and the night is then an estimate. Times of day are read with the offset each session was saved with. Returns lists of sessions
      in order; a nap's list carries nap: true. */
   function joinSleep(list) {
     var H = 3600000, hour = function (s) { return new Date(s.s + (s.startOff ?? s.off ?? 0) * 1000).getUTCHours(); };
     var dark = function (s) { return hour(s) >= 21 || hour(s) < 9; }, span = function (s) { return s.e - s.s; }, left = [], out = [];
-    var near = function (a, b) { var h = hour(b); return !a.stages === !b.stages && b.s - a.e <= (h >= 21 || h < 6 ? 5 : 3) * H; };
+    var near = function (a, b) { var h = hour(b); return (!a.stages === !b.stages || Math.min(span(a), span(b)) >= H) && b.s - a.e <= (h >= 21 || h < 6 ? 5 : 3) * H; };
+    // An early bedtime: from 7 PM, an hour and a half or more, and awake 45 minutes at most before the rest.
+    var early = function (a, b) { return hour(a) >= 19 && span(a) >= 1.5 * H && b.s - a.e <= 0.75 * H; };
     // The same sleep can be written twice, or once whole and once in pieces: the longest stands.
     list.slice().sort(function (a, b) { return span(b) - span(a); }).forEach(function (s) { if (!left.some(function (x) { return s.s < x.e && s.e > x.s; })) left.push(s); });
     left.sort(function (a, b) { return a.s - b.s; });
@@ -77,8 +79,9 @@
       if (span(left[i]) < 3 * H && !dark(left[i])) got.nap = true;
       else {
         while (hi < left.length && dark(left[hi]) && near(got[got.length - 1], left[hi]) && left[hi].e - got[0].s <= 16 * H) got.push(left[hi++]);
-        while (lo >= 0 && dark(left[lo]) && span(left[lo]) >= H && near(left[lo], got[0]) && got[got.length - 1].e - left[lo].s <= 16 * H) got.unshift(left[lo--]);
+        while (lo >= 0 && (dark(left[lo]) || early(left[lo], got[0])) && span(left[lo]) >= H && near(left[lo], got[0]) && got[got.length - 1].e - left[lo].s <= 16 * H) got.unshift(left[lo--]);
       }
+      if (got.length === 1 && span(got[0]) < H) got.nap = true;
       left = left.filter(function (s) { return got.indexOf(s) < 0; });
       out.push(got);
     }
@@ -105,7 +108,9 @@
     });
     var len = function (s) { return Math.round((s.e - s.s) / 1000); };
     Object.keys(nights).forEach(function (d) {
-      var by = nights[d], app = by[RING_APP] ? RING_APP : Object.keys(by).sort(function (a, b) { return slept(by[b]) - slept(by[a]); })[0], n = by[app], a = n[0], z = n[n.length - 1];
+      var by = nights[d], top = Object.keys(by).sort(function (a, b) { return slept(by[b]) - slept(by[a]); })[0];
+      // The ring maker's app, unless it has only a piece of a night another app saw whole.
+      var app = by[RING_APP] && slept(by[RING_APP]) >= 0.6 * slept(by[top]) ? RING_APP : top, n = by[app], a = n[0], z = n[n.length - 1];
       var bed = Math.round((z.e - a.s) / 1000);
       if (bed < 1800 || bed > 20 * 3600) return;
       var r = rec(d), t = { deep: 0, rem: 0, light: 0, asleep: 0, awake: 0, total: 0 }, rough = false;
