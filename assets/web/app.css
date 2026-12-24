@@ -3079,3 +3079,11 @@ input::placeholder, input { text-overflow: ellipsis; }
 /* 0.134: the bar's buttons fill the bar, so a thumb that lands low or near an edge still counts. The icons don't move. */
 #tabs, html body:has(.today-home) #tabs, html body:has(.trend-head) #tabs { padding-block: 0; align-items: stretch; }
 #tabs button, html body:has(.today-home) #tabs button.on, html body:has(.trend-head) #tabs button.on { height: 100%; align-self: stretch; }
+
+/* ===== 0.134: food logged roughly ===== */
+.typedrow { align-items: center; gap: 12px; } .typedrow .k { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; min-height: 48px; }
+.typedrow .k b, .typedrow .k i { display: block; white-space: normal; overflow: visible; -webkit-line-clamp: none; } .typedrow .btn { width: auto; flex: none; margin: 0; min-width: 76px; }
+.view .chips.vsize, .view .chips.mealpick { flex-wrap: wrap; margin: 6px 0 12px; } .vlike { margin: 6px 0 0; }
+.fd-just { margin: 12px 0 4px; } .fd-just p { margin: 0 2px 8px; }
+.fd-next .linkbtn { display: block; margin: 8px 0 0; } .fd-leave { width: 100%; margin: 4px 0 12px; }
+.view .chips.vguess { margin: 6px 0 14px; }

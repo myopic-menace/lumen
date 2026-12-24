@@ -1,0 +1,602 @@
+# name | amount | unit | source | other units (share of the whole amount) | other words
+# source: USDA number*grams, joined with + ; or =kcal,protein,carbs,fat[,sodium] from a published menu (see README.md)
+# ~ in front: an estimate, because kitchens differ
+
+## sushi
+~Sushi roll | 1 | roll (8 pieces) | 20045*150+15121*45+09037*20+04025*4 | piece=.125 slice=.125 | sushi maki
+~California roll | 1 | roll (8 pieces) | 20045*150+15138*40+09037*25+11205*15+04025*4 | piece=.125 slice=.125 | sushi maki crab
+~Spicy tuna roll | 1 | roll (8 pieces) | 20045*150+15121*50+04025*14 | piece=.125 slice=.125 | sushi maki
+~Salmon avocado roll | 1 | roll (8 pieces) | 20045*150+15236*45+09037*30 | piece=.125 slice=.125 | sushi maki alaska alaskan
+~Philadelphia roll | 1 | roll (8 pieces) | 20045*150+15236*40+01017*28 | piece=.125 slice=.125 | sushi maki philly
+~Shrimp tempura roll | 1 | roll (8 pieces) | 20045*160+21059*60+09037*25+04025*8 | piece=.125 slice=.125 | sushi maki crunchy crunch
+~Dragon roll | 1 | roll (8 pieces) | 20045*160+21059*45+15026*30+09037*45+04025*6 | piece=.125 slice=.125 | sushi maki eel
+~Rainbow roll | 1 | roll (8 pieces) | 20045*160+15138*35+15121*40+15236*30+09037*30+04025*4 | piece=.125 slice=.125 | sushi maki
+~Specialty sushi roll, fried or saucy | 1 | roll (8 pieces) | 20045*170+21059*60+04025*18+09037*30 | piece=.125 slice=.125 | volcano dynamite deep fried tempura maki
+~Tuna or salmon roll, plain | 1 | roll (6 pieces) | 20045*90+15121*35 | piece=.167 slice=.167 | sushi maki tekka sake hosomaki
+~Cucumber roll | 1 | roll (6 pieces) | 20045*90+11205*30 | piece=.167 slice=.167 | sushi maki kappa vegetable veggie
+~Avocado roll | 1 | roll (6 pieces) | 20045*90+09037*35 | piece=.167 slice=.167 | sushi maki vegetable veggie
+~Nigiri sushi | 2 | pieces | 20045*50+15236*35 | roll=2 | sushi nigiri salmon tuna shrimp yellowtail
+~Sashimi | 3 | pieces (1 oz each) | 15236*85 | | sushi raw fish salmon tuna
+~Poke bowl | 1 | bowl | 20045*200+15121*115+09037*40+04025*14+16211*30+11205*40 | | ahi tuna salmon
+~Seaweed salad | 1 | side | 11669*85+04058*6+19335*5 | cup=1.2 | wakame
+Miso soup | 1 | cup | 16112*17+16126*30+11669*5 | bowl=1.2 | 
+Edamame, in the pod | 1 | cup | 11212*78 | bowl=1.5 | soybeans
+~Tempura, shrimp and vegetable | 1 | order | 21059*120+21130*60 | piece=.14 | 
+
+## sandwiches and subs
+~Sub sandwich, turkey | 1 | 6-inch sub | 21155*184+01009*21+04025*14 | footlong=2 foot=2 inch=.167 half=.5 | hoagie hero grinder submarine
+~Sub sandwich, Italian cold cut | 1 | 6-inch sub | 21124*196+04053*8 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine salami
+~Sub sandwich, ham and cheese | 1 | 6-inch sub | 21156*184+01009*21+04025*14 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine
+~Sub sandwich, roast beef | 1 | 6-inch sub | 21125*190+01009*21+04025*14 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine
+~Sub sandwich, tuna | 1 | 6-inch sub | 21126*237 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine
+~Sub sandwich, meatball | 1 | 6-inch sub | 21158*209 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine
+~Sub sandwich, steak and cheese | 1 | 6-inch sub | 21160*201+01009*15 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine philly cheesesteak
+~Sub sandwich, chicken | 1 | 6-inch sub | 21154*198+01009*21+04025*14 | footlong=2 foot=2 inch=.167 | hoagie hero grinder submarine
+~Philly cheesesteak | 1 | sandwich | 21160*330+01009*28 | | cheese steak sub
+~Sandwich, deli turkey | 1 | sandwich | 18069*56+07943*70+01009*21+04025*14 | | sandwich turkey lunch meat
+~Sandwich, ham and cheese | 1 | sandwich | 18069*56+07028*60+01009*28+04025*10 | | sandwich ham
+~Sandwich, roast beef | 1 | sandwich | 18069*60+07043*85+01009*21+04025*10 | | sandwich
+~Sandwich, chicken salad | 1 | sandwich | 18069*56+05060*70+04025*28 | | sandwich
+~Sandwich, tuna salad | 1 | sandwich | 18069*56+15121*70+04025*28 | | sandwich tuna fish tuna melt
+~Sandwich, egg salad | 1 | sandwich | 18069*56+01129*90+04025*24 | | sandwich
+~Sandwich, BLT | 1 | sandwich | 18069*56+10862*24+04025*18+11529*50 | | bacon lettuce tomato
+~Club sandwich | 1 | sandwich | 18069*84+07943*85+10862*20+04025*24+11529*40 | | turkey club
+~Reuben sandwich | 1 | sandwich | 18060*70+13347*100+01040*42+11439*50+04025*22+01001*10 | | corned beef pastrami
+~Pastrami sandwich | 1 | sandwich | 18060*70+13347*115+01040*21 | | deli
+~French dip sandwich | 1 | sandwich | 18029*90+07043*115+01040*28 | | roast beef
+~BBQ pulled pork sandwich | 1 | sandwich | 18350*60+10073*115+06150*35 | | barbecue pork
+~Grilled chicken sandwich | 1 | sandwich | 18350*60+05064*115+04025*14+11529*40 | | chicken
+~Fried chicken sandwich | 1 | sandwich | 21102*187+04025*14 | | crispy spicy chicken sandwich
+~Grilled cheese | 1 | sandwich | 18069*56+01009*42+01001*14 | | grilled cheese sandwich toastie
+Peanut butter and jelly sandwich | 1 | sandwich | 18069*56+16098*32+19297*20 | | pbj pb&j pb and j pb j
+Peanut butter sandwich | 1 | sandwich | 18069*56+16098*32 | | pb
+~Breakfast sandwich, egg and cheese | 1 | sandwich | 18069*56+01128*55+01009*21 | | egg sandwich
+~Breakfast sandwich, sausage egg and cheese | 1 | sandwich | 21022*165 | | mcmuffin sausage egg muffin breakfast
+~Breakfast sandwich, bacon egg and cheese | 1 | sandwich | 18069*56+01128*55+01009*21+10862*16 | | bacon egg cheese bec
+~Wrap, chicken | 1 | wrap | 18364*70+05064*100+11251*30+01009*21+04639*20 | half=.5 | chicken caesar wrap
+~Wrap, turkey | 1 | wrap | 18364*70+07943*85+11251*30+01009*21+04025*14 | half=.5 | turkey wrap
+~Wrap, vegetable | 1 | wrap | 18364*70+16158*60+11251*40+11205*40+11529*40 | half=.5 | veggie hummus wrap
+~Panini | 1 | panini | 18029*100+07943*70+01028*42+04053*7 | half=.5 | sandwich pressed
+~Lobster roll | 1 | sandwich | 18350*50+15148*110+04025*20+01001*7 | | seafood
+~Gyro | 1 | gyro | 18041*80+17225*115+11282*20+11529*40+01116*40+04053*5 | | pita lamb shawarma doner kebab
+~Falafel wrap | 1 | wrap | 18041*60+16138*85+16158*30+11529*40 | | pita sandwich falafel
+~Banh mi | 1 | sandwich | 18029*110+10073*85+04025*20+11124*30 | | vietnamese sandwich
+~Croissant sandwich, ham and cheese | 1 | sandwich | 18239*67+07028*50+01040*28 | | croissant
+
+## toast, bread, breakfast
+Toast, buttered | 1 | slice | 18070*25+01001*5 | piece=1 | toast with butter bread and butter buttered bread
+Toast, plain | 1 | slice | 18070*25 | piece=1 | toasted bread dry toast
+Toast with peanut butter | 1 | slice | 18070*25+16098*16 | piece=1 | peanut butter toast pb nutella almond butter
+Toast with jam | 1 | slice | 18070*25+01001*5+19297*15 | piece=1 | jelly toast
+~Avocado toast | 1 | slice | 18076*43+09037*70+04053*3 | piece=1 | avo toast
+Cinnamon toast | 1 | slice | 18070*25+01001*7+19335*8 | piece=1 | cinnamon sugar toast
+~Texas toast, garlic | 1 | slice | 18069*32+01001*10 | piece=1 | garlic toast
+~Garlic bread | 1 | slice | 18029*40+01001*9 | piece=1 | garlic toast
+~French toast | 1 | slice | 18269*65 | piece=1 | 
+~French toast with butter and syrup | 2 | slices | 18269*130+01001*10+19353*60 | plate=1 order=1 | 
+~Pancakes with butter and syrup | 3 | pancakes | 18293*165+01001*14+19353*60 | stack=1 plate=1 order=1 | flapjacks hotcakes
+Waffle, frozen | 1 | waffle | 18365*35 | | eggo toaster waffle
+~Waffle, Belgian, with butter and syrup | 1 | waffle | 18367*130+01001*14+19353*60 | | 
+Bread roll | 1 | roll | 18342*43 | | dinner roll
+Sourdough bread | 1 | slice | 18029*50 | piece=1 | french bread italian bread baguette
+Rye bread | 1 | slice | 18060*32 | | 
+Hamburger bun | 1 | bun | 18350*52 | | hot dog bun
+Pita bread | 1 | pita | 18041*60 | | 
+Naan | 1 | piece | 28307*90 | | garlic naan
+Cornbread | 1 | piece | 18024*65 | slice=1 square=1 | corn bread
+Biscuit | 1 | biscuit | 18009*51 | | 
+Bagel with cream cheese | 1 | bagel | 18001*105+01017*42 | half=.5 | 
+Bagel with butter | 1 | bagel | 18001*105+01001*14 | half=.5 | 
+Croissant | 1 | croissant | 18239*57 | | 
+~Biscuits and gravy | 2 | biscuits | 18009*102+07065*45+06216*160 | plate=1 order=1 | sausage gravy
+~Omelet, cheese | 1 | omelet | 01130*180+01009*42 | | omelette egg
+~Omelet, ham and cheese | 1 | omelet | 01130*180+01009*35+07028*42 | | omelette denver western egg
+~Breakfast burrito | 1 | burrito | 18364*70+01132*110+01009*28+07065*40+11370*50 | | egg burrito
+~Eggs Benedict | 2 | halves | 18258*57+01131*100+07028*56+01001*30 | plate=1 order=1 | 
+~Hash browns | 1 | cup | 11370*156 | patty=.35 order=1 | hashbrowns
+~Breakfast plate, eggs bacon and toast | 1 | plate | 01132*122+10862*24+18070*50+01001*10+11370*80 | | bacon and eggs breakfast big breakfast
+Sausage links | 2 | links | 07065*48 | link=.5 patty=.8 | breakfast sausage
+Sausage patty | 1 | patty | 07065*35 | | breakfast sausage
+Turkey bacon | 2 | slices | 07973*16 | strip=.5 | 
+Oatmeal with fruit and brown sugar | 1 | bowl | 08121*260+19334*14+09040*60 | cup=.8 | porridge
+Granola | 0.5 | cup | 08037*60 | bowl=2 | 
+Granola and yogurt parfait | 1 | cup | 01119*180+08037*40+09316*50 | bowl=1.3 | yogurt parfait
+Cereal with milk | 1 | bowl | 08065*35+01079*180 | cup=.8 | breakfast cereal corn flakes cheerios
+Cereal, sweetened, with milk | 1 | bowl | 08048*45+01079*180 | cup=.8 | sugary cereal
+Grits | 1 | cup | 08091*242 | bowl=1.3 | 
+~Acai bowl | 1 | bowl | 09040*120+09316*80+08037*50+09050*80+19296*14+12061*10 | | smoothie bowl
+
+## burgers, hot dogs, fast food
+~Hamburger | 1 | burger | 21108*110 | patty=.8 | burger
+~Hamburger, large with toppings | 1 | burger | 21113*218 | | burger quarter pounder restaurant burger
+~Cheeseburger, restaurant | 1 | burger | 21397*240 | | burger big cheeseburger pub burger
+~Double cheeseburger | 1 | burger | 21395*155 | | burger
+~Bacon cheeseburger | 1 | burger | 21097*211 | | burger
+~Veggie burger on a bun | 1 | burger | 18350*52+16147*70+04025*10+11529*30 | | vegetarian garden plant burger impossible beyond
+~Turkey burger on a bun | 1 | burger | 18350*52+05306*85+04025*10+11529*30 | | 
+~Sliders | 2 | sliders | 21108*110 | slider=.5 | mini burgers
+~Hot dog in a bun | 1 | hot dog | 21118*98 | | hotdog frank
+~Chili dog | 1 | hot dog | 21119*150 | | hotdog
+~Corn dog | 1 | corn dog | 21120*78 | | corndog
+~Bratwurst in a bun | 1 | brat | 18350*43+07013*85 | | brat sausage
+~Fish sandwich | 1 | sandwich | 21105*180 | | fried fish filet
+~Chicken tenders | 3 | strips | 21401*90 | strip=.333 tender=.333 piece=.333 | chicken strips fingers
+~Chicken wings, plain | 6 | wings | 05103*200 | wing=.167 piece=.167 dozen=2 | wings baked grilled
+~Chicken wings, fried with sauce | 6 | wings | 05101*195+01001*14 | wing=.167 piece=.167 dozen=2 basket=1.7 | buffalo hot wings bbq
+~Boneless wings | 6 | pieces | 21229*170+01001*7 | wing=.167 piece=.167 | buffalo bites
+~Fried chicken, thigh or breast | 1 | piece | 05092*110 | bucket=8 | fried chicken
+~Fried chicken drumstick | 1 | drumstick | 05067*72 | leg=1 piece=1 | chicken leg
+~Fish and chips | 1 | order | 36033*226+36014*170+04025*20 | plate=1 basket=1 | fried fish fries
+~Fish sticks | 4 | sticks | 15027*112 | stick=.25 piece=.25 | 
+~Fried shrimp | 6 | shrimp | 21059*80 | piece=.167 basket=2 | popcorn shrimp
+~Onion rings | 1 | order | 21130*117 | ring=.06 | 
+~Curly fries | 1 | medium order | 21138*128 | small=.7 large=1.4 basket=1.6 | seasoned fries
+~Sweet potato fries | 1 | order | 21138*120 | basket=1.4 | 
+~Cheese fries | 1 | order | 21138*150+01009*42 | basket=1.4 | loaded fries chili fries
+~Tater tots | 10 | tots | 21026*85 | tot=.1 cup=1.3 order=1 | potato puffs
+~Mozzarella sticks | 4 | sticks | 36012*124 | stick=.25 piece=.25 | fried cheese
+~Loaded baked potato | 1 | potato | 11674*200+01009*28+01056*30+01001*10+10862*8 | | 
+~Coleslaw | 0.5 | cup | 21127*95 | side=1 | cole slaw
+~Nachos with cheese | 1 | order | 21078*160 | plate=1 basket=1 | 
+~Nachos, loaded | 1 | plate | 21080*400 | order=1 | nachos supreme
+~Soft pretzel | 1 | pretzel | 43109*115 | | 
+~Pretzel bites with cheese | 1 | order | 43109*140+01009*30 | | 
+
+## pizza
+~Pizza, any kind | 1 | slice (14 in) | 21302*111 | pie=8 pizza=8 whole=8 piece=1 half=4 | supreme sausage pizza
+~Pizza, supreme or meat lovers | 1 | slice (14 in) | 21304*136 | pie=8 pizza=8 whole=8 piece=1 | combo deluxe sausage pizza
+~Pizza, vegetable | 1 | slice (14 in) | 21299*107+11333*15+11260*15+11282*8 | pie=8 pizza=8 whole=8 piece=1 | veggie pizza
+~Pizza, thin crust | 1 | slice (14 in) | 21301*76 | pie=8 pizza=8 whole=8 piece=1 | 
+~Pizza, deep dish or pan | 1 | slice (14 in) | 21300*115+01028*12 | pie=8 pizza=8 whole=8 piece=1 | chicago detroit
+~Frozen pizza | 1 | half pizza | 21224*300 | slice=.33 pizza=2 whole=2 | 
+~Personal pizza | 1 | pizza (8 in) | 21299*260 | slice=.25 | small pizza individual pizza neapolitan
+~Calzone | 1 | calzone | 21302*250+01028*30 | half=.5 | stromboli
+~Breadsticks | 2 | sticks | 18029*80+01001*8 | stick=.5 breadstick=.5 | cheese bread
+
+## mexican
+~Taco, hard shell, beef | 1 | taco | 21082*78 | | tacos crunchy
+~Taco, soft, beef | 1 | taco | 21261*102 | | tacos ground beef
+~Taco, soft, chicken | 1 | taco | 21262*98 | | tacos
+~Street taco | 1 | taco | 18363*24+10073*45+11282*8 | | tacos carnitas al pastor asada carne asada
+~Fish taco | 1 | taco | 18363*36+36033*70+21127*25+04025*8 | | tacos baja shrimp taco
+~Burrito, chicken | 1 | burrito | 18364*105+05064*100+20045*115+16043*85+01009*28+01056*30 | half=.5 | mission style chicken burrito
+~Burrito, beef | 1 | burrito | 18364*105+13451*100+20045*115+16043*85+01009*28+01056*30 | half=.5 | steak burrito carne asada
+~Burrito, bean and cheese | 1 | burrito | 21061*185 | half=.5 | 
+~Burrito bowl, chicken | 1 | bowl | 05064*113+20045*115+16043*113+01009*28+01056*30+11251*30 | half=.5 | chicken bowl rice bowl
+~Burrito bowl, steak | 1 | bowl | 13451*113+20045*115+16043*113+01009*28+01056*30+11251*30 | half=.5 | steak bowl
+~Quesadilla, cheese | 1 | quesadilla | 36052*180 | half=.5 slice=.25 wedge=.25 | 
+~Quesadilla, chicken | 1 | quesadilla | 36052*180+05064*70 | half=.5 slice=.25 wedge=.25 | steak quesadilla
+~Enchiladas | 2 | enchiladas | 36050*244 | enchilada=.5 plate=1.6 | cheese chicken beef enchilada
+~Tamale | 1 | tamale | 36412*142 | | pork chicken tamales
+~Chimichanga | 1 | chimichanga | 21064*200+04518*14+01009*28 | | fried burrito
+~Fajitas | 1 | plate | 05064*140+18364*98+11333*60+11282*60+04518*14+01056*30+09037*30 | fajita=.33 | chicken steak fajitas
+~Taco salad | 1 | salad | 21270*400 | | 
+~Tostada | 1 | tostada | 21082*144 | | 
+~Taquitos | 3 | taquitos | 18363*72+05064*55+04518*14 | taquito=.333 | flautas rolled tacos
+~Chips and salsa | 1 | basket | 19056*70+06164*100 | bowl=1 order=1 | tortilla chips
+~Chips and guacamole | 1 | order | 19056*70+09037*110 | basket=1 | chips and guac
+~Chips and queso | 1 | order | 19056*70+01009*55 | basket=1 | cheese dip
+~Guacamole | 0.25 | cup | 09037*58 | scoop=1 side=1 cup=4 | guac
+Salsa | 0.25 | cup | 06164*65 | side=1 cup=4 tbsp=.25 | pico de gallo
+~Mexican rice | 1 | cup | 36417*150 | side=.8 | spanish rice
+~Refried beans | 0.5 | cup | 36418*120 | side=1 cup=2 | 
+~Rice and beans | 1 | cup | 36405*170 | bowl=1.5 plate=2 side=.7 | beans and rice
+
+## asian
+~Orange chicken | 1 | cup | 36629*170 | order=3.4 plate=1.5 bowl=1.3 | chinese food
+~General Tso's chicken | 1 | cup | 36618*170 | order=3 plate=1.5 bowl=1.3 | chinese food general tso tsos
+~Sweet and sour chicken | 1 | cup | 36621*170 | order=3 plate=1.5 bowl=1.3 | chinese food pork
+~Sesame chicken | 1 | cup | 36633*170 | order=3 plate=1.5 bowl=1.3 | chinese food
+~Kung pao chicken | 1 | cup | 36619*180 | order=3 plate=1.5 bowl=1.3 | chinese food
+~Beef and broccoli | 1 | cup | 36603*200 | order=2.8 plate=1.5 bowl=1.3 | chinese food mongolian beef
+~Chicken and vegetable stir fry | 1 | cup | 36626*200 | order=2.8 plate=1.6 bowl=1.4 | stir-fry stirfry
+~Stir fry with rice | 1 | plate | 36626*250+20045*200 | bowl=1 | stir-fry stirfry
+~Chinese takeout plate | 1 | plate | 36629*200+36602*200+36601*60 | order=1 box=1 | chinese food combo
+~Fried rice | 1 | cup | 36602*150+01132*20 | bowl=1.5 order=3 plate=2 side=1 | chicken shrimp pork fried rice
+~Lo mein | 1 | cup | 36625*180+05064*30+04518*5 | bowl=1.5 order=3 plate=2 | noodles chow mein chinese noodles
+~Egg roll | 1 | roll | 36601*89 | piece=1 | eggroll
+~Spring roll, fried | 1 | roll | 36601*60 | piece=1 | springroll
+~Summer roll | 1 | roll | 20134*40+15151*30+11251*20+16150*8 | piece=1 | fresh spring roll rice paper
+~Dumplings | 6 | dumplings | 20110*85+10073*70+04518*8 | dumpling=.167 piece=.167 order=1 | potstickers gyoza pot stickers wontons
+~Crab rangoon | 4 | pieces | 36601*50+01017*40+04518*8 | piece=.25 | cream cheese wontons
+~Ramen, restaurant | 1 | bowl | 20110*280+10073*70+01129*50+06170*350+04542*14 | | tonkotsu miso ramen noodle soup
+Ramen, instant | 1 | package | 06583*81 | bowl=1 pack=1 cup=.8 | cup noodles top ramen
+~Pho | 1 | bowl | 20134*280+13451*85+06170*500 | | vietnamese noodle soup
+~Pad thai | 1 | plate | 20134*280+15151*70+01132*50+16098*20+04518*20+19335*20 | order=1.2 cup=.4 bowl=1 | thai noodles
+~Curry with rice | 1 | plate | 05064*110+12118*110+20045*200+11333*50+04518*8 | bowl=1 order=1.3 | thai curry red green yellow panang massaman
+~Curry, coconut | 1 | cup | 05064*85+12118*90+11333*50+04518*5 | bowl=1.4 order=2 | thai curry red green yellow panang massaman chicken curry
+~Chicken tikka masala | 1 | cup | 05064*120+01052*40+11549*90+04518*8 | bowl=1.4 plate=1.2 order=2 | butter chicken indian curry
+~Chicken tikka masala with rice | 1 | plate | 05064*130+01052*45+11549*100+04518*8+20045*200 | bowl=1 order=1.3 | butter chicken indian food curry
+~Samosa | 1 | samosa | 36403*90 | piece=1 | 
+~Biryani | 1 | plate | 20045*250+05064*110+04518*18+11282*40 | cup=.5 bowl=1 | chicken lamb rice
+~Dal | 1 | cup | 16070*198+04518*10 | bowl=1.3 | daal lentil curry
+~Teriyaki chicken with rice | 1 | plate | 05094*130+06112*45+20045*200 | bowl=1 order=1 | teriyaki bowl chicken teriyaki
+~Hibachi chicken with rice | 1 | plate | 05064*170+36602*250+11478*80+04518*18+04025*14 | order=1 | hibachi steak shrimp benihana
+~Bibimbap | 1 | bowl | 20045*210+13451*70+01128*50+11457*80+04058*8 | | korean rice bowl
+~Korean BBQ beef | 1 | cup | 13932*140+19335*12+04058*8 | plate=1.5 order=1.5 | bulgogi galbi
+~Soup dumplings | 6 | dumplings | 20110*70+10073*85 | dumpling=.167 piece=.167 | xiao long bao dim sum
+~Hawaiian plate lunch | 1 | plate | 05094*150+20045*250+21140*120 | | l&l kalua pork
+
+## pasta, italian
+~Spaghetti with meat sauce | 1 | plate | 36630*450 | cup=.5 bowl=.9 | bolognese pasta spaghetti
+~Spaghetti and meatballs | 1 | plate | 36038*450 | cup=.45 bowl=.9 | pasta
+~Pasta with tomato sauce | 1 | plate | 36046*450 | cup=.5 bowl=.9 | marinara pasta penne
+~Fettuccine Alfredo | 1 | plate | 20121*280+01053*60+01001*20+01032*28 | cup=.45 bowl=.9 | alfredo pasta chicken alfredo
+~Pasta with chicken Alfredo | 1 | plate | 20121*280+01053*60+01001*20+01032*28+05064*115 | cup=.4 bowl=.9 | chicken alfredo fettuccine
+~Lasagna | 1 | piece | 36041*300 | slice=1 plate=1.3 cup=.75 serving=1 | lasagne
+~Ravioli | 1 | plate | 36055*330 | cup=.7 bowl=.9 | cheese ravioli tortellini
+~Baked ziti | 1 | cup | 36041*160+20121*70 | plate=1.7 piece=1.2 | 
+~Mac and cheese | 1 | cup | 36017*200+01009*15 | bowl=1.4 box=2.7 side=.8 | macaroni and cheese kraft
+~Chicken Parmesan | 1 | cutlet | 36059*260 | plate=1.6 order=1.6 piece=1 | chicken parm
+~Chicken Parmesan with pasta | 1 | plate | 36059*260+36046*220 | order=1 | chicken parm
+~Pasta salad | 1 | cup | 20121*120+04114*35+11205*30+01036*10 | side=.6 bowl=1.3 | macaroni salad
+~Risotto | 1 | cup | 20045*170+01001*12+01032*15 | bowl=1.4 plate=1.4 | 
+~Pesto pasta | 1 | plate | 20121*250+04053*22+01032*20+12147*8 | cup=.5 bowl=.9 | 
+~Shrimp scampi with pasta | 1 | plate | 20121*230+15151*110+01001*25+04053*10 | order=1 | 
+
+## mains and comfort food
+~Meatloaf | 1 | slice | 23220*110+18069*12+11949*20 | piece=1 plate=1.5 | meat loaf
+~Pot roast with vegetables | 1 | plate | 13367*115+11367*150+11124*60+06116*60 | cup=.6 | roast beef dinner
+~Beef stew | 1 | cup | 13367*70+11367*70+11124*40+06116*80 | bowl=1.5 | stew
+~Chili with beans | 1 | cup | 16059*256 | bowl=1.5 | chili con carne chilli
+~Chili without beans | 1 | cup | 22911*240 | bowl=1.5 | texas chili
+~Chicken pot pie | 1 | pie | 05064*70+18334*90+06216*150+11124*30+11304*20 | piece=.8 slice=.8 | turkey pot pie
+~Shepherd's pie | 1 | cup | 23220*80+11934*130+11124*20+11304*20+06116*40 | plate=1.4 piece=1.2 | cottage pie
+~Rotisserie chicken | 1 | quarter | 05348*110+05351*89 | half=2 whole=4 piece=.6 breast=.65 thigh=.6 | roast chicken
+~Pork chop | 1 | chop | 10038*157 | | porkchop
+~BBQ ribs | 4 | ribs | 10071*160+06150*40 | rib=.25 rack=3 | spare ribs baby back ribs pork ribs barbecue
+~BBQ brisket | 4 | oz | 13367*113+06150*20 | slice=.4 plate=1.6 | barbecue smoked brisket
+~Pulled pork | 4 | oz | 10073*113+06150*20 | cup=1.3 | barbecue carnitas
+Pork tenderloin, cooked | 4 | oz | 10061*113 | | roast pork
+Steak, ribeye, cooked | 8 | oz | 23195*227 | steak=1 | rib eye prime rib
+Steak, filet, cooked | 6 | oz | 13442*170 | steak=1 | filet mignon tenderloin
+Ham, sliced | 3 | oz | 07028*85 | slice=.33 | baked ham
+Turkey, roasted | 4 | oz | 05166*113 | slice=.33 plate=1.5 | thanksgiving turkey
+~Thanksgiving dinner | 1 | plate | 05166*130+11934*150+18082*100+06116*60+09081*40+11304*50+18342*28+01001*10 | | turkey dinner holiday dinner christmas dinner
+~Stuffing | 0.5 | cup | 18082*100 | cup=2 side=1 scoop=1 | dressing
+Mashed potatoes | 1 | cup | 11934*210 | scoop=.5 side=.8 | mash
+~Mashed potatoes and gravy | 1 | cup | 11934*190+06116*60 | scoop=.5 side=.8 | 
+Gravy | 0.25 | cup | 06116*59 | tbsp=.25 cup=4 | 
+Cranberry sauce | 0.25 | cup | 09081*69 | slice=.8 tbsp=.25 | 
+~Green bean casserole | 0.5 | cup | 11053*70+06243*50+21130*8 | cup=2 side=1 | 
+~Casserole | 1 | cup | 05064*50+20110*80+06216*80+01009*20 | plate=1.4 piece=1 bowl=1.3 | tuna noodle casserole hotdish
+~Potato salad | 0.5 | cup | 11414*125 | cup=2 side=1 scoop=1 | 
+~Baked beans | 0.5 | cup | 16006*127 | cup=2 side=1 | bbq beans
+Corn on the cob | 1 | ear | 11168*103+01001*5 | cob=1 | corn
+Corn | 0.5 | cup | 11168*77 | cup=2 side=1 | sweet corn
+~Roasted potatoes | 1 | cup | 11674*150+04053*10 | side=.9 | home fries breakfast potatoes
+~Roasted vegetables | 1 | cup | 11091*60+11124*50+11478*60+04053*10 | side=.8 plate=1.5 bowl=1.5 | veggies grilled vegetables
+Vegetables, steamed | 1 | cup | 11091*156 | side=.6 | veggies mixed vegetables
+Asparagus | 6 | spears | 11012*90 | spear=.167 cup=2 | 
+Peas | 0.5 | cup | 11304*80 | cup=2 side=1 | 
+Brussels sprouts, roasted | 1 | cup | 11099*156+04053*9 | side=.7 | 
+Cauliflower, cooked | 1 | cup | 11136*124 | side=.7 | 
+Mushrooms, cooked | 0.5 | cup | 11261*78 | cup=2 | 
+Zucchini, cooked | 1 | cup | 11478*180 | side=.6 | squash
+~Fried fish | 1 | fillet | 36033*113 | piece=1 | 
+Fish, white, baked | 1 | fillet | 15016*140 | oz=.2 | tilapia cod halibut mahi
+Tuna steak | 4 | oz | 15221*113 | steak=1.4 | ahi seared
+Crab legs | 1 | cluster | 15140*110 | leg=.4 lb=1.8 | crab
+Lobster tail | 1 | tail | 15148*120 | | lobster
+~Crab cake | 1 | cake | 15140*60+18069*10+04025*12 | | 
+~Meatballs | 4 | meatballs | 23220*100+18069*12 | meatball=.25 | swedish italian
+~Stuffed peppers | 1 | pepper | 23220*85+20045*60+11333*120+01009*15 | half=.5 | 
+~Charcuterie board | 1 | small plate | 01009*42+07028*42+18232*30+12061*14+09132*50 | plate=1 board=2.5 | cheese board cheese and crackers meat and cheese
+Cheese and crackers | 6 | crackers | 01009*42+18229*19 | cracker=.167 plate=1.6 | 
+
+## soup and salad
+~Soup, creamy | 1 | cup | 06230*150+06243*98 | bowl=1.5 | cream of potato broccoli cheddar chowder
+~Broccoli cheddar soup | 1 | cup | 06216*200+01009*25+11091*30 | bowl=1.5 | broccoli cheese soup
+~Clam chowder | 1 | cup | 06230*252+01053*10 | bowl=1.5 | new england
+Tomato soup | 1 | cup | 06359*252 | bowl=1.5 can=2 | 
+Vegetable soup | 1 | cup | 06440*241 | bowl=1.5 can=2 | minestrone
+~Lentil soup | 1 | cup | 16070*120+11124*40+04053*4 | bowl=1.5 | split pea black bean soup
+~Tortilla soup | 1 | cup | 05064*45+11549*80+19056*10+01009*10+11168*25 | bowl=1.5 | chicken tortilla
+~French onion soup | 1 | bowl | 11282*120+18029*30+01040*42+01001*10 | cup=.7 | 
+Egg drop soup | 1 | cup | 27000*241 | bowl=1.5 | 
+Hot and sour soup | 1 | cup | 27001*233 | bowl=1.5 | 
+Wonton soup | 1 | cup | 27002*223+20110*20 | bowl=1.5 | 
+~Side salad with dressing | 1 | side | 11251*80+11529*40+11205*30+04114*30 | bowl=1.6 plate=1.3 | garden salad house salad green salad
+Salad, no dressing | 1 | bowl | 11251*120+11529*60+11205*50+11124*20 | side=.6 cup=.4 plate=1 | plain salad green salad
+~Caesar salad | 1 | side | 11251*110+04120*0+01032*10+18242*12+43015*30 | bowl=1.8 plate=1.8 | 
+~Chicken Caesar salad | 1 | bowl | 11251*160+43015*45+01032*18+18242*20+05064*115 | plate=1 salad=1 | 
+~Cobb salad | 1 | bowl | 11251*150+05064*85+10862*16+01129*50+09037*50+01004*28+43015*40 | plate=1 salad=1 | 
+~Chef salad | 1 | bowl | 11251*150+07943*50+07028*40+01129*50+01009*28+43015*40 | plate=1 salad=1 | 
+~Greek salad | 1 | bowl | 11251*120+11529*60+11205*60+01019*40+09193*25+04114*40 | side=.5 plate=1 | 
+~Salad with chicken and dressing | 1 | bowl | 11251*150+05064*115+11529*50+43015*40+01009*14 | plate=1 salad=1 | big salad entree salad dinner salad
+~Chicken salad | 0.5 | cup | 05064*75+04025*24+11143*15 | scoop=1 cup=2 | 
+~Tuna salad | 0.5 | cup | 15121*80+04025*22+11143*10 | scoop=1 cup=2 | 
+~Egg salad | 0.5 | cup | 01129*95+04025*20 | scoop=1 cup=2 | 
+Fruit salad | 1 | cup | 09316*50+09132*50+09040*30+09266*40 | bowl=1.5 | fruit cup fruit bowl mixed fruit
+~Italian dressing | 2 | tbsp | 04114*30 | tbsp=.5 | vinaigrette salad dressing
+~Caesar dressing | 2 | tbsp | 43015*30 | tbsp=.5 | 
+BBQ sauce | 2 | tbsp | 06150*34 | tbsp=.5 | barbecue sauce
+Soy sauce | 1 | tbsp | 16123*16 | packet=.5 | 
+Sour cream | 2 | tbsp | 01056*24 | tbsp=.5 | 
+Maple syrup | 2 | tbsp | 19353*40 | tbsp=.5 | syrup
+Hot sauce | 1 | tsp | 06168*5 | | sriracha tabasco
+
+## snacks
+~Trail mix | 0.25 | cup | 19062*37 | handful=1 cup=4 oz=.77 | 
+Mixed nuts | 1 | oz | 12635*28 | handful=1 cup=4.8 | nuts
+Peanuts | 1 | oz | 16090*28 | handful=1 cup=5 | 
+Pistachios | 1 | oz | 12151*28 | handful=1 cup=4.3 | nuts
+Pecans | 1 | oz | 12142*28 | handful=1 cup=3.5 | nuts
+Macadamia nuts | 1 | oz | 12131*28 | handful=1 cup=4.7 | nuts
+Sunflower seeds | 1 | oz | 12037*28 | handful=1 cup=4.5 | 
+Almond butter | 2 | tbsp | 12195*32 | tbsp=.5 | 
+Beef jerky | 1 | oz | 19002*28 | piece=.7 bag=2.9 | 
+Beef stick | 1 | stick | 19407*28 | | slim jim meat stick
+Pork rinds | 1 | oz | 19041*28 | bag=2 | chicharrones
+Popcorn, buttered, microwave | 1 | bag | 19035*85 | cup=.13 bowl=.5 handful=.08 | 
+~Popcorn, movie theater | 1 | medium | 19035*150+04518*15 | small=.5 large=1.4 cup=.07 bag=1 tub=1.4 | movie popcorn
+Cheese puffs | 1 | oz | 19008*28 | bag=2 handful=.7 cup=1.2 | cheetos cheese curls
+Nacho cheese tortilla chips | 1 | oz | 19057*28 | bag=1.75 handful=.7 | doritos
+Corn chips | 1 | oz | 19003*28 | bag=1.75 handful=.7 | fritos
+Snack mix | 1 | cup | 19033*47 | handful=.5 bag=1.2 | chex mix
+Rice cake | 1 | cake | 19051*9 | | rice cakes
+Cheese crackers | 1 | oz | 18214*28 | bag=1.5 handful=.8 cup=2.2 cracker=.037 | cheez-its goldfish
+Graham crackers | 2 | sheets | 18173*30 | sheet=.5 cracker=.5 | 
+~Protein bar | 1 | bar | =210,20,22,7 | | quest rx kind clif barebells
+~Protein shake, ready to drink | 1 | bottle (11 fl oz) | =160,30,5,3 | shake=1 | premier fairlife muscle milk protein drink
+~Meal replacement shake | 1 | bottle | =400,20,45,17 | shake=1 | soylent ensure
+Applesauce | 1 | cup | 09019*244 | pouch=.37 | 
+Fruit snacks | 1 | pouch | 19272*26 | pack=1 bag=1 | gummies
+Dried fruit | 0.25 | cup | 09298*20+09032*20 | handful=1 cup=4 | apricots mango cranberries
+Dates | 2 | dates | 09421*48 | date=.5 | medjool
+Pickle | 1 | pickle | 11937*65 | spear=.5 slice=.1 | dill pickles
+Olives | 10 | olives | 09193*32 | olive=.1 handful=1 | 
+Celery sticks | 1 | cup | 11143*101 | stalk=.4 | celery
+Celery with peanut butter | 2 | stalks | 11143*80+16098*32 | stalk=.5 | ants on a log
+Apple with peanut butter | 1 | apple | 09003*182+16098*32 | | apple slices
+Hard-boiled egg | 1 | egg | 01129*50 | | boiled eggs
+Deviled eggs | 2 | halves | 01129*50+04025*8 | half=.5 egg=1 | 
+~Smoothie, fruit | 1 | medium (16 fl oz) | 09040*100+09316*120+01119*120+09206*150 | small=.75 large=1.5 cup=.5 glass=.75 bottle=1 | strawberry banana smoothie
+~Smoothie, protein | 1 | medium (16 fl oz) | 09040*100+01079*240+16098*16+14066*30 | small=.75 large=1.5 cup=.5 glass=.75 | 
+
+## fruit
+Peach | 1 | peach | 09236*150 | cup=1 | nectarine
+Plum | 1 | plum | 09279*66 | | 
+Kiwi | 1 | kiwi | 09148*69 | | 
+Clementine | 1 | clementine | 09433*74 | | mandarin tangerine cutie
+Grapefruit | 0.5 | grapefruit | 09112*123 | half=1 grapefruit=2 | 
+Cherries | 1 | cup | 09070*138 | handful=.4 | 
+Cantaloupe | 1 | cup | 09181*160 | slice=.43 wedge=.43 | melon honeydew
+Blackberries | 1 | cup | 09042*144 | handful=.4 | berries
+Mixed berries | 1 | cup | 09316*50+09050*50+09302*42 | handful=.4 bowl=1.5 | 
+
+## sweets
+~Cake with frosting | 1 | slice | 18140*110 | piece=1 | birthday cake chocolate cake wedding cake
+~Cupcake | 1 | cupcake | 18140*85 | | 
+Pound cake | 1 | slice | 18120*61 | piece=1 loaf=6 | 
+~Coffee cake | 1 | piece | 18104*57 | slice=1 | coffeecake
+~Banana bread | 1 | slice | 18019*60 | piece=1 loaf=12 | zucchini pumpkin bread
+~Cheesecake | 1 | slice | 18147*125 | piece=1 | 
+~Apple pie | 1 | slice | 18301*125 | piece=1 pie=8 | cherry peach blueberry pie
+~Pumpkin pie | 1 | slice | 18326*133 | piece=1 pie=8 | 
+~Pecan pie | 1 | slice | 18324*133 | piece=1 pie=8 | 
+~Pie, any kind | 1 | slice | 18301*125 | piece=1 pie=8 | cream pie key lime
+~Pie a la mode | 1 | slice | 18301*125+19095*66 | piece=1 | pie with ice cream
+~Fruit cobbler | 1 | cup | 18301*170 | bowl=1 | peach cobbler crisp crumble
+~Brownie | 1 | brownie | 18151*56 | square=1 piece=1 | 
+~Cookie, large bakery | 1 | cookie | 18164*85 | | big cookie chocolate chip cookie subway crumbl
+Sugar cookie | 1 | cookie | 18192*25 | | christmas cookie gingerbread shortbread
+Oatmeal raisin cookie | 1 | cookie | 18184*30 | | 
+Peanut butter cookie | 1 | cookie | 18189*30 | | 
+Sandwich cookies | 3 | cookies | 18166*34 | cookie=.333 oreo=.333 | oreos oreo
+~Donut, glazed | 1 | donut | 18255*64 | dozen=12 hole=.2 | doughnut krispy kreme
+~Donut, filled or frosted | 1 | donut | 18256*85 | dozen=12 | doughnut jelly boston cream
+~Donut holes | 4 | holes | 18255*52 | hole=.25 munchkin=.25 | munchkins doughnut
+~Muffin, blueberry | 1 | muffin | 18274*113 | mini=.15 | bakery muffin
+~Muffin | 1 | muffin | 18274*113 | mini=.15 | banana nut chocolate chip bran muffin
+~Cinnamon roll | 1 | roll | 21388*110 | bun=1 | cinnabon
+~Danish pastry | 1 | pastry | 18245*71 | | cheese danish bear claw
+~Scone | 1 | scone | 18009*100 | | 
+~Eclair | 1 | eclair | 18237*100 | | cream puff
+Ice cream, chocolate | 0.5 | cup | 19270*66 | scoop=1 cup=2 bowl=2 pint=4 | 
+Ice cream, any flavor | 0.5 | cup | 19095*66 | scoop=1 cup=2 bowl=2 pint=4 cone=1.2 | gelato
+~Ice cream cone | 1 | cone | 19095*90+18272*10 | scoop=.75 | soft serve
+~Ice cream sundae | 1 | sundae | 21033*220 | | hot fudge
+Ice cream bar | 1 | bar | 19270*50+19081*15 | | klondike magnum ice cream sandwich
+~Frozen yogurt | 1 | cup | 01298*174 | bowl=1.3 small=.8 large=1.6 | froyo
+Popsicle | 1 | popsicle | 19263*77 | | ice pop fruit bar
+~Milkshake | 1 | medium (16 fl oz) | 14347*333 | small=.75 large=1.4 cup=.5 | shake chocolate vanilla strawberry
+Pudding | 0.5 | cup | 19183*108 | cup=2 | chocolate vanilla pudding
+Gelatin dessert | 0.5 | cup | 19173*135 | cup=2 | jello jell-o
+~Candy bar | 1 | bar | 19155*53 | fun=.33 mini=.17 | snickers twix milky way kit kat kitkat butterfinger
+M&M's | 1 | bag | 19141*48 | handful=.6 | mms m&ms candy coated chocolate
+Peanut M&M's | 1 | bag | 19140*49 | handful=.6 | 
+Gummy candy | 1 | oz | 19106*28 | handful=1 bag=4 bear=.08 | gummy bears sour patch kids candy
+Jelly beans | 1 | oz | 19108*28 | handful=1 | candy
+Hard candy | 1 | piece | 19107*6 | | lollipop
+Peanut butter cups | 2 | cups | 19150*42 | cup=.5 reese=.5 | reeses reese's
+Chocolate truffle | 1 | piece | 19138*12 | | chocolates bonbon
+Marshmallow | 1 | marshmallow | 19116*7 | | 
+~S'more | 1 | s'more | 18173*15+19120*14+19116*7 | | smores
+~Fudge | 1 | piece | 19100*28 | | 
+Rice crispy treat | 1 | square | 19116*18+01001*3+08065*17 | bar=1 | rice krispie treat
+~Churro | 1 | churro | 18253*60 | | 
+~Baklava | 1 | piece | 18337*20+12155*20+19296*15+01001*8 | | 
+~Tiramisu | 1 | slice | 18147*110 | piece=1 | 
+~Creme brulee | 1 | ramekin | 01053*70+19335*20+01125*20 | | flan custard
+
+## drinks
+Hot chocolate | 1 | cup | 01105*250 | mug=1.3 | hot cocoa
+Chocolate milk | 1 | cup | 01103*250 | glass=1.2 carton=1 | 
+Lemonade | 1 | glass (12 fl oz) | 14543*372 | cup=.67 bottle=1.7 can=1 | 
+Sweet tea | 1 | glass (16 fl oz) | 14355*443+19335*34 | cup=.5 bottle=1 large=2 | iced tea sweetened
+Kombucha | 1 | bottle (16 fl oz) | =60,0,14,0 | cup=.5 glass=.75 | 
+~Coffee with cream and sugar | 1 | cup | 14209*237+01049*30+19335*8 | mug=1.3 large=2 | sweet coffee
+~Mocha | 1 | grande (16 fl oz) | =370,14,43,15 | tall=.75 venti=1.25 small=.75 large=1.25 | white mocha
+~Frappuccino | 1 | grande (16 fl oz) | =380,4,55,16 | tall=.75 venti=1.25 small=.75 large=1.25 | blended coffee frappe
+~Chai latte | 1 | grande (16 fl oz) | =240,8,45,4.5 | tall=.75 venti=1.25 small=.75 large=1.25 | chai tea latte
+~Boba tea | 1 | large (16 fl oz) | =340,3,62,9 | small=.75 cup=.75 | bubble tea milk tea
+Coconut water | 1 | cup | 12119*240 | bottle=1.5 can=1.4 | 
+Cranberry juice | 1 | cup | 14242*253 | glass=1.2 bottle=2 | grape juice
+Vegetable juice | 1 | cup | 11578*242 | can=1.4 | v8 tomato juice
+
+## Firehouse Subs
+~Firehouse Subs Thanksgiving turkey sub | 1 | medium sub | =1060,36,131,36 | small=.53 large=1.58 half=.5 | firehouse thanksgiving sandwich turkey stuffing cranberry
+Firehouse Subs Hook & Ladder | 1 | medium sub | =710,37,63,35 | small=.49 large=1.59 half=.5 | firehouse hook and ladder sandwich
+Firehouse Subs Italian | 1 | medium sub | =920,40,65,56 | small=.5 large=1.54 half=.5 | firehouse sandwich
+Firehouse Subs Meatball | 1 | medium sub | =820,37,59,49 | small=.56 large=1.6 half=.5 | firehouse sandwich
+Firehouse Subs New York Steamer | 1 | medium sub | =720,41,49,39 | small=.5 large=1.65 half=.5 | firehouse sandwich corned beef pastrami
+Firehouse Subs Smokehouse Beef & Cheddar Brisket | 1 | medium sub | =890,32,59,59 | small=.51 large=1.71 half=.5 | firehouse brisket sandwich
+Firehouse Subs Steak & Cheese | 1 | medium sub | =760,16,54,43 | small=.49 large=1.67 half=.5 | firehouse steak and cheese sandwich
+Firehouse Subs Turkey Bacon Ranch | 1 | medium sub | =900,41,56,58 | small=.52 large=1.59 half=.5 | firehouse sandwich
+Firehouse Subs Club on a Sub | 1 | medium sub | =760,40,63,39 | small=.5 large=1.8 half=.5 | firehouse sandwich
+Firehouse Subs Engineer | 1 | medium sub | =690,39,60,35 | small=.51 large=1.64 half=.5 | firehouse sandwich
+Firehouse Subs Turkey | 1 | medium sub | =670,36,58,33 | small=.49 large=1.55 half=.5 | firehouse sandwich
+Firehouse Subs Ham | 1 | medium sub | =730,37,69,35 | small=.49 large=1.55 half=.5 | firehouse sandwich
+Firehouse Subs Roast Beef | 1 | medium sub | =730,41,53,35 | small=.49 large=1.55 half=.5 | firehouse sandwich
+Firehouse Subs Tuna | 1 | medium sub | =890,40,60,55 | small=.51 large=1.74 half=.5 | firehouse sandwich
+Firehouse Subs Veggie | 1 | medium sub | =710,25,58,43 | small=.51 large=1.51 half=.5 | firehouse sandwich
+~Firehouse Subs, any sub | 1 | medium sub | =780,38,60,41 | small=.5 large=1.6 half=.5 | firehouse sandwich
+
+## Jersey Mike's
+Jersey Mike's #13 Original Italian | 1 | regular sub | =960,46.8,71.1,54.5 | mini=.6 giant=2 half=.5 | jersey mikes sub sandwich
+Jersey Mike's #7 Turkey and Provolone | 1 | regular sub | =820,45.4,66.5,41.4 | mini=.6 giant=2 half=.5 | jersey mikes sub sandwich
+Jersey Mike's #17 Famous Philly | 1 | regular sub | =750,46,74,30.3 | mini=.6 giant=2 half=.5 | jersey mikes cheesesteak sub sandwich
+Jersey Mike's #6 Roast Beef and Provolone | 1 | regular sub | =910,56.9,65.8,46.3 | mini=.6 giant=2 half=.5 | jersey mikes sub sandwich
+Jersey Mike's #8 Club Sub | 1 | regular sub | =1160,50.2,68.3,77.8 | mini=.6 giant=2 half=.5 | jersey mikes sub sandwich
+~Jersey Mike's, any sub | 1 | regular sub | =890,45,69,48 | mini=.6 giant=2 half=.5 | jersey mikes sub sandwich
+
+## Subway
+~Subway turkey sub | 1 | 6-inch sub | 21155*184+01009*11 | footlong=2 foot=2 | oven roasted turkey sandwich
+~Subway Italian B.M.T. | 1 | 6-inch sub | 21124*205+04053*4 | footlong=2 foot=2 | bmt cold cut spicy italian sandwich
+~Subway meatball marinara | 1 | 6-inch sub | 21157*209 | footlong=2 foot=2 | sandwich
+~Subway steak and cheese | 1 | 6-inch sub | 21159*201 | footlong=2 foot=2 | sandwich
+~Subway tuna sub | 1 | 6-inch sub | 21214*237 | footlong=2 foot=2 | sandwich
+~Subway chicken teriyaki | 1 | 6-inch sub | 21150*228 | footlong=2 foot=2 | sweet onion sandwich
+~Subway, any sub | 1 | 6-inch sub | 21124*196 | footlong=2 foot=2 | sandwich
+
+## Chipotle
+~Chipotle chicken bowl | 1 | bowl | =785,54,70,31 | half=.5 | chipotle burrito bowl
+~Chipotle steak bowl | 1 | bowl | =755,43,71,30 | half=.5 | chipotle burrito bowl barbacoa carnitas
+~Chipotle chicken burrito | 1 | burrito | =1105,62,120,40 | half=.5 | chipotle
+~Chipotle steak burrito | 1 | burrito | =1075,51,121,39 | half=.5 | chipotle barbacoa carnitas
+~Chipotle tacos | 3 | tacos | =615,46,46,27 | taco=.333 | chipotle
+Chipotle chips | 1 | bag | =540,7,73,25 | | chipotle
+Chipotle chips and guacamole | 1 | order | =770,9,81,47 | | chipotle guac
+
+## Chick-fil-A
+Chick-fil-A chicken sandwich | 1 | sandwich | =420,29,41,16 | | chickfila chick fil a original
+Chick-fil-A deluxe sandwich | 1 | sandwich | =490,32,43,21 | | chickfila chick fil a
+Chick-fil-A spicy chicken sandwich | 1 | sandwich | =450,28,44,18 | | chickfila chick fil a
+Chick-fil-A grilled chicken sandwich | 1 | sandwich | =390,28,45,11 | | chickfila chick fil a
+Chick-fil-A nuggets | 8 | nuggets | =250,27,11,11 | nugget=.125 piece=.125 count=.125 | chickfila chick fil a
+Chick-fil-A grilled nuggets | 8 | nuggets | =130,25,1,3 | nugget=.125 piece=.125 | chickfila chick fil a
+Chick-fil-A strips | 3 | strips | =310,29,16,14 | strip=.333 | chickfila chick fil a tenders
+Chick-fil-A waffle fries | 1 | medium order | =420,5,45,24 | small=.76 large=1.43 | chickfila chick fil a waffle fry
+Chick-fil-A cool wrap | 1 | wrap | =660,43,32,45 | | chickfila chick fil a
+Chick-fil-A chicken biscuit | 1 | biscuit | =460,19,45,23 | | chickfila chick fil a
+Chick-fil-A mac and cheese | 1 | medium order | =450,20,28,29 | small=.6 | chickfila chick fil a
+
+## McDonald's, Burger King, Wendy's, Taco Bell and others
+~McDonald's Big Mac | 1 | burger | 21237*219 | | mcdonalds bigmac
+~McDonald's Quarter Pounder with cheese | 1 | burger | 21235*199 | | mcdonalds
+~McDonald's cheeseburger | 1 | burger | 21233*119 | | mcdonalds
+~McDonald's double cheeseburger | 1 | burger | 21344*151 | | mcdonalds mcdouble
+~McDonald's McChicken | 1 | sandwich | 21355*147 | | mcdonalds
+~McDonald's Filet-O-Fish | 1 | sandwich | 21232*134 | | mcdonalds filet of fish
+~McDonald's fries | 1 | medium order | 21238*117 | small=.61 large=1.45 | mcdonalds french fries
+~McDonald's McNuggets | 10 | nuggets | 21309*160 | nugget=.1 piece=.1 | mcdonalds chicken
+~McDonald's Egg McMuffin | 1 | sandwich | 21357*135 | | mcdonalds
+~McDonald's Sausage McMuffin with egg | 1 | sandwich | 21359*165 | | mcdonalds
+~McDonald's hash brown | 1 | patty | 21319*53 | | mcdonalds
+~McDonald's McFlurry | 1 | regular | 21339*337 | small=.6 large=1.4 | mcdonalds oreo m&m
+~Burger King Whopper | 1 | burger | 21252*291 | | bk
+~Burger King Whopper with cheese | 1 | burger | 21253*316 | | bk
+~Wendy's Dave's Single | 1 | burger | 21240*250 | | wendys
+~Wendy's chicken nuggets | 10 | nuggets | 21246*142 | nugget=.1 piece=.1 | wendys
+~Wendy's Frosty | 1 | small | 21248*227 | junior=.5 medium=1.3 large=1.6 | wendys
+~Taco Bell crunchy taco | 1 | taco | 21260*78 | | 
+~Taco Bell soft taco | 1 | taco | 21261*99 | | 
+~Taco Bell bean burrito | 1 | burrito | 21264*185 | | 
+~Taco Bell Burrito Supreme | 1 | burrito | 21265*241 | | 
+~Taco Bell Crunchwrap Supreme | 1 | crunchwrap | =530,16,71,21 | | 
+~Taco Bell nachos supreme | 1 | order | 21269*222 | | bellgrande
+~KFC fried chicken | 1 | piece | 05092*130 | bucket=8 | original recipe
+~Popeyes chicken sandwich | 1 | sandwich | =700,28,50,42 | | 
+~Popeyes tenders | 3 | tenders | 21417*162 | tender=.333 strip=.333 | chicken strips
+~Domino's pizza | 1 | slice (14 in) | 21280*113 | pizza=8 whole=8 | dominos pepperoni cheese
+~Pizza Hut pizza | 1 | slice (14 in) | 21297*113 | pizza=8 whole=8 | pepperoni cheese pan
+~Papa John's pizza | 1 | slice (14 in) | 21284*123 | pizza=8 whole=8 | papa johns pepperoni cheese
+~Little Caesars pizza | 1 | slice (14 in) | 21288*105 | pizza=8 whole=8 | hot and ready pepperoni
+~Panda Express plate | 1 | plate | 36629*170+36602*250+36626*150 | bowl=.7 | orange chicken fried rice chow mein
+~In-N-Out Double-Double | 1 | burger | =610,34,41,34 | | in n out innout
+~Five Guys cheeseburger | 1 | burger | =980,47,40,55 | little=.63 | 
+~Costco hot dog | 1 | hot dog | =570,24,46,33 | | food court
+~Costco pizza | 1 | slice | =710,35,76,28 | | food court
+~Panera broccoli cheddar soup | 1 | cup | =230,8,16,14 | bowl=1.57 bread=1 | 
+~Starbucks egg bites | 2 | bites | =300,19,9,20 | bite=.5 | 
+
+## a few more everyday things
+Toaster pastry, frosted | 1 | pastry | 18938*52 | pack=2 | pop tart poptart pop-tart
+Rice and chicken | 1 | plate | 05064*130+20045*200 | bowl=1 cup=.6 | chicken and rice
+~Steak and potatoes | 1 | plate | 13451*200+11934*210+01001*8 | | steak dinner steak and potato
+~Salmon with rice and vegetables | 1 | plate | 15237*150+20045*160+11091*100+04053*8 | | salmon dinner
+~Chicken with vegetables | 1 | plate | 05064*170+11091*150+04053*10 | | chicken and broccoli chicken dinner chicken and veggies
+~Barbecue plate | 1 | plate | 13367*130+06150*30+16006*120+21127*95+18024*50 | | bbq brisket plate with sides
+~Ice cream float | 1 | float | 19095*110+14400*300 | | root beer float
+Root beer | 1 | can (12 fl oz) | 14157*370 | bottle=1.4 glass=1 | soda pop
+Lemon-lime soda | 1 | can (12 fl oz) | 14144*368 | bottle=1.7 glass=1 | sprite 7up pop ginger ale orange soda fanta
+Wine, white | 1 | glass (5 fl oz) | 14106*147 | bottle=5 | chardonnay
+~Cocktail | 1 | drink | =220,0.3,20,0.1 | glass=1 | margarita mojito mixed drink martini
+~IPA or strong beer | 1 | can (12 fl oz) | =210,2,18,0 | pint=1.33 bottle=1 glass=1.33 | craft beer
+Light beer | 1 | can (12 fl oz) | 14006*354 | pint=1.33 bottle=1 | beer
+~Hard seltzer | 1 | can (12 fl oz) | =100,0,2,0 | | white claw truly
+Liquor | 1 | shot (1.5 fl oz) | 14037*42 | | vodka whiskey tequila rum gin bourbon
+~Eggs and bacon | 1 | plate | 01132*122+10862*24 | egg=.5 | bacon and eggs scrambled fried
+~Burger meal, with fries and a drink | 1 | meal | 21113*218+21238*117+14400*480 | small=.75 large=1.35 | fast food combo value meal hamburger mcdonalds wendys burger king
+~Big Mac meal, with fries and a drink | 1 | meal | 21237*219+21238*117+14400*480 | small=.8 large=1.25 | mcdonalds combo
+~Chicken sandwich meal, with fries and a drink | 1 | meal | 21102*187+21238*117+14400*480 | small=.75 large=1.35 | combo chickfila popeyes
+~Restaurant meal, any kind | 1 | meal | =900,40,85,42 | | buffet dinner out big meal takeout
+~Appetizer, fried | 1 | plate | =550,18,45,33 | | appetizers starter apps
+~Shrimp cocktail | 6 | shrimp | 15151*85+11949*30 | piece=.167 | cocktail sauce
+~Chicken and waffles | 1 | plate | 05092*110+18367*110+01001*10+19353*50 | | fried chicken waffle
+~Shrimp and grits | 1 | plate | 08091*300+15151*110+01009*28+01001*14+10862*12 | bowl=1 | 
+~Gumbo | 1 | cup | 05064*30+15151*30+07013*30+20045*60+04518*8+11333*30 | bowl=1.5 | cajun creole
+~Jambalaya | 1 | cup | 20045*130+05064*40+07013*40+11549*40+04518*4 | bowl=1.5 plate=1.6 | cajun
+~Pierogies | 4 | pierogies | 20110*90+11934*110+01009*12+01001*10 | piece=.25 | potato pierogi
+Kale, cooked | 1 | cup | 11234*130 | side=.7 | greens collards
+Sauerkraut | 0.5 | cup | 11439*71 | | kraut
+Whipped cream | 2 | tbsp | 01054*8 | tbsp=.5 | cool whip
+~Sloppy joe | 1 | sandwich | 18350*55+23220*90+06150*30 | | 
+~Beef stroganoff | 1 | cup | 20110*120+13451*60+01056*30+06116*50 | plate=1.5 bowl=1.5 | 
+~Chicken and dumplings | 1 | cup | 05064*50+18009*50+06216*130 | bowl=1.5 plate=1.5 | 
+~Chicken fried steak with gravy | 1 | steak | 23220*110+18069*40+04518*15+06216*80 | plate=1.3 | country fried
+~Chicken cordon bleu | 1 | piece | 05064*110+07028*28+01040*28+18069*20+04518*10 | | 
+~Lettuce wraps, chicken | 1 | order | 05064*140+04518*15+11251*60+06112*40 | wrap=.25 | asian
+~Kebabs, chicken or beef | 2 | skewers | 05064*150+11333*60+04053*10 | skewer=.5 kebab=.5 | shish kabob kabobs
+~Poutine | 1 | order | 21138*200+01028*56+06116*80 | | 
+~Spinach dip with chips | 1 | share | 01017*40+01056*30+11457*40+19056*40 | | artichoke dip appetizer
+~Cheese curds, fried | 1 | order | 36012*140 | basket=1 | 
+~Tater tot casserole | 1 | cup | 21026*100+23220*60+06216*60 | plate=1.4 | hotdish
+~Quiche | 1 | slice | 18334*40+01132*70+01053*40+01009*25 | piece=1 | egg pie
+~Egg bake | 1 | piece | 01132*120+01009*25+07065*30+18069*25 | slice=1 | breakfast casserole
+~Fruit and yogurt smoothie bowl | 1 | bowl | 09040*100+09316*120+01119*120+08037*30 | | 
+~Eggnog | 1 | cup | 01057*254 | glass=1 mug=1 | egg nog
+~Fruitcake | 1 | slice | 18110*43 | piece=1 | christmas
+~Gingerbread | 1 | piece | 18116*74 | slice=1 square=1 | christmas cake
+~Candy cane | 1 | cane | 19107*14 | | peppermint christmas
+~Holiday cookies | 3 | cookies | 18192*60 | cookie=.333 | christmas cookies sugar frosted
+~Cookie dough | 2 | tbsp | 18163*30 | tbsp=.5 spoonful=.5 | 
+~Energy bites | 2 | bites | 08120*20+16098*16+19296*10+19138*4 | bite=.5 ball=.5 | protein balls
+~Overnight oats | 1 | jar | 08120*50+01079*180+16098*16+09316*50 | bowl=1 cup=.8 | 
+~Chia pudding | 1 | cup | 12006*35+01079*200+19296*10 | jar=1 | 
+~Snack plate | 1 | plate | =350,14,30,19 | | snacks assorted grazing
+~Protein pancakes | 3 | pancakes | 18293*110+14066*25 | | 
+~Seafood boil | 1 | plate | 15151*170+15140*90+11367*150+11168*100+01001*25 | | crab shrimp boil
+~Fish, breaded or battered, with sides | 1 | plate | 36033*150+21127*95+11367*150+01001*8 | | fish fry
+~Tuna melt | 1 | sandwich | 18069*56+15121*70+04025*25+01009*28+01001*8 | | 
+~Patty melt | 1 | sandwich | 18060*64+23220*115+01040*28+01001*14+11282*30 | | 
+~Beef and cheese sandwich, fast food | 1 | sandwich | 21121*149+01009*14 | | arbys roast beef cheddar
+~Blizzard or concrete | 1 | medium (16 oz) | 21339*400 | small=.75 large=1.4 mini=.5 | dairy queen dq culvers sonic oreo ice cream candy
+~Chicken tender meal, with fries and sauce | 1 | meal | 21401*140+21238*117+18069*32+04639*35 | large=1.4 | raising canes cane zaxbys combo box chicken fingers strips
+~ButterBurger with cheese | 1 | burger | 21397*220 | double=1.4 | culvers butter burger
+~Street corn | 1 | ear | 11168*103+04025*14+01032*10 | cup=1.4 | elote mexican corn
+~Omelet, egg white with vegetables | 1 | omelet | 01124*150+11333*40+11260*40+01028*20+01001*5 | | omelette
+~Eggplant Parmesan | 1 | piece | 11209*150+18069*20+01028*45+11549*80+04053*14 | plate=1.4 order=1.4 | parmigiana
+~Zucchini noodles with sauce | 1 | bowl | 11478*220+11549*100+04053*10 | cup=.6 | zoodles
+Sports drink, zero sugar | 1 | bottle (20 fl oz) | =10,0,1,0 | | gatorade zero powerade propel electrolyte

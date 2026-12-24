@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.134.0** · [Any food in one line, even a rough guess, and nothing overdue](releases/notes-0.134.0.md)
+
 **0.133.10** · [Steps, wake times and weekly numbers that hold up after days away, sick days and odd weeks](releases/notes-0.133.10.md)
 
 **0.133.9** · [Live heart rate on the treadmill, and nothing cut off on small phones or with larger text](releases/notes-0.133.9.md)

@@ -35,10 +35,13 @@ t('a food with "and" in its name stays one food, plural and half amounts', () =>
   assert.strictEqual(r.items[1].fields.qty, 45); assert.strictEqual(r.items[1].fields.kcal, 200);
 });
 
-t('unknown foods are left for a search, never given calories', () => {
+t('foods not saved come from the built-in list, marked when they are a guess; nonsense is left for a search', () => {
   const r = V.parse('a burrito and some chips', fresh(), { hour: 19 });
-  assert.strictEqual(r.items.length, 0);
-  assert.deepStrictEqual(r.unknown.map(u => u.phrase), ['burrito', 'chips']);
+  assert.deepStrictEqual(r.items.map(i => i.fields.name), ['Burrito, chicken', 'Potato chips']);
+  assert.strictEqual(r.items[0].est, true); assert.ok(/about/.test(r.items[0].detail)); assert.strictEqual(r.items[0].fields.db, 'Lumen estimate');
+  assert.ok(!r.items[1].est); assert.ok(!/about/.test(r.items[1].detail));
+  const u = V.parse('a blorptwig', fresh(), { hour: 19 });
+  assert.strictEqual(u.items.length, 0); assert.deepStrictEqual(u.unknown.map(x => x.phrase), ['blorptwig']);
 });
 
 t('water amounts in ml, ounces, liters and bare numbers', () => {
@@ -117,7 +120,8 @@ t('the dose said is the dose logged', () => {
 });
 
 t('what did not happen is never logged', () => {
-  ['didn’t have coffee', "didn't have any wine", 'not feeling good', 'feeling not great', 'no coffee but a tea', 'bp 118/76', 'weight 1846', 'rum cake', 'mocha ice cream'].forEach(s => assert.strictEqual(V.parse(s, fresh('us'), N).items.length, 0, s));
+  ['didn’t have coffee', "didn't have any wine", 'not feeling good', 'feeling not great', 'no coffee but a tea', 'bp 118/76', 'weight 1846'].forEach(s => assert.strictEqual(V.parse(s, fresh('us'), N).items.length, 0, s));
+  ['rum cake', 'mocha ice cream'].forEach(s => assert.deepStrictEqual(V.parse(s, fresh('us'), N).items.map(x => x.type), ['food'], s));
   assert.strictEqual(one("didn't drink").fields.drinks, 0);
   assert.deepStrictEqual(V.parse('didn’t have coffee', fresh(), N).left, ['didnt have coffee']);
 });

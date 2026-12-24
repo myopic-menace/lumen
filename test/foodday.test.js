@@ -150,8 +150,13 @@ t('a meal at 11:05 closes the 11:00 one, the rest stay, and it holds all day', (
   const r = FD.reminders(P(), new Date(2026, 11, 20, 8, 0).getTime(), 1, () => es, D).map(x => x.key.slice(-4));
   assert.deepStrictEqual(r, ['1300', '1350']);
 });
-t('a small snack, or food with no calories saved, changes nothing', () => {
-  [eat('11:05', 90), eat('11:05')].forEach(e => assert.strictEqual(states([shake('07:00'), shake('09:00'), e], '11:06', P()), 'done done due later later'));
+t('a lunch saved by name only still stands in for the bottle beside it; a glass of water does not', () => {
+  assert.strictEqual(states([shake('07:00'), shake('09:00'), eat('11:05')], '11:06', P()), 'done done covered later later');
+  assert.strictEqual(states([shake('07:00'), shake('09:00'), shake('11:00'), eat('12:20')], '12:21', P()), 'done done done covered later');
+  assert.strictEqual(states([shake('07:00'), shake('09:00'), loose('11:05', 'Glass of water')], '11:06', P()), 'done done due later later');
+});
+t('a small snack changes nothing', () => {
+  [eat('11:05', 90)].forEach(e => assert.strictEqual(states([shake('07:00'), shake('09:00'), e], '11:06', P()), 'done done due later later'));
   assert.strictEqual(states([shake('07:00'), shake('09:00'), eat('10:00', 90), eat('11:05', 90)], '11:06', P()), 'done done covered later later');
 });
 t('a big meal closes two; deleting it, or making it small, brings them back', () => {

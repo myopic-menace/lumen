@@ -59,7 +59,7 @@ run(evState, function (A) {
 });
 
 run(evState, function (A) {
-  check('Today has the Next Up card for the 11:00 shake with Had It', /class="glass card fd-next"/.test(A.html()) && /Food · Next Shake/.test(A.html()) && /<h2[^>]*>11:00 Shake<\/h2>/.test(A.html()) && /Due 24 min ago · 2 of 5 so far/.test(A.html()) && /data-act="lzhad" data-id="r1@11:00">Had It/.test(A.html()));
+  check('Today has the Next Up card for the 11:00 shake with Had It', /class="glass card fd-next"/.test(A.html()) && /Food · Next Shake/.test(A.html()) && /<h2[^>]*>11:00 Shake<\/h2>/.test(A.html()) && />2 of 5 so far</.test(A.html()) && !/ ago</.test((A.html().match(/fd-next[\s\S]*?<\/div><\/div>/) || [''])[0]) && /data-act="lzhad" data-id="r1@11:00">Had It/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
   check('the Food page shows calories only up top', /<div class="logstats n1"[^>]*><div><b>805<\/b><span>kcal<\/span>/.test(h));
