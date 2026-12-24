@@ -32,13 +32,15 @@
     ['leg', 'Leg press · 8 reps', 'lb', 'Leg press, 8 reps', 5, 1500], ['chest', 'Chest press · 8 reps', 'lb', 'Chest press, 8 reps', 5, 800], ['lat', 'Lat pulldown · 8 reps', 'lb', 'Lat pulldown, 8 reps', 5, 600], ['row', 'Seated row · 8 reps', 'lb', 'Seated row, 8 reps', 5, 600]];
   // A set of 1 to 20 reps as the weight for 8 (Epley: a rep is worth a thirtieth of the best single). Null outside that.
   function eight(w, reps) { return !(w > 0 && reps >= 1 && reps <= 20) ? null : reps === 8 ? w : w * (30 + reps) / 38; }
+  // A logged mark in `unit`, or 0 when it isn't one: a weight typed in kilograms counts in pounds too.
+  function markOf(e, unit) { return e.unit === unit ? +e.value : unit === 'lb' && e.unit === 'kg' ? Math.round(e.value * 22.0462) / 10 : 0; }
   /* First and newest of each mark, oldest entry first. entries: metric entries. */
   function marks(entries) {
     return MARKS.map(function (m) {
-      var L = entries.filter(function (e) { return !e.del && e.name === m[1] && e.unit === m[2] && +e.value > 0; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
-      return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: +L[0].value, day: L[0].day } : null, last: L.length ? { v: +L[L.length - 1].value, day: L[L.length - 1].day } : null };
+      var L = entries.filter(function (e) { return !e.del && e.name === m[1] && markOf(e, m[2]) > 0; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+      return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: markOf(L[0], m[2]), day: L[0].day } : null, last: L.length ? { v: markOf(L[L.length - 1], m[2]), day: L[L.length - 1].day } : null };
     });
   }
-  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks, eight: eight };
+  var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks, markOf: markOf, eight: eight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenFitness = api;
 })(this);

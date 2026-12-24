@@ -179,14 +179,18 @@ public final class Background extends BroadcastReceiver {
     }
 
     /* ---------- morning ring read ---------- */
+    static String dayKey() {
+        Calendar k = Calendar.getInstance();
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+    }
+    private static void mark(Context c, String name) { try { RingLink.write(c, name, dayKey()); } catch (Exception e) { App.logError(c, "morning read mark: " + e.getMessage()); } }
     static long nextMorning(Context c, boolean retry) {
         JSONObject mo = cfg(c).optJSONObject("morning");
         if (mo == null || !mo.optBoolean("on")) return -1;
         int at = mo.optInt("at", 450);
         long now = System.currentTimeMillis();
         Calendar k = Calendar.getInstance(); k.setTimeInMillis(now);
-        String today = String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
-        boolean doneToday = today.equals(RingLink.read(c, "bgDay"));
+        boolean doneToday = dayKey().equals(RingLink.read(c, "bgDay"));
         k.set(Calendar.HOUR_OF_DAY, at / 60); k.set(Calendar.MINUTE, at % 60); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
         long t = k.getTimeInMillis();
         if (retry && !doneToday && minuteOfDay(now) < 720 && now >= t) return now + 20 * 60000L;
@@ -215,14 +219,14 @@ public final class Background extends BroadcastReceiver {
                 try {
                     // A sync in the last half hour (Lumen was opened) already has this morning's night. An older one may have been
                     // made half way through it: a look at 5:45, then more sleep.
+                    // 0.137: after a read that found them still asleep, 15 minutes is long enough ago.
                     String last = RingLink.read(c, "lastSync");
-                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 30 * 60000L) {
+                    int fresh = dayKey().equals(RingLink.read(c, "bgWait")) ? 15 : 30;
+                    if (last == null || System.currentTimeMillis() - Long.parseLong(last) > fresh * 60000L) {
                         RingLink.trace(c, "=== Morning read · Lumen " + BuildConfig.VERSION);
                         new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
                     }
                     ok = true;
-                    Calendar k = Calendar.getInstance();
-                    RingLink.write(c, "bgDay", String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH)));
                     RingLink.write(c, "bgRead", String.valueOf(System.currentTimeMillis()));
                 } catch (Exception e) { App.logError(c, "morning ring read: " + e.getMessage()); RingLink.trace(c, "FAILED: " + e.getMessage()); }
                 // 0.37: the morning summary, when it is on, once the read worked. The job stays open until it is posted.
@@ -230,9 +234,15 @@ public final class Background extends BroadcastReceiver {
                 // runs stops it, and the summary then lost the job's hold on the phone and could come late or not at all.
                 JSONObject m2 = cfg(c).optJSONObject("morning");
                 if (ok && m2 != null && m2.optBoolean("summary")) {
-                    BgScore.run(c, new BgScore.Done() { @Override public void done() { jobFinished(p, false); scheduleRing(c, false); } });
+                    // 0.137: slept in. Nothing is said yet and the morning isn't marked as read, so it looks again in 20 minutes, until noon.
+                    BgScore.run(c, new BgScore.Done() { @Override public void done(boolean wait) {
+                        mark(c, wait ? "bgWait" : "bgDay");
+                        jobFinished(p, false);
+                        scheduleRing(c, wait);
+                    } });
                     return;
                 }
+                if (ok) mark(c, "bgDay");
                 jobFinished(p, false);
                 scheduleRing(c, !ok);
             } }, "lumen-ring-job").start();
@@ -315,11 +325,20 @@ public final class Background extends BroadcastReceiver {
         try { nm.notify(7009, n); } catch (SecurityException e) { App.logError(c, "hr notify: " + e.getMessage()); }
     }
 
+    /* 0.137: when the phone moves to another time zone, the moment is kept, so the readings before it stay on the clock
+       they were lived on (place.js) even when Lumen is first opened hours after landing. */
+    private static void noteZone(Context c) throws Exception {
+        String tz = java.util.TimeZone.getDefault().getID();
+        if (!tz.equals(Phone.readJson(c, "zone.json").optString("tz"))) Phone.writeJson(c, "zone.json", new JSONObject().put("tz", tz).put("at", System.currentTimeMillis() / 1000));
+    }
+    static JSONObject zoneSeen(Context c) { JSONObject z = Phone.readJson(c, "zone.json"); return z.has("tz") ? z : null; }
+
     @Override public void onReceive(Context c, Intent i) {
         String a = i.getAction() == null ? "" : i.getAction();
         try {
+            if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) noteZone(c);
             if (ACT_MOVE.equals(a)) moveCheck(c);
-            else { scheduleRing(c, false); scheduleDay(c); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway
+            else { scheduleRing(c, false); scheduleDay(c); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway. A new time zone moves the hours they run at
         } catch (Exception e) { App.logError(c, "background " + a + ": " + e); }
         scheduleMove(c);
     }

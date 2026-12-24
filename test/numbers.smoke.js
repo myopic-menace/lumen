@@ -27,7 +27,9 @@ Object.keys(plan).forEach(i => {
 });
 S.sort((a, b) => a.s - b.s).forEach(x => ring.sleep(x));
 const walking = t => { const m = (t - at(iso(t), 0)) / MIN; return m >= 725 && m < 745 && !(plan[Math.round((at(iso(t), 720) - at(START, 720)) / 864e5)] || {}).ill; };
-{ let i = 0; ring.minutes(at(day(-1), 720), at(day(DAYS), 0), t => { while (i < S.length && t >= S[i].e) i++; return i < S.length && t >= S[i].s ? .9 : walking(t) ? 4.4 : R() < .04 ? 2.4 : 1.2; }); }
+{ let i = 0; // Up for a drill day at 4:45: getting ready is moving about, which is how Lumen tells an early start from a look at 3 AM.
+  const ready = t => [12, 13].some(k => t >= at(day(k), plan[k].wake) && t < at(day(k), plan[k].wake + 25));
+  ring.minutes(at(day(-1), 720), at(day(DAYS), 0), t => { while (i < S.length && t >= S[i].e) i++; return i < S.length && t >= S[i].s ? .9 : walking(t) ? 4.4 : ready(t) ? 1.9 : R() < .04 ? 2.4 : 1.2; }); }
 for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
 
 // The first number a pattern finds, thousands separators taken out. '6h 50m' comes back as minutes.

@@ -696,6 +696,7 @@ public class MainActivity extends Activity {
                 if (hb != null) o.put("handback", Long.parseLong(hb));
                 o.put("eventsUrl", ORIGIN + "/ring/events");
                 if (BgScore.savedAt > 0) o.put("bgSaved", BgScore.savedAt);
+                o.putOpt("zoneSeen", Background.zoneSeen(this));
                 return o.toString();
             }
             case "ringChecks": {

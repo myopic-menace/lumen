@@ -264,4 +264,29 @@ t('a day total comes from the app with the fullest one, not the most records', (
   assert.deepStrictEqual([b.days['2026-12-11'].steps, b.days['2026-12-11'].stepsSource, b.days['2026-12-11'].activeCal], [9100, 'com.phone', 420]);
 });
 
+// 0.137: a night in two parts, and a nap that is not the night.
+const sess = (d, a, b, o) => ({ d, s: Date.parse(a + ':00-07:00'), e: Date.parse(b + ':00-07:00'), off: OFF, o: o || FIT, deep: 3000, rem: 2000, light: (Date.parse(b) - Date.parse(a)) / 1000 - 5600, asleep: 0, awake: 600, out: 0, stages: 30 });
+t('a night in two parts is one night, with the spell between them awake', () => {
+  const d = '2026-12-10', x = HC.build({ sleep: [sess(d, '2026-12-10T02:45', '2026-12-10T06:45'), sess(d, '2026-12-09T22:30', '2026-12-10T02:00')] }).days[d];
+  assert.deepStrictEqual([x.bedStart.slice(0, 16), x.bedEnd.slice(0, 16), x.total, x.awake, x.timeInBed], ['2026-12-09T22:30', '2026-12-10T06:45', 7.5 * 3600 - 1200, 1200 + 2700, 8.25 * 3600]);
+  // A first part that ended before midnight still belongs to the morning after it.
+  const y = HC.build({ sleep: [sess('2026-12-09', '2026-12-09T21:00', '2026-12-09T23:30'), sess(d, '2026-12-10T00:30', '2026-12-10T06:00')] }).days;
+  assert.deepStrictEqual(Object.keys(y), [d]); assert.strictEqual(y[d].bedStart.slice(0, 16), '2026-12-09T21:00');
+  // The same night from two apps is never added up, nor one app's night written twice.
+  const z = HC.build({ sleep: [sess(d, '2026-12-09T22:30', '2026-12-10T06:30'), sess(d, '2026-12-09T22:35', '2026-12-10T06:30'), sess(d, '2026-12-09T22:30', '2026-12-10T06:40', 'com.other')] }).days[d];
+  assert.strictEqual(z.total, 8 * 3600 + 600 - 600);
+});
+t('an afternoon nap is a nap, on its own or beside a night', () => {
+  const d = '2026-12-10', nap = sess(d, '2026-12-10T14:00', '2026-12-10T16:00');
+  const have = { [d]: { src: 'ring', steps: 3000 } }; HC.merge(have, HC.build({ sleep: [nap] }));
+  assert.strictEqual(have[d].total, undefined); assert.strictEqual(have[d].bedStart, undefined); assert.strictEqual(have[d].hcNaps, undefined);
+  assert.deepStrictEqual(have[d].naps, [{ start: '2026-12-10T14:00', end: '2026-12-10T16:00', min: 110, src: 'hc' }]); assert.strictEqual(have[d].napMin, 110);
+  assert.strictEqual(HC.merge(have, HC.build({ sleep: [nap] })), 0, 'read again, nothing changes');
+  // The ring saw it too: once.
+  const two = { [d]: { src: 'ring', naps: [{ start: '2026-12-10T14:05', end: '2026-12-10T15:55', min: 105, src: 'ring' }], napMin: 105 } }; HC.merge(two, HC.build({ sleep: [nap] }));
+  assert.strictEqual(two[d].napMin, 105);
+  // Someone on nights sleeps by day: 3 hours or more is the main sleep whenever it starts.
+  assert.ok(HC.build({ sleep: [sess(d, '2026-12-10T09:30', '2026-12-10T16:00')] }).days[d].total > 6 * 3600);
+});
+
 console.log('\n' + n + ' Health Connect tests passed');

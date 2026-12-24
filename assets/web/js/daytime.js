@@ -16,9 +16,10 @@
   'use strict';
   var BIN = 300, KEEP_DAYS = 21;
 
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function localDay(unix) { var d = new Date(unix * 1000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function minOfDay(unix) { var d = new Date(unix * 1000); return d.getHours() * 60 + d.getMinutes(); }
+  // The wall clock where the reading was taken (place.js).
+  var PL = root.LumenPlace || (typeof require === 'function' ? require('./place.js') : null);
+  function localDay(unix) { return PL.day(unix); }
+  function minOfDay(unix) { return PL.minute(unix); }
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
   function mad(a, m) { return median(a.map(function (x) { return Math.abs(x - m); })); }
   function mean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
@@ -76,6 +77,8 @@
       var d = localDay(t);
       (out[d] = out[d] || []).push([minOfDay(t), hr, rm > 0 && rm < 250 ? rm : 0, mt < 0 ? -1 : Math.round(mt * 10), mb < 0 ? -1 : Math.round(mb * 10)]);
     });
+    // A flight west lives some clock hours twice. The day keeps the later reading of each, in order.
+    if (PL.moved()) Object.keys(out).forEach(function (d) { var m = {}; out[d].forEach(function (b) { m[b[0]] = b; }); out[d] = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); });
     return out;
   }
 
@@ -95,9 +98,9 @@
       var s = r.first * 60, e = (r.last + 1) * 60, avg = mean(r.ms), all = [];
       // Calories come from every minute of it, the easy ones in between too: the brisk minutes alone read too high.
       for (var m = r.first; m <= r.last; m++) if (met[m] !== undefined) all.push(met[m]);
-      var iso = function (u) { var d = new Date(u * 1000); return localDay(u) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-      var day = localDay(s);
-      (out[day] = out[day] || []).push({ start: iso(s), end: iso(e), min: len, met: Math.round(avg * 10) / 10, kcal: Math.round(Math.max(0, mean(all) - 1) * (kg || 75) * len / 60) });
+      var day = localDay(s), mv = { start: PL.wall(s), end: PL.wall(e), min: len, met: Math.round(avg * 10) / 10, kcal: Math.round(Math.max(0, mean(all) - 1) * (kg || 75) * len / 60) };
+      if (PL.moved()) mv.u = s; // after a flight west the same clock time comes twice: this is the real moment
+      (out[day] = out[day] || []).push(mv);
     });
     return out;
   }

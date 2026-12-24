@@ -2493,7 +2493,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .view .daynav .chip.aq, .view .daynav .chip.aq .ic { color: var(--sk-soft) !important; font-weight: 600; }
 /* A closed fold at the end of a card has its own 44px row. */
 .view .glass.card:has(> details.more:last-child:not([open])):not(.fold1) { padding-bottom: 10px; }
-.view .glass.card.fold1 > details.more > summary { min-height: 44px; }
+.view .glass.card.fold1 > details.more > summary { min-height: 44px; padding-top: 7px; padding-bottom: 7px; box-sizing: border-box; }
 /* The confirmation: Cancel and the action on one line, and focus follows their corners. */
 dialog.df-ask .df-row > * { margin: 0 !important; min-height: 54px; }
 dialog.df-ask .sk-close { padding: 0 14px; border-radius: var(--sk-r-btn); }

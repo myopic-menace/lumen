@@ -2,6 +2,10 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.137.1** · [Usuals stay as you saved them, and numbers and drinks read right](releases/notes-0.137.1.md)
+
+**0.137.0** · [Nights still going, days that keep their time zone, and workouts nobody ended](releases/notes-0.137.0.md)
+
 **0.136.0** · [A shorter Today, your usual foods on it, and food logged the way you say it](releases/notes-0.136.0.md)
 
 **0.135.0** · [Why this step and why now, and how fast your heart rate recovers](releases/notes-0.135.0.md)
