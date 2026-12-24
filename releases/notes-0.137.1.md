@@ -2,11 +2,13 @@
 
 **Your usuals stay as you saved them**
 
-- "Half a shake" or "shake 200" is for that one time. The one-tap usual keeps its own amount and calories. It moves to another amount only when you edit it, or once you have logged that amount three times and more often than the old one.
+- "Half a shake" or "shake 200" is for that one time. The one-tap usual keeps its own amount and calories. It moves to another amount only when you edit it, or once you have logged that amount three times and more often than the old one, and Undo takes that back.
+- "2 shakes" is always two, and a food logged once keeps its ordinary helping: "a whole pizza" doesn't make "pizza" eight slices next time.
+- If you typed amounts in 0.136.0, look over your usuals once: Food, Edit beside My usuals. Lumen can't tell a changed one from one you set.
 
 **Numbers mean what you meant**
 
-- "Shake 930" is 9:30, not 930 calories, when the number couldn't be that food's. "At 1130" and "9 and 1130" work too. "Shake 930 calories" is still 930 calories.
+- "Shake 930" is 9:30, not 930 calories, when the number couldn't be that food's. "At 1130" and "9 and 1130" work too. "Shake 930 calories" is still 930 calories, and when a number could be either, the other one is a tap away.
 - "Vitamin D 2000", "ibuprofen 400" and "bench 225" are never logged as food.
 - "Burger and fries 1100 calories" is shared between the two, and "3 cookies 150 calories each" is 450.
 

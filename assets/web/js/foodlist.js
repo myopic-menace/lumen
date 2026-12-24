@@ -606,12 +606,13 @@
   ["Long Island iced tea",1,"drink",290,0,24,0,null,null,null,1,null,"glass=1 floz=.08","long island"],
   ["Mocktail",1,"drink",130,0,32,0,null,null,null,1,null,"glass=1","virgin margarita mojito daiquiri"],
   ["Apple cider",1,"cup",120,0,29,0,null,null,null,1,null,"mug=1 glass=1.25","hot warm mulled spiced"],
-  ["Kids meal",1,"meal",520,20,62,21,null,null,null,1,null,"","fast food child"],
+  ["Kids meal",1,"meal",520,20,62,21,null,null,null,1,null,"","happy meal fast food child"],
   ["Banana split",1,"split",620,9,98,23,null,null,null,1,null,"","sundae ice cream"],
   ["Short ribs, braised",1,"serving",480,38,8,33,null,null,null,1,null,"","beef wine"],
   ["Split pea soup",1,"cup",180,10,27,4,null,null,null,1,null,"bowl=1.5","splitpea ham"],
   ["Caramel macchiato",1,"grande (16 fl oz)",250,10,35,7,null,null,null,1,null,"tall=.75 venti=1.25 small=.75 large=1.25","coffee espresso"],
-  ["Apple cider vinegar",1,"tbsp",3,0,0.1,0,null,null,null,0,null,"glass=2 cup=2 shot=2","acv"]
+  ["Apple cider vinegar",1,"tbsp",3,0,0.1,0,null,null,null,0,null,"glass=2 cup=2 shot=2","acv"],
+  ["Irish coffee",1,"drink",210,1,12,9,null,null,null,1,null,"glass=1 mug=1","whiskey coffee"]
   ];
   if (typeof module === 'object' && module.exports) module.exports = LIST;
   root.LumenFoodList = LIST;

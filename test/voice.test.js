@@ -161,9 +161,21 @@ t('a clock time without its colon is a time for a food of your own', () => {
 
 t('alcohol is counted when there is some, every time, and never when there is none', () => {
   const S = fresh(), dr = (s, q) => { const f = V.parse(s, q || S, N).items[0].fields; return [f.kcal, f.drinks || 0]; };
-  [['jack and coke', 1], ['rum and coke', 1], ['long island iced tea', 2.5], ['hard apple cider', 1], ['pitcher of beer', 5], ['6 pack of beer', 6], ['hot apple cider', 0], ['cup of apple cider', 0], ['virgin margarita', 0], ['na beer', 0], ['0.0 beer', 0], ['wine braised short ribs', 0], ['beer battered fish', 0], ['mocktail', 0]].forEach(([s, n]) => assert.strictEqual(dr(s)[1], n, s));
+  [['jack and coke', 1], ['rum and coke', 1], ['long island iced tea', 2.5], ['hard apple cider', 1], ['pitcher of beer', 5], ['6 pack of beer', 6], ['hot apple cider', 0], ['cup of apple cider', 0], ['virgin margarita', 0], ['na beer', 0], ['0.0 beer', 0], ['wine braised short ribs', 0], ['penne alla vodka', 0], ['sparkling cider', 0], ['irish coffee', 1], ['case of beer', 24], ['hot toddy', 1], ['beer battered fish', 0], ['mocktail', 0]].forEach(([s, n]) => assert.strictEqual(dr(s)[1], n, s));
   ['2 beers', '2 margaritas', '2 ipas', 'a light beer', '2 rum and cokes', '2 glasses of wine'].forEach(s => { const Q = fresh(), a = dr(s, Q); LS.add(Q, 'food', V.parse(s, Q, N).items[0].fields, { at: '2026-12-09T12:00' }); assert.deepStrictEqual(dr(s, Q), a, s + ', the second time'); assert.ok(a[0] > 90 && a[1] >= 1, s); });
   LS.saveItem(S, 'food', { name: 'Hazy ale beer', qty: 1, unit: 'can', kcal: 240 }); assert.deepStrictEqual(dr('2 hazy ale beers'), [480, 2]);
+});
+
+t('a count is that many, whatever the usual amount is', () => {
+  const S = fresh(); LS.saveItem(S, 'food', { name: 'Shake', qty: 1, unit: 'bottle', kcal: 400 });
+  for (let i = 0; i < 6; i++) { const f = one('2 shakes', S).fields; assert.deepStrictEqual([f.qty, f.kcal], [2, 800], 'time ' + i); LS.add(S, 'food', f, { at: '2026-12-0' + (i + 1) + 'T12:00' }); }
+  [['shake', 800], ['1 shake', 400], ['a shake', 400], ['half a shake', 200], ['one bottle of shake', 400], ['3 shakes', 1200]].forEach(([s, k]) => assert.strictEqual(one(s, S).fields.kcal, k, s));
+});
+
+t('a number that could be calories or a time offers the other one', () => {
+  const D = Object.assign({}, N, { now: '2026-12-09T14:10', day: '2026-12-09', hour: 14 }), S = fresh(), r = V.parse('steak 1200', S, D); assert.strictEqual(r.items[0].at.slice(11), '12:00'); assert.strictEqual(V.parse(r.either, S, D).items[0].fields.kcal, 1200);
+  LS.saveItem(S, 'food', { name: 'Shake', qty: 1, unit: 'bottle', kcal: 400 }); const q = V.parse('shake 700', S, D); assert.ok(/at 7:00|700 calories/.test(q.either)); assert.ok(!V.parse('burger 560', S, D).either); assert.ok(!V.parse('sandwich 450', S, D).either);
+  assert.strictEqual(V.parse('oatmeal 7', S, D).items[0].at.slice(11), '07:00'); assert.strictEqual(one('tacos 3').fields.qty, 3); assert.strictEqual(one('eggs 2').fields.qty, 2);
 });
 
 t('zero sugar drinks, sizes of coffee, a whole pizza', () => {

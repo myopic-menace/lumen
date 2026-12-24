@@ -149,7 +149,7 @@
   });
   BASICS.forEach(function (x) { if (!x.alt && /^Pizza/.test(x.name)) x.alt = { pizza: 8, pie: 8, whole: 8 }; });
   // Standard drinks in one helping: a beer logged as food counts as alcohol too.
-  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : 1; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
+  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Irish coffee|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : 1; if (/^Irish/.test(x.name)) x.caffeine = 95; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
 
   // Typical caffeine by drink name, for a food or label that doesn't give it. Sizes in fl oz where the name says.
   var CAF = [
@@ -376,6 +376,8 @@
     else if (nouns.indexOf(stem(bu)) >= 0) f = q / bq * (/^half /.test(x.unit) ? 2 : 1);
     else {
       Object.keys(alt).some(function (k) { if (nouns.indexOf(stem(k)) >= 0 && !SIZES[k]) { f = q * by(k); kind = k; return true; } return false; });
+      // One of your own: "2 shakes" is two bottles, however many the usual is.
+      if (f === null && x.id && !x.words && bu && bu !== 'serving' && !G[bu] && !ML[bu] || f === null && x.id && !x.words && /^(?:cup|bowl|glass|mug|can|bottle|scoop)$/.test(bu)) f = q / bq;
       if (f === null) f = !G[bu] && !ML[bu] && bq > 1 && q >= bq && /s$/.test(String(x.unit).replace(/ \(.*/, '')) ? q / bq : q;
     }
     return end(null);
@@ -390,6 +392,13 @@
       }
       return { qty: n !== null && k === 1 ? n : n !== null ? n : round(f * bq), unit: (sz && k !== 1 && n !== null ? sz + ' ' : '') + unit, f: f };
     }
+  }
+  // A listed food at its ordinary helping ("pizza" is two slices), or null: what a first log of any amount leaves as the usual.
+  function usual(name) {
+    var x = null, q = 1; for (var i = 0; i < BASICS.length && !x; i++) if (BASICS[i].name === name) x = BASICS[i];
+    if (!x) return null;
+    Object.keys(MEANS).some(function (k) { var m = MEANS[k]; return typeof m !== 'string' && m[0] === name && (q = m[1]); });
+    return Object.assign({ name: x.name, qty: Math.round((x.qty || 1) * q * 100) / 100, unit: x.unit, db: x.db }, scaled(x, q));
   }
   // Every number of a food for f helpings.
   function scaled(x, f) {
@@ -451,7 +460,7 @@
     }).sort(function (a, b) { return (b.s > 0) - (a.s > 0) || a.old - b.old || b.s - a.s || a.i - b.i; }).map(function (o) { return o.x; });
   }
 
-  var api = { BASICS: BASICS, amount: amount, find: find, share: share, scaled: scaled, toks: toks, fraction: fraction, UNITRE: UNITRE, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };
+  var api = { BASICS: BASICS, amount: amount, find: find, share: share, scaled: scaled, usual: usual, toks: toks, fraction: fraction, UNITRE: UNITRE, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoods = api;
 })(this);

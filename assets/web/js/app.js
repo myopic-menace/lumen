@@ -5972,7 +5972,12 @@
     var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && LS.items(S, 'food').some(function (f) { return f.id === x.itemId && (f.qty || 1) === x.fields.qty; })) return '';
     var say = function (i) { return i.label + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
     return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? x.label : r.items.length + ' entries') + '</b><i>' +
-      esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>';
+      esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
+  }
+  // "Steak 1200" can be calories or noon: the other way it could be meant is one tap away.
+  function eitherRow(r) {
+    var q = r.either, o = q && hear(q), x = o && o.items[0]; if (!x || o.unknown.length) return '';
+    return '<div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>Or ' + esc(x.at ? whenSaid(x) : num(x.fields.kcal) + ' kcal') + '</b><i>' + esc(x.label + ' · ' + x.detail) + '</i></button><button class="btn sm ghost" data-act="xhearlog" data-id="' + esc(q) + '">Log</button></div>';
   }
   // A food Lumen has never heard of can still be logged in one tap, by how big it was.
   var GUESS = [[200, 'Snack', 'snack'], [600, 'Meal', 'meal'], [1000, 'Big meal', 'big meal']];
