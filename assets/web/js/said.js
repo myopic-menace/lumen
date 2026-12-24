@@ -6,6 +6,8 @@
   'use strict';
   function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
   var IS = '(?: (?:is|was|of|at|reading|level|came back|came in at))*:? *', N = '(\\d+(?:\\.\\d+)?)';
+  // "glucose 140 2 hours after dinner": when it was, not part of the number.
+  var AFTER = '(?: (?:\\d+(?:\\.\\d+)?|an?|half an) (?:hours?|hrs?|minutes?|mins?))? (?:after|before) (?:a |my |the )?(?:breakfast|brunch|lunch|dinner|supper|snack|eating|meals?|food|coffee|bed|bedtime|sleep|exercise|workout|work|running|a run|a walk)';
   /* [the words, the saved name, unit, lowest, highest sensible value, other unit: [unit, low, high]] */
   var NUMS = [
     ['fasting (?:blood )?(?:glucose|sugar)', 'Fasting glucose', 'mg/dL', 30, 600, ['mmol/L', 1.7, 29]],
@@ -18,7 +20,7 @@
     ['blood oxygen|oxygen(?: level)?|sp?o2|o2(?: sat)?', 'Blood oxygen', '%', 60, 100],
     ['ketones?', 'Ketones', 'mmol/L', 0, 15], ['(?:peak ?flow)', 'Peak flow', 'L/min', 50, 900], ['grip(?: strength)?', 'Grip strength', 'kg', 5, 100],
     ['pain(?: level)?', 'Pain', '/10', 0, 10]
-  ].map(function (r) { return { re: new RegExp('^(?:my )?(?:' + r[0] + ')' + IS + N + ' ?(%|°? ?[fc]|degrees(?: [fc])?|bpm|mg\\/?dl|mmol(?:\\/l)?|percent|kgs?|lbs?|(?:\\/|out of) ?10)?( fasting)?$'), name: r[1], unit: r[2], lo: r[3], hi: r[4], alt: r[5] }; });
+  ].map(function (r) { return { re: new RegExp('^(?:my )?(?:' + r[0] + ')' + IS + N + ' ?(%|°? ?[fc]|degrees(?: [fc])?|bpm|mg\\/?dl|mmol(?:\\/l)?|percent|kgs?|lbs?|(?:\\/|out of) ?10)?( fasting)?(?:' + AFTER + ')?$'), name: r[1], unit: r[2], lo: r[3], hi: r[4], alt: r[5] }; });
   var TIMED = [[/\bsauna\b/, 'Sauna'], [/\b(?:cold plunge|ice bath|cold shower)\b/, 'Cold exposure'], [/\bmorning (?:daylight|sun(?:light)?)\b/, 'Morning daylight']];
   var SITES = { waist: 'waist', hip: 'hips', hips: 'hips', chest: 'chest', neck: 'neck', arm: 'upper arm', arms: 'upper arm', bicep: 'upper arm', biceps: 'upper arm', 'upper arm': 'upper arm', thigh: 'thigh', thighs: 'thigh', calf: 'calf', calves: 'calf' };
   var SYMPTOMS = [['headaches?', 'Headache'], ['migraines?', 'Migraine'], ['sore throat|throat hurts', 'Sore throat'], ['congest(?:ion|ed)|stuffy(?: nose)?|runny nose', 'Congestion'], ['cough(?:ing)?', 'Cough'],
@@ -52,6 +54,9 @@
       var v = +m[1], said = m[2] || '', name = m[3] && r.name === 'Glucose' ? 'Fasting glucose' : r.name, unit = r.unit;
       if (/lb/.test(said) && r.name === 'Grip strength') { v = Math.round(v / 2.20462 * 10) / 10; }
       if (!(v >= r.lo && v <= r.hi) || /mmol/.test(said) && r.alt) { if (r.alt && v >= r.alt[1] && v <= r.alt[2]) unit = r.alt[0]; else return []; }
+      // The unit said has to be the unit saved: "temp 99 c" is not 99 °F, and "hdl 5 mmol/L" is not 5 mg/dL.
+      var su = /mmol/.test(said) ? 'mmol/L' : /^mg/.test(said) ? 'mg/dL' : /^(?:°|degrees)? ?c$/.test(said) ? '°C' : /^(?:°|degrees)? ?f$/.test(said) ? '°F' : '';
+      if (su && su !== unit) return [];
       if (r.name === 'Pain' && unit === '/10' && /^mg|bpm/.test(said)) return [];
       name = known(S, r.re, name, unit);
       return [{ type: 'metric', fields: { name: name, value: v, unit: unit }, label: name, detail: v + (/^[/%]/.test(unit) ? '' : ' ') + unit }];
@@ -79,7 +84,10 @@
   }
   /* One phrase, times already taken out. An array of entries; [] when it is one of these things but the numbers can't be
      right (so it is still never food); null when it is something else. */
-  function read(p, S, us) {
+  var BODY = 'knee|back|neck|joint|chest|shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|ear|eye|tooth|muscle|jaw|side|heel|toe|finger',
+    NEVER = new RegExp('^(?:(?:glucose|blood sugar)(?! ?(?:tab|gel|syrup|drink|shot|chew)).*\\d|(?:(?:hb ?)?a1c|hemoglobin|ldl|hdl|triglycerides?|apo ?b|temp(?:erature)?|fever|heart rate|resting (?:pulse|hr)|blood oxygen|sp?o2|peak ?flow|grip strength|body ?fat)\\b.*\\d|(?:pulse|ketones?|oxygen|cholesterol)' + IS + '\\d|(?:(?:left|right|lower|upper) )?(?:' + BODY + ')s? ?(?:pain|aches?|hurts?|is sore)\\b(?! (?:pill|med|reliev))|(?:pooped|peed|brushed|flossed|vomited|threw up|passed out|fainted)\\b)');
+  function read(p, S, us) { var x = read1(p, S, us); return x || !NEVER.test(String(p || '').toLowerCase().replace(/^(?:i |my |log |logged )+/, '')) ? x : []; }
+  function read1(p, S, us) {
     var m, x; p = String(p || '').toLowerCase().replace(/^(?:and |so |also |just |i |ive |im |log |logged |add |my |we )+/, '').replace(/ (?:today|tonight|this morning|just now|now)$/, '').replace(/\s+/g, ' ').trim();
     if (!p) return null;
     if ((x = number(p, S))) return x;
@@ -98,6 +106,8 @@
       x = { type: 'mood', fields: {}, label: 'Check-in', detail: m[1] + ' ' + v + ' of 5' }; x.fields[k] = v; return [x];
     }
     var sev = null, s = p.replace(/^(?:have|got|had|having|feel|feeling|felt)(?: (?:a|an|some))? /, '').replace(/^(?:a |an |some )/, '').replace(/^(?:(?:really|very|pretty|kind of|a) )*(mild|slight|light|little|moderate|bad|strong|severe|terrible|awful|horrible|intense) /, function (a, w) { sev = STRONG[w]; return ''; }).replace(/^(?:really|very|kind of) /, '');
+    // "Stomach ache 3/10" is how strong it is; "headache after coffee" is the headache, with the rest left off.
+    s = s.replace(/ (10|[1-9])(?: ?(?:\/|out of) ?10)?$/, function (a, v) { sev = +v <= 3 ? 1 : +v <= 6 ? 2 : 3; return ''; }).replace(/ (?:(?:after|since|before|from|during|while)(?: .+)?|all (?:day|night|morning|afternoon|evening)|for (?:\d+|an?|a few|a couple(?: of)?|half an) (?:minutes?|mins?|hours?|hrs?|days?))$/, '');
     if ((x = SYMPTOMS.filter(function (r) { return r.re.test(s); })[0])) return [{ type: 'symptom', fields: { name: x.name, area: 'general', severity: sev || undefined }, label: x.name, detail: 'symptom' + (sev ? ', ' + ['', 'mild', 'moderate', 'strong'][sev] : '') }];
     if ((x = EYES.filter(function (r) { return r[0].test(s); })[0])) return [{ type: 'symptom', fields: { name: x[1], area: 'eye', side: 'both', severity: sev || undefined }, label: x[1], detail: 'symptom, eyes' }];
     if (/^(?:used |put in |took )?(?:my )?eye ?drops?$/.test(p)) return [{ type: 'eye', fields: { care: 'drops', side: 'both' }, label: 'Eye drops', detail: 'both eyes' }];
