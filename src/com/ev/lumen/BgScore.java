@@ -46,16 +46,17 @@ final class BgScore {
     static final Object DISK = new Object(); // the two pages never write the records at the same time
     private static final String BEHIND = "Lumen is open and has newer records";
 
-    interface Done { void done(); }
+    // wait: the ring still saw sleep, so the morning read should look again later (0.137).
+    interface Done { void done(boolean wait); }
 
     static void run(final Context c, final Done done) {
         final Handler ui = new Handler(Looper.getMainLooper());
         ui.post(new Runnable() { @Override public void run() {
-            final AtomicBoolean over = new AtomicBoolean(false);
+            final AtomicBoolean over = new AtomicBoolean(false), wait = new AtomicBoolean(false);
             final WebView[] holder = new WebView[1];
             final Runnable finish = new Runnable() { @Override public void run() {
                 if (holder[0] != null) { try { holder[0].destroy(); } catch (Exception ignored) { } holder[0] = null; }
-                done.done();
+                done.done(wait.get());
             } };
             if (appOnScreen) { finish.run(); return; }
             try {
@@ -73,6 +74,7 @@ final class BgScore {
                     @Override public void reply(final JSONObject o) {
                         ui.post(new Runnable() { @Override public void run() {
                             if (!over.compareAndSet(false, true)) return;
+                            wait.set(o.optBoolean("wait"));
                             post(c, o);
                             finish.run();
                         } });
@@ -119,6 +121,7 @@ final class BgScore {
                         if (transfer != null && !transfer.equals(saved)) o.put("pendingTransfer", transfer);
                         o.put("busy", RingLink.BUSY.get());
                         o.put("eventsUrl", MainActivity.ORIGIN + "/ring/events");
+                        o.putOpt("zoneSeen", Background.zoneSeen(c));
                         return o.toString();
                     }
                     case "ringSaved": {

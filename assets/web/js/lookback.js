@@ -53,6 +53,8 @@
     return M;
   }
 
+  // A value as precisely as its row shows it: whole points, bpm, ms, steps and minutes, or tenths where fmt has them.
+  function shown(m, v) { return m.k === 'total' ? Math.round(v / 60) * 60 : m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? Math.round(v * 10) / 10 : Math.round(v); }
   function roll(m, S, days) {
     if (m.week) {
       if (!m.need && !days.some(d => m.count(d) > 0)) return { v:null, n:0 };
@@ -88,11 +90,12 @@
       if (a.v === null) return;
       var r = { k: m.k, label: m.label, now: m.fmt(a.v), before: b.v === null ? null : m.fmt(b.v), n: a.n, change: null, tone: 'same' };
       if (b.v !== null) {
-        var x = a.v - b.v, rel = b.v ? Math.abs(x / b.v) : 0;
+        // The change is between the two numbers on the page, so 47 after 67 is down 20 and never 21.
+        var av = shown(m, a.v), bv = shown(m, b.v), x = av - bv, rel = bv ? Math.abs(x / bv) : 0;
         var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < 0.03;
         if (!small) {
           r.change = m.diff ? (m.k === 'bed' ? m.diff(x) : (x > 0 ? 'up ' : 'down ') + m.diff(x))
-            : m.abs ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x)) + (m.unit || '')
+            : m.abs ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x)) + (m.unit === ' points' && Math.abs(x) === 1 ? ' point' : m.unit || '')
             : b.v === 0 ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x))
             : (x > 0 ? 'up ' : 'down ') + Math.round(rel * 100) + '%';
           r.tone = !m.better ? 'neutral' : (x > 0) === (m.better > 0) ? 'better' : 'worse';
