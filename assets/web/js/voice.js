@@ -563,6 +563,12 @@
         var iw = FD.toks([it.name].concat(it.was || []).join(' ')), rw = FD.toks(am.rest);
         if (rw.some(function (w) { return iw.indexOf(w) < 0; }) && !rw.every(function (w) { return iw.indexOf(w) >= 0 || !/[a-z]{3}/.test(w); })) it = null;
       }
+      /* One word of a food of yours names it only when it is what the food is: "cookie" for a chocolate chip cookie, not "chips", and
+         never one part of "rice and broccoli". Otherwise a plain food the list has by that name comes first; yours is listed under it. */
+      if (it && bi && !bi.near) {
+        var tw = FD.toks(am.rest), nw = FD.toks(it.name), mn = String(it.name).toLowerCase().split(/ with |[,(]/)[0].replace(/ (?:mix|powder|edition|bowl|plate|meal)$/, ''), mw1 = FD.toks(mn);
+        if (tw.length < nw.length && tw.every(function (w) { return nw.indexOf(w) >= 0; }) && !(it.was || []).some(function (n) { return FD.toks(n).join(' ') === tw.join(' '); }) && (/ (?:and|&) /.test(' ' + it.name + ' ') || mw1.slice(-tw.length).join(' ') !== tw.join(' '))) it = null;
+      }
       // "Pizza, 3 slices": how much of the food just named, not another one.
       var prev = out[out.length - 1], bare = num((/^(?:(?:like|about|maybe|around|only|just)\s+)*([a-z]+|\d+(?:\.\d+)?|\d\/\d)(?: of (?:them|it))?$/.exec(p) || [])[1]);
       if (prev && prev.src && bare !== null) am = { q: bare, unit: null, size: null, k: 1, rest: '' };
