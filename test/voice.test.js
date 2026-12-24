@@ -179,6 +179,12 @@ t('scoops and slices are parts of a helping, so a count of the food is helpings'
   const it = LS.items(S, 'food').filter(f => f.name === 'Shake')[0]; LS.saveItem(S, 'food', { id: it.id, qty: 3, kcal: 600 }); assert.deepStrictEqual(k('a shake'), [3, 600]); // edited since
 });
 
+t('one word of a saved food does not take over a plain food', () => {
+  const D = Object.assign({}, N), go = (name, q) => { const S = fresh(); LS.saveItem(S, 'food', { name, qty: 1, unit: 'serving', kcal: 999 }); const r = V.parse(q, S, D); return r.items[0].fields.kcal === 999; };
+  [['Banana bread', 'banana'], ['Apple and peanut butter', 'apple'], ['Apple and peanut butter', 'peanut butter'], ['Salmon, rice and broccoli', 'rice'], ['Chocolate chip cookie', 'chips'], ['Turkey sandwich', 'turkey']].forEach(([n, q]) => assert.strictEqual(go(n, q), false, q));
+  [['Vanilla shake mix', 'vanilla shake'], ['Chicken burrito bowl', 'burrito'], ['Turkey sandwich', 'sandwich'], ['Protein shake', 'shake'], ['Oatmeal with berries', 'oatmeal'], ['Chocolate chip cookie', 'cookie'], ['Banana bread', 'banana bread']].forEach(([n, q]) => assert.strictEqual(go(n, q), true, q));
+});
+
 t('beer and light beer stay two drinks once saved', () => {
   const S = fresh(); ['beer', 'light beer'].forEach(s => LS.add(S, 'food', one(s, S).fields, { at: '2026-12-08T19:00' })); assert.strictEqual(one('light beer', S).fields.kcal, 100); assert.strictEqual(one('beer', S).fields.kcal, 150); assert.strictEqual(one('beer', S).label, 'Beer');
 });
