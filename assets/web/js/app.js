@@ -5850,8 +5850,9 @@
     if (!hasNative()) { toast('Type what you had in the box, or use your keyboard\'s mic, then tap Search.'); return; }
     callAsync('voiceListen', {}).then(function (r) {
       if (r && r.ok && r.text) voiceShow(r.text);
-      else if (r && r.cancelled) return;
-      else if (r && r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
+      else if (!r || r.cancelled) return;
+      else if (!r.error) toast('No words came through. Tap the microphone to try again.');
+      else if (r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
     });
   }
   // The words read as entries, with any time in them ("at 7am", "last night") on the day the Log is showing.
@@ -12566,7 +12567,9 @@
     hcAllBusy = true;
     callAsync('hcWriteAll', {items:batch.put, del:batch.del}).then(function (o) {
       hcAllBusy = false;
-      if (!o?.ok || S.hcw !== target || blocked) return;
+      if (S.hcw !== target || blocked) return;
+      if (!!target.bad !== !o?.ok) { if (o?.ok) delete target.bad; else target.bad = today(); save(); }
+      if (!o?.ok) return;
       const skipped = o.skipped || [], mark = HW.confirmed(batch, skipped), days = HW.confirmedDays(batch, skipped);
       // save() itself schedules syncPhone. Saving an empty receipt would
       // repeat denied writes forever and rebuild every reminder on each pass.
@@ -12627,11 +12630,14 @@
     else {
       h += '<button class="btn' + (hcPending ? ' ghost' : '') + '" data-act="xhcread">Read Health Connect now</button>';
     }
+    if (S.hcGap && S.hcAuto !== false) h += '<p class="hint bad">Could not read ' + esc(S.hcGap.what) + ' last time. Lumen tries again when it opens.</p>';
     if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last week when Lumen opens, or as far back as you were away.');
     h += '<details class="more how"><summary>What it brings in</summary><p class="hint first">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. It stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details></div>';
     var wk = st.writeKinds || [];
     h += kick('Write to Health Connect') + '<div class="glass card">';
     h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Share my health data', 'Sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, active calories, workouts, food, water, weight and blood pressure, past days included, so other apps can use them.');
+    if (S.hcw && S.hcw.on && !wk.length) h += '<p class="hint bad">Health Connect no longer allows this, so nothing is being shared. Turn it on again to allow it.</p>';
+    else if (S.hcw && S.hcw.on && S.hcw.bad) h += '<p class="hint bad">Health Connect did not take the newest records. Lumen keeps them and tries again.</p>';
     var held = Object.keys(HCW_NAMES).filter(function (k) { return wk.indexOf(k) < 0 && (k !== 'temp' || st.sdk >= 35); });
     if (S.hcw && S.hcw.on && wk.length && held.length) h += '<div class="inrow hcrest"><p class="hint">Not allowed yet: ' + held.map(function (k) { return HCW_NAMES[k]; }).join(', ') + '.</p><button class="btn ghost slim" data-act="xhcwrest">Allow the rest</button></div>';
     h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Share sexual activity', 'Only the time and whether protection was used. Partner or solo is never shared.');
@@ -12669,7 +12675,9 @@
       var gap = !o || !o.ok || !!hcFailed(o), fresh = false;
       if (!gap) hcSeen = HW.seen(o, today());
       else hcAutoAt = Date.now() - 14 * 60e3;   // the next opening looks again, not one a quarter of an hour later
-      if (blocked || S.hcAuto === false || !o || !o.ok) return;
+      if (blocked || S.hcAuto === false) return;
+      hcSay(gap ? (o && o.ok ? hcFailed(o) : 'steps and workouts') : '', force && !quiet && !(o && o.ok));
+      if (!o || !o.ok) return;
       AISH.hcRead = true;
       if (!gap && S.hcGood !== today()) { S.hcGood = today(); fresh = true; }
       var plan = HC.auto(o, S), sd = Object.keys(plan.steps), built = HC.build(o), nights = 0, stepsWas = movedNow(), zn = 0;
@@ -12696,6 +12704,16 @@
       else if (added.length) toast('Logged ' + added.length + ' workouts from Health Connect');
       else if (force && !quiet) toast('Steps updated');
     }).finally(function(){ hcReading=false; finishAuto(); hcAllSync(); });
+  }
+  // Reads that keep failing: Settings says so from the first, and one message comes after two days without a good one.
+  function hcSay(what, now) {
+    var was = S.hcGap; if (!what && !was) return;
+    if (!what) delete S.hcGap; else S.hcGap = { what: what, seen: was && was.seen };
+    var late = what && S.hcGood && Date.parse(today()) - Date.parse(S.hcGood) >= 2 * 864e5 && S.hcGap.seen !== S.hcGood;
+    if (late) S.hcGap.seen = S.hcGood;
+    save();
+    if (late) toast('Health Connect hasn\'t handed over ' + what + ' since ' + nice(S.hcGood, true) + '. Lumen keeps trying. Settings › Health Connect can read it again now.');
+    else if (now) toast('Could not read ' + what + ' from Health Connect. Lumen tries again next time you open it.');
   }
   function hcRead() {
     hcBusy = true; hcMsg = 'Reading…'; render();
@@ -12838,7 +12856,8 @@
       if (a === 'xhcauto') { S.hcAuto = S.hcAuto === false; save(); render(); toast(S.hcAuto ? 'Workouts and steps will log themselves' : 'Automatic logging off'); if (S.hcAuto) hcAuto(true); return true; }
       if (a === 'xhcall') {
         var W = HW.state(S);
-        if (W.on) { W.on = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
+        // On here but no longer allowed there: the switch shows off, so a tap asks again.
+        if (W.on && ((hcStatus() || {}).writeKinds || []).length) { W.on = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
         callAsync('hcWriteAllAsk', {}).then(function (o) {
           W.ask = 2;
           if (hcShareOn(o)) toast('Your health data is now shared with Health Connect');
@@ -12848,7 +12867,7 @@
       }
       if (a === 'xhcwrest') { callAsync('hcWriteAllAsk', {}).then(function (o) { if (!hcShareOn(o)) render(); }); return true; }
       if (a === 'xhcsex') {
-        if (S.hcWriteSex) { S.hcWriteSex = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
+        if (S.hcWriteSex && (hcStatus() || {}).writeSex) { S.hcWriteSex = false; save(); render(); toast('No longer writing to Health Connect. What was written stays there.'); return true; }
         callAsync('hcWriteAsk', {}).then(function (o) {
           if (o && o.writeSex) { S.hcWriteSex = true; save(); render(); toast('Sexual activity will be written to Health Connect'); hcSexSync(); }
           else { render(); toast('Health Connect did not allow writing'); }
