@@ -197,7 +197,9 @@
       { k:'method', label:'Source or conditions (lab, fasting, home cuff…)', kind:'t', more: true },
       { k:'target', label:'Your target', kind:'t', more: true },
       // The value exactly as it was typed or printed ("5.40", "<0.3"), when that differs from the stored number.
-      { k: 'entered', label: 'As written', kind: 't', hide: true }] },
+      { k: 'entered', label: 'As written', kind: 't', hide: true },
+      // The two numbers of one blood pressure reading share this (bp.js).
+      { k: 'pair', label: 'Reading', kind: 't', hide: true }] },
     habit: { label: 'Habit done', title: 'name', hide: true, fields: [
       { k: 'item', label: 'Habit', kind: 't', req: true },
       { k: 'name', label: 'Name', kind: 't' },
