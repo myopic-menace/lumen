@@ -295,6 +295,8 @@ t('parts and pieces: an unmeasured half counts as an estimate, a piece never bea
   assert.deepStrictEqual([x.total, x.sleepEstimated, x.deep], [7.5 * 3600 - 600, true, undefined]);
   const y = HC.build({ sleep: [sess(d, '2026-12-09T22:30', '2026-12-10T00:00', RING), sess(d, '2026-12-09T22:30', '2026-12-10T06:30')] }).days[d];
   assert.deepStrictEqual([y.sleepSource, y.timeInBed], [FIT, 8 * 3600]);
+  const c = HC.build({ sleep: [bare('2026-12-09T22:20', '2026-12-10T06:40'), sess(d, '2026-12-09T22:30', '2026-12-10T06:30')] }).days[d];
+  assert.deepStrictEqual([c.sleepEstimated, c.deep], [undefined, 3000], 'the copy with stages is kept');
   // A doze in the evening is no night, and an early bedtime in two parts is one.
   const z = HC.build({ sleep: [sess(d, '2026-12-10T21:10', '2026-12-10T21:50')] }).days[d]; assert.strictEqual(z.total, undefined); assert.strictEqual(z.hcNaps.length, 1);
   const w = HC.build({ sleep: [sess('2026-12-09', '2026-12-09T20:45', '2026-12-09T23:30'), sess(d, '2026-12-09T23:50', '2026-12-10T05:30')] }).days;
