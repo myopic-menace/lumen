@@ -2,16 +2,26 @@
 'use strict';
 const assert = require('node:assert/strict'), W = require('../assets/web/js/whynow.js'), D = require('../assets/web/js/longday.js');
 let n = 0; const ok = (name, f) => { f(); n++; };
-const log = (days, mins, type = 'cardio') => days.map((d, i) => ({ type, at: d + 'T' + String(Math.floor(mins[i % mins.length] / 60)).padStart(2, '0') + ':' + String(mins[i % mins.length] % 60).padStart(2, '0') }));
+const log = (days, mins, type = 'cardio', min = 30) => days.map((d, i) => ({ type, min, at: d + 'T' + String(Math.floor(mins[i % mins.length] / 60)).padStart(2, '0') + ':' + String(mins[i % mins.length] % 60).padStart(2, '0') }));
 const WD = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'], WE = ['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-11-28'];
 ok('the usual hour is the middle of the first workouts on such days', () => { const u = W.usual(log(WD, [1030, 1040, 1035, 1020, 1050]).concat(log(WE, [540])), '2026-12-16'); assert.equal(u.mid, 1035); assert.equal(u.n, 5); assert.equal(W.usual(log(WE, [540]), '2026-12-19').mid, 540); });
 ok('too few days, or hours all over the place, give none', () => { assert.equal(W.usual(log(WD.slice(1), [1030]), '2026-12-16'), null); assert.equal(W.usual(log(WD, [400, 1150, 420, 1100, 700]), '2026-12-16'), null); });
 ok('deleted entries, today and old days do not count', () => { const L = log(WD, [1030]); L[0].del = true; assert.equal(W.usual(L, '2026-12-16'), null); assert.equal(W.usual(log(WD, [1030]), '2026-12-11'), null); assert.equal(W.usual(log(WD, [1030]), '2027-03-01'), null); });
 ok('a second workout the same day does not move it', () => assert.equal(W.usual(log(WD, [600]).concat(log(WD, [1100])), '2026-12-16').mid, 600));
+ok('each kind of training has its own hour, and a short walk is not training', () => {
+  const gym = log(WD, [1048], 'strength'), walk = log(WD, [725], 'cardio', 18), ride = log(WD, [400], 'cardio', 45), all = gym.concat(walk);
+  assert.equal(W.usual(all, '2026-12-16', 'strength').mid, 1050); assert.equal(W.usual(all, '2026-12-16', 'cardio'), null);
+  assert.equal(W.usual(all.concat(ride), '2026-12-16', 'cardio').mid, 400); assert.equal(W.usual(all.concat(ride), '2026-12-16', 'strength').mid, 1050);
+});
 ok('the hint is only there while it helps', () => { const u = { from: 1020, mid: 1035, to: 1050 }; assert.match(W.cue(u, 600, 1170), /around 5:15 PM/); assert.match(W.cue(u, 1030, 1170), /About when/); assert.equal(W.cue(u, 1150, 1170), ''); assert.equal(W.cue(u, 600, 1000), ''); assert.equal(W.cue(null, 600, 1170), ''); });
 ok('the week in one line', () => { assert.equal(W.week({ done: 40.4, ask: 150, left: 4 }), '40 of 150 minutes this week, 4 days left, today included'); assert.match(W.week({ done: 0, ask: 60, left: 1 }), /None of this week’s 60 minutes yet, today is the last day/); assert.match(W.week({ done: 0, ask: 60, left: 7 }), /just started/); assert.equal(W.week(null), ''); });
 const base = { k: 'easy', day: { kind: 'normal' }, readiness: 82, slept: 7.17, low: '', care: '', lifted: null, today: '2026-12-16', sore: [], week: { done: 40, ask: 150, left: 5 }, usual: null, now: 600, end: 1170, worth: '3 to 5 points' };
 const say = o => W.reasons(Object.assign({}, base, o)).map(r => r.join(': ')).join('\n');
+ok('a goal already met is said, with why there is more', () => {
+  const week = { done: 94, ask: 30, left: 4 }; assert.match(say({ week }), /94 minutes this week, past the 30 you needed\. More still helps/); assert.match(say({ week, gym: true }), /comes from your gym plan, not from the goal/);
+  assert.doesNotMatch(say({ week }), /94 of 30/);
+});
+ok('an early estimate is called one', () => { const t = say({ readiness: 99, early: true }); assert.match(t, /Readiness 99 \(an estimate\)/); assert.match(t, /doesn’t know your normal yet/); assert.doesNotMatch(t, /hold back/); });
 ok('reasons use the numbers they were given', () => { const t = say({}); assert.match(t, /Readiness 82, 7h 10m asleep\. Nothing in it says to hold back/); assert.match(t, /40 of 150/); assert.match(t, /Before 7:30 PM/); assert.match(t, /3 to 5 points/); });
 ok('a low or strained morning is never called fine', () => { for (const o of [{ readiness: 55 }, { flag: 'HRV is 8% below your normal' }]) { const t = say(o); assert.doesNotMatch(t, /Nothing in it says/); assert.match(t, /gentle/); } assert.match(say({ k: 'strength', readiness: 60 }), /reps left/); });
 ok('no reading is said, never filled in', () => { const t = say({ readiness: null, slept: null }); assert.match(t, /No reading from last night/); assert.doesNotMatch(t, /Readiness|asleep/); });

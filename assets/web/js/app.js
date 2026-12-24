@@ -2390,13 +2390,13 @@
   /* Its step on Today: one line for the one next step, only at an hour it fits. Null when today has nothing left to ask. */
   function roadNext(min, night) {
     if (S.sample || S.workout) return null;
-    var G = gymToday(); if (G && !G.done && !gymRest() && RM.fitsNow(G.kind === 'lift' ? 'strength' : 'cardio', min, night)) { var t = gymSay(); return { text: t[0], sub: t[1], act: 'mopen', id: 'gym', btn: 'Open', why: true, cue: whyCue(min, night) }; }
+    var G = gymToday(); if (G && !G.done && !gymRest() && RM.fitsNow(G.kind === 'lift' ? 'strength' : 'cardio', min, night)) { var t = gymSay(); return { text: t[0], sub: t[1], act: 'mopen', id: 'gym', btn: 'Open', why: true, cue: whyCue(G.kind === 'lift' ? 'strength' : 'cardio', min, night) }; }
     if (!S.longPlan?.now) return null;
     var R = road(), o = roadToday(), st = roadStep('steps'), k; LV.use({ esc: esc, ic: ic });
     if (o && o.min && LP.TRACKS[o.k] && !G) {
       k = o.k === 'strength' ? 'strength' : 'cardio'; if (!RM.fitsNow(k, min, night)) return null;
       var hs = roadStep('hard'), t = o.k === 'hard' && hs ? LV.hardSay(hs.ask) : LV.session(o.k, o.min);
-      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.kind === 'small' ? (o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + (WN.week(whyWeek(o.k)) || 'From your roadmap') + ' · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start', why: true, small: o.kind === 'normal' ? LV.SMALL[o.k].replace(/\.$/, '') + ' counts too.' : '', cue: whyCue(min, night) };
+      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.kind === 'small' ? (o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + (WN.week(whyWeek(o.k)) || 'From your roadmap') + ' · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start', why: true, small: o.kind === 'normal' ? LV.SMALL[o.k].replace(/\.$/, '') + ' counts too.' : '', cue: whyCue(k, min, night) };
     }
     if (st && min >= 660) {
       var left = LD.walkLeft(OP.plan(S, today()).steps, (S.days[today()] || {}).steps);
@@ -2407,8 +2407,8 @@
   /* ---------- "Why this, why now" (whynow.js): the page behind the next step's reason ---------- */
   function whyNight() { try { return { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { return null; } }
   function whyEnd(night) { return Math.min(1260, (night && night.wind > 0 ? night.wind : 1260) - 90); }
-  function whyUsual() { var k = 'whyusual:' + today(); return cache[k] !== undefined ? cache[k] : (cache[k] = S.sample ? null : WN.usual(S.log, today())); }
-  function whyCue(min, night) { return WN.cue(whyUsual(), min, whyEnd(night)); }
+  function whyUsual(what) { var k = 'whyusual:' + what + today(); return cache[k] !== undefined ? cache[k] : (cache[k] = S.sample ? null : WN.usual(S.log, today(), what)); }
+  function whyCue(what, min, night) { return WN.cue(whyUsual(what), min, whyEnd(night)); }
   // Readiness's own note about a strained body, so this page never says less than Today does.
   function whyFlag() {
     var s = S.days[today()] ? scores(today()).readiness : null, n = s && s.score !== null && (s.notes || []).map(function (t) { return typeof t === 'string' ? t : t && (t.text || t.t) || ''; }).filter(function (t) { return /strain|below your normal|above your normal|tired|recover/i.test(t); })[0];
@@ -2418,15 +2418,20 @@
     var s = roadStep(k), f = LD.FIELD[k]; if (!s || !f) return null; var W = roadWeek(road());
     return { done: W.done[f] + ((trainOf(today()) || {})[f] || 0), ask: s.ask, left: 7 - W.dow };
   }
+  // What the weekday gym plan has to do with it. The day before may hold a lift of the person's own, and illness turns a lifting day easy.
+  function whyPlan(G, lifted) {
+    if (G.kind === 'lift') return 'Your gym plan lifts on Monday, Wednesday and Friday' + (lifted === SC.addDays(today(), -1) ? '. Yesterday’s lifting was extra, so go lighter on anything still tired, or lift tomorrow instead.' : ', so there is always a day off between.');
+    return GP.kind(today()) === 'lift' ? 'This is a lifting day in your gym plan. It is easy today because your body comes first.' : 'Your gym plan keeps Tuesday and Thursday easy, between the lifting days.';
+  }
   function viewWhy() {
     LV.use({ esc: esc, ic: ic }); var h = roadHead('Why this, why now'), now = new Date(), min = now.getHours() * 60 + now.getMinutes(), night = whyNight(), n = S.sample ? null : roadNext(min, night);
     if (!n || !n.why) return h + '<div class="glass card lr-big"><h2>Nothing is waiting</h2><p>' + (S.sample ? 'Sample data is showing.' : 'Today’s training is done, or it no longer fits before bed.') + '</p></div>';
     var gym = n.id === 'gym', G = gym && gymToday(), o = roadToday() || {}, k = gym ? (G.kind === 'lift' ? 'strength' : o.k === 'hard' ? 'hard' : 'easy') : n.id, r = S.days[today()], st = roadStep(k), c = nsCtx(), lifted = null, i;
     for (i = 1; i <= 28 && !lifted; i++) { var d = SC.addDays(today(), -i); if (((trainOf(d) || {}).str || 0) >= 6) lifted = d; }
-    var x = { k: k, gym: gym, day: gym && G.small && o.kind !== 'small' ? { kind: 'small', why: 'mvd' } : o, readiness: r ? scores(today()).readiness.score : null, slept: r && r.total > 0 && !r.sleepEstimated ? r.total / 3600 : null, low: c.low || '', care: bodyNow().k === 'care' ? bodyNow().why : '',
-      flag: whyFlag(), lifted: lifted, today: today(), sore: legsSore(today()), hardYesterday: ((trainOf(SC.addDays(today(), -1)) || {}).vig || 0) >= 8, week: whyWeek(k), usual: whyUsual(), now: min, end: whyEnd(night), worth: st ? LV.worth(st) : '', lab: !!(st && st.lab),
+    var x = { k: k, gym: gym, day: gym && G.small && o.kind !== 'small' ? { kind: 'small', why: 'mvd' } : o, readiness: r ? scores(today()).readiness.score : null, early: !!r && !!scores(today()).readiness.early, slept: r && r.total > 0 && !r.sleepEstimated ? r.total / 3600 : null, low: c.low || '', care: bodyNow().k === 'care' ? bodyNow().why : '',
+      flag: whyFlag(), lifted: lifted, today: today(), sore: legsSore(today()), hardYesterday: ((trainOf(SC.addDays(today(), -1)) || {}).vig || 0) >= 8, week: whyWeek(k), usual: whyUsual(k === 'strength' ? k : 'cardio'), now: min, end: whyEnd(night), worth: st ? LV.worth(st) : '', lab: !!(st && st.lab),
       steps: k === 'steps' ? { have: (r || {}).steps || 0, ask: OP.plan(S, today()).steps } : null };
-    var L = WN.reasons(x); if (gym) L.push(['The plan', G.kind === 'lift' ? 'Your gym plan lifts on Monday, Wednesday and Friday, so there is always a day off between.' : 'Your gym plan keeps Tuesday and Thursday easy, between the lifting days.']);
+    var L = WN.reasons(x); if (gym) L.push(['The plan', whyPlan(G, lifted)]);
     h += '<div class="glass card lr-big"><span class="kicker">One next step</span><h2>' + esc(n.text) + '</h2><p>' + esc(n.small || n.sub) + '</p><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button></div>';
     h += '<div class="glass card lr-dl">' + L.map(function (y) { return '<div><b>' + esc(y[0]) + '</b><span>' + esc(y[1]) + '</span></div>'; }).join('') + '</div>';
     var wait = whyWait(k, night); if (wait.length) h += kick('What waits') + '<div class="glass card lr-dl">' + wait.map(function (y) { return '<div><b>' + esc(y[0]) + '</b><span>' + esc(y[1]) + '</span></div>'; }).join('') + '</div>';

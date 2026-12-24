@@ -9,14 +9,16 @@
   function wd(d) { return new Date(d + 'T12:00:00Z').getUTCDay(); }
   function gap(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
 
-  /* When training usually starts on days like this one (Monday to Friday, or the weekend): the first workout of each of the
-     last 42 days. Null under five such days, or when the middle half of them is spread over more than three hours. */
-  function usual(log, today) {
-    var we = wd(today) % 6 === 0, first = {};
+  /* When this kind of training usually starts on days like this one (Monday to Friday, or the weekend), over the last 42 days.
+     strength: the day's first lifting. Anything else: the day's longest cardio of 20 minutes or more, so a short walk at
+     noon never stands in for the gym at 5:30. Null under five such days, or when the middle half is over three hours wide. */
+  function usual(log, today, k) {
+    var we = wd(today) % 6 === 0, first = {}, long = {}, lift = k === 'strength';
     (log || []).forEach(function (e) {
       if (!e || e.del || !/^(cardio|strength|workout)$/.test(e.type) || !/T\d\d:\d\d/.test(e.at || '')) return;
+      if ((e.type === 'strength' || e.type === 'workout' && /strength|lift|weights/i.test(e.name || '')) !== lift || !lift && !(e.min >= 20)) return;
       var d = e.at.slice(0, 10), n = gap(d, today); if (!(n >= 1 && n <= 42) || (wd(d) % 6 === 0) !== we) return;
-      var m = +e.at.slice(11, 13) * 60 + +e.at.slice(14, 16); if (!(d in first) || m < first[d]) first[d] = m;
+      var m = +e.at.slice(11, 13) * 60 + +e.at.slice(14, 16); if (!(d in first) || (lift ? m < first[d] : e.min > long[d] || e.min === long[d] && m < first[d])) { first[d] = m; long[d] = e.min; }
     });
     var a = Object.keys(first).map(function (d) { return first[d]; }).sort(function (x, y) { return x - y; }), at = function (q) { var i = (a.length - 1) * q, l = Math.floor(i); return a[l] + (a[Math.min(a.length - 1, l + 1)] - a[l]) * (i - l); };
     if (a.length < 5 || at(0.75) - at(0.25) > 180) return null;
@@ -31,16 +33,17 @@
   // The week in one line. w: { done, ask, left: days left with today }.
   function week(w) {
     if (!w || !(w.ask > 0)) return '';
+    if (w.done >= w.ask) return Math.round(w.done) + ' minutes this week, past the ' + Math.round(w.ask) + ' you needed';
     return (w.done >= 1 ? Math.round(w.done) + ' of ' + Math.round(w.ask) + ' minutes this week' : 'None of this week’s ' + Math.round(w.ask) + ' minutes yet') + (w.left >= 7 ? ', and the week has just started' : ', ' + days(w.left));
   }
 
   /* x: { k: easy | hard | strength | steps, gym, day: the pick from longday.js, readiness, slept (hours or null), low, care, mode,
           lifted: day of the last lifting before today, today, sore: ['legs', 'back'], hardYesterday, week, steps: { have, ask },
-          usual, now, end: the last minute that leaves sleep alone, worth, lab }
+          early: Readiness is only a first estimate, usual, now, end: the last minute that leaves sleep alone, worth, lab }
      Returns [[title, sentence]], the strongest reason first. */
   function reasons(x) {
     var out = [], small = x.day && x.day.kind === 'small', o = x.day || {};
-    var got = [x.readiness === null || x.readiness === undefined ? '' : 'Readiness ' + Math.round(x.readiness), x.slept ? hm(x.slept) + ' asleep' : ''].filter(Boolean).join(', ');
+    var got = [x.readiness === null || x.readiness === undefined ? '' : 'Readiness ' + Math.round(x.readiness) + (x.early ? ' (an estimate)' : ''), x.slept ? hm(x.slept) + ' asleep' : ''].filter(Boolean).join(', ');
     out.push(['Your body', x.care ? x.care : x.low ? x.low + ' That is why this is the small version.' : (got ? got + '. ' + bodySay(x) : 'No reading from last night, so nothing was made bigger or smaller for it.') +
       (o.kind === 'push' ? ' You picked Push, so it is ' + (o.extra ? o.extra + ' minutes longer than usual.' : 'more than usual.') : small && o.why === 'mvd' ? ' You picked a minimum viable day, so it is short.' : '')]);
     if (x.k === 'strength') {
@@ -50,7 +53,7 @@
     else if (x.hardYesterday && x.k === 'easy') out.push(['Your muscles', 'Yesterday was hard, so today is easy.']);
     else if ((x.sore || []).length) out.push(['Your muscles', 'You logged ' + (x.sore.length > 1 ? 'sore legs and back' : x.sore[0] === 'legs' ? 'sore legs' : 'a sore back') + '. Stop if it gets worse.']);
     if (x.k === 'steps' && x.steps) out.push(['Your day', num(x.steps.have) + ' of ' + num(x.steps.ask) + ' steps so far.']);
-    else if (x.week && x.week.ask > 0) out.push(['Your week', week(x.week) + '.' + (o.reach ? ' It can still come to about ' + o.reach + '.' : '')]);
+    else if (x.week && x.week.ask > 0) out.push(['Your week', week(x.week) + '.' + (x.week.done >= x.week.ask ? (x.gym ? ' This one comes from your gym plan, not from the goal, so skipping it costs the week nothing.' : ' More still helps, and skipping it costs the week nothing.') : o.reach ? ' It can still come to about ' + o.reach + '.' : '')]);
     var u = x.usual; if (x.now < x.end) out.push(['The time', (u && u.mid <= x.end ? 'On ' + (wd(x.today) % 6 === 0 ? 'weekends' : 'workdays') + ' you usually start around ' + clock(u.mid) + '. ' : '') + 'Before ' + clock(x.end) + ' it leaves your sleep alone.']);
     if (x.worth) out.push(['What it adds', x.worth + ' to your Longevity score if you keep it up for 3 months.' + (x.lab ? ' Your blood work leans this way too.' : '')]);
     return out;
@@ -59,6 +62,7 @@
   function bodySay(x) {
     var r = x.readiness, known = r !== null && r !== undefined;
     if (known && r < 70 || x.flag) return (x.flag ? x.flag.replace(/\.?$/, '. ') : 'Lower than a good day. ') + (x.k === 'strength' ? 'Not low enough to skip it, so stop each set with a few reps left.' : x.k === 'hard' ? 'Swap it for an easy session if the first round feels heavy.' : 'Easy movement still fits, so keep the pace gentle.');
+    if (known && x.early) return 'Lumen doesn’t know your normal yet, so go by how you feel.';
     return !known ? 'Readiness has no reading yet.' : 'Nothing in it says to hold back.';
   }
   var api = { usual: usual, cue: cue, week: week, reasons: reasons, clock: clock };
