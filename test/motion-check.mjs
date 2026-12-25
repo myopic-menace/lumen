@@ -114,6 +114,14 @@ try {
     await go(); assert.equal(await page.evaluate(() => { const b = document.querySelector('.sheet .shead .sk-x'); const t = b.getAttribute('aria-label'); b.click(); return t; }), 'Close'); assert.equal(await open(), false, name + ': the X closes it');
   }
 
+  // With the phone's animations off a sheet is in its place at once, and so is a page that arrives. The robot tester needs this too.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').map(a => (a.animationName || a.transitionProperty) + ' ' + a.effect.target.className));
+  for (const t of ['log', 'habits', 'trends', 'today']) { await tab(t); assert.deepEqual(await moving(), [], t + ': still, with animations off'); }
+  await tab('log'); await click('#view [data-act="fopen"][data-id="events"]');
+  assert.deepEqual(await moving(), [], 'the sheet is still, with animations off');
+  assert.ok(await page.evaluate(() => document.querySelector('.sheet').getBoundingClientRect().bottom <= innerHeight + 1), 'and in its place at once');
+
   assert.deepEqual(errors, [], 'no page errors');
   await page.close();
   console.log('Motion checks passed: no endless repaints, no blur inside pages, in-place taps, calm arrival, room for the keyboard, one way to close every sheet.');
