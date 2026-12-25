@@ -115,6 +115,7 @@
     var t = p, steps = [], names = []; ORAL.forEach(function (o) { var u = t.replace(o[0], ' '); if (u !== t) { steps.push(o[1]); names.push(o[2]); t = u; } });
     if (steps.length && !t.replace(/\b(?:and|used|my|teeth|did)\b/g, '').trim()) return [{ type: 'oral', fields: { steps: steps }, label: 'Oral care', detail: names.join(', ') }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:poop(?:ed)?|bowel movement|bm|number (?:two|2))$/.test(p)) return [{ type: 'stool', fields: { via: 'tap' }, label: 'Bowel movement', detail: 'no type' }];
+    if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7]) (?:poop|stool|bowel movement|bm)|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
     if (/^(?:height \d|period (?:started|ended|came)|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
