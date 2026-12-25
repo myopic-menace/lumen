@@ -186,7 +186,7 @@ var read = LS.saveItem(S, 'habit', { name: 'Read', created: ago(9) });
 for (var i = 0; i < 10; i++) { HB.tap(S, read.id, ago(i)); LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
 A = app(S);
 A.tab('trends'); A.click('vtab','metrics'); A.flush(); A.click('vall'); A.click('vgrp', 'food'); A.click('vgrp', 'habits');
-check('Trends opens from logged days alone', /Habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
+check('Trends opens from logged days alone', /Mood and habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
 check('a habit done every day since it began reads 100%', /100% done/.test(A.text()) && !/habits done are up/.test(A.text()), A);
 check('habitsFor marks days before the habit began', HB.habitsFor(S, ago(20), true)[0].began === false && HB.habitsFor(S, ago(3), true)[0].began === true);
 
@@ -442,7 +442,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   B.click('mopen','all');
   check('the night\'s numbers page summarizes last night without waiting for a comparison',B.text().includes('3h 30m before bed'),B);
   B.click('vmoves');
-  check('one tap from there shows coverage',B.text().includes('Building your history'),B);
+  check('one tap from there shows coverage',/Recorded so far: dinner on 1 day/.test(B.text()),B);
   B.ctx.Lumen.back();
   check('back returns to the night\'s numbers',/Last night in context/.test(B.text()),B);
   B.click('mback');

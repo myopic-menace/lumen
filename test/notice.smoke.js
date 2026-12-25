@@ -112,13 +112,13 @@ var want = NT.patterns(S1.days, DAY).list.find(function (p) { return p.k === 'st
 check('the made-up history has the planted pattern in it', want.status === 'held' && want.good);
 var A = app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: NOON } });
 A.tab('trends'); A.click('vtab','metrics');
-check('Explore opens on the topics', /data-act="vtopic"/.test(A.html()) && clean(A), A);
-A.click('vtab','points');
-check('Points shows one pattern that held up, with both groups as bars', /Working For You Steady bedtimes, then longer nights/.test(A.text()) && /Steady bedtime 7h \d\dm Off by more 6h \d\dm \d+ and \d+ nights/.test(A.text()) && clean(A), A);
+check('Every number opens as one list', /id="tlist"/.test(A.html()) && clean(A), A);
+A.click('vtab','help');
+check('What would help shows one pattern that held up, with both groups as bars', /Working for you Steady bedtimes, then longer nights/.test(A.text()) && /Steady bedtime 7h \d\dm Off by more 6h \d\dm \d+ and \d+ nights/.test(A.text()) && clean(A), A);
 check('and never says it caused anything', /Patterns are hints, not proof\./.test(A.text()) && !STRONG.test(A.text()), A);
 A.click('vmoves');
 check('a held pattern has both real comparison groups and more evidence', /See comparison/.test(A.text()) && /Steady bedtime 7h \d\dm Off by more 6h \d\dm \d+ and \d+ nights/.test(A.text()) && /More patterns/.test(A.text()),A);
-check('the evidence page leads with patterns that held up', /data-id="patterns" class="on"/.test(A.html()) && A.text().indexOf('Patterns that held up') < A.text().indexOf('Everything Lumen compared') && clean(A), A);
+check('the evidence page leads with patterns that held up', /<h1>What affects you<\/h1>/.test(A.html()) && A.text().indexOf('What holds up for you') > 0 && A.text().indexOf('What holds up for you') < A.text().indexOf('Everything Lumen compared') && clean(A), A);
 check('a pattern says what was seen, on how many later nights, and that it is not proof', /Observed \d+ later nights A steady bedtime and time asleep On nights when your bedtime was within 30 minutes of your usual, you tended to sleep longer\./.test(A.text()) &&
   /First seen in your nights from \w+ \d+ to \w+ \d+, then checked on later nights it was not picked from/.test(A.text()) && /not proof of what caused it/.test(A.text()), A);
 check('Patterns shows your ranges, best days and sleep against your plan', /Your ranges/.test(A.text()) && /Your best days/.test(A.text()) && /Short nights against your plan/.test(A.text()) && /data-act="vpout"/.test(A.html()), A);
@@ -148,7 +148,7 @@ A.click('vtab', 'points');
 check('and Points does not suggest it either', !/Worth repeating/.test(A.text()) && clean(A), A);
 var later = app(A.st(), { native: true, clock: { now: new Date(2026, 11, 28, 10, 0).getTime() } });
 later.tab('trends'); later.click('vmoves');
-check('two weeks on with no new nights, the patterns have too few recent nights to say anything', clean(later) && /Patterns that held up/.test(later.text()), later);
+check('two weeks on with no new nights, the patterns have too few recent nights to say anything', clean(later) && /What holds up for you/.test(later.text()), later);
 // 37.4: the message after Not now can hide that one suggestion for good; Settings lists it and can bring it back.
 var NV = app(A.st(), { native: true, clock: { now: new Date(2026, 11, 13, 10, 0).getTime() } });
 NV.tab('trends'); NV.click('vmoves'); NV.click('vtipoff');
@@ -175,7 +175,7 @@ var T = settle(app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now:
 check('in the evening the card says the next step, with what was seen under it', /Next tonight [^.]+ At \d+:\d\d PM, in [\d a-z]+ [^.]+\..*Seen in your own nights: on nights like that, you tended to sleep about \d+ min longer\. See the whole evening/.test(T.text()) && !/Start winding down/.test(T.text()), T);
 check('that line opens the evidence', /<button class="linkbtn why" data-act="vmoves">/.test(T.html()), T);
 T.click('vmoves');
-check('and comes back to Today', /Patterns that held up/.test(T.text()) && /aria-label="Back to Today"/.test(T.html()), T);
+check('and comes back to Today', /What holds up for you/.test(T.text()) && /aria-label="Back to Today"/.test(T.html()), T);
 var Tm = settle(app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: NOON } }));
 check('in the morning the step is about something else, so the line is not there', /One next step/.test(Tm.text()) && !/Seen in your own nights/.test(Tm.text()) && clean(Tm), Tm);
 var off = JSON.parse(JSON.stringify(S1)); off.noticeOff = { k: 'steady-sleep', until: HB.addDays(DAY, 5) };
@@ -187,10 +187,10 @@ var S0 = nights(DAY, 120, { steady: 0, weekend: 0, noise: 0.5, seed: 3 });
 check('the made-up history with no effect has no pattern and no earned forecast', NT.patterns(S0.days, DAY).held.length === 0 && NT.forecast(S0.days, DAY).status === 'abstain');
 var Z = settle(app(JSON.parse(JSON.stringify(S0)), { native: true, clock: { now: EVENING } }));
 check('Today gives the step with no reason attached', /See the whole evening/.test(Z.text()) && !/Seen in your own nights/.test(Z.text()), Z);
-Z.tab('trends');
-check('Points claims nothing is working', !/Working For You/.test(Z.text()) && /Costing You Points/.test(Z.text()) && clean(Z), Z);
+Z.tab('trends'); Z.click('vtab', 'help');
+check('What would help claims nothing is working', !/Working for you/.test(Z.text()) && clean(Z), Z);
 Z.click('vmoves');
-check('the page says none has held up, and that there is nothing to do', /Patterns that held up None yet/.test(Z.text()) && /There is nothing to do\. It keeps checking as nights arrive\./.test(Z.text()) && !/class="glass card nttip"/.test(Z.html()), Z);
+check('the page says none has held up, and that there is nothing to do', /What holds up for you Nothing yet/.test(Z.text()) && /It keeps checking as nights arrive\./.test(Z.text()) && !/class="glass card nttip"/.test(Z.html()), Z);
 check('0.97: a forecast that has not earned its place is one line under what was checked, with both misses', /Checked, nothing to report · 5/.test(Z.text()) && /Tonight’s forecast No forecast Checked on \d+ nights it had not seen, Lumen’s estimate missed by \d+ min on average and your plain four-week average by \d+ min\. That is not better, so Lumen shows no forecast\./.test(Z.text()), Z);
 check('with no forecast there is no forecast number', !/tonight, an estimate/.test(Z.html()) && !/Forecast tonight/.test(Z.text()), Z);
 
@@ -198,7 +198,7 @@ check('with no forecast there is no forecast number', !/tonight, an estimate/.te
 var S2 = nights(DAY, 20, { steady: 0.6, weekend: 1.3 });
 var Y = app(JSON.parse(JSON.stringify(S2)), { native: true, clock: { now: NOON } });
 Y.tab('trends'); Y.click('vmoves');
-check('with three weeks of nights nothing is reported yet, and it says what is missing', /None yet/.test(Y.text()) && /Not enough nights to compare yet\. Needs 6 nights of each kind/.test(Y.text()) && /No forecast yet/.test(Y.text()) && clean(Y), Y);
+check('with three weeks of nights nothing is reported yet, and it says what is missing', /Nothing yet/.test(Y.text()) && /Not enough nights to compare yet\. Needs 6 nights of each kind/.test(Y.text()) && /No forecast yet/.test(Y.text()) && clean(Y), Y);
 var S3 = JSON.parse(JSON.stringify(S1)); delete S3.days[DAY]; delete S3.days[ago(1)];
 var X = app(S3, { native: true, clock: { now: NOON } });
 X.tab('trends'); X.click('vmoves');
@@ -223,7 +223,7 @@ mid.now = new Date(2026, 11, 14, 0, 6).getTime();
 M.tab('today'); M.tab('trends'); M.click('vmoves');
 var after = /About (\dh \d\dm) asleep tonight/.exec(M.text());
 check('after midnight "tonight" is still that same night, not the one after', !!after && after[1] === before[1], M);
-check('and it is still the same day until 3 AM, with nothing invented', clean(M) && !/last night is not in yet/.test(M.text()) && /Patterns that held up/.test(M.text()), M);
+check('and it is still the same day until 3 AM, with nothing invented', clean(M) && !/last night is not in yet/.test(M.text()) && /What holds up for you/.test(M.text()), M);
 
 (async function () {
   /* ---------- upgrade: a state saved by 0.29 ---------- */
@@ -232,7 +232,7 @@ check('and it is still the same day until 3 AM, with nothing invented', clean(M)
   LS.add(old, 'metric', { name: 'ApoB', value: 82, unit: 'mg/dL' }, { at: ago(20) + 'T09:00' });
   var U = app(JSON.parse(JSON.stringify(old)), { native: true, clock: { now: NOON } });
   U.tab('trends'); U.click('vmoves');
-  check('a 0.29 state opens the new page', /Patterns that held up/.test(U.text()) && /A steady bedtime and time asleep/.test(U.text()) && clean(U), U);
+  check('a 0.29 state opens the new page', /What holds up for you/.test(U.text()) && /A steady bedtime and time asleep/.test(U.text()) && clean(U), U);
   U.click('vback'); U.tab('today'); U.click('bsheet', 'mode'); U.click('mmode', 'mvd'); // any change, so the app saves
   var now = U.st();
   check('looking at patterns writes nothing: every night and entry is as it was', JSON.stringify(now.days) === JSON.stringify(old.days) && JSON.stringify(now.log) === JSON.stringify(old.log) && now.noticeOff === undefined && now.v === old.v, U);

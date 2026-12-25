@@ -24,7 +24,8 @@ const sheet = (A, k) => { A.tab('trends'); A.click('vpts', k || 'readiness'); re
 const te = /data-act="vhelptry" data-id="(\w+)"/.exec(A.html()); check('an idea can be tested on their own nights', te && te[1] === 'breathe' && /aria-label="Test it for 3 weeks"/.test(A.html()), A.text());
   if (te) { A.click('vhelptry', te[1]); check('which starts that very experiment, and Undo ends it', A.st().tryout.now.id === 'breathe' && /Testing this now/.test(A.text()) && (A.undo(), !A.st().tryout.now), JSON.stringify(A.st().tryout)); }
   A.back(); check('back closes the sheet', !/class="sheetwrap/.test(A.html()));
-  check('the card on Points gives the same thing to try, not “no clear pattern”', /Last meal by 7:30 PM Heart rate asleep\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()), A.text());
+  A.click('vtab', 'help');
+  check('the card under What would help gives the same thing to try, not “no clear pattern”', /Last meal by 7:30 PM Heart rate asleep\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()), A.text());
 }
 { const A = open(person(i => i < 7 ? 66 : 63), T + 'T21:30:00'); sheet(A); check('past the time, it is for tomorrow', /Tomorrow, 7:00 PM/.test(A.text()), A.text()); }
 { const S = person(i => i < 7 ? 66 : 63); S.tryout = { past: [{ id: 'breathe', start: '2026-10-01', end: '2026-10-25', verdict: 'helps', diff: 5 }, { id: 'meal', start: '2026-11-01', end: '2026-11-25', verdict: 'no', diff: 0.1 }] };

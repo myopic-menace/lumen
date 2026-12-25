@@ -65,8 +65,8 @@ check('an older workout in progress still saves its heart rate', rec && rec.bins
 // A workout from another app at half past midnight, months ago, and nothing else on record. It counts for the evening
 // before (the day runs to 3 AM), and Trends still finds it when it looks back for the newest reading.
 var Z = base(); Z.hrz = { 'hc-1': { at: '2026-09-01T00:30', min: 40, name: 'Run', bins: { 120: 600, 125: 900, 140: 900 } } };
-E = open(Z); E.tab('trends'); E.click('vtab', 'explore'); E.click('vtopic', 'activity');
-check('a workout after midnight long ago is found, on the evening it belongs to', /Zone 2 minutes 25 min Latest, Aug 31/.test(E.text()) && !E.errors.length, E);
+E = open(Z); E.tab('trends'); E.click('vtopic', 'activity');
+check('a workout after midnight long ago is found, on the evening it belongs to', /Zone 2 minutes Aug 31 25 min/.test(E.text()) && !E.errors.length, E);
 
 // 0.133.9: every kind of cardio Lumen offers goes to the ring as the kind it is, the treadmill above all.
 [['Treadmill', 14], ['Walk', 14], ['Run', 12], ['Treadmill run', 12], ['StairMaster', 48], ['Stair climber', 48], ['Cycle', 5], ['Hike', 21], ['Row', 11], ['Elliptical', 7], ['Swim', 13], ['Spin class', 5], ['Peloton', 5], ['Ruck', 14], ['Pickleball', 65535], ['Crunches', 65535]].forEach(function (x) {

@@ -278,9 +278,9 @@ A.tab('today');
 check('Today still shows nothing about care', !/Oral care|Eye drops|Skincare|Headache|Flu shot/.test(A.text()) && clean(A), A);
 check('and Today has no second way into the Log', !/Today.s log/.test(A.text()) && !/data-act="tolog"/.test(A.html()), A);
 A.tab('trends');
-check('the Health overview names the newest lab result and opens it', /Bloodwork 3 results · newest LDL-C, Dec 8/.test(A.text()) && /data-act="vopen" data-id="labs:[^"]*ldl/i.test(A.html()), A);
+check('Health says when the newest lab result came, and its page opens it', /Blood work<\/b><small>[^<]*(<em[^>]*>[^<]+<\/em>|Dec 8)/.test(A.html()) && (A.click('vtopic', 'labs'), /LDL-C/.test(A.text())) && /data-act="vopen" data-id="labs:[^"]*ldl/i.test(A.html()), A);
 A.click('vtab','metrics'); A.click('vall');
-check('Trends opens, and the labs that were logged are metrics there', /id="tlist"/.test(A.html()) && /data-act="vgrp" data-id="labs"/.test(A.html()) && /ApoB/.test(A.text()) && clean(A), A);
+check('Trends opens, and the labs that were logged are metrics there', /id="tlist"/.test(A.html()) && /data-act="vgrp" data-id="labs"/.test(A.html()) && (A.click('vgrp', 'labs'), /ApoB/.test(A.text())) && clean(A), A);
 
 /* ---------- a day with no entry is unknown ---------- */
 var mid = { now: new Date(2026, 11, 13, 23, 58).getTime() };

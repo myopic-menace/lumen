@@ -18,6 +18,7 @@ They are drawn in `SVG` in `assets/web/js/app.js`, on a 24 by 24 grid.
 | `walk` | Movement |
 | `lift` | Strength and fitness, workouts |
 | `food` | Food |
+| `cup` | Caffeine |
 | `drop` | Water |
 | `glass` | Alcohol |
 | `scale` | Weight |
@@ -65,6 +66,9 @@ They are drawn in `SVG` in `assets/web/js/app.js`, on a 24 by 24 grid.
 | `dots` | More choices |
 | `check` | Done, or on target |
 | `bell` | A reminder |
+| `trial` | A 3-week test |
+| `book` | What studies found |
+| `ask` | A question for a doctor |
 | `sync` | Syncing the ring |
 | ↑ ↓ | More or less than before. The colour says whether that is good, bad or neither |
 | i in a circle | An explanation, opened with a tap |
