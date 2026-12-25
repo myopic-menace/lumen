@@ -80,6 +80,8 @@ const TOOLS = () => {
       const s = getComputedStyle(e), g = document.createRange(), rs = [], pane = win(e); own.forEach(n => { g.selectNodeContents(n); rs.push(...g.getClientRects()); });
       // A Today row's list of supplements may end in … on its third line; the full list is one tap away.
       if (e.matches('.dnrow i') && e.scrollHeight > e.clientHeight + 3 && e.clientHeight > parseFloat(s.fontSize) * 3) continue;
+      // Log is one line each (0.140, Everett's pick): a long name or note may end in …, and its line opens to the whole of it. It still has to show enough to know it by.
+      if (e.matches('.ll-row b, .ll-row i, .ll-item i, .ll-later i') && s.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth >= parseFloat(s.fontSize) * (e.matches('.ll-row b') ? 5 : 2.4)) continue;
       const R = rs.filter(r => r.width > 1 && r.height > 1 && !(pane && (r.bottom > pane.bottom || r.top < pane.top))); if (!R.length) continue; const fs = parseFloat(s.fontSize), sideways = side(e);
       // The ink itself: the line box less the air above and below the letters.
       R.forEach(r => { const air = Math.max(0, (r.height - fs * .8) / 2); inks.push({ e, l: r.left, r: r.right, t: r.top + air, b: r.bottom - air, sideways }); });

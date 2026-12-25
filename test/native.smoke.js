@@ -115,8 +115,7 @@ flush(function () {
         nat.exportCalls = [];
         click({ 'data-tab': 'log' }, els.tabs);
         click({ 'data-act': 'fopen', 'data-id': 'events' });
-        click({ 'data-act': 'fopen', 'data-id': 'other' });
-        check('log tab shows add choices', /data-act="ladd" data-id="weight"/.test(html()));
+        check('log tab shows add choices', /data-act="llkind" data-id="weight"/.test(html()));
         click({ 'data-act': 'ladd', 'data-id': 'weight' });
         check('weight form asks in pounds', /Weight \(lb\)/.test(html()));
         els['lf-kg'].value = '180'; els['lf-at'].value = '07:15';
@@ -124,7 +123,6 @@ flush(function () {
         flush(function () {
           var st = JSON.parse(nat.state), w = st.log.filter(function (e) { return e.type === 'weight'; })[0];
           check('weight saved in kg', w && Math.abs(w.kg - 81.647) < 0.01 && /T07:15$/.test(w.at));
-          if (/data-act="lall"[^>]*aria-expanded="false"/.test(html())) click({ 'data-act': 'lall' });
           check('log shows the weight in pounds', /180 lb/.test(html()));
           var c = nat.exportCalls[nat.exportCalls.length - 1];
           check('automatic folder write sends only changed files', c && c.auto && c.names.indexOf('lumen-body.csv') >= 0 && c.names.indexOf('lumen-food.csv') < 0);

@@ -37,7 +37,19 @@
   }
   function names(group) { return group.map(function (e) { return e.name; }).join(', '); }
 
-  var api = { rows: rows, gratitude: gratitude, title: title, names: names };
+  function mid(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+  // Minutes since midnight as "07:05".
+  function hm(m) { m = Math.max(0, Math.min(1439, Math.round(m))); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  /* How often and when something is logged, from the 28 days before d: n days, the usual gap between them, the usual minute of
+     the day, and how many days ago the last one was. d itself never counts, so a day reads the same before and after logging. */
+  function rhythm(list, d) {
+    var day = function (x) { return Date.parse(x + 'T00:00:00Z') / 864e5; }, end = day(d), days = {}, mins = [];
+    list.forEach(function (e) { var n = day(e.day); if (e.del || e.day >= d || n < end - 28) return; days[e.day] = 1; if (!e.backfilled) mins.push(+e.at.slice(11, 13) * 60 + +e.at.slice(14, 16)); });
+    var k = Object.keys(days).sort(), gaps = k.slice(1).map(function (x, i) { return day(x) - day(k[i]); });
+    return { n: k.length, gap: gaps.length ? mid(gaps) : 99, min: mins.length ? mid(mins) : 720, since: k.length ? end - day(k[k.length - 1]) : 99 };
+  }
+
+  var api = { rows: rows, mid: mid, hm: hm, rhythm: rhythm, gratitude: gratitude, title: title, names: names };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenLogRows = api;
 })(this);

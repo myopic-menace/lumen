@@ -34,4 +34,10 @@ t('a morning with only gratitude still shows it, and so does a deleted check-in'
   let S = fresh(); QZ.saveMorning(S, { good: ['Sun'] }, D, D + 'T07:07'); assert.deepStrictEqual(shape(S), ['note']);
   S = fresh(); QZ.saveMorning(S, { energy: 3, good: ['Sun'] }, D, D + 'T07:07'); LS.remove(S, S.log.find(e => e.type === 'mood').id); assert.deepStrictEqual(shape(S), ['note']);
 });
+t('how often and when, from the 28 days before, never from the day itself', () => {
+  const S = fresh(), add = (d, hm) => LS.add(S, 'weight', { kg: 80 }, { at: d + 'T' + hm }); ['2026-03-04', '2026-03-08', '2026-03-12', '2026-03-16'].forEach((d, i) => add(d, '07:0' + i)); add('2026-02-01', '20:00'); add('2026-03-16', '21:00');
+  const r = LR.rhythm(LS.ofType(S, 'weight'), D); assert.deepStrictEqual([r.n, r.gap, r.since], [4, 4, 2]); assert.strictEqual(LR.hm(r.min), '07:02');
+  add(D, '23:00'); assert.deepStrictEqual(LR.rhythm(LS.ofType(S, 'weight'), D), r); assert.deepStrictEqual(LR.rhythm([], D), { n: 0, gap: 99, min: 720, since: 99 });
+});
+t('minutes of the day as a time', () => assert.deepStrictEqual([0, 425, 1439, 1500, -5].map(LR.hm), ['00:00', '07:05', '23:59', '23:59', '00:00']));
 console.log('logrows.test.js: ' + n + ' tests passed');
