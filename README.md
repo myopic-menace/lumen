@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.138.2** · [Fitness results move to Movement](releases/notes-0.138.2.md)
+**0.139.0** · [What helps each score](releases/notes-0.139.0.md)
 
 **0.138.0** · [Everything that isn't food, logged faster](releases/notes-0.138.0.md)
 

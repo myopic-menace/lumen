@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var AH = window.LumenAutoHabit, ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -2325,6 +2325,10 @@
     if (S.gear && dayMode() === 'rest') off.walk = true;
     return TR.offer(have, weak, off, (S.tryout || {}).past, today()).map(function (id) { return { id: id, a: a[id] }; });
   }
+  function tryBack() {
+    var f = tryRead('hr'), rows = spanDays(SC.addDays(today(), -1), 90).filter(function (d) { return !trySkip(d); }).map(function (d) { return { v: f(d), at: lastFood(d) }; }).filter(function (x) { return x.v !== null && x.at !== null; });
+    return { rows: rows, r: TR.lookBack(rows) };
+  }
   // What the card shows, or null: no sample data, no CBT-I program, and a month of nights to compare with.
   function tryNow() {
     if (S.sample || cbOn()) return null;
@@ -2336,7 +2340,7 @@
     var p = eveNow(); if (!p || nightCount() < 28) return null;
     var L = tryIdeas(p).map(function (x) { return { kind: 'offer', id: x.id, x: TR.ITEMS[x.id], o: TR.OUT[TR.ITEMS[x.id].out], act: trySay(x.id, x.a), a: x.a, bed: p.bed }; });
     // The last meal is also answered from days that already happened, asking for nothing.
-    var f = tryRead('hr'), rows = spanDays(SC.addDays(today(), -1), 90).filter(function (d) { return !trySkip(d); }).map(function (d) { return { v: f(d), at: lastFood(d) }; }).filter(function (x) { return x.v !== null && x.at !== null; }), back = TR.lookBack(rows);
+    var W0 = tryBack(), rows = W0.rows, back = W0.r;
     if (back) L.unshift({ kind: 'back', id: 'meal', x: TR.ITEMS.meal, o: TR.OUT.hr, r: back, cut: clockMin(back.cut) });
     else if (LS.ofType(S, 'food').some(function (e) { return e.day >= SC.addDays(today(), -14); })) L.splice(1, 0, { kind: 'wait', x: TR.ITEMS.meal, n: rows.length, of: 28 });
     if (!L.length) return null;
@@ -3288,10 +3292,12 @@
           '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>';
       }
       h += '<div class="parts">';
+      // Help is about tonight, so an earlier day's page doesn't give any.
+      var lostBy = {}, used = {}; if (isToday && s !== null) SC.to100(sel.parts).forEach(function (x, i) { if (x.lost >= PO.MIN_POINTS || !i && x.lost >= 1) lostBy[x.k] = true; });
       sel.parts.forEach(function (p) {
         if (ringSel === 'activity' && p.k === 'Steps' && p.score === null && noSteps()) return;
         var w = p.score === null ? 0 : Math.round(p.score);
-        h += '<div class="row"><span class="k">' + esc(p.k) + '</span><span class="v">' + esc(p.v) + '</span><span class="bar' + (p.score !== null && p.score < 60 ? ' low' : '') + '"><i style="width:' + w + '%"></i></span></div>';
+        h += '<div class="row"><span class="k">' + esc(p.k) + '</span><span class="v">' + esc(p.v) + '</span><span class="bar' + (p.score !== null && p.score < 60 ? ' low' : '') + '"><i style="width:' + w + '%"></i></span>' + (lostBy[p.k] || isToday && p.score !== null && helpDoctor(p.k) ? helpHtml(ringSel, p.k, null, used) : '') + '</div>';
       });
       h += '</div>';
       if (ringSel === 'activity') { var kc = calNow(r, cur); if (Number.isFinite(kc)) h += line('Active calories', num(kc) + ' kcal · shown without points'); }
@@ -4220,7 +4226,7 @@
     var hi = best.D[0] === 'hi', x = best.r, good = hi ? x.a : x.b, bad = hi ? x.b : x.a;
     var clock = ['Last caffeine', 'Dinner', 'Last food', 'Last movement log'].indexOf(best.it.name) >= 0, cut = Math.floor(best.it.cut);
     var name = { Efficiency: 'sleep efficiency', latency: 'the time you take to fall asleep', HRV: 'HRV', 'Overnight heart rate': 'your overnight heart rate' }[metric] || patName(metric).toLowerCase();
-    return { title: best.D[1], text: cap(name) + ' averaged ' + patAmount(x.diff, x.unit) + (down ? ' less' : ' higher') + (clock ? ' when it was by ' + QZ.clock12(cut) + '.' : '.'),
+    return { name: best.it.name, diff: Math.abs(x.diff), title: best.D[1], text: cap(name) + ' averaged ' + patAmount(x.diff, x.unit) + (down ? ' less' : ' higher') + (clock ? ' when it was by ' + QZ.clock12(cut) + '.' : '.'),
       bars: pointBars([[clock ? 'By ' + QZ.clock12(cut) : best.D[2], patNum(good, x.unit), good], [clock ? 'Later' : best.D[3], patNum(bad, x.unit), bad]], x.n + ' pairs of similar days'),
       // A reminder half an hour ahead of the cut, on a quarter hour.
       rem: { habit: best.D[4], at: clock ? Math.max(360, Math.min(1320, Math.floor((cut - 30) / 15) * 15)) : best.D[5] } };
@@ -4238,7 +4244,7 @@
     var gain = null, step = function (curve, now, add) { gain = part ? Math.max(1, part.share * (SC.curve(now + add, SC.CURVES[curve]) - SC.curve(now, SC.CURVES[curve])) / 100) : null; };
     var wk = { mod: 0, vig: 0, str: 0 }; spanDays(SC.addDays(today(), -1), 7).forEach(function (d) { var t = trainOf(d); if (t) { wk.mod += t.mod; wk.vig += t.vig; wk.str += t.str; } });
     var wind = { wind: true }, none = { text: S.sample ? 'Personal comparisons stay off with sample data.' : 'No clear pattern yet. Lumen keeps checking as days arrive.' };
-    var with_ = function (title, ev, rem) { ev = ev || none; return { title: ev.title || title, text: ev.text, gain: gain, bars: ev.bars || '', k: ev.k, rem: S.sample ? null : ev.rem || rem || null }; };
+    var with_ = function (title, ev, rem) { ev = ev || none; return { title: ev.title || title, text: ev.text, gain: gain, bars: ev.bars || '', k: ev.k, open: ev === none, rem: S.sample ? null : ev.rem || rem || null }; };
     var held = function (o, title) { var p = heldFor(o); return p ? { title: title || (p.factor === 'steady' ? 'Keep a steadier bedtime' : 'Have more active days'), text: NT.describe(p).text, bars: heldBars(p), k: p.k, rem: p.factor === 'steady' ? wind : { habit: 'Go for a walk', at: 1020 } } : null; };
     // Your own normal earns 75 of 100 on the heart parts: a week around it is not a week that needs recovering from.
     var atNormal = part && part.share > 0 && part.got / part.share >= 0.7;
@@ -4275,6 +4281,103 @@
     }
     return with_(k, null, null);
   }
+  /* ---------- what helps (helps.js) ----------
+     One line under each part that lost points, and a little more behind it. What the person's own nights show goes first. */
+  var HELP_OUT = { hr: ['Heart rate asleep'], hrv: ['HRV last night', 'HRV over 7 days'], latency: ['Fell asleep'] }, HELP_TRY = { meal: 'meal', away: 'phone', breathe: 'breathe' };
+  var HELP_FACTOR = { 'Last caffeine': 'coffee', 'Caffeine to bed': 'coffee', 'Caffeine dose': 'coffee', Dinner: 'meal', 'Dinner to bed': 'meal', 'Last food': 'meal', 'Last food to bed': 'meal', 'Last movement log': 'late', 'Movement log to bed': 'late', Alcohol: 'drink', 'Movement minutes': 'train', 'Steps logged': 'train' };
+  function helpOwn(k) {
+    var own = {}; if (S.sample) return own;
+    var m = { 'Heart rate asleep': ['Overnight heart rate', true], 'HRV last night': ['HRV'], 'HRV over 7 days': ['HRV'], Efficiency: ['Efficiency'] }[k], f = m && factorFor(m[0], m[1]);
+    // Under this size a real difference still isn't worth changing an evening for.
+    if (f && HELP_FACTOR[f.name] && f.diff >= (m[1] ? 1 : k === 'Efficiency' ? 1 : 2)) own[HELP_FACTOR[f.name]] = { v: 'helps', basis: 'nights', say: f.title, text: f.text, bars: f.bars, at: f.rem ? f.rem.at : null };
+    if (k === 'Total sleep' || k === 'Usual time') { var b = bedNow(); if (b.from === 'nights' && !b.cbti && b.late && b.late.score > 0) own.early = { v: 'helps', basis: 'nights', text: 'Your sleep scores about ' + b.late.score + ' points higher on nights near this bedtime.' }; }
+    if (k === 'Heart rate asleep') { var B = tryBack().r; if (B && /^(helps|no|worse)$/.test(B.verdict)) own.meal = { v: B.verdict, basis: 'nights', say: 'Finish eating by ' + clockMin(B.cut), at: B.cut - 30, text: 'On your nights with an earlier last meal, your heart rate asleep was ' + Math.abs(Math.round(B.diff * 10) / 10) + ' bpm lower.' }; }
+    // Their own three-week tests, the newest last, so it has the last word.
+    ((S.tryout || {}).past || []).forEach(function (p) {
+      var x = TR.ITEMS[p.id], id = HELP_TRY[p.id]; if (!x || !id || (HELP_OUT[x.out] || []).indexOf(k) < 0 || !/^(helps|no|worse)$/.test(p.verdict)) return;
+      own[id] = { v: p.verdict, basis: 'test', text: 'In your own test, your ' + TR.OUT[x.out].name + ' was ' + Math.abs(p.diff) + ' ' + TR.OUT[x.out].unit + (p.diff < 0 ? ' lower' : ' higher') + ' with it.' };
+    });
+    return own;
+  }
+  // What Lumen knows about the evenings, once a day and once per change to the log.
+  function helpFacts() {
+    if (cache.helpX) return cache.helpX;
+    var b = bedNow(), p = S.sample ? null : eveNow(), d14 = spanDays(SC.addDays(today(), -1), 14), T = d14.map(function (d) { return OP.timing(S, d).factors; });
+    var loose = S.sample || b.from === 'setup' && !QZ.setupDone(S), bed = p ? p.bed : b.target, mid = function (k) { var a = T.map(function (f) { return f[k]; }).filter(Number.isFinite); return a.length >= 5 ? HE.median(a) : null; };
+    var x = { bed: bed, away: p ? p.away : null, loose: loose, us: S.units === 'us', program: !!b.cbti, unwell: unwell(today()), lastFood: mid('Last food'), lastCaf: mid('Last caffeine'), drinks: 0, lateWork: 0, breathes: false };
+    if (!S.sample) {
+      d14.forEach(function (d) {
+        var L = LS.forDay(S, d); if (L.some(function (e) { return e.type === 'alcohol' && e.drinks > 0; })) x.drinks++;
+        if (L.some(function (e) { var m = clockOf(e.at); return m !== null && (e.type === 'strength' || /^(cardio|workout)$/.test(e.type) && e.min >= 20 && !/walk|stretch|yoga/i.test(e.activity || e.name || '')) && m + (e.type === 'strength' ? 0 : e.min || 0) > bed - 240; })) x.lateWork++;
+      });
+      var br = tryDid({ id: 'breathe', bed: bed }); x.breathes = d14.filter(function (d) { return br(d) === 1; }).length >= 6;
+    }
+    x.aerobic = spanDays(SC.addDays(today(), -1), 7).reduce(function (t, d) { var v = trainOf(d); return v ? t + v.mod + 2 * v.vig : t; }, 0);
+    x.settle = S.sample ? null : HE.settle(spanDays(today(), 7).map(function (d) { var r = SC.recoveryIndex(S.days[d]); return r ? r.at : null; }));
+    return cache.helpX = x;
+  }
+  function clockOf(at) { var m = BD.clockMin(at); return m === null ? null : m < 300 ? m + 1440 : m; }
+  function helpDoctor(k) {
+    if (S.sample) return null;
+    var d7 = spanDays(today(), 7), get = function (f) { return d7.map(function (d) { var r = S.days[d], v = r ? SC.val(r, f) : null; return typeof v === 'number' ? v : null; }); }, base = function (f) { var b = SC.baseline(S.days, d7[0], f); return b ? b.mean : null; };
+    return HE.doctor(k, { hr: get('hrAvg'), resp: get('resp'), temp: get('tempDev'), hrUsual: base('hrAvg'), respUsual: base('resp'), age: +S.hrAge || 0 });
+  }
+  // Names on the list or logged lately that can raise heart rate. The GLP-1 log is never named here.
+  function helpRaises() {
+    if (S.sample) return [];
+    var names = suppActive().map(function (x) { return x.name; }); spanDays(today(), 14).forEach(function (d) { LS.forDay(S, d).forEach(function (e) { if (e.type === 'supplement' && !e.skipped) names.push(e.name); }); });
+    var out = HE.raises(names); return glpOn() ? out.concat('Your GLP-1 medicine') : out;
+  }
+  // When a reminder would ring: the next time that minute of the evening comes round. at may be past 1440.
+  function helpWhen(at) {
+    var d = SC.addDays(today(), at >= 1440 ? 1 : 0), m = ((at % 1440) + 1440) % 1440, t = pad(Math.floor(m / 60)) + ':' + pad(m % 60), now = LS.localStamp(new Date()).slice(0, 16), late = d + 'T' + t <= now;
+    return { due: late ? SC.addDays(d, 1) : d, time: m, word: (late ? 'tomorrow' : 'tonight') + ' at ' + clockMin(m) };
+  }
+  function helpSet(name) { return LS.items(S, 'todo').filter(function (t) { return t.name === name && !t.done && t.due >= today(); })[0] || null; }
+  // k: the score, part: its name, W: that part of the week when there is one. '' when there is nothing honest to say.
+  // used: what this page already said, so no two parts give the same line and the two HRV parts share one.
+  function helpHtml(k, part, W, used) {
+    var doc = helpDoctor(part), h = '', tag = function (t) { return t ? '<em class="try-tag' + (t === 'Best guess' ? ' g' : '') + '">' + esc(t) + '</em>' : ''; };
+    var wrap = function (cls, t, say, body) { return '<details class="pt-help' + cls + '" data-fold="help:' + k + ':' + esc(part) + '"><summary><b>' + esc(say) + '</b>' + tag(t) + '</summary><div>' + body + '</div></details>'; };
+    var X = helpFacts(), list = function () { return HE.tips(part, Object.assign({}, X, { own: helpOwn(part) })); };
+    var also = function (L) { return L.length ? '<p class="pt-also">Also: ' + L.map(function (o) { return esc(o.say) + (o.tag ? ' <i>(' + esc(o.tag.toLowerCase()) + ')</i>' : ''); }).join('<br>') + '</p>' : ''; };
+    if (doc) return wrap(' doc', '', doc.say, '<p>' + esc(doc.why) + '</p>' + (/today/.test(doc.say) ? '' : also(list().slice(0, 2))));
+    if (k === 'activity') {
+      if (X.unwell) return wrap('', '', 'Rest first', '<p>This waits until you feel well.</p>');
+      if (part === 'Hard minutes' && X.aerobic < 150) return wrap('', '', 'Build easy minutes first', '<p>Hard sessions come after about 150 easy minutes a week.</p>');
+      var pl = pointPlan(part, W || null), M = SC.METHODS.filter(function (m) { return m.k === part; })[0];
+      return wrap('', 'Studied', pl.title.replace(/ this week$/, ''), '<p>' + esc(pl.k || pl.bars || !S.sample && /last 7/.test(pl.text) ? pl.text : 'A small step you can keep up beats a big one.') + '</p>' + (M ? '<p class="small muted">' + esc(M.src) + '</p>' : '') + pointRemind(pl.rem));
+    }
+    if (used && /^HRV/.test(part)) { if (used.hrv) return ''; used.hrv = 1; }
+    var L = list().filter(function (o) { return !used || !used[o.id]; }), t = L[0]; if (!t) return ''; if (used) used[t.id] = 1;
+    h = '<p>' + esc(t.why) + (t.src ? ' <a href="' + t.src[1] + '" target="_blank" rel="noopener">' + esc(t.src[0]) + '</a>' : '') + (t.sure ? '' : t.tag === 'Studied' && !S.sample ? ' Not sure yet if it works for you.' : '') + '</p>' + (t.bars || '') + (t.care ? '<p>' + esc(t.care) + '</p>' : '');
+    if (part === 'Heart rate asleep') {
+      h += '<p>This is your average for the whole night in bed, not the time before it.' + (X.settle === 'late' ? ' Yours is slowest late in the night, so the evening may matter most.' : '') + '</p>';
+      var R = helpRaises(); if (R.length) h += '<p>' + esc(R.slice(0, 3).join(', ')) + ' can raise heart rate. Ask your doctor about it, and don’t change it on your own.</p>';
+    }
+    h += also(L.slice(1, 3));
+    if (!S.sample) h += helpBtns(t);
+    return wrap('', t.tag, t.say, h);
+  }
+  // A Points card that has no pattern of the person's own to show gives the first thing to try instead of "no clear pattern".
+  function pointHelp(part, open) {
+    var d = helpDoctor(part); if (d) return { title: d.say, text: /today/.test(d.say) ? d.why : d.why.split('. ')[0] + '.', bars: '', btns: '' };
+    var t = open && HE.tips(part, Object.assign({}, helpFacts(), { own: helpOwn(part) }))[0]; if (!t) return null;
+    return { title: t.say, text: 'For your ' + lcFirst(part).replace(/^hRV/, 'HRV') + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'A best guess for now.' }[t.tag] || ''), btns: helpBtns(t) };
+  }
+  function helpBtns(t) {
+    var h = '', id = Object.keys(HELP_TRY).filter(function (q) { return HELP_TRY[q] === t.id; })[0], now = (S.tryout || {}).now;
+    if (t.at !== null && t.at !== undefined) { var set = helpSet(t.todo), w = helpWhen(t.at); h += set ? '<button class="btn ghost pt-rem set" data-act="vhelpoff" data-id="' + esc(set.id) + '">' + ic('check') + 'Reminder set</button>' : '<button class="btn ghost pt-rem" data-act="vhelp" data-id="' + esc(t.at + '|' + t.todo) + '">Remind me ' + esc(w.word) + '</button>'; }
+    if (id && now && now.id === id) h += '<p class="small muted">You’re testing this now.</p>';
+    else if (id && !t.sure && !now && helpTry(id) >= 0) h += '<button class="btn ghost pt-rem" data-act="vhelptry" data-id="' + id + '">Test it for 3 weeks</button>';
+    return h;
+  }
+  // Where an idea sits in the roadmap's experiments, or -1 when it isn't on offer.
+  function helpTry(id) {
+    var T = S.tryout || {}, was = T.i, had = !!S.tryout, at = -1; S.tryout = T;
+    for (var i = 0; i < 6 && at < 0; i++) { T.i = i; var c = tryNow(); if (!c) break; if (c.kind === 'offer' && c.id === id) at = i; }
+    if (was === undefined) delete T.i; else T.i = was; if (!had) delete S.tryout; return at;
+  }
   // The reminder on a card. It uses what Lumen has: the wind-down nudge, or a habit with a reminder, filled in to save.
   function pointHabit(name) { return LS.items(S, 'habit').filter(function (h) { return !h.archived && (h.remind || []).length && String(h.name).toLowerCase() === name.toLowerCase(); })[0] || null; }
   function pointRemind(r) {
@@ -4294,13 +4397,13 @@
       var p = PO.pick(W[k], function (x) { if (B.cbti && (x === 'Total sleep' || x === 'Fell asleep')) return false;
         // Hard sessions come after a base: nobody under 150 minutes a week is told to go harder.
         return x !== 'Hard minutes' || spanDays(SC.addDays(today(), -1), 7).reduce(function (t, d) { var v = trainOf(d); return v ? t + v.mod + 2 * v.vig : t; }, 0) >= 150; });
-      if (p) { var pl = pointPlan(p.k, p.part); picks.push({ s: k, pl: pl, gain: pl.gain === null ? p.gain : pl.gain }); }
+      if (p) { var pl = pointPlan(p.k, p.part), hp = S.sample ? null : pointHelp(p.k, pl.open); if (hp) Object.assign(pl, hp); picks.push({ s: k, pl: pl, gain: pl.gain === null ? p.gain : pl.gain }); }
     });
     picks.sort(function (a, b) { return b.gain - a.gain; });
     var h = wholeRow() + longCard(today()) + pointTiles() + '<h2 class="pt-h">Costing You Points</h2>';
     picks.forEach(function (x) {
       var pl = x.pl; if (pl.k) used.push(pl.k); var gain = Math.round(x.gain);
-      cards += '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b><i>' + esc(pl.text) + '</i></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + pointRemind(pl.rem) + '</div>';
+      cards += '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b><i>' + esc(pl.text) + '</i></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns) + '</div>';
     });
     var most = Math.max(W.readiness.n, W.sleep.n, W.activity.n);
     h += cards || '<div class="glass card pt-card"><p class="pt-none">' + (most >= PO.MIN_DAYS ? 'Nothing is costing you much this week.' : 'This fills in after ' + PO.MIN_DAYS + ' days with a score. You have ' + most + ' in the last 7.') + '</p></div>';
@@ -4332,9 +4435,11 @@
       // Each day's score is itself rounded, so the parts can come out a point off the average: the part missing the most takes it.
       if (!capped) top.got = Math.max(0, Math.min(top.share, top.got + score - rows.reduce(function (t, r) { return t + r.got; }, 0)));
       body += '<p class="pt-lead">' + (W.cap > top.miss ? 'Short nights cost you the most.' : top.miss >= PO.MIN_POINTS ? esc(top.p.k) + ' cost you the most.' : 'Almost full marks.') + ' Average of ' + W.n + ' scored ' + (W.n === 1 ? per.slice(0, -1) : per) + '.</p>';
+      var used = {};
       body += rows.map(function (r) {
+        var help = r.miss >= PO.MIN_POINTS || r === top && r.miss >= 1 || helpDoctor(r.p.k) ? helpHtml(k, r.p.k, r.p, used) : '';
         return '<div class="pt-part"><span>' + esc(r.p.k) + '</span><em><b>' + r.got + '</b> of ' + r.share + '</em><i><u style="width:' + (r.p.share ? Math.max(0, Math.min(100, r.p.got / r.p.share * 100)) : 0).toFixed(1) + '%"></u></i><small>' +
-          esc('Latest: ' + r.p.last + (r.p.n < W.n ? ' · read on ' + r.p.n + ' of ' + W.n + ' ' + per : '')) + '</small></div>'; }).join('');
+          esc('Latest: ' + r.p.last + (r.p.n < W.n ? ' · read on ' + r.p.n + ' of ' + W.n + ' ' + per : '') + (r.p.k === 'Heart rate asleep' ? ', all night' : '')) + '</small>' + help + '</div>'; }).join('');
       if (capped) body += '<div class="pt-part cap"><span>Short nights</span><em><b>−' + Math.max(1, sum - score) + '</b></em><small>A night can score at most 25 points above what its length earned.</small></div>';
       if (idle.length) body += '<p class="small muted">No reading this week: ' + esc(idle.map(function (p) { return lcFirst(p.k).replace(/^hRV/, 'HRV'); }).join(', ')) + '. The other parts share its points.</p>';
     }
@@ -5047,6 +5152,17 @@
     if (pending.length) h+='<div class="glass card">'+detail('Still gathering · '+pending.length,pending.map(x=>line(x.name,x.reason+' '+x.count+(x.count===1?' day':' days')+' against '+x.other+'.'+assumptionNote(x))).join(''))+'</div>';
     return top + '<div class="glass card pat-more"><details class="more" id="more-patterns"><summary>More patterns</summary>'+h+'</details>'+how+'</div>';
   }
+  function helpAct(a, id) {
+    if (S.sample) return true;
+    var was;
+    if (a === 'vhelptry') {
+      was = JSON.stringify(S.tryout || {}); var i = helpTry(id); if (i < 0) return true;
+      (S.tryout = S.tryout || {}).i = i; tryAct('start', id); toastUndo('Started. Tonight is night one.', function () { S.tryout = JSON.parse(was); save(); render(); }); return true;
+    }
+    if (a === 'vhelpoff') LS.dropItem(S, 'todo', id);
+    else { var c = id.indexOf('|'), w = helpWhen(+id.slice(0, c)), t = LS.saveItem(S, 'todo', { name: id.slice(c + 1), due: w.due, time: w.time, remind: true }); askNotify(); toastUndo('Reminder ' + w.word, function () { LS.dropItem(S, 'todo', t.id); save(); render(); }); }
+    save(); haptic(); render(); return true;
+  }
   function trendAct(a, id) {
     if (a === 'vweek') { tv = {week:id,parent:tv?.usual ? tv : null}; haptic(); render(true); return true; }
     if (a === 'vusual') { tv = {usual:true}; haptic(); render(true); return true; }
@@ -5061,6 +5177,7 @@
       if (a === 'vsearch') document.getElementById('tq')?.focus?.();
       return true;
     }
+    if (a === 'vhelp' || a === 'vhelpoff' || a === 'vhelptry') return helpAct(a, id);
     if (a === 'vlistoff') { tSearch = false; tQ = ''; tv = tvPick = null; haptic(); render(true); return true; }
     if (a === 'vrem') {
       if (id === 'wind') { const P0 = QZ.profile(S); (P0.wind = P0.wind || {}).on = true; save(); haptic(); render(); toast('Wind-down nudge on'); askNotify(); return true; }

@@ -1,0 +1,41 @@
+// What helps, through the real app.js: the Points page, both score sheets, a reminder for tonight, a test. Made-up data.
+// Run: TZ=America/Denver node test/helps.smoke.js
+'use strict';
+const app = require('./page.fixture.js'), LS = require('../assets/web/js/store.js');
+let n = 0, bad = 0; const check = (name, ok, more) => { n++; console.log((ok ? '  ok ' : 'FAIL ') + name); if (!ok) { bad++; if (more !== undefined) console.log(String(more).slice(0, 1500)); } };
+const add = (d, k) => new Date(Date.parse(d + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10), T = '2026-12-10';
+const person = (hr, n = 40, more) => {
+  const S = Object.assign(LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 }, log: [] }), { units: 'us', profile: { setupAt: '2026-08-01T08:00', wake: '06:40', bed: '22:45' }, gymPlan: { on: false } }, more);
+  for (let i = 0; i < n; i++) { const d = add(T, -i), wob = [0, 1, -1, 2, -2][i % 5]; S.days[d] = { src: 'ring', total: 27000 + wob * 300, timeInBed: 28800, efficiency: 94, latency: 600, bedStart: add(d, -1) + 'T22:40:00-07:00', bedEnd: d + 'T06:40:00-07:00', sleepSource: 'ring', hrvSource: 'ring', hrSource: 'ring', hrvCount: 90, hrCount: 90, hrv: 45 + wob, hrAvg: hr(i) + wob * 0.4, resp: 14, tempDev: 0, steps: 6000, stepsSrc: 'hc' }; }
+  return S;
+};
+const S0 = A => /sample/i.test(A.text());
+const open = (S, at) => { const A = app(S, { native: true, hc: false, clock: { now: new Date(at || T + 'T18:00:00').getTime() }, ring: {} }); A.flush(); return A; };
+const sheet = (A, k) => { A.tab('trends'); A.click('vpts', k || 'readiness'); return A.text().split('of 100 points')[1] || ''; }, helps = A => (A.html().match(/<details class="pt-help[\s\S]*?<\/details>/g) || []);
+
+{ const A = open(person(i => i < 7 ? 66 : 63)), t = sheet(A), H = helps(A);
+  check('the part that lost the most says what to try, and what that rests on', /Heart rate asleep[^]*?Finish eating by 7:30 PM Studied/.test(t) && /Not sure yet if it works for you/.test(t), t);
+  check('and what is measured, and when', /Latest: \d+ bpm, all night/.test(t) && /whole night in bed, not the time before it/.test(t), t);
+  check('no line is said twice on a page', new Set(H.map(h => /<b>(.*?)<\/b>/.exec(h)[1])).size === H.length && H.length >= 1, H.map(h => /<b>(.*?)<\/b>/.exec(h)[1]));
+  const m = /data-act="vhelp" data-id="([^"]+)"[^>]*>([^<]+)/.exec(A.html()); check('one tap sets it for tonight', m && m[2] === 'Remind me tonight at 7:00 PM', m);
+  A.click('vhelp', m[1]); let todo = LS.items(A.st(), 'todo'); check('as a reminder at that time, today', todo.length === 1 && todo[0].due === T && todo[0].time === 1140 && todo[0].remind === true && /Reminder set/.test(A.text()), JSON.stringify(todo));
+  A.undo(); check('undone, it is gone', !LS.items(A.st(), 'todo').length && /Remind me tonight/.test(A.text()));
+  A.click('vhelp', m[1]); A.click('vhelpoff', LS.items(A.st(), 'todo')[0].id); check('or taken off with a second tap', !LS.items(A.st(), 'todo').length);
+const te = /data-act="vhelptry" data-id="(\w+)"/.exec(A.html()); check('an idea can be tested on their own nights', te && te[1] === 'breathe' && /Test it for 3 weeks/.test(A.text()), A.text());
+  if (te) { A.click('vhelptry', te[1]); check('which starts that very experiment, and Undo ends it', A.st().tryout.now.id === 'breathe' && /testing this now/.test(A.text()) && (A.undo(), !A.st().tryout.now), JSON.stringify(A.st().tryout)); }
+  A.back(); check('back closes the sheet', !/class="sheetwrap/.test(A.html()));
+  check('the card on Points gives the same thing to try, not “no clear pattern”', /Finish eating by 7:30 PM For your heart rate asleep\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()), A.text());
+}
+{ const A = open(person(i => i < 7 ? 66 : 63), T + 'T21:30:00'); sheet(A); check('past the time, it is for tomorrow', /Remind me tomorrow at 7:00 PM/.test(A.text()), A.text()); }
+{ const S = person(i => i < 7 ? 66 : 63); S.tryout = { past: [{ id: 'breathe', start: '2026-10-01', end: '2026-10-25', verdict: 'helps', diff: 5 }, { id: 'meal', start: '2026-11-01', end: '2026-11-25', verdict: 'no', diff: 0.1 }] };
+  const A = open(S), t = sheet(A); check('a test that found nothing takes the idea off that part', !/Finish eating[^.]*Studied/.test(t.split('HRV')[0]), t);
+  S.tryout.past[1] = { id: 'meal', start: '2026-11-01', end: '2026-11-25', verdict: 'helps', diff: -3.2 }; const B = open(S), u = sheet(B); check('a test that helped leads, with its own number', /Finish eating by 7:30 PM Worked for you In your own test, your heart rate asleep was 3\.2 bpm lower with it\./.test(u) && !/Not sure yet/.test(u.split('HRV')[0]), u); }
+{ const A = open(person(i => i < 7 ? 76 : 60)), t = sheet(A); check('far above their own normal all week: a doctor first', /Heart rate asleep[^]*?Tell your doctor this week/.test(t) && /call 911/.test(t), t); }
+{ const S = person(i => i < 7 ? 66 : 63); LS.saveItem(S, 'supplement', { name: 'Sudafed', tod: 'morning', dose: 1, unit: 'tablet', daily: true, med: true }); S.glp = { on: true, name: 'Secretname', dose: '5 mg', every: 7 };
+  const A = open(S), t = sheet(A); check('a medicine that can raise it is named, and left to the doctor', /Sudafed, Your GLP-1 medicine can raise heart rate\. Ask your doctor about it, and don’t change it on your own\./.test(t) && !/Secretname/.test(t), t); }
+{ const S = person(i => i < 7 ? 66 : 63), A = open(S); A.tab('today'); A.ring('readiness'); check('the score sheet on Today says it too', helps(A).length >= 1 && /Finish eating/.test(A.text()), A.text());
+  const C = open(person(() => 47)), t = sheet(C, 'sleep'); check('a part that lost almost nothing has no line', helps(C).length <= 1, t);
+  const M = sheet(open(person(() => 47)), 'activity'); check('movement parts say the next realistic step', /Aerobic minutes[^]*?cardio Studied/.test(M) && /Build easy minutes first/.test(M), M); }
+{ const S = person(i => i < 7 ? 66 : 63, 40, { profile: {} }); Object.values(S.days).forEach(r => { delete r.bedStart; delete r.bedEnd; }); const A = open(S), t = sheet(A); check('no bedtime known: no clock time and no reminder is made up', !/by \d+:\d\d/.test(t) && !/Remind me/.test(t), t); }
+{ const A = app(null, { clock: { now: new Date(T + 'T18:00:00').getTime() } }); A.flush(); A.click('sample'); A.tab('trends'); A.click('vpts', 'readiness'); check('sample data sets nothing', S0(A) && !/data-act="vhelp/.test(A.html()) && !A.errors.length); }
+console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);
