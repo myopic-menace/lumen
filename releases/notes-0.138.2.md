@@ -12,3 +12,4 @@
 - A change on Health is exactly the difference between the two numbers shown. It could be a minute or a point off.
 - Longer trends no longer counts today's unfinished steps and calories as a full day.
 - After opening a day from a chart, Back returns to the chart. It used to leave Lumen.
+- Turning or folding the phone can no longer make a page with a Day, Week, Month switch slide sideways for a moment.

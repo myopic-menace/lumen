@@ -67,6 +67,9 @@ const TOOLS = () => {
     const nm = e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.') : '') + ' “' + clean(e.textContent || e.getAttribute('aria-label')).slice(0, 44) + '”';
     const text = root.innerText || '', odd = text.match(/.{0,30}(undefined|NaN|\[object|Infinity|\bnull\b).{0,20}/); if (odd) out.push('ODD WORDS ' + odd[0]);
     if (document.documentElement.scrollWidth > W + 1 || view.scrollWidth > view.clientWidth + 1) out.push('SIDEWAYS page ' + Math.max(document.documentElement.scrollWidth, view.scrollWidth) + ' on ' + W);
+    // 0.138.2: right after a turn or a fold, a switch's underline is still where the wider screen had it. That must not widen the page.
+    const lines = [...document.querySelectorAll('#view .sk-ind')], were = lines.map(e => e.style.transform);
+    lines.forEach(e => { e.style.transform = 'translate(' + (W + 40) + 'px, 41px)'; }); if (view.scrollWidth > view.clientWidth + 1) out.push('SIDEWAYS underline ' + view.scrollWidth + ' on ' + W); lines.forEach((e, i) => { e.style.transform = were[i]; });
     const els = [...root.querySelectorAll('*')].filter(e => !e.closest('svg, .vh, .setrow:not(.first) .field > span') && T.vis(e));
     const side = e => { for (let p = e; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1 && p !== view) return true; } return false; };
     // What scrolls inside its own window (the check-in's questions) counts only where it shows.

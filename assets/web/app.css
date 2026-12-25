@@ -1739,6 +1739,10 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active, .iconbtn:a
 
 /* Segmented switches: a glass pill, and the highlight slides to the choice (app.js skSlide). */
 .seg { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+/* When the screen gets narrower (turned, folded, split), the underline keeps its old place until skSlide runs. Cut at the
+   switch's own edge, it can't make the page wider than the screen for that moment. */
+.seg { overflow-x: clip; }
+.seg button:focus-visible { outline-offset: -2px; }
 .seg button { position: relative; z-index: 1; }
 .seg button i { font-style: normal; color: inherit; }
 .seg > .sk-ind { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
