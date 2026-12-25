@@ -16,6 +16,7 @@
 
 **Fixed**
 
+- With your phone's animations turned off, sheets and pages no longer slide in.
 - A workout you type in after finishing it starts its length ago, not at the moment you typed it.
 
 Nothing you saved changed, and the Food page is as it was.
