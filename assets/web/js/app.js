@@ -145,6 +145,7 @@
     if (tab === 'trends' && tv) return trendAct('vback');
     if (tab === 'trends' && tTab === 'explore' && tSearch) return trendAct('vlistoff');
     if (tab === 'trends' && tTab !== 'points') return trendAct('vtab','points');
+    if (dayFrom && tab === dayFrom.at) return dayBack();
     if (tab !== 'today') { go('today'); return true; }
     return false;
   };
@@ -622,8 +623,25 @@
     places.push({ k, top: 0 }); if (places.length > 24) places.shift();
     return k === 'log:form' ? 0 : null;
   }
+  /* A day opened from a chart is a step inside that chart: Back returns to it, with the same day picked and the page where
+     it was. at: the tab the day opened on. A tap on the tab bar forgets it. */
+  let dayFrom = null;
+  function dayOpen(d) {
+    const from = { tab, tv, met, pick: tvPick, tTab, tSearch, cur, places: places.slice(), top: $view.scrollTop || 0, now: placeNow };
+    if (S.days[d]) { cur = d; go('today'); } else openLogDay(d);
+    dayFrom = Object.assign(from, { at: tab });
+  }
+  function dayBack() {
+    const f = dayFrom, here = f.places.find(p => p.k === f.now);
+    dayFrom = null; if (here) here.top = f.top;
+    cur = f.cur; tTab = f.tTab; tSearch = f.tSearch; places = f.places; placeNow = '';
+    go(f.tab, f.tv, f.met, true);
+    if (f.pick) { tvPick = f.pick; render(); }
+    return true;
+  }
   function go(t, trendView=null, page=null, back=false) {
     if (!back) { places = []; placeNow = ''; }
+    if (dayFrom && t !== dayFrom.at) dayFrom = null;
     panel='';
     support = null;
     closeOverlays();
@@ -1297,8 +1315,8 @@
     if (!u || v === null || v === undefined) return null;
     // Today's running total is not a finished day, so it is never called short of the usual.
     if ((DAYK.indexOf(k) >= 0 || /^(stress|restore)Min$/.test(k)) && d === today()) return { steady: true, tone: 'flat', text: 'So far' };
-    var x = v - u.avg, small = m.small !== undefined ? m.small : Math.abs(u.avg) * 0.03;
-    if (Math.abs(x) < small) return { steady: true, tone: 'flat', text: 'Usual' };
+    var x = seenGap(k, v, u.avg), small = m.small !== undefined ? m.small : Math.abs(u.avg) * 0.03;
+    if (Math.abs(v - u.avg) < small) return { steady: true, tone: 'flat', text: 'Usual' };
     var g = GOOD[k] || 0, text;
     if (k === 'total' || k === 'deep' || k === 'rem') text = (x > 0 ? '+' : '−') + SC.span(Math.abs(x) * 3600);
     else if (k === 'bed') text = SC.span(Math.abs(x) * 60) + ' ' + (x > 0 ? 'later' : 'earlier');
@@ -1405,7 +1423,7 @@
   }
   var ALLM = [['Sleep', ['total', 'deep', 'rem', 'eff', 'bed', 'sleep']], ['Heart', ['hrv', 'rhr', 'hrAvg', 'readiness']], ['Body', ['tempDev', 'resp', 'weight']], ['Movement', ['steps', 'activeCal']]];
   function viewAllMetrics() {
-    var d = newestRing() || today(), h = metricHead('All metrics') + '<p class="small muted" style="margin:0 0 4px">Every number from the ring and your log, against your usual. Tap one for its history.</p>';
+    var d = newestRing() || today(), h = metricHead('All metrics') + '<p class="small muted" style="margin:0 0 4px">Every number from the ring and your log, against your usual: the 30 days before it. Tap one for its history.</p>';
     ALLM.forEach(function (g) {
       var rows = g[1].map(function (k) {
         var dd = k === 'weight' ? (tstat(k, spanDays(today(), 30)).pts.slice(-1)[0] || {}).d : d, v = dd ? TM[k].get(dd) : null;
@@ -1703,7 +1721,7 @@
   function viewLastWeek() {
     var W = lastWeek(), h = metricHead('Last week');
     S.weekSeen = W.end;
-    h += '<div class="glass card"><span class="kicker" style="margin:0">' + esc(nice(W.start, true) + ' – ' + nice(W.end, true)) + '</span><h2 style="margin:6px 0 4px">What changed</h2>' +
+    h += '<div class="glass card"><span class="kicker" style="margin:0">' + esc(nice(W.start, true) + ' – ' + nice(W.end, true)) + '</span><h2 style="margin:6px 0 4px">What changed</h2><p class="small muted">Monday to Sunday, compared with the week before.</p>' +
       (W.lines.length ? '<ul class="monlines">' + W.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="muted">Much like the week before.</p>') +
       (W.best ? '<p class="small muted">Best night: ' + esc(nice(W.best.d, true)) + ', sleep score ' + Math.round(W.best.v) + '.</p>' : '') + '</div>';
     var C = W.changes, ch = [];
@@ -3635,12 +3653,21 @@
   function tchange(k, a, b, raw) {
     var m = TM[k];
     if (a.n < MIN_T || b.n < MIN_T) return null;
-    var x = a.avg - b.avg, rel = b.avg ? Math.abs(x / b.avg) : 0;
+    var x = a.avg - b.avg, rel = b.avg ? Math.abs(x / b.avg) : 0, seen = seenGap(k, a.avg, b.avg);
     if (m.small !== undefined ? Math.abs(x) < m.small : rel < 0.03) return { steady: true, tone: 'flat', text: 'Steady', size: 0 };
-    var text = m.diff ? m.diff(x) : m.pts ? ptsText(m, x) : Math.round(rel * 100) + '%';
+    var text = m.diff ? m.diff(seen) : m.pts ? ptsText(m, seen) : Math.round(rel * 100) + '%';
     var gap = raw ? null : chanceGap(a, b);
-    if (gap !== null && Math.abs(x) <= gap) return { steady: true, tone: 'flat', text: 'Steady', size: 0, near: { up: x > 0, x: x } };
+    if (gap !== null && Math.abs(x) <= gap) return { steady: true, tone: 'flat', text: 'Steady', size: 0, near: { up: x > 0, x: seen } };
     return { up: x > 0, tone: !m.better ? 'flat' : (x > 0) === (m.better > 0) ? 'up' : 'dn', text: text, size: m.small !== undefined ? Math.abs(x) / m.small / 10 : rel };
+  }
+  /* The gap between two averages as the page shows them, so it is always the difference of the two numbers printed:
+     7h 41m against 8h 29m is 48 min, never 47. Every change in words goes through here; the raw averages still decide
+     whether it is a change at all. */
+  function seenGap(k, a, b) {
+    var m = TM[k], f = m.fmt === hrs || m.fmt === hrsShort ? 60 : m.axScale ? m.axScale() : 1;
+    // The precision each one is written with: whole minutes, points and steps, or tenths (weight and water always are).
+    var p = m.dec || k === 'water' ? 10 : 1, at = function (v) { return Math.round(v * f * p) / p; }, x = (at(a) - at(b)) / f;
+    return x ? x : a - b;
   }
   // A difference in a level's own units: "3 ms", "0.4 °C", "6 points", and weight in the units the person reads.
   function ptsText(m, x) { return m.chg ? m.chg(Math.abs(x)) : (m.dec ? Math.abs(x).toFixed(m.dec) : Math.round(Math.abs(x))) + (m.ptsUnit || ''); }
@@ -3701,6 +3728,8 @@
   // The whole change in words: "29 min less", "5 ms lower", "30 min later".
   function changeSay(k, x) { var m = TM[k]; return changeText(k, x) + (m.diff && m.diff !== minDiff ? '' : ' ' + moreLess(k, x > 0)); }
   function moreLess(k, up) { var m = TM[k]; return m.diff === minDiff || (m.bar && !m.pts) ? (up ? 'more' : 'less') : up ? 'higher' : 'lower'; }
+  // Both sides of the comparison, said at the top of every page that makes one.
+  function periodWords() { return range === 365 ? 'The last year, compared with the year before.' : 'Your last ' + range + ' days, compared with the ' + range + ' before.'; }
   function beforeWords() { return range === 365 ? 'the year before' : 'the ' + range + ' days before'; }
   /* One measure, this period against the one before: the average, the change, the chart, and how to read the
      comparison. A day's running total (steps, calories) leaves today out until the day is over.
@@ -3717,7 +3746,7 @@
     if (!ch) line = b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) + ' recorded in the previous ' + range + ' days: not enough to compare yet.' : 'Nothing recorded in the previous ' + range + ' days to compare with yet.';
     else if (ch.near) line = changeSay(k, ch.near.x) + ' than ' + beforeWords() + ', within your normal range';
     else if (ch.steady) line = 'About the same as ' + beforeWords() + '.';
-    else { line = (ch.up ? '↑ ' : '↓ ') + changeSay(k, a.avg - b.avg) + ' than ' + beforeWords(); tone = ch.tone; }
+    else { line = (ch.up ? '↑ ' : '↓ ') + changeSay(k, seenGap(k, a.avg, b.avg)) + ' than ' + beforeWords(); tone = ch.tone; }
     var unit = unitOf(k), val = function (v) { return withUnit(m.fmt(v), unit); };
     var h = kick + '<b class="chgv">' + esc(m.fmt(a.avg)) + (unit === '%' ? '' : ' ') + '<small>' + esc((unit ? unit + ' ' : '') + (m.median ? 'typical' : 'average')) + '</small></b><p class="chgline ' + tone + '">' + esc(line) + '</p>';
     var ov = tv && tv.cmp && TM[tv.cmp] && tv.cmp !== k ? tstat(tv.cmp, list) : null; if (ov && ov.n < 2) ov = null;
@@ -3847,7 +3876,7 @@
      ("35 min less than your usual") and flag (it moved the way worth a look: less sleep or movement, lower HRV,
      a higher resting heart rate). */
   function weekReading(k) {
-    const end = k === 'activeCal' ? SC.addDays(today(),-1) : today(), dates = spanDays(end,7);
+    const end = DAYK.includes(k) ? SC.addDays(today(),-1) : today(), dates = spanDays(end,7);
     const C = CL.compare(tpoints(k,dates),tpoints(k,spanDays(SC.addDays(end,-7),28)));
     const unit = unitOf(k);
     const fmt = x => x.n >= MIN_T ? withUnit(TM[k].fmt(x.avg),unit) : '–';
@@ -3855,7 +3884,7 @@
     const delta = !change ? 'Building history' : change.steady ? 'Steady' :
       change.text+' '+(k === 'total' ? change.up ? 'longer' : 'shorter' : change.up ? 'higher' : 'lower');
     const dir = !change ? 'none' : change.steady ? 'same' : change.up ? 'up' : 'down';
-    const amount = dir === 'up' || dir === 'down' ? changeText(k,C.a.avg-C.b.avg) : '';
+    const amount = dir === 'up' || dir === 'down' ? changeText(k,seenGap(k,C.a.avg,C.b.avg)) : '';
     const word = moreLess(k,dir === 'up');
     /* 0.78: a difference only counts as a change when it is outside the person's own ordinary week-to-week wobble.
        How far a 7-day average lands from the usual by chance follows from how spread out the usual readings are
@@ -3991,7 +4020,6 @@
       '<button class="btn ghost" data-act="vweek" data-id="total">View Sleep</button></section>'+
       (flagged.length ? '<div class="kicker">Worth a Look</div>'+flagged.join('')+'<div class="kicker">Also This Week</div>' : '<div class="kicker">This Week</div>')+
       calm.join('')+
-      '<p class="small muted wk-src">Each of these compares your last 7 days with your usual: your average over the 4 weeks before.</p>'+
       '</div>';
   }
   /* 0.62 Health: the areas the ring scores don't cover, each with its latest reading, its direction where there are
@@ -4141,7 +4169,7 @@
       var word = !ok ? W.n + ' of 7 days' : d === null ? 'This week' : d ? (d > 0 ? 'Up ' : 'Down ') + Math.abs(d) : 'Steady';
       return '<button class="pt-tile" data-act="vpts" data-id="' + k + '" aria-label="' + PNAME[k] + ', ' + (ok ? 'average ' + v + ', ' + lcFirst(word) + (d ? ' from the 7 days before' : '') : 'not enough days yet') + '. See its points">' +
         '<span>' + PNAME[k] + '</span><b>' + (ok ? v : '–') + '</b><small class="' + (d > 0 ? 'up' : d < 0 ? 'dn' : '') + '">' + word + '</small></button>';
-    }).join('') + '</div>';
+    }).join('') + '</div><p class="pt-foot">Your last 7 days, compared with the 7 before.</p>';
   }
   /* Two sides of a comparison as bars from zero, the better side first and bright. rows: [name, shown value, number]. */
   function pointBars(rows, note) {
@@ -4322,7 +4350,7 @@
     var end = trendEnd(days);
     if (tv && tv.moves) return viewMoves();
     if (tv?.week) return weekDetail(tv.week);
-    if (tv?.usual) return '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">' + ic('back') + '</button><h2>This week against your usual</h2></div>' + weekOverview();
+    if (tv?.usual) return '<div class="fhdr"><button class="iconbtn" data-act="vback" aria-label="Back to Health">' + ic('back') + '</button><h2>This week against your usual</h2></div><p class="small muted ex-sub">Your last 7 days, compared with the 4 weeks before.</p>' + weekOverview();
     if (tv && tv.topic) return viewTopic(end);
     if (tv && tv.area) return viewArea(end);
     var h = trendHeader(!!tv);
@@ -4380,8 +4408,6 @@
     }
     return { wk: wk, rows: rows };
   }
-  // Beside two numbers already rounded, the change is the difference between the two that show: 47 to 50 is 3, not 2.
-  function seenDiff(k, a, b, text) { var m = TM[k]; return m.fmt === rnd && m.pts && !m.diff && !m.chg && rnd(a) !== rnd(b) ? ptsText(m, rnd(a) - rnd(b)) : text; }
   function viewTargets() {
     const {rows:goals} = targetRows();
     const main = ['Sleep','Active calories','Steps','Protein'].map(name=>goals.find(r=>r.name===name)).filter(Boolean);
@@ -4404,13 +4430,15 @@
       '<button class="linkbtn" data-act="plan-open">Change my targets</button></div>';
     let extra = '';
     // The last four weeks against the four before, for the numbers that matter most.
-    var end = today(), list = spanDays(end, 28), before = spanDays(SC.addDays(end, -28), 28), rows = '';
+    var rows = '';
     ['hrv', 'rhr', 'total', 'sleep', 'activeCal', 'steps', 'weight'].forEach(function (k) {
+      // A running total leaves today out until the day is over, the same as on its own page.
+      var end = DAYK.indexOf(k) >= 0 ? SC.addDays(today(), -1) : today(), list = spanDays(end, 28), before = spanDays(SC.addDays(end, -28), 28);
       // Like with like, as everywhere else on Trends: a change of device is not a change in the person.
       var C = CL.compare(tpoints(k, list), tpoints(k, before)), a = C.a, b = C.b; if (a.n < MIN_T) return;
       var c = b.n >= MIN_T ? tchange(k, a, b) : null, u = unitOf(k), A = areaFor(k);
       rows += '<button class="trow four" data-act="vopen" data-id="' + A[0] + ':' + k + '"><span class="tn">' + esc(TM[k].name) + '</span><span class="was">' + (b.n >= MIN_T ? esc(TM[k].fmt(b.avg)) + ' →' : '') + '</span><b class="tvv">' + esc(TM[k].fmt(a.avg)) + unitTag(u) + '</b>' +
-        (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? c.near ? 'normal range' : 'about the same' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(seenDiff(k, a.avg, b.avg, c.text)))) + '</em>' : '<em class="dx">new</em>') + '</button>';
+        (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? c.near ? 'normal range' : 'about the same' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(c.text))) + '</em>' : '<em class="dx">new</em>') + '</button>';
     });
     if (rows) extra += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">Last 4 weeks, compared with the 4 before</span><button class="linkbtn" data-act="vbrowse">All metrics</button></div>' + rows + '</div>';
     return h + detail('Longer trends',extra + moreChecks());
@@ -4542,7 +4570,7 @@
   var QUIET = ['gut', 'sexual'];
   function topicStats(A, end) { return areaKeys(A).map(function (k) { return mstat(k, end); }).filter(function (X) { return X.a.n || X.lt; }); }
   function viewTopics(end) {
-    var none = [], h = rangeSelect() + '<p class="small muted ex-sub">Compared with ' + esc(beforeWords()) + '.</p>';
+    var none = [], h = rangeSelect() + '<p class="small muted ex-sub">' + esc(periodWords()) + '</p>';
     AREAS.forEach(function (A) {
       var L = topicStats(A, end), names = function (l) { return esc(l.map(function (X) { return TM[X.k].name; }).join(', ')); };
       if (!L.length) { if (A[0] !== 'labs') none.push(A[1]); else h += '<button class="glass card topic" data-act="measure-open"><span class="tphd">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b>' + CHEV + '</span><span class="tpsame">Log a lab result, a test or a body measurement and it shows here</span></button>'; return; }
@@ -4550,7 +4578,7 @@
       h += '<div class="glass card topic"><button class="tphd" data-act="vtopic" data-id="' + A[0] + '">' + badge(A[2], A[3], true) + '<b>' + A[1] + '</b><em>All ' + L.length + '</em>' + CHEV + '</button>';
       if (!quiet) h += moved.map(function (X) {
         var m = TM[X.k], val = m.fmt(X.a.avg);
-        return '<button class="tpline" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '"><span>' + esc(m.name) + ' <em class="dx ' + X.c.tone + '">' + (X.c.up ? '↑ ' : '↓ ') + esc(changeSay(X.k, X.a.avg - X.b.avg)) + '</em></span><b>' + esc(val) + unitTag(unitOf(X.k)) + '</b></button>'; }).join('') +
+        return '<button class="tpline" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '"><span>' + esc(m.name) + ' <em class="dx ' + X.c.tone + '">' + (X.c.up ? '↑ ' : '↓ ') + esc(changeSay(X.k, seenGap(X.k, X.a.avg, X.b.avg))) + '</em></span><b>' + esc(val) + unitTag(unitOf(X.k)) + '</b></button>'; }).join('') +
         (moved.length || same.length ? (same.length ? '<p class="tpsame">About the same: ' + names(same) + '</p>' : '') : '<p class="tpsame">Not enough readings to compare yet</p>');
       h += '</div>';
     });
@@ -4560,10 +4588,10 @@
   // One topic: every metric with a reading, each with its line, its average and its change in words.
   function viewTopic(end) {
     var A = areaOf(tv.topic) || AREAS[0], L = topicStats(A, end), seen = L.map(function (X) { return X.k; }), off = areaKeys(A).filter(function (k) { return seen.indexOf(k) < 0; });
-    return trendHeader(true) + '<div class="ex-name"><h2>' + A[1] + '</h2></div>' + rangeSelect() + '<p class="small muted ex-sub">Compared with ' + esc(beforeWords()) + '.</p>' + L.map(function (X) {
+    return trendHeader(true) + '<div class="ex-name"><h2>' + A[1] + '</h2></div>' + rangeSelect() + '<p class="small muted ex-sub">' + esc(periodWords()) + '</p>' + L.map(function (X) {
       var m = TM[X.k], has = X.a.n > 0, c = X.c;
       return '<button class="glass card tpcard" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '"><span class="tptop"><b>' + esc(m.name) + '</b><em>' + esc(has ? m.fmt(X.a.avg) : m.fmt(X.lt.v)) + unitTag(unitOf(X.k)) + '</em></span><i>' +
-        (!has ? 'Latest, ' + esc(nice(X.lt.d, true)) : !c ? 'Not enough readings to compare yet' : c.steady ? 'About the same' : (c.up ? '↑ ' : '↓ ') + esc(changeSay(X.k, X.a.avg - X.b.avg))) + '</i>' + (has && X.a.pts.length > 1 ? pinChart(X.a.pts, A[3]) : '') + '</button>'; }).join('') +
+        (!has ? 'Latest, ' + esc(nice(X.lt.d, true)) : !c ? 'Not enough readings to compare yet' : c.steady ? 'About the same' : (c.up ? '↑ ' : '↓ ') + esc(changeSay(X.k, seenGap(X.k, X.a.avg, X.b.avg)))) + '</i>' + (has && X.a.pts.length > 1 ? pinChart(X.a.pts, A[3]) : '') + '</button>'; }).join('') +
       (off.length ? '<p class="small muted">No readings yet: ' + esc(off.map(function (k) { return TM[k].name; }).join(', ')) + '.</p>' : '');
   }
   // The name of the metric on the chart, and its star.
@@ -5086,7 +5114,7 @@
     if (a === 'vpick') { tvPick = tvPick === id ? null : id; haptic(); render(); return true; }
 
     if (a === 'vnightup') { if (S.nightOpen) S.nightUp = S.nightOpen.day; nightTake(); saveNow(); render(); return true; }
-    if (a === 'vday') { if (S.days[id]) { cur = id; go('today'); } else openLogDay(id); return true; }
+    if (a === 'vday') { dayOpen(id); return true; }
     return false;
   }
 
@@ -13917,6 +13945,7 @@
       if (range === 'month') range = 30;
     }
     setFrom = null;
+    dayFrom = null;
     if (b.getAttribute('data-tab') === 'today') cur = null; // the Today tab always means the newest day, even after opening an older one from Trends
     go(b.getAttribute('data-tab'));
   });
