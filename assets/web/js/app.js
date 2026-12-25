@@ -5794,16 +5794,22 @@
      the name and unit. Anything else is typed in. Fields past value and unit sit under More details. */
   // The unit a common measurement is taken in here: °C and kg with metric units. The gym's marks read both.
   function measureUnit(m) { return S.units === 'us' ? m[1] : m[1] === '°F' ? '°C' : m[1] === 'lb' ? 'kg' : m[1]; }
+  // 0.138.2: fitness results are logged from Movement (Log past > Fitness result), so the health number list leaves them out.
+  function fitNamed(name) { var k = String(name || '').toLowerCase(); return OP.measures.some(function (m) { return m[2] === 'Fitness' && m[0].toLowerCase() === k; }); }
+  function fitPicker() {
+    return '<div class="chips quickpick">' + OP.measures.filter(function (m) { return m[2] === 'Fitness'; }).map(function (m) {
+      return '<button class="chip" data-act="measure-usual" data-id="' + esc(m[0] + '|' + measureUnit(m)) + '">' + esc(m[0]) + '</button>'; }).join('') + '</div>';
+  }
   function metricPicker() {
     var groups = {};
-    OP.measures.forEach(function (m, i) { (groups[m[2] || 'Other'] = groups[m[2] || 'Other'] || []).push([m[0], measureUnit(m), i]); });
+    OP.measures.forEach(function (m, i) { if (m[2] === 'Fitness') return; (groups[m[2] || 'Other'] = groups[m[2] || 'Other'] || []).push([m[0], measureUnit(m), i]); });
     var opts = Object.keys(groups).sort().map(function (g) {
       return '<optgroup label="' + esc(g) + '">' + groups[g].filter(function (m) { return !bpNamed(m[0]); }).sort(function (a, b) { return a[0].localeCompare(b[0]); }).map(function (m) {
         return '<option value="' + m[2] + '">' + esc(m[0] + ' (' + m[1] + ')') + '</option>';
       }).join('') + '</optgroup>';
     }).join('');
     var recent = [], seen = {};
-    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !bpNamed(k) && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
+    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !bpNamed(k) && !fitNamed(k) && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
     // The ones taken at home are a tap away, with your own recent ones first.
     var usual = [['Glucose', 'mg/dL'], ['Body temperature', '°F'], ['Blood oxygen', '%'], ['Pulse at rest (manual)', 'bpm']].filter(function (m) { return !seen[m[0].toLowerCase()]; });
     return '<div class="chips quickpick"><button class="chip" data-act="ladd" data-id="bp">Blood pressure</button>' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') +
@@ -5899,8 +5905,8 @@
     if (logType === 'bp' || bpEdit()) return bpForm();
     if (logType === 'measure' && !(logForm.pre || {}).site) return sizeForm();
     var e = logEdit ? LS.find(S, logEdit) : null, type = e ? e.type : logType, T = LS.TYPES[type], pre = logForm.pre || {};
-    var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit health number' : 'Add a health number') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
-    if (type === 'metric' && !e) h += metricPicker();
+    var h = '<div class="glass card" id="logform"><h2>' + (type === 'metric' ? (e ? 'Edit ' + (fitNamed(e.name) ? 'fitness result' : 'health number') : logForm.fit ? 'Add a fitness result' : 'Add a health number') : (e ? 'Edit ' : '') + esc(T.label)) + '</h2>';
+    if (type === 'metric' && !e) h += logForm.fit ? fitPicker() : metricPicker();
     if ((type === 'caffeine' || type === 'alcohol') && !e) h += drinkChips(type);
     if (type === 'food' && !e) h += foodSearchBox(pre);
     var more = '';
@@ -6652,7 +6658,7 @@
       }
       if (a === 'ltoday') { repeatTime = null; bundle = null; logDay = today(); logType = logEdit = null; fsearch = voiceRes = null; }
       else if (a === 'ladd' && id === 'movement') { flowReset(); flow = 'move'; logType = logEdit = null; }
-      else if (a === 'ladd') { if (flow === 'other' || flow === 'events') flowReset(); logType = id; logEdit = null; logForm.pre = {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; fsearch = null; logForm.sets = null; logForm.mode = null; }
+      else if (a === 'ladd') { if (flow === 'other' || flow === 'events') flowReset(); logForm.fit = id === 'fitness'; logType = logForm.fit ? 'metric' : id; logEdit = null; logForm.pre = {}; logForm.base = null; logForm.fav = false; logForm.editNums = false; fsearch = null; logForm.sets = null; logForm.mode = null; }
       else if (a === 'lrepeatno') { repeatTime = null; }
       else if (a === 'lrepeatsave') {
         var r0 = repeatTime, tm = val('lr-time');
@@ -9543,7 +9549,7 @@
     var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Close">' + ic('back') + '</button><h2>Movement</h2></div>';
     if (sPick) return h + strengthPick();
     h+='<div class="seg ttabs"><button class="'+(!mvPast?'on':'')+'" data-act="fmnow">Start now</button><button class="'+(mvPast?'on':'')+'" data-act="fmpast">Log past</button></div>';
-    if (mvPast) return h + '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div></div>';
+    if (mvPast) return h + '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div><button class="btn ghost" data-act="ladd" data-id="fitness">Fitness result</button></div>';
     h+=favoritePanel();
     if (moveEdit) return h;
     h+='<details class="more"'+(mvOther?' open':'')+'><summary>All cardio</summary><div class="tiles">'+CARDIO.map(function (c) {
