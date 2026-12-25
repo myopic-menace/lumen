@@ -726,9 +726,9 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var E = app(sb, { clock: { now: NOON } }); E.tab('log');
   var todays = function () { return E.st().log.filter(function (x) { return !x.del && x.day === DAY; }); };
   var ticked = function () { return count(E, /aria-checked="true"/g); };
-  if (/data-act="lall"[^>]*aria-expanded="false"/.test(E.html())) E.click('lall');
-  check('Log offers Repeat from another day', /data-act="lbun"/.test(E.html()), E);
-  E.click('lbun');
+  E.click('llopen', 'tools');
+  check('Log offers to copy from another day', /data-act="llpage" data-id="lbun"/.test(E.html()), E);
+  E.click('llpage', 'lbun');
   check('the preview lists that day by meal, water and supplements, and leaves out a skipped dose', /Repeat from another day/.test(E.text()) && /Yesterday/.test(E.text()) && /Breakfast Oats/.test(E.text()) &&
     /Dinner Rice bowl/.test(E.text()) && /Supplements and meds/.test(E.text()) && /Magnesium/.test(E.text()) && !/Zinc/.test(E.text()) && clean(E), E);
   check('for a copy made now, this meal and the water around it start ticked; nothing else', ticked() === 2 && /Add 2 entries/.test(E.text()), E);
@@ -755,7 +755,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   E.click('lbun'); E.click('lbunno');
   check('cancel closes the preview and saves nothing', !/Repeat from another day Copies/.test(E.text()) && todays().length === 1, E);
   E.click('lbun'); E.back();
-  check('the back button closes it too', /data-act="lbun"/.test(E.html()) && !/data-act="lbungo"/.test(E.html()), E);
+  check('the back button closes it too', /class="ll-foot"/.test(E.html()) && !/data-act="lbungo"/.test(E.html()), E);
   E.click('lday', ago(3)); E.click('lbun');
   check('on an earlier day each copy keeps its clock time', /Each copy keeps the clock time it had on/.test(E.text()) && /Lunch Soup/.test(E.text()) && ticked() === 1, E);
   E.click('lbungo');
@@ -790,7 +790,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   F.click('lbulkfix');
   check('and nothing changed', kgOf(u1.id) === u1.kg, F);
   F.click('lbulkno');
-  check('cancel leaves the Log as it was', !/The numbers were really in/.test(F.text()) && /data-act="lbulk"/.test(F.html()), F);
+  check('cancel leaves the Log as it was', !/The numbers were really in/.test(F.text()) && /class="ll-foot"/.test(F.html()), F);
 
   /* ---------- 37.4 hiding a suggestion for good, and bringing it back ---------- */
   var sh = usual(); sh.items.habit.push({ id: 'hwalk', name: 'Evening walk', kind: 'check', days: 127, mod: 1 });

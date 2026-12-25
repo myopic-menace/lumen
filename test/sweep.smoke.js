@@ -313,8 +313,7 @@ check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.ht
 A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
 var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
-if (/data-act="lall"[^>]*aria-expanded="false"/.test(A.html())) { A.click('lall'); A.flush(); }
-check('the Log lists it in words', /Evening walk/.test(A.text()) && /happened/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+check('the Log lists it', /Evening walk/.test(A.text()) && !/Didn’t happen/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
 tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('editing a tag changes its answer instead of adding another', tg.length === 1 && tg[0].status === 'no', A);
@@ -333,7 +332,7 @@ A.click('plan-save'); A.flush();
 check('plan saved with date',A.st().plans[day].sleep===8.5,A);
 A.tab('log'); A.click('food-complete'); A.flush();
 check('food confirmation persists',A.st().foodComplete[day],A);
-A.click('night-tag');
+A.click('llopen','tools'); A.click('llpage','night-tag');
 check('last night uses previous date',A.text().includes('night ending Today'),A);
 A.tab('log'); A.click('measure-open');
 check('health presets render',A.text().includes('ApoB'),A);
@@ -551,8 +550,8 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(s,'food',{name:'Toast',kcal:100},{at:past+'T07:00'});
   let B=app(s,false,[],storage);
   B.click('qstart','evening'); B.click('qdemand','2'); B.click('qclose'); B.flush();
-  B.tab('log'); B.click('lweek');
-  check('history offers the last seven review dates', (B.html().match(/data-act="qreview"/g)||[]).length===7,B);
+  B.tab('log'); const reviews=[0,1,2,3,4,5,6].map(i => { if (i) B.click('llstepday','-1'); return (B.html().match(/data-act="qreview" data-id="([^"]+)"/)||[])[1]; });
+  check('stepping back offers the review of each of the last seven days', reviews.every((d,i)=>d===HB.addDays(active,-i)),B); B.click('ltoday');
   B.click('lday',past); B.click('qreview',past);
   check('historical review omits live tasks and wind-down',/Looking back/.test(B.text()) && !/Wind down|Not today|Took it|One thing for tomorrow/.test(B.text()),B);
   B.click('qcomplete'); B.click('qperson','Sam'); B.click('qsocial','60');
@@ -562,7 +561,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const changed=B.st();
   LS.add(changed,'food',{name:'Apple',kcal:90},{at:past+'T09:00'});
   changed.profile.pinnedPeople=['Sam'];
-  B=app(changed,false,[],storage); B.tab('log'); B.click('lweek'); B.click('qreview',past);
+  B=app(changed,false,[],storage); B.tab('log'); B.click('llstepday','-1'); B.click('qreview',past);
   check('cold start keeps text and selections but invalidates stale food confirmation',/Unfinished private text/.test(B.text()) && /60 min/.test(B.text()) && !/Food log confirmed/.test(B.text()),B);
   B.click('qnext'); B.flush();
   const saved=B.st(), notes=LS.forDay(saved,past).filter(e=>e.type==='note');
@@ -584,16 +583,16 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const coffee=LS.add(s,'caffeine',{name:'Coffee',mg:75},{at:ago(1)+'T11:00'});
   const B=app(s); B.tab('log');
   B.click('fopen','events');
-  check('Quick add offers one water and the last coffee',B.html().includes('water-350') && /Coffee.*75 mg/.test(B.text()) && (B.html().match(/>Water</g)||[]).length===1,B);
-  B.click('ldrink',coffee.id); B.flush();
+  check('Quick add offers one water and the last coffee',B.html().includes('data-id="water|350"') && B.html().includes('data-id="caffeine|Coffee|75"') && (B.html().match(/data-id="water\|/g)||[]).length===1,B);
+  B.click('lldrink','caffeine|Coffee|75'); B.flush();
   check('repeat creates a fresh dated caffeine entry',LS.summary(B.st(),day).caffeineMg===75,B);
   B.els.toast.onclick({target:btn({'data-undo':1})}); B.flush();
   check('undo leaves original intact',!LS.summary(B.st(),day).caffeineMg && LS.summary(B.st(),ago(1)).caffeineMg===75,B);
-  B.click('fopen','events'); B.click('ldrink','water-350'); B.flush();
+  B.click('fopen','events'); B.click('lldrink','water|350'); B.flush();
   check('water repeat retains milliliters',LS.summary(B.st(),day).waterMl===350,B);
-  B.click('lweek'); B.click('lday',ago(1));
+  B.click('llday',ago(1));
   B.click('fopen','events');
-  check('no instant repeats on a past date',!B.html().includes('data-act="ldrink"'),B);
+  check('no instant repeats on a past date',/data-act="llkind"/.test(B.html()) && !B.html().includes('data-act="lldrink"') && !B.html().includes('data-act="lpinlog"'),B);
 }
 {
   const s = fresh();
@@ -601,17 +600,18 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(s,'food',{name:'Huel',meal:'breakfast',kcal:400,protein:40},{at:day+'T08:10'});
   const tag = LS.add(s,'dailyTag',{name:'Neuropod',status:'yes',timed:true,min:20},{at:ago(1)+'T16:00'});
   const a = app(s); a.tab('log');
-  check('timeline sorts by event time even after a late breakfast entry', a.text().indexOf('Lunch bowl') < a.text().indexOf('Huel') && /Breakfast · 400 kcal/.test(a.text()),a);
+  check('timeline sorts by event time even after a late breakfast entry', a.text().indexOf('Lunch bowl') < a.text().indexOf('Huel') && /Huel 400 kcal 8:10 AM/.test(a.text()),a);
   a.click('fopen','events');
-  check('recent timed tags can be repeated',a.html().includes('data-act="lquicktag" data-id="'+tag.id+'"'),a);
   a.field('event-options','');
   a.els.view.handlers.input({target:{id:'event-search',value:'huel'}});
   check('search finds a saved food and filters the categories', /lpickfood/.test(a.els['event-options'].innerHTML) && !/Bathroom/.test(a.els['event-options'].innerHTML),a);
-  a.click('lquicktag',tag.id); a.flush();
+  a.click('llkind','tag'); check('recent timed tags can be repeated',/Neuropod · 20 min/.test(a.text()),a);
+  a.click('lltag','Neuropod'); a.flush();
   check('repeat creates one timed session',LS.tagMinutes(a.st(),day,'Neuropod')===20,a);
-  a.click('fopen','events');
-  check('repeat never overwrites an existing answer',!a.html().includes('lquicktag'),a);
-  a.click('fback'); a.click('lpane','food');
+  check('and shows as logged',/aria-pressed="true" data-act="lltag" data-id="Neuropod"/.test(a.html()),a);
+  a.click('lltag','Neuropod'); a.flush(); check('a second tap takes it back',!LS.tagMinutes(a.st(),day,'Neuropod'),a);
+  a.els.toast.onclick({target:btn({'data-undo':1})}); a.flush(); check('and Undo restores it',LS.tagMinutes(a.st(),day,'Neuropod')===20,a);
+  a.click('llshut'); a.click('lpane','food');
   const dt = a.text().slice(a.text().indexOf('Today so far'));
   check('diary totals include only food, in time order', /1,020 kcal/.test(dt) && /72 g/.test(dt) && dt.indexOf('Huel')<dt.indexOf('Lunch bowl') && !/Neuropod/.test(a.text()),a);
   a.click('ledit',lunch.id);
@@ -619,7 +619,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
   check('manual entry keeps the selected meal', /<option value="dinner" selected>/.test(a.html()),a);
   a.click('lcancel'); a.click('fback');
-  check('food back path reaches the diary, then All', /Today so far/.test(a.text()) && a.ctx.Lumen.back() && /Browse/.test(a.text()),a);
+  check('food back path reaches the diary, then All', /Today so far/.test(a.text()) && a.ctx.Lumen.back() && /class="ll-foot"/.test(a.html()),a);
 }
 async function backupAndSync() {
   {
@@ -758,15 +758,15 @@ async function backupAndSync() {
     check('an unchanged set load edited in lb stays exactly 42.5 kg', a.st().log.find(x => x.id === lift.id).sets[0].kg === 42.5, a);
   }
   {
-    // 37.1: the ⋯ actions on a Log row.
+    // 37.1, 0.140: what a Log row opens.
     const s = fresh(), w = LS.add(s, 'water', { ml: 330 }, { at: day + 'T08:00' });
-    const a = app(s); a.tab('log'); a.click('lall');
-    a.click('lmenu', w.id);
-    check('the row actions offer edit, log again and delete', /data-act="ldup"/.test(a.html()) && /data-act="ldelu"/.test(a.html()), a);
-    a.click('ldup', w.id); a.flush();
+    const a = app(s); a.tab('log');
+    a.click('llfix', w.id);
+    check('a row opens to its amount, time, log again, details and delete', /id="ll-q"/.test(a.html()) && /id="ll-at"/.test(a.html()) && ['llagain" data-id="', 'llpage" data-id="ledit|', 'lldel" data-id="'].every(x => a.html().includes('data-act="' + x + w.id)), a);
+    a.click('llagain', w.id); a.flush();
     const live = () => a.st().log.filter(x => !x.del && x.type === 'water');
     check('log again makes a second entry with its own id', live().length === 2 && live()[1].id !== w.id && live()[1].ml === 330, a);
-    a.click('lmenu', w.id); a.click('ldelu', w.id); a.flush();
+    a.click('llfix', w.id); a.click('lldel', w.id); a.flush();
     check('delete removes it', live().length === 1, a);
     a.els.toast.onclick({ target: { getAttribute: () => '1' } }); a.flush();
     check('and undo brings the same entry back', live().length === 2 && live().some(x => x.id === w.id && x.ml === 330), a);

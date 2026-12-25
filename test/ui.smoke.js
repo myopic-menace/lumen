@@ -1,7 +1,9 @@
 /* Runs the real app.js against a tiny fake DOM (no browser here) and clicks through every screen. */
 'use strict';
 require('./noon.js');
-function logFull(h, c) { if (/data-act="lall"[^>]*aria-expanded="false"/.test(h())) c({ 'data-act': 'lall' }); }
+// What each line of Log says once it is opened, joined.
+function logFull(h, c) { return Array.from(h().matchAll(/class="ll-row" data-act="(ll\w+)" data-id="([^"]+)"/g), function (m) { c({ 'data-act': m[1], 'data-id': m[2] }); var t = h(); ctx.Lumen.back(); return t; }).join('\n'); }
+function logOf(t) { return JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === t && !e.del; }); }
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
 function el(id) {
@@ -122,51 +124,48 @@ check('footer says internet is off by default', /· internet off ·/.test(html()
 var ex = ctx.window.Lumen.exportFiles();
 check('export makes the days CSV and JSON plus the log files', ex.length === 14 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
 click({ 'data-tab': 'log' }, els.tabs);
-check('log tab works in a browser too', /Nothing logged yet today/.test(html()));
-check('log has no day arrows', !/data-act="lprev"|data-act="lnext"/.test(html()) && /<h1>Log<\/h1>/.test(html()));
+check('log tab works in a browser too', /Nothing logged yet/.test(html()));
+check('log can step to the day before, and not past today', /data-act="llstepday" data-id="-1"/.test(html()) && /data-act="llstepday" data-id="1"[^>]* disabled/.test(html()) && /<h1>Log<\/h1>/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'events' });
-check('Add event has exactly six Browse actions in order', Array.from(html().split('>Browse</div>')[1].matchAll(/<b>([^<]+)<\/b>/g), m=>m[1]).join('|') === 'Supplements / Meds|Check In|Movement|Bathroom|Tags|Other');
+check('the plus holds every kind on one level', Array.from(html().matchAll(/data-act="llkind" data-id="(\w+)"><svg/g), m=>m[1]).join('|') === 'food|drink|supp|move|lift|bp|weight|num|size|symptom|checkin|tag|bath|note|care|breathe|sex');
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 check('bathroom opens on the quick photo, with both cards on one screen', /data-act="fbcam"/.test(html()) && /One photo reads both/.test(html()) && (html().match(/data-act="fbpick" data-id="stool:/g) || []).length === 7 && (html().match(/data-act="fbpick" data-id="urine:/g) || []).length === 8 && /never saved or sent/i.test(html()) && /data-act="fbsave" disabled/.test(html()));
 click({ 'data-act': 'fbflag', 'data-id': 'stool:Urgent' });
 click({ 'data-act': 'fbpick', 'data-id': 'stool:4' });
 check('one pick names what Save will log', /Save bowel movement/.test(html()));
 click({ 'data-act': 'fbsave' });
-logFull(html, click);
-check('a type 4 logs with its flag and goes back to Log', /Type 4, smooth, soft sausage · urgent/.test(html()) && /Browse/.test(html()));
+check('a type 4 logs with its flag and goes back to Log', /Type 4, smooth, soft sausage · urgent/.test(logFull(html, click)) && /class="ll-foot"/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 click({ 'data-act': 'fbpick', 'data-id': 'stool:3' });
 click({ 'data-act': 'fbpick', 'data-id': 'urine:3' });
 check('picking both offers Save both', /Save both/.test(html()));
 click({ 'data-act': 'fbsave' });
-logFull(html, click);
-check('both log at once', /Shade 3 of 8, pale yellow/.test(html()) && /Type 3, sausage with surface cracks/.test(html()) && !/bowel movements/.test(html()));
+check('both log at once', /Shade 3 of 8, pale yellow/.test(logFull(html, click)) && /Bowel movement<\/b><u>×2/.test(html()) && logOf('stool').pop().bristol === 3);
 click({ 'data-act': 'fopen', 'data-id': 'sex' });
 check('sexual health opens on activity with partner/solo and no save until picked', /data-act="fxwith" data-id="partner"/.test(html()) && /data-act="fxwith" data-id="solo"/.test(html()) && /data-act="fxsave" disabled/.test(html()) && !/data-act="fxprot"/.test(html()));
 click({ 'data-act': 'fxwith', 'data-id': 'partner' });
 check('with a partner offers protection', /data-act="fxprot" data-id="condom"/.test(html()) && /data-act="fxprot" data-id="none"/.test(html()));
 click({ 'data-act': 'fxprot', 'data-id': 'condom' });
 click({ 'data-act': 'fxsave' });
-logFull(html, click);
-check('partnered activity logs with its protection', /With a partner · protection: condom/.test(html()) && !/1 activity/.test(html()));
+var sxDone = logFull(html, click);
+check('partnered activity logs with its protection', /With a partner/.test(html()) && /chip on"[^>]*data-act="fxprot" data-id="condom"/.test(sxDone) && !/1 activity/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'sex' });
 click({ 'data-act': 'fxkind', 'data-id': 'libido' });
 check('libido and morning shows five libido steps and three erection choices', (html().match(/data-act="fxlib"/g) || []).length === 5 && (html().match(/data-act="fxerect"/g) || []).length === 3);
 click({ 'data-act': 'fxlib', 'data-id': '4' });
 click({ 'data-act': 'fxerect', 'data-id': 'full' });
 click({ 'data-act': 'fxsave' });
-logFull(html, click);
-check('a libido check logs', /Libido high · morning erection full/.test(html()) && !/libido logged/.test(html()));
-var sxRow = (html().match(/data-act="ledit" data-id="([^"]+)"[^>]*>(?:(?!<\/button>)[\s\S])*With a partner/) || [])[1];
-click({ 'data-act': 'ledit', 'data-id': sxRow });
+check('a libido check logs', logOf('libido').length === 1 && /Libido/.test(html()) && !/libido logged/.test(html()));
+var sxRow = (html().match(/data-act="llfix" data-id="([^"]+)"[^>]*>(?:(?!<\/button>)[\s\S])*With a partner/) || [])[1];
+click({ 'data-act': 'llfix', 'data-id': sxRow });
 click({ 'data-act': 'fxwith', 'data-id': 'solo' });
 click({ 'data-act': 'fxsave' });
-logFull(html, click);
-check('editing to solo drops the protection', !!sxRow && /<small>Solo<\/small>/.test(html()) && !/protection: condom/.test(html()));
-click({ 'data-act': 'fopen', 'data-id': 'events' });
-click({ 'data-act': 'fopen', 'data-id': 'other' });
-check('Other includes every secondary log', ['water','caffeine','alcohol','weight','measure','note','metric','food','sex','care'].every(t=>html().includes('data-id="'+t+'"')) && !/data-id="breath"/.test(html()));
-check('back from Other returns to Browse', ctx.Lumen.back() && /Browse/.test(html()));
+check('editing to solo drops the protection', !!sxRow && />Solo<\/i>/.test(html()) && !logOf('sexual').some(e => e.protection));
+var kindOpens = function (k) { click({ 'data-act': 'fopen', 'data-id': 'events' }); click({ 'data-act': 'llkind', 'data-id': k }); var h = html(); while (/sheetwrap|data-act="(fback|lcancel)"/.test(html()) && ctx.Lumen.back()) ; return h; };
+var drinks = kindOpens('drink');
+check('every kind opens where it is logged', ['ladd|water', 'ladd|caffeine', 'ladd|alcohol'].every(x => drinks.includes('data-id="' + x + '"')) && /id="ll-kg"/.test(kindOpens('weight')) && /data-act="llsize"/.test(kindOpens('size')) && /id="ll-nq"/.test(kindOpens('num')) && /id="ll-sys"/.test(kindOpens('bp')) && /id="lf-text"/.test(kindOpens('note')) && /data-act="fxwith"/.test(kindOpens('sex')) && /Oral care|Teeth/.test(kindOpens('care')) && /data-act="llmove"/.test(kindOpens('move')) && /data-act="fmstart"/.test(kindOpens('lift')) && /data-act="llstool"/.test(kindOpens('bath')) && /data-act="lltag"/.test(kindOpens('tag')) && /data-act="llsym"/.test(kindOpens('symptom')) && /What did you have|Find food/.test(kindOpens('food')) && /ci-energy/.test(kindOpens('checkin')));
+click({ 'data-act': 'fopen', 'data-id': 'events' }); click({ 'data-act': 'llkind', 'data-id': 'bath' });
+check('Back goes from a sheet to the plus, then to Log', ctx.Lumen.back() && /id="event-search"/.test(html()) && ctx.Lumen.back() && !/sheetwrap/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'move' });
 check('movement offers workout types to start, and strength', /data-act="fmstart" data-id="Walk"/.test(html()) && /data-act="fmstart" data-id="Stair climber"/.test(html()) && /data-act="fstr"/.test(html()));
 click({ 'data-act': 'fmpast' });
@@ -179,7 +178,7 @@ click({ 'data-act': 'ladd', 'data-id': 'weight' });
 [['lf-kg', '170'], ['lf-day', ctx.LumenScore.addDays(localToday(), -2)], ['lf-at', '06:40']].forEach(function (p) { els[p[0]] = el(p[0]); els[p[0]].value = p[1]; });
 click({ 'data-act': 'lsave' });
 var wBack = JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === 'weight' && !e.del; });
-check('changing the date logs it on that day, and the log stays on today', wBack.length === 1 && wBack[0].at === ctx.LumenScore.addDays(localToday(), -2) + 'T06:40' && /logged for /.test(els.toast.innerHTML) && /Today so far/.test(html()));
+check('changing the date logs it on that day, and the log stays on today', wBack.length === 1 && wBack[0].at === ctx.LumenScore.addDays(localToday(), -2) + 'T06:40' && /logged for /.test(els.toast.innerHTML) && />Today<\/button>/.test(html()));
 els.toast.onclick({ target: { getAttribute: function () { return '1'; } } });
 click({ 'data-act': 'ladd', 'data-id': 'weight' });
 els['lf-kg'].value = '170'; els['lf-day'].value = ctx.LumenScore.addDays(localToday(), 3); els['lf-at'].value = '06:40';
@@ -190,7 +189,7 @@ els.toast.onclick({ target: { getAttribute: function () { return '1'; } } });
 click({ 'data-act': 'ladd', 'data-id': 'water' });
 check('water form', /id="lf-ml"/.test(html()) && /fl oz/.test(html()));
 click({ 'data-act': 'lcancel' });
-check('back to the log', /Browse/.test(html()));
+check('back to the log', /class="ll-foot"/.test(html()));
 
 // strength: sets form, save, shows in the log
 click({ 'data-act': 'ladd', 'data-id': 'strength' });
@@ -264,7 +263,6 @@ check('the past meal can be undone as a single action', activeFood().length === 
 delete els['lr-time']; click({ 'data-act': 'ltoday' });
 
 // 0.11: one short screen per tile
-var logOf = function (t) { return JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === t && !e.del; }); };
 var undoToast = function () { els.toast.onclick({ target: { getAttribute: function () { return '1'; } } }); };
 click({ 'data-act': 'fopen', 'data-id': 'supp' });
 check('supplements start empty with a set-up button and a one-off option', /Set up your list/.test(html()) && /data-act="fpnew"/.test(html()) && /data-act="ladd" data-id="supplement"/.test(html()));
@@ -287,9 +285,8 @@ els.view.handlers.input({ target: { id: 'ci-energy', value: '2' } }); els.view.h
 click({ 'data-act': 'fcitag', 'data-id': 'On edge' }); click({ 'data-act': 'fcitag', 'data-id': 'Worn out' });
 check('the sliders place you on the map in words', /Tired, stressed/.test(html()) && /chip on" data-act="fcitag" data-id="On edge"/.test(html()));
 click({ 'data-act': 'fcisave' });
-logFull(html, click);
 var ciE = logOf('mood').pop();
-check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /<small>[^<]*Low[^<]*<\/small>/.test(html()));
+check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /Check-in/.test(html()) && /On edge, Worn out/.test(logFull(html, click)));
 check('the mood words read naturally', ctx.Lumen._moodWord(1, 1) === 'Drained but calm' && ctx.Lumen._moodWord(5, 5) === 'Wired and overwhelmed' && ctx.Lumen._moodWord(3, 3) === 'Steady, a little tense');
 undoToast();
 // a cardio workout: pick a type, timer, end, save
@@ -307,7 +304,7 @@ click({ 'data-act': 'fweffort', 'data-id': 'mod' });
 var cardio0 = logOf('cardio').length;
 click({ 'data-act': 'fwsave' });
 var cE = logOf('cardio').pop();
-check('saving logs the cardio with its minutes and effort and clears the workout', logOf('cardio').length === cardio0 + 1 && cE.activity === 'Stair climber' && cE.min === 2 && cE.effort === 6 && !JSON.parse(store['lumen.state']).workout && /Today so far/.test(html()));
+check('saving logs the cardio with its minutes and effort and clears the workout', logOf('cardio').length === cardio0 + 1 && cE.activity === 'Stair climber' && cE.min === 2 && cE.effort === 6 && !JSON.parse(store['lumen.state']).workout && /class="ll-foot"/.test(html()));
 undoToast();
 check('undo removes it', logOf('cardio').length === cardio0);
 // strength: repeat the last session, one tap per set
@@ -365,7 +362,7 @@ click({ 'data-tab': 'today' }, els.tabs);
 for (var j = 0; j < 12; j++) click({ 'data-act': 'next' });
 check('today has a settings gear without logging shortcuts', !/class="quick"/.test(html()) && /data-act="settings"/.test(html()));
 click({ 'data-tab': 'log' }, els.tabs);
-check('log starts with Browse and food switch', /Browse/.test(html()) && /data-act="lpane" data-id="food"/.test(html()) && !/Morning quiz/.test(html()));
+check('log has its symbols at the foot and the way to Food', /class="ll-foot"/.test(html()) && /data-act="lpane" data-id="food"/.test(html()) && !/Morning quiz/.test(html()));
 click({ 'data-tab': 'today' }, els.tabs);
 click({ 'data-act': 'bquick', 'data-id': 'breathe' });
 check('breathing picks a pattern and minutes', /Box breathing/.test(html()) && /data-act="qbmin"/.test(html()));

@@ -63,7 +63,9 @@ function supps() { return st().items.supplement.filter(function (x) { return !x.
   ctx.__lumenBoot('T');
   tabTo('log');
   click('fopen','events');
-  check('Browse invites setting up the list', /Supplements \/ Meds/.test(html()) && /Set up your list/.test(html()));
+  check('Supplements is behind the plus', /data-act="llkind" data-id="supp"/.test(html()));
+  click('llkind','supp');
+  check('with no list yet it invites setting one up', /Set up your list/.test(html()));
   click('fopen', 'supp');
   check('an empty list explains that adding does not log', /Set up your list/.test(html()) && /does not log it/.test(html()) && /data-act="fpnew"/.test(html()));
   click('fpnew');

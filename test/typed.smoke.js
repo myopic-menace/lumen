@@ -11,8 +11,8 @@ const A = app(s, { clock: { now: new Date(2026, 11, 9, 20, 10).getTime() } }), l
 const search = q => { A.tab('today'); A.tab('log'); A.click('fopen', 'events'); A.els['event-options'] = Object.assign({}, A.els.toast, { innerHTML: '' }); A.els.view.handlers.input({ target: { id: 'event-search', value: q } }); return A.els['event-options'].innerHTML; };
 
 check('evening starts at five', /Good Evening/.test(A.text()));
-check('coffee finds caffeine', /data-act="ladd" data-id="caffeine"/.test(search('coffee')) && /data-act="xhear" data-id="coffee"/.test(search('coffee')));
-[['beer', 'alcohol'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'metric'], ['waist', 'measure'], ['gratitude', 'note']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="ladd" data-id="' + x[1] + '"')));
+check('coffee finds caffeine', /data-act="llkind" data-id="drink"/.test(search('coffee')) && /data-act="xhear" data-id="coffee"/.test(search('coffee')));
+[['beer', 'drink'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'num'], ['waist', 'size'], ['gratitude', 'note'], ['headache', 'symptom']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="llkind" data-id="' + x[1] + '"')));
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));
 check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /No matching events/.test(search('xyzzy')));
 let was = log().length;
