@@ -101,6 +101,8 @@ node test/rotation.test.js | tail -1
 TZ=America/Denver node test/nightwake.test.js | tail -1
 TZ=America/Denver node test/tag-timing.test.js | tail -1
 TZ=America/Denver node test/notice.smoke.js | tail -1
+node test/helps.test.js | tail -1
+TZ=America/Denver node test/helps.smoke.js | tail -1
 TZ=America/Denver node test/gadgetbridge.test.js | tail -1
 TZ=America/Denver node test/nextstep.test.js | tail -1
 TZ=America/Denver node test/nextstep.smoke.js | tail -1

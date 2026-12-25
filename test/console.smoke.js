@@ -390,7 +390,7 @@ A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Trends starts with Points and the four parts', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['points','explore','targets','patterns'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /Costing You Points/.test(A.text()) && clean(A), A);
 check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 73 Up 20 Sleep 99 Up 10 Movement 14 Down 1/.test(A.text()), A);
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Help your heart rate settle at night No clear pattern yet\. Lumen keeps checking as days arrive\. \+11 Readiness/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 finished days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /For your heart rate asleep\. Studied, not sure yet for you\. \+11 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 finished days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -833,7 +833,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   W1.click('vweek', 'hrv');
   check('0.78: the week page still says it, as within the normal range, in the neutral colour', /[2-4] ms lower than your usual, within your normal range/.test(W1.text()) && /class="verdict flat"/.test(W1.html()), W1);
   var W2 = app(steadyHeart(nights(fresh(), DAY, 80), -12), { clock: { now: NOON } }); W2.tab('trends');
-  check('0.97: a drop of 12 ms or so costs Readiness points, and Points says so', /Help your HRV recover [^+]*\+\d+ Readiness/.test(W2.text()), W2);
+  check('0.97: a drop of 12 ms or so costs Readiness points, and Points says so', /For your HRV [^+]*Studied, not sure yet for you\. [^+]*\+\d+ Readiness/.test(W2.text()), W2);
   W2.click('vusual');
   check('0.78: it is outside the normal range, and leads the week against your usual', /Worth a look/i.test(W2.text()) && /HRV lower/.test(W2.text()), W2);
   W2.click('vweek', 'hrv');
@@ -1169,14 +1169,14 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // Skin temperature is kept in °C and read in °F with US units, like weight in pounds: the same nights, both ways.
   function warm(units) { var s = usual(); s.units = units; for (var i = 0; i < 70; i++) if (s.days[ago(i)]) s.days[ago(i)].tempDev = i === 0 ? 0.6 : i % 2 ? 0.1 : -0.1; return s; }
   var T1 = app(warm('us'), { clock: { now: NOON } }); T1.tab('today'); T1.ring('readiness');
-  check('0.83: with US units a warm night reads in Fahrenheit on the Readiness sheet', /Body temperature is \+1\.1 °F from normal/.test(T1.text()) && /Body temperature \+1\.1 °F Breathing rate/.test(T1.text()) && !/°C/.test(T1.text()), T1);
+  check('0.83: with US units a warm night reads in Fahrenheit on the Readiness sheet', /Body temperature is \+1\.1 °F from normal/.test(T1.text()) && /Body temperature \+1\.1 °F .*Breathing rate/.test(T1.text()) && !/°C/.test(T1.text()), T1);
   T1.back(); T1.tab('trends'); T1.click('vtab', 'metrics'); T1.click('vall'); T1.click('vgrp', 'body'); T1.click('vopen', 'body:tempDev');
   check('0.83: its chart does too: the average, the explanation and round lines down the side', /<b class="chgv">[+−]?0\.\d <small>°F average<\/small><\/b>/.test(T1.html()) && /A rise of about one degree or more can come before illness/.test(T1.text()) &&
     axis(T1).length >= 2 && axis(T1).every(function (t) { return /^[+−]?\d\.\d$/.test(t); }) && axis(T1).indexOf('0.0') >= 0 && !/°C/.test(T1.text()) && clean(T1), T1);
   T1.click('vpick', DAY);
   check('0.83: and the night picked on it, with its unit', /<b class="pv">\+1\.1 <small>°F<\/small><\/b>/.test(T1.html()), T1);
   var T2 = app(warm('metric'), { clock: { now: NOON } }); T2.tab('today'); T2.ring('readiness');
-  check('0.83: in metric units the same night stays in Celsius', /Body temperature is \+0\.6 °C from normal/.test(T2.text()) && /Body temperature \+0\.6 °C Breathing rate/.test(T2.text()) && !/°F/.test(T2.text()), T2);
+  check('0.83: in metric units the same night stays in Celsius', /Body temperature is \+0\.6 °C from normal/.test(T2.text()) && /Body temperature \+0\.6 °C .*Breathing rate/.test(T2.text()) && !/°F/.test(T2.text()), T2);
   T2.back(); T2.tab('trends'); T2.click('vtab', 'metrics'); T2.click('vall'); T2.click('vgrp', 'body'); T2.click('vopen', 'body:tempDev');
   check('0.83: and so does its chart', /<small>°C average<\/small>/.test(T2.html()) && /A rise of half a degree or more/.test(T2.text()) && !/°F/.test(T2.text()), T2);
   T2.tab('data'); T2.click('xset', 'about');
