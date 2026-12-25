@@ -540,7 +540,13 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
-            return !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));
+            boolean https = "https".equals(u.getScheme());
+            if (https && HOST.equals(u.getHost())) return false;
+            // A study's link, tapped by the person: their own browser opens it. Nothing else leaves the app.
+            if (https && req.isForMainFrame() && req.hasGesture()) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+            }
+            return true;
         }
 
         @Override
