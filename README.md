@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.142.0** · [Health numbers that agree](releases/notes-0.142.0.md)
+
 **0.141.0** · [Log, one short list with everything else a tap away](releases/notes-0.141.0.md)
 
 **0.140.0** · [Health, one short list and a page for each subject](releases/notes-0.140.0.md)

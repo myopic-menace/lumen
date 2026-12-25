@@ -75,4 +75,12 @@ names.forEach(id => { A.click('vopen', id); check(id + ' opens its chart', /clas
 A.tab('trends'); A.click('vtopic', 'body'); check('a waist belongs to the body, not to blood work', /Waist/.test(A.text()), A.text());
 A.click('vtopic', 'labs'); check('and blood work holds the results', /LDL-C/.test(A.text()) && !/Waist|Systolic/.test(A.text()), A.text());
 A.click('vtopic', 'bp'); check('both numbers of a blood pressure are read together', /12\d\/78/.test(A.text()), A.text());
+// The same score reads the same in the list and on its own square, with today's unfinished day in neither.
+[['sleep', 'Sleep'], ['heart', 'Readiness'], ['move', 'Movement']].forEach(([k, name]) => {
+  A.tab('trends'); A.click('vtopic', k); const t = A.text(), one = new RegExp((name === 'Readiness' ? 'Readiness' : name + ' score') + '(?: \\d+)?(?: [↑↓] \\d+ points?)? (\\d+)').exec(t.slice(t.indexOf('Readings'))), two = new RegExp(name + ' score (\\d+)(?!.*' + name + ' score \\d)').exec(t);
+  check(name + ' score is one number on its page', !!one && !!two && one[1] === two[1], [one, two, t]);
+});
+// A blood pressure under an older name adds no chart of its own.
+const old = full(); LS.add(old, 'metric', { name: 'Systolic', value: 124, unit: 'mmHg' }, { at: ago(60) + 'T08:00' }); LS.add(old, 'metric', { name: 'Diastolic', value: 79, unit: 'mmHg' }, { at: ago(60) + 'T08:00' });
+const O = open(old); O.click('vtopic', 'bp'); check('two charts for blood pressure, the names used last', links(O).filter(l => l[0] === 'vopen').length === 2 && links(O).filter(l => l[0] === 'vopen').every(l => / bp/i.test(l[1])), links(O).filter(l => l[0] === 'vopen'));
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);

@@ -3713,13 +3713,13 @@
   var tTab = 'points', tOpen = {}, tQ = '', tCmp = false;
   function trendPart(id) { return { overview: 'points', metrics: 'explore' }[id] || (['points', 'help', 'explore', 'targets', 'patterns', 'back'].indexOf(id) >= 0 ? id : 'points'); }
   var NIGHTK = ['total', 'deep', 'rem', 'bed', 'eff', 'sleep', 'readiness', 'tempDev', 'resp', 'hrv', 'rhr', 'hrAvg', 'hrLow'];
-  var DAYK = ['steps', 'activeCal', 'exMin']; // a day's running total: today is left out until the day is over
+  var DAYK = ['steps', 'activeCal', 'exMin', 'actScore']; // a day's running total: today is left out until the day is over
   // Logged totals that also grow through the day. Today is left out of these once there is an earlier day to show.
   var DAYLOG = ['kcal', 'protein', 'fiber', 'sugar', 'sodium', 'carbs', 'fat', 'satFat', 'water', 'caffeine', 'habits'];
   // Where a day's reading came from.
   function srcOf(k, d) {
     var r = S.days[d];
-    if (!r || NIGHTK.concat(DAYK).indexOf(k) < 0 || k === 'exMin') return 'log';
+    if (!r || NIGHTK.concat(DAYK).indexOf(k) < 0 || k === 'exMin' || k === 'actScore') return 'log';
     if (k === 'activeCal') return r.activeCalSource || r.src || 'legacy';
     if (k === 'steps') return r.stepsSource || r.stepsSrc || r.src || 'legacy';
     if (k === 'hrv') return SC.source(r, 'hrv');
@@ -4219,15 +4219,15 @@
     if (k === 'Heart rate asleep') return with_(atNormal ? 'Bring your heart rate asleep down over time' : 'Help your heart rate settle at night', S.sample ? null : held('hrv') || factorFor('Overnight heart rate', true), null);
     if (k === 'Aerobic minutes') {
       var eq = wk.mod + 2 * wk.vig, more = Math.min(60, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
-      return with_('Add about ' + more + ' minutes of cardio this week', { text: 'You had ' + num(eq) + ' of 450 minutes in the last 7 finished days. Hard minutes count twice.' }, { habit: 'Easy cardio', at: 1020 });
+      return with_('Add about ' + more + ' minutes of cardio this week', { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, { habit: 'Easy cardio', at: 1020 });
     }
     if (k === 'Strength') {
       var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5); step('strength', wk.str, lift);
-      return with_('Add ' + lift + ' minutes of strength this week', { text: 'You had ' + num(wk.str) + ' of 90 minutes in the last 7 finished days.' }, { habit: 'Strength session', at: 1020 });
+      return with_('Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, { habit: 'Strength session', at: 1020 });
     }
     if (k === 'Hard minutes') {
       step('hard', wk.vig, Math.min(15, 75 - wk.vig));
-      return with_('Make one session this week harder', { text: 'You had ' + num(wk.vig) + ' of 75 hard minutes in the last 7 finished days. Four rounds of 4 hard minutes add 16.' }, null);
+      return with_('Make one session this week harder', { text: num(wk.vig) + ' hard minutes in the last 7 full days. Full points at 75. Four rounds of 4 hard minutes add 16.' }, null);
     }
     if (k === 'Steps') {
       var avg = tstat('steps', spanDays(SC.addDays(today(), -1), 7)), top = S.hrAge >= 60 ? 8000 : 10000, n = avg.n ? Math.max(100, Math.min(1500, Math.ceil((top - avg.avg) / 100) * 100)) : 1000, w = S.sample ? null : dayGroups('steps', walkedOn);
@@ -4425,7 +4425,7 @@
     var P = wholeNow(), tone = function (st) { return st === 0 ? 'dn' : st === 2 ? 'up' : 'flat'; }, word = function (st) { return '<em class="dx ' + tone(st) + '">' + esc(whWord(st)) + '</em>'; };
     if (s.k === 'bp') {
       var from = SC.addDays(today(), -29), Q = bpPairs().filter(function (p) { return p.s.day >= from; });
-      return Q.length ? { v: bpAvg(Q), sub: P.bp.state === null ? esc(P.bp.so) : word(P.bp.state), flag: P.bp.state === 0 } : {};
+      return Q.length ? { v: bpAvg(Q), sub: '30 days · ' + (P.bp.state === null ? esc(P.bp.so) : word(P.bp.state)), flag: P.bp.state === 0 } : {};
     }
     if (s.k === 'labs') {
       var L = CR.labs(S.log).filter(function (l) { return !/blood pressure|systolic|diastolic| BP$/i.test(l.name); }), n = L.slice().sort(function (a, b) { return a.latest.at < b.latest.at ? 1 : -1; })[0];
@@ -4528,7 +4528,7 @@
     if (big) h += subjHero(big, end);
     if (s.k === 'bp') h += bpCard();
     var T = targetRows().rows.filter(function (r) { return s.t.indexOf(r.name) >= 0; });
-    if (T.length) h += '<h2 class="pt-h">This week</h2><div class="week-view tgt hl-tgt">' + T.map(function (r) { return targetRow(r); }).join('') + '</div>';
+    if (T.length) h += '<h2 class="pt-h">Since Monday</h2><div class="week-view tgt hl-tgt">' + T.map(function (r) { return targetRow(r); }).join('') + '</div>';
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
     var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]);
     if (card) h += '<h2 class="pt-h">What would help</h2>' + card.html;
@@ -4541,7 +4541,8 @@
     // The ways on.
     var L = '';
     if (s.score) { var pw = pointsWeek(s.score); L += hlTile('vpts', s.score, 'bars', PNAME[s.score] + ' score', pw.n >= MIN_T ? '<em>' + Math.round(pw.score) + '</em>' : ''); }
-    if (s.k === 'bp') subjKeys(s).forEach(function (k) { L += hlTile('vopen', openId(k), 'chart', TM[k].name.replace(/ ?BP$/, '')); });
+    // One chart for each of the two numbers, the name used last. A reading under an older name is in Every number.
+    if (s.k === 'bp') [/systolic/i, /diastolic/i].map(function (re) { return subjKeys(s).filter(function (k) { return re.test(TM[k].name); }).sort(function (a, b) { var x = latestOf(a, today()), y = latestOf(b, today()); return (x ? x.d : '') < (y ? y.d : '') ? 1 : -1; })[0]; }).filter(Boolean).forEach(function (k) { L += hlTile('vopen', openId(k), 'chart', TM[k].name.replace(/ ?BP$/, '')); });
     s.wh.forEach(function (k) { L += hlTile('mwhopen', k, 'wheel', s.wh.length > 1 ? whArea(k)[1] : 'Rating', P[k].state === null ? '' : '<em class="dx ' + ['dn', 'flat', 'up'][P[k].state] + '">' + esc(whWord(P[k].state)) + '</em>'); });
     if (big) L += hlTile('vaffects', m, 'spark', 'What affects it');
     s.more.forEach(function (l) { if (!(S.sample && /gym|balance/.test(l[1]))) L += hlTile(l[0], l[1], l[3], l[2]); });
@@ -9927,6 +9928,7 @@
     else if (a === 'fkskedit') x.draft = skinSteps(x.when);
     else if (a === 'fkskadd' || a === 'fksksave') {
       var el = document.getElementById('ck-step'), nv = el ? String(el.value || '').trim() : '';
+      if (!nv && a === 'fkskadd') { toast('Type a step first'); return true; }
       if (nv) x.draft = CR.trimList(x.draft.concat([nv]), 12);
       if (a === 'fksksave') {
         if (!x.draft.length) { toast('Add at least one step'); return true; }

@@ -23,7 +23,7 @@ const BRIDGE = `(() => {
   const st = window.__nat = { calls: 0 }, soon = (cb, o) => setTimeout(() => window.__lumenCb && window.__lumenCb(cb, o), 5);
   window.LumenNative = {
     call(tok, m, json) {
-      const a = JSON.parse(json || '{}'); if (!/^(getState|saveState|.*Status|.*Get|takeActions|set(Reminders|Widget.*))$/.test(m)) st.calls++;
+      const a = JSON.parse(json || '{}'); if (!/^(getState|saveState|.*Status|.*Get|takeActions|haptic|vibrate|set(Reminders|Widget.*))$/.test(m)) st.calls++;
       switch (m) {
         case 'getState': return JSON.stringify({ state: window.__seed || '' });
         case 'saveState': window.__saved = a.state; return '{"ok":true}';
@@ -55,7 +55,7 @@ const TOOLS = () => {
   T.id = e => { const d = e.dataset, i = d.id || d.ring || d.k || d.v || d.range || ''; return (d.act || (d.ring ? 'ring' : d.fold ? 'fold' : e.tagName.toLowerCase())) + ':' + (/^[a-z][a-z_:-]{0,22}$/i.test(i) ? i : i ? '#' : e.tagName === 'SUMMARY' || !d.act ? clean(e.textContent).replace(/\d+/g, '#').slice(0, 24) : ''); };
   T.name = () => { const r = T.root(), tab = ($('#tabs .on') || {}).dataset?.tab || '', h = [...r.querySelectorAll('h1, .shead h2, h2, .kicker, .chdr')].find(T.vis); return tab + ' / ' + clean(h && h.innerText).replace(/\d+/g, '#').replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/gi, 'Day').replace(/ . Back to today/i, '').slice(0, 40); };
   T.sig = () => { const r = T.root(); const s = [...new Set(T.controls().map(T.id))].sort().join(' ') + '|' + [...new Set([...r.querySelectorAll('[class]')].filter(e => !e.closest('svg')).map(e => String(e.className)))].sort().join(' ').replace(/\d+/g, '#'); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return T.name() + ' ' + h; };
-  T.snap = () => [document.querySelector('#view').innerHTML, $('#toast').innerText + $('#toast').className, window.__nat.calls, document.body.className, document.body.children.length, document.activeElement && document.activeElement.id, $('#view').scrollTop, T.opened || 0, [...document.querySelectorAll('details')].map(d => +d.open).join('')].join('\u0001');
+  T.snap = top0 => [document.querySelector('#view').innerHTML, $('#toast').innerText + $('#toast').className, window.__nat.calls, document.body.className, document.body.children.length, document.activeElement && document.activeElement.id, top0 ? 0 : $('#view').scrollTop, T.opened || 0, [...document.querySelectorAll('details')].map(d => +d.open).join(''), [...document.querySelectorAll('input, select, textarea')].map(e => e.type === 'checkbox' ? e.checked : e.value).join('|')].join('\u0001');
   T.zoom = k => {
     document.querySelectorAll('[data-lz]').forEach(e => { e.style.removeProperty('font-size'); e.style.removeProperty('line-height'); e.removeAttribute('data-lz'); }); document.documentElement.style.setProperty('--tz', k); if (k === 1) return;
     // The phone's text zoom grows the letters and leaves paddings alone. A line height given in pixels stays as it is.
@@ -127,6 +127,9 @@ const seen = new Set(), tried = new Set(), found = new Map(), queue = [], times 
 let presses = 0, screens = 0, busy = 0, shot = 0;
 const say = (map, what, where) => { const k = what.replace(/\d+/g, '#'); if (!map.has(k)) map.set(k, { what, where: [] }); const w = map.get(k).where; if (!w.includes(where)) w.push(where); };
 
+// Nothing happened, or the page only jumped to its top, which is what a button that leads nowhere does. Choosing what is chosen already is fine.
+const same = (p, a) => p.evaluate(a => !__look.chosen && (a[0] === __look.snap() || a[1] === __look.snap(true) && !document.querySelector('#view').scrollTop), a);
+
 async function worker() {
   const pages = {}, errs = [];
   const get = async when => { if (pages[when]) return pages[when]; const c = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }), p = await c.newPage(); p.setDefaultTimeout(8000);
@@ -134,7 +137,7 @@ async function worker() {
     await p.goto(url); const seed = await p.evaluate(SEED); await p.addInitScript(s => { window.__seed = s; const c = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (window.__look) window.__look.opened = (window.__look.opened || 0) + 1; if (this.type !== 'file') c.call(this); }; addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target=_blank][href^="https:"]'); if (a && !e.defaultPrevented) { e.preventDefault(); if (window.__look) window.__look.opened = (window.__look.opened || 0) + 1; } }); }, seed); await p.addInitScript(BRIDGE); return pages[when] = p; };
   const start = async (when, path) => { const p = await get(when); await p.setViewportSize({ width: 393, height: 852 }); await p.goto(url); await p.evaluate(TOOLS); await p.evaluate(() => { window.__lumenBoot('T'); if (window.Lumen.insets) Lumen.insets(28, 16); __look.settle(); });
     for (const s of path) if (!await press(p, s)) return null; return p; };
-  const press = async (p, s) => { const ok = await p.evaluate(s => { const L = s.tab ? [document.querySelector('#tabs [data-tab="' + s.tab + '"]')] : __look.controls().filter(e => __look.id(e) === s.id); const e = L[s.n || 0]; if (!e) return false; e.scrollIntoView({ block: 'center' }); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return true; }, s); if (ok) { await p.waitForTimeout(25); await p.evaluate(() => __look.settle()); } return ok; };
+  const press = async (p, s) => { const ok = await p.evaluate(s => { const L = s.tab ? [document.querySelector('#tabs [data-tab="' + s.tab + '"]')] : __look.controls().filter(e => __look.id(e) === s.id); const e = L[s.n || 0]; if (!e) return false; __look.chosen = e.matches('.on, [aria-pressed="true"], [aria-current], [aria-checked="true"]'); e.scrollIntoView({ block: 'center' }); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return true; }, s); if (ok) { await p.waitForTimeout(25); await p.evaluate(() => __look.settle()); } return ok; };
   const visit = async (p, when, path) => {
     const sig = await p.evaluate(() => __look.sig()); if (seen.has(sig)) return; seen.add(sig); screens++; const name = await p.evaluate(() => __look.name()), where = when + ' ' + name + '  [' + path.map(s => s.tab || s.id).join(' > ') + ']';
     if (!ONLY || ONLY.test(where)) for (const [w, h, k] of SIZES) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)))); const out = await p.evaluate(k => { __look.zoom(k); return __look.look(k); }, k); out.forEach(o => say(found, o, w + (k > 1 ? ' at ' + k * 100 + '%' : '') + ' ' + where)); if (SHOTS && out.length) await p.screenshot({ path: join(SHOTS, ++shot + '-' + w + '-' + name.replace(/\W+/g, '-') + '.jpg'), type: 'jpeg', quality: 70 }); await p.evaluate(() => __look.zoom(1)); }
@@ -150,8 +153,8 @@ async function worker() {
     busy++; presses++; errs.length = 0;
     try {
       const last = job.path.at(-1), p = await start(job.when, job.path.slice(0, -1)); if (!p) continue;
-      const a = last && await p.evaluate(() => __look.snap()); if (last && !await press(p, last)) continue;
-      if (last && !last.tab && a === await p.evaluate(() => __look.snap())) { await p.waitForTimeout(350); if (!/^(lpinup|xscan):/.test(last.id) && a === await p.evaluate(() => __look.snap())) notes.dead.push(job.name + '  ' + last.id + '  [' + job.path.map(s => s.tab || s.id).join(' > ') + ']'); }
+      const a = last && await p.evaluate(() => [__look.snap(), __look.snap(true)]); if (last && !await press(p, last)) continue;
+      if (last && !last.tab && await same(p, a)) { await p.waitForTimeout(350); if (!/^(lpinup|xscan):/.test(last.id) && await same(p, a)) notes.dead.push(job.name + '  ' + last.id + '  [' + job.path.map(s => s.tab || s.id).join(' > ') + ']'); }
       await visit(p, job.when, job.path);
     } catch (e) { notes.errors.push('FAILED ' + e.message.split('\n')[0] + ' at ' + JSON.stringify(job.path)); }
     finally { errs.forEach(e => notes.errors.push(e + '  [' + job.path.map(s => s.tab || s.id).join(' > ') + ']')); busy--; }
