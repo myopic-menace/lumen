@@ -5,6 +5,7 @@
 - Health is now one short list: ten subjects, each with its symbol, one number and an arrow when it moved. Tap one for its own page.
 - Every subject's page has the same order: the number and your last seven days, this week's target, what would help, then every reading. Swipe sideways for the next subject.
 - Targets, What affects you, Whole health, Last week, Look back and Every number are small squares under the list.
+- Search finds Look back, Last week and By month, and a page you name comes before a food that sounds like it.
 
 **Changed**
 
