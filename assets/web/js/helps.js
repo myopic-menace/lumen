@@ -15,33 +15,33 @@
     BED = ['Faust, 2020', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7090013/'], COOL = ['BMC Medicine, 2025', 'https://doi.org/10.1186/s12916-025-04513-0'], CAF = ['Gardiner, 2023', 'https://pubmed.ncbi.nlm.nih.gov/36870101/'],
     CBT = ['AASM guideline, 2021', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7853203/'], TRAIN = ['Reimers, 2018', 'https://pubmed.ncbi.nlm.nih.gov/30513777/'], PHONE = ['He, 2020', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7010281/'], SLOW = ['Laborde, 2019', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6406675/'];
 
-  /* What each idea is. x is what Lumen knows (see tips). say: the short line. at: when to be reminded, or null.
+  /* What each idea is. ic: its symbol in app.js. x is what Lumen knows (see tips). say: the short line. at: when to be reminded, or null.
      on: whether it fits this person at all. known: Lumen saw them do the opposite lately, so it goes ahead of the rest.
      basis and why depend on the part: g lists the parts where it is only a sensible guess. */
   var IDEAS = {
-    meal: { say: function (x) { return x.loose ? 'Finish eating 3 hours before bed' : 'Finish eating by ' + clock(down(x.bed - 180, 30)); }, at: function (x) { return down(x.bed - 180, 30) - 30; }, todo: function (x) { return 'Finish eating by ' + clock(down(x.bed - 180, 30)); },
+    meal: { ic: 'food', say: function (x) { return x.loose ? 'Last meal 3 hours before bed' : 'Last meal by ' + clock(down(x.bed - 180, 30)); }, at: function (x) { return down(x.bed - 180, 30) - 30; }, todo: function (x) { return 'Finish eating by ' + clock(down(x.bed - 180, 30)); },
       on: function (x) { return !num(x.lastFood) || x.lastFood > x.bed - 165; }, known: function (x) { return num(x.lastFood); },
-      why: '39 adults stopped eating 3 hours before bed for 7 and a half weeks. Their heart rate dropped more at night.', src: MEAL, care: 'Eat as much as usual, just earlier. If you take medicine with food or for blood sugar, ask your doctor first.' },
-    drink: { say: function () { return 'Skip alcohol tonight'; }, at: function () { return 1020; }, todo: function () { return 'An evening without alcohol'; }, on: function (x) { return x.drinks > 0; }, known: function () { return true; },
-      why: 'In 4,098 adults, light drinking raised heart rate early in the night by about 1 beat, moderate by 4 and heavy by 9.', src: DRINK },
-    late: { say: function (x) { return x.loose ? 'End workouts 4 hours before bed' : 'End workouts by ' + clock(down(x.bed - 240, 30)); }, at: function () { return null; }, on: function (x) { return x.lateWork > 1; }, known: function () { return true; },
-      why: 'Over 4 million nights, hard workouts within 4 hours of sleep went with a faster heart and shorter sleep. Easy ones are fine.', src: LATE },
-    steady: { say: function (x) { return x.loose ? 'Keep a steady bedtime' : 'Lights out by ' + clock(x.bed); }, at: function (x) { return x.bed - 30; }, on: function (x) { return !x.program; },
-      why: 'In 557 people, going to bed 30 minutes or more past their usual time raised heart rate asleep a little.', src: BED },
-    early: { say: function (x) { return x.loose ? 'Keep a steady bedtime' : 'Lights out by ' + clock(x.bed); }, at: function (x) { return x.bed - 30; }, on: function (x) { return !x.program; }, why: 'That leaves room for the sleep you need.' },
-    breathe: { say: function () { return 'Breathe slowly before bed'; }, at: function (x) { return x.bed - 30; }, todo: function () { return 'Slow breathing before bed'; }, on: function (x) { return !x.breathes; },
-      why: 'In 64 adults, 15 minutes a night for a month raised a heart signal close to HRV. A shorter session is a guess.', src: SLOW },
-    cool: { say: function (x) { return 'Bedroom under ' + (x.us ? '75 °F' : '24 °C'); }, at: function (x) { return x.bed - 60; }, todo: function () { return 'Cool the bedroom'; },
-      why: 'In people over 65, cooler rooms went with a calmer heart asleep. For everyone else it is a guess.', src: COOL, guess: true },
-    train: { say: function (x) { return x.aerobic >= 150 ? 'Keep up your cardio' : 'More easy cardio each week'; }, at: function () { return null; }, on: function (x) { return !x.unwell; },
-      why: 'Across many studies, regular training lowered resting heart rate by about 3 beats. It takes weeks, not nights.', src: TRAIN },
-    coffee: { say: function (x) { return x.loose ? 'Last coffee 9 hours before bed' : 'Last coffee by ' + clock(down(x.bed - 530, 30)); }, at: function (x) { return down(x.bed - 530, 30) - 30; }, on: function (x) { return num(x.lastCaf) && x.lastCaf > x.bed - 530; }, known: function () { return true; },
-      why: 'Across many studies, caffeine took 45 minutes off sleep. A cup needs about 9 hours to stop mattering.', src: CAF },
-    phone: { say: function (x) { return x.loose ? 'Phone away before bed' : 'Phone away by ' + clock(x.away || x.bed - 30); }, at: function (x) { return x.away || x.bed - 30; }, todo: function () { return 'Put your phone away'; },
-      why: 'For 38 students, no phone in the last half hour took about 12 minutes off falling asleep.', src: PHONE },
-    up: { say: function () { return 'Wide awake? Get up for a bit'; }, at: function () { return null; },
-      why: 'After about 20 minutes awake, do something calm in dim light and come back when sleepy. Sleep clinics teach this.', src: CBT },
-    rest: { say: function () { return 'Take it easy today'; }, at: function () { return null; }, why: 'A night like this often passes by itself. Watch for symptoms.', guess: true }
+      why: '39 adults did this for 7 weeks. Their heart rate dropped more at night.', src: MEAL, care: 'Same amount, just earlier. If you take medicine with food or for blood sugar, ask your doctor first.' },
+    drink: { ic: 'glass', say: function () { return 'No alcohol tonight'; }, at: function () { return 1020; }, todo: function () { return 'An evening without alcohol'; }, on: function (x) { return x.drinks > 0; }, known: function () { return true; },
+      why: 'Light drinking added about 1 beat early in the night, heavy about 9.', src: DRINK },
+    late: { ic: 'lift', say: function (x) { return x.loose ? 'Workouts done 4 hours before bed' : 'Workouts done by ' + clock(down(x.bed - 240, 30)); }, at: function () { return null; }, on: function (x) { return x.lateWork > 1; }, known: function () { return true; },
+      why: 'Hard workouts within 4 hours of sleep went with a faster heart. Easy ones are fine.', src: LATE },
+    steady: { ic: 'moon', say: function (x) { return x.loose ? 'Keep a steady bedtime' : 'Lights out by ' + clock(x.bed); }, at: function (x) { return x.bed - 30; }, on: function (x) { return !x.program; },
+      why: 'Going to bed 30 minutes late raised heart rate asleep a little.', src: BED },
+    early: { ic: 'moon', say: function (x) { return x.loose ? 'Keep a steady bedtime' : 'Lights out by ' + clock(x.bed); }, at: function (x) { return x.bed - 30; }, on: function (x) { return !x.program; }, why: 'Leaves room for the sleep you need.' },
+    breathe: { ic: 'wind', say: function () { return 'Slow breathing before bed'; }, at: function (x) { return x.bed - 30; }, todo: function () { return 'Slow breathing before bed'; }, on: function (x) { return !x.breathes; },
+      why: '15 minutes a night raised a signal close to HRV. Less time is a guess.', src: SLOW },
+    cool: { ic: 'temp', say: function (x) { return 'Bedroom under ' + (x.us ? '75 °F' : '24 °C'); }, at: function (x) { return x.bed - 60; }, todo: function () { return 'Cool the bedroom'; },
+      why: 'Cooler rooms went with calmer hearts in people over 65.', src: COOL, guess: true },
+    train: { ic: 'run', say: function (x) { return x.aerobic >= 150 ? 'Keep up your cardio' : 'More easy cardio'; }, at: function () { return null; }, on: function (x) { return !x.unwell; },
+      why: 'Lowered resting heart rate about 3 beats. It takes weeks, not nights.', src: TRAIN },
+    coffee: { ic: 'cup', say: function (x) { return x.loose ? 'Last coffee 9 hours before bed' : 'Last coffee by ' + clock(down(x.bed - 530, 30)); }, at: function (x) { return down(x.bed - 530, 30) - 30; }, on: function (x) { return num(x.lastCaf) && x.lastCaf > x.bed - 530; }, known: function () { return true; },
+      why: 'Caffeine took 45 minutes off sleep. A cup matters for about 9 hours.', src: CAF },
+    phone: { ic: 'phone', say: function (x) { return x.loose ? 'Phone away before bed' : 'Phone away by ' + clock(x.away || x.bed - 30); }, at: function (x) { return x.away || x.bed - 30; }, todo: function () { return 'Put your phone away'; },
+      why: 'Without one for the last half hour, students fell asleep 12 minutes faster.', src: PHONE },
+    up: { ic: 'eye', say: function () { return 'Wide awake? Get up'; }, at: function () { return null; },
+      why: 'After 20 minutes, do something calm in dim light until you’re sleepy.', src: CBT },
+    rest: { ic: 'bed', say: function () { return 'Take it easy today'; }, at: function () { return null; }, why: 'This often passes by itself. Watch for symptoms.', guess: true }
   };
   // Which ideas each part gets, in the order to say them, and where one is only a guess for that part.
   var PARTS = {
@@ -52,14 +52,14 @@
   };
   ['Heart rate asleep', 'HRV last night', 'HRV over 7 days', 'Body temperature', 'Breathing rate', 'Efficiency'].forEach(function (k) { PARTS[k].splice(1, 0, 'drink'); });
   var GUESS = { 'Heart rate asleep': { breathe: 1 }, 'HRV last night': { meal: 1, steady: 1 }, 'HRV over 7 days': { meal: 1, steady: 1 }, 'Body temperature': { drink: 1 }, 'Breathing rate': { drink: 1 }, 'Efficiency': { drink: 1 } };
-  var GUESS_WHY = { 'Body temperature drink': 'Alcohol often makes a night warmer. That it cost you these points is a guess.', 'Breathing rate drink': 'Alcohol can change breathing at night. That it cost you these points is a guess.', 'Efficiency drink': 'Alcohol makes the second half of the night lighter.' };
+  var GUESS_WHY = { 'Body temperature drink': 'Alcohol often makes a night warmer.', 'Breathing rate drink': 'Alcohol can change breathing at night.', 'Efficiency drink': 'Alcohol makes the second half of the night lighter.' };
 
   /* What to say about one part, best first, or [].
      x: { bed: tonight's lights out, away: when the phone goes away, lastFood and lastCaf: their usual last times, drinks: evenings
           with alcohol in two weeks, lateWork: workouts in two weeks that ended within 4 hours of bed, settle: 'late' | 'early' | null,
           aerobic: minutes in 7 days, breathes: does a session most evenings, program: a sleep program sets the bedtime,
           unwell, us, loose: no bedtime is known, so no clock times, own: { idea: { v: 'helps' | 'no' | 'worse', text, say, at and bars when it has its own, basis: 'test' | 'nights' } } }
-     Each: { id, say, tag, sure, why, src, care, at, todo }. tag is the one or two words that say what it rests on:
+     Each: { id, ic (its symbol, always the same one), say, tag, sure, why, src, care, at, todo }. tag is the one or two words that say what it rests on:
      Worked for you (their own test), From your nights (a pattern that held up), Studied, or Best guess. */
   function tips(k, x) {
     if (!PARTS[k] || !num(x.bed)) return [];
@@ -73,8 +73,8 @@
       // A heart that settles early on most nights had a calm evening: what is left is its level, and that is fitness.
       if (k === 'Heart rate asleep' && x.settle === 'early' && id === 'train' && !mine) rank -= 10;
       var guess = d.guess || GUESS[k] && GUESS[k][id];
-      return { id: id, rank: rank, say: mine && o.say || d.say(x), tag: mine ? (o.basis === 'test' ? 'Worked for you' : 'From your nights') : guess ? 'Best guess' : id === 'early' ? '' : 'Studied', sure: !!mine,
-        why: heart && id === 'rest' ? 'You may be fighting something off, and that alone changes these readings.' : mine ? o.text : GUESS_WHY[k + ' ' + id] || d.why, src: mine || GUESS_WHY[k + ' ' + id] ? null : d.src || null, care: d.care || '', bars: mine && o.bars || '', at: x.loose ? null : mine && num(o.at) ? o.at : d.at(x), todo: mine && o.say ? o.say : d.todo ? d.todo(x) : d.say(x) };
+      return { id: id, ic: mine && o.ic || d.ic, rank: rank, say: mine && o.say || d.say(x), tag: mine ? (o.basis === 'test' ? 'Worked for you' : 'From your nights') : guess ? 'Best guess' : id === 'early' ? '' : 'Studied', sure: !!mine,
+        why: heart && id === 'rest' ? 'You may be fighting something off.' : mine ? o.text : GUESS_WHY[k + ' ' + id] || d.why, src: mine || GUESS_WHY[k + ' ' + id] ? null : d.src || null, care: d.care || '', bars: mine && o.bars || '', at: x.loose ? null : mine && num(o.at) ? o.at : d.at(x), todo: mine && o.say ? o.say : d.todo ? d.todo(x) : d.say(x) };
     }).filter(Boolean).sort(function (a, b) { return a.rank - b.rank; });
   }
 
