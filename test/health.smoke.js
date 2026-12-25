@@ -67,6 +67,11 @@ const A = open(full()); A.click('vbrowse'); SUBJ.forEach(k => { if (links(A).som
 const rows = links(A).filter(l => l[0] === 'vopen').map(l => l[1]), star = 3, names = rows.slice(star);
 check('no number is listed twice', new Set(names).size === names.length && names.length >= 25, names.filter((x, i) => names.indexOf(x) !== i));
 names.forEach(id => { A.click('vopen', id); check(id + ' opens its chart', /class="ex-name"/.test(A.html()) && clean(A), A.text()); A.back(); check('Back from ' + id + ' is the full list', title(A) === 'Every number'); });
+// Search finds every page of Health by its name, first.
+['Every number', 'Targets', 'What affects you', 'Whole health', 'Look back', 'Last week', 'By month', 'Workout recap'].forEach(name => {
+  A.tab('today'); A.click('au-jump'); A.els.jlist = { innerHTML: '' }; A.els.view.handlers.input({ target: { id: 'jq', value: name.toLowerCase() } }); A.flush(); const list = A.els.jlist.innerHTML, at = list.indexOf('<b>' + name + '</b>'), food = list.indexOf('jump-log');
+  check('search finds ' + name + ', before any food', at > 0 && (food < 0 || food > at), list); if (at > 0) A.click('au-go', '0'); check('and opens ' + name, !/id="jlist"/.test(A.html()) && A.html().includes('<h1') && A.st().sample !== true && clean(A), A.text());
+});
 A.tab('trends'); A.click('vtopic', 'body'); check('a waist belongs to the body, not to blood work', /Waist/.test(A.text()), A.text());
 A.click('vtopic', 'labs'); check('and blood work holds the results', /LDL-C/.test(A.text()) && !/Waist|Systolic/.test(A.text()), A.text());
 A.click('vtopic', 'bp'); check('both numbers of a blood pressure are read together', /12\d\/78/.test(A.text()), A.text());
