@@ -704,7 +704,6 @@ button.bathshot { display: flex; align-items: center; gap: 12px; width: 100%; te
 @media (max-width: 360px) { .mvt { font-size: 13px; } }
 
 /* 0.32: Trends as Metrics, Targets and Patterns. Metrics lists every number by area; each opens the same page. */
-.seg.ttabs { margin-bottom: 10px; } .seg.ttabs button { min-height: 40px; font-weight: 550; }
 .tfind { display: flex; gap: 8px; margin-bottom: 10px; }
 .tfind .logsearch { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; background: var(--sunk); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tfind .logsearch .ic { flex: none; width: 18px; height: 18px; color: var(--muted); }
@@ -741,7 +740,6 @@ button.bathshot { display: flex; align-items: center; gap: 12px; width: 100%; te
   .ptile { padding: 9px 9px; } .ptile > b { font-size: 17px; } .ptile .spark { display: none; } .ptile .pb { justify-content: flex-start; }
   .trow { grid-template-columns: minmax(0, 1fr) minmax(56px, auto) 58px; gap: 6px; } .trow > .spark { display: none; }
   .trow.four { grid-template-columns: minmax(0, 1fr) auto 58px; } .trow.four .was { display: none; }
-  .seg.ttabs button { font-size: 13px; }
 }
 
 /* A few static pinpoints only in the spare space beside Today's title. */
@@ -908,9 +906,9 @@ svg.dial .rg { filter: drop-shadow(0 0 5px rgba(122, 167, 255, .33)); }
 .cnote.stale { background: none; border-left-color: var(--rose); }
 
 /* Segmented tabs and choosers: text, with a glowing rule under the chosen one */
-.seg, .seg.ttabs { background: none; border: 0; border-radius: 0; padding: 0; gap: 6px; border-bottom: 1px solid var(--line); }
-.seg button, .seg.ttabs button { border-radius: 0; color: var(--muted); background: none; }
-.seg button.on, .seg.ttabs button.on { background: linear-gradient(var(--au1), var(--au1)) center bottom / 26px 2.5px no-repeat; color: var(--text); box-shadow: none; font-weight: 600; }
+.seg { background: none; border: 0; border-radius: 0; padding: 0; gap: 6px; border-bottom: 1px solid var(--line); }
+.seg button { border-radius: 0; color: var(--muted); background: none; }
+.seg button.on { background: linear-gradient(var(--au1), var(--au1)) center bottom / 26px 2.5px no-repeat; color: var(--text); box-shadow: none; font-weight: 600; }
 
 /* Inputs: an underline */
 .field input, .field select, .field textarea, .tfind .logsearch, .tfind select, .logsearch { border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; background-color: transparent; }
@@ -966,8 +964,6 @@ input::placeholder, textarea::placeholder { color: #B4BFCE; opacity: 1; }
 /* Trends: a short list of pins first, a single full chart on tap. */
 .trend-head { display: flex; align-items: center; }
 .trend-head h1 { flex: 1; min-width: 0; margin: 0; }
-.trend-head + .ttabs { margin: 0 0 clamp(14px, 3.6vh, 36px); }
-.trend-head + .ttabs button { min-height: 46px; font-size: clamp(14px, 4vw, 17px); }
 .trend-head ~ .tfind { align-items: center; margin: 0 4px 12px; }
 .tfind > div { flex: 1; min-width: 0; }
 .tfind h2 { margin: 0; font: 600 24px/1.3 "Jost", sans-serif; }
@@ -1246,15 +1242,6 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 @media (prefers-reduced-motion: reduce) { .rring .arc { transition: none; } }
 
 /* Log, meal diary and weekly overview. Keep names flexible and amounts aligned. */
-.view .trend-head + .seg.ttabs {
-  display:flex; gap:3px; padding:4px; border:1px solid var(--edge);
-  border-radius:24px; background:var(--glass-nl); margin:0 0 20px;
-}
-.view .trend-head + .seg.ttabs button {
-  flex:1; min-width:0; min-height:44px; border-radius:21px;
-  color:var(--text);
-}
-.view .trend-head + .seg.ttabs button.on { background:var(--au1); color:var(--ink); font-weight:650; }
 .view .glass.card.dlog { margin:0; border:0; background:none; }
 .dlogh h2, #event-options .kicker, .week-view .kicker { color:var(--au1); font-size:13px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; }
 #event-options .kicker { margin:20px 0 6px; }
@@ -1325,7 +1312,6 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 .today-done small { display:block; margin-top:3px; font-size:14px; line-height:1.4; color:var(--muted); }
 
 /* 0.62 Health: the other areas under the weekly overview. */
-.week-view .health-more { margin:26px 0 4px; }
 
 /* One weekly focus. Secondary controls share the spacing of Day details. */
 .week-entry {
@@ -1554,12 +1540,6 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { border-ra
 .au-pins .au-pin:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .au-pins .au-pin span { min-width: 0; overflow-wrap: anywhere; }
 .flagpill { display: inline-block; margin-left: 6px; border-radius: 999px; font-style: normal; line-height: 1.6; vertical-align: 2px; white-space: nowrap; }
-.area-fold > summary { list-style: none; cursor: pointer; border-top: 1px solid var(--line); }
-.area-fold > summary::-webkit-details-marker { display: none; }
-.area-fold > summary b i { font-style: normal; font-weight: 500; color: var(--text2); }
-.area-fold > summary > .ic { flex: none; width: 20px; height: 20px; color: var(--text2); transition: transform .15s var(--ease); }
-.area-fold[open] > summary > .ic { transform: rotate(180deg); }
-.area-fold > .simple-row { border-top: 1px solid var(--line); }
 .logfind { display: flex; align-items: center; gap: 4px; margin: 2px 0 16px; padding: 0 6px 0 4px; }
 .logfind .lf-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 12px; text-align: left; font: inherit; font-size: 16px; }
 .logfind .lf-open .ic { flex: none; width: 20px; height: 20px; }
@@ -1578,9 +1558,6 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { border-ra
 /* ---------- 0.77 clearer Trends ----------
    One comparison (this week against your usual) said in words, the same week page for sleep, recovery and movement
    with seven bars and the usual drawn across them, and the four parts of Trends in one row on every screen. */
-.view .trend-head + .seg.ttabs { margin-bottom: 14px; }
-.view .trend-head + .seg.ttabs button { font-size: clamp(11.5px, 3.6vw, 15.5px); padding: 0 2px; white-space: nowrap; letter-spacing: -.01em; }
-.trend-head + .ttabs + .week-view { margin-top: 0; }
 .verdict { display: flex; align-items: center; gap: 6px; margin: 2px 0 14px; font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
 .verdict .ic { flex: none; width: 18px; height: 18px; stroke-width: 2.4; } .verdict.flat { color: var(--text2); font-weight: 500; }
 .week-view > .verdict { margin: 2px 4px 14px; }
@@ -1602,7 +1579,6 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { border-ra
 .week-view > .wkb + .week-panel { margin-top: 0; }
 .week-panel .between span i { display: block; margin-top: 2px; font-style: normal; font-size: 13.5px; color: var(--text2); }
 .week-view .wkb ~ .kicker { margin-top: 26px; }
-.view .mwhat { margin: -4px 4px 14px; font-size: 14.5px; line-height: 1.45; color: var(--text2); }
 .week-view .kicker i { color: var(--text2); font-family: "Jost", sans-serif; font-size: 13px; }
 .pat-links { margin: 6px 2px 10px; }
 
@@ -1865,13 +1841,12 @@ progress { accent-color: var(--sk-blue); }
 .view .sk-list { margin: 0 0 14px; }
 .view .sk-list .simple-row { border-top: 1px solid var(--sk-line); }
 .view .sk-list .simple-row:first-child { border-top: 0; }
-.view .sk-list .area-fold > summary { border-top: 1px solid var(--sk-line); }
 
 /* ---------- fixes after the first look ---------- */
 .view .sk-hero { display: flex !important; flex-direction: row; }
 .view .sk-tile { display: flex !important; flex-direction: column; align-items: stretch; }
 .view .hsec { flex-direction: row !important; justify-content: space-between; align-items: baseline; }
-.view .seg.sk-on button.on, .view .trend-head + .seg.ttabs.sk-on button.on, .view .seg.ttabs.sk-on button.on { background: none !important; color: #fff !important; box-shadow: none !important; font-weight: 600; }
+.view .seg.sk-on button.on { background: none !important; color: #fff !important; box-shadow: none !important; font-weight: 600; }
 .view .seg button:not(.on) { color: var(--sk-muted) !important; }
 .view .diary-meal.glass { padding: 12px 16px !important; margin: 0 0 14px; }
 .view .diary-meal .between h2 { margin: 0; }
@@ -2226,8 +2201,8 @@ body::before { background: linear-gradient(180deg, rgba(4, 9, 26, .94) 70%, rgba
 .hdr .sub, .hdr .sub.ck, .today-home .sub.ck { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase; color: var(--sk-muted) !important; margin: 0 0 6px; }
 .kicker, .stat .l, .setkick { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase; color: var(--sk-muted) !important; }
 /* Section and card headings (sk-h2): 14.5px spaced capitals. */
-h2, .fhdr h2, .fhdr .ttlin.h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker, .view .week-view .health-more, .view .pin-history > summary b { color: var(--sk-text) !important; }
-.view .week-view > .kicker, .view .week-view .health-more { margin: 28px 2px 12px; }
+h2, .fhdr h2, .fhdr .ttlin.h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker, .view .pin-history > summary b { color: var(--sk-text) !important; }
+.view .week-view > .kicker { margin: 28px 2px 12px; }
 .view .pin-head, .view .au-head, .view .hsec { margin: 26px 0 12px; }
 .muted, .small.muted, .view small, .view i { color: var(--sk-muted); }
 /* Numbers: Jost Light, tabular, units smaller on the baseline. */
@@ -2431,7 +2406,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .view .setkick + .card { padding-top: var(--sk-pad); }
 .view .hsec { padding-left: 0; padding-right: 0; }
 .week-view { margin-left: 0; margin-right: 0; }
-.view .week-view > .kicker, .view .week-view .health-more { margin-left: 0; margin-right: 0; }
+.view .week-view > .kicker { margin-left: 0; margin-right: 0; }
 
 .today-then, .today-home .daynav { margin-left: 0; margin-right: 0; }
 .field span { margin-left: 0; }
@@ -2470,7 +2445,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .setrow:not(.first) { margin-top: 8px; }
 .setrow:not(.first) .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Page text and the plain lists on a page start at the same edge as the cards. */
-.trend-head ~ .tfind, .view .mwhat, .pat-links, .pin-list, .view .ttitle { margin-left: 0; margin-right: 0; }
+.trend-head ~ .tfind, .pat-links, .pin-list, .view .ttitle { margin-left: 0; margin-right: 0; }
 .today-fold, .view > .week-entry { margin-left: 0; margin-right: 0; }
 .shead + .kicker, .fsearch .kicker { margin-left: 0; }
 /* Numbers are Jost Light and card headlines are regular, here as everywhere else (Duskfall 03). */
@@ -2684,11 +2659,6 @@ html.sk-under.sk-moved body::before { opacity: 1; }
    0.97 Trends: Points, Explore, Targets, Patterns
    ========================================================================== */
 .view .pt-h { margin: 26px 0 12px; }
-.view .pt-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.view .pt-tile { min-height: 94px; padding: 11px 12px; border-radius: var(--sk-r); text-align: left; color: var(--sk-text); background: var(--sk-glass); box-shadow: var(--sk-shadow); }
-.pt-tile span, .pt-tile small { display: block; font: 400 13.5px/1.3 var(--sk-body); color: var(--sk-muted-frost); }
-.pt-tile b { display: block; font: 300 29px/1.2 var(--sk-display); font-variant-numeric: tabular-nums; }
-.pt-tile small.up { color: var(--sk-good, #9FFFE6); } .pt-tile small.dn { color: var(--sk-low, #FFB0C8); }
 .view .glass.card.pt-card { padding: 17px var(--sk-pad); margin-bottom: 12px; }
 .pt-top { display: flex; align-items: flex-start; gap: 12px; }
 .pt-top > span { flex: 1; min-width: 0; }
@@ -2717,7 +2687,7 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .ex-card .chgline { margin: 2px 0 8px; } .view .ex-card .cfoot { margin-top: 6px; }
 .exkey { display: flex; flex-wrap: wrap; gap: 4px 16px; } .exkey span { display: flex; align-items: center; gap: 7px; }
 .exkey i.band { width: 16px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--sk-a1) 24%, transparent); } .exkey i.goal { width: 16px; border-top: 2px dotted var(--sk-a1); }
-.ex-range { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0 12px; border-radius: var(--sk-r-btn); background: rgba(var(--sk-fg), .06); }
+.ex-range { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 10px 0 12px; border-radius: var(--sk-r-btn); background: rgba(var(--sk-fg), .06); }
 .view .ex-range button { min-height: 44px; padding: 0; border-radius: var(--sk-r-btn); font: 400 14.5px/1.2 var(--sk-body); color: var(--sk-muted-frost); } .view .ex-range button.on { font-weight: 600; color: var(--sk-text); background: rgba(var(--sk-fg), .14); }
 .view .glass.card.ex-stats { display: flex; padding: 13px 4px; }
 .ex-stats > * { flex: 1 1 0; min-width: 0; padding: 0 8px; text-align: center; color: var(--sk-text); } .ex-stats > * + * { border-left: 1px solid var(--sk-line); }
@@ -2734,7 +2704,6 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .view .pat-links { margin: 14px 0; }
 .view .glass.card > details.more:first-child, .view .glass.card > details.more:first-child > summary { border-top: 0; }
 .view .glass.card:has(> details.more:first-child) { padding-top: 6px; padding-bottom: 6px; }
-.view .pt-tile { display: flex; flex-direction: column; justify-content: flex-start; }
 .view .nttip .stepact .linkbtn { margin-left: 0; } .view .nttip .stepact { column-gap: 16px; }
 .view .nttip .stepact .btn { padding: 0 16px; font-size: 14.5px !important; letter-spacing: 0 !important; text-transform: none !important; }
 .badge { flex: none; }
@@ -2745,7 +2714,6 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .sc-v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .sc-v i { font-style: normal; color: var(--muted); } .sc-v b { display: inline-block; min-width: 2.1em; font-weight: 600; }
 .sc-a .sc-d { font-weight: 600; } .sc-key { margin: 10px 0 0; }
 .sc-row .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.view .ex-card .mwhat { margin: 10px 0 10px; padding-top: 10px; border-top: 1px solid var(--sk-line); }
 .fd-two { display: flex; align-items: center; gap: 4px; flex: none; } .fd-two .linkbtn { min-height: 44px; min-width: 44px; padding: 0 10px; }
 
 /* 0.99.1: Ev's two screenshots of Dec 21 2026, and the same kinds of slips found on the other screens. */
@@ -2766,34 +2734,13 @@ html:has(.view.review-open) #fade { display: none; }
 /* ==========================================================================
    Longevity: the card at the top of Health, and its detail
    ========================================================================== */
-.view .lg-card { display: block !important; width: 100%; margin: 0 0 16px !important; padding: 17px var(--sk-pad) 12px !important; text-align: left; color: var(--sk-text); }
-.lg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 6px; } .lg-top > span { min-width: 0; } .lg-top .kicker { display: block; margin: 0; }
-.view .lg-card .sk-num { flex: none; font: 300 54px/.95 var(--sk-display) !important; letter-spacing: -.02em !important; }
-.view .lg-card .sk-num.none { color: var(--sk-muted-frost) !important; }
-.lg-sub { display: block; margin-top: 4px; font: 400 13.5px/1.35 var(--sk-body); color: var(--sk-muted-frost); }
 .lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
 .pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
 .lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
-/* Explore as topics (0.100, Ev's pick B+D): the topic on top, what changed in words under it, the rest in one line. */
 .view .ex-name { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 8px; }
 .view .ex-name h2 { flex: 1; min-width: 0; margin: 0; font: 500 21px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
 .view .ex-name .star { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; }
 .view > .ex-sub { margin: 0 0 12px; }
-.view .glass.card.topic { display: block; width: 100%; padding: 6px 20px 14px; text-align: left; }
-.topic .tphd { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0; background: none; border: 0; color: var(--text); text-align: left; }
-.topic .tphd b { flex: 1; min-width: 0; font: 500 19px/1.25 var(--sk-body); }
-.topic .tphd em, .view .topic .tpsame { font: 400 14.5px/1.45 var(--sk-body); font-style: normal; color: var(--sk-muted); }
-.topic .tphd .ic { flex: none; }
-.topic .tpline { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; background: none; border: 0; border-top: 1px solid var(--sk-line); color: var(--text); text-align: left; font: 400 16px/1.35 var(--sk-body); }
-.topic .tpline > span { min-width: 0; } .topic .tpline em { font-style: normal; font-weight: 500; font-size: inherit; color: var(--sk-soft); }
-.topic .tpline b { flex: none; font: 400 17px/1.3 var(--sk-display); font-variant-numeric: tabular-nums; }
-.view .topic .tpsame { display: block; margin: 0; padding: 8px 0 0; }
-.view .glass.card.tpcard { display: block; width: 100%; padding: 16px 20px; text-align: left; color: var(--text); }
-.tpcard .tptop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.tpcard .tptop b { font: 500 17px/1.3 var(--sk-body); } .tpcard .tptop em { flex: none; font: 300 22px/1.2 var(--sk-display); font-style: normal; }
-.view .tpcard > i { display: block; margin: 2px 0 8px; font: 400 14.5px/1.4 var(--sk-body); font-style: normal; color: var(--sk-muted); }
-.tpcard .pin-chart { display: block; width: 100%; height: auto; } .tpcard .pin-chart path { display: none; } .tpcard .pin-chart polyline { stroke-width: 1.1; } .tpcard .pin-chart circle { r: 1.8px; }
-.view .topic .tphd + .tpsame { padding-top: 0; }
 
 /* ==============================================================================================================
    0.102 Duskfall 2.1 (Ev's One look picks, Dec 22 2026): one frosted card everywhere with a faint outline and a raised
@@ -2803,7 +2750,7 @@ html:has(.view.review-open) #fade { display: none; }
 /* The cards are frosted glass on every screen now, so their secondary text is the lighter one everywhere. */
 .view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .nstep, .daily-meter, .logstats, .week-view.tgt, .cnote), .sheet .glass { --sk-muted: var(--sk-muted-frost); --muted: var(--sk-muted-frost); --text2: var(--sk-muted-frost); --mist: var(--sk-muted-frost); }
 /* Titles of cards, sections and sheets: mint, wide capitals. Page titles stay white and larger. */
-h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker, .view .week-view .health-more, .view .pin-history > summary b, .view .pt-h, .view.sk-home .kicker {
+h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker, .view .pin-history > summary b, .view .pt-h, .view.sk-home .kicker {
   font: 500 12.5px/1.35 var(--sk-display) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase !important; color: var(--sk-soft) !important; }
 /* A tile or a chip-sized thing inside a card has the outline only: raised on raised looks muddy. */
 .view :is(.glass, .duenow, .nstep, .hlist) :is(.glass, .iconbtn, .addb, .fd-scan, .logfind, .logsearch):not(.sheetwrap *), .sheet :is(.iconbtn, .addb) { box-shadow: var(--sk-line-in) !important; }
@@ -2815,8 +2762,6 @@ h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .
 :is(.view .pt-bed, .view .pt-aff, .view .ex-week, .view .ex-name, .dmid) h2, .view h2.week-lead, h2.df-name, .view h2.df-name, .fhdr .ttlin { color: var(--sk-text) !important; }
 /* The small tiles name what they show in the same mint capitals, a little closer together so the words fit. */
 .view .au-pin > span:first-child { color: var(--sk-soft) !important; }
-.view .pt-tile > span { font: 500 min(11.5px, 2.8vw)/1.45 var(--sk-display); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-soft); }
-.view .topic .tphd b { font: 500 12.5px/1.35 var(--sk-display); letter-spacing: var(--sk-ls); text-transform: uppercase; color: var(--sk-soft); }
 .view .sk-tile { padding: min(20px, 4.8vw) min(20px, 4.8vw) 0 !important; }
 :is(.logfind, .logsearch) .iconbtn { box-shadow: var(--sk-line-in) !important; }
 #pin-results { margin-top: 14px; } #pin-results > p { margin: 14px 0; }
@@ -3015,7 +2960,6 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .view .hrbtns .btn { margin: 0; } .hrw .offb { margin: 10px 0 14px; }
 
 /* ---------- Whole health (Everett's pick, Dec 22 2026: Wheel) ---------- */
-.view .wh-door { margin-bottom: var(--sk-gap); }
 .wh-wheel { --wh-good: var(--sk-a1); --wh-mid: var(--sk-a2); --wh-work: #FFB9A8; display: block; width: 100%; max-width: 460px; margin: 0 auto var(--sk-gap); overflow: visible; }
 .wh-wheel g { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 .wh-wheel .bed { fill: rgba(255, 255, 255, .05); } .wh-wheel .sel .bed { fill: rgba(255, 255, 255, .14); } .wh-wheel g:focus-visible .bed { stroke: #fff; stroke-width: 1.5; }
@@ -3064,8 +3008,6 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .view .when { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(105px * var(--tz, 1))), 1fr)); }
 .view .scale5 button { font-size: calc(12.5px * min(1, 1.1 / var(--tz, 1))); } .view .cy-flow button { font-size: calc(12.5px * min(1, 1.05 / var(--tz, 1))); }
 .view .dstrip button { font-size: calc(13px / var(--tz, 1)); }
-.view .pt-tile > span { font-size: calc(11.5px * min(1, 1.1 / var(--tz, 1))); }
-@media (max-width: 370px) { .view .pt-tile > span { font-size: calc(11px / var(--tz, 1)); letter-spacing: 0; } }
 .view .chips > .chip { white-space: normal; text-align: left; }
 .grid2:has(input[type=date], input[type=time]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(105px * var(--tz, 1))), 1fr)); }
 .view :is(.when, .grid2) input:is([type=date], [type=time]) { padding-inline: 8px; }
@@ -3136,3 +3078,35 @@ input::placeholder, input { text-overflow: ellipsis; }
 .pt-help .pt-bar i { height: 10px; } .pt-help .pt-bar u { background: #7180B8; } .pt-help .pt-bar.w u { background: #BAF8F0; }
 .pt-help.doc > summary b, .pt-help.doc > summary > .ic:first-child { color: #FFB0C8; }
 .sheet .parts .row:has(.pt-help) { flex-wrap: wrap; }
+
+/* ===== 0.140 Health: one list, a page for each subject (hl-) ===== */
+.view .trend-head h1 { flex: 1; min-width: 0; }
+.view .hl-long { display: flex !important; align-items: center; justify-content: space-between; gap: 14px; width: 100%; margin: 0 0 12px !important; padding: 14px var(--sk-pad) !important; text-align: left; color: var(--sk-text); }
+.hl-long > span { min-width: 0; } .hl-long small { display: block; margin-top: 4px; font: 400 15px/1.35 var(--sk-body); color: var(--sk-muted-frost); } .view .hl-long .sk-num { flex: none; font: 300 46px/1 var(--sk-display) !important; }
+.view .hl-tip { display: flex !important; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0 0 14px; padding: 6px 14px 6px 16px; border: 0; border-radius: 20px; color: var(--sk-text); font: 400 16px/1.3 var(--sk-body); text-align: left; } .hl-tip > span { flex: 1; min-width: 0; } .hl-tip em { flex: none; font: 400 19px/1.2 var(--sk-display); font-style: normal; } .hl-tip em small { font: 400 13px/1.2 var(--sk-body); color: var(--sk-muted-frost); }
+.view .hl-cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0 0 8px; } .hl-ok { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ok); } .hl-ok .ic { width: 17px; height: 17px; }
+.hl-subs .simple-row > span:not(.badge) { flex: 1; min-width: 0; } .hl-subs small .dx { font-size: inherit; font-style: normal; white-space: nowrap; }
+.hl-v { flex: none; margin-left: auto; font: 400 19px/1.2 var(--sk-display); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; } .view .hl-v small { display: inline; font-size: 13px; color: var(--sk-muted); }
+/* Small squares: a symbol over its name. */
+.view .hl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(96px * var(--tz, 1)), 1fr)); gap: 9px; margin: 16px 0 0; }
+.view .hl-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.view .hl-tiles button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 88px; padding: 10px 6px; border: 0; border-radius: 20px; background: var(--sk-glass); box-shadow: var(--sk-shadow); color: var(--sk-text); text-align: center; }
+.hl-tiles .ic { width: 22px; height: 22px; } .hl-tiles b { max-width: 100%; font: 500 14px/1.25 var(--sk-body); overflow-wrap: anywhere; } .hl-tiles small { font: 400 13px/1.25 var(--sk-body); color: var(--sk-muted-frost); } .hl-tiles small em { font-style: normal; font-size: inherit; } .hl-tiles small .ic { width: 16px; height: 16px; vertical-align: -2px; }
+/* The number that stands for a subject. */
+.view .hl-hero { padding: 18px var(--sk-pad) 12px !important; } .hl-top { display: flex; justify-content: space-between; gap: 12px; } .hl-big { flex: 1; min-width: 0; } .hl-big b.sk-num { display: block; margin: 4px 0 2px; font: 300 44px/1.1 var(--sk-display) !important; } .hl-big b small { font-size: 18px; } .view .hl-big p { margin: 0 0 14px; font: 400 16px/1.4 var(--sk-body); color: var(--sk-muted-frost); } .hl-big .dx { font-style: normal; font-size: inherit; }
+.hl-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; max-width: 45%; text-align: right; } .hl-side .iconbtn { margin: -8px -8px 0 0; } .view .hl-side p { margin: auto 0 14px; font: 400 14px/1.35 var(--sk-body); color: var(--sk-muted-frost); } .hl-side p b { display: block; font: 400 21px/1.25 var(--sk-display); color: var(--sk-text); }
+.hl-chart { display: block; width: 100%; margin: 12px 0 0; padding: 0; background: none; border: 0; color: inherit; text-align: left; }
+.hl-bpline { display: block; width: 100%; height: auto; margin-top: 14px; } .hl-bpline text { font: 400 12px var(--sk-body); fill: var(--sk-muted); }
+.hl-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 14px; } .hl-days button { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; min-height: 112px; padding: 0; background: none; border: 0; color: var(--sk-text); } .hl-days i { width: 100%; max-width: 30px; min-height: 3px; border-radius: 6px; background: rgba(180, 192, 255, .42); } .hl-days .now i { background: var(--sk-aurora-diag); } .hl-days b { margin-top: 6px; font: 500 calc(13px * min(1, 1.15 / var(--tz, 1)))/1.2 var(--sk-body); font-variant-numeric: tabular-nums; } .hl-days span { font: 400 calc(12.5px * min(1, 1.15 / var(--tz, 1)))/1.4 var(--sk-body); color: var(--sk-muted); }
+.view .hl-tgt { padding-block: 6px !important; } .hl-tgt > .tgrow:first-child { border-top: 0 !important; } .hl-tgt .kicker { padding-top: 10px; } .tgp .ic { width: 20px; height: 20px; }
+.hl-read { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 0; background: none; border: 0; border-top: 1px solid var(--sk-line); color: var(--sk-text); text-align: left; } .hl-read:first-child { border-top: 0; } .hl-read > span:first-child { flex: 1; min-width: 0; } .hl-read b { display: block; font: 500 16px/1.3 var(--sk-body); } .hl-read small { font: 400 14px/1.35 var(--sk-body); color: var(--sk-muted); } .hl-read > span > small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; } .hl-read small .dx { font-style: normal; font-size: inherit; }
+.hl-read > em { flex: none; min-width: 62px; font: 400 18px/1.2 var(--sk-display); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; } .hl-read > em small { font-size: 12.5px; } .hl-read .spark { flex: none; } .hl-ln { display: inline-flex; align-items: center; gap: 4px; } .hl-ln .ic { width: 14px; height: 14px; }
+.hl-next { display: flex; gap: 10px; margin: 18px 0 4px; } .hl-next button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 14px; border-radius: 26px; border: 0; background: var(--glass2); color: var(--sk-text); font: 500 15px/1.2 var(--sk-body); } .hl-next button:last-child { justify-content: flex-end; text-align: right; } .hl-next span { min-width: 0; overflow-wrap: anywhere; } .hl-next .ic, .hl-next .chev { flex: none; width: 18px; height: 18px; }
+.hl-lifts summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 6px 0; list-style: none; } .hl-lifts summary::-webkit-details-marker { display: none; } .view .hl-lifts summary::after { content: none !important; } .hl-lifts details + details { border-top: 1px solid var(--sk-line); } .hl-lifts b { display: block; font: 500 16px/1.3 var(--sk-body); } .hl-lifts small { font: 400 14px/1.35 var(--sk-body); color: var(--sk-muted); } .hl-lifts summary .ic { flex: none; width: 20px; height: 20px; color: var(--sk-muted); } .view .hl-lifts p { display: flex; gap: 14px; margin: 0; padding: 7px 0; font: 400 15px/1.35 var(--sk-body); } .hl-lifts p span { flex: 0 0 62px; color: var(--sk-muted); }
+/* An explanation behind a small "i", and a list folded to one line. */
+.hl-i { margin: 2px 0 0; } .hl-i summary { display: flex; justify-content: flex-end; align-items: center; width: 44px; min-height: 44px; margin: -6px -10px -8px auto; list-style: none; } .hl-i summary::-webkit-details-marker { display: none; } .view .hl-i summary::after { content: none !important; } .hl-i summary i { display: grid; place-items: center; width: 24px; height: 24px; margin-right: 10px; border-radius: 50%; border: 1.3px solid var(--sk-muted); color: var(--sk-muted-frost); font: 500 13px/1 var(--sk-body); font-style: normal; } .hl-i[open] summary i { background: rgba(var(--sk-fg), .16); color: var(--sk-text); } .view .hl-i p { margin: 6px 0 10px; font: 400 15px/1.45 var(--sk-body); color: var(--sk-muted-frost); }
+.hl-none { margin: 6px 0 0; } .hl-none > summary { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px; list-style: none; font: 500 15.5px/1.3 var(--sk-body); color: var(--sk-soft); } .hl-none > summary::-webkit-details-marker { display: none; } .view .hl-none > summary::after { content: none !important; } .hl-none > summary i { font-style: normal; color: var(--sk-muted); } .hl-none > summary .ic { margin-left: auto; width: 20px; height: 20px; color: var(--sk-muted); } .view .hl-none > p { margin: 0 4px 8px; font: 400 15px/1.45 var(--sk-body); color: var(--sk-muted-frost); }
+.hl-start b { display: block; font: 300 26px/1.25 var(--sk-display); } .view .hl-start p { margin: 6px 0 14px; }
+.hl-v.no { color: var(--sk-muted); }
+.view .hl-tgt .linkbtn { min-height: 44px; } .view .verdict .dx, .view .chgline .dx { font-style: normal; font-size: inherit; }
+@media (max-width: 350px) { .view .trend-head h1 { font-size: 15px !important; letter-spacing: .1em !important; } .hl-next button { padding-inline: 10px; gap: 6px; font-size: 14px; } .hl-next button:first-child svg:nth-of-type(2), .hl-next button:last-child svg:nth-of-type(1) { display: none; } }

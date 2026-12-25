@@ -1,4 +1,4 @@
-# Today on one screen (0.32.0), and Trends as Points, Explore, Targets and Patterns (0.97.0)
+# Today on one screen (0.32.0), and Health as one list with a page for each subject (0.140.0)
 
 ## Today
 
@@ -13,56 +13,58 @@ The one next step, the roadmap row and the sync line follow.
 The walk estimate uses about 0.055 kcal per kg per minute when a weight is known and 4.5 kcal a minute otherwise,
 rounded to five minutes. It is a rough guide, not a measurement.
 
-## Trends
+## Health
 
-Trends has four parts, switched at the top. The saved ids `overview` and `metrics` still open Points and Explore.
+The tab is called Health; the code still says `trends`. Its first page is a list, with as few words as it can have:
 
-**Points** is the first page. Three tiles give the average Readiness, Sleep and Movement score of the last 7 days and the
-change from the 7 before; Movement leaves today out. A score is a weighted average of its parts, so each part has a share
-of the 100 points and earns some of it every day (`js/points.js`). A part with no reading has no share that day. The
-points missed are the share minus what was earned. The points a night under 7 hours loses to its ceiling count toward
-Total sleep.
+- Longevity with this week's one step, then the tip worth the most points.
+- Ten subjects, always in the same order (`SUBJ`), each with its symbol, one number and an arrow when it moved. Bathroom and
+  care shows only its name.
+- Checkups, then small squares for Targets, What affects you, Whole health, Last week, Look back and Every number.
 
-"Costing You Points" shows at most one card per score, the biggest gain first. It needs 4 scored days and a gain of at
-least 3 points, and leaves out parts nobody can act on. Evidence is shown only when it qualifies: a pattern that held up
-(see [PATTERNS.md](PATTERNS.md)), a repeated comparison, the bedtime scores, or two groups of at least 6 days whose gap is
-more than twice what chance gives. Sample data never gets a comparison or a reminder, and while the sleep-window program
-runs nothing here asks for an earlier bedtime. "More" holds the week against your usual, the workout recap, the week and
-month look-backs, and the areas without a score.
+**A subject's page** (`viewSubject`) has the same order every time: the main number against the usual with seven days as
+bars, this week's targets for it, what would help, every reading, then squares for its score, its rating and what affects
+it. The two subjects beside it are at the bottom, or a sideways swipe away. Every number belongs to one subject
+(`subjOf`), so nothing is listed twice.
 
-**Explore** lists the topics (AREAS), always in the same order. Each names what moved in the chosen range against the one
-before, in words, and what stayed about the same in one line. Bathroom and sexual health show only their name. A change opens
-its chart, a topic opens all of its charts, and Back returns to where the chart was opened. The chart page has the average
-and the change, the chart (touch a day to see what was logged), the usual range, the goal when there is one, the highest and
-lowest days, the weekdays, and how to read the comparison. All metrics, at the bottom, is the full list with its search: up
-to six starred metrics first, then every one by area. Numbers logged by name (a lab result, a
-test, a body measurement) become metrics of their own, one per name and unit, as soon as they have one reading.
+**Seven days** is the first range, compared with "your usual", the four weeks before. Longer ranges compare with the same
+stretch before. The range goes back to seven days when the tab is tapped.
 
-Both periods use one source, a day with no reading is a gap, a running total leaves today out, and a measure needs three
-readings before it is averaged. A second metric is dashed and drawn on its own scale, so only the shapes can be compared.
+**An explanation** sits behind a small i (`why`), never on the page itself. Symbols follow [SYMBOLS.md](SYMBOLS.md).
 
-**Targets** replaces the old "Optimization" card. It shows this week, Monday to today, against each target that is
-set: sleep, active calories, steps, cardio minutes, strength days, and protein and fiber when they have a goal. Each
-line gives where you are, the target, and one of four standings.
+**What would help** (`viewHelp`, `pointCards`) shows at most one card per score, the biggest gain first. A score is a weighted
+average of its parts, so each part has a share of the 100 points and earns some of it every day (`js/points.js`). It needs 4
+scored days and a gain of at least 3 points, and leaves out parts nobody can act on. Evidence is shown only when it
+qualifies: a pattern that held up (see [PATTERNS.md](PATTERNS.md)), a repeated comparison, the bedtime scores, or two groups
+of at least 6 days whose gap is more than twice what chance gives. Sample data never gets a comparison or a reminder, and
+while the sleep-window program runs nothing here asks for an earlier bedtime. A subject's page shows the card for its own
+score; the score's sheet has the shorter tips for each part.
+
+**Every number** (`viewTrends`) is the full list with its search: up to six starred first, then by subject. Numbers logged
+by name (a lab result, a test, a body measurement) become metrics of their own, one per name and unit, as soon as they have
+one reading. Both periods use one source, a day with no reading is a gap, a running total leaves today out, and a measure
+needs three readings before it is averaged. A second metric is dashed and drawn on its own scale, so only the shapes can be
+compared.
+
+**Targets** shows this week, Monday to today, against each target that is set, with one of four standings.
 
 - On target: the week's target is met (for an average, within 2% of it).
 - On the way: a weekly total is at least 90% of what the days already over asked for. An average within 10% reads "Close".
 - Behind: short of that.
 - No data yet: nothing recorded this week. It is never counted as a miss.
 
-Rest days ask for nothing. Under it, the last four weeks are set against the four before for the main numbers, and
-"More checks" keeps the slower comparisons (the same workout over time, readiness against morning energy, labs as logged).
+Rest days ask for nothing. Under it, the last four weeks are set against the four before, and "More checks" keeps the slower
+comparisons.
 
-**Patterns** starts with the average sleep score by bedtime. It names a best half hour only when the scores differ by 3
-points or more. Then the one optional suggestion, the forecast when it has beaten the plain average, the patterns that held
-up, and the exploratory comparisons in a fold.
+**What affects you** (`movesBody`) has the best bedtime, only when the scores differ by 3 points or more, the one optional
+suggestion, the forecast when it has beaten the plain average, what holds up, and the other comparisons in a fold.
 
 ## Code
 
 `js/clear.js` holds the parts that can be tested without a screen: `energy`, `walkMin` and `standing`. The views are in
-`js/app.js` (`calTile`, `moveConsole`, `quickStarts`, `viewPoints`, `pointPlan`,
-`metricList`, `viewArea`, `viewTargets`, `movesBody`). Starred
-metrics are saved as `S.trendPins`.
+`js/app.js`, under "0.140 Health". Starred metrics are saved as `S.trendPins`. The saved ids of the old tabs and topics
+(`explore`, `patterns`, `recovery`, `habits` and so on) still open the right page (`SUBJOLD`). `test/health.smoke.js` opens
+every subject, every link on it and the way back.
 
 ## Scoring (0.101.0)
 

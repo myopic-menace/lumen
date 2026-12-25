@@ -27,27 +27,32 @@ const mins = t => { const m = /(?:(\d+)h )?(\d+) ?m/.exec(t); return m ? +(m[1] 
     check(day + ' ' + what + ': the averages and the change between them are right', (now === null || now === want[0]) && (was === null || was === want[1]) && gap === Math.abs(want[0] - want[1]), 'shows ' + got + ', worked out ' + want + '\n' + page.slice(0, 900));
   };
 
+  // A subject's page and its chart. Seven days are held against the 4 weeks before them, longer ranges against their own length.
   [7, 30, 90].forEach(len => {
-    const t = page(() => { A.click('vtab', 'explore'); A.click('vtopic', 'sleep'); A.range(len); }), m = /Time asleep (\d+h \d\dm) (?:↓|↑) (.*?) (?:less|more)/.exec(t);
-    const mine = i => over('sleep', SC.addDays(day, -len * i), len), steady = /Time asleep (\d+h \d\dm) About the same/.exec(t), name = 'Explore, ' + len + ' days';
-    if (len === 90 || steady) check(day + ' ' + name + ': names what it compares', t.includes('Your last ' + len + ' days, compared with the ' + len + ' before.') && mins((m || steady)[1]) === mine(0), t.slice(0, 700));
-    else say(name, t, 'Your last ' + len + ' days, compared with the ' + len + ' before.', mins(m[1]), null, mins(m[2]), mine);
-    const c = page(() => { A.click('vopen', 'sleep:total'); A.range(len); }), x = /(\d+h \d\dm) average (?:↓|↑) (.*?) (?:less|more) than the \d+ days before/.exec(c), b = /averaged (\d+h \d\dm) over/.exec(c);
-    if (x && b) say('chart, ' + len + ' days', c, 'than the ' + len + ' days before', mins(x[1]), mins(b[1]), mins(x[2]), mine);
+    const than = len === 7 ? 'your usual' : 'the ' + len + ' days before', mine = i => i ? over('sleep', SC.addDays(day, -len), len === 7 ? 28 : len) : over('sleep', day, len), gap = Math.abs(mine(0) - mine(1));
+    const t = page(() => { A.click('vtopic', 'sleep'); A.range(len); }), m = /Time asleep (\d+h \d\dm) (?:[↓↑] (\d+h \d\dm|\d+ min) vs (your usual|the \d+ days before)|About the same|Still learning)/.exec(t);
+    check(day + ' Sleep, ' + len + ' days: the average is right, and so is the change it shows', m && mins(m[1]) === mine(0) && (!m[2] || mins(m[2]) === gap && m[3] === than), (m && m[0]) + ', worked out ' + mine(0) + ' and ' + gap);
+    const spoke = /aria-label="(\d+h \d\dm|\d+ min) (less|more) than (your usual|the \d+ days before)"/.exec(A.html());
+    check(day + ' Sleep, ' + len + ' days: the arrow is spoken as a whole sentence', !(m && m[2]) || spoke && mins(spoke[1]) === gap && spoke[2] === (mine(0) < mine(1) ? 'less' : 'more') && spoke[3] === than, spoke && spoke[0]);
+    const c = page(() => { A.click('vopen', 'sleep:total'); A.range(len); }), x = /(\d+h \d\dm) average [↓↑] (\d+h \d\dm|\d+ min) vs (your usual|the \d+ days before)/.exec(c), b = /averaged (\d+h \d\dm) over/.exec(c);
+    if (x && b) say('chart, ' + len + ' days', c, 'vs ' + than, mins(x[1]), mins(b[1]), mins(x[2]), mine);
+    else check(day + ' chart, ' + len + ' days: names what it compares', len === 90 || /About the same as/.test(c), c.slice(0, 700));
   });
+  // The first page says the same as the page behind it.
+  const front = page(() => {}), row = /Sleep (?:[↓↑] (\d+h \d\dm|\d+ min) )?(\d+h \d\dm)/.exec(front), hero = /Time asleep (\d+h \d\dm)/.exec(open(['vtopic', 'sleep']));
+  check(day + ' the first page and the Sleep page show the same average', row && hero && row[2] === hero[1] && mins(row[2]) === over('sleep', day, 7), row && row[0]);
   const wk = open(['vusual']), w = /You slept (.*?) (?:less|more) than usual (\d+h \d\dm) a night usual (\d+h \d\dm)/.exec(wk), base = (k, i) => i ? over(k, SC.addDays(day, -7), 28) : over(k, day, 7);
-  if (/Your sleep is about the same as usual/.test(wk)) check(day + ' this week: names what it compares', wk.includes('Your last 7 days, compared with the 4 weeks before.') && Math.abs(base('sleep', 0) - base('sleep', 1)) < 30, wk.slice(0, 900));
-  else say('this week', wk, 'Your last 7 days, compared with the 4 weeks before.', w && mins(w[2]), w && mins(w[3]), w && mins(w[1]), i => base('sleep', i));
+  if (/Your sleep is about the same as usual/.test(wk)) check(day + ' this week: names what it compares', wk.includes('7 days vs the 4 weeks before') && Math.abs(base('sleep', 0) - base('sleep', 1)) < 30, wk.slice(0, 900));
+  else say('this week', wk, '7 days vs the 4 weeks before', w && mins(w[2]), w && mins(w[3]), w && mins(w[1]), i => base('sleep', i));
   const h = /HRV (\d+) ms, (\d+) ms (?:lower|higher)/.exec(wk);
-  if (h) say('this week, HRV', wk, 'compared with the 4 weeks before', +h[1], null, +h[2], i => base('hrv', i));
-  const tg = open(['vtab', 'targets']), four = 'Last 4 weeks, compared with the 4 before';
+  if (h) say('this week, HRV', wk, 'vs the 4 weeks before', +h[1], null, +h[2], i => base('hrv', i));
+  const tg = open(['vtab', 'targets']), four = '4 weeks vs the 4 before';
   const t = /Time asleep (\d+h \d\dm) → (\d+h \d\dm) (?:↓|↑) (\d+h \d\dm|\d+ min)/.exec(tg), s = /Steps ([\d,]+) → ([\d,]+) steps/.exec(tg);
   if (t) say('four weeks', tg, four, mins(t[2]), mins(t[1]), mins(t[3]), i => over('sleep', SC.addDays(day, -28 * i), 28));
   check(day + ' four weeks: this morning’s steps are not counted as a day', s && num(s[2]) === over('steps', SC.addDays(day, -1), 28) && num(s[1]) === over('steps', SC.addDays(day, -29), 28), s && s[0] + ' ' + over('steps', SC.addDays(day, -1), 28));
   const lw = open(['vlastweek']), l = /Sleep a night \d recorded days (?:up|down) (\d+) min (\d+h \d\dm) before (\d+h \d\dm)/.exec(lw), sun = SC.addDays(day, -((new Date(day + 'T12:00:00Z').getUTCDay()) || 7));
   if (l) say('last week', lw, 'Monday to Sunday, compared with the week before.', mins(l[2]), mins(l[3]), +l[1], i => over('sleep', SC.addDays(sun, -7 * i), 7));
   else check(day + ' last week: names what it compares', lw.includes('Monday to Sunday, compared with the week before.'), lw.slice(0, 600));
-  check(day + ' points: the three scores say they are 7 days', open(['vtab', 'points']).includes('Your last 7 days, compared with the 7 before.'));
 
   // Open a day from a chart, then go back.
   const past = SC.addDays(day, -3), chart = page(() => { A.click('vopen', 'sleep:total'); A.range(30); A.click('vpick', past); });

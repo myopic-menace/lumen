@@ -13,7 +13,7 @@ function press(s, sys, dia, days) { for (var k = 0; k < days; k++) { LS.add(s, '
 
 /* ---- opens from the top of Trends ---- */
 var A = page(); A.tab('trends'); var h = A.html();
-check('the row is first on Trends', h.indexOf('data-id="whole"') > 0 && h.indexOf('data-id="whole"') < h.indexOf('lg-card'), A);
+check('Health has a way in', /data-act="mopen" data-id="whole"><svg class="ic".*?<b>Whole health<\/b>/.test(h), A);
 A.click('mopen', 'whole'); h = A.html();
 check('the wheel has twelve named petals', (h.match(/data-act="mwhsel"/g) || []).length === 12 && /of 12 rated/.test(h) && /aria-label="Blood pressure: Not enough readings"/.test(h) && clean(A), A);
 check('and one next step', (A.text().match(/Your one next step/g) || []).length === 1, A);
@@ -23,7 +23,7 @@ WH.KEYS.forEach(function (k) {
   A.click('mwhopen', k); check(k + ' has a page', /How it is rated/.test(A.text()) && clean(A), A);
   A.back(); check('back from ' + k + ' is the wheel', /wh-wheel/.test(A.html()), A);
 });
-A.back(); check('and back again is Trends', /Costing You Points/.test(A.text()), A);
+A.back(); check('and back again is Trends', /<h1>Health<\/h1>/.test(A.html()), A);
 
 /* ---- what the readings say ---- */
 A = page(function (s) { press(s, 134, 78, 4); }); A.click('mopen', 'whole');
