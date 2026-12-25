@@ -8,7 +8,7 @@ t('every part of every score is known here, by the name the score uses', () => {
   const day = SC.day({ '2026-12-10': { total: 27000, bedStart: '2026-12-09T22:30', bedEnd: '2026-12-10T06:30', hrv: 40, hrAvg: 55, steps: 6000 } }, '2026-12-10', { train: () => ({ mod: 20, vig: 0, str: 0 }) }), all = ['sleep', 'readiness', 'activity'].flatMap(k => day[k].parts.map(p => p.k));
   assert.deepEqual(all.filter(k => !PARTS.includes(k)), []); assert.ok(all.length >= 13);
 });
-t('with nothing known, a part gets a studied idea and says so', () => { const a = HE.tips(HR, X())[0]; assert.deepEqual([a.id, a.say, a.tag, a.sure, a.at], ['meal', 'Finish eating by 7:30 PM', 'Studied', false, 1140]); assert.ok(a.src[1].startsWith('https://')); });
+t('with nothing known, a part gets a studied idea and says so', () => { const a = HE.tips(HR, X())[0]; assert.deepEqual([a.id, a.say, a.tag, a.sure, a.at], ['meal', 'Last meal by 7:30 PM', 'Studied', false, 1140]); assert.ok(a.src[1].startsWith('https://')); });
 t('no bedtime known: no clock time is made up, and no reminder', () => PARTS.forEach(k => HE.tips(k, X({ loose: true })).forEach(a => { assert.doesNotMatch(a.say, /\d:\d\d/); assert.equal(a.at, null); })));
 t('their own test goes first, then their own nights, then what they are seen doing', () => {
   const own = { breathe: { v: 'helps', basis: 'test', text: 'T' }, steady: { v: 'helps', basis: 'nights', text: 'N' } }, L = HE.tips(HR, X({ own, drinks: 3 }));
@@ -23,7 +23,8 @@ t('during a sleep program nothing else sets the bedtime', () => PARTS.forEach(k 
 t('unwell: rest comes first for the heart, and training is not asked for', () => { const L = ids(HR, { unwell: true, drinks: 2 }); assert.equal(L[0], 'rest'); assert.ok(!L.includes('train')); assert.ok(!ids(HR).includes('rest')); });
 t('asleep by 11:30 is never answered with a later bedtime', () => { const a = HE.tips('Fell asleep', X({ bed: 1500 })).filter(x => x.id === 'early')[0]; assert.equal(a.say, 'Lights out by 11:15 PM'); });
 t('an idea found on their own nights shows even where it is not usual', () => assert.equal(HE.tips(HR, X({ own: { coffee: { v: 'helps', basis: 'nights', say: 'Have your last caffeine earlier', text: 'x', at: 720 } } }))[0].say, 'Have your last caffeine earlier'));
-t('guesses are called guesses, and the short lines stay short', () => PARTS.forEach(k => HE.tips(k, X({ drinks: 2, lateWork: 3, lastFood: 1300, lastCaf: 1000 })).forEach(a => { assert.ok(a.say.length <= 32, a.say); assert.ok(a.why.length <= 150, a.why); if (a.tag === 'Studied') assert.ok(a.src, k + ' ' + a.id); })));
+t('guesses are called guesses, and the short lines stay short', () => PARTS.forEach(k => HE.tips(k, X({ drinks: 2, lateWork: 3, lastFood: 1300, lastCaf: 1000 })).forEach(a => { assert.ok(a.say.length <= 31, a.say); assert.ok(a.why.length <= 85, a.why); if (a.tag === 'Studied') assert.ok(a.src, k + ' ' + a.id); })));
+t('every idea has a symbol, and each symbol means one idea', () => { const by = {}; Object.entries(HE.IDEAS).forEach(([id, d]) => { assert.ok(d.ic, id); (by[d.ic] = by[d.ic] || []).push(id); }); assert.deepEqual(Object.values(by).filter(a => a.length > 1), [['steady', 'early']], 'both are the bedtime'); });
 t('never a medicine or a supplement as advice', () => Object.values(HE.IDEAS).forEach(d => assert.doesNotMatch(d.say(X()) + d.why, /magnesium|melatonin|supplement|dose|pill/i)));
 t('a doctor: only for readings that are unusual', () => {
   const flat = v => Array(7).fill(v), hr = (a, u) => HE.doctor(HR, { hr: a, hrUsual: u });
