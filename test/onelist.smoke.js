@@ -19,10 +19,13 @@ A.tap('lldo', 'weight'); check('weight opens with the last one in it', /id="ll-k
 A.tap('llkind', 'bp'); A.field('ll-sys', '121'); A.field('ll-dia', '77'); A.tap('llbp'); check('so is blood pressure, from its symbol', A.taps() === 2 && /Blood pressure 121\/77/.test(A.text()), A);
 check('every symbol at the foot has a spoken name', Array.from(A.html().split('class="ll-foot"')[1].matchAll(/<button([^>]*)>/g)).slice(0, 5).every(m => /aria-label="[^"]+"/.test(m[1])), A);
 
+A = open(S, 0, 20); check('after midnight a missed bedtime dose is due, not later', has(A, 'lldo', 'supp:bedtime') && !/class="ll-later"/.test(A.html()), A);
+
 // Folding, and fixing one of several.
 A = open(base()); [350, 250, 400].forEach((ml, i) => { A.click('lldrink', 'water|' + ml); A.flush(); A.clock.now += 6e5; }); A.click('ltoday'); check('three waters are one line with their total', /Water ×3 33.8 fl oz/.test(A.text()), A);
 const w = live(A, 'water'); A.taps(); A.tap('llmany', 'water|water'); A.tap('llfix', w[1].id); check('two taps open the one to fix', A.taps() === 2 && /id="ll-q"[^>]*value="8.5"/.test(A.html()), A);
 A.field('ll-day', DAY); A.field('ll-at', '10:10'); A.field('ll-q', '8.5'); A.els.view.handlers.change({ target: { id: 'll-at' } }); A.flush(); check('an amount not touched is not rounded', live(A, 'water')[1].ml === 250 && live(A, 'water')[1].at.slice(0, 16) === w[1].at.slice(0, 16), A);
+{ const was = A.html(); A.field('ll-day', DAY); A.field('ll-at', '10:10'); A.field('ll-q', '9'); A.els.view.handlers.change({ target: { id: 'll-q', value: '9' } }); A.flush(); check('typing a fix saves without drawing the page again, so the next tap lands', A.html() === was && Math.round(live(A, 'water')[1].ml) === 266, A); A.undo(); A.field('ll-q', '8.5'); A.field('ll-day', DAY); A.field('ll-at', '10:10'); }
 A.click('llstep', 'll-q|1'); A.flush(); check('a step saves at once', Math.round(live(A, 'water')[1].ml) === 281, A); A.undo(); check('Undo goes back to how it was when opened', live(A, 'water')[1].ml === 250, A);
 A.field('ll-day', DAY); A.field('ll-at', '10:10'); A.field('ll-q', '99999'); A.els.view.handlers.change({ target: { id: 'll-q' } }); A.flush(); check('a number that can’t be right is not saved, and it says so', live(A, 'water')[1].ml === 250 && /Check/.test(words(A)), A);
 A.field('ll-q', '8.5'); A.field('ll-at', '23:00'); A.els.view.handlers.change({ target: { id: 'll-at' } }); A.flush(); check('nor a time still to come', live(A, 'water')[1].at === w[1].at && /hasn’t come yet/.test(words(A)), A);
@@ -31,7 +34,8 @@ A.back(); check('Back goes to the three, then to Log', has(A, 'llfix', w[0].id) 
 // Times: chips, a past day, and a workout logged when it ended.
 A = open(base()); A.click('llkind', 'drink'); A.click('llago', '30'); A.click('lldrink', 'caffeine|Coffee|95'); A.flush(); check('30 minutes ago', live(A)[0].at === DAY + 'T09:30' && live(A)[0].mg === 95, A);
 A.click('llkind', 'move'); A.click('llact', 'Run'); A.field('ll-min', '45'); A.click('llmove'); A.flush(); check('a workout that just ended starts its length ago', live(A, 'cardio')[0].at === DAY + 'T09:15' && live(A, 'cardio')[0].min === 45 && live(A, 'cardio')[0].activity === 'Run', A);
-A.click('llstepday', '-1'); A.click('fopen', 'events'); A.click('llkind', 'bath'); check('an earlier day asks for the time', /id="ll-day"[^>]*value="2026-03-17"/.test(A.html()) && /id="ll-at"/.test(A.html()) && !/data-act="llago"/.test(A.html()), A); A.field('ll-day', ago(1)); A.field('ll-at', '19:20'); A.click('llstool', '4'); A.flush(); check('and logs it there', live(A, 'stool')[0].at === ago(1) + 'T19:20', A);
+A.click('llkind', 'move'); A.click('llact', 'Treadmill'); A.click('llpage', 'fmstart|Treadmill'); A.flush(); check('Start now starts the one picked', A.st().workout && A.st().workout.activity === 'Treadmill', A);
+A = open(base()); A.click('llstepday', '-1'); A.click('fopen', 'events'); A.click('llkind', 'bath'); check('an earlier day asks for the time', /id="ll-day"[^>]*value="2026-03-17"/.test(A.html()) && /id="ll-at"/.test(A.html()) && !/data-act="llago"/.test(A.html()), A); A.field('ll-day', ago(1)); A.field('ll-at', '19:20'); A.click('llstool', '4'); A.flush(); check('and logs it there', live(A, 'stool')[0].at === ago(1) + 'T19:20', A);
 A = open(base(), 0, 20); A.click('llkind', 'drink'); A.click('lldrink', 'water|350'); A.flush(); check('after midnight it still counts for the evening before', live(A)[0].day === ago(1), A);
 
 // The rest of the sheets.

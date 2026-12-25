@@ -287,6 +287,15 @@ try {
     }
     await page.locator('.ll-tile[data-id="bp"]').click(); await page.locator('#ll-sys').fill('121'); await page.locator('#ll-dia').fill('77'); await act('llbp');
     assert.match(await page.locator('.ll-rows').textContent(),/Blood pressure121\/77/);
+    // The Undo message leaves the symbols at the foot free, and the first tap after typing a fix lands.
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.ll-foot button')].every(b=>{ const r=b.getBoundingClientRect(), at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return b.contains(at); }) && document.querySelector('#toast').classList.contains('on')),'the message covers nothing at the foot at '+width);
+    await page.locator('.ll-row').filter({hasText:'Blood pressure'}).first().click(); await page.locator('#ll-sys').click(); await page.locator('#ll-sys').fill('124');
+    { const x=await page.locator('.ll-sheet .sk-x').boundingBox(); await page.mouse.move(x.x+x.width/2,x.y+x.height/2); await page.mouse.down(); await page.waitForTimeout(60); await page.mouse.up(); }
+    assert.equal(await page.locator('.ll-sheet').count(),0,'one tap on the X closes a sheet that was typed in');
+    assert.match(await page.locator('.ll-rows').textContent(),/Blood pressure124\/77/);
+    await page.locator('.ll-row').filter({hasText:'Blood pressure'}).first().click(); await page.locator('#ll-sys').fill('130'); await page.locator('#ll-dia').click();
+    await page.locator('#toast button').click(); assert.equal(await page.locator('#ll-sys').inputValue(),'124','Undo puts the old number back in its box');
+    await page.locator('.ll-sheet .sk-x').click();
     await kind('food'); await act('llpage','fopen|food'); await capture('food-form');
     // A long search wraps inside its card: capture() fails when the page grows wider than the phone.
     await page.locator('#lf-q').fill('grilled chicken burrito bowl with brown rice and black beans'); await page.waitForTimeout(500);
@@ -309,7 +318,7 @@ try {
     await act('ltagexception','Earplugs');
     await act('ltagexception','Earplugs');
     await act('ltagback');
-    await kind('move'); await act('llpage','fopen|move'); await capture('movement');
+    await kind('lift'); await capture('movement');
     await act('fmedit'); await capture('movement-edit'); await act('fmedit');
     await act('fmpast'); await capture('movement-past'); await act('fmnow');
     // Care, through Add event and Other, with real taps and typing at phone size.

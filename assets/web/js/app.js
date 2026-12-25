@@ -7915,7 +7915,8 @@
   /* What this day usually holds, worked out from what was logged before (LR.rhythm). done: already logged. one: a tap logs it.
      Otherwise it opens a sheet or a page. Nothing is guessed for a day that isn't today beyond what a past day can hold. */
   function llPlan(d) {
-    var out = [], es = LS.forDay(S, d), isT = d === today(), now = isT ? llMin(LS.localStamp(new Date()).slice(11)) : 1440, fd = FY.settings(S), foods = LS.items(S, 'food');
+    var out = [], es = LS.forDay(S, d), isT = d === today(), stamp = LS.localStamp(new Date()), now = stamp.slice(0, 10) === d ? llMin(stamp.slice(11)) : 1440, // past midnight, the evening before is all behind you
+       fd = FY.settings(S), foods = LS.items(S, 'food');
     var put = function (o) { if (!o.done) { o.later = o.min > now + 20; out.push(o); } };
     if (fd.mode === 'times') FY.slots(S, d, es.filter(function (e) { return e.type === 'food'; }), fdNow()).forEach(function (x) {
       if (x.state === 'skipped' || x.state === 'covered') return;
@@ -8098,7 +8099,7 @@
     },
     move: function (s) {
       return ['Exercise', '<div class="chips">' + llActs().map(function (a) { return '<button class="chip' + (a === s.act ? ' on' : '') + '" data-act="llact" data-id="' + esc(a) + '" aria-pressed="' + (a === s.act) + '">' + esc(a) + '</button>'; }).join('') + '</div>' + llBig('ll-min', s.min, 5, 'min', 'Minutes') + llWhen(true) +
-        '<button class="btn" data-act="llmove">Save</button>' + llLinks([['Start now', 'fopen|move'], ['Distance, effort', 'ladd|cardio'], ['Fitness result', 'ladd|fitness']])];
+        '<button class="btn" data-act="llmove">Save</button>' + llLinks((s.day === today() && !S.workout ? [['Start now', 'fmstart|' + s.act]] : []).concat([['Distance, effort', 'ladd|cardio'], ['Fitness result', 'ladd|fitness']]))];
     },
     bp: function (s) {
       var l = llCuff(); return ['Blood pressure', llBpBoxes('', '') + (l ? '<p class="small muted ll-mid">' + esc(llBpText(l) + ' · ' + llAgo(l.s.day)) + '</p>' : '') + llWhen() + '<button class="btn" data-act="llbp">Save</button>'];
@@ -8170,7 +8171,8 @@
       else if (e.type === 'food') h = '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
       else if (q) h = llBig('ll-q', q[1] ? toShow({ unit: q[1] }, e[q[0]]) : e[q[0]], q[2] || (S.units === 'us' ? q[4] : q[3]), q[1] ? LS.shownUnit(q[1], S.units) : e.type === 'metric' ? e.unit || '' : q[5], f.name);
       else if (f.detail) h = '<p class="muted">' + esc(f.detail) + '</p>';
-      h += '<div class="grid2 ll-at"><label class="field"><span>Day</span><input id="ll-day" type="date" max="' + today() + '" value="' + e.at.slice(0, 10) + '"></label><label class="field"><span>Time</span><input id="ll-at" type="time" value="' + e.at.slice(11, 16) + '"></label></div>';
+      // back: counts the Undos, so the boxes are drawn again and lose what was typed.
+      h += '<div class="grid2 ll-at" data-back="' + (s.back || 0) + '"><label class="field"><span>Day</span><input id="ll-day" type="date" max="' + today() + '" value="' + e.at.slice(0, 10) + '"></label><label class="field"><span>Time</span><input id="ll-at" type="time" value="' + e.at.slice(11, 16) + '"></label></div>';
       return [p ? 'Blood pressure' : es.length > 1 ? LR.title(S, es) : f.name, h + (es.length > 1 ? '' : '<div class="ll-acts">' + (canRepeat(e) ? '<button class="linkbtn" data-act="llagain" data-id="' + esc(e.id) + '">' + ic('repeat') + 'Log again</button>' : '') + '<button class="linkbtn" data-act="llpage" data-id="ledit|' + esc(e.id) + '">' + ic('pen') + 'Details</button><button class="linkbtn ll-bad" data-act="lldel" data-id="' + esc(e.id) + '">' + ic('trash') + 'Delete</button></div>')];
     }
   };
@@ -8280,7 +8282,7 @@
   function llStart(at, min) { var t = LS.localStamp(new Date(new Date(at).getTime() - min * 60000)); return LS.dayOf(S, t) === LS.dayOf(S, at) ? t : at; }
   /* Saves what the fix sheet shows. Nothing changes when a number doesn't make sense: Lumen says so and keeps the old one.
      Undo puts back everything the sheet changed since it opened. */
-  function llFixSave() {
+  function llFixSave(typed) {
     var s = ll.sheet, es = llFixed(s), e = es[0]; if (!e || !s.was) return;
     var at = llVal('ll-day') + 'T' + llVal('ll-at'), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was;
     if (at.length < 16) return; if (at === e.at.slice(0, 16)) at = e.at; llNeed(at.slice(0, 16) <= LS.localStamp(new Date()).slice(0, 16), 'That time hasn’t come yet');
@@ -8292,8 +8294,9 @@
       if (q) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'metric') o.entered = ''; } }
       put(e, o);
     }
-    save(); llDraw();
-    toastUndo('Saved', function () { was.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, JSON.parse(JSON.stringify(w))); x.mod = Date.now(); }); if (ll.sheet) ll.sheet.x = 0; cache = {}; save(); render(); toast('Put back as it was'); });
+    // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.
+    save(); if (typed) typed.defaultValue = typed.value; else llDraw();
+    toastUndo('Saved', function () { was.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, JSON.parse(JSON.stringify(w))); x.mod = Date.now(); }); if (ll.sheet) { ll.sheet.x = 0; ll.sheet.back = (ll.sheet.back || 0) + 1; } cache = {}; save(); render(); toast('Put back as it was'); });
   }
   // A number still being typed when the sheet closes is saved too, as leaving its box does.
   function llLeave() { var a = document.activeElement; if (ll.sheet && ll.sheet.k === 'fix' && a && a.blur && a.closest && a.closest('.ll-sheet')) a.blur(); }
@@ -8306,7 +8309,7 @@
   function llChange(e) {
     var i = e.target.id, s = ll.sheet;
     if (i === 'll-jump' && e.target.value && e.target.value <= today()) { llShut(); openLogDay(e.target.value); }
-    else if (s && s.k === 'fix') try { llFixSave(); } catch (x) { toast(x.message); }
+    else if (s && s.k === 'fix') try { llFixSave(e.target); } catch (x) { e.target.value = e.target.defaultValue || e.target.value; toast(x.message); }
   }
 
   /* ----- the page ----- */
@@ -8344,7 +8347,7 @@
   }
   function llTime(e) { return e.backfilled ? 'Review' : e.type === 'dailyTag' && !e.timed ? '' : clock(e.at.slice(11)); }
   function llRow(x) {
-    return '<button class="ll-row" ' + (x.n > 1 ? 'data-act="llmany" data-id="' + esc(x.key) + '"' : 'data-act="llfix" data-id="' + esc(x.id) + '"') + '>' + x.icon + '<b>' + esc(x.name) + '</b>' + (x.n > 1 ? '<u>×' + x.n + '</u>' : '') + (x.val ? '<i' + (x.val.length < 10 ? ' class="whole"' : '') + '>' + esc(x.val) + '</i>' : '') + '<time>' + esc(llTime(x.e)) + '</time></button>';
+    return '<button class="ll-row" ' + (x.n > 1 ? 'data-act="llmany" data-id="' + esc(x.key) + '"' : 'data-act="llfix" data-id="' + esc(x.id) + '"') + '>' + x.icon + '<b>' + esc(x.name) + '</b>' + (x.n > 1 ? '<u>×' + x.n + '</u>' : '') + (x.val ? '<i' + (x.val.length < 12 ? ' class="whole"' : '') + '>' + esc(x.val) + '</i>' : '') + '<time>' + esc(llTime(x.e)) + '</time></button>';
   }
   function llItem(o) {
     return '<div class="ll-item"><button class="ll-what" data-act="lldo" data-id="' + esc(o.key) + '"' + (o.say ? ' aria-label="Log ' + esc(o.say) + '"' : '') + '><em class="ll-ck' + (o.one ? '' : ' ll-opens') + '">' + ic(o.icon) + '</em><span><b>' + esc(o.name) + (o.n ? '<u>×' + o.n + '</u>' : '') + '</b>' + (o.sub ? '<i>' + esc(o.sub) + '</i>' : '') + '</span>' + (o.one ? '' : ic('chev')) + '</button>' +
