@@ -6,19 +6,26 @@ Points cards and the score sheet on Today. `helps.js` picks the words and has no
 
 ## Where a line comes from, in this order
 
-| Tag | Means |
+Folded, a line is a symbol for the idea, a few words, and a symbol for what it rests on (spoken as its word). Opened, that word
+is written out.
+
+| Symbol and word | Means |
 |---|---|
-| Worked for you | Their own three-week test (`tryout.js`) said it helps |
-| From your nights | A pattern that repeated on their own days (`patternItems`), an early last meal against a later one (`lookBack`), or their best bedtime. At least 1 bpm, 2 ms of HRV or 1% of efficiency. A hint, not proof |
-| Studied | A study in people. It also says "Not sure yet if it works for you" |
-| Best guess | Sensible, without a study that fits |
+| Check: Worked for you | Their own three-week test (`tryout.js`) said it helps |
+| Ring: From your nights | A pattern that repeated on their own days (`patternItems`), an early last meal against a later one (`lookBack`), or their best bedtime. At least 1 bpm, 2 ms of HRV or 1% of efficiency. A hint, not proof |
+| Book: Studied | A study in people. Opened, it says "not sure yet for you" |
+| Question mark: Best guess | Sensible, without a study that fits |
 
 An idea is left out when their own test found nothing or made it worse, when they already do it (last food 3 hours before bed,
 breathing most evenings), or when nothing shows they do the opposite (alcohol, late workouts and late coffee come up only when
 logged). While unwell, rest comes first. During the sleep program nothing else sets a bedtime. With no bedtime known there are no
 clock times and no reminders. The two HRV parts share one line, and no line is said twice on a page.
 
-"Remind me tonight" is a to-do with a time. "Test it for 3 weeks" starts the roadmap's own experiment.
+The bell with a time is a to-do for tonight. "3-week test" starts the roadmap's own experiment.
+
+A symbol always means the same idea: bowl for the last meal, glass for alcohol, weights for workouts, moon for bedtime, wind for
+breathing, thermometer for the bedroom, runner for cardio, cup for caffeine, phone, eye for lying awake, bed for rest, pill for a
+medicine, cross for a doctor. Doctor lines stay in full words.
 
 ## Heart rate asleep, what it is
 
@@ -42,7 +49,7 @@ is named with "ask your doctor", never with advice to change it. The GLP-1 log i
 
 | Idea | Source | What was read |
 |---|---|---|
-| Finish eating 3 hours before bed | Grimaldi et al., 2026, 39 adults | University's report |
+| Last meal 3 hours before bed | Grimaldi et al., 2026, 39 adults | University's report |
 | Alcohol: +1.4, +4.0 and +8.7 bpm in the first 3 hours | Pietilä et al., 2018, 4,098 adults | Paper |
 | Hard workouts 4 hours before sleep | Leota et al., 2025, 4 million nights | Abstract |
 | Steady bedtime: +0.6 bpm when 30 to 60 minutes late | Faust et al., 2020, 557 people | Paper |

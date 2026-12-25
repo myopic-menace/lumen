@@ -4279,13 +4279,14 @@
      One line under each part that lost points, and a little more behind it. What the person's own nights show goes first. */
   var HELP_OUT = { hr: ['Heart rate asleep'], hrv: ['HRV last night', 'HRV over 7 days'], latency: ['Fell asleep'] }, HELP_TRY = { meal: 'meal', away: 'phone', breathe: 'breathe' };
   var HELP_FACTOR = { 'Last caffeine': 'coffee', 'Caffeine to bed': 'coffee', 'Caffeine dose': 'coffee', Dinner: 'meal', 'Dinner to bed': 'meal', 'Last food': 'meal', 'Last food to bed': 'meal', 'Last movement log': 'late', 'Movement log to bed': 'late', Alcohol: 'drink', 'Movement minutes': 'train', 'Steps logged': 'train' };
+  var HELP_TAG = { 'Worked for you': 'check', 'From your nights': 'ringi', Studied: 'book', 'Best guess': 'ask' };
   function helpOwn(k) {
     var own = {}; if (S.sample) return own;
     var m = { 'Heart rate asleep': ['Overnight heart rate', true], 'HRV last night': ['HRV'], 'HRV over 7 days': ['HRV'], Efficiency: ['Efficiency'] }[k], f = m && factorFor(m[0], m[1]);
     // Under this size a real difference still isn't worth changing an evening for.
-    if (f && HELP_FACTOR[f.name] && f.diff >= (m[1] ? 1 : k === 'Efficiency' ? 1 : 2)) own[HELP_FACTOR[f.name]] = { v: 'helps', basis: 'nights', say: f.title, text: f.text, bars: f.bars, at: f.rem ? f.rem.at : null };
+    if (f && HELP_FACTOR[f.name] && f.diff >= (m[1] ? 1 : k === 'Efficiency' ? 1 : 2)) own[HELP_FACTOR[f.name]] = { v: 'helps', basis: 'nights', say: f.title, text: f.text, bars: f.bars, ic: f.name === 'Steps logged' ? 'walk' : '', at: f.rem ? f.rem.at : null };
     if (k === 'Total sleep' || k === 'Usual time') { var b = bedNow(); if (b.from === 'nights' && !b.cbti && b.late && b.late.score > 0) own.early = { v: 'helps', basis: 'nights', text: 'Your sleep scores about ' + b.late.score + ' points higher on nights near this bedtime.' }; }
-    if (k === 'Heart rate asleep') { var B = tryBack().r; if (B && /^(helps|no|worse)$/.test(B.verdict)) own.meal = { v: B.verdict, basis: 'nights', say: 'Finish eating by ' + clockMin(B.cut), at: B.cut - 30, text: 'On your nights with an earlier last meal, your heart rate asleep was ' + Math.abs(Math.round(B.diff * 10) / 10) + ' bpm lower.' }; }
+    if (k === 'Heart rate asleep') { var B = tryBack().r; if (B && /^(helps|no|worse)$/.test(B.verdict)) own.meal = { v: B.verdict, basis: 'nights', say: 'Last meal by ' + clockMin(B.cut), at: B.cut - 30, text: 'On your nights with an earlier last meal, your heart rate asleep was ' + Math.abs(Math.round(B.diff * 10) / 10) + ' bpm lower.' }; }
     // Their own three-week tests, the newest last, so it has the last word.
     ((S.tryout || {}).past || []).forEach(function (p) {
       var x = TR.ITEMS[p.id], id = HELP_TRY[p.id]; if (!x || !id || (HELP_OUT[x.out] || []).indexOf(k) < 0 || !/^(helps|no|worse)$/.test(p.verdict)) return;
@@ -4331,39 +4332,42 @@
   // k: the score, part: its name, W: that part of the week when there is one. '' when there is nothing honest to say.
   // used: what this page already said, so no two parts give the same line and the two HRV parts share one.
   function helpHtml(k, part, W, used) {
-    var doc = helpDoctor(part), h = '', tag = function (t) { return t ? '<em class="try-tag' + (t === 'Best guess' ? ' g' : '') + '">' + esc(t) + '</em>' : ''; };
-    var wrap = function (cls, t, say, body) { return '<details class="pt-help' + cls + '" data-fold="help:' + k + ':' + esc(part) + '"><summary><b>' + esc(say) + '</b>' + tag(t) + '</summary><div>' + body + '</div></details>'; };
+    var doc = helpDoctor(part), h = '';
+    var wrap = function (cls, sym, t, say, body) { return '<details class="pt-help' + cls + '" data-fold="help:' + k + ':' + esc(part) + '"><summary>' + ic(sym) + '<b>' + esc(say) + '</b>' + helpTag(t) + ic('down', 'fold') + '</summary><div>' + body + '</div></details>'; };
     var X = helpFacts(), list = function () { return HE.tips(part, Object.assign({}, X, { own: helpOwn(part) })); };
-    var also = function (L) { return L.length ? '<p class="pt-also">Also: ' + L.map(function (o) { return esc(o.say) + (o.tag ? ' <i>(' + esc(o.tag.toLowerCase()) + ')</i>' : ''); }).join('<br>') + '</p>' : ''; };
-    if (doc) return wrap(' doc', '', doc.say, '<p>' + esc(doc.why) + '</p>' + (/today/.test(doc.say) ? '' : also(list().slice(0, 2))));
+    var also = function (L) { return L.length ? '<ul class="pt-also" aria-label="Also">' + L.map(function (o) { return '<li>' + ic(o.ic) + '<span>' + esc(o.say) + '</span>' + helpTag(o.tag) + '</li>'; }).join('') + '</ul>' : ''; };
+    if (doc) return wrap(' doc', 'care', '', doc.say, '<p>' + esc(doc.why) + '</p>' + (/today/.test(doc.say) ? '' : also(list().slice(0, 2))));
     if (k === 'activity') {
-      if (X.unwell) return wrap('', '', 'Rest first', '<p>This waits until you feel well.</p>');
-      if (part === 'Hard minutes' && X.aerobic < 150) return wrap('', '', 'Build easy minutes first', '<p>Hard sessions come after about 150 easy minutes a week.</p>');
+      if (X.unwell) return wrap('', 'bed', '', 'Rest first', '<p>This waits until you feel well.</p>');
+      if (part === 'Hard minutes' && X.aerobic < 150) return wrap('', 'run', '', 'Build easy minutes first', '<p>Hard sessions come after about 150 easy minutes a week.</p>');
       var pl = pointPlan(part, W || null), M = SC.METHODS.filter(function (m) { return m.k === part; })[0];
-      return wrap('', 'Studied', pl.title.replace(/ this week$/, ''), '<p>' + esc(pl.k || pl.bars || !S.sample && /last 7/.test(pl.text) ? pl.text : 'A small step you can keep up beats a big one.') + '</p>' + (M ? '<p class="small muted">' + esc(M.src) + '</p>' : '') + pointRemind(pl.rem));
+      return wrap('', { Steps: 'walk', Strength: 'lift' }[part] || 'run', 'Studied', pl.title.replace(/ this week$/, ''), '<p>' + esc(pl.k || pl.bars || !S.sample && /last 7/.test(pl.text) ? pl.text : 'Small steps you keep up win.') + '</p>' + (M ? '<p class="pt-ev">' + ic('book') + '<span>' + esc(M.src) + '</span></p>' : '') + pointRemind(pl.rem));
     }
     if (used && /^HRV/.test(part)) { if (used.hrv) return ''; used.hrv = 1; }
     var L = list().filter(function (o) { return !used || !used[o.id]; }), t = L[0]; if (!t) return ''; if (used) used[t.id] = 1;
-    h = '<p>' + esc(t.why) + (t.src ? ' <a href="' + t.src[1] + '" target="_blank" rel="noopener">' + esc(t.src[0]) + '</a>' : '') + (t.sure ? '' : t.tag === 'Studied' && !S.sample ? ' Not sure yet if it works for you.' : '') + '</p>' + (t.bars || '') + (t.care ? '<p>' + esc(t.care) + '</p>' : '');
+    h = '<p>' + esc(t.why) + '</p>' + (t.bars || '') + (t.care ? '<p>' + esc(t.care) + '</p>' : '');
+    if (t.tag) h += '<p class="pt-ev">' + ic(HELP_TAG[t.tag]) + '<span>' + esc(t.tag) + (t.tag === 'Studied' && !S.sample ? ', not sure yet for you' : '') + (t.src ? '. <a href="' + t.src[1] + '" target="_blank" rel="noopener">' + esc(t.src[0]) + '</a>' : '') + '</span></p>';
     if (part === 'Heart rate asleep') {
-      h += '<p>This is your average for the whole night in bed, not the time before it.' + (X.settle === 'late' ? ' Yours is slowest late in the night, so the evening may matter most.' : '') + '</p>';
-      var R = helpRaises(); if (R.length) h += '<p>' + esc(R.slice(0, 3).join(', ')) + ' can raise heart rate. Ask your doctor about it, and don’t change it on your own.</p>';
+      h += '<p class="pt-ev">' + ic('clock') + '<span>Measured all night, not before bed.' + (X.settle === 'late' ? ' Yours is slowest late, so evenings may matter most.' : '') + '</span></p>';
+      var R = helpRaises(); if (R.length) h += '<p class="pt-ev">' + ic('pill') + '<span>' + esc(R.slice(0, 3).join(', ')) + ' can raise it. Ask your doctor, and don’t change it on your own.</span></p>';
     }
     h += also(L.slice(1, 3));
     if (!S.sample) h += helpBtns(t);
-    return wrap('', t.tag, t.say, h);
+    return wrap('', t.ic, t.tag, t.say, h);
   }
+  // What a line rests on, as a symbol. Its word is spoken, and is written out once the line is open.
+  function helpTag(t) { return t ? '<em class="pt-tag' + (t === 'Best guess' ? ' g' : '') + '" role="img" aria-label="' + esc(t) + '">' + ic(HELP_TAG[t]) + '</em>' : ''; }
   // A Points card that has no pattern of the person's own to show gives the first thing to try instead of "no clear pattern".
   function pointHelp(part, open) {
     var d = helpDoctor(part); if (d) return { title: d.say, text: /today/.test(d.say) ? d.why : d.why.split('. ')[0] + '.', bars: '', btns: '' };
     var t = open && HE.tips(part, Object.assign({}, helpFacts(), { own: helpOwn(part) }))[0]; if (!t) return null;
-    return { title: t.say, text: 'For your ' + lcFirst(part).replace(/^hRV/, 'HRV') + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'A best guess for now.' }[t.tag] || ''), btns: helpBtns(t) };
+    return { title: t.say, text: part + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'Best guess.' }[t.tag] || ''), btns: helpBtns(t) };
   }
   function helpBtns(t) {
     var h = '', id = Object.keys(HELP_TRY).filter(function (q) { return HELP_TRY[q] === t.id; })[0], now = (S.tryout || {}).now;
-    if (t.at !== null && t.at !== undefined) { var set = helpSet(t.todo), w = helpWhen(t.at); h += set ? '<button class="btn ghost pt-rem set" data-act="vhelpoff" data-id="' + esc(set.id) + '">' + ic('check') + 'Reminder set</button>' : '<button class="btn ghost pt-rem" data-act="vhelp" data-id="' + esc(t.at + '|' + t.todo) + '">Remind me ' + esc(w.word) + '</button>'; }
-    if (id && now && now.id === id) h += '<p class="small muted">You’re testing this now.</p>';
-    else if (id && !t.sure && !now && helpTry(id) >= 0) h += '<button class="btn ghost pt-rem" data-act="vhelptry" data-id="' + id + '">Test it for 3 weeks</button>';
+    if (t.at !== null && t.at !== undefined) { var set = helpSet(t.todo), w = helpWhen(t.at); h += set ? '<button class="btn ghost pt-rem set" data-act="vhelpoff" data-id="' + esc(set.id) + '">' + ic('check') + 'Reminder set</button>' : '<button class="btn ghost pt-rem" data-act="vhelp" data-id="' + esc(t.at + '|' + t.todo) + '" aria-label="Remind me ' + esc(w.word) + '">' + ic('bell') + esc(w.word.charAt(0).toUpperCase() + w.word.slice(1).replace(' at ', ', ')) + '</button>'; }
+    if (id && now && now.id === id) h += '<p class="pt-ev">' + ic('trial') + '<span>Testing this now</span></p>';
+    else if (id && !t.sure && !now && helpTry(id) >= 0) h += '<button class="btn ghost pt-rem" data-act="vhelptry" data-id="' + id + '" aria-label="Test it for 3 weeks">' + ic('trial') + '3-week test</button>';
     return h;
   }
   // Where an idea sits in the roadmap's experiments, or -1 when it isn't on offer.
@@ -4381,7 +4385,7 @@
       var w = QZ.windDown(S, today()); set = w.on; act = set || !(w.fromRing || QZ.setupDone(S)) ? 'vtipwind' : 'vrem'; id = 'wind';
       word = act === 'vtipwind' && !set ? 'Set a reminder' : 'Remind me at ' + QZ.clock12(w.at);
     } else { var h = pointHabit(r.habit); set = !!h; act = h ? 'vremopen' : 'vrem'; id = h ? h.id : r.at + '|' + r.habit; word = 'Remind me at ' + QZ.clock12(r.at); }
-    return '<button class="btn ghost pt-rem' + (set ? ' set' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' + (set ? ic('check') + 'Reminder set' : esc(word)) + '</button>';
+    return '<button class="btn ghost pt-rem' + (set ? ' set' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (/^Remind/.test(word) && !set ? ' aria-label="' + esc(word) + '"' : '') + '>' + (set ? ic('check') + 'Reminder set' : ic('bell') + esc(word.replace(/^Remind me at /, ''))) + '</button>';
   }
   function viewPoints() {
     var W = {}, picks = [], cards = '', used = [], B = S.sample ? {} : bedNow();
@@ -7329,6 +7333,10 @@
     tooth: '<path d="M9.500 3.500c-2.200 0-3.500 1.700-3.500 4 0 2.500 1 3.800 1.500 6.500.4 2.300.6 6.500 2 6.500 1.500 0 1.200-5 2.500-5s1 5 2.500 5c1.400 0 1.600-4.200 2-6.500.5-2.700 1.500-4 1.500-6.500 0-2.300-1.300-4-3.500-4-1.500 0-1.800.8-2.500.8S11 3.500 9.500 3.500z"/>',
     cam: '<path d="M4 8.500A2 2 0 0 1 6 6.500h2l1.500-2h5l1.500 2h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.500"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    cup: '<path d="M4.500 8.500h11.500v6a4.500 4.500 0 0 1-4.500 4.500H9a4.500 4.500 0 0 1-4.500-4.500zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8 3.500v2M12 3.500v2"/>',
+    book: '<path d="M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/>',
+    ask: '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.800a2.400 2.400 0 1 1 3.500 2.100c-.8.4-1.200.9-1.200 1.800M12 16.500v.300"/>',
+    trial: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 14.800l2 2 4-4"/>',
     glass: '<path d="M7 3.5h10l-1.2 8.3a3.8 3.8 0 0 1-7.6 0zM12 15.6v4.900M8.500 20.500h7M7.600 7.500h8.800"/>',
     scale: '<rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><path d="M8 9.500a5.500 5.500 0 0 1 8 0l-2 2.300a2.500 2.500 0 0 0-4 0zM12 11l1-2.200"/>',
     tape: '<circle cx="10" cy="11" r="6.500"/><circle cx="10" cy="11" r="2"/><path d="M10 17.500h10.500v-3M14 17.500v-1.800M17.500 17.500v-1.800"/>',

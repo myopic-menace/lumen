@@ -390,7 +390,7 @@ A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Trends starts with Points and the four parts', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['points','explore','targets','patterns'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /Costing You Points/.test(A.text()) && clean(A), A);
 check('0.97: the three tiles give the average of the scored days and the change from the week before', /Readiness 73 Up 20 Sleep 99 Up 10 Movement 14 Down 1/.test(A.text()), A);
-check('0.97: with too few days either way a suggestion says so and shows no bars', /For your heart rate asleep\. Studied, not sure yet for you\. \+11 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 finished days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /Heart rate asleep\. Studied, not sure yet for you\. \+11 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week You had 0 of 450 minutes in the last 7 finished days\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -833,7 +833,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   W1.click('vweek', 'hrv');
   check('0.78: the week page still says it, as within the normal range, in the neutral colour', /[2-4] ms lower than your usual, within your normal range/.test(W1.text()) && /class="verdict flat"/.test(W1.html()), W1);
   var W2 = app(steadyHeart(nights(fresh(), DAY, 80), -12), { clock: { now: NOON } }); W2.tab('trends');
-  check('0.97: a drop of 12 ms or so costs Readiness points, and Points says so', /For your HRV [^+]*Studied, not sure yet for you\. [^+]*\+\d+ Readiness/.test(W2.text()), W2);
+  check('0.97: a drop of 12 ms or so costs Readiness points, and Points says so', /HRV [^+]*Studied, not sure yet for you\. [^+]*\+\d+ Readiness/.test(W2.text()), W2);
   W2.click('vusual');
   check('0.78: it is outside the normal range, and leads the week against your usual', /Worth a look/i.test(W2.text()) && /HRV lower/.test(W2.text()), W2);
   W2.click('vweek', 'hrv');
