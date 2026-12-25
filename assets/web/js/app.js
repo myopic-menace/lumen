@@ -8149,7 +8149,7 @@
     },
     tools: function (s) {
       var n = llEntries(s.day).length;
-      return ['More', llLi('llpage', 'night-tag', 'Tag last night', '', 'moon') + (bundleDays(s.day).length ? llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat') : '') + (n ? llLi('llpage', 'lbulk', 'Move entries to another day', '', 'cal') + llLi('llpage', 'lbulk|unit', 'Fix a wrong unit', '', 'sync') : '')];
+      return ['More', (!S.sample && reviewDays().includes(s.day) ? llLi('llpage', 'qreview|' + s.day, reviewDone(s.day) ? 'Edit evening review' : 'Evening review', '', 'moon') : '') + llLi('llpage', 'night-tag', 'Tag last night', '', 'moon') + (bundleDays(s.day).length ? llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat') : '') + (n ? llLi('llpage', 'lbulk', 'Move entries to another day', '', 'cal') + llLi('llpage', 'lbulk|unit', 'Fix a wrong unit', '', 'sync') : '')];
     },
     many: function (s) { // one line that stands for several, opened
       var x = llFold(llRows(s.day)).filter(function (r) { return r.key === s.arg; })[0]; if (!x) return null;

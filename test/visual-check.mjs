@@ -105,7 +105,7 @@ try {
     await act('au-edit'); await capture('customize-today'); await act('au-close');
     await act('au-time'); await capture('timeline'); await act('au-close');
     await page.locator('#tabs [data-tab="log"]').click({delay:550});
-    await capture('quick-log'); assert.equal(await page.locator('.au-quick').count(),1);
+    await capture('quick-log'); assert.equal(await page.locator('.ll-sheet #event-search').count(),1); await page.locator('.ll-sheet .sk-x').click();
     // Discoveries has one way in, from What affects you. The workout recap opens from Look back.
     await tab('trends'); await act('vmoves'); await act('au-discover'); await capture('discoveries'); await act('au-close');
     await tab('trends'); await act('vtab','back'); await act('au-week'); await capture('weekly-recap'); await tab('today');
@@ -171,8 +171,7 @@ try {
     await page.locator('.nstep > summary').click();
     // A saved check-in is edited from its Log entry.
     await tab('log');
-    assert.equal(await page.locator('#log-history').evaluate(el=>el.open),true);
-    await page.locator('.tl-row').filter({hasText:'Check-in'}).first().click();
+    await page.locator('.ll-row').filter({hasText:'Check-in'}).first().click();
     await act('qnext'); await question('energy');
     assert.equal(await page.locator('.ck-opt.on').textContent(),'Drained');
     await act('qpick','energy:2'); await question('stressed');
@@ -180,11 +179,11 @@ try {
     const mornings=await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.src==='morning'));
     assert.equal(mornings.length,1);
     assert.deepEqual([mornings[0].energy,mornings[0].stress,mornings[0].score,mornings[0].night,mornings[0].soreAt],[2,1,4,'falling asleep',['back','legs']]);
-    // Before its hour the evening review is not on Today. Recent days starts it early.
+    // Before its hour the evening review is not on Today. More, on Log, starts it early.
     await tab('today');
     assert.equal(await page.locator('#view [data-act="qstart"]').count(),0,'no check-in or review rows on Today once the morning is done');
-    await tab('log'); await act('lweek');
-    await act('qreview',await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state')))));
+    await tab('log'); await act('llopen','tools');
+    await act('llpage','qreview|'+await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state')))));
     await capture('evening-review');
     assert.ok(await page.evaluate(()=>{
       const scroll=document.querySelector('#review-scroll'), actions=document.querySelector('.review-actions').getBoundingClientRect();
@@ -212,8 +211,8 @@ try {
     await open('meals'); await page.locator('[data-review="meals"] [data-act="qcorrect"]').click();
     assert.equal(await page.locator('[data-act="qreview"]').count(),1);
     await page.reload({waitUntil:'networkidle'});
-    await tab('log'); await act('lweek');
-    await capture('recent-days');
+    await tab('log'); await act('llopen','days');
+    await capture('days'); await page.locator('.ll-sheet .sk-x').click();
     const active=await page.evaluate(()=>LumenHabits.today(JSON.parse(localStorage.getItem('lumen.state'))));
     await act('qreview',active);
     assert.equal(await page.locator('#q-line').inputValue(),'A busy day');
@@ -230,9 +229,8 @@ try {
     await moveSheet(); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
     await moveSheet(); await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
-    assert.deepEqual(await page.locator('.pin-browse b').allTextContents(),
-      ['Supplements / Meds','Check In','Movement','Bathroom','Tags','Other']);
-    await act('lpins');
+    assert.equal(await page.locator('.ll-foot button[aria-label]').count(),5);
+    await act('fopen','events'); await act('lpins');
     for (const term of ['Water','Overnight oats','Treadmill','Coffee']) {
       await page.locator('#pin-search').fill(term);
       await page.locator('#pin-results button').filter({hasText:term}).first().click();
@@ -240,12 +238,12 @@ try {
     await page.locator('[data-amount="0"]').fill('12');
     await capture('pin-editor');
     await page.locator('.pin-grip').first().dragTo(page.locator('.pin-grip').nth(1));
-    await act('lpinsave'); await capture('log-pinned');
-    assert.deepEqual(await page.locator('.pin-tile b').allTextContents(),['Overnight oats','Water','Treadmill','Coffee']);
-    assert.match(await page.locator('.pin-tile').nth(1).textContent(),/12 fl oz/);
-    await act('lweek');
+    await act('lpinsave'); await act('fopen','events'); await capture('log-pinned');
+    assert.deepEqual((await page.locator('.ll-taps .chip').allTextContents()).map(t=>t.match(/^(Overnight oats|Water|Treadmill|Coffee)/)?.[0]),['Overnight oats','Water','Treadmill','Coffee']);
+    assert.match(await page.locator('.ll-taps .chip').nth(1).textContent(),/12 fl oz/);
+    await page.locator('.ll-sheet .sk-x').click(); await act('llopen','days');
     const previous=await page.evaluate(d=>LumenScore.addDays(d,-1),active);
-    await act('lday',previous);
+    await act('llday',previous);
     await act('qreview',previous);
     await capture('previous-evening'); await open('more');
     await open('duration');
@@ -257,7 +255,7 @@ try {
     assert.equal(await page.locator('.today-action').count(),0);
     assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /kcal/);
     await tab('log');
-    if (await page.locator('#view [data-act="ltoday"]').count()) await act('ltoday');
+    if (await page.locator('#view [data-act="llstepday"][data-id="1"]').isEnabled()) await act('llstepday','1');
     await act('lpane','food'); await capture('food-diary');
     assert.match(await page.locator('#view .logstats').first().textContent(), /400\s*kcal/);
     // 0.92: Search and Scan lead the Food page; a phone that never chose gets the plain list, with Meals one tap away.
@@ -276,26 +274,34 @@ try {
     await page.getByRole('button',{name:'Add Overnight oats',exact:true}).click();
     await act('ffundo');
     await act('fback'); await act('lpane','all');
-    const addEvent = () => act('fopen','events');
+    const addEvent = () => act('fopen','events'), kind = async k => { await addEvent(); await page.locator('.ll-tile[data-id="'+k+'"]').click(); };
     await addEvent(); await capture('add-event');
-    assert.deepEqual(await page.locator('#event-options [data-act="fopen"] b, #event-options [data-act="ltag"] b').allTextContents(),
-      ['Supplements / Meds','Check In','Movement','Bathroom','Tags','Other']);
-    await act('fopen','other'); await capture('other-events');
-    await act('fopen','food'); await capture('food-from-other');
+    assert.deepEqual(await page.locator('.ll-tile').allTextContents(),
+      ['Food','Drinks','Supplements','Exercise','Lifting','Blood pressure','Weight','Body number','Body size','Symptom','Check in','Tag','Bathroom','Journal','Care','Breathe','Sexual health']);
+    // Each sheet over the page, at this width. The boxes of a sheet stay above its Save.
+    for (const [kind, name] of [['food','Food'],['drink','Drinks'],['supp','Supplements'],['move','Exercise'],['bp','Blood pressure'],['weight','Weight'],['num','Body number'],['size','Body size'],['symptom','Symptom'],['tag','Tag'],['bath','Bathroom']]) {
+      await page.locator('.ll-tile[data-id="'+kind+'"]').click(); await capture('sheet-'+kind);
+      assert.equal(await page.locator('.ll-sheet .shead > b').textContent(),name);
+      assert.ok(await page.evaluate(()=>{ const s=document.querySelector('.ll-sheet').getBoundingClientRect(); return s.top>=0 && s.bottom<=innerHeight+1 && s.left>=0 && s.right<=innerWidth+1; }),name+' sheet is on the screen at '+width);
+      await act('llback');
+    }
+    await page.locator('.ll-tile[data-id="bp"]').click(); await page.locator('#ll-sys').fill('121'); await page.locator('#ll-dia').fill('77'); await act('llbp');
+    assert.match(await page.locator('.ll-rows').textContent(),/Blood pressure121\/77/);
+    await kind('food'); await act('llpage','fopen|food'); await capture('food-form');
     // A long search wraps inside its card: capture() fails when the page grows wider than the phone.
     await page.locator('#lf-q').fill('grilled chicken burrito bowl with brown rice and black beans'); await page.waitForTimeout(500);
     await capture('food-long-search');
     await page.locator('#lf-q').fill(''); await page.waitForTimeout(500);
-    await act('fback'); await addEvent(); await act('fopen','supp'); await capture('supplements');
+    await act('fback'); await kind('supp'); await act('llpage','fopen|supp'); await capture('supplements');
     await act('fwhen');
     assert.equal(await page.locator('#lf-day').count(),1,'supplement date picker duplicated');
     assert.equal(await page.locator('#lf-at').count(),1,'supplement time picker duplicated');
     await capture('supplement-time');
-    await act('fback'); await addEvent(); await act('fopen','checkin'); await capture('checkin');
+    await act('fback'); await kind('checkin'); await capture('checkin');
     await act('fcisore','3'); await act('fcisave');
     await page.waitForTimeout(450);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.some(e=>e.type==='mood'&&e.sore===3)),'standalone soreness was not saved');
-    await act('ltag');
+    await kind('tag'); await act('llpage','ltag');
     await page.locator('#tag-name').fill('Earplugs');
     await act('ltagrule','recurring');
     await act('ltagunpick','Earplugs');
@@ -303,11 +309,11 @@ try {
     await act('ltagexception','Earplugs');
     await act('ltagexception','Earplugs');
     await act('ltagback');
-    await addEvent(); await act('fopen','move'); await capture('movement');
+    await kind('move'); await act('llpage','fopen|move'); await capture('movement');
     await act('fmedit'); await capture('movement-edit'); await act('fmedit');
     await act('fmpast'); await capture('movement-past'); await act('fmnow');
     // Care, through Add event and Other, with real taps and typing at phone size.
-    await act('fback'); await addEvent(); await act('fopen','other'); await act('fopen','care'); await capture('care');
+    await act('fback'); await kind('care'); await capture('care');
     await act('fkgo','oral'); await act('fkostep','floss'); await page.locator('#ck-note').fill('Synthetic note'); await capture('care-oral');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.chips.steps .chip')].every(e => e.getBoundingClientRect().height >= 44)), 'oral-care steps are full-size touch targets at '+width);
     await act('fksave');

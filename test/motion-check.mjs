@@ -95,7 +95,7 @@ try {
   assert.equal(await page.evaluate(() => Math.round(document.getElementById('app').getBoundingClientRect().bottom)), 852, 'the page fills the screen again');
 
   // 0.94: every sheet closes the same ways: a short drag settles back, a long one on the header closes, and so do Escape and Back.
-  const sheets = [['the dice', async () => { await tab('habits'); await click('#view [data-act="hdice"]'); }], ['a score', async () => { await tab('today'); await click('#view [data-ring="sleep"]'); }]];
+  const sheets = [['the dice', async () => { await tab('habits'); await click('#view [data-act="hdice"]'); }], ['a score', async () => { await tab('today'); await click('#view [data-ring="sleep"]'); }], ['the plus on Log', async () => { await tab('log'); await click('#view .ll-plus'); }], ['a sheet from the foot of Log', async () => { await tab('log'); await click('#view .ll-foot [data-act="llkind"]'); }]];
   const open = () => page.evaluate(() => !!document.querySelector('.sheetwrap'));
   for (const [name, go] of sheets) {
     const drag = async dy => {
@@ -111,7 +111,7 @@ try {
     await go(); await page.keyboard.press('Escape'); assert.equal(await open(), false, name + ': Escape closes it');
     await go(); await page.evaluate(() => Lumen.back()); assert.equal(await open(), false, name + ': Back closes it');
     await go(); await page.evaluate(() => document.querySelector('.sheetwrap .dim').click()); assert.equal(await open(), false, name + ': a tap outside closes it');
-    await go(); assert.equal(await page.evaluate(() => { const b = document.querySelector('.sheet .shead .sk-close'); const t = b.textContent; b.click(); return t; }), 'Close'); assert.equal(await open(), false, name + ': Close closes it');
+    await go(); assert.equal(await page.evaluate(() => { const b = document.querySelector('.sheet .shead .sk-x'); const t = b.getAttribute('aria-label'); b.click(); return t; }), 'Close'); assert.equal(await open(), false, name + ': the X closes it');
   }
 
   assert.deepEqual(errors, [], 'no page errors');
