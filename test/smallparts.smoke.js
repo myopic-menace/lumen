@@ -41,7 +41,7 @@ t('the appointment summary counts doses taken, not doses skipped', () => {
 t('body sizes read in inches with US units and in cm without, under the same pin', () => {
   const one = us => { const S = S0(); S.units = us ? 'us' : 'metric'; S.trendPins = ['x_waist|cm'];
     [20, 15, 10, 5, 1].forEach((k, i) => LS.add(S, 'measure', { site: 'waist', cm: 101.6 - i }, { at: back(k) + 'T08:00' }));
-    const A = app(S); A.tab('trends'); A.click('vbrowse'); return A.text(); };
+    const A = app(S); A.tab('trends'); A.click('vbrowse'); A.range(30); return A.text(); };
   const us = one(true), cm = one(false);
   assert.ok(/Waist 39\.2 in/.test(us), 'inches'); assert.ok(/Waist 99\.6 cm/.test(cm), 'cm');
 });

@@ -1,0 +1,65 @@
+// Health, one list and one page for each subject. For a full log, a new phone and the sample: every subject opens, every
+// link on every page leads somewhere and Back returns to where it was, no number has two homes, a symbol that stands for
+// words is spoken, and the private subject gives nothing away on the first page.
+// Run: TZ=America/Denver node test/health.smoke.js
+'use strict';
+const app = require('./page.fixture.js'), LS = global.LumenStore, W = '../assets/web/js/';
+const SC = global.LumenScore = require(W + 'score.js'), SM = require(W + 'sample.js'), P = require(W + 'parse.js');
+let n = 0, bad = 0; const check = (name, ok, more) => { n++; if (ok) return; bad++; console.log('FAIL ' + name); if (more !== undefined) console.log(String(more).slice(0, 900)); };
+const day = '2026-12-16', ago = i => SC.addDays(day, -i), SUBJ = ['sleep', 'heart', 'bp', 'move', 'fit', 'food', 'body', 'labs', 'mind', 'priv'];
+const blank = () => { const S = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); S.profile = { setupAt: '2026-08-01T08:00', wake: '06:40', bed: '22:00' }; S.units = 'us'; return S; };
+function full() {
+  const S = blank(), add = (t, o, i, h) => LS.add(S, t, o, { at: ago(i) + 'T' + (h || '08:00') });
+  P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(day, 100))); S.hrAge = 40; S.sex = 'm'; S.heightCm = 180;
+  for (let i = 0; i < 40; i++) {
+    add('food', { name: 'Oats', kcal: 600, protein: 40, fiber: 9 }, i); add('mood', { energy: 3 + i % 2, stress: 2 }, i, '09:00');
+    if (i % 3 === 0) { add('metric', { name: 'Systolic BP', value: 121 + i % 5, unit: 'mmHg' }, i); add('metric', { name: 'Diastolic BP', value: 78, unit: 'mmHg' }, i); add('weight', { kg: 80 + i / 40 }, i); }
+    if (i % 4 === 0) add('strength', { exercise: 'Squat', sets: [{ kg: 80, reps: 8 }, { kg: 80, reps: 8 }] }, i, '07:00');
+    if (i % 2 === 0) { add('stool', { bristol: 4 }, i, '07:30'); add('sexual', { with: 'partner' }, i, '22:00'); }
+  }
+  add('metric', { name: 'LDL-C', value: 96, unit: 'mg/dL' }, 20); add('measure', { site: 'waist', cm: 88 }, 9);
+  return S;
+}
+const open = S => { const A = app(S, { clock: { now: new Date(day + 'T13:20:00').getTime() } }); A.tab('trends'); return A; };
+const links = A => [...A.html().matchAll(/<button[^>]*data-act="(\w[\w-]*)"(?: data-id="([^"]*)")?/g)].map(m => [m[1], (m[2] || '').replace(/&amp;/g, '&').replace(/&#39;/g, "'")]);
+// A button is spoken by its text or its label, and a symbol standing for words has a label of its own.
+const mute = A => (A.html().match(/<button[^>]*>[\s\S]*?<\/button>/g) || []).filter(b => !/aria-label="[^"]+"/.test(b) && !b.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim());
+const clean = A => !/undefined|NaN|\[object|null/.test(A.text()) && !A.errors.length;
+const title = A => (/<h1[^>]*>(.*?)<\/h1>/.exec(A.html()) || [])[1];
+
+[['a full log', full()], ['a new phone', blank()], ['the sample', null]].forEach(([who, S]) => {
+  const A = S ? open(S) : (() => { const a = app(null, { clock: { now: new Date(day + 'T13:20:00').getTime() } }); a.flush(); a.click('sample'); a.tab('trends'); return a; })(), home = A.html(), text = A.text();
+  check(who + ': the first page lists the ten subjects in order', links(A).filter(l => l[0] === 'vtopic').map(l => l[1]).join() === SUBJ.join() && clean(A), text);
+  check(who + ': and stays short', text.split(' ').filter(w => /[a-z]{2}/i.test(w)).length < 110, text);
+  check(who + ': the private subject shows nothing there', !/stool|bowel|libido|sexual|symptom/i.test(home), text);
+  check(who + ': every button is spoken', !mute(A).length, mute(A)[0]);
+  SUBJ.forEach(k => {
+    A.tab('trends'); A.click('vtopic', k); const page = A.html(), name = title(A);
+    check(who + ', ' + k + ': opens cleanly, with every button spoken', clean(A) && name !== 'Health' && !mute(A).length, A.text());
+    const turns = links(A).filter(l => l[0] === 'vtopic').map(l => l[1]), i = SUBJ.indexOf(k);
+    check(who + ', ' + k + ': the two beside it are one tap away', turns.join() === [SUBJ[(i + 9) % 10], SUBJ[(i + 1) % 10]].join(), turns);
+    [7, 30, 90, 365].forEach(r => { A.range(r); check(who + ', ' + k + ': ' + r + ' days', clean(A), A.text()); }); A.range(7);
+    const seen = {};
+    links(A).filter(l => ['vopen', 'vpts', 'vaffects', 'vday'].includes(l[0])).forEach(([a, id]) => {
+      if (seen[a + id]) return; seen[a + id] = 1; A.click(a, id);
+      check(who + ', ' + k + ': ' + a + ' ' + id + ' opens', clean(A) && A.html() !== page, A.text());
+      A.back(); check(who + ', ' + k + ': Back from ' + a + ' ' + id + ' returns to it', title(A) === name && A.html().includes('data-act="vtopic" data-id="' + turns[0] + '"'), A.text());
+    });
+    A.back(); check(who + ', ' + k + ': and Back again is the list', title(A) === 'Health', A.text());
+  });
+  [['vtab', 'targets', 'Targets'], ['vtab', 'help', 'What would help'], ['vtab', 'back', 'Look back'], ['vmoves', '', 'What affects you'], ['vbrowse', '', 'Every number']].forEach(([a, id, name]) => {
+    A.tab('trends'); A.click(a, id); check(who + ': ' + name + ' opens, spoken and clean', title(A) === name && clean(A) && !mute(A).length, A.text());
+    A.back(); check(who + ': Back from ' + name + ' is the list', title(A) === 'Health', A.text());
+  });
+  // Links written before the subjects still open the right one.
+  [['recovery', 'Heart and recovery'], ['stress', 'Heart and recovery'], ['activity', 'Movement'], ['habits', 'Mood and habits'], ['gut', 'Bathroom and care'], ['care', 'Bathroom and care']].forEach(([k, name]) => { A.tab('trends'); A.click('vtopic', k); check(who + ': the old topic ' + k + ' opens ' + name, title(A) === name, title(A)); });
+});
+// Every number has one home, and its chart opens from the full list and comes back to it.
+const A = open(full()); A.click('vbrowse'); SUBJ.forEach(k => { if (links(A).some(l => l[0] === 'vgrp' && l[1] === k)) A.click('vgrp', k); });
+const rows = links(A).filter(l => l[0] === 'vopen').map(l => l[1]), star = 3, names = rows.slice(star);
+check('no number is listed twice', new Set(names).size === names.length && names.length >= 25, names.filter((x, i) => names.indexOf(x) !== i));
+names.forEach(id => { A.click('vopen', id); check(id + ' opens its chart', /class="ex-name"/.test(A.html()) && clean(A), A.text()); A.back(); check('Back from ' + id + ' is the full list', title(A) === 'Every number'); });
+A.tab('trends'); A.click('vtopic', 'body'); check('a waist belongs to the body, not to blood work', /Waist/.test(A.text()), A.text());
+A.click('vtopic', 'labs'); check('and blood work holds the results', /LDL-C/.test(A.text()) && !/Waist|Systolic/.test(A.text()), A.text());
+A.click('vtopic', 'bp'); check('both numbers of a blood pressure are read together', /12\d\/78/.test(A.text()), A.text());
+console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);
