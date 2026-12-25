@@ -79,6 +79,7 @@ TZ=America/Denver node test/said.test.js | tail -1
 TZ=America/Denver node test/quicklog.smoke.js | tail -1
 TZ=America/Denver node test/logrows.test.js | tail -1
 TZ=America/Denver node test/logrows.smoke.js | tail -1
+TZ=America/Denver node test/onelist.smoke.js | tail -1
 TZ=America/Denver node test/roadmap.test.js | tail -1
 TZ=America/Denver node test/clear.test.js | tail -1
 TZ=America/Denver node test/console.smoke.js | tail -1

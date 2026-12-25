@@ -28,6 +28,12 @@ They are drawn in `SVG` in `assets/web/js/app.js`, on a 24 by 24 grid.
 | `care` | Care, and asking a doctor |
 | `clip` | Checkups |
 | `pill` | Supplements and medicine |
+| `pen` | Journal, and changing something |
+| `tag` | A tag |
+| `wind` | Breathing |
+| `pair` | Sexual health |
+| `cycle` | Menstrual cycle |
+| `bolt` | Caffeine |
 | `alert` | A symptom, or something that needs attention |
 | `pulse` | Heart rate and body signals only |
 
@@ -51,6 +57,12 @@ They are drawn in `SVG` in `assets/web/js/app.js`, on a 24 by 24 grid.
 | Symbol | Means |
 | --- | --- |
 | `plus` | Log or add |
+| `minus` | Less, or a skipped dose |
+| `half` | Half of it |
+| `trash` | Delete |
+| `repeat` | Log again |
+| `clock` | A time to pick, or what comes later |
+| `dots` | More choices |
 | `check` | Done, or on target |
 | `bell` | A reminder |
 | `sync` | Syncing the ring |

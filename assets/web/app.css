@@ -3136,6 +3136,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 /* sheets */
 .ll-sheet .shead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .ll-sheet .shead > b { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sheet .shead .sk-x { margin-right: -8px; box-shadow: none !important; background: none !important; }
 html.kb-up .sheetwrap { bottom: var(--kb, 0px); } html.kb-up .ll-sheet { max-height: 96%; padding-bottom: 16px; }
+html:has(.ll-foot) #toast { bottom: calc(var(--sb) + 158px); }
 html:has(.ll-sheet) #toast { bottom: auto; top: calc(var(--st) + 12px); }
 .ll-sheet > .btn, .ll-site > .btn { width: 100%; margin-top: 12px; } .ll-sheet .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .view .ll-sheet .kicker { margin: 0; display: flex; align-items: center; gap: 8px; } .ll-sheet .kicker .ic { flex: none; width: 18px; height: 18px; } .ll-sheet .logsearch { margin: 0 0 14px; } .ll-sheet .chip .ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
 .view .ll-sheet :is(.ll-when, .ll-three) .chip { justify-content: center; text-align: center; } .ll-when .chips { flex-wrap: nowrap; } .ll-when .chip { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; white-space: nowrap; } .ll-when .chip .ic { margin: 0; width: 18px; height: 18px; } .ll-three .chip { flex: 1; }

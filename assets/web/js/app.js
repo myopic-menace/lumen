@@ -5627,8 +5627,6 @@
   /* ---------- log ---------- */
   // Four big tiles, each with its own short screen. Breathing is never typed in: the breathing exercise logs it.
   // Log > Quick add: [type or 'tag', icon, color, short label]
-  var QUICK = [['tag', 'flag', 'aqua', 'Tag'], ['water', 'drop', 'aqua', 'Water', '', 'drink hydration glass bottle'], ['caffeine', 'bolt', 'peri', 'Caffeine', '', 'coffee tea espresso latte cold brew matcha soda energy drink'], ['alcohol', 'glass', 'rose', 'Alcohol', '', 'beer wine cocktail drinks liquor spirits cider seltzer'],
-    ['weight', 'scale', 'teal', 'Weight', '', 'weigh scale pounds lb kg body fat'], ['measure', 'tape', 'violet', 'Body size', '', 'waist hips chest neck arm thigh calf measurement inches'], ['note', 'pen', 'violet', 'Journal', '', 'note gratitude diary win'], ['bp', 'pulse', 'rose', 'Blood pressure', '', 'bp systolic diastolic cuff reading hypertension'], ['metric', 'flask', 'teal', 'Health number', '', 'glucose sugar temperature fever ketones cholesterol a1c lab sauna cold plunge']];
   var LOG_ORDER = ['mood', 'food', 'supplement', 'water', 'caffeine', 'alcohol', 'strength', 'cardio', 'weight', 'measure', 'note', 'metric'];
   function shown(f) { return LS.shownUnit(f.unit, S.units); }
   function toShow(f, v) { if (v === undefined || v === null) return ''; var x = S.units === 'us' ? LS.toUS(v, f.unit) : v; return Math.round(x * 10) / 10; }
@@ -7815,7 +7813,7 @@
       if (LR.rhythm(LS.ofType(S, 'note').filter(function (e) { return e.kind === 'evening'; }), d).n >= 3) put({ key: 'evening', icon: 'moon', name: 'Evening review', sub: '', min: 1260, done: reviewDone(d), go: ['qstart', 'evening'] });
     }
     var due = function (key, list, o, least) { var r = LR.rhythm(list, d), has = list.some(function (e) { return e.day === d; }); if (r.n < (least || 4) || !has && r.since < r.gap) return; o.key = key; o.min = r.min; o.done = has; put(o); };
-    var w = LS.ofType(S, 'weight'), lw = llNewest(w), cuff = LS.ofType(S, 'metric').filter(function (e) { return BP.side(e) === 'sys'; }), lp = cuff.length ? llCuff() : null;
+    var w = LS.ofType(S, 'weight'), lw = llNewest(w), cuff = LS.ofType(S, 'metric').filter(function (e) { return BP.side(e) === 's'; }), lp = cuff.length ? llCuff() : null;
     due('weight', w, { icon: 'scale', name: 'Weight', sub: lw ? llKg(lw) + ' · ' + llAgo(lw.day) : '', sheet: 'weight' });
     due('bp', cuff, { icon: 'gauge', name: 'Blood pressure', sub: lp ? llBpText(lp) + ' · ' + llAgo(lp.s.day) : '', sheet: 'bp' });
     if (!(isT && (S.restDays || {})[d]) && !unwell(d)) {
@@ -7875,7 +7873,7 @@
     if (k === 'size') ll.sheet.site = arg || (llNewest(LS.ofType(S, 'measure')) || {}).site || 'waist';
     if (k === 'symptom') ll.sheet.name = arg;
     sheetIn = !was && flow !== 'events'; haptic(); render();
-    var first = document.getElementById({ bp: 'll-sys', number: 'll-val' }[k]); if (first && first.focus) first.focus();
+    var first = document.getElementById({ bp: 'll-sys', number: 'll-val', weight: 'll-kg' }[k]); if (first && first.focus) { first.focus(); if (first.select) first.select(); }
   }
   // Closed for good: the plus sheet under it goes too.
   function llShut() { ll.sheet = null; if (flow === 'events') flowReset(); }
@@ -8999,12 +8997,6 @@
     var f = CY.FLOW.filter(function (x) { return x[0] === e.flow; })[0];
     return [f ? f[1] + (e.flow === 'spotting' ? '' : ' flow') : '', (e.symptoms || []).join(', '), e.ovTest ? 'ovulation test ' + e.ovTest : '', e.note || ''].filter(Boolean).join(' · ');
   }
-  function cycleSub(d) {
-    var es = LS.forDay(S, d).filter(function (e) { return e.type === 'cycle'; });
-    if (es.length) return cycleDetail(es[es.length - 1]);
-    var st = CY.status(S.log, today());
-    return st.periods ? 'Day ' + st.day + ' · ' + CY.PHASE[st.phase] : 'Period days, symptoms, ovulation tests';
-  }
   /* 0.87 Cycle page (Ev's picks, Dec 20 2026, from his wife's notes): Bento home (Cycle C), Month calendar (A), Stats
      history with bars (A), Temperature compared across cycles (B), Log Period by picking the days (B). Period days
      are rose drops, estimates a dashed ring (violet for the fertile window and ovulation, rose for the period).
@@ -9490,14 +9482,6 @@
   // care: { page: 'hub'|'oral'|'eye'|'skin'|'symptom'|'labs'|'exams'|'exam', direct: opened straight from a log row,
   //         edit: the entry being changed, and the page's own picks }
   var care = null;
-  function careSub(d) {
-    var o = CR.daySummary(LS.forDay(S, d)), bits = [];
-    if (o.oral.length) bits.push('Oral care' + (o.oral.length > 1 ? ' ×' + o.oral.length : ''));
-    if (o.eye.length) bits.push('Eye care' + (o.eye.length > 1 ? ' ×' + o.eye.length : ''));
-    if (o.skin.length) bits.push('Skincare');
-    if (o.symptom.length) bits.push(o.symptom.length + (o.symptom.length === 1 ? ' symptom' : ' symptoms'));
-    return bits.length ? bits.join(' · ') : 'Teeth, eyes, skin, symptoms, labs';
-  }
   function careRow(page, icon, color, title, sub) {
     return '<button class="line" data-act="fkgo" data-id="' + page + '">' + badge(icon, color, true) + '<span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + CHEV + '</button>';
   }
