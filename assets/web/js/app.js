@@ -7320,6 +7320,7 @@
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
   function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; fdPlanning = false; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; mvPast = false; sPick = null; }
+  // What each symbol means, one meaning each: docs/SYMBOLS.md.
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     bed: '<path d="M3 18V7M3 14h18v4M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5M6.5 12.5a1.5 1.5 0 1 0 0-.01"/>',
@@ -7390,7 +7391,12 @@
     tape: '<circle cx="10" cy="11" r="6.500"/><circle cx="10" cy="11" r="2"/><path d="M10 17.500h10.500v-3M14 17.500v-1.800M17.500 17.500v-1.800"/>',
     flask: '<path d="M9.500 3.500h5M10.500 3.500V9L5.500 18a1.700 1.700 0 0 0 1.500 2.500h10a1.700 1.700 0 0 0 1.500-2.500l-5-9V3.500M8 14.500h8"/>',
     clip: '<rect x="5.500" y="4.500" width="13" height="16" rx="2"/><path d="M9 4.500v-1h6v1M9 10h6M9 13.500h6M9 17h3.500"/>',
-    care: '<rect x="3.500" y="3.500" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/>'
+    care: '<rect x="3.500" y="3.500" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/>',
+    gauge: '<path d="M5.300 18a9 9 0 1 1 13.400 0M12 13.500l4-4.500M12 13.500h.01M4.500 12.500h1.500M18 12.500h1.500M12 5v1.500"/>',
+    wheel: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.500"/><path d="M12 3.500v6M12 14.500v6M4.600 7.750l5.200 3M14.200 13.250l5.200 3M19.400 7.750l-5.200 3M9.800 13.250l-5.200 3"/>',
+    cal: '<rect x="4" y="5" width="16" height="15.500" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4M15 15.500H9M11.300 13.200L9 15.500l2.300 2.300"/>',
+    chart: '<path d="M4 4.500V17a3 3 0 0 0 3 3h13M7.500 15l4-4.500 3 2.500 5-6"/>',
+    bars: '<path d="M5.500 20v-6M12 20V9M18.500 20V4.500" stroke-width="2.600"/>'
   };
   function ic(n, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + SVG[n] + '</svg>'; }
   function badge(icon, color, sm) { return '<span class="badge c-' + color + (sm ? ' sm' : '') + '">' + ic(icon) + '</span>'; }
