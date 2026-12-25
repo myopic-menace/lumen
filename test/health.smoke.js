@@ -45,6 +45,14 @@ const title = A => (/<h1[^>]*>(.*?)<\/h1>/.exec(A.html()) || [])[1];
       check(who + ', ' + k + ': ' + a + ' ' + id + ' opens', clean(A) && A.html() !== page, A.text());
       A.back(); check(who + ', ' + k + ': Back from ' + a + ' ' + id + ' returns to it', title(A) === name && A.html().includes('data-act="vtopic" data-id="' + turns[0] + '"'), A.text());
     });
+    // Every other button on the page does something too, and a page it opens comes back here.
+    links(A).filter(l => ['mopen', 'mwhopen', 'mroadfit', 'au-week', 'au-discover', 'mwhgo', 'bpopen'].includes(l[0])).forEach(([a, id]) => {
+      A.tab('trends'); A.click('vtopic', k); const was = A.html(); A.click(a, id);
+      check(who + ', ' + k + ': ' + a + ' ' + id + ' leads somewhere', A.html() !== was && title(A) !== name && clean(A), A.text());
+      if (a === 'mwhgo' && id !== 'sleep') return; // the log, a tab of its own
+      A.back(); check(who + ', ' + k + ': Back from ' + a + ' ' + id + ' returns to it', title(A) === name && A.html().includes('data-act="vtopic" data-id="' + turns[0] + '"'), A.text());
+    });
+    A.tab('trends'); A.click('vtopic', k);
     A.back(); check(who + ', ' + k + ': and Back again is the list', title(A) === 'Health', A.text());
   });
   [['vtab', 'targets', 'Targets'], ['vtab', 'help', 'What would help'], ['vtab', 'back', 'Look back'], ['vmoves', '', 'What affects you'], ['vbrowse', '', 'Every number']].forEach(([a, id, name]) => {

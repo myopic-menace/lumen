@@ -626,6 +626,8 @@
   /* A day opened from a chart is a step inside that chart: Back returns to it, with the same day picked and the page where
      it was. at: the tab the day opened on. A tap on the tab bar forgets it. */
   let dayFrom = null;
+  // A page opened from Health (a rating, the gym plan, checkups) goes back to the page of Health it was opened on.
+  let healthAt = null;
   function dayOpen(d) {
     const from = { tab, tv, met, pick: tvPick, tTab, cur, places: places.slice(), top: $view.scrollTop || 0, now: placeNow };
     if (S.days[d]) { cur = d; go('today'); } else openLogDay(d);
@@ -640,8 +642,10 @@
     return true;
   }
   function go(t, trendView=null, page=null, back=false) {
-    if (!back) { places = []; placeNow = ''; }
+    const was = places;
     if (dayFrom && t !== dayFrom.at) dayFrom = null;
+    if (tab === 'trends') { if (t !== 'trends') healthAt = { tTab, tv, places: was, now: placeNow, top: $view.scrollTop || 0 }; } else if (page?.back === 'trends') healthAt = null;
+    if (!back) { places = []; placeNow = ''; }
     panel='';
     support = null;
     closeOverlays();
@@ -1299,8 +1303,9 @@
   function mval(k, v) { return v === null || v === undefined ? '–' : TM[k].fmt(v); }
   // A number and its unit: a space before a word ("47 ms"), none before a percent sign ("92%"). withUnit is plain
   // text; unitTag is the same for HTML, with the unit set smaller.
-  function withUnit(text, unit) { return unit ? text + (unit === '%' ? '' : ' ') + unit : text; }
-  function unitTag(unit) { return unit ? (unit === '%' ? '' : ' ') + '<small>' + esc(unit) + '</small>' : ''; }
+  function oneUnit(unit, text) { return String(text) === '1' && /^(drink|routine|session|set|step|time|year)s$/.test(unit) ? unit.slice(0, -1) : unit; }
+  function withUnit(text, unit) { unit = oneUnit(unit, text); return unit ? text + (unit === '%' ? '' : ' ') + unit : text; }
+  function unitTag(unit, text) { unit = oneUnit(unit, text); return unit ? (unit === '%' ? '' : ' ') + '<small>' + esc(unit) + '</small>' : ''; }
   // Its usual range: the 30 days before d (needs 5 of them).
   function usualOf(k, d) {
     var a = tstat(k, spanDays(SC.addDays(d, -1), 30));
@@ -1941,7 +1946,12 @@
     if (met?.q) { met.q = null; render(true); return; } // a question opened from the checkups list
     if (met?.back === 'care') { met = null; openLogDay(today()); wHide = false; flowAct('fopen', 'care'); render(true); return; }
     if (met?.back?.page) { met = met.back; tvPick = null; render(true); return; } // opened from a page that is itself open
-    if (met?.back) { var mb = met.back; met = null; tvPick = null; go(mb, null, null, true); return; }
+    if (met?.back) { var mb = met.back; met = null; tvPick = null;
+      if (mb === 'trends' && healthAt) {
+        var H = healthAt, spot = H.places.find(function (p) { return p.k === H.now; }); if (spot) spot.top = H.top;
+        tTab = H.tTab; places = H.places; placeNow = ''; go(mb, H.tv, null, true); return;
+      }
+      go(mb, null, null, true); return; }
     met = met?.from ? { page: met.from, back: met.home } : null;
     tvPick = null; render(true);
   }
@@ -1959,7 +1969,8 @@
       if (id === 'whole') { wholeOpen(tab === 'trends' ? 'trends' : null); return true; }
       if (/^(checks|balance)$/.test(id)) { var here = tab === 'today' ? met : flow === 'care' ? 'care' : tab; balStop(); haptic(); go('today', null, { page: id, back: here || undefined }); return true; }
       if (met && /^wh/.test(met.page || '')) { met = { page: id, back: met }; tvPick = null; haptic(); render(true); return true; }
-      if ((id === 'roadmap' || id === 'gym') && tab !== 'today') { haptic(); go('today', null, { page: id, back: tab }); return true; }
+      if (id === 'tonight' && tab === 'trends') cur = today();
+      if ((id === 'roadmap' || id === 'gym' || tab === 'trends') && tab !== 'today') { haptic(); go('today', null, { page: id, back: tab }); return true; }
       if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
       if (met && met.page === 'coach' && id === 'cbti') from = 'coach';
       if (met && met.page === 'why') { met = { page: id, back: met }; haptic(); render(true); return true; }
@@ -2415,7 +2426,7 @@
     });
     if (bad) { toast(bad); return; } if (!out.length) { toast('Nothing filled in yet'); return; }
     var at = day === today() ? nowAt(day) : day + 'T12:00', es = out.map(function (o) { return LS.add(S, 'metric', o, { at: at }); });
-    fitForm = null; cache = {}; save(); roadFolds.fit = true; if (met && met.gym) metBack(); else met = roadHome(); render(true);
+    fitForm = null; cache = {}; save(); roadFolds.fit = true; if (met && (met.gym || met.back === 'trends')) metBack(); else met = roadHome(); render(true);
     toastUndo(es.length + (es.length === 1 ? ' result saved' : ' results saved'), function () { es.forEach(function (e) { LS.remove(S, e.id); }); cache = {}; save(); render(); });
   }
   function roadStart(k, min) {
@@ -2431,6 +2442,7 @@
     if (a === 'mroadabout') { roadFolds.parts = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
     if (a === 'mroadstep') { roadGo('roadstep', { step: id }); return true; }
     if (a === 'mroadset') { roadGo('roadset'); return true; }
+    if (a === 'mroadfit' && tab === 'trends') { fitForm = null; go('today', null, { page: 'roadfit', back: 'trends' }); return true; }
     if (a === 'mroadfit') { fitForm = null; roadGo('roadfit', met && met.page === 'gym' ? { from: 'gym', gym: true } : {}); return true; }
     if (a === 'mroadfitsave') { fitSave(); return true; }
     if (a === 'mroadslots') return keep({ slots: Math.max(1, Math.min(3, +id || 2)) });
@@ -3799,7 +3811,7 @@
     var m = TM[X.k], u = unitOf(X.k), has = X.a.n > 0, val = has ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : '–';
     var tail = has ? deltaText(X.c) : X.lt ? '<em class="dx">' + esc(nice(X.lt.d, true)) + '</em>' : '<em class="dx">no data</em>';
     var body = '<span class="tn">' + esc(m.name) + '</span>' + (has && X.a.n > 1 ? sparkline(X.a.pts, X.a.pts[X.a.pts.length - 1].i + 1, A[3]) : '<span class="spark"></span>') +
-      '<b class="tvv">' + esc(val) + (val !== '–' ? unitTag(u) : '') + '</b>' + tail;
+      '<b class="tvv">' + esc(val) + (val !== '–' ? unitTag(u, val) : '') + '</b>' + tail;
     return has || X.lt ? '<button class="trow" data-act="vopen" data-id="' + esc(A[0] + ':' + X.k) + '">' + body + '</button>' : '<div class="trow off">' + body + '</div>';
   }
   // Split a run of days where the source changes, sharing the day it changes on so the line stays joined. A piece is .oth
@@ -4328,8 +4340,8 @@
     if (r.wind) {
       var w = QZ.windDown(S, today()); set = w.on; act = set || !(w.fromRing || QZ.setupDone(S)) ? 'vtipwind' : 'vrem'; id = 'wind';
       word = act === 'vtipwind' && !set ? 'Set a reminder' : 'Remind me at ' + QZ.clock12(w.at);
-    } else { var h = pointHabit(r.habit); set = !!h; act = h ? 'vremopen' : 'vrem'; id = h ? h.id : r.at + '|' + r.habit; word = 'Remind me at ' + QZ.clock12(r.at); }
-    return '<button class="btn ghost pt-rem' + (set ? ' set' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (/^Remind/.test(word) && !set ? ' aria-label="' + esc(word) + '"' : '') + '>' + (set ? ic('check') + 'Reminder set' : ic('bell') + esc(word.replace(/^Remind me at /, ''))) + '</button>';
+    } else { var h = pointHabit(r.habit); set = !!h; act = h ? 'vremopen' : 'vrem'; id = h ? h.id : r.at + '|' + r.habit; word = 'Make it a habit, with a reminder at ' + QZ.clock12(r.at); }
+    return '<button class="btn ghost pt-rem' + (set ? ' set' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (/ at /.test(word) && !set ? ' aria-label="' + esc(word) + '"' : '') + '>' + (set ? ic('check') + 'Reminder set' : r.wind ? ic('bell') + esc(word.replace(/^Remind me at /, '')) : ic('plus') + 'Habit, ' + esc(QZ.clock12(r.at))) + '</button>';
   }
   // Every part of one score over the 7 days: what it earned out of what it could, the biggest loss first.
   function pointSheet(k) {
@@ -4437,7 +4449,7 @@
     h += '<p class="small muted hl-cap"><span>7-day averages</span>' + (hlEmpty() || rows.some(function (r) { return r[1].flag; }) ? '' : '<span class="hl-ok">' + ic('check') + 'Nothing got worse</span>') + '</p>';
     h += '<div class="glass sk-list hl-subs">' + rows.map(function (r) {
       var s = r[0], x = r[1];
-      return '<button class="simple-row" data-act="vtopic" data-id="' + s.k + '">' + badge(s.ic, s.c) + '<span><b>' + esc(s.n) + '</b>' + (x.sub && x.sub !== ' ' ? '<small>' + x.sub + '</small>' : '') + '</span>' + (x.v ? '<em class="hl-v">' + esc(x.v) + unitTag(x.u) + '</em>' : x.sub ? '' : '<em class="hl-v no" role="img" aria-label="No readings yet">–</em>') + CHEV + '</button>'; }).join('') +
+      return '<button class="simple-row" data-act="vtopic" data-id="' + s.k + '">' + badge(s.ic, s.c) + '<span><b>' + esc(s.n) + '</b>' + (x.sub && x.sub !== ' ' ? '<small>' + x.sub + '</small>' : '') + '</span>' + (x.v ? '<em class="hl-v">' + esc(x.v) + unitTag(x.u, x.v) + '</em>' : x.sub ? '' : '<em class="hl-v no" role="img" aria-label="No readings yet">–</em>') + CHEV + '</button>'; }).join('') +
       weekLink('mopen', 'checks', 'Checkups', S.checks ? checkLine() : '', badge('clip', 'peri')) + '</div>';
     var T = targetRows().rows.filter(function (r) { return r.st.state !== 'none'; }), behind = T.filter(function (r) { return r.st.state === 'behind'; }).length, W = WH.tally(wholeNow());
     return h + '<div class="hl-tiles">' +
@@ -4534,10 +4546,10 @@
   function subjHero(X, end) {
     var k = X.k, m = TM[k], has = X.a.n, night = NIGHTK.indexOf(k) >= 0, daily = night || DAYK.indexOf(k) >= 0 || DAYLOG.indexOf(k) >= 0;
     var last = daily ? m.get(night ? today() : SC.addDays(today(), -1)) : null, gone = last === null || last === undefined || !isFinite(last);
-    return '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + esc(m.name) + '</span><b class="sk-num">' + esc(m.fmt(has ? X.a.avg : X.lt.v)) + unitTag(unitOf(k)) + '</b><p>' +
+    return '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + esc(m.name) + '</span><b class="sk-num">' + esc(m.fmt(has ? X.a.avg : X.lt.v)) + unitTag(unitOf(k), m.fmt(has ? X.a.avg : X.lt.v)) + '</b><p>' +
       (!has ? esc(nice(X.lt.d, true)) : !X.c ? 'Still learning your usual' : X.c.steady ? 'About the same' : moveTag(k, X.a.avg, X.b.avg, X.c.tone) + ' vs ' + esc(beforeWords())) + '</p></div>' +
       '<div class="hl-side"><button class="iconbtn" data-act="vopen" data-id="' + openId(k) + '" aria-label="Chart of ' + esc(m.say) + '">' + ic('chart') + '</button>' +
-      (daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k))) + '</b></p>' : '') + '</div></div>' + rangeSelect() +
+      (daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k), m.fmt(last))) + '</b></p>' : '') + '</div></div>' + rangeSelect() +
       (has && range === 7 && daily ? dayBars(k) : has > 1 ? '<button class="hl-chart" data-act="vopen" data-id="' + openId(k) + '" aria-label="Open the chart of ' + esc(m.say) + '">' + tchart(k, X.a, metricPeriod(k, end).list, areaFor(k)[3], { line: true, left: true, area: true, goal: goalOf(k) }) + '</button>' : '') +
       (has ? why('The big number is the average of ' + (range === 365 ? 'the last year' : 'the last ' + range + ' days') + '.' + (range === 7 ? ' Your usual is the average of the 4 weeks before.' : '') + (DAYK.indexOf(k) >= 0 ? ' Today is left out until the day is over.' : '')) : '') + '</div>';
   }
@@ -4556,7 +4568,7 @@
       var X = mstat(k, end), m = TM[k]; if (!X.a.n && !X.lt) { none.push(m.name); return; }
       var ln = range === 7 && NIGHTK.indexOf(k) >= 0 ? m.get(today()) : null, sub = !X.a.n ? esc(nice(X.lt.d, true)) : m.x && X.a.n === 1 ? esc(nice(X.a.pts[0].d, true)) : X.c && !X.c.steady ? moveTag(k, X.a.avg, X.b.avg, X.c.tone) : '';
       if (ln !== null && ln !== undefined && isFinite(ln)) sub = '<span class="hl-ln" role="img" aria-label="Last night ' + esc(withUnit(m.fmt(ln), unitOf(k))) + '">' + ic('moon') + esc(m.fmt(ln)) + '</span>' + sub;
-      rows += '<button class="hl-read" data-act="vopen" data-id="' + esc(openId(k)) + '"><span><b>' + esc(m.name) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (X.a.pts.length > 2 ? sparkline(X.a.pts, range, 'sky') : '') + '<em>' + esc(m.fmt(X.a.n ? X.a.avg : X.lt.v)) + unitTag(unitOf(k)) + '</em></button>';
+      rows += '<button class="hl-read" data-act="vopen" data-id="' + esc(openId(k)) + '"><span><b>' + esc(m.name) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (X.a.pts.length > 2 ? sparkline(X.a.pts, range, 'sky') : '') + '<em>' + esc(m.fmt(X.a.n ? X.a.avg : X.lt.v)) + unitTag(unitOf(k), m.fmt(X.a.n ? X.a.avg : X.lt.v)) + '</em></button>';
     });
     return (rows ? '<h2 class="pt-h">' + (s.k === 'labs' ? 'Results' : 'Readings') + '</h2>' + (pick && s.k !== 'labs' ? rangeSelect() : '') + '<div class="glass sk-list hl-reads">' + rows + '</div>' : '') +
       (none.length ? '<details class="hl-none"><summary>No readings yet <i>' + none.length + '</i>' + ic('down') + '</summary><p>' + esc(none.join(', ')) + '</p></details>' : '');
@@ -4691,7 +4703,7 @@
       // Like with like, as everywhere else on Trends: a change of device is not a change in the person.
       var C = CL.compare(tpoints(k, list), tpoints(k, before)), a = C.a, b = C.b; if (a.n < MIN_T) return;
       var c = b.n >= MIN_T ? tchange(k, a, b) : null, u = unitOf(k), A = areaFor(k);
-      rows += '<button class="trow four" data-act="vopen" data-id="' + A[0] + ':' + k + '"><span class="tn">' + esc(TM[k].name) + '</span><span class="was">' + (b.n >= MIN_T ? esc(TM[k].fmt(b.avg)) + ' →' : '') + '</span><b class="tvv">' + esc(TM[k].fmt(a.avg)) + unitTag(u) + '</b>' +
+      rows += '<button class="trow four" data-act="vopen" data-id="' + A[0] + ':' + k + '"><span class="tn">' + esc(TM[k].name) + '</span><span class="was">' + (b.n >= MIN_T ? esc(TM[k].fmt(b.avg)) + ' →' : '') + '</span><b class="tvv">' + esc(TM[k].fmt(a.avg)) + unitTag(u, TM[k].fmt(a.avg)) + '</b>' +
         (c ? '<em class="dx ' + c.tone + '">' + (c.steady ? 'same' : (c.up ? '↑ ' : '↓ ') + (c.tone === 'up' ? 'better' : c.tone === 'dn' ? 'worse' : esc(c.text))) + '</em>' : '<em class="dx">new</em>') + '</button>';
     });
     if (rows) extra += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">4 weeks vs the 4 before</span></div>' + rows + '</div>';
@@ -4838,7 +4850,7 @@
     if (pk) {
       var off = rest.indexOf(pk) >= 0 ? 'from ' + srcName(pk.src) + ', so not in the average' : sd !== null && m.band ? (pk.v > a.avg + sd ? 'above your usual range' : pk.v < a.avg - sd ? 'below your usual range' : 'in your usual range') : pk.v > a.avg ? 'above this period\'s average' : pk.v < a.avg ? 'below this period\'s average' : 'right on the average';
       var es = LS.forDay(S, pk.d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); }), t = new Date(pk.d + 'T12:00:00Z');
-      h += '<div class="glass card pick"><div class="between"><span class="k"><span class="kicker">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><b class="pv">' + esc(m.fmt(pk.v)) + unitTag(unitOf(k)) + '</b><i>' + esc(cap(off)) + '</i></span>' +
+      h += '<div class="glass card pick"><div class="between"><span class="k"><span class="kicker">' + WD[t.getUTCDay()] + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><b class="pv">' + esc(m.fmt(pk.v)) + unitTag(unitOf(k), m.fmt(pk.v)) + '</b><i>' + esc(cap(off)) + '</i></span>' +
         '<button class="chip aq" data-act="vday" data-id="' + pk.d + '">Open day' + ic('chev') + '</button></div>' +
         (es.length ? '<div class="small muted" style="margin:12px 0 8px">Logged that day</div><div class="chips">' + es.slice(0, 5).map(function (e) { return '<span class="chip still">' + esc(fmtEntry(e).name) + ' <i>' + esc(clock(e.at.slice(11))) + '</i></span>'; }).join('') + (es.length > 5 ? '<span class="chip still">' + (es.length - 5) + ' more</span>' : '') + '</div>'
           : '<p class="small muted" style="margin-top:10px">Nothing was logged that day.</p>') + '</div>';
@@ -4872,7 +4884,7 @@
     h += '<div class="glass card mgrp open"><div class="between tghd"><span class="kicker">' + (m.x ? 'Each reading' : 'Each ' + U1) + '</span></div>' + last.map(function (p) {
       // A reading from the other source is tagged with it, short enough for the narrowest phone: "ring", "ring export".
       var w = rest.indexOf(p) >= 0 ? [srcName(p.src).replace(/^(the|an) /, ''), ''] : sd !== null && m.band ? (p.v > a.avg + sd ? ['above usual', 'flat'] : p.v < a.avg - sd ? ['below usual', 'flat'] : ['in range', '']) : ['', ''], t = new Date(p.d + 'T12:00:00Z');
-      return '<button class="trow day' + (p.d === tvPick ? ' on' : '') + '" data-act="vpick" data-id="' + p.d + '"><span class="tn">' + WD[t.getUTCDay()].slice(0, 3) + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><em class="dx ' + w[1] + '">' + esc(w[0]) + '</em><b class="tvv">' + esc(m.fmt(p.v)) + unitTag(unitOf(k)) + '</b></button>';
+      return '<button class="trow day' + (p.d === tvPick ? ' on' : '') + '" data-act="vpick" data-id="' + p.d + '"><span class="tn">' + WD[t.getUTCDay()].slice(0, 3) + ', ' + MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + '</span><em class="dx ' + w[1] + '">' + esc(w[0]) + '</em><b class="tvv">' + esc(m.fmt(p.v)) + unitTag(unitOf(k), m.fmt(p.v)) + '</b></button>';
     }).join('') + '</div>';
     h += L.cmp + '</details>' + moreIn(A, k, end);
     if (tCmp) h += cmpSheet(k, list);
@@ -14135,6 +14147,7 @@
   }
   function wholeAct(a, id) {
     if (a === 'mwhsel') { if (WH.KEYS.indexOf(id) >= 0) whSel = id; haptic(); render(); return true; }
+    if (a === 'mwhopen' && tab === 'trends') { whSel = id; cur = today(); go('today', null, { page: 'wharea', area: id, back: 'trends' }); return true; }
     if (a === 'mwhopen') { whSel = id; met = { page: 'wharea', area: id, back: met && (met.page === 'whole' || met.page === 'roadmap') ? met : { page: 'whole', back: 'trends' } }; haptic(); render(true); return true; }
     if (a === 'mwhsize') {
       var us = S.units === 'us', f = parseFloat(val('wh-ft')), i = parseFloat(val('wh-in')) || 0, h = us ? (f > 0 ? (f * 12 + i) * 2.54 : 0) : parseFloat(val('wh-cm')) || 0, w = (parseFloat(val('wh-waist')) || 0) * (us ? 2.54 : 1), did = false;
