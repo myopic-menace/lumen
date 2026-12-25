@@ -18,7 +18,7 @@
     { "name": "Tonight", "steps": ["~^Tonight"], "see": "bedtime" },
     { "name": "Weekday gym plan", "steps": ["Weekday gym plan"] },
     { "name": "Longevity roadmap", "steps": ["Longevity roadmap"], "see": "cardio" },
-    { "name": "Food page", "steps": ["Log", "~^Food page"], "see": "Search|Scan" },
+    { "name": "Food page", "steps": ["Log", "Log anything else", "Food", "Food page"], "see": "Search|Scan" },
     { "name": "Everything to log", "steps": ["Log", "Log anything else"], "see": "Blood pressure" },
     { "name": "Log food", "steps": ["Log", "Log anything else", "Food"], "see": "Saved and recipes" },
     { "name": "Log supplements", "steps": ["Log", "Log anything else", "Supplements"], "see": "Example supplement" },
