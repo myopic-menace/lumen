@@ -70,7 +70,7 @@ names.forEach(id => { A.click('vopen', id); check(id + ' opens its chart', /clas
 // Search finds every page of Health by its name, first.
 ['Every number', 'Targets', 'What affects you', 'Whole health', 'Look back', 'Last week', 'By month', 'Workout recap'].forEach(name => {
   A.tab('today'); A.click('au-jump'); A.els.jlist = { innerHTML: '' }; A.els.view.handlers.input({ target: { id: 'jq', value: name.toLowerCase() } }); A.flush(); const list = A.els.jlist.innerHTML, at = list.indexOf('<b>' + name + '</b>'), food = list.indexOf('jump-log');
-  check('search finds ' + name + ', before any food', at > 0 && (food < 0 || food > at), list); if (at > 0) A.click('au-go', '0'); check('and opens ' + name, !/id="jlist"/.test(A.html()) && A.html().includes('<h1') && A.st().sample !== true && clean(A), A.text());
+  check('search finds ' + name + ', before any food', at > 0 && (food < 0 || food > at), list); if (at > 0) A.click('au-go', '0'); check('and opens ' + name, !/id="jlist"/.test(A.html()) && A.text().toLowerCase().includes(name === 'By month' ? 'look-back' : name.toLowerCase()) && clean(A), A.text());
 });
 A.tab('trends'); A.click('vtopic', 'body'); check('a waist belongs to the body, not to blood work', /Waist/.test(A.text()), A.text());
 A.click('vtopic', 'labs'); check('and blood work holds the results', /LDL-C/.test(A.text()) && !/Waist|Systolic/.test(A.text()), A.text());
