@@ -6647,7 +6647,7 @@
   }
   function pinEditor() {
     return '<div class="trend-head"><h1>Edit pins</h1><button class="sk-close" data-act="fback">Cancel</button></div>'+
-      '<p class="muted">'+(!pinDraft.length ? 'Tap a plus to keep something at the top of Log.' :
+      '<p class="muted">'+(!pinDraft.length ? 'Tap a plus to keep something one tap away, behind the plus on Log.' :
         (pinDraft.length>1 ? 'Drag to reorder. ' : '')+(pinDraft.some(p=>p.type==='tag') ? 'Use 0 minutes for an untimed tag.' : 'The amount is what one tap logs.'))+'</p>'+
       pinDraft.map((p,i)=>'<div class="pin-edit glass" data-pin="'+i+'">'+
         '<button class="pin-grip" data-act="lpinup" data-id="'+i+'" aria-label="Move '+esc(p.name)+' up, or drag to reorder">⠿</button>'+
@@ -6682,7 +6682,7 @@
       fields.meal=LS.mealFor(+at.slice(11,13));
       e=LS.add(S,'food',fields,{at});
     } else if (p.type==='tag') {
-      if (LS.dayTag(S,logDay,p.name.toLowerCase())) { toast('Already recorded. Edit it in Today so far.'); return; }
+      if (LS.dayTag(S,logDay,p.name.toLowerCase())) { toast('Already logged today'); return; }
       e=LS.setDayTag(S,p.name,'yes',logDay,at,{timed:p.amount>0,min:p.amount || undefined});
     } else if (p.type==='cardio') e=LS.add(S,'cardio',{activity:p.name,min:p.amount},{at});
     else if (p.type==='water') e=LS.add(S,'water',{ml:p.amount},{at});
@@ -7874,7 +7874,7 @@
       '<p class="small">' + (bulk.mode === 'unit' ? 'Tap the entries typed in the wrong unit, then say what the numbers really were.' : 'Tap the entries to move, then pick the day. Times stay the same.') + '</p>';
     es.forEach(function (e) {
       var on = bulk.ids.indexOf(e.id) >= 0;
-      h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(fmtEntry(e).name) + '</b></span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
+      h += '<button class="erow' + (on ? ' on' : '') + '" data-act="lbulkpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '">' + (on ? badge('check', 'teal') : entryBadge(e)) + '<span class="k"><b>' + esc(fmtEntry(e).name) + '</b>' + (llSum([llInfo({ e: e })]) ? '<i>' + esc(llSum([llInfo({ e: e })])) + '</i>' : '') + '</span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
     });
     if (bulk && bulk.mode === 'unit') h += unitFixForm();
     else if (bulk) {
@@ -7883,12 +7883,6 @@
         '<p class="small muted">' + (bulk.ids.length ? bulk.ids.length + (bulk.ids.length === 1 ? ' entry moves' : ' entries move') + ' from ' + esc(nice(d, true)) + ' to the day above, each at its own time. Undo stays available for a few seconds.' : 'Nothing picked yet.') + '</p>' +
         '<button class="btn" data-act="lbulkgo"' + (bulk.ids.length ? '' : ' disabled') + '>Move ' + (bulk.ids.length || '') + '</button><button class="btn ghost" data-act="lbulkno">Cancel</button>';
     }
-    // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
-    ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (m) {
-      var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
-      if (names.length >= 2 && !LS.combos(S).some(function (c) { return c.name.indexOf(': ' + names.join(' + ')) > 0; }))
-        h += '<button class="chip" style="margin-top:10px" data-act="lsavecombo" data-id="' + m + '">Save this ' + m + ' as a usual meal</button>';
-    });
     return h + '</div>';
   }
 
@@ -8149,7 +8143,7 @@
     },
     tools: function (s) {
       var n = llEntries(s.day).length;
-      return ['More', (!S.sample && reviewDays().includes(s.day) ? llLi('llpage', 'qreview|' + s.day, reviewDone(s.day) ? 'Edit evening review' : 'Evening review', '', 'moon') : '') + llLi('llpage', 'night-tag', 'Tag last night', '', 'moon') + (bundleDays(s.day).length ? llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat') : '') + (n ? llLi('llpage', 'lbulk', 'Move entries to another day', '', 'cal') + llLi('llpage', 'lbulk|unit', 'Fix a wrong unit', '', 'sync') : '')];
+      return ['More', (!S.sample && reviewDays().includes(s.day) ? llLi('llpage', 'qreview|' + s.day, reviewDone(s.day) ? 'Edit evening review' : 'Evening review', '', 'moon') : '') + llLi('llpage', 'night-tag', 'Tag last night', '', 'moon') + (bundleDays(s.day).length ? llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat') : '') + (n ? llLi('llpage', 'lbulk', 'Move entries to another day', '', 'cal') + llLi('llpage', 'lbulk|unit', 'Fix a wrong unit', '', 'pen') : '') + llCombos(s.day)];
     },
     many: function (s) { // one line that stands for several, opened
       var x = llFold(llRows(s.day)).filter(function (r) { return r.key === s.arg; })[0]; if (!x) return null;
@@ -8168,6 +8162,12 @@
       return [p ? 'Blood pressure' : es.length > 1 ? LR.title(S, es) : f.name, h + (es.length > 1 ? '' : '<div class="ll-acts">' + (canRepeat(e) ? '<button class="linkbtn" data-act="llagain" data-id="' + esc(e.id) + '">' + ic('repeat') + 'Log again</button>' : '') + '<button class="linkbtn" data-act="llpage" data-id="ledit|' + esc(e.id) + '">' + ic('pen') + 'Details</button><button class="linkbtn ll-bad" data-act="lldel" data-id="' + esc(e.id) + '">' + ic('trash') + 'Delete</button></div>')];
     }
   };
+  // A meal with two foods or more can be saved as a combo, so the whole meal logs with one tap.
+  function llCombos(d) {
+    var es = llEntries(d); return ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) {
+      var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
+      return names.length >= 2 && !LS.combos(S).some(function (c) { return c.name.indexOf(': ' + names.join(' + ')) > 0; }) ? llLi('llpage', 'lsavecombo|' + m, 'Save this ' + m + ' as a usual meal', '', 'star') : ''; }).join('');
+  }
   // The one number a quick fix changes: field, stored unit, step (metric, US) and the word beside it.
   var LLQ = { cardio: ['min', '', 5, 0, 0, 'min'], weight: ['kg', 'kg', 0, .1, .2], measure: ['cm', 'cm', 0, .5, .25], water: ['ml', 'ml', 0, 50, 1], caffeine: ['mg', '', 5, 0, 0, 'mg'], alcohol: ['drinks', '', .5, 0, 0, 'drinks'], metric: ['value', '', 1] };
   // Entries that change here. The rest open their own page, which holds more than a number and a time.

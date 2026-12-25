@@ -1367,9 +1367,9 @@ label.field + p, .inrow + p, .pairrow + p, .grid2 + p, .grid3 + p { margin-top: 
 /* Messages never cover a bottom action bar or the Pick one button. */
 body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb) + 176px); }
 .today-action:active { opacity: 1; transform: scale(.985); } .today-action { transition: transform .12s ease; }
-.tl-row, .simple-row, .today-list .line { transition: background-color .15s ease; }
+.simple-row, .today-list .line { transition: background-color .15s ease; }
 @media (prefers-reduced-motion: no-preference) {
-  .view.enter .logstats > div, .view.enter .tl-row { animation: risein .35s ease both; }
+  .view.enter .logstats > div { animation: risein .35s ease both; }
   .view.enter .tl-row:nth-child(n+3) { animation-delay: .04s; } .view.enter .tl-row:nth-child(n+5) { animation-delay: .08s; }
 }
 @keyframes barin { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -1377,11 +1377,9 @@ body:has(.review-actions) #toast, body:has(.fab) #toast { bottom: calc(var(--sb)
 .floor .chip.on::before { margin-right: 4px; }
 
 /* Log shortcuts and collapsed history */
-.pin-head,.pin-history summary,.pin-edit,.pin-tile span { display:flex; align-items:center; gap:8px }
+.pin-head, .pin-edit { display:flex; align-items:center; gap:8px }
 .pin-head { margin:6px 0; min-height:44px }
-.pin-head .kicker,.pin-history b { margin:0 auto 0 0 }
-.pin-tile b,.pin-tile small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.pin-tile small,.pin-history span { color:var(--text2); font-size:.86rem }
+.pin-head .kicker { margin:0 auto 0 0 }
 .pin-edit { padding:8px; margin:8px 0; border-radius:16px }
 .pin-edit label { flex:1; min-width:0; overflow-wrap:anywhere }
 .pin-edit label span { display:block }
@@ -1455,8 +1453,6 @@ progress::-webkit-progress-value { border-radius:20px; background:linear-gradien
 .au-bars i { display:block; margin:6px auto; width:70%; border-radius:6px; }
 .au-map { display:grid; grid-template-rows:repeat(7,1fr); grid-auto-flow:column; gap:5px; }
 .au-map i { height:14px; border-radius:4px; }
-.au-quick .pin-strip { display:grid; grid-template-columns:1fr 1fr; }
-.au-quick .pin-tile { width:100%; }
 .au-goodnight { margin:14px 0; color:#d3caff; }
 .au-night .today-done { display:grid; justify-items:center; text-align:center; margin:25px auto; }
 .au-night .today-done svg { width:72px; height:72px; border-radius:50%; padding:12px; border:2px solid #d4beff; box-shadow:0 0 22px #9e70ff70; }
@@ -1466,8 +1462,6 @@ progress::-webkit-progress-value { border-radius:20px; background:linear-gradien
   @keyframes au-in { from { opacity:.25; transform:scale(.84); } }
 }
 #bg::after { background:linear-gradient(180deg,#070f2633,#0a103e55 11%,#08142a 25%,transparent 55%); }
-.view:has(> .au-quick) { display:flex; flex-direction:column; }
-.au-quick.glass.card { margin-top:auto; flex-shrink:0; padding:18px; background:#16263ef5; border:1px solid #a6caff44; border-radius:26px; }
 .au-options { display:flex; justify-content:space-around; margin:16px 0; }
 .au-options button { display:grid; justify-items:center; gap:6px; font-size:13px; }
 .au-result .bar { display:block; height:8px; background:#b4dcfe2b; border-radius:10px; }
@@ -1502,9 +1496,9 @@ html.scrolled #bg::before { opacity:1; }
 
 /* Rows answer a touch with a soft teal wash. */
 @media (prefers-reduced-motion:no-preference) {
-  .erow, .line, .srow, .tl-row, .week-entry, .au-pin, .iconbtn, .linkbtn { transition:background-color .15s var(--ease), box-shadow .15s var(--ease), opacity .15s var(--ease), transform .12s var(--ease); }
+  .erow, .line, .srow, .week-entry, .au-pin, .iconbtn, .linkbtn { transition:background-color .15s var(--ease), box-shadow .15s var(--ease), opacity .15s var(--ease), transform .12s var(--ease); }
 }
-button.erow:active, button.line:active, .srow:active, .tl-row:active { border-radius:10px; }
+button.erow:active, button.line:active, .srow:active { border-radius:10px; }
 .linkbtn:active { opacity:.6; }
 
 /* 0.73 · Ideas from the layout review: Today fits one screen, Trends leads with what changed, Log leads with search, one search on every tab. */
@@ -1678,7 +1672,7 @@ button.erow:active, button.line:active, .srow:active, .tl-row:active { border-ra
 
 /* Pressing never flashes: a pressed control dips to 96% and springs back. */
 * { -webkit-tap-highlight-color: transparent; }
-button.erow:active, button.line:active, .srow:active, .tl-row:active, .iconbtn:active { background-color: transparent !important; box-shadow: none !important; }
+button.erow:active, button.line:active, .srow:active, .iconbtn:active { background-color: transparent !important; box-shadow: none !important; }
 
 /* New content rises in, one block after another. */
 .view.enter > :nth-child(2) { animation-delay: .04s; } .view.enter > :nth-child(3) { animation-delay: .08s; } .view.enter > :nth-child(4) { animation-delay: .12s; } .view.enter > :nth-child(n+5) { animation-delay: .16s; }
@@ -1790,7 +1784,6 @@ progress { accent-color: var(--sk-blue); }
 /* ---------- Log (layout A: list; Food puts Today so far first) ---------- */
 .view .pin-head { display: flex; justify-content: space-between; align-items: center; }
 .view .pin-head .kicker { margin: 0; }
-.view .pin-history > summary.glass { border: 0 !important; }
 
 /* ---------- Health (Trends A+B: sleep bars, line graphs, the other areas as a list) ---------- */
 .view .week-view .sk-sleep { display: flex; flex-direction: column; gap: 10px; }
@@ -1985,9 +1978,9 @@ h2.cy-sh { margin: 22px 0 10px; }
 @keyframes sk-comet { 0% { transform: translate(0, 0) rotate(24deg); opacity: 0; } 2% { opacity: 1; } 12% { transform: translate(130vw, 58vw) rotate(24deg); opacity: 0; } 100% { transform: translate(130vw, 58vw) rotate(24deg); opacity: 0; } }
 
 /* ---------- Glass: Frosted Satin, 22px corners, the inner line 6px inside, and the glare ---------- */
-.view .glass.card, .view .glass, .view .card.glass, .view .duenow, .view .hlist, .view .pin-browse, .view .au-pin, .view .daily-meter, .view .logstats, .view .week-view.tgt, .view .nstep { outline-offset: -7px; }
+.view .glass.card, .view .glass, .view .card.glass, .view .duenow, .view .hlist, .view .au-pin, .view .daily-meter, .view .logstats, .view .week-view.tgt, .view .nstep { outline-offset: -7px; }
 /* Glass that only groups a few words keeps the look but not the glare. */
-.view .sk-sleep .wkb, .view .pin-history > summary.glass { animation: none; outline: 0; }
+.view .sk-sleep .wkb { animation: none; outline: 0; }
 @keyframes sk-glare { 0%, 15% { background-position: 100% 0, 0 0, 0 0; } 60%, 100% { background-position: 0% 0, 0 0, 0 0; } }
 
 /* ---------- Buttons: the palette pill for the one main action, clear glass for the second ---------- */
@@ -2109,11 +2102,11 @@ html .view.enter > :nth-child(6) { animation-delay: calc(var(--sk-stagger) * 5);
    3. Outline buttons and the Targets week inside pages carried their own backdrop blur, redone every frame of a scroll.
       Inside a page only the floating add button blurs, as the 0.88 rules say (cards are satin, not blurred).
    ===================================================================================================================== */
-.view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep) { animation: sk-rise var(--sk-rise) var(--sk-spring) both; }
-.view > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn) { position: relative; }
+.view.enter > :is(.glass, .duenow, .hlist, .au-pin, .daily-meter, .logstats, .nstep) { animation: sk-rise var(--sk-rise) var(--sk-spring) both; }
+.view > :is(.glass, .duenow, .hlist, .au-pin, .daily-meter, .logstats, .nstep):not(.btn) { position: relative; }
 /* The band is clipped to the card while it passes. A card holding the glowing main button skips the pass (the button has
    its own shimmer), because the clip would trim the button's glow until the page settled. */
-.view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn):not(.sk-in):not(:has(.btn:not(.ghost):not(.danger), .today-action)) { isolation: isolate; overflow: clip; }
+.view.enter > :is(.glass, .duenow, .hlist, .au-pin, .daily-meter, .logstats, .nstep):not(.btn):not(.sk-in):not(:has(.btn:not(.ghost):not(.danger), .today-action)) { isolation: isolate; overflow: clip; }
 .view.enter > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn):not(.sk-in):not(:has(.btn:not(.ghost):not(.danger), .today-action))::after {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 300%; z-index: -1; pointer-events: none;
   background: linear-gradient(115deg, transparent 42%, rgba(var(--sk-sheen), .15) 50%, transparent 58%);
@@ -2157,18 +2150,18 @@ body::before { background: linear-gradient(180deg, rgba(4, 9, 26, .94) 70%, rgba
   outline: 0 !important; animation: none; }
 .view > .card + .card, .view > .card + .stats, .view > .stats + .card, .view .card.solo { border-top: 1px solid transparent !important; }
 .view .glass.card, .view .card.glass { padding: var(--sk-pad); margin: 0 0 var(--sk-gap); }
-.view .duenow, .view .hlist, .view .pin-browse, .view .lines.today-list, .view .sk-list { padding: 4px var(--sk-pad) !important; }
+.view .duenow, .view .hlist, .view .lines.today-list, .view .sk-list { padding: 4px var(--sk-pad) !important; }
 .view .sk-hero, .view .nstep, .sk-tile, .view .au-pin, .view .sk-line { padding: var(--sk-pad) !important; }
 .sk-tiles, .cy-bento { margin-bottom: var(--sk-gap); }
 .view .glass.card:focus-visible, .view .glass:focus-visible { outline: 2px solid var(--sk-a2) !important; outline-offset: 2px; }
 /* Glass that only groups a few words inside another card stays flat. */
-.view .sk-sleep .wkb, .view .pin-history > summary.glass { background: none !important; box-shadow: none !important; }
+.view .sk-sleep .wkb { background: none !important; box-shadow: none !important; }
 /* The emphasis edges (one next step, up next, the meal that's due) were outlines; Duskfall has none. The soft accent
    kicker on those cards says which one matters. */
 .view .nstep::before, .view .diary-meal.fd-now::before, .view .fd-next::before { display: none !important; }
 /* No arrival glare: the sheen holds still (08 Lighting). */
 .view.enter > *::after { content: none !important; animation: none !important; }
-.view > :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .daily-meter, .logstats, .nstep):not(.btn) { overflow: visible; isolation: auto; }
+.view > :is(.glass, .duenow, .hlist, .au-pin, .daily-meter, .logstats, .nstep):not(.btn) { overflow: visible; isolation: auto; }
 
 /* ---------- 03 Type: Jost. Page titles in spaced capitals, card headings smaller, numbers light. ---------- */
 .hdr h1, .chdr h1, .trend-head h1, .ftitle, .today-home .chdr h1 {
@@ -2179,7 +2172,7 @@ body::before { background: linear-gradient(180deg, rgba(4, 9, 26, .94) 70%, rgba
 .hdr .sub, .hdr .sub.ck, .today-home .sub.ck { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase; color: var(--sk-muted) !important; margin: 0 0 6px; }
 .kicker, .stat .l, .setkick { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase; color: var(--sk-muted) !important; }
 /* Section and card headings (sk-h2): 14.5px spaced capitals. */
-h2, .fhdr h2, .fhdr .ttlin.h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker, .view .pin-history > summary b { color: var(--sk-text) !important; }
+h2, .fhdr h2, .fhdr .ttlin.h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker { color: var(--sk-text) !important; }
 .view .week-view > .kicker { margin: 28px 2px 12px; }
 .view .pin-head, .view .au-head, .view .hsec { margin: 26px 0 12px; }
 .muted, .small.muted, .view small, .view i { color: var(--sk-muted); }
@@ -2218,7 +2211,7 @@ b, strong { font-weight: 600; }
 /* ---------- 05 Press: a pressed control swells to 104.5% over 160 ms and settles. No flash, no ripple. ---------- */
 button, summary, .btn, .chip { transition: transform var(--sk-press) var(--sk-spring), background-color .3s, color .3s; }
 button:active, summary:active, .btn:active, .chip:active { transform: scale(1.045); }
-button.erow:active, button.line:active, .srow:active, .tl-row:active { transform: none; }
+button.erow:active, button.line:active, .srow:active { transform: none; }
 :focus-visible { outline: 2px solid var(--sk-a2); outline-offset: 2px; }
 
 /* ---------- 04 Chips: 12px corners. A chosen chip takes the gradient and ink. ---------- */
@@ -2406,9 +2399,6 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .view > .btn + :not(.btn), .view > .row2 + .glass.card, .view > .week-entry + .glass.card, .view > .between + .glass.card, .view > .linkbtn + .glass.card, .view > .rfoot + .glass.card, .view > .chips + p { margin-top: var(--sk-gap); }
 .view .daily-meter { padding: 18px var(--sk-pad) var(--sk-pad); margin: 0 0 var(--sk-gap); }
 .view .daily-meter progress { margin: 0; }
-.view .pin-history { margin-top: 26px; }
-.view .pin-history > summary.glass { min-height: 44px; margin: 0; padding: 0 !important; }
-.view .pin-history .logstats { margin: 8px 0 18px; }
 .view .pin-head { margin: 22px 0 10px; }
 .view .pin-head + .pin-head { margin-top: 6px; }
 /* Date and time share the row evenly, so neither is cut. */
@@ -2725,7 +2715,7 @@ html:has(.view.review-open) #fade { display: none; }
    --sk-shadow tokens. Only the tab bar blurs: behind the cards is a plain fade, where a blur would look the same.
    ===================================================================================================================== */
 /* The cards are frosted glass on every screen now, so their secondary text is the lighter one everywhere. */
-.view :is(.glass, .duenow, .hlist, .pin-browse, .au-pin, .nstep, .daily-meter, .logstats, .week-view.tgt, .cnote), .sheet .glass { --sk-muted: var(--sk-muted-frost); --muted: var(--sk-muted-frost); --text2: var(--sk-muted-frost); --mist: var(--sk-muted-frost); }
+.view :is(.glass, .duenow, .hlist, .au-pin, .nstep, .daily-meter, .logstats, .week-view.tgt, .cnote), .sheet .glass { --sk-muted: var(--sk-muted-frost); --muted: var(--sk-muted-frost); --text2: var(--sk-muted-frost); --mist: var(--sk-muted-frost); }
 /* Titles of cards, sections and sheets: mint, wide capitals. Page titles stay white and larger. */
 h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker, .view .pin-history > summary b, .view .pt-h, .view.sk-home .kicker {
   font: 500 12.5px/1.35 var(--sk-display) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase !important; color: var(--sk-soft) !important; }
@@ -2964,7 +2954,7 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .row2, .offb { display: flex; flex-wrap: wrap; } .row2 > .btn { flex: 1 1 calc(50% - 6px); min-width: max-content; }
 .view .offb .btn.ghost { width: auto; flex: 2 1 auto; min-width: max-content; padding: 0 4px; font-size: 13px !important; letter-spacing: .02em !important; }
 .view .row2 > .btn:has(.ic) { padding-inline: 8px; letter-spacing: .02em !important; } .view .offb .btn.ghost + .btn.ghost { flex-grow: 3; }
-.view .today-list .line .k i, .view .dlog .simple-row small, .view .tl-row span small, .view .dnrow b { display: block; -webkit-line-clamp: none; overflow: visible; }
+.view .today-list .line .k i, .view .dlog .simple-row small, .view .dnrow b { display: block; -webkit-line-clamp: none; overflow: visible; }
 .view .dnrow i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; }
 .trow, .trow.four, .trow.day { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; }
 .trow .tn { flex: 1 1 0; min-width: min-content; white-space: normal; overflow: visible; } .trow > .spark { flex: none; } .trow .tvv { min-width: 60px; } .trow .dx { min-width: 62px; overflow: visible; }
@@ -3072,6 +3062,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 .ll-none { padding: 14px 0; margin: 0; } .ll-review { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .ll-review .ic { width: 18px; height: 18px; } .view .ll-tools { margin: -6px 0 10px auto; box-shadow: none !important; background: none !important; }
 /* The symbols at the foot stay in reach of the thumb. */
 .ll-foot { position: sticky; bottom: calc(var(--sb) - 34px); z-index: 4; display: flex; justify-content: center; pointer-events: none; margin-top: 4px; }
+.view:has(> .ll-foot) { display: flex; flex-direction: column; } .view:has(> .ll-foot) > * { flex-shrink: 0; } .view > .ll-foot { margin-top: auto; }
 .ll-foot > div { pointer-events: auto; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: var(--sk-r-pill); background: var(--sk-glass-sheet); box-shadow: var(--sk-line-in), 0 10px 26px rgba(0, 0, 0, .55); }
 .ll-foot button { width: 52px; height: 50px; border-radius: var(--sk-r-pill); display: grid; place-items: center; color: var(--sk-text); } .ll-foot button:active { background: rgba(var(--sk-fg), .16); } .ll-foot .ic { width: 23px; height: 23px; }
 .ll-foot .ll-plus { width: 62px; margin-left: 4px; color: var(--sk-ink); background: linear-gradient(90deg, var(--sk-a1), var(--sk-a2) 55%, var(--sk-a3)); } .ll-foot .ll-plus .ic { width: 26px; height: 26px; stroke-width: 2.2; }
