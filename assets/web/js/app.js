@@ -3141,6 +3141,9 @@
     add('Go to','Targets','Where this week stands','target','teal','goals',trend('vtab','targets'));
     add('Go to','What affects you','Patterns from your own days','spark','violet','correlations patterns',trend('vtab','patterns'));
     add('Go to','Every number','Pinned readings and charts','grid','teal','all metrics charts readings explore',trend('vbrowse',''));
+    add('Go to','Look back','This week, last week, months and workouts','cal','teal','past history recap',trend('vtab','back'));
+    if (hasWeek()) add('Go to','Last week','Against the week before','cal','violet','look back recap',()=>{ go('trends'); trendAct('vlastweek',''); });
+    add('Go to','By month','Against the month before','cal','aqua','monthly month look back',()=>{ range='month'; monSel=null; go('trends'); });
     AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,A[1]+' chart',A[2],A[3],TM[k].say||'',trend('vopen',A[0]+':'+k)); }));
     Object.keys(SETPAGES).forEach(k=>add('Settings',SETPAGES[k],'Settings','grid','peri','setting settings '+(SET_SYN[k]||''),()=>toSettings(k)));
     return P;
@@ -3156,7 +3159,9 @@
     const row=p=>{ jumpHits.push(p); return '<button class="simple-row" data-act="au-go" data-id="'+(jumpHits.length-1)+'">'+badge(p.icon,p.tone,true)+
       '<span><b>'+esc(p.t)+'</b><small>'+esc(p.sub)+'</small></span>'+CHEV+'</button>'; };
     const group=(g,n)=>{ const L=hits.filter(p=>p.g===g).slice(0,n); return L.length ? '<div class="kicker">'+g+'</div>'+L.map(row).join('') : ''; };
-    const h=(log ? '<div class="jump-log">'+log+'</div>' : '')+group('Go to',7)+group('Settings',5);
+    // The name of a page, typed out, is that page before it is a food that sounds like it.
+    const named=q.includes(' ') && hits.length && rank(hits[0])===0, logs=log ? '<div class="jump-log">'+log+'</div>' : '';
+    const h=(named ? '' : logs)+group('Go to',7)+group('Settings',5)+(named ? logs : '');
     return h || '<p class="muted">Nothing called "'+esc(jumpQ.trim())+'". Try a shorter word.</p>';
   }
   function jumpPanel() {
