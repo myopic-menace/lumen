@@ -306,7 +306,13 @@ try {
     assert.equal(await page.locator('#lf-day').count(),1,'supplement date picker duplicated');
     assert.equal(await page.locator('#lf-at').count(),1,'supplement time picker duplicated');
     await capture('supplement-time');
-    await act('fback'); await kind('checkin'); await capture('checkin');
+    await act('fback'); await kind('checkin'); await capture('checkin-sheet');
+    // A tap in the middle of a slider that isn't set gives it that answer, with a mouse or a finger, and the next joins it.
+    await page.locator('#ci-energy').click(); await page.locator('#ci-stress').click({position:{x:12,y:10}}); await page.waitForTimeout(450);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.filter(e=>e.type==='mood').slice(-1).map(e=>[e.energy,e.stress])[0]),[3,1],'two taps save a check-in');
+    // Beside Undo, a tap goes through to the page behind the sheet and closes it.
+    { const t=await page.locator('#toast').boundingBox(); await page.mouse.click(t.x+14,t.y+t.height/2); assert.equal(await page.locator('.ll-sheet').count(),0,'a tap beside Undo closes the sheet'); }
+    await kind('checkin'); await act('llcimore'); await capture('checkin');
     await act('fcisore','3'); await act('fcisave');
     await page.waitForTimeout(450);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.some(e=>e.type==='mood'&&e.sore===3)),'standalone soreness was not saved');
@@ -318,7 +324,7 @@ try {
     await act('ltagexception','Earplugs');
     await act('ltagexception','Earplugs');
     await act('ltagback');
-    await kind('lift'); await capture('movement');
+    await kind('lift'); await capture('lifting'); await act('fback'); await kind('move'); await act('llpage','fopen|move'); await capture('movement');
     await act('fmedit'); await capture('movement-edit'); await act('fmedit');
     await act('fmpast'); await capture('movement-past'); await act('fmnow');
     // Care, through Add event and Other, with real taps and typing at phone size.
