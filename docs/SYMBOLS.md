@@ -58,6 +58,7 @@ They are drawn in `SVG` in `assets/web/js/app.js`, on a 24 by 24 grid.
 | Symbol | Means |
 | --- | --- |
 | `plus` | Log or add |
+| `play` | Start a workout now |
 | `minus` | Less, or a skipped dose |
 | `half` | Half of it |
 | `trash` | Delete |
