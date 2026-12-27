@@ -197,4 +197,9 @@ t('0.133: a cool night costs nothing, a warm one still does', () => {
   assert.strictEqual(at(-0.9), at(0)); assert.ok(at(0.9) < at(0));
 });
 
+t('0.143.1: heart rate borrowing nights from another app leaves the HRV normal alone', () => {
+  const mk = app => { const o = {}; for (let i = 0; i < 60; i++) { const r = o[SC.addDays('2026-12-20', -i)] = { src: 'ring', total: 27000, hrvSource: 'ring', hrv: i < 8 ? 40 : 60 + i % 3, hrvCount: 50, hrSource: i < 5 || !app ? 'ring' : 'export', hrAvg: 55, hrCount: 50 }; } return o; };
+  const v = x => SC.readiness(x, '2026-12-20', {}).parts.filter(p => /^HRV/.test(p.k)).map(p => p.score);
+  assert.deepStrictEqual(v(mk(true)), v(mk(false)));
+});
 console.log(n + ' readiness tests passed');

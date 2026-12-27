@@ -96,4 +96,20 @@ ok('longevity: weak parts pull it down, and limits hold', () => {
   assert.equal(Math.round(plain.pct), 75); assert.ok(high.pct > plain.pct + 8 && high.pct < 95); assert.ok(high.v.startsWith('45.0') && high.measured);
 }
 
+ok('0.143.1: heart rate says how hard, the entry says how long', () => {
+  const e = { type: 'cardio', activity: 'Run', min: 60 }, z = (m, v) => () => [0, 0, m, 0, v, 0];
+  assert.deepEqual(LG.train([e], z(0, 60)), { mod: 0, vig: 60, str: 0 });
+  assert.deepEqual(LG.train([e], z(12, 24)), { mod: 20, vig: 40, str: 0 }, 'a gap in the heart rate is not time off');
+  assert.deepEqual(LG.train([e], z(0, 29)), { mod: 60, vig: 0, str: 0 }, 'under half covered: moderate, as before');
+  const two = LG.train([{ type: 'cardio', activity: 'Walk', min: 10 }, { type: 'cardio', activity: 'Run', min: 40 }], z(25, 25));
+  near(two.mod + two.vig, 50, 1e-9, 'two entries, one recording');
+});
+ok('0.143.1: a workout logged on a day without readings never stands in for another day', () => {
+  const t = {}, bare = {}, half = {}; [0, 2, 4, 6].forEach(i => { t[SC.addDays(END, -i)] = { mod: 45, vig: 0, str: 0 }; });
+  for (let i = 0; i < 7; i++) { bare[SC.addDays(END, -i)] = {}; half[SC.addDays(END, -i)] = i < 3 ? { activeCal: 300 } : {}; }
+  const g = { train: d => t[d] || null }, a = SC.activity(bare, END, g), full = SC.activity(Object.fromEntries(Object.keys(bare).map(d => [d, { activeCal: 300 }])), END, g);
+  assert.equal(a.score, full.score); assert.ok(!/early estimate/.test(a.notes.join(' ')));
+  // Three days with readings and two workouts in them stand in for the week: 90 minutes in 3 days is 210 in 7.
+  const b = SC.activity(half, END, g); near(b.parts[0].score, SC.curve(210, SC.CURVES.aerobic), 0.01); assert.match(b.notes.join(' '), /Only 3 of these 7 days/);
+});
 console.log(n + ' longevity tests passed');

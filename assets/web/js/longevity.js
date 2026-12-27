@@ -24,8 +24,9 @@
       if (LIFT.test(name)) { lift += e.min; return; }
       if (LIGHT.test(name)) return;
       var z = zones ? zones(e) : null, all = z ? z.reduce(function (a, v) { return a + v; }, 0) : 0;
-      // Heart rate has to cover half the session before it decides how hard the session was.
-      if (all >= e.min / 2) { o.mod += z[2] + z[3]; o.vig += z[4] + z[5]; }
+      /* Heart rate has to cover half the session before it decides how hard the session was. The entry says how long it
+         was: a gap in the heart rate is not time off, and two entries that share one recording don't both get all of it. */
+      if (all >= e.min / 2) { o.mod += (z[2] + z[3]) * e.min / all; o.vig += (z[4] + z[5]) * e.min / all; }
       else if (e.effort >= 8) o.vig += e.min;
       else if (HARD.test(name)) { o.vig += e.min / 2; o.mod += e.min / 2; }
       else o.mod += e.min;

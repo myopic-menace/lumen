@@ -453,7 +453,9 @@
     var r = days[day]; if (!r) return null;
     var parts = [], notes = [], info = {}, hv = signal(r, 'hrv'), hr = signal(r, 'hrAvg');
     // How it moves: nights so far, and whether there are enough of them for a normal.
-    var hBase = hr ? normal(days, day, 'hrAvg', info, goals) : [], vBase = hv ? normal(days, day, 'lnHrv', info, goals) : [];
+    var hBase = hr ? normal(days, day, 'hrAvg', info, goals) : [], vInfo = {}, vBase = hv ? normal(days, day, 'lnHrv', vInfo, goals) : [];
+    // Each signal has its own: heart rate borrowing nights from another app says nothing about HRV.
+    info = { bridged: info.bridged || vInfo.bridged, half: info.half || vInfo.half };
     function hrPart(min) { return hBase.length < min ? null : clamp(curve(hr, C.hr) - 9 * Math.max(0, hr - mean(hBase)), 0, 100); }
     function zOf(v, floor) { return (v - mean(vBase)) / Math.max(sd(vBase) || 0, floor); }
     var hrS = hr ? hrPart(7) : null, nightS = null, weekS = null, weekV = '–';
@@ -519,37 +521,44 @@
      frac: null for a finished day. While today is still going it is the share of today gone by, and the day that is
      about to leave the window counts for the rest, so the score never drops at midnight. Steps left out on rest days.
      Days with no readings at all (a new person, a flat ring) are unknown, not idle: the days that have some stand in for
-     them, and the notes say so. */
+     them, and the notes say so. A workout logged on a day without readings counts for what it is, but such a day never
+     stands in for another: nobody logs the days they did nothing. */
   var MOVE_DAYS = 4;
   function movement(days, day, goals, frac) {
     goals = goals || {};
     var live = frac !== null, num = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; };
-    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, any = false;
+    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, any = false, on7 = { eq: 0, vig: 0, str: 0 };
     for (var i = 0; i < (live ? 8 : 7); i++) {
       var d = addDays(day, -i), w = i === 7 ? 1 - frac : 1; if (!(w > 0)) continue;
-      var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), rest = !!(goals.restOn && goals.restOn(d));
-      if (t) { mod += w * (t.mod || 0); vig += w * (t.vig || 0); str += w * (t.str || 0); if (t.mod || t.vig || t.str) any = true; }
+      var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), rest = !!(goals.restOn && goals.restOn(d)), rd = s !== null || num(r.activeCal) !== null;
+      if (t) {
+        mod += w * (t.mod || 0); vig += w * (t.vig || 0); str += w * (t.str || 0); if (t.mod || t.vig || t.str) any = true;
+        if (rd || i === 0 && live) { on7.eq += w * ((t.mod || 0) + 2 * (t.vig || 0)); on7.vig += w * (t.vig || 0); on7.str += w * (t.str || 0); }
+      }
       // Today's steps count for the part of the day that has passed, so an early hour never reads as a quiet day.
       if (s !== null && !rest) { steps += w * s; stepW += i === 0 && live ? frac : w; }
       if (i === 0 && live) had += frac;
-      else if (s !== null || num(r.activeCal) !== null || t) had += w;
-      if (i < 7 && (s !== null || num(r.activeCal) !== null || t)) seen++;
+      else if (rd) had += w;
+      if (i < 7 && (rd || t)) seen++;
+      if (i < 7 && rd) read++;
     }
     // Nothing since the day before yesterday: old days are not shown as today's.
     if (!seen || !(days[day] || days[addDays(day, -1)])) return null;
     var avg = stepW >= 0.5 ? steps / stepW : null, eq = mod + 2 * vig, k = goals.age >= 60 ? 1.25 : 1, on = !!goals.train, up = had >= 3 && had < 6.99 ? 7 / had : 1;
     var min = function (v) { return fmtNum(Math.round(v)) + ' min'; };
+    // What the week comes to: everything logged, or the days with readings scaled up to seven, whichever is more.
+    var wk = function (all, k) { return Math.max(all, on7[k] * up); };
     var parts = [
-      { k: 'Aerobic minutes', w: 40, score: on ? curve(eq * up, C.aerobic) : null, v: on ? min(eq) : '–' },
-      { k: 'Strength', w: 25, score: on ? curve(str * up, C.strength) : null, v: on ? min(str) : '–' },
+      { k: 'Aerobic minutes', w: 40, score: on ? curve(wk(eq, 'eq'), C.aerobic) : null, v: on ? min(eq) : '–' },
+      { k: 'Strength', w: 25, score: on ? curve(wk(str, 'str'), C.strength) : null, v: on ? min(str) : '–' },
       { k: 'Steps', w: 20, score: avg === null ? null : curve(avg * k, C.steps), v: avg === null ? '–' : fmtNum(Math.round(avg)) + ' a day' },
-      { k: 'Hard minutes', w: 15, score: on ? curve(vig * up, C.hard) : null, v: on ? min(vig) : '–' }
+      { k: 'Hard minutes', w: 15, score: on ? curve(wk(vig, 'vig'), C.hard) : null, v: on ? min(vig) : '–' }
     ];
     var notes = ['Counts the last 7 days, so a rest day costs nothing.'], x = { score: null, parts: parts, notes: notes, live: live };
     if (seen < MOVE_DAYS) { notes.push('Movement needs ' + MOVE_DAYS + ' days with readings and has ' + seen + ' so far.'); return x; }
     if (!on) return x;
     if (avg === null && !any) { notes.push('No steps and no workouts came in for these 7 days, so there is nothing to score.'); return x; }
-    if (up > 1 && seen < 7) notes.push('Only ' + seen + ' of these 7 days have readings, so they stand in for the whole week. This is an early estimate.');
+    if (up > 1 && read < 7) notes.push('Only ' + read + ' of these 7 days have readings, so they stand in for the whole week. This is an early estimate.');
     if (!any) notes.push('No workout is recorded in these 7 days. If you did one, log it and its points come in.');
     if (avg === null) notes.push('No step count came in, so the other parts share its points.');
     x.score = whole100(combine(parts), parts, ['Steps']);
