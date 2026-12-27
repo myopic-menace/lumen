@@ -40,7 +40,6 @@
   function add(d, n) { if (d !== addD || n !== addN) { addV = SC.addDays(d, n); addD = d; addN = n; } return addV; }
   function gap(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
   function mean(a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; }
-  function sd(a) { var m = mean(a); return Math.sqrt(a.reduce(function (t, v) { return t + (v - m) * (v - m); }, 0) / (a.length - 1)); }
   function span(end, n) { var o = []; for (var i = n - 1; i >= 0; i--) o.push(add(end, -i)); return o; }
   function is(v) { return typeof v === 'number' && isFinite(v); }
   // Points between the given pairs, flat past either end. Pairs run up in the first number.
@@ -57,7 +56,7 @@
       var N = span(end, SPAN).filter(function (d) { var r = x.days[d]; return r && r.total > 0 && !r.sleepEstimated; }), n = N.length;
       if (n < 14) return { so: n + ' of 14 nights', rows: [['Nights so far', n + ' of 14']] };
       var h = mean(N.map(function (d) { return x.days[d].total / 3600; })), B = N.filter(function (d) { return !x.days[d].windowEstimated; }).map(x.bed).filter(is), E = N.map(function (d) { return x.days[d].efficiency; }).filter(function (v) { return v > 0 && v <= 100; });
-      var s = B.length >= 10 ? sd(B) : null, e = E.length >= 10 ? mean(E) : null;
+      var s = B.length >= 10 ? SC.spread(B) : null, e = E.length >= 10 ? mean(E) : null;
       return { day: N[n - 1], say: hm(h) + ' a night', rows: [['Asleep', hm(h) + ' a night']].concat(s === null ? [] : [['Bedtime moves by', Math.round(s) + ' minutes']], e === null ? [] : [['Asleep while in bed', Math.round(e) + '%']], [['Nights counted', String(n)]]),
         pts: worst([pt(h, [[4, 0], [6, LOW], [7, GOOD], [7.5, 100], [9, 100], [10, 60]]), s === null ? null : pt(s, [[20, 100], [40, GOOD], [80, LOW], [120, 0]]), e === null ? null : pt(e, [[65, 0], [78, LOW], [85, GOOD], [92, 100]])]) };
     },

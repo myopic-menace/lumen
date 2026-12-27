@@ -276,15 +276,6 @@ t('recovery index: lowest heart rate early in the night scores well, late scores
   assert.strictEqual(early.afterMin, 144);
 });
 
-t('readiness gains sleep balance and recovery index parts', () => {
-  const days = {};
-  for (let i = 0; i < 20; i++) days[SC.addDays('2026-12-14', -i)] = { total: 8 * 3600, timeInBed: 8.5 * 3600, efficiency: 94, latency: 600, hrv: 50, hrvSource: 'ring', hrAvg: 55, hrSource: 'ring', bedStart: '2026-12-01T22:40:00-07:00', bedEnd: '2026-12-02T06:40:00-07:00' };
-  const r = SC.readiness(days, '2026-12-14', { sleep: 8, rules: 'before' });
-  const ks = r.parts.map(p => p.k);
-  assert.ok(ks.includes('Sleep balance') && ks.includes('Recovery index'));
-  assert.strictEqual(r.parts.find(p => p.k === 'Sleep balance').score, 100);
-});
-
 t('the ring: a daytime run of sleep readings outside the night is a nap', () => {
   // Night 22:40 to 06:40 (bedtime period), then HRV blocks from 14:00 to 14:40.
   const base = Date.parse('2026-12-09T22:40:00-07:00') / 1000;

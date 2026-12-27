@@ -46,7 +46,8 @@ t('trend compares two weeks now with two months ago', () => {
 });
 t('minimum viable day offer', () => {
   assert.strictEqual(MV.mvdReason({ readiness: 80, sleepSec: 7 * 3600 }), null);
-  assert.strictEqual(MV.mvdReason({ readiness: 50 }).k, 'ready');
+  assert.strictEqual(MV.mvdReason({ readiness: 39 }).k, 'ready');
+  assert.strictEqual(MV.mvdReason({ readiness: require('../assets/web/js/score.js').READY.low }), null);
   assert.strictEqual(MV.mvdReason({ readiness: 70, sleepSec: 5 * 3600 }).k, 'sleep');
   assert.strictEqual(MV.mvdReason({ readiness: 70, illness: true }).k, 'ill');
   assert.strictEqual(MV.mvdReason({ readiness: null, energy: 1 }).k, 'energy');

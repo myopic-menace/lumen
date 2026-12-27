@@ -78,7 +78,7 @@ S = person(); LS.add(S, 'mood', { issue: 'illness' }, { at: DAY + 'T07:00', src:
 function result(s, name, v, unit, ref, ago) { LS.add(s, 'metric', { name: name, value: v, unit: unit, reference: ref }, { at: add(DAY, -ago) + 'T09:00' }); }
 S = person(); A = open(S); var score = /(\d+)\s+Follow the plan/.exec(A.text()); result(S, 'LDL-C', 128, 'mg/dL', '0-130', 100); result(S, 'LDL-C', 99, 'mg/dL', '0-130', 4); result(S, 'Hemoglobin', 10.9, 'g/dL', '13-17', 4); A = open(S); A.click('mroadfold', 'blood');
 check('new results are compared, and one outside the lab’s range goes to a doctor', /A real drop from 128/.test(A.text()) && /Hemoglobin Outside the lab’s range, so show your doctor/.test(A.text()) && clean(A), A);
-check('they never change the score, and medicines are left to the doctor', score && new RegExp(' ' + score[1] + ' Follow the plan').test(A.text()) && /Blood work never changes your score/.test(A.text()) && !/statin|supplement|dose/i.test(A.text()), A);
+check('one good LDL and a low hemoglobin leave the score alone, and medicines are left to the doctor', score && new RegExp(" " + score[1] + " Follow the plan").test(A.text()) && /Cholesterol and blood sugar count in your score/.test(A.text()) && !/statin|supplement|dose/i.test(A.text()), A);
 
 /* ---------- fitness check ---------- */
 A = open(person()); A.click('mroadfit'); A.field('rf-push', '24'); A.field('rf-plank', '1:20'); A.field('rf-leg', '180'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();

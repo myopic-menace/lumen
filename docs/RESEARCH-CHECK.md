@@ -41,6 +41,14 @@ heart rate from age (Tanaka et al., 2001) can be off by about 10 beats for anyon
 Their cutoffs were read against the sources named in [WHOLE-HEALTH.md](WHOLE-HEALTH.md) and [HEALTH-WATCH.md](HEALTH-WATCH.md)
 and nothing needed changing. The ones marked there as Lumen's guess are still guesses.
 
+## Scoring changes of 0.144
+
+| Rule | Why | Source |
+|---|---|---|
+| Blood pressure, smoking, cholesterol, blood sugar and waist count in Longevity | Having none of five such risks at age 50 went with more than 10 more years of life than having all five. The size of each step is judgment, and waist stands in for the study's weight | Global Cardiovascular Risk Consortium, NEJM 2025 (2 million adults) |
+| Illness needs temperature or breathing | A fast heart and a low HRV move together after a drink, a late meal or a hard day, so the two are one sign | Judgment, from made-up nights: false flags fell from about 6% to 1% of nights |
+| Short nights limit Readiness, an estimate weighs 20, odd nights stop at 2 hours | Each made one weak reading count for too much or too little | Judgment |
+
 ## Still judgment
 
 The weights, how parts multiply, the stops at 80 and 90, and the exact points between cutoffs are Lumen's own. No study has

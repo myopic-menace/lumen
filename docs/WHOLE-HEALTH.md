@@ -1,6 +1,6 @@
 # Whole health
 
-Twelve areas on one wheel, opened from the top of Trends. `assets/web/js/whole.js` rates them (no DOM, tested in `test/whole.test.js`); the "whole health" block in `app.js` gathers the readings, words the next step and draws. It never touches the Longevity score, and there is no overall number.
+Twelve areas on one wheel, opened from the top of Trends. `assets/web/js/whole.js` rates them (no DOM, tested in `test/whole.test.js`); the "whole health" block in `app.js` gathers the readings, words the next step and draws. Its ratings never change the Longevity score, and there is no overall number.
 
 ## Rules
 

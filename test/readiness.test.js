@@ -107,7 +107,7 @@ t('0.80: the shares listed under How scores work are the shares the score really
     let sum = 0;
     all[k].parts.forEach(p => {
       const m = SC.METHODS.find(x => x.k === (NAMES[p.k] || p.k) && x.w.indexOf(s) === 0); assert.ok(m, s + ': ' + p.k + ' is listed');
-      assert.strictEqual(+/([\d.]+)%$/.exec(m.w)[1], p.w); assert.ok(p.score !== null, p.k); sum += p.w;
+      assert.strictEqual(+/([\d.]+)%?$/.exec(m.w)[1], p.w); assert.strictEqual(/takes off/.test(m.w), !!p.off); assert.ok(p.score !== null, p.k); sum += p.off ? 0 : p.w;
     });
     assert.strictEqual(sum, 100); assert.ok(SC.to100(all[k].parts, {}).every(x => x.need), s + ': every part says what 100 takes');
   });
@@ -129,11 +129,7 @@ t('0.83: a night a few minutes under the plan is not called short; a real shortf
   assert.deepStrictEqual(short(95), ['1h 35m short of your 8h 00m sleep plan.']);
   assert.deepStrictEqual(short(-20), [], 'a longer night says nothing');
 });
-t('0.83: sleep balance and the recovery index say minutes under an hour', () => {
-  const days = {};
-  for (let i = -70; i <= 0; i++) days[day(i)] = night('ring', { total: (i > -14 && i % 4 === 0 ? 7.25 : 7.5) * 3600, tempDev: 0.1, activeCal: 400, activityHours: 18 });
-  const bal = SC.readiness(days, day(0), { rules: 'before' }).parts.find(p => p.k === 'Sleep balance');
-  assert.ok(/^\d\d min debt$/.test(bal.v), bal.v);
+t('0.83: the recovery index says minutes under an hour', () => {
   const curve = at => { const c = []; for (let q = 0; q <= 20; q++) c.push([q * 50, 60 - (q * 50 === at ? 10 : 0)]); return c; };
   assert.strictEqual(SC.recoveryIndex({ hrNight: curve(100), timeInBed: 8 * 3600 }).text, 'lowest 48 min in');
   assert.strictEqual(SC.recoveryIndex({ hrNight: curve(500), timeInBed: 8 * 3600 }).text, 'lowest 4h 00m in');
@@ -159,7 +155,9 @@ t('an ordinary night is good, not top; a high week backs up a high night; a poor
   for (let i = -60; i <= 0; i++) days[day(i)] = ord(i + 60);
   days[day(0)] = Object.assign(ord(2), { hrAvg: 63 });
   const now = SC.readiness(days, day(0)).score, was = SC.readiness(days, day(0), { rules: 'before' }).score;
-  assert.ok(was >= 92, 'before ' + was); assert.ok(now >= 68 && now <= 82, 'now ' + now);
+  assert.ok(was >= 68 && was <= 82, 'before ' + was); assert.ok(now >= 60 && now < was, 'now ' + now);
+  // The number is lower, the word is not: a night keeps what it was called.
+  assert.strictEqual(SC.band(now, 'readiness'), SC.band(was)); assert.strictEqual(SC.band(now, 'readiness'), 'Good');
   days[day(0)] = Object.assign(ord(2), { hrv: 51, hrAvg: 62 });
   const high = SC.readiness(days, day(0)).score;
   for (let i = -6; i < 0; i++) days[day(i)].hrv = 53;
@@ -201,5 +199,31 @@ t('0.143.1: heart rate borrowing nights from another app leaves the HRV normal a
   const mk = app => { const o = {}; for (let i = 0; i < 60; i++) { const r = o[SC.addDays('2026-12-20', -i)] = { src: 'ring', total: 27000, hrvSource: 'ring', hrv: i < 8 ? 40 : 60 + i % 3, hrvCount: 50, hrSource: i < 5 || !app ? 'ring' : 'export', hrAvg: 55, hrCount: 50 }; } return o; };
   const v = x => SC.readiness(x, '2026-12-20', {}).parts.filter(p => /^HRV/.test(p.k)).map(p => p.score);
   assert.deepStrictEqual(v(mk(true)), v(mk(false)));
+});
+t('0.144: heart rate and HRV alone are never called illness, and say take it easy only when far off or twice in a row', () => {
+  const mk = (tonight, before) => { const days = {}; for (let i = -40; i < 0; i++) days[day(i)] = night('ring', { hrv: 50 + (-i % 5) * 2, hrAvg: 55 + (-i % 3) * 2, resp: 14, tempDev: 0 }); if (before) Object.assign(days[day(-1)], before); days[day(0)] = night('ring', Object.assign({ resp: 14, tempDev: 0 }, tonight)); return days; };
+  const some = { hrAvg: 60.2, hrv: 50.2 }, far = { hrAvg: 66, hrv: 38 };
+  let d = mk(some), i = SC.illness(d, day(0)); assert.deepStrictEqual([i.signs.length, i.flag, i.easy], [2, false, false], JSON.stringify(i));
+  i = SC.illness(mk(some, some), day(0)); assert.deepStrictEqual([i.flag, i.easy], [false, true]);
+  d = mk(far); i = SC.illness(d, day(0)); assert.deepStrictEqual([i.flag, i.easy], [false, true]);
+  assert.match(SC.readiness(d, day(0)).notes[0], /^Take it easy today: heart rate/); assert.ok(!SC.readiness(d, day(0)).notes.some(x => /illness/.test(x)));
+  assert.strictEqual(SC.illness(mk(Object.assign({}, some, { resp: 15.4 })), day(0)).flag, true);
+  assert.strictEqual(SC.illness(mk(some), day(0), { rules: 'before' }).flag, true);
+});
+t('0.144: a short night limits readiness smoothly, naps count, and a guessed night does not', () => {
+  const at = f => { const days = {}; for (let i = -30; i < 0; i++) days[day(i)] = night('ring', { hrv: 50 + (i % 3), resp: 14, tempDev: 0 }); days[day(0)] = night('ring', Object.assign({ hrv: 60, hrAvg: 45, resp: 14, tempDev: 0 }, f)); return SC.readiness(days, day(0)); };
+  assert.strictEqual(at({ total: 4 * 3600 }).score, 45); assert.match(at({ total: 4 * 3600 }).notes[0], /^Only 4h 00m of sleep, so readiness stops at 45\.$/);
+  assert.strictEqual(at({ total: 6 * 3600 }).score, 85); assert.ok(at({ total: 6.5 * 3600 }).score > 95); assert.strictEqual(at({ total: 4 * 3600, napMin: 120 }).score, 85);
+  let was = at({ total: 3 * 3600 }).score; for (let m = 185; m <= 480; m += 5) { const s = at({ total: m * 60 }).score; assert.ok(s >= was && s - was <= 4, m + ' min: ' + was + ' to ' + s); was = s; }
+  assert.ok(at({ total: 4 * 3600, sleepEstimated: true, stagesMissing: true }).score > 90);
+});
+t('0.144: temperature and breathing only take points off', () => {
+  const at = f => { const days = {}; for (let i = -30; i < 0; i++) days[day(i)] = night('ring', { hrv: 50 + (i % 3), hrAvg: 60, resp: 14, tempDev: 0 }); days[day(0)] = night('ring', Object.assign({ hrv: 51, hrAvg: 60 }, f)); return SC.readiness(days, day(0)); };
+  const none = at({}).score, fine = at({ resp: 14, tempDev: 0.1 }).score, warm = at({ resp: 14, tempDev: 1 }).score;
+  assert.strictEqual(none, fine, 'a reading that is fine adds nothing, a missing one costs nothing'); assert.strictEqual(fine - warm, 10);
+  const top = { hrv: 80, hrAvg: 45 }, week = d => { for (let i = -6; i < 0; i++) d[day(i)] = night('ring', { hrv: 70, hrAvg: 45, resp: 14, tempDev: 0 }); return d; };
+  const base = {}; for (let i = -60; i < -6; i++) base[day(i)] = night('ring', { hrv: 50 + (i % 3), hrAvg: 45, resp: 14, tempDev: 0 });
+  const full = Object.assign(week(Object.assign({}, base)), { [day(0)]: night('ring', Object.assign({ resp: 14, tempDev: 0 }, top)) }), part = Object.assign({}, full, { [day(0)]: night('ring', top) });
+  assert.strictEqual(SC.readiness(full, day(0)).score, 100); assert.strictEqual(SC.readiness(part, day(0)).score, 99, '100 needs both');
 });
 console.log(n + ' readiness tests passed');

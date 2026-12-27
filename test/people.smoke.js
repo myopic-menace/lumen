@@ -52,7 +52,7 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
 }
 { // Four hours of sleep with a calm heart; then no sleep at all.
   const S = nights(person(), '2026-11-01', 40, d => d === '2026-12-10' ? { total: 14400, timeInBed: 15000, bedStart: '2026-12-10T02:30:00-07:00' } : null), A = open(S, '2026-12-10T10:00:00'); A.tab('today');
-  check('a good Readiness after four hours says the night was short', /Your heart readings look normal, but you slept only 4h 00m/.test(A.text()), A.text());
+  check('a calm heart after four hours still gives a low Readiness, and says why', /Only 4h 00m of sleep, so readiness stops at 45/.test(A.text()), A.text());
   const T = nights(person(), '2026-11-01', 40, (d, i) => i > 26 ? { total: 19800 } : null); T.days['2026-12-10'] = { src: 'ring', steps: 900, stepsSrc: 'hc' }; const B = open(T, '2026-12-10T12:30:00'); B.tab('today');
   check('sleep debt says when last night is not in it', /short over two weeks, last night not counted/.test(B.text()), B.text());
 }

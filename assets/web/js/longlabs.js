@@ -1,4 +1,4 @@
-/* Blood work in the Longevity roadmap (docs/LONGEVITY-ROADMAP.md). It never changes the score. It does four things:
+/* Blood work in the Longevity roadmap (docs/LONGEVITY-ROADMAP.md). Cholesterol and blood sugar count in the score through risks.js, not here. This file does four things:
    1. leans the order toward steps that help a result that is off (it breaks near ties, it does not overrule a big gain)
    2. offers at most one small food or walking step beside the plan
    3. hands anything outside the lab's own range to the doctor, and holds hard minutes back for low hemoglobin

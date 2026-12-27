@@ -117,7 +117,7 @@ Quiz answers feed the correlations in section 7.
   - A suggested bedtime window from recent nights.
 - **Recovery and stress:**
   - Daytime stress and recovery, from heart rate and HRV.
-  - Strain against recovery over the week, and a resilience level.
+  - Strain against recovery over the week.
 - **Readiness breakdown:** what pulled readiness up or down.
 - **Body temperature watch:** flags nights well above your usual range.
 - **Cardio capacity:** a VO2 max estimate from heart rate during walks.

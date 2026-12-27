@@ -112,7 +112,7 @@ t('readiness drops with low HRV, high resting HR and fever', () => {
   const normal = S.readiness(days, '2026-12-01').score;
   days['2026-12-01'] = { hrv: 32, hrLow: 61, tempDev: 0.9, total: 8 * 3600 };
   const r = S.readiness(days, '2026-12-01');
-  assert.ok(normal >= 78 && normal <= 88, 'a normal night is good, not top: ' + normal);
+  assert.ok(normal >= 70 && normal <= 78, 'a normal night is good, not top: ' + normal);
   assert.ok(r.score < 55, 'strained ' + r.score);
   assert.ok(r.notes.some(x => /HRV/.test(x)) && r.notes.some(x => /temperature/.test(x)));
 });
@@ -130,10 +130,8 @@ t('readiness waits for a baseline', () => {
   assert.strictEqual(r.score, null);
 });
 
-t('one day scored against the goals only under the old rules', () => {
-  const at = (steps, activeCal, rules) => S.activity({ '2026-12-01': { steps, activeCal } }, '2026-12-01', { rules }).score;
-  assert.deepStrictEqual([at(8000, 400, 'before'), at(4000, 200, 'before')], [100, 50]);
-  assert.strictEqual(at(8000, 400), null, 'one day is not a week');
+t('one day of movement is not a week', () => {
+  assert.strictEqual(S.activity({ '2026-12-01': { steps: 8000, activeCal: 400 } }, '2026-12-01', {}).score, null);
 });
 
 t('midpoint handles nights crossing midnight', () => {
