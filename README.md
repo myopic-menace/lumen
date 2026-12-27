@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.143.1** · [Movement counts workouts right](releases/notes-0.143.1.md)
+
 **0.143.0** · [Check-in, Lifting and Undo with fewer taps](releases/notes-0.143.0.md)
 
 **0.142.0** · [Health numbers that agree](releases/notes-0.142.0.md)
