@@ -12,9 +12,11 @@
   /* list: the day's log entries. zones(entry): minutes in each heart rate zone (0 below zone 1), or null.
      Zones 2 and 3 are moderate, 4 and 5 hard, and zone 1 is too light to count. Without heart rate the whole session is
      moderate, unless it was rated 8 or more out of 10 (hard) or named as intervals (half and half).
+     brisk(entry): the minutes shown to be at a brisk pace, by the ring or by distance (autowalk.js). They count as
+     moderate even when heart rate stays low, which it does in a fit person: the studies counted walking that way.
      Lifting counts as strength only. A lifting session and its logged sets are the same work, so the longer one counts.
      { mod, vig, str } in minutes, or null when the day has no training. */
-  function train(list, zones) {
+  function train(list, zones, brisk) {
     var o = { mod: 0, vig: 0, str: 0 }, sets = 0, lift = 0, n = 0;
     (list || []).forEach(function (e) {
       if (!e || e.del) return;
@@ -26,7 +28,10 @@
       var z = zones ? zones(e) : null, all = z ? z.reduce(function (a, v) { return a + v; }, 0) : 0;
       /* Heart rate has to cover half the session before it decides how hard the session was. The entry says how long it
          was: a gap in the heart rate is not time off, and two entries that share one recording don't both get all of it. */
-      if (all >= e.min / 2) { o.mod += (z[2] + z[3]) * e.min / all; o.vig += (z[4] + z[5]) * e.min / all; }
+      if (all >= e.min / 2) {
+        var k = e.min / all, on = (z[2] + z[3] + z[4] + z[5]) * k;
+        o.mod += (z[2] + z[3]) * k + Math.max(0, Math.min(e.min, brisk ? brisk(e) || 0 : 0) - on); o.vig += (z[4] + z[5]) * k;
+      }
       else if (e.effort >= 8) o.vig += e.min;
       else if (HARD.test(name)) { o.vig += e.min / 2; o.mod += e.min / 2; }
       else o.mod += e.min;
@@ -55,12 +60,16 @@
   /* ---------- the Longevity score ---------- */
   var SPAN = 90, NIGHTS = 28, WEEKS = 6;
   /* x: { days, day, movement(day) -> that day's movement score or null, vo2: { v, measured, sea }, age, sex }.
+     x.risk: risks.js look(), the readings that can only pull the score down. x.rules 'before': the scoring up to 0.143.
+     An estimated fitness weighs 20 instead of 35 until a test or a timed mile (vo2.src 'mile'): it is worked out partly
+     from training minutes, which already count under Movement.
      vo2.sea is what a test done at altitude would read at sea level, where the comparison table was measured.
      The parts are multiplied together rather than averaged, so a weak one pulls the total down. Fitness, sleep or
-     movement under 50 keeps it at 80 or less, and without a measured VO2 max it stops at 90. Rounded down.
-     { score, parts, cap: '' | 'weak' | 'fitness', weak, wait: [what it still needs] } */
+     movement under 50 keeps it at 80 or less, and without a measured VO2 max it stops at 90. With one of the risk
+     readings missing it stops at 99. Rounded down.
+     { score, parts, risk, cap: '' | 'weak' | 'fitness' | 'risk', weak, wait: [what it still needs] } */
   function score(x) {
-    var wait = [], SL = SC.sleepSpan(x.days, x.day, SPAN, NIGHTS), hr = [], mv = [], i;
+    var old = x.rules === 'before', risk = !old && x.risk || null, wait = [], SL = SC.sleepSpan(x.days, x.day, SPAN, NIGHTS, old), hr = [], mv = [], i;
     for (i = 0; i < SPAN; i++) { var r = x.days[SC.addDays(x.day, -i)], h = r && SC.signal(r, 'hrAvg'); if (h) hr.push(h); }
     // One reading a week: each covers its own 7 days, so none is counted twice.
     for (i = 0; i < 13; i++) { var m = x.movement(SC.addDays(x.day, -7 * i)); if (m !== null && m !== undefined) mv.push(m); }
@@ -68,7 +77,7 @@
     var bpm = hr.length >= NIGHTS ? hr.sort(function (a, b) { return a - b; })[hr.length >> 1] : null, move = mv.length >= WEEKS ? avg(mv) : null;
     var vo2 = x.vo2 && x.vo2.v > 0 ? x.vo2 : null, pct = vo2 ? percentile(vo2.sea || vo2.v, x.age, x.sex) : null;
     var parts = [
-      { k: 'Cardio fitness', w: 35, score: pct === null ? null : SC.curve(pct, FIT), v: vo2 ? vo2.v.toFixed(1) + ' mL/kg/min' : '–', pct: pct, measured: !!(vo2 && vo2.measured) },
+      { k: 'Cardio fitness', w: old || !vo2 || vo2.measured || vo2.src === 'mile' ? 35 : 20, score: pct === null ? null : SC.curve(pct, FIT), v: vo2 ? vo2.v.toFixed(1) + ' mL/kg/min' : '–', pct: pct, measured: !!(vo2 && vo2.measured) },
       { k: 'Sleep', w: 25, score: SL.score, v: SL.score === null ? '–' : String(SL.score) },
       { k: 'Movement', w: 25, score: move, v: move === null ? '–' : String(Math.round(move)) },
       { k: 'Resting heart rate', w: 15, score: bpm === null ? null : SC.curve(bpm, SC.CURVES.hr), v: bpm === null ? '–' : Math.round(bpm) + ' bpm asleep' }
@@ -76,13 +85,14 @@
     if (SL.score === null) wait.push({ k: 'Sleep', have: SL.nights, need: NIGHTS, unit: 'nights' });
     if (bpm === null) wait.push({ k: 'Resting heart rate', have: hr.length, need: NIGHTS, unit: 'nights' });
     if (move === null) wait.push({ k: 'Movement', have: mv.length, need: WEEKS, unit: 'weeks' });
-    if (wait.length) return { score: null, parts: parts, cap: '', weak: null, wait: wait };
+    if (wait.length) return { score: null, parts: parts, risk: risk, cap: '', weak: null, wait: wait };
     var W = 0, L = 0, on = parts.filter(function (p) { return p.score !== null; });
     on.forEach(function (p) { W += p.w; L += p.w * Math.log(Math.max(5, p.score)); });
-    var s = Math.exp(L / W), cap = '', weak = on.slice(0, 3).filter(function (p) { return p.k !== 'Resting heart rate' && p.score < 50; }).sort(function (a, b) { return a.score - b.score; })[0] || null;
+    var s = Math.exp(L / W) * (risk ? risk.f : 1), cap = '', weak = on.slice(0, 3).filter(function (p) { return p.k !== 'Resting heart rate' && p.score < 50; }).sort(function (a, b) { return a.score - b.score; })[0] || null;
     if (weak && s > 80) { s = 80; cap = 'weak'; }
     if (!(parts[0].score !== null && parts[0].measured) && s > 90) { s = 90; cap = 'fitness'; }
-    return { score: Math.floor(s + 1e-6), parts: parts, cap: cap, weak: weak ? weak.k : null, wait: wait };
+    if (risk && risk.missing.length && s > 99) { s = 99; cap = 'risk'; }
+    return { score: Math.floor(s + 1e-6), parts: parts, risk: risk, cap: cap, weak: weak ? weak.k : null, wait: wait };
   }
 
   var api = { train: train, percentile: percentile, needed: needed, score: score, SPAN: SPAN };

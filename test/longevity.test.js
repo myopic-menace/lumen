@@ -37,12 +37,12 @@ ok('readiness: an ordinary night is not a 100, a recovered one with a low heart 
   const wave = i => ({ hrv: 80 * Math.exp(0.1 * Math.sin(i)), hr: 46 });
   const o = SC.readiness(person({ ...best, wob: i => i ? wave(i) : { hrv: 80 } }), END, {}).score; assert.ok(o >= 85 && o < 100, 'ordinary ' + o);
   assert.equal(SC.readiness(person({ ...best, wob: i => i < 7 ? { hrv: 95 } : wave(i) }), END, {}).score, 100);
-  const typical = SC.readiness(person({ ...best, hr: 63, wob: i => i ? { hrv: 80 * Math.exp(0.1 * Math.sin(i)) } : { hrv: 80 } }), END, {}).score; near(typical, 74, 3, 'typical adult');
+  const typical = SC.readiness(person({ ...best, hr: 63, wob: i => i ? { hrv: 80 * Math.exp(0.1 * Math.sin(i)) } : { hrv: 80 } }), END, {}).score; near(typical, 65, 3, 'typical adult');
 });
 ok('readiness: heart rate above normal costs, and sleep is not counted twice', () => {
   const d = person({ ...best, wob: i => i ? {} : { hr: 52 } }), a = SC.readiness(d, END, {});
   near(a.parts[0].score, 87 - 54, 1); assert.ok(!a.parts.some(p => p.k === 'Last night\'s sleep'));
-  const b = SC.readiness(person({ ...best, wob: i => i ? {} : { h: 5 } }), END, {}).score; assert.equal(b, SC.readiness(person(best), END, {}).score);
+  const b = SC.readiness(person({ ...best, wob: i => i ? {} : { h: 6.6 } }), END, {}).score; assert.equal(b, SC.readiness(person(best), END, {}).score);
 });
 ok('readiness: two warning signs stop it at 40', () => {
   const r = SC.readiness(person({ ...best, wob: i => i ? {} : { temp: 0.8, resp: 15.5 } }), END, {}); assert.ok(r.score <= 40); assert.match(r.notes[0], /illness/);
@@ -111,5 +111,44 @@ ok('0.143.1: a workout logged on a day without readings never stands in for anot
   assert.equal(a.score, full.score); assert.ok(!/early estimate/.test(a.notes.join(' ')));
   // Three days with readings and two workouts in them stand in for the week: 90 minutes in 3 days is 210 in 7.
   const b = SC.activity(half, END, g); near(b.parts[0].score, SC.curve(210, SC.CURVES.aerobic), 0.01); assert.match(b.notes.join(' '), /Only 3 of these 7 days/);
+});
+ok('0.144: a brisk walk counts even with a low heart rate, once something shows it was brisk', () => {
+  const WK = require('../assets/web/js/autowalk.js'), w = f => ({ type: 'cardio', activity: 'Walk', at: '2026-12-20T09:00', min: 45, ...f }), low = () => [15, 30, 0, 0, 0, 0], S = moves => ({ days: { '2026-12-20': { moves } } });
+  const go = (e, s, z) => LG.train([e], z || low, x => WK.brisk(s, x));
+  assert.equal(go(w(), S([])).mod, 0, 'nothing shows it'); assert.equal(go(w({ km: 3 }), S([])).mod, 0, '4 km an hour is a stroll');
+  assert.equal(go(w({ km: 3.8 }), S([])).mod, 45); assert.equal(go(w({ mps: 1.5 }), S([])).mod, 45);
+  assert.equal(go(w({ activity: 'Bike', km: 10 }), S([])).mod, 0, 'pace on wheels proves nothing');
+  const ring = [{ start: '2026-12-20T09:10', end: '2026-12-20T09:40', min: 30, met: 4 }];
+  assert.equal(go(w(), S(ring)).mod, 30, 'only the brisk stretch'); assert.equal(go(w({ at: '2026-12-20T09:45' }), S(ring)).mod, 30, 'a typed time can be the end');
+  assert.equal(go(w({ src: 'ring', auto: 45, activity: 'Walk' }), S([])).mod, 45);
+  // Harder minutes are not counted a second time.
+  assert.deepEqual(go(w({ km: 5 }), S([]), () => [0, 10, 20, 0, 15, 0]), { mod: 30, vig: 15, str: 0 });
+});
+ok('0.144: an estimated fitness weighs less than a test or a timed mile', () => {
+  const w = vo2 => LG.score({ days: person(best), day: END, movement: () => 60, vo2, age: 45, sex: 'm' }).parts[0].w;
+  assert.deepEqual([w({ v: 40 }), w({ v: 40, src: 'body' }), w({ v: 40, src: 'mile' }), w({ v: 40, measured: true })], [20, 20, 35, 35]);
+});
+ok('0.144: a few very late nights cost little, late weekends still do', () => {
+  const t = f => SC.sleepSpan(person({ ...best, wob: i => ({ on: 22.75 + (i % 3 - 1) / 4 + f(i) }) }), END, 90, 28).parts[0].score;
+  const plain = t(() => 0), odd = t(i => i % 30 === 5 ? 5 : 0), weekend = t(i => i % 7 < 2 ? 2 : 0);
+  assert.ok(plain - odd < 15, plain + ' to ' + odd); assert.ok(weekend < 65, 'weekends ' + weekend);
+});
+ok('0.144: blood pressure, smoking, blood work and waist pull it down, and 100 needs them all', () => {
+  const RK = require('../assets/web/js/risks.js'), m = (name, value, unit, back) => ({ type: 'metric', name, value, unit, day: SC.addDays(END, -back), at: SC.addDays(END, -back) + 'T08:00' });
+  const bp = (s, d, n) => [0, 1, 2].slice(0, n || 3).flatMap(i => [m('Systolic BP', s, 'mmHg', i), m('Diastolic BP', d, 'mmHg', i)]), waist = cm => ({ type: 'measure', site: 'waist', cm, day: END, at: END + 'T08:00' });
+  const good = bp(112, 72).concat(m('LDL-C', 80, 'mg/dL', 90), m('HbA1c', 5.2, '%', 90), waist(82)), look = (log, f) => RK.look({ log, day: END, heightCm: 180, smoke: 'n', ...f });
+  const go = risk => LG.score({ days: person(best), day: END, movement: () => 100, vo2: { v: 60, measured: true }, age: 45, sex: 'm', risk });
+  assert.deepEqual([look(good).f, look(good).missing.length, go(look(good)).score], [1, 0, 100]);
+  const none = look([], { smoke: null }); assert.deepEqual([none.f, none.missing, go(none).score, go(none).cap], [1, ['bp', 'smoke', 'fat', 'sugar', 'waist'], 99, 'risk']);
+  assert.ok(go(look(good, { smoke: 'y' })).score <= 70); assert.ok(look(good.concat(m('ApoB', 130, 'mg/dL', 10))).f < 0.92, 'ApoB speaks for cholesterol');
+  assert.equal(look(bp(150, 95, 1)).rows[0].f, null, 'one high reading is not an average'); assert.equal(look([m('LDL-C', 190, 'mg/dL', 400)]).rows[2].f, null, 'a year old');
+  assert.equal(look(good, { heightCm: 0 }).rows[4].f, null); assert.equal(look([m('LDL-C', 190, 'mg/dL', -3)]).rows[2].f, null, 'a later result says nothing about an earlier day');
+  // Smooth: a point more never costs a jump, and everything off at once still leaves half.
+  let was = 1; for (let s = 110; s <= 190; s++) { const f = look(bp(s, 72)).f; assert.ok(f <= was && was - f < 0.01, s + ': ' + f); was = f; }
+  assert.equal(look(bp(180, 110).concat(m('LDL-C', 220, 'mg/dL', 1), m('HbA1c', 9, '%', 1), waist(130)), { smoke: 'y' }).f, 0.5);
+});
+ok('0.144: the scoring up to 0.143 stays as it was, for the before and now page', () => {
+  const x = { days: person(best), day: END, movement: () => 60, vo2: { v: 45 }, age: 45, sex: 'm' }, risk = { f: 0.5, missing: [], rows: [] };
+  const a = LG.score({ ...x, risk, rules: 'before' }); assert.equal(a.parts[0].w, 35); assert.equal(a.score, 77); assert.ok(LG.score({ ...x, risk }).score < 45);
 });
 console.log(n + ' longevity tests passed');

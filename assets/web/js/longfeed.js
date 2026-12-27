@@ -26,7 +26,7 @@
       if (x.ill && x.ill(d)) ill++; if (x.away && x.away(d)) away++; if (x.minimum && x.minimum(d)) o.min++; if (x.sore && x.sore(d)) o.sore++;
     }
     var ok = h.length >= 3 && mid.length >= 3;
-    o.nights = h.length; o.h = ok ? r2(mean(h)) : null; o.sd = ok ? r2(sd(mid)) : null; o.dsd = ok ? r2(sd(h) * 60) : null; o.on = ok ? r2(mean(on)) : null;
+    o.nights = h.length; o.h = ok ? r2(mean(h)) : null; o.sd = ok ? r2(SC.spread(mid)) : null; o.dsd = ok ? r2(sd(h) * 60) : null; o.on = ok ? r2(mean(on)) : null;
     o.eff = ok && eff.length ? r2(mean(eff)) : null; o.bpm = bpm.length >= 3 ? r2(mean(bpm)) : null; o.steps = steps.length ? Math.round(mean(steps)) : null;
     o.sick = ill >= 3; o.away = away >= 4; o.any = any || !!h.length || !!steps.length;
     return o;

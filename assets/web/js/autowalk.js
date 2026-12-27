@@ -43,6 +43,18 @@
     len = Math.max(EDGE, len);
     return t - len <= end + EDGE && t + len >= s - EDGE;
   }
+  /* How many of a workout's minutes were at a brisk pace, whatever the heart rate did: all of them when the distance says
+     3 mph or more on foot, else the ones inside a stretch the ring read at 3.5 MET or more (S.days[].moves). A typed time
+     can be the start or the end, so the reading in which the ring saw more counts. 0 with nothing to show it. */
+  var FOOT = /walk|hik|ruck|treadmill|stroll|march/i, BRISK = 1.34; // meters a second
+  function brisk(S, e) {
+    var len = (+e.min || 0) * 60000, t = ms(e.at), mps = +e.mps || (e.km > 0 && len ? e.km * 1e6 / len : 0); if (!len) return 0;
+    if (auto(e) || FOOT.test(e.activity || e.name || '') && mps >= BRISK) return +e.min;
+    if (!(t >= 0)) return 0;
+    var c = String(e.at).slice(0, 10), M = []; [-1, 0, 1].forEach(function (n) { M = M.concat((S.days[addDays(c, n)] || {}).moves || []); });
+    var over = function (a, b) { return M.reduce(function (n, m) { return n + Math.max(0, Math.min(b, ms(m.end)) - Math.max(a, ms(m.start))); }, 0); };
+    return Math.min(+e.min, Math.max(over(t, t + len), over(t - len, t)) / 60000);
+  }
   function addDays(day, n) { var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
   /* Bring the log in line with the walks in S.days. Returns the new entries. today: the calendar day.
@@ -75,6 +87,6 @@
     return added;
   }
 
-  var api = { run: run, isWalk: isWalk, covers: covers, idOf: idOf, NOTE: NOTE, RUN: RUN };
+  var api = { run: run, brisk: brisk, isWalk: isWalk, covers: covers, idOf: idOf, NOTE: NOTE, RUN: RUN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenWalks = api;
 })(this);

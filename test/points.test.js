@@ -36,7 +36,7 @@ t('the ceiling on a short night is kept apart, and counts toward sleeping longer
 t('real scores: parts and ceiling add up for every scored day', () => {
   const days = {}; LP.ingestFile(days, 's.json', JSON.stringify(SM.make('2026-12-21', 60))); let c = 0;
   Object.keys(days).forEach(d => { const s = SC.day(days, d, { sleep: 8, train: () => ({ mod: 30, vig: 5, str: 10 }) }); ['sleep', 'readiness', 'activity'].forEach(k => {
-    const x = PO.day(s[k]); if (!x) return; c++; near(sum(x.parts.map(p => p.got)) - x.cap, s[k].score, .51); near(sum(x.parts.map(p => p.share)), 100, 1e-6); }); });
+    const x = PO.day(s[k]); if (!x) return; c++; near(sum(x.parts.map(p => p.got)) - x.cap, s[k].score, .51 + 1e-9); near(sum(x.parts.map(p => p.share)), 100, 1e-6); }); });
   assert.ok(c > 100);
 });
 t('the biggest loss a person can act on, 3 points or more, from 4 scored days', () => {

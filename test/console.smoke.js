@@ -389,10 +389,10 @@ check('nine nights: the roadmap opens, gives no score and invents none', /<h1>Ro
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs','mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
-[['heart', 73], ['sleep', 99], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
-check('0.140: the first page names the one thing worth most', /\+11 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
+[['heart', 65], ['sleep', 99], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
+check('0.140: the first page names the one thing worth most', /\+15 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Heart rate asleep\. Studied, not sure yet for you\. \+11 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /Heart rate asleep\. Studied, not sure yet for you\. \+15 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -400,7 +400,7 @@ check('0.97: with too few days either way a suggestion says so and shows no bars
   check('0.99: no ring maker scores says how to get them, and nothing is saved', /holds its own scores/.test(C.text()) && JSON.stringify(C.st().days) === had, C);
   var M = usual(); Object.keys(M.days).forEach(function (d) { M.days[d].makerSleep = 78; });
   C = app(M, { clock: { now: NOON } }); C.click('settings'); C.click('xset', 'scorecmp');
-  check('0.99: ring maker scores are set beside both', /Sleep · ring maker 78 Lumen before \d+, now \d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
+  check('0.99: ring maker scores are set beside Lumen\'s', /Sleep · ring maker 78 Lumen \d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
 })();
 A.tab('trends');
 check('0.140: a subject with nothing yet has a dash and no sentence', /Food<\/b><\/span><em class="hl-v no" role="img" aria-label="No readings yet">–/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
@@ -1184,7 +1184,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   T2.back(); T2.tab('trends'); T2.click('vtab', 'metrics'); T2.click('vall'); T2.range(30); T2.click('vgrp', 'body'); T2.click('vopen', 'body:tempDev');
   check('0.83: and so does its chart', /<small>°C average<\/small>/.test(T2.html()) && /A rise of half a degree or more/.test(T2.text()) && !/°F/.test(T2.text()), T2);
   T2.tab('data'); T2.click('xset', 'about');
-  check('0.83: How scores work gives the flag in both', /0\.5 °C \(0\.9 °F\) above earns 75 and is flagged/.test(T2.text()), T2);
+  check('0.83: How scores work gives the flag in both', /0\.5 °C \(0\.9 °F\) above takes off 3 and is flagged/.test(T2.text()), T2);
 
   // Longevity: the card at the top of Health, its detail, and age and sex, which cardio fitness is compared by.
   function lived(len) { var s = nights(fresh(), DAY, len); for (var i = 0; i < len; i++) { var r = s.days[ago(i)]; if (!r) continue; r.steps = 9000; if (i % 7 === 2) LS.add(s, 'cardio', { activity: 'Bike', min: 45 }, { at: ago(i) + 'T17:00' }); } s.days[DAY].vo2maker = 44; return s; }

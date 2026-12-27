@@ -1,4 +1,4 @@
-/* Daytime readings from the ring (0.51): workout detection, stressed and restorative time, resilience and the
+/* Daytime readings from the ring (0.51): workout detection, stressed and restorative time and the
    still-heart-rate nudge threshold (daytime.js). */
 'use strict';
 process.env.TZ = process.env.TZ || 'America/Denver';
@@ -63,19 +63,6 @@ t('apply drops bins older than three weeks', () => {
   DT.apply(days, '2026-12-10');
   assert.strictEqual(days['2026-11-01'].hrDay, undefined);
   assert.ok(days['2026-12-10'].hrDay);
-});
-
-t('resilience needs a week, then levels from readiness, restoring and load', () => {
-  const days = {};
-  for (let i = 0; i < 6; i++) days[addDays('2026-12-10', -i)] = { stressMin: 20, restoreMin: 90, stressSource: 'ring' };
-  assert.strictEqual(DT.resilience(days, '2026-12-10', () => 80), null);
-  days['2026-12-10'].resilience = 'solid';
-  assert.deepStrictEqual(DT.resilience(days, '2026-12-10', () => 80), { level: 'solid', imported: true });
-  for (let i = 0; i < 14; i++) days[addDays('2026-12-10', -i)] = { stressMin: 20, restoreMin: 90, stressSource: 'ring' };
-  const r = DT.resilience(days, '2026-12-10', () => 82);
-  assert.ok(DT.LEVELS.indexOf(r.level) >= 2, r.level);
-  const low = DT.resilience(Object.fromEntries(Object.keys(days).map(k => [k, { stressMin: 240, restoreMin: 0, stressSource: 'ring' }])), '2026-12-10', () => 50);
-  assert.strictEqual(low.level, 'limited');
 });
 
 t('alert bpm: well above your still normal, 30 over resting, 75 to 130', () => {

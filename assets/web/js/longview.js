@@ -159,7 +159,7 @@
     var l = m.labs.rows, f = m.labs.food && FOOD[m.labs.food.k], sk = m.labs.skipped || [], off = sk.length ? note('Not compared: ' + esc(sk.map(function (x) { return x.name + ' ' + x.entered.trim() + ' (' + when(x.day, { month: 'short' }) + ')'; }).join(', ')) + '. Results in another unit, or written as a limit, are kept as entered.') : '';
     if (!l.length) return card(row('measure-open', '', 'Add your results', 'The plan works without them. With them, it leans toward what they show.', ic('chev')) + off);
     return card(l.map(function (r) { return row('', '', esc(r.name), esc(labSay(r, m)), em(r.value + '<br>' + esc(r.unit))); }).join('') +
-      (f ? row(m.has.food ? '' : 'mroadfood', m.labs.food.k, f[0], f[2] + '. ' + f[1] + (m.has.food ? ' In your habits.' : ' Tap to add it to your habits.'), m.has.food ? ic('check') : ic('plus')) : '') + row('measure-open', '', 'Add new results', 'The plan is worked out again as soon as they are in.', ic('chev')) + off + note('Blood work never changes your score. Targets and medicines are your doctor’s call.'));
+      (f ? row(m.has.food ? '' : 'mroadfood', m.labs.food.k, f[0], f[2] + '. ' + f[1] + (m.has.food ? ' In your habits.' : ' Tap to add it to your habits.'), m.has.food ? ic('check') : ic('plus')) : '') + row('measure-open', '', 'Add new results', 'The plan is worked out again as soon as they are in.', ic('chev')) + off + note('Cholesterol and blood sugar count in your score. The other results don’t. Targets and medicines are your doctor’s call.'));
   }
   function markSay(x, v) { return x.unit === 'sec' ? (v >= 60 ? Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + Math.round(v % 60) : Math.round(v) + ' s') : num(v) + (x.unit === 'lb' ? ' lb' : ''); }
   function check(m) {

@@ -10,7 +10,7 @@
      steps: a day, or null when nothing counts them; sick, away: the week does not count for or against;
      min: days picked as a minimum viable day; sore: days with real soreness. Night fields are null in a week with too few nights.
    who: { age, sex, vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), guess (Lumen's
-   estimate at sea level when there is no test; without either, fitness is left out), noSize: 'height', 'weight' or both when the estimate only
+   estimate at sea level when there is no test; without either, fitness is left out), timed (the estimate comes from a timed mile), risk (the factor from risks.js), noSize: 'height', 'weight' or both when the estimate only
    waits for those, okHard: true | false | null, labFx (longlabs.js) }.
    Plain JS, no DOM. */
 (function (root) {
@@ -43,10 +43,10 @@
     var bpm = bs.length >= 4 ? (bs[(bs.length - 1) >> 1] + bs[bs.length >> 1]) / 2 : null;
     var tested = who.vo2 > 0 && (who.vo2wk || 0) <= 52, v = tested ? who.vo2 : who.guess || null, pct = v ? LG.percentile(v, who.age, who.sex) : null;
     var mp = known(W.map(function (w) { return movePts(w, who.age); })), mv = mp.length >= 6 ? avg(mp) : null, sl = sleepPts(W);
-    var parts = { fit: { w: 35, s: pct === null ? null : cv(pct, FIT), v: v, pct: pct, tested: tested }, sleep: { w: 25, s: sl }, move: { w: 25, s: mv }, bpm: { w: 15, s: bpm === null ? null : cv(bpm, C.hr), v: bpm } };
+    var parts = { fit: { w: !v || tested || who.timed ? 35 : 20, s: pct === null ? null : cv(pct, FIT), v: v, pct: pct, tested: tested }, sleep: { w: 25, s: sl }, move: { w: 25, s: mv }, bpm: { w: 15, s: bpm === null ? null : cv(bpm, C.hr), v: bpm } };
     if (sl === null || mv === null || bpm === null) return { score: null, raw: null, parts: parts };
     var A = 0, L = 0; Object.keys(parts).forEach(function (k) { var p = parts[k]; if (p.s !== null) { A += p.w; L += p.w * Math.log(Math.max(5, p.s)); } });
-    var s = Math.exp(L / A), cap = '';
+    var s = Math.exp(L / A) * (who.risk || 1), cap = '';
     if (['fit', 'sleep', 'move'].some(function (k) { return parts[k].s !== null && parts[k].s < 50; }) && s > 80) { s = 80; cap = 'weak'; }
     if (!(tested && parts.fit.s !== null) && s > 90) { s = 90; cap = 'test'; }
     return { score: Math.floor(s + 1e-6), raw: s, cap: cap, parts: parts };

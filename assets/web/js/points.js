@@ -2,6 +2,8 @@
    A score is a weighted average of its parts (score.js, combine). So each part has a share of the 100 points, and it
    earns part of that share every day. This file only does that arithmetic: what each part could earn, what it did
    earn, and which one costs the most. It never decides what caused it.
+   A part marked off (temperature and breathing in Readiness) has no share: what it earns is 0 at best and below it
+   otherwise, so the sums still come out right.
    Plain JS, no DOM. A part with no reading that day has no share that day, and the others split the 100 points,
    the same way combine() does. A day with no score is left out, never counted as zero. */
 (function (root) {
@@ -15,10 +17,13 @@
      cap: points the score lost to a ceiling rather than to a part (a night stops 25 points above its length). */
   function day(x) {
     if (!x || !num(x.score)) return null;
-    var on = x.parts.filter(function (p) { return num(p.score); }), W = on.reduce(function (t, p) { return t + p.w; }, 0);
+    var on = x.parts.filter(function (p) { return num(p.score); }), W = on.reduce(function (t, p) { return t + (p.off ? 0 : p.w); }, 0);
     if (!W) return null;
-    var out = x.parts.map(function (p) { var has = num(p.score); return { k: p.k, v: p.v, has: has, share: has ? p.w / W * 100 : 0, got: has ? p.w * p.score / W : 0 }; });
-    var sum = out.reduce(function (t, p) { return t + p.got; }, 0);
+    var out = x.parts.map(function (p) { var has = num(p.score); return { k: p.k, v: p.v, has: has, off: p.off ? p.w : 0, share: has && !p.off ? p.w / W * 100 : 0, got: !has ? 0 : p.off ? p.w * (p.score - 100) / 100 : p.w * p.score / W }; });
+    // A score stops at 0, so what is taken off can't be more than what was earned.
+    var add = function (off) { return out.reduce(function (t, p) { return t + (!!p.off === off ? p.got : 0); }, 0); }, up = add(false), down = add(true);
+    if (up + down < 0) out.forEach(function (p) { if (p.off) p.got *= up / -down; });
+    var sum = Math.max(0, up + down);
     return { score: x.score, parts: out, cap: sum - x.score > 0.5 + 1e-9 ? sum - x.score : 0 };
   }
   /* Several days averaged, oldest first. Every scored day counts the same, so the parts still add up to the average
@@ -27,7 +32,7 @@
     var D = (list || []).map(day).filter(Boolean), n = D.length, by = {}, order = [];
     D.forEach(function (d) {
       d.parts.forEach(function (p) {
-        var b = by[p.k]; if (!b) { b = by[p.k] = { k: p.k, share: 0, got: 0, n: 0, last: null }; order.push(p.k); }
+        var b = by[p.k]; if (!b) { b = by[p.k] = { k: p.k, off: p.off, share: 0, got: 0, n: 0, last: null }; order.push(p.k); }
         b.share += p.share / n; b.got += p.got / n; if (p.has) { b.n++; b.last = p.v; }
       });
     });

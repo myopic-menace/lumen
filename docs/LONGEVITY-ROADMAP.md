@@ -60,7 +60,7 @@ fit is let go, and the page says what the week can come to.
 
 ## Blood work
 
-A result never changes the score. It leans the order of the steps by a quarter, can add one food or walking habit, and is
+Cholesterol and blood sugar count in the score (`risks.js`); the other results don't. A result leans the order of the steps by a quarter, can add one food or walking habit, and is
 compared with the last result only past normal lab-to-lab wobble. Anything outside the lab's own range says to show a doctor;
 with no range typed, the limits in `longlabs.js` apply, and the one for hemoglobin rises with the home altitude. Low hemoglobin also holds hard minutes back, and so do very high blood
 pressure, fainting, chest pain or breathlessness logged in the last 14 days. Blood pressure counts as the average of a week.

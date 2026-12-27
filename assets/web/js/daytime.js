@@ -5,7 +5,6 @@
    - hrDay: 5-minute bins while awake, [minute of day, heart rate, RMSSD or 0, MET x 10], kept for three weeks
    - stressMin / restoreMin / stressDay: daytime minutes that look like stress (heart rate up and HRV down while you
      sit still) or recovery (heart rate low and HRV up while still), against your own daytime baseline
-   - resilience (in the app, from 14 days of the above plus sleep recovery)
    - moves: stretches of 10 minutes or more at 3.5 MET or above; walks log themselves (autowalk.js), the rest are offered
    - the high-heart-rate-at-rest threshold handed to the background check
 
@@ -155,30 +154,6 @@
     return changed;
   }
 
-  var LEVELS = ['limited', 'adequate', 'solid', 'strong', 'exceptional'];
-  /* Resilience over the 14 days up to `day`: sleep recovery (the readiness scores), daytime recovery (restorative
-     minutes) and stress load (stressed minutes), 50 / 30 / 20. An imported level is used for days before Lumen had
-     its own. Needs 7 days of each. { level, score, parts } or null. readinessOf(d) gives a day's readiness score. */
-  function resilience(days, day, readinessOf) {
-    var rd = [], rest = [], str = [], seen = [];
-    for (var i = 0; i < 14; i++) {
-      var d = addDays(day, -i), r = days[d]; if (!r) continue;
-      seen.push(d);
-      if (r.stressMin !== undefined && r.restoreMin !== undefined && r.stressSource === 'ring') { rest.push(r.restoreMin); str.push(r.stressMin); }
-    }
-    // The readiness scores are only needed once there is a week of daytime readings to set them against. Working out
-    // fourteen of them for a day that can have no answer was most of what Explore did for anyone without those readings.
-    if (rest.length >= 7) seen.forEach(function (d) { var s = readinessOf ? readinessOf(d) : null; if (s !== null && s !== undefined) rd.push(s); });
-    if (rd.length < 7 || rest.length < 7) {
-      var own = days[day] && days[day].resilience;
-      return own ? { level: own, imported: true } : null;
-    }
-    var sleepRec = mean(rd), dayRec = Math.min(100, mean(rest) / 1.2), load = Math.max(0, 100 - mean(str) / 1.5);
-    var score = Math.round(0.5 * sleepRec + 0.3 * dayRec + 0.2 * load);
-    var level = LEVELS[score >= 85 ? 4 : score >= 72 ? 3 : score >= 58 ? 2 : score >= 45 ? 1 : 0];
-    return { level: level, score: score, parts: { sleep: Math.round(sleepRec), daytime: Math.round(dayRec), load: Math.round(load) } };
-  }
-
   /* The bpm above which a stretch of sitting still is worth a nudge: well above your still daytime normal and at
      least 30 above your resting heart rate, between 75 and 130. Null until there is a baseline. */
   function alertBpm(days, day, restHr) {
@@ -187,7 +162,7 @@
     return Math.round(Math.min(130, Math.max(75, v)));
   }
 
-  var api = { beats: beats, bins: bins, moves: moves, baseline: baseline, classify: classify, apply: apply, resilience: resilience, alertBpm: alertBpm, LEVELS: LEVELS, still: still };
+  var api = { beats: beats, bins: bins, moves: moves, baseline: baseline, classify: classify, apply: apply, alertBpm: alertBpm, still: still };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenDaytime = api;
 })(this);

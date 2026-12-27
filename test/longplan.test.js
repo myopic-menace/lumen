@@ -16,7 +16,8 @@ t('its weekly arithmetic lands on the same score as the day-by-day one', () => {
       days[k] = { src: 'ring', hrvSource: 'ring', hrSource: 'ring', total: h * 3600, timeInBed: bed * 3600, bedStart: iso(st), bedEnd: iso(st + bed * 36e5), efficiency: w.eff, latency: Math.max(0, bed / 2 - h / 2) * 3600, hrAvg: w.bpm, hrv: 50, steps: w.steps ?? undefined };
     } });
     const train = d => { const g = Math.round((Date.parse(END) - Date.parse(d)) / 864e5), w = p.weeks[p.weeks.length - 1 - Math.floor(g / 7)]; return w ? { mod: w.mod / 7, vig: w.vig / 7, str: w.str / 7 } : null; };
-    const mine = L.score(p), f = mine.parts.fit, his = LG.score({ days, day: END, movement: d => { const a = SC.activity(days, d, { train, age: p.who.age }); return a ? a.score : null; }, vo2: f.v ? { v: f.v, measured: f.tested } : null, age: p.who.age, sex: p.who.sex });
+    // The weeks as the app makes them from these days (longfeed.js), so both sides see the same nights.
+    const W = F.weeks({ days, train }, SC.addDays(END, 1)), mine = L.score({ who: p.who, weeks: W }), f = mine.parts.fit, his = LG.score({ days, day: END, movement: d => { const a = SC.activity(days, d, { train, age: p.who.age }); return a ? a.score : null; }, vo2: f.v ? { v: f.v, measured: f.tested } : null, age: p.who.age, sex: p.who.sex });
     if (his.score === null && mine.score === null) continue;
     off.push(Math.abs(his.score - mine.score));
   }
