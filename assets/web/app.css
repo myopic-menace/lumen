@@ -327,69 +327,38 @@ button.moves { display: flex; align-items: center; gap: 10px; } .moves .k { flex
 /* 0.13 Habits: two halves (Habits, To-dos), rows that tick in place, a page for each habit and to-do, and the dice. */
 .wk { display: flex; gap: 3px; flex: none; }
 .hsec { display: flex; justify-content: space-between; width: 100%; color: var(--muted); text-align: left; }
-.hsec .kicker { margin: 0; } .kicker.bad, .bad { color: var(--rose); } .vio { color: var(--violet); } .aq { color: var(--aqua); }
+.hsec .kicker { margin: 0; } .kicker.bad, .bad { color: var(--rose); } .aq { color: var(--aqua); }
 .hsec.asbtn { min-height: 40px; }
 .hlist { padding: 4px 16px; } .hlist.late { border-color: rgba(239, 168, 200, .3); }
 .hrow { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; border-top: 1px solid var(--line); }
-.hrow:first-child { border-top: 0; } .hrow.dimmed { opacity: .55; }
+.hrow:first-child { border-top: 0; }
 .hrow .k { flex: 1; min-width: 0; text-align: left; color: var(--text); padding: 4px 0; min-height: 42px; }
 .hrow .k b { display: block; font-size: 15.5px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
-.hrow .k b.struck, b.struck { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(195, 206, 223, .5); }
 .hrow .k i { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; font-style: normal; font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
 .hrow .k i b { display: inline; font-size: inherit; font-weight: 600; color: var(--text); }
 .hrow .k i s { width: 3px; height: 3px; border-radius: 50%; background: #8E9BB3; flex: none; }
 .hrow .k i span { display: inline-flex; align-items: center; gap: 3px; }
 .hrow .k .ic, .flame .ic, .tag .ic { width: 13px; height: 13px; stroke-width: 2; }
-.flame { color: var(--rose); } .flagi { display: inline-block; vertical-align: -2px; margin-right: 5px; } .hrow .k .flagi .ic { width: 15px; height: 15px; } .tick.sm { width: 26px; height: 26px; border-radius: 9px; }
+.flame { color: var(--rose); } .tick.sm { width: 26px; height: 26px; border-radius: 9px; }
 .tick.ring { border: 0; } .tick.off { border-color: rgba(211, 239, 247, .18); color: var(--muted); } .tick.off .ic { stroke-width: 1.8; }
 .tick.avoid { border: 0; } .tick.avoid.ok { background: rgba(134, 220, 203, .18); color: var(--teal); } .tick.avoid.bad { background: rgba(239, 168, 200, .16); color: var(--rose); } .tick.avoid .ic { stroke-width: 2; }
-.pring { width: 30px; height: 30px; flex: none; } .pring circle { fill: none; stroke-width: 2.6; } .pring .arc { stroke-linecap: round; }
-.chip.sm { min-height: 34px; padding: 5px 11px; font-size: 12.5px; flex: none; } .chip.vio { color: var(--violet); border-color: rgba(179, 164, 232, .4); }
+.chip.sm { min-height: 34px; padding: 5px 11px; font-size: 12.5px; flex: none; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap; background: rgba(211, 239, 247, .1); color: var(--muted); }
-.tag.ok { background: rgba(134, 220, 203, .14); color: var(--teal); } .tag.rose { background: rgba(239, 168, 200, .14); } .tag.aq { background: rgba(168, 228, 242, .14); color: var(--aqua); }
-.tag.vio { background: rgba(179, 164, 232, .16); color: var(--violet); } .tag.peri { background: rgba(191, 210, 255, .14); color: var(--peri); }
+.tag.ok { background: rgba(134, 220, 203, .14); color: var(--teal); } .tag.rose { background: rgba(239, 168, 200, .14); } .tag.aq { background: rgba(168, 228, 242, .14); color: var(--aqua); } .tag.peri { background: rgba(191, 210, 255, .14); color: var(--peri); }
 .tags { display: flex; flex-wrap: wrap; gap: 7px; }
-.tadd { margin-bottom: 4px; } .tadd .addb { width: 38px; height: 38px; } .stepadd { margin: 10px 0 0; }
 details.lists { margin-top: 14px; padding: 0 4px; }
 .view:has(.fab) { padding-bottom: calc(var(--sb) + 172px); }
-/* a habit's page */
-.hhero { display: flex; align-items: center; gap: 18px; }
-.hhero .k { flex: 1; min-width: 0; } .hhero .k > i { display: block; font-style: normal; font-size: 13px; color: var(--muted); } .hhero .k > b { display: block; font-size: 17px; font-weight: 600; margin-top: 2px; }
-.hhero .btn { min-height: 46px; font-size: 15px; margin-top: 12px; } .hhero .chips { margin-top: 9px; gap: 7px; } .hhero .chips .chip { flex: 1; min-height: 36px; padding: 6px 8px; font-size: 13px; white-space: nowrap; }
-.bigring { width: 132px; height: 132px; flex: none; } .bigring circle { fill: none; stroke-width: 11; } .bigring .arc { stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease); } .bigring text { text-anchor: middle; fill: var(--text); } .bigring .num { font-size: 36px; letter-spacing: -.02em; } .bigring .cap { font-size: 12px; fill: var(--muted); }
-.bigtick { display: grid; place-items: center; flex: none; width: 104px; height: 104px; border-radius: 50%; border: 3px solid rgba(211, 239, 247, .3); color: var(--teal); }
-.bigtick .ic { width: 48px; height: 48px; stroke-width: 2.2; } .bigtick.ok { background: rgba(134, 220, 203, .16); border-color: var(--teal); } .bigtick.bad { background: rgba(239, 168, 200, .14); border-color: var(--rose); color: var(--rose); }
-.stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; } .stats3 .n { font-size: 20px; } .stats3 .l { letter-spacing: .06em; font-size: 12px; white-space: nowrap; }
-.hgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-top: 10px; }
-.gd { text-align: center; font-size: 12px; }
 .g { display: block; height: 30px; border-radius: 9px; background: rgba(211, 239, 247, .08); }
 .g.done { background: rgba(191, 210, 255, .85); } .g.part { background: rgba(191, 210, 255, .4); } .g.open { background: rgba(211, 239, 247, .08); box-shadow: inset 0 0 0 1.5px rgba(191, 210, 255, .5); }
 .g.miss { background: rgba(239, 168, 200, .22); } .g.blank { background: rgba(211, 239, 247, .08); } .g.skip, .g.off { background: none; border: 1px dashed rgba(211, 239, 247, .28); } .g.future { opacity: .45; }
 .g.on { outline: 2px solid var(--text); outline-offset: 1px; }
-.gkey { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--muted); } .gkey span { display: inline-flex; align-items: center; gap: 6px; } .gkey .g { width: 14px; height: 14px; border-radius: 4px; }
 .srow .badge { flex: none; } .srow .badge .ic { stroke: currentColor; } .srow .chev { stroke: var(--muted); }
 .srow i { white-space: normal; }
 .tgl2 em { position: relative; flex: none; }
 .tgl2 em::after { content: ""; position: absolute; border-radius: 50%; }
 /* a to-do's page */
-.ttitle { margin: 0 4px 14px; } .ttitle h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; } .ttitle .tags { margin-top: 10px; } .ttitle p { margin-top: 10px; font-size: 15px; user-select: text; -webkit-user-select: text; }
 .iconbtn.flagged { color: var(--rose); border-color: rgba(239, 168, 200, .4); background: rgba(239, 168, 200, .1); }
-.steps2 { padding: 0; margin-top: 6px; } .steps2 .hrow { min-height: 46px; padding: 6px 0; } .steps2 .k b { font-size: 15px; }
 .chips.three { flex-wrap: nowrap; gap: 7px; } .chips.three .chip { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 6px; white-space: nowrap; }
-/* the dice */ .dsheet .kicker { margin: 0; }
-.dmid { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 0 8px; }
-.dmid h2 { margin: 4px 0 0; overflow-wrap: anywhere; } .dmid p { margin: 6px 0 0; } .dmid .tags { justify-content: center; margin-top: 12px; }
-.die { position: relative; width: 88px; height: 88px; margin: 6px 0 22px; border-radius: 25px; transform: rotate(-9deg); background: linear-gradient(150deg, #D9F5FB, #A8E4F2 60%, #8CCFE6);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .7), inset 0 -6px 12px rgba(40, 90, 120, .25), 0 14px 34px rgba(3, 6, 16, .5), 0 0 44px rgba(168, 228, 242, .35); }
-.die i { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); }
-.die i:nth-child(1) { left: 17px; top: 17px; } .die i:nth-child(2) { right: 17px; top: 17px; } .die i:nth-child(3) { left: 37px; top: 37px; } .die i:nth-child(4) { left: 17px; bottom: 17px; } .die i:nth-child(5) { right: 17px; bottom: 17px; } .die.idle { opacity: .5; box-shadow: none; }
-@keyframes roll { from { transform: rotate(-200deg) scale(.6); opacity: .3; } 60% { transform: rotate(6deg) scale(1.06); opacity: 1; } to { transform: rotate(-9deg) scale(1); } }
-.dcheck { display: grid; place-items: center; width: 84px; height: 84px; margin: 4px 0 16px; border-radius: 50%; background: rgba(134, 220, 203, .16); border: 2px solid var(--teal); color: var(--teal); box-shadow: 0 0 40px rgba(134, 220, 203, .3); }
-.dcheck .ic { width: 42px; height: 42px; stroke-width: 2.2; }
-.dsheet > .btn { margin-top: 10px; } .dsheet > .dmid + .btn { margin-top: 14px; } .dsheet .row2 .btn { min-height: 48px; font-size: 15px; }
-.dfoot { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(211, 239, 247, .12); } .dfoot .chips { margin: 10px -18px 0; padding: 0 18px; } .dfoot .seg { margin: 10px 0 0; }
-.dfoot b { color: var(--text); } .nudgel { display: flex; align-items: center; gap: 8px; } .nudgel .ic { width: 17px; height: 17px; color: var(--muted); }
-.pips { display: inline-flex; gap: 5px; vertical-align: middle; margin-left: 4px; } .pips i { width: 8px; height: 8px; border-radius: 50%; background: rgba(211, 239, 247, .2); } .pips i.f { background: var(--teal); }
 .hrow span.k { display: flex; flex-direction: column; justify-content: center; }
 .hrow.asbtn { width: 100%; text-align: left; color: var(--text); } .tick.lg { width: 44px; height: 44px; } .tick.lg .ic { width: 24px; height: 24px; }
 
@@ -433,13 +402,12 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .rtop .hrow { min-height: 0; padding: 0; } .rk { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px; }
 .rk span b { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; } .rk span i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 3px; }
 .bpct { font-size: 14px; padding: 6px 12px; } .rtop .row2 .btn, .rtop > .btn { font-size: 15px; }
-.nudgel b { font-size: 15px; font-weight: 600; }
 .rk .badge .ic { width: 22px; height: 22px; stroke-width: 1.8; }
 
 /* ---- Frostline (Dec 2026): dark slate, 1px ice edges, frost only where it earns it. ----
    Cards are solid by default. Glass is kept for the tab bar, the one hero card per screen
    (Today's brief, the Habits progress card), the search field and floating controls. */
-.glass.brief, .glass.hhero { background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02) 44%), rgba(48, 45, 78, .55);
+.glass.brief { background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02) 44%), rgba(48, 45, 78, .55);
   border: 1px solid var(--edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 28px rgba(5, 9, 20, .3); }
 .card .kicker, .glass .kicker { color: var(--aqua); }
 /* chips: solid sunken; selected = aqua fill */
@@ -451,15 +419,9 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .field input, .field select, .field textarea { background: var(--sunk); }
 /* dialogs and sheets are solid raised surfaces; toasts float */
 @media (prefers-reduced-transparency: reduce) {
-  #tabs, .logsearch, .glass.brief, .glass.hhero { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #tabs, .logsearch, .glass.brief { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
-/* 0.17: reminder time rows on the habit form, day-of-month chips on the to-do form */
-.remrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.remrow input { flex: 1; min-width: 0; }
-.chips.mdays { gap: 6px; }
-.chips.mdays .chip { min-width: 42px; justify-content: center; padding: 6px 0; }
-.chips.mdays .chip:last-child { padding: 6px 12px; }
 
 /* Long measurement names, sources and matched comparisons must wrap on narrow phones. */
 .line.observation .k b, .line.observation .k i, details.more summary {
@@ -529,7 +491,6 @@ details.lists { margin-top: 14px; padding: 0 4px; }
 .week-row .linkbtn { flex: none; font-size: 14px; }
 
 /* 0.25: Last night tiles, metric pages, movement, tonight, your day */
-.sect { display: flex; justify-content: space-between; align-items: center; margin: 18px 4px 10px; font-size: 17px; font-weight: 600; }
 .mt { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 11px 10px 8px; border-radius: 20px; text-align: left; color: var(--text); background: var(--card, #1F2B42); border: 1px solid var(--edge, rgba(211, 239, 247, .16)); font: inherit; }
 .mt .h { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .mt .h .ic { width: 15px; height: 15px; flex: none; }
@@ -750,7 +711,6 @@ button.bathshot { display: flex; align-items: center; gap: 12px; width: 100%; te
 .erow2 { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
 .erow2 .erow { border-top: 0; flex: 1; min-width: 0; }
 .erow2 .emore { flex: none; width: 44px; height: 44px; min-width: 44px; opacity: .8; }
-.emenu { margin: 0 0 10px 44px; }
 /* 37.2 / 37.5: rows that can't be ticked, and the preview lists */
 .erow:disabled { opacity: .45; }
 .tickbox { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--edge); background: var(--sunk, transparent); display: grid; place-items: center; color: var(--ink); }
@@ -789,10 +749,8 @@ button.bathshot { display: flex; align-items: center; gap: 12px; width: 100%; te
 .dnrow b { font-size: 15px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
 .dnrow i { display: block; font-style: normal; font-size: 13px; color: var(--muted); line-height: 1.3; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dnchk { flex: none; display: grid; place-items: center; }
-.dntap:active .dnchk { background: var(--aqua); border-color: var(--aqua); color: #0F1626; }
 .dnrow .badge.sm { width: 32px; height: 32px; border-radius: 11px; flex: none; }
 .dnall { flex: none; min-height: 34px; padding: 5px 14px; font-size: 13.5px; font-weight: 600; }
-.dnmore { display: block; margin: 0 0 8px 44px; font-size: 13.5px; }
 /* 0.37: Lumen follows the phone's font size, so long words break with a hyphen where they can, and names may wrap. */
 .tile b { hyphens: auto; -webkit-hyphens: auto; }
 .dnrow b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -956,7 +914,7 @@ svg.dial .rg { filter: drop-shadow(0 0 5px rgba(122, 167, 255, .33)); }
    grey text is too dark). The glow is dimmed where text sits, and no text is darker than --muted any more. */
 ::placeholder { color: #B4BFCE; opacity: 1; }
 input::placeholder, textarea::placeholder { color: #B4BFCE; opacity: 1; }
-.tchart .ax { fill: var(--muted); } .gd, .rsteps em { color: var(--muted); }
+.tchart .ax { fill: var(--muted); } .rsteps em { color: var(--muted); }
 .field span i, .kicker i, .bbars em, .chip.tpk span { opacity: 1; }
 .chart .ax, .ax { fill: var(--muted); }
 .tagk.fc { color: #C4B5FF; }
@@ -1003,30 +961,9 @@ body:has(.trend-head) #tabs button.on { background: var(--on); color: var(--au1)
 body:has(.trend-head) #tabs button.on::after { display: none; }
 
 /* 0.49 habits and to-dos: gentle days, notes on a habit, archived habits. Quiet text, no new boxes or bars. */
-.hnotes .hlist { padding: 0; margin-top: 6px; }
-.hrow.hnote { min-height: 0; padding: 10px 0; align-items: flex-start; }
-.hrow.hnote .k { min-height: 0; padding: 0; }
-.hrow.hnote .k i { margin: 0 0 3px; font-size: 12px; }
-.hrow.hnote .k b { font-size: 15px; font-weight: 400; color: var(--text2); }
-details.more.harch { margin-top: 14px; }
 
 /* 0.50 one tap does everything: a habit's or a to-do's name and notes are edited in place (plain text that shows a
    hairline when focused, no box), its settings sit on the same page, and a long press on a row opens a small menu. */
-.ttlin { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 4px 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0;
-  background: transparent; color: var(--text); resize: none; outline: none; user-select: text; -webkit-user-select: text; }
-.ttlin:focus { border-bottom-color: var(--onedge); }
-.fhdr .ttlin.h2 { flex: 1; min-width: 0; }
-.ttitle .ttlin.h1 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; field-sizing: content; overflow: hidden; }
-.ttitle .ttlin.notes { margin-top: 10px; font-size: 15px; line-height: 1.4; color: var(--text2); field-sizing: content; min-height: 28px; }
-.ttitle .ttlin.notes::placeholder { color: #B4BFCE; }
-.hset .field:last-child, .hset .tgl:last-child { margin-bottom: 0; }
-.hset .fl2 { gap: 10px; } .hset .fl2 .field { flex: 1; min-width: 0; margin-bottom: 12px; }
-.hend { margin-top: 4px; }
-[data-press] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.pmenu { margin: 2px 0 10px; }
-details.more.nsfold { margin: 6px 0 0; }
-.pmenu .chip.bad { color: var(--rose); }
-.pmenu .chip .ic { width: 14px; height: 14px; }
 
 /* Today: keep one action in a stable spot and leave the longer lists folded. */
 .today-home .chdr { background: none; padding: 0; }
@@ -1560,7 +1497,6 @@ button.erow:active, button.line:active, .srow:active { border-radius:10px; }
 .today-list .line .k i { -webkit-line-clamp: 2; }
 /* Before bed sits on the Today sky without a card behind it, so the card's own top and bottom padding read as two
    empty bands. The list starts right under its heading, like Due now. */
-.today-home .au-bed { padding-top: 0; padding-bottom: 0; }
 
 /* ===== 0.79 safety ===== */
 /* The support page: calm, large type, two big buttons. No rose or red here: this is help, not an alarm. */
@@ -1828,8 +1764,6 @@ progress { accent-color: var(--sk-blue); }
 .view .dlogh h2 { margin: 0; }
 
 /* 0.85 Skyglass: the rest of the screens. Habit rings, Tonight and Workout recap bars, the Targets summary. */
-.pring .arc, .pring.peri .arc, .bigring .arc, .bigring.peri .arc { stroke: url(#skRing); }
-.pring .trk, .bigring .trk { stroke: var(--sk-track); }
 .bbars .on i { background: var(--sk-aurora-diag); }
 .bbars .on .bv { color: #fff; }
 .au-bars i { background: var(--sk-aurora-diag); }
@@ -2023,8 +1957,6 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 @keyframes sk-rise { from { opacity: 0; transform: translateY(var(--sk-rise-y)); } to { opacity: 1; transform: none; } }
 /* A block that rises in keeps its own loop (glare on glass, shimmer on a palette button) once it has arrived. */
 html .view.enter > :nth-child(6) { animation-delay: calc(var(--sk-stagger) * 5); } html .view.enter > :nth-child(n+7) { animation-delay: calc(var(--sk-stagger) * 6); }
-.die.spin { animation: sk-roll .9s var(--sk-spring) both; }
-@keyframes sk-roll { from { transform: rotate(-200deg) scale(.6); opacity: .3; } to { transform: rotate(-9deg) scale(1); opacity: 1; } }
 
 /* =====================================================================================================================
    0.89 Food by your own day (Ev's picks, Dec 20 2026): Food page B (routine checklist, or meal sections with one-tap
@@ -2172,7 +2104,7 @@ body::before { background: linear-gradient(180deg, rgba(4, 9, 26, .94) 70%, rgba
 .hdr .sub, .hdr .sub.ck, .today-home .sub.ck { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase; color: var(--sk-muted) !important; margin: 0 0 6px; }
 .kicker, .stat .l, .setkick { font: 600 11px/1.3 var(--sk-body) !important; letter-spacing: var(--sk-ls) !important; text-transform: uppercase; color: var(--sk-muted) !important; }
 /* Section and card headings (sk-h2): 14.5px spaced capitals. */
-h2, .fhdr h2, .fhdr .ttlin.h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker { color: var(--sk-text) !important; }
+h2, .fhdr h2, .view .au-head h2, .view .dlogh h2, .view .diary-meal .between h2, .view .pin-head .kicker, .view .hsec .kicker, .view .week-view > .kicker { color: var(--sk-text) !important; }
 .view .week-view > .kicker { margin: 28px 2px 12px; }
 .view .pin-head, .view .au-head, .view .hsec { margin: 26px 0 12px; }
 .muted, .small.muted, .view small, .view i { color: var(--sk-muted); }
@@ -2182,7 +2114,7 @@ h2, .fhdr h2, .fhdr .ttlin.h2, .view .au-head h2, .view .dlogh h2, .view .diary-
 .sk-tile .sk-num, .view .au-pin > span b, .view .sk-line .sk-lv b, .view .sk-sleep .sk-big b { font-size: 26px !important; line-height: 1.1 !important; }
 .view .daily-meter b { font-size: 22px !important; }
 .view .sk-line .sk-lv b small, .view .sk-sleep .sk-big b small { font-weight: 400; }
-.ring text, .bigring .num { font-family: var(--sk-display) !important; font-weight: 300 !important; fill: var(--sk-text); }
+.ring text { font-family: var(--sk-display) !important; font-weight: 300 !important; fill: var(--sk-text); }
 /* Short headline text inside cards (the next step, up next): body size, regular. */
 .view .nstep > summary.today-action b, .view .week-view .sk-sleep strong { font: 400 18px/1.3 var(--sk-display) !important; letter-spacing: 0; color: var(--sk-text); }
 .view .nstep > summary.today-action small, .sk-hx .kicker, .view .week-view .sk-sleep .kicker, .gl-next .kicker { color: var(--sk-soft) !important; }
@@ -2277,7 +2209,7 @@ input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top:
 #tabs .sk-ind { width: 20px; height: 3px; border-radius: 3px; background: var(--sk-aurora) !important; }
 
 /* ---------- 10 Sheets and dialogs: full-width sheet, 22px top corners, a dim backdrop with a 5px blur ---------- */
-.sheetwrap .sheet, .dsheet, .over .sheet, .bsheet, .sheet, .sheet.dsheet { background: var(--sk-glass-sheet) !important; border: 0 !important; border-radius: var(--sk-r-sheet) var(--sk-r-sheet) 0 0 !important;
+.sheetwrap .sheet, .over .sheet, .bsheet, .sheet { background: var(--sk-glass-sheet) !important; border: 0 !important; border-radius: var(--sk-r-sheet) var(--sk-r-sheet) 0 0 !important;
   box-shadow: 0 -10px 30px rgba(0, 0, 0, .5), inset 1px 1px 1px #ffffff20 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding-left: 22px; padding-right: 22px; }
 .sheetwrap .dim { background: #00030b66 !important; -webkit-backdrop-filter: blur(5px) !important; backdrop-filter: blur(5px) !important; }
 .sheet .grab { width: 44px; height: 5px; border-radius: 5px; background: rgba(var(--sk-fg), .35); touch-action: none; }
@@ -2325,10 +2257,8 @@ html .view.enter > :nth-child(n+6) { animation-delay: calc(var(--sk-stagger) * 5
 .view .chgv { font: 300 37px/1.1 var(--sk-display) !important; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--sk-text); }
 .view .chgv small { color: var(--sk-muted); font: 400 15px var(--sk-body); }
 /* A habit's or a to-do's own name stays as it was typed, even where it is the sheet's heading. */
-.dmid h2 { font: 400 23px/1.25 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; }
 /* Names and sentences someone wrote (a habit, a food, a trial, a goal) stay as typed where they head a page or sheet. */
 h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; }
-.fhdr .ttlin, .fhdr .ttlin.h2, .ttlin { text-transform: none !important; letter-spacing: 0 !important; font: 400 19px/1.3 var(--sk-display) !important; }
 /* Sub-page titles sit beside a back button and stay on one line: on narrow phones the spacing tightens first. */
 @media (max-width: 400px) { .sethdr h1 { letter-spacing: .1em !important; font-size: min(19px, 4.9vw) !important; } }
 @media (max-width: 340px) { .sethdr h1 { letter-spacing: .05em !important; } }
@@ -2413,7 +2343,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .setrow:not(.first) { margin-top: 8px; }
 .setrow:not(.first) .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Page text and the plain lists on a page start at the same edge as the cards. */
-.trend-head ~ .tfind, .pat-links, .pin-list, .view .ttitle { margin-left: 0; margin-right: 0; }
+.trend-head ~ .tfind, .pat-links, .pin-list { margin-left: 0; margin-right: 0; }
 .today-fold, .view > .week-entry { margin-left: 0; margin-right: 0; }
 .shead + .kicker, .fsearch .kicker { margin-left: 0; }
 /* Numbers are Jost Light and card headlines are regular, here as everywhere else (Duskfall 03). */
@@ -2477,17 +2407,13 @@ dialog.df-ask .df-row > :focus-visible { outline-offset: 0; }
 .cy-rtxt { font-weight: 300; }
 .cy-leg { margin-left: 0; margin-right: 0; }
 /* Buttons in the Pick One sheet keep the same gap above and below. */
-.dsheet > .btn + .row2 { margin-top: 10px; }
-.dsheet .row2 .btn { margin-top: 0; }
 /* The week fold has its own count, so the one under it steps aside while the fold is open. */
 .view > details.more[open]:has(.hsum) + .daily-meter { display: none; }
-.dnmore { margin-left: 0; min-height: 44px; margin-bottom: 0; }
 .view .duenow:has(> .dnmore:last-child) { padding-bottom: 8px; }
 /* Text buttons and tick boxes are easier to hit than they look: the touch area reaches past the edge. */
 .linkbtn { position: relative; }
 .linkbtn::after, .hrow .tick::after { content: ""; position: absolute; inset: -10px -6px; }
 .hrow .tick { position: relative; }
-.steps2:empty { display: none; }
 .card .hint.first + .chips { margin-top: 10px; }
 /* In a sheet, the line under a reason or a row of figures sits below its text, not against it. */
 .sheet .note + .line.observation, .sheet .between + .line.observation { margin-top: 10px; }
@@ -2684,7 +2610,6 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .fd-two { display: flex; align-items: center; gap: 4px; flex: none; } .fd-two .linkbtn { min-height: 44px; min-width: 44px; padding: 0 10px; }
 
 /* 0.99.1: Ev's two screenshots of Dec 21 2026, and the same kinds of slips found on the other screens. */
-.view .night-h { margin: 26px 0 12px; }
 .chip { align-items: center; }
 /* Evening review: the art runs to both screen edges, and the bar of buttons sits clear of the fade behind the tabs,
    with its glow whole. The questions fade out above the buttons instead of being cut. */
@@ -2726,7 +2651,7 @@ h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .
 .logfind, .jump-top .logsearch.jump-field, .logsearch { border-radius: var(--sk-r-pill) !important; }
 /* A page's own title is white; the sentences and names that lead a card are read, not labels, so they stay as written. */
 .fhdr h2:not(.ttlin) { font: 400 min(18px, 4.6vw)/1.3 var(--sk-display) !important; color: var(--sk-text) !important; }
-:is(.view .pt-bed, .view .pt-aff, .view .ex-week, .view .ex-name, .dmid) h2, .view h2.week-lead, h2.df-name, .view h2.df-name, .fhdr .ttlin { color: var(--sk-text) !important; }
+:is(.view .pt-bed, .view .pt-aff, .view .ex-week, .view .ex-name) h2, .view h2.week-lead, h2.df-name, .view h2.df-name { color: var(--sk-text) !important; }
 /* The small tiles name what they show in the same mint capitals, a little closer together so the words fit. */
 .view .au-pin > span:first-child { color: var(--sk-soft) !important; }
 .view .sk-tile { padding: min(20px, 4.8vw) min(20px, 4.8vw) 0 !important; }
@@ -2753,27 +2678,6 @@ h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .au-head h2, .view .
 .wlive .livehr{justify-content:center}
 .hrclear{gap:12px;margin:4px 0 16px}
 /* Habits as one list (0.103, Ev's pick A): seven days on top, one add box, the day in order, swipe a row. */
-.view .glass.card.dstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 10px 8px 8px; }
-.dstrip button { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 66px; padding: 6px 0; border-radius: 14px; color: var(--sk-muted); font: 400 13px/1.2 var(--sk-body); }
-.dstrip .on { background: rgba(255, 255, 255, .12); color: var(--sk-text); font-weight: 500; }
-.dstrip svg { width: 36px; max-width: 88%; height: auto; overflow: visible; } .dstrip circle { fill: none; stroke-width: 2.6; } .dstrip .trk { stroke: var(--sk-track); } .dstrip .arc { stroke: url(#skRing); stroke-linecap: round; }
-.dstrip text { font: 500 12px var(--sk-body); fill: var(--sk-text); text-anchor: middle; } .dstrip path { fill: none; stroke: var(--sk-text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.dsum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin: 0 0 14px; font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-muted); }
-.dsum .hgentle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 500; } .dsum .hgentle .ic { width: 15px; height: 15px; }
-.view .addbox .logsearch { margin: 0; } .addbox { margin-bottom: 6px; }
-#addmore:empty { display: none; } #addmore .chips { margin: 12px 0 0; gap: 8px; } #addmore p { margin: 12px 0 4px; overflow-wrap: anywhere; } #addmore .linkbtn { min-height: 40px; }
-.view > .addbox + .mchips { margin-top: 14px; margin-bottom: 0; }
-/* A habit's tick is round and a to-do's is square, so the two read apart in one list. */
-.hrow[data-press="hpmore"] .tick { border-radius: 50% !important; }
-.hrow[data-press] { touch-action: pan-y; }
-.view .glass.card.hlist.swiping, .view details.glass.card.swiping { overflow: clip !important; }
-.swrow { z-index: 1; position: relative; border-color: transparent !important; } .swrow > * { pointer-events: none; }
-.swrow::before { content: ""; position: absolute; z-index: -1; inset: -2px calc(-1 * var(--sk-pad)) 0; background: #1D2539; }
-.hrow[data-press] .tick.ring:not(.done) { border-color: transparent !important; background: none !important; } .hrow .tick.ring .pring { position: absolute; inset: -3.5px; }
-.view details.glass.card#done-habits { padding-top: 6px; padding-bottom: 6px; } #done-habits > summary { border-top: 0; }
-.swund { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 var(--sk-pad); font: 500 15px/1.2 var(--sk-body); color: var(--sk-text); background: rgba(255, 255, 255, .06); }
-.swund.l { justify-content: flex-end; } .swund.no { background: none; }
-.swund.go.r { background: #BAF8F0; color: var(--sk-ink); } .swund.go.l { background: #B4C0FF; color: var(--sk-ink); }
 
 /* 0.104: the check-ins (Everett's picks of Dec 22 2026: morning one question at a time, evening filled in by Lumen).
    They take the whole screen, with the same mountain as Today faint behind them. */
@@ -2959,15 +2863,12 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .trow, .trow.four, .trow.day { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; }
 .trow .tn { flex: 1 1 0; min-width: min-content; white-space: normal; overflow: visible; } .trow > .spark { flex: none; } .trow .tvv { min-width: 60px; } .trow .dx { min-width: 62px; overflow: visible; }
 .grid2 .field span, .grid3 .field span { white-space: normal; overflow: visible; } .grid2, .grid3 { align-items: end; }
-.stats3 .l { white-space: normal; }
 .setrow { grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr) minmax(76px, 1.15fr); }
-.cy-flow button { font-size: calc(13px * min(1, 1.1 / var(--tz, 1))); }
-.dstrip button { font-size: calc(13px * min(1, 1.12 / var(--tz, 1))); } .wkbars .wv { font-size: calc(12px * min(1, 1.1 / var(--tz, 1))); }
+.cy-flow button { font-size: calc(13px * min(1, 1.1 / var(--tz, 1))); } .wkbars .wv { font-size: calc(12px * min(1, 1.1 / var(--tz, 1))); }
 .sc-row { font-size: calc(14.5px * min(1, 1.1 / var(--tz, 1))); } .sc-h { font-size: calc(13px * min(1, 1.1 / var(--tz, 1))); }
 .view .chips > .chip { max-width: 100%; }
 .view .when { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(105px * var(--tz, 1))), 1fr)); }
 .view .scale5 button { font-size: calc(12.5px * min(1, 1.1 / var(--tz, 1))); } .view .cy-flow button { font-size: calc(12.5px * min(1, 1.05 / var(--tz, 1))); }
-.view .dstrip button { font-size: calc(13px / var(--tz, 1)); }
 .view .chips > .chip { white-space: normal; text-align: left; }
 .grid2:has(input[type=date], input[type=time]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(105px * var(--tz, 1))), 1fr)); }
 .view :is(.when, .grid2) input:is([type=date], [type=time]) { padding-inline: 8px; }
@@ -2975,10 +2876,8 @@ input::placeholder, input { text-overflow: ellipsis; }
 .sbar .btn { width: auto; flex: none; min-width: 120px; }
 .view .seg button { font-size: calc(14px * min(1, 1.12 / var(--tz, 1))) !important; }
 .view .cy-flow button { font-size: calc(12px * min(1, 1.05 / var(--tz, 1))); padding-inline: 0; }
-.view .dstrip button { font-size: calc(12.5px / var(--tz, 1)); }
-@media (max-width: 340px) { .view .seg button { font-size: calc(13px / var(--tz, 1)) !important; } .view :is(.when, .grid2, .pairrow, .fl2) input:is([type=date], [type=time]) { padding-inline: 6px; font-size: 15px; } }
+@media (max-width: 340px) { .view .seg button { font-size: calc(13px / var(--tz, 1)) !important; } .view :is(.when, .grid2, .pairrow) input:is([type=date], [type=time]) { padding-inline: 6px; font-size: 15px; } }
 .pairrow:has(input[type=date], input[type=time]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(112px * var(--tz, 1))), 1fr)); }
-.hset .fl2 { flex-wrap: wrap; } .hset .fl2 .field { flex: 1 1 calc(105px * var(--tz, 1)); } .hset .fl2 input { padding-inline: 8px; }
 .fd-add { flex-wrap: wrap; } .fd-add input[type=time] { min-width: calc(110px * var(--tz, 1)); }
 .view .ex-range button { font-size: calc(14px / var(--tz, 1)); }
 
@@ -3129,3 +3028,4 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 @media (prefers-reduced-motion: reduce) {
   html .sheetwrap.in .sheet, html .view.enter > *, html #tabs button svg, html :is(.sk-spark, .sk-spark *) { animation: none !important; transition: none !important; }
 }
+.pastcard > .linkbtn { margin-top: 10px; }

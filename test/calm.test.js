@@ -41,6 +41,7 @@ t('morning light is offered soon after waking, in daylight, and never past noon'
   assert.equal(light({ today: true }), null, 'already outside today');
   for (const [min, on] of [[419, false], [420, true], [599, true], [600, false]]) assert.equal(!!light({ min }), on, 'woke 6:40, ' + min);
   for (const [min, on] of [[479, false], [480, true]]) assert.equal(!!light({ min, winter: true }), on, 'winter, ' + min);
+  for (const [min, on] of [[479, false], [480, true], [599, true], [600, false]]) assert.equal(!!light({ min, wake: 290, winter: true }), on, 'up at 4:50 in winter, ' + min);
   for (const [min, on] of [[599, false], [600, true], [719, true], [720, false]]) assert.equal(!!light({ min, wake: 600 }), on, 'woke 10:00, ' + min);
   for (const [min, on] of [[430, true], [659, true], [660, false]]) assert.equal(!!light({ min, wake: null }), on, 'no wake time, ' + min);
 });

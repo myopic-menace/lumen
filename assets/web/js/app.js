@@ -2783,7 +2783,8 @@
     var skipped = S.nextSkip && S.nextSkip.day === today() ? S.nextSkip.keys || [] : [], up = BD.clockMin((S.days[d] || {}).bedEnd), month = new Date().getMonth();
     return { last: last, min: min, rating: rated ? { v: rated.stress, min: at(rated) } : null, tag: (LS.dayTag(S, d, 'stressful day') || {}).status === 'yes', ring: S.days[d], small: dayMode() === 'mvd',
       breathed: L.some(function (e) { return e.type === 'breath' && e.min >= 1; }), today: out(d), yesterday: out(SC.addDays(d, -1)),
-      wake: up === null ? QZ.windDown(S, today()).wake : up, winter: month >= 10 || month < 3, noLight: skipped.indexOf('nalight:') >= 0 };
+      wake: (up === null ? QZ.windDown(S, today()).wake : up) % 1440, // clockMin counts the morning past midnight
+      winter: month >= 10 || month < 3, noLight: skipped.indexOf('nalight:') >= 0 };
   }
   function calmNext(last, only) {
     if (S.sample || S.workout || nearBed()) return null;

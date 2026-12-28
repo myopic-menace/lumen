@@ -45,6 +45,8 @@ TZ=America/Denver node test/optimization.test.js
 node test/patterns.test.js
 node test/store.test.js | tail -1
 node test/past.test.js | tail -1
+node test/calm.test.js | tail -1
+TZ=America/Denver node test/morning-light.smoke.js | tail -1
 TZ=America/Denver node test/direction.test.js | tail -1
 node test/ui.smoke.js
 TZ=America/Denver node test/ring.test.js

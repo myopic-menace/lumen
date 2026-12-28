@@ -58,15 +58,11 @@ try {
   assert.ok(swap.kept >= before - 2, 'Done keeps the blocks it did not change instead of drawing the page again (kept ' + swap.kept + ' of ' + before + ')');
   assert.equal(await page.evaluate(() => document.getElementById('view').classList.contains('enter')), false, 'an in-place render does not replay the arrival');
 
-  // A fold the person opened stays open when something redraws it (0.93): Done on Habits.
-  await tab('habits'); await page.waitForTimeout(300);
-  await click('#view .hlist [data-act="htap"]');
-  const fold = () => page.evaluate(() => document.getElementById('done-habits').open);
-  await page.evaluate(() => { document.getElementById('done-habits').open = true; });
-  await click('#view [data-act="hgentle"]');
-  assert.equal(await fold(), true, 'the fold stays open after a tap elsewhere on the page');
-  await click('#view [data-act="hgentle"]');
-  assert.equal(await fold(), true, 'and after the next one');
+  // A fold the person opened stays open when something draws the page again (0.93): More in Settings.
+  await click('#view [data-act="settings"]'); await page.waitForTimeout(300);
+  await page.evaluate(() => { document.getElementById('setmore').open = true; });
+  await click('#view [data-act="xset"][data-id="wind"]'); await page.waitForTimeout(300); await page.evaluate(() => Lumen.back()); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.getElementById('setmore').open), true, 'the fold stays open after a page inside it');
 
   // A tap during the arrival: cards already rising keep rising instead of snapping into place.
   await tab('today'); await page.waitForTimeout(250);

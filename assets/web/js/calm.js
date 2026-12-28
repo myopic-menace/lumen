@@ -46,7 +46,7 @@
   }
   // Without a place on the map: by 7 it is light from spring to fall, by 8 in winter, anywhere in the mainland US.
   function light(x) {
-    var from = Math.max(x.wake === null || x.wake === undefined ? 0 : x.wake, x.winter ? 480 : 420), to = x.wake === null || x.wake === undefined ? 660 : Math.min(720, Math.max(x.wake, 420) + 180);
+    var from = Math.max(x.wake === null || x.wake === undefined ? 0 : x.wake, x.winter ? 480 : 420), to = x.wake === null || x.wake === undefined ? 660 : Math.min(720, Math.max(x.wake + 180, 600, from + 120)); // two hours at least, for someone up long before the sun
     if (x.today || !(x.min >= from && x.min < to)) return null;
     return { k: 'light', min: x.small ? 5 : 10, title: 'Get ' + (x.small ? 5 : 10) + ' minutes of morning light', sub: 'Outside, soon after waking. It sets your body clock for tonight’s sleep. Cloudy counts.' };
   }
