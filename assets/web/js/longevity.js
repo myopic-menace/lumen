@@ -26,15 +26,18 @@
       if (LIFT.test(name)) { lift += e.min; return; }
       if (LIGHT.test(name)) return;
       var z = zones ? zones(e) : null, all = z ? z.reduce(function (a, v) { return a + v; }, 0) : 0;
-      /* Heart rate has to cover half the session before it decides how hard the session was. The entry says how long it
-         was: a gap in the heart rate is not time off, and two entries that share one recording don't both get all of it. */
-      if (all >= e.min / 2) {
-        var k = e.min / all, on = (z[2] + z[3] + z[4] + z[5]) * k;
-        o.mod += (z[2] + z[3]) * k + Math.max(0, Math.min(e.min, brisk ? brisk(e) || 0 : 0) - on); o.vig += (z[4] + z[5]) * k;
+      /* Without heart rate: what the rating or the name says. */
+      var hard = e.effort >= 8 ? 1 : HARD.test(name) ? 0.5 : 0, m = (1 - hard) * e.min, v = hard * e.min;
+      /* Minutes with heart rate count as measured, and only the rest is estimated. The entry says how long the session
+         was: a gap in the heart rate is not time off, and two entries that share one recording don't both get all of it.
+         The gap is taken to be like the measured part, the more surely the more of the session was measured, and fully
+         from half of it. So one more minute of heart rate never swings the whole session. */
+      if (all > 0) {
+        var k = Math.min(1, e.min / all), gap = Math.max(0, e.min - all), like = Math.min(1, 2 * all / e.min), zm = z[2] + z[3], zv = z[4] + z[5];
+        m = zm * k + gap * (like * zm / all + (1 - like) * (1 - hard)); v = zv * k + gap * (like * zv / all + (1 - like) * hard);
+        m += Math.max(0, Math.min(e.min, brisk ? brisk(e) || 0 : 0) - m - v);
       }
-      else if (e.effort >= 8) o.vig += e.min;
-      else if (HARD.test(name)) { o.vig += e.min / 2; o.mod += e.min / 2; }
-      else o.mod += e.min;
+      o.mod += m; o.vig += v;
     });
     o.str = Math.max(lift, sets * SET_MIN);
     return n ? o : null;

@@ -47,7 +47,7 @@
   var PARTS = {
     'Heart rate asleep': ['meal', 'late', 'steady', 'breathe', 'cool', 'train', 'rest'], 'HRV last night': ['breathe', 'late', 'steady', 'meal', 'cool', 'rest'], 'HRV over 7 days': ['breathe', 'late', 'steady', 'meal', 'cool', 'rest'],
     'Body temperature': ['rest', 'cool'], 'Breathing rate': ['rest'],
-    'Total sleep': ['early', 'coffee', 'phone'], 'Usual time': ['early', 'phone'], 'Efficiency': ['coffee', 'up', 'cool'], 'Fell asleep': ['phone', 'coffee', 'early'],
+    'Total sleep': ['early', 'coffee', 'phone'], 'Usual time': ['early', 'phone'], 'Efficiency': ['coffee', 'up', 'cool'],
     'Aerobic minutes': [], 'Strength': [], 'Steps': [], 'Hard minutes': []
   };
   ['Heart rate asleep', 'HRV last night', 'HRV over 7 days', 'Body temperature', 'Breathing rate', 'Efficiency'].forEach(function (k) { PARTS[k].splice(1, 0, 'drink'); });
@@ -64,14 +64,10 @@
   function tips(k, x) {
     if (!PARTS[k] || !num(x.bed)) return [];
     var own = x.own || {}, heart = /^H/.test(k) && k !== 'Hard minutes', ids = PARTS[k].concat(Object.keys(own).filter(function (id) { return IDEAS[id] && own[id].v === 'helps' && PARTS[k].indexOf(id) < 0; }));
-    // Full marks there end at 11:30 PM, so a later bedtime of their own is no help.
-    if (k === 'Fell asleep' && x.bed > 1395) x = Object.assign({}, x, { bed: 1395 });
     return ids.map(function (id, i) {
       var d = IDEAS[id], o = own[id], mine = o && o.v === 'helps', rank = i;
       if (o && (o.v === 'no' || o.v === 'worse') || !mine && d.on && !d.on(x) || heart && id === 'rest' && !x.unwell) return null;
       if (heart && id === 'rest') rank -= 300; else if (mine) rank -= o.basis === 'test' ? 200 : 100; else if (d.known && d.known(x)) rank -= 20;
-      // A heart that settles early on most nights had a calm evening: what is left is its level, and that is fitness.
-      if (k === 'Heart rate asleep' && x.settle === 'early' && id === 'train' && !mine) rank -= 10;
       var guess = d.guess || GUESS[k] && GUESS[k][id];
       return { id: id, ic: mine && o.ic || d.ic, rank: rank, say: mine && o.say || d.say(x), tag: mine ? (o.basis === 'test' ? 'Worked for you' : 'From your nights') : guess ? 'Best guess' : id === 'early' ? '' : 'Studied', sure: !!mine,
         why: heart && id === 'rest' ? 'You may be fighting something off.' : mine ? o.text : GUESS_WHY[k + ' ' + id] || d.why, src: mine || GUESS_WHY[k + ' ' + id] ? null : d.src || null, care: d.care || '', bars: mine && o.bars || '', at: x.loose ? null : mine && num(o.at) ? o.at : d.at(x), todo: mine && o.say ? o.say : d.todo ? d.todo(x) : d.say(x) };

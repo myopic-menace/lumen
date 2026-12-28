@@ -4,6 +4,8 @@
 
 **0.146.0** · [To-dos and habits are gone, and Lumen suggests morning light itself](releases/notes-0.146.0.md)
 
+**0.145.0** · [Readiness against your own normal](releases/notes-0.145.0.md)
+
 **0.144.0** · [Scores that tell you more](releases/notes-0.144.0.md)
 
 **0.143.1** · [Movement counts workouts right](releases/notes-0.143.1.md)

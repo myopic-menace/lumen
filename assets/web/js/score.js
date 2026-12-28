@@ -4,19 +4,19 @@
   'use strict';
 
   var METHODS = [
-    { k: 'Night length', w: 'Sleep 45%', t: '7 h 15 min to 9 h is full marks, 7 h earns 90, 6 h 30 min earns 62 and 6 h earns 40. This range is the same for everyone and does not follow your sleep goal.', src: 'Windred et al., 2024; Li et al., 2025 (sleep, activity and diet together)' },
-    { k: 'Usual time', w: 'Sleep 25%', t: 'Middle of the night within 15 minutes of your 2-week usual is full marks. Half an hour off earns 88, an hour off 55.', src: 'Windred et al., 2024: regular sleep predicted long life better than long sleep' },
-    { k: 'Efficiency', w: 'Sleep 18%', t: '92% asleep or more is full marks, 90% earns 93 and 85% earns 72.', src: 'Lumen, from cohorts where only 85% or less carried extra risk' },
-    { k: 'Time asleep by', w: 'Sleep 12%', t: 'Falling asleep between 10:00 and 11:30 PM is full marks. The evidence for one best clock time is weak, so it counts least.', src: 'Lumen' },
+    { k: 'Night length', w: 'Sleep 50%', t: '7 h 15 min to 9 h is full marks, 7 h earns 90, 6 h 30 min earns 62 and 6 h earns 40. This range is the same for everyone and does not follow your sleep goal.', src: 'Windred et al., 2024; Li et al., 2025 (sleep, activity and diet together)' },
+    { k: 'Usual time', w: 'Sleep 30%', t: 'Middle of the night within 15 minutes of your 2-week usual is full marks. Half an hour off earns 88, an hour off 55.', src: 'Windred et al., 2024: regular sleep predicted long life better than long sleep' },
+    { k: 'Efficiency', w: 'Sleep 20%', t: '92% asleep or more is full marks, 90% earns 93 and 85% earns 72.', src: 'Lumen, from cohorts where only 85% or less carried extra risk' },
+    { k: 'Bedtime on the clock', w: 'No points', t: 'No set bedtime earns points. The evidence for one best clock time is weak, so what counts is how close you keep to your own usual time.', src: 'Windred et al., 2024 (regular timing)' },
     { k: 'The whole night', w: 'Sleep limit', t: 'A night scores at most 25 points above what its length earned. Stages, wake-ups and the time to fall asleep are shown without points, because rings read them poorly.', src: 'Lumen' },
-    { k: 'Heart rate asleep', w: 'Readiness 46%', t: 'The level first: an average of 47 bpm or lower is full marks, 51 earns 90, 56 earns 75 and 61 earns 58. Then each beat above your own normal costs 9.', src: 'Zhang et al., 2016 and Quer et al., 2020 (level); Buchheit, 2014 (change). 47 asleep stands for about 50 by day' },
+    { k: 'Heart rate asleep', w: 'Readiness 46%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation below it is full marks. How low it is in itself counts in Longevity, not here.', src: 'Buchheit, 2014; Quer et al., 2020 (people differ widely, and one person little)' },
     { k: 'HRV last night', w: 'Readiness 27%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation above it is full marks. There is no fixed target, because healthy people differ too much.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
     { k: 'HRV over 7 days', w: 'Readiness 27%', t: 'The same normal, with the average of your last 7 nights. An average moves less than one night, so half a standard deviation above is full marks.', src: 'Plews et al., 2012-2013' },
     { k: 'Body temperature', w: 'Readiness, takes off up to 12.5', t: 'Only takes points off. Night skin temperature up to 0.3 °C (0.5 °F) above your normal takes off nothing; 0.5 °C (0.9 °F) above takes off 3 and is flagged, and 1 °C (1.8 °F) takes off 10. A cooler night costs nothing: a cool room does that, and only warmth goes with illness.', src: 'Mason et al., 2022; Phipps et al., 2024 (wearable temperature and illness)' },
     { k: 'Breathing rate', w: 'Readiness, takes off up to 12.5', t: 'Only takes points off. Up to half a breath a minute above your normal takes off nothing, one breath takes off 4 and two take off 10.', src: 'Lumen, from wearable illness studies' },
     { k: 'Across a cycle', w: 'Readiness', t: 'With cycle tracking on, heart rate, HRV, temperature and breathing are compared with earlier nights from the same half of the cycle, once there are 7. The body runs warmer and the heart 2 to 4 beats faster after ovulation, and that is normal.', src: 'Goodale et al., 2019; Alzueta et al., 2022' },
     { k: 'Short sleep', w: 'Readiness limit', t: 'Under 6 h 30 min of sleep, naps included, readiness stops at a limit: 85 after 6 h, 55 after 5 h and 45 after 4 h. HRV barely notices a short night, but attention and reaction time do.', src: 'Van Dongen et al., 2003 (short sleep and attention). The limits are Lumen\'s own' },
-    { k: 'Two warning signs', w: 'Readiness limit', t: 'When two of temperature, breathing, heart rate and HRV point to illness on the same night, and one of them is temperature or breathing, readiness stops at 40. Heart rate and HRV alone move together on many healthy nights, so they never do that.', src: 'Mason et al., 2022 (temperature and breathing lead). The limit is Lumen\'s own' },
+    { k: 'Two warning signs', w: 'Readiness limit', t: 'When two of temperature, breathing, heart rate and HRV point to illness on the same night, and one of them is temperature or breathing, readiness stops at 40. Heart rate and HRV alone move together on many healthy nights, so they never do that. Drinks the evening before are mentioned, but do not lift the limit.', src: 'Mason et al., 2022 (temperature and breathing lead). The limit is Lumen\'s own' },
     { k: 'Aerobic minutes', w: 'Movement 40%', t: 'The last 7 days. 450 moderate minutes is full marks, with each hard minute counting as two. 150 earns 50 and 300 earns 85. Zone 2 and zone 3 count as moderate, zones 4 and 5 as hard. A brisk walk counts as moderate even with a low heart rate, once the ring or its pace (3 mph or 4.8 km/h) shows it was brisk. More than 450 adds nothing.', src: 'Lee et al., 2022 (116,221 adults over 30 years)' },
     { k: 'Strength', w: 'Movement 25%', t: '90 minutes over 7 days is full marks, 60 earns 85 and 40 earns 65. Sets logged without a time count as 3 minutes each.', src: 'Momma et al., 2022; three US cohorts in BJSM, 2026' },
     { k: 'Steps', w: 'Movement 20%', t: 'An average of 10,000 a day is full marks, 8,000 earns 85. From age 60, 8,000 is full marks. Rest days are left out of the average.', src: 'Paluch et al., Lancet Public Health 2022' },
@@ -75,7 +75,7 @@
     goals = goals || {};
     var W = parts.reduce(function (a, p) { return a + (p.score === null || p.off ? 0 : p.w); }, 0);
     var NEED = { 'Total sleep': '7h 15m to 9h 00m', 'Usual time': 'Within 15 minutes of your usual', 'Efficiency': '92% or more of the time in bed asleep', 'Fell asleep': 'Between 10:00 and 11:30 PM',
-      'Heart rate asleep': 'An average of 47 bpm or lower, and not above your normal', 'HRV last night': 'Well above your own normal', 'HRV over 7 days': 'Clearly above your own normal',
+      'Heart rate asleep': 'Well below your own normal', 'HRV last night': 'Well above your own normal', 'HRV over 7 days': 'Clearly above your own normal',
       'Body temperature': 'No more than ' + (goals.us ? '0.5 °F' : '0.3 °C') + ' above your normal', 'Breathing rate': 'No more than half a breath above your normal', 'Last night\'s sleep': 'A sleep score of 100',
       'Aerobic minutes': '450 minutes in 7 days, hard ones counting twice', 'Strength': '90 minutes in 7 days', 'Steps': (goals.age >= 60 ? '8,000' : '10,000') + ' a day on average', 'Hard minutes': '75 minutes in 7 days' };
     return parts.filter(function (p) { return p.score !== null; }).map(function (p) { return { k: p.k, need: NEED[p.k] || '', met: p.score >= 100 - 1e-6, lost: p.off ? p.w * (100 - p.score) / 100 : W ? p.w / W * (100 - p.score) : 0 }; }).sort(function (a, b) { return b.lost - a.lost; });
@@ -155,15 +155,24 @@
     return r[f] !== undefined ? r[f] : null;
   }
 
-  /* minutes after 18:00 of the night's midpoint, from the wall-clock times in the strings */
+  /* Minutes after 18:00 of the night's midpoint, 0 to 1440, from the wall-clock times in the strings. It is a point on a
+     clock, so two of them are compared with clockGap, and a list is averaged only after unwrap: 17:59 and 18:00 are a
+     minute apart, not a day. */
   function wallMin(s) { var m = String(s).match(/T(\d{2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
   function midpoint(r) {
     if (!r.bedStart || !r.bedEnd) return null;
     var a = wallMin(r.bedStart); if (a === null) return null;
     var len = (Date.parse(r.bedEnd) - Date.parse(r.bedStart)) / 60000;
     if (!(len > 0 && len < 24 * 60)) return null;
-    var s = a - 18 * 60; if (s < 0) s += 1440;
-    return s + len / 2;
+    return (a + 6 * 60 + len / 2) % 1440;
+  }
+  // How far a is from b around the clock, in minutes: -720 to 720.
+  function clockGap(a, b) { return ((a - b) % 1440 + 2160) % 1440 - 720; }
+  // The same clock times written so they lie next to each other, each within 12 hours of where most of them are.
+  function unwrap(mids) {
+    var x = 0, y = 0; mids.forEach(function (m) { x += Math.cos(m * Math.PI / 720); y += Math.sin(m * Math.PI / 720); });
+    var c = (Math.atan2(y, x) * 720 / Math.PI + 1440) % 1440;
+    return mids.map(function (m) { return c + clockGap(m, c); });
   }
 
   /* combine weighted parts that have a value. A part marked off has no share of the points: at its best it changes
@@ -180,8 +189,8 @@
      Temperature or breathing has to be one of them: heart rate and HRV move together, so the pair turns up on 3 to 10
      healthy nights in 100. Alone they only say `easy`, take it easy, when both are far off (2 standard deviations) or
      off two nights running, and that never limits the score.
-     x.drank: drinks were logged the evening before. Alcohol does all four of these by itself, so that night is not
-     flagged (0.79, from the research notes: "illness flag excluding alcohol nights"); `drank` says why. */
+     x.drank: drinks were logged the evening before. Alcohol can do all four of these, and so can an illness on the same
+     night, so the caution stays and `drank` only has it mentioned. Up to 0.144 such a night was not flagged. */
   /* Earlier nights from the same half of the menstrual cycle, or null. x.side(date) says which half (cycle.js); it is
      only there when cycle tracking is on. The last week is left out, so a night is never compared with its own neighbours. */
   function sameHalf(days, day, f, x) {
@@ -206,9 +215,8 @@
     var vb = sameHalf(days, day, 'lnHrv', x) || history(days, day, 'lnHrv', 30);
     if (signal(r, 'hrv') && vb.length >= 7) { var z = (Math.log(r.hrv) - mean(vb)) / Math.max(sd(vb) || 0, 0.05); if (z <= -1) signs.push('HRV well below normal'); if (z <= -2) far++; }
     var two = signs.length >= 2;
-    if (x && x.drank) return { flag: false, easy: false, signs: signs, drank: two };
-    if (isBefore(x)) return { flag: two, easy: false, signs: signs };
-    return { flag: two && body, easy: two && !body && (far === 2 || !again && illness(days, priorDay(day), x, true).signs.length >= 2), signs: signs };
+    if (isBefore(x)) return { flag: two && !x.drank, easy: false, signs: signs, drank: two && !!x.drank };
+    return { flag: two && body, drank: two && !!(x && x.drank), easy: two && !body && (far === 2 || !again && illness(days, priorDay(day), x, true).signs.length >= 2), signs: signs };
   }
   // Hours on a clock that runs past midnight (1 AM is 25) when a night's sleep began, or null.
   function onsetHour(r) {
@@ -220,42 +228,44 @@
 
   function sleepScore(days, day, goals) {
     var r = days[day]; if (!r || !r.total) return null;
-    var h = r.total / 3600, parts = [], notes = [], target = (goals && goals.sleep) || 8;
+    var old = isBefore(goals), h = r.total / 3600, parts = [], notes = [], target = (goals && goals.sleep) || 8;
     var dur = curve(h, C.dur);
-    parts.push({ k: 'Total sleep', w: 45, score: dur, v: hm(r.total) });
+    parts.push({ k: 'Total sleep', w: old ? 45 : 50, score: dur, v: hm(r.total) });
     // A night within a quarter of an hour of the plan is on the plan: a ring cannot tell 8h 11m from 8h 24m, and
     // nobody needs to hear about 13 minutes.
     if (target * 3600 - r.total >= 900) notes.push(span(target * 3600 - r.total) + ' short of your ' + hm(target * 3600) + ' sleep plan.');
     var mid = midpoint(r), mids = history(days, day, 'mid', 14), usual = null, uv = '–';
     if (mid !== null && mids.length >= 5) {
-      var diff = Math.abs(mid - median(mids));
+      var diff = Math.abs(clockGap(mid, median(unwrap(mids))));
       usual = curve(diff, C.usual);
       uv = diff <= 15 ? 'On your usual' : Math.round(diff) + ' min off';
       if (diff > 60) notes.push('Your night was ' + Math.round(diff) + ' minutes off your usual timing.');
     }
-    parts.push({ k: 'Usual time', w: 25, score: usual, v: uv });
+    parts.push({ k: 'Usual time', w: old ? 25 : 30, score: usual, v: uv });
     var eff = Number.isFinite(r.efficiency) && r.efficiency >= 0 && r.efficiency <= 100 ? r.efficiency : null;
-    parts.push({ k: 'Efficiency', w: 18, score: eff === null ? null : curve(eff, C.eff), v: eff === null ? '–' : Math.round(eff) + '%' });
+    parts.push({ k: 'Efficiency', w: old ? 18 : 20, score: eff === null ? null : curve(eff, C.eff), v: eff === null ? '–' : Math.round(eff) + '%' });
     if (eff !== null && eff < 85) notes.push('You were awake for more of the night than usual (' + Math.round(eff) + '% asleep).');
     var lat = Number.isFinite(r.latency) && r.latency >= 0 ? r.latency / 60 : null;
     if (lat !== null && lat > 30) notes.push('It took ' + Math.round(lat) + ' minutes to fall asleep.');
-    var on = onsetHour(r);
-    parts.push({ k: 'Fell asleep', w: 12, score: on === null ? null : curve(on, C.onset), v: on === null ? '–' : clock12(on) });
+    // Up to 0.144 falling asleep between 10:00 and 11:30 PM earned points. Now only regular timing does.
+    var on = old ? onsetHour(r) : null;
+    if (old) parts.push({ k: 'Fell asleep', w: 12, score: on === null ? null : curve(on, C.onset), v: on === null ? '–' : clock12(on) });
     if (r.sleepFrom === 'heart') notes.push('Estimated from the ring\'s heart readings and movement: the ring sends no sleep stages to Lumen.');
     if (r.sleepFrom === 'motion') notes.push('Estimated from how still you were: the ring sent no sleep stages and too few heart readings, so lying awake but still counts as asleep.');
     var score = null;
     if (r.sleepEstimated || (eff === null && lat === null && usual === null) || (r.unclassified && lat === null && usual === null)) notes.push('Sleep quality needs more than a time window or duration.');
-    else score = whole100(Math.min(combine(parts), Math.round(dur + 25)), parts, ['Usual time', 'Efficiency', 'Fell asleep']);
+    else score = whole100(Math.min(combine(parts), Math.round(dur + 25)), parts, ['Usual time', 'Efficiency'].concat(old ? ['Fell asleep'] : []));
     return { score: score, parts: parts, notes: notes };
   }
 
   /* How much the middle of the night moves about, in minutes: a standard deviation in which no night counts as more than
      2 hours off, so one flight or party doesn't outweigh a month of steady nights. Late weekends stay well inside that. */
-  function near(mids) { var m = median(mids); return mids.map(function (v) { return m + clamp(v - m, -120, 120); }); }
+  function near(mids) { mids = unwrap(mids); var m = median(mids); return mids.map(function (v) { return m + clamp(v - m, -120, 120); }); }
   function spread(mids) { return sd(near(mids)); }
   /* Sleep over a stretch of nights: 28 for the monthly view, 90 for the Longevity score. How much the middle of the
      night moves about and the average length weigh the same, and the total stops 25 points above the weaker of the
      two. Needs half the nights of a month (need nights). { score, parts, nights } with score null until then. */
+  var SPANW = [38, 38, 11, 13]; // timing, length, steady length, efficiency (longplan.js reads them too)
   function sleepSpan(days, day, win, need, old) {
     win = win || 28; need = need || 14;
     var mids = [], hours = [], effs = [], ons = [];
@@ -265,15 +275,15 @@
       var m = midpoint(r), o = onsetHour(r); if (m !== null) mids.push(m); if (o !== null) ons.push(o);
       if (Number.isFinite(r.efficiency) && r.efficiency > 0 && r.efficiency <= 100) effs.push(r.efficiency);
     }
-    var ok = function (a) { return a.length >= need; }, sp = ok(mids) ? (old ? sd : spread)(mids) : null, h = ok(hours) ? mean(hours) : null, st = ok(hours) ? sd(hours) * 60 : null, e = ok(effs) ? mean(effs) : null, on = ok(ons) ? mean(ons) : null;
+    var ok = function (a) { return a.length >= need; }, sp = ok(mids) ? (old ? sd(unwrap(mids)) : spread(mids)) : null, h = ok(hours) ? mean(hours) : null, st = ok(hours) ? sd(hours) * 60 : null, e = ok(effs) ? mean(effs) : null, on = ok(ons) ? mean(ons) : null;
     var parts = [
-      { k: 'Regular timing', w: 35, score: sp === null ? null : curve(sp, C.spread), v: sp === null ? '–' : 'Within ' + Math.round(sp) + ' min' },
-      { k: 'Average length', w: 35, score: h === null ? null : curve(h, C.dur), v: h === null ? '–' : hm(h * 3600) },
-      { k: 'Steady length', w: 10, score: st === null ? null : curve(st, C.steady), v: st === null ? '–' : 'Within ' + Math.round(st) + ' min' },
-      { k: 'Efficiency', w: 12, score: e === null ? null : curve(e, C.eff), v: e === null ? '–' : Math.round(e) + '%' },
-      { k: 'Fell asleep', w: 8, score: on === null ? null : curve(on, C.onset), v: on === null ? '–' : clock12(on) }
+      { k: 'Regular timing', w: old ? 35 : SPANW[0], score: sp === null ? null : curve(sp, C.spread), v: sp === null ? '–' : 'Within ' + Math.round(sp) + ' min' },
+      { k: 'Average length', w: old ? 35 : SPANW[1], score: h === null ? null : curve(h, C.dur), v: h === null ? '–' : hm(h * 3600) },
+      { k: 'Steady length', w: old ? 10 : SPANW[2], score: st === null ? null : curve(st, C.steady), v: st === null ? '–' : 'Within ' + Math.round(st) + ' min' },
+      { k: 'Efficiency', w: old ? 12 : SPANW[3], score: e === null ? null : curve(e, C.eff), v: e === null ? '–' : Math.round(e) + '%' }
     ];
-    var score = sp === null || h === null ? null : whole100(Math.min(combine(parts), Math.round(Math.min(parts[0].score, parts[1].score) + 25)), parts, ['Efficiency', 'Fell asleep']);
+    if (old) parts.push({ k: 'Fell asleep', w: 8, score: on === null ? null : curve(on, C.onset), v: on === null ? '–' : clock12(on) });
+    var score = sp === null || h === null ? null : whole100(Math.min(combine(parts), Math.round(Math.min(parts[0].score, parts[1].score) + 25)), parts, ['Efficiency'].concat(old ? ['Fell asleep'] : []));
     return { score: score, parts: parts, nights: hours.length, need: need };
   }
 
@@ -294,9 +304,14 @@
     var hBase = hr ? normal(days, day, 'hrAvg', info, goals) : [], vInfo = {}, vBase = hv ? normal(days, day, 'lnHrv', vInfo, goals) : [];
     // Each signal has its own: heart rate borrowing nights from another app says nothing about HRV.
     info = { bridged: info.bridged || vInfo.bridged, half: info.half || vInfo.half };
-    function hrPart(min) { return hBase.length < min ? null : clamp(curve(hr, C.hr) - 9 * Math.max(0, hr - mean(hBase)), 0, 100); }
+    /* Against the person's own normal, on the same scale as HRV: someone whose heart is slower asleep than another's is
+       not more recovered this morning. How low it runs is in Longevity. The floor is the wobble of an ordinary night. */
+    function hrPart(min, floor) {
+      if (hBase.length < min) return null;
+      return old ? clamp(curve(hr, C.hr) - 9 * Math.max(0, hr - mean(hBase)), 0, 100) : curve((mean(hBase) - hr) / Math.max(sd(hBase) || 0, floor), C.z);
+    }
     function zOf(v, floor) { return (v - mean(vBase)) / Math.max(sd(vBase) || 0, floor); }
-    var hrS = hr ? hrPart(7) : null, nightS = null, weekS = null, weekV = '–';
+    var hrS = hr ? hrPart(7, 1.5) : null, nightS = null, weekS = null, weekV = '–';
     if (hrS !== null && hr - mean(hBase) >= 3) notes.push('Your heart rate asleep is ' + Math.round(hr - mean(hBase)) + ' beats above your normal.');
     if (hv && vBase.length >= 7) {
       var z = zOf(Math.log(hv), 0.05), m = mean(vBase), pct = Math.round(100 * (hv / Math.exp(m) - 1));
@@ -325,23 +340,30 @@
     // HRV hardly drops after a short night, but the person does. Naps count, and a night that was only guessed at says nothing.
     var got = slept(r), most = old || got === null ? 100 : Math.round(curve(got / 60, C.short));
     var limit = function (v) { if (v <= most) return v; notes.unshift('Only ' + span(got * 60) + ' of sleep, so readiness stops at ' + most + '.'); return most; };
+    // Every score with a number goes through here, an early estimate too: short sleep and signs of illness limit both.
+    var ill = illness(days, day, goals), checked = function (v) {
+      var also = ill.drank ? ' You also logged drinks the evening before.' : ''; v = limit(v);
+      if (ill.flag) { v = Math.min(v, 40); notes.unshift('Possible early signs of illness: ' + listed(ill.signs) + '. Take it easy, and watch for symptoms.' + also); }
+      else if (ill.easy) notes.unshift('Take it easy today: ' + listed(ill.signs) + '.' + also);
+      return v;
+    };
     // A ring night without stages still has the ring's own overnight heart readings: score it from those.
     var ringHeart = r.stagesMissing && r.timeInBed > 3 * 3600 && (r.hrvSource === 'ring' || r.hrSource === 'ring');
     if ((nightS === null && hrS === null) || !r.total || (r.sleepEstimated && !ringHeart)) {
       // 0.65: say exactly what is missing, so a blank score is never a mystery.
       var why = !r.total ? 'night' : (r.sleepEstimated && !ringHeart) ? 'sleep' : !hv && !hr ? 'heart' : 'baseline', have = Math.max(vBase.length, hBase.length);
       /* 0.67: while the baseline is still filling (or no usable heart readings came in), an early estimate from what
-         needs no baseline: the heart rate's own level, temperature, and last night's sleep standing in for the rest.
-         Heart readings count against the 3 or more nights there are. Clearly marked as an estimate. */
+         needs no baseline: temperature, and last night's sleep standing in for the rest. Heart readings count against
+         the 3 or more nights there are. Clearly marked as an estimate. */
       var sl = why === 'baseline' || why === 'heart' ? sleepScore(days, day, goals) : null;
       if (sl && sl.score !== null) {
         var early = parts.map(function (p) { return Object.assign({}, p); });
-        if (hr && have >= 3) early[0].score = hrPart(3);
+        if (hr && have >= 3) early[0].score = hrPart(3, 3);
         if (hv && vBase.length >= 3) early[1].score = curve(zOf(Math.log(hv), 0.15), C.z);
         early.push({ k: 'Last night\'s sleep', w: old ? 25 : 33, score: sl.score, v: String(sl.score) });
         var est = why === 'heart' ? 'Estimate · no usable heart readings came in for this night, so this leans on sleep and temperature.' :
           'Estimate · readiness compares your heart readings with your own normal, which needs 7 nights and has ' + have + ' so far. Until then this leans on sleep and temperature' + (have >= 3 ? ', with heart readings against the nights there are.' : '.');
-        return { score: limit(Math.min(99, combine(early))), parts: early, notes: notes.concat(est), partial: true, early: true, why: why, have: have, need: 7 };
+        return { score: old ? Math.min(99, combine(early)) : checked(Math.min(99, combine(early))), parts: early, notes: notes.concat(est), partial: true, early: true, why: why, have: have, need: 7 };
       }
       var said = why === 'night' ? 'No night is recorded for this day yet.' :
         why === 'sleep' ? 'This night is only a time window, with no heart readings from the ring to go on.' :
@@ -352,10 +374,7 @@
     if (nightS === null || hrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
     if (info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
     if (info.half) notes.push('Compared with the same half of your earlier cycles.');
-    var ill = illness(days, day, goals), value = limit(whole100(combine(parts), parts, ['Heart rate asleep', 'HRV last night', 'HRV over 7 days'].concat(old ? [] : ['Body temperature', 'Breathing rate'])));
-    if (ill.flag) { value = Math.min(value, 40); notes.unshift('Possible early signs of illness: ' + listed(ill.signs) + '. Take it easy, and watch for symptoms.'); }
-    else if (ill.easy) notes.unshift('Take it easy today: ' + listed(ill.signs) + '.');
-    else if (ill.drank) notes.unshift('Last night shows ' + listed(ill.signs) + '. You logged drinks the evening before, which usually does this, so it is not read as a sign of illness.');
+    var value = checked(whole100(combine(parts), parts, ['Heart rate asleep', 'HRV last night', 'HRV over 7 days'].concat(old ? [] : ['Body temperature', 'Breathing rate'])));
     return { score: value, parts: parts, notes: notes, partial: nightS === null || hrS === null };
   }
 
@@ -481,7 +500,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, spread: spread, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
+  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

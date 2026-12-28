@@ -13,11 +13,11 @@
   /* One week, the 7 days from `start`. x: { days, train(day), rest(day), ill(day), away(day), minimum(day), sore(day) }.
      Fewer than 3 nights say nothing about a week's sleep, so its night fields are null. */
   function week(x, start, len) {
-    var h = [], mid = [], eff = [], on = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false;
+    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false;
     for (var i = 0; i < (len || 7); i++) {
       var d = add(start, i), r = x.days[d], t = x.train ? x.train(d) : null;
       if (r && r.total > 0 && !r.sleepEstimated) {
-        h.push(r.total / 3600); var m = SC.midpoint(r); if (m !== null) { mid.push(m); on.push((m + 1080) / 60 - r.total / 7200); }
+        h.push(r.total / 3600); var m = SC.midpoint(r); if (m !== null) { mid.push(m); half.push(r.total / 7200); }
         if (r.efficiency > 0 && r.efficiency <= 100) eff.push(r.efficiency);
       }
       var b = r && SC.signal(r, 'hrAvg'); if (b) bpm.push(b);
@@ -25,7 +25,7 @@
       if (t) { o.mod += t.mod || 0; o.vig += t.vig || 0; o.str += t.str || 0; if (t.mod || t.vig || t.str) any = true; }
       if (x.ill && x.ill(d)) ill++; if (x.away && x.away(d)) away++; if (x.minimum && x.minimum(d)) o.min++; if (x.sore && x.sore(d)) o.sore++;
     }
-    var ok = h.length >= 3 && mid.length >= 3;
+    var ok = h.length >= 3 && mid.length >= 3, on = SC.unwrap(mid).map(function (m, k) { return (m + 1080) / 60 - half[k]; });
     o.nights = h.length; o.h = ok ? r2(mean(h)) : null; o.sd = ok ? r2(SC.spread(mid)) : null; o.dsd = ok ? r2(sd(h) * 60) : null; o.on = ok ? r2(mean(on)) : null;
     o.eff = ok && eff.length ? r2(mean(eff)) : null; o.bpm = bpm.length >= 3 ? r2(mean(bpm)) : null; o.steps = steps.length ? Math.round(mean(steps)) : null;
     o.sick = ill >= 3; o.away = away >= 4; o.any = any || !!h.length || !!steps.length;
