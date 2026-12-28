@@ -12,12 +12,13 @@ function person(o) {
   if (!o.fresh) s.profile = { setupAt: '2026-09-01T08:00', wake: '07:00', bed: '22:30' }; s.quizDone = { morning: DAY, evening: DAY }; s.units = 'us'; return s;
 }
 var strip = function (t) { return t.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim(); };
-var card = function (A) { var m = /<div class="glass card lr-big eve">([\s\S]*?)<\/div>/.exec(A.html()); return m ? strip(m[1]) : ''; };
+// The evening's row on Today: its step, and the time when it is still ahead.
+var card = function (A) { var m = /<button class="dl-row" data-act="(?:mopen" data-id="tonight|nabreathe" data-id=)"[^>]*>([\s\S]*?)<\/button>/.exec(A.html()); return m ? strip(m[1]) : ''; };
 function show(s, h, m) { return app(JSON.parse(JSON.stringify(s)), { clock: at(h < 12 ? add(DAY, 1) : DAY, h, m) }); }
 
 /* ---------- every quarter hour, for all kinds of nights ---------- */
 [person(), person({ lat: 40 }), person({ lat: 5 }), person({ shift: 100 }), person({ nights: 3 }), person({ nights: 0 }), person({ nights: 0, fresh: true })].forEach(function (s, i) {
-  var seen = {}; for (var q = 16 * 4; q < 27 * 4; q++) { var A = show(s, Math.floor(q / 4) % 24, q % 4 * 15), c = card(A); check('clean at quarter ' + q + ' for sleeper ' + i, clean(A), A); if (c) seen[c.replace(/\d.*/, '').replace(/ (At|Phone|Then|Lights out at).*/, '')] = 1; }
+  var seen = {}; for (var q = 16 * 4; q < 27 * 4; q++) { var A = show(s, Math.floor(q / 4) % 24, q % 4 * 15), c = card(A); check('clean at quarter ' + q + ' for sleeper ' + i, clean(A), A); if (c) seen[c.replace(/ \d.*/, '')] = 1; }
   if (i > 4) check('nothing to go by: no card', !Object.keys(seen).length); else check('the evening runs from the screen to lights out, sleeper ' + i, /Warm and dim/.test(Object.keys(seen)) && /Put your phone away/.test(Object.keys(seen)) && /Lights out/.test(Object.keys(seen)));
 });
 
@@ -26,15 +27,15 @@ var S = person(), A = show(S, 17, 0), p; A.click('mopen', 'tonight'); p = A.ctx.
 check('the saved plan and the nudge agree on the breathing time', B && p.at === B.breathe && B.away === B.breathe + 5 && B.bed - B.away === 30);
 var hm = function (m) { return [Math.floor(m / 60) % 24, m % 60]; }, on = function (s, m) { var x = hm(m); return show(s, x[0], x[1]); }, clock = A.ctx.LumenQuiz.clock12;
 check('the afternoon has no evening card', !card(show(S, 15, 0)));
-check('before the first step it says how long', /^Next tonight Warm and dim your screen At .*, in 20 min/.test(card(on(S, B.warm - 20))), on(S, B.warm - 20));
-check('at the step it says now, then moves on', /^Now Warm and dim/.test(card(on(S, B.warm))) && /^Next tonight Turn on grayscale/.test(card(on(S, B.warm + 20))));
-A = on(S, B.breathe); check('breathing has a button and the time the phone goes away', card(A).indexOf('Now Breathe for 5 minutes Then phone away at ' + clock(B.away)) === 0 && /data-act="nabreathe"/.test(A.html()), A);
+check('before the first step it says when', /^Warm and dim your screen \d+:\d\d PM$/.test(card(on(S, B.warm - 20))), on(S, B.warm - 20));
+check('at the step it says now, then moves on', /^Warm and dim your screen$/.test(card(on(S, B.warm))) && /^Turn on grayscale \d+:\d\d PM$/.test(card(on(S, B.warm + 20))));
+A = on(S, B.breathe); check('breathing starts from its row', card(A) === 'Breathe for 5 minutes' && /data-act="nabreathe"/.test(A.html()), A);
 A.click('nabreathe', ''); check('and starts a session of that length', /class="chip on"[^>]*>5</.test(A.html()) && clean(A), A);
 var S2 = JSON.parse(JSON.stringify(S)); LS.add(S2, 'breath', { pattern: '4-7-8', min: 5 }, { at: DAY + 'T' + hm(B.breathe - 5).map(function (x) { return (x < 10 ? '0' : '') + x; }).join(':') });
 check('after breathing it moves on to the phone', /Put your phone away/.test(card(on(S2, B.breathe + 1))), on(S2, B.breathe + 1));
-A = on(S, B.away); check('phone away says why', card(A).indexOf('Now Put your phone away Lights out at ' + clock(B.bed)) === 0 && /30 minutes before lights out, because you usually fall asleep in about 15\./.test(card(A)), A);
+A = on(S, B.away); check('phone away is one line', card(A) === 'Put your phone away', A);
 check('nothing else is suggested by then', !/Start winding down|One next step/.test(A.text()), A);
-check('at bedtime only lights out is left', /^Now Lights out Sleep well$/.test(card(on(S, B.bed))));
+check('at bedtime only lights out is left', /^Lights out$/.test(card(on(S, B.bed))));
 
 /* ---------- the page, the phone's own schedule and the reminders ---------- */
 A = show(S, 17, 0); A.click('mopen', 'tonight');
@@ -44,7 +45,7 @@ check('the new reminders start off, the nudge people have stays', !rem(A, 'e').l
 ['xevaway', 'xevwarm', 'xevgrey'].forEach(function (k) { A.click(k); }); check('each can be turned on', rem(A, 'eaway:').length === 3 && rem(A, 'ewarm:').length === 3 && rem(A, 'egrey:').length === 3);
 var r = rem(A, 'eaway:')[0]; check('at its own time, opening Tonight', new Date(r.at).getHours() * 60 + new Date(r.at).getMinutes() === B.away && r.act === 'tonight' && r.text === 'Lights out at ' + clock(B.bed) + '.');
 A.click('xevset', 'on'); check('once the phone does warm and gray, their reminders stop', !rem(A, 'ewarm:').length && !rem(A, 'egrey:').length && rem(A, 'eaway:').length === 3 && /Your phone is set/.test(A.text()), A);
-check('and Today goes straight to breathing', /^Next tonight Breathe/.test(card(on(A.st(), B.warm))));
+check('and Today goes straight to breathing', /^Breathe/.test(card(on(A.st(), B.warm))));
 var S3 = A.st(); S3.evePhone.warm += 60; S3.evePhone.set = { warm: S3.evePhone.warm, grey: S3.evePhone.grey }; A = show(S3, 17, 0); A.click('mopen', 'tonight'); check('when the times have moved it says so', /New times for your phone/.test(A.text()), A);
 A.click('xevcard'); check('the card can be taken off Today', !card(on(A.st(), B.breathe))); 
 A = show(S, 17, 0); A.click('xwindlead', '60'); check('a breathing time of your own wins', A.st().profile.wind.own === 60 && A.ctx.LumenQuiz.windDown(A.st(), DAY).at === B.bed - 60); A.click('xwindlead', '0'); check('and can go back to the estimate', A.ctx.LumenQuiz.windDown(A.st(), DAY).at === B.breathe);

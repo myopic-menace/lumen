@@ -9,7 +9,7 @@ function open(h, m, f) {
   S.profile = { setupAt: '2026-01-01T08:00', wake: '06:30', bed: '22:30' }; S.quizDone = { setup: 1, morning: DAY }; if (f) f(S);
   const sent = {}, A = app(S, { native: true, answer: (m, a) => { sent[m] = a; }, clock: { now: new Date(2026, 11, 28, h, m).getTime() } }); A.flush(); A.sent = sent; return A;
 }
-const light = A => /One next step Get (10|5) minutes of morning light/i.test(A.text());
+const light = A => /aria-label="One next step: Get (10|5) minutes of morning light/i.test(A.html());
 check('in December it waits for daylight', !light(open(7, 30)));
 check('it is the next step at 8', light(open(8, 0)));
 check('and gone by mid-morning', !light(open(10, 5)));

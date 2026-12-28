@@ -20,13 +20,13 @@ A.click('lldel', live(A)[0].id); check('delete there takes both', !live(A).lengt
 A.click('ladd', 'bp'); check('one form with both numbers', /id="lf-sys"/.test(A.html()) && /id="lf-dia"/.test(A.html()) && !/id="lf-unit"/.test(A.html()), A);
 type(A, '121', ''); A.click('lsave'); check('one number is not saved as a reading', live(A).length === 0 && /id="lf-sys"/.test(A.html()), A);
 type(A, '121', '79'); A.click('lsave'); check('both are saved together', read(A).join() === '121 over 79' && live(A).every(e => e.at === DAY + 'T08:15'), A);
-check('one row, and it is on Log from now on', (A.html().match(/class="ll-row/g) || []).length === 1 && /Blood pressure 121\/79/.test(A.text()) && /data-act="llkind" data-id="bp"/.test(A.html()), A);
+A.click('lldone'); check('one row, and it is on Log from now on', (A.html().match(/class="ll-row/g) || []).length === 1 && /Blood pressure 121\/79/.test(A.text()) && /data-act="llkind" data-id="bp"/.test(A.html()), A);
 A.undo(); check('undo takes both back', live(A).length === 0, A);
 A.click('ladd', 'bp'); type(A, '118/76', ''); A.click('lsave'); check('both numbers typed in one box', read(A).join() === '118 over 76', A);
 A.click('ladd', 'bp'); check('the last reading is shown', /Last time: 118 over 76/.test(A.text()), A); A.click('lcancel');
 
 const S = base(), s1 = metric(S, 'Blood pressure systolic', 130, '08:00'), d1 = metric(S, 'Blood pressure diastolic', 85, '08:02'), s2 = metric(S, 'Systolic BP', 125, '20:00');
-A = open(S); check('older numbers pair up on one row, a lone one stays itself', /Blood pressure 130\/85/.test(A.text()) && /Systolic BP 125 mmHg/.test(A.text()), A);
+A = open(S); A.click('lldone'); check('older numbers pair up on one row, a lone one stays itself', /Blood pressure 130\/85/.test(A.text()) && /Systolic BP 125 mmHg/.test(A.text()), A);
 A.click('ledit', d1.id); check('either half opens the reading', /value="130"/.test(A.html()) && /value="85"/.test(A.html()), A);
 type(A, '131', '85', { at: '07:50' }); A.click('lsave'); check('an edit changes and moves both', read(A).join() === '131 over 85' && live(A).filter(e => e.at === DAY + 'T07:50').length === 2 && live(A).length === 3, A);
 A.click('ledit', s2.id); type(A, '125', '81', { at: '20:00' }); A.click('lsave'); check('a lone number can be completed', read(A).join() === '131 over 85,125 over 81', A);

@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.147.0** · [Calmer Today, Log and Health](releases/notes-0.147.0.md)
+
 **0.146.0** · [To-dos and habits are gone, and Lumen suggests morning light itself](releases/notes-0.146.0.md)
 
 **0.145.0** · [Readiness against your own normal](releases/notes-0.145.0.md)

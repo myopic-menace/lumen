@@ -265,7 +265,7 @@ check('records stay out of the daily log', !/Flu shot/.test(A.text()), A);
 A.click('ltoday');
 
 /* ---------- the daily log, Today and Trends ---------- */
-check('today\'s Log lists the care entries, each under its own name', /Oral care Brushing, String floss/.test(A.text()) && /Eye drops Both eyes/.test(A.text()) && /Skincare Morning routine/.test(A.text()) && /Headache/.test(A.text()), A);
+A.click('lldone'); check('today\'s Log lists the care entries, each under its own name', /Oral care Brushing, String floss/.test(A.text()) && /Eye drops Both eyes/.test(A.text()) && /Skincare Morning routine/.test(A.text()) && /Headache/.test(A.text()), A);
 A.tab('log');
 var one = of(A, 'oral').filter(function (e) { return e.day === DAY; })[0];
 A.click('ledit', one.id);
@@ -278,7 +278,7 @@ A.tab('today');
 check('Today still shows nothing about care', !/Oral care|Eye drops|Skincare|Headache|Flu shot/.test(A.text()) && clean(A), A);
 check('and Today has no second way into the Log', !/Today.s log/.test(A.text()) && !/data-act="tolog"/.test(A.html()), A);
 A.tab('trends');
-check('Health says when the newest lab result came, and its page opens it', /Blood work<\/b><small>[^<]*(<em[^>]*>[^<]+<\/em>|Dec 8)/.test(A.html()) && (A.click('vtopic', 'labs'), /LDL-C/.test(A.text())) && /data-act="vopen" data-id="labs:[^"]*ldl/i.test(A.html()), A);
+check('Health has a Labs tile, and its page opens the newest result', /data-id="labs" aria-label="Blood work[^"]*"/.test(A.html()) && (A.click('vtopic', 'labs'), /LDL-C/.test(A.text())) && /data-act="vopen" data-id="labs:[^"]*ldl/i.test(A.html()), A);
 A.click('vtab','metrics'); A.click('vall');
 check('Trends opens, and the labs that were logged are metrics there', /id="tlist"/.test(A.html()) && /data-act="vgrp" data-id="labs"/.test(A.html()) && (A.click('vgrp', 'labs'), /ApoB/.test(A.text())) && clean(A), A);
 

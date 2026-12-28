@@ -341,4 +341,9 @@ t('editing a strength entry checks the sets the same way adding one does', () =>
   assert.deepStrictEqual(LS.find(S, e.id).sets, [{ reps: 8, kg: 20, goal: 8, feel: 'hard' }]);
 });
 
+t('numbers once pinned on Today move to the pins of Every number', () => {
+  const S = LS.migrate({ v: 1, days: {}, imports: [], homePins: ['total', 'steps', 'hrv'], trendPins: ['steps'] });
+  assert.deepStrictEqual([S.homePins, S.trendPins.slice().sort()], [undefined, ['hrv', 'steps', 'total']]);
+});
+
 console.log(n + ' store tests passed');

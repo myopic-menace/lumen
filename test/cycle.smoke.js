@@ -45,7 +45,7 @@ function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); ba
 
 setTimeout(function () {
   check('Today has the cycle card under Readiness, with the day and phase', /class="glass card cy-today" data-act="flow" data-id="cycle"/.test(html()) && /<b class="sk-num">Day 2 · Period<\/b>/.test(html()) && /Fertile window est\. /.test(html()));
-  check('the cycle is no longer a row lower down, and GLP-1 has one', !/data-act="flow" data-id="cycle"><span class="badge/.test(html()) && /data-act="flow" data-id="glp"/.test(html()));
+  check('neither the cycle nor GLP-1 has a row lower down', !/data-act="flow" data-id="cycle"><span class="badge/.test(html()) && !/data-act="flow" data-id="glp"/.test(html()));
   click({ 'data-act': 'flow', 'data-id': 'cycle' });
   check('the Cycle page is the Bento: ring, temperature and next period', /class="cy-bento"/.test(html()) && /class="cy-ring"/.test(html()) && />Day 2</.test(html()) && /Temperature/.test(html()) && /Next Period/.test(html()) && /Near your usual/.test(html()));
   check('it has Log Period and Symptoms', /data-act="fypage" data-id="period">.*Log Period/.test(html()) && /data-act="fypage" data-id="sym">.*Symptoms/.test(html()));

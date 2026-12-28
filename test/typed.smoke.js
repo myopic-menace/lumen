@@ -9,7 +9,7 @@ for (let i = 0; i < 6; i++) LS.add(s, 'water', { ml: 300 }, { at: '2026-12-09T0'
 const A = app(s, { clock: { now: new Date(2026, 11, 9, 20, 10).getTime() } }), log = () => A.st().log.filter(e => !e.del);
 const search = q => { A.tab('today'); A.tab('log'); A.click('fopen', 'events'); A.els['event-options'] = Object.assign({}, A.els.toast, { innerHTML: '' }); A.els.view.handlers.input({ target: { id: 'event-search', value: q } }); return A.els['event-options'].innerHTML; };
 
-check('evening starts at five', /Good Evening/.test(A.text()));
+check('Today is called Today', />Today<\/h1>/.test(A.html()));
 check('coffee finds caffeine', /data-act="llkind" data-id="drink"/.test(search('coffee')) && /data-act="xhear" data-id="coffee"/.test(search('coffee')));
 [['beer', 'drink'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'num'], ['waist', 'size'], ['gratitude', 'note'], ['headache', 'symptom']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="llkind" data-id="' + x[1] + '"')));
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));

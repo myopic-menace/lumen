@@ -31,7 +31,7 @@ check('time off starts lighter', lb(x.target[0].kg) < 180 && !/lighter start/.te
 const page = (d, seed) => { const c = { now: at(d) }, s = LS.migrate({ days: {}, imports: [], sample: false }); s.units = 'us'; s.profile = { setupAt: '2026-10-01T08:00' }; if (seed) seed(s); const B = app(s, { clock: c }); B.c = c; return B; };
 const cur = B => { const w = B.st().workout; return w.ex[w.i || 0]; }, all = [];
 let B = page(14); all.push(B); // a Monday
-check('Today offers the plan until it is answered', /data-id="gym"/.test(B.els.view.innerHTML) && /Weekday gym plan/.test(B.text()), B);
+B.tab('trends'); B.click('vtopic', 'fit'); check('Fitness leads to the plan until it is answered', /data-id="gym"/.test(B.els.view.innerHTML), B);
 B.click('mopen', 'gym'); check('nothing is on before the tap', /Start the plan/.test(B.text()) && !(B.st().gymPlan || {}).on, B);
 B.click('mgymon');
 check('Monday is full body with all five days and no reasons', /Full body/.test(B.text()) && /Leg press/.test(B.text()) && (B.els.view.innerHTML.match(/class="gym-week">(.*?)<\/div>/)[1].match(/<span/g) || []).length === 5 && !/step up|Last time/.test(B.text()), B);

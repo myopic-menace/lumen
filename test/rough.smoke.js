@@ -38,7 +38,7 @@ const seed = (now, times) => {
 }
 { // set times: nothing overdue, one tap out, nothing lost
   const A = seed(new Date(2026, 11, 9, 11, 40), true); A.tab('today');
-  check('Today has no due food, only the usuals', /Log what you had|Had something/.test(A.text()) && !/overdue|Due now ·|missed/i.test(A.text()), A.text());
+  check('Today never calls food overdue', !/overdue|Due now ·|missed/i.test(A.text()), A.text());
   A.click('lzhadall'); check('the earlier ones go in at their own times', A.foods().length === 3 && A.foods().map(e => e.at.slice(11)).join() === '07:00,09:00,11:00', JSON.stringify(A.foods().map(e => e.at)));
   A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzleave');
   check('set times go off in one tap, times kept', A.st().foodDay.mode === 'timeline' && A.st().foodDay.routines[0].times.length === 4); A.undo();
@@ -51,7 +51,7 @@ const seed = (now, times) => {
   const it = () => A.st().items.food.filter(f => f.id === A.food)[0];
   check('it is renamed everywhere it is used', it().name === 'Lunch bottle' && A.st().foodDay.routines[0].name === 'Lunch bottle' && /Lunch bottle/.test(A.text()));
   A.click('ffedit'); A.click('xhearlog', '2 shake'); check('the old name logs it under the new one, and makes no second usual', A.last().name === 'Lunch bottle' && A.last().kcal === 600 && A.st().items.food.length === 1, JSON.stringify(A.last()));
-  A.tab('today'); const n0 = A.foods().length; A.click('ltfood', A.food); check('on Today one tap logs a usual, by its new name, and the kcal follow', /Lunch bottle/.test(A.html()) && A.foods().length === n0 + 1 && /900 kcal so far/.test(A.text()), A.text().slice(0, 600)); A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzfind');
+  A.tab('today'); const n0 = A.foods().length; const due = /data-act="daydo" data-id="(food:[^"]+)"/.exec(A.html()); A.click('daydo', due && due[1]); check('on Today one tap logs a meal that is due, by its new name', /Lunch bottle/.test(A.html()) && A.foods().length === n0 + 1, A.text().slice(0, 600)); A.undo(); A.tab('log'); A.click('lpane', 'food'); A.click('lzfind');
   A.click('ffname', A.food); A.field('ff-name', ' '); A.click('ffnamed', A.food); check('an empty name changes nothing', it().name === 'Lunch bottle');
   A.field('ff-name', 'Bottle'); A.click('ffnamed', A.food); A.undo(); check('Undo gives the name back', it().name === 'Lunch bottle');
 }

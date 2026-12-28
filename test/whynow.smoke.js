@@ -6,7 +6,7 @@ let n = 0, bad = 0; const check = (name, ok, more) => { n++; console.log((ok ? '
 const T0 = new Date(2026, 11, 21, 8, 15).getTime();
 const seed = (() => { const A = app(null, { clock: { now: T0 } }); A.ctx.window = A.ctx; return vm.runInContext(fs.readFileSync(path.join(__dirname, 'look.seed.js'), 'utf8'), A.ctx); })();
 const open = (hour, f, day = 21) => { const s = JSON.parse(seed), d = '2026-12-' + day; s.quizDone = { morning: d }; s.longPlan = { seen: true }; s.nextSkip = { day: d, keys: ['nalight:'] }; s.hrAge = 38; s.sex = 'm'; s.log = s.log.filter(e => !(e.type === 'dailyTag')); if (f) f(s, d); const A = app(s, { native: true, clock: { now: new Date(2026, 11, day, hour, 15).getTime() } }); A.flush(); return A; };
-const step = A => { const m = /One next step\s+(.{3,60}?) (You usually|About when|None|\d+ of|Outside|\d+ exercises|Push day|The small|Readiness|Short|A minimum)/.exec(A.text()); return m ? m[1] : A.text().slice(0, 400); };
+const step = A => { const m = /class="dl-step"/.test(A.html()) && new RegExp(/aria-label="One next step: ([^"]+)"/.exec(A.html())[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/^(.*)$/, '($1)')).exec(A.text()) || /(?!)(You usually|About when|None|\d+ of|Outside|\d+ exercises|Push day|The small|Readiness|Short|A minimum)/.exec(A.text()); return m ? m[1] : A.text().slice(0, 400); };
 let A = open(8); const said = step(A), had = /data-id="why"/.test(A.html());
 check('the next step offers its reason', had, A.text().slice(0, 700));
 A.click('mopen', 'why'); let t = A.text();
@@ -14,7 +14,7 @@ check('the page is about the same step', t.includes(said) && /Your body/.test(t)
 check('it repeats what Readiness says, and never calls that fine', /Readiness 4\d/.test(t) && /HRV is \d+% below your normal\./.test(t) && !/Nothing in it says/.test(t), t);
 check('no blanks or stray words', !/undefined|NaN|null|\[object/.test(t) && !A.errors.length, t);
 A.click('mopen', 'roadmap'); check('the roadmap opens from it', /^\s*Roadmap /.test(A.text())); A.back(); check('and Back returns to it', /Why this, why now/.test(A.text()));
-A.back(); check('and then to Today', /Good Morning/i.test(A.text()));
+A.back(); check('and then to Today', />Today<\/h1>/.test(A.html()));
 A = open(8, s => { s.gymPlan = { on: true }; }); A.click('mopen', 'why'); t = A.text(); check('with the gym plan it explains the lifting day', /Full body/.test(t) && /Last lifted 3 days ago/.test(t) && /Monday, Wednesday and Friday/.test(t), t);
 const more = (s, type, d, h, m, f) => s.log.push(Object.assign({ id: 'x' + type + d, type, at: d + 'T' + h, day: d, mod: 1, c: 1, min: m }, f)), back = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
 const noon = (s, d) => { s.gymPlan = { on: true }; for (let i = 1; i <= 40; i++) if (![0, 6].includes(new Date(back(d, i) + 'T12:00:00Z').getUTCDay())) more(s, 'cardio', back(d, i), '12:05', 18, { activity: 'Walk' }); };

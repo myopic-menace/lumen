@@ -57,15 +57,15 @@ try {
     // the check-in fits above the tabs, Settings is a header button, and there are four tabs.
     const first = await page.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-      const a = box('.sk-hero[data-ring="readiness"]'), b = box('.sk-tiles [data-ring="activity"]'), c = box('.sk-tiles [data-ring="sleep"]'), q = box('.today-action'), t = box('#tabs'), g = box('.chdr .gear'), v = box('#view');
+      const a = box('.sk-hero[data-ring="readiness"]'), b = box('.sk-tiles [data-ring="activity"]'), c = box('.sk-tiles [data-ring="sleep"]'), q = box('.day-line .dl-row'), t = box('#tabs'), g = box('.chdr .gear'), v = box('#view');
       return {sameRow: !!a && !!b && !!c && Math.abs(b.top-c.top) < 2 && c.right <= b.left && b.right <= v.right && a.bottom <= c.top, action: !!q && q.top >= b.bottom && q.bottom <= t.top && !box('.quick'),
-        folded: document.querySelectorAll('.today-fold, [data-fold="day"]').length === 0 && !!box('.today-list .week-entry'), gear: !!g && g.width <= 48 && g.right <= v.right && g.top < a.top,
+        folded: document.querySelectorAll('.today-fold, [data-fold="day"]').length === 0 && document.querySelectorAll('.day-line').length === 1, gear: !!g && g.width <= 48 && g.right <= v.right && g.top < a.top,
         moveBelow: !!b && b.top >= a.bottom, moveOnScreen: !!b && b.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sk-sub, .sk-say, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
     assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,trends', small:true}, 'Today first screen at '+width);
     // 0.96: Today has its own sky (two pictures at most, the lower one opaque), and one open number. No other tab has
-    // either. 0.102 (Duskfall 2.1): every card on every tab is the one card, and only the tab bar blurs.
+    // the sky, and only Health has an open number too, for Longevity. 0.102 (Duskfall 2.1): every card on every tab is the one card, and only the tab bar blurs.
     const glass = () => page.evaluate(() => {
       const v = document.querySelector('#view'), pics = [...v.querySelectorAll('.sk-sky img')], bar = getComputedStyle(document.querySelector('#tabs'));
       const cards = [...v.querySelectorAll('.glass:not(.pin-history > summary), .nstep, .duenow')].filter(e => !e.parentElement.closest('.glass, .nstep, .duenow'));
@@ -77,7 +77,7 @@ try {
     await settle();
     // 8:15 AM is between sunrise and morning.
     assert.deepEqual(await glass(), {sky:['img/sky-sunrise.webp','img/sky-morning.webp'], opaque:true, loaded:true, numbers:1, wrong:[]}, 'Today has the sky at '+width);
-    for (const t of ['log','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {sky:[], opaque:true, loaded:true, numbers:0, wrong:[]}, t+' has no sky at '+width); }
+    for (const t of ['log','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {sky:[], opaque:true, loaded:true, numbers:t === 'trends' ? 1 : 0, wrong:[]}, t+' has no sky at '+width); }
     // The light follows the clock without a redraw, and Night mode's own hour has no say in it.
     await tab('today');
     // The old sky stays up until the next picture has loaded, so each step gets time to change before it is read.
@@ -98,21 +98,18 @@ try {
     await page.locator('#jq').fill('sleep'); await capture('search');
     assert.ok(await page.locator('#jlist [data-act="au-go"]').count() >= 2);
     await act('au-close');
-    assert.equal(await page.locator('.au-pins .au-pin').count(), 2);
-    assert.match(await page.locator('.today-then').textContent(), /^Then \d+ more today/);
-    await act('au-edit'); await capture('customize-today'); await act('au-close');
-    await act('au-time'); await capture('timeline'); await act('au-close');
     await page.locator('#tabs [data-tab="log"]').click({delay:550});
     await capture('quick-log'); assert.equal(await page.locator('.ll-sheet #event-search').count(),1); await page.locator('.ll-sheet .sk-x').click();
+    await act('llopen','tools'); await act('lltime'); await capture('timeline'); await act('au-close');
     // Discoveries has one way in, from What affects you. The workout recap opens from Look back.
-    await tab('trends'); await act('vmoves'); await act('au-discover'); await capture('discoveries'); await act('au-close');
-    await tab('trends'); await act('vtab','back'); await act('au-week'); await capture('weekly-recap'); await tab('today');
+    await tab('trends'); await act('bsheet','more'); await capture('health-more'); await act('vmoves'); await act('au-discover'); await capture('discoveries'); await act('au-close');
+    await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.sk-tiles [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').textContent(), /Movement/, 'Movement score opens directly');
     // 0.85: the calorie bar lives in the Movement tile, so the movement and workouts page opens from the Movement sheet.
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
-    await page.locator('.week-entry').click(); await capture('roadmap');
+    await tab('trends'); await page.locator('.hl-long').click(); await capture('roadmap');
     assert.equal(await page.locator('.lr-big:not(.try):not(.eve)').count(),1,'one step leads');
     for (const k of ['blood','fit','later','parts','beyond']) await act('mroadfold',k);
     await capture('roadmap-open');
@@ -132,6 +129,7 @@ try {
       await act('setback');
     }
     await act('setback');
+    await tab('today');
     // Last night's numbers open from the Sleep score, and the night's timing sits with them.
     await page.locator('.sk-tiles [data-ring="sleep"]').click(); await capture('sleep-sheet');
     await act('mopen','all'); await page.locator('.night-context summary').click(); await capture('last-night');
@@ -163,12 +161,12 @@ try {
     await capture('morning-words');
     await act('qnext');
     await capture('today-after-morning');
-    assert.equal(await page.locator('.nstep > summary').count(), 1);
-    await page.locator('.nstep > summary').click();
-    assert.ok(await page.locator('.nstep .stepact').isVisible());
-    await page.locator('.nstep > summary').click();
+    assert.equal(await page.locator('.dl-step > summary').count(), 1);
+    await page.locator('.dl-step > summary').click();
+    assert.ok(await page.locator('.dl-step .stepact').isVisible());
+    await page.locator('.dl-step > summary').click();
     // A saved check-in is edited from its Log entry.
-    await tab('log');
+    await tab('log'); await act('lldone');
     await page.locator('.ll-row').filter({hasText:'Check-in'}).first().click();
     await act('qnext'); await question('energy');
     assert.equal(await page.locator('.ck-opt.on').textContent(),'Drained');
@@ -249,8 +247,8 @@ try {
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).quizDone.evening),active);
     // With the evening review saved, Today says the day is done and keeps the scores and progress above it.
     await tab('today'); await capture('today-done');
-    assert.match(await page.locator('.today-done').textContent(), /Done for today/);
-    assert.equal(await page.locator('.today-action').count(),0);
+    assert.match(await page.locator('.dl-done').textContent(), /Done for today/);
+    assert.equal(await page.locator('.dl-step, .dl-row.ring').count(),0);
     assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /kcal/);
     await tab('log');
     if (await page.locator('#view [data-act="llstepday"][data-id="1"]').isEnabled()) await act('llstepday','1');
@@ -284,12 +282,14 @@ try {
       await act('llback');
     }
     await page.locator('.ll-tile[data-id="bp"]').click(); await page.locator('#ll-sys').fill('121'); await page.locator('#ll-dia').fill('77'); await act('llbp');
+    if (!await page.locator('.ll-rows').count()) await act('lldone');
     assert.match(await page.locator('.ll-rows').textContent(),/Blood pressure121\/77/);
     // The Undo message leaves the symbols at the foot free, and the first tap after typing a fix lands.
     assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.ll-foot button')].every(b=>{ const r=b.getBoundingClientRect(), at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return b.contains(at); }) && document.querySelector('#toast').classList.contains('on')),'the message covers nothing at the foot at '+width);
     await page.locator('.ll-row').filter({hasText:'Blood pressure'}).first().click(); await page.locator('#ll-sys').click(); await page.locator('#ll-sys').fill('124');
     { const x=await page.locator('.ll-sheet .sk-x').boundingBox(); await page.mouse.move(x.x+x.width/2,x.y+x.height/2); await page.mouse.down(); await page.waitForTimeout(60); await page.mouse.up(); }
     assert.equal(await page.locator('.ll-sheet').count(),0,'one tap on the X closes a sheet that was typed in');
+    if (!await page.locator('.ll-rows').count()) await act('lldone');
     assert.match(await page.locator('.ll-rows').textContent(),/Blood pressure124\/77/);
     await page.locator('.ll-row').filter({hasText:'Blood pressure'}).first().click(); await page.locator('#ll-sys').fill('130'); await page.locator('#ll-dia').click();
     await page.locator('#toast button').click(); assert.equal(await page.locator('#ll-sys').inputValue(),'124','Undo puts the old number back in its box');
@@ -360,21 +360,23 @@ try {
     await tab('today');
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector("#view").textContent)), 'nothing from Care is on Today at '+width);
     await tab('trends'); await capture('trends');
-    // One list of ten subjects and the checkups, and small squares under it, with nothing cut off.
+    // Eight subjects and More, three across and all the same size, with nothing cut off, and no scrolling to reach them.
     const allFit = sel => page.evaluate(sel => { const L = [...document.querySelectorAll(sel)]; return L.length && L.every(e => e.getBoundingClientRect().height >= 44 && e.scrollWidth <= e.clientWidth+1 && e.getBoundingClientRect().right <= innerWidth); }, sel);
-    assert.ok(await allFit('.hl-subs > button') && await page.locator('.hl-subs > button').count() === 11, 'Health lists its subjects at '+width);
-    assert.ok(await allFit('.hl-tiles > button'), 'the squares fit at '+width);
+    assert.ok(await allFit('.hl-grid > button') && await page.locator('.hl-grid > button').count() === 9, 'Health lists its subjects at '+width);
+    assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.hl-grid > button')].map(e => e.getBoundingClientRect()), dock = document.querySelector('#tabs').getBoundingClientRect().top; return new Set(r.map(x => Math.round(x.left))).size === 3 && new Set(r.map(x => Math.round(x.width)+'x'+Math.round(x.height))).size === 1 && r.every(x => x.bottom <= dock); }), 'the tiles are three across, all alike and above the tabs at '+width);
+    await act('bsheet','more'); assert.ok(await allFit('.sheet .hl-grid > button') && await allFit('.hl-tiles > button'), 'More fits at '+width); await page.locator('#view .shead [data-act="bclose"]').click();
     for (const k of ['sleep','heart','bp','move','fit','food','body','labs','mind','priv']) {
+      if (k === 'mind' || k === 'priv') await act('bsheet','more');
       await act('vtopic',k); await capture('health-'+k);
       assert.ok(await page.evaluate(() => [...document.querySelectorAll('#view .card, #view .hl-read, #view .hl-days button, #view .hl-tiles button, #view .hl-next button')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'nothing spills on the '+k+' page at '+width);
       await act('vback');
     }
-    await act('vtab','help'); await capture('trends-help');
+    await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-help');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
     await tab('trends'); await act('vtopic','sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.pt-part')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'the points of a score are listed at '+width);
     await page.locator('#view .shead [data-act="vpts"]').click();
-    await tab('trends'); await act('vtab','back'); await act('vusual'); await capture('trends-usual');
+    await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('vusual'); await capture('trends-usual');
     assert.ok(await page.evaluate(() => document.querySelectorAll('.sk-sleep').length === 1 && document.querySelectorAll('.week-view [data-act="vweek"]').length === 3), 'this week against your usual keeps its three areas at '+width);
     for (const key of ['total','hrv','activeCal']) {
       await act('vweek',key); await capture('week-'+key);
@@ -397,13 +399,13 @@ try {
     });
     assert.ok(await chartFits(), 'the change and the entire chart fit on screen at '+width);
     // Exercise visible controls, including search and the chart's return path.
-    await tab('trends'); await act('vbrowse'); await page.locator('#tq').click();
+    await tab('trends'); await act('bsheet','more'); await act('vbrowse'); await page.locator('#tq').click();
     assert.ok(await page.locator('#tq').evaluate(el => document.activeElement === el));
     await page.locator('#tq').fill('heart'); await capture('trends-search');
     assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'tq' && document.querySelectorAll('#tlist .trow').length >= 2 && !document.querySelector('#tlist .ptile')), 'search keeps the cursor and narrows the list at '+width);
     await act('vopen','recovery:rhr');
     assert.equal(await page.locator('.ex-name h2').textContent(), 'Resting heart rate', 'a found metric becomes the chart at '+width);
-    await tab('trends'); await act('vbrowse'); await act('vgrp','move'); await capture('trends-browse');
+    await tab('trends'); await act('bsheet','more'); await act('vbrowse'); await act('vgrp','move'); await capture('trends-browse');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .ptile, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
     await act('vopen','activity:steps'); await capture('trends-movement');
     const picked = () => page.locator('.ex-range [aria-pressed="true"]').getAttribute('data-range');
@@ -416,19 +418,19 @@ try {
     assert.match(await page.locator('.ex-card .hl-i').textContent(), /Heart rate variability/, 'the chart says what its number is at '+width);
     // Seven weekday columns inside their card, wide enough to read.
     assert.ok(await page.evaluate(() => { const d = document.querySelector('.ex-week'), c = d.closest('.card').getBoundingClientRect(), b = [...d.querySelectorAll('.pt-cols > div, .wkbars > div')].map(e => e.getBoundingClientRect()); return b.length === 7 && b.every(r => r.left >= c.left-1 && r.right <= c.right+1 && r.width >= 20); }), 'the weekday bars sit inside the card at '+width);
-    await tab('trends'); await act('vbrowse'); await act('vopen','sleep:total');
+    await tab('trends'); await act('bsheet','more'); await act('vbrowse'); await act('vopen','sleep:total');
     assert.equal(await page.locator('.ex-name h2').textContent(), 'Time asleep');
     await act('vaffects'); await capture('trends-affects'); await act('vback');
     assert.equal(await page.locator('.ex-name h2').textContent(), 'Time asleep');
-    await tab('trends'); await act('vbrowse'); await act('vgrp','heart');
+    await tab('trends'); await act('bsheet','more'); await act('vbrowse'); await act('vgrp','heart');
     await page.locator('#metric-groups [data-id="recovery:hrv"]').click();
     await act('vcmp'); await capture('trends-compare-sheet');
     await act('vcmpset','total'); await capture('trends-compare');
     assert.equal(await page.locator('.tchart path.over').count() >= 1, true, 'the second metric is drawn at '+width);
-    await tab('trends'); await act('vtab','targets'); await capture('trends-targets');
+    await tab('trends'); await act('bsheet','more'); await act('vtab','targets'); await capture('trends-targets');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.tgrow')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1 && e.querySelector('.tgp').getBoundingClientRect().right <= e.getBoundingClientRect().right+1); }), 'each target is one row with its standing at '+width);
     await tab('trends'); await act('settings'); await act('setback');
-    assert.ok(await page.locator('.hl-subs').count() === 1,'Settings opened from Trends goes back to it');
+    assert.ok(await page.locator('.hl-long').count() === 1,'Settings opened from Trends goes back to it');
     // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
     // A fixed clock, so the planted nights (and whether the pattern holds up) don't change with the day CI runs.
     await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
@@ -445,9 +447,9 @@ try {
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
-    await tab('trends'); await act('vtab','help'); await capture('trends-pattern');
+    await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-pattern');
     assert.ok(await page.evaluate(() => { const b = [...document.querySelectorAll('.pt-card .pt-bar')].map(e => [e, e.closest('.pt-card').getBoundingClientRect()]); return b.length >= 2 && b.every(([e, c]) => e.getBoundingClientRect().right <= c.right && e.scrollWidth <= e.clientWidth+1); }), 'the pattern that held up is on Points, its two bars inside their card at '+width);
-    await tab('trends'); await act('vmoves'); await capture('patterns');
+    await tab('trends'); await act('bsheet','more'); await act('vmoves'); await capture('patterns');
     assert.equal(await page.locator('.ntp .pt-bar').count(),2,'both kinds of night are shown');
     await page.locator('#more-patterns > summary').click();
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);
@@ -475,7 +477,7 @@ try {
     await act('mckopen','dental'); await capture('checkups-had-it');
     await act('mback'); await act('mback');
     await capture('today-after-gym');
-    await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
+    await tab('trends'); await act('vtopic','fit'); await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
     await act('mbalsore','legs'); await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('balance-end');
     const whole = () => page.evaluate(() => { const b = document.querySelector('.bal-run .btn').getBoundingClientRect(), l = [...document.querySelectorAll('.bal-run button')].pop().getBoundingClientRect(); return b.height >= 44 && l.bottom <= innerHeight && getComputedStyle(document.getElementById('tabs')).display === 'none'; });
     await act('mbalgo'); await capture('balance-move'); assert.ok(await whole(),'a move fits the screen at '+width);

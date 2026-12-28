@@ -34,7 +34,7 @@ var FOLDS = ['blood', 'fit', 'later', 'parts', 'beyond'], seen = {};
   var keys = (B.html().match(/data-act="mroadstep" data-id="(\w+)"/g) || []).map(function (x) { return /data-id="(\w+)"/.exec(x)[1]; }).filter(function (k, i, a) { return a.indexOf(k) === i; }); check('at most two steps for ' + who, keys.length <= 2, B);
   keys.forEach(function (k) { seen[k] = 1; B.click('mroadstep', k); check(k + ' has its page for ' + who, clean(B) && /When it changes/.test(B.text()), B); B.back(); });
   B.click('mroadset'); check('settings open for ' + who, clean(B) && /Steps at once/.test(B.text()), B); B.back(); B.click('mroadfit'); check('the fitness check opens for ' + who, clean(B) && /Push-ups in a row/.test(B.text()), B);
-  check('Back returns to the roadmap, then to Today', B.back() && /<h1>Roadmap/.test(B.html()) && B.back() && /week-entry/.test(B.html()) && clean(B), B);
+  check('Back returns to the roadmap, then to Today', B.back() && /<h1>Roadmap/.test(B.html()) && B.back() && /day-line/.test(B.html()) && clean(B), B);
 }); }); });
 [{ short: 150, easy: 100, str: 45, steps: 11000 }, { easy: 100, str: 45, steps: 4000 }].forEach(function (o, i) { var B = open(person(o)), k = ['longer', 'steps'][i]; check('a person short on ' + k + ' gets that step', new RegExp('data-act="mroadstep" data-id="' + k + '"').test(B.html()) && clean(B), B); B.click('mroadstep', k); check('with its page', clean(B) && /When it changes/.test(B.text()), B); seen[k] = 1; });
 check('those people were given different steps', Object.keys(seen).length >= 5);
@@ -62,7 +62,7 @@ close.click('mroadstep', 'easy'); check('the step says why it stayed', /Last wee
 /* ---------- Sunday ---------- */
 A = open(person({ end: '2026-12-14' }), '2026-12-14'); S = A.st(); [2, 4].forEach(function (i) { LS.add(S, 'cardio', { activity: 'Bike', min: 45 }, { at: add('2026-12-14', i) + 'T17:00' }); }); A = open(S, '2026-12-20', 18);
 check('Sunday looks back at the week and says what happens from tomorrow', /Sunday look-back/.test(A.text()) && /From tomorrow it/.test(A.text()) && clean(A), A);
-A.back(); check('and Today has one Sunday row', /Your week (Your look-back|\d+ )/.test(A.text()) && !/Longevity roadmap/.test(A.text()), A);
+A.back(); check('and Today no longer asks once it was opened', !/class="dl-row" data-act="mopen" data-id="whole"/.test(A.html()) && !/Longevity roadmap/.test(A.text()), A);
 A.click('mopen', 'whole'); check('which carries the same look-back', /Sunday look-back/.test(A.text()) && /From tomorrow it/.test(A.text()) && /Your one next step/.test(A.text()) && clean(A), A);
 A.click('mopen', 'roadmap'); A.back(); check('and the roadmap goes back to it', /Whole health/.test(A.text()), A);
 

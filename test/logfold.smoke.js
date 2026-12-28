@@ -48,10 +48,11 @@ function count(re) { return (html().match(re) || []).length; }
   tabTo('log');
   check('Log shows its symbols and the plus', /class="ll-foot"/.test(html()) && /class="ll-plus"/.test(html()));
   check('the timeline has no separate sexual health tile', !/data-id="sex"/.test(html()));
-  check('what is logged is on the page, one line each', count(/class="ll-row"/g) === 3 && !/Tag last night/.test(html()));
-  check('calories lead the day totals even before any food', /class="ll-totals"[^>]*>(?:(?!<b>)[\s\S])*<b>– kcal<\/b>/.test(html()));
+  check('what is logged is folded', count(/class="ll-row"/g) === 0 && /3 logged/.test(html())); click('lldone');
+  check('and opens to one line each', count(/class="ll-row"/g) === 3 && !/Tag last night/.test(html()));
+  check('Food is at the top even before any food', /class="ll-totals"[^>]*>(?:(?!<b>)[\s\S])*<b>Food<\/b>/.test(html()));
   var S2 = st(); ['Oats', 'Eggs', 'Toast'].forEach(function (nm) { ctx.LumenStore.add(S2, 'food', { name: nm }); }); nat.state = JSON.stringify(S2);
-  ctx.__lumenBoot('T'); tabTo('log');
+  ctx.__lumenBoot('T'); tabTo('log'); click('lldone');
   check('a long day lists every entry without tools', count(/class="ll-row"/g) === 6 && !/Move entries/.test(html()));
   click('llopen','tools');
   check('the three-dot button keeps every entry and offers the correction tools', count(/class="ll-row"/g) === 6 && /Move entries to another day/.test(html()) && /Tag last night/.test(html()) && /Fix a wrong unit/.test(html()));
@@ -60,7 +61,7 @@ function count(re) { return (html().match(re) || []).length; }
   click('llopen','tools'); click('llpage','lbulk');
   check('moving entries lists every one', count(/data-act="lbulkpick"/g) === 6);
   ctx.Lumen.back();
-  check('and Back returns to the day', count(/class="ll-row"/g) === 6);
+  check('and Back returns to the day', /6 logged/.test(html()));
   click('fopen','events');
   check('one quick water repeat', count(/data-act="lldrink" data-id="water\|/g) === 1);
   click('llshut');

@@ -39,7 +39,7 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
 { // No ring, no steps.
   const S = periods(person({ cycle: { on: true, asked: true }, glp: { on: true, name: 'Example', dose: '5 mg', every: 7 } }), ['2026-09-14', '2026-10-13', '2026-11-11']); LS.add(S, 'glp', { dose: '5 mg' }, { at: '2026-12-03T09:00' }); LS.add(S, 'food', { name: 'Soup', kcal: 300 }, { at: '2026-12-01T12:00' });
   const A = open(S, '2026-12-01T10:00:00'); A.tab('today');
-  check('without a ring, Today still shows the cycle and the GLP-1 log', /Cycle Day 21/.test(A.text()) && /data-id="glp"/.test(A.html()), A.text());
+  check('without a ring, Today still shows the cycle', /Cycle Day 21/.test(A.text()), A.text()); A.tab('log'); A.click('fopen', 'events'); check('and the GLP-1 log is one of the kinds', /data-act="llkind" data-id="glp"/.test(A.html()), A.text());
   const N = open(person(), '2026-12-01T10:00:00'), t = N.text();
   check('a new phone shows the way to a ring before any empty box', /Connect your ring/.test(t) && !/Awaiting data/.test(t.split('Connect your ring')[0]), t);
 }
@@ -53,8 +53,8 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
 { // Four hours of sleep with a calm heart; then no sleep at all.
   const S = nights(person(), '2026-11-01', 40, d => d === '2026-12-10' ? { total: 14400, timeInBed: 15000, bedStart: '2026-12-10T02:30:00-07:00' } : null), A = open(S, '2026-12-10T10:00:00'); A.tab('today');
   check('a calm heart after four hours still gives a low Readiness, and says why', /Only 4h 00m of sleep, so readiness stops at 45/.test(A.text()), A.text());
-  const T = nights(person(), '2026-11-01', 40, (d, i) => i > 26 ? { total: 19800 } : null); T.days['2026-12-10'] = { src: 'ring', steps: 900, stepsSrc: 'hc' }; const B = open(T, '2026-12-10T12:30:00'); B.tab('today');
-  check('sleep debt says when last night is not in it', /short over two weeks, last night not counted/.test(B.text()), B.text());
+  const T = nights(person(), '2026-11-01', 40, (d, i) => i > 26 ? { total: 19800 } : null); T.days['2026-12-10'] = { src: 'ring', steps: 900, stepsSrc: 'hc' }; const B = open(T, '2026-12-10T12:30:00'); B.tab('today'); B.ring('sleep');
+  check('sleep debt says when last night is not in it', /over two weeks, last night not counted/.test(B.text()), B.text());
 }
 { // Two weeks away, and a first morning.
   let w = null; const S = nights(person(), '2026-10-20', 41); open(S, '2026-12-13T10:00:00', { ring: { paired: true, battery: 60, lastSync: new Date('2026-11-29T21:00:00').getTime() }, answer: (m, a) => { if (m === 'setWidget') w = a.data; } });

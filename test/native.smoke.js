@@ -121,7 +121,7 @@ flush(function () {
         flush(function () {
           var st = JSON.parse(nat.state), w = st.log.filter(function (e) { return e.type === 'weight'; })[0];
           check('weight saved in kg', w && Math.abs(w.kg - 81.647) < 0.01 && /T07:15$/.test(w.at));
-          check('log shows the weight in pounds', /180 lb/.test(html()));
+          click({ 'data-act': 'lldone' }); check('log shows the weight in pounds', /180 lb/.test(html()));
           var c = nat.exportCalls[nat.exportCalls.length - 1];
           check('automatic folder write sends only changed files', c && c.auto && c.names.indexOf('lumen-body.csv') >= 0 && c.names.indexOf('lumen-food.csv') < 0);
           // Habits and to-dos an older Lumen kept stay in the saved file, out of the way.

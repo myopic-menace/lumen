@@ -71,5 +71,8 @@ They are drawn in `SVG` in `assets/web/js/app.js`, on a 24 by 24 grid.
 | `book` | What studies found |
 | `ask` | A question for a doctor |
 | `sync` | Syncing the ring |
+| `folder` | Backup |
+| A ring round a symbol, in Health | How it is going: full is good, two thirds is getting there, one third with a ! needs work, an empty ring has nothing to say yet. The spoken name says it too |
+| A number with a plus | That many more wait on Log |
 | ↑ ↓ | More or less than before. The colour says whether that is good, bad or neither |
 | i in a circle | An explanation, opened with a tap |
