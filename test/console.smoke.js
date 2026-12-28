@@ -953,7 +953,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.79: a rough night with nothing logged reads as possible illness', /Possible early signs of illness/.test(I0.text()), I0);
   var drank = roughNight(); LS.add(drank, 'alcohol', { drinks: 3 }, { at: ago(1) + 'T20:30' });
   var I1 = app(drank, { clock: { now: NOON } }); I1.tab('today'); I1.ring('readiness');
-  check('0.79: the same night after drinks does not, and says why', /You logged drinks the evening before, which usually does this/.test(I1.text()) && !/Possible early signs of illness/.test(I1.text()) && !/Signs your body is fighting something/.test(I1.text()), I1);
+  check('0.145: the same night after drinks keeps the caution, and mentions the drinks', /Possible early signs of illness[^.]*(\.\d[^.]*)*\. Take it easy, and watch for symptoms\. You also logged drinks the evening before\./.test(I1.text()) && !/usually does this/.test(I1.text()), I1);
 
   /* ---------- 0.80: a difference smaller than chance is not called a change; units and names as the person reads them ---------- */
   // Sixty nights of HRV with the same night-to-night swings (they average out to 45), the newest thirty moved by `shift`.
