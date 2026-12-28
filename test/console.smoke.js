@@ -389,10 +389,10 @@ check('nine nights: the roadmap opens, gives no score and invents none', /<h1>Ro
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs','mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
-[['heart', 65], ['sleep', 99], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
-check('0.140: the first page names the one thing worth most', /\+15 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
+[['heart', 71], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
+check('0.140: the first page names the one thing worth most', /\+13 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Heart rate asleep\. Studied, not sure yet for you\. \+15 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /HRV[^.]*\. Studied, not sure yet for you\. \+13 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -400,7 +400,7 @@ check('0.97: with too few days either way a suggestion says so and shows no bars
   check('0.99: no ring maker scores says how to get them, and nothing is saved', /holds its own scores/.test(C.text()) && JSON.stringify(C.st().days) === had, C);
   var M = usual(); Object.keys(M.days).forEach(function (d) { M.days[d].makerSleep = 78; });
   C = app(M, { clock: { now: NOON } }); C.click('settings'); C.click('xset', 'scorecmp');
-  check('0.99: ring maker scores are set beside Lumen\'s', /Sleep · ring maker 78 Lumen \d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
+  check('0.99: ring maker scores are set beside Lumen\'s', /Sleep · ring maker 78 Lumen (before \d+, now )?\d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
 })();
 A.tab('trends');
 check('0.140: a subject with nothing yet has a dash and no sentence', /Food<\/b><\/span><em class="hl-v no" role="img" aria-label="No readings yet">–/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);

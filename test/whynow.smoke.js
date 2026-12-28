@@ -11,7 +11,7 @@ let A = open(8); const said = step(A), had = /data-id="why"/.test(A.html());
 check('the next step offers its reason', had, A.text().slice(0, 700));
 A.click('mopen', 'why'); let t = A.text();
 check('the page is about the same step', t.includes(said) && /Your body/.test(t) && /Your week/.test(t) && /The time/.test(t), said + '\n' + t);
-check('it repeats what Readiness says, and never calls that fine', /Readiness 40/.test(t) && /HRV is \d+% below your normal\./.test(t) && !/Nothing in it says/.test(t), t);
+check('it repeats what Readiness says, and never calls that fine', /Readiness 4\d/.test(t) && /HRV is \d+% below your normal\./.test(t) && !/Nothing in it says/.test(t), t);
 check('no blanks or stray words', !/undefined|NaN|null|\[object/.test(t) && !A.errors.length, t);
 A.click('mopen', 'roadmap'); check('the roadmap opens from it', /^\s*Roadmap /.test(A.text())); A.back(); check('and Back returns to it', /Why this, why now/.test(A.text()));
 A.back(); check('and then to Today', /Good Morning/i.test(A.text()));

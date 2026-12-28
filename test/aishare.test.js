@@ -42,6 +42,11 @@ LS.add(S, 'metric', { name: 'HbA1c', value: 5.4, unit: '%', entered: '5.40' }, {
 S.days[day].hrDay = [[600, 70, 40, 12, 12], [610, 80, 40, 12, 12]]; S.days[day].hrNight = [[0, 60], [500, 50], [1000, 55]]; S.days[day].newReading = 7.5;
 S.visit = { note: 'Ask about sleep' };
 var out = AI.build(ctx(S)), T = out.text;
+// 0.145: the words are checked against the scores themselves, so they can't fall behind again.
+[['readiness_score', 'readiness'], ['sleep_score', 'sleep'], ['movement_score', 'activity']].forEach(function (x) {
+  var said = (new RegExp('- ' + x[0] + ':[^\\n]*').exec(T) || [''])[0], parts = SC.day(S.days, day, { train: function () { return { mod: 20, vig: 5, str: 10 }; } })[x[1]].parts, on = parts.filter(function (p) { return !p.off; }).map(function (p) { return p.w; }).sort().join();
+  check(x[0] + ' is described with the shares it really has', (said.match(/\d+(?=%)/g) || []).sort().join() === on && parts.filter(function (p) { return p.off; }).every(function (p) { return said.indexOf('up to ' + p.w + ' each') > 0; }), said + ' ' + on);
+});
 Object.keys(LS.TYPES).forEach(function (k) {
   var label = { habit: 'Habits done: Stretch', todo: 'To-dos done: Book the dentist', dailyTag: 'Tags, happened: Late meal', supplement: 'Supplements and meds: Example tablet 1 tablet; Example capsule 2 capsules' }[k] || LS.TYPES[k].label;
   check('a logged ' + k + ' is in the file', T.indexOf('- 12:00 ' + label) >= 0 || T.indexOf(' ' + label) >= 0, T.slice(T.indexOf('## Everything logged'), T.indexOf('## Everything logged') + 2500));

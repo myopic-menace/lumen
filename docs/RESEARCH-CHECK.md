@@ -47,6 +47,8 @@ and nothing needed changing. The ones marked there as Lumen's guess are still gu
 |---|---|---|
 | Blood pressure, smoking, cholesterol, blood sugar and waist count in Longevity | Having none of five such risks at age 50 went with more than 10 more years of life than having all five. The size of each step is judgment, and waist stands in for the study's weight | Global Cardiovascular Risk Consortium, NEJM 2025 (2 million adults) |
 | Illness needs temperature or breathing | A fast heart and a low HRV move together after a drink, a late meal or a hard day, so the two are one sign | Judgment, from made-up nights: false flags fell from about 6% to 1% of nights |
+| Readiness judges heart rate asleep against the person's own normal (0.145) | Its level says how fit someone is, not how recovered this morning, and it counted in Longevity already | Buchheit, 2014; Quer et al., 2020 |
+| No points for a clock time of falling asleep (0.145) | The evidence for one best hour is weak; regular timing is what held up | Windred et al., 2024 |
 | Short nights limit Readiness, an estimate weighs 20, odd nights stop at 2 hours | Each made one weak reading count for too much or too little | Judgment |
 
 ## Still judgment
