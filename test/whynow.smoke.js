@@ -5,7 +5,7 @@ const app = require('./page.fixture.js'), fs = require('fs'), path = require('pa
 let n = 0, bad = 0; const check = (name, ok, more) => { n++; console.log((ok ? '  ok ' : 'FAIL ') + name); if (!ok) { bad++; if (more !== undefined) console.log(String(more).slice(0, 1500)); } };
 const T0 = new Date(2026, 11, 21, 8, 15).getTime();
 const seed = (() => { const A = app(null, { clock: { now: T0 } }); A.ctx.window = A.ctx; return vm.runInContext(fs.readFileSync(path.join(__dirname, 'look.seed.js'), 'utf8'), A.ctx); })();
-const open = (hour, f, day = 21) => { const s = JSON.parse(seed), d = '2026-12-' + day; s.quizDone = { morning: d }; s.longPlan = { seen: true }; s.hrAge = 38; s.sex = 'm'; s.log = s.log.filter(e => !(e.type === 'dailyTag')); if (f) f(s, d); const A = app(s, { native: true, clock: { now: new Date(2026, 11, day, hour, 15).getTime() } }); A.flush(); return A; };
+const open = (hour, f, day = 21) => { const s = JSON.parse(seed), d = '2026-12-' + day; s.quizDone = { morning: d }; s.longPlan = { seen: true }; s.nextSkip = { day: d, keys: ['nalight:'] }; s.hrAge = 38; s.sex = 'm'; s.log = s.log.filter(e => !(e.type === 'dailyTag')); if (f) f(s, d); const A = app(s, { native: true, clock: { now: new Date(2026, 11, day, hour, 15).getTime() } }); A.flush(); return A; };
 const step = A => { const m = /One next step\s+(.{3,60}?) (You usually|About when|None|\d+ of|Outside|\d+ exercises|Push day|The small|Readiness|Short|A minimum)/.exec(A.text()); return m ? m[1] : A.text().slice(0, 400); };
 let A = open(8); const said = step(A), had = /data-id="why"/.test(A.html());
 check('the next step offers its reason', had, A.text().slice(0, 700));
