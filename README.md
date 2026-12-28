@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.145.0** · [Readiness against your own normal](releases/notes-0.145.0.md)
+
 **0.144.0** · [Scores that tell you more](releases/notes-0.144.0.md)
 
 **0.143.1** · [Movement counts workouts right](releases/notes-0.143.1.md)

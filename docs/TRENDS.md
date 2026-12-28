@@ -66,10 +66,10 @@ suggestion, the forecast when it has beaten the plain average, what holds up, an
 (`explore`, `patterns`, `recovery`, `habits` and so on) still open the right page (`SUBJOLD`). `test/health.smoke.js` opens
 every subject, every link on it and the way back.
 
-## Scoring (0.144.0)
+## Scoring (0.145.0)
 
 `js/score.js` turns readings into the three daily scores; `js/longevity.js` adds up a day's training and works out the
-long-term Longevity score. `goals.rules === 'before'` is the scoring up to 0.143, kept only for Settings, How scores work, Scores before and
+long-term Longevity score. `goals.rules === 'before'` is the scoring up to 0.143 (0.144 and 0.145 came out the same day, so one mark covers both), kept only for Settings, How scores work, Scores before and
 now. No score is ever saved, so a change of rules rescales every past day the same way and
 the readings stay as they were. The charts say when the scoring last changed (`SCORED`, `scoredNote`, shown for 90 days).
 
@@ -78,18 +78,21 @@ overdoing it. The directions come from the studies named in `METHODS`; the exact
 judgment, and no study has tested these scores as a whole. [RESEARCH-CHECK.md](RESEARCH-CHECK.md) lists each rule, its
 source and whether it held up.
 
-- **Sleep (one night):** length 45, closeness to the usual time 25, efficiency 18, time asleep by 12. At most 25 points
+- **Sleep (one night):** length 50, closeness to the usual time 30, efficiency 20. No clock time earns points. At most 25 points
   above the length's own points. `sleepSpan` scores 28 or 90 nights, where regular timing and average length weigh the same.
+  Times of night are points on a circle: compare them with `clockGap` and average them after `unwrap`, never raw.
   A night more than 2 hours off the usual counts as 2 hours (`spread`), so a few odd nights don't stand for 90.
 - **Readiness:** heart rate asleep 46, HRV last night 27, HRV over 7 days 27. Temperature and breathing only take
-  points off, up to 12.5 each (`off`), and 100 needs both. Normal is
+  points off, up to 12.5 each (`off`), and 100 needs both. Each is judged against the person's
+  own normal, which earns 78, so 100 is a great day for that person. How low the heart rate runs counts in Longevity only. Normal is
   the 60 nights before the last 7 (`normal`), or, with cycle tracking on, the same half of earlier cycles (`sameHalf`).
-  Only warmth costs temperature points. Two illness signs stop it at 40, and one of them has to be temperature or
-  breathing. A fast heart with a low HRV far off normal, or for two nights, only says to take it easy (`illness().easy`).
+  Only warmth costs temperature points. Two illness signs stop it at 40, early estimates too, and one of them has to be temperature or
+  breathing. Drinks the evening before are mentioned and change nothing. A fast heart with a low HRV far off normal, or for two nights, only says to take it easy (`illness().easy`).
   A short night limits it (`C.short`, naps counted): 3 h stops it at 30, 4 h at 45, 5 h at 55, 6 h at 85, no limit from
   6.5 h. Before there is a normal, sleep is part of the early estimate. The words start at 80, 60, 47 and 40 (`READY`).
 - **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Active calories earn nothing. A walk at
-  1.34 m/s or more, by distance or the ring's motion, counts as moderate whatever the heart rate (`autowalk.js` `brisk`). Rest
+  1.34 m/s or more, by distance or the ring's motion, counts as moderate whatever the heart rate (`autowalk.js` `brisk`). Minutes with heart rate count as measured; the rest of the
+  session is estimated from them and from its name or rating, the measured part counting fully from half the session. Rest
   days are left out of the step average. Today's score fades out the day about to leave the window (`activityLive`).
 - **Longevity (90 days):** cardio fitness 35 (20 when it is an estimate), sleep 25, movement 25, resting heart rate 15, multiplied together so a weak
   part pulls it down. It stops at 80 with a part under 50, and at 90 without a measured VO2 max. A test at altitude is compared

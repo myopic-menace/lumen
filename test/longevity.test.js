@@ -33,22 +33,22 @@ ok('sleep over 28 nights matches the examples Everett was shown', () => {
   const s = SC.sleepSpan(person({ ...best, wob: i => ({ on: i % 2 ? 24 : 21 }) }), END); near(s.score, 40, 2, 'swinging bedtime');
   assert.equal(SC.sleepSpan(person(best, 10), END).score, null);
 });
-ok('readiness: an ordinary night is not a 100, a recovered one with a low heart rate is', () => {
+ok('readiness: an ordinary night is not a 100, one well above your own normal is', () => {
   const wave = i => ({ hrv: 80 * Math.exp(0.1 * Math.sin(i)), hr: 46 });
-  const o = SC.readiness(person({ ...best, wob: i => i ? wave(i) : { hrv: 80 } }), END, {}).score; assert.ok(o >= 85 && o < 100, 'ordinary ' + o);
-  assert.equal(SC.readiness(person({ ...best, wob: i => i < 7 ? { hrv: 95 } : wave(i) }), END, {}).score, 100);
-  const typical = SC.readiness(person({ ...best, hr: 63, wob: i => i ? { hrv: 80 * Math.exp(0.1 * Math.sin(i)) } : { hrv: 80 } }), END, {}).score; near(typical, 65, 3, 'typical adult');
+  const o = SC.readiness(person({ ...best, wob: i => i ? wave(i) : { hrv: 80 } }), END, {}).score; assert.ok(o >= 72 && o < 100, 'ordinary ' + o);
+  assert.equal(SC.readiness(person({ ...best, wob: i => i < 7 ? { hrv: 95, hr: 43 } : wave(i) }), END, {}).score, 100);
+  const typical = SC.readiness(person({ ...best, hr: 63, wob: i => i ? { hrv: 80 * Math.exp(0.1 * Math.sin(i)) } : { hrv: 80 } }), END, {}).score; near(typical, 78, 3, 'typical adult: the level is judged in Longevity, not here');
 });
 ok('readiness: heart rate above normal costs, and sleep is not counted twice', () => {
-  const d = person({ ...best, wob: i => i ? {} : { hr: 52 } }), a = SC.readiness(d, END, {});
-  near(a.parts[0].score, 87 - 54, 1); assert.ok(!a.parts.some(p => p.k === 'Last night\'s sleep'));
+  const d = person({ ...best, wob: i => i ? {} : { hr: 47.5 } }), a = SC.readiness(d, END, {});
+  near(a.parts[0].score, 55, 1); assert.ok(!a.parts.some(p => p.k === 'Last night\'s sleep'));
   const b = SC.readiness(person({ ...best, wob: i => i ? {} : { h: 6.6 } }), END, {}).score; assert.equal(b, SC.readiness(person(best), END, {}).score);
 });
 ok('readiness: two warning signs stop it at 40', () => {
   const r = SC.readiness(person({ ...best, wob: i => i ? {} : { temp: 0.8, resp: 15.5 } }), END, {}); assert.ok(r.score <= 40); assert.match(r.notes[0], /illness/);
 });
 ok('a normal leaves the last 7 nights out', () => {
-  const r = SC.readiness(person({ ...best, wob: i => i < 7 ? { hr: 52 } : {} }), END, {}); near(r.parts[0].score, 33, 1);
+  const r = SC.readiness(person({ ...best, wob: i => i < 7 ? { hr: 49 } : {} }), END, {}); near(r.parts[0].score, 25, 1);
 });
 ok('movement matches the examples Everett was shown', () => {
   const m = (st, t) => SC.activity(person({ ...best, steps: st }), END, { train: week(...t) }).score;
@@ -67,6 +67,25 @@ ok('today never drops at midnight', () => {
   near(SC.activityLive(d, next, g, 0.001).score, SC.activity(d, END, g).score, 1);
 });
 ok('movement waits for 4 days and never scores a gap', () => { assert.equal(SC.activity(person(best, 3), END, { train: x => x > SC.addDays(END, -3) ? week(300, 75, 90)(x) : null }).score, null); assert.equal(SC.activity({}, END, {}), null); });
+ok('a workout partly measured: no cliff at half, and measured minutes count as measured', () => {
+  const eq = (e, z, b) => { const t = LG.train([{ type: 'cardio', activity: 'Ride', min: 60, ...e }], () => z, b); return [t.mod, t.vig]; };
+  let was = null; for (let m = 0; m <= 60; m++) { const v = eq({}, [0, m, 0, 0, 0, 0])[0]; if (was !== null) assert.ok(v <= was + 1e-9 && was - v <= 3.1, m + ' easy minutes: ' + was + ' to ' + v); was = v; }
+  near(eq({}, [0, 29, 0, 0, 0, 0])[0], 0, 2); assert.equal(eq({}, [0, 30, 0, 0, 0, 0])[0], 0); assert.equal(eq({}, null)[0], 60);
+  // Ten measured hard minutes stay ten hard ones, and the session is never longer than it was.
+  const [m, v] = eq({}, [0, 0, 0, 0, 10, 0]); assert.ok(v >= 10); near(m + v, 60, 1e-9); assert.ok(eq({ effort: 9 }, [0, 10, 0, 0, 0, 0])[1] > 30);
+  for (const z of [[0, 5, 9, 3, 2, 0], [0, 40, 40, 20, 20, 0]]) assert.ok(eq({}, z).reduce((a, b) => a + b) <= 60 + 1e-9);
+  assert.equal(eq({}, [0, 60, 0, 0, 0, 0], () => 45)[0], 45);
+});
+ok('a night and a season of nights: the clock is a circle, and no hour on it earns points', () => {
+  // Bedtime moves in five-minute steps right around the clock, always the same every night.
+  for (let h = 0; h < 24; h += 1 / 12) { const d = person({ ...best, on: h }), s = SC.sleepScore(d, END, {}); assert.equal(s.score, 100, h + ' ' + JSON.stringify(s.parts)); if (h % 1 === 0) assert.equal(SC.sleepSpan(d, END, 90, 28).score, 100); }
+  // Mid-sleep a minute either side of 6 PM, by turns: a steady sleeper.
+  const d = person({ ...best, wob: i => ({ on: 13.7 + (i % 2 ? 1 / 60 : -1 / 60) }) }), s = SC.sleepScore(d, END, {});
+  assert.equal(s.score, 100, JSON.stringify(s.parts)); assert.equal(SC.sleepSpan(d, END, 90, 28).score, 100);
+  // A late night still costs its distance from the usual.
+  near(SC.sleepScore(person({ ...best, wob: i => i ? {} : { on: 23.5 } }), END, {}).parts[1].score, 55, 1);
+  assert.equal(SC.clockGap(1439, 1), -2); assert.equal(SC.clockGap(1, 1439), 2); assert.equal(Math.abs(SC.clockGap(0, 720)), 720);
+});
 ok('a day of training: zones, effort, lifting', () => {
   const z = () => [2, 3, 20, 5, 10, 5];
   assert.deepEqual(LG.train([{ type: 'cardio', activity: 'Run', min: 45 }], z), { mod: 25, vig: 15, str: 0 });
@@ -100,7 +119,7 @@ ok('0.143.1: heart rate says how hard, the entry says how long', () => {
   const e = { type: 'cardio', activity: 'Run', min: 60 }, z = (m, v) => () => [0, 0, m, 0, v, 0];
   assert.deepEqual(LG.train([e], z(0, 60)), { mod: 0, vig: 60, str: 0 });
   assert.deepEqual(LG.train([e], z(12, 24)), { mod: 20, vig: 40, str: 0 }, 'a gap in the heart rate is not time off');
-  assert.deepEqual(LG.train([e], z(0, 29)), { mod: 60, vig: 0, str: 0 }, 'under half covered: moderate, as before');
+  { const t = LG.train([e], z(0, 29)); assert.ok(t.vig > 58 && t.vig < 60, 'one minute under half reads like half'); near(t.mod + t.vig, 60, 1e-9); }
   const two = LG.train([{ type: 'cardio', activity: 'Walk', min: 10 }, { type: 'cardio', activity: 'Run', min: 40 }], z(25, 25));
   near(two.mod + two.vig, 50, 1e-9, 'two entries, one recording');
 });

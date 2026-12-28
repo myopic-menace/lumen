@@ -389,10 +389,10 @@ check('nine nights: the roadmap opens, gives no score and invents none', /<h1>Ro
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs','mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
-[['heart', 65], ['sleep', 99], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
-check('0.140: the first page names the one thing worth most', /\+15 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
+[['heart', 71], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
+check('0.140: the first page names the one thing worth most', /\+13 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
-check('0.97: with too few days either way a suggestion says so and shows no bars', /Heart rate asleep\. Studied, not sure yet for you\. \+15 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /HRV[^.]*\. Studied, not sure yet for you\. \+13 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -400,7 +400,7 @@ check('0.97: with too few days either way a suggestion says so and shows no bars
   check('0.99: no ring maker scores says how to get them, and nothing is saved', /holds its own scores/.test(C.text()) && JSON.stringify(C.st().days) === had, C);
   var M = usual(); Object.keys(M.days).forEach(function (d) { M.days[d].makerSleep = 78; });
   C = app(M, { clock: { now: NOON } }); C.click('settings'); C.click('xset', 'scorecmp');
-  check('0.99: ring maker scores are set beside Lumen\'s', /Sleep · ring maker 78 Lumen \d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
+  check('0.99: ring maker scores are set beside Lumen\'s', /Sleep · ring maker 78 Lumen (before \d+, now )?\d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
 })();
 A.tab('trends');
 check('0.140: a subject with nothing yet has a dash and no sentence', /Food<\/b><\/span><em class="hl-v no" role="img" aria-label="No readings yet">–/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
@@ -953,7 +953,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.79: a rough night with nothing logged reads as possible illness', /Possible early signs of illness/.test(I0.text()), I0);
   var drank = roughNight(); LS.add(drank, 'alcohol', { drinks: 3 }, { at: ago(1) + 'T20:30' });
   var I1 = app(drank, { clock: { now: NOON } }); I1.tab('today'); I1.ring('readiness');
-  check('0.79: the same night after drinks does not, and says why', /You logged drinks the evening before, which usually does this/.test(I1.text()) && !/Possible early signs of illness/.test(I1.text()) && !/Signs your body is fighting something/.test(I1.text()), I1);
+  check('0.145: the same night after drinks keeps the caution, and mentions the drinks', /Possible early signs of illness[^.]*(\.\d[^.]*)*\. Take it easy, and watch for symptoms\. You also logged drinks the evening before\./.test(I1.text()) && !/usually does this/.test(I1.text()), I1);
 
   /* ---------- 0.80: a difference smaller than chance is not called a change; units and names as the person reads them ---------- */
   // Sixty nights of HRV with the same night-to-night swings (they average out to 45), the newest thirty moved by `shift`.

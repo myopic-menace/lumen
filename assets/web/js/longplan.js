@@ -25,12 +25,12 @@
   /* ---------- the score, from weeks instead of days (checked against LG.score in the tests) ---------- */
   function sleepPts(W) {
     W = W.filter(function (w) { return w.h !== null && w.h !== undefined; }); if (W.length < 4) return null;
-    var f = function (k) { return avg(W.map(function (w) { return w[k]; })); }, h = f('h'), on = f('on'), mid = W.map(function (w) { return w.on + w.h / 2; }), mm = avg(mid);
+    var f = function (k) { return avg(W.map(function (w) { return w[k]; })); }, h = f('h'), mid = SC.unwrap(W.map(function (w) { return (w.on + w.h / 2) * 60; })).map(function (m) { return m / 60; }), mm = avg(mid);
     // Spread inside each week plus the spread between weeks.
     var pool = function (k, m, c, u) { return Math.sqrt(avg(W.map(function (w, i) { var d = (m[i] - c) * u; return w[k] * w[k] + d * d; }))); };
     var sd = pool('sd', mid, mm, 60), dsd = pool('dsd', W.map(function (w) { return w.h; }), h, 60);
-    var p = [cv(sd, C.spread), cv(h, C.dur), cv(dsd, C.steady), cv(f('eff'), C.eff), cv(on, C.onset)];
-    return Math.min(Math.round((35 * p[0] + 35 * p[1] + 10 * p[2] + 12 * p[3] + 8 * p[4]) / 100), Math.round(Math.min(p[0], p[1]) + 25));
+    var p = [cv(sd, C.spread), cv(h, C.dur), cv(dsd, C.steady), cv(f('eff'), C.eff)], w = SC.SPANW;
+    return Math.min(Math.round((w[0] * p[0] + w[1] * p[1] + w[2] * p[2] + w[3] * p[3]) / 100), Math.round(Math.min(p[0], p[1]) + 25));
   }
   // Blank, like the app, when a week has neither steps nor training.
   function movePts(w, age) {
