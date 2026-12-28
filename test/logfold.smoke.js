@@ -14,7 +14,6 @@ var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('
 els.view.querySelectorAll = function () { return []; };
 var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
 var S0 = LS.migrate({ days: {} }), d = HB.today(S0);
-LS.saveItem(S0, 'todo', { name: 'Call the bank', due: d });
 LS.add(S0, 'water', { ml: 500 });
 LS.add(S0, 'stool', { bristol: 4 });
 LS.add(S0, 'sexual', { with: 'partner' });
@@ -46,8 +45,6 @@ function item(kind, id) { return st().items[kind].filter(function (x) { return x
 function count(re) { return (html().match(re) || []).length; }
 (async function () {
   ctx.__lumenBoot('T');
-  tabTo('habits');
-  check('with no habits, the to-dos are listed and there is no week', /Call the bank/.test(html()) && !/dstrip/.test(html()));
   tabTo('log');
   check('Log shows its symbols and the plus', /class="ll-foot"/.test(html()) && /class="ll-plus"/.test(html()));
   check('the timeline has no separate sexual health tile', !/data-id="sex"/.test(html()));
@@ -79,11 +76,6 @@ function count(re) { return (html().match(re) || []).length; }
   click('ffundo'); click('fback'); await wait();
   check('Undo returns to the diary without the extra serving', !st().log.some(x=>!x.del && x.meal==='dinner') && /Today so far/.test(html()));
   tabTo('today');
-  check('0.37: Today has a Due now card with the to-do due today', /<details class="glass card duenow due-fold" data-fold="due"><summary>[\s\S]*?left</.test(html()) && /Call the bank/.test(html()));
-  var tid = (html().match(/data-act="bduetodo" data-id="([^"]+)"/) || [])[1];
-  click('bduetodo', tid);
-  await wait();
-  check('one tap finishes it and it leaves the card', !/data-act="bduetodo" data-id="' + tid + '"/.test(html()) && st().items.todo.some(function (t) { return t.id === tid && t.lastDone; }));
   check('Today leaves logging shortcuts on Log', !/class="quick"/.test(html()));
   check('no Your day tiles and no sync line when nothing is stale', !/class="dtiles"/.test(html()) && !/class="syncline/.test(html()));
   tabTo('log');

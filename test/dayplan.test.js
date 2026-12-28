@@ -2,12 +2,12 @@
 'use strict';
 var assert = require('assert');
 var LD = require('../assets/web/js/dayshift.js'), MP = require('../assets/web/js/mealplan.js'), FD = require('../assets/web/js/foodday.js'),
-  HB = require('../assets/web/js/habits.js'), QZ = require('../assets/web/js/quiz.js'), CR = require('../assets/web/js/care.js'), AH = require('../assets/web/js/autohabit.js');
+  QZ = require('../assets/web/js/quiz.js'), CR = require('../assets/web/js/care.js');
 var D = '2027-03-03', n = 0;
 function t(name, f) { f(); n++; console.log('  ok ' + name); }
 function day(i) { return '2027-0' + (i < 1 ? '2-' + (28 + i) : '3-0' + i); }
 function state(wake, more) {
-  var S = { days: {}, log: [], items: { food: [{ id: 'f', name: 'Shake', kcal: 400 }], habit: [] }, wakeAnchor: 400,
+  var S = { days: {}, log: [], items: { food: [{ id: 'f', name: 'Shake', kcal: 400 }] }, wakeAnchor: 400,
     foodDay: { mode: 'times', routines: [{ id: 'r', food: 'f', name: 'Shake', times: ['07:00', '09:00', '11:00', '13:00', '13:50'], remind: true }] } };
   if (wake) S.days[D] = { bedStart: '2027-03-02T22:30', bedEnd: D + 'T' + wake };
   return Object.assign(S, more || {});
@@ -55,13 +55,9 @@ t('food reminders move with the times, and only that day', function () {
   var r = FD.reminders(S, now, 2, function () { return []; }, D), at = function (x) { var d = new Date(x.at); return d.getDate() + ' ' + x.title; };
   assert.deepStrictEqual(r.map(at), ['3 9:00 Shake', '3 11:00 Shake', '3 1:00 Shake', '3 1:50 Shake', '4 7:00 Shake', '4 9:00 Shake', '4 11:00 Shake', '4 1:00 Shake', '4 1:50 Shake']);
 });
-t('habits, skincare and the morning check-in move; the evening and to-dos stay', function () {
+t('skincare and the morning check-in move; the evening stays', function () {
   var S = state('08:40'), now = new Date(2027, 2, 3, 8, 45).getTime(), hm = function (x) { var d = new Date(x.at); return d.getHours() * 60 + d.getMinutes(); };
   assert.deepStrictEqual([420, 960, 1020, 1260, 60].map(function (m) { return LD.move(S, D, m); }), [540, 1020, 1020, 1260, 60]);
-  S.items.habit = [{ id: 'h', name: 'Stretch', kind: 'check', target: 1, sched: 'daily', created: '2027-01-01', remind: [600, 1260] }];
-  S.items.todo = [{ id: 'd', name: 'Call', due: D, time: 600, remind: true }];
-  var r = HB.reminders(S, now, 1), g = function (k) { return r.filter(function (x) { return x.key.indexOf(k) === 0; }).map(hm); };
-  assert.deepStrictEqual(g('h:'), [720, 1260]); assert.deepStrictEqual(g('t:'), [600]);
   S.care = { remind: { morning: 450, evening: 1290 } };
   assert.deepStrictEqual(CR.reminders(S, now, 1, function () { return []; }).map(hm), [570, 1290]);
   S.profile = { setupAt: '2027-01-01T08:00', wake: '06:40', bed: '22:30', remind: { morning: true } }; S.quizDone = { setup: '2027-01-01' };
@@ -110,11 +106,6 @@ t('reminders skip the times a planned meal closed, tomorrow too', function () {
   var S = state('06:40', dinner(400)), now = new Date(2027, 2, 2, 20, 0).getTime();
   var r = FD.reminders(S, now, 2, function () { return []; }, '2027-03-02');
   assert.deepStrictEqual(r.map(function (x) { return x.title; }), ['7:00 Shake', '9:00 Shake', '11:00 Shake', '1:50 Shake']);
-});
-t('a last-meal habit is never missed because of a planned meal', function () {
-  var ctx = { today: '2027-03-05' }, x = { k: 'meal', n: 3 }, S = state('06:40'); S.log = [had('21:00', { name: 'Tacos' })];
-  S.days['2027-03-04'] = { bedStart: '2027-03-03T22:30', bedEnd: '2027-03-04T06:40' };
-  assert.strictEqual(AH.check(S, x, D, ctx), 'miss'); S.mealPlan = dinner(800).mealPlan; assert.strictEqual(AH.check(S, x, D, ctx), 'unknown');
 });
 t('plans are kept for two weeks of days', function () {
   var S = {}; for (var i = 10; i < 28; i++) MP.put(S, '2027-01-' + i, { id: 'a', name: 'X', at: '18:00', kcal: 500 });

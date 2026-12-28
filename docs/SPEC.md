@@ -6,7 +6,9 @@ Draft 2 · December 12, 2026 · Private. Not medical advice.
 
 Lumen is a private health coach on the phone. It works with a smart ring directly, with no membership from the ring's maker. It tells you what to do next to get better, instead of only showing scores.
 
-**Goal:** Lumen fully replaces both the ring maker's app and the Habits app. Everything is built directly into Lumen.
+**Since 0.146 (December 28) habits, to-dos and chores are out:** the owner wants Lumen focused on longevity. What is said about them below is history.
+
+**Goal:** Lumen fully replaces the ring maker's app. Everything is built directly into Lumen.
 
 - **Coach, not scoreboard:** last night's sleep matters most. Through the day, Lumen says what to do next so you improve instead of standing still or slipping back.
 - **Aim:** sleep, fitness, energy and focus together. It is a personal system aimed at real improvement, in the spirit of Blueprint, not general wellness.

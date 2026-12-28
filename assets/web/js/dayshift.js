@@ -1,6 +1,6 @@
 /* A late start (0.117): when you wake well after your usual time, the rest of that day moves with you. Everything here
    is worked out from the night the ring recorded, so saved times never change and any past day gives the same answer.
-   Food at set times uses its own rule on top (foodday.js dayTimes). To-dos, medication and the evening stay put. */
+   Food at set times uses its own rule on top (foodday.js dayTimes). Medication and the evening stay put. */
 (function (root) {
   'use strict';
   var LATE = 45, MOST = 480, LAST_WAKE = 900, EVENING = 1020, STEP = 15;

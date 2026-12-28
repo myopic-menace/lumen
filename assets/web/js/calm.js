@@ -10,7 +10,9 @@
    isOutside(entry) -> does this log entry show time outside?
    fits(min) -> is there daylight enough to go out now?
    step(x) -> { k: 'breathe' | 'outside', ... } or null; adds to x: { breathed, small, today, yesterday: known time
-     outside, habit: a daylight habit already asks }. x.last: only the lowest-priority offer is wanted. */
+     outside, noLight: morning light was turned down today }. x.last: only the lowest-priority offer is wanted.
+   light(x) -> { title, sub } or null: morning light, offered from waking until three hours later and never past noon.
+     x: { min, wake: minutes into the day they got up (or usually do), winter, small, today } */
 (function (root) {
   'use strict';
   // A calm rating speaks for the next four hours; after that the ring's readings may say something newer.
@@ -39,9 +41,15 @@
     if (!x.last && h && !x.breathed) return { k: 'breathe', min: 5, title: 'Breathe slowly for 5 minutes', sub: h.why + ' Two short breaths in, one long breath out.' };
     if (!fits(x.min) || x.today) return null;
     if (h) return { k: 'outside', min: n, title: 'Get outside for ' + n + ' minutes', sub: h.why + ' A quiet walk or just sitting outside both help.' };
-    if (!x.last || x.yesterday || x.habit) return null;
+    if (!x.last || x.yesterday || x.noLight) return null;
     return { k: 'outside', min: n, title: 'Get outside for ' + n + ' minutes', sub: 'Nothing outside is logged today or yesterday. Cloudy days count too.' };
   }
-  var api = { high: high, isOutside: isOutside, fits: fits, step: step, FROM: FROM, TO: TO, FRESH: FRESH };
+  // Without a place on the map: by 7 it is light from spring to fall, by 8 in winter, anywhere in the mainland US.
+  function light(x) {
+    var from = Math.max(x.wake === null || x.wake === undefined ? 0 : x.wake, x.winter ? 480 : 420), to = x.wake === null || x.wake === undefined ? 660 : Math.min(720, Math.max(x.wake + 180, 600, from + 120)); // two hours at least, for someone up long before the sun
+    if (x.today || !(x.min >= from && x.min < to)) return null;
+    return { k: 'light', min: x.small ? 5 : 10, title: 'Get ' + (x.small ? 5 : 10) + ' minutes of morning light', sub: 'Outside, soon after waking. It sets your body clock for tonight’s sleep. Cloudy counts.' };
+  }
+  var api = { light: light, high: high, isOutside: isOutside, fits: fits, step: step, FROM: FROM, TO: TO, FRESH: FRESH };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenCalm = api;
 })(this);

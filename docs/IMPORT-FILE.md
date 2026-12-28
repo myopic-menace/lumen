@@ -9,14 +9,12 @@ a file, or with any Import button. A page shows every row first. It only adds wh
                     "ingredients": [{ "name": "Example", "amount": 5, "unit": "mg" }] }],
   "skincare": [{ "name": "Example sunscreen", "brand": "Acme", "kind": "sunscreen", "spf": 30, "when": ["morning"], "addToRoutine": true }],
   "rotation": { "evening": [{ "name": "Clay night", "days": ["mon", "wed"], "steps": ["Example clay", "Cream"] },
-                            { "name": "Plain night", "steps": ["Cream"] }] },
-  "habits": [{ "name": "Stretch", "same": ["Stretching"], "when": "morning", "cue": "After coffee", "small": "One minute" }] }
+                            { "name": "Plain night", "steps": ["Cream"] }] } }
 ```
 
 - `usual` is how many are taken at a time. Left out, it is the serving size.
 - `rotation`: a night with `days` is up on those weekdays. Nights without `days` take turns on the rest of the week.
-- `habits`: every day unless there are `days` or `perWeek`. `avoid: true` is a habit to avoid. A habit already on the list
-  under its name, or a name in `same`, is left alone.
+- `habits`: left out since 0.146, and the preview says how many. Lumen no longer keeps habits.
 - `tags` and `nightsAway`: see [NIGHTLY-TAGS.md](NIGHTLY-TAGS.md).
-- `"add": false` on a supplement, skincare product, habit or stay shows it as left out until the person taps it.
+- `"add": false` on a supplement, skincare product or stay shows it as left out until the person taps it.
 - A skincare product left out in the preview also loses its step (same name) in the rotation.

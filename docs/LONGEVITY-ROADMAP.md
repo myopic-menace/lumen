@@ -83,8 +83,7 @@ and 6 weeks in 10 met; the high end a quick one and 19 in 20.
 ## Elsewhere in Lumen
 
 Today shows one row and, at an hour that fits, the day's session as the one next step. `roadDaily` feeds the same goals to the
-Movement sheet, Targets and tonight's bedtime, so no screen asks for something different. A step added to Habits ticks itself
-off and grows with the step. `walkTest()` in `app.js` is where the guided walk test plugs in.
+Movement sheet, Targets and tonight's bedtime, so no screen asks for something different. `walkTest()` in `app.js` is where the guided walk test plugs in.
 
 ## The evening (0.111)
 

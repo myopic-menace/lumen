@@ -170,13 +170,11 @@ function usual() {
   const a=app(s,{clock:{now:NOON}}); a.tab('trends'); a.click('vtab','targets');
   check('targets exclude partial days and missing nutrient fields independently', /80 g a day of 80 g 1 complete day/.test(a.text()) && /20 g a day of 20 g 2 complete days/.test(a.text()),a);
 }
-// Morning and evening take precedence over a focus habit. Opening details must still allow edits.
+// Morning and evening take precedence over the next step. Opening details must still allow edits.
 {
   const s = usual();
   s.profile = { setupAt: new Date(NOON).toISOString(), wake: '07:00', bed: '22:30' };
   s.todayBtns = ['food', 'move', 'tag'];
-  const habit = LS.saveItem(s, 'habit', { name: 'Walk for 10 minutes', small: 'Walk for two' });
-  s.focus = { id: habit.id };
   const a = app(s, { clock: { now: NOON } });
   check('only the morning action leads', /class="today-action" data-act="qstart" data-id="morning"/.test(a.html()) &&
     !/class="quick"|class="nstep"/.test(a.html()), a);
@@ -184,7 +182,7 @@ function usual() {
     !/width:65%/.test(a.html()) && (a.ring('activity'), /Active calories<\/b><i>260 kcal · shown without points/.test(a.html())) && (a.click('bclose'), true) && !/5,420 steps/.test(a.text()) && (a.click('bsheet', 'move'), /5,420 of/.test(a.text())) && (a.click('bclose'), true), a);
   check('there is no Day details fold and This week opens directly',count(a, /data-fold="day"/g) === 0 && !/Day details/.test(a.text()) && /class="line week-entry"/.test(a.html()),a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
-  check('saving brings back the personalized step and Today offers no second check-in row', /One next step Walk for 10 minutes/.test(a.text()) &&
+  check('saving brings back the next step and Today offers no second check-in row', /One next step/.test(a.text()) &&
     !/Morning check-in/.test(a.text()), a);
   const evening = new Date(2026, 11, 13, 21).getTime();
   const b = app(a.st(), { clock: { now: evening } });
@@ -236,7 +234,7 @@ check('the target is this week\'s roadmap target, not the old default', !/8,000/
 check('one next step and a single This week row', /One next step/.test(A.text()) && /Your week (Your look-back|\d+ (areas? )?(better|worse))/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
 check('the first screen comes in this order', ['class="sk-hero sk-on-art', 'class="sk-tiles"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
-check('Settings stays out of the four-tab dock', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="habits",data-tab="trends"'; })());
+check('the dock is Today, Log and Health', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
 A.click('bclose');
@@ -549,11 +547,11 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
     check('0.97: the parts of ' + k + ' add up to its score and to 100', rows.length >= 2 && rows.reduce((t, m) => t + +m[2], 0) === 100 && rows.reduce((t, m) => t + +m[1], 0) - (cap ? +cap[1] : 0) === total, a);
     check('0.97: back closes the points of ' + k, a.back() === true && !/class="sheetwrap/.test(a.html()), a);
   });
-  // The reminder fills in a habit; nothing is saved until the person saves it, and then the card says it is set.
+  // One tap sets a reminder for once, and the card says it is set.
   a.tab('trends'); a.click('vtab', 'help');
-  const rem = /data-act="vrem" data-id="(\d+\|[^"]+)"/.exec(a.html())[1], before = a.st().habits ? a.st().habits.length : 0;
-  a.click('vrem', rem);
-  check('0.97: Remind me opens a habit filled in, and saves nothing yet', /id="hf-name"[^>]*value="Go for a walk"/.test(a.html()) && (a.st().habits ? a.st().habits.length : 0) === before, a);
+  const rem = /data-act="vhelp" data-id="(\d+\|Go for a walk)"/.exec(a.html())[1];
+  a.click('vhelp', rem);
+  check('0.146: Remind me sets one reminder at the time that fits', a.st().helpRem.length === 1 && a.st().helpRem[0].name === 'Go for a walk' && a.st().helpRem[0].at === DAY + 'T17:00' && /Reminder set/.test(a.text()), a);
   // Older links keep working.
   a.tab('trends');
   a.click('vtab', 'overview'); check('0.97: an old link to Overview opens the first page', /<h1>Health<\/h1>/.test(a.html()), a);
@@ -595,19 +593,19 @@ check('the freshness line opens the ring page, and back returns to Today', /Ring
 
 /* ---------- offline: nothing here needs a network ---------- */
 A = app(usual(), { native: true, clock: { now: NOON } });
-['today', 'log', 'habits', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
+['today', 'log', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
 A.click('mopen', 'roadmap');
 check('and the Roadmap', /This week’s step/.test(A.text()) && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
-/* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM, as in Habits) ---------- */
+/* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM) ---------- */
 var clock = { now: new Date(2026, 11, 13, 23, 58).getTime() };
 S = usual(); S.days[DAY].steps = 9100; S.stepsAt = DAY + 'T21:15';
 A = app(S, { clock: clock });
 check('two minutes to midnight: today is still Dec 13', /Sunday, Dec 13/.test(A.text()) && (A.click('bsheet', 'move'), /9,100 of/.test(A.text())) && (A.click('bclose'), true) && /<b class="sk-num">\d+<\/b>/.test(A.html()), A);
 clock.now = new Date(2026, 11, 14, 0, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
-check('just after midnight it is still Dec 13, the same day as Habits', /Sunday, Dec 13/.test(A.text()) && (A.click('bsheet', 'move'), /9,100 of/.test(A.text())) && (A.click('bclose'), true), A);
+check('just after midnight it is still Dec 13', /Sunday, Dec 13/.test(A.text()) && (A.click('bsheet', 'move'), /9,100 of/.test(A.text())) && (A.click('bclose'), true), A);
 clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Monday, Dec 14/.test(A.text()), A);
@@ -623,7 +621,7 @@ function old027() {
   var S = usual(); delete S.stepsAt; delete S.calAt;
   S.roadmap.daily = { steps: 6500, sleep: 7 }; S.weekFocus = { week: '2026-12-07', k: 'steps' }; S.gear = { day: ago(1), mode: 'push' }; S.restDays = {}; S.restDays[ago(4)] = true;
   S.goals.weightLb = 170; S.units = 'us';
-  LS.saveItem(S, 'habit', { name: 'Evening walk' }); LS.saveItem(S, 'supplement', { name: 'Example supplement', tod: 'morning', dose: 1, unit: 'tablet' });
+  S.items.habit = [{ id: 'hw', name: 'Evening walk', mod: 1 }]; LS.saveItem(S, 'supplement', { name: 'Example supplement', tod: 'morning', dose: 1, unit: 'tablet' });
   LS.add(S, 'food', { name: 'Example lunch', kcal: 400, protein: 25 }, { at: ago(1) + 'T12:00' });
   LS.add(S, 'metric', { name: 'ApoB', value: 82, unit: 'mg/dL', method: 'lab', reference: '<90' }, { at: ago(20) + 'T09:00' });
   LS.add(S, 'weight', { kg: 77.1 }, { at: ago(2) + 'T07:00' });
@@ -638,12 +636,12 @@ check('with no saved calorie time, nothing claims when calories were updated', !
 A.click('mopen', 'roadmap'); A.click('mroadfold', 'blood');
 check('its roadmap start is kept', A.st().roadmap.start === before.roadmap.start, A);
 check('and its lab result is on the new one with its value and unit', /ApoB .*82 mg\/dL/.test(A.text()), A);
-A.tab('trends'); A.tab('log'); A.tab('habits'); A.tab('today');
+A.tab('trends'); A.tab('log'); A.tab('today');
 A.click('bsheet', 'mode'); A.click('mmode', 'mvd'); // any change, so the app saves
-var after = A.st();
+var after = A.st(), KEPT = function (i) { i = JSON.parse(JSON.stringify(i)); delete i.habit; delete i.todo; delete i.list; return i; };
 check('every log entry is exactly as it was', JSON.stringify(after.log) === JSON.stringify(before.log) && after.log.length === 5, A);
 check('every day record is exactly as it was', JSON.stringify(after.days) === JSON.stringify(before.days), A);
-check('items, goals, units and the roadmap baseline are untouched', JSON.stringify(after.items) === JSON.stringify(before.items) && JSON.stringify(after.goals) === JSON.stringify(before.goals) && after.units === 'us' && JSON.stringify(after.roadmap.base) === JSON.stringify(before.roadmap.base) && after.v === before.v, A);
+check('items, goals, units and the roadmap baseline are untouched', JSON.stringify(after.items) === JSON.stringify(KEPT(before.items)) && JSON.stringify(after.goals) === JSON.stringify(before.goals) && after.units === 'us' && JSON.stringify(after.roadmap.base) === JSON.stringify(before.roadmap.base) && after.v === before.v, A);
 check('the lab entry keeps its original value, unit, method and reference', (function () { var e = after.log.filter(function (x) { return x.type === 'metric'; })[0]; return e.value === 82 && e.unit === 'mg/dL' && e.method === 'lab' && e.reference === '<90' && e.day === ago(20); })(), A);
 check('exports still carry the log', LS.files(after).some(function (f) { return /Example lunch/.test(f.text); }) && LS.files(after).some(function (f) { return /ApoB/.test(f.text); }));
 
@@ -679,7 +677,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var got = C.st();
   check('restore retains trials, mode history, food confirmation and deletions', got.weekFocus.trial.text==='Walk after lunch' &&
     got.gearHistory[ago(3)]==='mvd' && got.foodComplete[ago(1)] && got.log.some(x=>x.id===removed.id && x.del), C);
-  check('restoring it on another phone brings every entry and day back', JSON.stringify(got.log) === JSON.stringify(src.log) && JSON.stringify(got.days) === JSON.stringify(src.days) && JSON.stringify(got.items) === JSON.stringify(src.items), C);
+  check('restoring it on another phone brings every entry and day back', JSON.stringify(got.log) === JSON.stringify(src.log) && JSON.stringify(got.days) === JSON.stringify(src.days) && JSON.stringify(got.items) === JSON.stringify(KEPT(src.items)) && got.past.habit[0].name === 'Evening walk', C);
   {
     const norm = x => { const o = JSON.parse(JSON.stringify(x)); delete o.exportAuto; delete o.ghAuto; return o; };
     const a = norm(got), b = norm(JSON.parse(text).state), diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
@@ -797,7 +795,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('cancel leaves the Log as it was', !/The numbers were really in/.test(F.text()) && /class="ll-foot"/.test(F.html()), F);
 
   /* ---------- 37.4 hiding a suggestion for good, and bringing it back ---------- */
-  var sh = usual(); sh.items.habit.push({ id: 'hwalk', name: 'Evening walk', kind: 'check', days: 127, mod: 1 });
+  var sh = usual(); 
   var G = app(sh, { clock: { now: NOON } }); G.tab('today');
   var shownKey = function (X) { var m = /data-act="naskip" data-id="([^"]*)"/.exec(X.html()); return m ? m[1] : null; };
   var seenKeys = [], k1 = shownKey(G);
@@ -1053,22 +1051,6 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.80: a workout logged since then is counted, exactly as a fresh start would count it', /13 days against 18/.test(P1.text()) && P1.html() !== firstDraw && P1.html() === P2.html(), P1);
 
   /* 0.82 small fixes. */
-  // At night the evening habits are listed once, under Before bed, and Due now does not count them again.
-  var es = usual(); es.profile = { setupAt: ago(30) + 'T08:00:00.000Z', wake: '06:40', bed: '22:00' }; es.quizDone = { morning: DAY };
-  LS.saveItem(es, 'habit', { name: 'Stretch', tod: 'morning', created: ago(20) });
-  LS.saveItem(es, 'habit', { name: 'Evening walk', tod: 'evening', created: ago(20) });
-  LS.saveItem(es, 'habit', { name: 'No screens after 9', tod: 'evening', created: ago(20) });
-  var E1 = app(es, { clock: { now: new Date(2026, 11, 13, 21, 5).getTime() } });
-  var dueBox = (/data-fold="due">([\s\S]*?)data-fold="bed"/.exec(E1.html()) || ['', ''])[1];
-  check('0.82: at night an evening habit shows once, under Before bed, not also in Due now', /Before bed/.test(E1.text()) && (E1.text().match(/Evening walk/g) || []).length === 1 && /Stretch/.test(dueBox) && !/Evening walk|more in Habits/.test(dueBox), E1);
-  var E2 = app(es, { clock: { now: new Date(2026, 11, 13, 18, 30).getTime() } });
-  check('0.82: before night falls it is still in Due now, where one tap does it', !/Before bed/.test(E2.text()) && /data-fold="due">[\s\S]*Evening walk/.test(E2.html()), E2);
-  // Habits: one list by part of the day, and what is done moves under Done.
-  var hs = JSON.parse(JSON.stringify(es)); LS.saveItem(hs, 'habit', { name: 'Morning daylight', tod: 'morning', created: ago(20) });
-  var H1 = app(hs, { clock: { now: NOON } }); H1.tab('habits');
-  check('0.103: the count covers every habit due, in the order of the day', /0 of 4 habits done/.test(H1.text()) && /Morning .*Stretch.*Evening .*Evening walk/.test(H1.text()), H1);
-  H1.click('htap', hs.items.habit.filter(function (x) { return x.name === 'Stretch'; })[0].id);
-  check('0.103: a habit done moves under Done and the count follows', /1 of 4 habits done/.test(H1.text()) && /Done · 1 .*Stretch/.test(H1.text()), H1);
   // Workout recap: an empty day has no number over it.
   var R1 = app(usual(), { clock: { now: NOON } }); R1.tab('trends'); R1.click('au-week');
   check('0.82: the workout recap leaves days with nothing logged blank instead of printing 0', /class="au-bars"/.test(R1.html()) && /<span class="none"><i style="height:2px"><\/i>M<\/span>/.test(R1.html()) && !/<span[^>]*>0<i/.test(R1.html()), R1);

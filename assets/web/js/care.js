@@ -62,7 +62,7 @@
      Tonight is the night logged today, else the one after the last night logged in the past three weeks (so a
      skipped night doesn't skip a step of the cycle), else the first. S.care.skin.pick = { day, when, i } swaps
      tonight for another night of the cycle. Entries keep the night's name in `night`.
-     A night can have its own weekdays: days is a mask, bit 0 for Monday, the same as habits. On those days it is that
+     A night can have its own weekdays: days is a mask, bit 0 for Monday. On those days it is that
      night. The nights without weekdays take turns on the days that are left; with none of them, those days have no
      night (null) and the saved routine is used. */
   function rotation(S, when) { var r = S.care && S.care.skin && S.care.skin.rot && S.care.skin.rot[when]; return Array.isArray(r) && r.length >= 2 ? r : null; }
@@ -165,8 +165,8 @@
      never asked about. "No" is kept in S.careNo[day] = { oral: ['evening'], skin: [...] }; a question left alone keeps
      nothing, so that day stays unknown. Neither changes a score, a streak or a comparison.
      S.care.ask = { oral, skin }: false turns that question off. Morning skincare is only asked about once there is a
-     morning routine. A habit for the same thing already asks, so its question stays away. */
-  var ASK = [['oral', 'Teeth', /\bbrush(ing)?\b.*\bteeth\b|\bteeth\b|\boral care\b/i], ['skin', 'Skincare', /\bskin ?care\b/i]];
+     morning routine. */
+  var ASK = [['oral', 'Teeth'], ['skin', 'Skincare']];
   function asks(S, k) { return !(S.care && S.care.ask && S.care.ask[k] === false); }
   function setAsk(S, k, on) { S.care = S.care || {}; S.care.ask = S.care.ask || {}; if (on) delete S.care.ask[k]; else S.care.ask[k] = false; }
   function slotOf(e, day) { return e.type === 'skin' ? e.routine : e.day === day && e.at.slice(0, 10) === day && +e.at.slice(11, 13) < 15 ? 'morning' : 'evening'; }
@@ -178,8 +178,8 @@
     if (!Object.keys(d).length) delete S.careNo[day];
   }
   // [{ k, name, miss, logged, no, night }]: miss = the parts of the day with no entry and no answer.
-  function askList(S, day, entries, habitNames) {
-    return ASK.filter(function (A) { return asks(S, A[0]) && !(habitNames || []).some(function (n) { return A[2].test(n || ''); }); }).map(function (A) {
+  function askList(S, day, entries) {
+    return ASK.filter(function (A) { return asks(S, A[0]); }).map(function (A) {
       var k = A[0], logged = (entries || []).filter(function (e) { return !e.del && e.type === k; }).map(function (e) { return slotOf(e, day); });
       var slots = k === 'oral' || routine(S, 'morning') || rotation(S, 'morning') ? ['morning', 'evening'] : ['evening'];
       var no = saidNo(S, day, k).filter(function (s) { return logged.indexOf(s) < 0; }), rn = k === 'skin' ? rotNight(S, 'evening', day, S.log) : null;

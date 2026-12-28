@@ -58,7 +58,6 @@ var LS = seed.ctx.LumenStore, day = seed.ctx.LumenHabits.today(LS.migrate({ days
 var S0 = LS.migrate({ days: {}, imports: [], sample: false });
 seed.ctx.LumenParse.ingestFile(S0.days, 'sample.json', JSON.stringify(seed.ctx.LumenSample.make(day, 30)));
 S0.profile = { setupAt: new Date().toISOString(), wake: '07:00', bed: '22:30', floor: ['meal', 'walk', 'breathe'] };
-LS.saveItem(S0, 'habit', { name: 'Evening walk' });
 var saved = JSON.stringify(S0);
 
 // Opening
@@ -76,12 +75,12 @@ p.click({ 'data-act': 'au-hour', 'data-id': '21' }); p.run();
 check('the change itself is saved', JSON.parse(p.nat.state).nightHour === 21);
 check('a save that changes none of the lists sends none of them again', counts(p.nat) === settled);
 
-// A new habit with a reminder changes the reminders and the widget, not the background settings
+// A glass of water changes the widget
 var st = JSON.parse(p.nat.state);
-LS.saveItem(st, 'habit', { name: 'Stretch', remind: ['23:58'] });
+LS.add(st, 'water', { ml: 333 });
 var p2 = page({ state: JSON.stringify(st) });
 p2.ctx.__lumenBoot('T'); p2.run(); p2.run();
-check('a changed list is what the phone holds', /Stretch/.test(p2.nat.sent.setWidget) && !/Stretch/.test(p.nat.sent.setWidget));
+check('a changed list is what the phone holds', /333/.test(p2.nat.sent.setWidget) && !/333/.test(p.nat.sent.setWidget));
 
 // The phone declines a list while a widget tap is waiting: it must be offered again
 var p3 = page({ state: saved, hold: true });

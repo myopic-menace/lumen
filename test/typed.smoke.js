@@ -5,7 +5,6 @@ const app = require('./page.fixture.js'), LS = global.LumenStore, FD = require('
 let n = 0, bad = 0; const check = (name, ok, more) => { n++; console.log((ok ? '  ok ' : 'FAIL ') + name); if (!ok) { bad++; if (more) console.log(String(more).slice(0, 900)); } };
 const s = LS.migrate({ days: { '2026-12-09': { steps: 4000 } }, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); s.units = 'us'; s.profile = { setupAt: '2026-12-01T08:00' };
 LS.saveItem(s, 'supplement', { name: 'Zinc mix', dose: 1, unit: 'capsule', ings: [{ n: 'Zinc', a: 8, u: 'mg' }] });
-LS.saveItem(s, 'todo', { name: 'Trash', due: '2026-12-11', repeat: 'weekdays', days: 18 });
 for (let i = 0; i < 6; i++) LS.add(s, 'water', { ml: 300 }, { at: '2026-12-09T0' + (4 + i) + ':00' });
 const A = app(s, { clock: { now: new Date(2026, 11, 9, 20, 10).getTime() } }), log = () => A.st().log.filter(e => !e.del);
 const search = q => { A.tab('today'); A.tab('log'); A.click('fopen', 'events'); A.els['event-options'] = Object.assign({}, A.els.toast, { innerHTML: '' }); A.els.view.handlers.input({ target: { id: 'event-search', value: q } }); return A.els['event-options'].innerHTML; };
@@ -38,7 +37,6 @@ A.tab('log'); A.tab('today'); check('the tab bar still starts at the top', A.els
 
 const say = (f, k) => { try { LS.add(s, f, k, { at: '2026-12-09T12:00' }); } catch (e) { return e.message; } };
 check('a form says what is wrong', say('weight', { kg: 837 }) === 'Check Weight: 45 to 881 lb' && say('weight', { kg: '' }) === 'Check Weight: still empty' && say('cardio', { min: 10 }) === 'Check What: still empty', say('weight', { kg: 837 }) + say('cardio', { min: 10 }));
-A.tab('habits'); check('a weekly to-do names its days', /every Tue, Fri/.test(A.text()), A.text());
 check('2 eggs finds eggs, 2% milk stays milk', FD.suggest('2 eggs', []).basics.some(x => /^Egg/.test(x.name)) && FD.suggest('2% milk', []).basics.every(x => /milk/i.test(x.words)));
 check('a meal at 11 said after 11 is not planned for the night', MX.parse('burrito at 11', 750) === null && MX.parse('burrito at 11pm', 750).at === '23:00' && MX.parse('dinner at 6', 750).at === '18:00' && MX.parse('burrito at 11', 600).at === '11:00');
 { let m = ''; try { LS.addAll(s, [{ type: 'weight', fields: { kg: 837 }, at: '2026-12-09T12:00' }]); } catch (e) { m = e.message; } check('several at once say it too', m === 'Check Weight: 45 to 881 lb', m); }

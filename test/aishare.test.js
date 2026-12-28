@@ -25,7 +25,6 @@ function rich(S, d, i) {
 
 /* ---------- a full record ---------- */
 var S = fresh(60);
-LS.saveItem(S, 'habit', { id: 'h1', name: 'Stretch', sched: 'daily', created: '2026-11-01' });
 LS.saveItem(S, 'supplement', { name: 'Example tablet', dose: 1, unit: 'tablet', med: true, tod: 'morning', ings: [{ n: 'Example', a: 5, u: 'mg' }] });
 for (var i = 0; i < 40; i++) rich(S, SC.addDays(day, -i), i);
 var A = { at: day + 'T12:00' };
@@ -51,7 +50,7 @@ Object.keys(LS.TYPES).forEach(function (k) {
   var label = { habit: 'Habits done: Stretch', todo: 'To-dos done: Book the dentist', dailyTag: 'Tags, happened: Late meal', supplement: 'Supplements and meds: Example tablet 1 tablet; Example capsule 2 capsules' }[k] || LS.TYPES[k].label;
   check('a logged ' + k + ' is in the file', T.indexOf('- 12:00 ' + label) >= 0 || T.indexOf(' ' + label) >= 0, T.slice(T.indexOf('## Everything logged'), T.indexOf('## Everything logged') + 2500));
 });
-check('sections in order, the overview before the detail', ['Read this first', 'What the numbers mean', 'Overview', 'Medications and supplements', 'Habits', 'Plans', 'What was summarized', 'Every day', 'Heart rate', 'Everything logged'].map(function (t) { return T.indexOf('\n## ' + t); }).every(function (v, j, a) { return v > 0 && (!j || v > a[j - 1]); }));
+check('sections in order, the overview before the detail', ['Read this first', 'What the numbers mean', 'Overview', 'Medications and supplements', 'Plans', 'What was summarized', 'Every day', 'Heart rate', 'Everything logged'].map(function (t) { return T.indexOf('\n## ' + t); }).every(function (v, j, a) { return v > 0 && (!j || v > a[j - 1]); }));
 check('weight and distance are in US units and say so', /weight 176\.4 lb/.test(T) && /distance 1\.2 mi/.test(T) && /8 x 220\.5 lb \(ok\)/.test(T));
 check('a lab keeps its value as written, its unit and its date', /2026-01-05 Health number: HbA1c \(5\.40 %\)/.test(T), T.match(/.*HbA1c.*/));
 check('a medication, its dose and what is in it', /Example tablet, MEDICATION, 1 tablet, morning\. Logged 30 of the last 30 days\. One tablet holds: Example 5 mg\./.test(T), T.match(/.*MEDICATION.*/));

@@ -106,6 +106,23 @@
   var RAISES = /\b(semaglutide|ozempic|wegovy|rybelsus|tirzepatide|mounjaro|zepbound|liraglutide|saxenda|victoza|dulaglutide|trulicity|exenatide|glp-?1|adderall|amphetamine|dextroamphetamine|vyvanse|lisdexamfetamine|ritalin|concerta|methylphenidate|modafinil|provigil|armodafinil|nuvigil|phentermine|pseudoephedrine|sudafed|albuterol|ventolin|proair|levalbuterol|xopenex|salmeterol|serevent|formoterol|levothyroxine|synthroid|levoxyl|liothyronine|venlafaxine|effexor|duloxetine|cymbalta|amitriptyline|doxepin|clozapine|quetiapine|seroquel|caffeine|nicotine|pre-?workout|yohimbine|yohimbe|synephrine|ephedrine|guarana)\b/i;
   function raises(names) { var out = []; (names || []).forEach(function (n) { n = String(n || '').trim(); if (n && RAISES.test(n) && !/\bdecaf|caffeine[- ]free/i.test(n) && out.indexOf(n) < 0) out.push(n); }); return out; }
 
-  var api = { tips: tips, doctor: doctor, raises: raises, settle: settle, median: median, PARTS: PARTS, IDEAS: IDEAS };
+  /* ---------- reminders set from these ideas ----------
+     S.helpRem: [{ id, name, at: 'YYYY-MM-DDTHH:MM' }], each for once. S.keepRem: { meal: minute of the day, walk: ... }, kept
+     from an experiment that helped, every day until it is switched off (Settings, Reminders and nudges). */
+  var KEEP = { meal: 'Finish eating for the night', walk: 'Walk 10 minutes after your last meal' };
+  function reminders(S, now, days) {
+    var out = [], stamp = function (s) { return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)).getTime(); };
+    (Array.isArray(S.helpRem) ? S.helpRem : []).forEach(function (r) { var at = r && stamp(String(r.at)); if (at > now) out.push({ at: at, key: 'n:' + r.id, title: r.name, text: 'Your reminder' }); });
+    Object.keys(KEEP).forEach(function (k) {
+      var m = (S.keepRem || {})[k]; if (!num(m)) return;
+      for (var i = 0, d = new Date(now); i < (days || 28); i++) {
+        var at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 0, m).getTime();
+        if (at > now) out.push({ at: at, key: 'n:keep-' + k + ':' + at, title: KEEP[k], text: 'Kept from your experiment' });
+      }
+    });
+    return out;
+  }
+
+  var api = { reminders: reminders, KEEP: KEEP, tips: tips, doctor: doctor, raises: raises, settle: settle, median: median, PARTS: PARTS, IDEAS: IDEAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenHelps = api;
 })(this);

@@ -6,7 +6,7 @@
      share (longday.js), push: { say } , done: { mod, vig, str } this week with today, walk: average steps so far,
      nights: { regular: [hits, of], longer: [hits, of] }, week: [{ d, mod, vig, str, night, past, today }], bed: minutes of the
      day, labs: longlabs.read(), look, marks: fitness.marks(), tested: the newest measured VO2 max or null, nextCheck: day,
-     age, today, folds, slots, safe, ask, light, parts: html, sample, has: { habit: { easy: true } }, walkTest: act or '' } */
+     age, today, folds, slots, safe, ask, light, parts: html, sample, walkTest: act or '' } */
 (function (root) {
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
@@ -159,7 +159,7 @@
     var l = m.labs.rows, f = m.labs.food && FOOD[m.labs.food.k], sk = m.labs.skipped || [], off = sk.length ? note('Not compared: ' + esc(sk.map(function (x) { return x.name + ' ' + x.entered.trim() + ' (' + when(x.day, { month: 'short' }) + ')'; }).join(', ')) + '. Results in another unit, or written as a limit, are kept as entered.') : '';
     if (!l.length) return card(row('measure-open', '', 'Add your results', 'The plan works without them. With them, it leans toward what they show.', ic('chev')) + off);
     return card(l.map(function (r) { return row('', '', esc(r.name), esc(labSay(r, m)), em(r.value + '<br>' + esc(r.unit))); }).join('') +
-      (f ? row(m.has.food ? '' : 'mroadfood', m.labs.food.k, f[0], f[2] + '. ' + f[1] + (m.has.food ? ' In your habits.' : ' Tap to add it to your habits.'), m.has.food ? ic('check') : ic('plus')) : '') + row('measure-open', '', 'Add new results', 'The plan is worked out again as soon as they are in.', ic('chev')) + off + note('Cholesterol and blood sugar count in your score. The other results don’t. Targets and medicines are your doctor’s call.'));
+      (f ? row('', '', f[0], f[2] + '. ' + f[1]) : '') + row('measure-open', '', 'Add new results', 'The plan is worked out again as soon as they are in.', ic('chev')) + off + note('Cholesterol and blood sugar count in your score. The other results don’t. Targets and medicines are your doctor’s call.'));
   }
   function markSay(x, v) { return x.unit === 'sec' ? (v >= 60 ? Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + Math.round(v % 60) : Math.round(v) + ' s') : num(v) + (x.unit === 'lb' ? ' lb' : ''); }
   function check(m) {
@@ -233,8 +233,8 @@
     var end = LP.top(k, { age: m.age }), at = Math.max(0.03, Math.min(1, (s.goal - FROM[k]) / (end - FROM[k]))), mon = LP.goalIn(s, { age: m.age }, 4), done = s.goal === end;
     var w = worth(s), src = SRC[k], sleep = s.area === 'sleep';
     return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + strip(s, m) + (sleep && m.eve && !s.paused ? '<p class="lr-day">Tonight: phone away by <b>' + clock(m.eve.away) + '</b>, lights out at <b>' + clock(m.eve.bed) + '</b>.</p>' : '') +
-      (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : m.has.habit[k] ? '<p class="lr-hint">' + ic('check') + 'In your habits. It ticks itself off and grows with the step.</p>' : '<button class="btn" data-act="mroadhabit" data-id="' + k + '">Add to my habits</button>') +
-      (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn ghost" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div>' +
+      (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : '') +
+      (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div>' +
       '<div class="glass card"><span class="kicker">Where this goes</span><i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') + '</div>' +
       '<div class="glass card lr-dl">' + [['Why this one', WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '')], ['How', HOW[k]], ['On a rough day', SMALL[k] + ' It still counts.']].concat(LD.FIELD[k] ? [['On a Push day', k === 'hard' ? 'Pick Push in the morning check-in and this is the day for the hard session, at the size you have earned.' : 'Pick Push in the morning check-in and that day’s session grows by up to half. A week that reaches the next size moves you up early.']] : []).concat([['When it changes', 'Every week, by how close you came. Steady weeks grow it a little, close weeks hold or nudge it, and weeks far off move it nearer to what you really do. Short sleep, soreness and small days are weighed first. Illness and travel never count as missed.']])
         .map(function (d) { return '<div><b>' + d[0] + '</b><span>' + d[1] + '</span></div>'; }).join('') + '<div><b>Where it comes from</b><span><a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a></span></div></div>';

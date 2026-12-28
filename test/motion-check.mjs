@@ -22,8 +22,7 @@ try {
     S.profile = { setupAt: d.toISOString(), wake: '07:00', bed: '22:30', floor: ['meal', 'walk', 'breathe'] };
     LumenStore.saveItem(S, 'food', { name: 'Overnight oats', qty: 1, unit: 'serving', kcal: 380, protein: 24, fav: true });
     LumenStore.saveItem(S, 'supplement', { name: 'Example supplement', tod: 'morning', dose: 1, unit: 'tablet' });
-    LumenStore.saveItem(S, 'habit', { name: 'Evening walk' });
-    LumenStore.saveItem(S, 'todo', { name: 'Water plants', due: day, repeat: 'days', every: 1 });
+    S.items.todo = [{ id: 't1', name: 'Water plants', due: day, repeat: 'days', every: 1, mod: 1 }]; // from before 0.146: Today offers to copy it
     LumenStore.add(S, 'food', { name: 'Example lunch', kcal: 400, protein: 25 }, { at: day + 'T12:00' });
     localStorage.setItem('lumen.state', JSON.stringify(S));
   });
@@ -37,7 +36,7 @@ try {
   }));
   const blurred = () => page.evaluate(() => [...document.querySelectorAll('#view *')].filter(e => getComputedStyle(e).backdropFilter !== 'none' && e.getClientRects().length && !e.matches('.fab, .sheetwrap .sheet, .sheet, .dsheet, .bsheet')).map(e => e.tagName + '.' + e.className));
   const pages = [['today', () => tab('today')], ['log', () => tab('log')], ['food', async () => { await tab('log'); await click('#view [data-act="lpane"][data-id="food"]'); }],
-    ['habits', () => tab('habits')], ['trends', () => tab('trends')], ['settings', async () => { await tab('today'); await click('#view [data-act="settings"]'); }]];
+    ['trends', () => tab('trends')], ['settings', async () => { await tab('today'); await click('#view [data-act="settings"]'); }]];
   for (const [name, go] of pages) {
     await go();
     await page.waitForTimeout(3900);
@@ -48,26 +47,22 @@ try {
     assert.deepEqual(await blurred(), [], name + ': nothing inside the page carries its own backdrop blur');
   }
 
-  // One tap that adds or removes a block keeps every block that did not change (the header, the switches): Pick One on
-  // Habits adds its card and used to draw the whole page again.
-  await tab('habits'); await page.waitForTimeout(3900);
+  // One tap that adds or removes a block keeps every block that did not change (the header, the switches): Done on
+  // the card about old to-dos takes it off Today.
+  await tab('today'); await page.waitForTimeout(3900);
   await page.evaluate(() => [...document.getElementById('view').children].forEach((c, i) => { c.__mark = i; }));
   const before = await page.evaluate(() => document.getElementById('view').children.length);
-  await click('#view [data-act="hdice"]');
+  await click('#view [data-act="pastdone"]');
   const swap = await page.evaluate(() => { const k = [...document.getElementById('view').children]; return { kept: k.filter(c => c.__mark !== undefined).length, now: k.length }; });
-  assert.notEqual(swap.now, before, 'Pick One adds a block');
-  assert.ok(swap.kept >= before - 2, 'Pick One keeps the blocks it did not change instead of drawing the page again (kept ' + swap.kept + ' of ' + before + ')');
+  assert.notEqual(swap.now, before, 'Done takes its block away');
+  assert.ok(swap.kept >= before - 2, 'Done keeps the blocks it did not change instead of drawing the page again (kept ' + swap.kept + ' of ' + before + ')');
   assert.equal(await page.evaluate(() => document.getElementById('view').classList.contains('enter')), false, 'an in-place render does not replay the arrival');
 
-  // A fold the person opened stays open when something redraws it (0.93): Done on Habits.
-  await tab('habits'); await page.waitForTimeout(300);
-  await click('#view .hlist [data-act="htap"]');
-  const fold = () => page.evaluate(() => document.getElementById('done-habits').open);
-  await page.evaluate(() => { document.getElementById('done-habits').open = true; });
-  await click('#view [data-act="hgentle"]');
-  assert.equal(await fold(), true, 'the fold stays open after a tap elsewhere on the page');
-  await click('#view [data-act="hgentle"]');
-  assert.equal(await fold(), true, 'and after the next one');
+  // A fold the person opened stays open when something draws the page again (0.93): More in Settings.
+  await click('#view [data-act="settings"]'); await page.waitForTimeout(300);
+  await page.evaluate(() => { document.getElementById('setmore').open = true; });
+  await click('#view [data-act="xset"][data-id="wind"]'); await page.waitForTimeout(300); await page.evaluate(() => Lumen.back()); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.getElementById('setmore').open), true, 'the fold stays open after a page inside it');
 
   // A tap during the arrival: cards already rising keep rising instead of snapping into place.
   await tab('today'); await page.waitForTimeout(250);
@@ -95,7 +90,7 @@ try {
   assert.equal(await page.evaluate(() => Math.round(document.getElementById('app').getBoundingClientRect().bottom)), 852, 'the page fills the screen again');
 
   // 0.94: every sheet closes the same ways: a short drag settles back, a long one on the header closes, and so do Escape and Back.
-  const sheets = [['the dice', async () => { await tab('habits'); await click('#view [data-act="hdice"]'); }], ['a score', async () => { await tab('today'); await click('#view [data-ring="sleep"]'); }], ['the plus on Log', async () => { await tab('log'); await click('#view .ll-plus'); }], ['a sheet from the foot of Log', async () => { await tab('log'); await click('#view .ll-foot [data-act="llkind"]'); }]];
+  const sheets = [['a score', async () => { await tab('today'); await click('#view [data-ring="sleep"]'); }], ['the plus on Log', async () => { await tab('log'); await click('#view .ll-plus'); }], ['a sheet from the foot of Log', async () => { await tab('log'); await click('#view .ll-foot [data-act="llkind"]'); }]];
   const open = () => page.evaluate(() => !!document.querySelector('.sheetwrap'));
   for (const [name, go] of sheets) {
     const drag = async dy => {
@@ -117,7 +112,7 @@ try {
   // With the phone's animations off a sheet is in its place at once, and so is a page that arrives. The robot tester needs this too.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').map(a => (a.animationName || a.transitionProperty) + ' ' + a.effect.target.className));
-  for (const t of ['log', 'habits', 'trends', 'today']) { await tab(t); assert.deepEqual(await moving(), [], t + ': still, with animations off'); }
+  for (const t of ['log', 'trends', 'today']) { await tab(t); assert.deepEqual(await moving(), [], t + ': still, with animations off'); }
   await tab('log'); await click('#view [data-act="fopen"][data-id="events"]');
   assert.deepEqual(await moving(), [], 'the sheet is still, with animations off');
   assert.ok(await page.evaluate(() => document.querySelector('.sheet').getBoundingClientRect().bottom <= innerHeight + 1), 'and in its place at once');

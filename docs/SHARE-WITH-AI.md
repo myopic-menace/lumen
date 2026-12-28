@@ -12,7 +12,7 @@ page by the time the read ends, no sheet opens over what they are doing. The fil
 
 1. How fresh it is, units, how days and nights are dated, and that a blank is unknown, never zero.
 2. What each score and unusual number means.
-3. Today, averages over 7, 30, 90 and 365 days, medications, habits, plans.
+3. Today, averages over 7, 30, 90 and 365 days, medications, plans.
 4. What was summarized.
 5. A row for every recent day, hourly heart rate, and the log.
 

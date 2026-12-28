@@ -2,7 +2,7 @@
 <!-- Bluetooth: only to reach the ring paired in Lumen (never used to find your location).
      Internet: only for the GitHub export, which stays off until you turn it on in Data.
      On GrapheneOS you can also switch off Lumen's Network permission in system settings.
-     Notifications, exact alarms and boot: only for the habit, to-do and quiz reminders you set.
+     Notifications, exact alarms and boot: only for the reminders you set.
      Camera: only while you scan a food barcode or ask for a bathroom photo suggestion. Vibrate and exact alarms also serve the strength rest timer, so it buzzes and chimes with the screen off. Internet for food search and barcode lookup is a separate switch.
      Location: only if you turn on the cardio fitness estimate, and only during a walk or run you start in Lumen. It works out how far you went; where you went is never saved.
      Voice logging: no microphone permission; the phone's own speech input app listens and hands back the words.

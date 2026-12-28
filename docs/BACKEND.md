@@ -1,7 +1,7 @@
 # Lumen back end: data model, storage and export
 
 Status: 0.4.0 (Dec 2026). This is the plan for Lumen as one app for quantified-self data
-(ring, food, supplements, body, habits, to-dos, mood, journal), and what of it is built.
+(ring, food, supplements, body, mood, journal), and what of it is built.
 
 ## Shape of the app
 
@@ -14,7 +14,8 @@ can't do (Bluetooth, files, network). All data logic is plain JS with no DOM, so
 | `js/ring.js` | Turns raw ring events (Bluetooth sync) into nights and activity |
 | `js/score.js` | Sleep, readiness and activity scores from published research |
 | `js/store.js` | Everything logged by hand, merge, export files |
-| `js/habits.js` | Habit schedules and streaks, repeating to-dos, reminders, widget rows |
+| `js/habits.js` | The Lumen day (it turns at 3 AM), away days, receipts for taps made outside the app |
+| `js/past.js` | Habits and to-dos from before 0.146, as text to copy out |
 | `js/progress.js` | Next-session suggestion for cardio, and the list of what was done lately (`docs/PROGRESSION.md`) |
 | `js/gymplan.js` | Sets, reps and weight for the next strength session, from the log, how it felt and the fitness check (`docs/PROGRESSION.md`) |
 | `js/insights.js` | A few transparent comparisons (late meals, caffeine, alcohol, sleep and mood) |
@@ -34,7 +35,9 @@ One state object, saved as `files/state.json` in the app's private storage (atom
   v: 2,
   days:    { "2026-12-12": { total, deep, rem, hrv, hrLow, tempDev, resp, steps, activeCal, ... } },  // ring sync + the maker's data export
   log:     [ entry, ... ],                     // everything logged by hand
-  items:   { habit: [], todo: [], supplement: [], food: [] },   // set up once, tick off or pick
+  items:   { supplement: [], food: [], skincare: [] },   // set up once, tick off or pick
+  past:    { habit: [], todo: [], list: [] },   // from before 0.146, kept and never shown as tasks
+  helpRem: [{ id, name, at }],  keepRem: { meal, walk },   // reminders set once, and kept from an experiment
   habitsApp: { file, readAt, habits, todos, done, moods, food } | null,  // read-only copy of the Habits backup
   units: "us" | "metric",  exportAuto: true,  ghAuto, ghLast,
   goals, imports, sample
@@ -59,8 +62,8 @@ fields of their type. Values are stored in metric and shown in US units when `un
 | mood | the check-in: score (how you feel) 1–5, energy, stress, sore 1–5, night (trouble falling or staying asleep, both, neither), soreAt (back, legs, arms, or none), issue (pain, illness, injury), tags (context), note |
 | note | kind (note, gratitude, evening), text |
 | metric | name, value, unit: any other number (blood pressure, glucose, ...) |
-| habit | item (habit id), name, value: one per habit per day |
-| todo | item (to-do id), name: written when a to-do is finished |
+| habit | before 0.146: item (habit id), name, value: one per habit per day |
+| todo | before 0.146: item (to-do id), name: written when a to-do was finished |
 
 The field list per type lives in `LumenStore.TYPES`; the Log screen's forms are built from it, so a
 new type is one entry there plus its export columns.
@@ -69,31 +72,17 @@ new type is one entry there plus its export columns.
 lets two copies (the phone and a restored backup, later a second device) merge entry by entry,
 newest `mod` wins, without bringing deleted things back. Tombstones older than 90 days can be purged.
 
-**Habits and to-dos (0.4.0, `js/habits.js`).** Lumen replaces the separate Habits app.
+**Habits and to-dos (0.4.0 to 0.145) are gone since 0.146.** Lumen is about longevity, and a task list belongs in an app
+made for one. Nothing was deleted: `LS.migrate` moves `items.habit`, `items.todo` and `items.list` into `S.past`, a restore
+or merge of an older backup does the same, and every backup and CSV export still has them with their log entries. Today
+offers once to copy them out (`S.pastSeen`), and Settings, Export and backup always does (`js/past.js`,
+`test/past.test.js`). What a habit was good for, Lumen now suggests itself: morning light in the one next step
+(docs/STRESS-AND-OUTSIDE.md).
 
-- Habits (`items.habit`): kind `check` (tap, `perDay` taps a day), `amount` (goal, unit, step per
-  tap) or `timer` (minutes); schedule `daily`, `days` (weekday mask, bit 0 = Monday), `perWeek`
-  (n days a week) or `weekTotal` (goal summed over the week); `avoid` habits with a slip `limit`;
-  time of day, reminder times, skipped days, `essential` (still counts on gentle days), archive.
-  Each day's value is one `habit` log entry. Streaks count days, or weeks for weekly habits, and pass
-  over skipped days, days off (`plan.away`), gentle days (`plan.lowDays`) and blank days. A blank day is
-  unknown: it adds nothing, breaks nothing and stays out of percentages. Only a "no" (`noes`, a list of
-  days; from the evening review or **Didn't do it**) breaks a streak, or a miss Lumen checked itself
-  (`auto`), or a slip on an `avoid` habit. A short week breaks a weekly streak only once its noes rule the
-  goal out. The day starts at `plan.dayStart` (3 AM by default).
-- To-dos (`items.todo`): due date and time, reminder, lists (`items.list`, `tasks` or shopping-style
-  `checklist`), flags, steps, snooze, and repeats: every N days/weeks/months/years (from the due date
-  or from completion), on weekdays, on days of the month (0 = last day), each quarter, each year.
-  Side quests have no due date and can be done any number of times. Each finish is a `todo` log entry.
-- The old Habits app import (0.4 to 0.58) is gone since 0.59: everything came over long ago. What it
-  brought in stays as ordinary Lumen habits, to-dos and log entries (ids starting `hb-`, a habit's
-  `fresh` day still sets where its streak starts), and an old `S.habitsApp` mirror still shows and exports.
-- While the app is closed (`Phone.java`, `Widget.java`): after every change the app hands the phone
-  the next 7 days of reminders (`reminders.json`) and the widget's rows for today and tomorrow
-  (`widget.json`). Alarms are exact (`USE_EXACT_ALARM`) and set again after a reboot or time change;
-  a habit already ticked on the widget doesn't nag. Taps on the widget or a reminder's Done button go
-  into `actions.json`, and the app applies them with the same rules the next time it opens, so the
-  habit and to-do logic lives only in JS.
+**While the app is closed** (`Phone.java`, `Widget.java`): after every change the app hands the phone the next reminders
+(`reminders.json`) and what the widget shows (`widget.json`). Alarms are exact (`USE_EXACT_ALARM`) and set again after a
+reboot or time change. Taps on the widget or a reminder's button go into `actions.json`, and the app applies them with the
+same rules the next time it opens.
 
 ## Storage
 
@@ -107,13 +96,13 @@ The same set of files goes everywhere:
 
 | File | What |
 |------|------|
-| `lumen-days.csv` / `.json` | One row per day: ring numbers, Lumen's scores, and the day's totals from the log (calories, macros, water, caffeine, last caffeine, alcohol, weight in kg and lb, waist, workout, mood, supplements, habits done, to-dos done) |
+| `lumen-days.csv` / `.json` | One row per day: ring numbers, Lumen's scores, and the day's totals from the log (calories, macros, water, caffeine, last caffeine, alcohol, weight in kg and lb, waist, workout, mood, supplements, and old habits and to-dos done) |
 | `lumen-log.csv` | Every log entry, long format (date, time, type, name, value, unit, details) |
 | `lumen-food.csv`, `lumen-supplements.csv`, `lumen-body.csv` | Per area, ready for a spreadsheet |
-| `lumen-habits.csv`, `lumen-todos.csv`, `lumen-mood.csv` | Lumen's own and the Habits app's |
+| `lumen-habits.csv`, `lumen-todos.csv`, `lumen-mood.csv` | Mood, and the habits and to-dos from before 0.146 |
 | `lumen-care.csv`, `lumen-labs.csv` | Care entries and lab results, as entered (docs/CARE.md) |
 | `lumen-training.csv` | One row per strength set or cardio session, with the load convention (`load_counted`) so totals are never mixed |
-| `lumen-journal.md` | One section per day: food, supplements, weight, mood, habits, notes. Reads well in Obsidian or pasted into an AI chat |
+| `lumen-journal.md` | One section per day: food, supplements, weight, mood, notes. Reads well in Obsidian or pasted into an AI chat |
 | `lumen-data.json` | Everything, in the backup format: Restore can read it |
 
 1. **Folder on the phone (built).** Data tab, Choose a folder. With "Keep the folder up to date" on,

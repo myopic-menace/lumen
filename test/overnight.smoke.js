@@ -1,5 +1,5 @@
 /* 0.130.1 deep audit: a workout's heart rate when Lumen was closed in between, entries of a tracker that was switched off,
-   and habits on the Daily timeline. Synthetic data only. */
+   and old habit entries on the Daily timeline. Synthetic data only. */
 'use strict';
 var app = require('./page.fixture.js'), LS = require('../assets/web/js/store.js'), HB = require('../assets/web/js/habits.js');
 var n = 0;
@@ -31,9 +31,9 @@ check('no beat is lost and none is counted twice', w.hr.length === 300 && w.hr.e
   check('opening ' + c[0] + ' while it is off shows the Log, never an empty page', /Log/.test(B.text()));
 });
 
-// ---- a habit is saved at noon of its day: the timeline shows only a time that is real ----
-var Q = blank(), h1 = LS.saveItem(Q, 'habit', { name: 'Stretch', kind: 'check' }), h2 = LS.saveItem(Q, 'habit', { name: 'Read', kind: 'amount', goal: 10, unit: 'pages' }), day = HB.today(Q);
-HB.tap(Q, h1.id, day); HB.setValue(Q, h2.id, day, 12); LS.forDay(Q, day).filter(function (e) { return e.item === h2.id; })[0].did = day + 'T07:05';
+// ---- habits from before 0.146: each was saved at noon of its day: the timeline shows only a time that is real ----
+var Q = blank(), day = HB.today(Q); Q.past = { habit: [{ id: 'h2', name: 'Read', kind: 'amount', goal: 10, unit: 'pages', mod: 1 }] }; Q.pastSeen = true;
+LS.add(Q, 'habit', { item: 'h1', name: 'Stretch', value: 1 }, { at: day + 'T12:00' }); LS.add(Q, 'habit', { item: 'h2', name: 'Read', value: 12 }, { at: day + 'T12:00' }).did = day + 'T07:05';
 var C = app(Q, { native: true }); C.tab('today'); C.click('au-time');
 check('a habit without a known time has none, and no bare count', /Stretch(?! 1\b)/.test(C.text()) && !/12:00 PM/.test(C.text()));
 check('a known time shows, with the amount', /7:05 AM Read 12 pages/.test(C.text()));

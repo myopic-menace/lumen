@@ -18,9 +18,9 @@ const sheet = (A, k) => { A.tab('trends'); A.click('vpts', k || 'readiness'); re
   check('and what is measured, and when', /Latest: \d+ bpm, all night/.test(t) && /Measured all night, not before bed/.test(t), t);
   check('no line is said twice on a page', new Set(H.map(h => /<b>(.*?)<\/b>/.exec(h)[1])).size === H.length && H.length >= 1, H.map(h => /<b>(.*?)<\/b>/.exec(h)[1]));
   const m = /data-act="vhelp" data-id="([^"]+)" aria-label="([^"]+)"/.exec(A.html()); check('one tap sets it for tonight', m && m[2] === 'Remind me tonight at 7:00 PM', m);
-  A.click('vhelp', m[1]); let todo = LS.items(A.st(), 'todo'); check('as a reminder at that time, today', todo.length === 1 && todo[0].due === T && todo[0].time === 1140 && todo[0].remind === true && /Reminder set/.test(A.text()), JSON.stringify(todo));
-  A.undo(); check('undone, it is gone', !LS.items(A.st(), 'todo').length && /Tonight, 7:00 PM/.test(A.text()));
-  A.click('vhelp', m[1]); A.click('vhelpoff', LS.items(A.st(), 'todo')[0].id); check('or taken off with a second tap', !LS.items(A.st(), 'todo').length);
+  A.click('vhelp', m[1]); let rem = A.st().helpRem; check('as a reminder at that time, today', rem.length === 1 && rem[0].at === T + 'T19:00' && /Reminder set/.test(A.text()), JSON.stringify(rem));
+  A.undo(); check('undone, it is gone', !A.st().helpRem.length && /Tonight, 7:00 PM/.test(A.text()));
+  A.click('vhelp', m[1]); A.click('vhelpoff', A.st().helpRem[0].id); check('or taken off with a second tap', !A.st().helpRem.length);
 const te = /data-act="vhelptry" data-id="(\w+)"/.exec(A.html()); check('an idea can be tested on their own nights', te && te[1] === 'breathe' && /aria-label="Test it for 3 weeks"/.test(A.html()), A.text());
   if (te) { A.click('vhelptry', te[1]); check('which starts that very experiment, and Undo ends it', A.st().tryout.now.id === 'breathe' && /Testing this now/.test(A.text()) && (A.undo(), !A.st().tryout.now), JSON.stringify(A.st().tryout)); }
   A.back(); check('back closes the sheet', !/class="sheetwrap/.test(A.html()));

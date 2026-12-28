@@ -60,7 +60,7 @@ const title = A => (/<h1[^>]*>(.*?)<\/h1>/.exec(A.html()) || [])[1];
     A.back(); check(who + ': Back from ' + name + ' is the list', title(A) === 'Health', A.text());
   });
   // Links written before the subjects still open the right one.
-  [['recovery', 'Heart and recovery'], ['stress', 'Heart and recovery'], ['activity', 'Movement'], ['habits', 'Mood and habits'], ['gut', 'Bathroom and care'], ['care', 'Bathroom and care']].forEach(([k, name]) => { A.tab('trends'); A.click('vtopic', k); check(who + ': the old topic ' + k + ' opens ' + name, title(A) === name, title(A)); });
+  [['recovery', 'Heart and recovery'], ['stress', 'Heart and recovery'], ['activity', 'Movement'], ['habits', 'Mood'], ['gut', 'Bathroom and care'], ['care', 'Bathroom and care']].forEach(([k, name]) => { A.tab('trends'); A.click('vtopic', k); check(who + ': the old topic ' + k + ' opens ' + name, title(A) === name, title(A)); });
 });
 // Every number has one home, and its chart opens from the full list and comes back to it.
 const A = open(full()); A.click('vbrowse'); SUBJ.forEach(k => { if (links(A).some(l => l[0] === 'vgrp' && l[1] === k)) A.click('vgrp', k); });

@@ -19,17 +19,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 
 /* What Lumen does while the app is closed: reminders (notifications at set times) and taps
-   on the home-screen widget or a notification's Done button.
+   on the home-screen widget or a notification's button.
 
    The app works everything out (in JS) and hands over plain lists: reminders.json (upcoming
-   notifications) and widget.json (what the widget shows, per day). Taps made while the app is
+   notifications) and widget.json (what the widgets show). Taps made while the app is
    closed go into actions.json; the app applies them with its own logic the next time it opens.
-   So the habit and to-do rules live in one place. */
+   So its rules live in one place. */
 public final class Phone extends BroadcastReceiver {
     static final String CHANNEL = "reminders";
     static final String ACT_ALARM = "com.ev.lumen.ALARM";
     static final String ACT_DONE = "com.ev.lumen.DONE";
-    static final String ACT_TAP = "com.ev.lumen.WIDGET_TAP";
     static final String ACT_WATER = "com.ev.lumen.WATER";
     static final String ACT_DAY = "com.ev.lumen.NEW_DAY";
 
@@ -139,16 +138,6 @@ public final class Phone extends BroadcastReceiver {
     /* A widget's numbers were written for `day`, and Lumen's day has moved on since. No day (an older Lumen): not old. */
     static boolean isOldDay(Context c, String day) { return day != null && !day.isEmpty() && !day.equals(today(c)); }
 
-    /* Is this habit or to-do already done for that day, as far as the widget knows? */
-    static boolean doneInWidget(Context c, String kind, String id, String day) {
-        JSONObject d = readJson(c, "widget.json").optJSONObject("days");
-        JSONObject x = d == null ? null : d.optJSONObject(day);
-        JSONArray l = x == null ? null : x.optJSONArray(kind.equals("h") ? "habits" : "todos");
-        if (l == null) return false;
-        for (int i = 0; i < l.length(); i++) { JSONObject r = l.optJSONObject(i); if (r != null && id.equals(r.optString("id"))) return r.optBoolean("done"); }
-        return false;
-    }
-
     /* ---------- reminders ---------- */
     /* After a flight the reminders keep their clock times without Lumen being opened first. */
     private static void moveZone(Context c) throws Exception {
@@ -232,13 +221,12 @@ public final class Phone extends BroadcastReceiver {
             if (now - r.optLong("at") > 6 * 3600000L) continue; // long missed (phone off): drop quietly
             // A set food time is only asked about for two hours, here as in Lumen (foodday.js, WAIT).
             if (r.optString("key").startsWith("f:") && now - r.optLong("at") > 2 * 3600000L) continue;
-            String key = r.optString("key"); // h:<id>:<day>:<min> or t:<id>:<due>
+            String key = r.optString("key"); // s:<id>:<day>:<slot>, f:<id>:<day>:<HHMM>, n:<id> and so on
             if (Fired.shown(fired, key, r.optLong("at"))) continue;
             if (!key.isEmpty()) fired.put(key, r.optLong("at"));
             String[] p = key.split(":");
-            boolean item = p.length >= 3 && ("h".equals(p[0]) || "t".equals(p[0]));
-            if (item && (doneInWidget(c, p[0], p[1], p[2]) ||
-                ("t".equals(p[0]) && !Widget.reminderMatches(c, p[1], today(c), p[2])))) continue;
+            // Habits and to-dos left Lumen in 0.146: a reminder an older version set for one stays quiet.
+            if ("h".equals(p[0]) || "t".equals(p[0])) continue;
             int nid = key.hashCode();
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
@@ -249,10 +237,6 @@ public final class Phone extends BroadcastReceiver {
                 .setContentText(r.optString("text"))
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, nid, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-            if (item) {
-                Intent done = new Intent(c, Phone.class).setAction(ACT_DONE).putExtra("kind", p[0]).putExtra("id", p[1]).putExtra("day", p[2]).putExtra("nid", nid);
-                b.addAction(new Notification.Action.Builder(null, "Done", PendingIntent.getBroadcast(c, nid, done, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
-            }
             // A supplement dose (s:<id>:<day>:<slot>). Only supplements get a Taken button; a medication
             // reminder just opens Lumen, so a dose is never marked from the shade by mistake.
             if (p.length >= 4 && "s".equals(p[0]) && r.optBoolean("taken")) {
@@ -270,7 +254,7 @@ public final class Phone extends BroadcastReceiver {
         String group = out.size() > 1 ? "lumen-" + (now / 60000L) : null;
         for (int i = 0; i < out.size(); i++) {
             Notification.Builder b = out.get(i);
-            // In a bundle only the summary makes a sound; each reminder keeps its own Done or Taken button inside it.
+            // In a bundle only the summary makes a sound; each reminder keeps its own Taken button inside it.
             if (group != null) b.setGroup(group).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
             try { nm.notify(ids.get(i), b.build()); } catch (SecurityException e) { App.logError(c, "notify: " + e.getMessage()); }
         }
@@ -303,17 +287,7 @@ public final class Phone extends BroadcastReceiver {
             if (ACT_ALARM.equals(a)) fire(c);
             else if (ACT_DONE.equals(a)) {
                 String kind = i.getStringExtra("kind"), id = i.getStringExtra("id"), day = i.getStringExtra("day");
-                if (("h".equals(kind) || "t".equals(kind)) && id != null && !id.isEmpty() && day != null) {
-                    String targetDay = "h".equals(kind) ? day : today(c);
-                    if (!doneInWidget(c, kind, id, targetDay) &&
-                        ("h".equals(kind) || Widget.reminderMatches(c, id, targetDay, day))) {
-                        JSONObject action = new JSONObject().put("type", "h".equals(kind) ? "habitTap" : "todoFinish").put("id", id).put("day", targetDay);
-                        if ("t".equals(kind)) action.put("occurrence", day);
-                        queue(c, action);
-                        Widget.markDone(c, kind, id, targetDay);
-                    }
-                }
-                else if ("f".equals(kind) && id != null && !id.isEmpty() && day != null) {
+                if ("f".equals(kind) && id != null && !id.isEmpty() && day != null) {
                     String slot = i.getStringExtra("slot");
                     queue(c, new JSONObject().put("type", "foodTake").put("id", id).put("day", day).put("slot", slot == null ? "" : slot));
                 }
@@ -322,15 +296,14 @@ public final class Phone extends BroadcastReceiver {
                     queue(c, new JSONObject().put("type", "suppTake").put("id", id).put("day", day).put("slot", slot == null ? "" : slot));
                 }
                 cancelDone(c.getSystemService(NotificationManager.class), i.getIntExtra("nid", 0));
-            } else if (ACT_TAP.equals(a)) Widget.tap(c, i);
-            else if (ACT_WATER.equals(a)) Widget.water(c);
+            } else if (ACT_WATER.equals(a)) Widget.water(c);
             else if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) moveZone(c);
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED: alarms need setting again, and a reminder
             // that came due while the phone was off shows now instead of with the next one, hours later (0.130.1).
-            if (!ACT_ALARM.equals(a) && !ACT_DONE.equals(a) && !ACT_TAP.equals(a) && !ACT_WATER.equals(a) && !ACT_DAY.equals(a) && overdue(c)) fire(c);
+            if (!ACT_ALARM.equals(a) && !ACT_DONE.equals(a) && !ACT_WATER.equals(a) && !ACT_DAY.equals(a) && overdue(c)) fire(c);
         } catch (Exception e) { App.logError(c, "phone " + a + ": " + e); }
         schedule(c);
-        if (!ACT_TAP.equals(a)) Widget.updateAll(c);
+        Widget.updateAll(c);
         }
     }
 

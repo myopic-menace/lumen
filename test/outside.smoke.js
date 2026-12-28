@@ -44,7 +44,7 @@ function open(state, o = {}) {
   }
   /* Older records: leave out one thing at a time and open every page. */
   const visit = s => { const A = open(s), out = []; const look = (k, f) => { try { f(); A.flush(); const t = A.text(); if (t.length < 60 || /undefined|NaN|\[object|Couldn.t open your records/.test(t)) out.push(k + ': ' + (/.{0,40}(undefined|NaN|\[object).{0,20}/.exec(t) || [t.slice(0, 80)])[0]); } catch (e) { out.push(k + ': ' + e.message); } };
-    ['today', 'log', 'habits', 'trends'].forEach(t => look(t, () => A.tab(t))); ['sleep', 'activity', 'heart', 'targets', 'longevity', 'patterns'].forEach(v => look(v, () => { A.tab('trends'); A.click('vtab', v); })); ['ring', 'hc', 'you', 'food', 'export'].forEach(k => look(k, () => A.set(k)));
+    ['today', 'log', 'trends'].forEach(t => look(t, () => A.tab(t))); ['sleep', 'activity', 'heart', 'targets', 'longevity', 'patterns'].forEach(v => look(v, () => { A.tab('trends'); A.click('vtab', v); })); ['ring', 'hc', 'you', 'food', 'export'].forEach(k => look(k, () => A.set(k)));
     return out.concat(A.errors); };
   const wrong = []; let shapes = 0; const try1 = (name, f) => { const s = JSON.parse(seed); f(s); shapes++; const w = visit(s); if (w.length) wrong.push(name + ' > ' + w[0]); }, S = JSON.parse(seed);
   Object.keys(S).filter(k => k !== 'days').forEach(k => try1('no ' + k, s => { delete s[k]; }));

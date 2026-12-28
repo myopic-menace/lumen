@@ -53,7 +53,6 @@ final class Words {
     }
     static Line title(Context c, String t) { return caps(new Line(t.toUpperCase(java.util.Locale.getDefault()), R.font.jost_medium, 12.5f, c.getColor(R.color.w_teal)), .16f); }
     static Line caps(Line l, float spacing) { l.spacing = spacing; return l; }
-    static Line name(Context c, String t, int color) { return new Line(t, R.font.jost_regular, 14, c.getColor(color)); }
     static Line label(Context c, String t, int color) { return new Line(t, R.font.jost_medium, 13, c.getColor(color)); }
     static Line sub(Context c, String t) { return new Line(t, R.font.jost_regular, 12, c.getColor(R.color.w_sub)); }
     static Line num(Context c, CharSequence t, float sp) { Line l = new Line(t, R.font.jost_light, sp, c.getColor(R.color.w_text)); l.box = 1.05f; return l; }

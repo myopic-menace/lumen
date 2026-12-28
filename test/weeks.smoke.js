@@ -33,7 +33,6 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   s.profile = { setupAt: '2026-11-01T08:00', wake: '06:40', bed: '22:45' }; s.gymPlan = { on: true };
   LS.saveItem(s, 'food', { name: 'Shake', qty: 1, unit: 'bottle', kcal: 400, fav: true });
   s.foodDay = { mode: 'times', routines: [{ id: 'r1', food: s.items.food[0].id, name: 'Shake', times: ['07:00', '13:00'] }] };
-  LS.saveItem(s, 'habit', { name: 'Stretch', tod: 'morning', sched: 'daily', created: START });
   const clock = { now: at(START, 420) }, P = new Phone(s, clock, ring, (d, now) => Math.round(6000 * Math.max(0, Math.min(1, (now - at(d, 420)) / (14 * 60 * MIN)))) || null), seen = {}, odd = [];
   await P.settle();
   for (let i = 0; i < DAYS; i++) {
@@ -63,8 +62,6 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   check('a walk on an easy day is not called a treadmill session', /Easy cardio Done today/.test(seen['1noon']) && !/Easy treadmill/.test(seen['1noon']), seen['1noon']);
   check('and nobody is warm from the gym after it', !Object.keys(seen).some(k => /warm from the gym/.test(seen[k])));
   check('hours later nobody is warm at all', !Object.keys(seen).some(k => /night$/.test(k) && /You’re warm/.test(seen[k])));
-  const next = Object.keys(seen).filter(k => { const m = /One next step Stretch /.exec(seen[k]); return m && (seen[k].match(/Stretch/g) || []).length > 1; });
-  check('the next step is not listed again under Due now', !next.length, next.map(k => seen[k])[0]);
   // Nights saved before 0.133.1 kept only the longest part. One sync corrects them, and nothing else of a saved day.
   const s2 = P.A.st(), NIGHT = /^(total|timeInBed|bed|sleep|stages|window|eff|lat|wakes|ringSent|hr[A-Z]|hrv|spo2|bdi|resp|temp|stress|restore|src)/, rest = r => JSON.stringify(Object.keys(r).filter(k => k === 'hrDay' || !NIGHT.test(k)).sort().map(k => [k, r[k]]));
   s2.ringRead = 126; const a = s2.days[day(8)], b = s2.days[day(9)], kept = {};

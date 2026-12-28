@@ -52,6 +52,6 @@ function withNight(ctx) {
   // 0.130.1: after a morning read the widgets get last night too, and a save the phone turns down leaves the reading waiting.
   var ring = { paired: true, pendingTransfer: '7', eventsUrl: '/ring/events' };
   var e = await run(withNight, ring);
-  check('with a ring read waiting, the widgets get the new scores', e.calls.indexOf('setWidget') > 0 && e.calls.indexOf('setWidget') < e.calls.indexOf('summaryDone') && e.widget && e.widget.days && e.widget.scores.cells.length === 3 && e.widget.scores.cells[0].v !== '–');
+  check('with a ring read waiting, the widgets get the new scores', e.calls.indexOf('setWidget') > 0 && e.calls.indexOf('setWidget') < e.calls.indexOf('summaryDone') && e.widget && e.widget.day && e.widget.scores.cells.length === 3 && e.widget.scores.cells[0].v !== '–');
   console.log(n + ' morning summary checks run');
 })().catch(function (e) { console.error('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

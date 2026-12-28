@@ -22,8 +22,6 @@ try {
       S.profile = {setupAt:d.toISOString(), wake:'07:00', bed:'22:30', floor:['meal','walk','breathe']};
       LumenStore.saveItem(S,'food',{name:'Overnight oats',qty:1,unit:'serving',kcal:380,protein:24,fav:true});
       LumenStore.saveItem(S,'supplement',{name:'Example supplement',tod:'morning',dose:1,unit:'tablet'});
-      LumenStore.saveItem(S,'habit',{name:'Evening walk'});
-      LumenStore.saveItem(S,'todo',{name:'Water plants',due:day,repeat:'days',every:1});
       LumenStore.add(S,'food',{name:'Example lunch',kcal:400,protein:25},{at:day+'T12:00'});
       LumenStore.add(S,'caffeine',{name:'Coffee',mg:80},{at:LumenScore.addDays(day,-1)+'T09:00'});
       LumenStore.add(S,'water',{ml:350},{at:LumenScore.addDays(day,-1)+'T09:01'});
@@ -65,7 +63,7 @@ try {
         moveBelow: !!b && b.top >= a.bottom, moveOnScreen: !!b && b.bottom < innerHeight, tabs: [...document.querySelectorAll('#tabs [data-tab]')].map(e => e.dataset.tab).join(),
         small: [...document.querySelectorAll('.sk-sub, .sk-say, .syncline')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)};
     });
-    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,habits,trends', small:true}, 'Today first screen at '+width);
+    assert.deepEqual(first, {sameRow:true, action:true, folded:true, gear:true, moveBelow:true, moveOnScreen:true, tabs:'today,log,trends', small:true}, 'Today first screen at '+width);
     // 0.96: Today has its own sky (two pictures at most, the lower one opaque), and one open number. No other tab has
     // either. 0.102 (Duskfall 2.1): every card on every tab is the one card, and only the tab bar blurs.
     const glass = () => page.evaluate(() => {
@@ -79,7 +77,7 @@ try {
     await settle();
     // 8:15 AM is between sunrise and morning.
     assert.deepEqual(await glass(), {sky:['img/sky-sunrise.webp','img/sky-morning.webp'], opaque:true, loaded:true, numbers:1, wrong:[]}, 'Today has the sky at '+width);
-    for (const t of ['log','habits','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {sky:[], opaque:true, loaded:true, numbers:0, wrong:[]}, t+' has no sky at '+width); }
+    for (const t of ['log','trends']) { await tab(t); await settle(); assert.deepEqual(await glass(), {sky:[], opaque:true, loaded:true, numbers:0, wrong:[]}, t+' has no sky at '+width); }
     // The light follows the clock without a redraw, and Night mode's own hour has no say in it.
     await tab('today');
     // The old sky stays up until the next picture has loaded, so each step gets time to change before it is read.
@@ -126,7 +124,7 @@ try {
     // The More row fits inside its own card.
     assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);
     // Every Settings page at phone size: nothing spills sideways, and each title fits on one line.
-    for (const k of ['you','mode','floor','away','alerts','wind','dice','ring','food','export','aishare','hidden','about']) {
+    for (const k of ['you','mode','floor','away','alerts','wind','ring','food','export','aishare','hidden','about']) {
       // The rarely used pages sit under More, which stays open on the way back.
       if (k==='mode') { await page.locator('#setmore > summary').click(); await capture('settings-more'); }
       await act('xset',k); await capture('settings-'+k);
@@ -361,19 +359,6 @@ try {
     assert.deepEqual(kinds('exam').map(e => [e.kind, e.title, e.rx.right.axis, e.rx.left.sph, e.rx.pd]), [['prescription','Annual eye exam','090','-1.00','63']]);
     await tab('today');
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector("#view").textContent)), 'nothing from Care is on Today at '+width);
-    await tab('habits'); await capture('habits');
-    // 0.103: the add box keeps the keyboard while its date buttons are tapped, and a swipe finishes or moves a to-do.
-    await page.tap('#tquick'); await page.keyboard.type('Post the parcel'); await page.tap('[data-act="taddwhen"][data-id="tom"]');
-    assert.deepEqual(await page.evaluate(()=>[document.activeElement.id,document.activeElement.value,document.querySelector('#addmore p').textContent]), ['tquick','Post the parcel','Post the parcel · Tomorrow'], 'add box at '+width);
-    assert.ok(await page.evaluate(()=>document.getElementById('view').scrollWidth<=document.getElementById('view').clientWidth), 'the open add box fits at '+width);
-    await page.keyboard.press('Enter'); await page.evaluate(()=>document.activeElement.blur()); await page.waitForTimeout(350);
-    const touch=await page.context().newCDPSession(page);
-    const swipe=async(name,dx)=>{ const [x,y]=await page.evaluate(name=>{ const r=[...document.querySelectorAll('.hrow[data-press]')].find(e=>e.textContent.includes(name)); r.scrollIntoView({block:'center'}); const b=r.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2]; },name);
-      const send=(type,at)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:at===undefined?[]:[{x:x+at,y}]}); await send('touchStart',0); for(let i=1;i<=6;i++) await send('touchMove',dx*i/6); await send('touchEnd'); await page.waitForTimeout(120); };
-    const parcel=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).items.todo.find(t=>t.name==='Post the parcel'));
-    await swipe('Post the parcel',50); assert.equal((await parcel()).done, undefined, 'a short swipe does nothing at '+width);
-    await swipe('Post the parcel',120); assert.equal((await parcel()).done, true, 'a swipe right finishes a to-do at '+width);
-    assert.ok(await page.evaluate(()=>!document.querySelector('.fhdr, .swund')), 'and does not open its page at '+width);
     await tab('trends'); await capture('trends');
     // One list of ten subjects and the checkups, and small squares under it, with nothing cut off.
     const allFit = sel => page.evaluate(sel => { const L = [...document.querySelectorAll(sel)]; return L.length && L.every(e => e.getBoundingClientRect().height >= 44 && e.scrollWidth <= e.clientWidth+1 && e.getBoundingClientRect().right <= innerWidth); }, sel);

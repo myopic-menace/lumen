@@ -21,7 +21,7 @@ breathing most evenings), or when nothing shows they do the opposite (alcohol, l
 logged). While unwell, rest comes first. During the sleep program nothing else sets a bedtime. With no bedtime known there are no
 clock times and no reminders. The two HRV parts share one line, and no line is said twice on a page.
 
-The bell with a time is a to-do for tonight. "3-week test" starts the roadmap's own experiment.
+The bell with a time sets one reminder for tonight. "3-week test" starts the roadmap's own experiment.
 
 A symbol always means the same idea: bowl for the last meal, glass for alcohol, weights for workouts, moon for bedtime, wind for
 breathing, thermometer for the bedroom, runner for cardio, cup for caffeine, phone, eye for lying awake, bed for rest, pill for a

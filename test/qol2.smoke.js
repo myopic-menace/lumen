@@ -11,13 +11,12 @@ function el(id) {
     classList: { add: function () {}, remove: function () {}, toggle: function () {} }, handlers: {},
     addEventListener: function (t, f) { this.handlers[t] = f; }, getAttribute: function () { return null; }, click: function () {}, focus: function () {} };
 }
-var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app'), tquick: el('tquick'), tstepnew: el('tstepnew') };
+var els = { view: el('view'), tabs: el('tabs'), toast: el('toast'), filein: el('filein'), app: el('app') };
 els.view.querySelectorAll = function () { return []; };
 var doc = { getElementById: function (id) { return els[id] || null; }, querySelectorAll: function () { return []; }, documentElement: el('html'), createElement: function () { return el('x'); } };
 
 var S0 = LS.migrate({ days: {} }), d = HB.today(S0), cal = LS.localStamp(new Date()).slice(0, 10);
 function back(n) { var t = new Date(cal + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); }
-var stretch = LS.saveItem(S0, 'habit', { name: 'Stretch', created: back(20), remind: [1260] });
 // Three days marked fully logged, low in fiber, high in sodium.
 [1, 2, 3].forEach(function (k) { LS.add(S0, 'food', { name: 'Toast', meal: 'breakfast', qty: 2, unit: 'slice', kcal: 160, fiber: 4, sodium: 2600, protein: 6 }, { at: back(k) + 'T08:00' }); });
 S0.foodComplete = {}; [1, 2, 3].forEach(function (k) { S0.foodComplete[back(k)] = true; });
@@ -69,7 +68,6 @@ function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); if
 function html() { return els.view.innerHTML; }
 function st() { return JSON.parse(nat.state); }
 function item(kind, id) { return st().items[kind].filter(function (x) { return x.id === id; })[0]; }
-function val(id) { var v = HB.values(st(), id)[d]; return v || 0; }
 function count(re) { return (html().match(re) || []).length; }
 function setv(id, v) { els[id] = el(id); els[id].value = v; }
 function text() { return html().replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); }
@@ -128,13 +126,12 @@ function sitem(n) { return st().items.supplement.filter(function (x) { return !x
 
   // ---- Away
   click('xset', 'away');
-  check('the Away page explains it changes suggestions only', /Nothing is logged for you/.test(text()) && /Stretch/.test(text()) && /Magnesium/.test(text()));
+  check('the Away page explains it changes suggestions only', /Nothing is logged for you/.test(text()) && /Magnesium/.test(text()));
   setv('aw-from', cal); setv('aw-to', back(-3));
-  click('awtag', 'Earplugs'); click('awmute', stretch.id); click('awmute', mg.id); setv('aw-from', cal); setv('aw-to', back(-3)); click('awsave');
+  click('awtag', 'Earplugs'); click('awmute', mg.id); setv('aw-from', cal); setv('aw-to', back(-3)); click('awsave');
   var A = st().away;
-  check('away dates, tags and quiet reminders are saved', A.from === cal && A.to === back(-3) && A.tags.indexOf('Earplugs') >= 0 && A.tags.indexOf('Away') >= 0 && A.mute.indexOf(stretch.id) >= 0);
-  check('muted reminders stay quiet on away days only', !(nat.rem || []).some(function (r) { return r.title === 'Stretch' && r.key.split(':')[2] <= back(-3); }) && (nat.rem || []).some(function (r) { return r.title === 'Stretch' && r.key.split(':')[2] > back(-3); }) &&
-    !(nat.rem || []).some(function (r) { return r.title === 'Magnesium' && r.key.split(':')[2] <= back(-3); }));
+  check('away dates, tags and quiet reminders are saved', A.from === cal && A.to === back(-3) && A.tags.indexOf('Earplugs') >= 0 && A.tags.indexOf('Away') >= 0 && A.mute.indexOf(mg.id) >= 0);
+  check('muted reminders stay quiet on away days only', !(nat.rem || []).some(function (r) { return r.title === 'Magnesium' && r.key.split(':')[2] <= back(-3); }));
   check('the tag screen offers the away usuals while away', JSON.stringify(LS.usualTags(st(), cal)) === JSON.stringify(A.tags) && LS.usualTags(st(), back(10)).length === 0);
   click('awback');
   check('I\'m back ends it', !LS.awayOn(st(), cal));

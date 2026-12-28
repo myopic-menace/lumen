@@ -44,7 +44,7 @@
     ' take all (?:of )?(?:my|the|these|those) (?:pills|meds|tablets) '
   ]);
   /* Said about a hard workout these are a figure of speech ("leg day made me want to die"), and the bare word is also a
-     drill, a grip and a plate of wings. So they count in a journal, a check-in or a habit note, and not in a workout or
+     drill, a grip and a plate of wings. So they count in a journal, a check-in or an old habit note, and not in a workout or
      food entry. Only the person's own wish counts ("hope my plants don't die" is about the plants), and "die of
      embarrassment" is never one. */
   var MID = '(?:(?:i|to|just|that|could|would|can|i\'d|i\'ll|will|really|only|so|simply|sometimes|often) ){0,4}';

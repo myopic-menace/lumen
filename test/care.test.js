@@ -266,7 +266,6 @@ test('the evening asks about teeth and skincare only when they are not logged, a
   assert.strictEqual(ask().skin.night, 'Night B');
   assert.deepStrictEqual(CR.askEntry(S, 'skin', 'evening', day), { routine: 'evening', steps: ['Three'], night: 'Night B' });
   assert.deepStrictEqual(CR.dayStats(LS.forDay(S, '2026-12-19')).oral, null, 'a blank day is unknown, not zero');
-  assert.deepStrictEqual(Object.keys(ask(['Brush my teeth', 'Read'])), ['skin'], 'a habit that already asks is not asked twice');
   CR.setAsk(S, 'skin', false); assert.deepStrictEqual(Object.keys(ask()), ['oral']); CR.setAsk(S, 'skin', true); assert.strictEqual(CR.asks(S, 'skin'), true);
 });
 

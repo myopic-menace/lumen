@@ -89,9 +89,8 @@ check('a timed run asks for its time', /Your time, minutes and seconds/.test(A.t
 A.field('rf-test', 'run15'); A.field('rf-time', '11:30'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();
 check('a timed run counts as a measured test at once', !/Add a fitness test/.test(A.text()) && LS.ofType(A.st(), 'metric').some(function (e) { return /^VO/.test(e.name) && +e.value === 45.5; }) && clean(A), A);
 
-/* ---------- habits and starting ---------- */
-A = open(person()); A.click('mroadstep', 'easy'); A.click('mroadhabit', 'easy'); var h = LS.items(A.st(), 'habit').filter(function (x) { return x.road === 'easy'; });
-check('a step becomes one habit that ticks itself off', h.length === 1 && h[0].auto && h[0].auto.of === 'mod' && /In your habits/.test(A.text()), A);
+/* ---------- starting ---------- */
+A = open(person()); A.click('mroadstep', 'easy'); check('a step no longer offers a habit', !/habit/i.test(A.text()), A);
 A.click('mroadgo', 'easy'); check('a session starts from the step', clean(A) && !/When it changes/.test(A.text()), A);
 
 /* ---------- sample data ---------- */

@@ -210,32 +210,8 @@
       { k: 'list', label: 'List', kind: 't' }] }
   };
 
-  // Things you set up once and then tick off or pick from a list.
+  // Things you set up once and then pick from a list.
   var ITEM_KINDS = {
-    habit: [{ k: 'name', label: 'the name', kind: 't', req: true }, { k: 'emoji', kind: 't' }, { k: 'icon', kind: 't' },
-      { k: 'kind', kind: 'o', opts: ['check', 'amount', 'timer'] }, { k: 'sched', kind: 'o', opts: ['daily', 'days', 'perWeek', 'weekTotal'] },
-      { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'perWeek', label: 'days a week (1 to 7)', kind: 'n', min: 1, max: 7 }, { k: 'perDay', label: 'times a day (1 to 50)', kind: 'n', min: 1, max: 50 },
-      { k: 'goal', label: 'the goal', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'step', label: 'what each tap adds', kind: 'n', min: 0, max: 1e6 },
-      { k: 'avoid', kind: 'b' }, { k: 'limit', label: 'slips a day (0 to 99)', kind: 'n', min: 0, max: 99 }, { k: 'tod', kind: 'o', opts: ['anytime', 'morning', 'afternoon', 'evening'] },
-      { k: 'essential', kind: 'b' }, { k: 'remind', kind: 'j' }, { k: 'skips', kind: 'j' }, { k: 'noes', kind: 'j' }, { k: 'created', kind: 'd' },
-      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'archived', kind: 'b' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
-      // auto: a rule Lumen checks itself (see autohabit.js); nodata: days that rule had nothing to go on.
-      { k: 'auto', kind: 'j' }, { k: 'nodata', kind: 'j' },
-      // road: the Longevity roadmap step this habit follows; its size changes with the step.
-      { k: 'road', kind: 't' },
-      // One-next-step engine (nextstep.js): the cue it is tied to, its small version, up to three ways to do it, and
-      // the days the small version was done (they count in full).
-      { k: 'cue', kind: 't' }, { k: 'small', kind: 't' }, { k: 'smallGoal', label: 'the small goal', kind: 'n', min: 0, max: 1e6 }, { k: 'menu', kind: 'j' }, { k: 'minis', kind: 'j' }],
-    todo: [{ k: 'name', label: 'the to-do', kind: 't', req: true }, { k: 'notes', kind: 'x' }, { k: 'list', kind: 't' }, { k: 'due', label: 'the due date', kind: 'd' },
-      { k: 'time', kind: 'n', min: -1, max: 1439 }, { k: 'remind', kind: 'b' },
-      { k: 'repeat', kind: 'o', opts: ['none', 'days', 'weeks', 'months', 'years', 'weekdays', 'monthDays', 'quarter', 'year'] },
-      { k: 'every', label: 'N (1 to 999)', kind: 'n', min: 1, max: 999 }, { k: 'days', kind: 'n', min: 0, max: 127 }, { k: 'monthDays', kind: 'j' }, { k: 'fromCompletion', kind: 'b' },
-      { k: 'flagged', kind: 'b' }, { k: 'quest', kind: 'b' }, { k: 'subtasks', kind: 'j' }, { k: 'done', kind: 'b' }, { k: 'doneAt', kind: 't' },
-      { k: 'lastDone', kind: 't' }, { k: 'doneCount', kind: 'n', min: 0, max: 1e9 }, { k: 'todayCount', kind: 'n', min: 0, max: 1e6 },
-      { k: 'order', kind: 'n', min: -1e12, max: 1e15 }, { k: 'prevDue', kind: 't' }, { k: 'snooze', kind: 't' }, { k: 'dice', kind: 'o', opts: ['in', 'out'] },
-      // dom: the day of the month a monthly or yearly repeat began on (29 to 31), kept while due is still domDue (habits.js anchor).
-      { k: 'dom', kind: 'n', min: 1, max: 31 }, { k: 'domDue', kind: 't' }],
-    list: [{ k: 'name', kind: 't', req: true }, { k: 'type', kind: 'o', opts: ['tasks', 'checklist'] }, { k: 'color', kind: 'n', min: -1e10, max: 1e10 }, { k: 'order', kind: 'n', min: -1e12, max: 1e15 }],
     supplement: [{ k: 'name', kind: 't', req: true }, { k: 'dose', kind: 'n', min: 0, max: 1e6 }, { k: 'unit', kind: 't' }, { k: 'daily', kind: 'b' },
       { k: 'tod', kind: 'o', opts: ['morning', 'afternoon', 'evening', 'bedtime', 'anytime'] }, { k: 'med', kind: 'b' }, { k: 'uses', kind: 'n', min: 0, max: 1e9 }, { k: 'lastUsed', kind: 't' },
       // was: names it had before, so doses logged under them still count as its own ([name, ...]).
@@ -278,7 +254,20 @@
   var seq = 0;
   function uid(now) { seq = (seq + 1) % 1296; return (now || Date.now()).toString(36) + seq.toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  function blankLog() { return { log: [], items: { habit: [], todo: [], list: [], supplement: [], food: [], skincare: [] }, habitsApp: null, units: 'us', exportAuto: true }; }
+  function blankLog() { return { log: [], items: { supplement: [], food: [], skincare: [] }, habitsApp: null, units: 'us', exportAuto: true }; }
+
+  /* 0.146: Lumen no longer has habits, to-dos or lists. What a phone or a backup still holds moves out of S.items into
+     S.past, whole, so every backup keeps it and nothing in the app reads it but past.js and the exports. */
+  var PAST = ['habit', 'todo', 'list'];
+  function retire(S) {
+    PAST.forEach(function (k) {
+      var l = S.items[k]; if (!Array.isArray(l)) return;
+      delete S.items[k]; if (!l.length) return;
+      if (!S.past || typeof S.past !== 'object') S.past = {};
+      S.past[k] = mergeList(Array.isArray(S.past[k]) ? S.past[k] : [], l).list;
+    });
+    ['focus', 'tomorrowPick', 'htimer', 'diceNudgeAt'].forEach(function (k) { delete S[k]; }); // where the old screens were, not records
+  }
 
   /* Bring an older state (v1: ring days only) up to this schema. Safe to call more than once. */
   function migrate(S) {
@@ -286,6 +275,7 @@
     if (!Array.isArray(S.log)) S.log = b.log;
     if (!S.items || typeof S.items !== 'object') S.items = b.items;
     Object.keys(b.items).forEach(function (k) { if (!Array.isArray(S.items[k])) S.items[k] = []; });
+    retire(S);
     if (S.habitsApp === undefined) S.habitsApp = null;
     if (S.units !== 'us' && S.units !== 'metric') S.units = b.units;
     if (typeof S.exportAuto !== 'boolean') S.exportAuto = b.exportAuto;
@@ -348,19 +338,16 @@
   function touch() { rev++; }
   function index(S) {
     if (IX && IX.log === S.log && IX.n === S.log.length && IX.rev === rev) return IX;
-    var byDay = {}, hab = {}, first = {};
+    var byDay = {};
     for (var i = 0; i < S.log.length; i++) {
       var e = S.log[i];
       if (!e || e.del) continue;
       (byDay[e.day] || (byDay[e.day] = [])).push(e);
-      if (e.type === 'habit' && e.item) { var h = hab[e.item] || (hab[e.item] = {}); h[e.day] = (h[e.day] || 0) + (e.value === undefined ? 1 : e.value); if (!first[e.item] || e.day < first[e.item]) first[e.item] = e.day; }
     }
     Object.keys(byDay).forEach(function (d) { byDay[d].sort(byTime); });
-    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay, hab: hab, first: first };
+    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay };
     return IX;
   }
-  function habitValues(S, id) { return index(S).hab[id] || {}; }
-  function habitFirst(S, id) { return index(S).first[id] || ''; } // the first day a habit has anything logged
 
   /* 0.37: one day boundary for the whole app. A Lumen day starts at S.plan.dayStart minutes after midnight (3 AM by
      default, the same as Habits), so a snack at 1 AM belongs to the evening before. Stamps stay true wall-clock times;
@@ -837,7 +824,7 @@
     return Object.keys(seen).sort();
   }
 
-  /* ---------- items (habits, to-dos, saved supplements and foods) ---------- */
+  /* ---------- items (saved supplements, skincare and foods) ---------- */
   function saveItem(S, kind, fields, opts) {
     opts = opts || {};
     var defs = ITEM_KINDS[kind];
@@ -990,34 +977,6 @@
     return out;
   }
 
-
-  function checkHabit(S, habitId, day, value, opts) {
-    opts = opts || {};
-    var h = null;
-    S.items.habit.forEach(function (x) { if (x.id === habitId && !x.del) h = x; });
-    if (!h) throw new Error('That habit is gone');
-    var had = forDay(S, day).filter(function (e) { return e.type === 'habit' && e.item === habitId; });
-    had.forEach(function (e) { remove(S, e.id, opts); });
-    if (value === 0 || value === false) return null;
-    return add(S, 'habit', { item: habitId, name: h.name, value: value === undefined || value === true ? 1 : value }, { now: opts.now, at: opts.at || day + 'T12:00' });
-  }
-
-  function finishTodo(S, todoId, done, opts) {
-    opts = opts || {};
-    var now = opts.now || Date.now(), t = null;
-    S.items.todo.forEach(function (x) { if (x.id === todoId && !x.del) t = x; });
-    if (!t) throw new Error('That to-do is gone');
-    if (done) {
-      var at = opts.at || localStamp(new Date(now));
-      saveItem(S, 'todo', { id: todoId, done: true, doneAt: at }, { now: now });
-      add(S, 'todo', { item: todoId, name: t.name }, { now: now, at: at });
-    } else {
-      saveItem(S, 'todo', { id: todoId, done: false, doneAt: '' }, { now: now });
-      live(S.log).filter(function (e) { return e.type === 'todo' && e.item === todoId; }).forEach(function (e) { remove(S, e.id, { now: now }); });
-    }
-    return t;
-  }
-
   /* ---------- S.habitsApp: what early Lumen kept from the old Habits app's backup ----------
      Nothing writes it any more (the import is gone since 0.59), but a phone that has it still shows and exports it. */
   function habitsDays(S) {
@@ -1114,6 +1073,7 @@
     migrate(S); other = migrate(JSON.parse(JSON.stringify(other)));
     var n = 0, m = mergeList(S.log, other.log); S.log = m.list; n += m.changed;
     Object.keys(S.items).forEach(function (k) { var r = mergeList(S.items[k], other.items[k]); S.items[k] = r.list; n += r.changed; });
+    if (other.past) PAST.forEach(function (k) { if (!other.past[k]) return; var r = mergeList((S.past || (S.past = {}))[k] || [], other.past[k]); S.past[k] = r.list; n += r.changed; });
     if (other.habitsApp && (!S.habitsApp || other.habitsApp.readAt > S.habitsApp.readAt)) { S.habitsApp = other.habitsApp; n++; }
     touch();
     return n;
@@ -1175,7 +1135,7 @@
     var H = S.habitsApp;
     if (H) H.habits.forEach(function (h) { Object.keys(h.values).sort().forEach(function (d) { hab.push([d, h.name, h.values[d], 'habits app' + (h.avoid ? ' (avoid)' : '')]); }); });
     put('lumen-habits.csv', 'text/csv', csv(['date', 'habit', 'value', 'source'], hab.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })));
-    var todos = items(S, 'todo').map(function (t) { return [t.name, t.due, t.done ? 'done' : 'open', t.doneAt, 'lumen']; });
+    var todos = live((S.past || {}).todo || []).map(function (t) { return [t.name, t.due, t.done ? 'done' : 'open', t.doneAt, 'lumen']; });
     if (H) {
       H.todos.forEach(function (t) { todos.push([t.name, t.due, t.checked ? 'done' : 'open', '', 'habits app']); });
       H.done.forEach(function (x) { todos.push([x.name, '', 'done', x.day, 'habits app']); });
@@ -1240,8 +1200,8 @@
     tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, stayOn: stayOn, endStay: endStay, awayNight: awayNight, nightsAway: nightsAway, addNightsAway: addNightsAway, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, tagLib: tagLib, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
     FOOD_NUTR: FOOD_NUTR, foodCalled: foodCalled, renameFood: renameFood, renameCombo: renameCombo, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
-    forDay: forDay, habitValues: habitValues, habitFirst: habitFirst, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
-    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor, checkHabit: checkHabit, finishTodo: finishTodo,
+    forDay: forDay, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
+    saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor,
     merge: merge, purge: purge, files: files, csv: csv
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenStore = api;

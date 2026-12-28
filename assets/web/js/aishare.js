@@ -14,7 +14,7 @@
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
   function need(name, file) { return node ? require(file) : root[name]; }
-  var LS = need('LumenStore', './store.js'), SC = need('LumenScore', './score.js'), HB = need('LumenHabits', './habits.js'), CR = need('LumenCare', './care.js'),
+  var LS = need('LumenStore', './store.js'), SC = need('LumenScore', './score.js'), CR = need('LumenCare', './care.js'),
     GL = need('LumenGLP', './glp.js'), ZN = need('LumenZones', './zones.js'), CY = need('LumenCycle', './cycle.js');
 
   var BUDGET = 240000;
@@ -64,7 +64,6 @@
       ['last_caffeine', function (o, m) { return clockOf(m.lastCaffeine); }, 0, 'text'], ['last_meal', function (o, m) { return clockOf(m.lastMeal); }, 0, 'text'], ['alcohol_drinks', s('alcohol'), 1],
       ['weight_' + kg, function (o, m) { return num(m.weightKg) ? shownIn(m.weightKg, 'kg', us) : undefined; }, 1], ['body_fat_pct', s('fatPct'), 1],
       ['mood_1to5', s('mood'), 1], ['energy_1to5', s('energy'), 1], ['stress_1to5', s('stress'), 1], ['soreness_1to5', s('sore'), 1], ['slept_1to5', s('sleepFeel'), 1],
-      ['habits_done', function (o, m) { return m.habitsDone.length || undefined; }],
       ['day_mode', function (o, m, d) { return S.restDays && S.restDays[d] ? 'rest' : ({ push: 'push', mvd: 'minimum', focus: 'normal' })[(S.gearHistory || {})[d]] || ''; }, 0, 'text'],
       ['night_note', function (o) { return !o.total && !o.timeInBed ? '' : o.stagesMissing && !o.sleepFrom ? 'time in bed only' : o.sleepEstimated || o.sleepFrom ? 'sleep time estimated' : ''; }, 0, 'text']
     ].concat(extras(S));
@@ -141,7 +140,7 @@
     var name = title && e[title] ? one(e[title]) : '', said = out.map(function (s) { return s.trim(); }).filter(Boolean).join(', ');
     return T.label + (name ? ': ' + name : '') + (said ? (name ? ' (' + said + ')' : ': ' + said) : '');
   }
-  // A day's entries: habits, to-dos and yes or no tags as one list each, the rest a line each with its time.
+  // A day's entries: yes or no tags as one list each (and ticks from when Lumen still had habits and to-dos), the rest a line each with its time.
   function dayLog(x, d, clip) {
     var L = LS.forDay(x.S, d), out = [], hab = [], todo = [], yes = [], no = [], sup = {}, order = [];
     L.forEach(function (e) {
@@ -246,19 +245,6 @@
         '. ' + (i.paused ? 'PAUSED, not taken now. ' : '') + 'Logged ' + n + ' of the last 30 days.' + (ings ? ' One ' + one(i.form || i.unit || 'unit') + ' holds: ' + ings + '.' : '') + (i.note ? ' Note: ' + one(i.note) + '.' : '') + (i.doc ? ' For the doctor: ' + one(i.doc) + '.' : '');
     }));
   }
-  function habits(x) {
-    var S = x.S, d = x.today;
-    return lines(LS.items(S, 'habit').map(function (i) {
-      var h = HB.habit(i), st = null; try { st = HB.habitStats(S, i, d, d, d); } catch (e) { st = null; }
-      var when = h.avoid ? 'something to AVOID, logged when it slips' : h.sched === 'perWeek' ? h.perWeek + ' days a week' : h.sched === 'weekTotal' ? 'a weekly total' : h.sched === 'days' && h.days && h.days !== 127 ? mask(h.days) : 'every day';
-      var name = [i.emoji, i.name].filter(Boolean).join(' ');
-      return one(name) + ': ' + when + (h.kind !== 'check' && h.goal ? ', goal ' + h.goal + (h.unit ? ' ' + one(h.unit) : '') : '') + (h.tod && h.tod !== 'anytime' ? ', ' + h.tod : '') + (h.cue ? ', after: ' + one(h.cue) : '') + (h.archived ? '. ARCHIVED, no longer tracked' : '') +
-        (st && !h.archived ? '.' + (num(st.rate) ? ' ' + (h.avoid ? 'Avoided' : 'Done') + ' on ' + st.rate + '% of answered days in the last 30.' : '') + (st.streak ? ' Current streak ' + st.streak + (st.weekly ? ' weeks.' : ' days.') : '') : '.');
-    }).concat(((S.habitsApp || {}).habits || []).map(function (h) {
-      var k = Object.keys(h.values || {}).filter(function (v) { return h.values[v]; }).sort();
-      return k.length ? one(h.name) + ', from an older habits app: ' + (h.avoid ? 'something to avoid, slipped on ' : 'done on ') + plural(k.length, 'day') + ', ' + k[0] + ' to ' + k[k.length - 1] + '.' : '';
-    })));
-  }
   function plans(x) {
     var S = x.S, out = (x.plans || []).slice(), g = GL.settings(S), T = S.tryout || {};
     if (S.visit && one(S.visit.note)) out.push('Questions and notes for the doctor: ' + one(S.visit.note));
@@ -279,7 +265,6 @@
     });
     LS.items(S, 'skincare').forEach(function (i) { out.push('Skincare product: ' + one(i.name) + (i.brand ? ' (' + one(i.brand) + ')' : '') + (i.kind ? ', ' + i.kind : '') + (i.spf ? ', SPF ' + i.spf : '') + ((i.actives || []).length ? ', with ' + i.actives.map(function (a) { return one(a.n) + (a.a ? ' ' + a.a + (a.u || '') : ''); }).join(', ') : '') + (i.note ? '. ' + one(i.note) : '') + '.'); });
     LS.combos(S).forEach(function (c) { out.push('Usual meal: ' + one(c.name) + ' (' + (c.foods || []).map(function (f) { return one(f.name); }).join(', ') + ').'); });
-    LS.items(S, 'todo').filter(function (t) { return !t.done; }).forEach(function (t) { out.push('Open to-do: ' + one(t.name) + (t.due ? ', due ' + t.due : '') + (t.repeat && t.repeat !== 'none' ? ', repeats' : '') + '.'); });
     return lines(out);
   }
   // The ring's 5-minute readings as one average an hour, and a night's curve as eight steps from bedtime to waking.
@@ -341,7 +326,7 @@
     var first = x.all[0] || x.today, how = [
       'Records go back to ' + first + '.',
       x.all.length && first < dfrom ? 'Every day has its own row for the last ' + v.daily + ' days. Before that, days are weekly averages, and monthly averages more than a year ago.' : 'Every day has its own row.',
-      first < from ? 'Log entries are word for word for the last ' + v.log + ' days. Before that, lab results, measurements, doses, symptoms, workouts and journal notes are still listed one by one, and routine entries (food, supplements, drinks, habits, tags, check-ins, bathroom) are counted by month.' : 'Every log entry is included.',
+      first < from ? 'Log entries are word for word for the last ' + v.log + ' days. Before that, lab results, measurements, doses, symptoms, workouts and journal notes are still listed one by one, and routine entries (food, supplements, drinks, tags, check-ins, bathroom) are counted by month.' : 'Every log entry is included.',
       'The ring\'s 5-minute heart rate readings are hourly averages for the last ' + v.hours + ' days. Nights are eight steps.',
       v.clip < 20000 ? 'Notes longer than ' + v.clip + ' characters are cut and marked [shortened].' : '',
       left.length ? 'Left out because the file was too long for an AI chat: ' + left.join(', ') + '.' : '',
@@ -353,8 +338,8 @@
   function build(x) {
     x = clean(x); x.budget = x.budget || BUDGET;
     var C = columns(x), out = null;
-    var head = '# Health data from the Lumen app\nThis file was shared by the person it describes so that you can answer their questions about their health, sleep, training, food and habits. It has everything they track in Lumen, a private health app on their phone.\n' +
-      sec('Read this first', about(x)) + sec('What the numbers mean', meaning()) + sec('Overview', overview(x, C)) + sec('Medications and supplements on their list', supplements(x)) + sec('Habits', habits(x)) + sec('Plans, routines and notes', plans(x));
+    var head = '# Health data from the Lumen app\nThis file was shared by the person it describes so that you can answer their questions about their health, sleep, training and food. It has everything they track in Lumen, a private health app on their phone.\n' +
+      sec('Read this first', about(x)) + sec('What the numbers mean', meaning()) + sec('Overview', overview(x, C)) + sec('Medications and supplements on their list', supplements(x)) + sec('Plans, routines and notes', plans(x));
     for (var i = 0; i < LEVELS.length; i++) { out = draft(x, LEVELS[i], head, C, false); if (out.text.length <= x.budget) return out; }
     return draft(x, LEVELS[LEVELS.length - 1], head, C, true);
   }

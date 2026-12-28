@@ -1,8 +1,8 @@
-/* The roadmap day by day, its weeks, blood work, the fitness check and the habits it makes. All numbers are made up. */
+/* The roadmap day by day, its weeks, blood work, and the fitness check. All numbers are made up. */
 'use strict';
 const assert = require('node:assert/strict'), D = require('../assets/web/js/longday.js'), F = require('../assets/web/js/longfeed.js'), LP = require('../assets/web/js/longplan.js'), B = require('../assets/web/js/longlabs.js'), FT = require('../assets/web/js/fitness.js');
 global.LumenStore = require('../assets/web/js/store.js');
-const LS = global.LumenStore, HA = require('../assets/web/js/autohabit.js'), { weeks, random } = require('./roadpeople.fixture.js');
+const LS = global.LumenStore, { weeks, random } = require('./roadpeople.fixture.js');
 let n = 0; const t = (name, f) => { try { f(); } catch (e) { e.message = name + ': ' + e.message; throw e; } n++; };
 
 /* ---------- today ---------- */
@@ -95,12 +95,6 @@ t('run and shuttle results turn into a VO2 max, or nothing when they can\'t be r
 });
 t('marks keep the first try beside the newest', () => {
   const m = FT.marks([{ name: 'Push-ups in one set', unit: 'reps', value: 20, day: '2026-11-01', at: '2026-11-01T09:00' }, { name: 'Push-ups in one set', unit: 'reps', value: 26, day: '2026-12-01', at: '2026-12-01T09:00' }])[0]; assert.deepEqual([m.first.v, m.last.v, m.n], [20, 26, 2]);
-});
-
-/* ---------- habits ---------- */
-t('a roadmap habit ticks only for its own kind of training', () => {
-  const S = LS.migrate({ days: { '2026-12-15': { steps: 4000 } }, imports: [] }), rule = { k: 'workout', n: 10, of: 'mod' }, ctx = m => ({ today: '2026-12-16', train: () => m });
-  assert.equal(HA.valid(rule).of, 'mod'); assert.equal(HA.valid({ k: 'workout', n: 10, of: 'x' }).of, undefined); assert.equal(HA.check(S, rule, '2026-12-15', ctx({ mod: 12, vig: 0, str: 0 })), 'met'); assert.equal(HA.check(S, rule, '2026-12-15', ctx({ mod: 0, vig: 0, str: 40 })), 'miss'); assert.equal(HA.check(S, rule, '2026-12-16', ctx({ mod: 0 })), 'open');
 });
 
 /* ---------- 0.124 ---------- */

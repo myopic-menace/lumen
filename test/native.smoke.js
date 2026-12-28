@@ -18,8 +18,6 @@ nat.foodNet = true; // on by default since 0.7
 var RINGAPP = ['com', 'o' + 'uraring', 'o' + 'ura'].join('.');
 var HCB = Date.UTC(2026, 10, 2, 5, 30), HCRAW = { ok: true, sleep: [{ d: '2026-11-02', s: HCB, e: HCB + 8 * 3600e3, off: -25200, o: RINGAPP, deep: 5000, rem: 6000, light: 14000, asleep: 0, awake: 3000, out: 0, stages: 20 }],
   hrN: { '2026-11-02': { [RINGAPP]: [5500, 100, 47] } }, steps: { '2026-11-02': { [RINGAPP]: [7000, 10] }, '2026-12-11': { [RINGAPP]: [9999, 10] } }, ex: [] };
-// The habit tab edits the active habit day, which can differ from the calendar date.
-const habitDay = require('../assets/web/js/habits.js').today({});
 var bridge = {
   call: function (tok, m, json) {
     var a = JSON.parse(json); nat.calls.push(m);
@@ -126,30 +124,15 @@ flush(function () {
           check('log shows the weight in pounds', /180 lb/.test(html()));
           var c = nat.exportCalls[nat.exportCalls.length - 1];
           check('automatic folder write sends only changed files', c && c.auto && c.names.indexOf('lumen-body.csv') >= 0 && c.names.indexOf('lumen-food.csv') < 0);
-          // Habits and to-dos made in Lumen (the old Habits app import is gone)
-          click({ 'data-tab': 'data' }, els.tabs);
-          check('Settings has no Habits app import', !/Habits app|hbpick|Bring over the Habits/.test(html()));
+          // Habits and to-dos an older Lumen kept stay in the saved file, out of the way.
           var S0 = JSON.parse(nat.state);
-          S0.items.habit.push({ id: 'hb-h1', name: 'Stretch', kind: 'check', sched: 'daily', days: 127, goal: 1, perDay: 1, created: '2026-12-01', mod: 1 });
-          S0.items.todo.push({ id: 'hb-t1', name: 'Call the bank', repeat: 'none', due: '', mod: 1 });
-          S0.log.push({ id: 'hb-h1-' + habitDay, type: 'habit', item: 'hb-h1', name: 'Stretch', value: 1, day: habitDay, at: habitDay + 'T12:00', mod: 1, src: 'habits' });
+          S0.items.habit = [{ id: 'hb-h1', name: 'Stretch', mod: 1 }]; S0.items.todo = [{ id: 'hb-t1', name: 'Call the bank', repeat: 'none', mod: 1 }];
           nat.state = JSON.stringify(S0); ctx.__lumenBoot('T');
           flush(function () {
-            click({ 'data-tab': 'habits' }, els.tabs);
-            check('Habits tab lists the habits and the to-dos', /Stretch/.test(html()) && /Call the bank/.test(html()));
+            click({ 'data-act': 'pastdone' });
             flush(function () {
-              click({ 'data-act': 'tdone', 'data-id': 'hb-t1' });
               var st3 = JSON.parse(nat.state);
-              check('finishing a to-do from the Habits tab', st3.items.todo.filter(function (t) { return t.id === 'hb-t1'; })[0].done === true);
-              click({ 'data-act': 'htap', 'data-id': 'hb-h1' }); // was done already: untick
-              check('tapping a done habit unticks it', !JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del; }));
-              click({ 'data-act': 'htap', 'data-id': 'hb-h1' });
-              check('tapping a habit ticks it for the day', JSON.parse(nat.state).log.some(function (e) { return e.type === 'habit' && e.item === 'hb-h1' && e.day === habitDay && !e.del && e.src === 'lumen'; }));
-              click({ 'data-act': 'hnew' });
-              check('new habit form', /id="hf-name"/.test(html()) && /id="hf-sched"/.test(html()));
-              click({ 'data-act': 'hcancel' });
-              click({ 'data-act': 'tnew' });
-              check('new to-do form', /id="tf-repeat"/.test(html()) && /Side quest/.test(html()));
+              check('old habits and to-dos move aside whole', st3.past.habit[0].name === 'Stretch' && st3.past.todo[0].name === 'Call the bank' && !st3.items.habit && !st3.items.todo);
               check('reminders and widget rows reach the phone after changes', nat.calls.indexOf('setReminders') >= 0 && nat.calls.indexOf('setWidget') >= 0 && nat.calls.indexOf('takeActions') >= 0);
               // 0.6: Health Connect import with a preview, and barcode lookup
               click({ 'data-tab': 'data' }, els.tabs);

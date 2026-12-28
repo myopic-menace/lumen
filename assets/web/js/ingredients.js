@@ -12,12 +12,10 @@
      nightsAway: [{ from, to }]                     first and last night slept away
      tags: [{ name, same: [other names for it], from, min, note, home: true (not on nights away),
               past: { from, off: [days it did not happen] } }]
-   And habits, and weekdays for the nights of a skincare rotation:
-     habits: [{ name, same, when: 'morning'|'afternoon'|'evening', days: ['mon', ...] or perWeek: 3, avoid, cue, small }]
+   And weekdays for the nights of a skincare rotation:
      rotation: { evening: [{ name, days: ['mon', 'wed'], steps: [...] }, ...] }
    Any row can start as left out in the preview with "add": false. A step named after a skincare product that is left
    out is dropped from the rotation too.
-   A habit already on the list under its name or one of the names in same is left alone.
    A tag is only ever set to repeat (LS.tagRules). An answer already logged always wins over it. */
 (function (root) {
   'use strict';
@@ -145,7 +143,7 @@
     try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch (err) { throw new Error('That file is not valid JSON'); }
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('That is not a Lumen import file');
     if (j.lumenImport !== 1) throw new Error(j.lumenImport ? 'This import file is from a newer Lumen. Update the app first.' : 'That is not a Lumen import file (it needs "lumenImport": 1)');
-    var out = { supplements: [], skincare: [], skipped: [], nights: [], tags: [], habits: [] };
+    var out = { supplements: [], skincare: [], skipped: [], nights: [], tags: [] };
     parseNights(j, out);
     (Array.isArray(j.supplements) ? j.supplements : []).forEach(function (x, i) {
       var name = x && str(x.name, 80);
@@ -169,19 +167,7 @@
       if (x.addToRoutine === true) p.addToRoutine = true;
       out.skincare.push(ask(x, p));
     });
-    (Array.isArray(j.habits) ? j.habits : []).forEach(function (x, i) {
-      var name = x && str(x.name, 80);
-      if (!name) { out.skipped.push('Habit ' + (i + 1) + ': no name'); return; }
-      var h = { name: name, same: (Array.isArray(x.same) ? x.same : []).map(function (n) { return str(n, 80); }).filter(Boolean), tod: slots(x.when)[0] || 'anytime', sched: 'daily' }, mask = dayMask(x.days);
-      if (h.tod === 'bedtime') h.tod = 'evening';
-      if (Array.isArray(x.days) && x.days.length && !mask) { out.skipped.push(name + ': check the days'); return; }
-      if (x.avoid === true) h.avoid = true;
-      else if (mask && mask !== 127) { h.sched = 'days'; h.days = mask; }
-      else if (+x.perWeek >= 1 && +x.perWeek <= 7) { h.sched = 'perWeek'; h.perWeek = Math.round(+x.perWeek); }
-      if (x.cue) h.cue = str(x.cue, 120);
-      if (x.small) h.small = str(x.small, 160);
-      out.habits.push(ask(x, h));
-    });
+    if (Array.isArray(j.habits) && j.habits.length) out.skipped.push(j.habits.length + (j.habits.length === 1 ? ' habit' : ' habits') + ', because Lumen no longer keeps habits');
     // A rotating routine: { evening: [{ name, steps: [...], days }, ...], morning: [...] }, 2 to 8 nights each.
     out.rotation = {};
     if (j.rotation && typeof j.rotation === 'object') ['morning', 'evening'].forEach(function (w) {
@@ -190,8 +176,8 @@
       }).map(strip).filter(function (n) { return n.steps.length; }).slice(0, 8);
       if (L.length >= 2) out.rotation[w] = L; else if (j.rotation[w]) out.skipped.push('The ' + w + ' rotation needs at least two nights with steps');
     });
-    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length && !out.nights.length && !out.tags.length && !out.habits.length)
-      throw new Error('The file has nothing in it that Lumen can add');
+    if (!out.supplements.length && !out.skincare.length && !Object.keys(out.rotation).length && !out.nights.length && !out.tags.length)
+      throw new Error(Array.isArray(j.habits) && j.habits.length ? 'That file only has habits, and Lumen no longer keeps habits' : 'The file has nothing in it that Lumen can add');
     return out;
   }
 
@@ -339,11 +325,6 @@
       var L = data.rotation[w], have = routine.rot && Array.isArray(routine.rot[w]) && routine.rot[w].length >= 2;
       rows.push({ kind: 'rotation', name: (w === 'evening' ? 'Evening' : 'Morning') + ' rotation', act: have ? 'same' : 'add', what: have ? ['your rotation is kept'] : [L.map(function (n) { return n.name + (n.days ? ' (' + dayText(n.days) + ')' : ''); }).join(L.some(function (n) { return n.days; }) ? ', ' : ', then ')], src: { when: w, nights: L } });
     });
-    (data.habits || []).forEach(function (x) {
-      var it = [x.name].concat(x.same).map(function (n) { return findByName(items.habit, n); }).filter(Boolean)[0];
-      var when = x.tod === 'anytime' ? '' : x.tod, how = x.avoid ? 'to avoid' : x.sched === 'days' ? dayText(x.days) : x.sched === 'perWeek' ? x.perWeek + (x.perWeek === 1 ? ' day' : ' days') + ' a week' : 'every day';
-      rows.push({ kind: 'habit', name: it ? it.name : x.name, act: it ? 'same' : 'add', what: it ? [it.archived ? 'archived, and kept that way' : 'your habit is kept'] : [how, when].filter(Boolean), src: x });
-    });
     if (LS && data.tags) planNights(S, data, LS, rows);
     rows.forEach(function (r) { if (r.src.ask && r.act !== 'same' && r.kind !== 'past') r.skip = true; });
     var n = function (a) { return rows.filter(function (r) { return r.act === a; }).length; };
@@ -365,11 +346,6 @@
           var L = s.nights.map(function (n) { return Object.assign({}, n, { steps: n.steps.filter(function (t) { return out.indexOf(t.toLowerCase()) < 0; }) }); }).filter(function (n) { return n.steps.length; });
           if (L.length >= 2) { S.care.skin.rot[s.when] = L; done.added++; }
         }
-        return;
-      }
-      if (r.kind === 'habit') {
-        f = Object.assign({}, s, { created: (opts && opts.today) || localDay(now) }); delete f.same; delete f.ask;
-        LS.saveItem(S, 'habit', f, { now: now }); done.added++;
         return;
       }
       if (r.kind === 'supplement') {
@@ -415,7 +391,6 @@
     });
     return done;
   }
-  function localDay(t) { var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function strip(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
 
   var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply, pastNights: pastNights, isDay: isDay, dayText: dayText,
