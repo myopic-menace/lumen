@@ -1,26 +1,47 @@
-# Today on one screen (0.32.0), and Health as one list with a page for each subject (0.140.0)
+# Today, Log and Health (0.147.0)
+
+Everett picked every part of this layout from a page of choices on Dec 28 2026. Less on each screen, and a home for
+everything that left it.
 
 ## Today
 
-The first row is three numbers: Readiness, Sleep and Active calories. Active calories are the day's movement number,
-shown against the day's own target (the roadmap's target for the week, scaled by the day's mode). The line under the row
-says what is left and roughly how long a brisk walk would cover it, with the step count beside it. No reading yet is a
-dash, never zero, and a rest day has no target.
+From the top: the day with arrows to earlier days, Readiness, Sleep and Movement with their seven days, and **one card**
+(`dayLine`). Safety and illness notes, a running tag timer and the ring's sync line show only when there is something to say.
 
-The four quick starts (Breathe, Workout, Check-in, Food) sit straight under that line, so none of them needs a scroll.
-The one next step, the roadmap row and the sync line follow.
+The card has at most two rows:
 
-The walk estimate uses about 0.055 kcal per kg per minute when a weight is known and 4.5 kcal a minute otherwise,
-rounded to five minutes. It is a rough guide, not a measurement.
+- **What is due** (`lineDue`): a medicine first, then by time, then a workout or an experiment that waits for an answer. A row
+  with a ring logs with one tap. "+2" says how many more wait on Log. With nothing due, `lineAlso` shows the week on a Sunday,
+  an experiment's result, a visit coming up or a backup that is overdue.
+- **One next step** (`todayAction`): a tap opens why, Start and Not today. In the evening tonight's step takes its place
+  (`eveStep`), and after the evening review it says Done for today.
+
+| Was on Today | Is now |
+| --- | --- |
+| Tonight, sleep debt | The Sleep score's sheet |
+| Stress | The Readiness score's sheet |
+| Gym plan, the walk to the calorie target | The Movement score's sheet |
+| Your usual foods, a workout Lumen noticed, the experiment's question | Log |
+| Daily timeline | The three dots on Log |
+| Longevity roadmap | The big number on Health |
+| Pinned numbers | Pinned in Every number (`S.trendPins`) |
+| When night colors start | Settings, Wind-down |
+
+## Log
+
+Calories, then one line for each thing still due. Later today and what is logged are folded (`ll.later`, `ll.done`), and
+adding something is the row of symbols at the bottom.
 
 ## Health
 
-The tab is called Health; the code still says `trends`. Its first page is a list, with as few words as it can have:
+The tab is called Health; the code still says `trends`. Its first page (`viewHealth`) has as few words as it can have:
 
-- Longevity with this week's one step, then the tip worth the most points.
-- Ten subjects, always in the same order (`SUBJ`), each with its symbol, one number and an arrow when it moved. Bathroom and
-  care shows only its name.
-- Checkups, then small squares for Targets, What affects you, Whole health, Last week, Look back and Every number.
+- Longevity as one big number with this week's one step (`hlLong`).
+- Eight subjects and More, always in the same order and all built the same way (`hlRing`). The ring gives the state from the
+  Whole health page; Heart uses the day's Readiness. A state is never color alone: needs work has a "!" and the
+  spoken name says it.
+- More (`hlMore`) has Mood, Checkups, Bathroom and care, Targets, What would help, What affects you, Whole health, Look back and
+  Every number. Bathroom and care never shows a state.
 
 **A subject's page** (`viewSubject`) has the same order every time: the main number against the usual with seven days as
 bars, this week's targets for it, what would help, every reading, then squares for its score, its rating and what affects

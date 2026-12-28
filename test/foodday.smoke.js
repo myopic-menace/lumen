@@ -59,7 +59,7 @@ run(evState, function (A) {
 });
 
 run(evState, function (A) {
-check('Today has the usuals in one row, each a tap', /class="usuals"/.test(A.html()) && /Had something\?/.test(A.html()) && /data-act="ltfood" data-id="fhuel"/.test(A.html()) && /Something else/.test(A.html()) && !/fd-next/.test(A.html()));
+check('Today has one card, with the meal that is due as one tap', (A.html().match(/day-line/g) || []).length === 1 && /data-act="daydo" data-id="food:/.test(A.html()) && !/usuals|fd-next/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
   check('the Food page shows calories only up top', /<div class="logstats n1"[^>]*><div><b>805<\/b><span>kcal<\/span>/.test(h));
@@ -134,7 +134,6 @@ var herState = { days: nights, log: [
   items: { food: [{ id: 'fw', name: 'Turkey Wrap', kcal: 380, qty: 1, unit: 'wrap' }, { id: 'fa', name: 'Apple', kcal: 95, qty: 1, unit: 'apple' }] },
   combos: [{ id: 'c1', name: 'My usual lunch: Turkey Wrap + Apple', foods: ['fw', 'fa'], uses: 3 }], foodDay: { mode: 'meals', routines: [] } };
 run(herState, function (A) {
-  check('meals phone: Today offers her usual lunch first', /usuals[\s\S]*?data-act="lcombo" data-id="c1"[^>]*>[\s\S]*?Turkey Wrap \+ Apple/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
   check('meals phone keeps Breakfast, Lunch, Dinner and Snack', /<h2>Breakfast<\/h2>/.test(h) && /<h2>Lunch<\/h2>/.test(h) && /<h2>Dinner<\/h2>/.test(h) && /<h2>Snack<\/h2>/.test(h));

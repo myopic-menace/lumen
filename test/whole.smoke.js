@@ -12,7 +12,7 @@ function page(f, o) { o = o || {}; return app(person(f, o.nights), { clock: { no
 function press(s, sys, dia, days) { for (var k = 0; k < days; k++) { LS.add(s, 'metric', { name: 'Systolic BP', value: sys, unit: 'mmHg' }, { at: ago(k) + 'T08:00' }); LS.add(s, 'metric', { name: 'Diastolic BP', value: dia, unit: 'mmHg' }, { at: ago(k) + 'T08:00' }); } }
 
 /* ---- opens from the top of Trends ---- */
-var A = page(); A.tab('trends'); var h = A.html();
+var A = page(); A.tab('trends'); A.click('bsheet', 'more'); var h = A.html();
 check('Health has a way in', /data-act="mopen" data-id="whole"><svg class="ic".*?<b>Whole health<\/b>/.test(h), A);
 A.click('mopen', 'whole'); h = A.html();
 check('the wheel has twelve named petals', (h.match(/data-act="mwhsel"/g) || []).length === 12 && /of 12 rated/.test(h) && /aria-label="Blood pressure: Not enough readings"/.test(h) && clean(A), A);
@@ -56,7 +56,7 @@ A = page(null, { native: true, answer: answer, day: '2026-12-19' }); var L = sen
 check('one notification each Sunday at 10, four weeks ahead', L.length === 4 && L.every(function (r) { var d = new Date(r.at); return d.getDay() === 0 && d.getHours() === 10 && r.act === 'whole'; }), A);
 check('its words give nothing away on a lock screen', L.every(function (r) { return r.title === 'Your week in health' && !/blood|weight|mood|sleep|worse/i.test(r.text); }));
 A = page(null, { native: true, answer: answer, day: SUN, h: 8 });
-check('Today has one row for the week', (A.html().match(/week-entry/g) || []).length === 1 && /Your week/.test(A.text()) && !/Longevity roadmap/.test(A.text()), A);
+check('Today has one row for the week', (A.html().match(/class="dl-row" data-act="mopen" data-id="whole"/g) || []).length === 1 && /Your week/.test(A.text()) && !/Longevity roadmap/.test(A.text()), A);
 sent = []; A.ctx.Lumen.runAction('whole', ''); A.flush();
 check('the notification opens the page, with the week first', /Whole health Your week/.test(A.text()) && clean(A), A);
 check('read before 10, it is not sent that day', A.st().wholeSeen === SUN && sent.length && !sent[sent.length - 1].some(function (r) { return r.key === 'sun:' + SUN; }), A);

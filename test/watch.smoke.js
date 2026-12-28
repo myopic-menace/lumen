@@ -40,14 +40,15 @@ A.tab('log'); A.click('fopen', 'care'); A.click('fkgo', 'visit'); check('the app
 
 /* ---- checkups ---- */
 A = page(function (s) { LS.add(s, 'exam', { kind: 'dental', next: ago(-9) }, { at: ago(170) + 'T09:00' }); metric(s, 'HbA1c', 5.2, '%', 420); });
-check('a visit coming up and an old result share one row', /Checkups/.test(A.text()) && /Dental visit due Dec 26 · Time to check HbA1c again/.test(A.text()), A);
+A.tab('trends'); A.click('bsheet', 'more'); check('a visit coming up lights Checkups', /aria-label="Checkups, something is due"/.test(A.html()), A);
+A.click('mopen', 'checks'); check('and its page names the visit and the old result', /Dental visit due Dec 26/.test(A.text()) && /Time to check HbA1c again/.test(A.text()), A);
 A.click('sf-exams'); check('it opens the care history', /Care history/.test(A.text()) && clean(A), A);
 
 /* ---- a copy outside the phone ---- */
 A = app(person(), { clock: { now: NOON }, native: true, answer: function (m) { return m === 'saveBackup' ? { ok: true } : null; } });
-check('no copy yet is one quiet row', /Back up Lumen/.test(A.text()) && /only on this phone/.test(A.text()) && clean(A), A);
+check('no copy yet is one quiet row', /Back up Lumen/.test(A.text()) && /class="dl-row" data-act="backup"/.test(A.html()) && clean(A), A);
 var bk = A.st(); bk.backedUp = ago(10); A = app(bk, { clock: { now: NOON }, native: true }); check('a copy ten days old says nothing', !/Back up Lumen/.test(A.text()), A);
-bk.backedUp = ago(30); A = app(bk, { clock: { now: NOON }, native: true }); check('a month later it asks again', /Last copy Nov 17/.test(A.text()), A);
+bk.backedUp = ago(30); A = app(bk, { clock: { now: NOON }, native: true }); check('a month later it asks again', /Back up Lumen/.test(A.text()), A);
 
 /* ---- injuries, illness ---- */
 function hurt(days, f) { return page(function (s) { days.forEach(function (k) { LS.add(s, 'mood', { issue: 'injury' }, { at: ago(k) + 'T09:00' }); }); s.gymPlan = { on: true }; if (f) f(s); }); }

@@ -42,7 +42,9 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
       await P.at(at(d, m), m === 425);
       if (P.has('qstart', 'morning')) { P.click('naskip', 'qstart:morning'); }
       const t = seen[i + k] = P.A.text(); if (/undefined|NaN|null|\[object/.test(t) || P.A.errors.length) odd.push(d + ' ' + k + ' ' + P.A.errors);
-      if (P.has('mopen', 'gym')) { P.click('mopen', 'gym'); seen[i + k + 'gym'] = P.A.text(); P.A.tab('today'); }
+      P.A.ring('activity'); await P.settle(); seen[i + k] += ' ' + P.A.text();
+      if (!P.has('mopen', 'gym')) P.click('bclose');
+      if (P.has('mopen', 'gym')) { P.click('mopen', 'gym'); seen[i + k + 'gym'] = P.A.text(); P.A.tab('today'); await P.settle(); }
     }
     process.env.TZ = HOME; new Date().getTimezoneOffset();
   }

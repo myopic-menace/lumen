@@ -38,9 +38,11 @@ const mins = t => { const m = /(?:(\d+)h )?(\d+) ?m/.exec(t); return m ? +(m[1] 
     if (x && b) say('chart, ' + len + ' days', c, 'vs ' + than, mins(x[1]), mins(b[1]), mins(x[2]), mine);
     else check(day + ' chart, ' + len + ' days: names what it compares', len === 90 || /About the same as/.test(c), c.slice(0, 700));
   });
-  // The first page says the same as the page behind it.
-  const front = page(() => {}), row = /Sleep (?:[↓↑] (\d+h \d\dm|\d+ min) )?(\d+h \d\dm)/.exec(front), hero = /Time asleep (\d+h \d\dm)/.exec(open(['vtopic', 'sleep']));
-  check(day + ' the first page and the Sleep page show the same average', row && hero && row[2] === hero[1] && mins(row[2]) === over('sleep', day, 7), row && row[0]);
+  // The rings on the first page say what Whole health says, and the Sleep page has the week's average.
+  const ring = (page(() => {}), /data-id="sleep" aria-label="Sleep, ([^"]+)"/.exec(A.html())), hero = /Time asleep (\d+h \d\dm)/.exec(open(['vtopic', 'sleep']));
+  check(day + ' the Sleep page shows the average of the week', hero && mins(hero[1]) === over('sleep', day, 7), hero && hero[0]);
+  open(['mopen', 'whole']); const petal = /aria-label="Sleep: ([^"]+)"/.exec(A.html());
+  check(day + ' the ring on the first page and the wheel agree on sleep', ring && petal && ring[1] === petal[1].toLowerCase(), (ring && ring[1]) + ' / ' + (petal && petal[1]));
   const wk = open(['vusual']), w = /You slept (.*?) (?:less|more) than usual (\d+h \d\dm) a night usual (\d+h \d\dm)/.exec(wk), base = (k, i) => i ? over(k, SC.addDays(day, -7), 28) : over(k, day, 7);
   if (/Your sleep is about the same as usual/.test(wk)) check(day + ' this week: names what it compares', wk.includes('7 days vs the 4 weeks before') && Math.abs(base('sleep', 0) - base('sleep', 1)) < 30, wk.slice(0, 900));
   else say('this week', wk, '7 days vs the 4 weeks before', w && mins(w[2]), w && mins(w[3]), w && mins(w[1]), i => base('sleep', i));

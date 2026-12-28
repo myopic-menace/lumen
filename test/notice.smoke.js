@@ -172,21 +172,20 @@ check('Show again brings the suggestion back', /class="glass card nttip"/.test(N
 // Put away whatever setup or check-in Today offers first ("Not today"), so the plain next step shows.
 function settle(B) { for (var i = 0; i < 8; i++) { var m = /data-act="naskip" data-id="([^"]*)"/.exec(B.html()); if (!m) break; B.click('naskip', m[1]); } return B; }
 var T = settle(app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: EVENING } }));
-check('in the evening the card says the next step, with what was seen under it', /Next tonight [^.]+ At \d+:\d\d PM, in [\d a-z]+ [^.]+\..*Seen in your own nights: on nights like that, you tended to sleep about \d+ min longer\. See the whole evening/.test(T.text()) && !/Start winding down/.test(T.text()), T);
-check('that line opens the evidence', /<button class="linkbtn why" data-act="vmoves">/.test(T.html()), T);
+check('in the evening Today has the next step and its time, on one line', /data-act="mopen" data-id="tonight"/.test(T.html()) && !/Start winding down/.test(T.text()), T);
 T.click('vmoves');
 check('and comes back to Today', /What holds up for you/.test(T.text()) && /aria-label="Back to Today"/.test(T.html()), T);
 var Tm = settle(app(JSON.parse(JSON.stringify(S1)), { native: true, clock: { now: NOON } }));
-check('in the morning the step is about something else, so the line is not there', /One next step/.test(Tm.text()) && !/Seen in your own nights/.test(Tm.text()) && clean(Tm), Tm);
+check('in the morning the step is about something else, so the line is not there', /One next step/.test(Tm.html()) && !/Seen in your own nights/.test(Tm.text()) && clean(Tm), Tm);
 var off = JSON.parse(JSON.stringify(S1)); off.noticeOff = { k: 'steady-sleep', until: HB.addDays(DAY, 5) };
 var To = settle(app(off, { native: true, clock: { now: EVENING } }));
-check('after Not now, Today drops the line too', /See the whole evening/.test(To.text()) && !/Seen in your own nights/.test(To.text()), To);
+check('after Not now, Today drops the line too', /data-act="mopen" data-id="tonight"/.test(To.html()) && !/Seen in your own nights/.test(To.text()), To);
 
 /* ---------- nothing held: nothing claimed, nothing suggested, no forecast ---------- */
 var S0 = nights(DAY, 120, { steady: 0, weekend: 0, noise: 0.5, seed: 3 });
 check('the made-up history with no effect has no pattern and no earned forecast', NT.patterns(S0.days, DAY).held.length === 0 && NT.forecast(S0.days, DAY).status === 'abstain');
 var Z = settle(app(JSON.parse(JSON.stringify(S0)), { native: true, clock: { now: EVENING } }));
-check('Today gives the step with no reason attached', /See the whole evening/.test(Z.text()) && !/Seen in your own nights/.test(Z.text()), Z);
+check('Today gives the step with no reason attached', /data-act="mopen" data-id="tonight"/.test(Z.html()) && !/Seen in your own nights/.test(Z.text()), Z);
 Z.tab('trends'); Z.click('vtab', 'help');
 check('What would help claims nothing is working', !/Working for you/.test(Z.text()) && clean(Z), Z);
 Z.click('vmoves');

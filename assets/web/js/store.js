@@ -276,6 +276,11 @@
     if (!S.items || typeof S.items !== 'object') S.items = b.items;
     Object.keys(b.items).forEach(function (k) { if (!Array.isArray(S.items[k])) S.items[k] = []; });
     retire(S);
+    // 0.147: the numbers pinned on Today moved to the starred ones on Every number, which holds six.
+    if (Array.isArray(S.homePins)) {
+      S.trendPins = (Array.isArray(S.trendPins) ? S.trendPins : ['hrv', 'total', 'activeCal']).concat(S.homePins).filter(function (k, i, a) { return a.indexOf(k) === i; }).slice(0, 6);
+      delete S.homePins;
+    }
     if (S.habitsApp === undefined) S.habitsApp = null;
     if (S.units !== 'us' && S.units !== 'metric') S.units = b.units;
     if (typeof S.exportAuto !== 'boolean') S.exportAuto = b.exportAuto;

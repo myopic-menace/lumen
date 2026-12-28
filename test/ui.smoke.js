@@ -2,7 +2,7 @@
 'use strict';
 require('./noon.js');
 // What each line of Log says once it is opened, joined.
-function logFull(h, c) { return Array.from(h().matchAll(/class="ll-row" data-act="(ll\w+)" data-id="([^"]+)"/g), function (m) { c({ 'data-act': m[1], 'data-id': m[2] }); var t = h(); ctx.Lumen.back(); return t; }).join('\n'); }
+function logFull(h, c) { if (!/class="ll-row"/.test(h())) c({ 'data-act': 'lldone' }); return Array.from(h().matchAll(/class="ll-row" data-act="(ll\w+)" data-id="([^"]+)"/g), function (m) { c({ 'data-act': m[1], 'data-id': m[2] }); var t = h(); ctx.Lumen.back(); return t; }).join('\n'); }
 function logOf(t) { return JSON.parse(store['lumen.state']).log.filter(function (e) { return e.type === t && !e.del; }); }
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var web = path.join(__dirname, '..', 'assets', 'web', 'js');
@@ -73,7 +73,7 @@ for (var i = 0; i < 10; i++) click({ 'data-act': 'prev' });
 click({ 'data-ring': 'readiness' });
 check('a sick day explains why readiness is low', /class="note"/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
-check('Health opens on one list of subjects, with one thing that would help', (html().match(/data-act="vtopic"/g) || []).length === 10 && /class="glass hl-tip"/.test(html()) && /data-act="settings"/.test(html()) && !/ttabs/.test(html()));
+check('Health opens on nine tiles that are all alike', (html().match(/data-act="vtopic"/g) || []).length === 8 && (html().match(/<button class="s[012n]"/g) || []).length === 9 && /data-act="settings"/.test(html()) && !/ttabs/.test(html()));
 click({ 'data-act': 'vtab', 'data-id': 'help' });
 check('What would help has a card for each score that is losing points', (html().match(/data-act="vpts"/g) || []).length >= 1 && /Personal comparisons stay off with sample data/.test(html()));
 click({ 'data-act': 'vusual' });
@@ -96,7 +96,7 @@ var pickDay = (html().match(/class="hit" data-act="vpick" data-id="([\d-]+)"/) |
 click({ 'data-act': 'vpick', 'data-id': pickDay });
 check('touching the chart picks a day and offers to open it', !!pickDay && /class="glass card pick"/.test(html()) && new RegExp('data-act="vday" data-id="' + pickDay + '"').test(html()));
 click({ 'data-act': 'vday', 'data-id': pickDay });
-check('open day lands on Today for that day, with a way back to today', /class="sk-tiles"/.test(html()) && /data-act="totoday"/.test(html()) && /That night&#39;s numbers/.test(html()));
+check('open day lands on Today for that day, with a way back to today', /class="sk-tiles"/.test(html()) && /data-act="totoday"/.test(html()) && /\d+ logged|Nothing logged/.test(html()));
 click({ 'data-tab': 'trends' }, els.tabs);
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 click({ 'data-act': 'vopen', 'data-id': 'recovery:hrv' });
@@ -288,7 +288,7 @@ click({ 'data-act': 'fcitag', 'data-id': 'On edge' }); click({ 'data-act': 'fcit
 check('the sliders place you on the map in words', /Tired, stressed/.test(html()) && /chip on" data-act="fcitag" data-id="On edge"/.test(html()));
 click({ 'data-act': 'fcisave' });
 var ciE = logOf('mood').pop();
-check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /Check-in/.test(html()) && /On edge, Worn out/.test(logFull(html, click)));
+check('check-in saves energy, stress and the phrases, with no made-up 1 to 5 feeling', logOf('mood').length === moods0 + 1 && ciE.energy === 2 && ciE.stress === 4 && ciE.score === undefined && ciE.tags.join() === 'On edge,Worn out' && /On edge, Worn out/.test(logFull(html, click)) && /Check-in/.test(html()));
 check('the mood words read naturally', ctx.Lumen._moodWord(1, 1) === 'Drained but calm' && ctx.Lumen._moodWord(5, 5) === 'Wired and overwhelmed' && ctx.Lumen._moodWord(3, 3) === 'Steady, a little tense');
 undoToast();
 // a cardio workout: pick a type, timer, end, save
@@ -417,7 +417,7 @@ check('a quick start opens the workout picker on the Log tab', /data-act="fmstar
 click({ 'data-tab': 'trends' }, els.tabs);
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 click({ 'data-act': 'vall' });
-check('trends lists what was logged, and Patterns is the way into what moves your numbers', /data-act="vgrp" data-id="move"/.test(html()) && (click({ 'data-act': 'vlistoff' }), /data-act="vmoves"/.test(html())));
+check('trends lists what was logged, and Patterns is the way into what moves your numbers', /data-act="vgrp" data-id="move"/.test(html()) && (click({ 'data-act': 'vlistoff' }), click({ 'data-act': 'bsheet', 'data-id': 'more' }), /data-act="vmoves"/.test(html())));
 click({ 'data-act': 'vmoves' });
 check('what moves your numbers is the Patterns tab, with its careful wording', /<h1>What affects you<\/h1>/.test(html()) && /Personal comparisons stay off in sample mode/.test(html()));
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });

@@ -99,9 +99,8 @@ function nights(S, end, len) { P.ingestFile(S.days, 'sample.json', JSON.stringif
     LS.setDayTag(s,'Bath','yes',d,d+'T19:00');
   }
   const a=app(s,{clock:{now:NOON}});
-  a.click('au-edit'); a.click('au-add','steps'); a.click('au-up',2); a.click('au-hour',21);
-  check('Today saves custom order and night hour',a.st().homePins.join()==='total,steps,hrv' && a.st().nightHour===21,a);
-  a.back(); a.click('au-time');
+  a.click('au-hour',21); check('the night hour is saved',a.st().nightHour===21,a);
+  a.click('au-time');
   check('timeline includes recorded activities without inferred tags',/Treadmill/.test(a.text()) && !/Bath/.test(a.text()),a);
   a.click('au-prev'); a.click('au-next'); a.back(); a.click('bsheet','move');
   check('movement shows logged workouts',/Treadmill/.test(a.text()) && /Workout recap/.test(a.text()),a);
@@ -144,9 +143,9 @@ function usual() {
   const s = usual();
   s.weekFocus = { week: ago(6), k: 'steps' };
   const a = app(s, { clock: { now: NOON } });
-  check('on a Sunday one row opens the week', /class="line week-entry" data-act="mopen" data-id="whole"/.test(a.html()) && !/data-id="roadmap"/.test(a.html()),a);
+  check('on a Sunday with nothing due one row opens the week', /class="dl-row" data-act="mopen" data-id="whole"/.test(a.html()) && !/data-id="roadmap"/.test(a.html()),a);
   const mon = app(usual(), { clock: { now: NOON + 864e5 } });
-  check('and on other days the Longevity roadmap opens in one tap', /class="line week-entry" data-act="mopen" data-id="roadmap"/.test(mon.html()),mon);
+  mon.tab('trends'); check('and Longevity on Health opens the roadmap in one tap', /class="hl-long" data-act="mopen" data-id="roadmap"/.test(mon.html()),mon);
   check('no shortcut row is rendered', !/class="quick"/.test(a.html()), a);
 }
 
@@ -155,11 +154,11 @@ function usual() {
   s.profile = { setupAt: 1 };
   s.quizDone = { morning: DAY, evening: DAY };
   const a = app(s, { clock: { now: NOON } });
-  check('a completed review does not fall through to generic coaching', !/One next step/.test(a.text()), a);
+  check('a completed review does not fall through to generic coaching', !/One next step/.test(a.html()), a);
   s.quizDone = { morning: DAY };
   s.restDays = { [DAY]: true };
   const b = app(s, { clock: { now: NOON } });
-  check('rest days stay quiet after check-in', /Rest day/.test(b.text()) && !/One next step/.test(b.text()), b);
+  check('rest days stay quiet after check-in', /Rest day/.test(b.text()) && !/One next step/.test(b.html()), b);
 }
 
 {
@@ -176,21 +175,21 @@ function usual() {
   s.profile = { setupAt: new Date(NOON).toISOString(), wake: '07:00', bed: '22:30' };
   s.todayBtns = ['food', 'move', 'tag'];
   const a = app(s, { clock: { now: NOON } });
-  check('only the morning action leads', /class="today-action" data-act="qstart" data-id="morning"/.test(a.html()) &&
+  check('only the morning action leads', /class="dl-row" data-act="qstart" data-id="morning"/.test(a.html()) &&
     !/class="quick"|class="nstep"/.test(a.html()), a);
   check('the tile says active calories against the goal, the Movement detail shows them without points, and steps stay in the Movement sheet', /260 \/ 400 kcal/.test(a.text()) &&
     !/width:65%/.test(a.html()) && (a.ring('activity'), /Active calories<\/b><i>260 kcal · shown without points/.test(a.html())) && (a.click('bclose'), true) && !/5,420 steps/.test(a.text()) && (a.click('bsheet', 'move'), /5,420 of/.test(a.text())) && (a.click('bclose'), true), a);
-  check('there is no Day details fold and This week opens directly',count(a, /data-fold="day"/g) === 0 && !/Day details/.test(a.text()) && /class="line week-entry"/.test(a.html()),a);
+  check('there is no Day details fold and one card holds what is left to do',count(a, /data-fold="day"/g) === 0 && !/Day details/.test(a.text()) && count(a, /day-line/g) === 1,a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
-  check('saving brings back the next step and Today offers no second check-in row', /One next step/.test(a.text()) &&
+  check('saving brings back the next step and Today offers no second check-in row', /One next step/.test(a.html()) &&
     !/Morning check-in/.test(a.text()), a);
   const evening = new Date(2026, 11, 13, 21).getTime();
   const b = app(a.st(), { clock: { now: evening } });
-  check('the evening review replaces a pending step', /class="today-action" data-act="qstart" data-id="evening"/.test(b.html()) && !/class="nstep"/.test(b.html()), b);
+  check('the evening review replaces a pending step', /class="dl-row" data-act="qstart" data-id="evening"/.test(b.html()) && !/class="dl-step"/.test(b.html()), b);
   const reviewed = a.st();
   reviewed.quizDone.evening = DAY;
   const c = app(reviewed, { clock: { now: evening } });
-  check('after review the primary slot says the day is done, with nothing to tap', !/class="today-action"/.test(c.html()) && /class="today-done"[^>]*>.*?Done for today/.test(c.html()), c);
+  check('after review the primary slot says the day is done, with nothing to tap', !/class="dl-step"|data-act="daydo"/.test(c.html()) && /class="dl-row dl-done"[^>]*>.*?Done for today/.test(c.html()), c);
   delete s.days[DAY].activeCal;
   const missing = app(s, { clock: { now: NOON } });
   check('a missing calorie count is not zero', /No active kcal yet/.test(missing.text()) &&
@@ -215,7 +214,7 @@ function usual() {
 }
 var A = app(usual(), { clock: { now: NOON } });
 check('Today opens without an error', /class="sk-tiles"/.test(A.html()) && clean(A), A);
-check('the header says the day, and Settings is a small button in it', /class="hdr chdr"><h1><span class="sub ck">Sunday, Dec 13<\/span>Good (Morning|Afternoon|Evening)<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
+check('the header says the day, and Settings is a small button in it', /class="hdr chdr day-head">.*?<h1><span class="sub ck">Sunday, Dec 13<\/span>Today<\/h1>.*?<button class="iconbtn gear" data-act="settings" aria-label="Settings">/.test(A.html()), A);
 check('the three score buttons stay ordered and show the weighted movement score', /data-ring="readiness".*?data-ring="sleep".*?data-ring="activity".*?Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()), A);
 {
   // Movement counts the last 7 days, workouts included, so logging one today raises it at once.
@@ -231,9 +230,9 @@ A.ring('activity');
 check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
 A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
-check('one next step and a single This week row', /One next step/.test(A.text()) && /Your week (Your look-back|\d+ (areas? )?(better|worse))/.test(A.text()) && !/Foundation/.test(A.text()),A);
+check('one next step and your week', /One next step/.test(A.html()) && /Your week/.test(A.text()) && !/Foundation/.test(A.text()),A);
 check('0.37: fresh numbers need no sync line, so Today stays calm', !/class="syncline/.test(A.html()), A);
-check('the first screen comes in this order', ['class="sk-hero sk-on-art', 'class="sk-tiles"', 'class="nstep"', 'class="line week-entry"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
+check('the first screen comes in this order', ['class="sk-hero sk-on-art', 'class="sk-tiles"', 'data-id="whole"', 'class="dl-step"'].every(function (k, i, a) { return A.html().indexOf(k) >= 0 && (!i || A.html().indexOf(a[i - 1]) < A.html().indexOf(k)); }), A);
 check('the dock is Today, Log and Health', (function () { var h = fs.readFileSync(path.join(web, 'index.html'), 'utf8'), tabs = h.match(/data-tab="(\w+)"/g) || []; return tabs.join() === 'data-tab="today",data-tab="log",data-tab="trends"'; })());
 A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
@@ -386,9 +385,9 @@ check('nine nights: the roadmap opens, gives no score and invents none', /<h1>Ro
 /* ---------- Trends: one change and its chart ---------- */
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
-check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs','mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
+check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && (A.click('bsheet', 'more'), ['mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"'))) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
 [['heart', 71], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
-check('0.140: the first page names the one thing worth most', /\+13 Readiness/.test(A.text()) && /data-act="vtab" data-id="help"/.test(A.html()), A);
+A.click('bsheet', 'more'); check('What would help is under More', /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
 check('0.97: with too few days either way a suggestion says so and shows no bars', /HRV[^.]*\. Studied, not sure yet for you\. \+13 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
@@ -401,7 +400,7 @@ check('0.97: with too few days either way a suggestion says so and shows no bars
   check('0.99: ring maker scores are set beside Lumen\'s', /Sleep · ring maker 78 Lumen (before \d+, now )?\d+ · average of the same \d+ days/.test(C.text()) && !/Movement · ring maker/.test(C.text()), C);
 })();
 A.tab('trends');
-check('0.140: a subject with nothing yet has a dash and no sentence', /Food<\/b><\/span><em class="hl-v no" role="img" aria-label="No readings yet">–/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
+check('0.140: a subject with nothing yet has an empty ring and says nothing about it', /<button class="sn" data-act="vtopic" data-id="food" aria-label="[^",]+">/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
 A.click('vtopic', 'labs');
 check('and its page has the way to add the first one', /Add results/.test(A.html()) && /data-act="mwhgo" data-id="blood"/.test(A.html()) && clean(A), A);
 A.click('vback');
@@ -517,7 +516,8 @@ check('two nights are not a trend: it says so instead of drawing one', /Only 2 n
 // Logged days only, no ring.
 S = fresh(); for (var i = 0; i < 6; i++) LS.add(S, 'food', { name: 'Oats', kcal: 300 }, { at: ago(i) + 'T08:00' });
 A = app(S, { clock: { now: NOON } }); A.tab('trends');
-check('no ring at all: the subject that was logged has its number and the others a dash', /Food<\/b><small>Calories <\/small><\/span><em class="hl-v">300/.test(A.html()) && /Sleep<\/b><\/span><em class="hl-v no"/.test(A.html()) && clean(A), A);
+check('no ring at all: every tile still opens its page, and none guesses at a state', ['sleep','heart'].every(k => new RegExp('<button class="sn" data-act="vtopic" data-id="' + k + '" aria-label="[^",]+">').test(A.html())) && clean(A), A);
+A.click('vtopic', 'food'); check('and the subject that was logged has its number', /Calories/.test(A.text()) && /300/.test(A.text()), A);
 A.click('vall'); A.click('vgrp', 'food');
 check('and what was logged has its numbers', /data-act="vopen" data-id="food:kcal"><span class="tn">Calories<\/span>.*?<b class="tvv">300/.test(A.html()), A);
 
@@ -613,7 +613,7 @@ check('two minutes past 3 AM: Today is Dec 14', /Monday, Dec 14/.test(A.text()),
 check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
 check('and no steps yet, not yesterday\'s 9,100', /No active kcal yet/.test(A.text()) && !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
-check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && /9,100 steps/.test(A.text()), A);
+check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && (A.ring('activity'), /9,100 steps/.test(A.text())) && (A.click('bclose'), true), A);
 A.tab('trends'); A.click('vopen', 'activity:steps'); A.range(30);
 check('after midnight, yesterday counts as a full day in Trends', /Last 30 days · Nov 14–Dec 13/.test(A.text()) && !/Today is left out/.test(A.text()), A);
 /* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
@@ -844,11 +844,11 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // Sleep debt against the person's own usual night, raised on Today only from 3 hours.
   function sleepOf(s, usualH, lastH) { for (var i = 0; i < 80; i++) { var r = s.days[ago(i)]; if (r) { r.total = (i < 14 ? lastH : usualH) * 3600; r.timeInBed = r.total + 1800; delete r.napMin; } } return s; }
   var D1 = app(sleepOf(nights(fresh(), DAY, 80), 7.5, 7.4), { clock: { now: NOON } }); D1.tab('today');
-  check('0.78: two ordinary weeks are not a Sleep debt row on Today', !/Sleep debt/.test(D1.text()) && clean(D1), D1);
-  var D2 = app(sleepOf(nights(fresh(), DAY, 80), 7.5, 6.5), { clock: { now: NOON } }); D2.tab('today');
-  check('0.78: two short weeks are, in words that fit', /Sleep debt \d+h \d\dm short over two weeks · an earlier night or a nap pays it back/.test(D2.text()), D2);
+  check('0.78: two ordinary weeks are not a Sleep debt row in Sleep', (D1.ring('sleep'), !/Sleep debt/.test(D1.text())) && clean(D1), D1);
+  var D2 = app(sleepOf(nights(fresh(), DAY, 80), 7.5, 6.5), { clock: { now: NOON } }); D2.tab('today'); D2.ring('sleep');
+  check('0.78: two short weeks are, in words that fit', /Sleep debt \d+h \d\dm.{0,60}?over two weeks/.test(D2.text()), D2);
   var D3s = sleepOf(nights(fresh(), DAY, 80), 8.6, 8.3); D3s.roadmap = undefined;
-  var D3 = app(D3s, { clock: { now: NOON } }); D3.tab('today');
+  var D3 = app(D3s, { clock: { now: NOON } }); D3.tab('today'); D3.ring('sleep');
   check('0.78: a long sleeper a little under their usual is not in debt', !/Sleep debt/.test(D3.text()), D3);
 
   // The score sheets: Readiness keeps Movement's note out and both say where readings came from in words.
@@ -928,7 +928,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var T1 = app(onStatin([two]), { clock: { now: NOON } }); T1.tab('today');
   check('0.79: two days of it while on a statin is, in words that leave the medicine alone', /For your safety/.test(T1.text()) && /Worth telling your clinician/.test(T1.text()) &&
     /You take Atorvastatin and logged muscle pain or weakness on 2 of the last 7 days\./.test(T1.text()) && /doesn't advise on medicines/.test(T1.text()) && !/\b(stop taking|lower the dose|skip)\b/i.test(T1.text()) && clean(T1), T1);
-  check('0.79: it sits above the one next step', T1.text().indexOf('For your safety') < T1.text().search(/One next step|Morning check-in/), T1);
+  check('0.79: it sits above the one next step', T1.html().indexOf('For your safety') > 0 && T1.html().indexOf('For your safety') < T1.html().search(/One next step|Morning check-in/), T1);
   T1.click('sf-note');
   check('0.79: one tap adds it to the appointment notes and puts the prompt away', /While taking Atorvastatin: muscle pain or weakness on 2 of the last 7 days/.test(T1.st().visit.note) && !/For your safety/.test(T1.text()), T1);
   var later = T1.st(); LS.add(later, 'symptom', { name: 'Muscle aches', severity: 1 }, { at: ago(-1) + 'T08:00' });
@@ -1173,7 +1173,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var L1 = app(lived(120), { clock: { now: NOON } }); L1.tab('today');
   check('Today has no Longevity card', !/lg-card/.test(L1.html()), L1);
   L1.tab('trends');
-  check('Health opens with Longevity above its subjects', /class="glass card hl-long"[\s\S]*hl-subs/.test(L1.html()) && /Longevity This week: [^·]*? \d+ /.test(L1.text()) && clean(L1), L1);
+  check('Health opens with Longevity above its subjects', /class="hl-long"[\s\S]*hl-grid/.test(L1.html()) && /aria-label="Longevity \d+\. This week: [^"]+"/.test(L1.html()) && clean(L1), L1);
   L1.click('mopen', 'roadmap'); L1.click('mroadfold', 'parts');
   check('its detail lists the four parts and asks for age and sex', count(L1, /class="pt-part"/g) === 4 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
   L1.click('bsex', 'f'); fieldOf(L1, 'lg-age', '7'); L1.click('bage');
@@ -1182,7 +1182,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('with both, cardio fitness is compared with people of that age', L1.st().hrAge === 40 && !/Your age and sex/.test(L1.text()) && /% of people your age/.test(L1.text()) && /Cardio fitness is an estimate here, so the score stops at 90/.test(L1.text()), L1);
   check('Back returns to Health', L1.back() && /hl-long/.test(L1.html()), L1);
   var L2 = app(lived(12), { clock: { now: NOON } }); L2.tab('trends');
-  check('too few days: a dash and how far along it is', /<b class="sk-num">–<\/b><\/button>/.test(L2.html()) && /has \d+ of \d+ (weeks|nights)/.test(L2.text()), L2);
+  check('too few days: a dash and how far along it is', /<b class="sk-num">–<\/b><span>/.test(L2.html()) && /has \d+ of \d+ (weeks|nights)/.test(L2.text()), L2);
   L2.click('mopen', 'roadmap'); L2.click('mroadfold', 'parts');
   check('and the detail says what each part waits for', /This score needs a longer look\. Sleep has \d+ of 28 nights\./.test(L2.text()) && clean(L2), L2);
 

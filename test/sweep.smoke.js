@@ -173,7 +173,7 @@ check('Today shows today even when the newest ring day is older', A.text().index
 check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="sk-num none">–<\/b>/g) || []).length === 2 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
 check('and Breathe is no longer on Today', !/data-act="bquick" data-id="breathe"/.test(A.html()) && !/Day details/.test(A.text()), A);
 A.click('prev'); A.flush();
-check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /aria-label="Back to today"/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
 
 // 3. Food but no ring: Trends works.
 S = fresh();
@@ -289,7 +289,7 @@ check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.ht
 A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
 var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
-check('the Log lists it', /Evening walk/.test(A.text()) && !/Didn’t happen/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
+A.click('lldone'); check('the Log lists it', /Evening walk/.test(A.text()) && !/Didn’t happen/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 A.click('ledit', tg[0].id); A.flush(); A.field('tag-name', 'Evening walk'); A.click('ltagset', 'no'); A.flush(); A.click('ltagback'); A.flush();
 tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('editing a tag changes its answer instead of adding another', tg.length === 1 && tg[0].status === 'no', A);
@@ -365,7 +365,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   check('review keeps text and safely displays it',B.html().includes('Long day &lt;home&gt;'),B);
   B.click('qcomplete');
   B.click('qclose'); B.flush(); B.tab('today');
-  check('Later defers this review without writing answers',B.st().dismissedQuiz.evening===d && !B.st().quizDone?.evening && !reviewLogs().length && /Evening review\s*Resume/.test(B.text()),B);
+  check('Later defers this review without writing answers',B.st().dismissedQuiz.evening===d && !B.st().quizDone?.evening && !reviewLogs().length && (B.tab('log'), /Return to evening review/.test(B.text())),B);
   open();
   B.reject=raw=>JSON.parse(raw).quizDone?.evening===d;
   finish();
@@ -565,7 +565,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const lunch = LS.add(s,'food',{name:'Lunch bowl',meal:'lunch',kcal:620,protein:32},{at:day+'T12:35'});
   LS.add(s,'food',{name:'Huel',meal:'breakfast',kcal:400,protein:40},{at:day+'T08:10'});
   const tag = LS.add(s,'dailyTag',{name:'Neuropod',status:'yes',timed:true,min:20},{at:ago(1)+'T16:00'});
-  const a = app(s); a.tab('log');
+  const a = app(s); a.tab('log'); a.click('lldone');
   check('timeline sorts by event time even after a late breakfast entry', a.text().indexOf('Lunch bowl') < a.text().indexOf('Huel') && /Huel 400 kcal 8:10 AM/.test(a.text()),a);
   a.click('fopen','events');
   a.field('event-options','');
@@ -836,7 +836,7 @@ async function backupAndSync() {
 {
   // A long note is cut at a word and says that it was cut.
   const S9=fresh(); LS.add(S9,'note',{kind:'note',text:'Walked the long way home after dinner because the evening was warm and the river path was finally open again'},{at:day+'T08:00'});
-  const B=app(S9); B.tab('log');
+  const B=app(S9); B.tab('log'); B.click('lldone');
   check('a long note ends in an ellipsis',/the river…|the…|path…|was…|river path…/.test(B.text()) && !/finally open again/.test(B.text()),B);
 }
 {

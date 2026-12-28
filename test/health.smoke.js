@@ -29,7 +29,13 @@ const title = A => (/<h1[^>]*>(.*?)<\/h1>/.exec(A.html()) || [])[1];
 
 [['a full log', full()], ['a new phone', blank()], ['the sample', null]].forEach(([who, S]) => {
   const A = S ? open(S) : (() => { const a = app(null, { clock: { now: new Date(day + 'T13:20:00').getTime() } }); a.flush(); a.click('sample'); a.tab('trends'); return a; })(), home = A.html(), text = A.text();
-  check(who + ': the first page lists the ten subjects in order', links(A).filter(l => l[0] === 'vtopic').map(l => l[1]).join() === SUBJ.join() && clean(A), text);
+  check(who + ': the first page has eight subjects, always in the same order', links(A).filter(l => l[0] === 'vtopic').map(l => l[1]).join() === 'sleep,heart,bp,move,fit,body,food,labs' && clean(A), text);
+  // Every tile is built the same way, and one that needs work has a mark and says so.
+  const tiles = home.match(/<button class="s[012n]"[\s\S]*?<\/button>/g) || [];
+  check(who + ': nine tiles, all built the same way', tiles.length === 9 && tiles.every(t => /^<button class="s[012n]" data-act="\w+" data-id="\w+" aria-label="[^"]+"><em><svg[^>]*>(<circle[^>]*\/>){1,2}<\/svg><svg[\s\S]*?<\/svg>(<u aria-hidden="true">!<\/u>)?<\/em><b>[^<]+<\/b><\/button>$/.test(t)), tiles.join('\n'));
+  check(who + ': a bad state never rests on color alone', tiles.every(t => /class="s0"/.test(t) === /<u aria-hidden="true">!<\/u>/.test(t) && (!/class="s0"/.test(t) || /aria-label="[^"]*, needs work"/.test(t))), tiles.join('\n'));
+  A.click('bsheet', 'more'); check(who + ': More has the rest', ['mind', 'priv'].every(k => links(A).some(l => l[0] === 'vtopic' && l[1] === k)) && ['targets', 'help', 'back'].every(k => links(A).some(l => l[0] === 'vtab' && l[1] === k)) && ['vmoves', 'vbrowse'].every(k => links(A).some(l => l[0] === k)) && links(A).some(l => l[1] === 'whole') && links(A).some(l => l[1] === 'checks') && clean(A), A.text());
+  A.back(); check(who + ': and Back closes it', A.html() === home, A.text());
   check(who + ': and stays short', text.split(' ').filter(w => /[a-z]{2}/i.test(w)).length < 110, text);
   check(who + ': the private subject shows nothing there', !/stool|bowel|libido|sexual|symptom/i.test(home), text);
   check(who + ': every button is spoken', !mute(A).length, mute(A)[0]);
