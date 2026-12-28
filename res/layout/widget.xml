@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Today: the one next step, then habits and to-dos. The words are pictures (Words.java): Android skips an app's own fonts in a widget's text views. -->
+<!-- Today: the one next step, and one tap for water. The words are pictures (Words.java): Android skips an app's own fonts in a widget's text views. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="20dp">
@@ -10,7 +10,7 @@
         <ImageView android:id="@+id/water_btn" android:layout_width="wrap_content" android:layout_height="48dp" android:scaleType="centerInside"
             android:background="@drawable/widget_btn_line" android:paddingStart="14dp" android:paddingEnd="14dp" android:visibility="gone" />
     </LinearLayout>
-    <!-- The one next step. Tapping it does it: a habit or to-do is ticked here, anything else opens Lumen at that step. -->
+    <!-- The one next step. Tapping it opens Lumen at that step. -->
     <LinearLayout android:id="@+id/next_box" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_next_bg"
         android:paddingStart="14dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="4dp"
@@ -20,6 +20,4 @@
             android:background="@drawable/widget_btn" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginStart="8dp" />
     </LinearLayout>
     <ImageView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" android:visibility="gone" />
-    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" android:requiresFadingEdge="vertical" android:fadingEdgeLength="18dp" />
 </LinearLayout>

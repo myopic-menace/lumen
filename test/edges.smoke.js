@@ -40,11 +40,6 @@ function phone(S, clock, extra) {
     assert.ok(cb !== null); await A.cb(cb, { ok: true, from: c.now - 7 * 864e5, to: c.now, steps: { '2026-12-16': { 'com.phone.app': [500000, 9] }, '2026-12-17': { 'com.phone.app': [7200, 9] } }, ex: [], sleep: [] });
     assert.ok(!(A.st().days['2026-12-16'] || {}).steps); assert.equal(A.st().days['2026-12-17'].steps, 7200);
   });
-  await t('a to-do timed for the evening is still offered after midnight, until the day turns at 3', async () => {
-    const S = blank(), c = at('2026-12-19T00:40'); S.quizDone = { setup: 1, morning: '2026-12-18', evening: '2026-12-17' };
-    LS.saveItem(S, 'todo', { name: 'Lock the shed', due: '2026-12-18', time: 1290 });
-    const A = phone(S, c); assert.match(JSON.stringify(A.sent('setWidget').pop()), /"next":[^}]*Lock the shed/);
-  });
   await t('a food set for 1 AM is logged on the day it belongs to', async () => {
     const S = blank(), c = at('2026-12-18T22:00'); S.foodDay = { mode: 'times', routines: [{ id: 'r1', name: 'Shake', times: ['01:00'], remind: true }] }; const A = phone(S, c); A.tab('log'); A.click('lzat', 'r1@01:00');
     const e = A.st().log.filter(x => x.name === 'Shake')[0]; assert.ok(e, 'logged'); assert.equal(e.at.slice(0, 16), '2026-12-19T01:00');
@@ -56,11 +51,6 @@ function phone(S, clock, extra) {
     const A = phone(S, c), r = A.sent('setReminders').pop().items.filter(x => /:bedtime$/.test(x.key)), first = r[0]; assert.ok(first, 'has a reminder');
     const hr = new Date(first.at).getHours(), day = first.key.split(':')[2]; assert.ok(hr < 3, 'bedtime past midnight, was ' + hr);
     assert.equal(day, '2026-12-18'); assert.equal(new Date(first.at).getDate(), 19);
-  });
-  await t('"call mom 8am" typed at 9 PM is saved for tomorrow; Today keeps it today; after midnight it is this morning', async () => {
-    const add = (when, chip) => { const A = phone(blank(), at(when)); A.tab('habits'); if (chip) A.click('taddwhen', chip); A.field('tquick', 'call mom 8am'); A.click('tquick'); const x = LS.items(A.st(), 'todo').filter(i => i.name === 'call mom')[0] || {}; return [x.due, x.time]; };
-    assert.deepEqual(add('2026-12-22T21:00'), ['2026-12-23', 480]); assert.deepEqual(add('2026-12-22T07:00'), ['2026-12-22', 480]);
-    assert.deepEqual(add('2026-12-22T21:00', 'today'), ['2026-12-22', 480]); assert.deepEqual(add('2026-12-23T01:00'), ['2026-12-23', 480]);
   });
   console.log(n + ' edge case page tests passed');
 })().catch(e => { console.error('FAIL ' + (e.stack || e)); process.exit(1); });

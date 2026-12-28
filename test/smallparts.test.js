@@ -3,7 +3,7 @@
 const assert = require('assert');
 const J = '../assets/web/js/';
 const LS = require(J + 'store.js'); global.LumenStore = LS;
-const DT = require(J + 'daytime.js'), AH = require(J + 'autohabit.js'), OX = require(J + 'oura.js'), VO = require(J + 'voice.js'), FD = require(J + 'foods.js'),
+const DT = require(J + 'daytime.js'), OX = require(J + 'oura.js'), VO = require(J + 'voice.js'), FD = require(J + 'foods.js'),
   CR = require(J + 'care.js'), LB = require(J + 'lookback.js'), NT = require(J + 'notice.js'), QZ = require(J + 'quiz.js'), P = require(J + 'parse.js'), PE = require(J + 'personal.js'),
   SC = require(J + 'score.js'), OP = require(J + 'optimize.js');
 let n = 0;
@@ -26,12 +26,6 @@ t('the daytime baseline is the days before, and the day itself only while they a
   days[day(d, -1)] = { hrDay: bins(60) };
   assert.strictEqual(DT.baseline(days, d).hr, 60);
   assert.strictEqual(DT.baseline(days, d).n, 50);
-});
-
-t('a logged workout ticks a workout habit', () => {
-  const S = fresh(), d = LS.localStamp(new Date()).slice(0, 10);
-  LS.add(S, 'workout', { name: 'Workout', min: 30 }, { at: d + 'T12:00' });
-  assert.strictEqual(AH.check(S, { k: 'workout', n: 20 }, d, { today: d }), 'met');
 });
 
 t('every tag on an older export row comes in, and once', () => {

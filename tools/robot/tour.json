@@ -7,7 +7,6 @@
   "tour": [
     { "name": "Today", "steps": [] },
     { "name": "Log", "steps": ["Log"], "see": "Choose a day" },
-    { "name": "Habits", "steps": ["Habits"], "see": "Evening walk" },
     { "name": "Trends", "steps": ["Trends"], "see": "Heart and recovery" },
     { "name": "Settings", "steps": ["Settings"], "see": "Goals and units", "explore": 30 },
     { "name": "Search", "steps": ["Search Lumen", "type:sleep"] },
@@ -30,10 +29,6 @@
     { "name": "Log blood pressure", "steps": ["Log", "Log anything else", "Blood pressure"], "see": "Bottom" },
     { "name": "Log a body number", "steps": ["Log", "Log anything else", "Body number"], "see": "Blood sugar" },
     { "name": "Recent days", "steps": ["Log", "~Choose a day"], "see": "Yesterday" },
-    { "name": "Add a habit", "steps": ["Habits", "Add"] },
-    { "name": "A habit", "steps": ["Habits", "~^Evening walk"] },
-    { "name": "Habit lists", "steps": ["Habits", "Lists"] },
-    { "name": "Pick one for me", "steps": ["Habits", "Pick one for me"] },
     { "name": "A subject", "steps": ["Trends", "~^Sleep"], "see": "Last night" },
     { "name": "Every number", "steps": ["Search Lumen", "type:every number", "~^Every number Pinned"], "see": "Every number" },
     { "name": "Targets", "steps": ["Search Lumen", "type:targets", "~^Targets Where"], "see": "Since Monday" },

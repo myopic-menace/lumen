@@ -53,12 +53,12 @@ t('daily floor follows the log', () => {
   const S = fresh();
   QZ.saveSetup(S, { floor: ['meal', 'walk', 'breathe', 'habit'] });
   const d = '2026-12-12';
-  assert.strictEqual(QZ.floor(S, d, false).filter(x => x.done).length, 0);
+  assert.strictEqual(QZ.floor(S, d).filter(x => x.done).length, 0);
   LS.add(S, 'food', { name: 'Eggs' }, { at: d + 'T08:00' });
   LS.add(S, 'cardio', { activity: 'Walk', min: 12 }, { at: d + 'T09:00' });
   LS.add(S, 'breath', { pattern: 'box', min: 3 }, { at: d + 'T10:00' });
-  const f = QZ.floor(S, d, true);
-  assert.deepStrictEqual(f.map(x => x.k), ['meal', 'walk', 'breathe', 'habit']);
+  const f = QZ.floor(S, d);
+  assert.deepStrictEqual(f.map(x => x.k), ['meal', 'walk', 'breathe'], 'a floor item from before 0.146 is left out');
   assert.ok(f.every(x => x.done));
 });
 

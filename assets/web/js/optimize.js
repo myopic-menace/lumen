@@ -123,7 +123,6 @@
     put('Resting heart rate',r.hrRest,'bpm',r.hrRestSource||'legacy');
     put('Daytime HRV',r.hrvDay,'ms',r.hrvDaySource||'legacy');
     put('Daytime heart rate',r.hrDayAvg!=null?r.hrDayAvg:typeof r.hrDay==='number'?r.hrDay:null,'bpm',r.hrDaySource||'legacy');
-    put('Habits',s.habitsDone.length||null,'logged');
     put('Weight',s.weightKg,'kg'); put('Body fat',s.fatPct,'%');
     Object.keys(s.measures).forEach(k=>put(k,s.measures[k],'cm'));
     put('Morning energy',s.morningEnergy,'/5');
@@ -179,7 +178,6 @@
     if (s.waterMl!=null) factors.Water=s.waterMl;
     if (s.energy!=null) factors['Energy rating']=s.energy;
     if (s.stress!=null) factors.Stress=s.stress;
-    if (s.habitsDone.length) factors['Habits logged']=s.habitsDone.length;
     for (const e of entries) {
       if (e.type==='supplement' && !e.skipped && e.dose>0 && e.unit) {
         const key='Logged amount · '+e.name+' ('+e.unit+')';

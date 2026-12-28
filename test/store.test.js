@@ -12,7 +12,7 @@ t('migrate keeps ring days and adds the log', () => {
   assert.strictEqual(S.v, 2);
   assert.strictEqual(S.days['2026-12-01'].hrv, 50);
   assert.deepStrictEqual(S.log, []);
-  assert.deepStrictEqual(Object.keys(S.items).sort(), ['food', 'habit', 'list', 'skincare', 'supplement', 'todo']);
+  assert.deepStrictEqual(Object.keys(S.items).sort(), ['food', 'skincare', 'supplement']);
   assert.strictEqual(S.units, 'us');
   LS.migrate(S); // twice is harmless
   assert.strictEqual(S.v, 2);
@@ -83,24 +83,6 @@ t('update and delete leave a tombstone that is hidden everywhere', () => {
   assert.strictEqual(LS.summary(S, '2026-12-12').kcal, null);
   assert.ok(!/Toast/.test(LS.files(S).filter(f => f.name !== 'lumen-data.json').map(f => f.text).join(''))); // the saved food list still offers it
   assert.strictEqual(LS.purge(S, 90, T0 + 91 * 864e5), 1);
-});
-
-t('habits tick on and off once per day, to-dos finish and reopen', () => {
-  const S = fresh();
-  const h = LS.saveItem(S, 'habit', { name: 'Walk' });
-  LS.checkHabit(S, h.id, '2026-12-12', true);
-  LS.checkHabit(S, h.id, '2026-12-12', true);
-  assert.deepStrictEqual(LS.summary(S, '2026-12-12').habitsDone, ['Walk']);
-  LS.checkHabit(S, h.id, '2026-12-12', false);
-  assert.deepStrictEqual(LS.summary(S, '2026-12-12').habitsDone, []);
-  const td = LS.saveItem(S, 'todo', { name: 'Book dentist', due: '2026-12-15' });
-  assert.throws(() => LS.saveItem(S, 'todo', { name: 'x', due: 'soon' }), /due/);
-  LS.finishTodo(S, td.id, true, { at: '2026-12-12T10:00' });
-  assert.strictEqual(LS.items(S, 'todo')[0].done, true);
-  assert.deepStrictEqual(LS.summary(S, '2026-12-12').todosDone, ['Book dentist']);
-  LS.finishTodo(S, td.id, false);
-  assert.strictEqual(LS.items(S, 'todo')[0].done, false);
-  assert.deepStrictEqual(LS.summary(S, '2026-12-12').todosDone, []);
 });
 
 // The shape early Lumen stored in S.habitsApp from the old Habits app's backup. Nothing writes it now,

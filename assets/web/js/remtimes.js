@@ -1,7 +1,7 @@
 /* Better reminder times (0.118, Dec 22 2026). Everett sometimes logs things later than he did them, so Lumen learns only
    from times that are clearly real, suggests a new time, and changes nothing until he says yes. docs/REMINDER-TIMES.md.
    A log entry carries e.did (the real moment, a wall-clock stamp) only when one of these made it:
-     - a single tap on its own day: Had It, a habit's Done (in the app, on the widget or on the reminder)
+     - a single tap on its own day: Had It, or Done on the widget or a reminder
      - a time the person typed (e.typed) or a timer they ran
    Everything else (evening check-in answers, filled-in times, past days, imports) carries nothing and teaches nothing.
    Pure logic: app.js marks the entries, and shows what propose() finds. */
@@ -36,24 +36,15 @@
   }
   // An edit teaches only when it changed the time.
   function edited(S, e, was, now) { return !e || e.at === was ? e : saw(S, e, true, now); }
-  // A habit ticked just now, for today. start: when its timer began.
-  function ticked(S, id, day, now, start) {
-    now = now || Date.now();
-    var n = LS.localStamp(new Date(now)); if (LS.dayOf(S, n) !== day) return null;
-    var e = LS.forDay(S, day).filter(function (x) { return x.type === 'habit' && x.item === id && !x.del; })[0];
-    if (!e || Math.abs(e.mod - now) > 5000) return null;
-    return start ? mark(e, LS.localStamp(new Date(start)), true) : mark(e, n, false);
-  }
 
   /* ---------- reading ---------- */
   // Entry ids start with the moment they were made.
   function made(e) { var t = parseInt(String(e.id).slice(0, 8), 36); return t > 1.6e12 && t < 2.8e12 ? t : 0; }
   // Two things logged within minutes of each other is catching up, not doing.
   function batches(S, from) {
-    var auto = {}, l = [];
-    ((S.items && S.items.habit) || []).forEach(function (h) { if (h.auto) auto[h.id] = 1; });
+    var l = [];
     (S.log || []).forEach(function (e) {
-      if (e.del || e.day < from || e.src === 'ring' || e.src === 'hc' || (e.type === 'caffeine' || e.type === 'alcohol') && e.food || e.type === 'habit' && auto[e.item]) return;
+      if (e.del || e.day < from || e.src === 'ring' || e.src === 'hc' || (e.type === 'caffeine' || e.type === 'alcohol') && e.food) return;
       var t = made(e); if (t) l.push([t, e.id]);
     });
     l.sort(function (a, b) { return a[0] - b[0]; });
@@ -66,16 +57,10 @@
     var n = ' ' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
     return MEDS.test(name) || ((S.items && S.items.supplement) || []).some(function (x) { var w = String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return x.med && !x.del && w && n.indexOf(' ' + w + ' ') >= 0; });
   }
-  /* The reminders a time can be learned for: a habit done once a day with one reminder, each set food time, each care
-     routine. Medication never, whether it is on the medication list or kept as a habit. Supplements follow parts of the
+  /* The reminders a time can be learned for: each set food time and each care routine. Medication never. Supplements follow parts of the
      day and check-ins follow sleep, so neither has a time of its own to move. */
   function targets(S) {
     var out = [];
-    LS.items(S, 'habit').forEach(function (x) {
-      var h = HB.habit(x), r = h.remind || [];
-      if (h.archived || h.auto || h.avoid || r.length !== 1 || h.kind === 'amount' || h.kind === 'check' && HB.dayTarget(h) > 1 || isMed(S, h.name)) return;
-      out.push({ key: 'h:' + h.id, kind: 'habit', id: h.id, name: h.name, cur: minute(S, r[0]), timer: h.kind === 'timer' });
-    });
     var fd = FY.settings(S);
     if (fd.mode === 'times') fd.routines.forEach(function (r) {
       if (r.remind && !isMed(S, r.name)) (r.times || []).filter(FY.okTime).forEach(function (t) { out.push({ key: 'f:' + FY.key(r, t), kind: 'food', id: r.id, time: t, name: FY.slotName(r, t), cur: FY.dayMinute(S, t) }); });
@@ -88,8 +73,7 @@
   function entryFor(S, t, day) {
     var es = LS.forDay(S, day), l;
     if (t.kind === 'food') { l = FY.slots(S, day, es, null); var s = l.filter(function (x) { return 'f:' + x.key === t.key; })[0]; return s && s.entry && s.time === t.time ? s.entry : null; } // a slot moved for the day says nothing about its usual time
-    if (t.kind === 'habit') l = es.filter(function (e) { return e.type === 'habit' && e.item === t.id; });
-    else l = es.filter(function (e) { return t.id === 'oral' ? e.type === 'oral' : e.type === 'skin' && e.routine === t.id; });
+    l = es.filter(function (e) { return t.id === 'oral' ? e.type === 'oral' : e.type === 'skin' && e.routine === t.id; });
     return l.length === 1 ? l[0] : null;
   }
   // The real times for one reminder, one per day. off(day): a day that doesn't count (away, unwell, a late start).
@@ -100,8 +84,8 @@
     for (; d <= today; d = HB.addDays(d, 1)) {
       var e = entryFor(S, t, d);
       if (!e || !e.did || off(d) || LS.dayOf(S, e.did) !== d) continue;
-      if (t.kind !== 'habit' && gap(e.did, e.at) >= 10) continue; // its time was changed since
-      if (!e.typed && (batch[e.id] || t.timer)) continue; // a timed habit ticked by hand doesn't say when it began
+      if (gap(e.did, e.at) >= 10) continue; // its time was changed since
+      if (!e.typed && batch[e.id]) continue;
       var m = minute(S, +e.did.slice(11, 13) * 60 + +e.did.slice(14, 16));
       if (next !== null && !e.typed && m >= next) continue; // ticked once the next one was due: catching up
       out.push({ day: d, min: m });
@@ -155,8 +139,7 @@
     if (FY.skips(S, today).indexOf(ka) >= 0) { FY.setSkip(S, today, ka, false); FY.setSkip(S, today, kb, true); }
   }
   function put(S, u, from, to) {
-    if (u.kind === 'habit') { if (HB.findItem(S, 'habit', u.id)) LS.saveItem(S, 'habit', { id: u.id, remind: [to % 1440] }); }
-    else if (u.kind === 'care') CR.setRemind(S, u.id, to % 1440);
+    if (u.kind === 'care') CR.setRemind(S, u.id, to % 1440);
     else moveFood(S, u.id, hm(from), hm(to), u.day);
   }
   /* The answer, 'move' or 'keep'. Gives back plain data that undo() takes (the review keeps it in its draft), or null
@@ -172,7 +155,7 @@
   }
   function undo(S, u) { if (u.to !== u.from) put(S, u, u.to, u.from); S.remLearn = JSON.parse(u.was); }
 
-  var api = { saw: saw, edited: edited, ticked: ticked, targets: targets, batches: batches, times: times, judge: judge, note: note, propose: propose, answer: answer, undo: undo, isMed: isMed };
+  var api = { saw: saw, edited: edited, targets: targets, batches: batches, times: times, judge: judge, note: note, propose: propose, answer: answer, undo: undo, isMed: isMed };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenRemTimes = api;
 })(this);

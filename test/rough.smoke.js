@@ -55,11 +55,4 @@ const seed = (now, times) => {
   A.click('ffname', A.food); A.field('ff-name', ' '); A.click('ffnamed', A.food); check('an empty name changes nothing', it().name === 'Lunch bottle');
   A.field('ff-name', 'Bottle'); A.click('ffnamed', A.food); A.undo(); check('Undo gives the name back', it().name === 'Lunch bottle');
 }
-{ // what is due on Today, folded
-  const s = LS.migrate({ days: {}, imports: [], sample: false }); s.profile = { setupAt: '2026-12-01T08:00' }; s.quizDone = { morning: '2026-12-09' };
-  LS.saveItem(s, 'habit', { name: 'Stretch', tod: 'morning', created: '2026-12-01' }); LS.saveItem(s, 'habit', { name: 'No scrolling in bed', tod: 'evening', created: '2026-12-01' }); LS.saveItem(s, 'todo', { name: 'Call the dentist', due: '2026-12-07', created: '2026-12-01' });
-  const at = h => { const A = app(JSON.parse(JSON.stringify(s)), { clock: { now: new Date(2026, 11, 9, h, 20).getTime() } }); A.tab('today'); return A; }, B = at(17);
-  check('Due now is one closed line that counts', /<details class="glass card duenow due-fold" data-fold="due"><summary>/.test(B.html()) && / left<\/span>/.test(B.html()));
-  check('after 5 PM a morning habit is no longer the next step', !/Stretch/.test((B.text().split('One next step')[1] || '').slice(0, 60)), B.text().slice(0, 500)); check('a habit for the evening waits for it', !/No scrolling/.test(B.html()) && /No scrolling/.test(at(18).html())); check('a late to-do does not lead the evening, and stays in the fold', !/One next step<\/small><b>Call the dentist/.test(B.html()) && /Call the dentist/.test(B.html()));
-}
 console.log(n - bad + ' of ' + n + ' checks passed'); process.exit(bad ? 1 : 0);

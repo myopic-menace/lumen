@@ -32,14 +32,14 @@ PAGES.forEach(k => {
     B.click.apply(B, s.split(/:(.*)/).slice(0, 2).filter(x => x !== undefined && x !== '')); b = find(B, s); if (!b || isOn(b) !== was) stuck.push(k + ' ' + s);
   });
 });
-check('every switch in Settings turns (' + turned + ' on ' + PAGES.length + ' pages)', turned >= 18 && !dead.length && !errs.length, dead.concat(errs).join('\n'));
+check('every switch in Settings turns (' + turned + ' on ' + PAGES.length + ' pages)', turned >= 15 && !dead.length && !errs.length, dead.concat(errs).join('\n'));
 check('it stays turned after Lumen is closed and opened', !forgot.length, forgot.join('\n'));
 check('and a second tap turns it back', !stuck.length, stuck.join('\n'));
 
 /* Back. Breadth first over what a page offers; a tap is not repeated once that button was tried. */
 const LEAVE = /^(xerase|import|sample|xshare|voice|xvoice|ringcard|open)/, tried = new Set(), loops = [], pages = new Set(), oops = [];
 const run = p => { const A = open(); ['lf-name', 'lf-unit', 'lf-value'].forEach(i => { A.field(i, ''); A.fields.pop(); }); p.forEach(s => s[0] === '@' ? A.tab(s.slice(1)) : A.click.apply(A, s.split(/:(.*)/).slice(0, 2).filter(x => x !== undefined && x !== ''))); return A; };
-const queue = ['today', 'log', 'habits', 'trends'].map(t => ['@' + t]).concat([['settings']]), MOST = +process.env.MOST || 120; let looked = 0;
+const queue = ['today', 'log', 'trends'].map(t => ['@' + t]).concat([['settings']]), MOST = +process.env.MOST || 120; let looked = 0;
 while (queue.length && looked < MOST) {
   const p = queue.shift(); let A; try { A = run(p); } catch (e) { oops.push(p.join(' > ') + ' ' + e.message); continue; }
   looked++; if (A.errors.length) oops.push(p.join(' > ') + ' ' + A.errors.join('|'));

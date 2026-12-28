@@ -141,7 +141,6 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
 {
   const data=fresh();
   const food=LS.saveItem(data,'food',{name:'Usual lunch',qty:1,kcal:250});
-  const habit=LS.saveItem(data,'habit',{name:'Walk outside'});
   const morning=LS.saveItem(data,'supplement',{name:'Example morning',tod:'morning'});
   LS.saveItem(data,'supplement',{name:'Second morning',tod:'morning'});
   const t=app(data);
@@ -151,10 +150,6 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
   check('unlogged doses are pending',/0 of 2 taken/.test(t.text()),t);
   t.click('fsuppskip',morning.id+'|morning'); t.click('fsuppall','morning'); t.flush();
   check('group completion leaves skipped doses alone',/1 of 2 taken/.test(t.text()) && t.st().log.filter(e=>!e.del && e.skipped).length===1,t);
-  t.tab('habits');
-  check('a habit has a direct action',t.html().includes('data-act="htap" data-id="'+habit.id+'"'),t);
-  t.click('htap',habit.id); t.flush();
-  check('completed habits remain reachable',/Done · 1/.test(t.text()),t);
   const h=fresh();
   for (let i=0;i<14;i++) if (i!==2) h.days[ago(i)]={total:(i<7?8:7)*3600,sleepSource:'ring'};
   const u=app(h); u.tab('trends'); u.click('vweek','total');
@@ -167,7 +162,7 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
 var S = fresh(); S.days[day] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
 var A = app(S);
 check('a day that only has phone steps opens Today without an error', /data-act/.test(A.html()) && !/undefined|NaN/.test(A.text()), A);
-['log', 'habits', 'trends', 'today'].forEach(function (t) { A.tab(t); A.flush(); check('and the ' + t + ' tab opens', A.html().length > 200 && !/undefined|NaN/.test(A.text()), A); });
+['log', 'trends', 'today'].forEach(function (t) { A.tab(t); A.flush(); check('and the ' + t + ' tab opens', A.html().length > 200 && !/undefined|NaN/.test(A.text()), A); });
 
 // 2. Ring data that stops ten days ago: Today is still today.
 S = { days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } };
@@ -180,24 +175,19 @@ check('and Breathe is no longer on Today', !/data-act="bquick" data-id="breathe"
 A.click('prev'); A.flush();
 check('the back arrow goes to the newest ring day', !/newest night is/.test(A.text()) && /Back to today/.test(A.text()) && !/undefined|NaN/.test(A.text()), A);
 
-// 3. Habits and food but no ring: Trends works, and days before a habit existed do not count against it.
+// 3. Food but no ring: Trends works.
 S = fresh();
-var read = LS.saveItem(S, 'habit', { name: 'Read', created: ago(9) });
-for (var i = 0; i < 10; i++) { HB.tap(S, read.id, ago(i)); LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
+for (var i = 0; i < 10; i++) { LS.add(S, 'food', { name: 'Oats', kcal: 300, meal: 'breakfast' }, { at: ago(i) + 'T08:00' }); }
 A = app(S);
-A.tab('trends'); A.click('vtab','metrics'); A.flush(); A.click('vall'); A.click('vgrp', 'food'); A.click('vgrp', 'habits');
-check('Trends opens from logged days alone', /Mood and habits/.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
-check('a habit done every day since it began reads 100%', /100% done/.test(A.text()) && !/habits done are up/.test(A.text()), A);
-check('habitsFor marks days before the habit began', HB.habitsFor(S, ago(20), true)[0].began === false && HB.habitsFor(S, ago(3), true)[0].began === true);
+A.tab('trends'); A.click('vtab','metrics'); A.flush(); A.click('vall'); A.click('vgrp', 'food');
+check('Trends opens from logged days alone', /Mood/.test(A.text()) && !/habit/i.test(A.text()) && /Food/.test(A.text()) && /300 kcal/.test(A.text()), A);
 
 // 4. The entry index follows every kind of change.
 S = fresh();
-var h = LS.saveItem(S, 'habit', { name: 'Stretch' });
-HB.tap(S, h.id, day);
-check('a tap shows in the values', HB.values(S, h.id)[day] === 1);
-var e = LS.forDay(S, day).filter(function (x) { return x.type === 'habit'; })[0];
+var e = LS.add(S, 'water', { ml: 250 }, { at: day + 'T09:00' });
+check('an entry shows on its day', LS.forDay(S, day).length === 1);
 LS.remove(S, e.id);
-check('a removed entry leaves the values and the day', !HB.values(S, h.id)[day] && LS.forDay(S, day).length === 0);
+check('a removed entry leaves the day', LS.forDay(S, day).length === 0);
 var f = LS.add(S, 'food', { name: 'Rice', kcal: 200, meal: 'lunch' }, { at: day + 'T12:00' });
 LS.update(S, f.id, { at: ago(1) + 'T12:00' });
 check('an entry moved to another day moves in the index', LS.forDay(S, day).length === 0 && LS.forDay(S, ago(1)).length === 1);
@@ -206,77 +196,63 @@ LS.merge(S, other);
 check('a merge shows up at once', LS.forDay(S, day).length === 1);
 var got = LS.forDay(S, day); got.push({});
 check('callers cannot change the index by accident', LS.forDay(S, day).length === 1);
-var err = ''; try { HB.tap(S, 'nope', day); } catch (x) { err = x.message; }
-check('a tap on a deleted habit gives a plain message', /gone/.test(err));
 
 // 5. Saves wait for the screen, then go through the direct call, and are never lost.
-S = fresh(); var h2 = LS.saveItem(S, 'habit', { name: 'Read' });
-A = app(S); A.tab('habits'); A.flush();
+S = fresh(); var outs = function (X) { return LS.forDay(X.st(), HB.today(X.st())).filter(function (e) { return e.type === 'dailyTag'; }).length; };
+A = app(S); A.flush();
 var before = A.saves;
-A.click('htap', h2.id);
-check('a tap draws before it writes', A.saves === before && /1 of 1 habit done/.test(A.text()), A);
+A.click('naoutside', '');
+check('a tap draws before it writes', A.saves === before, A);
 A.flush();
-check('and the write follows through the direct call', A.saves === before + 1 && A.raw > 0 && HB.values(A.st(), h2.id)[HB.today(A.st())] === 1);
+check('and the write follows through the direct call', A.saves === before + 1 && A.raw > 0 && outs(A) === 1);
 // A storage failure must not turn a deferred write into a clean state.
 for (const event of ['resume','pagehide']) {
   const B = app(S);
-  B.tab('habits'); B.flush();
+  B.flush();
   const count = B.saves;
   B.reject = () => true;
-  B.click('htap', h2.id); B.flush();
-  check('failed deferred save keeps last durable state', B.saves === count && !HB.values(B.st(), h2.id)[HB.today(S)], B);
+  B.click('naoutside', ''); B.flush();
+  check('failed deferred save keeps last durable state', B.saves === count && !outs(B), B);
   B.reject = null;
   if (event === 'resume') B.ctx.Lumen.resume(); else B.hide();
   B.flush();
-  check(event + ' retries a failed deferred write without another edit', B.saves === count + 1 && HB.values(B.st(),h2.id)[HB.today(S)] === 1, B);
+  check(event + ' retries a failed deferred write without another edit', B.saves === count + 1 && outs(B) === 1, B);
   B.hide(); B.flush();
   check('a successful retry clears pending work', B.saves === count + 1, B);
 }
 // A widget tap queued while a save is waiting is applied, not overwritten.
-A.click('htap', h2.id);
+A.click('naoutside', '');
 A.actions.push({ actionId: 'obsolete', type: 'todoAdd', name: 'x' });
 A.flush();
 check('nothing queued by the widget is left behind by a save', A.actions.length === 0);
 
 // Widget actions are retained on failure and must survive a crash after saving but before ack.
-var Q = app(fresh()); var qh = LS.saveItem(S = Q.st(), 'habit', { name: 'Queue test' });
-Q = app(S);
-var qa = {actionId:'retry-one',type:'habitTap',id:qh.id,day:HB.today(S),ts:Date.now()};
+var Q = app(fresh()), qa = {actionId:'retry-one',type:'water',ml:250,day:HB.today(S),ts:Date.now()}, drunk = function (X) { return LS.forDay(X.st(), qa.day).filter(function (e) { return e.type === 'water'; }).length; };
 Q.actions.push(qa); Q.reject = () => true;
 Q.ctx.Lumen.resume(); Q.flush();
-check('failed state save keeps the widget action', Q.actions.length === 1 && !HB.values(Q.st(),qh.id)[qa.day], Q);
+check('failed state save keeps the widget action', Q.actions.length === 1 && !drunk(Q), Q);
 Q.reject = null; Q.rejectAck = true; Q.ctx.Lumen.resume(); Q.flush();
-check('save writes one tap and a receipt before acknowledgement', Q.actions.length === 1 && HB.values(Q.st(),qh.id)[qa.day] === 1 && Q.st().widgetApplied.includes(qa.actionId), Q);
+check('save writes one glass and a receipt before acknowledgement', Q.actions.length === 1 && drunk(Q) === 1 && Q.st().widgetApplied.includes(qa.actionId), Q);
 var cold = app(Q.st(), false, Q.actions.slice());
-check('cold replay acknowledges the saved receipt without toggling twice', cold.actions.length === 0 && HB.values(cold.st(),qh.id)[qa.day] === 1, cold);
+check('cold replay acknowledges the saved receipt without counting it twice', cold.actions.length === 0 && drunk(cold) === 1, cold);
 
-// 6. A to-do with a time but no date is due today, so its reminder can fire.
-A.click('tnew'); A.flush();
-A.field('tf-name', 'Call back'); A.field('tf-time', '17:30'); A.field('tf-due', ''); A.field('tf-notes', ''); A.field('tf-list', ''); A.field('tf-repeat', 'none'); A.field('tf-every', ''); A.field('tf-mdays', ''); A.field('tf-subs', '');
-A.click('tsave'); A.flush();
-var td = A.st().items.todo.filter(function (x) { return x.name === 'Call back'; })[0];
-check('a timed to-do with no date is due today and reminds', td && td.due === HB.today(A.st()) && td.remind === true && td.time === 17 * 60 + 30, A);
+// 6. A phone that still has habits and to-dos (0.145 and before): nothing is lost, and Today offers them once.
+{
+  const old=fresh(); old.items.habit=[{id:'h1',name:'Read',sched:'daily',remind:[1200],mod:1}]; old.items.todo=[{id:'t1',name:'Water plants',due:day,repeat:'days',every:1,time:540,remind:true,mod:1},{id:'t2',name:'Old one',done:true,mod:1}]; old.items.list=[];
+  old.focus={id:'h1'}; old.log.push({id:'x1',type:'habit',item:'h1',name:'Read',value:1,day,at:day+'T12:00',mod:1});
+  const B=app(old); B.flush();
+  check('Today says they are gone and how many are saved',/To-dos and habits have left Lumen/.test(B.text()) && /Your 1 to-do and 1 habit are saved, but reminders for them have stopped/.test(B.text()),B);
+  check('nothing asks about them any more',!/Water plants|>Read</.test(B.html()),B);
+  B.click('pastdone'); B.flush();
+  check('Done puts the card away, and the records stay',!/have left Lumen/.test(B.text()) && B.st().past.todo.length===2 && B.st().past.habit[0].name==='Read' && !B.st().items.habit && !B.st().items.todo && B.st().log.length===1,B);
+  B.click('xset','export'); check('Settings still offers them',/Old to-dos and habits/.test(B.text()) && /1 to-do and 1 habit/.test(B.text()) && /data-act="pastcopy"/.test(B.html()),B);
+  B.click('fopen','events'); for (const t of ['log','trends','today']) { B.tab(t); B.flush(); check('the '+t+' tab opens with them put away',!/undefined|NaN/.test(B.text()),B); }
+}
 
 // 7. Sample data keeps everything else.
-S = fresh(); S.settings = S.settings || {}; S.settings.diceNudge = 30; LS.saveItem(S, 'habit', { name: 'Keep me' });
+S = fresh(); LS.saveItem(S, 'supplement', { name: 'Keep me' }); S.nightHour = 21;
 A = app(S); A.click('sample'); A.flush();
-check('loading sample data keeps habits and settings', A.st().items.habit.length === 1 && A.st().settings.diceNudge === 30 && Object.keys(A.st().days).length > 30, A);
-
-// 8. Friendly words when a habit form is wrong.
-err = ''; try { LS.saveItem(fresh(), 'habit', { name: 'X', perWeek: 9 }); } catch (x) { err = x.message; }
-check('a bad number names the field in plain words', /days a week/.test(err) && !/perWeek/.test(err));
-
-// 9. Reminder times come from time pickers, one row each (0.17).
-A = app(fresh()); A.tab('habits'); A.flush(); A.click('hnew'); A.flush();
-A.click('hremadd'); A.click('hremadd'); A.click('hremadd'); A.flush();
-A.field('hf-name', 'Vitamins'); A.field('hf-rem0', '20:00'); A.field('hf-rem1', '07:15'); A.field('hf-rem2', '13:05');
-A.click('hsave'); A.flush();
-var vit = A.st().items.habit.filter(function (x) { return x.name === 'Vitamins'; })[0];
-check('three reminder pickers save three sorted times', vit && JSON.stringify(vit.remind.slice().sort(function (a, b) { return a - b; })) === JSON.stringify([435, 785, 1200]), A);
-A.click('hnew'); A.flush(); A.click('hremadd'); A.click('hremadd'); A.click('hremdel', '0'); A.flush(); A.field('hf-name', 'Floss'); A.field('hf-rem0', '');
-A.click('hsave'); A.flush();
-var fl = A.st().items.habit.filter(function (x) { return x.name === 'Floss'; })[0];
-check('a reminder row left empty is not saved as a reminder', fl && (!fl.remind || !fl.remind.length), A);
+check('loading sample data keeps supplements and settings', A.st().items.supplement.length === 1 && A.st().nightHour === 21 && Object.keys(A.st().days).length > 30, A);
 
 {
   const state=fresh();
@@ -487,31 +463,21 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(s,'food',{name:'Rice'},{at:d+'T12:20'});
   const pill=LS.saveItem(s,'supplement',{name:'Fish oil',tod:'morning'}), taken=LS.saveItem(s,'supplement',{name:'Zinc',tod:'morning'});
   LS.add(s,'supplement',{name:'Zinc'},{at:d+'T08:00'});
-  const hab=LS.saveItem(s,'habit',{name:'Stretch',created:d}), read=LS.saveItem(s,'habit',{name:'Read',created:d});
-  const late=LS.saveItem(s,'todo',{name:'Post the letter',due:d}), any=LS.saveItem(s,'todo',{name:'Call the dentist'});
   s.care={ask:{oral:false,skin:false}}; // those two have their own test below
   const store=new Map(), storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   const B=app(s,false,[],storage,null,{Date:Night}), live=()=>B.st().log.filter(e=>!e.del);
   B.click('qstart','evening');
-  check('what is logged is not asked about',/5 left to check/.test(B.text()) && /No food logged after 12:20/.test(B.text()) && /Fish oil/.test(B.text()) && !/Zinc/.test(B.text()),B);
+  check('what is logged is not asked about',/2 left to check/.test(B.text()) && /No food logged after 12:20/.test(B.text()) && /Fish oil/.test(B.text()) && !/Zinc/.test(B.text()),B);
   B.click('qsupp','take:'+pill.id+'|morning'); B.flush();
   check('a dose answered at night is logged at its usual time',live().some(e=>e.name==='Fish oil' && !e.skipped && e.at===d+'T08:00') && /Taken · 8:00/.test(B.text()),B);
   B.click('qregap','s:'+pill.id+'|morning'); B.flush();
-  check('Change takes the dose back',!live().some(e=>e.name==='Fish oil') && /5 left to check/.test(B.text()),B);
-  B.click('qsupp','skip:'+pill.id+'|morning'); B.click('qhabit','done:'+hab.id); B.click('qhabit','no:'+read.id); B.click('qtask','later:'+late.id); B.click('qcomplete'); B.flush();
-  const todo=id=>B.st().items.todo.find(t=>t.id===id);
-  check('every kind of gap can be closed',/Nothing left to check/.test(B.text()) && live().some(e=>e.name==='Fish oil' && e.skipped) && HB.values(B.st(),hab.id)[d]===1 && !HB.values(B.st(),read.id)[d] && HB.saidNo(HB.findItem(B.st(),'habit',read.id),d) && todo(late.id).due===HB.addDays(d,1),B);
-  B.click('qregap','h:'+read.id); B.flush(); check('Change takes a no back',!HB.saidNo(HB.findItem(B.st(),'habit',read.id),d),B); B.click('qhabit','no:'+read.id);
-  B.click('qregap','h:'+hab.id); B.click('qregap','t:'+late.id); B.flush();
-  check('Change restores the habit and the to-do',!HB.values(B.st(),hab.id)[d] && todo(late.id).due===d && /2 left to check/.test(B.text()),B);
-  B.click('qtomorrow','todo:'+any.id);
-  check('a pick for tomorrow waits for Finish',!todo(any.id).due,B);
+  check('Change takes the dose back',!live().some(e=>e.name==='Fish oil') && /2 left to check/.test(B.text()),B);
+  B.click('qsupp','skip:'+pill.id+'|morning'); B.click('qcomplete'); B.flush();
+  check('every kind of gap can be closed',/Nothing left to check/.test(B.text()) && live().some(e=>e.name==='Fish oil' && e.skipped),B);
   B.reject=raw=>JSON.parse(raw).quizDone?.evening===d; B.click('qnext'); B.reject=null; B.flush();
-  check('a refused save leaves the to-do alone',!todo(any.id).due,B);
+  check('a refused save leaves the day open',!B.st().foodComplete?.[d],B);
   B.click('qnext'); B.flush();
-  check('one thing for tomorrow gets tomorrow as its date',todo(any.id).due===HB.addDays(d,1) && B.st().foodComplete[d],B);
-  B.click('qstart','evening'); B.click('qtomorrow','new:Early to bed'); B.click('qnext'); B.flush();
-  check('another pick replaces the first',!todo(any.id).due && B.st().items.todo.filter(t=>!t.del && t.name==='Early to bed' && t.due===HB.addDays(d,1)).length===1,B);
+  check('finishing saves the day',B.st().foodComplete[d] && B.st().quizDone.evening===d,B);
 }
 // Teeth and skincare: asked when not logged, recorded at once, taken back by Change, and a no is not an entry.
 {
@@ -850,22 +816,6 @@ async function backupAndSync() {
 }
 // 0.93 audit: each of these was wrong on a screen somebody opens.
 {
-  // New habit and New to-do forms show the fields for what is chosen, right away.
-  const B=app(fresh()), pick=(id,v)=>{ B.field(id,v); B.els.view.handlers.change({target:B.els[id]}); };
-  B.tab('habits'); B.click('hnew');
-  check('a new habit starts without a goal or weekdays',!/id="hf-goal"/.test(B.html()) && !/data-act="hwday"/.test(B.html()),B);
-  pick('hf-kind','amount');
-  check('choosing a counted habit shows its goal',/id="hf-goal"/.test(B.html()),B);
-  pick('hf-sched','days');
-  check('choosing weekdays shows the days',/data-act="hwday"/.test(B.html()),B);
-  B.click('hcancel'); B.click('tnew');
-  check('a one-time to-do has no repeat fields',!/id="tf-every"/.test(B.html()) && !/data-act="hwday"/.test(B.html()) && !/data-act="tmday"/.test(B.html()),B);
-  pick('tf-repeat','weeks');
-  check('every few weeks asks how many',/Every how many weeks/.test(B.text()) && !/data-act="tmday"/.test(B.html()),B);
-  pick('tf-repeat','monthDays');
-  check('days of the month show the month',/data-act="tmday"/.test(B.html()) && !/Every how many/.test(B.text()),B);
-}
-{
   // A brand-new phone has nothing to review, and Last week opens its own page from Health.
   class Sunday extends Date {
     static now() { return new Date('2026-12-20T10:00').getTime(); }
@@ -904,7 +854,7 @@ async function backupAndSync() {
   // Settings: a short list first, everything else in one fold, every page still there once.
   A.tab('data');
   const at=A.html().indexOf('id="setmore"'), ids=[...A.html().matchAll(/class="srow" data-act="xset" data-id="(\w+)"/g)].map(m=>[m[1],m.index>at]);
-  check('Settings: a short list, the rest under More',at>0 && ids.filter(x=>!x[1]).map(x=>x[0]).join()==='you,alerts,food,hc,export' && ids.filter(x=>x[1]).map(x=>x[0]).join()==='mode,floor,away,wind,dice,aishare,hidden,about',A);
+  check('Settings: a short list, the rest under More',at>0 && ids.filter(x=>!x[1]).map(x=>x[0]).join()==='you,alerts,food,hc,export' && ids.filter(x=>x[1]).map(x=>x[0]).join()==='mode,floor,away,wind,aishare,hidden,about',A);
   const S=fresh(); S.away={from:day,to:'',tags:['Away'],mute:[]};
   const B=app(S); B.tab('data');
   check('Away moves out of More while it is on',B.html().indexOf('data-id="away"')<B.html().indexOf('id="setmore"') && (B.html().match(/data-id="away"/g)||[]).length===1,B);

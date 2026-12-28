@@ -25,12 +25,9 @@
   foods.forEach(f => LS.saveItem(S, 'food', f));
   [['Vitamin D', 'morning', 1, 'softgel'], ['Omega-3', 'morning', 2, 'softgel'], ['Creatine', 'morning', 5, 'g'], ['Magnesium glycinate', 'bedtime', 2, 'capsule']]
     .forEach(x => LS.saveItem(S, 'supplement', { name: x[0], tod: x[1], dose: x[2], unit: x[3], daily: true }));
-  const habits = [['Morning daylight', 'morning'], ['Stretch 10 minutes', 'morning'], ['Evening walk', 'evening'], ['Read 20 pages', 'evening'], ['No screens after 9', 'evening']]
-    .map(x => LS.saveItem(S, 'habit', { name: x[0], tod: x[1], created: SC.addDays(day, -60) }));
-  LS.saveItem(S, 'todo', { name: 'Water plants', due: day, repeat: 'days', every: 3 });
-  LS.saveItem(S, 'todo', { name: 'Call the dentist', due: SC.addDays(day, 1) });
-  LS.saveItem(S, 'todo', { name: 'Renew car registration', due: SC.addDays(day, 6), flagged: true });
-  LS.saveItem(S, 'todo', { name: 'Order new running shoes' });
+  // Habits and to-dos from before 0.146, still in Settings to copy out.
+  S.past = { habit: [{ id: 'h1', name: 'Stretch 10 minutes', sched: 'daily', mod: 1 }], todo: [{ id: 't1', name: 'Water plants', due: day, repeat: 'days', every: 3, mod: 1 }, { id: 't2', name: 'Send the insurance paperwork to the clinic before the end of the month', due: SC.addDays(day, -2), mod: 1 }], list: [] };
+  S.pastSeen = true;
   for (let i = 45; i >= 0; i--) {
     const d = SC.addDays(day, -i), isToday = i === 0;
     // meals
@@ -45,8 +42,6 @@
     }
     // supplements taken on past days
     if (!isToday) LS.items(S, 'supplement').forEach(s => { if (rnd() < 0.9) LS.add(S, 'supplement', { name: s.name, dose: s.dose, unit: s.unit, slot: s.tod }, { at: at(d, s.tod === 'bedtime' ? 21 : 7, 5) }); });
-    // habits on past days
-    if (!isToday) habits.forEach((h, k) => { if (rnd() < 0.82 - k * 0.08) LS.checkHabit(S, h.id, d, 1, { at: at(d, k < 2 ? 7 : 19, 30) }); });
     // weight each third day
     if (i % 3 === 0 && !isToday) LS.add(S, 'weight', { kg: +(83.4 - (45 - i) * 0.03 + (rnd() - 0.5) * 0.5).toFixed(1) }, { at: at(d, 6, 50) });
     // strength three times a week, cardio twice
@@ -85,8 +80,6 @@
   // Longer names, as people type them
   LS.saveItem(S, 'supplement', { name: 'Vitamin B complex with folate and biotin', tod: 'morning', dose: 1, unit: 'capsule', daily: true });
   LS.saveItem(S, 'supplement', { name: 'Example tablet', tod: 'evening', dose: 20, unit: 'mg', daily: true, med: true });
-  LS.saveItem(S, 'habit', { name: 'Put my phone on the charger in the kitchen', tod: 'evening', created: SC.addDays(day, -30) });
-  LS.saveItem(S, 'todo', { name: 'Send the insurance paperwork to the clinic before the end of the month', due: SC.addDays(day, -2) });
   LS.saveItem(S, 'food', { name: 'Chocolate peanut butter meal replacement shake', qty: 2, unit: 'scoop', kcal: 400, protein: 40, carbs: 23, fat: 18, fiber: 7, fav: true });
   // Today's other entries
   LS.add(S, 'water', { ml: 355 }, { at: at(day, 7, 20) });

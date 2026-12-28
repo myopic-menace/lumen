@@ -160,7 +160,7 @@ async function worker() {
     finally { errs.forEach(e => notes.errors.push(e + '  [' + job.path.map(s => s.tab || s.id).join(' > ') + ']')); busy--; }
   }
 }
-for (const when of Object.keys(TIMES)) { queue.push({ when, path: [] }); for (const tab of ['log', 'habits', 'trends']) queue.push({ when, path: [{ tab }] }); }
+for (const when of Object.keys(TIMES)) { queue.push({ when, path: [] }); for (const tab of ['log', 'trends']) queue.push({ when, path: [{ tab }] }); }
 const AGAIN = process.env.AGAIN;
 if (AGAIN) { queue.length = 0; const had = new Set(); for (const m of readFileSync(AGAIN, 'utf8').matchAll(/(morning|evening)?[^\n]*  \[(.*)\]$/gm)) { const when = m[1] || 'morning', k = when + m[2]; if (had.has(k)) continue; had.add(k); queue.push({ when, name: '', path: m[2] ? m[2].split(' > ').map(id => id.includes(':') ? { id } : { tab: id }) : [] }); } }
 const t0 = Date.now(); await Promise.all(Array.from({ length: +process.env.JOBS || 4 }, worker));

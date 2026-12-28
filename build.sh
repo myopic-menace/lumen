@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lumen build: Gradle-free, same toolchain as Habits and Engram. Tests must pass before the APK is packaged.
+# Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
 VERSION="${VERSION:-0.144.0}"
 CODE="${CODE:-201}"
@@ -44,14 +44,12 @@ node test/css.test.js
 TZ=America/Denver node test/optimization.test.js
 node test/patterns.test.js
 node test/store.test.js | tail -1
-TZ=America/Denver node test/habits.test.js | tail -1
-TZ=America/Denver node test/autohabit.test.js | tail -1
+node test/past.test.js | tail -1
 TZ=America/Denver node test/direction.test.js | tail -1
 node test/ui.smoke.js
 TZ=America/Denver node test/ring.test.js
 TZ=America/Denver node test/native.smoke.js | tail -1
 TZ=America/Denver node test/ring-onboarding.smoke.js | tail -1
-TZ=America/Denver node test/habits-ui.smoke.js | tail -1
 node test/logfold.smoke.js | tail -1
 node test/summary.smoke.js | tail -1
 node test/resume.smoke.js | tail -1
@@ -105,8 +103,6 @@ TZ=America/Denver node test/notice.smoke.js | tail -1
 node test/helps.test.js | tail -1
 TZ=America/Denver node test/helps.smoke.js | tail -1
 TZ=America/Denver node test/gadgetbridge.test.js | tail -1
-TZ=America/Denver node test/nextstep.test.js | tail -1
-TZ=America/Denver node test/nextstep.smoke.js | tail -1
 node test/adddays.test.js | tail -1
 node test/numfmt.test.js | tail -1
 TZ=America/Denver node test/phone-sync.smoke.js | tail -1

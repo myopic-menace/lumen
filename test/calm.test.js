@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), CA = require('../assets/web/js/calm.js');
 let n = 0; const t = (name, f) => { f(); n++; console.log('✓ ' + name); };
-const base = { min: 720, rating: null, tag: false, ring: null, breathed: false, today: false, yesterday: false, habit: false, small: false };
+const base = { min: 720, rating: null, tag: false, ring: null, breathed: false, today: false, yesterday: false, noLight: false, small: false };
 const step = o => CA.step(Object.assign({}, base, o));
 const ringDay = { stressDay: 'stressful', stressSource: 'ring', stressMin: 95 };
 
@@ -26,14 +26,23 @@ t('breathing first, then outside, then nothing', () => {
   assert.equal(step({ ...r, breathed: true }).k, 'outside');
   assert.equal(step({ ...r, breathed: true, small: true }).min, 10);
   assert.equal(step({ ...r, breathed: true, today: true }), null);
-  assert.equal(step({ ...r, breathed: true, yesterday: true, habit: true }).k, 'outside', 'a stressful day asks anyway');
+  assert.equal(step({ ...r, breathed: true, yesterday: true, noLight: true }).k, 'outside', 'a stressful day asks anyway');
 });
 t('an ordinary day only asks last, in daylight, after two days with nothing logged outside', () => {
   assert.equal(step({}), null);
   assert.match(step({ last: true }).sub, /Nothing outside is logged/);
   assert.equal(step({ last: true, yesterday: true }), null);
-  assert.equal(step({ last: true, habit: true }), null);
+  assert.equal(step({ last: true, noLight: true }), null);
   for (const [min, on] of [[539, false], [540, true], [959, true], [960, false], [1500, false]]) assert.equal(!!step({ last: true, min }), on, String(min));
+});
+t('morning light is offered soon after waking, in daylight, and never past noon', () => {
+  const light = o => CA.light(Object.assign({ min: 480, wake: 400, winter: false, today: false, small: false }, o));
+  assert.match(light({}).title, /10 minutes of morning light/); assert.equal(light({ small: true }).min, 5);
+  assert.equal(light({ today: true }), null, 'already outside today');
+  for (const [min, on] of [[419, false], [420, true], [599, true], [600, false]]) assert.equal(!!light({ min }), on, 'woke 6:40, ' + min);
+  for (const [min, on] of [[479, false], [480, true]]) assert.equal(!!light({ min, winter: true }), on, 'winter, ' + min);
+  for (const [min, on] of [[599, false], [600, true], [719, true], [720, false]]) assert.equal(!!light({ min, wake: 600 }), on, 'woke 10:00, ' + min);
+  for (const [min, on] of [[430, true], [659, true], [660, false]]) assert.equal(!!light({ min, wake: null }), on, 'no wake time, ' + min);
 });
 t('time outside is only what the log shows', () => {
   const tag = (name, status = 'yes') => CA.isOutside({ type: 'dailyTag', name, status });

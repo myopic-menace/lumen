@@ -7,9 +7,9 @@
   var CA = root.LumenCalm || (typeof require === 'function' ? require('./calm.js') : null);
   var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
 
-  var GOALS = [['sleep', 'Sleep better'], ['energy', 'More energy'], ['fitness', 'Get fitter'], ['food', 'Eat better'], ['habits', 'Keep habits'], ['calm', 'Less stress'], ['focus', 'Better focus']];
+  var GOALS = [['sleep', 'Sleep better'], ['energy', 'More energy'], ['fitness', 'Get fitter'], ['food', 'Eat better'], ['calm', 'Less stress'], ['focus', 'Better focus']];
   // The daily floor: the few things that count as a win on a hard day.
-  var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['habit', 'One habit'], ['gratitude', 'Gratitude'],
+  var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['gratitude', 'Gratitude'],
     ['breathe', 'A breathing session'], ['checkin', 'Check in']];
   var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
   // The evening's one-tap question. Each is an ordinary daily tag, so it is compared with sleep and the scores like any other.
@@ -126,28 +126,6 @@
     // Seven on each day, one where the list is a multiple of seven: that would be the same one every day.
     return from.length ? from[Math.round(Date.parse(day) / 864e5) * (from.length % 7 ? 7 : 1) % from.length] : null;
   }
-  /* The one thing for tomorrow, picked in the evening: a new to-do due tomorrow, or an open one given that date.
-     Picking another, or none, takes the first one back, unless it is already done. */
-  function saveTomorrow(S, HB, pick, day) {
-    var T = S.tomorrowPick || (S.tomorrowPick = {}), was = T[day], due = HB.addDays(day, 1);
-    if ((was && was.key) === (pick && pick.key)) return;
-    if (was) {
-      var old = HB.findItem(S, 'todo', was.id);
-      if (old && !old.done && old.due === due) { if (was.made) LS.dropItem(S, 'todo', was.id); else LS.saveItem(S, 'todo', { id: was.id, due: was.due }); }
-      delete T[day];
-    }
-    if (pick) {
-      var name = pick.key.slice(pick.key.indexOf(':') + 1), t, same;
-      if (/^todo:/.test(pick.key)) { t = HB.findItem(S, 'todo', name); if (t) { T[day] = { key: pick.key, name: t.name, id: t.id, due: t.due }; LS.saveItem(S, 'todo', { id: t.id, due: due }); } }
-      else {
-        same = LS.items(S, 'todo').filter(function (x) { return !x.done && x.due === due && low(x.name) === low(name); })[0];
-        t = same || LS.saveItem(S, 'todo', { name: name, due: due });
-        T[day] = { key: pick.key, name: name, id: t.id, due: due, made: !same };
-      }
-    }
-    Object.keys(T).sort().slice(0, -7).forEach(function (k) { delete T[k]; });
-  }
-
   /* What helped or hurt today. helped() gives each of them 'yes', 'no' or null: what was tapped, then what is saved,
      then what Lumen can see for itself (caffeine at 2 PM or later, a logged walk, sunlight or a workout outside), then a tag's own assumed answer. */
   function helped(S, answers, day) {
@@ -263,13 +241,12 @@
   function gear(S, day) { return S.gear && S.gear.day === day ? S.gear.mode : (S.gearHistory || {})[day] || null; }
 
   /* The daily floor for a day: each item, and whether the log shows it done. */
-  function floor(S, day, habitsDone) {
+  function floor(S, day) {
     var es = LS.forDay(S, day), has = function (fn) { return es.some(fn); };
     var chk = {
       meal: has(function (e) { return e.type === 'food'; }),
       supps: has(function (e) { return e.type === 'supplement' && !e.skipped; }),
       walk: has(function (e) { return (e.type === 'cardio' || e.type === 'workout') && (e.min || 0) >= 10; }) || ((S.days[day] || {}).steps || 0) >= 3000,
-      habit: !!habitsDone || has(function (e) { return e.type === 'habit'; }),
       gratitude: has(function (e) { return e.type === 'note' && e.kind === 'gratitude'; }),
       breathe: has(function (e) { return e.type === 'breath'; }),
       checkin: has(function (e) { return e.type === 'mood'; })
@@ -384,7 +361,7 @@
   }
 
   var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, HELPED, NIGHTS, SORE, helped, setHelped, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
-    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, pastGood: pastGood, saveTomorrow: saveTomorrow, saveEvening: saveEvening,
+    profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, pastGood: pastGood, saveEvening: saveEvening,
     setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, windText: windText, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
 })(this);
