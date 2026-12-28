@@ -8,8 +8,8 @@ reminder. Nothing moves without a yes. Rules in `js/remtimes.js`, tests in `test
 
 People log things later than they did them. An entry gets `did` (the real moment) only from:
 
-- one tap on its own day: Had It, or a habit's Done in the app, on a widget or on the reminder
-- a time the person typed (`typed`), or the start of a timer they ran
+- one tap on its own day: Had It, in the app or on the reminder
+- a time the person typed (`typed`)
 
 Nothing is marked for evening check-in answers, "At 9:00", other times Lumen fills in, past days or imports. These are
 marked but ignored:
@@ -17,7 +17,6 @@ marked but ignored:
 - logged within 5 minutes of something else (catching up), unless the time was typed
 - a food time ticked once the next one was due
 - days away, unwell, resting, gentle, or that started late (`LumenDay.shiftOn`)
-- a timed habit ticked by hand
 
 ## When it asks
 
@@ -28,11 +27,10 @@ by hand starts it over.
 
 ## What it can move
 
-- habits done once a day with one reminder
 - set food times, in order and half an hour apart; the last one never moves later
 - care routine reminders
 
-Never medication, on the list or kept as a habit. Supplements follow parts of the day and check-ins follow sleep, so
+Never medication. Supplements follow parts of the day and check-ins follow sleep, so
 they have no time of their own to move.
 
 `S.remLearn = { seen: { key: { cur, since, until } }, last }`

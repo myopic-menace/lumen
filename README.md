@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.146.0** · [To-dos and habits are gone, and Lumen suggests morning light itself](releases/notes-0.146.0.md)
+
 **0.144.0** · [Scores that tell you more](releases/notes-0.144.0.md)
 
 **0.143.1** · [Movement counts workouts right](releases/notes-0.143.1.md)
@@ -137,9 +139,8 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   Get it from the ring maker's membership website: Export data, Request.
 - **Log (0.3.0):** food with macros, supplements (tap when taken), water, caffeine, alcohol, weight, body
   measurements, workouts, mood, journal notes and any other number.
-- **Habits and to-dos (0.4.0):** schedules, goals, avoid habits, streaks, repeating to-dos, lists,
-  side quests, reminders and a home-screen widget. (Until 0.58 it could also bring over the old
-  Habits app's backup; that import is gone since 0.59.)
+- **Habits and to-dos (0.4.0 to 0.145):** gone since 0.146, so Lumen stays about longevity. Old ones stay in every
+  backup and can be copied out from Settings, Export and backup.
 - **0.5.0:** one-tap repeat food with Undo (favorites and recent first), a quick check-in (feel, energy,
   soreness, pain or illness), strength sets (per hand, total or bodyweight) and cardio, a next-session
   suggestion (repeat, progress, ease back or hold; rules and limits in `docs/PROGRESSION.md`), a few
