@@ -307,7 +307,9 @@ public class Robot extends Instrumentation {
     /** True when something else, like a bar at the bottom, lies over the middle of this. */
     private boolean covered(List<Thing> l, int at) {
         Thing t = l.get(at); int x = middle(t).centerX(), y = middle(t).centerY(); if (y < top || y > bottom) return true;
-        for (int i = 0; i < l.size(); i++) { Thing o = l.get(i); if ((i < at || i >= t.end) && o.tappable && o.seen && o.box.contains(x, y) && !t.label.contains(o.label) && above(o, t, i > at)) return true; }
+        // What is listed outside an open sheet lies behind it, such as the tab bar, even when it is listed after it.
+        int from = 0, to = l.size(); for (int i = 0; i < at; i++) { Thing d = l.get(i); if (d.web && d.seen && d.end > at && d.cls.endsWith("Dialog")) { from = i; to = d.end; } }
+        for (int i = from; i < to; i++) { Thing o = l.get(i); if ((i < at || i >= t.end) && o.tappable && o.seen && o.box.contains(x, y) && !t.label.contains(o.label) && above(o, t, i > at)) return true; }
         return false;
     }
     /** Whether o is drawn over t. Things are listed in reading order, so what counts is the drawing order where their parents part. A web page has none. */
