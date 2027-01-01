@@ -131,6 +131,21 @@
   var RING_FAMILY = { ring: 1, export: 1, legacy: 1 };
   function sameRing(pkg) { if (pkg) RING_FAMILY[pkg] = 1; }
   function family(s) { return RING_FAMILY[s] ? 'ring' : s; }
+  /* How a night's sleep was worked out. Nights the ring sends without stages are estimated by Lumen from heart readings or
+     stillness, and lying awake reads as asleep more often there than in the maker's own nights. So an average, a usual or a
+     best of time asleep, efficiency or minutes to fall asleep takes one kind of night, never a mix. */
+  function sleepHow(r) {
+    if (r.sleepFrom) return 'estimate';
+    var s = r.sleepSource || r.src || 'legacy';
+    return RING_FAMILY[s] ? 'maker' : s;
+  }
+  // The days of `list` (oldest first) with a night read the same way as the newest measured one among them.
+  function alike(days, list) {
+    var has = list.filter(function (d) { var r = days && days[d]; return r && r.total > 0 && !r.sleepEstimated; });
+    if (!has.length) return has;
+    var how = sleepHow(days[has[has.length - 1]]);
+    return has.filter(function (d) { return sleepHow(days[d]) === how; });
+  }
   var HEART = ['lnHrv', 'hrv', 'hrAvg'];
   // keep(date, nights back): leaves nights out, for a baseline from only some of them.
   function history(days, day, f, win, info, keep) {
@@ -448,8 +463,11 @@
      over 8, a slightly shorter spell is not treated as debt. Until there are 14 such nights it is the goal that was
      set (fallbackH), or 8, inside the same limits. */
   function sleepNeed(days, day, fallbackH) {
-    var v = [];
-    for (var i = 14; i < 70; i++) { var s = slept(days[addDays(day, -i)]); if (s !== null) v.push(s); }
+    // Nights read the way the newest one is: a need from the maker's nights says nothing about nights Lumen estimates.
+    var v = [], list = [];
+    for (var i = 69; i >= 0; i--) list.push(addDays(day, -i));
+    var edge = addDays(day, -14);
+    alike(days, list).forEach(function (d) { if (d <= edge) v.push(slept(days[d])); });
     return clamp(v.length >= 14 ? mean(v) / 60 : fallbackH > 0 ? fallbackH : 8, 7, 8);
   }
   /* Sleep debt over the 14 nights up to `day`: each night's shortfall against your need (needH hours, 8 by default),
@@ -457,9 +475,11 @@
      lie-in never wipes out two weeks. Unmeasured nights are left out; it needs 7 measured nights.
      { min, level: none|low|moderate|high, score 0-100 for readiness, nights, avg } or null. */
   function debt(days, day, needH) {
-    var need = (needH > 0 ? needH : 8) * 60, sum = 0, n = 0, all = [];
+    var need = (needH > 0 ? needH : 8) * 60, sum = 0, n = 0, all = [], list = [], same = {};
+    for (var j = 13; j >= 0; j--) list.push(addDays(day, -j));
+    alike(days, list).forEach(function (d) { same[d] = 1; });
     for (var i = 0; i < 14; i++) {
-      var s = slept(days[addDays(day, -i)]);
+      var on = addDays(day, -i), s = same[on] ? slept(days[on]) : null;
       if (s === null) continue;
       n++; all.push(s);
       sum += (1 - i / 28) * Math.max(need - s, -120);
@@ -504,7 +524,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
+  var api = { sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

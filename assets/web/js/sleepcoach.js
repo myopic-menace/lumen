@@ -26,7 +26,7 @@
     var out = [];
     for (var i = n - 1; i >= 0; i--) {
       var d = addDays(today, -i), r = days && days[d];
-      if (!r || !r.bedStart || !r.bedEnd) continue;
+      if (!r || !r.bedStart || !r.bedEnd || r.nightCut) continue; // a ring that stopped in the night says nothing about the wake-up
       var b = clockMin(r.bedStart), w = clockMin(r.bedEnd);
       if (b === null || w === null) continue;
       out.push({ d: d, bed: b < 720 ? b + 1440 : b, wake: w, tib: r.timeInBed > 0 ? r.timeInBed : null, total: r.total > 0 ? r.total : null, weekend: weekday(d) === 0 || weekday(d) === 6 });
@@ -69,7 +69,7 @@
   function srcs() { return root.LumenSources || (typeof require === 'function' ? require('./sources.js') : null); }
   function spans(days, today, n) {
     var SR = srcs(), out = [];
-    for (var i = n - 1; i >= 0; i--) { var d = addDays(today, -i), sp = SR && days && days[d] ? SR.sleepSpan(days[d]) : null; if (sp) { sp.d = d; out.push(sp); } }
+    for (var i = n - 1; i >= 0; i--) { var d = addDays(today, -i), sp = SR && days && days[d] && !days[d].nightCut ? SR.sleepSpan(days[d]) : null; if (sp) { sp.d = d; out.push(sp); } }
     return out;
   }
   function sri(days, today, n) {
@@ -93,15 +93,16 @@
     var N = spans(days, today, n || 14);
     if (N.length < 5) return null;
     var mids = N.map(function (x) { return ((Math.round((x.on + x.off) / 2) - 720) % 1440 + 1440) % 1440; }), mu = mean(mids);
-    return Math.round(Math.sqrt(mean(mids.map(function (m) { return (m - mu) * (m - mu); }))));
+    return Math.round(Math.sqrt(mean(mids.map(function (m) { return (m - mu) * (m - mu); })) * N.length / (N.length - 1)));
   }
   /* Lights-out for at least 7 hours asleep before the anchor (the sleep-medicine consensus floor), allowing the
      person's own usual time to fall asleep. latest: the last minute that still allows 7 hours; target: half an hour
      earlier, because more is better up to about 8. Minutes from midnight, past 1440 when after midnight. */
   function lightsOut(days, today, anchor) {
     if (anchor === null || anchor === undefined) return null;
-    var lat = [];
-    for (var i = 0; i < 28; i++) { var r = days && days[addDays(today, -i)]; if (r && r.latency > 0 && !r.sleepEstimated) lat.push(r.latency / 60); }
+    var lat = [], list = [], SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+    for (var i = 27; i >= 0; i--) { var r = days && days[addDays(today, -i)]; if (r && r.latency > 0) list.push(addDays(today, -i)); }
+    SC.alike(days, list).forEach(function (d) { lat.push(days[d].latency / 60); });
     var L = lat.length >= 5 ? Math.max(5, Math.min(30, Math.round(median(lat)))) : 15, latest = anchor + 1440 - 420 - L;
     return { latest: latest, target: latest - 30, latency: L, fromRing: lat.length >= 5 };
   }
@@ -110,7 +111,7 @@
   function tip(st) {
     if (st.n < 3) return { k: 'start', title: 'Same wake time, every day', text: 'Get up at your anchor time every day, weekends too, even after a short night. Your body clock sets itself from it, and the right bedtime follows.' };
     if (st.gap !== null && st.gap >= 60) return { k: 'weekend', title: 'Weekends ran ' + Math.round(st.gap) + ' min later', text: 'Sleeping in shifts your body clock like a small time-zone change, which makes Sunday night harder. Keep the anchor and, if you need it, nap 20 minutes in the early afternoon instead.' };
-    if (st.late >= 4) return { k: 'late', title: 'Most misses were sleeping in', text: 'Put the alarm across the room and get daylight in the first 30 minutes: outside if you can, it works even when cloudy. Go to bed a little earlier only once getting up feels easier.' };
+    if (st.late >= 4 && st.late > st.early) return { k: 'late', title: 'Most misses were sleeping in', text: 'Put the alarm across the room and get daylight in the first 30 minutes: outside if you can, it works even when cloudy. Go to bed a little earlier only once getting up feels easier.' };
     if (st.sri !== null && st.sri !== undefined && st.sri < SRI_GOAL && st.n >= 7) return { k: 'regular', title: 'Regularity ' + st.sri + ', aim for ' + SRI_GOAL + '+', text: 'Sleep that starts and ends at the same times every day, weekends included, is linked to longer life even more strongly than sleep length. Keep the anchor and go to bed within the same half hour each night.' };
     if (st.early >= 4) return { k: 'early', title: 'Waking before the anchor', text: 'If you wake early and can\'t get back to sleep, get up rather than lie there. Bright light in the evening and dimmer mornings can nudge the clock later.' };
     if (st.last7 && st.hit7 >= st.last7 - 1) return { k: 'steady', title: 'Steady', text: 'You kept the anchor on ' + st.hit7 + ' of the last ' + st.last7 + ' mornings. Keep it; this is the habit that holds everything else in place.' };
@@ -148,7 +149,7 @@
     { t: 'Wind-down and the room', p: [
       'Give yourself 30 to 60 minutes between the day and bed: dim lights, screens down, something calm.',
       'A cool, dark, quiet room helps. Caffeine can still be working 8 hours later, and alcohol makes the second half of the night lighter and more broken.'],
-      todo: ['A wind-down every night', 'Caffeine cut-off 8 hours before the window', 'Room cool and dark'] },
+      todo: ['A wind-down every night', 'Caffeine cut-off 9 hours before the window', 'Room cool and dark'] },
     { t: 'Keeping it', p: [
       'Notice what made the biggest difference for you. That is your plan if a rough patch comes back.',
       'If poor sleep returns for more than a few nights: keep the anchor, don\'t go to bed early or sleep in, and run a sleep window again for a week or two.',
@@ -162,14 +163,15 @@
 
   // One night's minutes asleep and in bed, from the diary first, then the ring. win: the window in minutes, for diary nights without ring bed times.
   function night(days, diary, d, win) {
-    var r = (days && days[d]) || {}, q = diary && diary[d], tib = r.timeInBed > 0 ? r.timeInBed / 60 : null;
+    var r = (days && days[d]) || {}, q = diary && diary[d], tib = r.timeInBed > 0 && !r.nightCut ? r.timeInBed / 60 : null;
     if (q && (q.sol !== undefined || q.waso !== undefined)) {
       var bed = tib || win || null;
       if (!bed) return null;
       var asleep = Math.max(0, bed - (q.sol || 0) - (q.waso || 0));
       return { d: d, bed: bed, asleep: asleep, eff: asleep / bed, from: 'diary' };
     }
-    if (tib && r.total > 0 && !r.sleepEstimated) return { d: d, bed: tib, asleep: r.total / 60, eff: Math.min(1, r.total / 60 / tib), from: 'ring' };
+    // A night Lumen estimated can't tell lying awake from sleep, and that is the one thing the window turns on.
+    if (tib && r.total > 0 && !r.sleepEstimated && !r.sleepFrom) return { d: d, bed: tib, asleep: r.total / 60, eff: Math.min(1, r.total / 60 / tib), from: 'ring' };
     return null;
   }
   function span(days, diary, from, to, win) {

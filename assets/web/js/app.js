@@ -1186,9 +1186,21 @@
   function oneUnit(unit, text) { return String(text) === '1' && /^(drink|night|point|rep|routine|session|set|step|time|year)s$/.test(unit) ? unit.slice(0, -1) : unit; }
   function withUnit(text, unit) { unit = oneUnit(unit, text); return unit ? text + (unit === '%' ? '' : ' ') + unit : text; }
   function unitTag(unit, text) { unit = oneUnit(unit, text); return unit ? (unit === '%' ? '' : ' ') + '<small>' + esc(unit) + '</small>' : ''; }
+  // The source readings of k come from now: the newest day up to end that has one. A time-in-bed-only night is never it.
+  function nowSrc(k, end) {
+    for (var i = 0; i < 120; i++) { var d = SC.addDays(end, -i), v = S.days[d] ? TM[k].get(d) : null; if (v !== null && v !== undefined && isFinite(v) && srcOf(k, d) !== 'window') return srcOf(k, d); }
+    return null;
+  }
+  // tstat over the days that share one source: the day's own, else the newest one's.
+  function sameStat(k, list, d) {
+    if (NIGHTK.concat(DAYK).indexOf(k) < 0) return tstat(k, list);
+    var src = nowSrc(k, d || list[list.length - 1]);
+    return CL.stat(tpoints(k, list).filter(function (p) { return p.src === src; }), !!TM[k].median);
+  }
   // Its usual range: the 30 days before d (needs 5 of them).
   function usualOf(k, d) {
-    var a = tstat(k, spanDays(SC.addDays(d, -1), 30));
+    // Like with like: only days read the same way as this one (or as the newest, when this one has nothing).
+    var a = sameStat(k, spanDays(SC.addDays(d, -1), 30), d);
     if (a.n < 5) return null;
     var vals = a.pts.map(function (p) { return p.v; }), mu = a.avg, sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / Math.max(1, a.n - 1));
     // The middle half of nights, and never past what was really read: no score of 102 and no minutes below zero.
@@ -1199,7 +1211,7 @@
     var u = usualOf(k, d), m = TM[k];
     if (!u || v === null || v === undefined) return null;
     // Today's running total is not a finished day, so it is never called short of the usual.
-    if ((DAYK.indexOf(k) >= 0 || /^(stress|restore)Min$/.test(k)) && d === today()) return { steady: true, tone: 'flat', text: 'So far' };
+    if (runs(k) && d === today()) return { steady: true, tone: 'flat', text: 'So far' };
     var x = seenGap(k, v, u.avg), small = m.small !== undefined ? m.small : Math.abs(u.avg) * 0.03;
     if (Math.abs(v - u.avg) < small) return { steady: true, tone: 'flat', text: 'Usual' };
     var g = GOOD[k] || 0, text;
@@ -1238,8 +1250,9 @@
     var h = metricHead(m.name);
     var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
     h += '<div class="chips mchips">' + have.map(function (x) { return '<button class="chip' + (x === k ? ' on' : '') + '" data-act="mopen" data-id="' + x + '">' + esc(TM[x].name) + '</button>'; }).join('') + '</div>';
+    var night = NIGHTK.indexOf(k) >= 0 || ['spo2', 'bdi'].indexOf(k) >= 0, lt = !night && m.get(d) == null ? latestOf(k, today()) : null;
+    if (lt) d = lt.d; // a weight from three days ago is that day's, not last night's
     var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
-    var night = ['steps', 'activeCal', 'stressMin', 'restoreMin', 'vo2est'].indexOf(k) < 0;
     h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
       '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + (c ? deltaChip(c) : '') + '</div>' +
       '<p class="small muted">' + (u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + (/^[+−-]/.test(mval(k, u.lo) + mval(k, u.hi)) || /^[+−-]/.test(mval(k, u.hi)) ? ' to ' : '–') + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || '') + '</p>';
@@ -1314,7 +1327,7 @@
       var rows = g[1].map(function (k) {
         var dd = k === 'weight' ? (tstat(k, spanDays(today(), 30)).pts.slice(-1)[0] || {}).d : d, v = dd ? TM[k].get(dd) : null;
         if (v === null || v === undefined) return '';
-        var u = usualOf(k, dd), sp = tstat(k, spanDays(DAYK.indexOf(k) >= 0 && dd === today() ? SC.addDays(dd, -1) : dd, 28));
+        var u = usualOf(k, dd), sp = tstat(k, spanDays(runs(k) && dd === today() ? SC.addDays(dd, -1) : dd, 28));
         return '<button class="mrow" data-act="mopen" data-id="' + k + '"><span class="k"><b>' + esc(TM[k].name) + '</b><i>' + (u ? esc(withUnit(mval(k, u.avg), MUNIT[k])) + ' usual' : 'Building your usual') + '</i></span>' +
           sparkline(sp.pts, sp.n ? 28 : 28, MCOLOR[k]) + '<span class="mv"><b>' + esc(mval(k, v)) + unitTag(MUNIT[k]) + '</b>' + deltaChip(cmpUsual(k, dd, v)) + '</span></button>';
       }).join('');
@@ -1406,7 +1419,7 @@
         'Your usual bedtimes leave too little time for ' + (b.goal ? 'your ' + esc(SC.hm(b.goal)) + ' goal' : 'enough sleep') + ', so this one is earlier, an hour at most.') +
         (b.late && !b.short ? ' Nights after ' + esc(clockMin(b.late.after)) + ' averaged ' + b.late.score + ' points lower' + (b.late.hrv > 0 ? ' and ' + b.late.hrv + ' ms less HRV' : '') + '.' : '') +
         ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p></div>';
-    } else if (!cw) h += '<div class="glass card"><p class="small muted">' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.</p></div>';
+    } else if (!cw) h += '<div class="glass card"><p class="small muted">' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.') + '</p></div>';
     h += '<div class="glass card lines">' + coachRow() + '</div>';
     h += drinkCards();
     var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
@@ -1624,7 +1637,7 @@
     h += '<div class="glass card lines">' + ch.map(function (x) { return '<div class="line observation"><span class="k"><b>' + esc(x[0]) + '</b><i>' + esc(x[1]) + '</i></span></div>'; }).join('') + '</div>';
     if (W.rows.length) {
       h += '<div class="glass card">' + W.rows.map(function (r) {
-        return '<div class="row monrow"><span class="k">' + esc(r.label) + '<i class="mch">' + r.n + ' recorded days</i>' + (r.change ? '<i class="mch ' + r.tone + '">' + esc(r.change) + '</i>' : '') + '</span><span class="v"><b>' + esc(r.now) + '</b><i>' + (r.before !== null ? 'before ' + esc(r.before) : 'before –') + '</i></span></div>';
+        return '<div class="row monrow"><span class="k">' + esc(r.label) + '<i class="mch">' + r.n + ' recorded days</i>' + (r.change ? '<i class="mch ' + r.tone + '">' + esc(r.change) + '</i>' : '') + '</span><span class="v"><b>' + esc(r.now) + '</b><i>' + (r.before !== null ? 'before ' + esc(r.before) : r.apart ? 'before, measured differently' : 'before –') + '</i></span></div>';
       }).join('') + '</div>';
     }
     return h + '<p class="small muted" style="margin:4px 4px 0">Ring data on ' + W.ringDays + ' of 7 days, something logged on ' + W.logDays + '. What changed, not why: a difference is something to look into, not a cause.</p>';
@@ -1632,6 +1645,7 @@
 
   // Caffeine still active at bedtime and the person's own nights after a drink: shown on Tonight only when there is something to say.
   function drinkCards() {
+    var was = {}, like = function (k, d, v) { if (!(k in was)) was[k] = nowSrc(k, today()); return v != null && srcOf(k, d) === was[k] ? v : null; }; // nights read one way
     var d = today(), b = bedNow(), h = '', bedAt = d + 'T' + pad(Math.floor(b.target % 1440 / 60)) + ':' + pad(b.target % 60);
     if (b.target >= 1440) bedAt = SC.addDays(d, 1) + bedAt.slice(10);
     var caf = LS.forDay(S, d).filter(function (e) { return e.type === 'caffeine' && e.mg > 0; });
@@ -1641,11 +1655,11 @@
       for (var i = 1; i <= 90; i++) {
         var dd = SC.addDays(d, -i), r = S.days[SC.addDays(dd, 1)]; if (!r) continue;
         var cs = LS.forDay(S, dd).filter(function (e) { return e.type === 'caffeine'; }); if (!cs.length) continue;
-        nights.push({ yes: cs.some(function (e) { return e.at.slice(11, 16) >= '14:00' || e.at.slice(0, 10) > dd; }), hrv: SC.signal(r, 'hrv') || null, rhr: restHR(r), sleep: scores(SC.addDays(dd, 1)).sleep.score });
+        nights.push({ yes: cs.some(function (e) { return e.at.slice(11, 16) >= '14:00' || e.at.slice(0, 10) > dd; }), hrv: null, rhr: null, sleep: like('sleep', SC.addDays(dd, 1), scores(SC.addDays(dd, 1)).sleep.score) });
       }
-      var NA = VS.nightsAfter(nights, 3), sl = NA.rows.filter(function (x) { return x.k === 'sleep'; })[0];
+      var NA = VS.nightsAfter(nights, 7), sl = NA.rows.filter(function (x) { return x.k === 'sleep' && x.clear; })[0];
       h += '<div class="glass card"><div class="line srow">' + badge('bolt', 'peri', true) + '<span class="k"><b>About ' + left.mg + ' mg of caffeine still active at ' + esc(clockMin(b.target)) + '</b><i>Of ' + left.of + ' mg today, at a typical 5-hour half-life (people range from about 3 to 7).' +
-        (sl ? ' On your nights after caffeine past 2 PM, sleep score ran ' + (sl.diff === 0 ? 'about the same' : Math.abs(sl.diff) + ' points ' + (sl.diff < 0 ? 'lower' : 'higher')) + ' (' + sl.n + ' nights).' : '') + '</i></span></div></div>';
+        (sl ? ' On your nights after caffeine past 2 PM, sleep score ran ' + Math.abs(sl.diff) + (Math.abs(sl.diff) === 1 ? ' point ' : ' points ') + (sl.diff < 0 ? 'lower' : 'higher') + ' (' + sl.n + ' nights).' : '') + '</i></span></div></div>';
     }
     var drinks = LS.forDay(S, d).filter(function (e) { return e.type === 'alcohol' && e.drinks > 0; }).reduce(function (a, e) { return a + e.drinks; }, 0);
     if (drinks > 0) {
@@ -1653,11 +1667,12 @@
       for (var k = 1; k <= 120; k++) {
         var ad = SC.addDays(d, -k), ar = S.days[SC.addDays(ad, 1)]; if (!ar) continue;
         var al = LS.forDay(S, ad).filter(function (e) { return e.type === 'alcohol'; }); if (!al.length && !LS.forDay(S, ad).length) continue;
-        an.push({ yes: al.some(function (e) { return e.drinks > 0; }), hrv: SC.signal(ar, 'hrv') || null, rhr: restHR(ar), sleep: scores(SC.addDays(ad, 1)).sleep.score });
+        an.push({ yes: al.some(function (e) { return e.drinks > 0; }), hrv: like('hrv', SC.addDays(ad, 1), SC.signal(ar, 'hrv')), rhr: like('rhr', SC.addDays(ad, 1), restHR(ar)), sleep: like('sleep', SC.addDays(ad, 1), scores(SC.addDays(ad, 1)).sleep.score) });
       }
-      var AN = VS.nightsAfter(an, 2);
+      // Said only when it stands clear of what chance does to a few nights.
+      var AN = VS.nightsAfter(an, 5), ar2 = AN.rows.filter(function (x) { return x.clear && x.diff; });
       h += '<div class="glass card"><div class="line srow">' + badge('drop', 'rose', true) + '<span class="k"><b>' + drinks + (drinks === 1 ? ' drink' : ' drinks') + ' today</b><i>' +
-        (AN.rows.length ? 'Your nights after a drink: ' + AN.rows.map(function (x) { return x.label.toLowerCase() + ' ' + (x.diff > 0 ? '+' : x.diff < 0 ? '−' : '±') + Math.abs(x.diff) + x.unit; }).join(', ') + ' against your other nights (' + AN.yes + ' nights).'
+        (ar2.length ? 'Your nights after a drink: ' + ar2.map(function (x) { return x.label.toLowerCase() + ' ' + (x.diff > 0 ? '+' : x.diff < 0 ? '−' : '±') + Math.abs(x.diff) + x.unit; }).join(', ') + ' against your other nights (' + Math.min.apply(null, ar2.map(function (x) { return x.n; })) + ' nights).'
           : 'Alcohol usually lowers HRV and raises resting heart rate that night.') + ' Water, and finishing 3 hours before bed, help.</i></span></div></div>';
     }
     return h;
@@ -1700,7 +1715,7 @@
     var symptoms = Object.keys(sym).map(function (k) { return { name: sym[k].name, n: Object.keys(sym[k].days).length, last: nice(sym[k].last, true) }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
     var numbers = [];
     [['total', 'Sleep a night'], ['rhr', 'Resting heart rate'], ['hrv', 'HRV'], ['spo2', 'Blood oxygen'], ['steps', 'Steps a day'], ['weight', 'Weight']].forEach(function (k) {
-      var a = tstat(k[0], spanDays(d, 30)), b = tstat(k[0], spanDays(SC.addDays(d, -30), 30));
+      var e = runs(k[0]) ? SC.addDays(d, -1) : d, C = CL.compare(tpoints(k[0], spanDays(e, 30)), tpoints(k[0], spanDays(SC.addDays(e, -30), 30))), a = C.a, b = C.b; // one source, finished days
       if (a.n >= 5) numbers.push({ label: k[1], now: withUnit(mval(k[0], a.avg), MUNIT[k[0]]), before: b.n >= 5 ? withUnit(mval(k[0], b.avg), MUNIT[k[0]]) : '' });
     });
     var labs = CR.labs(S.log).slice(0, 8).map(function (g) { return { name: g.name, value: (g.latest.entered || String(g.latest.value)) + (g.latest.unit ? ' ' + g.latest.unit : ''), day: nice(g.latest.day, true) }; });
@@ -1914,7 +1929,8 @@
     var s = sumOf(d), nutrient = s.nutrients.find(x => x.key === key);
     return s.foods && nutrient && nutrient.n === s.foods ? nutrient.total : null;
   }
-  function weekSample(end, key) {
+  // src: keep only readings from this source, so two weeks are measured alike.
+  function weekSample(end, key, src) {
     return spanDays(end, 7).map(function (d) {
       if (key === 'reg') return bedMins(d);
       if (key === 'protein' || key === 'fiber') return confirmedNutrient(d, key);
@@ -1927,7 +1943,8 @@
         var last = LS.forDay(S, d).filter(e => e.type === 'metric' && VO2.includes(e.name) && e.unit === 'mL/kg/min').pop();
         return last ? last.value : null;
       }
-      return TM[key === 'sleep' ? 'total' : key].get(d);
+      key = key === 'sleep' ? 'total' : key;
+      return srcOf(key, d) === 'window' || src && srcOf(key, d) !== src ? null : TM[key].get(d);
     });
   }
   function reviewValues(end) {
@@ -2193,8 +2210,9 @@
   function tryNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   // The reading of the night that follows day d.
   function tryRead(out, bed) {
+    var k = { hr: 'rhr', hrv: 'hrv', latency: 'eff' }[out], src = k ? nowSrc(k, today()) : null;
     return function (d) {
-      var r = S.days[SC.addDays(d, 1)]; if (!r) return null;
+      var n = SC.addDays(d, 1), r = S.days[n]; if (!r || k && srcOf(k, n) !== src) return null; // before and after are read the same way
       if (out === 'hr' || out === 'hrv') return tryNum(SC.signal(r, out === 'hr' ? 'hrAvg' : 'hrv'));
       if (r.sleepEstimated || r.windowEstimated) return null;
       if (out === 'latency') return tryNum(r.latency) === null ? null : r.latency / 60;
@@ -2429,7 +2447,8 @@
   function trialResult(trial, m) {
     var end = SC.addDays(today(), -1), B = trialBase(trial), nowDays = spanDays(end, 7), at = {};
     spanDays(B.to, 7).forEach(function (d, i) { at[wdOf(d)] = i; });
-    var a = weekSample(end, m.k), b0 = weekSample(B.to, m.k), b = nowDays.map(function (d) { return b0[at[wdOf(d)]]; });
+    var tk = m.k === 'sleep' ? 'total' : m.k, src = TM[tk] && NIGHTK.concat(DAYK).indexOf(tk) >= 0 ? nowSrc(tk, end) : null;
+    var a = weekSample(end, m.k, src), b0 = weekSample(B.to, m.k, src), b = nowDays.map(function (d) { return b0[at[wdOf(d)]]; });
     var full = trial.start <= SC.addDays(end, -6), r = RM.trialCompare(a, b, m.k, m.better), summary = null;
     var workout = ['strength','cardio'].includes(m.k);
     var fmt = v => workout ? Math.round(v * r.n) + (m.k === 'strength' ? ' days' : ' min') : rmFmt(m,v);
@@ -2847,7 +2866,7 @@
   function dayDelta(k,d) {
     const prev=SC.addDays(d,-1), a=TM[k].get(d), b=TM[k].get(prev);
     if (DAYK.includes(k)||!Number.isFinite(a)||!Number.isFinite(b)||srcOf(k,d)!==srcOf(k,prev)) return '';
-    const diff=a-b, m=TM[k];
+    const diff=seenGap(k,a,b), m=TM[k];
     return (diff?(diff>0?'+':'−')+(m.diff?m.diff(diff):withUnit(m.fmt(Math.abs(diff)),unitOf(k))):'Same')+' vs yesterday';
   }
   function timeline() {
@@ -2865,10 +2884,10 @@
       (list.length?'':'<p>No timeline entries for this day.</p>')+'<button class="btn" data-act="au-log">'+ic('plus')+'Add event</button>';
   }
   function discoveries() {
-    const sleep=discoveryMetric==='sleep', end=SC.addDays(today(),-1);
-    const rows=IN.compare(S,{sleep:d=>S.days[d]?.total>0&&!S.days[d].sleepEstimated?S.days[d].total/60:null,hrv:d=>TM.hrv.get(d)},end,discoveryDays)
+    const sleep=discoveryMetric==='sleep', end=SC.addDays(today(),-1), ss=nowSrc('total',end), hs=nowSrc('hrv',end);
+    const rows=IN.compare(S,{sleep:d=>S.days[d]?.total>0&&srcOf('total',d)===ss?S.days[d].total/60:null,hrv:d=>TM.hrv.get(d)!=null&&srcOf('hrv',d)===hs?TM.hrv.get(d):null},end,discoveryDays)
       .filter(q=>q.id.startsWith(sleep?'tagSleep:':'tagHrv:')).sort((a,b)=>Number(!!a.suppressed)-Number(!!b.suppressed)||b.used-a.used);
-    const fmt=v=>sleep?SC.hm(v*60):Math.round(v)+' ms';
+    const fmt=v=>sleep?SC.hm(v*60):Math.round(v)+' ms', gapOf=q=>Math.round(q.groups[0].mean)-Math.round(q.groups[1].mean); // between the two numbers shown
     return panelHead('Discoveries')+'<div class="seg">'+['sleep','hrv'].map(k=>'<button class="'+(discoveryMetric===k?'on':'')+'" data-act="au-metric" data-id="'+k+'">'+(k==='sleep'?'Time asleep':'Overnight HRV')+'</button>').join('')+'</div>'+
       '<div class="chips">'+[30,60,90].map(n=>'<button class="chip '+(discoveryDays===n?'on':'')+'" data-act="au-period" data-id="'+n+'">'+n+' days</button>').join('')+'</div>'+
       '<p class="small muted">Each tag is compared with the night that followed. A difference is a hint, not proof of cause.</p>'+
@@ -2876,7 +2895,7 @@
         const title=q.question.slice(0,q.question.lastIndexOf(':'));
         const high=Math.max(1,...q.groups.map(g=>g.mean));
         return '<section class="glass card au-result"><h2>'+esc(title)+'</h2>'+
-          (q.suppressed?'<p>Need '+IN.MIN_N+' measured nights on each side.</p>':'<strong>'+(q.diff>0?'+':q.diff<0?'−':'')+fmt(Math.abs(q.diff))+(sleep?' sleep':' HRV')+'</strong>')+
+          (q.suppressed?'<p>Need '+IN.MIN_N+' measured nights on each side.</p>':'<strong>'+(gapOf(q)>0?'+':gapOf(q)<0?'−':'')+fmt(Math.abs(gapOf(q)))+(sleep?' sleep':' HRV')+'</strong>')+
           q.groups.map(g=>'<div class="between">'+g.label+' · '+g.n+(g.n===1?' night':' nights')+'<b>'+(q.suppressed?Math.max(0,IN.MIN_N-g.n)+' needed':fmt(g.mean))+'</b></div>'+
             '<div class="bar wide"><i style="width:'+100*Math.min(1,q.suppressed?g.n/IN.MIN_N:g.mean/high)+'%"></i></div>').join('')+
           '<details class="more"><summary>How this was counted</summary>'+nice(q.period.from,true)+' – '+nice(end,true)+' · '+q.used+(q.used===1?' night':' nights')+', including '+q.assumed+' from tag defaults. Days with no answer and no default are left out.</details></section>';
@@ -3165,7 +3184,7 @@
     var most = Math.max.apply(null, R.rows.map(function (r) { return r.n; })); // how many days a row rests on is said where it is fewer
     R.rows.forEach(function (r) {
       h += '<div class="row monrow"><span class="k">' + esc(r.label) + (r.n < most ? '<i class="mch">'+r.n+' days</i>' : '') + (!r.change ? '' : /^(up|down) /.test(r.change) ? '<i class="mch ' + r.tone + '" role="img" aria-label="' + esc(r.change) + '">' + esc(r.change.replace('up ', '↑ ').replace('down ', '↓ ')) + '</i>' : '<i class="mch ' + r.tone + '">' + esc(r.change) + '</i>') + '</span><span class="v"><b>' + esc(r.now) + '</b>' +
-        (r.before !== null ? '<i>' + esc(R.prevName.slice(0, 3)) + ' ' + esc(r.before) + '</i>' : '<i>' + esc(R.prevName.slice(0, 3)) + ' –</i>') + '</span></div>';
+        (r.before !== null ? '<i>' + esc(R.prevName.slice(0, 3)) + ' ' + esc(r.before) + '</i>' : '<i>' + esc(R.prevName.slice(0, 3)) + (r.apart ? ' measured differently' : ' –') + '</i>') + '</span></div>';
     });
     h += '</div>' + why('Ring data on ' + R.ringDays + ' of ' + R.days + ' days. Workouts and drinks are per week, so a short month compares fairly. Numbers only, not medical advice.');
     return h;
@@ -3324,7 +3343,7 @@
   TM.cvAge = { name: 'Cardiovascular age (imported)', say: 'imported cardiovascular age', unit: 'years', tu: 'years', get: ringV('cvAge'), fmt: rnd, better: -1, pts: true, small: 1 };
   // 0.31: the rest of what a day holds, so every number has a place in Trends.
   TM.actScore = { name: 'Movement score', say: 'movement score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
-  TM.fatPct = { name: 'Body fat', say: 'body fat', unit: '%', get: function (d) { return sumOf(d).fatPct; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, ptsUnit: ' points', small: 0.3 };
+  TM.fatPct = { name: 'Body fat', say: 'body fat', unit: '%', tu: '%', get: function (d) { return sumOf(d).fatPct; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, ptsUnit: ' points', small: 0.3 };
   ['carbs', 'fat', 'fiber'].forEach(function (k) {
     TM[k] = { name: cap(k), say: k, unit: 'g recorded · partial logs included', tu: 'g', get: function (d) { var x = sumOf(d); return x.foods && x[k] !== null && x[k] !== undefined ? x[k] : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' };
   });
@@ -3489,6 +3508,7 @@
   function trendPart(id) { return { overview: 'points', metrics: 'explore' }[id] || (['points', 'help', 'explore', 'targets', 'patterns', 'back'].indexOf(id) >= 0 ? id : 'points'); }
   var NIGHTK = ['total', 'deep', 'rem', 'bed', 'eff', 'sleep', 'readiness', 'tempDev', 'resp', 'hrv', 'rhr', 'hrAvg', 'hrLow'];
   var DAYK = ['steps', 'activeCal', 'exMin', 'actScore']; // a day's running total: today is left out until the day is over
+  function runs(k) { return DAYK.indexOf(k) >= 0 || k === 'stressMin' || k === 'restoreMin'; } // grows until the day is over
   // Logged totals that also grow through the day. Today is left out of these once there is an earlier day to show.
   var DAYLOG = ['kcal', 'protein', 'fiber', 'sugar', 'sodium', 'carbs', 'fat', 'satFat', 'water', 'caffeine'];
   // Where a day's reading came from.
@@ -3499,9 +3519,10 @@
     if (k === 'steps') return r.stepsSource || r.stepsSrc || r.src || 'legacy';
     if (k === 'hrv') return SC.source(r, 'hrv');
     if (k === 'rhr' || k === 'hrAvg' || k === 'hrLow') return SC.source(r, 'hrAvg');
+    if ((k === 'total' || k === 'eff') && r.sleepEstimated) return 'window'; // time in bed, or part of a night: shown, never averaged in
     return r.sleepSource || r.src || 'legacy';
   }
-  function srcName(s) { return { ring: 'the ring', 'export': 'the ring export', hc: 'Health Connect', legacy: 'an earlier import', log: 'your log' }[s] || HC.appName(s); }
+  function srcName(s) { return { ring: 'the ring', 'export': 'the ring export', hc: 'Health Connect', legacy: 'an earlier import', log: 'your log', window: 'nights without a full sleep reading' }[s] || HC.appName(s); }
   // Readings a comparison left out because they came from another source: "the ring", or "other sources" for several.
   function restFrom(rest) {
     var by = {}; rest.forEach(function (p) { by[p.src] = 1; });
@@ -3555,13 +3576,13 @@
     return { a: a, list: list, rest: rest, src: C.src, html: h, chart: chart, note: note.trim(), cmp: '<div class="glass card cmp"><span class="kicker">The comparison</span><p>' + esc(txt) + '</p><p class="small muted">' + esc(notes.join(' ')) + '</p></div>' };
   }
   // The daily goal behind a measure, drawn as a dotted line across its chart; null for a measure without one.
-  function goalOf(k) { var key = { total: 'sleep', steps: 'steps', activeCal: 'cal', protein: 'protein', fiber: 'fiber' }[k], g = key ? OP.plan(S, today())[key] : null; return g > 0 ? g : null; }
+  function goalOf(k) { var key = { total: 'sleep', steps: 'steps', activeCal: 'cal', protein: 'protein', fiber: 'fiber' }[k], g = key ? OP.plan(S, today(), true)[key] : null; return g > 0 ? g : null; }
   function trendEnd(days) {
-    // The range ends on the newest day with anything in it, a ring day or a logged one, so habits and food keep
-    // charting when the ring has not synced for a while (or was never set up).
+    // The range ends today, the same days "This week" counts, until two days pass with nothing at all: then it ends
+    // on the newest day with anything in it, a ring day or a logged one, and the page says which days those are.
     var end = days[days.length - 1] || '', t0 = today(), logged = S.sample ? [] : LS.days(S);
     for (var li = logged.length - 1; li >= 0; li--) if (logged[li] <= t0) { if (logged[li] > end) end = logged[li]; break; }
-    return end || t0;
+    return !end || (!S.sample && end > SC.addDays(t0, -2)) ? t0 : end;
   }
   var RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']];
   // least: the shortest range a page can use, for a number that is taken now and then.
@@ -3577,7 +3598,7 @@
   function unitOf(k) { var m = TM[k]; return m.fmt === hrs || m.fmt === hrsShort ? '' : MUNIT[k] || (m.tu && m.tu.indexOf(' ') < 0 ? m.tu : ''); }
   // Use the chart's exact days and source for every list entry too. A partial day can skew movement totals.
   function metricPeriod(k, end) {
-    const yday = SC.addDays(end, -1), e2 = end === today() && (DAYK.includes(k) || DAYLOG.includes(k) && tstat(k, spanDays(yday, range)).n > 0) ? yday : end;
+    const yday = SC.addDays(end, -1), e2 = end === today() && (runs(k) || DAYLOG.includes(k) && tstat(k, spanDays(yday, range)).n > 0) ? yday : end;
     // Seven days are held against "your usual", the 4 weeks before them, everywhere in Health. A longer range is held
     // against the same length before it.
     const list = spanDays(e2, range), before = spanDays(SC.addDays(e2, -range), range === 7 ? 28 : range);
@@ -3760,14 +3781,14 @@
     return why(what+'Your usual is your average over the 4 weeks before. '+x.a.n+' of 7 '+u+' recorded this week and '+x.b.n+' of 28 before'+
       (x.src && x.src !== 'log' && !S.sample ? ', all from '+esc(srcName(x.src)) : '')+'.');
   }
-  // The average clock time of going to bed or waking over a set of nights, or null when fewer than three have one.
+  // The usual clock time of going to bed or waking over a set of nights, or null when fewer than three have one.
   function nightClock(pts,wake) {
     const times = pts.map(p => {
       if (!wake) return bedMins(p.d);
       const t = BD.clockMin(S.days[p.d]?.bedEnd);
       return t == null ? null : t >= 1080 ? t-1440 : t;
     }).filter(Number.isFinite);
-    return times.length >= MIN_T ? Math.round(OP.mean(times)) : null;
+    return times.length >= MIN_T ? Math.round(medianOf(times)) : null; // the middle one, as on the bedtime page
   }
   function weekOverview() {
     const sleep = weekReading('total'), hrv = weekReading('hrv'), pulse = weekReading('rhr'), move = weekReading('activeCal');
@@ -4379,7 +4400,7 @@
       '<div class="hl-side"><button class="iconbtn" data-act="vopen" data-id="' + openId(k) + '" aria-label="Chart of ' + esc(m.say) + '">' + ic('chart') + '</button>' +
       (daily && same ? '' : daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k), m.fmt(last))) + '</b></p>' : lt ? '<p><span>' + esc(nice(lt.d, true)) + '</span><b>' + esc(m.fmt(lt.v)) + unitTag(unitOf(k), m.fmt(lt.v)) + '</b></p>' : '') + '</div></div>' + rangeSelect() +
       (has && range === 7 && daily ? dayBars(k, end) : has > 1 ? '<button class="hl-chart" data-act="vopen" data-id="' + openId(k) + '" aria-label="Open the chart of ' + esc(m.say) + '">' + tchart(k, X.a, metricPeriod(k, end).list, areaFor(k)[3], { line: true, left: true, area: true, goal: goalOf(k) }) + '</button>' : '') +
-      (has ? why('The big number is the average of ' + (away ? 'the ' + range + ' days up to your newest reading' : range === 365 ? 'the last year' : 'the last ' + range + ' days') + '.' + (range === 7 ? ' Your usual is the average of the 4 weeks before.' : '') + (DAYK.indexOf(k) >= 0 ? ' Today is left out until the day is over.' : '')) : '') + '</div>';
+      (has ? why('The big number is the average of ' + (away ? 'the ' + range + ' days up to your newest reading' : range === 365 ? 'the last year' : 'the last ' + range + ' days') + '.' + (range === 7 ? ' Your usual is the average of the 4 weeks before.' : '') + (runs(k) ? ' Today is left out until the day is over.' : '')) : '') + '</div>';
   }
   // Seven days side by side, each with its number. A tap opens that day.
   function dayBars(k, end) {
@@ -4484,18 +4505,18 @@
       rows.push({ name: name, st: st, val: o.val, of: o.of, note: o.note || '', word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
     }
     // Sleep: the average of the nights recorded this week.
-    var nights = tstat('total', wk);
+    var nights = CL.stat(tpoints('total', wk).filter(function (p) { return p.src !== 'window'; }));
     add('Sleep', nights.avg, g.sleep, { kind: 'avg', val: nights.n ? hrs(nights.avg) + ' a night' : '–', of: hrs(g.sleep), note: nights.n + ' of ' + wk.length + (wk.length === 1 ? ' night' : ' nights'), open: 'sleep:total' });
     // Active calories and steps: the week's total against the sum of each day's own target. Rest days ask for nothing.
     [['activeCal', 'cal', 'Active calories', 'kcal'], ['steps', 'steps', 'Steps', '']].forEach(function (x) {
-      var done = 0, n = 0, goal = 0, pace = 0;
-      wk.forEach(function (d) { var G = dayG(d), v = TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; } if (!rest) { goal += G[x[1]]; if (d !== t && d >= firstDay()) pace += G[x[1]]; } });
+      var done = 0, n = 0, goal = 0, pace = 0, full = 0, days = 0;
+      wk.forEach(function (d) { var G = dayG(d), v = x[0] === 'activeCal' && d === t ? calNow(S.days[d], d) : TM[x[0]].get(d), rest = G.mode === 'rest'; if (v !== null && v !== undefined && isFinite(v)) { done += v; n++; if (d !== t) { full += v; days++; } } if (!rest) { goal += G[x[1]]; if (d !== t && d >= firstDay()) pace += G[x[1]]; } });
       for (var i = 1; i <= left; i++) {
         var future = dayG(SC.addDays(t, i));
         if (!future.rest) goal += future[x[1]];
       }
       if (!goal || (x[0] === 'steps' && !n && noSteps())) return;
-      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? num(done / n) + ' a day since Monday' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
+      add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: days ? num(full / days) + ' a day before today' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
     });
     if (!S.sample) {
       var cardio = wk.reduce(function (a, d) { return a + aeroMin(d); }, 0), hard = hardMin(wk), lifts = strongDays(wk);
@@ -4553,6 +4574,8 @@
     else { var p = Math.pow(10, Math.floor(Math.log(span / 3) / Math.LN10)), f = span / 3 / p; step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
     var lines = function (st) { var o = []; for (var v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9; v += st) o.push((Math.round(v * 1e6) / 1e6 + 0) / sc); return o; }; // + 0: never "-0"
     out = lines(step);
+    // A measure shown in whole numbers never gets lines between them: 62, 62, 63 says less than 62, 63.
+    for (var up = 0; !cands && up < 4 && axisLabels(k, out).some(function (t, i, a) { return a.indexOf(t) !== i; }); up++) { var q = Math.pow(10, Math.floor(Math.log(step) / Math.LN10 + 1e-9)), fq = Math.round(step / q); step = (fq < 2 ? 2 : fq < 5 ? 5 : 10) * q; out = lines(step); }
     /* One line says nothing about scale (a water chart from 40 to 95 fl oz got a single "50"). Go one round step
        finer, 10 to 5 to 2 to 1, until there are two, as long as the labels can still tell the lines apart. */
     for (var tries = 0; !cands && out.length < 2 && tries < 3; tries++) {
@@ -4885,7 +4908,7 @@
     var last = S.days[today()], t = NT.forecastText(F), g = OP.plan(S, today());
     var h = '<div class="glass card ntf"><span class="kicker"><em class="tagk fc">Forecast</em> tonight</span><h2>' + esc(t.head) + '</h2>' + (t.range ? '<p class="ntsize">' + esc(t.range) + '</p>' : '') + '<p class="small muted">' + esc(t.text) + '</p>';
     h += '<div class="ntrows">' +
-      '<div><em class="tagk obs">Observed</em><b>' + (last && last.total > 0 ? esc(NT.hm(last.total / 3600)) : '—') + '</b><i>' + (last && last.total > 0 ? 'last night, measured' : 'last night is not in yet') + '</i></div>' +
+      '<div><em class="tagk obs">Observed</em><b>' + (last && last.total > 0 ? esc(NT.hm(last.total / 3600)) : '—') + '</b><i>' + (last && last.total > 0 ? 'last night, ' + (last.sleepFrom || last.sleepEstimated ? 'estimated' : 'measured') : 'last night is not in yet') + '</i></div>' +
       '<div><em class="tagk fc">Forecast</em><b>' + esc(NT.hm(F.value)) + '</b><i>tonight, an estimate</i></div>' +
       '<div><em class="tagk plan">Planned</em><b>' + esc(NT.hm(g.sleep)) + '</b><i>' + (S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.sleep ? 'target, this week on your roadmap' : 'target, your sleep goal') + '</i></div></div>';
     return h + '</div>';
@@ -4981,7 +5004,7 @@
     while (tied(to + BD.BUCKET)) to += BD.BUCKET;
     // A point or two between bedtimes is no reason to name one.
     var close = L.every(function (x) { return Math.abs(x.score - L[0].score) < PO.MIN_POINTS; });
-    return '<div class="glass card pt-bed"><h2>' + (b.best && !b.cbti && close ? 'You sleep about the same at each bedtime' : b.best && !b.cbti ? (b.short ? 'Best bedtime with time for enough sleep: ' : 'You sleep best in bed between ') + esc(short(from)) + ' and ' + esc(clockMin(to + BD.BUCKET)) : 'Your sleep score by bedtime') + '</h2><p class="small muted">Sleep score by bedtime, ' + b.nights + ' nights</p>' +
+    return '<div class="glass card pt-bed"><h2>' + (b.even && !b.cbti ? 'No bedtime clearly scores better' : b.best && !b.cbti && close ? 'You sleep about the same at each bedtime' : b.best && !b.cbti ? (b.short ? 'Best bedtime with time for enough sleep: ' : 'You sleep best in bed between ') + esc(short(from)) + ' and ' + esc(clockMin(to + BD.BUCKET)) : 'Your sleep score by bedtime') + '</h2><p class="small muted">Sleep score by bedtime, ' + b.nights + ' nights</p>' +
       '<div class="pt-cols">' + L.map(function (x) { return '<div class="' + (b.best && !close && x.t >= from && x.t <= to ? 'on' : '') + '"><b>' + x.score + '</b><i style="height:' + Math.max(3, Math.round(x.score * 1.1)) + 'px"></i><span>' + esc(short(x.t)) + '</span><em aria-label="' + x.n + ' nights">' + x.n + '</em></div>'; }).join('') + '</div>' +
       why('Each bar covers the half hour that starts then.') + '</div>';
   }
