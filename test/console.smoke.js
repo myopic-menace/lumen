@@ -227,7 +227,7 @@ check('the three score buttons stay ordered and show the weighted movement score
 check('time asleep is under the sleep score, not a headline of its own', /<span class="kicker">Sleep<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">\d+h \d+m asleep<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(A.html()), A);
 check('the score keeps its calorie context and the goal row stays compact', /260 \/ 400 kcal/.test(A.text()) && !/kcal to go/.test(A.text()) && !/min walk/.test(A.text()), A);
 A.ring('activity');
-check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 kcal/.test(A.text()), A);
+check('movement opens score components directly', /class="sheet"/.test(A.html()) && /Active calories 260 of 400 kcal/.test(A.text()), A);
 A.click('bclose');
 check('the target is this week\'s roadmap target, not the old default', !/8,000/.test(A.text()), A);
 check('one next step and your week', /One next step/.test(A.html()) && /Your week/.test(A.text()) && !/Foundation/.test(A.text()),A);
@@ -238,7 +238,7 @@ A.ring('sleep');
 check('a score tile opens what went into it', /class="sheet"/.test(A.html()) && /Total sleep/.test(A.text()), A);
 A.click('bclose');
 A.click('bsheet', 'move');
-check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of [\d,]+/.test(A.text()) && /min walk/.test(A.text()) && /Cardio this week/.test(A.text()) && /targets from this week of your roadmap/.test(A.text()), A);
+check('the movement card opens the targets and the week', /class="sheet"/.test(A.html()) && /Steps 5,420 of [\d,]+/.test(A.text()) && /min walk/.test(A.text()) && /Cardio this week/.test(A.text()) && /Targets come from this week of your roadmap/.test(A.text()), A);
 A.click('bclose');
 
 /* ---------- a day still under way: the ring's running total counts, and the widgets say which day they are ---------- */
@@ -1175,7 +1175,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   L1.tab('trends');
   check('Health opens with Longevity above its subjects', /class="hl-long"[\s\S]*hl-grid/.test(L1.html()) && /aria-label="Longevity \d+\. This week: [^"]+"/.test(L1.html()) && clean(L1), L1);
   L1.click('mopen', 'roadmap'); L1.click('mroadfold', 'parts');
-  check('its detail lists the four parts and asks for age and sex', count(L1, /class="pt-part"/g) === 4 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
+  check('its detail lists the five parts and asks for age and sex', count(L1, /class="pt-part"/g) === 5 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
   L1.click('bsex', 'f'); fieldOf(L1, 'lg-age', '7'); L1.click('bage');
   check('an age that cannot be right is not saved', !L1.st().hrAge && L1.st().sex === 'f', L1);
   fieldOf(L1, 'lg-age', '40'); L1.click('bage');

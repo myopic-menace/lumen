@@ -21,7 +21,7 @@ A = open(s => { s.gymPlan = { on: true }; }); all.push(A); A.click('mopen', 'gym
 check('the gym week is there once', !/class="gym-week"/.test(h) && count(h, /class="gym-days"/g) === 1 && !/A pace you can talk at|Weights come from/.test(A.text()), A.text());
 
 A = open(); all.push(A); A.click('mopen', 'tonight'); h = A.html();
-check('each step tonight is one line, with its reason folded', !/<i>/.test((/<h2>Tonight.s plan<\/h2>([\s\S]*?)<details/.exec(h) || [])[1]) && /Why each step/.test(h), h.slice(-2500));
+check('each step tonight is one line, with its reason folded', !/<i>(?!Caffeine logged after this)/.test((/<h2>Tonight.s plan<\/h2>([\s\S]*?)<details/.exec(h) || [])[1]) && /Why each step/.test(h), h.slice(-2500));
 check('the reminders are folded with how many are on, and still there', /Remind me · \d on/.test(h) && !/data-act="xwind"/.test(seen(h)) && /data-act="xwind"/.test(h) && /data-act="xevcard"/.test(h), h.slice(-2500));
 const on = +/Remind me · (\d)/.exec(h)[1]; A.click('xwind'); check('and the count follows a tap', +/Remind me · (\d)/.exec(A.html())[1] === on - 1, A.text());
 

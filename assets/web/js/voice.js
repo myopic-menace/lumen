@@ -104,7 +104,7 @@
   // No caffeine to speak of: decaf and herbal teas are logged as what they are, not as a coffee or a black tea.
   var NOCAF = /\bdecaf|\bcaffeine[- ]free\b|\b(herbal|chamomile|camomile|peppermint|spearmint|mint|rooibos|hibiscus|ginger|turmeric|lemon balm|valerian|sleepytime) (herbal )?teas?\b/;
   var CARDIO = [[/\b(ran|run|running|jog|jogged|jogging)\b/, 'Run'], [/\b(walk|walked|walking)\b/, 'Walk'], [/\b(bike|biked|biking|cycling|cycled|bike ride|spin)\b/, 'Bike'],
-    [/\b(swim|swam|swimming)\b/, 'Swim'], [/\b(hike|hiked|hiking)\b/, 'Hike'], [/\b(row|rowed|rowing)\b/, 'Row'], [/\belliptical\b/, 'Elliptical'],
+    [/\b(swim|swam|swimming)\b/, 'Swim'], [/\b(hike|hiked|hiking)\b/, 'Hike'], [/\b(row|rowed|rowing)\b/, 'Row'], [/\belliptical\b/, 'Elliptical'], [/\bruck(?:ed|ing)?\b/, 'Rucking'],
     [/\btreadmill\b/, 'Treadmill'], [/\b(stairs|stair ?master|stair climber)\b/, 'Stairs']];
   var FEEL = { awful: 1, terrible: 1, rough: 2, bad: 2, low: 2, meh: 3, okay: 3, ok: 3, fine: 3, alright: 3, good: 4, great: 5, amazing: 5, fantastic: 5, excellent: 5 };
   var MEALS = { breakfast: 'breakfast', brunch: 'breakfast', lunch: 'lunch', dinner: 'dinner', supper: 'dinner', snack: 'snack' };
@@ -563,6 +563,8 @@
         if (/half an hour/.test(p)) hrs = 0.5;
         var mi = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:miles?|mi)\b/), km = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:km|kilomet(?:er|re)s?|k)\b(?! steps)/);
         var f = { activity: CARDIO[j][1] }, mins = (min || 0) + (hrs || 0) * 60;
+        // "Walk 30", "elliptical 25": a number alone is the minutes; a small one could be miles.
+        var lone = !mins && !mi && !km && /^(?:a |the )?[a-z]+(?: [a-z]+)? (\d{2,3})$/.exec(p); if (lone && +lone[1] >= 10 && +lone[1] <= 300) mins = +lone[1];
         if (mins) f.min = Math.round(mins);
         if (mi) f.km = Math.round(mi * 1.609 * 100) / 100; else if (km) f.km = km;
         put({ type: 'cardio', fields: f, label: 'Cardio', detail: CARDIO[j][1] + (f.min ? ', ' + f.min + ' min' : '') + (mi ? ', ' + mi + ' mi' : km ? ', ' + km + ' km' : ''), needs: f.min ? null : 'min' });
@@ -580,6 +582,7 @@
         put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
         return;
       }
+      var pl = !matchItem(foods, FD.amount(p).rest) && SD.pill(p); if (pl) { put(pl); return; }
       if (NOTFOOD.test(p) && !matchItem(foods, FD.amount(p).rest)) { left.push(p); other = true; return; }
       // Foods: yours first, then the built-in list when it answers more of the words.
       // "200 g of Huel" is 200 g, not 200 helpings; an amount that can't be turned into the food's unit is left to a search.

@@ -15,7 +15,7 @@ var A = app(S, { native: true, clock: { now: NOW } });
 A.tab('today'); A.click('bsheet', 'move');
 var t = A.text(), m = /Cardio this week\s+([\d,]+) of/.exec(t), s = /Strength days this week\s+(\d+) of/.exec(t);
 check('a workout counts in the week beside cardio, stretching does not', m && +m[1] >= 90 && +m[1] <= 120, A);
-check('strength from another app is a strength day', s && s[1] === '1', A);
+check('strength from another app and a hard circuit are strength days, a walk is not', s && s[1] === '2', A);
 A.back(); A.click('mopen', 'steps');
 check('no note on a full day', !/phone missed/.test(A.text()), A);
 S = JSON.parse(JSON.stringify(S)); S.days[D].steps = 900; S.days[D].moves = [{ start: D + 'T10:00', end: D + 'T11:00', min: 60, met: 4.4, kcal: 200 }];

@@ -1,0 +1,62 @@
+/* Ordinary things to log that used to go wrong (0.148): muscle work outside the gym, planks, a one-off medicine, and a line on
+   Log that can wait. Made-up data. Run: TZ=America/Denver node test/everyday.smoke.js */
+'use strict';
+const app = require('./page.fixture.js'), LS = global.LumenStore, SC = require('../assets/web/js/score.js'), MU = require('../assets/web/js/muscle.js');
+let n = 0; const check = (name, ok, A) => { n++; if (!ok) { console.error('FAIL ' + name); if (A) console.error(A.errors, A.text().slice(0, 1500), JSON.stringify(A.st().log.slice(-3))); process.exit(1); } };
+const DAY = '2026-03-18', ago = i => SC.addDays(DAY, -i), base = () => LS.migrate({ days: {}, imports: [], sample: false, units: 'us', profile: { setupAt: '2026-01-01T08:00', wake: '07:00', bed: '22:30' } });
+const open = (S, h = 20, m = 0) => { const A = app(JSON.parse(JSON.stringify(S)), { clock: { now: new Date(2026, 2, 18, h, m).getTime() } }); A.tab('log'); return A; };
+const live = (A, type) => A.st().log.filter(e => !e.del && (!type || e.type === type));
+const search = (A, q) => { A.click('fopen', 'events'); A.els['event-options'] = Object.assign({}, A.els.toast, { innerHTML: '' }); A.els.view.handlers.input({ target: { id: 'event-search', value: q } }); return A.els['event-options'].innerHTML; };
+const typed = (q, act = 'xhearlog', S = base()) => { const A = open(S), h = search(A, q); check('"' + q + '" has a row to log', h.includes('data-act="' + act + '"'), A); A.click(act, q); A.flush(); return A; };
+
+// Muscle work that isn't a gym session.
+[['yard work 1 hour', 'Yard work', 60, 1], ['shoveled snow for 40 minutes', 'Shoveling', 40, 2], ['gardening 45 min', 'Gardening', 45, 1], ['lifted weights 45 min', 'Strength training', 45, 2], ['rock climbing 90 min', 'Climbing', 90, 2], ['helped a friend move 3 hours', 'Moving heavy things', 180, 2], ['yoga 30', 'Yoga', 30, 1], ['yard work from 2 to 3:30', 'Yard work', 90, 1]].forEach(x => {
+  const A = typed(x[0]), e = live(A)[0]; check(x[0] + ' is saved as exercise', live(A).length === 1 && e.type === 'workout' && e.name === x[1] && e.min === x[2] && e.muscle === undefined, A); check(x[0] + ' works the muscles ' + x[3], MU.level(e) === x[3], A); });
+let A = typed('yard work 1 hour'); check('said with no time, it started its length ago', live(A)[0].at === DAY + 'T19:00', A);
+A = typed('yard work from 2 to 3:30'); check('from 2 to 3:30 starts at 2', live(A)[0].at === DAY + 'T14:00', A);
+// What a level means: his own choice first, then the name.
+[[{ type: 'cardio', activity: 'Walk' }, 0], [{ type: 'cardio', activity: 'Walk', muscle: 2 }, 2], [{ type: 'workout', name: 'Climbing', muscle: 0 }, 0], [{ type: 'strength', exercise: 'Push-up' }, 2], [{ type: 'cardio', activity: 'StairMaster' }, 1], [{ type: 'cardio', activity: 'Stair climber' }, 1], [{ type: 'cardio', activity: 'Row' }, 1], [{ type: 'workout', name: 'Pilates' }, 1], [{ type: 'workout', name: 'Stretching' }, 0], [{ type: 'cardio', activity: 'Rucking' }, 2], [{ type: 'food', name: 'Strength shake' }, 0], [{ type: 'cardio', activity: 'Run' }, 0], [null, 0]].forEach(x => check('level ' + JSON.stringify(x[0]), MU.level(x[0]) === x[1]));
+{ const S = base(), e = LS.add(S, 'cardio', { activity: 'Hike', min: 60, muscle: 2 }, { at: DAY + 'T10:00' }); check('a level he set is kept', e.muscle === 2 && LS.migrate(JSON.parse(JSON.stringify(S))).log[0].muscle === 2); }
+
+// With no length said, the exercise sheet asks, and what he typed once is there to tap the next time.
+A = open(base()); search(A, 'mowed the lawn'); A.click('xhear', 'mowed the lawn'); check('the sheet opens on it', /ll-sheet/.test(A.html()) && /class="chip on" data-act="llact" data-id="Mowing"/.test(A.html()) && !/Lumen heard/.test(A.text()), A);
+A.field('ll-min', '35'); A.click('llmove'); A.flush(); check('and saves it', live(A)[0].type === 'workout' && live(A)[0].name === 'Mowing' && live(A)[0].min === 35, A);
+A.click('llkind', 'move'); check('it is in the sheet from then on, at the same minutes', /class="chip on" data-act="llact" data-id="Mowing"/.test(A.html()) && /id="ll-min"[^>]*value="35"/.test(A.html()), A); A.click('llshut'); A.click('lldone'); A.click('llfix', live(A)[0].id); check('a tap on it changes the minutes', /id="ll-q"[^>]*value="35"/.test(A.html()), A);
+A = open(base()); search(A, 'mowed the lawn at 2pm'); A.click('xhear', 'mowed the lawn at 2pm'); A.field('ll-min', '30'); A.field('ll-day', DAY); A.field('ll-at', '14:00'); A.click('llmove'); A.flush(); check('the time said is kept', live(A)[0].at === DAY + 'T14:00', A);
+
+// Something that took a while is never offered as a meal.
+A = open(base()); let h = search(A, 'built a fence 2 hours'); check('no meal sizes', !/xguess"/.test(h) && /xguessmove/.test(h) && /Built a fence/.test(h), A); A.click('xguessmove', 'built a fence 2 hours'); A.flush(); check('it goes in as exercise', live(A)[0].name === 'Built a fence' && live(A)[0].min === 120 && live(A)[0].type === 'workout' && live(A)[0].at === DAY + 'T18:00', A);
+['watched tv 2 hours', 'nap 20 min', 'reading 30 min'].forEach(q => { const A = open(base()), h = search(A, q); check(q + ' offers neither', !/xguess/.test(h) && /No matching/.test(h), A); });
+check('a food it doesn’t know still asks how big', /xguess"/.test(search(open(base()), 'zorbleflarg casserole')) || /xhear/.test(search(open(base()), 'zorbleflarg casserole')));
+
+// Sets without a bar.
+A = typed('50 squats'); check('50 squats are bodyweight', live(A)[0].exercise === 'Bodyweight squat' && live(A)[0].sets[0].reps === 50 && live(A)[0].mode === 'bodyweight', A);
+A = typed('planks 3x45 seconds'); check('a plank keeps its seconds', live(A)[0].exercise === 'Plank' && live(A)[0].sets.length === 3 && live(A)[0].sets[0].secs === 45, A);
+A.click('lldone'); check('and says them', /3 × 45 sec/.test(A.text()), A);
+A = typed('plank 1:30'); check('1:30 is a length here', live(A)[0].sets[0].secs === 90, A); A.click('ledit', live(A)[0].id); check('its page asks for seconds', /Seconds/.test(A.text()) && /id="lf-r0"[^>]*value="90"/.test(A.html()), A);
+
+// A medicine that isn't on his list.
+[['ibuprofen 400', 400, 'mg'], ['2 advil', 2, 'tablet'], ['took 2 tylenol at 3pm', 2, 'tablet']].forEach(x => { const A = typed(x[0]), e = live(A)[0]; check(x[0], e.type === 'supplement' && e.dose === x[1] && e.unit === x[2] && !(A.st().items.supplement || []).length, A); });
+
+// A line on Log that can wait.
+const S = base(); for (let i = 1; i < 15; i++) LS.add(S, 'weight', { kg: 80 }, { at: ago(i) + 'T07:10' });
+A = open(S); const due = A => A.html().includes('data-act="lldo" data-id="weight"'); check('weight is due', due(A), A); A.click('llmore', 'weight'); check('its time opens the choices', /Not today/.test(A.text()), A);
+A.click('llnot', 'weight'); check('Not today takes it off', !due(A) && !/ll-sheet/.test(A.html()), A); A.undo(); check('and Undo puts it back', due(A), A); A.click('llmore', 'weight'); A.click('llnot', 'weight'); A.tab('today'); check('Today leaves it alone too', !/data-id="weight"/.test(A.html()), A);
+A.clock.now += 864e5; A.tab('log'); A.click('ltoday'); check('tomorrow it is back', due(A), A);
+A = open(S); A.click('llmore', 'weight'); A.click('lldo', 'weight'); check('Log it opens the sheet', /id="ll-kg"/.test(A.html()), A);
+check('no errors', !A.errors.length, A);
+
+// Shakes that went by are one line.
+const F = base(), item = LS.saveItem(F, 'food', { name: 'Huel Cookies & Cream Drink - Black Edition', qty: 1, unit: 'bottle', kcal: 400 }); F.foodDay = { mode: 'times', routines: [{ id: 'r1', food: item.id, name: item.name, times: ['07:00', '09:00', '11:00', '13:00', '19:30'] }] };
+A = open(F); const rows = A => (A.html().split('class="glass ll-list"')[1] || '').split('class="ll-item').length - 1; check('four missed and one due are two lines', rows(A) === 2 && /Huel ×4/.test(A.text()) && /Huel 7:30 PM/.test(A.text()) && !/Edition/.test(A.text()), A);
+A.click('lldo', 'missed:r1'); check('it opens the times', /7:00 AM/.test(A.text()) && /Had all 4/.test(A.text()), A); A.click('llslotat', 'r1@09:00'); A.flush(); check('a tap logs one at its time and the sheet stays', live(A).length === 1 && live(A)[0].at === DAY + 'T09:00' && /Had all 3/.test(A.text()), A);
+check('the time is said once', /Huel logged at 9:00 AM/.test(A.els.toast.innerHTML.replace(/<[^>]+>/g, '')) && !/9:00 Huel/.test(A.els.toast.innerHTML), A);
+A.click('llslotall', 'skip'); check('the rest can be let go together', rows(A) === 1 && !/ll-sheet/.test(A.html()), A); A.undo(); check('and brought back', /Huel ×3/.test(A.text()), A); A.click('llmore', 'missed:r1'); A.click('llslotall', 'had'); A.flush(); check('or logged together, each at its time', live(A).length === 4 && live(A).some(e => e.at === DAY + 'T13:00') && rows(A) === 1, A); A.undo(); check('with one Undo', live(A).length === 1, A);
+
+// After midnight the evening comes before the morning.
+const M = base(); [['Alpha', 'morning'], ['Gamma', 'bedtime']].forEach(x => LS.saveItem(M, 'supplement', { name: x[0], dose: 1, unit: 'capsule', tod: x[1], daily: true })); A = app(JSON.parse(JSON.stringify(M)), { clock: { now: new Date(2026, 2, 19, 1, 30).getTime() } }); A.tab('log');
+check('at 1:30 AM the bedtime dose is first', A.html().indexOf('supp:bedtime') > 0 && A.html().indexOf('supp:bedtime') < A.html().indexOf('supp:morning'), A);
+check('no errors at night', !A.errors.length, A);
+// The same push-ups count whether they were sets or minutes.
+['Push-ups', 'pull ups', 'Sit-ups', 'Squats', 'Lunges', 'Plank', 'Burpees'].forEach(w => check(w + ' as minutes work the muscles', MU.level({ type: 'workout', name: w, min: 10 }) === 2, A)); ['Squash', 'Walk'].forEach(w => check(w + ' does not', MU.level({ type: 'cardio', activity: w, min: 30 }) === 0, A));
+console.log(n + ' everyday logging checks passed');

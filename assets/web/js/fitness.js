@@ -27,8 +27,8 @@
     return /^\d+(?:\.\d+)?$/.test(s) ? (+s < 10 ? +s * 60 : +s) : null;
   }
   var TESTS = { run15: '1.5 mile run', run2: '2 mile run', shuttle: '20 m shuttle run' };
-  // The marks that never change the score. names match OP.measures.
-  var MARKS = [['push', 'Push-ups in one set', 'reps', 'Push-ups in one set', 1, 200], ['plank', 'Plank hold', 'sec', 'Plank', 5, 1800],
+  // The strength marks. Push-ups count in Longevity (longevity.js strength); the rest never change a score. Names match OP.measures.
+  var MARKS = [['push', 'Push-ups in one set', 'reps', 'Push-ups in one set', 0, 200], ['plank', 'Plank hold', 'sec', 'Plank', 5, 1800],
     ['leg', 'Leg press · 8 reps', 'lb', 'Leg press, 8 reps', 5, 1500], ['chest', 'Chest press · 8 reps', 'lb', 'Chest press, 8 reps', 5, 800], ['lat', 'Lat pulldown · 8 reps', 'lb', 'Lat pulldown, 8 reps', 5, 600], ['row', 'Seated row · 8 reps', 'lb', 'Seated row, 8 reps', 5, 600]];
   // A set of 1 to 20 reps as the weight for 8 (Epley: a rep is worth a thirtieth of the best single). Null outside that.
   function eight(w, reps) { return !(w > 0 && reps >= 1 && reps <= 20) ? null : reps === 8 ? w : w * (30 + reps) / 38; }
@@ -37,8 +37,8 @@
   /* First and newest of each mark, oldest entry first. entries: metric entries. */
   function marks(entries) {
     return MARKS.map(function (m) {
-      var L = entries.filter(function (e) { return !e.del && e.name === m[1] && markOf(e, m[2]) > 0; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
-      return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: markOf(L[0], m[2]), day: L[0].day } : null, last: L.length ? { v: markOf(L[L.length - 1], m[2]), day: L[L.length - 1].day, from: L[L.length - 1].method || '' } : null };
+      var L = entries.filter(function (e) { return !e.del && e.name === m[1] && (markOf(e, m[2]) > 0 || m[0] === 'push' && e.unit === 'reps' && +e.value === 0); }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+      return { k: m[0], name: m[3], unit: m[2], n: L.length, all: L.map(function (e) { return { v: markOf(e, m[2]), day: e.day }; }), first: L.length ? { v: markOf(L[0], m[2]), day: L[0].day } : null, last: L.length ? { v: markOf(L[L.length - 1], m[2]), day: L[L.length - 1].day, from: L[L.length - 1].method || '' } : null };
     });
   }
   var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks, markOf: markOf, eight: eight };
