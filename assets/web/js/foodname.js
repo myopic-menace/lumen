@@ -31,7 +31,7 @@
     if (!KNOWN.has(n)) { if (KNOWN.size > 3000) KNOWN.clear(); KNOWN.set(n, work(n)); } return KNOWN.get(n);
   }
   function work(x) {
-    var name = tidy(x); if (!name) return name;
+    var name = tidy(x).replace(/ meal replacement(?= \S)/i, '').replace(/, (?:small|medium|large|plain|raw|cooked)$/i, ''); if (!name) return name;
     if (FY.huelDrink(FY.words(name))) return 'Huel';
     if (name.length <= FIT) return name;
     // "Chicken, broilers or fryers, breast, cooked" is how a food table writes chicken breast.
@@ -84,7 +84,18 @@
   // One of the thing itself is not worth a word beside its name.
   function one(qty, unit) { var a = amount(qty, unit); return (a[0] == null || a[0] === 1) && (!a[1] || /^(?:serving|bottle|can|bar|shake|pack|packet|package|pouch|container|carton|item|piece|meal|snack|big meal|each|unit|burger|sandwich|taco|cookie|muffin|bowl|wrap|dish|plate)s?(?: \(.*)?$/i.test(a[1])); }
 
-  var api = { short: short, kind: kind, whole: whole, amount: amount, one: one };
+  // A supplement or medicine keeps its name and strength, and loses what comes with it. Two that would read the same stay whole.
+  function pillCut(n) {
+    var t = tidy(n); if (t.length <= 24) return t;
+    var c = tidy(t.replace(/[®™]/g, '').replace(/\([^()]*\)/g, ' ').replace(/\s(?:with|w\/|plus)\s.*$/i, '').replace(/(?:,| [-–|])\s.*$/, ''));
+    return c.length > 3 ? c : t;
+  }
+  function pill(n, all) {
+    var c = pillCut(n), t = tidy(n).toLowerCase();
+    return (all || []).some(function (o) { return o && tidy(o.name).toLowerCase() !== t && pillCut(o.name).toLowerCase() === c.toLowerCase(); }) ? tidy(n) : c;
+  }
+
+  var api = { pill: pill,  short: short, kind: kind, whole: whole, amount: amount, one: one };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoodName = api;
 })(typeof window !== 'undefined' ? window : globalThis);

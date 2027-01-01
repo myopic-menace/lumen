@@ -570,7 +570,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('fopen','events');
   a.field('event-options','');
   a.els.view.handlers.input({target:{id:'event-search',value:'huel'}});
-  check('search finds a saved food and filters the categories', /lpickfood/.test(a.els['event-options'].innerHTML) && !/Bathroom/.test(a.els['event-options'].innerHTML),a);
+  check('search finds a saved food and filters the categories', /data-act="llfood"/.test(a.els['event-options'].innerHTML) && !/Bathroom/.test(a.els['event-options'].innerHTML),a);
   a.click('llkind','tag'); check('recent timed tags can be repeated',/Neuropod · 20 min/.test(a.text()),a);
   a.click('lltag','Neuropod'); a.flush();
   check('repeat creates one timed session',LS.tagMinutes(a.st(),day,'Neuropod')===20,a);
