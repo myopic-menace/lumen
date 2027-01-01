@@ -31,7 +31,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **A ring that stopped (0.147.1).** No reading from a finger (heart, warm skin, oxygen) for 2 hours from within 45 minutes of the last sleep, before 6 AM and under 6 hours in, with later readings there: `nightCut`. The night is at least that long, has no Sleep score, and doesn't limit Readiness. Its heart readings count.
 
-**Naps (0.147.1).** 20 minutes at least. The ring writes sleep readings in shorter quiet spells too.
+**Naps (0.147.1).** 20 minutes at least. The ring writes sleep readings in shorter quiet spells too. A spell whose heart rate is no lower than that day's awake-and-still heart rate is no nap either (`awakeNaps`), because falling asleep slows the heart.
 
 **A night still going.** Lumen opened at 3 AM, or the morning read while someone sleeps in, finds half a night. It is kept in `S.nightOpen` and not in the day, so it has no scores, until the night is over (`openNight` in `ring.js`). With Lumen closed, that is while the newest reading is itself sleep, until 11:40. Opened by hand, it is when the readings end over an hour before the usual wake-up, with under 7 hours asleep, sleep in the last 3 hours and under 10 minutes of moving about since. Sleep that began between 6 AM and 6 PM, or on shifts, waits while it is under 4 hours and went on into the last half hour. The next sync replaces it with the whole night; from 11:40 AM (4 hours later for sleep by day), or when someone says they are up, it counts as it is.
 
