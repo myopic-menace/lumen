@@ -8071,6 +8071,7 @@
     var s = ll.sheet, at;
     if (s.pick) at = (llVal('ll-day') || s.day) + 'T' + (llVal('ll-at') || s.t0);
     else at = s.ago ? LS.localStamp(new Date(Date.now() - s.ago * 60000)) : nowAt(s.day);
+    if (!LS.stampOk(at.slice(0, 16))) throw new Error('Check the time');
     if (at.slice(0, 16) > LS.localStamp(new Date()).slice(0, 16)) throw new Error('That time hasn’t come yet');
     return at;
   }
