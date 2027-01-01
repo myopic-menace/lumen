@@ -56,4 +56,6 @@ a = app(LS.migrate({ days: rough }), at('08:00')); a.tab('today'); a.ring('readi
 assert.match(a.text(), /(Take it easy today|Possible early signs of illness): .*heart rate/); assert.doesNotMatch(a.text(), /Your heart rate asleep is|HRV is \d+% below/);
 const ill = LS.migrate({ days: days('heart') }); LS.add(ill, 'symptom', { name: 'Sick', severity: 2 }, { at: T + 'T07:30' });
 a = app(ill, at('12:00')); a.tab('today'); assert.match(a.text(), /Movement \d+ Rest today/); assert.deepEqual(a.errors, []);
+// Resting is never sold with points on Health either, and brings no reminder to move.
+a.tab('trends'); a.click('vtopic', 'move'); assert.match(a.text(), /Rest today/); assert.doesNotMatch(a.text(), /Rest today (Up to )?\+\d/); assert.deepEqual(a.errors, []);
 console.log('everyday-find: rough night and unwell ok');
