@@ -39,7 +39,7 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
 { // No ring, no steps.
   const S = periods(person({ cycle: { on: true, asked: true }, glp: { on: true, name: 'Example', dose: '5 mg', every: 7 } }), ['2026-09-14', '2026-10-13', '2026-11-11']); LS.add(S, 'glp', { dose: '5 mg' }, { at: '2026-12-03T09:00' }); LS.add(S, 'food', { name: 'Soup', kcal: 300 }, { at: '2026-12-01T12:00' });
   const A = open(S, '2026-12-01T10:00:00'); A.tab('today');
-  check('without a ring, Today still shows the cycle', /Cycle Day 21/.test(A.text()), A.text()); A.tab('log'); A.click('fopen', 'events'); check('and the GLP-1 log is one of the kinds', /data-act="llkind" data-id="glp"/.test(A.html()), A.text());
+  check('without a ring, Today still shows the cycle', /Cycle Day 21/.test(A.text()), A.text()); A.tab('log'); A.click('fopen', 'events'); A.click('llkinds'); check('and the GLP-1 log is one of the kinds', /data-act="llkind" data-id="glp"/.test(A.html()), A.text());
   const N = open(person(), '2026-12-01T10:00:00'), t = N.text();
   check('a new phone shows the way to a ring before any empty box', /Connect your ring/.test(t) && !/Awaiting data/.test(t.split('Connect your ring')[0]), t);
 }
