@@ -3891,7 +3891,7 @@
     if (!now || now.i !== 12 || !was) return 'Your last 90 days';
     var c = now.v - was.v; return c ? (c > 0 ? 'Up ' : 'Down ') + Math.abs(c) + ' in a month' : 'Steady for a month';
   }
-  function pushSay(d) { var top = LG.pushFor(100, +S.hrAge || 0, S.sex); return (pushFor(d) ? '' : 'Count your push-ups in one set. ') + (top ? '100 takes ' + top + ' push-ups in one set at your age' : 'It is judged for your age and sex'); }
+  function pushSay(d) { var top = LG.pushFor(100, +S.hrAge || 0, S.sex); return (pushFor(d) ? '' : 'Count your push-ups in one set. ') + (top ? '100 takes ' + top + ' push-ups in one set' + (S.sex === 'f' ? ', from the knees,' : '') + ' at your age' : 'It is judged for your age and sex'); }
   function longLast(d) { var m = longMove(d); return m === 'Your last 90 days' ? m : 'Last 90 days · ' + lcFirst(m); }
   // What it still waits for, in one line: the part furthest from ready.
   function longWait(L) { var w = L.wait.slice().sort(function (a, b) { return a.have / a.need - b.have / b.need; })[0]; return w ? w.k + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit : ''; }
