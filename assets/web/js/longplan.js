@@ -177,9 +177,11 @@
     // a level above average, or grows with no training logged, asks for nothing more than what already keeps it.
     var sp = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
     if (sp !== null && res.strength !== 'down' && (sp >= 80 || sp >= 58 && res.strength || res.strength === 'up' && r.str < 10)) enough.strength = true;
-    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, sick || back)); } });
+    // An ill or away week never switches the way, even when its minutes were done.
+    var held = sick || !!back || !!last && !!(last.sick || last.away);
+    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, held)); } });
     // A way set aside comes back early only when there is nothing else to do.
-    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, sick || back)); });
+    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, held)); });
     // Steps and easy cardio are mostly the same walking: both at once only when cardio is a habit already and nothing else is worth the place.
     cands.forEach(function (c) { if (steps.length && steps.length < slots && c.k === 'steps' && !(opt.way || {}).cardio && steps.every(function (s) { return s.k !== 'steps'; }) && r.mod + 2 * r.vig >= 90 && !c.tiny && !c.wait) { c.extra = areas.cardio; steps.push(c); } });
     steps.forEach(function (s) { size(P, s, prev, sick, back, sick || back ? 0 : opt.light ? 0.6 : opt.size === 'less' ? LESS : 0, sick || back ? '' : opt.size); settle(s, r, res, prev); if (!s.paused && s.share < 1 && s.ask === s.to) s.ask = fitted(s, s.share); });
