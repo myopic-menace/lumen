@@ -1098,7 +1098,7 @@
   // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
   /* How long the night was, said the way it was measured: stages from the ring or an app, an estimate from the ring's
      heart readings and movement when no stages came (0.65), or only the time in bed. */
-  function nightText(r) { var est = r.sleepFrom === 'heart' || r.sleepFrom === 'motion'; return r.stagesMissing && !est ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated || est ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
+  function nightText(r) { var est = r.sleepFrom === 'heart' || r.sleepFrom === 'motion'; return r.stagesMissing && !est ? SC.hm(r.timeInBed) + ' in bed' : (r.nightCut ? 'At least ' : r.sleepEstimated || est ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
   function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
   // One night is useful immediately. Save the expensive matching for an explicit tap.
   function nightContext(d,r) {
@@ -1255,7 +1255,7 @@
       if (curve) h += hrCurve(r, curve);
     }
     if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
-    if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
+    if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.nightCut ? 'The ring stopped reading at ' + esc(QZ.clock12(BD.clockMin(r.bedEnd))) + ', so you may have slept longer.' : r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
     if (k === 'spo2') {
       if (r.spo2Est) h += '<p class="small" style="margin:10px 0 0">An estimate from the ring\'s light readings. It can be a few points off, so watch the trend, not one night.</p>';
       var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
@@ -2702,7 +2702,7 @@
       sub = known ? (g.mode === 'rest' ? 'Rest day · ' : '') + num(cal) + (goal ? ' / ' + num(g.cal) : '') + ' kcal' : g.mode === 'rest' ? 'Rest day' : isToday ? 'No active kcal yet' : 'Awaiting data';
     } else {
       var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
-      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
+      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.nightCut ? ' · ring stopped' : r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
     const W = weekOn(k, d, s);
     return '<button class="glass card sk-tile" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + '. ' + weekSaid(W) + '. Open the detail') + '"><span class="kicker">' + name + '</span>' +
@@ -11126,7 +11126,7 @@
     });
     return rows.length ? '<div class="kicker" style="margin-top:12px">How far to trust them</div>' + rows.join('') : '';
   }
-  var RING_READ = 133; // the version that last changed how ring readings are worked out
+  var RING_READ = 1471; // the version that last changed how ring readings are worked out
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
@@ -11134,7 +11134,7 @@
       }).then(function (t) {
         // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
-        // Once, after the 0.126 corrections and again after 0.133 (broken nights), all of it is read, so the nights still on the phone are corrected too. Only
+        // Once, after the 0.126 corrections and again after 0.133 (broken nights) and 0.147.1 (awake mornings, nights cut short, short rests), all of it is read, so the nights and naps still on the phone are corrected too. Only
         // the nights: the calories, movement and daytime heart rate of days already saved stay as they are.
         var since = 0, b = +S.ringBuiltTo || 0;
         zoneTick(rinfo);

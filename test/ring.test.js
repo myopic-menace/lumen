@@ -284,4 +284,31 @@ near('broken night: awake from midnight to 4 is still one night', 270 * 60, brok
 var whole = {}, tailOnly = broken([[200, 400]], true); R.merge(whole, broken([[-75, 105], [200, 400]], true)); var was = whole['2026-12-11'].total;
 R.merge(whole, tailOnly); eq('broken night: its second part alone does not replace it', was, whole['2026-12-11'].total);
 
+// 15. 0.147.1: an awake morning isn't sleep, a night the ring missed the end of isn't short, and a ten minute rest isn't a nap.
+var S15 = 1000000, U15 = Date.UTC(2026, 11, 11, 4, 0) / 1000; // 9 PM MST
+function night15(hours, bpm, more, now) {
+  var L = ['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000', 'E 76 ' + (S15 + hours * 36000 + 50) + ' ' + le32(S15) + le32(S15 + hours * 36000)];
+  for (var t = S15 + 3000; t <= S15 + hours * 36000; t += 3000) { var v = bpm((t - S15) / 36000); if (v) L.push('E 5d ' + t + ' ' + hx([v, 40])); }
+  return R.build(L.concat(more || []).join('\n') + '\n', 80).days['2026-12-11'];
+}
+var flat15 = night15(9, function () { return 60; }), up15 = night15(12, function (h) { return h <= 9 ? 60 : 80; });
+eq('awake morning: same night, same heart rate', [flat15.timeInBed, flat15.total, 60, 60], [up15.timeInBed, up15.total, up15.hrAvg, up15.hrLow]);
+eq('awake morning: up when the heart rate rose', '06:00', up15.bedEnd.slice(11, 16));
+eq('a restless end that comes back down stays', 11 * 3600, night15(11, function (h) { return h > 9 && h < 10 ? 80 : 60; }).timeInBed);
+eq('a few beats higher by morning stays', 11 * 3600, night15(11, function (h) { return h > 9 ? 68 : 60; }).timeInBed);
+eq('20 minutes higher at the end stays', 9 * 3600, night15(9, function (h) { return h > 8.7 ? 80 : 60; }).timeInBed);
+eq('a fever at 3 AM stays', 7.9 * 3600, night15(7.9, function (h) { return h > 5.5 ? 76 : 60; }).timeInBed);
+var SC15 = require('../assets/web/js/score.js'), E15 = S15 + 5 * 36000, beat15 = function (h) { return 'E 80 ' + (S15 + h * 36000) + ' ' + hx([100, 8, 100, 8, 100, 8]); };
+var cut15 = night15(5, function () { return 60; }, [beat15(5.2), beat15(16)]), sl15 = SC15.sleepScore({ '2026-12-11': cut15 }, '2026-12-11', {});
+eq('ring off at 2 AM: the night is not known, so no score', [true, true, null, true], [cut15.nightCut, cut15.sleepEstimated, sl15.score, /may have slept longer/.test(sl15.notes.join(' '))]);
+eq('ring off at 2 AM: the heart readings it has still count', 60, cut15.hrAvg);
+eq('up at 2 AM with the ring on: a short night', undefined, night15(5, function () { return 60; }, [5.3, 6.5, 8, 9.5, 11].map(beat15)).nightCut);
+eq('nothing newer yet: not called cut short', undefined, night15(5, function () { return 60; }, [beat15(5.2)]).nightCut);
+eq('a whole night, then the charger', undefined, night15(8, function () { return 60; }, [beat15(12)]).nightCut);
+function nap15(min) { var a = S15 + 17 * 36000, l = [beat15(12), beat15(20)]; for (var t = a + 3000; t <= a + min * 600; t += 3000) l.push('E 5d ' + t + ' ' + hx([60, 40])); var d = night15(8, function () { return 60; }, l); return d.ringNaps.length; }
+eq('a rest of 15 minutes is no nap, 25 is', [0, 1], [nap15(15), nap15(25)]);
+var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end: '2026-12-11T14:12', min: 12, src: 'ring' }, { start: '2026-12-11T17:00', end: '2026-12-11T17:40', min: 40, src: 'export' }], napMin: 52 } };
+R.merge(m15, { '2026-12-11': flat15 }); eq('read again, a rest once taken for a nap is gone', 40, m15['2026-12-11'].napMin);
+eq('ring log: each night three ways', true, /2026-12-11 {2}21:00 to 06:00 {2}60 \(108\) \/ – \/ –/.test(R.summary(['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000', 'E 76 ' + (S15 + 9 * 36000) + ' ' + le32(S15) + le32(S15 + 9 * 36000)].concat(Array.from({ length: 108 }, function (_, i) { return 'E 5d ' + (S15 + (i + 1) * 3000) + ' ' + hx([60, 40]); })).join('\n'), 48)));
+
 console.log(n + ' ring tests passed');
