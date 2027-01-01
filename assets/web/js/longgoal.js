@@ -23,7 +23,9 @@
   /* The heart rate asleep over the last 4 weeks against 4 weeks two months earlier. Weeks of illness or travel, and the week
      after one, say nothing about training, so they are left out and never add up to "8 weeks without change". */
   function pulse(weeks) {
-    var W = weeks.filter(function (w, i) { var p = weeks[i - 1]; return w.bpm !== null && w.bpm !== undefined && !w.sick && !w.away && !(p && (p.sick || p.away)); }); if (W.length < 11) return null;
+    var off = function (i) { return !!weeks[i] && !!(weeks[i].sick || weeks[i].away); };
+    // The week after one off does not count, nor the second one after a longer break: both are still the way back.
+    var W = weeks.filter(function (w, i) { return w.bpm !== null && w.bpm !== undefined && !w.sick && !w.away && !off(i - 1) && !(off(i - 2) && off(i - 3)); }); if (W.length < 11) return null;
     var f = function (w) { return w.bpm; }, now = mean(W.slice(-4).map(f)), was = mean(W.slice(-12, -8).map(f)), d = now - was;
     return d <= -1.5 ? 'up' : d >= 1.5 ? 'down' : 'held';
   }

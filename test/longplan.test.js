@@ -95,7 +95,7 @@ t('well past the goal grows faster, but never twice running', () => {
   const o = run('easy', a => a * 1.2, B); assert.ok(o.some(s => s.state === 'fast')); o.forEach((s, i) => { if (i) assert.ok(!(s.state === 'fast' && o[i - 1].state === 'fast')); });
 });
 t('illness does not count: training restarts smaller, then comes back', () => {
-  const o = run('easy', (a, i, x) => { if (i === 3) { x.sick = true; return 0; } return a; }, B, 7); assert.ok(o[4].ask < o[3].ask && o[4].eased); assert.equal(o[4].goal, o[3].goal); assert.equal(o[5].ask, o[3].goal);
+  const o = run('easy', (a, i, x) => { if (i === 3) { x.sick = true; return 0; } return a; }, B, 7); assert.ok(o[4].ask < o[3].ask && o[4].eased); assert.equal(o[4].goal, o[3].goal); assert.ok(o[5].ask > o[4].ask && o[5].ask < o[3].goal); assert.equal(o[6].ask, o[3].goal);
 });
 t('a sleep goal is never eased below 6 hours', () => {
   asks(run('longer', a => a - 1, { mod: 300, vig: 75, str: 90, steps: 10000, sd: 20, h: 6.2 })).forEach(a => assert.ok(a >= 6 - 1e-9, 'asked ' + a));

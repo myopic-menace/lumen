@@ -10,7 +10,7 @@ const day = o => D.today(Object.assign({ steps: [{ k: 'easy', ask: 120 }, { k: '
 const hard = [{ k: 'hard', ask: 16 }, { k: 'easy', ask: 120 }];
 t('Push, Normal and minimum days ask for different sizes', () => {
   const a = day({}), p = day({ mode: 'push' }), m = day({ mode: 'mvd' });
-  assert.deepEqual([a.k, a.kind, a.min], ['easy', 'normal', 30]); assert.deepEqual([p.kind, p.min, p.extra], ['push', 45, 15]); assert.deepEqual([m.kind, m.min], ['small', 10]);
+  assert.deepEqual([a.k, a.kind, a.min], ['easy', 'normal', 40]); assert.deepEqual([p.kind, p.min, p.extra], ['push', 60, 20]); assert.deepEqual([m.kind, m.min], ['small', 10]);
 });
 t('a rest day and illness ask for nothing, whatever was picked', () => {
   assert.equal(day({ mode: 'rest' }).kind, 'rest'); assert.equal(day({ mode: 'push', ill: true }).kind, 'rest');
@@ -29,7 +29,7 @@ t('low readings, sore legs and a hard day before it hold hard work back', () => 
 t('a short week is spread out, never piled on', () => {
   for (let dow = 0; dow < 7; dow++) for (let done = 0; done <= 300; done += 10) for (const ask of [40, 120, 180, 300]) {
     const o = D.today({ steps: [{ k: 'easy', ask }], done: { mod: done }, today: {}, dow, mode: null, base: { mod: 60, vig: 0, str: 0 } }); if (!o || !o.min) continue;
-    assert.ok(o.min <= D.sessions('easy', ask)[1] * 1.25 + 1e-9, JSON.stringify([dow, done, ask, o]));
+    assert.ok(o.min <= D.split([{ k: 'easy', ask }])[0].len * 1.25 + 1e-9, JSON.stringify([dow, done, ask, o]));
   }
   const late = D.today({ steps: [{ k: 'easy', ask: 120 }], done: { mod: 0 }, today: {}, dow: 6, mode: null, base: {} }); assert.ok(late.reach > 0 && late.reach < 120);
 });
