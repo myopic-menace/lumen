@@ -58,5 +58,5 @@ const M = base(); [['Alpha', 'morning'], ['Gamma', 'bedtime']].forEach(x => LS.s
 check('at 1:30 AM the bedtime dose is first', A.html().indexOf('supp:bedtime') > 0 && A.html().indexOf('supp:bedtime') < A.html().indexOf('supp:morning'), A);
 check('no errors at night', !A.errors.length, A);
 // The same push-ups count whether they were sets or minutes.
-const MU = require('../assets/web/js/muscle.js'); ['Push-ups', 'pull ups', 'Sit-ups', 'Squats', 'Lunges', 'Plank', 'Burpees'].forEach(w => check(w + ' as minutes work the muscles', MU.level({ type: 'workout', name: w, min: 10 }) === 2, A)); ['Squash', 'Walk'].forEach(w => check(w + ' does not', MU.level({ type: 'cardio', activity: w, min: 30 }) === 0, A));
+['Push-ups', 'pull ups', 'Sit-ups', 'Squats', 'Lunges', 'Plank', 'Burpees'].forEach(w => check(w + ' as minutes work the muscles', MU.level({ type: 'workout', name: w, min: 10 }) === 2, A)); ['Squash', 'Walk'].forEach(w => check(w + ' does not', MU.level({ type: 'cardio', activity: w, min: 30 }) === 0, A));
 console.log(n + ' everyday logging checks passed');
