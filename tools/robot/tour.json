@@ -26,7 +26,6 @@
     { "name": "Log movement", "steps": ["Log", "Log anything else", "Exercise"], "see": "Ended now" },
     { "name": "Log bathroom", "steps": ["Log", "Log anything else", "Everything else", "Bathroom"], "see": "Bristol|Urine|Pee" },
     { "name": "Log tags", "steps": ["Log", "Log anything else", "Everything else", "Tag"], "see": "All tags and timers" },
-    { "name": "Recurring tags", "steps": ["Log", "Log anything else", "Everything else", "Tag", "Recurring tags"], "see": "Add a tag" },
     { "name": "Log blood pressure", "steps": ["Log", "Log anything else", "Blood pressure"], "see": "Bottom" },
     { "name": "Log a body number", "steps": ["Log", "Log anything else", "Everything else", "Body number"], "see": "All numbers" },
     { "name": "Recent days", "steps": ["Log", "~Choose a day"], "see": "Yesterday" },
