@@ -42,13 +42,15 @@
   function newest(L, re, units) { var b = null; L.forEach(function (e) { if (e.type === 'metric' && e.src !== 'review' && e.src !== 'habits' && +e.value > 0 && re.test(String(e.name).toLowerCase().trim()) && units.indexOf(unit(e.unit)) >= 0 && (!b || e.at >= b.at)) b = e; }); return b; }
   var SYS = /systolic|^sbp$/, DIA = /diastolic|^dbp$/, HG = ['mmhg', ''];
   // Blood pressure by day: several readings in a day are averaged first, so a busy day does not outweigh a quiet one.
-  function pressure(L, from) {
+  // The newest 7 days with readings since `from` (keep: how many, when a longer average is asked for). Every page that
+  // judges blood pressure now starts 30 days back.
+  function pressure(L, from, keep) {
     var by = {}; L.forEach(function (e) {
       if (e.type !== 'metric' || e.day < from || !(+e.value > 0) || HG.indexOf(unit(e.unit)) < 0) return;
       var n = String(e.name).toLowerCase().trim(), k = SYS.test(n) ? 's' : DIA.test(n) ? 'd' : ''; if (!k) return;
       var o = by[e.day] = by[e.day] || { s: [], d: [] }; o[k].push(+e.value);
     });
-    var days = Object.keys(by).sort().slice(-7), S = [], D = []; days.forEach(function (d) { if (by[d].s.length) S.push(mean(by[d].s)); if (by[d].d.length) D.push(mean(by[d].d)); });
+    var days = Object.keys(by).sort().slice(-(keep || 7)), S = [], D = []; days.forEach(function (d) { if (by[d].s.length) S.push(mean(by[d].s)); if (by[d].d.length) D.push(mean(by[d].d)); });
     return { days: days, s: S.length ? Math.round(mean(S)) : null, d: D.length ? Math.round(mean(D)) : null };
   }
   function symptoms(x, L) {
@@ -105,16 +107,16 @@
     var M = {}; L.forEach(function (e) { if (e.type === 'mood' && e.day > d14 && typeof e.score === 'number') (M[e.day] = M[e.day] || []).push(e.score); });
     var md = Object.keys(M).sort(), low = md.filter(function (q) { return mean(M[q]) <= 2; });
     if (md.length >= 6 && low.length >= md.length * 0.7 && gap(low[0], low[low.length - 1]) >= 9) push('mood', 'visit', low[low.length - 1], 'Two low weeks', 'Your mood was down on ' + low.length + ' of the ' + md.length + ' days you logged. That is long enough to talk to your doctor or a therapist, and it is very treatable. Until then: a walk outside most days, a steady bedtime, and one person you trust. If it ever feels like too much, call or text 988 at any hour.', 'Low mood on ' + low.length + ' of ' + md.length + ' days logged in two weeks.');
-    var P = pressure(L, add(T, -60));
+    var P = pressure(L, add(T, -29));
     if (P.days.length && !hiS && !hiD) {
       var hs = P.s >= 130, hd = P.d >= 80;
       if ((hs || hd) && P.days.length >= 3) push('bp-avg', 'visit', P.days[P.days.length - 1], 'Your blood pressure runs high', 'It averages ' + (P.s || '?') + ' over ' + (P.d || '?') + ' across your last ' + P.days.length + ' days of readings. Under 130 over 80 is the goal. Show your doctor these numbers. Easy cardio, less salt, less alcohol and steady sleep all bring it down.', 'Home blood pressure averages ' + (P.s || '?') + '/' + (P.d || '?') + ' over ' + P.days.length + ' days.');
-      else if ((hs || hd) && gap(P.days[P.days.length - 1], T) <= 14) push('bp-week', 'visit', P.days[P.days.length - 1], 'Check your blood pressure for a week', 'Your last reading was a little high (' + (P.s || '?') + ' over ' + (P.d || '?') + '). One reading says little. Sit for five minutes, take two readings a minute apart, morning and evening, for a week. Lumen works out the average and tells you if it needs a visit.', 'Blood pressure ' + (P.s || '?') + '/' + (P.d || '?') + ' on ' + P.days[P.days.length - 1] + '.');
+      else if ((hs || hd) && gap(P.days[P.days.length - 1], T) <= 14) push('bp-week', 'visit', P.days[P.days.length - 1], 'Check your blood pressure for a week', (P.days.length > 1 ? 'Two days of readings averaged a little high (' : 'Your last reading day was a little high (') + (P.s || '?') + ' over ' + (P.d || '?') + '). That is too few to go by. Sit for five minutes, take two readings a minute apart, morning and evening, for a week. Lumen works out the average and tells you if it needs a visit.', 'Blood pressure ' + (P.s || '?') + '/' + (P.d || '?') + ' on ' + P.days[P.days.length - 1] + '.');
       else if ((P.s && P.s < 90 || P.d && P.d < 60) && sym.some(function (q) { return DIZZY.test(q.name) && q.day > d7; })) push('bp-low', 'visit', P.days[P.days.length - 1], 'Low blood pressure and dizziness', 'Your readings average ' + (P.s || '?') + ' over ' + (P.d || '?') + ' and you logged feeling dizzy. Tell your doctor this week. Drink enough and stand up slowly.', 'Blood pressure averages ' + (P.s || '?') + '/' + (P.d || '?') + ', with dizziness logged.');
     }
     // Blood work outside its range: said once here, so it is not left for someone to find on a page.
     var labs = (x.rows || []).filter(function (q) { return q.state === 'doctor' && q.age <= 12 && !/ BP$/.test(q.name); }), seen = labs.map(function (q) { return q.name; });
-    var rest = {}; L.forEach(function (e) { if (e.type === 'metric' && e.reference && e.day > d84 && +e.value > 0 && !BW.MARKERS[e.name] && !/^[<>≤≥~]/.test(String(e.entered || ''))) if (!rest[e.name] || e.at >= rest[e.name].at) rest[e.name] = e; });
+    var rest = {}; L.forEach(function (e) { if (e.type === 'metric' && e.reference && e.day > d84 && +e.value > 0 && !BW.nameOf(e.name) && !/^[<>≤≥~]/.test(String(e.entered || ''))) if (!rest[e.name] || e.at >= rest[e.name].at) rest[e.name] = e; });
     var off = labs.map(function (q) { return q.name + ' ' + q.value + ' ' + q.unit; }).concat(Object.keys(rest).filter(function (n) { var e = rest[n], q = BW.bounds(e.reference); return q.hi && +e.value > q.hi || q.lo && +e.value < q.lo; }).map(function (n) { seen.push(n); return n + ' ' + rest[n].value + (rest[n].unit ? ' ' + rest[n].unit : ''); }));
     if (off.length) push('labs', 'visit', seen.sort().join(), off.length === 1 ? 'A result to show your doctor' : off.length + ' results to show your doctor', off.slice(0, 4).join(', ') + (off.length > 4 ? ' and ' + (off.length - 4) + ' more' : '') + (off.length === 1 ? ' is' : ' are') + ' outside the usual range. One result can be off by chance, so your doctor may want to repeat it before deciding anything.', 'Outside the range: ' + off.join(', ') + '.');
     // Weight falling without a reason Lumen knows of.
