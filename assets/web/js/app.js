@@ -3019,6 +3019,8 @@
   function todayAction() {
     nextShown = null;
     const day = HB.today(S), issue = LS.summary(S, day).issue;
+    // A workout under way, or one ended and not saved yet, is the next thing whatever else waits: one tap back to it.
+    if (S.workout) return lineRow({ icon: S.workout.kind === 'strength' ? 'lift' : 'walk', name: S.workout.endAt ? 'Save your workout' : 'Back to your workout', act: 'mgymgo' });
     const due = S.sample ? null : QZ.due(S, day);
     if ((due === 'morning' || due === 'evening') && !nextSkipped({ act: 'qstart', id: due })) {
       const title = due === 'morning' ? 'Morning check-in' : reviewDrafts[day] ? 'Resume evening review' : 'Evening review';
@@ -3081,7 +3083,7 @@
     var step = todayAction(), eve = eveStep();
     if (eve && S.quizDone?.evening === HB.today(S)) return '<div class="glass card day-line">' + step + lineRow(eve) + roadStrip() + '</div>';
     if (eve && !/^qstart:/.test(nextShown?.key || '') && (!step || /^<details class="dl-step" data-soft/.test(step) || eve.now && nextShown)) step = lineRow(eve);
-    var due = lineDue() || lineAlso() || (step ? null : lineLater()), h = (due ? lineRow(due) : '') + step + roadStrip();
+    var due = lineDue() || (S.workout ? null : lineAlso()) || (step ? null : lineLater()), h = (due ? lineRow(due) : '') + step + roadStrip();
     return h ? '<div class="glass card day-line">' + h + '</div>' : '';
   }
   // A tap on the due row: a dose or a meal is logged on the spot, anything with a number or a page opens on Log.
@@ -10868,7 +10870,7 @@
     if (w.endAt) {
       var rows = w.ex.filter(function (x) { return x.done.length; }), h0 = '<div class="fhdr"><h2>Workout finished</h2></div><div class="glass card wdone">' + badge('lift', 'violet') + '<div class="bigtime sm">' + (wLong(w) ? SC.hm(el / 1000) : mmss(el)) + '</div><p class="small muted">' + esc(range) + '</p></div>';
       h0 += '<div class="glass card lines">' + (rows.length ? rows.map(function (x) { return '<div class="line"><span class="k"><b>' + esc(exName(x)) + '</b><i>' + esc(setsText({ sets: x.done, mode: x.mode })) + '</i></span></div>'; }).join('') : '<p class="small muted">No sets done, so there is nothing to save yet.</p>') + '</div>';
-      return h0 + finishTail(w, 'Save workout');
+      return h0 + (rows.length ? finishTail(w, 'Save workout') : '<button class="btn" data-act="fwresume">Keep going</button><button class="btn danger" data-act="fwdrop">Discard</button>');
     }
     if (w.rest) return restView(w, now, el);
     var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = sameAsLast(x, n, c), nx = nextOpen(w);
