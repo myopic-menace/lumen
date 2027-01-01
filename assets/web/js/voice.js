@@ -96,7 +96,7 @@
   // Something to eat that is named after a drink: rum cake, coffee ice cream, beer bread.
   var EATEN = /\b(cakes?|ice cream|gelato|cookies?|bread|batter|battered|gums?|gummies|gummy|muffins?|brownies?|yogurt|sauce|chicken|brats?|cheese|extract|creamer|tiramisu|pudding|candy|glazed?|beans|cocktail sauce|(?:shrimp|crab|fruit) cocktail|frappuccinos?|frappes?|milkshakes?|smoothies?|donuts?|doughnuts?|vinaigrette|popsicles?|alla vodka|a la vodka|pastas?|penne|rigatoni|braised|marinated|marinade|ribs|roast|stew|risotto|mussels|sausages?|mustard|fondue|jelly|soup)\b/;
   // Said not to have happened. Never logged as if it had.
-  var NOT = /\b(didnt|did not|havent|have not|hasnt|wasnt|was not|isnt|wont|will not|never|no|without|skipped|skip|instead of|zero|stopped)\b/;
+  var NOT = /\b(didnt|did not|havent|have not|hasnt|wasnt|was not|isnt|wont|will not|never|no|without|skipped|skip|quit|gave up|instead of|zero|stopped)\b/;
   // Words that sound like a drink and hold no alcohol: a flu shot, a root beer, a soft drink, vinegar.
   var DRY = /\b(flu|allergy|b-? ?12|vitamin|vaccine|covid|booster|tetanus|shingles|pneumonia|hepatitis|cortisone|steroid|insulin|testosterone|semaglutide|ozempic|wegovy|zepbound|mounjaro|ginger|turmeric|wellness|immunity|energy|protein|espresso|coffee) shots?\b|\bshots? of (espresso|coffee|ginger|turmeric|insulin|b-? ?12|vitamin)|\b(energy|protein|sports?|soft|electrolyte|recovery|hydration|collagen|coffee|chocolate|yogurt|probiotic|fruit|juice|malt) drinks?\b|\bdrinks? of (water|milk|juice)\b|\b(root|ginger|birch) beers?\b|\b(non|zero|no)[- ]?alcohol(ic)?\b|\b(?:virgin|mock|mocktails?|na|n\/a|0\.0%?|near|af|heineken 0) (?:\w+ )?(?:beers?|ipas?|wines?|margaritas?|mojitos?|daiquiri|mary|colada|cocktails?|seltzers?|lager)\b|^(?!.*\b(?:hard|angry|spiked|alcoholic|strongbow)\b).*\b(?:apple|hot|warm|mulled|spiced|sparkling|martinellis|cup|mug|cups|mugs) (?:of )?(?:\w+ )?ciders?\b|\b(?:beers?|wines?) (?:0\.0|na)\b|\balcohol[- ]free\b|\b(cider|wine) vinegar\b/;
   // Never food, whatever number follows: supplements, medicines and lifts have pages of their own in Log.
@@ -358,7 +358,8 @@
     if (fm && /\b(not|n'?t|n’t|never|hardly|dont|didnt|isnt)\s+(?:\w+\s+)?$/.test(raw.slice(0, fm.index)) || fm && /^not?$/.test(fm[2] || '')) { left.push(fm[2] === 'not' || fm[2] === 'no' ? raw.slice(fm.index).split(/[,.;]| and /)[0].trim() : ('not ' + fm[0])); fm = null; }
     if (fm) {
       var sc = fm[1] ? +fm[1] : FEEL[fm[2]];
-      if (sc >= 1 && sc <= 5) out.push({ type: 'mood', fields: { score: sc }, label: 'Check-in', detail: 'feel ' + sc + '/5' });
+      if (!sc && SD.felt(raw.slice(fm.index).split(/[,.;]| and /)[0].trim())) { /* read with the rest, below */ }
+      else if (sc >= 1 && sc <= 5) out.push({ type: 'mood', fields: { score: sc }, label: 'Check-in', detail: 'feel ' + sc + '/5' });
       else left.push(fm[0]);
     }
 
@@ -462,7 +463,7 @@
         if (wt) { Object.keys(x.fields).forEach(function (k) { if (wt.fields[k] === undefined) { wt.fields[k] = x.fields[k]; wt.detail += ', ' + x.label.toLowerCase() + ' ' + x.detail; } }); return; }
         var was = x.type === 'oral' && out.filter(function (o) { return o.type === 'oral'; })[0], mood = x.type === 'mood' && out.filter(function (o) { return o.type === 'mood'; })[0];
         if (was) { x.fields.steps.forEach(function (s) { if (was.fields.steps.indexOf(s) < 0) was.fields.steps.push(s); }); was.detail += ', ' + x.detail; }
-        else if (mood) { Object.keys(x.fields).forEach(function (k) { if (mood.fields[k] === undefined) { mood.fields[k] = x.fields[k]; mood.detail += ', ' + x.detail; } }); }
+        else if (mood) { if (mood.fields.soreAt && x.fields.soreAt) { if (mood.fields.soreAt.indexOf(x.fields.soreAt[0]) < 0) { mood.fields.soreAt = mood.fields.soreAt.concat(x.fields.soreAt); mood.detail += ', ' + x.detail; } } Object.keys(x.fields).forEach(function (k) { if (mood.fields[k] === undefined) { mood.fields[k] = x.fields[k]; mood.detail += ', ' + x.detail; } }); }
         else put(x);
       });
       return true;

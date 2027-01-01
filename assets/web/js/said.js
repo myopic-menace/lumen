@@ -37,7 +37,7 @@
      How hard each works the muscles is muscle.js. */
   var OBJ = '(?: (?:the|my|our|a|some|his|her|their))?', GAMES = [
     ['(?:heavy |hard )?(?:yard ?work(?:ing)?|(?:worked|working) in (?:the|my|our) yard)', 'Yard work'], ['(?:heavy )?garden(?:ing|ed)|weeding|pulled weeds', 'Gardening'], ['(?:snow )?shovel(?:ing|ed|led|ling)?' + OBJ + '(?: (?:snow|driveway|walk|dirt|gravel))?', 'Shoveling'],
-    ['mow(?:ing|ed)?' + OBJ + '(?: (?:lawn|grass|yard))?', 'Mowing'], ['rak(?:ing|ed)' + OBJ + '(?: (?:leaves|yard))?', 'Raking leaves'], ['(?:digging|dug)' + OBJ + '(?: (?:holes?|trench|garden))?', 'Digging'],
+    ['mow(?:ing|ed)?' + OBJ + '(?: (?:lawn|grass|yard))?|cut(?:ting)?' + OBJ + ' (?:lawn|grass)', 'Mowing'], ['(?:did |some )?stretch(?:ing|ed|es)?(?: routine| session)?', 'Stretching'], ['rak(?:ing|ed)' + OBJ + '(?: (?:leaves|yard))?', 'Raking leaves'], ['(?:digging|dug)' + OBJ + '(?: (?:holes?|trench|garden))?', 'Digging'],
     ['(?:chop(?:ping|ped)?|split(?:ting)?|stack(?:ing|ed)?)' + OBJ + ' (?:fire)?wood|(?:fire)?wood (?:chopping|splitting)', 'Chopping wood'],
     ['(?:mov(?:ing|ed)|carr(?:ying|ied)|haul(?:ing|ed)|lift(?:ing|ed))' + OBJ + '(?: heavy)? (?:furniture|couch|sofa|boxes|stuff|things|loads?|apartments?|house|bricks?|rocks?|lumber|bags|groceries)(?: (?:up|down)(?: the)? stairs)?|help(?:ing|ed)?(?: (?:a|my|our))?(?: \\w+)? (?:move|moving)(?: (?:house|furniture|boxes|out|in|apartments?))?', 'Moving heavy things'],
     ['heavy lifting(?: at work)?|(?:construction|manual|physical) (?:work|labor|job)|(?:worked|working) construction', 'Physical work'],
@@ -84,7 +84,9 @@
   }
   function strength(p, S, us) {
     var t = p.replace(/^(?:i )?(?:did|do|done|had) /, '').replace(/\b(\d+) sets? (?:of|x) (\d+)(?: reps?)?\b/, '$1x$2').replace(/\b(\d+) ?[x×*] ?(\d+)(?: reps?)?\b/, '$1x$2'), sets = /\b(\d{1,3}(?:\.\d+)?)x(\d{1,3})\b/.exec(t), n = 1, reps = null, load = null, unit = '';
-    if (sets) { n = +sets[1]; reps = +sets[2]; t = t.replace(sets[0], ' '); if (n > 20) { load = n; n = 1; } } // "135x8" is a load and its reps
+    var each = /\bfor (\d{1,3}(?:\+\d{1,3})+)\b/.exec(t); if (each) { t = t.replace(each[0], ' '); each = each[1].split('+').map(Number); sets = null; n = each.length; reps = each[0]; }
+    if (each) { /* "for 8, 8 and 6": one set each */ }
+    else if (sets) { n = +sets[1]; reps = +sets[2]; t = t.replace(sets[0], ' '); if (n > 20) { load = n; n = 1; } } // "135x8" is a load and its reps
     else { var fr = /\b(?:for|x) ?(\d{1,3})(?: reps?)?\b|\b(\d{1,3}) reps?\b/.exec(t); if (fr) { reps = +(fr[1] || fr[2]); t = t.replace(fr[0], ' '); } }
     var w = /(?:\b(?:at|with|x)|@)? ?(?:\b|\bload)(\d{1,3}(?:\.\d+)?) ?(lbs?|pounds?|kgs?|kilos?)?\b/.exec(t);
     if (w && load === null) { load = +w[1]; unit = w[2] || ''; t = t.replace(w[0], ' '); }
@@ -100,9 +102,9 @@
     if (reps === null && body && load) { reps = load; load = null; }
     if (!(reps > 0 && reps <= 500) || !(n >= 1 && n <= 20)) return [];
     var kg = load === null ? undefined : /^k/.test(unit) || !unit && !us ? load : load / 2.20462, one = function () { var o = { reps: reps }; if (kg !== undefined) o.kg = Math.round(kg * 1000) / 1000; return o; }, list = [];
-    for (var i = 0; i < n; i++) list.push(one());
+    for (var i = 0; i < n; i++) { if (each) reps = each[i]; if (!(reps > 0 && reps <= 500)) return []; list.push(one()); }
     var f = { exercise: name, sets: list, mode: load === null && L && L.body ? 'bodyweight' : past && past.mode && past.mode !== 'bodyweight' ? past.mode : 'total' }; if (past && past.variant) f.variant = past.variant;
-    return [{ type: 'strength', fields: f, label: name + (f.variant ? ' (' + f.variant + ')' : ''), detail: n + ' × ' + reps + (load === null ? '' : ' at ' + load + ' ' + (/^k/.test(unit) || !unit && !us ? 'kg' : 'lb') + (f.mode === 'perHand' ? ' each hand' : '')) }];
+    return [{ type: 'strength', fields: f, label: name + (f.variant ? ' (' + f.variant + ')' : ''), detail: (each ? each.join(', ') : n + ' × ' + reps) + (load === null ? '' : ' at ' + load + ' ' + (/^k/.test(unit) || !unit && !us ? 'kg' : 'lb') + (f.mode === 'perHand' ? ' each hand' : '')) }];
   }
   // "Plank 1 minute", "3x45 second planks": sets held for a time, each a set of one.
   var HOLDS = [['side planks?', 'Side plank'], ['planks?|planked', 'Plank'], ['wall ?-?sits?', 'Wall sit'], ['dead ?-?hangs?|hang(?:ing|s)?', 'Dead hang'], ['hollow holds?', 'Hollow hold'], ['l-?sits?', 'L-sit']];
@@ -115,6 +117,23 @@
     return [{ type: 'strength', fields: { exercise: h[1], sets: list, mode: 'bodyweight' }, label: h[1], detail: (n > 1 ? n + ' × ' : '') + held(Math.round(secs)) }];
   }
   function held(s) { return s < 60 ? s + ' sec' : Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  /* How it feels, in the check-in's own words: "tired" is Energy, Low. "Sore back" is a sore place, which training then eases
+     off. Only the whole phrase counts, so "tired of pizza" is left alone. */
+  var FELT = [['drained|exhausted|wiped(?: out)?|worn out|no energy|dead tired', 'energy', 1, 'drained'], ['tired|sleepy|sluggish|low energy', 'energy', 2, 'low'], ['energi[sz]ed|energetic|full of energy|lots of energy|high energy', 'energy', 4, 'energized'], ['wired', 'energy', 5, 'wired'],
+    ['calm|relaxed|no stress', 'stress', 1, 'calm'], ['stressed(?: out)?', 'stress', 4, 'stressed'], ['overwhelmed', 'stress', 5, 'overwhelmed'],
+    ['(?:barely|hardly) slept|slept (?:terribl[ey]|awful|horribl[ey])', 'sleepFeel', 1, 'barely slept'], ['slept (?:badly|bad|poorly|rough)|(?:bad|poor|rough|restless) (?:night(?:s)? ?(?:sleep)?|sleep)|restless', 'sleepFeel', 2, 'restless'], ['slept (?:ok|okay|alright|fine)', 'sleepFeel', 3, 'partly rested'],
+    ['slept (?:well|good)|good (?:night(?:s)? )?sleep|rested|well rested', 'sleepFeel', 4, 'rested'], ['slept (?:great|amazing(?:ly)?|like a (?:baby|rock|log))|great (?:night(?:s)? )?sleep|refreshed', 'sleepFeel', 5, 'refreshed']
+  ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), k: r[1], v: r[2], word: r[3] }; });
+  var KNAME = { energy: 'energy', stress: 'stress', sleepFeel: 'sleep' }, SPOT = { back: 'back', leg: 'legs', thigh: 'legs', quad: 'legs', hamstring: 'legs', calf: 'legs', calve: 'legs', glute: 'legs', arm: 'arms', bicep: 'arms', tricep: 'arms', forearm: 'arms', shoulder: 'arms' };
+  function felt(p) {
+    var t = p.replace(/^(?:am |was |feel |feeling |felt )+/, '').replace(/^(?:(?:really|very|so|pretty|super|kind of|a bit|a little|extremely) )+/, ''), f = {}, m, x = FELT.filter(function (r) { return r.re.test(t); })[0];
+    if (x) { f[x.k] = x.v; return { type: 'mood', fields: f, label: 'Check-in', detail: KNAME[x.k] + ': ' + x.word }; }
+    if (/^(?:sore|sore all over|all sore|achy)$/.test(t)) return { type: 'mood', fields: { sore: 4 }, label: 'Check-in', detail: 'sore' };
+    m = /^(?:sore|aching|achy) (?:(?:left|right|lower|upper|both) )?([a-z]+?)s?$/.exec(t) || /^(?:(?:left|right|lower|upper|both) )?([a-z]+?)s? (?:is|are|feels?) (?:(?:really|very|so|pretty|a little|a bit) )?(?:sore|achy)$/.exec(t);
+    if (!m) return null;
+    if (/^(?:neck|knee)$/.test(m[1])) return { type: 'symptom', fields: { name: cap(m[1]) + ' pain', area: 'general' }, label: cap(m[1]) + ' pain', detail: 'symptom' };
+    return SPOT[m[1]] ? { type: 'mood', fields: { soreAt: [SPOT[m[1]]] }, label: 'Check-in', detail: 'sore ' + SPOT[m[1]] } : null;
+  }
   /* One phrase, times already taken out. An array of entries; [] when it is one of these things but the numbers can't be
      right (so it is still never food); null when it is something else. */
   var BODY = 'knee|back|neck|joint|chest|shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|ear|eye|tooth|muscle|jaw|side|heel|toe|finger',
@@ -151,7 +170,13 @@
     if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7]) (?:poop|stool|bowel movement|bm)|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
-    if (/^(?:height \d|period (?:started|ended|came)|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
+    if ((x = felt(p))) return [x];
+    if (/^(?:(?:took|had) )?(?:a |an |my )?(?:(?:quick|short|long|little|afternoon|power|cat) )*(?:nap|napped|napping)(?:[ -](?:for |of )?(?:about |around )?(?:\d+(?:\.\d+)?|an?|half an?)[ -]?(?:hours?|hrs?|minutes?|mins?))?$/.test(p) || /^(?:took |had )?(?:a |an )?\d+[ -]?(?:hours?|hrs?|minutes?|mins?) nap$/.test(p)) {
+      var nm = mins(p); return [{ type: 'dailyTag', fields: { name: 'Nap', status: 'yes' }, label: 'Nap', detail: nm ? 'tag, without the ' + nm + ' min' : 'tag' }];
+    }
+    if (/^sore (?!throat)/.test(p)) return []; // a sore place with no name here is still never ribs
+    if (/^(?:traveled|travelled|traveling|travelling)$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Travel', status: 'yes' }, label: 'Travel', detail: 'tag' }];
+    if (/^(?:height \d|period (?:started|ended|came)|meditat(?:ed|ing)|breathing|breathwork|slept|napped|(?:very |so |really )?anxious$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
     if (x) return min >= 1 && min <= 600 ? [{ type: 'metric', fields: { name: x[1], value: min, unit: 'min' }, label: x[1], detail: min + ' min' }] : [{ type: 'metric', fields: { name: x[1], unit: 'min' }, label: x[1], detail: 'how long?', needs: 'value', ask: 'Add the minutes' }];
@@ -174,6 +199,10 @@
       var s0 = +a % 12 * 60 + (+am || 0), e0 = +b % 12 * 60 + (+bm || 0), x = ap || bp && (e0 > s0 ? bp : bp === 'pm' ? 'am' : 'pm') || '', len = (e0 - s0 + 720) % 720;
       return a < 1 || a > 12 || b < 1 || b > 12 || !len ? m : 'for ' + len + ' minutes at ' + a + ':' + (am || '00') + (x ? ' ' + x : '');
     });
+    // "Went for a run, 3 miles in 28 minutes" is one run, and "bench 135 for 8, 8, 6" one lift.
+    raw = raw.replace(/\b(run|ran|jog(?:ged)?|walk(?:ed)?|hiked?|bike ride|biked|rode|swam|swim|treadmill|elliptical|row(?:ed)?|ruck(?:ed)?)\b((?: [a-z]+){0,3}),? *[,:-]? (?=(?:about |for )?\d+(?:\.\d+)? ?(?:miles?|mi|km|k|minutes?|mins?)\b)/g, '$1$2 ')
+      .replace(/(\d ?(?:miles?|mi|km|k)),? (?:in|,)? ?(?=\d+(?:\.\d+)? ?(?:minutes?|mins?|hours?|hrs?)\b)/g, '$1 ').replace(/(\d ?(?:minutes?|mins?)), (?=\d+(?:\.\d+)? ?(?:miles?|mi|km)\b)/g, '$1 ');
+    if (new RegExp('\\b' + LIFT.split('|\\d{1,2}')[0] + ')\\b').test(raw)) raw = raw.replace(/\bfor ((?:\d{1,3}(?:,? and |, ?|\/|-| ))+\d{1,3})(?= *(?:reps?)?(?: at | @|$|[.;]))(?: *reps?)?/g, function (m, a) { return 'for ' + a.split(/\D+/).join('+'); });
     // "Plank 1:30" too.
     raw = raw.replace(/\b(planks?|planked|wall ?-?sits?|dead ?-?hangs?|hollow holds?|l-?sits?)( for| held| hold| at)? (\d{1,2}):([0-5]\d)\b(?! ?[ap]m)/g, function (m, a, x, b, c) { return a + ' ' + (+b * 60 + +c) + ' seconds'; });
     // A mile time is a length, not a time of day; "34 1/2" is one number.
@@ -192,7 +221,21 @@
   /* A medicine that isn't on the list, for a headache or a cold: its name as said, and the amount. A small number is how many,
      a larger one the milligrams. Nothing here is advice, and nothing is added to the list. */
   var PILLS = /^(?:ibuprofen|advil|motrin|tylenol|acetaminophen|aspirin|aleve|naproxen|excedrin|benadryl|zyrtec|claritin|allegra|pepto|tums|sudafed|mucinex|dayquil|nyquil|melatonin|pepcid|imodium|dramamine)$/;
-  function pill(p) {
+  // The same for a vitamin or supplement that isn't on the list. A number with no unit is left alone: 400 of what?
+  var EXTRA = [['multi ?-?vitamins?|daily vitamins?', 'Multivitamin'], ['vitamin d ?3?|d3', 'Vitamin D'], ['vitamin c', 'Vitamin C'], ['vitamin e', 'Vitamin E'], ['vitamin k ?2?', 'Vitamin K'], ['(?:vitamin )?b ?-?12', 'Vitamin B12'], ['(?:vitamin )?b ?-?complex', 'B complex'],
+    ['(?:magnesium|mag)(?: glycinate| citrate| threonate)?', 'Magnesium'], ['zinc', 'Zinc'], ['iron(?: pills?)?', 'Iron'], ['calcium', 'Calcium'], ['potassium', 'Potassium'], ['creatine(?: monohydrate)?', 'Creatine'], ['fish oil', 'Fish oil'], ['omega ?-?3s?', 'Omega-3'], ['probiotics?', 'Probiotic'],
+    ['ashwagandha', 'Ashwagandha'], ['l-? ?theanine', 'L-theanine'], ['collagen(?: peptides)?', 'Collagen'], ['coq ?10', 'CoQ10'], ['biotin', 'Biotin'], ['folate|folic acid', 'Folate'], ['electrolytes', 'Electrolytes'], ['psyllium(?: husk)?|metamucil', 'Psyllium']
+  ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1] }; });
+  function extra(p) {
+    var t = String(p || '').toLowerCase().trim().replace(/^(?:(?:i |ive )?(?:just )?(?:took|take|taken|had) )?(?:my |some |the )?/, ''), f, x, d = /(?:^|\s)(\d+(?:\.\d+)?) ?(mg|mcg|g|iu|grams?)(?= |$)/.exec(t), n = null, m, N = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+    if (d) t = (t.slice(0, d.index) + ' ' + t.slice(d.index + d[0].length)).trim();
+    m = /^(\d{1,2}|an?|one|two|three|four) (?:(pills?|capsules?|tablets?|softgels?|gumm(?:y|ies)|scoops?) )?(?:of )?(.+)$/.exec(t); if (m) { n = N[m[1]] || +m[1]; t = m[3]; }
+    t = t.replace(/^of /, '').replace(/ (?:pills?|capsules?|tablets?|softgels?|gumm(?:y|ies)|powder|supplements?)$/, '').trim(); x = EXTRA.filter(function (r) { return r.re.test(t); })[0]; if (!x) return null;
+    f = { name: x.name }; if (d) { f.dose = +d[1] * (n || 1); f.unit = { iu: 'IU', gram: 'g', grams: 'g' }[d[2]] || d[2]; } else if (n) { f.dose = n; f.unit = (m[2] || 'capsule').replace(/ies$/, 'y').replace(/s$/, ''); }
+    return { type: 'supplement', once: true, fields: f, label: f.name, detail: f.dose ? f.dose + ' ' + f.unit + (!d && f.dose > 1 && !/y$/.test(f.unit) ? 's' : '') : 'no amount' };
+  }
+  function pill(p) { return pill1(p) || extra(p); }
+  function pill1(p) {
     var m = /^(?:(?:i |ive )?(?:just )?(?:took|take|taken|had|popped) )?(?:(\d{1,2}(?:\.\d)?|an?|one|two|three|four|half an?) )?(?:(\d{1,4}) ?mg (?:of )?)?(?:(?:pills?|tablets?|capsules?|doses?) (?:of )?)?([a-z]+)(?: (?:pills?|tablets?|capsules?|gummy|gummies|pm))?(?: (\d{1,4}(?:\.\d)?) ?(mg)?)?$/.exec(String(p || '').toLowerCase().trim()); if (!m || !PILLS.test(m[3])) return null;
     var f = { name: cap(m[3]) }, n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, half: .5, 'half a': .5, 'half an': .5 }[m[1]] || +m[1] || 0, mg = +m[2] || (m[5] ? +m[4] : 0);
     if (!mg && +m[4] > 0) { if (+m[4] <= 6 && m[3] !== 'melatonin') n = +m[4]; else mg = +m[4]; }
@@ -206,7 +249,7 @@
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
   }
 
-  var api = { held: held, read: read, mark: mark, journal: journal, pill: pill, doses: doses };
+  var api = { held: held, read: read, felt: felt, mark: mark, journal: journal, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);
