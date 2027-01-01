@@ -51,6 +51,9 @@ B = page(15, s => { s.gymPlan = { on: true, since: '2026-12-15' }; }); all.push(
 check('Tuesday is the easy treadmill', /Easy treadmill/.test(B.text()) && /pace you can talk at/.test(B.text()), B);
 B.click('mgymgo'); let g0 = B.st().workout.goalMin; check('it starts a timed treadmill walk', B.st().workout.activity === 'Treadmill' && g0 >= 15, B);
 B.c.now += 5000; B.click('fwoff', 'hard'); check('too hard slows it down and shortens it', B.st().workout.effort === 'hard' && B.st().workout.goalMin === Math.max(10, g0 - 5) && /Slow down/.test(B.text()), B);
+const walked = (d, since) => page(d, s => { s.gymPlan = Object.assign({ on: true }, since ? { since } : {}); LS.add(s, 'cardio', { activity: 'Walk', min: 25 }, { at: '2026-12-' + d + 'T09:00' }); });
+B = walked(15, '2026-12-15'); all.push(B); B.click('mopen', 'gym'); check('a walk does the easy day, and is not called a treadmill session', /Easy cardio Done for today/.test(B.text()) && !/Tue Easy treadmill/.test(B.text()), B);
+B = walked(14); all.push(B); B.click('mopen', 'gym'); check('a walk does not take the lifting off its day', /Today Full body/.test(B.text()) && /data-act="mgymgo"/.test(B.els.view.innerHTML), B);
 B = page(19, s => { s.gymPlan = { on: true, since: '2026-12-19' }; }); all.push(B); B.click('mopen', 'gym');
 check('the weekend asks for nothing', /Free today/.test(B.text()) && !/data-act="mgymgo"/.test(B.els.view.innerHTML), B);
 B = page(14, s => { s.gymPlan = { on: true }; s.restDays = { '2026-12-14': true }; }); all.push(B); B.click('mopen', 'gym');

@@ -78,14 +78,16 @@
       if (su && su !== unit) return [];
       if (r.name === 'Pain' && unit === '/10' && /^mg|bpm/.test(said)) return [];
       name = known(S, r.re, name, unit);
-      return [{ type: 'metric', fields: { name: name, value: v, unit: unit }, label: name, detail: v + (/^[/%]/.test(unit) ? '' : ' ') + unit }];
+      var f = { name: name, value: v, unit: unit }, clockd = r.name === 'Mile time' && Math.floor(v) + ':' + ('0' + Math.round(v % 1 * 60)).slice(-2); if (clockd) f.entered = clockd; // a mile reads 12:30, as its own sheet saves it
+      return [{ type: 'metric', fields: f, label: name, detail: (/lb/.test(said) && r.name === 'Grip strength' ? m[1] + ' lb, ' : '') + (clockd || v) + (/^[/%]/.test(unit) ? '' : ' ') + unit }];
     }
     return null;
   }
   function strength(p, S, us) {
     var t = p.replace(/^(?:i )?(?:did|do|done|had) /, '').replace(/\b(\d+) sets? (?:of|x) (\d+)(?: reps?)?\b/, '$1x$2').replace(/\b(\d+) ?[x×*] ?(\d+)(?: reps?)?\b/, '$1x$2'), sets = /\b(\d{1,3}(?:\.\d+)?)x(\d{1,3})\b/.exec(t), n = 1, reps = null, load = null, unit = '';
+    var row = /\bsetsof([\d_]+)/.exec(t); if (row) { t = t.replace(row[0], ' '); row = row[1].split('_').map(Number); reps = row[0]; n = row.length; }
     if (sets) { n = +sets[1]; reps = +sets[2]; t = t.replace(sets[0], ' '); if (n > 20) { load = n; n = 1; } } // "135x8" is a load and its reps
-    else { var fr = /\b(?:for|x) ?(\d{1,3})(?: reps?)?\b|\b(\d{1,3}) reps?\b/.exec(t); if (fr) { reps = +(fr[1] || fr[2]); t = t.replace(fr[0], ' '); } }
+    else if (!row) { var fr = /\b(?:for|x) ?(\d{1,3})(?: reps?)?\b|\b(\d{1,3}) reps?\b/.exec(t); if (fr) { reps = +(fr[1] || fr[2]); t = t.replace(fr[0], ' '); } }
     var w = /(?:\b(?:at|with|x)|@)? ?(?:\b|\bload)(\d{1,3}(?:\.\d+)?) ?(lbs?|pounds?|kgs?|kilos?)?\b/.exec(t);
     if (w && load === null) { load = +w[1]; unit = w[2] || ''; t = t.replace(w[0], ' '); }
     t = t.replace(/\b(?:at|with|of)\b|@/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return null;
@@ -99,10 +101,10 @@
     // "20 push-ups": the lone number is the reps.
     if (reps === null && body && load) { reps = load; load = null; }
     if (!(reps > 0 && reps <= 500) || !(n >= 1 && n <= 20)) return [];
-    var kg = load === null ? undefined : /^k/.test(unit) || !unit && !us ? load : load / 2.20462, one = function () { var o = { reps: reps }; if (kg !== undefined) o.kg = Math.round(kg * 1000) / 1000; return o; }, list = [];
-    for (var i = 0; i < n; i++) list.push(one());
+    var kg = load === null ? undefined : /^k/.test(unit) || !unit && !us ? load : load / 2.20462, one = function (i) { var o = { reps: row ? row[i] : reps }; if (kg !== undefined) o.kg = Math.round(kg * 1000) / 1000; return o; }, list = [];
+    for (var i = 0; i < n; i++) list.push(one(i));
     var f = { exercise: name, sets: list, mode: load === null && L && L.body ? 'bodyweight' : past && past.mode && past.mode !== 'bodyweight' ? past.mode : 'total' }; if (past && past.variant) f.variant = past.variant;
-    return [{ type: 'strength', fields: f, label: name + (f.variant ? ' (' + f.variant + ')' : ''), detail: n + ' × ' + reps + (load === null ? '' : ' at ' + load + ' ' + (/^k/.test(unit) || !unit && !us ? 'kg' : 'lb') + (f.mode === 'perHand' ? ' each hand' : '')) }];
+    return [{ type: 'strength', fields: f, label: name + (f.variant ? ' (' + f.variant + ')' : ''), detail: (row ? row.join(', ') + ' reps' : n + ' × ' + reps) + (load === null ? '' : ' at ' + load + ' ' + (/^k/.test(unit) || !unit && !us ? 'kg' : 'lb') + (f.mode === 'perHand' ? ' each hand' : '')) }];
   }
   // "Plank 1 minute", "3x45 second planks": sets held for a time, each a set of one.
   var HOLDS = [['side planks?', 'Side plank'], ['planks?|planked', 'Plank'], ['wall ?-?sits?', 'Wall sit'], ['dead ?-?hangs?|hang(?:ing|s)?', 'Dead hang'], ['hollow holds?', 'Hollow hold'], ['l-?sits?', 'L-sit']];
@@ -150,8 +152,9 @@
     if (/^(?:(?:went|had|took) )?(?:a )?(?:poop(?:ed)?|bowel movement|bm|number (?:two|2))$/.test(p)) return [{ type: 'stool', fields: { via: 'tap' }, label: 'Bowel movement', detail: 'no type' }];
     if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7]) (?:poop|stool|bowel movement|bm)|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
+    if ((m = /^(?:(?:did|some) )?(?:(box|slow|4[- ]7[- ]8|sigh) (?:breathing|breaths?|breathwork)|(4[- ]7[- ]8))\b/.exec(p)) && mins(p) >= 0.1 && mins(p) <= 120) return [{ type: 'breath', fields: { pattern: (m[1] || m[2]).replace(/ /g, '-'), min: mins(p) }, label: 'Breathing', detail: (m[1] || m[2]).replace(/ /g, '-') + ', ' + mins(p) + ' min' }];
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
-    if (/^(?:height \d|period (?:started|ended|came)|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
+    if (/^(?:height \d|period (?:started|ended|came)|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
     if (x) return min >= 1 && min <= 600 ? [{ type: 'metric', fields: { name: x[1], value: min, unit: 'min' }, label: x[1], detail: min + ' min' }] : [{ type: 'metric', fields: { name: x[1], unit: 'min' }, label: x[1], detail: 'how long?', needs: 'value', ask: 'Add the minutes' }];
@@ -168,6 +171,17 @@
      stress 2" are two things. */
   var LIFT = '(?:bench(?:ed)?|press|squats?|squatted|dead ?lifts?|rows?|curls?|pull ?downs?|lunges?|thrusts?|raises?|\\d{1,2} ?(?:x|×|sets? (?:of|x)) ?\\d{1,3}(?: reps?)?|for \\d{1,3}(?: reps?)?|\\d+ reps)',
     PARTS = '(?:mood|energy|stress|soreness|waist|hips?|chest|neck|thighs?|cal(?:f|ves)|biceps?|upper arms?|body ?fat|bp|pulse|temp(?:erature)?|oxygen|spo2|ldl|hdl|triglycerides|a1c|glucose|weight)';
+  // "Push-ups 20, 10, 8", "leg press 180 lb 10 10 8": the sets one after another, kept together as one word.
+  var NAMES = LIFTS.map(function (l) { return l.re.source.slice(4, -2); }).join('|'),
+    ROW = new RegExp('\\b(' + NAMES + ')(?: of|:)?((?: (?:at )?\\d{1,3}(?:\\.\\d+)? ?(?:lbs?|pounds?|kgs?|kilos?),?)?) (\\d{1,3}(?:(?: ?, ?and | and | ?[,/] ?| )\\d{1,3})+)(?: reps?)?(?: (?:at|@|with) ?(\\d{2,3}(?:\\.\\d+)?)(?: ?(lbs?|pounds?|kgs?|kilos?))?)?(?= *(?:$|[.;]|, ?[a-z]|and [a-z]|at \\d|yesterday|this |last ))', 'g');
+  function rowOf(m, name, load, list, at, unit) {
+    var r = list.match(/\d+/g).map(Number), l = load.replace(/at |,/g, '').trim(), body = LIFTS.some(function (x) { return x.body && x.re.test(name); });
+    if (at && !(+at > 12 && (unit || !body))) return m;
+    if (at) l = at + ' ' + (unit || ''); else if (!l && !body && r[0] >= 45 && r.length > 2) l = String(r.shift());
+    if (!l && !body && r.some(function (n) { return n > 50; }) || r.length < 2 || r.length > 20 || r.some(function (n) { return !n; })) return m;
+    return name + ' setsof' + r.join('_') + (l ? ' load' + l.trim() : '');
+  }
+  function rows(raw) { return raw.replace(ROW, rowOf); }
   function mark(raw) {
     // "Yard work from 2 to 3:30" is when it started and how long it took.
     raw = raw.replace(/\b(?:from )(\d{1,2})(?::([0-5]\d))? ?([ap]m)? ?(?:to|until|till|-) ?(\d{1,2})(?::([0-5]\d))? ?([ap]m)?(?= *(?:$|[,;.]|today|yesterday|this |and ))/g, function (m, a, am, ap, b, bm, bp) {
@@ -206,7 +220,7 @@
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
   }
 
-  var api = { held: held, read: read, mark: mark, journal: journal, pill: pill, doses: doses };
+  var api = { held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);

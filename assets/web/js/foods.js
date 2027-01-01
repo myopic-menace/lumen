@@ -417,7 +417,7 @@
         var c = G[bu] ? null : q === null ? 1 : q;
         if (c !== null) return { qty: c, unit: sz + (kind ? ' ' + kind : /^(small|medium|regular|large|grande|tall|venti|)$/.test(bu) ? '' : ' ' + bu), f: f };
       }
-      return { qty: n !== null && k === 1 ? n : n !== null ? n : round(f * bq), unit: (sz && k !== 1 && n !== null ? sz + ' ' : '') + unit, f: f };
+      return { qty: n !== null && k === 1 ? n : n !== null ? n : round(f * bq), unit: (sz && k !== 1 && n !== null ? sz + ' ' : '') + (unit || ''), f: f };
     }
   }
   // A listed food at its ordinary helping ("pizza" is two slices), or null: what a first log of any amount leaves as the usual.
