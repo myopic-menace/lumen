@@ -103,6 +103,7 @@ check('the newest day is always there in full', new RegExp('### ' + day + ' Wed\
       if (m === 'shareFile') { sent.push(a); return { ok: true }; } if (m === 'shareFileClear') { cleared++; return { ok: true }; } if (m === 'ringSync') { sync = a.cb; return { pending: true }; }
     } });
   }
+  S2.hrAge = 38; S2.sex = 'm'; S2.checks = { list: true, a: { td: { from: '1900-01-01', to: '2016-12-16' }, hepb: { skip: true } } };
   var X = native(); X.tab('data');
   check('off by default, in More', /data-id="aishare"[^]*?<b>Share with AI<\/b><i>Off/.test(X.html()) && X.html().indexOf('data-id="aishare"') > X.html().indexOf('id="setmore"'));
   X.click('xset', 'aishare');
@@ -111,6 +112,7 @@ check('the newest day is always there in full', new RegExp('### ' + day + ' Wed\
   X.click('aishare'); check('a tap reads the ring first', sync !== null && !sent.length && /data-act="aisharenow"/.test(X.html()), X.text());
   await X.cb(sync, { ok: false, error: 'The ring did not answer.' }); X.flush();
   check('a ring out of reach still shares, and the file says so', sent.length === 1 && sent[0].name === 'lumen-health-2026-12-16.txt' && /could not be read just now \(/.test(sent[0].text), X.text());
+  check('checkups they answered about are in it, unsure ones are not', /Checkups, from their own answers[^\n]*Tetanus booster due \(last in 2016 or before\)/.test(sent[0].text) && !/Hepatitis B/.test(sent[0].text), (sent[0].text.match(/Checkups.*/) || [''])[0]);
   check('the real app fills in scores and longevity', /Readiness today: \d+/.test(sent[0].text) && /Longevity: /.test(sent[0].text) && !/undefined|NaN|\[object/.test(sent[0].text), (sent[0].text.match(/.*(undefined|NaN|\[object).*/) || [''])[0]);
   X.click('aishare'); X.click('aisharenow'); check('Share now does not wait', sent.length === 2);
   await X.cb(sync, { ok: false }); check('the late answer does not share twice', sent.length === 2);

@@ -10,7 +10,7 @@ The page asks one question at a time, only about what Lumen can't already tell, 
 - **Whole health:** once the questions are answered, one due item means "needs some work". Nothing due is only "good" when at least half of the list is known.
 
 - **No record is "not sure", never "due".** Only a date, a rough answer or "never had it" can make something due.
-- **A rough answer is a range.** "2 to 5 years ago" says due or up to date only when both ends agree.
+- **A rough answer is a range.** It is asked in time gone by ("6 to 12 months ago"), never "this year", and only says due or up to date when both ends agree. When the day is open, the page gives the last one that fits: "Due by July 2027".
 - **The clinic's own next date wins** over any interval here.
 - When the kind of test isn't known (colonoscopy or stool test), the answer stays "not sure" between the shortest and longest interval.
 - Colon and cervical screening: after a rough date, it asks which test it was.

@@ -11974,6 +11974,9 @@
     var out = [];
     try { if (S.longPlan) { var st = road().plan.steps.filter(function (s) { return !s.paused; }).map(function (s) { return LV.NAMES[s.k]; }).filter(Boolean); if (st.length) out.push('Longevity roadmap, steps being worked on now: ' + st.join(', ') + '.'); } } catch (e) { }
     if (gymOn()) out.push('Follows Lumen\'s weekday gym plan.');
+    // Checkups they answered about live outside the log. What they aren't sure of is left out.
+    var ck = checkList().filter(function (i) { return i.state !== 'unsure'; }).map(function (i) { var l = checkLast(i); return i.name + ' ' + (i.state === 'due' ? 'due' : i.next ? (i.by ? 'due by ' : i.state === 'soon' ? 'due in ' : 'next in ') + checkWhen(i.next) : 'done') + (l ? ' (' + l.charAt(0).toLowerCase() + l.slice(1) + ')' : ''); });
+    if (ck.length) out.push('Checkups, from their own answers and the usual US guidance: ' + ck.join(', ') + '.');
     var an = anchorNow(); if (an !== null) out.push('Fixed wake time: ' + String(Math.floor(an / 60)).padStart(2, '0') + ':' + String(an % 60).padStart(2, '0') + '.');
     return out;
   }
@@ -13886,7 +13889,7 @@
     var x = checkCtx(), Q = CK.questions(x), done = (met.was || []).length;
     if (Q.length && !C.list) return h + checkAsk(Q[0], true, done + 1, done + Q.length);
     var L = CK.list(x), row = function (i, btn) {
-      var s = [i.state === 'due' && i.ask ? 'Ask your doctor if it fits you' : i.say, checkLast(i)].concat(i.state === 'soon' ? 'Due in ' + checkWhen(i.next) : i.state === 'ok' && i.next ? 'Next in ' + checkWhen(i.next) : i.state === 'unsure' && i.last ? 'The exact date decides if it’s due' : []).filter(Boolean);
+      var s = [i.state === 'due' && i.ask ? 'Ask your doctor if it fits you' : i.say, checkLast(i)].concat(i.by ? 'Due by ' + checkWhen(i.next) : i.state === 'soon' ? 'Due in ' + checkWhen(i.next) : i.state === 'ok' && i.next ? 'Next in ' + checkWhen(i.next) : i.state === 'unsure' && i.last ? 'The exact date decides if it’s due' : []).filter(Boolean);
       return '<div><span><b>' + esc(i.name) + '</b>' + s.map(function (t) { return '<small>' + esc(t) + '</small>'; }).join('') + '</span><button class="chip" data-act="mckopen" data-id="' + i.k + '" aria-label="' + btn + ', ' + esc(i.name) + '">' + btn + '</button></div>';
     };
     if (done && !Q.length) h += '<h2 class="ck-ask">That’s everything</h2><p class="ck-say">Here is what’s left for you.</p>';
@@ -13933,7 +13936,7 @@
   // For the appointment summary: what is due or coming up, then what they can't place.
   function checkNotes() {
     var L = checkList(), un = L.filter(function (i) { return i.state === 'unsure'; });
-    return L.filter(function (i) { return i.state === 'due' || i.state === 'soon'; }).map(function (i) { var t = checkLast(i); return i.name + ': ' + (i.state === 'due' ? 'due' : 'due in ' + checkWhen(i.next)) + (i.ask ? ', if it fits me' : '') + (t ? '. ' + t : '') + '.'; })
+    return L.filter(function (i) { return i.state === 'due' || i.state === 'soon'; }).map(function (i) { var t = checkLast(i); return i.name + ': ' + (i.state === 'due' ? 'due' : (i.by ? 'due by ' : 'due in ') + checkWhen(i.next)) + (i.ask ? ', if it fits me' : '') + (t ? '. ' + t : '') + '.'; })
       .concat(un.length ? 'I’m not sure when I last had: ' + un.map(function (i) { return lcFirst(i.name).replace(/^(rSV|hIV)/, function (s) { return s.toUpperCase(); }).replace(/^hepatitis ([bc])/i, function (s, l) { return 'hepatitis ' + l.toUpperCase(); }); }).join(', ') + '.' : []);
   }
 
