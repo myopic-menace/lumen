@@ -50,7 +50,7 @@
      months, three at least, else 700. meals: [{ min, kcal }]. */
   function usual(meals, at) {
     var min = +at.slice(0, 2) * 60 + +at.slice(3), l = (meals || []).filter(function (x) { return x.kcal >= 300 && Math.abs(x.min - min) <= 120; }).map(function (x) { return x.kcal; }).sort(function (a, b) { return a - b; });
-    return l.length < 3 ? KCAL : Math.max(300, Math.round(l[l.length >> 1] / 50) * 50);
+    return l.length < 3 ? KCAL : Math.max(300, Math.round((l[l.length >> 1] + l[l.length - 1 >> 1]) / 2 / 50) * 50);
   }
   var api = { list: list, put: put, drop: drop, parse: parse, usual: usual, KCAL: KCAL };
   if (typeof module === 'object' && module.exports) module.exports = api;
