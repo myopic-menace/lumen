@@ -52,7 +52,7 @@ const mins = t => { const m = /(?:(\d+)h )?(\d+) ?m/.exec(t); return m ? +(m[1] 
   const t = /Time asleep (\d+h \d\dm) → (\d+h \d\dm) (?:↓|↑) (\d+h \d\dm|\d+ min)/.exec(tg), s = /Steps ([\d,]+) → ([\d,]+) steps/.exec(tg);
   if (t) say('four weeks', tg, four, mins(t[2]), mins(t[1]), mins(t[3]), i => over('sleep', SC.addDays(day, -28 * i), 28));
   check(day + ' four weeks: this morning’s steps are not counted as a day', s && num(s[2]) === over('steps', SC.addDays(day, -1), 28) && num(s[1]) === over('steps', SC.addDays(day, -29), 28), s && s[0] + ' ' + over('steps', SC.addDays(day, -1), 28));
-  const lw = open(['vlastweek']), l = /Sleep a night \d recorded days (?:up|down) (\d+) min (\d+h \d\dm) before (\d+h \d\dm)/.exec(lw), sun = SC.addDays(day, -((new Date(day + 'T12:00:00Z').getUTCDay()) || 7));
+  const lw = open(['vlastweek']), l = /Sleep a night (?:\d of 7 days )?(?:up|down) (\d+) min (\d+h \d\dm) before (\d+h \d\dm)/.exec(lw), sun = SC.addDays(day, -((new Date(day + 'T12:00:00Z').getUTCDay()) || 7));
   if (l) say('last week', lw, 'Monday to Sunday, compared with the week before.', mins(l[2]), mins(l[3]), +l[1], i => over('sleep', SC.addDays(sun, -7 * i), 7));
   else check(day + ' last week: names what it compares', lw.includes('Monday to Sunday, compared with the week before.'), lw.slice(0, 600));
 

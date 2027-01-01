@@ -35,7 +35,7 @@ t('the appointment summary counts doses taken, not doses skipped', () => {
   [1, 2, 3, 4, 5].forEach(k => LS.add(S, 'supplement', { name: 'Metformin', skipped: k > 2 }, { at: back(k) + 'T08:00' }));
   const A = app(S); A.tab('log'); A.click('fopen', 'care'); A.click('fkgo', 'visit');
   assert.ok(/Metformin/.test(A.text()), A.text().slice(0, 300));
-  assert.ok(/\b2 of (the last )?30/.test(A.text()), A.text().slice(0, 600));
+  assert.ok(/Logged on 2 days since /.test(A.text()), A.text().slice(0, 600));
 });
 
 t('body sizes read in inches with US units and in cm without, under the same pin', () => {

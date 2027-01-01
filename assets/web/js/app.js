@@ -1150,7 +1150,7 @@
   var MSHEET = { bp: 'bp', kg: 'weight', mood: 'checkin', gut: 'bath', drink: 'drink', symptom: 'symptom' };
   // A number with nothing in it yet offers the sheet that logs it.
   var MLOG = { weight: ['kg', 'Log weight'], fatPct: ['kg', 'Log weight'], kcal: ['food', 'Log food'], protein: ['food', 'Log food'], energy: ['mood', 'Check in'], stress: ['mood', 'Check in'],
-    water: ['drink', 'Log a drink'], caffeine: ['drink', 'Log a drink'], alcohol: ['drink', 'Log a drink'], stool: ['gut', 'Log a visit'], bm: ['gut', 'Log a visit'], urine: ['gut', 'Log a visit'], pee: ['gut', 'Log a visit'],
+    water: ['drink', 'Log a drink'], caffeine: ['drink', 'Log a drink'], alcohol: ['drink', 'Log a drink'], stool: ['gut', 'Log a bathroom visit'], bm: ['gut', 'Log a bathroom visit'], urine: ['gut', 'Log a bathroom visit'], pee: ['gut', 'Log a bathroom visit'],
     careSym: ['symptom', 'Log a symptom'], careSev: ['symptom', 'Log a symptom'] };
   /* 0.83: skin temperature in the unit the person reads. The ring and every import keep it in °C; with US units it is
      shown in °F, like weight in pounds and water in fluid ounces. It is a difference from the person's own usual, so
@@ -1690,7 +1690,7 @@
     h += '<div class="glass card lines">' + ch.map(function (x) { return '<div class="line observation"><span class="k"><b>' + esc(x[0]) + '</b><i>' + esc(x[1]) + '</i></span></div>'; }).join('') + '</div>';
     if (W.rows.length) {
       h += '<div class="glass card">' + W.rows.map(function (r) {
-        return '<div class="row monrow"><span class="k">' + esc(r.label) + '<i class="mch">' + r.n + ' recorded days</i>' + (r.change ? '<i class="mch ' + r.tone + '">' + esc(r.change) + '</i>' : '') + '</span><span class="v"><b>' + esc(r.now) + '</b><i>' + (r.before !== null ? 'before ' + esc(r.before) : r.apart ? 'before, measured differently' : 'before –') + '</i></span></div>';
+        return '<div class="row monrow"><span class="k">' + esc(r.label) + (r.n < 7 && r.k !== 'active' ? '<i class="mch">' + r.n + ' of 7 days</i>' : '') + (r.change ? '<i class="mch ' + r.tone + '">' + esc(r.change) + '</i>' : '') + '</span><span class="v"><b>' + esc(r.now) + '</b><i>' + (r.before !== null ? 'before ' + esc(r.before) : r.apart ? 'before, measured differently' : 'before –') + '</i></span></div>';
       }).join('') + '</div>';
     }
     return h + '<p class="small muted" style="margin:4px 4px 0">Ring data on ' + W.ringDays + ' of 7 days, something logged on ' + W.logDays + '. What changed, not why: a difference is something to look into, not a cause.</p>';
@@ -1758,10 +1758,10 @@
   function bodyOff(d) { return /^(ill|rest)$/.test(bodyOf(d).k); }
   function visitData() {
     var d = today(), since = SC.addDays(d, -29), items = suppActive().map(function (x) {
-      var days = {}; LS.ofType(S, 'supplement').forEach(function (e) { if (e.day >= since && !e.skipped && isDoseOf(x, e)) days[e.day] = 1; });
+      var days = {}, from = ''; LS.ofType(S, 'supplement').forEach(function (e) { if (!isDoseOf(x, e)) return; if (!from || e.day < from) from = e.day; if (e.day >= since && !e.skipped) days[e.day] = 1; });
       var ings = Array.isArray(x.ings) && x.ings.length ? x.ings.map(function (g) { return g.n + ' ' + IG.fmtAmt(g.a) + (g.u ? ' ' + g.u : ''); }).join(', ') + ' per ' + (x.form || 'unit') : '';
       return { name: x.name + (x.brand ? ' (' + x.brand + ')' : ''), med: !!x.med, dose: doseText(x), times: suppSlots(x).map(function (s) { return s === 'bedtime' ? 'at bedtime' : todOf(s)[1].toLowerCase(); }).join(', '),
-        taken: Object.keys(days).length, of: 30, ings: ings, doc: String(x.doc || '').trim() };
+        taken: Object.keys(days).length, of: 30, since: from > since ? nice(from, true) : '', ings: ings, doc: String(x.doc || '').trim() };
     });
     var sym = {};
     S.log.forEach(function (e) {
@@ -1775,7 +1775,11 @@
       var e = runs(k[0]) ? SC.addDays(d, -1) : d, C = CL.compare(tpoints(k[0], spanDays(e, 30)), tpoints(k[0], spanDays(SC.addDays(e, -30), 30))), a = C.a, b = C.b; // one source, finished days
       if (a.n >= 5) numbers.push({ label: k[1], now: withUnit(mval(k[0], a.avg), MUNIT[k[0]]), before: b.n >= 5 ? withUnit(mval(k[0], b.avg), MUNIT[k[0]]) : '' });
     });
-    var labs = CR.labs(S.log).slice(0, 8).map(function (g) { return { name: g.name, value: (g.latest.entered || String(g.latest.value)) + (g.latest.unit ? ' ' + g.latest.unit : ''), day: nice(g.latest.day, true) }; });
+    // What a doctor asks about first. The average of whole readings, never one number without the other.
+    var bp = BP.pairs(S.log).filter(function (p) { return p.s && p.d && p.s.day >= since && p.s.day <= d; }), avg = function (k) { return Math.round(bp.reduce(function (n, p) { return n + +p[k].value; }, 0) / bp.length); };
+    if (bp.length) numbers.unshift({ label: 'Blood pressure at home', now: BP.words(avg('s'), avg('d')) + (bp.length > 1 ? ', average of ' + bp.length + ' readings' : ', one reading'), before: '' });
+    // Gym bests, blood pressure and ratings have their own places: only lab results here, a whole report of them.
+    var labs = CR.labs(S.log).filter(function (g) { return CL.labLike(g.name); }).slice(0, 30).map(function (g) { return { name: g.name, value: (g.latest.entered || String(g.latest.value)) + (g.latest.unit ? ' ' + g.latest.unit : ''), day: nice(g.latest.day, true) }; });
     var care = CR.history(S.log).slice(0, 4).map(function (e) { return { title: CR.title(e), day: nice(e.day, true) }; });
     return VS.build({ date: nice(d), items: items, note: (S.visit || {}).note, symptoms: symptoms, numbers: numbers, labs: labs, care: care, checks: checkNotes() });
   }
@@ -4363,8 +4367,11 @@
     if (k === 'HRV last night' || k === 'HRV over 7 days') return with_(atNormal ? 'Lift your HRV above your normal' : 'Help your HRV recover', S.sample ? null : held('hrv') || factorFor('HRV'), null);
     if (k === 'Heart rate asleep') return with_(atNormal ? 'Bring your heart rate asleep below your normal' : 'Help your heart rate settle at night', S.sample ? null : held('hrv') || factorFor('Overnight heart rate', true), null);
     if (k === 'Aerobic minutes') {
-      var eq = wk.mod + 2 * wk.vig, more = Math.min(60, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
-      return with_(roadTitle() || 'Add about ' + more + ' minutes of cardio this week', { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, { todo: 'Easy cardio', at: 1020 });
+      // What the week's own target still needs, when that is less: two different numbers for one week read as a mistake.
+      // From Sunday 5 PM its reminder is for Monday, so it is next week's.
+      var nx = new Date(), nextWk = nx.getDay() === 0 && nx.getHours() >= 17, wkb = S.sample || nextWk ? null : weekBudget(), need = wkb && wkb.goal > wkb.done ? Math.ceil((wkb.goal - wkb.done) / 10) * 10 : 60;
+      var eq = wk.mod + 2 * wk.vig, more = Math.min(60, need, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
+      return with_(roadTitle() || 'Add about ' + more + ' minutes of cardio ' + (nextWk ? 'next week' : 'this week'), { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, { todo: 'Easy cardio', at: 1020 });
     }
     if (k === 'Strength') {
       var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5); step('strength', wk.str, lift);
@@ -4551,7 +4558,7 @@
     { k: 'labs', n: 'Blood work', s: 'Labs', ic: 'flask', c: 'aqua', wh: ['blood'], t: [], more: [], log: ['blood', 'Add results'] },
     { k: 'mind', n: 'Mood', s: 'Mood', ic: 'face', c: 'peri', m: 'energy', tag: 'Energy', keys: ['energy', 'stress'], wh: ['mood'], t: [], more: [], log: ['mood', 'Check in'] },
     // Private: the first page and the full list name it and nothing more.
-    { k: 'priv', n: 'Bathroom and care', s: 'Care', ic: 'care', c: 'violet', quiet: true, keys: ['stool', 'bm', 'urine', 'pee', 'careOral', 'careEye', 'careSkin', 'careSym', 'careSev', 'libido', 'erect', 'sexN'], wh: ['gut', 'teeth'], t: [], more: [], log: ['gut', 'Log a visit'] }
+    { k: 'priv', n: 'Bathroom and care', s: 'Care', ic: 'care', c: 'violet', quiet: true, keys: ['stool', 'bm', 'urine', 'pee', 'careOral', 'careEye', 'careSkin', 'careSym', 'careSev', 'libido', 'erect', 'sexN'], wh: ['gut', 'teeth'], t: [], more: [], log: ['gut', 'Log a bathroom visit'] }
   ];
   // Where a link to one of the old topics leads now.
   var SUBJOLD = { recovery: 'heart', stress: 'heart', activity: 'move', habits: 'mind', gut: 'priv', sexual: 'priv', care: 'priv' };
@@ -13768,7 +13775,7 @@
   // What to do about one area: how to get its first rating, or what would raise it.
   function whDo(k, a) {
     var go = function (title, text, btn) { return { title: title, text: text, act: 'mwhgo', id: k, btn: btn }; }, page = function (title, text, id, btn) { return { title: title, text: text, act: 'mopen', id: id, btn: btn }; };
-    if (a.cap) return go(a.cap.title, a.cap.text, { sleep: 'Tonight’s plan', bp: 'Log a reading', blood: 'Open labs', mood: 'Check in', gut: 'Log a visit', weight: '' }[k]);
+    if (a.cap) return go(a.cap.title, a.cap.text, { sleep: 'Tonight’s plan', bp: 'Log a reading', blood: 'Open labs', mood: 'Check in', gut: 'Log a bathroom visit', weight: '' }[k]);
     if (a.state === null) return {
       sleep: { title: 'Wear your ring tonight', text: 'Sleep gets its first rating after 14 nights.' },
       fit: S.sample || S.hrAge && S.sex ? { title: 'Add a fitness test', text: 'A timed mile walk, a 1.5 mile run or a lab test all count.', act: 'mroadfit', id: '', btn: 'Add a test' } : { title: 'Add your age and sex', text: 'Fitness is compared with people like you.', act: 'mwhopen', id: 'fit', btn: 'Add them' },
@@ -13779,7 +13786,7 @@
       food: go('Log one full day of food', 'Then tap “That’s all” in the evening review. Seven days like that give a rating.', 'Log food'),
       weight: { title: 'Measure your waist', text: 'Halfway between your lowest rib and the top of your hip, after breathing out.', act: 'mwhopen', id: 'weight', btn: 'Add waist and height' },
       mood: go('Check in with how you feel', 'Ten days with a mood give a rating.', 'Check in'),
-      gut: go('Log your next bathroom visit', 'Seven days with a stool type give a rating.', 'Log a visit'),
+      gut: go('Log your next bathroom visit', 'Seven days with a stool type give a rating.', 'Log a bathroom visit'),
       teeth: go('Log your brushing tonight', 'Morning and night on 7 days give a rating.', 'Log it'),
       check: go('See which checkups are due', 'A few quick questions, and a rough guess is fine.', 'Start') }[k];
     var good = a.state === 2, R = function (re) { return a.rows.some(function (r) { return re.test(r.join(' ')); }); };
@@ -13793,7 +13800,7 @@
       food: go(R(/over the limit/) ? 'Swap one packaged food a day' : 'Protein and fiber at every meal', R(/over the limit/) ? 'Most salt and saturated fat come from packaged and restaurant food.' : 'Beans, lentils, Greek yogurt, fish, oats and berries go a long way.', 'Log food'),
       weight: a.thin ? { title: 'Talk to your doctor about your weight', text: 'It is on the low side for your height.', act: '', id: '', btn: '' } : { title: good ? 'Measure again in a month' : 'Protein, strength and steady sleep', text: good ? 'Same spot, same time of day.' : 'They help the waist come down while keeping muscle. Slow is fine.', act: '', id: '', btn: '' },
       mood: go('A walk outside and someone you trust', good ? 'They keep a good stretch going.' : 'A steady bedtime helps too. If low days keep coming, talk to your doctor or a therapist. It is very treatable.', 'Check in'),
-      gut: go('Fiber, water and a walk', good ? 'Keep them steady.' : 'Add fiber slowly over a week or two. If it doesn’t settle in a few weeks, tell your doctor.', 'Log a visit'),
+      gut: go('Fiber, water and a walk', good ? 'Keep them steady.' : 'Add fiber slowly over a week or two. If it doesn’t settle in a few weeks, tell your doctor.', 'Log a bathroom visit'),
       teeth: go('Floss right after brushing at night', 'Two minutes of brushing, morning and night, comes first.', 'Log it'),
       check: S.checks && S.checks.list && / due$/.test(a.say) ? go('Book what is due', a.say + '.', 'Open checkups') : go(good ? 'Nothing to book' : /dental/.test(a.say) ? 'Book a dental visit' : /Blood work/.test(a.say) ? 'Ask for a repeat blood test' : 'Book a checkup', good ? 'Add the next date when you book it.' : 'If you have been, add the visit here.', 'Open checkups') }[k];
   }
