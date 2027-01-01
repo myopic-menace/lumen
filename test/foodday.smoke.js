@@ -64,7 +64,7 @@ check('Today has one card, with the meal that is due as one tap', (A.html().matc
   var h = A.html();
   check('the Food page shows calories only up top', /<div class="logstats n1"[^>]*><div><b>805<\/b><span>kcal<\/span>/.test(h));
   check('no breakfast, lunch or dinner headings on Ev\'s phone', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h));
-  check('the Huel Shake checklist: 2 of 5 today, five rows, 11:00 due with Had It', /<h2[^>]*>Huel Shake<\/h2><small class="muted">2 of 5 today/.test(h) && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lzhad" data-id="r1@11:00"/.test(h));
+  check('the Huel Shake checklist: 2 of 5 today, five rows, 11:00 due with Had It', /<h2[^>]*>Huel<\/h2><small class="muted">2 of 5 today/.test(h) && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lzhad" data-id="r1@11:00"/.test(h));
   check('done rows say when, later rows say their time', /<b>7:00 Shake<\/b><small>Had it 7:04 AM/.test(h) && /<b>1:50 Shake<\/b><small>1:50 PM/.test(h));
   check('Search and Scan lead the page, then favorites (not the shake itself), then the checklist', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('data-act="lzscan"') && h.indexOf('data-act="lzscan"') < h.indexOf('class="glass card fd-rt"') && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h) && h.indexOf('data-act="lzfind"') < h.indexOf('class="logstats'));
   check('Today so far is in time order', /Today so far/.test(h) && h.indexOf('7:04 AM') < h.indexOf('9:10 AM') && h.indexOf('9:10 AM') < h.indexOf('9:40 AM'));
@@ -85,7 +85,7 @@ check('Today has one card, with the meal that is due as one tap', (A.html().matc
   A.click('lztick', 'r1@13:50');
   check('ticking a done one takes it back', !A.saved().log.some(function (x) { return x.slot === 'r1@13:50' && !x.del; }));
   A.click('lzother', 'r1@13:00');
-  check('Other Food opens the food search for that slot', /Add lunch/.test(A.html()));
+  check('Other Food opens the food search for that slot', /Add food/.test(A.html()));
   A.click('lfood', 'fcof');
   var oth = A.saved().log.filter(function (x) { return x.name === 'Black Coffee' && x.slot === 'r1@13:00' && !x.del; })[0];
   check('what you add there counts for that slot', !!oth);
