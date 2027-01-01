@@ -107,7 +107,7 @@
   function sundayNow(m) { var o = m.sunday && m.look && !m.sample && now(m); return !!o && (m.sizeOn || m.late || !o.btn); }
   function sunday(m) {
     var L = m.look, n = L.steps.length, met = L.steps.filter(function (s) { return s.got === 'all' || s.got === 'close'; }).length, off = L.sick || L.away, g = (m.goals || [])[0];
-    var d = count(dots(m), 'done'), head = off ? (L.sick ? 'A week to recover' : 'A week away') : d ? d + (d === 1 ? ' day done' : ' days done') : 'A quiet week';
+    var d = count(dots(m), 'done'), head = off && d < 3 ? (L.sick ? 'A week to recover' : 'A week away') : d ? d + (d === 1 ? ' day done' : ' days done') : 'A quiet week';
     var line = g && !off && g.from !== null && g.now !== null && (g.less ? g.now < g.from : g.now > g.from) ? g.name + ' went from ' + unit(g, g.from) + ' to ' + unit(g, g.now) + '.' : off || !met ? LESS : met === n ? (n === 1 ? 'Your goal was met, or close to it.' : 'Every goal was met, or close to it.') : met + ' of ' + n + ' goals were met, or close to it.';
     if (!off && L.change > 0) line += ' Your score went up ' + L.change + '.';
     var size = m.sizeOn ? '<p class="ro-ask">How should next week be?</p><div class="ro-size" role="group" aria-label="Size of next week">' + [['less', 'Easier'], ['same', 'Same'], ['more', 'A bit more']].map(function (x) { return '<button class="chip' + (m.size === x[0] ? ' on' : '') + '" data-act="mroadsize" data-id="' + x[0] + '" aria-pressed="' + (m.size === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '';

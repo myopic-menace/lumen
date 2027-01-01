@@ -1930,6 +1930,7 @@
     if (coachAct(a, id)) return true;
     if (a === 'mopen') {
       if (id === 'roadmap' && !S.sample && !S.longPlan?.seen) { S.longPlan = Object.assign({}, S.longPlan, { seen: true }); save(); }
+      if (id === 'roadmap') roadAsked();
       // A page opened from the Roadmap goes back to the Roadmap, and from there to where the Roadmap was opened.
       var from = met && (met.page === 'roadmap' || met.from === 'roadmap') && id !== 'roadmap' ? 'roadmap' : null, home = from ? (met.page === 'roadmap' ? met.back : met.home) : undefined;
       if (id === 'whole') { wholeOpen(tab === 'trends' ? 'trends' : null); return true; }
@@ -2143,6 +2144,26 @@
     }
     return cache[k] = PK.slide(W);
   }
+  // What sits on top is opened with the roadmap a few times at most: unanswered on three days, it steps back for two weeks as if put off.
+  var ASKED = 3, ASKOFF = 14;
+  function roadAsked() {
+    var f = !S.sample && roadLead(); if (!f || f.kind !== 'check' && f.kind !== 'extra' || new Date(today() + 'T12:00:00Z').getUTCDay() === 0) return; // Sunday's look-back has the top
+    var key = roadKey(f), more = f.item && f.item.more || 0, A = (S.longPlan || {}).asked, a = A && A[key], t = today(), from = SC.addDays(t, -ASKOFF);
+    var days = a && a.more === more ? a.days.filter(function (d) { return d > from && d < t; }) : []; if (a && a.more === more && a.days.indexOf(t) >= 0) return;
+    S.longPlan = Object.assign({}, S.longPlan, { asked: Object.assign({}, A, { [key]: { more: more, days: days.concat(t) } }) }); save();
+  }
+  function roadKey(f) { return f.kind === 'check' ? 'check:' + f.k : f.k; }
+  // Put off by hand, or stepped back by itself: { key: the day it may ask again }.
+  function roadOffs() {
+    var P = S.longPlan || {}, o = Object.assign({}, P.off), A = P.asked || {}, t = today();
+    Object.keys(A).forEach(function (k) { var l = A[k].days, e = l[l.length - 1], until = SC.addDays(e || t, ASKOFF); if (l.length >= ASKED && e < t && until > t && !(o[k] > until)) o[k] = until; });
+    return o;
+  }
+  // One was put off or stepped back within the week, so the next one waits its turn. What he took on, or handed to the doctor, isn't a refusal.
+  function roadRested() {
+    var o = roadOffs(), T = (S.longPlan || {}).taken || {}, t = today();
+    return Object.keys(o).some(function (k) { return k !== 'slide' && !T[k] && o[k] > SC.addDays(t, (/^check:/.test(k) ? 14 : 30) - 7); });
+  }
   function roadFront() {
     if (S.sample) return null; var k = 'front:' + today(); if (k in cache) return cache[k];
     var R = road(), t = today(), ago = function (d) { return d ? Math.max(0, Math.round((Date.parse(t) - Date.parse(d)) / 864e5)) : null; }, wk = function (n) { return n === null ? null : Math.floor(n / 7); };
@@ -2150,11 +2171,11 @@
     var v = vo2For(t), vd = v && v.measured ? v.day : null, pu = pushFor(t), wa = LS.ofType(S, 'measure').filter(function (e) { return e.site === 'waist' && e.cm > 0 && e.day <= t; }).pop(), slide = roadSlide(), off = unwell(t) || bodyNow().k === 'care', tall = bodySize(t).cm;
     var drinks = LS.ofType(S, 'alcohol').filter(function (e) { return e.day > SC.addDays(t, -28) && e.day <= t && e.drinks > 0; }).reduce(function (n, e) { return n + +e.drinks; }, 0) / 4;
     var days = [vd, pu && pu.day, wa && wa.day, P.days.length >= 3 ? bp : null].filter(Boolean).map(ago);
-    var o = PK.front({ today: t, slide: slide, steps: off ? [] : R.plan.steps.filter(function (s) { return !s.paused; }), off: (S.longPlan || {}).off, lastCheck: days.length ? Math.min.apply(null, days) : null,
+    var o = PK.front({ today: t, slide: slide, steps: off ? [] : R.plan.steps.filter(function (s) { return !s.paused; }), off: roadOffs(), rested: roadRested(), lastCheck: days.length ? Math.min.apply(null, days) : null,
       checks: PK.checks({ age: +S.hrAge || 0, sex: S.sex, size: R.P.who.noSize, vo2wk: wk(ago(vd)), pushwk: wk(ago(pu && pu.day)), bp: { days: P.days.length, wk: wk(ago(bp)), high: P.days.length > 0 && high }, waistwk: tall ? wk(ago(wa && wa.day)) : 0, smoke: smokes(t), slide: !!slide, safe: roadSafe(), off: off }),
       extras: off ? [] : PK.extras({ sex: S.sex, smoke: smokes(t), bp: P.s && P.d ? { s: P.s, d: P.d, days: P.days.length } : null, drinks: drinks, waist: wa && tall ? wa.cm / tall : null, okHard: roadSafe() }) });
     if (!o || o.kind === 'step') return cache[k] = o;
-    var key = o.kind === 'check' ? 'check:' + o.k : o.k, go = o.note ? ['mroadnote', key] : o.kind === 'extra' ? ['mroadtake', key] : { size: R.P.who.noSize === 'weight' ? ['mwhgo', 'kg'] : ['mwhopen', 'weight'], smoke: ['bsmoke', 'n'], bp: ['mwhgo', 'bp'], push: ['mroadfit', 'push'], test: walkTest() ? [walkTest(), ''] : ['mroadfit', ''], waist: ['mwhopen', 'weight'] }[o.k];
+    var key = roadKey(o), go = o.note ? ['mroadnote', key] : o.kind === 'extra' ? ['mroadtake', key] : { size: R.P.who.noSize === 'weight' ? ['mwhgo', 'kg'] : ['mwhopen', 'weight'], smoke: ['bsmoke', 'n'], bp: ['mwhgo', 'bp'], push: ['mroadfit', 'push'], test: walkTest() ? [walkTest(), ''] : ['mroadfit', ''], waist: ['mwhopen', 'weight'] }[o.k];
     if (o.k === 'size' && o.kind === 'check') { o.step = 'Add your ' + R.P.who.noSize; if (!/and/.test(R.P.who.noSize)) { o.btn = 'Add it'; o.why = 'Your fitness number needs it. One minute.'; } }
     if (o.k === 'smoke' && o.kind === 'check') { o.step = 'Do you smoke?'; o.btn = 'No'; }
       o.act = go[0]; o.id = go[1]; o.alts = (o.k === 'smoke' && o.kind === 'check' ? [{ act: 'bsmoke', id: 'y', btn: 'Yes' }] : []).concat({ act: 'mroadoff', id: key, btn: 'Not now' });
@@ -2395,7 +2416,7 @@
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort();
     var G = !S.sample && gymToday(), gs = G && !G.done && o && o.min && o.k === (G.kind === 'lift' ? 'strength' : 'easy') ? gymSay() : null;
     return { now: D && roadNow(o, D), dots: D && D.dots, spare: D && { left: D.left, of: LL.SPARE }, size: pick && pick.week === nm ? pick.v : '', sizeOn: !S.sample && sun && P.mode !== 'rest' && P.steps.some(function (s) { return LD.FIELD[s.k] || s.k === 'steps'; }), life: R.life.k,
-      gym: gs ? { name: gs[0], sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
+      gym: gs ? { name: gs[0] + (G.kind === 'easy' && G.min ? ', ' + G.min + ' minutes' : ''), sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
       nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
       sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), taken: (S.longPlan || {}).taken, folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
   }
