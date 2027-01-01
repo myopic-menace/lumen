@@ -2994,3 +2994,57 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 /* The small "i" shares a line with what it explains. */
 .view .pt-rem + .hl-i, .view .pt-bars + .hl-i, .view .linkbtn + .hl-i { margin-top: -44px; } .view .pt-rem:has(+ .hl-i) { max-width: calc(100% - 52px); }
 .view .mh-i .hl-i { margin-top: -58px; margin-bottom: 14px; } .view .wh-step .hl-i { margin-top: -34px; } .view .wh-step b { padding-right: 44px; } .view .kicker.mv7 + .hl-i { margin-top: -28px; }
+
+/* ---------- quiet lists: a card of one-line rows (Everett's nine picks, Jan 1 2027; docs/TRENDS.md, Calm by default) ---------- */
+.view .glass.card.ql, .sheet .glass.card.ql { display: block; padding-top: 4px !important; padding-bottom: 4px !important; }
+.qr, .qf > summary, .ql .tgq, .sqr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; border: 0; background: none; color: var(--sk-text); text-align: left; }
+.ql > * + *, .ql .mgrp + .mgrp, .qb > .qr + .qr, .qb > .qf + .qf, .qb > .qr + .qf, .qb > .qf + .qr, .qb > .tgq + .tgq { border-top: 1px solid var(--line); }
+.ql > .hint, .ql > .hint + .btn, .ql > .inrow, .ql > .btn, .ql > .glass, .ql > p { border-top: 0; }
+.qr b, .qf > summary b, .tq b { flex: 1 1 auto; min-width: 0; padding: 8px 0; font: 500 16.5px/1.3 var(--sk-body); color: var(--sk-text); overflow-wrap: anywhere; }
+.qr i, .qf > summary i, .tq i { flex: 0 1 auto; min-width: 0; max-width: 62%; font: 400 15px/1.3 var(--sk-body); font-style: normal; color: var(--sk-muted-frost); text-align: right; overflow-wrap: anywhere; }
+.qr i .n, .qf > summary i .n { font-size: 17px; color: var(--sk-text); } .ql i em { font-style: normal; font-weight: 500; white-space: nowrap; } .ql i em.up, .ql i .ok { color: var(--sk-a1); } .ql i em.dn { color: var(--rose); } .ql i em .ic { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; color: var(--sk-a1); }
+.ql i small { font-size: 14px; color: var(--sk-muted-frost); }
+.qr > .ic:first-child { flex: none; width: 20px; height: 20px; color: var(--sk-muted-frost); }
+.qr .chev, .qf > summary > .ic { flex: none; width: 18px; height: 18px; color: var(--sk-muted-frost); }
+.qf > summary { list-style: none; font: inherit; } .qf > summary > .ic { transition: transform .2s ease; } .qf[open] > summary > .ic { transform: rotate(180deg); }
+.qf > summary::-webkit-details-marker, .tq > summary::-webkit-details-marker, .dotm > summary::-webkit-details-marker { display: none; }
+.qf > summary::after, .tq > summary::after, .dotm > summary::after { content: none !important; }
+.qb { padding: 0 0 14px; } .qb > p, .tq > p { margin: 0 0 12px; font: 400 15px/1.45 var(--sk-body); color: var(--sk-muted-frost); } .qb > p:last-child { margin-bottom: 2px; }
+.view .qb > .glass { margin: 0 0 8px; padding: 0 !important; background: none !important; box-shadow: none !important; border: 0; backdrop-filter: none; } .view .qb > .glass::before, .view .qb > .glass::after { content: none !important; }
+.qb > .btn:last-child, .qb > .row2:last-child { margin-bottom: 0; } .qb > .kicker { margin: 10px 0 4px; } .qb > .hl-quiet { margin-bottom: 0; }
+.ql > .qr:only-child, .ql > .qf:only-child > summary { min-height: 52px; }
+/* A switch: the words open what it does, the switch itself is its own button. */
+.tgq { display: flex; align-items: flex-start; gap: 14px; } .tgq + .tgq { border-top: 1px solid var(--line); }
+.ql .tgq { align-items: flex-start; min-height: 56px; }
+.tq { flex: 1; min-width: 0; } .tq > summary, div.tq { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; min-height: 56px; list-style: none; } .tq i { margin-left: auto; }
+.tq b { flex: 0 1 auto; }
+.tgq > .tgl { flex: none; width: auto; min-width: 54px; min-height: 56px; margin: 0; padding: 0; border: 0; background: none; }
+.qsw > .hint { margin-top: 0; }
+/* One dose: the box takes it, the name opens the rest. */
+.sqr { align-items: flex-start; gap: 2px; } .sqt { flex: none; display: grid; place-items: center; width: 44px; height: 56px; margin-left: -10px; border: 0; background: none; }
+.qgrp, .labday { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; } .qgrp .kicker, .labday .kicker { margin: 0 !important; } .view .qgrp .linkbtn { min-height: 44px; margin: 0; } .qgrp .small { color: var(--sk-muted-frost); }
+.view .glass.card.ql.dose-list { padding-bottom: 6px !important; } .ql .tq .chips { margin: 0 0 14px; }
+/* The three dots at the top of a page. */
+.dotm { position: relative; flex: none; } .dotm > summary { display: grid; place-items: center; width: 44px; height: 44px; list-style: none; cursor: pointer; } .view .dotm > summary { background: none !important; box-shadow: none !important; }
+.dotp { position: absolute; right: 0; top: 48px; z-index: 30; width: max-content; min-width: 210px; max-width: min(300px, 82vw); padding: 6px 18px; border-radius: 22px; background: #232a52; box-shadow: 0 14px 40px rgba(5, 8, 30, .5), inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.dotp button { display: block; width: 100%; min-height: 50px; padding: 8px 0; border: 0; background: none; color: #fff; text-align: left; font: 400 16px/1.3 var(--sk-body); } .dotp button + button { border-top: 1px solid rgba(255, 255, 255, .12); }
+.fhdr:has(.dotm), .whead:has(.dotm) { position: relative; z-index: 20; } .fend { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* Foods, pinned numbers, today's lifting, tonight. */
+.view .food-picks .line { min-height: 56px; padding: 4px 0; } .view .food-picks .line .k { display: flex; align-items: center; gap: 12px; min-height: 48px; } .view .food-picks .line .k b { flex: 1; min-width: 0; font: 500 16.5px/1.3 var(--sk-body); } .view .food-picks .line .k i { flex: none; font: 400 15px/1.3 var(--sk-body); color: var(--sk-muted); } .food-picks .k em { font-style: normal; color: var(--sk-a1); }
+.view .food-picks .again { align-items: flex-start; } .again .tq b { flex: 1; } .again .addb { margin-top: 5px; } .view .food-picks .addb { width: 44px; height: 44px; } .view .pin-head .linkbtn { min-height: 44px; margin: 0; }
+.pin-list .pn > span { flex: 1; min-width: 0; } .pin-list .pn b { display: block; padding: 0; } .pin-list .pn small { display: block; margin-top: 2px; font-size: 13px; color: var(--sk-muted-frost); } .pin-list .pn { padding: 8px 0; } .pin-list .pn > i { flex: none; max-width: 42%; min-width: 74px; font-size: 17px; color: var(--sk-text); } .pin-list .pn > svg { flex: none; width: 64px; height: 28px; }
+.view #metric-groups.ql .mgrp { padding: 0 !important; margin: 0 !important; } #metric-groups.ql .mgh { min-height: 56px; gap: 12px; } #metric-groups.ql .mgh > .ic:first-child { width: 20px; height: 20px; } #metric-groups.ql .mgh b { font: 500 16.5px/1.3 var(--sk-body); } #metric-groups.ql .mgh em { font: 400 15px/1.3 var(--sk-body); color: var(--sk-muted-frost); }
+.view .liftnow h2 { margin: 6px 0 4px; font: 300 27px/1.2 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; } .view .liftnow p { margin: 0 0 6px; } .liftnow .btn { margin: 12px 0 0; }
+.view .glass.card.tn-plan { padding-top: 8px; padding-bottom: 8px; } .tn-plan .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.bedhero { position: relative; } .bedhero .hl-i[open] p { text-align: center; } .bedhero .hl-i summary { position: absolute; right: 12px; top: 10px; margin: 0; }
+.labday { margin: 4px 0 6px; flex-wrap: wrap; } .labday .hl-i { margin: 0; } .labday .hl-i summary { margin: 0 -10px 0 auto; } .labday .hl-i[open] { flex-basis: 100%; }
+.setkick2 .kicker { margin-bottom: 0; } .setkick2 { flex-wrap: wrap; } .setkick2 .hl-i[open] { flex-basis: 100%; }
+@media (max-width: 345px) { .qr, .qf > summary { gap: 8px; } .qr b, .qf > summary b, .tq b { font-size: 15.5px; } .qr i, .qf > summary i, .tq i { font-size: 14px; } .pin-list .pn > svg { display: none; } .dotp { min-width: 190px; } }
+.sqr .tq > summary, .again .tq > summary { flex-wrap: nowrap; }
+.fhdr:has(.dotm) { gap: 8px 10px; } .fhdr:has(.dotm) h2 { flex: 1 1 auto; } .fhdr:has(.dotm) .whenchip > .ic:first-child { display: none; }
+.ql .sqr .tq i { flex: none; max-width: 45%; }
+.view .ql .qb > .glass.glass { border: 0 !important; box-shadow: none !important; }
+.qb > .btn + p { margin-top: 12px; } .qsw > .hint.first { margin: 14px 0 6px; } .ql > .btn { margin: 8px 0 12px; }
+.labday, .setkick2 { position: relative; } .labday .hl-i summary, .setkick2 .hl-i summary { position: absolute; right: -10px; top: 2px; margin: 0; } .setkick2 .hl-i { margin: 0; } .setkick2 { min-height: 44px; margin-bottom: 8px; } .setkick2 .kicker { margin-top: 0; margin-bottom: 0; } .labday .hl-i[open] p, .setkick2 .hl-i[open] p { margin: 4px 0 8px; }
+.view .fd-set > .seg:only-child { margin: 0; }
+@media (max-width: 370px) { .fhdr:has(.dotm) h2:not(.ttlin) { letter-spacing: .02em !important; overflow-wrap: normal; font-size: 15.5px !important; } .fhdr:has(.dotm) { gap: 6px; } .fhdr:has(.dotm) .whenchip { padding: 0 12px; } }

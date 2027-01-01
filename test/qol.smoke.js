@@ -73,14 +73,14 @@ function foods(day) { return st().log.filter(function (e) { return e.type === 'f
   ctx.Lumen.runAction('flow', 'nonsense');
   check('an unknown shortcut falls back to Today', !/ci-energy/.test(html()));
   ctx.Lumen.runAction('flow', 'food');
-  check('the Food shortcut opens food, with yesterday\'s meal offered', /Same as yesterday/.test(html()) && /Oats \(80 g\) \+ Eggs \(2 eggs\)/.test(html()) && /data-act="ffyest"/.test(html()));
+  check('the Food shortcut opens food, with yesterday\'s meal offered', /Same \w+ as yesterday/.test(html()) && /Oats \(80 g\) \+ Eggs \(2 eggs\)/.test(html()) && /data-act="ffyest"/.test(html()));
   click('ffyest');
   var t = foods(d);
   check('one tap adds yesterday\'s meal at the same portions, now', t.length === 2 && t.some(function (e) { return e.name === 'Oats' && e.qty === 80 && e.kcal === 300 && e.meal === meal; }) && t.some(function (e) { return e.name === 'Eggs' && e.qty === 2; }));
-  check('the offer goes away once the meal has food', !/Same as yesterday/.test(html()) && /2 added/.test(html()));
+  check('the offer goes away once the meal has food', !/Same \w+ as yesterday/.test(html()) && /2 added/.test(html()));
   click('ffundo');
   check('Undo last takes back the whole repeated meal', foods(d).length === 0);
-  check('and the offer is back', /Same as yesterday/.test(html()));
+  check('and the offer is back', /Same \w+ as yesterday/.test(html()));
   click('ffyest'); click('fback');
   click('lpane', 'food');
   check('the Food view shows what is left of the protein target', /22 g 2\/2 foods · target 150 g · 128 g to go · partial, so far/.test(html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')));

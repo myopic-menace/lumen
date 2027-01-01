@@ -437,12 +437,12 @@ check('0.140: a subject shows its number, seven days and a row for each reading'
 A.click('vopen', 'sleep:deep');
 check('Back goes chart, subject, list', /<h2>Deep sleep<\/h2>/.test(A.html()) && A.back() && /<h1>Sleep<\/h1>/.test(A.html()) && A.back() && /data-act="vtopic"/.test(A.html()), A);
 A.click('vall');
-check('All metrics shows the starred ones, then the groups with none open', count(A, /class="ptile"/g) === 3 && ['sleep', 'heart', 'move', 'fit', 'body', 'mind', 'food', 'priv'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && !/id="metric-groups" hidden/.test(A.html()) && !/class="trow"/.test(A.html()), A);
+check('All metrics shows the starred ones, then the groups with none open', count(A, /class="qr pn"/g) === 3 && ['sleep', 'heart', 'move', 'fit', 'body', 'mind', 'food', 'priv'].every(function (k) { return A.html().indexOf('data-act="vgrp" data-id="' + k + '"') > 0; }) && !/id="metric-groups" hidden/.test(A.html()) && !/class="trow"/.test(A.html()), A);
 A.click('vgrp', 'recovery');
 check('a group opens to its metrics, each a row with its average', /data-act="vopen" data-id="recovery:hrv"><span class="tn">HRV<\/span>.*?<b class="tvv">\d+ <small>ms<\/small><\/b>/.test(A.html()) && /data-id="recovery:hrAvg"/.test(A.html()), A);
 A.click('vlistoff'); A.click('vsearch');
 A.type('tq', 'heart');
-check('search narrows the list to the matches, across areas', /data-id="recovery:rhr"/.test(A.els.tlist.innerHTML) && !/data-id="sleep:total"/.test(A.els.tlist.innerHTML) && !/class="ptile"/.test(A.els.tlist.innerHTML), A);
+check('search narrows the list to the matches, across areas', /data-id="recovery:rhr"/.test(A.els.tlist.innerHTML) && !/data-id="sleep:total"/.test(A.els.tlist.innerHTML) && !/class="qr pn"/.test(A.els.tlist.innerHTML), A);
 A.type('tq', '');
 A.click('vopen', 'sleep:total'); A.range(30);
 check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m average ([↑↓] \d+ min vs|About the same as) the 30 days before/.test(A.text()), A);
@@ -494,14 +494,14 @@ check('calorie comparisons use the calorie source even when steps came from Fit'
   check('the week leaves out the partial day and other source', /420 active calories a day/.test(a.text()),a);
   a.click('vtab','metrics');
   a.click('vall'); a.range(30);
-  check('pinned calories omit today and other sources', /Active calories<b>420 kcal/.test(a.html()), a);
+  check('pinned calories omit today and other sources', /<b>Active calories<\/b>(?:(?!<\/button>)[\s\S])*<i>420 kcal<\/i>/.test(a.html()), a);
   a.click('vopen', 'activity:activeCal');
   check('the detailed average agrees', /420 kcal average/.test(a.text()), a);
   a.click('vcmp');
   check('Back dismisses comparison before leaving the chart', a.back() && /class="tchart"/.test(a.html()) && !/role="dialog"/.test(a.html()), a);
   s.trendPins = [];
   const b = app(s, { clock: { now: NOON } }); b.tab('trends'); b.click('vtab','metrics'); b.click('vall');
-  check('removing every pin offers a way back without silently restoring defaults', /Star a number to keep it here/.test(b.text()) && /data-act="vgrp"/.test(b.html()) && !/class="ptile"/.test(b.html()), b);
+  check('removing every pin offers a way back without silently restoring defaults', /Star a number to keep it here/.test(b.text()) && /data-act="vgrp"/.test(b.html()) && !/class="qr pn"/.test(b.html()), b);
 }
 // Thin data.
 A = app(nights(fresh(), DAY, 2), { clock: { now: NOON } }); A.tab('trends');
@@ -537,7 +537,7 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
   check('0.97: steps cost points, with the walk days against the others as bars', /Walk about [\d,]+ more steps a day \+\d+ Movement Walk logged 7,\d+ No walk 4,\d+ \d+ and \d+ days [^]*?Days with a logged walk go further\./.test(a.text()) && clean(a), a);
   check('0.97: at most one card for each score, the biggest gain first', (() => { const g = [...a.html().matchAll(/class="pt-gain"[^>]*data-id="(\w+)"[^>]*><b>\+(\d+)<\/b>/g)].map(m => [m[1], +m[2]]); return g.length > 0 && g.length <= 3 && new Set(g.map(x => x[0])).size === g.length && g.every((x, i) => !i || g[i - 1][1] >= x[1]) && g.every(x => x[1] >= 3); })(), a);
   // Today's Movement is not over: changing it changes nothing here.
-  const tile = B => { B.click('vtopic', 'move'); return /<button data-act="vpts" data-id="activity">[\s\S]*?<\/button>/.exec(B.html())[0]; };
+  const tile = B => { B.click('vtopic', 'move'); return /<button class="qr" data-act="vpts" data-id="activity">[\s\S]*?<\/button>/.exec(B.html())[0]; };
   const later = JSON.parse(JSON.stringify(ws)); later.days[DAY].steps = 22000; later.days[DAY].activeCal = 1500;
   const b = app(later, { clock: { now: NOON } }); b.tab('trends');
   check('0.97: today\'s unfinished movement is left out of the Movement score', tile(a) === tile(b), b);
@@ -1019,19 +1019,19 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
 
   // Goals: the weight behind the ring's calorie estimates follows the log, in the person's units and with a readable date.
   var G3 = app(nights(fresh(), DAY, 20), { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
-  check('0.83: with no weight anywhere, Goals says the calorie estimates use a default', /Weight for ring calories 165 lb · a default until you log your weight/.test(G3.text()) && !/data-act="use-weight"/.test(G3.html()), G3);
+  check('0.83: with no weight anywhere, Goals says the calorie estimates use a default', /Weight for ring calories 165 lb A default until you log your weight/.test(G3.text()) && !/data-act="use-weight"/.test(G3.html()), G3);
   var gw = nights(fresh(), DAY, 20); LS.add(gw, 'weight', { kg: 81.36 }, { at: ago(1) + 'T07:00' });
   G3 = app(gw, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
-  check('0.83: a logged weight is used without tapping anything, shown in pounds with a plain date', /Weight for ring calories 179\.4 lb · from your log, Dec 12/.test(G3.text()) && !/81\.36|2026-12-12/.test(G3.text()) && !/data-act="use-weight"/.test(G3.html()), G3);
+  check('0.83: a logged weight is used without tapping anything, shown in pounds with a plain date', /Weight for ring calories 179\.4 lb From your log, Dec 12/.test(G3.text()) && !/81\.36|2026-12-12/.test(G3.text()) && !/data-act="use-weight"/.test(G3.html()), G3);
   var gt = JSON.parse(JSON.stringify(gw)); gt.goals.weightLb = 185; gt.weightDate = DAY;
   G3 = app(gt, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
-  check('0.83: a weight typed in ring settings after that wins', /Weight for ring calories 185 lb · typed in ring settings, Dec 13/.test(G3.text()), G3);
+  check('0.83: a weight typed in ring settings after that wins', /Weight for ring calories 185 lb Typed in ring settings, Dec 13/.test(G3.text()), G3);
   gt.weightDate = ago(5);
   G3 = app(gt, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
-  check('0.83: and a weight logged after the typed one takes over again', /Weight for ring calories 179\.4 lb · from your log, Dec 12/.test(G3.text()), G3);
+  check('0.83: and a weight logged after the typed one takes over again', /Weight for ring calories 179\.4 lb From your log, Dec 12/.test(G3.text()), G3);
   var gu = JSON.parse(JSON.stringify(gw)); gu.goals.weightLb = 179.37; gu.weightDate = ago(1);
   G3 = app(gu, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
-  check('0.83: a weight taken from the log by the old button still reads as the log\'s', /179\.4 lb · from your log, Dec 12/.test(G3.text()), G3);
+  check('0.83: a weight taken from the log by the old button still reads as the log\'s', /179\.4 lb From your log, Dec 12/.test(G3.text()), G3);
 
   // One name for the third score, and shares that add up.
   var M1 = app(usual(), { clock: { now: NOON } }); M1.click('bsheet', 'move');

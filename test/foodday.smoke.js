@@ -92,7 +92,7 @@ check('Today has one card, with the meal that is due as one tap', (A.html().matc
   // Settings › Food › Your day
   A.click('xset', 'food');
   h = A.html();
-  check('Settings › Food starts with Your day: the mode switch and the list of times', /Your day/.test(h) && /data-act="xfdmode" data-id="times" class="on"/.test(h) && /<b>7:00 AM<\/b><i>7:00 Shake<\/i>/.test(h) && /<b>1:50 PM<\/b><i>1:50 Shake<\/i>/.test(h) && /data-act="xfdtadd" data-id="r1">Add a Time/.test(h) && /class="tgl on" data-act="xfdrem" data-id="r1"/.test(h));
+  check('Settings › Food starts with Your day: the mode switch and the list of times', /Your day/.test(h) && /data-act="xfdmode" data-id="times" class="on"/.test(h) && /<b>7:00 AM<\/b><i>7:00 Shake<\/i>/.test(h) && /<b>1:50 PM<\/b><i>1:50 Shake<\/i>/.test(h) && /data-act="xfdtadd" data-id="r1">Add a Time/.test(h) && /class="tgl on"[^>]* data-act="xfdrem" data-id="r1"/.test(h));
   A.click('xfdtdel', 'r1|13:50');
   check('a time can be removed', A.saved().foodDay.routines[0].times.join() === '07:00,09:00,11:00,13:00');
   A.click('xfdrem', 'r1');

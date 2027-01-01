@@ -212,7 +212,7 @@ addLab(A, { name: 'ApoB', value: '91', unit: 'mg/dL', reference: '<90', method: 
 addLab(A, { name: 'ApoB', value: '82.0', unit: 'mg/dL', reference: '<90', method: 'Lab A, fasting' }, ago(10));
 var apo = of(A, 'metric').filter(function (e) { return e.name === 'ApoB'; });
 check('a result keeps its value as typed, its unit, range, source and date', apo.length === 2 && apo[1].value === 82 && apo[1].entered === '82.0' && apo[1].unit === 'mg/dL' && apo[1].reference === '<90' && apo[1].method === 'Lab A, fasting' && apo[1].day === ago(10) && apo[0].entered === undefined, A);
-check('saving comes back to Labs with the newest result as written', /ApoB 82\.0 mg\/dL Dec 3 · lab reference <90 · Lab A, fasting/.test(A.text()), A);
+check('saving comes back to Labs with the newest result as written', /ApoB 82\.0 mg\/dL (?:Before that: [^<]*?)?2 results 82\.0 mg\/dL Dec 3 · lab reference <90 · Lab A, fasting/.test(A.text()), A);
 check('the change is against the earlier result in the same unit', /Before that: 91 mg\/dL on Aug 15 \(−9 mg\/dL\)\./.test(A.text()) && !/different sources/.test(A.text()), A);
 addLab(A, { name: 'LDL-C', value: '2.9', unit: 'mmol/L', reference: '<3.0', method: 'Lab B' }, ago(5));
 addLab(A, { name: 'LDL-C', value: '118', unit: 'mg/dL', reference: '<100', method: 'Lab A' }, ago(200));
@@ -225,7 +225,7 @@ check('and is never subtracted from; a different source is pointed out', /Before
 A.click('fklabadd'); A.field('lf-name', 'ApoB'); A.field('lf-value', 'low'); A.click('lsave');
 check('a value with no number in it is not saved', of(A, 'metric').length === 6, A);
 A.click('lcancel');
-check('Cancel returns to Labs', /Labs and measurements/.test(A.text()) && /data-act="fklabadd"/.test(A.html()), A);
+check('Cancel returns to Labs', /<h2>Labs<\/h2>/.test(A.html()) && /data-act="fklabadd"/.test(A.html()), A);
 A.click('ledit', apo[1].id);
 check('a result opens in the form with the value as it was written', /Edit/.test(A.text()) && /id="lf-value"[^>]*value="82\.0"/.test(A.html()), A);
 A.field('lf-name', 'ApoB'); A.field('lf-value', '84'); A.field('lf-unit', 'mg/dL'); A.field('lf-reference', '<90'); A.field('lf-method', 'Lab A, fasting'); A.field('lf-day', ago(10)); A.field('lf-at', '08:00');

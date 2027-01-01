@@ -114,6 +114,7 @@
   };
   L.back = function () {
     if (askNow) { askNow.close('cancel'); return true; }
+    if (dotsClose()) return true;
     if (support) { support = null; render(true); return true; }
     if(panel) { auroraAction('close'); return true; }
     if (breath && breath.running) { endBreath(false); return true; }
@@ -1391,17 +1392,17 @@
   // The four reminders, on Tonight and in Settings. Breathing is the wind-down nudge people already have.
   function eveToggles(p) {
     var W = QZ.profile(S).wind || {}, w = QZ.windDown(S, today());
-    return toggle('xwind', W.on !== false, 'Wind-down nudge', 'At ' + clockMin(w.at) + '. It opens a breathing session.') + (p ? toggle('xevaway', !!W.away, 'Put the phone away', 'At ' + clockMin(p.away) + '.') +
-      (p.auto ? '' : toggle('xevwarm', !!W.warm, 'Warm and dim the screen', 'At ' + clockMin(p.warm) + '.') + toggle('xevgrey', !!W.grey, 'Turn on grayscale', 'At ' + clockMin(p.grey) + '.')) : '');
+    return toggle('xwind', W.on !== false, 'Wind-down nudge', 'It opens a breathing session.', clockMin(w.at)) + (p ? toggle('xevaway', !!W.away, 'Put the phone away', '', clockMin(p.away)) +
+      (p.auto ? '' : toggle('xevwarm', !!W.warm, 'Warm and dim', 'The screen gets warmer and darker.', clockMin(p.warm)) + toggle('xevgrey', !!W.grey, 'Turn on grayscale', '', clockMin(p.grey))) : '');
   }
   // How many of Tonight's reminders are on.
   function eveOn(p) { return (eveToggles(p).match(/class="tgl on"/g) || []).length + (!S.sample && (QZ.profile(S).wind || {}).card !== false ? 1 : 0); }
   function evePhoneCard(p) {
     if (S.sample) return '';
     var t = 'Night Light from <b>' + esc(clockMin(p.warm)) + '</b>, grayscale from <b>' + esc(clockMin(p.grey)) + '</b>.';
-    return '<div class="glass card fold1"><details class="more" data-fold="tn:phone"' + (p.old ? ' open' : '') + '><summary>' + (p.auto ? 'Your phone is set' : p.old ? 'New times for your phone' : 'Set these once in your phone') + '</summary><p>' + t + '</p><p class="small muted">' + (
+    return quietFold('tn:phone', p.auto ? 'Your phone is set' : p.old ? 'New times for your phone' : 'Set these once in your phone', '', '<p>' + t + '</p><p class="small muted">' + (
       p.auto ? 'Lumen leaves these two off Today, and tells you here if the times should move. Turning the brightness down is still up to you.' : 'Night Light is under Display. Grayscale is part of Bedtime mode on most Android phones. Bedtime mode can also silence Lumen’s reminders, so check what it lets through.') + '</p>' +
-      '<button class="btn ghost" data-act="xevset" data-id="' + (p.auto ? 'off' : 'on') + '">' + (p.auto ? 'Show them on Today again' : p.old ? 'I’ve set the new times' : 'I’ve set these') + '</button></details></div>';
+      '<button class="btn ghost" data-act="xevset" data-id="' + (p.auto ? 'off' : 'on') + '">' + (p.auto ? 'Show them on Today again' : p.old ? 'I’ve set the new times' : 'I’ve set these') + '</button>', p.old);
   }
   function bedSupps() { return suppActive().filter(function (x) { return !x.med && suppSlots(x).indexOf('bedtime') >= 0; }); }
   function tonightRows() {
@@ -1409,39 +1410,45 @@
     return BD.plan(b, bedSupps(), p ? EV.steps(p) : QZ.windDown(S, today()).lead);
   }
   function viewTonight() {
-    var b = bedNow(), ev = eveNow();
+    /* The bedtime, the plan, and two lines: Reminders and More (Everett's pick, Jan 2027). */
+    var b = bedNow(), ev = eveNow(), more = '', how = '';
     var h = metricHead('Tonight'), cw = cbWindow();
     if (cw) h += '<div class="glass card brief bedhero"><span class="kicker">Sleep window · CBT-I</span><div class="bedbig">' + esc(shortClock(cw.start)) + '–' + esc(clockMin(cw.end)) + '</div>' +
       '<p class="small muted">In bed no earlier than ' + esc(clockMin(cw.start)) + ', and only once sleepy. Up at ' + esc(clockMin(cw.end)) + '.</p></div>';
-    else h += '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).slice(-2) === clockMin(b.end).slice(-2) ? shortClock(b.start) : clockMin(b.start)) + '–' + esc(clockMin(b.end)) + '</div>' +
-      '<p class="small muted">In bed by ' + esc(clockMin(b.target)) + ' gives about ' + esc(SC.hm(b.asleep)) + ' asleep before ' + (anchorNow() !== null ? 'your ' + esc(clockMin(b.wake)) + ' wake anchor' : 'your usual ' + esc(clockMin(b.wake)) + ' wake') + '.</p></div>';
+    else how = '<div class="glass card brief bedhero"><span class="kicker">Ideal bedtime</span><div class="bedbig">' + esc(clockMin(b.start).slice(-2) === clockMin(b.end).slice(-2) ? shortClock(b.start) : clockMin(b.start)) + '–' + esc(clockMin(b.end)) + '</div>' +
+      '~~';
+    var say = cw ? '' : 'In bed by ' + esc(clockMin(b.target)) + ' gives about ' + esc(SC.hm(b.asleep)) + ' asleep before ' + (anchorNow() !== null ? 'your ' + esc(clockMin(b.wake)) + ' wake anchor' : 'your usual ' + esc(clockMin(b.wake)) + ' wake') + '.';
     if (!cw && (b.from === 'nights' || b.short)) {
       var sc = b.buckets.filter(function (x) { return x.n >= 2; }), keep = function (x) { return (x === b.best || x === b.short ? 1000 : 0) + x.n; };
       // The eight half hours with the most nights, so every bar fits; the best one always shows.
       sc = sc.slice().sort(function (x, y) { return keep(y) - keep(x); }).slice(0, 8).sort(function (x, y) { return x.t - y.t; });
       var top = Math.max.apply(null, sc.map(function (x) { return x.score; })), bot = Math.min.apply(null, sc.map(function (x) { return x.score; }));
-      h += '<div class="glass card fold1"><details class="more" data-fold="tn:why"><summary>Why this window</summary><p class="small muted">Average sleep score by when you went to bed, and how many of your last ' + b.nights + ' nights that was.</p><div class="bbars">' + sc.map(function (x) {
+      more += quietFold('tn:why', 'Why this window', '', '<p class="small muted">Average sleep score by when you went to bed, and how many of your last ' + b.nights + ' nights that was.</p><div class="bbars">' + sc.map(function (x) {
         var f = top - bot < 1 ? 0.7 : 0.25 + 0.75 * (x.score - bot) / (top - bot);
         return '<div class="' + (x === b.best ? 'on' : '') + '"><span class="bv">' + x.score + '</span><i style="height:' + Math.round(f * 90) + 'px"></i><span>' + esc(clockMin(x.t).replace(/ [AP]M$/, '')) + '</span><em aria-label="' + x.n + ' nights">' + x.n + '</em></div>';
       }).join('') + '</div><p class="small">' + (b.from === 'nights' ? (b.short ? 'Of the bedtimes that leave time for ' + (b.goal ? 'your ' + esc(SC.hm(b.goal)) + ' goal' : 'enough sleep') + ', the best nights started' : 'Your best nights started') + ' between ' + esc(clockMin(b.start)) + ' and ' + esc(clockMin(b.end)) + '.' +
         (b.short ? ' Starting around ' + esc(clockMin(b.short.t)) + ' scored higher, but makes the night too short.' : '') :
         'Your usual bedtimes leave too little time for ' + (b.goal ? 'your ' + esc(SC.hm(b.goal)) + ' goal' : 'enough sleep') + ', so this one is earlier, an hour at most.') +
         (b.late && !b.short ? ' Nights after ' + esc(clockMin(b.late.after)) + ' averaged ' + b.late.score + ' points lower' + (b.late.hrv > 0 ? ' and ' + b.late.hrv + ' ms less HRV' : '') + '.' : '') +
-        ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p></details></div>';
-    } else if (!cw) h += '<div class="glass card"><p class="small muted">' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.') + '</p></div>';
-    h += '<div class="glass card lines">' + coachRow() + '</div>';
-    h += drinkCards();
+        ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p>');
+    } else if (!cw) say += ' ' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.');
+    if (how) h += how.replace('~~', why(say) + '</div>');
     var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
     var taken = suppState(today()), caf = LS.forDay(S, today()).filter(function (e) { return e.type === 'caffeine'; }).pop();
     var cafMin = caf ? BD.clockMin(caf.at) + (caf.at.slice(0, 10) > today() && BD.clockMin(caf.at) < 720 ? 1440 : 0) : 0; // after midnight is later, not earlier
     var steps = tonightRows(), subs = steps.filter(function (x) { return x.sub; }).map(function (x) { return line(x.text, x.sub); }).join('');
-    h += '<div class="glass card"><div class="between"><h2>Tonight\'s plan</h2></div>' + steps.map(function (x) {
+    var left = caf && cafMin > 0 && steps.some(function (x) { return x.kind === 'caffeine' && cafMin > x.at; }) ? cafLeft() : null;
+    h += '<div class="glass card tn-plan"><h2 class="vh">Tonight\'s plan</h2>' + steps.map(function (x) {
       var done = x.kind === 'supp' ? !!taken[x.id + '|bedtime'] : x.kind === 'caffeine' ? (nm > x.at && !(caf && cafMin > x.at)) : false;
       var late = x.kind === 'caffeine' && caf && cafMin > x.at;
-      return '<div class="tl2"><span class="tm' + (nm > x.at ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k"><b>' + esc(x.text) + '</b>' + (late ? '<i>Caffeine logged after this</i>' : '') + '</span>' +
+      return '<div class="tl2"><span class="tm' + (nm > x.at ? ' past' : '') + '">' + esc(clockMin(x.at)) + '</span><span class="k"><b>' + esc(x.text) + '</b>' + (late ? '<i>' + (left && left.mg ? 'About ' + left.mg + ' mg still active at bedtime' : 'Caffeine logged after this') + '</i>' : '') + '</span>' +
         (done ? '<span class="tick on">' + ic('check') + '</span>' : x.kind === 'supp' ? '<button class="chip" data-act="msupp" data-id="' + esc(x.id) + '">Taken</button>' : x.kind === 'wind' ? '<button class="chip aq" data-act="bquick" data-id="breathe">Breathe</button>' : '') + '</div>';
-    }).join('') + (subs ? detail('Why each step', subs) : '') + '</div>' + (ev ? evePhoneCard(ev) : '') + '<div class="glass card fold1"><details class="more" data-fold="tn:remind"><summary>Remind me · ' + eveOn(ev) + ' on</summary>' + eveToggles(ev) + (S.sample ? '' : toggle('xevcard', (QZ.profile(S).wind || {}).card !== false, 'Show the next step on Today', 'In the evening, one step at a time.')) + '</details></div>';
-    h += '<button class="btn ghost" data-act="mopen" data-id="supps">When to take my supplements</button>';
+    }).join('') + '</div>';
+    var phone = ev ? evePhoneCard(ev) : '';
+    if (ev && ev.old) h += quietCard(phone);
+    more += (subs ? quietFold('tn:steps', 'Why each step', '', subs) : '') + coachRow() + drinkLines() + (ev && ev.old ? '' : phone) + quietRow('mopen', 'supps', 'When to take my supplements');
+    h += quietCard([quietFold('tn:remind', 'Reminders', eveOn(ev) + ' on', eveToggles(ev) + (S.sample ? '' : toggle('xevcard', (QZ.profile(S).wind || {}).card !== false, 'Next step on Today', 'In the evening, one step at a time.'))),
+      quietFold('tn:more', 'More', '', more)]);
     return h;
   }
   /* ---------- 0.40: the wake-anchor sleep coach and the CBT-I program ---------- */
@@ -1456,8 +1463,8 @@
   // The coach row for Tonight: what the anchor is, or an invitation to set one.
   function coachRow() {
     var an = anchorNow(), w = cbWindow();
-    return '<button class="line" data-act="mopen" data-id="coach">' + badge('sun', 'aqua', true) + '<span class="k"><b>Sleep coach</b><i>' +
-      esc(w ? 'CBT-I week ' + SL.week(S.cbti, today()) + ' of ' + SL.WEEKS_N + ' · up at ' + clockMin(an) : an !== null ? 'Up at ' + clockMin(an) + ' every day' : 'Pick one wake time to anchor your sleep') + '</i></span>' + CHEV + '</button>';
+    return '<button class="qr q2" data-act="mopen" data-id="coach"><b>Sleep coach</b><i>' +
+      esc(w ? 'CBT-I week ' + SL.week(S.cbti, today()) + ' of ' + SL.WEEKS_N + ' · up at ' + clockMin(an) : an !== null ? 'Up at ' + clockMin(an) + ' every day' : 'Pick one wake time') + '</i>' + CHEV + '</button>';
   }
   function viewCoach() {
     var an = anchorNow(), sug = anchorSuggest(), h = metricHead('Sleep coach');
@@ -1524,7 +1531,7 @@
       h += '<div class="glass card"><h2>How it goes</h2><ul class="cbtodo"><li>Week 1: keep your routine and answer two questions each morning.</li><li>Week 2: a sleep window about as long as you actually sleep, ending at your wake anchor' + (an !== null ? ' (' + esc(clockMin(an)) + ')' : '') + '.</li>' +
         '<li>Every week: the window grows 15 minutes when you sleep through most of it.</li><li>A short lesson each week: bed is for sleep, quieting a busy mind, wind-down, keeping it.</li></ul></div>';
       h += '<div class="glass card"><h2>Check with a clinician first if</h2><ul class="cbtodo">' + SL.SCREEN.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
-        toggle('mcbscr', cbScr, 'None of these apply, or a clinician said go ahead', 'This program is self-guided. It is not a diagnosis or a replacement for care.') +
+        toggleSaid('mcbscr', cbScr, 'None of these apply, or a clinician said go ahead', 'This program is self-guided. It is not a diagnosis or a replacement for care.') +
         '<button class="btn" data-act="mcbgo"' + (cbScr ? '' : ' disabled') + '>Start week 1</button></div>';
       return h;
     }
@@ -1556,7 +1563,7 @@
     if (C.hist && C.hist.length) h += '<div class="glass card"><h2>Window so far</h2>' + C.hist.map(function (x) {
       return '<div class="line srow"><span class="k"><b>' + esc(minsTxt(x.win)) + '</b><i>' + esc(nice(x.day, true)) + (x.eff ? ' · slept ' + x.eff + '% of time in bed' : ' · first window') + '</i></span></div>';
     }).join('') + '</div>';
-    h += '<div class="glass card">' + toggle('mcbsleepy', !!C.sleepy, 'Daytime sleepiness is a problem', 'The window then never shrinks. Don\'t drive drowsy, and talk to a clinician if it keeps up.') +
+    h += '<div class="glass card">' + toggleSaid('mcbsleepy', !!C.sleepy, 'Daytime sleepiness is a problem', 'The window then never shrinks. Don\'t drive drowsy, and talk to a clinician if it keeps up.') +
       '<p class="small muted">Stop the program and tell a clinician if your mood starts running unusually high, or you feel you hardly need sleep.</p></div>';
     h += '<button class="btn ghost" data-act="mcbstop">Stop the program</button>';
     return h;
@@ -1654,13 +1661,17 @@
   }
 
   // Caffeine still active at bedtime and the person's own nights after a drink: shown on Tonight only when there is something to say.
-  function drinkCards() {
-    var was = {}, like = function (k, d, v) { if (!(k in was)) was[k] = nowSrc(k, today()); return v != null && srcOf(k, d) === was[k] ? v : null; }; // nights read one way
-    var d = today(), b = bedNow(), h = '', bedAt = d + 'T' + pad(Math.floor(b.target % 1440 / 60)) + ':' + pad(b.target % 60);
-    if (b.target >= 1440) bedAt = SC.addDays(d, 1) + bedAt.slice(10);
+  // Caffeine still active at tonight's bedtime: { mg, of }, or null without any today.
+  function cafLeft() {
+    var d = today(), b = bedNow(), at = d + 'T' + pad(Math.floor(b.target % 1440 / 60)) + ':' + pad(b.target % 60); if (b.target >= 1440) at = SC.addDays(d, 1) + at.slice(10);
     var caf = LS.forDay(S, d).filter(function (e) { return e.type === 'caffeine' && e.mg > 0; });
-    if (caf.length) {
-      var left = VS.caffeineLeft(caf.map(function (e) { return { at: e.at, mg: e.mg }; }), bedAt), nights = [];
+    return caf.length ? VS.caffeineLeft(caf.map(function (e) { return { at: e.at, mg: e.mg }; }), at) : null;
+  }
+  function drinkLines() {
+    var was = {}, like = function (k, d, v) { if (!(k in was)) was[k] = nowSrc(k, today()); return v != null && srcOf(k, d) === was[k] ? v : null; }; // nights read one way
+    var d = today(), b = bedNow(), h = '', left = cafLeft();
+    if (left) {
+      var nights = [];
       // Late caffeine: after 2 PM. Your own nights, last 90 days.
       for (var i = 1; i <= 90; i++) {
         var dd = SC.addDays(d, -i), r = S.days[SC.addDays(dd, 1)]; if (!r) continue;
@@ -1668,8 +1679,8 @@
         nights.push({ yes: cs.some(function (e) { return e.at.slice(11, 16) >= '14:00' || e.at.slice(0, 10) > dd; }), hrv: null, rhr: null, sleep: like('sleep', SC.addDays(dd, 1), scores(SC.addDays(dd, 1)).sleep.score) });
       }
       var NA = VS.nightsAfter(nights, 7), sl = NA.rows.filter(function (x) { return x.k === 'sleep' && x.clear; })[0];
-      h += '<div class="glass card"><div class="line srow">' + badge('bolt', 'peri', true) + '<span class="k"><b>About ' + left.mg + ' mg of caffeine still active at ' + esc(clockMin(b.target)) + '</b><i>Of ' + left.of + ' mg today, at a typical 5-hour half-life (people range from about 3 to 7).' +
-        (sl ? ' On your nights after caffeine past 2 PM, sleep score ran ' + Math.abs(sl.diff) + (Math.abs(sl.diff) === 1 ? ' point ' : ' points ') + (sl.diff < 0 ? 'lower' : 'higher') + ' (' + sl.n + ' nights).' : '') + '</i></span></div></div>';
+      h += quietFold('tn:caf', 'Caffeine at ' + clockMin(b.target), 'about ' + left.mg + ' mg', '<p>Of ' + left.of + ' mg today, at a typical 5-hour half-life (people range from about 3 to 7).' +
+        (sl ? ' On your nights after caffeine past 2 PM, sleep score ran ' + Math.abs(sl.diff) + (Math.abs(sl.diff) === 1 ? ' point ' : ' points ') + (sl.diff < 0 ? 'lower' : 'higher') + ' (' + sl.n + ' nights).' : '') + '</p>');
     }
     var drinks = LS.forDay(S, d).filter(function (e) { return e.type === 'alcohol' && e.drinks > 0; }).reduce(function (a, e) { return a + e.drinks; }, 0);
     if (drinks > 0) {
@@ -1681,9 +1692,9 @@
       }
       // Said only when it stands clear of what chance does to a few nights.
       var AN = VS.nightsAfter(an, 5), ar2 = AN.rows.filter(function (x) { return x.clear && x.diff; });
-      h += '<div class="glass card"><div class="line srow">' + badge('drop', 'rose', true) + '<span class="k"><b>' + drinks + (drinks === 1 ? ' drink' : ' drinks') + ' today</b><i>' +
+      h += quietFold('tn:alc', 'Alcohol today', drinks + (drinks === 1 ? ' drink' : ' drinks'), '<p>' +
         (ar2.length ? 'Your nights after a drink: ' + ar2.map(function (x) { return x.label.toLowerCase() + ' ' + (x.diff > 0 ? '+' : x.diff < 0 ? '−' : '±') + Math.abs(x.diff) + x.unit; }).join(', ') + ' against your other nights (' + Math.min.apply(null, ar2.map(function (x) { return x.n; })) + ' nights).'
-          : 'Alcohol usually lowers HRV and raises resting heart rate that night.') + ' Water, and finishing 3 hours before bed, help.</i></span></div></div>';
+          : 'Alcohol usually lowers HRV and raises resting heart rate that night.') + ' Water, and finishing 3 hours before bed, help.</p>');
     }
     return h;
   }
@@ -3819,28 +3830,26 @@
   function pinnedList(end) {
     const P = pins();
     if (!P.length) return '<p class="pin-empty">Star a number to keep it here.</p>';
-    return '<div class="pin-list">' + P.map(k => {
+    return '<div class="glass card ql pin-list">' + P.map(k => {
       const A = areaFor(k), m = TM[k], X = mstat(k, end), unit = unitOf(k);
       const value = X.a.n ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : null;
       const note = X.lt ? 'Latest · ' + nice(X.lt.d, true) : !X.a.n ? 'No readings' : m.median ? 'Median' : X.a.n === 1 ? 'One reading' : '';
-      return '<button class="ptile" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span>' + esc(m.name) +
-        '<b>' + (value === null ? '–' : esc(withUnit(value, unit))) + '</b>' +
-        (note ? '<small>' + esc(note) + '</small>' : '') + (X.c?'<small>'+deltaText(X.c)+'</small>':'')+'</span>' +
-        (X.a.n > 1 ? pinChart(X.a.pts, A[3]) : CHEV) + '</button>';
+      return '<button class="qr pn" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span><b>' + esc(m.name) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</span>' +
+        (X.a.n > 1 ? pinChart(X.a.pts, A[3]) : '') + '<i>' + (value === null ? '–' : esc(withUnit(value, unit))) + '</i></button>';
     }).join('') + '</div>';
   }
   function metricList(end) {
     const q = tQ.trim().toLowerCase();
     let h = '', hits = 0;
     if (!q) h += pinnedList(end) + '';
-    h += '<div id="metric-groups">';
+    h += '<div id="metric-groups"' + (q ? '' : ' class="glass card ql"') + '>';
     SUBJ.forEach(function (s) {
       var keys = subjKeys(s).filter(function (k) { return !q || TM[k].name.toLowerCase().indexOf(q) >= 0 || s.n.toLowerCase().indexOf(q) >= 0; }), row = function (k) { return metricRow(areaFor(k), mstat(k, end)); };
       if (!keys.length) return;
       hits += keys.length;
       if (q) { h += '<div class="glass card mgrp open"><h3 class="match-area">' + esc(s.n) + '</h3>' + keys.map(row).join('') + '</div>'; return; }
       var open = !!tOpen[s.k];
-      h += '<div class="glass card mgrp' + (open ? ' open' : '') + '"><button class="mgh" data-act="vgrp" data-id="' + s.k + '" aria-expanded="' + open + '">' + badge(s.ic, s.c, true) + '<b>' + s.n + '</b><em>' + keys.length + '</em>' + ic(open ? 'down' : 'chev') + '</button>' + (open ? keys.map(row).join('') : '') + '</div>';
+      h += '<div class="mgrp' + (open ? ' open' : '') + '"><button class="mgh" data-act="vgrp" data-id="' + s.k + '" aria-expanded="' + open + '">' + ic(s.ic) + '<b>' + s.n + '</b><em>' + keys.length + '</em>' + ic(open ? 'down' : 'chev') + '</button>' + (open ? keys.map(row).join('') : '') + '</div>';
     });
     if (q && !hits) h += '<div class="glass card"><p class="muted">Nothing called "' + esc(tQ.trim()) + '". Try a shorter word, or log it as a number.</p></div>';
     return h + '</div>';
@@ -3883,10 +3892,6 @@
   function weekLink(act,id,title,sub,icon,flag) {
     return '<button class="simple-row" data-act="'+act+'" data-id="'+id+'">'+(icon || '')+
       '<span><b>'+esc(title)+(flag ? ' <em class="flagpill">'+esc(flag)+'</em>' : '')+'</b>'+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</span>'+CHEV+'</button>';
-  }
-  function completionMeter(n,total,label) {
-    if (!total) return '';
-    return '<div class="daily-meter"><b>'+n+' of '+total+' '+label+'</b><progress aria-label="'+label+'" value="'+n+'" max="'+total+'"></progress></div>';
   }
   /* Seven days as bars from zero, with the usual as a dashed line across them. Each day and its number sit under its
      bar, so nothing has to be read off an axis. Where a column is too narrow for "7h 05m" (a small phone, or a large
@@ -4523,7 +4528,7 @@
     picks.sort(function (a, b) { return b.gain - a.gain; });
     var all = picks.map(function (x) {
       var pl = x.pl, gain = Math.round(x.gain); if (pl.k) used.push(pl.k);
-      return { k: x.s, title: pl.title, gain: gain, html: '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns) + (pl.text ? why(esc(pl.text)) : '') + '</div>' };
+      return { k: x.s, title: pl.title, gain: gain, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), html: '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns) + (pl.text ? why(esc(pl.text)) : '') + '</div>' };
     });
     var most = Math.max(W.readiness.n, W.sleep.n, W.activity.n);
     var none = '<div class="glass card pt-card"><p class="pt-none">' + (most >= PO.MIN_DAYS ? 'Nothing is costing you much this week.' : 'This fills in after ' + PO.MIN_DAYS + ' days with a score. You have ' + most + ' in the last 7.') + '</p></div>';
@@ -4558,25 +4563,39 @@
     if (big) h += subjHero(big, end);
     if (s.k === 'bp') h += bpCard();
     var T = targetRows().rows.filter(function (r) { return s.t.indexOf(r.name) >= 0; });
-    if (T.length) h += '<h2 class="pt-h">Since Monday</h2><div class="week-view tgt hl-tgt">' + T.map(function (r) { return targetRow(r); }).join('') + '</div>';
+    /* Under the chart, one short list (Everett's pick, Jan 2027): the week against its targets, what would help, then two
+       folds that hold every reading and every way on. Without a chart the readings are the page, so they stand open. */
+    var rows = T.map(targetLine);
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
     var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]);
-    if (card) h += '<h2 class="pt-h">What would help</h2>' + card.html;
+    if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
     else if (D) {
-      var out = /doctor|therapist/i.test(D.text) || P[s.wh[0]].state === null;
-      h += '<h2 class="pt-h">What would help</h2><div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(D.title) + '</b>' + (out ? '<i>' + esc(D.text) + '</i>' : '') + '</span></div>' + (D.btn && !(s.log && D.act === 'mwhgo' && D.id === s.log[0] && P[s.wh[0]].state !== null) ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : '') + (out ? '' : why(esc(D.text))) + '</div>';
+      // Words that send someone to a doctor are never folded away.
+      rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), /doctor|therapist/i.test(D.text)));
     }
-    if (s.k === 'fit') h += liftList();
-    if (s.k !== 'bp') h += subjReads(s, end, !big, big && m);
+    if (s.k === 'fit') rows.push(liftList());
+    var hero = big || s.k === 'bp' && bpPairs().length, rd = s.k === 'bp' ? bpReads() : subjReads(s, end, !big, big && m);
+    if (!hero) h += rd.n ? '<h2 class="pt-h">' + (s.k === 'labs' ? 'Results' : 'Readings') + '</h2>' + rd.html : '';
+    if (hero || !rd.n && rd.html) rows.push(quietFold('reads:' + s.k, rd.n ? 'Readings' : 'No readings yet', rd.n || '', rd.html));
     // The ways on.
-    var L = '';
-    if (s.score) { var pw = pointsWeek(s.score); L += hlTile('vpts', s.score, 'bars', PNAME[s.score] + ' score', pw.n >= MIN_T ? '<em>' + Math.round(pw.score) + '</em>' : ''); }
+    var L = [];
+    if (s.score) { var pw = pointsWeek(s.score); L.push(quietRow('vpts', s.score, PNAME[s.score] + ' score', pw.n >= MIN_T ? Math.round(pw.score) : '', { icon: 'bars' })); }
     // One chart for each of the two numbers, the name used last. A reading under an older name is in Every number.
-    if (s.k === 'bp') [/systolic/i, /diastolic/i].map(function (re) { return subjKeys(s).filter(function (k) { return re.test(TM[k].name); }).sort(function (a, b) { var x = latestOf(a, today()), y = latestOf(b, today()); return (x ? x.d : '') < (y ? y.d : '') ? 1 : -1; })[0]; }).filter(Boolean).forEach(function (k) { L += hlTile('vopen', openId(k), 'chart', TM[k].name.replace(/ ?BP$/, '')); });
-    s.wh.forEach(function (k) { L += hlTile('mwhopen', k, 'wheel', s.wh.length > 1 ? whArea(k)[1] : 'Rating', P[k].state === null ? '' : '<em class="dx ' + ['dn', 'flat', 'up'][P[k].state] + '">' + esc(whWord(P[k].state, k)) + '</em>'); });
-    if (big) L += hlTile('vaffects', m, 'spark', 'What affects it');
-    s.more.forEach(function (l) { if (!(S.sample && /gym|balance/.test(l[1]))) L += hlTile(l[0], l[1], l[3], l[2]); });
-    return h + (L ? '<div class="hl-tiles' + (/^(2|4)$/.test(L.split('<button').length - 1) ? ' two' : '') + '">' + L + '</div>' : '');
+    if (s.k === 'bp') [/systolic/i, /diastolic/i].map(function (re) { return subjKeys(s).filter(function (k) { return re.test(TM[k].name); }).sort(function (a, b) { var x = latestOf(a, today()), y = latestOf(b, today()); return (x ? x.d : '') < (y ? y.d : '') ? 1 : -1; })[0]; }).filter(Boolean).forEach(function (k) { L.push(quietRow('vopen', openId(k), TM[k].name.replace(/ ?BP$/, ''), '', { icon: 'chart' })); });
+    s.wh.forEach(function (k) { L.push(quietRow('mwhopen', k, s.wh.length > 1 ? whArea(k)[1] : 'Rating', P[k].state === null ? '' : '<em class="' + ['dn', 'flat', 'up'][P[k].state] + '">' + esc(whWord(P[k].state, k)) + '</em>', { icon: 'wheel' })); });
+    if (big) L.push(quietRow('vaffects', m, 'What affects it', '', { icon: 'spark' }));
+    s.more.forEach(function (l) { if (!(S.sample && /gym|balance/.test(l[1]))) L.push(quietRow(l[0], l[1], l[2], '', { icon: l[3] })); });
+    // A single way on needs no fold around it.
+    rows.push(L.length > 1 ? quietFold('ways:' + s.k, s.score ? (s.wh.length ? 'Score, rating and more' : 'Score and more') : 'Rating and more', '', L.join('')) : L[0]);
+    return h + quietCard(rows);
+  }
+  // One target on one line: "Cardio this week  32 of 110 min". Met has a check; behind says so in words.
+  function targetLine(r) {
+    var u = / [a-z]+$/.exec(r.of), v = String(r.val); if (u && v.slice(-u[0].length) === u[0]) v = v.slice(0, -u[0].length);
+    if (r.name === 'Strength days') v = v.replace(/ days?$/, '');
+    v = v.replace(/ a night$/, '');
+    var st = r.st.state, val = st === 'none' ? 'no data yet' : esc((v + ' of ' + r.of).replace(/(\dh) 00m/g, '$1')) + (st === 'met' ? ' <em class="up" role="img" aria-label="On target">' + ic('check') + '</em>' : st === 'behind' ? ' <em class="dn">Behind</em>' : '');
+    return quietRow(r.open ? 'vopen' : '', r.open || '', r.name + (r.name === 'Strength days' ? '' : ' this week'), val);
   }
   // The number that stands for the subject: its average, how it moved, and the last seven days or the chart.
   function subjHero(X, end) {
@@ -4602,8 +4621,7 @@
       return '<button data-act="vday" data-id="' + d + '" aria-label="' + esc(nice(d) + ', ' + (x === null ? 'no reading' : withUnit(m.fmt(x), unitOf(k)))) + '. Open that day"' + (d === today() ? ' class="now"' : '') + '><i style="height:' + Math.round(f * 58) + 'px"></i><b>' + (x === null ? '–' : esc(k === 'total' ? Math.round(x * 10) / 10 + 'h' : m.ax ? m.ax(x) : m.fmt(x))) + '</b><span>' + WDN[new Date(d + 'T12:00:00Z').getUTCDay()].slice(0, 3) + '</span></button>'; }).join('') + '</div>';
   }
   /* A subject's other readings: name, the way it moved when it did, and the average. skip: the number the page opens with,
-     not said again. Four show; the rest, and the ones without a reading, wait in one fold (Jan 2027). */
-  var SHOW_N = 4;
+     not said again. Returns { n: how many have a reading, html }. */
   function subjReads(s, end, pick, skip) {
     var none = [], rows = [], old = false, lim = SC.addDays(today(), -14);
     subjKeys(s).forEach(function (k) {
@@ -4614,12 +4632,9 @@
       var sub = !X.a.n ? esc(nice(X.lt.d, true)) : m.x && X.a.n === 1 ? esc(nice(X.a.pts[0].d, true)) : X.c && !X.c.steady ? moveTag(k, X.a.avg, X.b.avg, X.c.tone) : '';
       rows.push('<button class="hl-read" data-act="vopen" data-id="' + esc(openId(k)) + '"><span><b>' + esc(m.name) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (X.a.pts.length > 2 ? sparkline(X.a.pts, range, 'sky') : '') + '<em>' + esc(m.fmt(X.a.n ? X.a.avg : X.lt.v)) + unitTag(unitOf(k), m.fmt(X.a.n ? X.a.avg : X.lt.v)) + '</em></button>');
     });
-    var cut = rows.length > SHOW_N + 1 ? SHOW_N : rows.length, rest = rows.slice(cut), quiet = none.length ? (old ? 'No recent readings' : 'No readings yet') : '';
-    return (rows.length ? '<h2 class="pt-h">' + (s.k === 'labs' ? 'Results' : 'Readings') + '</h2>' + (pick && s.k !== 'labs' ? rangeSelect() : '') + '<div class="glass sk-list hl-reads">' + rows.slice(0, cut).join('') + '</div>' : '') +
-      moreFold('reads:' + s.k, rest.length ? 'More readings' : quiet, rest.length || none.length, (rest.length ? '<div class="glass sk-list hl-reads">' + rest.join('') + '</div>' : '') + (none.length ? '<p>' + esc((rest.length ? quiet + ': ' : '') + none.join(', ')) + '</p>' : ''));
+    return { n: rows.length, html: (rows.length ? (pick && s.k !== 'labs' ? rangeSelect() : '') + '<div class="glass sk-list hl-reads">' + rows.join('') + '</div>' : '') +
+      (none.length ? '<p class="hl-quiet">' + esc((!rows.length ? '' : old ? 'No recent readings: ' : 'No readings yet: ') + none.join(', ')) + '</p>' : '') };
   }
-  // One quiet line with a count, holding the rest of a list. '' when there is no rest.
-  function moreFold(id, name, n, body) { return !n ? '' : '<details class="hl-none" data-fold="' + esc(id) + '"><summary>' + esc(name) + ' <i>' + n + '</i>' + ic('down') + '</summary>' + body + '</details>'; }
   // Both numbers of a blood pressure on one chart, then the readings themselves.
   function bpCard() {
     var all = bpPairs(), n = Math.max(range, 30), from = SC.addDays(today(), 1 - n), Q = all.filter(function (p) { return p.s.day >= from; }), a = wholeNow().bp;
@@ -4632,7 +4647,12 @@
       var run = function (k, c) { return '<path d="' + Q.map(function (p, i) { return (i ? 'L' : 'M') + x(p) + ',' + y(+p[k].value); }).join('') + '" fill="none" stroke="' + c + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' + Q.map(function (p) { return '<circle cx="' + x(p) + '" cy="' + y(+p[k].value) + '" r="2.8" fill="' + c + '"/>'; }).join(''); };
       h += '<svg class="hl-bpline" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Both numbers over ' + n + ' days">' + [120, 80].map(function (g) { return '<line x1="34" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="rgba(var(--sk-fg), .22)" stroke-dasharray="2 5"/><text x="0" y="' + (+y(g) + 4) + '">' + g + '</text>'; }).join('') + run('s', 'var(--sk-a1)') + run('d', 'var(--sk-a3)') + '</svg>';
     }
-    return h + '</div><h2 class="pt-h">Readings</h2><div class="glass sk-list hl-reads">' + all.slice(-6).reverse().map(function (p) { return '<button class="hl-read" data-act="vday" data-id="' + p.s.day + '"><span><b>' + esc(nice(p.s.day)) + '</b><small>' + esc(clock(p.s.at.slice(11, 16))) + '</small></span><em>' + esc(p.s.value + '/' + p.d.value) + '</em></button>'; }).join('') + '</div>';
+    return h + '</div>';
+  }
+  // The newest readings, both numbers together.
+  function bpReads() {
+    var all = bpPairs(), L = all.slice(-6).reverse();
+    return { n: L.length, html: !L.length ? '' : '<div class="glass sk-list hl-reads">' + L.map(function (p) { return '<button class="hl-read" data-act="vday" data-id="' + p.s.day + '"><span><b>' + esc(nice(p.s.day)) + '</b><small>' + esc(clock(p.s.at.slice(11, 16))) + '</small></span><em>' + esc(p.s.value + '/' + p.d.value) + '</em></button>'; }).join('') + '</div>' };
   }
   // Each lift: what was done last time and, folded under it, the times before.
   function liftSets(e) {
@@ -4642,10 +4662,10 @@
   function liftList() {
     var by = {}; LS.ofType(S, 'strength').filter(function (e) { return e.exercise && e.sets && e.sets.length; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; }).forEach(function (e) { (by[e.exercise] = by[e.exercise] || []).push(e); });
     var K = Object.keys(by);
-    var cut = K.length > SHOW_N + 1 ? SHOW_N : K.length, all = K.map(function (k) {
+    var all = K.map(function (k) {
       return '<details data-fold="lift:' + esc(k) + '"><summary><span><b>' + esc(k) + '</b><small>' + esc(nice(by[k][0].day, true) + ' · ' + liftSets(by[k][0])) + '</small></span>' + ic('down') + '</summary>' +
         (by[k].slice(1, 6).map(function (e) { return '<p><span>' + esc(nice(e.day, true)) + '</span>' + esc(liftSets(e)) + '</p>'; }).join('') || '<p>First time so far</p>') + '</details>'; });
-    return !K.length ? '' : '<h2 class="pt-h">Your lifts</h2><div class="glass sk-list hl-lifts">' + all.slice(0, cut).join('') + '</div>' + moreFold('lifts', 'More lifts', K.length - cut, '<div class="glass sk-list hl-lifts">' + all.slice(cut).join('') + '</div>');
+    return !K.length ? '' : quietFold('lifts', 'Your lifts', K.length, '<div class="glass sk-list hl-lifts">' + all.join('') + '</div>');
   }
   function subjBy(k, by) { var i = SUBJ.indexOf(subjOf(k)); return SUBJ[(i + by + SUBJ.length) % SUBJ.length]; }
   function subjNext(s) {
@@ -4682,7 +4702,7 @@
     if (tTab !== 'explore') return viewHealth() + (tPts ? pointSheet(tPts) : '');
     return '<div class="trend-head"><button class="iconbtn" data-act="vlistoff" aria-label="Back">' + ic('back') + '</button><h1>Every number</h1></div>' +
       '<div class="tfind"><label class="logsearch">' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search" aria-label="Search any number" value="' + esc(tQ) + '"></label></div>' +
-      '<p class="small muted ex-sub">' + (range === 365 ? 'Yearly' : range + '-day') + ' averages' + (end !== today() ? ' to ' + esc(nice(end, true)) : '') + '</p><div id="tlist">' + metricList(end) + '</div>';
+      '<p class="kicker ex-sub">' + (range === 365 ? 'Yearly' : range + '-day') + ' averages' + (end !== today() ? ' to ' + esc(nice(end, true)) : '') + '</p><div id="tlist">' + metricList(end) + '</div>';
   }
 
   /* Targets: this week, Monday to today, against each target that is set. One line a target: where you are, what the
@@ -4986,13 +5006,17 @@
     const field=k=>{ const [name,lo,hi]=OP.goals[k], p=name.split(' · ');
       return fld(esc(p[0].replace('Active calories','Active'))+(p[1]?' <i>'+esc(p[1])+'</i>':''),inp('goal-'+k,g[k],' type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any"'+(OP.goals[k][3]?'':' placeholder="Off"'))); };
     const daily=['sleep','cal','steps'], rest=Object.keys(OP.goals).filter(k=>!daily.includes(k));
+    return '<div class="glass card"><div class="grid3">'+daily.map(field).join('')+'</div></div><div class="glass card ql qsw">'+
+      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? 'Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+fmtNum(MV.stepCap(+S.hrAge||null))+'.')+
+      quietFold('goal:more','Optional targets',rest.filter(k=>g[k]).length ? rest.filter(k=>g[k]).length+' on' : '','<p>Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>')+'</div>'+
+      '<button class="btn plan-save" data-act="plan-save">Save goals</button>';
+  }
+  // The weight ring calories are worked out with, and where it came from.
+  function weightFold() {
     const cw=calWeight();
-    return kick('Daily targets')+'<div class="glass card"><div class="grid3">'+daily.map(field).join('')+'</div>'+
-      toggle('xstepauto',stepAutoOn(),'Adaptive step goal',stepAutoOn() ? 'Typing your own step goal turns it off.' : 'Starts a little above your recent days and climbs 500 a week when you meet it, up to '+fmtNum(MV.stepCap(+S.hrAge||null))+'.')+'</div>'+
-      kick('Optional targets')+'<div class="glass card"><p class="hint first">Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>'+
-      '<button class="btn" data-act="plan-save">Save goals</button><p class="hint center">Changes apply from today.</p></div>'+
-      kick('Body')+'<div class="glass card">'+line('Weight for ring calories',wShown(cw.kg)+' · '+(cw.from==='log' ? 'from your log, '+nice(cw.day,true) :
-        cw.from==='typed' ? (cw.day ? 'typed in ring settings, '+nice(cw.day,true) : 'typed in ring settings') : 'a default until you log your weight'));
+    return quietFold('goal:kg','Weight for ring calories',esc(wShown(cw.kg)),'<p>'+esc(
+      cw.from==='log' ? 'From your log, '+nice(cw.day,true)+'.' :
+        cw.from==='typed' ? (cw.day ? 'Typed in ring settings, '+nice(cw.day,true)+'.' : 'Typed in ring settings.') : 'A default until you log your weight.')+'</p>');
   }
   function planSave() {
     const g={}, was=OP.plan(S,today(),true).steps;
@@ -5630,40 +5654,34 @@
   function alertsPage() {
     var B = bgS(), st = {}; try { st = hasNative() ? call('bgStatus') || {} : {}; } catch (e) { st = {}; }
     function seg(act, opts, cur) { return '<div class="seg">' + opts.map(function (o) { return '<button data-act="' + act + '" data-id="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
-    function how(text) { return '<details class="more how"><summary>How it works</summary><p class="hint first">' + text + '</p></details>'; }
-    var paired = !!(ringInfo && ringInfo.paired), needRing = '<p class="hint warn">' + ic('info') + 'Pair the ring first. Until then there is nothing to read.</p>';
-    var h = kick('All reminders') + '<div class="glass card"><div class="field first"><span>Bundle reminders that are due close together</span>' +
-      seg('xalbundle', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']], B.bundle) + '</div>' +
-      '<p class="hint">' + (B.bundle ? 'They come as one notification. Each keeps its own button.' : 'Every reminder arrives on its own.') + '</p></div>';
-    h += kick('Movement') + '<div class="glass card">' + toggle('xalmove', B.move.on, 'Nudge me after sitting still', 'One nudge when you have not moved for a while.');
+    function hours(a, from, b, to, act) { return '<div class="pairrow">' + fld('From', '<input id="' + a + '" type="time" value="' + hm2(from) + '">') + fld('Until', '<input id="' + b + '" type="time" value="' + hm2(to) + '">') + '</div><button class="btn ghost slim" data-act="' + act + '">Save hours</button>'; }
+    function span(x) { return (QZ.clock12(x.from) + ' to ' + QZ.clock12(x.to)).replace(/:00/g, ''); }
+    /* One card of switches, each a line with its explanation behind the words, and one card with the times of those that
+       are on (Everett's pick, Jan 2027). Anything that keeps a switch from working stays in sight under it. */
+    var paired = !!(ringInfo && ringInfo.paired), needRing = '<p class="hint warn">' + ic('info') + 'Pair the ring first. Until then there is nothing to read.</p>', sw = '', set = [];
+    sw += toggle('xalmove', B.move.on, 'Nudge after sitting still', 'One nudge when you have not moved for a while. Uses the phone\'s own step counter, checked every 15 minutes in the hours you set. One nudge, then none for the same stretch again. Nothing is logged from it. Quiet during a workout you started in Lumen and while Away mutes reminders.');
     if (B.move.on) {
-      h += '<div class="field"><span>After</span>' + seg('xalafter', [[45, '45 min'], [60, '1 hour'], [90, '90 min'], [120, '2 hours']], B.move.after) + '</div>';
-      h += '<div class="pairrow">' + fld('From', '<input id="al-from" type="time" value="' + hm2(B.move.from) + '">') + fld('Until', '<input id="al-to" type="time" value="' + hm2(B.move.to) + '">') + '</div><button class="btn ghost slim" data-act="xalhours">Save hours</button>';
-      if (hasNative() && st.stepSensor === false) h += '<p class="hint warn">' + ic('info') + 'This phone has no step counter, so nudges can\'t run.</p>';
-      else if (hasNative() && !st.activityPerm) h += '<p class="hint warn">' + ic('info') + 'Needs Physical activity permission.</p><button class="btn ghost" data-act="xalmoveask">Allow</button>';
+      if (hasNative() && st.stepSensor === false) sw += '<p class="hint warn">' + ic('info') + 'This phone has no step counter, so nudges can\'t run.</p>';
+      else if (hasNative() && !st.activityPerm) sw += '<p class="hint warn">' + ic('info') + 'Needs Physical activity permission.</p><button class="btn ghost" data-act="xalmoveask">Allow</button>';
     }
-    h += how('Uses the phone\'s own step counter, checked every 15 minutes in the hours you set. One nudge, then none for the same stretch again. Nothing is logged from it. Quiet during a workout you started in Lumen and while Away mutes reminders.') + '</div>';
-    h += kick('Morning') + '<div class="glass card">' + toggle('xalmorning', B.morning.on, 'Read the ring each morning', 'Last night is waiting when you open Lumen.');
-    if (B.morning.on) {
-      h += '<div class="inrow">' + fld('After', '<input id="al-morning" type="time" value="' + hm2(B.morning.at) + '">') + '<button class="btn ghost" data-act="xalmtime" aria-label="Save time">Save</button></div>';
-      if (st.lastMorning) h += '<p class="hint">Last morning read ' + esc(nice(LS.localStamp(new Date(+st.lastMorning)).slice(0, 10), true)) + ' at ' + esc(clock(LS.localStamp(new Date(+st.lastMorning)).slice(11))) + '.</p>';
-      if (!paired) h += needRing;
-    }
+    sw += toggle('xalmorning', B.morning.on, 'Read the ring each morning', 'Last night is waiting when you open Lumen. It is one short Bluetooth read a day, after the time you set. If the ring is out of reach it tries again every 20 minutes until noon.');
+    if (B.morning.on && !paired) sw += needRing;
     // 0.37: one notification after the morning read with sleep, readiness and the next step. Off until switched on.
-    h += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary notification', 'Sleep, readiness and your one next step, after the morning read.');
-    h += how('The morning read is one short Bluetooth read a day, after the time you set. If the ring is out of reach it tries again every 20 minutes until noon. The summary is worked out on this phone the same way as Today. Turning the summary on also turns on the morning read.') + '</div>';
-    var K = S.keepRem || {}; if (Object.keys(K).some(function (k) { return HE.KEEP[k] && K[k] >= 0; })) h += kick('Kept from your experiments') + '<div class="glass card slist">' + Object.keys(HE.KEEP).filter(function (k) { return K[k] >= 0; }).map(function (k) { return setTog(k === 'walk' ? 'walk' : 'food', 'aqua', HE.KEEP[k], 'Every day at ' + QZ.clock12(K[k]), 'xalkeep', k, true); }).join('') + '</div>';
-    if (!S.sample) h += kick('Sunday') + '<div class="glass card">' + toggle('xalweek', sundayOn(), 'Your week in health', 'Sunday at 10 AM: what got better, and your one next step.') + '</div>';
-    if (S.checks && !S.sample) h += kick('Checkups') + '<div class="glass card">' + toggle('xalcheck', S.checks.remind !== false, 'When something comes due', 'Once, at 10 AM that day. It doesn’t repeat.') + '</div>';
-    h += kick('Heart rate') + '<div class="glass card">' + toggle('xalhr', !!B.hr.on, 'Heart rate up while sitting still', 'Offers two minutes of slow breathing when it stays high.');
+    sw += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary', 'Sleep, readiness and your one next step, after the morning read. It is worked out on this phone the same way as Today. Turning it on also turns on the morning read.');
+    if (!S.sample) sw += toggle('xalweek', sundayOn(), 'Your week, on Sunday', 'Sunday at 10 AM: what got better, and your one next step.');
+    if (S.checks && !S.sample) sw += toggle('xalcheck', S.checks.remind !== false, 'When a checkup comes due', 'Once, at 10 AM that day. It doesn’t repeat.');
+    sw += toggle('xalhr', !!B.hr.on, 'Heart rate up while still', 'Offers two minutes of slow breathing when it stays high. A short ring read every 30 minutes between the hours you set. When your heart rate has stayed well above your own still normal for 15 minutes or more while you weren\'t moving, one notification comes, at most once every two hours. The level comes from your own readings and moves as your normal changes. The same reads give daytime stress and restorative time.');
+    if (B.hr.on && !paired) sw += needRing;
+    var K = S.keepRem || {}; Object.keys(HE.KEEP).forEach(function (k) { if (K[k] >= 0) sw += toggle('xalkeep', true, HE.KEEP[k], 'Kept from your experiments, every day.', QZ.clock12(K[k])).replace('data-act="xalkeep"', 'data-act="xalkeep" data-id="' + k + '"'); });
+    set.push(quietFold('al:bundle', 'Bundle reminders', B.bundle ? B.bundle + ' min' : 'Off', '<p>Reminders due this close together come as one notification. Each keeps its own button.</p>' + seg('xalbundle', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']], B.bundle)));
+    if (B.move.on) set.push(quietFold('al:move', 'Sitting still', (B.move.after === 60 ? '1 hour' : B.move.after === 120 ? '2 hours' : B.move.after + ' min') + ', ' + span(B.move), seg('xalafter', [[45, '45 min'], [60, '1 hour'], [90, '90 min'], [120, '2 hours']], B.move.after) + hours('al-from', B.move.from, 'al-to', B.move.to, 'xalhours')));
+    if (B.morning.on) set.push(quietFold('al:morning', 'Morning read', 'after ' + QZ.clock12(B.morning.at), '<div class="inrow">' + fld('After', '<input id="al-morning" type="time" value="' + hm2(B.morning.at) + '">') + '<button class="btn ghost" data-act="xalmtime" aria-label="Save time">Save</button></div>' +
+      (st.lastMorning ? '<p>Last morning read ' + esc(nice(LS.localStamp(new Date(+st.lastMorning)).slice(0, 10), true)) + ' at ' + esc(clock(LS.localStamp(new Date(+st.lastMorning)).slice(11))) + '.</p>' : '')));
     if (B.hr.on) {
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
-      h += '<p class="hint">' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>';
-      h += '<div class="pairrow">' + fld('From', '<input id="al-hfrom" type="time" value="' + hm2(B.hr.from) + '">') + fld('Until', '<input id="al-hto" type="time" value="' + hm2(B.hr.to) + '">') + '</div><button class="btn ghost slim" data-act="xalhrhours">Save hours</button>';
-      if (!paired) h += needRing;
+      set.push(quietFold('al:hr', 'Heart rate hours', span(B.hr), '<p>' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>' + hours('al-hfrom', B.hr.from, 'al-hto', B.hr.to, 'xalhrhours')));
     }
-    h += how('A short ring read every 30 minutes between the hours you set. When your heart rate has stayed well above your own still normal for 15 minutes or more while you weren\'t moving, one notification offers two minutes of slow breathing. At most once every two hours. The level comes from your own readings and moves as your normal changes. The same reads give daytime stress and restorative time.');
-    return h + '</div>';
+    return quietCard(sw, 'qsw') + quietCard(set);
   }
   function alertsAct(a, id) {
     var B = bgS();
@@ -5714,10 +5732,8 @@
       return h;
     }
     if (k === 'you') {
-      // Daily targets, optional targets and the start of Body come from planCard(); Body carries on here.
       h += planCard();
       var mx = ZN.maxHr(S);
-      h += '</div>';
       // 0.94: the rarely changed ones sit in one fold at the end of the page. Values and controls are the same.
       var rare = '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
         '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
@@ -5727,16 +5743,15 @@
       rare += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
         '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
         '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div>';
-      h += kick('Units and cycle') + '<div class="glass card">' + toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Nothing you logged changes.');
-      h += toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off and hidden everywhere.');
-      h += toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off and hidden everywhere.');
-      if (cycleOn()) h += '<div class="subsec"><h2>Stage</h2><p class="hint first">Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S)) + '</div>';
-      h += '</div>';
-      h += kick('Setup') + '<div class="glass card"><p class="hint first">' + (QZ.setupDone(S) ? 'Last run ' + esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) + '. Run it again to change your daily floor, sleep times or quiz reminders.' : 'Not set up yet. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Run setup again' : 'Set up') + '</button></div>';
-      var qd = S.quickDays || 30;
-      h += '<div class="glass card fold1"><details class="more" id="goalmore"' + (goalMore ? ' open' : '') + '><summary>More options</summary><div class="field"><span>Usuals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
-        return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
-        '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div>' + rare + '</details></div>';
+      var qd = S.quickDays || 30, done = QZ.setupDone(S);
+      h += quietCard(toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Nothing you logged changes.') +
+        toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off and hidden everywhere.') +
+        (cycleOn() ? quietFold('goal:stage', 'Stage', '', '<p>Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S))) : '') +
+        toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off and hidden everywhere.'), 'qsw');
+      h += quietCard([weightFold(), quietFold('goal:setup', 'Setup', done ? esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) : 'Not done yet', '<p>' + (done ? 'Run it again to change your daily floor, sleep times or quiz reminders.' : 'It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (done ? 'Run setup again' : 'Set up') + '</button>'),
+        quietFold('goal:rare', 'More options', '', '<div class="field"><span>Usuals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
+          return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
+          '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div>' + rare, goalMore)]);
     } else if (k === 'wind') h += windCard() + nightCardSet();
     else if (k === 'alerts') h += alertsPage();
     else if (k === 'mode') {
@@ -5748,19 +5763,20 @@
     else if (k === 'ring') {
       h += ringCard();
       if (ringWizardOn() || ringBusy || (ringInfo && ringInfo.pendingPair)) return h;
-      h += kick('Ring data from a file');
-      h += '<div class="glass card"><h2>Ring data export ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
-      if (days.length) h += '<p class="muted small">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.' +
+      var file = '<h2>Ring data export ' + (S.sample ? '<span class="pill">Sample</span>' : days.length ? '<span class="pill ok">On this phone</span>' : '') + '</h2>';
+      if (days.length) file += '<p class="muted small">' + days.length + ' days, ' + esc(nice(days[0], true)) + ' ' + days[0].slice(0, 4) + ' to ' + esc(nice(days[days.length - 1], true)) + ' ' + days[days.length - 1].slice(0, 4) + '.' +
         (S.imports.length ? ' Last import ' + esc(S.imports[S.imports.length - 1].at.slice(0, 10)) + '.' : '') + '</p>';
-      else h += '<p class="muted small">Nothing yet.</p>';
-      h += '<button class="btn ghost" data-act="import">Import ring export</button>';
-      if (!days.length) h += '<button class="btn ghost" data-act="sample">Try it with sample data</button>';
-      h += '<details id="howto" class="more"><summary>How to get the export</summary><ol class="steps">' +
+      else file += '<p class="muted small">Nothing yet.</p>';
+      file += '<button class="btn ghost" data-act="import">Import ring export</button>';
+      if (!days.length) file += '<button class="btn ghost" data-act="sample">Try it with sample data</button>';
+      file += '<details id="howto" class="more"><summary>How to get the export</summary><ol class="steps">' +
         '<li>In a browser, sign in to the ring maker\'s membership website.</li><li>Choose Export data, then Request.</li>' +
         '<li>They email a download link. It can take a few days.</li><li>Download the ZIP and open it with Lumen, or tap Import above.</li></ol>' +
         '<p class="small muted" style="margin-top:10px">The maker lets every owner download their data, with or without a membership. Import again any time. Newer data replaces older data for the same days.</p></details>' +
         '<details class="more"><summary>From Gadgetbridge</summary><p class="small">In Gadgetbridge, open Data management from the menu and export the database (or the ZIP). Pick that file with Import above.</p>' +
-        '<p class="small muted">Lumen reads nights in bed, heart rate, HRV, blood oxygen and steps from the last 180 days. Sleep stages differ by device, so nights count as time in bed. A night Lumen read from the ring itself is never replaced.</p></details></div>';
+        '<p class="small muted">Lumen reads nights in bed, heart rate, HRV, blood oxygen and steps from the last 180 days. Sleep stages differ by device, so nights count as time in bed. A night Lumen read from the ring itself is never replaced.</p></details>';
+      // Once the ring is paired this is for once in a while, so it waits on one line.
+      h += quietCard(quietFold('ring:file', 'Ring data from a file', days.length && !S.sample ? days.length + ' days' : '', file, !(ringInfo && ringInfo.paired)));
       h += sourcesCard();
     } else if (k === 'hc') h += hcCard();
     else if (k === 'food') {
@@ -7565,9 +7581,10 @@
     var s = t.slice(0, n), sp = s.lastIndexOf(' ');
     return (sp > n * 0.6 ? s.slice(0, sp) : s).replace(/[\s,.;:–-]+$/, '') + '…';
   }
-  function flowHead(title, whenText) {
+  // end: HTML at the right end of the header, such as the three dots.
+  function flowHead(title, whenText, end) {
     var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Back">' + ic('back') + '</button><h2>' + esc(title) + '</h2>' +
-      (whenText ? '<button class="chip whenchip' + (flowAt ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + esc(whenText) + ic('down') + '</button>' : '') + '</div>';
+      (end ? '<span class="fend">' : '') + (whenText ? '<button class="chip whenchip' + (flowAt ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + esc(whenText) + ic('down') + '</button>' : '') + (end ? end + '</span>' : '') + '</div>';
     if (flowWhen && flow !== 'supp') {
       h += '<div class="glass card">' + whenField(flowStamp());
       if (flow === 'food') h += mealChips();
@@ -8654,13 +8671,17 @@
       const foods = saved ? LS.items(S,'food').slice().sort((a,b)=>Number(!!b.fav)-Number(!!a.fav) || a.name.localeCompare(b.name)) :
         foodList === 'recipes' ? recipes() : LS.items(S,'food').filter(x => x.lastUsed)
           .sort((a,b)=>String(b.lastUsed).localeCompare(String(a.lastUsed))).slice(0,12);
-      if (saved) h+='<div class="pin-head"><span class="kicker">My usuals</span><button class="chip" data-act="ffedit">'+(foodEdit?'Done':'Edit')+'</button></div>';
+      // Yesterday's meal again is the first line; its name says what it was.
+      const again = !yest.length || foodList === 'recipes' || foodEdit ? '' : '<div class="lines food-picks"><div class="line again">'+sayFold('Same '+meal+' as yesterday', yest.some(e=>Number.isFinite(e.kcal))?foodNumbers(yest,'kcal')+' kcal':'', '<p>'+esc(yest.map(e=>e.name+(foodAmount(e)?' ('+foodAmount(e)+')':'')).join(' + '))+'</p>')+
+        '<button class="addb" data-act="ffyest" aria-label="Repeat '+meal+'">'+ic('plus')+'</button></div></div>';
+      h += again;
+      if (saved) h+='<div class="pin-head"><span class="kicker">My usuals</span><button class="linkbtn" data-act="ffedit">'+(foodEdit?'Done':'Edit')+'</button></div>';
       const row = x => {
         if (saved && foodEdit) return foodNaming === x.id ? nameRow(x) : '<div class="line"><button class="k" data-act="ffname" data-id="'+esc(x.id)+'" aria-label="Rename '+esc(x.name)+'"><b>'+esc(x.name)+'</b><i>'+esc(foodPortion(x))+'</i></button>'+
           '<button class="chip" data-act="ffstar" data-id="'+esc(x.id)+'" aria-pressed="'+!!x.fav+'" aria-label="'+(x.fav?'Take '+esc(x.name)+' off your favorites':'Make '+esc(x.name)+' a favorite')+'">'+(x.fav?'★ Remove':'☆ Add')+'</button></div>';
         const c = n[String(x.name).toLowerCase()];
-        return '<div class="line"><button class="k" data-act="ffopen" data-id="'+esc(x.id)+'"><b>'+(x.fav?'★ ':'')+esc(x.name)+
-          '</b><i>'+esc(foodPortion(x))+(c>1?' · added '+c+' times':'')+'</i></button>'+
+        return '<div class="line"><button class="k" data-act="ffopen" data-id="'+esc(x.id)+'"><b>'+(x.fav && !saved?'★ ':'')+esc(x.name)+(c>1?' <em>×'+c+'</em>':'')+
+          '</b>'+(Number.isFinite(x.kcal)?'<i>'+kcalWords(x)+'</i>':'')+'</button>'+
           '<button class="addb'+(c?' done':'')+'" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Add '+esc(x.name)+'">'+ic(c?'check':'plus')+'</button></div>';
       };
       if (saved && foodEdit) return h+'<p>Tap a name to change it. The star keeps a food first.</p><div class="lines">'+foods.map(row).join('')+'</div>'+
@@ -8669,23 +8690,17 @@
       const rest=saved?foods.filter(x=>!x.fav):foods.slice(3);
       if (saved && !main.length && rest.length) h+='<p class="muted">Tap Edit to choose your favorites.</p>';
       h += '<div class="lines food-picks">'+main.map(row).join('')+'</div>';
-      if (yest.length && foodList !== 'recipes') {
-        const names = yest.map(e=>e.name+(foodAmount(e)?' ('+foodAmount(e)+')':'')).join(' + ');
-        h += '<div class="glass card repeat-meal"><span class="kicker">Same as yesterday</span><h2 class="df-name">'+esc(names)+'</h2>'+
-          '<p>'+foodNumbers(yest,'kcal')+' kcal</p><button class="btn" data-act="ffyest">Repeat '+meal+'</button></div>';
-      }
-      if (rest.length) h += (saved?'<div class="kicker">Saved foods</div>':'')+'<div class="lines food-picks">'+rest.map(row).join('')+'</div>';
+      const typed = '<button class="linkbtn" data-act="xfmanual">Type '+(saved && rest.length?'one in':'a food in')+'</button>';
+      if (rest.length) h += (saved?'<div class="pin-head"><span class="kicker">Saved foods</span>'+typed+'</div>':'')+'<div class="lines food-picks">'+rest.map(row).join('')+'</div>';
       if (foodList === 'recipes') h += '<button class="btn ghost" data-act="frlist">Manage recipes</button>';
       else {
         if (!foods.length) h += '<p class="muted">No '+foodList+' foods yet. Search or scan a barcode to add one.</p>';
-        if (cmb.length) h += '<div class="kicker">Saved meals</div>'+cmb.map(c =>
+        if (cmb.length) h += '<div class="kicker">Saved meals</div><div class="lines food-picks">'+cmb.map(c =>
           '<div class="line"><span class="k"><b>'+esc(c.name)+'</b><i>'+c.foods.length+' foods</i></span>'+
-          '<button class="addb" data-act="lcombo" data-id="'+esc(c.id)+'" aria-label="Add '+esc(c.name)+'">'+ic('plus')+'</button></div>').join('');
+          '<button class="addb" data-act="lcombo" data-id="'+esc(c.id)+'" aria-label="Add '+esc(c.name)+'">'+ic('plus')+'</button></div>').join('')+'</div>';
       }
-      if (foods.length || cmb.length) h += '<p class="small muted">'+(!flowAt && (logDay || today()) < today() ?
-        'Adding to '+esc(nice(logDay))+'. Lumen asks for the time of each one, or set one time at the top.' :
-        'The plus adds it at your usual amount. Tap the name to change the amount first.')+'</p>';
-      h += '<button class="linkbtn" data-act="xfmanual">Type a food in</button></div>';
+      if ((foods.length || cmb.length) && !flowAt && (logDay || today()) < today()) h += '<p class="small muted">Adding to '+esc(nice(logDay))+'. Lumen asks for the time of each one, or set one time at the top.</p>';
+      h += (saved && rest.length ? '' : typed)+'</div>';
     }
     if (added.length) h += '<div class="sbar"><span class="k"><b>' + added.length + ' added' + (added.some(e=>Number.isFinite(e.kcal)) ? ' · ' + foodNumbers(added,'kcal') + ' kcal' : '') + '</b><button class="linkbtn" data-act="ffundo">Undo last</button></span><button class="btn" data-act="fback">Done</button></div>';
     return h;
@@ -9015,49 +9030,47 @@
   function viewSupp() {
     if (igPending) return igView();
     if (sForm) return suppFormView();
-    var d = LS.dayOf(S, flowStamp()), sup = LS.items(S, 'supplement'), h = flowHead('Supplements & meds', null);
-    if (!sup.length) return h + '<div class="glass card"><h2>Set up your list</h2><p class="small muted">Add the supplements and medications you take, with the dose and the time of day. Adding one does not log it. Once your list is set up, one tap marks a dose taken.</p>' +
+    var d = LS.dayOf(S, flowStamp()), sup = LS.items(S, 'supplement');
+    if (!sup.length) return flowHead('Supplements', null) + '<div class="glass card"><h2>Set up your list</h2><p class="small muted">Add the supplements and medications you take, with the dose and the time of day. Adding one does not log it. Once your list is set up, one tap marks a dose taken.</p>' +
       '<button class="btn" data-act="fpnew">Add to my list</button><button class="btn ghost" data-act="figpick">Import a list from a file</button><button class="btn ghost" data-act="ladd" data-id="supplement">Just log a one-off dose</button></div>';
+    /* One press on the box is one taken. The dose, Skip and Change wait behind the name; adding and managing wait behind
+       the three dots; the time it counts for is in the header (Everett's pick, Jan 2027). */
+    var h = flowHead('Supplements', suppEdit ? null : whenText(), dotMenu([['fpnew', '', 'Add to my list'], ['fsuppedit', '', suppEdit ? 'Done editing' : 'Manage supplements'], suppEdit ? ['figpick', '', 'Import from a file'] : ['ladd', 'supplement', 'One-off dose']]));
     if (!suppEdit) {
-      const state=suppState(d);
-      const doses=sup.filter(x=>!x.paused).flatMap(x=>suppSlots(x).map(slot=>state[x.id+'|'+slot]));
-      h+=completionMeter(doses.filter(e=>e && !e.skipped).length,doses.length,'taken');
-      var times = suppTimes(), cur = flowAt;
-      h += '<div class="glass card"><div class="kicker" style="margin-top:0">Mark taken at</div><div class="chips">' +
-        '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fwhennow">Now</button>' +
-        times.map(function (t) { return '<button class="chip' + (cur === t[1] ? ' on' : '') + '" data-act="fpat" data-id="' + esc(t[1]) + '">' + esc(t[0]) + ' · ' + esc(clock(t[1].slice(11))) + '</button>'; }).join('') +
-        '<button class="chip' + (cur && !times.some(function (t) { return t[1] === cur; }) ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + (cur && !times.some(function (t) { return t[1] === cur; }) ? esc(whenLabel(cur)) : 'Other time') + '</button></div>';
-      if (flowWhen) h += whenField(flowStamp()) + '<div class="row2"><button class="btn" data-act="fwhenok">Use this time</button><button class="btn ghost" data-act="fwhennow">Back to now</button></div>';
-      h += '</div>';
+      if (flowWhen) {
+        var times = suppTimes(), cur = flowAt;
+        h += '<div class="glass card"><div class="kicker" style="margin-top:0">Mark taken at</div><div class="chips">' +
+          '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fwhennow">Now</button>' +
+          times.map(function (t) { return '<button class="chip' + (cur === t[1] ? ' on' : '') + '" data-act="fpat" data-id="' + esc(t[1]) + '">' + esc(t[0]) + ' · ' + esc(clock(t[1].slice(11))) + '</button>'; }).join('') +
+          '</div>' + whenField(flowStamp()) + '<button class="btn" data-act="fwhenok">Use this time</button></div>';
+      }
     }
     var st = suppState(d), act = sup.filter(function (x) { return !x.paused; }), low = [];
     act.forEach(function (x) { var k = suppStock(x); if (k && k.days <= 7) low.push(x.name + (k.left ? ' (about ' + k.days + (k.days === 1 ? ' day' : ' days') + ' left)' : ' (out)')); });
-    if (low.length && !suppEdit) h += '<p class="hint">Running low: ' + esc(low.join(', ')) + '. Edit an item to enter the new count after a refill.</p>';
+    if (low.length && !suppEdit) h += '<p class="hint">Running low: ' + esc(low.join(', ')) + '. Press its name, then Change, after a refill.</p>';
     TOD.forEach(function (t) {
       var rows = [];
       act.forEach(function (x) { if (suppEdit ? suppSlots(x)[0] === t[0] : suppSlots(x).indexOf(t[0]) >= 0) rows.push({ x: x, sl: t[0], e: st[x.id + '|' + t[0]] }); });
       if (!rows.length) return;
       var left = rows.filter(function (r) { return !r.e; }), g = t[1];
-      h+='<div class="glass card lines dose-list"><div class="between"><span class="kicker">'+g+'</span>'+
-        (suppEdit?'':left.length?'<button class="chip" data-act="fsuppedit">Edit</button>':'<span class="small">'+(rows.some(r=>r.e.skipped)?'Recorded':'All done')+'</span>')+'</div>';
+      h+='<div class="glass card ql dose-list"><div class="qgrp"><span class="kicker">'+g+'</span>'+
+        (suppEdit?'':left.length>1?'<button class="linkbtn" data-act="fsuppall" data-id="'+t[0]+'">Take '+(left.length===2?'both':'all '+left.length)+'</button>':left.length?'':'<span class="small">'+(rows.some(r=>r.e.skipped)?'Recorded':'All done')+'</span>')+'</div>';
       rows.forEach(function (r) {
         var x = r.x, e = r.e, ds = doseText(x), n = suppSlots(x).length, k = suppStock(x);
         var sub = [ds, x.ings && x.ings.length ? x.ings.length + (x.ings.length === 1 ? ' ingredient' : ' ingredients') : '', n > 1 ? (suppEdit ? n + ' doses a day' : 'dose ' + (suppSlots(x).indexOf(r.sl) + 1) + ' of ' + n) : '', x.med ? 'medication' : '', k ? k.left + ' on hand' : '', x.remind ? 'reminder on' : ''].filter(Boolean).join(' · ');
         var key = x.id + '|' + r.sl, skipped = e && e.skipped;
-        h += '<div class="line sline"><button class="k sbtn" data-act="' + (suppEdit ? 'fpedit' : 'fsupp') + '" data-id="' + esc(suppEdit ? x.id : key) + '"><span class="tick' + (e && !suppEdit ? (skipped ? ' skip' : ' done') : '') + '">' + (suppEdit ? ic('pen') : e ? (skipped ? '–' : ic('check')) : '') + '</span><span class="k"><b>' + esc(x.name) + '</b>' +
-          (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><span class="t' + (suppEdit || skipped ? '' : ' ok') + '">' + (suppEdit ? 'Edit' : e ? (skipped ? 'Skipped' : 'Taken · '+esc(clock(e.at.slice(11)))) : 'Take') + '</span></button>' +
-          (!suppEdit && !e ? '<button class="chip sm" data-act="fsuppskip" data-id="' + esc(key) + '" aria-label="Skip ' + esc(x.name) + ' this time">Skip</button>' : '') + '</div>';
+        if (suppEdit) { h += quietRow('fpedit', x.id, x.name, esc(sub)); return; }
+        h += '<div class="sqr"><button class="sqt" role="checkbox" aria-checked="' + (e && !skipped ? 'true' : 'false') + '" aria-label="' + esc((e ? 'Take back ' : 'Take ') + x.name) + '" data-act="fsupp" data-id="' + esc(key) + '"><span class="tick sq' + (e ? skipped ? ' skip' : ' done' : '') + '">' + (e ? skipped ? '–' : ic('check') : '') + '</span></button>' +
+          sayFold(x.name, e ? skipped ? 'Skipped' : '<span class="ok">' + esc(clock(e.at.slice(11))) + '</span>' : esc(ds),
+            (sub && (sub !== ds || e) ? '<p>' + esc(sub) + '</p>' : '') + '<div class="chips">' + (e ? '' : '<button class="chip" data-act="fsuppskip" data-id="' + esc(key) + '" aria-label="Skip ' + esc(x.name) + ' this time">Skip</button>') + '<button class="chip" data-act="fpedit" data-id="' + esc(x.id) + '" aria-label="Change ' + esc(x.name) + '">Change</button></div>') + '</div>';
       });
-      if (!suppEdit && left.length>1) h+='<button class="btn" data-act="fsuppall" data-id="'+t[0]+'">Mark '+(left.length===2?'both':left.length)+' taken</button>';
       h += '</div>';
     });
     var paused = sup.filter(function (x) { return x.paused; });
     if (paused.length) h += '<div class="glass card lines"><span class="kicker" style="margin:0">Paused</span>' + paused.map(function (x) {
       return '<div class="line"><span class="k"><b>' + esc(x.name) + '</b><i>Off the list for now. Nothing is deleted.</i></span><button class="chip" data-act="fpresume" data-id="' + esc(x.id) + '">Resume</button></div>'; }).join('') + '</div>';
     if (!suppEdit) h += suppIngCard(d);
-    h += '<div class="chips"><button class="chip" data-act="fpnew">' + ic('plus') + 'Add to my list</button><button class="chip' + (suppEdit ? ' on' : '') + '" data-act="fsuppedit">' + (suppEdit ? 'Done editing' : 'Manage supplements') + '</button>' +
-      (suppEdit ? '<button class="chip" data-act="figpick">Import from a file</button>' : '<button class="chip" data-act="ladd" data-id="supplement">One-off dose</button>') + '</div>';
-    h += '<p class="small muted" style="margin-top:12px">' + (suppEdit ? 'Tap one to change its dose, times, count on hand or reminders, to pause it or to remove it. What you already logged stays.' : 'One tap marks it taken ' + (flowAt ? 'at ' + esc(whenLabel(flowAt)) : 'right now') + '. Skip records that you left it out on purpose. Tap again to take either back.') + '</p>';
+    if (suppEdit) h += '<button class="btn" data-act="fsuppedit">Done editing</button><p class="small muted" style="margin-top:12px">Tap one to change its dose, times, count on hand or reminders, to pause it or to remove it. What you already logged stays.</p>';
     return h;
   }
 
@@ -9993,15 +10006,14 @@
   function markerCard() {
     var K = CR.markers(S.log, today()), groups = [];
     K.rows.forEach(function (r) { var g = groups.filter(function (x) { return x.name === r.m.group; })[0]; if (!g) groups.push(g = { name: r.m.group, rows: [] }); g.rows.push(r); });
-    var head = 'Key markers · ' + K.onFile + ' of ' + K.total + ' on file' + (K.due ? ' · ' + K.due + ' due' : '');
     var body = groups.map(function (g) {
       return '<div class="kicker" style="margin:12px 0 2px">' + esc(g.name) + '</div>' + g.rows.map(function (r) {
         var e = r.latest, sub = !e ? 'Not logged yet' : CR.asEntered(e) + ' · ' + nice(e.day, true) + ' ' + e.day.slice(0, 4) + (r.status === 'due' ? ' · due for a recheck' : '');
         return '<button class="erow mk' + (r.status === 'ok' ? '' : ' ' + r.status) + '" data-act="fkmark" data-id="' + esc(r.m.name) + '"><span class="k"><b>' + esc(r.m.name) + '</b><i>' + esc(sub) + '</i></span>' + (e ? CHEV : '<span class="t">Add</span>') + '</button>';
       }).join('');
     }).join('');
-    return '<div class="glass card fold1"><details class="more"' + (K.onFile < 6 ? ' open' : '') + '><summary>' + esc(head) + '</summary>' + body +
-      '<p class="small muted" style="margin-top:10px">A checklist of common tests, so gaps are easy to see. "Due" means older than a usual recheck interval (Lp(a) usually only needs one). Your clinician decides what to test and when.</p></details></div>';
+    return quietFold('lab:markers', 'Key markers', K.onFile + ' of ' + K.total + (K.due ? ' · ' + K.due + ' due' : ''), body +
+      '<p>A checklist of common tests, so gaps are easy to see. "Due" means older than a usual recheck interval (Lp(a) usually only needs one). Your clinician decides what to test and when.</p>', !K.onFile);
   }
   /* labs and measurements: every result as it was written; a change only against the same test in the same unit */
   function labLine(e) {
@@ -10010,23 +10022,28 @@
   function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n); }
   function viewLabs() {
     var G = CR.labs(S.log.filter(function (e) { return e.day <= today(); }));
-    var h = flowHead('Labs and measurements', null) + '<button class="btn caretop" data-act="fklabadd">Add a result</button>' + markerCard();
-    if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Add one with its value, unit, date and the reference range printed on the report.</p></div>';
+    /* One list by date, a line per test. Its history, range and notes open under it (Everett's pick, Jan 2027). */
+    var h = flowHead('Labs', null, '<button class="iconbtn" data-act="fklabadd" aria-label="Add a result">' + ic('plus') + '</button>');
+    var foot = 'Shown as entered: Lumen does not convert units, and it only compares a result with an earlier one of the same test in the same unit. A reference range is the lab’s own. Your clinician reads results; Lumen keeps them.';
+    if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Add one with its value, unit, date and the reference range printed on the report.</p><button class="btn" data-act="fklabadd">Add a result</button></div>';
     // Gym bests, drinks and ratings aren't lab results: they wait in one fold under them.
     var lab = function (g) { return !CL.labLike || CL.labLike(g.name); }, rest = G.filter(function (g) { return !lab(g); });
-    var card = function (g, gi) {
-      var e = g.latest, p = g.prev, h = '<div class="glass card lab"><div class="kicker" style="margin:0 0 4px">' + esc(g.name) + '</div><div class="labv">' + esc(e.entered || String(e.value)) + (e.unit ? ' <small>' + esc(e.unit) + '</small>' : '') + '</div>' +
-        '<p class="small muted" style="margin:2px 0 0">' + esc(labLine(e)) + '</p>';
-      if (p) h += '<p class="small" style="margin:8px 0 0">Before that: ' + esc(CR.asEntered(p)) + ' on ' + esc(nice(p.day, true)) + (g.change !== null ? ' (' + esc(signed(g.change)) + (e.unit ? ' ' + esc(e.unit) : '') + ')' : '') + '.' +
+    var row = function (g) {
+      var e = g.latest, p = g.prev, b = '';
+      if (p) b += '<p>Before that: ' + esc(CR.asEntered(p)) + ' on ' + esc(nice(p.day, true)) + (g.change !== null ? ' (' + esc(signed(g.change)) + (e.unit ? ' ' + esc(e.unit) : '') + ')' : '') + '.' +
         (g.otherSource ? ' The two list different sources or conditions, so read the change with care.' : '') + '</p>';
-      if (g.mixed) h += '<p class="small muted" style="margin:6px 0 0">Recorded in ' + esc(g.units.map(function (u) { return u || 'no unit'; }).join(' and ')) + '. Results in different units are shown as written and not compared.</p>';
-      h += '<details class="more"' + (care.open === gi ? ' open' : '') + '><summary>' + g.list.length + (g.list.length === 1 ? ' result' : ' results') + '</summary>' + g.list.map(function (r) {
-        return '<button class="erow" data-act="ledit" data-id="' + esc(r.id) + '"><span class="k"><b>' + esc(CR.asEntered(r)) + '</b><i>' + esc(labLine(r)) + '</i></span>' + CHEV + '</button>'; }).join('') + '</details></div>';
-      return h;
+      if (g.mixed) b += '<p>Recorded in ' + esc(g.units.map(function (u) { return u || 'no unit'; }).join(' and ')) + '. Results in different units are shown as written and not compared.</p>';
+      b += (g.list.length > 1 ? '<div class="kicker">' + g.list.length + ' results</div>' : '') + g.list.map(function (r) {
+        return '<button class="erow" data-act="ledit" data-id="' + esc(r.id) + '"><span class="k"><b>' + esc(CR.asEntered(r)) + '</b><i>' + esc(labLine(r)) + '</i></span>' + CHEV + '</button>'; }).join('');
+      return quietFold('lab:' + g.name, g.name, '<span class="n">' + esc(e.entered || String(e.value)) + (e.unit ? ' <small>' + esc(e.unit) + '</small>' : '') + '</span>', b, care.open === G.indexOf(g));
     };
-    G.forEach(function (g, i) { if (lab(g)) h += card(g, i); });
-    if (rest.length) h += '<details class="more"' + (rest.some(function (g) { return G.indexOf(g) === care.open; }) ? ' open' : '') + '><summary>Other numbers · ' + rest.length + '</summary>' + rest.map(function (g) { return card(g, G.indexOf(g)); }).join('') + '</details>';
-    return h + '<p class="small muted carefoot">Shown as entered: Lumen does not convert units, and it only compares a result with an earlier one of the same test in the same unit. A reference range is the lab’s own. Your clinician reads results; Lumen keeps them.</p>';
+    var days = {}; G.filter(lab).forEach(function (g) { (days[g.latest.day] = days[g.latest.day] || []).push(g); });
+    var first = true;
+    Object.keys(days).sort().reverse().forEach(function (d) {
+      h += '<div class="labday"><span class="kicker">' + esc(nice(d, true) + (d.slice(0, 4) === today().slice(0, 4) ? '' : ' ' + d.slice(0, 4))) + '</span>' + (first ? why(foot) : '') + '</div>' + quietCard(days[d].map(row)); first = false;
+    });
+    h += quietCard([markerCard(), rest.length ? quietFold('lab:rest', 'Other numbers', rest.length, rest.map(row).join(''), rest.some(function (g) { return G.indexOf(g) === care.open; })) : '']);
+    return h + (first ? '<p class="small muted carefoot">' + foot + '</p>' : '');
   }
 
   /* care history: dated records from a clinic, apart from the daily log */
@@ -10316,7 +10333,7 @@
   }
   function viewMove() {
     var h = '<div class="fhdr"><button class="iconbtn" data-act="fback" aria-label="Close">' + ic('back') + '</button><h2>Movement</h2></div>';
-    if (sPick) return sPick.log ? h.replace('Movement', 'Lifting') + strengthPick().replace('<h1 class="ftitle">Strength</h1>', S.sample || !gymOn() ? '' : '<div class="glass sk-list">' + gymPlanRow() + '</div>') : h + strengthPick();
+    if (sPick) return sPick.log ? h.replace('Movement', 'Lifting') + strengthPick().replace('<h1 class="ftitle">Strength</h1>', '') : h + strengthPick();
     h+='<div class="seg ttabs"><button class="'+(!mvPast?'on':'')+'" data-act="fmnow">Start now</button><button class="'+(mvPast?'on':'')+'" data-act="fmpast">Log past</button></div>';
     if (mvPast) return h + '<div class="glass card" style="margin-top:12px"><p class="small muted">Type in a workout that is already done, with its own date and time.</p><div class="row2"><button class="btn ghost" data-act="ladd" data-id="cardio">Cardio</button><button class="btn ghost" data-act="ladd" data-id="strength">Strength</button></div><button class="btn ghost" data-act="ladd" data-id="fitness">Fitness result</button></div>';
     h+=favoritePanel();
@@ -10335,41 +10352,44 @@
   function wEquip() { return S.wEquip === 'bodyweight' ? 'bodyweight' : 'weights'; }
   // "back is", "legs are", "back and legs are", for a sentence about what is sore.
   function soreWords(at) { at = (at || []).map(function (x) { return x.toLowerCase(); }); return at.join(' and ') + (at.length === 1 && at[0] === 'back' ? ' is' : ' are'); }
-  function builtInCard() {
+  function builtIn() {
     var eq = wEquip(), str = LS.ofType(S, 'strength'), at = (LS.checkin(S, today()) || {}).soreAt, nx = MV.nextSplit(str, at), usual = MV.nextSplit(str);
-    return '<div class="kicker">Built-in workouts</div><div class="glass card"><div class="seg">' + [['weights', 'Weights'], ['bodyweight', 'Bodyweight']].map(function (o) {
-      return '<button data-act="fsequip" data-id="' + o[0] + '"' + (eq === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div><div class="lines" style="margin-top:8px">' +
-      ['push', 'pull', 'legs', 'full'].map(function (k) {
-        var L = MV.PROGRAMS[eq][k], ld = k === 'full' ? null : MV.lastDone(str, k);
-        return '<button class="line" data-act="fsprog" data-id="' + k + '"><span class="k"><b>' + esc(MV.NAMES[k]) + (k === nx ? ' <span class="pill ok">Next</span>' : '') + '</b><i>' + esc(MV.WHAT[k] + ' · ' + L.length + ' exercises' + (ld ? ' · last ' + nice(ld, true) : '')) + '</i></span>' + CHEV + '</button>';
-      }).join('') + '</div>' + (nx !== usual ? '<p class="small" style="margin:8px 0 0">' + MV.NAMES[usual] + ' can wait: you said your ' + esc(soreWords(at)) + ' sore.</p>' : '') + '<p class="small muted" style="margin:8px 0 0">Push, pull and legs in turn, 2 to 3 times a week; full body when you only have one session. Lumen fills in last time\'s numbers and suggests when to add.</p></div>';
+    return { k: nx, name: MV.NAMES[nx], what: MV.WHAT[nx], n: MV.PROGRAMS[eq][nx].length, sore: nx !== usual ? '<p class="small">' + MV.NAMES[usual] + ' can wait: you said your ' + esc(soreWords(at)) + ' sore.</p>' : '',
+      html: '<div class="seg">' + [['weights', 'Weights'], ['bodyweight', 'Bodyweight']].map(function (o) {
+        return '<button data-act="fsequip" data-id="' + o[0] + '"' + (eq === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div><div class="lines" style="margin-top:8px">' +
+        ['push', 'pull', 'legs', 'full'].map(function (k) {
+          var L = MV.PROGRAMS[eq][k], ld = k === 'full' ? null : MV.lastDone(str, k);
+          return '<button class="line" data-act="fsprog" data-id="' + k + '"><span class="k"><b>' + esc(MV.NAMES[k]) + (k === nx ? ' <span class="pill ok">Next</span>' : '') + '</b><i>' + esc(MV.WHAT[k] + ' · ' + L.length + ' exercises' + (ld ? ' · last ' + nice(ld, true) : '')) + '</i></span>' + CHEV + '</button>';
+        }).join('') + '</div><p>Push, pull and legs in turn, 2 to 3 times a week; full body when you only have one session. Lumen fills in last time\'s numbers and suggests when to add.</p>' };
+  }
+  /* The top of Lifting: one workout and one Start. With the gym plan on, its lifting day; otherwise the built-in workout
+     whose turn it is. Nothing is put forward on a day of rest, or once today's lifting is done. */
+  function liftNow(B) {
+    var on = gymOn() && !S.sample, G = on && gymToday(), card = function (k, t, sub, more, act, id) {
+      return '<div class="glass card liftnow"><span class="kicker">' + k + '</span><h2>' + esc(t) + '</h2><p class="small muted">' + esc(sub) + '</p>' + more + '<button class="btn" data-act="' + act + '" data-id="' + id + '">Start</button></div>'; };
+    if (gymRest() || G && G.done && G.kind === 'lift') return '';
+    if (G && G.kind === 'lift') return card('Today', gymName('lift'), G.list.length + ' exercises, about ' + G.min + ' minutes', G.spare ? '<p class="small">Your choice today. This week has enough muscle work.</p>' : G.small ? '<p class="small">The small version today.</p>' : '', 'mgymgo', '');
+    return card('Up next', B.name, B.what + ', ' + B.n + ' exercises', B.sore, 'fsprog', B.k);
   }
   function gymPlanRow() { return '<button class="simple-row" data-act="mopen" data-id="gym">' + badge('lift', 'teal', true) + '<span><b>' + esc(gymSay()[0]) + '</b><small>' + esc(gymSay()[1]) + '</small></span>' + CHEV + '</button>'; }
   function strengthPick() {
-    var days = strengthDays(), known = sPick.known, h = '<h1 class="ftitle">Strength</h1>';
+    var days = strengthDays(), known = sPick.known, h = '<h1 class="ftitle">Strength</h1>', B = builtIn(), now = liftNow(B), rows = [];
     sPick.days = days;
-    if (days.length) {
-      h += '<div class="kicker">Repeat a session</div><div class="glass card lines">';
-      days.forEach(function (s, i) {
-        h += '<button class="line" data-act="fsstart" data-id="' + i + '"><span class="k"><b>' + esc(s.list.slice(0, 3).map(exName).join(', ')) + (s.list.length > 3 ? ' +' + (s.list.length - 3) : '') + '</b><i>' + s.list.length + (s.list.length === 1 ? ' exercise' : ' exercises') + ' · last ' + esc(nice(s.day, true)) + '</i></span>' + CHEV + '</button>';
-      });
-      h += '</div>';
-    }
+    if (gymOn() && !S.sample) rows.push(now.indexOf('mgymgo') > 0 ? quietRow('mopen', 'gym', 'Your gym plan', '') : quietRow('mopen', 'gym', gymSay()[0], esc(gymSay()[1])));
     var tpl = S.wTemplates || [];
-    if (tpl.length) {
-      h = '<h1 class="ftitle">Strength</h1><div class="kicker">Your routines</div><div class="glass card lines">' + tpl.map(function (t) {
-        return '<div class="line"><button class="k sbtn" data-act="fstpl" data-id="' + esc(t.id) + '"><span class="k"><b>' + esc(t.name) + '</b><i>' + esc(t.list.map(exName).join(', ')) + '</i></span></button><button class="x" data-act="fstpldel" data-id="' + esc(t.id) + '" aria-label="Remove ' + esc(t.name) + '">×</button></div>'; }).join('') + '</div>' + h.replace('<h1 class="ftitle">Strength</h1>', '');
-    }
-    h += builtInCard();
-    h += '<div class="kicker">Or pick exercises</div><div class="glass card">';
-    if (known.length) h += '<div class="chips" style="margin-bottom:12px">' + known.map(function (x, i) { return '<button class="chip' + (sPick.sel.indexOf(i) >= 0 ? ' on' : '') + '" data-act="fsx" data-id="' + i + '">' + esc(exName(x)) + '</button>'; }).join('') + '</div>';
-    h += '<div class="logsearch" style="margin:0"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="New exercise, e.g. Bench press"><button class="iconbtn sm" data-act="fsadd" aria-label="Add exercise">' + ic('plus') + '</button></div>';
-    h += '<button class="btn" data-act="fsgo"' + (sPick.sel.length ? '' : ' disabled') + '>Start' + (sPick.sel.length ? ' with ' + sPick.sel.length + (sPick.sel.length === 1 ? ' exercise' : ' exercises') : '') + '</button>';
-    if (sPick.sel.length > 1) h += '<details class="more"><summary>Save these as a routine</summary><p class="small muted">In the order you picked them: ' + esc(sPick.sel.map(function (i) { return exName(known[i]); }).join(', ')) + '.</p>' +
+    if (tpl.length) rows.push(quietFold('lift:tpl', 'Your routines', tpl.length, '<div class="lines">' + tpl.map(function (t) {
+      return '<div class="line"><button class="k sbtn" data-act="fstpl" data-id="' + esc(t.id) + '"><span class="k"><b>' + esc(t.name) + '</b><i>' + esc(t.list.map(exName).join(', ')) + '</i></span></button><button class="x" data-act="fstpldel" data-id="' + esc(t.id) + '" aria-label="Remove ' + esc(t.name) + '">×</button></div>'; }).join('') + '</div>'));
+    if (days.length) rows.push(quietFold('lift:again', 'Repeat a session', days.length, '<div class="lines">' + days.map(function (s, i) {
+      return '<button class="line" data-act="fsstart" data-id="' + i + '"><span class="k"><b>' + esc(s.list.slice(0, 3).map(exName).join(', ')) + (s.list.length > 3 ? ' +' + (s.list.length - 3) : '') + '</b><i>' + s.list.length + (s.list.length === 1 ? ' exercise' : ' exercises') + ' · last ' + esc(nice(s.day, true)) + '</i></span>' + CHEV + '</button>'; }).join('') + '</div>'));
+    rows.push(quietFold('lift:built', 'Built-in workouts', now.indexOf('fsprog') > 0 ? '' : esc(B.name) + ' is next', (now.indexOf('fsprog') > 0 ? '' : B.sore) + B.html));
+    var p = known.length ? '<div class="chips" style="margin-bottom:12px">' + known.map(function (x, i) { return '<button class="chip' + (sPick.sel.indexOf(i) >= 0 ? ' on' : '') + '" data-act="fsx" data-id="' + i + '">' + esc(exName(x)) + '</button>'; }).join('') + '</div>' : '';
+    p += '<div class="logsearch" style="margin:0"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="New exercise, e.g. Bench press"><button class="iconbtn sm" data-act="fsadd" aria-label="Add exercise">' + ic('plus') + '</button></div>';
+    p += '<button class="btn" data-act="fsgo"' + (sPick.sel.length ? '' : ' disabled') + '>Start' + (sPick.sel.length ? ' with ' + sPick.sel.length + (sPick.sel.length === 1 ? ' exercise' : ' exercises') : '') + '</button>';
+    if (sPick.sel.length > 1) p += '<details class="more"><summary>Save these as a routine</summary><p class="small muted">In the order you picked them: ' + esc(sPick.sel.map(function (i) { return exName(known[i]); }).join(', ')) + '.</p>' +
       '<div class="logsearch" style="margin:0"><input id="st-name" aria-label="Routine name" autocomplete="off" maxlength="40" placeholder="Name, e.g. Push day"><button class="iconbtn sm" data-act="fstsave" aria-label="Save routine">' + ic('check') + '</button></div></details>';
-    h += '</div>';
-    if (sPick.log) h += '<button class="linkbtn" data-act="ladd" data-id="strength">Log one already done</button>';
-    return h + '<p class="small muted">Each set is filled in from last time. You tap Set done, and change the numbers only when they changed.</p>';
+    rows.push(quietFold('lift:pick', 'Pick exercises', '', p + '<p>Each set is filled in from last time. You tap Set done, and change the numbers only when they changed.</p>'));
+    if (sPick.log) rows.push(quietRow('ladd', 'strength', 'Log one already done', ''));
+    return h + now + quietCard(rows);
   }
 
   /* ----- a workout in progress: kept in the saved state, so it survives the screen turning off or Lumen closing ----- */
@@ -10608,7 +10628,7 @@
     }
     if (w.rest) return restView(w, now, el);
     var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = sameAsLast(x, n, c), nx = nextOpen(w);
-    var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span><button class="chip bad" data-act="fwend">End</button></div>' +
+    var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span>' + dotMenu([['fsaddopen', '', w.addOpen ? 'Close adding' : 'Add exercise'], nx >= 0 && !full && ['fsnext', '', 'Skip this one'], x.mode !== 'bodyweight' && ['fsmode', '', x.mode === 'perHand' ? 'Counting per hand' : 'Counting total weight'], ['fwhide', '', 'Log something else']]) + '<button class="chip bad" data-act="fwend">End</button></div>' +
       (liveWanted(w) ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
     h += '<div class="glass card"><div class="between"><h2 class="df-name" style="margin:0">' + esc(exName(x)) + '</h2></div>' +
       '<p class="small muted" style="margin:4px 0 8px">' + esc(x.say || (x.fresh ? GYM_WHY[x.why] || 'First time logging this. Set the numbers once and Lumen remembers them.' : lastLine(x))) + '</p>';
@@ -10620,17 +10640,11 @@
       (x.mode === 'bodyweight' ? '' : '<div class="stp"><button data-act="fskg" data-id="-" aria-label="Less weight">−</button><span><b>' + (c.kg !== undefined ? toShow({ unit: 'kg' }, c.kg) : '–') + '</b><i>' + esc(LS.shownUnit('kg', S.units)) + '</i></span><button data-act="fskg" data-id="+" aria-label="More weight">+</button></div>') +
       '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>' +
       '<button class="btn' + (full && n ? ' ghost' : '') + '" data-act="fsdone">' + ic('check') + 'Set done</button>' + offBtns('fsdone') + '</div></div>';
-    if (w.ex.length > 1) {
-      h += '<div class="glass card lines"><div class="kicker" style="margin:0 0 6px">Up next</div>';
-      w.ex.forEach(function (o, j) {
-        if (j === w.i) return;
-        h += '<button class="line" data-act="fsjump" data-id="' + j + '"><span class="k"><b>' + esc(exName(o)) + '</b><i>' + (o.done.length ? o.done.length + ' of ' + Math.max(o.target.length, o.done.length) + ' sets done' : o.fresh ? 'New' : esc(setsText({ sets: o.target, mode: o.mode }))) + '</i></span>' + (o.done.length >= o.target.length ? '<span class="tick done">' + ic('check') + '</span>' : CHEV) + '</button>';
-      });
-      h += '</div>';
-    }
-    h += '<div class="chips"><button class="chip' + (w.addOpen ? ' on' : '') + '" data-act="fsaddopen">' + ic('plus') + 'Add exercise</button>' + (nx >= 0 && !full ? '<button class="chip" data-act="fsnext">Skip this one</button>' : '') +
-      (x.mode !== 'bodyweight' ? '<button class="chip" data-act="fsmode">' + (x.mode === 'perHand' ? 'Counting per hand' : 'Counting total weight') + '</button>' : '') + '<button class="chip" data-act="fwhide">Log something else</button></div>';
-    if (w.addOpen) h += '<div class="logsearch" style="margin-top:12px"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="Exercise name"><button class="iconbtn sm" data-act="fsaddlive" aria-label="Add exercise">' + ic('plus') + '</button></div>';
+    if (w.addOpen) h += '<div class="logsearch" style="margin:0 0 14px"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="Exercise name"><button class="iconbtn sm" data-act="fsaddlive" aria-label="Add exercise">' + ic('plus') + '</button></div>';
+    // What comes next is one line; it opens the whole list, where any of them can be picked.
+    if (w.ex.length > 1) h += quietCard(quietFold('w:next', nx >= 0 ? 'Next: ' + exName(w.ex[nx]) : 'Your other exercises', nx < 0 ? w.ex.length - 1 : w.ex.length > 2 ? '+' + (w.ex.length - 2) : '', '<div class="lines">' + w.ex.map(function (o, j) {
+      return j === w.i ? '' : '<button class="line" data-act="fsjump" data-id="' + j + '"><span class="k"><b>' + esc(exName(o)) + '</b><i>' + (o.done.length ? o.done.length + ' of ' + Math.max(o.target.length, o.done.length) + ' sets done' : o.fresh ? 'New' : esc(setsText({ sets: o.target, mode: o.mode }))) + '</i></span>' + (o.done.length >= o.target.length ? '<span class="tick done">' + ic('check') + '</span>' : CHEV) + '</button>';
+    }).join('') + '</div>'));
     return h;
   }
 
@@ -11953,8 +11967,33 @@
       '<p class="small muted">The token is stored encrypted on this phone and is only sent to GitHub.</p></details></details></div>';
     return h;
   }
-  function toggle(act, on, label, help) {
+  /* A switch is one line: the words, then the switch. What it does waits behind the words (Everett's pick, Jan 2027).
+     val is a short value beside the name, such as the time. toggleSaid keeps the explanation in sight, where it has to be read. */
+  function toggle(act, on, label, help, val) {
+    if (!help && !val) return toggleSaid(act, on, label);
+    return '<div class="tgq">' + sayFold(label, val && esc(val), help && '<p>' + esc(help) + '</p>') + '<button class="tgl' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(label) + '" data-act="' + act + '"><em></em></button></div>';
+  }
+  function toggleSaid(act, on, label, help) {
     return '<button class="tgl' + (on ? ' on' : '') + '" data-act="' + act + '"><span><b>' + esc(label) + '</b>' + (help ? '<i>' + esc(help) + '</i>' : '') + '</span><em></em></button>';
+  }
+  /* Quiet lists (Jan 2027): a card of lines, each a name and a short value. quietRow goes somewhere, quietFold opens in
+     place, sayFold is the words of a line whose button stands beside it. val and body are HTML. */
+  function quietCard(rows, cls) { rows = [].concat(rows).filter(Boolean).join(''); return rows ? '<div class="glass card ql' + (cls ? ' ' + cls : '') + '">' + rows + '</div>' : ''; }
+  function quietRow(act, id, name, val, o) {
+    var h = (o && o.icon ? ic(o.icon) : '') + '<b>' + esc(name) + '</b>' + (val ? '<i>' + val + '</i>' : '');
+    return act ? '<button class="qr" data-act="' + act + '" data-id="' + esc(id) + '">' + h + CHEV + '</button>' : '<div class="qr">' + h + '</div>';
+  }
+  function quietFold(id, name, val, body, open) {
+    return !body ? '' : '<details class="qf" data-fold="' + esc(id) + '"' + (open ? ' open' : '') + '><summary><b>' + esc(name) + '</b>' + (val || val === 0 ? '<i>' + val + '</i>' : '') + ic('down') + '</summary><div class="qb">' + body + '</div></details>';
+  }
+  function sayFold(name, val, body) { return !body ? '<div class="tq"><b>' + esc(name) + '</b>' + (val ? '<i>' + val + '</i>' : '') + '</div>' : '<details class="tq"><summary><b>' + esc(name) + '</b>' + (val ? '<i>' + val + '</i>' : '') + '</summary>' + body + '</details>'; }
+  // Three dots at the top of a page: what is there when you look for it. rows: [act, id, name].
+  function dotMenu(rows) {
+    return '<details class="dotm"><summary class="iconbtn" aria-label="More">' + ic('dots') + '</summary><div class="dotp">' + rows.filter(Boolean).map(function (r) { return '<button data-act="' + r[0] + '" data-id="' + esc(r[1]) + '">' + esc(r[2]) + '</button>'; }).join('') + '</div></details>';
+  }
+  function dotsClose(but) { var was = false; [].forEach.call(document.querySelectorAll('details.dotm[open]'), function (d) { if (!but || !d.querySelector('summary').contains(but)) { d.open = false; was = true; } }); return was; }
+  if (document.addEventListener) {
+    document.addEventListener('click', function (e) { dotsClose(e.target); }, true);
   }
   function ghSave(extra) {
     var o = { owner: val('gho'), repo: val('ghr'), branch: val('ghb') || 'main', dir: val('ghd') };
@@ -12911,12 +12950,12 @@
     return foodKeys;
   }
   /* 0.89 Your day: how the Food page lays out this phone's day (Ev's pick: a plain list of times). */
-  var fdPick = null;
+  var fdPick = null, FDSAY = { meals: 'Meals: breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'Set Times: a food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'List: everything you eat in time order, with no meals or times to fill.' };
   function yourDayCard() {
     var fd = FY.settings(S), foods = LS.items(S, 'food').slice().sort(function (a, b) { return Number(!!b.fav) - Number(!!a.fav) || a.name.localeCompare(b.name); });
-    var h = kick('Your day') + '<div class="glass card fd-set"><p class="small muted">How the Food page lays out your day on this phone.</p><div class="seg">' +
+    var h = '<div class="between setkick2">' + kick('Your day') + why('How the Food page lays out your day on this phone. ' + FDSAY[fd.mode]) + '</div><div class="glass card fd-set"><div class="seg">' +
       [['timeline', 'List'], ['meals', 'Meals'], ['times', 'Set Times']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="small muted">' + { meals: 'Breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'A food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'Everything you eat in time order, with no meals or times to fill.' }[fd.mode] + '</p></div>';
+      '</div>';
     if (fd.mode !== 'times') return h;
     fd.routines.forEach(function (r) {
       var it = foods.filter(function (x) { return x.id === r.food; })[0];
@@ -12927,7 +12966,7 @@
         return '<div class="row"><span class="k entry"><b>' + FY.clock(t) + '</b><i>' + esc(FY.slotName(r, t)) + '</i></span><button class="x" data-act="xfdtdel" data-id="' + esc(r.id + '|' + t) + '" aria-label="Remove ' + FY.clock(t) + '">×</button></div>';
       }).join('') + '</div>' +
         '<div class="fd-add"><input id="fdt-' + esc(r.id) + '" type="time" aria-label="New time"><button class="btn ghost" data-act="xfdtadd" data-id="' + esc(r.id) + '">Add a Time</button></div>' +
-        '<button class="tgl' + (r.remind ? ' on' : '') + '" data-act="xfdrem" data-id="' + esc(r.id) + '"><span><b>Remind me</b><i>A notification at each time, with a Had It button</i></span><em></em></button>' +
+        toggle('xfdrem', r.remind, 'Remind me', 'A notification at each time, with a Had It button.').replace('data-act="xfdrem"', 'data-act="xfdrem" data-id="' + esc(r.id) + '"') +
         '<button class="linkbtn" data-act="xfdrdel" data-id="' + esc(r.id) + '">Remove ' + esc(r.name) + '</button></div>';
     });
     return h + '<button class="btn ghost" data-act="xfdradd">' + (fd.routines.length ? 'Add Another Routine' : 'Add a Routine') + '</button>';
@@ -12942,16 +12981,14 @@
     var k = foodKeyInfo(), keyIn = function (id, saved, ph) {
       return '<input id="' + id + '" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="' + (saved ? '•••••••• saved' : ph) + '">';
     };
-    var h = kick('Food search') + '<div class="glass card">' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number.');
-    h += '<p class="small muted foodsrc">Searching ' + ['USDA' + (k.usda ? ' (your key)' : ''), 'Open Food Facts', k.fs ? 'FatSecret' : ''].filter(Boolean).join(', ') + '.' +
-      (k.fs ? '' : ' A free FatSecret key adds restaurant menus.') + '</p>';
-    h += '<details class="more how keys"><summary>Your own free keys</summary>' +
+    var h = kick('Food search') + '<div class="glass card ql qsw">' + toggle('xfoodnet', foodNet, 'Search food databases online', 'Sends only what you type or the barcode number. Searching ' + ['USDA' + (k.usda ? ' (your key)' : ''), 'Open Food Facts', k.fs ? 'FatSecret' : ''].filter(Boolean).join(', ') + '.' + (k.fs ? '' : ' A free FatSecret key adds restaurant menus.'));
+    h += quietFold('food:keys', 'Your own free keys', k.fs || k.usda ? [k.fs ? 'FatSecret' : '', k.usda ? 'USDA' : ''].filter(Boolean).join(', ') : '',
       '<div class="keygrp"><p class="small muted"><b>FatSecret</b> has today\'s chain menus and new products. Sign up free at platform.fatsecret.com (Basic plan), open Manage API Keys, and copy the <b>REST API OAuth 1.0</b> Consumer Key and Consumer Secret.</p>' +
       fld('FatSecret Consumer Key', keyIn('fs-key', k.fs, 'Consumer Key')) + fld('FatSecret Consumer Secret', keyIn('fs-sec', k.fs, 'Consumer Secret')) + '</div>' +
       '<div class="keygrp"><p class="small muted"><b>USDA</b> without a key shares one small public limit with everyone, so searches can stop for an hour. A free key from api.data.gov/signup takes a minute.</p>' +
       fld('USDA key', keyIn('fdc-key', k.usda, 'api.data.gov key')) + '</div>' +
-      '<div class="row2"><button class="btn" data-act="xfoodkeys">Save keys</button>' + (k.fs || k.usda ? '<button class="btn ghost" data-act="xfoodkeysclear">Remove keys</button>' : '') + '</div></details>';
-    h += '<details class="more how"><summary>About food data</summary><p class="small muted">Search looks in USDA FoodData Central, Open Food Facts and, with your key, FatSecret. New barcodes look in Open Food Facts. Only your search words or the barcode number are sent, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; Open Food Facts contributors (ODbL); and Powered by fatsecret.</p></details></div>';
+      '<div class="row2"><button class="btn" data-act="xfoodkeys">Save keys</button>' + (k.fs || k.usda ? '<button class="btn ghost" data-act="xfoodkeysclear">Remove keys</button>' : '') + '</div>');
+    h += quietFold('food:about', 'About food data', '', '<p>Search looks in USDA FoodData Central, Open Food Facts and, with your key, FatSecret. New barcodes look in Open Food Facts. Only your search words or the barcode number are sent, with no name or account. Foods you log stay on this phone and work offline. With search off, you type a new food in once and Lumen remembers it.</p><p class="small muted">Nutrition data: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central; Open Food Facts contributors (ODbL); and Powered by fatsecret.</p>') + '</div>';
     return h;
   }
 
@@ -13054,9 +13091,9 @@
   function hcCard() {
     var st = hcStatus();
     if (!st) return '';
-    var h = kick('Read from Health Connect') + '<div class="glass card" id="hc">';
+    var h = kick('Read from Health Connect') + '<div class="glass card ql qsw" id="hc">';
     if (!st.available) return h + '<p class="hint first">Health Connect needs Android 14 or later.</p></div>';
-    h += '<p class="hint first">' + (S.hcLast ? '<span class="pill ok">Imported</span> ' : '') + 'Brings in what other apps saved: sleep, heart rate, steps and workouts.</p>';
+    if (!S.hcLast) h += '<p class="hint first">Brings in what other apps saved: sleep, heart rate, steps and workouts.</p>';
     if (hcPending) {
       var p = hcPending.p;
       h += '<div class="glass card" style="margin:10px 0"><b>Ready to bring in ' + p.days + ' days</b><p class="small muted">' + esc((p.first || '') + ' to ' + (p.last || '')) + ', from ' + esc(p.apps.join(', ') || 'no app') + '. ' +
@@ -13072,22 +13109,22 @@
     }
     if (S.hcGap && S.hcAuto !== false) h += '<p class="hint bad">Could not read ' + esc(S.hcGap.what) + ' last time. Lumen tries again when it opens.</p>';
     if (st.granted.length) h += toggle('xhcauto', S.hcAuto !== false, 'Log new workouts and steps by itself', 'Checks the last week when Lumen opens, or as far back as you were away.');
-    h += '<details class="more how"><summary>What it brings in</summary><p class="hint first">The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. It stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p></details></div>';
+    h += quietFold('hc:in', 'What it brings in', S.hcLast ? 'last ' + esc(nice(S.hcLast.at.slice(0, 10), true)) : '', '<p>The ring maker\'s app above all: sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, calories and workouts. It stays on this phone. Data from the ring itself or an export always wins; Health Connect only fills gaps.</p>') + '</div>';
     var wk = st.writeKinds || [];
-    h += kick('Write to Health Connect') + '<div class="glass card">';
+    h += kick('Write to Health Connect') + '<div class="glass card ql qsw">';
     h += toggle('xhcall', !!(S.hcw && S.hcw.on) && wk.length > 0, 'Share my health data', 'So other apps can use it, past days included.');
     if (S.hcw && S.hcw.on && !wk.length) h += '<p class="hint bad">Health Connect no longer allows this, so nothing is being shared. Turn it on again to allow it.</p>';
     else if (S.hcw && S.hcw.on && S.hcw.bad) h += '<p class="hint bad">Health Connect did not take the newest records. Lumen keeps them and tries again.</p>';
     var held = Object.keys(HCW_NAMES).filter(function (k) { return wk.indexOf(k) < 0 && (k !== 'temp' || st.sdk >= 35); });
     if (S.hcw && S.hcw.on && wk.length && held.length) h += '<div class="inrow hcrest"><p class="hint">Not allowed yet: ' + held.map(function (k) { return HCW_NAMES[k]; }).join(', ') + '.</p><button class="btn ghost slim" data-act="xhcwrest">Allow the rest</button></div>';
     h += toggle('xhcsex', !!S.hcWriteSex && !!st.writeSex, 'Share sexual activity', 'Only the time and whether protection was used. Partner or solo is never shared.');
-    h += '<details class="more how"><summary>What it shares</summary><p class="hint first">Sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, active calories, workouts, food, water, weight and blood pressure. Edits and deletes follow. Anything another app already has there is left to that app, so nothing counts twice.</p></details>';
-    h += '<details class="more how"><summary>More options</summary>';
-    if (S.hcLast) h += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
-    if (st.granted.length) h += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
-    if (st.granted.length && !st.history && st.sdk >= 35) h += '<p class="small muted">Without "past data" access, Health Connect only shares the last 30 days.</p>';
-    h += '<button class="btn ghost" data-act="xhcopen">Change permissions</button></details>';
-    return h + '</div>';
+    h += quietFold('hc:out', 'What it shares', '', '<p>Sleep, heart rate, HRV, breathing, blood oxygen, temperature, steps, active calories, workouts, food, water, weight and blood pressure. Edits and deletes follow. Anything another app already has there is left to that app, so nothing counts twice.</p>');
+    var more = '';
+    if (S.hcLast) more += '<p class="small muted">Last read ' + esc(S.hcLast.at.slice(0, 10)) + ', ' + S.hcLast.days + ' days.</p>';
+    if (st.granted.length) more += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
+    if (st.granted.length && !st.history && st.sdk >= 35) more += '<p class="small muted">Without "past data" access, Health Connect only shares the last 30 days.</p>';
+    more += '<button class="btn ghost" data-act="xhcopen">Change permissions</button>';
+    return h + quietFold('hc:more', 'More options', '', more) + '</div>';
   }
   L.hcProgress = function (m) { hcMsg = m; var el = document.getElementById('hcmsg'); if (el) el.textContent = m; };
   // The quiet check on open: new workouts and steps from the last week log themselves.
@@ -13853,6 +13890,7 @@
   // 0.91 Duskfall: Escape closes a sheet or steps back, like the phone's Back (a confirmation closes itself on Escape).
   if (document.addEventListener) document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented || askNow || blocked) return;
+    if (dotsClose()) { e.preventDefault(); return; }
     var t = e.target && e.target.id; if (t === 'jq' || t === 'tq') return;
     if ($view.querySelector && $view.querySelector('.sheetwrap')) { e.preventDefault(); L.back(); }
   });
@@ -13946,7 +13984,7 @@
     else if (a === 'totoday') { cur = null; haptic(); render(); }
     else if (a === 'mv-log' || a === 'mv-no') movesAct(a, b.getAttribute('data-id'));
     else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = null; haptic(); render(true); } else leaveSettings(); }
-    else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
+    else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { var up = el.parentElement && el.parentElement.closest('details'); if (up) up.open = true; el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
     else if (/^past/.test(a)) pastAct(a);
     else if (a === 'ringpair') {

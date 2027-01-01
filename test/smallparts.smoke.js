@@ -20,7 +20,7 @@ t('a renamed medication is still taken today, and its count on hand holds', () =
   const S = S0(), it = LS.saveItem(S, 'supplement', { name: 'Metformin', med: true, tod: 'morning', stock: 30, stockAt: back(3) + 'T07:00' });
   LS.add(S, 'supplement', { name: 'Metformin' }, { at: back(1) + 'T08:00' }); LS.add(S, 'supplement', { name: 'Metformin' }, { at: d + 'T08:00' });
   const A = app(S); A.tab('log'); A.click('fopen', 'supp');
-  const seen = A.text(); assert.ok(/taken/i.test(seen) && /29|28/.test(seen), seen.slice(0, 400));
+  const seen = A.text(); assert.ok(/8:00 AM/.test(seen) && /29|28/.test(seen), seen.slice(0, 400));
   A.click('fpedit', it.id); A.field('sf-name', 'Metformin ER'); A.field('sf-dose', ''); A.field('sf-unit', ''); A.field('sf-stock', '28'); A.click('fpsave');
   const now = A.st().items.supplement.find(x => x.id === it.id);
   assert.strictEqual(now.name, 'Metformin ER'); assert.deepStrictEqual(now.was, ['metformin']);

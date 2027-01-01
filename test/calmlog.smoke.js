@@ -52,6 +52,6 @@ check('no errors', !A.errors.length, A);
 
 // Labs: a gym best isn't a blood test.
 const L = base(); [['LDL cholesterol', 96, 'mg/dL'], ['Grip strength', 44, 'kg'], ['Caffeinated drinks', 2, 'drinks']].forEach(x => LS.add(L, 'metric', { name: x[0], value: x[1], unit: x[2] }, { at: '2026-03-10T09:00' }));
-A = open(L); A.click('fopen', 'care'); A.click('fkgo', 'labs'); { const t = A.html().split('Other numbers · 2'); check('other numbers wait in a fold under the lab results', t.length === 2 && /LDL/.test(t[0]) && !/Grip|Caffeinated/.test(t[0]) && /Grip/.test(t[1]) && /Caffeinated/.test(t[1]), A); }
+A = open(L); A.click('fopen', 'care'); A.click('fkgo', 'labs'); { const t = A.html().split('<b>Other numbers</b><i>2</i>'); check('other numbers wait in a fold under the lab results', t.length === 2 && /LDL/.test(t[0]) && !/Grip|Caffeinated/.test(t[0]) && /Grip/.test(t[1]) && /Caffeinated/.test(t[1]), A); }
 A.click('fklabadd'); check('and aren’t offered as results', !/quickpick[\s\S]*(?:Grip|Caffeinated)[\s\S]*lf-preset/.test(A.html().split('<select')[0] + 'lf-preset') && /LDL cholesterol<\/button>/.test(A.html()), A);
 console.log(n + ' calmer Log checks passed');
