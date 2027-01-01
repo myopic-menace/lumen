@@ -4355,7 +4355,7 @@
     if (cache.helpX) return cache.helpX;
     var b = bedNow(), p = S.sample ? null : eveNow(), d14 = spanDays(SC.addDays(today(), -1), 14), T = d14.map(function (d) { return OP.timing(S, d).factors; });
     var loose = S.sample || b.from === 'setup' && !QZ.setupDone(S), bed = p ? p.bed : b.target, mid = function (k) { var a = T.map(function (f) { return f[k]; }).filter(Number.isFinite); return a.length >= 5 ? HE.median(a) : null; };
-    var x = { bed: bed, away: p ? p.away : null, loose: loose, us: S.units === 'us', program: !!b.cbti, unwell: unwell(today()), lastFood: mid('Last food'), lastCaf: mid('Last caffeine'), drinks: 0, lateWork: 0, breathes: false };
+    var x = { bed: bed, away: p ? p.away : null, breathe: p ? p.breathe : null, loose: loose, us: S.units === 'us', program: !!b.cbti, unwell: unwell(today()), lastFood: mid('Last food'), lastCaf: mid('Last caffeine'), drinks: 0, lateWork: 0, breathes: false };
     if (!S.sample) {
       d14.forEach(function (d) {
         var L = LS.forDay(S, d); if (L.some(function (e) { return e.type === 'alcohol' && e.drinks > 0; })) x.drinks++;
@@ -8043,9 +8043,15 @@
   function repeatRow(q) {
     const row = (act, n, sub, say) => '<div class="kicker">Recurring tag</div><div class="line typedrow"><span class="k"><b>' + esc(n) + '</b><i>' + sub + '</i></span><button class="btn sm" data-act="' + act + '" data-id="' + esc(n) + '">' + say + '</button></div>';
     let m = /^(?:i )?(?:use |wear |do |take |have )?(.{2,40}?) (?:every (?:single )?night|each night|nightly|every day|daily)$/.exec(q), t;
-    if (m) { const n = LS.allTags(S).map(x => x.name).find(x => x.toLowerCase() === m[1].trim()); return n ? rtOf(n) ? llLi('llopen', 'rtag|' + n, n, 'Already repeats') : row('llrtadd', n, 'Counts as yes every night', 'Repeat') : ''; }
+    if (m) { const n = LS.allTags(S).map(x => x.name).find(x => x.toLowerCase() === m[1].trim()); return n ? rtOf(n) ? llLi('llopen', 'rtag|' + n, n, 'Already repeats') : row('llrtadd', n, 'Counts as yes every night', 'Repeat') : repeatNew(m[1].trim(), row); }
+    m = /^(?:stop|end|quit|remove|delete|change|edit) (?:repeating |using |wearing |the |my )*(.{2,40}?)(?: (?:every night|each night|nightly|from repeating|repeating))?$/.exec(q); t = m && rtOf(m[1]); if (t) return llLi('llopen', 'rtag|' + t.name, t.name, 'Recurring tag');
     m = /^(?:skip(?:ping|ped)?|no|without|didn[’']?t (?:use|wear|do)) (?:the |my )?(.{2,40}?)(?: tonight| today)?$/.exec(q); t = m && rtOf(m[1]);
     return t && LS.dayTag(S, llDay(), t.name.toLowerCase())?.status !== 'no' ? row('llrtnot', t.name, llDay() === today() ? 'Not tonight' : 'Not that night', 'Skip') : '';
+  }
+  // "Read every night": a name Lumen has no tag for yet. One on the supplement list stays a supplement, and food stays food.
+  function repeatNew(n, row) {
+    const s = suppActive().find(x => x.name.toLowerCase().includes(n)); if (s) return llLi('llkind', 'supp', s.name, s.med ? 'On your list of meds' : 'On your list of supplements');
+    const r = hear(n); return /[a-z]{3}/.test(n) && !r.items.length ? row('llrtadd', cap(n), 'Counts as yes every night', 'Repeat') : '';
   }
   function hearTyped(q) {
     if (panel) { panel = ''; jumpQ = ''; logDay = today(); }
