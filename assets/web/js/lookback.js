@@ -8,6 +8,7 @@
   // Thousands separators from score.js when it is loaded (the app), or the plain call it stands for (a Node test).
   var fmtNum = (root.LumenScore && root.LumenScore.fmtNum) || function (v) { return v.toLocaleString('en-US'); };
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
+  var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
   var MIN_DAYS = 3;
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -37,14 +38,18 @@
     var D = S.days || {};
     function day(k) { return function (d) { return D[d] && D[d][k] !== undefined && D[d][k] !== null ? D[d][k] : null; }; }
     function logged(d) { return LS.forDay(S, d); }
+    // Where a day's reading came from: an average, and the change between two of them, uses one source at a time.
+    function how(d) { return SC.sleepHow(D[d]); }
+    function heart(k) { return function (d) { return SC.source(D[d], k); }; }
+    function steps(d) { return D[d].stepsSource || D[d].stepsSrc || D[d].src || 'legacy'; }
     var M = [
       { k: 'readiness', label: 'Readiness', get: function (d) { return D[d] ? read.readiness(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
-      { k: 'sleep', label: 'Sleep score', get: function (d) { return D[d] ? read.sleep(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
-      { k: 'total', label: 'Sleep a night', get: function (d) { return D[d] && D[d].sleepEstimated ? null : day('total')(d); }, better: 0, fmt: hm, diff: function (x) { return Math.round(Math.abs(x) / 60) + ' min'; } },
+      { k: 'sleep', label: 'Sleep score', src: how, get: function (d) { return D[d] ? read.sleep(d) : null; }, better: 1, fmt: function (v) { return String(Math.round(v)); }, unit: ' points', abs: true },
+      { k: 'total', label: 'Sleep a night', src: how, get: function (d) { return D[d] && D[d].sleepEstimated ? null : day('total')(d); }, better: 0, fmt: hm, diff: function (x) { return Math.round(Math.abs(x) / 60) + ' min'; } },
       { k: 'bed', label: 'Usual bedtime', get: function (d) { return D[d] ? bedMins(D[d].bedStart) : null; }, roll: median, better: 0, fmt: clock, diff: function (x) { return Math.round(Math.abs(x)) + ' min ' + (x > 0 ? 'later' : 'earlier'); } },
-      { k: 'hrv', label: 'HRV', get: d=>D[d]?.src==='hc' && !D[d].hrvSource?null:day('hrv')(d), better: 0, fmt: function (v) { return Math.round(v) + ' ms'; } },
-      { k: 'hrLow', label: 'Lowest heart rate', get: d=>D[d]?.src==='hc' && !D[d].hrSource?null:day('hrLow')(d), better: 0, fmt: function (v) { return Math.round(v) + ' bpm'; }, diff: function (x) { return Math.abs(Math.round(x * 10) / 10) + ' bpm'; } },
-      { k: 'steps', label: 'Steps a day', get: day('steps'), better: 0, fmt: function (v) { return fmtNum(Math.round(v)); } },
+      { k: 'hrv', label: 'HRV', src: heart('hrv'), get: d=>SC.signal(D[d],'hrv'), better: 0, fmt: function (v) { return Math.round(v) + ' ms'; } },
+      { k: 'hrLow', label: 'Lowest heart rate', src: heart('hrAvg'), get: d=>D[d]?SC.val(D[d],'hrLow'):null, better: 0, fmt: function (v) { return Math.round(v) + ' bpm'; }, diff: function (x) { return Math.abs(Math.round(x * 10) / 10) + ' bpm'; } },
+      { k: 'steps', label: 'Steps a day', src: steps, running: true, get: day('steps'), better: 0, fmt: function (v) { return fmtNum(Math.round(v)); } },
       { k: 'active', label: 'Logged workout days a week', week: true, count: function (d) { return logged(d).some(function (e) { return e.type === 'cardio' || e.type === 'workout' || e.type === 'strength'; }) ? 1 : 0; }, better: 0, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },
       { k: 'exMin', label: 'Recorded minutes a week', week: true, count: function (d) { return LS.summary(S, d).workoutMin || 0; }, better: 0, fmt: function (v) { return String(Math.round(v)); } },
       { k: 'drinks', label: 'Drinks a week', week: true, need: 'alcohol', count: function (d) { return LS.summary(S, d).alcohol || 0; }, better: -1, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, abs: true, unit: '' },
@@ -55,7 +60,15 @@
 
   // A value as precisely as its row shows it: whole points, bpm, ms, steps and minutes, or tenths where fmt has them.
   function shown(m, v) { return m.k === 'total' ? Math.round(v / 60) * 60 : m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? Math.round(v * 10) / 10 : Math.round(v); }
-  function roll(m, S, days) {
+  // The source most of these days have (the newest of them in a tie), or null for a measure that has only one.
+  function mainSource(m, days) {
+    if (!m.src) return null;
+    var n = {}, best = null;
+    days.forEach(function (d) { var v = m.get(d); if (v === null || v === undefined || !isFinite(v)) return; var s = m.src(d); n[s] = (n[s] || 0) + 1; });
+    days.forEach(function (d) { var v = m.get(d); if (v === null || v === undefined || !isFinite(v)) return; var s = m.src(d); if (best === null || n[s] >= n[best]) best = s; });
+    return best;
+  }
+  function roll(m, S, days, from) {
     if (m.week) {
       if (!m.need && !days.some(d => m.count(d) > 0)) return { v:null, n:0 };
       if (m.need && !days.some(function (d) { return LS.forDay(S, d).some(function (e) { return e.type === m.need; }); })) return { v: null, n: 0 };
@@ -67,15 +80,18 @@
       return { v: tot / (days.length / 7), n: days.filter(d => m.need ? LS.forDay(S,d).some(e=>e.type===m.need) : m.count(d)>0).length };
     }
     var vals = [];
-    days.forEach(function (d) { var v = m.get(d); if (v !== null && v !== undefined && isFinite(v)) vals.push(+v); });
+    days.forEach(function (d) { var v = m.get(d); if (v !== null && v !== undefined && isFinite(v) && (!m.src || m.src(d) === from)) vals.push(+v); });
     return { v: vals.length >= MIN_DAYS ? (m.roll || mean)(vals) : null, n: vals.length };
   }
+
+  // Any reading at all in these days, whatever its source: tells "nothing recorded" from "measured differently".
+  function any(m, days) { return !!m.src && days.filter(function (d) { var v = m.get(d); return v !== null && v !== undefined && isFinite(v); }).length >= MIN_DAYS; }
 
   /* mon: 'YYYY-MM'. today: 'YYYY-MM-DD' (the month under way stops there).
      read: { sleep(d), readiness(d) } giving a score or null. */
   function month(S, mon, today, read) {
     var prevMon = shift(mon, -1), days = daysOf(mon, today), prevDays = daysOf(prevMon, today);
-    var C = compare(S, days, prevDays, read);
+    var C = compare(S, days, prevDays, read, today);
     var ringDays = days.filter(function (d) { return S.days && S.days[d] && S.days[d].total !== undefined; }).length;
     return {
       mon: mon, name: name(mon), prevName: name(prevMon), soFar: !!today && monthOf(today) === mon, days: days.length, ringDays: ringDays,
@@ -83,12 +99,14 @@
     };
   }
   // Two runs of days, the second the one before: rows of what changed, the top lines and the best night.
-  function compare(S, days, prevDays, read) {
-    var rows = [];
+  // today: the day still under way, left out of steps and of the per-week counts, which grow until it is over.
+  function compare(S, days, prevDays, read, today) {
+    var rows = [], over = days.filter(function (d) { return d !== today; });
     measures(S, read).forEach(function (m) {
-      var a = roll(m, S, days), b = roll(m, S, prevDays);
+      var on = m.week || m.running ? over : days, from = mainSource(m, on), a = roll(m, S, on, from), b = roll(m, S, prevDays, from);
       if (a.v === null) return;
       var r = { k: m.k, label: m.label, now: m.fmt(a.v), before: b.v === null ? null : m.fmt(b.v), n: a.n, change: null, tone: 'same' };
+      if (b.v === null && any(m, prevDays)) r.apart = true; // the time before was measured another way, so the two aren't compared
       if (b.v !== null) {
         // The change is between the two numbers on the page, so 47 after 67 is down 20 and never 21.
         var av = shown(m, a.v), bv = shown(m, b.v), x = av - bv, rel = bv ? Math.abs(x / bv) : 0;

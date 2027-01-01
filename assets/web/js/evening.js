@@ -17,6 +17,7 @@
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
   var WARM = 180, GREY = 60, NIGHTS = 28, MIN = 7, STEP = 5;
+  function SC() { return root.LumenScore || require('./score.js'); }
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
   function add(d, n) { return new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function round(v, q) { return Math.round(v / q) * q; }
@@ -24,8 +25,9 @@
   /* How long falling asleep takes, from measured nights only.
      said: mornings of the last 14 that report trouble falling asleep. */
   function falling(days, today, said) {
-    var L = [];
-    for (var i = 0; i < NIGHTS; i++) { var r = (days || {})[add(today, -i)]; if (r && Number.isFinite(r.latency) && r.latency >= 0 && !r.sleepEstimated && !r.windowEstimated) L.push(r.latency / 60); }
+    var L = [], list = [];
+    for (var i = NIGHTS - 1; i >= 0; i--) list.push(add(today, -i));
+    SC().alike(days, list.filter(function (d) { var x = (days || {})[d]; return x && Number.isFinite(x.latency); })).forEach(function (d) { var r = days[d]; if (r && Number.isFinite(r.latency) && r.latency >= 0 && !r.sleepEstimated && !r.windowEstimated) L.push(r.latency / 60); });
     var m = L.length >= MIN ? Math.round(median(L)) : null, slow = (said || 0) >= 3 || (m !== null && m > 20);
     return { min: m, n: L.length, said: said || 0, k: slow ? 'slow' : m !== null && m <= 10 ? 'fast' : m === null ? 'unknown' : 'usual' };
   }
@@ -80,8 +82,9 @@
   /* Does breathing first help this person? Nights after an evening with a breathing session against the rest.
      Only said with 7 nights of each and a difference of at least 4 minutes. breathed(d): breathed on the evening of day d. */
   function helped(days, today, breathed) {
-    var a = [], b = [];
-    for (var i = 0; i < 60; i++) { var d = add(today, -i), r = (days || {})[d]; if (!r || !Number.isFinite(r.latency) || r.latency < 0 || r.sleepEstimated || r.windowEstimated) continue; (breathed(add(d, -1)) ? a : b).push(r.latency / 60); }
+    var a = [], b = [], list = [];
+    for (var i = 59; i >= 0; i--) list.push(add(today, -i));
+    SC().alike(days, list).forEach(function (d) { var r = days[d]; if (!r || !Number.isFinite(r.latency) || r.latency < 0 || r.sleepEstimated || r.windowEstimated) return; (breathed(add(d, -1)) ? a : b).push(r.latency / 60); });
     if (a.length < 7 || b.length < 7) return null;
     var diff = Math.round(median(b) - median(a)); return Math.abs(diff) >= 4 ? { sooner: diff, n: a.length, rest: b.length } : null;
   }

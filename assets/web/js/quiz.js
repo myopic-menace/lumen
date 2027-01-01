@@ -7,6 +7,8 @@
   var CA = root.LumenCalm || (typeof require === 'function' ? require('./calm.js') : null);
   var LD = root.LumenDay || (typeof require === 'function' ? require('./dayshift.js') : null);
 
+  function SC() { return root.LumenScore || require('./score.js'); }
+
   var GOALS = [['sleep', 'Sleep better'], ['energy', 'More energy'], ['fitness', 'Get fitter'], ['food', 'Eat better'], ['calm', 'Less stress'], ['focus', 'Better focus']];
   // The daily floor: the few things that count as a win on a hard day.
   var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['gratitude', 'Gratitude'],
@@ -290,8 +292,10 @@
     var wake = fromRing ? Math.round(wakeFor(D, keys, today, med(wakes))) : hm(P.wake, 420);
     // A wake anchor from the sleep coach wins: bedtime is planned back from it.
     if (S.wakeAnchor > 0) wake = S.wakeAnchor;
-    var totals = keys.slice(-30).map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
-    var effs = keys.slice(-30).map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
+    // Sleep need and efficiency from nights read the same way as the newest: see sleepHow in score.js.
+    var alike = SC().alike(D, keys.slice(-30));
+    var totals = alike.map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
+    var effs = alike.map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
     var need = W.need > 0 ? W.need : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
     need = Math.max(7 * 3600, Math.min(9 * 3600, need));
     var eff = effs.length >= 5 ? med(effs) / 100 : 0.9;
