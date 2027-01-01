@@ -31,6 +31,8 @@ var bridge = {
       case 'ringSync': nat.lastSync = Math.max(Date.now(), 1 + (nat.lastSync || 0)); pending.push([a.cb, { ok: true, events: nat.noNewEvents ? 0 : 120, battery: 90, eventsUrl: 'https://appassets.androidplatform.net/ring/events' }]); return '{"pending":true}';
       case 'ringSaved': if (String(nat.lastSync) !== a.transfer || nat.ackFailure) return '{"ok":false,"error":"Could not confirm transfer"}'; nat.savedSync = nat.lastSync; nat.prune = a.prune; return '{"ok":true}';
       case 'ringHandBack': if (nat.handFail) { pending.push([a.cb, { ok: false, error: 'Could not connect to the ring.' }]); return '{"pending":true}'; } nat.handback = Date.now(); pending.push([a.cb, { ok: true }]); return '{"pending":true}';
+      case 'ringLogShare': nat.logShared = (nat.logShared || 0) + 1; return '{"ok":true}';
+      case 'ringLogSave': nat.logSaved = (nat.logSaved || 0) + 1; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringForget': nat.lastSync = nat.savedSync = undefined; nat.paired = false; nat.pendingPair = false; nat.keySaved = false; return '{"ok":true}';
       case 'ringKeySave': nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringKeyRestore': if (nat.badKeyFile) { pending.push([a.cb, { ok: false, error: 'That file is not a Lumen ring key.' }]); return '{"pending":true}'; } nat.pendingPair = true; nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
@@ -167,6 +169,11 @@ function toast() { return els.toast.textContent; }
   click({ 'data-tab': 'data' }, els.tabs); click({ 'data-act': 'xset', 'data-id': 'ring' });
   check('paired ring offers to hand the ring back', /data-act="ringhandback"/.test(html()) && !/Reset sent to the ring/.test(html()));
   nat.handFail = true;
+  // The ring log leaves as a file: shared, or saved on the phone.
+  click({ 'data-act': 'ringlog' }); await replies();
+  check('the ring log goes to the share sheet', nat.logShared === 1 && !nat.logSaved);
+  click({ 'data-act': 'ringlogsave' }); await replies(); await replies();
+  check('or is saved as a file', nat.logSaved === 1 && nat.logShared === 1 && /Ring log saved/.test(els.toast.textContent + els.toast.innerHTML), els.toast.textContent);
   click({ 'data-act': 'ringhandback' }); await replies();
   check('a failed hand-back says the ring was not reset', /The ring was not reset/.test(html()) && !/Reset sent to the ring/.test(html()));
   nat.handFail = false;

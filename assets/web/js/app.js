@@ -11370,7 +11370,7 @@
       }
       h += '<div class="glass card fold1"><details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
         '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. The ring sends no step count: steps come from your phone, through Health Connect.</p>' +
-        '<button class="btn ghost" data-act="ringlog">Share the ring log</button>' +
+        '<button class="btn ghost" data-act="ringlog">Share the ring log</button><button class="btn ghost" data-act="ringlogsave">Save the ring log</button>' +
         '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here. The reset is proven on Ring 4, not yet on Ring 5: if the maker\'s app still can\'t find a Ring 5 afterwards, contact Oura support.</p>' +
         '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
         '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></div></details></div>';
@@ -14075,9 +14075,13 @@
       refreshNative(); toast('Key restored. Checking it with the ring.'); startPair();
     });
     else if (a === 'ringsync' || a === 'ringbton' || a === 'ringallow') ringFix(a);
-    else if (a === 'ringlog') {
+    else if (a === 'ringlog' || a === 'ringlogsave') {
       // 0.68: the log goes out with a summary of what the ring sent over the last two days (counts and sleep windows).
-      var shareLog = function (extra) { var lg = null; try { lg = call('ringLogShare', { extra: extra || '' }); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.'); };
+      // It is one text file, for the share sheet or to save on the phone: pasted text this long is hard to send.
+      var shareLog = function (extra) {
+        if (a === 'ringlogsave') { callAsync('ringLogSave', { extra: extra || '' }).then(function (o) { if (o && o.ok) toast('Ring log saved'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save'); }); return; }
+        var lg = null; try { lg = call('ringLogShare', { extra: extra || '' }); } catch (e) { lg = { ok: false, error: e.message }; } if (!(lg && lg.ok)) toast(lg && lg.error || 'The ring log is empty so far.');
+      };
       fetch((ringInfo && ringInfo.eventsUrl) || '/ring/events', { cache: 'no-store' }).then(function (r) { return r.ok === false ? '' : r.text(); })
         .then(function (t) { var x = ''; try { x = t ? RG.summary(t, 48) : ''; } catch (e) { x = 'Summary failed: ' + e.message; } shareLog(x); }, function () { shareLog(''); });
     }
