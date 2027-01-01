@@ -244,7 +244,7 @@
   // from the old Habits app are metric entries too, but they are not lab or clinic results.
   function isResult(e) { return !!e && !e.del && e.type === 'metric' && !!e.name && e.src !== 'review' && e.src !== 'habits'; }
   // The value as it was written, with its unit.
-  function asEntered(e) { return (e.entered || String(e.value)) + (e.unit ? ' ' + e.unit : ''); }
+  function asEntered(e) { var v = e.entered || String(e.value), u = v === '1' && /^(drink|rep|serving|time|step)s$/.test(e.unit) ? e.unit.slice(0, -1) : e.unit; return v + (u ? (u === '%' ? '' : ' ') + u : ''); }
   // What to store for a typed value: the number, plus the text itself when the number alone would lose something
   // ("5.40", "<0.3", "1,2"). null when there is no number in it.
   function readValue(text) {

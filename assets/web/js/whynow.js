@@ -54,7 +54,7 @@
     else if ((x.sore || []).length) out.push(['Your muscles', 'You logged ' + (x.sore.length > 1 ? 'sore legs and back' : x.sore[0] === 'legs' ? 'sore legs' : 'a sore back') + '. Stop if it gets worse.']);
     if (x.k === 'steps' && x.steps) out.push(['Your day', num(x.steps.have) + ' of ' + num(x.steps.ask) + ' steps so far.']);
     else if (x.week && x.week.ask > 0) out.push(['Your week', week(x.week) + '.' + (x.week.done >= x.week.ask ? (x.gym ? ' This one comes from your gym plan, not from the goal, so skipping it costs the week nothing.' : ' More still helps, and skipping it costs the week nothing.') : o.reach ? ' It can still come to about ' + o.reach + '.' : '')]);
-    var u = x.usual; if (x.now < x.end) out.push(['The time', (u && u.mid <= x.end ? 'On ' + (wd(x.today) % 6 === 0 ? 'weekends' : 'workdays') + ' you usually start around ' + clock(u.mid) + '. ' : '') + 'Before ' + clock(x.end) + ' it leaves your sleep alone.']);
+    var u = x.usual; if (x.now < x.end) out.push(['The time', (u && u.mid <= x.end && x.now <= u.mid ? 'On ' + (wd(x.today) % 6 === 0 ? 'weekends' : 'workdays') + ' you usually start around ' + clock(u.mid) + '. ' : '') + 'Before ' + clock(x.end) + ' it leaves your sleep alone.']);
     if (x.worth) out.push(['What it adds', x.worth + ' to your Longevity score if you keep it up for 3 months.' + (x.lab ? ' Your blood work leans this way too.' : '')]);
     return out;
   }

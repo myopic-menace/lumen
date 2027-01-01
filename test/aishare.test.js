@@ -46,14 +46,27 @@ var out = AI.build(ctx(S)), T = out.text;
   var said = (new RegExp('- ' + x[0] + ':[^\\n]*').exec(T) || [''])[0], parts = SC.day(S.days, day, { train: function () { return { mod: 20, vig: 5, str: 10 }; } })[x[1]].parts, on = parts.filter(function (p) { return !p.off; }).map(function (p) { return p.w; }).sort().join();
   check(x[0] + ' is described with the shares it really has', (said.match(/\d+(?=%)/g) || []).sort().join() === on && parts.filter(function (p) { return p.off; }).every(function (p) { return said.indexOf('up to ' + p.w + ' each') > 0; }), said + ' ' + on);
 });
-Object.keys(LS.TYPES).forEach(function (k) {
-  var label = { habit: 'Habits done: Stretch', todo: 'To-dos done: Book the dentist', dailyTag: 'Tags, happened: Late meal', supplement: 'Supplements and meds: Example tablet 1 tablet; Example capsule 2 capsules' }[k] || LS.TYPES[k].label;
+Object.keys(LS.TYPES).filter(function (k) { return k !== 'habit' && k !== 'todo'; }).forEach(function (k) {
+  var label = { dailyTag: 'Tags, happened: Late meal', supplement: 'Supplements and meds: Example tablet 1 tablet; Example capsule 2 capsules' }[k] || LS.TYPES[k].label;
   check('a logged ' + k + ' is in the file', T.indexOf('- 12:00 ' + label) >= 0 || T.indexOf(' ' + label) >= 0, T.slice(T.indexOf('## Everything logged'), T.indexOf('## Everything logged') + 2500));
 });
 check('sections in order, the overview before the detail', ['Read this first', 'What the numbers mean', 'Overview', 'Medications and supplements', 'Plans', 'What was summarized', 'Every day', 'Heart rate', 'Everything logged'].map(function (t) { return T.indexOf('\n## ' + t); }).every(function (v, j, a) { return v > 0 && (!j || v > a[j - 1]); }));
 check('weight and distance are in US units and say so', /weight 176\.4 lb/.test(T) && /distance 1\.2 mi/.test(T) && /8 x 220\.5 lb \(ok\)/.test(T));
 check('a lab keeps its value as written, its unit and its date', /2026-01-05 Health number: HbA1c \(5\.40 %\)/.test(T), T.match(/.*HbA1c.*/));
-check('a medication, its dose and what is in it', /Example tablet, MEDICATION, 1 tablet, morning\. Logged 30 of the last 30 days\. One tablet holds: Example 5 mg\./.test(T), T.match(/.*MEDICATION.*/));
+check('a medication, its dose and what is in it', /Example tablet, MEDICATION, 1 tablet, morning\. Logged on 30 of the last 30 days\. One tablet holds: Example 5 mg\./.test(T), T.match(/.*MEDICATION.*/));
+check('habits and to-dos from older versions are left out, and the file says so', T.indexOf('Stretch') < 0 && T.indexOf('Book the dentist') < 0 && /Ticked habits and to-dos from older versions of Lumen are left out\./.test(T));
+check('the ring maker\'s scores are only explained when there are any', T.indexOf('other_maker') < 0);
+(function () {
+  var P = fresh(40); P.tagRules = [{ id: 'a', name: 'Earplugs', mode: 'recurring', from: '2026-12-10', home: true }, { id: 'b', name: 'Eye mask', mode: 'recurring', from: '2026-12-01' }, { id: 'c', name: 'Earplugs', mode: 'recurring', from: '2026-11-01', to: '2026-12-09', est: true }];
+  LS.addNightsAway ? LS.addNightsAway(P, '2026-12-05', '2026-12-06') : P.nightsAway = [{ from: '2026-12-05', to: '2026-12-06' }];
+  LS.saveItem(P, 'supplement', { name: 'New tablet', dose: 1, unit: 'tablet' }); LS.saveItem(P, 'supplement', { name: 'Shelf tablet', dose: 1, unit: 'tablet' });
+  ['2026-12-14', '2026-12-16'].forEach(function (d) { LS.add(P, 'supplement', { name: 'New tablet', dose: 1, unit: 'tablet' }, { at: d + 'T08:00' }); });
+  LS.add(P, 'metric', { name: 'Systolic BP', value: 121, unit: 'mmHg', pair: 'abc123' }, { at: '2026-12-16T09:00' });
+  var t = AI.build(ctx(P)).text;
+  check('a thing assumed every night is one entry with its stretches in order', (t.match(/Earplugs/g) || []).length === 1 && /Earplugs \(2026-11-01 to 2026-12-09, estimated; since 2026-12-10, only at home\)\. Eye mask \(since 2026-12-01\)\./.test(t), t.match(/.*Earplugs.*/g));
+  check('a supplement logged for three days is not one missed for a month', /New tablet.*First logged 2026-12-14, on 2 of the 3 days since\./.test(t) && /Shelf tablet.*Never logged\./.test(t) && /They don't show that a dose was missed/.test(t), t.match(/.*tablet.*/g));
+  check('the tie between two blood pressure numbers stays inside', /Systolic BP \(121 mmHg\)/.test(t) && t.indexOf('abc123') < 0, t.match(/.*Systolic.*/));
+})();
 check('a reading Lumen adds later still gets a column', /other_new_reading/.test(T));
 check('heart rate by hour is an average', /\n2026-12-16,,,,,,,,,,,75,/.test(T), T.match(/Awake, average[^]{0,300}/));
 check('a deleted entry stays out, and internals do too', T.indexOf('deleted secret note') < 0 && T.indexOf('5012345678900') < 0 && !/undefined|\[object|NaN/.test(T), T.match(/.*(undefined|\[object|NaN).*/));

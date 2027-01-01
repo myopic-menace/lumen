@@ -136,9 +136,9 @@ t('0.83: a night a few minutes under the plan is not called short; a real shortf
   const short = m => SC.sleepScore({ [day(0)]: night('ring', { total: 8 * 3600 - m * 60 }) }, day(0), { sleep: 8 }).notes.filter(x => /short of your/.test(x));
   assert.deepStrictEqual(short(13), []);
   assert.deepStrictEqual(short(14), []);
-  assert.deepStrictEqual(short(15), ['15 min short of your 8h 00m sleep plan.']);
-  assert.deepStrictEqual(short(40), ['40 min short of your 8h 00m sleep plan.']);
-  assert.deepStrictEqual(short(95), ['1h 35m short of your 8h 00m sleep plan.']);
+  assert.deepStrictEqual(short(15), ['15 min short of your 8h 00m sleep goal.']);
+  assert.deepStrictEqual(short(40), ['40 min short of your 8h 00m sleep goal.']);
+  assert.deepStrictEqual(short(95), ['1h 35m short of your 8h 00m sleep goal.']);
   assert.deepStrictEqual(short(-20), [], 'a longer night says nothing');
 });
 t('0.83: the recovery index says minutes under an hour', () => {

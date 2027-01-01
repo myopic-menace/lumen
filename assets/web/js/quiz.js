@@ -262,8 +262,8 @@
   /* Reminders to start the morning and evening quizzes, for the phone to schedule. */
   /* The wind-down nudge, from the person's own nights. Usual sleep and wake times are the medians of
      the last 14 nights with ring data (5 at least), else the times from setup. Sleep need is the
-     median of the longer half of the last 30 nights (what they get on a good night), between 7 and 9
-     hours, unless they set it. Bed target: early enough for that need before the usual wake-up, but
+     sleep goal when one is set, else the median of the longer half of the last 30 nights (what they get on a
+     good night), between 7 and 9 hours. Bed target: early enough for that need before the usual wake-up, but
      never more than an hour earlier than usual, so it moves bedtime gently. The nudge comes at the
      evening plan's breathing time (S.bedPlan, evening.js), or 45 minutes before bed without one; W.own is
      the lead the person chose instead. Minutes count from midnight; past midnight counts as late. */
@@ -281,6 +281,11 @@
     if (n.length === 7 && Math.max.apply(null, n) - Math.min.apply(null, n) <= 45) return med(n);
     return l.length >= 3 ? med(l) : all;
   }
+  // The sleep goal the rest of the app shows, in seconds: this week's step on the roadmap, else the one the person set. 0 when none is set.
+  function sleepGoal(S, today) {
+    var r = S.roadmap, h = r && r.on && r.daily && r.daily.sleep > 0 && (!today || !r.start || r.start <= today) ? r.daily.sleep : 0;
+    return h ? h * 3600 : (profile(S).wind || {}).need || (S.goals && S.goals.sleep > 0 ? S.goals.sleep * 3600 : 0);
+  }
   function windDown(S, today, raw) {
     var P = profile(S), D = S.days || {}, W = P.wind || {};
     var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
@@ -296,7 +301,7 @@
     var alike = SC().alike(D, keys.slice(-30));
     var totals = alike.map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
     var effs = alike.map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
-    var need = W.need > 0 ? W.need : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
+    var goal = sleepGoal(S, today), need = goal ? goal : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
     need = Math.max(7 * 3600, Math.min(9 * 3600, need));
     var eff = effs.length >= 5 ? med(effs) / 100 : 0.9;
     var forNeed = wake + 1440 - Math.round(need / eff / 60); // in bed by this time to sleep `need`
@@ -309,14 +314,20 @@
     if (!raw && C && C.start && C.win > 0 && !C.done && !C.stopped) target = wake + 1440 - C.win;
     var own = [30, 45, 60, 90].indexOf(W.own) >= 0 ? W.own : 0, lead = own || (!raw && bp && bp.breathe > 0 && bp.target === target ? target - bp.breathe : 45);
     var cbt = !raw && !!(C && C.start && C.win > 0 && !C.done && !C.stopped);
-    return { on: W.on !== false && (fromRing || setupDone(S)), forNeed: forNeed, cbt: cbt, fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
+    // The earlier of the usual workday and weekend wake times, so the window doesn't move later for one free morning.
+    var early = wake;
+    if (fromRing && !(S.wakeAnchor > 0)) [1, 0].forEach(function (off) {
+      var l = keys.slice(-28).filter(function (d) { var w = new Date(d + 'T12:00:00Z').getUTCDay(); return D[d].bedStart && D[d].bedEnd && (w === 0 || w === 6) === !!off; }).map(function (d) { return clockMin(D[d].bedEnd); });
+      if (l.length >= 3) early = Math.min(early, Math.round(med(l)));
+    });
+    return { goal: goal, early: early, on: W.on !== false && (fromRing || setupDone(S)), forNeed: forNeed, cbt: cbt, fromRing: fromRing, nights: recent.length, bed: bed, wake: wake, need: Math.round(need), eff: eff,
       windowSec: (wake + 1440 - target) * 60, expected: Math.round((wake + 1440 - target) * 60 * eff), target: target, at: target - lead, lead: lead, own: own, short: forNeed < bed };
   }
-  // The nudge's words. When the best-scoring bedtime leaves too little for the sleep plan, it says so and says what would do.
+  // The nudge's words. When the best-scoring bedtime leaves too little for the sleep goal, it says so and says what would do.
   function windText(w) {
-    var h = 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. ', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5;
-    if (w.cbt || under < 15 || meet >= w.target) return h + 'Estimated sleep ' + hmLen(w.expected) + ' · plan ' + hmLen(w.need) + '.';
-    return h + 'Estimated sleep ' + hmLen(w.expected) + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' under your plan of ' + hmLen(w.need) + '. Bed by ' + clock12(meet) + ' would meet it.';
+    var h = 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. ', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5, word = w.goal ? 'goal' : 'sleep need';
+    if (w.cbt || under < 15 || meet >= w.target) return h + 'Estimated sleep ' + hmLen(w.expected) + ' · ' + word + ' ' + hmLen(w.need) + '.';
+    return h + 'Estimated sleep ' + hmLen(w.expected) + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' under your ' + word + ' of ' + hmLen(w.need) + '. Bed by ' + clock12(meet) + ' would meet it.';
   }
   function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
