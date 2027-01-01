@@ -3,6 +3,7 @@
 **Breathing rate**
 
 - The ring never sent Lumen a breathing rate. Lumen now works it out from your heartbeats at night, starting with the first new night.
+- It is an estimate, and your scores don't use it yet.
 - When the breathing doesn't show clearly in the beats, it is left blank instead of guessed.
 - The ring log says for each night how clear it was.
 

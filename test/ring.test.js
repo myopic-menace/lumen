@@ -343,6 +343,11 @@ var still16 = function () { return 60; };
 [13, 15, 18, 22].forEach(function (r) { near('breathing from the beats, ' + r + ' a minute', r, night15(8, still16, beats16(r, 9, 10)).resp, 0.5); });
 eq('beats with no breathing in them: no number', undefined, night15(8, still16, beats16(15, 0, 20)).resp);
 eq('breathing too faint: no number', undefined, night15(8, still16, beats16(15, 1, 20)).resp);
+var est16 = night15(8, still16, beats16(15, 9, 10)), d16 = {};
+for (var i16 = 1; i16 <= 12; i16++) d16['2026-11-' + (10 + i16)] = { src: 'ring', total: 28800, timeInBed: 30600, hrAvg: 60, hrSource: 'ring', hrv: 40, hrvSource: 'ring', resp: 12, respSource: 'ring' };
+var two16 = function (how) { var o = Object.assign({}, d16, { '2026-11-23': { src: 'ring', total: 28800, timeInBed: 30600, hrAvg: 60, hrSource: 'ring', hrv: 40, hrvSource: 'ring', resp: 15, respSource: 'ring', respHow: how } }); return SC15.readiness(o, '2026-11-23', {}).score; };
+eq('an estimated rate is marked', ['beats', true, null], [est16.respHow, SC15.breathEst(est16), SC15.breathing(est16)]);
+eq('fast breathing lowers Readiness, an estimate of it does not', true, two16(undefined) < two16('beats'));
 eq("the ring's own sleep samples come first", 14, night15(8, still16, beats16(18, 9, 10).concat(['E 6a ' + (S15 + 36000) + ' ' + hx([104, 0, 16, 8, 112, 100, 3, 1, 0, 128])])).resp);
 
 console.log(n + ' ring tests passed');

@@ -399,7 +399,7 @@
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
     if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; r.bdiHow = 2; } }
-    if (!br.length) { var be = breaths(nightBeats(ev, n)); if (be.rate !== null) br.push(be.rate); }
+    if (!br.length) { var be = breaths(nightBeats(ev, n)); if (be.rate !== null) { br.push(be.rate); r.respHow = 'beats'; } }
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(median(br) * 10) / 10;  // the middle one: tossing and turning throws single samples off
     var tn = nightTemp(tc);
@@ -803,7 +803,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -866,6 +866,7 @@
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) delete rec.spo2Est;
+      if (r.resp !== undefined) delete rec.respHow;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
       Object.keys(r).forEach(function (k) { if (k !== 'ringNaps') rec[k] = r[k]; });
