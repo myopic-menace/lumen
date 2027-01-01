@@ -106,8 +106,9 @@ try {
     await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.sk-tiles [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').textContent(), /Movement/, 'Movement score opens directly');
-    // 0.85: the calorie bar lives in the Movement tile, so the movement and workouts page opens from the Movement sheet.
-    await act('bsheet','move'); await capture('today-movement');
+    // 0.151: one Movement page. Calories, steps and the week open in place.
+    await page.locator('#view summary',{hasText:'This week and more'}).click(); await capture('today-movement');
+    assert.match(await page.locator('#view').innerText(), /Cardio this week/i, 'the week opens in place');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await tab('trends'); await page.locator('.hl-long').click(); await capture('roadmap');
     assert.equal(await page.locator('.ro-now').count(),1,'one thing leads');
@@ -223,7 +224,7 @@ try {
     assert.equal(review.socialMin,60);
     assert.deepEqual(state.profile.pinnedPeople,['Jo']);
     // 0.37: Day mode lives in the Movement sheet (and Settings), no longer as a tile on Today.
-    const moveSheet = async () => { await page.locator('.sk-tiles [data-ring="activity"]').click(); await act('bsheet','move'); };
+    const moveSheet = async () => { await page.locator('.sk-tiles [data-ring="activity"]').click(); const week = page.locator('#view summary',{hasText:'This week and more'}); if (!await week.evaluate(e => e.parentElement.open)) await week.click(); };
     await moveSheet(); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
     await moveSheet(); await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
@@ -251,7 +252,8 @@ try {
     await tab('today'); await capture('today-done');
     assert.match(await page.locator('.dl-done').textContent(), /Done for today/);
     assert.equal(await page.locator('.dl-step, .dl-row.ring').count(),0);
-    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /kcal/);
+    // 0.151: the tile says one word, and the calories wait inside.
+    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /^(On track|Nearly there|Room to add)$/);
     await tab('log');
     if (await page.locator('#view [data-act="llstepday"][data-id="1"]').isEnabled()) await act('llstepday','1');
     await act('lpane','food'); await capture('food-diary');
@@ -374,7 +376,7 @@ try {
       await act('vback');
     }
     await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-help');
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.matches('.hl-i') && e.scrollWidth <= e.clientWidth+11 /* its tap area reaches into the padding */ || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
     await tab('trends'); await act('vtopic','sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.pt-part')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'the points of a score are listed at '+width);
     await page.locator('#view .shead [data-act="vpts"]').click();
