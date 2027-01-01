@@ -9,6 +9,7 @@
     { k: 'Efficiency', w: 'Sleep 20%', t: '92% asleep or more is full marks, 90% earns 93 and 85% earns 72.', src: 'Lumen, from cohorts where only 85% or less carried extra risk' },
     { k: 'Bedtime on the clock', w: 'No points', t: 'No set bedtime earns points. The evidence for one best clock time is weak, so what counts is how close you keep to your own usual time.', src: 'Windred et al., 2024 (regular timing)' },
     { k: 'The whole night', w: 'Sleep limit', t: 'A night scores at most 25 points above what its length earned. Stages, wake-ups and the time to fall asleep are shown without points, because rings read them poorly.', src: 'Lumen' },
+    { k: 'Estimated nights', w: 'Sleep limit', t: 'When the ring sends no sleep stages, Lumen works out the night from heart readings and movement, and it stops at 90. Lying awake but still can count as sleep there, so a perfect score would claim more than the ring showed.', src: 'Lumen' },
     { k: 'Heart rate asleep', w: 'Readiness 46%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation below it is full marks. How low it is in itself counts in Longevity, not here.', src: 'Buchheit, 2014; Quer et al., 2020 (people differ widely, and one person little)' },
     { k: 'HRV last night', w: 'Readiness 27%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation above it is full marks. There is no fixed target, because healthy people differ too much.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
     { k: 'HRV over 7 days', w: 'Readiness 27%', t: 'The same normal, with the average of your last 7 nights. An average moves less than one night, so half a standard deviation above is full marks.', src: 'Plews et al., 2012-2013' },
@@ -242,6 +243,8 @@
   }
   function clock12(h) { var m = Math.round(h * 60) % 1440, H = Math.floor(m / 60); return (H % 12 || 12) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60) + (H < 12 ? ' AM' : ' PM'); }
 
+  // The most a night Lumen worked out itself can score: lying still may have counted as sleep (Everett, Jan 1 2027).
+  var EST_MAX = 90;
   var CUT = 'The ring stopped reading in the night, so you may have slept longer. No sleep score for this one.';
   function sleepScore(days, day, goals) {
     var r = days[day]; if (!r || !r.total) return null;
@@ -272,7 +275,10 @@
     var score = null;
     if (r.sleepEstimated || (eff === null && lat === null && usual === null) || (r.unclassified && lat === null && usual === null)) notes.push(r.nightCut ? CUT : 'Sleep quality needs more than a time window or duration.');
     else score = whole100(Math.min(combine(parts), Math.round(dur + 25)), parts, ['Usual time', 'Efficiency'].concat(old ? ['Fell asleep'] : []));
-    return { score: score, parts: parts, notes: notes };
+    // held: what the night would have scored, when the limit for an estimated night took points off.
+    var out = { score: score, parts: parts, notes: notes };
+    if (!old && score > EST_MAX && sleepHow(r) === 'estimate') { out.held = score; out.score = EST_MAX; notes.push('An estimated night stops at ' + EST_MAX + '.'); }
+    return out;
   }
 
   /* How much the middle of the night moves about, in minutes: a standard deviation in which no night counts as more than
@@ -524,7 +530,7 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  var api = { sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
+  var api = { EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

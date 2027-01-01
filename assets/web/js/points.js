@@ -14,7 +14,8 @@
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
   /* One day. x: { score, parts: [{ k, w, score, v }] } from score.js. Returns null when the day has no score.
-     cap: points the score lost to a ceiling rather than to a part (a night stops 25 points above its length). */
+     cap: points the score lost to a ceiling rather than to a part (a night stops 25 points above its length).
+     est: the part of cap that is the limit on an estimated night, which no longer sleep lifts. */
   function day(x) {
     if (!x || !num(x.score)) return null;
     var on = x.parts.filter(function (p) { return num(p.score); }), W = on.reduce(function (t, p) { return t + (p.off ? 0 : p.w); }, 0);
@@ -24,7 +25,7 @@
     var add = function (off) { return out.reduce(function (t, p) { return t + (!!p.off === off ? p.got : 0); }, 0); }, up = add(false), down = add(true);
     if (up + down < 0) out.forEach(function (p) { if (p.off) p.got *= up / -down; });
     var sum = Math.max(0, up + down);
-    return { score: x.score, parts: out, cap: sum - x.score > 0.5 + 1e-9 ? sum - x.score : 0 };
+    return { score: x.score, parts: out, cap: sum - x.score > 0.5 + 1e-9 ? sum - x.score : 0, est: num(x.held) ? Math.min(x.held, sum) - x.score : 0 };
   }
   /* Several days averaged, oldest first. Every scored day counts the same, so the parts still add up to the average
      score plus the ceiling. n: scored days; parts: in the score's own order, each with the days it had a reading. */
@@ -36,7 +37,7 @@
         b.share += p.share / n; b.got += p.got / n; if (p.has) { b.n++; b.last = p.v; }
       });
     });
-    return { n: n, score: n ? D.reduce(function (t, d) { return t + d.score; }, 0) / n : null, cap: n ? D.reduce(function (t, d) { return t + d.cap; }, 0) / n : 0,
+    return { n: n, score: n ? D.reduce(function (t, d) { return t + d.score; }, 0) / n : null, cap: n ? D.reduce(function (t, d) { return t + d.cap; }, 0) / n : 0, est: n ? D.reduce(function (t, d) { return t + d.est; }, 0) / n : 0,
       parts: order.map(function (k) { var b = by[k]; b.miss = b.share - b.got; return b; }) };
   }
   /* What to work on in one score: the part missing the most, among the ones a person can act on. The ceiling on a
@@ -44,7 +45,7 @@
      nothing costs MIN_POINTS. ok(k): false leaves a part out. */
   function pick(w, ok) {
     if (!w || w.n < MIN_DAYS) return null;
-    var c = w.parts.filter(function (p) { return p.n && !SKIP[p.k] && (!ok || ok(p.k)); }).map(function (p) { return { k: p.k, gain: p.miss + (p.k === 'Total sleep' ? w.cap : 0), part: p }; })
+    var c = w.parts.filter(function (p) { return p.n && !SKIP[p.k] && (!ok || ok(p.k)); }).map(function (p) { return { k: p.k, gain: p.miss + (p.k === 'Total sleep' ? Math.max(0, w.cap - (w.est || 0)) : 0), part: p }; })
       .sort(function (a, b) { return b.gain - a.gain; })[0];
     return c && c.gain >= MIN_POINTS ? c : null;
   }
