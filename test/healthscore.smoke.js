@@ -24,4 +24,7 @@ check('a strong check lifts it', /45 push-ups · 100/.test(hi.text().replace(/\s
 check('a first check puts no step in the chart', Math.abs((chart(hi)[1] - chart(hi)[0]) - (chart(A = parts(person()))[1] - chart(A)[0])) <= 3, hi);
 s = person(); LS.add(s, 'metric', { name: 'Push-ups in one set', value: 45, unit: 'reps' }, { at: '2025-11-01T08:00' }); A = parts(s); check('a check over a year old no longer counts', /Count your push-ups/.test(A.text()), A);
 A = app(person(), { clock: { now: new Date(2027, 0, 2, 10).getTime() } }); A.click('xscorecmp'); check('the before and now page names both dates', /Longevity on Dec 31/.test(A.text()) && /Strength is its own part/.test(A.text()) && clean(A), A);
+A = parts(person()); var fold = A.html().indexOf('How it is scored'), head = A.html().slice(A.html().indexOf('pt-part'), fold);
+check('the parts show names, numbers and bars, and the words wait in the fold', fold > 0 && !/<small>|of the score/.test(head) && /15% of the score/.test(A.html().slice(fold)), A);
+check('and nothing is asked twice while a check is on top', !/Do you smoke|Count your push-ups|Add blood/.test(head), A);
 console.log(n + ' health score screen checks passed');
