@@ -211,7 +211,7 @@
       'daytime_stress_min and daytime_recovery_min: minutes sitting still that looked like stress (heart rate up for that hour of the day, HRV down) or recovery. The body\'s signs, not a feeling. Blank when the ring read under 3 hours of the day.',
       'heart_rate_still_awake_bpm: the usual heart rate that day while awake and still, 15 minutes or more after moving.',
       'mood, energy and slept: 1 is worst, 5 is best. stress and soreness: 1 is none, 5 is a lot.',
-      'Most reliable: heart rate and HRV asleep. Good as trends: sleep length and timing, temperature, steps. Rough: deep, REM and light sleep, blood oxygen, breathing rate, calories.',
+      'Most reliable: heart rate and HRV asleep. Good as trends: sleep length and timing, temperature, steps. Rough: deep, REM and light sleep, blood oxygen, breathing rate (from January 2027 estimated from the heartbeats, blank when unclear), calories.',
       maker && 'columns starting with other_maker: scores the ring maker\'s own app gave, kept from an import. They are not Lumen\'s scores.'
     ]);
   }

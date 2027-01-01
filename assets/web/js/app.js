@@ -973,7 +973,7 @@
     if (SC.signal(r,'hrAvg')!=null) vit.push(['Overnight mean',Math.round(r.hrAvg),'bpm',versus(r.hrAvg,usual(d,p=>SC.source(r,'hrAvg')===SC.source(p,'hrAvg')?SC.signal(p,'hrAvg'):null),1,'',false)]);
     if (low !== null) vit.push(['Lowest heart rate', Math.round(low), 'bpm', ['Recorded minimum','']]);
     if (r.tempDev !== undefined) vit.push(['Temperature', tempText(r.tempDev), tempUnit(), [Math.abs(r.tempDev) < 0.3 ? 'Normal' : r.tempDev > 0 ? 'Warmer than usual' : 'Cooler than usual', Math.abs(r.tempDev) < 0.3 ? '' : 'dn']]);
-    if (r.resp !== undefined) vit.push(['Breathing', r.resp.toFixed(1), 'a minute', versus(r.resp, usual(d, function (p) { return p.resp; }), 0.5, '', false)]);
+    if (r.resp !== undefined) vit.push([SC.breathEst(r) ? 'Breathing, estimated' : 'Breathing', r.resp.toFixed(1), 'a minute', versus(r.resp, usual(d, function (p) { return SC.breathEst(p) === SC.breathEst(r) ? p.resp : undefined; }), 0.5, '', false)]);
     return vit;
   }
   function floorState() {
@@ -1301,6 +1301,7 @@
     if (k === 'steps' && stepsShort(d)) h += '<p class="small" style="margin:10px 0 0">At least. Your phone missed most of a walk, so this day is left out of your score and step goal.</p>';
     if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
     if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.nightCut ? 'The ring stopped reading at ' + esc(QZ.clock12(BD.clockMin(r.bedEnd))) + ', so you may have slept longer.' : r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
+    if (k === 'resp' && SC.breathEst(r)) h += '<p class="small" style="margin:10px 0 0">An estimate from the rhythm your breath gives your heartbeat. It is left blank on nights it isn\'t clear, and your scores don\'t use it yet.</p>';
     if (k === 'spo2') {
       if (r.spo2Est) h += '<p class="small" style="margin:10px 0 0">An estimate from the ring\'s light readings. It can be a few points off, so watch the trend, not one night.</p>';
       var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
@@ -4505,7 +4506,7 @@
   function helpDoctor(k) {
     if (S.sample) return null;
     var d7 = spanDays(today(), 7), get = function (f) { return d7.map(function (d) { var r = S.days[d], v = r ? SC.val(r, f) : null; return typeof v === 'number' ? v : null; }); }, base = function (f) { var b = SC.baseline(S.days, d7[0], f); return b ? b.mean : null; };
-    return HE.doctor(k, { hr: get('hrAvg'), resp: get('resp'), temp: get('tempDev'), hrUsual: base('hrAvg'), respUsual: base('resp'), age: +S.hrAge || 0 });
+    return HE.doctor(k, { hr: get('hrAvg'), resp: d7.map(function (d) { return SC.respRate(S.days[d]); }), temp: get('tempDev'), hrUsual: base('hrAvg'), respUsual: base('resp'), age: +S.hrAge || 0 });
   }
   // Names on the list or logged lately that can raise heart rate. The GLP-1 log is never named here.
   function helpRaises() {
@@ -4803,11 +4804,11 @@
     if ((big) && s.k === 'heart') rows.push(quietRow('mopen', 'strain', 'Long-term stress', strainWord()));
     if ((big) && s.k === 'sleep') rows.push(quietRow('mopen', 'clock', 'Body clock', clockWord()));
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
-    var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]);
+    var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]), warn = D && /doctor|therapist/i.test(D.text) && !(P[s.wh[0]].state === null && !P[s.wh[0]].cap); // "ask for a first blood test" is no warning
     if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), card.rest ? '' : '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
     else if (D) {
       // Words that send someone to a doctor are never folded away.
-      rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), /doctor|therapist/i.test(D.text)));
+      rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), warn));
     }
     if (s.k === 'fit') rows.push(liftList());
     var hero = big || s.k === 'bp' && bpPairs().length, rd = s.k === 'bp' ? bpReads() : subjReads(s, end, !big, big && m);
@@ -4823,10 +4824,14 @@
     s.more.forEach(function (l) { if (!(S.sample && /gym|balance/.test(l[1]))) way(l[0], l[1], l[3], l[2].replace('Workout recap', 'Recap'), l[2]); });
     // Nothing yet: one line and one button. What would help and the ways on wait under More.
     if (!hero && !rd.n && s.log && !(s.k === 'fit' && rows.some(function (r) { return /data-fold="lifts"/.test(r); }))) {
-      var said = D && /doctor|therapist/i.test(D.text), help = rows.filter(function (r) { return !said && /data-fold="help:/.test(r); });
+      var help = rows.filter(function (r) { return !warn && /data-fold="help:/.test(r); }), rest = rows.filter(function (r) { return help.indexOf(r) < 0; });
+      // The button above already does it.
+      if (D && D.act === 'mwhgo' && !warn) help = help.map(function (r) { return r.replace(/<button class="btn ghost pt-rem" data-act="mwhgo"[^>]*>[^<]*<\/button>/, ''); });
       return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
-        quietCard(rows.filter(function (r) { return help.indexOf(r) < 0; })) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
+        quietCard(rest) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
     }
+    // Sleep and Heart fill from the ring: before the first night, one line says what they wait for.
+    if (!hero && !rd.n && !s.log && /^(?:sleep|heart)$/.test(s.k) && !Object.keys(S.days || {}).some(function (d) { return S.days[d].total > 0 || S.days[d].hrv > 0; })) h += '<div class="glass card hl-none">' + ic(s.ic) + '<p>No nights yet</p>' + ((ringInfo || {}).paired ? '' : '<button class="btn" data-act="xset" data-id="ring">Set up the ring</button>') + '</div>';
     if (L.length === 1) rows.push(quietRow(L[0].act, L[0].id, L[0].say.split(',')[0], L[0].tone ? '<em class="' + L[0].tone + '">' + esc(cap(L[0].say.split(', ')[1])) + '</em>' : ''));
     else if (L.length) rows.push('<div class="hl-ways' + (L.length > 4 ? ' three' : '') + '">' + L.map(function (x) { return '<button data-act="' + x.act + '" data-id="' + esc(x.id) + '"' + (x.say === x.name ? '' : ' aria-label="' + esc(x.say) + '"') + (x.tone ? ' class="' + x.tone + '"' : '') + '>' + ic(x.icon) + '<b>' + esc(x.name) + '</b></button>'; }).join('') + '</div>');
     return h + quietCard(rows);
@@ -11853,7 +11858,7 @@
     });
     return rows.length ? '<div class="kicker" style="margin-top:12px">How far to trust them</div>' + rows.join('') : '';
   }
-  var RING_READ = 1471; // the version that last changed how ring readings are worked out
+  var RING_READ = 1590; // the version that last changed how ring readings are worked out
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');

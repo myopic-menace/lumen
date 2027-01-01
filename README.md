@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.159.0** · [Breathing rate from your heartbeats](releases/notes-0.159.0.md)
+
 **0.158.0** · [Logging from Health](releases/notes-0.158.0.md)
 
 **0.157.0** · [Twenty quieter screens](releases/notes-0.157.0.md)

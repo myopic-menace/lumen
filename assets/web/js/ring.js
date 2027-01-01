@@ -399,6 +399,7 @@
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
     if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; r.bdiHow = 2; } }
+    if (!br.length) { var be = breaths(nightBeats(ev, n)); if (be.rate !== null) { br.push(be.rate); r.respHow = 'beats'; } }
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(median(br) * 10) / 10;  // the middle one: tossing and turning throws single samples off
     var tn = nightTemp(tc);
@@ -407,6 +408,70 @@
     return r;
   }
 
+  /* Breathing rate from the heartbeats (0.159). The ring sends Lumen no sleep samples (0x6a), only its maker's app gets a
+     breathing rate. But the heart speeds up with each breath in and slows with each breath out, and the ring sends every
+     beat of the night, so the breaths can be counted there: the way the maker says its own app does it. For each 2 minutes
+     the clearest rhythm between 9 and 30 a minute is looked for, and one that doesn't stand out is not used. The night's
+     rate is the middle one. Too few clear stretches, rates all over the place, or two halves of the night that don't agree
+     give no number at all. beats: [[seconds, ms between beats]] in order, 0 where the ring missed one. */
+  var BR = { LO: 0.15, HI: 0.5, STEP: 0.0125, WIN: 120, HZ: 2, CLEAR: 0.3, LEAST: 40 };
+  function breaths(beats) {
+    var got = [], tried = 0, N = BR.WIN * BR.HZ, lo = 0, k, i;
+    if (beats.length < 1000) return { n: 0, tried: 0, rate: null, spread: null };
+    var F = []; for (k = BR.LO - 2 * BR.STEP; k <= BR.HI + 2 * BR.STEP + 1e-9; k += BR.STEP) F.push(k);
+    var hann = []; for (i = 0; i < N; i++) hann.push(0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    var cos = F.map(function (f) { return hann.map(function (h, j) { return h * Math.cos(2 * Math.PI * f * j / BR.HZ); }); });
+    var sin = F.map(function (f) { return hann.map(function (h, j) { return h * Math.sin(2 * Math.PI * f * j / BR.HZ); }); });
+    for (var t0 = beats[0][0]; t0 + BR.WIN <= beats[beats.length - 1][0]; t0 += BR.WIN / 2) {
+      while (lo < beats.length && beats[lo][0] < t0) lo++;
+      var w = []; for (i = lo; i < beats.length && beats[i][0] < t0 + BR.WIN; i++) if (beats[i][1]) w.push(beats[i]);
+      if (w.length < 60) continue;
+      tried++;
+      // A beat far off its neighbours is a missed or doubled one, not breathing.
+      var ok = w.filter(function (b, j) { var m = median(w.slice(Math.max(0, j - 3), j + 4).map(function (x) { return x[1]; })); return Math.abs(b[1] - m) <= 0.15 * m; });
+      if (ok.length < 0.85 * w.length || ok[0][0] > t0 + 4 || ok[ok.length - 1][0] < t0 + BR.WIN - 4) continue;
+      var x = [], j = 0, hole = false;
+      for (i = 0; i < N; i++) {
+        var t = t0 + i / BR.HZ;
+        while (j < ok.length - 2 && ok[j + 1][0] < t) j++;
+        var a = ok[j], b = ok[j + 1]; if (b[0] - a[0] > 5) { hole = true; break; }
+        x.push(a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))));
+      }
+      if (hole) continue;
+      // Slow drifts go: each point less the middle of the 8 seconds around it.
+      var sum = [0]; x.forEach(function (v) { sum.push(sum[sum.length - 1] + v); });
+      x = x.map(function (v, q) { var p = Math.max(0, q - 8), z = Math.min(N, q + 9); return v - (sum[z] - sum[p]) / (z - p); });
+      var pw = F.map(function (f, q) { var c = 0, s = 0, C = cos[q], D = sin[q]; for (var g = 0; g < N; g++) { c += x[g] * C[g]; s += x[g] * D[g]; } return (c * c + s * s) * f; });  // times f: slow swings are always the biggest
+      var all = 0, best = -1; for (i = 2; i < F.length - 2; i++) { all += pw[i]; if (best < 0 || pw[i] > pw[best]) best = i; }
+      // A peak at the edge of the range is the tail of something slower, not breathing.
+      if (!(all > 0) || pw[best] < pw[best - 1] || pw[best] < pw[best + 1]) continue;
+      var part = (pw[best - 1] + pw[best] + pw[best + 1]) / all; if (part < BR.CLEAR) continue;
+      var d = pw[best - 1] - 2 * pw[best] + pw[best + 1], off = d ? 0.5 * (pw[best - 1] - pw[best + 1]) / d : 0;
+      got.push([t0, 60 * (F[best] + off * BR.STEP), part]);
+    }
+    var q = function (l, p) { var s = l.slice().sort(function (a, b) { return a - b; }); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+    var v = got.map(function (g) { return g[1]; }), h = v.length >> 1, out = { n: v.length, tried: tried, rate: null, spread: v.length ? q(v, 0.75) - q(v, 0.25) : null };
+    out.mid = v.length ? median(v) : null;
+    out.part = v.length ? median(got.map(function (g) { return g[2]; })) : null;
+    if (v.length >= BR.LEAST && v.length >= 0.4 * tried && out.spread <= 3 && Math.abs(median(v.slice(0, h)) - median(v.slice(h))) <= 1.5) out.rate = median(v);
+    // Slower swings of the heart that have nothing to do with breathing look like 9 to 12 a minute. A rate that low
+    // counts only when it is plain nearly all night.
+    if (out.rate !== null && out.rate < 12.5 && (v.length < 0.75 * tried || out.part < 0.55)) out.rate = null;
+    return out;
+  }
+  // The night's beats on one line: an event's last beat is at its own time and the ones before are counted back.
+  function nightBeats(ev, n) {
+    // Asleep they come from the infrared light (0x60). Near waking the green ones (0x80) can run beside them, so one kind only.
+    var out = [], all = ev.filter(function (e) { return e.ibi && e.ts > n.start && e.ts <= n.end; }), red = all.filter(function (e) { return e.tag === 0x60; });
+    (red.length * 2 >= all.length ? red : all.filter(function (e) { return e.tag !== 0x60; })).forEach(function (e) {
+      var t = e.ts / 10, l = []; for (var i = e.ibi.length - 1; i >= 0; i--) { l.push([t, e.ibi[i]]); t -= (e.ibi[i] || 800) / 1000; }
+      // Times are to a tenth of a second, so neighbours can overlap a little: then they follow on.
+      l.reverse(); var last = out.length ? out[out.length - 1][0] : -1e9, late = last + (l[0][1] || 800) / 1000 - l[0][0];
+      if (late > 0 && late < 1.5 || late < 0 && late > -0.4) l.forEach(function (b) { b[0] += late; });
+      l.forEach(function (b) { if (b[0] > last) { out.push(b); last = b[0]; } });
+    });
+    return out;
+  }
   /* Skin temperature for the night, the way the ring's maker does it: smooth over 7 samples, take the warmest point of
      each steady stretch of 30 (about 15 minutes), then the second warmest of those. A hand out of the covers or a ring
      still warming up then doesn't pull the night down. null with under 4 steady stretches. */
@@ -675,7 +740,10 @@
       out.push('  ' + d + '  ' + localIso(n.s).slice(11, 16) + ' to ' + localIso(n.e).slice(11, 16) + (n.est ? ', no window' : '') + (n.cut ? ', ring off after' : '') + (n.parts ? ', ' + n.parts.length + ' parts' : '') +
         '  ' + say(mean(b), b.length) + ' / ' + say(mean(six), six.length) + ' / ' + say(ibi.length ? 60000 / median(ibi) : null, ibi.length));
     });
-    // Breathing comes only from the sleep samples. How many came, and why any were not readable.
+    // Breathing comes from the beats (breaths), unless the ring sent sleep samples: how many 2-minute stretches were clear.
+    out.push('Breathing from the beats (clear stretches of all, middle half spread, clearness):');
+    days.slice(-7).forEach(function (d) { var x = breaths(nightBeats(P.events, ns[d])); out.push('  ' + d + '  ' + (x.rate === null ? 'not clear enough' : x.rate.toFixed(1) + ' a minute') + ' (' + x.n + ' of ' + x.tried + (x.n ? ', ' + x.spread.toFixed(1) + ', ' + x.part.toFixed(2) + ', middle ' + x.mid.toFixed(1) : '') + ')'); });
+    // How many sleep samples came, and why any were not readable.
     var raw = { n: 0, short: 0, moving: 0, state: 0, breath: 0 };
     String(text || '').split('\n').forEach(function (l) {
       var f = l.trim().split(' '); if (f[0] !== 'E' || parseInt(f[1], 16) !== 0x6a) return;
@@ -735,7 +803,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -798,6 +866,7 @@
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
+      if (r.resp !== undefined) delete rec.respHow;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
       Object.keys(r).forEach(function (k) { if (k !== 'ringNaps') rec[k] = r[k]; });
@@ -840,7 +909,7 @@
     return days;
   }
 
-  var api = { openNight: openNight, asleepNow: asleepNow, nightsOnly: nightsOnly, keepOld: keepOld, swapOld: swapOld, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);
