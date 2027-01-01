@@ -81,7 +81,7 @@ t('update and delete leave a tombstone that is hidden everywhere', () => {
   assert.strictEqual(LS.find(S, e.id).kcal, undefined);
   assert.strictEqual(LS.forDay(S, '2026-12-12').length, 0);
   assert.strictEqual(LS.summary(S, '2026-12-12').kcal, null);
-  assert.ok(!/Toast/.test(LS.files(S).filter(f => f.name !== 'lumen-data.json').map(f => f.text).join(''))); // the saved food list still offers it
+  assert.ok(!/Toast/.test(LS.files(S).map(f => f.text).join(''))); // the saved food list still offers it
   assert.strictEqual(LS.purge(S, 90, T0 + 91 * 864e5), 1);
 });
 
@@ -117,8 +117,8 @@ t('export files: one per area, CSV quoting, US units next to metric', () => {
   LS.add(S, 'measure', { site: 'waist', cm: 86.36 }, { at: d + 'T07:01' });
   LS.add(S, 'note', { kind: 'gratitude', text: 'Sunny walk\nwith a friend' }, { at: d + 'T21:00' });
   LS.add(S, 'metric', { name: 'Blood pressure systolic', value: 118, unit: 'mmHg' }, { at: d + 'T08:00' });
-  const F = {}; LS.files(S, { version: '0.3.0' }).forEach(f => { F[f.name] = f.text; });
-  assert.deepStrictEqual(Object.keys(F).sort(), ['lumen-body.csv', 'lumen-care.csv', 'lumen-data.json', 'lumen-food.csv', 'lumen-habits.csv', 'lumen-journal.md', 'lumen-labs.csv', 'lumen-log.csv', 'lumen-mood.csv', 'lumen-supplements.csv', 'lumen-todos.csv', 'lumen-training.csv']);
+  const F = {}; LS.files(S).forEach(f => { F[f.name] = f.text; });
+  assert.deepStrictEqual(Object.keys(F).sort(), ['lumen-body.csv', 'lumen-care.csv', 'lumen-food.csv', 'lumen-habits.csv', 'lumen-journal.md', 'lumen-labs.csv', 'lumen-log.csv', 'lumen-mood.csv', 'lumen-supplements.csv', 'lumen-todos.csv', 'lumen-training.csv']);
   assert.ok(F['lumen-food.csv'].includes('"Chili, ""hot"""'));
   assert.ok(F['lumen-body.csv'].includes('2026-12-12,07:00,weight,80,kg,176.4,lb'));
   assert.ok(F['lumen-body.csv'].includes('waist,86.36,cm,34,in'));
@@ -128,11 +128,11 @@ t('export files: one per area, CSV quoting, US units next to metric', () => {
   assert.ok(F['lumen-journal.md'].includes('## 2026-12-12'));
   assert.ok(F['lumen-journal.md'].includes('- Gratitude: Sunny walk / with a friend'));
   assert.ok(F['lumen-journal.md'].includes('Food (Habits journal): breakfast Oats; lunch Soup'));
-  const back = JSON.parse(F['lumen-data.json']);
+  const back = JSON.parse(LS.fullFile(S, { version: '0.3.0' }));
   assert.strictEqual(back.lumenBackup, 1);
   assert.strictEqual(back.state.log.length, 5);
   // Same data gives the same files, so an unchanged export can be skipped.
-  assert.strictEqual(LS.files(S, { version: '0.3.0' }).map(f => f.text).join(), LS.files(S, { version: '0.3.0' }).map(f => f.text).join());
+  assert.strictEqual(LS.files(S).map(f => f.text).join(), LS.files(S).map(f => f.text).join());
 });
 
 t('day columns line up with their header', () => {

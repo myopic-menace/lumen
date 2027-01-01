@@ -11767,22 +11767,31 @@
   function f(k) { return function (d) { return (S.days[d] || {})[k]; }; }
   function min(k) { return function (d) { var v = (S.days[d] || {})[k]; return v === undefined ? undefined : Math.round(v / 60); }; }
   function csvCell(v) { if (v === null || v === undefined) return ''; v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  /* One row per day: the ring's numbers and scores, then the day's log totals (LS.DAY_COLS).
-     The rest (food, body, journal, the full data file) comes from the log store. The text
-     only changes when the data does, so the automatic folder write can skip unchanged files. */
-  function exportFiles() {
+  // One row per day: the ring's numbers and scores, then the day's log totals (LS.DAY_COLS).
+  function dayTable() {
     var seen = {};
     dayList().forEach(function (d) { seen[d] = 1; });
     if (!S.sample) LS.days(S).forEach(function (d) { seen[d] = 1; });
-    var days = Object.keys(seen).sort();
-    var head = COLS.map(function (c) { return c[0]; }).concat(LS.DAY_COLS);
-    var rows = days.map(function (d) { return COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d)); });
-    var csv = head.join(',') + '\n' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
-    var json = JSON.stringify({ app: 'Lumen', version: L.version, days: rows.map(function (r) {
-      var o = {}; head.forEach(function (k, i) { var v = r[i]; if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)) o[k] = v; }); return o;
-    }) }, null, 1);
-    return [{ name: 'lumen-days.csv', mime: 'text/csv', text: csv }, { name: 'lumen-days.json', mime: 'application/json', text: json }]
-      .concat(LS.files(S, { version: L.version }));
+    return { head: COLS.map(function (c) { return c[0]; }).concat(LS.DAY_COLS),
+      rows: Object.keys(seen).sort().map(function (d) { return COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d)); }) };
+  }
+  /* The one file (0.151): everything Lumen holds, in the backup format, so Restore reads it and so does every older Lumen.
+     `daily` is the day table, for reading outside Lumen; Restore works those numbers out again and doesn't need it.
+     The folder, GitHub and Save backup all write this. The text only changes when the data or the day does, so the
+     automatic folder write can skip it. */
+  function fullText(at) {
+    var daily;
+    try {
+      var T = dayTable();
+      daily = T.rows.map(function (r) { var o = {}; T.head.forEach(function (k, i) { var v = r[i]; if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)) o[k] = v; }); return o; });
+    } catch (e) { daily = undefined; } // a day that can't be scored never stops a backup
+    return LS.fullFile(S, { version: L.version, at: at || today(), daily: daily });
+  }
+  function exportFiles() { return [{ name: LS.FULL, mime: 'application/json', text: fullText() }]; }
+  // The same records as spreadsheets and a journal, for a computer. Only when asked for, in one ZIP.
+  function sheetFiles() {
+    var T = dayTable();
+    return [{ name: 'lumen-days.csv', mime: 'text/csv', text: T.head.join(',') + '\n' + T.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n' }].concat(LS.files(S));
   }
   function csvCell(v) { if (Array.isArray(v)) v = v.join('; '); if (v === null || v === undefined) return ''; v = String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 
@@ -11846,7 +11855,7 @@
     }).catch(function(){ ghBusy=false; S.ghError='GitHub push failed'; save(); });
   }
 
-  L.exportFiles = exportFiles;
+  L.exportFiles = exportFiles; L.sheetFiles = sheetFiles;
   /* The encrypted backup (Vault.java): the whole state plus the ring's key and sync files and the food search keys,
      under a passphrase. */
   function vaultCard() {
@@ -11906,18 +11915,20 @@
     return false;
   }
   function exportCard() {
-    var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything as spreadsheets (CSV), a Markdown journal and one full data file.</p>';
+    var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything in one file, ' + LS.FULL + '. Restore can read it.</p>';
     if (!hasNative()) return h + '<button class="btn ghost" data-act="dlcsv">Download CSV</button></div>';
     if (gh && gh.folder) h += '<p class="small">Saves to ' + esc(gh.folder) + '.</p>';
     h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save the export now' : 'Choose a folder on this phone') + '</button>';
     if (gh && gh.folder) {
       h += '<button class="btn ghost" data-act="exfolderpick">Choose another folder</button>';
-      h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Rewrites the files after each change.');
+      h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Rewrites the file after each change.');
       if (S.exportError) h += '<p class="hint bad">Last automatic save failed: ' + esc(S.exportError) + '</p>';
     }
+    h += '<details class="more"><summary>Spreadsheets and old files</summary><p class="small muted">For a computer: your log as spreadsheets and a journal, in one ZIP.</p><button class="btn ghost" data-act="exsheets">Save spreadsheets</button>' +
+      '<p class="small muted" style="margin-top:10px">Lumen used to keep these as separate files in the folder (lumen-log.csv, lumen-journal.md and others). It no longer updates them. Once ' + LS.FULL + ' shows today\'s date, you can delete them.</p></details>';
     var on = gh && gh.net;
     h += '</div><div class="glass card fold1"><details class="more"' + (on ? ' open' : '') + '><summary>GitHub <span class="pill' + (on ? ' ok">On' : '">Off') + '</span></summary>';
-    h += '<p class="muted small">Pushes the same two files to a private repository you choose. Lumen uses the internet only for this and for online food search, and only while each is on.</p>';
+    h += '<p class="muted small">Pushes the same file to a private repository you choose. Lumen uses the internet only for this and for online food search, and only while each is on.</p>';
     h += '<label class="field"><span>Owner</span><input id="gho" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.owner : '') + '" placeholder="your GitHub name"></label>';
     h += '<label class="field"><span>Private repository</span><input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.repo : '') + '" placeholder="health-data"></label>';
     h += '<label class="field"><span>Branch</span><input id="ghb" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(gh ? gh.branch : 'main') + '"></label>';
@@ -11990,6 +12001,14 @@
     toast('Imported ' + fmtNum(res.rows) + ' rows covering ' + dayList().length + ' days' + (also ? ', with ' + also : '') + not);
     go('today');
   }
+  /* A Lumen backup opened from another app, or picked under Import, is asked about like one picked in Settings. So is the
+     whole folder of separate files an older Lumen wrote: the full file among them holds all the others. */
+  function takeFiles(files, unread) {
+    var full = files.filter(function (f) { return /^\s*\{\s*"lumenBackup"\s*:/.test(f.text); }), own = files.every(function (f) { return full.indexOf(f) >= 0 || /^lumen-[a-z]+( ?\(\d+\))?\.(csv|md|json)$/i.test(f.name); });
+    if (full.length === 1 && own) { restoreText(full[0].text, false); return; }
+    if (full.length > 1) { toast('Pick one Lumen backup at a time'); return; }
+    report(importFiles(files), unread);
+  }
   function finishImport(o) {
     if (!o || o.cancelled) return;
     if (!o.ok) { toast(o.error || 'Could not open the file'); return; }
@@ -12000,9 +12019,7 @@
         .catch(function () { unread.push(f.name); return null; }); // the others still come in
     })).then(function (files) {
       files = files.filter(Boolean);
-      // A Lumen backup opened from another app is asked about like one picked in Settings.
-      if (files.length === 1 && /\.json$/i.test(files[0].name) && /^\s*\{\s*"lumenBackup"\s*:/.test(files[0].text)) restoreText(files[0].text, false);
-      else report(importFiles(files), unread);
+      takeFiles(files, unread);
       if (hasNative()) call('clearImport');
     })
       .catch(function (e) { toast('Import failed: ' + e.message); });
@@ -12017,12 +12034,12 @@
     if (fs.some(function (f) { return /\.zip$/i.test(f.name); })) toast('In a browser, unzip the export first and pick the files inside');
     Promise.all(fs.filter(function (f) { return !/\.zip$/i.test(f.name); }).map(function (f) {
       return f.text().then(function (t) { return { name: f.name, text: t }; });
-    })).then(function (files) { if (files.length) report(importFiles(files)); });
+    })).then(function (files) { if (files.length) takeFiles(files); });
   });
 
   function backup() {
     if (!blocked && pullActions()) save();
-    var t = JSON.stringify({ lumenBackup: 1, at: new Date().toISOString(), state: S });
+    var t = fullText(new Date().toISOString());
     var name = 'lumen-backup-' + today() + '.json';
     if (hasNative()) { callAsync('saveBackup', { text: t, name: name }).then(function (o) { if (o && o.ok) { S.backedUp = today(); save(); render(); toast('Backup saved'); } else if (o && !o.cancelled) toast(o.error || 'Could not save'); }); return; }
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = name; a.click();
@@ -12106,7 +12123,7 @@
         ask('Replace unreadable records with this backup?', Object.keys(candidate.days).length+' days and '+candidate.log.filter(e=>!e.del).length+' entries. The original file will be preserved on this device.', 'Replace', function () { recoverState(candidate); });
         return;
       }
-      ask('Replace current records with backup '+String(o.at||'').slice(0,10)+'?', Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic exports will be off. Undo is available in Settings until Lumen closes.', 'Replace', function () {
+      ask((o.at ? 'Replace current records with backup '+String(o.at).slice(0,10) : 'Replace current records with this backup')+'?', Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic exports will be off. Undo is available in Settings until Lumen closes.', 'Replace', function () {
         if (replaceState(candidate)) toast('Backup restored. Automatic exports paused.');
       }, true);
     } catch(e) { toast('That file is not a readable Lumen backup'); }
@@ -13975,11 +13992,15 @@
       if (S.sample || (!days.length && !LS.days(S).length)) { toast('Bring in your own data first'); return; }
       var all = exportFiles();
       callAsync('exportFolder', { files: all, pick: a === 'exfolderpick' }).then(function (o) {
-        if (o && o.ok) { all.forEach(function (x) { written[x.name] = x.text; }); S.exportError = ''; S.backedUp = today(); save(); refreshNative(); toast('Saved ' + o.files + ' files to ' + o.folder); render(); } else if (o && !o.cancelled) toast(o.error || 'Could not save');
+        if (o && o.ok) { all.forEach(function (x) { written[x.name] = x.text; }); S.exportError = ''; S.backedUp = today(); save(); refreshNative(); toast('Saved to ' + o.folder + (o.kept ? '. The Lumen file already there is now ' + o.kept : '')); render(); } else if (o && !o.cancelled) toast(o.error || 'Could not save');
       });
     }
+    else if (a === 'exsheets') {
+      if (S.sample || (!days.length && !LS.days(S).length)) { toast('Bring in your own data first'); return; }
+      callAsync('saveZip', { files: sheetFiles(), name: 'lumen-spreadsheets-' + today() + '.zip' }).then(function (o) { if (o && o.ok) toast('Spreadsheets saved'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save'); });
+    }
     else if (a === 'dlcsv') {
-      var fl = exportFiles()[0], ln = document.createElement('a');
+      var fl = sheetFiles()[0], ln = document.createElement('a');
       ln.href = URL.createObjectURL(new Blob([fl.text], { type: 'text/csv' })); ln.download = fl.name; ln.click();
     }
     else if (a === 'ghsave') { if (ghSave()) { toast('GitHub settings saved'); render(); } }
@@ -13997,7 +14018,7 @@
       ghBusy=true;
       toast('Pushing to GitHub…');
       callAsync('githubPush', { files: exportFiles(), message: 'Lumen export ' + today() }).then(function (o) {
-        ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed ' + o.files + ' files to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
+        ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
       });
     }
     else if (a === 'aishareon') aiToggle();

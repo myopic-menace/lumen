@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private int insetTop, insetBottom, insetIme = -1;
     private final Map<Integer, Integer> requestCb = new HashMap<>();
     private String pendingBackup;
+    private byte[] pendingZip;
     private volatile String pendingIntentResult;
     private volatile String pendingAct;
     private OnBackInvokedCallback backCb;
@@ -374,7 +375,7 @@ public class MainActivity extends Activity {
         if (cb == null) { if (code == RESULT_OK && data != null) orphan(req, data); return; }
         if (req == REQ_BTON) { callback(cb, code == RESULT_OK ? "{\"ok\":true}" : "{\"ok\":false,\"cancelled\":true}"); return; } // answers without data
         if (code != RESULT_OK || data == null) {
-            if (req == REQ_KEYSAVE || req == REQ_SAVE) pendingBackup = null; // don't keep the ring key in memory
+            if (req == REQ_KEYSAVE || req == REQ_SAVE) { pendingBackup = null; pendingZip = null; } // don't keep the ring key in memory
             if (req == REQ_VOPEN) vaultPass = null;
             callback(cb, "{\"ok\":false,\"cancelled\":true}"); return;
         }
@@ -391,11 +392,12 @@ public class MainActivity extends Activity {
             Steady.run(this, io, "Bringing in files", new Runnable() { @Override public void run() { callback(cb, stage(uris).toString()); } });
         } else if ((req == REQ_SAVE || keySave) && uri != null) {
             final String text = pendingBackup; pendingBackup = null;
+            final byte[] zip = pendingZip; pendingZip = null;
             io.execute(new Runnable() {
                 @Override public void run() {
                     try (OutputStream os = getContentResolver().openOutputStream(uri, "wt")) {
                         if (os == null) throw new IOException("Could not write the file");
-                        os.write(text.getBytes(StandardCharsets.UTF_8));
+                        os.write(!keySave && zip != null ? zip : text.getBytes(StandardCharsets.UTF_8));
                         os.flush();
                         if (keySave) RingLink.write(MainActivity.this, "keySaved", String.valueOf(System.currentTimeMillis()));
                         callback(cb, "{\"ok\":true}");
@@ -444,10 +446,12 @@ public class MainActivity extends Activity {
                 }
             });
         } else if (req == REQ_TREE && uri != null) {
+            boolean other = true;
             try {
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 JSONObject st = settings();
                 String old = st.optString("tree", "");
+                other = !old.equals(uri.toString());
                 if (!old.isEmpty() && !old.equals(uri.toString())) {
                     try { getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception ignored) { }
                 }
@@ -456,7 +460,8 @@ public class MainActivity extends Activity {
                 saveSettings(st);
             } catch (Exception e) { App.logError(this, "tree: " + e); }
             final JSONArray files = pendingExport; pendingExport = null;
-            Steady.run(this, io, "Saving your export", new Runnable() { @Override public void run() { writeExport(cb, uri, files); } });
+            final boolean fresh = other;
+            Steady.run(this, io, "Saving your export", new Runnable() { @Override public void run() { writeExport(cb, uri, files, fresh); } });
         } else callback(cb, "{\"ok\":false,\"cancelled\":true}");
     }
 
@@ -675,11 +680,29 @@ public class MainActivity extends Activity {
             case "pickImport": return launch(a.getInt("cb"), REQ_IMPORT, open(true));
             case "clearImport": wipe(importDir()); return null;
             case "saveBackup": {
-                pendingBackup = a.getString("text");
+                pendingBackup = a.getString("text"); pendingZip = null;
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/json");
                 i.putExtra(Intent.EXTRA_TITLE, a.optString("name", "lumen-backup.json"));
+                return launch(a.getInt("cb"), REQ_SAVE, i);
+            }
+            case "saveZip": {
+                // The spreadsheets, only when asked for, as one file.
+                JSONArray files = a.getJSONArray("files");
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bo)) {
+                    for (int i = 0; i < files.length(); i++) {
+                        z.putNextEntry(new java.util.zip.ZipEntry(files.getJSONObject(i).getString("name")));
+                        z.write(files.getJSONObject(i).getString("text").getBytes(StandardCharsets.UTF_8));
+                        z.closeEntry();
+                    }
+                }
+                pendingZip = bo.toByteArray(); pendingBackup = null;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/zip");
+                i.putExtra(Intent.EXTRA_TITLE, a.optString("name", "lumen-spreadsheets.zip"));
                 return launch(a.getInt("cb"), REQ_SAVE, i);
             }
             case "openBackup": return launch(a.getInt("cb"), REQ_OPEN, open(false));
@@ -919,7 +942,7 @@ public class MainActivity extends Activity {
                 String tree = settings().optString("tree", "");
                 if (!a.optBoolean("pick") && !tree.isEmpty() && hasTreeAccess(Uri.parse(tree), true)) {
                     final Uri t = Uri.parse(tree);
-                    Steady.run(this, io, "Saving your export", new Runnable() { @Override public void run() { writeExport(cb, t, files); } });
+                    Steady.run(this, io, "Saving your export", new Runnable() { @Override public void run() { writeExport(cb, t, files, false); } });
                     return "{\"pending\":true}";
                 }
                 if (a.optBoolean("auto")) { callback(cb, "{\"ok\":false,\"noFolder\":true}"); return "{\"pending\":true}"; }
@@ -948,7 +971,7 @@ public class MainActivity extends Activity {
             }
             case "vaultClear": Vault.clear(this); return "{\"ok\":true}";
             case "vaultSave": {
-                pendingBackup = Vault.seal(this);
+                pendingBackup = Vault.seal(this); pendingZip = null;
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("application/octet-stream");
@@ -1302,7 +1325,9 @@ public class MainActivity extends Activity {
         return n.isEmpty() ? "Internal storage" : n;
     }
 
-    private void writeExport(int cb, Uri tree, JSONArray files) {
+    /* fresh: a folder just chosen. A Lumen file already in it may be the only copy of an older phone's records, so it is
+       copied to a name of its own before this phone's file takes its place. If that fails, nothing is written there. */
+    private void writeExport(int cb, Uri tree, JSONArray files, boolean fresh) {
         try {
             if (files == null) throw new IOException("Nothing to export");
             Uri dirDoc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
@@ -1310,6 +1335,17 @@ public class MainActivity extends Activity {
             Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
             try (android.database.Cursor c = getContentResolver().query(kids, new String[]{ DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
                 while (c != null && c.moveToNext()) existing.put(c.getString(1), DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)));
+            }
+            String kept = null;
+            for (int i = 0; fresh && files.length() > i; i++) {
+                String name = files.getJSONObject(i).getString("name");
+                Uri was = existing.get(name);
+                if (was == null) continue;
+                try { kept = keepCopy(dirDoc, was, name, existing); }
+                catch (Exception e) {
+                    JSONObject st = settings(); st.remove("tree"); st.remove("treeName"); saveSettings(st);
+                    throw new IOException("This folder already has a Lumen file, and Lumen couldn't keep a copy of it. Choose an empty folder.");
+                }
             }
             // One file the folder won't take doesn't keep the others, or the sealed copy below, from being written.
             Exception bad = null;
@@ -1340,9 +1376,30 @@ public class MainActivity extends Activity {
             }
             if (bad != null) throw bad;
             res.put("files", files.length());
+            if (kept != null) res.put("kept", kept);
             res.put("folder", settings().optString("treeName", "the folder"));
             callback(cb, res.toString());
         } catch (Exception e) { App.logError(this, "export: " + e); callback(cb, err(e)); }
+    }
+
+    /* A copy beside the file: "lumen-data-before-2027-01-01.json", numbered when that name is taken. Its name, or null for an empty file. */
+    private String keepCopy(Uri dirDoc, Uri was, String name, Map<String, Uri> existing) throws Exception {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        try (InputStream in = getContentResolver().openInputStream(was)) {
+            if (in == null) throw new IOException("Could not read " + name);
+            copy(in, bo, 200L * 1024 * 1024);
+        }
+        if (bo.size() == 0) return null;
+        int dot = name.lastIndexOf('.');
+        String stem = name.substring(0, dot) + "-before-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()), to = stem + name.substring(dot);
+        for (int n = 2; existing.containsKey(to); n++) to = stem + "-" + n + name.substring(dot);
+        Uri doc = DocumentsContract.createDocument(getContentResolver(), dirDoc, "application/json", to);
+        if (doc == null) throw new IOException("Could not create " + to);
+        try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
+            if (os == null) throw new IOException("Could not write " + to);
+            bo.writeTo(os);
+        }
+        return to;
     }
 
     private static Intent open(boolean multiple) {

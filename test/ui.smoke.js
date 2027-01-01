@@ -124,7 +124,8 @@ check('methods list every citation', (html().match(/class="method"/g) || []).len
 click({ 'data-act': 'setback' });
 check('footer says internet is off by default', /· internet off ·/.test(html()));
 var ex = ctx.window.Lumen.exportFiles();
-check('export makes the days CSV and JSON plus the log files', ex.length === 14 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
+var sheets = ctx.window.Lumen.sheetFiles();
+check('export is one file, and the spreadsheets start with the days', ex.length === 1 && JSON.parse(ex[0].text).daily.length === 90 && /^date,readiness,sleep_score/.test(sheets[0].text) && sheets[0].text.trim().split('\n').length === 91);
 click({ 'data-tab': 'log' }, els.tabs);
 check('log tab works in a browser too', /Nothing logged yet/.test(html()));
 check('log can step to the day before, and not past today', /data-act="llstepday" data-id="-1"/.test(html()) && /data-act="llstepday" data-id="1"[^>]* disabled/.test(html()) && /<h1>Log<\/h1>/.test(html()));
