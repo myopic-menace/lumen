@@ -17,6 +17,7 @@
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
   var WARM = 180, GREY = 60, NIGHTS = 28, MIN = 7, STEP = 5;
+  function SC() { return root.LumenScore || require('./score.js'); }
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
   function add(d, n) { return new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function round(v, q) { return Math.round(v / q) * q; }
@@ -24,8 +25,9 @@
   /* How long falling asleep takes, from measured nights only.
      said: mornings of the last 14 that report trouble falling asleep. */
   function falling(days, today, said) {
-    var L = [];
-    for (var i = 0; i < NIGHTS; i++) { var r = (days || {})[add(today, -i)]; if (r && Number.isFinite(r.latency) && r.latency >= 0 && !r.sleepEstimated && !r.windowEstimated) L.push(r.latency / 60); }
+    var L = [], list = [];
+    for (var i = NIGHTS - 1; i >= 0; i--) list.push(add(today, -i));
+    SC().alike(days, list.filter(function (d) { var x = (days || {})[d]; return x && Number.isFinite(x.latency); })).forEach(function (d) { var r = days[d]; if (r && Number.isFinite(r.latency) && r.latency >= 0 && !r.sleepEstimated && !r.windowEstimated) L.push(r.latency / 60); });
     var m = L.length >= MIN ? Math.round(median(L)) : null, slow = (said || 0) >= 3 || (m !== null && m > 20);
     return { min: m, n: L.length, said: said || 0, k: slow ? 'slow' : m !== null && m <= 10 ? 'fast' : m === null ? 'unknown' : 'usual' };
   }
@@ -37,7 +39,7 @@
     var bed = x.bed; if (!bed || !(bed.target > 0)) return null;
     var f = falling(x.days, x.today, x.said), out = round(bed.target, STEP), gap = { slow: 45, fast: 20 }[f.k] || 30, mins = f.k === 'slow' ? 10 : 5; if (x.own > mins) gap = x.own - mins;
     var away = out - gap, o = { bed: out, away: away, breathe: away - mins, mins: mins, grey: round(away - GREY, 15), warm: round(out - WARM, 15), gap: gap, own: x.own > mins, fall: f };
-    o.from = bed.cbti ? 'window' : bed.road ? 'road' : bed.from; o.nights = bed.nights || 0; o.sure = o.from !== 'setup' && o.from !== 'need';
+    o.from = bed.cbti ? 'window' : bed.road ? 'road' : bed.from; o.short = !!bed.short; o.nights = bed.nights || 0; o.sure = o.from !== 'setup' && o.from !== 'need';
     return o;
   }
 
@@ -64,7 +66,7 @@
       { k: 'grey', at: p.grey, text: 'Turn on grayscale', why: 'Scrolling gets less tempting, and your book looks the same.', nudge: 'Turn on grayscale' },
       { k: 'breathe', at: p.breathe, text: 'Breathe for ' + p.mins + ' minutes', why: 'Finish your page first. This is the last thing on your phone.', nudge: 'Time to breathe' },
       { k: 'away', at: p.away, text: 'Put your phone away', why: why, nudge: 'Put your phone away' },
-      { k: 'bed', at: p.bed, text: 'Lights out', why: { nights: 'The bedtime you sleep best after.', window: 'The start of your sleep window.', road: 'Your roadmap’s bedtime this week.', need: 'Early enough for the sleep you need.' }[p.from] || 'From the times you gave in setup.' }
+      { k: 'bed', at: p.bed, text: 'Lights out', why: { nights: p.short ? 'The best bedtime that leaves time for enough sleep.' : 'The bedtime you sleep best after.', window: 'The start of your sleep window.', road: 'Your roadmap’s bedtime this week.', need: 'Early enough for the sleep you need.' }[p.from] || 'From the times you gave in setup.' }
     ];
   }
 
@@ -80,8 +82,9 @@
   /* Does breathing first help this person? Nights after an evening with a breathing session against the rest.
      Only said with 7 nights of each and a difference of at least 4 minutes. breathed(d): breathed on the evening of day d. */
   function helped(days, today, breathed) {
-    var a = [], b = [];
-    for (var i = 0; i < 60; i++) { var d = add(today, -i), r = (days || {})[d]; if (!r || !Number.isFinite(r.latency) || r.latency < 0 || r.sleepEstimated || r.windowEstimated) continue; (breathed(add(d, -1)) ? a : b).push(r.latency / 60); }
+    var a = [], b = [], list = [];
+    for (var i = 59; i >= 0; i--) list.push(add(today, -i));
+    SC().alike(days, list).forEach(function (d) { var r = days[d]; if (!r || !Number.isFinite(r.latency) || r.latency < 0 || r.sleepEstimated || r.windowEstimated) return; (breathed(add(d, -1)) ? a : b).push(r.latency / 60); });
     if (a.length < 7 || b.length < 7) return null;
     var diff = Math.round(median(b) - median(a)); return Math.abs(diff) >= 4 ? { sooner: diff, n: a.length, rest: b.length } : null;
   }

@@ -169,4 +169,13 @@ t('a weekly total stands against the days already over; an average against the t
   assert.deepEqual(['met', 'pace', 'behind'], [8.0, 7.4, 6.5].map(v => CL.standing(v, 8, { kind: 'avg' }).state));
   assert.equal(CL.standing(null, 8, { kind: 'avg' }).state, 'none', 'nothing recorded is not a miss');
 });
+t('a logged number goes to the subject it belongs to: a gym mark is never blood work', () => {
+  const is = { fit: ['Leg press · 8 reps', 'Chest press · 8 reps', 'Lat pulldown · 8 reps', 'Seated row · 8 reps', 'Push-ups in one set', 'Plank hold', 'VO₂ max · measured', 'Grip strength', 'One-leg stand, left', 'Mile time', '1.5 mile run'],
+    bp: ['Systolic BP', 'Diastolic BP', 'Blood pressure systolic'], mind: ['Day demand', 'Focus', 'Mood', 'Screen time'], food: ['Caffeinated drinks'], heart: ['Pulse at rest (manual)', 'Blood oxygen'],
+    labs: ['ApoB', 'LDL-C', 'HbA1c', 'Fasting glucose', 'Vitamin D (25-OH)', 'Creatinine', 'Ferritin', 'Omega-3 index', 'Something a lab made up'] };
+  for (const k in is) for (const n of is[k]) assert.equal(CL.measureOf(n), k, n);
+  assert.ok(CL.labLike('ApoB')); assert.ok(!CL.labLike('Leg press · 8 reps')); assert.ok(!CL.labLike('Diastolic BP'));
+  // Every blood test the log form knows is one here too.
+  for (const m of require('../assets/web/js/optimize.js').measures) if (/blood work|Cholesterol|Blood sugar/.test(m[2])) assert.ok(CL.labLike(m[0]), m[0]);
+});
 console.log(n + ' clear console tests passed');

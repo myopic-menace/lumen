@@ -38,7 +38,7 @@ The tab is called Health; the code still says `trends`. Its first page (`viewHea
 
 - Longevity as one big number with this week's one step (`hlLong`).
 - Eight subjects and More, always in the same order and all built the same way (`hlRing`). The ring gives the state from the
-  Whole health page; Heart uses the day's Readiness. A state is never color alone: needs work has a "!" and the
+  Whole health page; Heart uses the day's Readiness, and Movement the lower of its rating and this week's Movement score. A state is never color alone: needs work has a "!" and the
   spoken name says it.
 - More (`hlMore`) has Mood, Checkups, Bathroom and care, Targets, What would help, What affects you, Whole health, Look back and
   Every number. Bathroom and care never shows a state.
@@ -79,6 +79,16 @@ comparisons.
 
 **What affects you** (`movesBody`) has the best bedtime, only when the scores differ by 3 points or more, the one optional
 suggestion, the forecast when it has beaten the plain average, what holds up, and the other comparisons in a fold.
+
+## Like with like
+
+- Nights the ring sends without stages are estimated by Lumen, and lying awake reads as asleep more often there than in the maker's own nights. `SC.sleepHow(r)` says how a night was read and `SC.alike(days, list)` keeps the days read like the newest one. Every usual, need, debt, month, experiment and best bedtime goes through one of those or `srcOf` in app.js.
+- A night that is only a time in bed (`sleepEstimated`) is shown, drawn fainter and never averaged in as time asleep.
+- Unfinished totals (steps, calories, stress time) leave today out. Per-week counts are divided by finished days.
+- When the time before was measured another way, a look-back says "measured differently" and names no change.
+- A tip from a person's own nights has to clear a bar that grows with how many things were compared and how few nights there are (`bar` in optimize.js, `tbar` in personal.js, `chance` in visit.js, `stands` in bedtime.js, `even` in Discoveries). With nothing going on, each is wrong a few times in a hundred. test/math-alike.test.js checks that.
+- Blood pressure is judged everywhere by the newest 7 days with readings in the last 30, from 3 days on (`pressure` in watch.js). A change compares two averages that share no day.
+- A lab's printed bands are read by name: the one called normal is the range (`bounds` in longlabs.js).
 
 ## Code
 

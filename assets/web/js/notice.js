@@ -173,7 +173,7 @@
      status 'thin': not enough nights to check it (need more).
      target: the day tonight's sleep ends on; tomorrow unless given. */
   function forecast(days, end, n, target) {
-    var R = rows(days, end, n), src = majority(R.filter(function (x) { return x.sleep !== null; }), 'src');
+    var R = rows(days, end, n), got = R.filter(function (x) { return x.sleep !== null; }), src = got.length ? got[got.length - 1].src : null; // tonight is read the way the newest night was
     var N = R.filter(function (x) { return x.sleep !== null && x.src === src; }).map(function (x) { return { d: x.d, sleep: x.sleep, weekend: weekendNight(x.d) }; });
     var errs = [];
     N.forEach(function (x) {

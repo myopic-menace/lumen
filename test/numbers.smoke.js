@@ -89,7 +89,7 @@ const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
   /* Averages, worked out again from the saved days. */
   const wrong = [], span = (e, k) => Array.from({ length: k }, (_, i) => addDay(e, -i));
   [7, 30].forEach(k => {
-    [['sleep:total', last, d => D[d].total > 0 ? D[d].total / 60 : null, /(\d+)h (\d\d)m average/, 1], ['recovery:hrv', last, d => D[d].total > 0 ? D[d].hrv : null, /(\d+) ms average/, .6],
+    [['sleep:total', last, d => D[d].total > 0 && !D[d].sleepEstimated ? /* time in bed alone is not time asleep */ D[d].total / 60 : null, /(\d+)h (\d\d)m average/, 1], ['recovery:hrv', last, d => D[d].total > 0 ? D[d].hrv : null, /(\d+) ms average/, .6],
       ['activity:steps', addDay(last, -1), d => D[d].steps || null, /([\d,]+) steps average/, .6]].forEach(([key, end, get, re, by]) => {
       const t = page(A => { A.tab('today'); A.click('vopen', key); A.range(k); }), mine = avg(span(end, k).map(d => D[d] ? get(d) : null).filter(v => v !== null && v !== undefined)), got = num(t, re);
       if (got === null || Math.abs(got - mine) > by) wrong.push(key + ' ' + k + ' days: shows ' + got + ', worked out ' + mine);
@@ -111,7 +111,7 @@ const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
   check('a Sunday evening leads to a workday, a Friday evening to a weekend', QZ.windDown(PS, '2026-11-08').wake === 400 && QZ.windDown(PS, '2026-11-06').wake === 510, QZ.windDown(PS, '2026-11-08').wake + ' ' + QZ.windDown(PS, '2026-11-06').wake);
   PS.bedPlan = { day: '2026-11-08', target: 1410 };
   const wt = QZ.windText(QZ.windDown(PS, '2026-11-08'));
-  check('a bedtime too late for the sleep plan says how far under and what would meet it', /^Bed by 11:30 PM .* Estimated sleep 6h 44m, 28 min under your plan of 7h 12m\. Bed by 11:00 PM would meet it\.$/.test(wt), wt);
+  check('a bedtime too late for the sleep goal says how far under and what would meet it', /^Bed by 11:30 PM .* Estimated sleep 6h 44m, 28 min under your sleep need of 7h 12m\. Bed by 11:00 PM would meet it\.$/.test(wt), wt);
   check('steps: a sick day is never asked to make up for the others', LD.stepsToday(6000, 8000, 2, 2, true) === 6000 && LD.stepsToday(6000, 8000, 2, 2) === 6800);
   const wk = k => { const o = {}; for (let i = 0; i < k; i++) o[addDay('2026-11-10', -i)] = { steps: 8000, activeCal: 300 }; return o; }, G = days => ({ train: d => days[d] ? { mod: 30, vig: 0, str: 0 } : null }), full = wk(8), four = wk(5);
   const a = SC.activityLive(full, '2026-11-10', G(full), .5), b = SC.activityLive(four, '2026-11-10', G(four), .5);

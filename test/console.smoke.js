@@ -615,7 +615,7 @@ check('and no steps yet, not yesterday\'s 9,100', /No active kcal yet/.test(A.te
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && (A.ring('activity'), /9,100 steps/.test(A.text())) && (A.click('bclose'), true), A);
 A.tab('trends'); A.click('vopen', 'activity:steps'); A.range(30);
-check('after midnight, yesterday counts as a full day in Trends', /Last 30 days · Nov 14–Dec 13/.test(A.text()) && !/Today is left out/.test(A.text()), A);
+check('after midnight, yesterday counts as a full day in Trends', /Last 30 days · Nov 14–Dec 13/.test(A.text()), A);
 /* ---------- upgrade: a state saved by 0.27 opens, and nothing in it is lost ---------- */
 function old027() {
   var S = usual(); delete S.stepsAt; delete S.calAt;
