@@ -11,9 +11,9 @@ let A = page(s => { delete s.hrAge; delete s.sex; });
 A.click('mopen', 'checks'); check('without an age it asks for one', /Your age and sex/.test(A.text()) && has(A, 'mcknosex') === false, A);
 A.field('lg-age', '36'); A.click('bage'); check('sex can be skipped', has(A, 'mcknosex'), A); A.click('mcknosex'); check('then the first question', /When was your last dental visit/.test(A.text()), A);
 A = page(); A.click('mopen', 'checks');
-A.click('mckans', 'dental|long'); check('one question, then the next', /When was your last eye exam/.test(A.text()) && !/dental/.test(A.text()), A);
+A.click('mckans', 'dental|24-'); check('one question, then the next', /When was your last eye exam/.test(A.text()) && !/dental/.test(A.text()), A);
 A.click('mckback'); check('Back goes to the one before', /dental visit/.test(A.text()) && !(A.st().checks.a || {}).dental, A);
-A.click('mckans', 'dental|long'); A.click('mckans', 'eye|year'); A.click('mckans', 'flu|before'); A.click('mckans', 'td|mid'); A.click('mckans', 'hepb|yes'); A.click('mckans', 'bp|year'); A.click('mckans', 'hepc|no');
+A.click('mckans', 'dental|24-'); A.click('mckans', 'eye|0-12'); A.click('mckans', 'flu|before'); A.click('mckans', 'td|0-60'); A.click('mckans', 'hepb|yes'); A.click('mckans', 'bp|year'); A.click('mckans', 'hepc|no');
 check('the last question', /HIV test/.test(A.text()), A); A.click('mckans', 'hiv|unsure');
 check('then what is left, grouped', /That’s everything/.test(A.text()) && /Due now Dental visit .*Flu shot .*Not sure HIV test .*Up to date/.test(A.text()) && /Left out: 1/.test(A.text()), A);
 A.click('mckopen', 'dental'); check('Had it offers today as the date', /value="2026-12-23"/.test(A.html()) && has(A, 'mckday', 'dental'), A);
@@ -29,11 +29,11 @@ A.tab('today'); check('nothing overdue shows on Today', !/Dental visit|Flu shot/
 // The colon question needs the kind of test.
 A = page(s => { s.hrAge = 60; }); A.click('mopen', 'checks'); check('from 50 it asks about smoking first', /ever smoked/.test(A.text()), A); A.click('mckans', 'smoke|never');
 let q = 0; while (!/colon cancer/.test(A.text()) && q++ < 20) { const k = A.html().match(/data-id="(\w+)\|unsure"/)[1]; A.click('mckans', k + '|unsure'); }
-A.click('mckans', 'colon|mid'); check('a rough date leads to which test', /Which test was it/.test(A.text()), A); A.click('mckans', 'colon:test|FIT'); check('and the answer settles it', A.st().checks.a.colon.test === 'FIT', A);
+A.click('mckans', 'colon|12-36'); check('a rough date leads to which test', /Which test was it/.test(A.text()), A); A.click('mckans', 'colon:test|FIT'); check('and the answer settles it', A.st().checks.a.colon.test === 'FIT', A);
 // Reminders: once, on the day, saying nothing.
 { const sent = [], c = { now: new Date(2026, 11, 23, 12).getTime() }, s = LS.migrate({ days: {}, imports: [], sample: false }); s.hrAge = 36; s.sex = 'm'; s.profile = { setupAt: '2026-10-01T08:00' }; s.checks = { list: true, a: {} };
   LS.add(s, 'exam', { kind: 'dental', title: 'Cleaning' }, { at: '2026-01-10T12:00' });
-  const B = app(s, { clock: c, native: true, answer: (m, a) => { if (/remind/i.test(m) && a && a.items) sent.push(a.items); return null; } }); all.push(B); B.click('mopen', 'checks'); B.click('mckopen', 'eye'); B.click('mckans', 'eye|year');
+  const B = app(s, { clock: c, native: true, answer: (m, a) => { if (/remind/i.test(m) && a && a.items) sent.push(a.items); return null; } }); all.push(B); B.click('mopen', 'checks'); B.click('mckopen', 'eye'); B.click('mckans', 'eye|0-12');
   const L = (sent.pop() || []).filter(i => /^chk:/.test(i.key)); check('one reminder on the day it comes due', L.length === 1 && L[0].key === 'chk:2027-01-10' && !/dental|clean/i.test(L[0].title + L[0].text), B);
   B.ctx.Lumen.runAction('checkups'); B.flush(); check('it opens the page', /Checkups/.test(B.text()) && /Dental visit/.test(B.text()), B);
   B.click('settings'); }
