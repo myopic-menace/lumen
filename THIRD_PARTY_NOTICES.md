@@ -39,3 +39,11 @@ https://github.com/indestructible-type/Jost) are licensed under the SIL Open Fon
 weights 300, 400, 500 and 600), unmodified. The .ttf files are the same four files unpacked from WOFF2 to TrueType
 with fontTools, and their line spacing (ascent 960, descent 260, from 1070 and 375) is tightened so the home-screen
 widgets keep their density; the letter shapes are unchanged. Duskfall 2.0, the design standard Lumen follows, names Jost.
+
+## Sleep lab nights behind the sleep stage estimate
+
+assets/web/js/stagesnet.js holds weights taught on, and not copies of, two open datasets:
+- Bitbrain Open Access Sleep (BOAS), Lopez-Larraz et al., OpenNeuro ds005555, CC0. test/stages.night.json holds one of its nights, reduced to
+  pulse intervals, movement and stages.
+- Haaglanden Medisch Centrum sleep staging database 1.1, Alvarez-Estevez and Rijsman, PhysioNet, Creative Commons Attribution 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Only heartbeat times and stages were used.

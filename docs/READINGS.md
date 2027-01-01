@@ -15,7 +15,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Blood oxygen | Ring's own percent (0x6f), else its light ratio (0x8b, `spo2Est`). With the ratio, only readings with a strong light signal (third byte 130 or more) set the night's level when there are 20 minutes of them, because weak ones read several points high | Estimate with the ratio |
 | Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings. Rises of the same size away from any dip show how unsteady the readings were, and that many come off. Ring nights from before that (`bdiHow`) are left out of averages and charts | Rough |
 | Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
-| Sleep stages | The ring sends none to Lumen; its maker works them out in its own app | Left blank |
+| Sleep stages, lying awake | The ring sends none. Lumen's own estimate from beats and movement (`stages.js`, `docs/SLEEP-STAGES.md`), kept in `stageEst`; no score, time asleep or pattern reads it | Estimate, shown as one |
 | Active calories | Ring MET a minute, (MET - 1) x weight, from 1.5 MET; plus logged workouts it missed | Estimate |
 | Steps, distance walked in a day | Phone or another app; the ring sends no step count | From that app. A day whose count is under 50 for each minute walked (ring or log, 10 minutes or more) is part of a day: shown as "at least", and left out of the score, the step goal and the week (`autowalk.js` `stepsShort`) |
 
