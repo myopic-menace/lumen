@@ -366,11 +366,14 @@ try {
     assert.deepEqual(kinds('exam').map(e => [e.kind, e.title, e.rx.right.axis, e.rx.left.sph, e.rx.pd]), [['prescription','Annual eye exam','090','-1.00','63']]);
     await tab('today');
     assert.ok(await page.evaluate(() => !/Oral care|Eye drops|Skincare|Jaw tightness|Annual eye exam/.test(document.querySelector("#view").textContent)), 'nothing from Care is on Today at '+width);
-    await tab('trends'); await capture('trends');
+    await tab('trends'); await capture('trends'); const phone = page.viewportSize();
     // Eight subjects and More, three across and all the same size, with nothing cut off, and no scrolling to reach them.
     const allFit = sel => page.evaluate(sel => { const L = [...document.querySelectorAll(sel)]; return L.length && L.every(e => e.getBoundingClientRect().height >= 44 && e.scrollWidth <= e.clientWidth+1 && e.getBoundingClientRect().right <= innerWidth); }, sel);
     assert.ok(await allFit('.hl-grid > button') && await page.locator('.hl-grid > button').count() === 9, 'Health lists its subjects at '+width);
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.hl-grid > button')].map(e => e.getBoundingClientRect()), dock = document.querySelector('#tabs').getBoundingClientRect().top; return new Set(r.map(x => Math.round(x.left))).size === 3 && new Set(r.map(x => Math.round(x.width)+'x'+Math.round(x.height))).size === 1 && r.every(x => x.bottom <= dock); }), 'the tiles are three across, all alike and above the tabs at '+width);
+    // A wide phone (Pixel 9 is 412) keeps three across too: a fourth left More alone in a row of its own.
+    for (const w of [412,430]) { await page.setViewportSize({width:w,height:844}); assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.hl-grid > button')].map(e => Math.round(e.getBoundingClientRect().left))).size), 3, 'the tiles are three across at '+w); }
+    await page.setViewportSize(phone);
     await act('bsheet','more'); assert.ok(await allFit('.sheet .hl-grid > button') && await allFit('.hl-tiles > button'), 'More fits at '+width); await page.locator('#view .shead [data-act="bclose"]').click();
     for (const k of ['sleep','heart','bp','move','fit','food','body','labs','mind','priv']) {
       if (k === 'mind' || k === 'priv') await act('bsheet','more');
@@ -380,6 +383,8 @@ try {
     }
     await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-help');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.matches('.hl-i') && e.scrollWidth <= e.clientWidth+11 /* its tap area reaches into the padding */ || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
+    await tab('trends'); await act('vtopic','heart'); await fold('reads:heart'); await page.locator('.hl-read').first().click(); await act('vback');
+    assert.ok(await page.evaluate(() => document.querySelector('[data-fold="reads:heart"]').open), 'the readings are still open after going into one and back at '+width); await fold('reads:heart');
     await tab('trends'); await act('vtopic','sleep'); await fold('ways:sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.pt-part')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'the points of a score are listed at '+width);
     await page.locator('#view .shead [data-act="vpts"]').click();
