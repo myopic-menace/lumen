@@ -8,10 +8,12 @@ const run = (o, prev) => L.plan({ who: WHO, weeks: weeks(B, 13).map((w, i) => i 
 const get = (q, a) => q.steps.find(s => s.area === a);
 
 let q = run({}); assert.equal(get(q, 'strength').way, 'home'); assert.equal(get(q, 'cardio').k, 'steps');
-// Ill now, or just back from illness or a trip: the same way as before.
-for (const o of [{ sick: true }, { last: { sick: true } }, { last: { away: true } }]) {
+// Ill now, just back from illness or a trip, or after a busy week: the same way as before.
+for (const o of [{ sick: true }, { last: { sick: true, mod: 5, str: 0 } }, { last: { away: true, mod: 5, str: 0 } }, { last: { quiet: 4, free: 7, mod: 60 } }]) {
   q = run(o); assert.equal(get(q, 'strength').way, 'gym', JSON.stringify(o)); assert.equal(get(q, 'cardio').k, 'easy', JSON.stringify(o)); assert.ok(q.steps.every(s => !s.turn));
 }
 // A way set aside because it never fit does not come back as the new one.
 q = run({}, { rest: { steps: 6 } }); assert.notEqual(get(q, 'cardio').k, 'steps');
+// A week in which the way was hardly done does not count against it.
+q = run({ last: { mod: 75, str: 5 } }, { steps: old.map(s => ({ ...s, wk: 3 })) }); assert.equal(get(q, 'strength').wk, 3); assert.equal(get(q, 'cardio').wk, 4);
 console.log('longturn: ok');
