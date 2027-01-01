@@ -106,6 +106,7 @@ node test/helps.test.js | tail -1
 node test/longevity.test.js | tail -1
 node test/longplan.test.js | tail -1
 node test/longgoal.test.js | tail -1
+node test/longturn.test.js | tail -1
 node test/longpick.test.js | tail -1
 node test/longfront.smoke.js | tail -1
 node test/longday.test.js | tail -1

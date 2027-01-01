@@ -176,9 +176,9 @@
     // a level above average, or grows with no training logged, asks for nothing more than what already keeps it.
     var sp = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
     if (sp !== null && res.strength !== 'down' && (sp >= 80 || sp >= 58 && res.strength || res.strength === 'up' && r.str < 10)) enough.strength = true;
-    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res)); } });
+    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, sick || back)); } });
     // A way set aside comes back early only when there is nothing else to do.
-    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res)); });
+    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, sick || back)); });
     // Steps and easy cardio are mostly the same walking: both at once only when cardio is a habit already and nothing else is worth the place.
     cands.forEach(function (c) { if (steps.length && steps.length < slots && c.k === 'steps' && !(opt.way || {}).cardio && steps.every(function (s) { return s.k !== 'steps'; }) && r.mod + 2 * r.vig >= 90 && !c.tiny && !c.wait) { c.extra = areas.cardio; steps.push(c); } });
     steps.forEach(function (s) { size(P, s, prev, sick, back, opt.light && !sick && !back); settle(s, r, res, prev); });
@@ -193,15 +193,15 @@
   function prevStep(prev, k) { return prev && prev.steps && prev.steps.filter(function (x) { return x.k === k; })[0] || null; }
   /* ---------- which way to the same result ----------
      An area's best step is its usual way. The person can pick another (opt.way), and a result that has not moved after 8 weeks
-     of the same way gets a different one instead of more minutes. sw: the Monday Lumen switched it; a pick made since then wins. */
+     of the same way gets a different one instead of more minutes, but never in a week of illness or the one after (hold), and never one set aside. sw: the Monday Lumen switched it; a pick made since then wins. */
   var STUCK = 8, LIFT = ['gym', 'home', 'work'];
-  function way(best, cands, prev, opt, res) {
+  function way(best, cands, prev, opt, res, hold) {
     var area = best.area, old = prev && prev.steps && prev.steps.filter(function (x) { return (x.area || AREA[x.k]) === area; })[0] || null, pick = (opt.way || {})[area] || null, flat = res[area] === 'held' || res[area] === 'down';
     if (pick && old && old.sw && pick.on < old.sw) pick = null;
-    var tired = old && (old.wk || 1) >= STUCK && flat && !(pick && old.since && pick.on > old.since), s = best, L = area === 'strength' ? LIFT : cands.filter(function (c) { return c.area === area && c.rank > 0; }).map(function (c) { return c.k; }).sort(function (a, b) { return Object.keys(TRACKS).indexOf(a) - Object.keys(TRACKS).indexOf(b); });
+    var tired = !hold && old && (old.wk || 1) >= STUCK && flat && !(pick && old.since && pick.on > old.since), s = best, L = area === 'strength' ? LIFT : cands.filter(function (c) { return c.area === area && c.rank > 0; }).map(function (c) { return c.k; }).sort(function (a, b) { return Object.keys(TRACKS).indexOf(a) - Object.keys(TRACKS).indexOf(b); });
     var is = old && (old.way || old.k), want = pick && L.indexOf(pick.k) >= 0 ? pick.k : old && old.sw && L.indexOf(is) >= 0 ? is : null;
     if (area === 'strength') want = want || is || (opt.gym === false ? 'home' : 'gym');
-    if (tired && area !== 'sleep') { var o = L.filter(function (k) { return k !== is; }); if (o.length) { want = o[area === 'strength' ? L.indexOf(is) % o.length : 0]; s.turn = true; } }
+    if (tired && area !== 'sleep') { var o = L.filter(function (k) { return k !== is && !cands.some(function (c) { return c.k === k && (c.wait || c.tiny); }); }); if (o.length) { want = o[area === 'strength' ? L.indexOf(is) % o.length : 0]; s.turn = true; } }
     if (area !== 'strength' && want) { var c = cands.filter(function (y) { return y.k === want; })[0]; if (c !== best) { c.turn = best.turn; s = c; } }
     if (area === 'strength') s.way = want;
     var same = old && (s.way || s.k) === is;
