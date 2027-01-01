@@ -9,6 +9,7 @@
      on: hour asleep (24.5 is 12:30 AM); bpm: average heart rate asleep; mod, vig, str: minutes in the week;
      steps: a day, or null when nothing counts them; sick, away: the week does not count for or against;
      min: days picked as a minimum viable day; sore: days with real soreness. Night fields are null in a week with too few nights.
+   P.free: days of this week not ill, away or planned away. free, quiet and home are explained in longfeed.js.
    who: { age, sex, push (the newest push-ups in one set, null when never counted), vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), guess (Lumen's
    estimate at sea level when there is no test; without either, fitness is left out), timed (the estimate comes from a timed mile), risk (the factor from risks.js), noSize: 'height', 'weight' or both when the estimate only
    waits for those, okHard: true | false | null, labFx (longlabs.js) }.
@@ -16,7 +17,7 @@
 (function (root) {
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
-  var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity, PK = node ? require('./longpick.js') : root.LumenLongPick;
+  var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity, PK = node ? require('./longpick.js') : root.LumenLongPick, LL = node ? require('./longlife.js') : root.LumenLongLife;
   var C = SC.CURVES, cv = SC.curve, FIT = LG.FIT, LW = LG.W, SPAN = 13;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function avg(a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; }
@@ -132,7 +133,7 @@
   /* ---------- the plan for this week ----------
      opt.slots: steps at once (1 to 3). noMoreBed: falling or staying asleep is the trouble, so more time in bed is held
      back. res: which way each area's result has moved (longgoal.js moved). way: the way picked for an area, { k, on: the day it was picked },
-     strength ones being gym, home or work. gym: they lift already. mon: the week's Monday. light: the person asked for a lighter week, sized like the first one after an illness. noSleep: the sleep program is running and sets the nights itself. prev: last week's plan, so steps stay put until they are done.
+     strength ones being gym, home or work. gym: they lift already. mon: the week's Monday. light: the person asked for a lighter week, sized like the first one after an illness. size: less, same or more, chosen on Sunday. noSleep: the sleep program is running and sets the nights itself. prev: last week's plan, so steps stay put until they are done.
      Returns { mode, stage, steps, keep, once, later, ... }. */
   function plan(P, opt, prev) {
     opt = opt || {}; var slots = clamp(opt.slots || 2, 1, 3), who = P.who, n = P.weeks.length, last = P.weeks[n - 1], sc = score(P), r = recent(P), once = [];
@@ -147,7 +148,7 @@
     if (!r) return { mode: 'wait', score: sc, once: once, steps: [], keep: [], later: [], stage: { i: 0, checks: [] } };
     var g = hardGate(P), st = stage(P);
     if (g.ask) once.push({ k: 'safe' });
-    var sick = !!P.sickNow, back = !sick && !!last && !!(last.sick || last.away);
+    var sick = !!P.sickNow, ramp = LL.back(P.weeks) || (!!last && !!(last.sick || last.away) && !LL.minutes(last) ? { i: 0, n: 1, f: 0.6, off: 1, sick: !!last.sick } : null), back = sick ? null : ramp;
     var gn = gains(P, SPAN) , cands = [];
     Object.keys(TRACKS).forEach(function (k) {
       var T = TRACKS[k]; var under = !!(prev && prev.steps && prev.steps.some(function (s) { return s.k === k; }));
@@ -164,7 +165,9 @@
     var was = prev && prev.steps ? prev.steps : [], rest = {}, cap = capacity(r), str = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
     Object.keys(prev && prev.rest || {}).forEach(function (k) { if (prev.rest[k] > 1) rest[k] = prev.rest[k] - 1; });
     was.forEach(function (s) { if (s.low >= MISFIT) rest[s.k] = REST; });
-    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && (sick || back),
+    // No week for anything new: ill, just back, or after a busy one.
+    var full = sick || !!back || !!last && last.quiet >= 4 && last.free >= 5;
+    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && full,
       was: was.map(function (s) { return s.k; }).filter(function (k) { return rest[k] !== REST; }),
       tracks: cands.map(function (c) { var to = Object.assign({}, r, REACH[c.k](r, who)); return { k: c.k, area: c.area, cost: c.cost, to: to, met: Math.max(0, capacity(to) - cap), gain: c.value }; })
     }).forEach(function (o) { var c = cands.filter(function (y) { return y.k === o.k; })[0]; ['rank', 'worth', 'tiny', 'kept', 'wait', 'rest', 'lab', 'say'].forEach(function (f) { c[f] = o[f]; }); });
@@ -176,24 +179,24 @@
     // a level above average, or grows with no training logged, asks for nothing more than what already keeps it.
     var sp = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
     if (sp !== null && res.strength !== 'down' && (sp >= 80 || sp >= 58 && res.strength || res.strength === 'up' && r.str < 10)) enough.strength = true;
-    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, sick || back)); } });
+    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, full)); } });
     // A way set aside comes back early only when there is nothing else to do.
-    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, sick || back)); });
+    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, full)); });
     // Steps and easy cardio are mostly the same walking: both at once only when cardio is a habit already and nothing else is worth the place.
     cands.forEach(function (c) { if (steps.length && steps.length < slots && c.k === 'steps' && !(opt.way || {}).cardio && steps.every(function (s) { return s.k !== 'steps'; }) && r.mod + 2 * r.vig >= 90 && !c.tiny && !c.wait) { c.extra = areas.cardio; steps.push(c); } });
-    steps.forEach(function (s) { size(P, s, prev, sick, back, opt.light && !sick && !back); settle(s, r, res, prev); });
+    steps.forEach(function (s) { size(P, s, prev, sick, back, sick || back ? 0 : opt.light ? 0.6 : opt.size === 'less' ? LESS : 0, sick || back ? '' : opt.size); settle(s, r, res, prev); if (!s.paused && s.share < 1 && s.ask === s.to) s.ask = fitted(s, s.share); });
     var on = steps.map(function (s) { return s.k; });
     // Good already: hold them, with the least that keeps them. Nothing here is new work.
     var keep = Object.keys(TRACKS).filter(function (k) { return on.indexOf(k) < 0 && (TRACKS[k].done(r, who) || TRACKS[k].now(r) > 0) && TRACKS[k].now(r) != null && !(k === 'hard' && r.vig < 4); }).map(function (k) { return { k: k, now: TRACKS[k].now(r), full: TRACKS[k].done(r, who) || !!enough[k], enough: !!enough[k] }; });
     // What comes after, in the order it would come. What barely matters is left out.
     var later = cands.filter(function (c) { return on.indexOf(c.k) < 0 && !enough[c.k] && !c.tiny && c.rank > 0; }).map(function (c) { return { k: c.k, to: c.to, gain: c.gain, say: c.say }; });
     if (!g.ok && !TRACKS.hard.done(r, who) && !g.no) later.push({ k: 'hard', locked: true, gate: g, gain: gn.hard });
-    return { mode: sick ? 'rest' : back ? 'return' : opt.light && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later, rest: rest };
+    return { back: back, mode: sick ? 'rest' : back ? 'return' : (opt.light || opt.size === 'less') && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later, rest: rest };
   }
   function prevStep(prev, k) { return prev && prev.steps && prev.steps.filter(function (x) { return x.k === k; })[0] || null; }
   /* ---------- which way to the same result ----------
      An area's best step is its usual way. The person can pick another (opt.way), and a result that has not moved after 8 weeks
-     of the same way gets a different one instead of more minutes, but never in a week of illness or the one after (hold), and never one set aside. sw: the Monday Lumen switched it; a pick made since then wins. */
+     of the same way gets a different one instead of more minutes, but never in a week of illness, the one after, or after a busy one (hold), and never one set aside. sw: the Monday Lumen switched it; a pick made since then wins. */
   var STUCK = 8, LIFT = ['gym', 'home', 'work'];
   function way(best, cands, prev, opt, res, hold) {
     var area = best.area, old = prev && prev.steps && prev.steps.filter(function (x) { return (x.area || AREA[x.k]) === area; })[0] || null, pick = (opt.way || {})[area] || null, flat = res[area] === 'held' || res[area] === 'down';
@@ -210,7 +213,7 @@
   }
   // After its size is worked out: weeks that count are counted, and results can hold it where it is.
   function settle(s, r, res, prev) {
-    if (!/^(rest|return|light|resume)$/.test(s.state)) s.wk++;
+    if (!s.off && !/^(rest|return|light|resume)$/.test(s.state) && !(s.c !== null && s.c < 0.5)) s.wk++; // a way hardly done says nothing about whether it works
     if (s.paused || s.eased) return;
     var old = prevStep(prev, s.k), more = old && s.to > old.to;
     if (s.k === 'strength' && res.strength === 'up' && r.str >= 10) { var t = Math.max(15, Math.round(r.str / 5) * 5); if (t < s.to) { s.goal = s.ask = s.to = t; s.state = 'works'; } }
@@ -239,11 +242,13 @@
   };
   // How much of a goal happened: 1 is all of it. Sleep loses a tenth for each 6 minutes short; bedtime by how much wider it was.
   function credit(k, w, to) {
-    var v = w[TRACKS[k].k]; if (v === null || v === undefined || !(to > 0)) return null;
+    // Nights away say nothing about the bedtime at home, and days ill or away make a training week smaller.
+    var v = AREA[k] !== 'sleep' ? w[TRACKS[k].k] : w.home === undefined ? w[TRACKS[k].k] : w.home ? w.home[TRACKS[k].k] : null; if (GROW[k].body) to *= LL.share(w.free);
+    if (v === null || v === undefined || !(to > 0)) return null;
     return clamp(k === 'regular' ? 1 - (v - to) / to : k === 'longer' ? 1 - (to - v) : v / to, 0, 1.5);
   }
   // Why a training week fell short, when the week itself says so.
-  function reason(k, w, r) { return w.min >= 2 ? 'small' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
+  function reason(k, w, r) { return GROW[k].body && w.ill >= 2 ? 'ill' : w.min >= 2 ? 'small' : GROW[k].body && w.quiet >= 4 && w.free >= 5 ? 'busy' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
   function top(k, who) { var o = who.age >= 60; return { easy: 300, strength: 90, steps: o ? 8000 : 10000, regular: 20, longer: 7.5, hard: 75 }[k]; }
   function snap(k, v, who) {
     var G = GROW[k], t = top(k, who); v = Math.round(v / G.q) * G.q;
@@ -255,14 +260,19 @@
     if (!G.down && now !== null) v = Math.max(from, Math.min(v, now + G.jump));
     return snap(k, v, who);
   }
-  function size(P, s, prev, sick, back, light) {
+  // A share of the goal in sizes that make sense, for a week that can't hold all of it.
+  function fitted(s, f) { var L = GROW[s.k].ladder; return f === 1 ? s.to : s.k === 'steps' ? Math.round(s.to * f / 500) * 500 : L ? L.filter(function (v, j) { return !j || v <= s.to * f; }).pop() : Math.max(Math.min(s.to, 10), Math.round(s.to * f / 5) * 5); }
+  function size(P, s, prev, sick, back, light, pick) {
     var k = s.k, T = TRACKS[k], G = GROW[k], old = prev && prev.steps && prev.steps.filter(function (x) { return x.k === k; })[0], W = P.weeks.filter(good), w = P.weeks[P.weeks.length - 1], who = P.who, r = recent(P);
+    s.off = !!old && !good(w); // last week was spent ill or away
     s.state = 'new'; s.run = 0; s.hist = []; s.c = null; s.why = ''; s.low = old ? old.low || 0 : 0;
     if (old) {
       s.to = old.to; s.hist = (old.hist || []).slice(-3); s.run = old.run || 0; s.state = 'hold';
-      var c = sick || !good(w) || old.eased ? null : credit(k, w, old.to); if (prev.part && c < 0.95) c = null;
+      var c = !good(w) || old.eased ? null : credit(k, w, old.to);
+      // A break of a week or two says nothing about the right size: the goal waits, and LL.back steps the way back to it.
+      if (c !== null && c < 0.5 && GROW[k].body && back && back.i === 0 && back.off <= 2) { c = null; s.state = 'hold'; } if (prev.part && c < 0.95) c = null;
       var was = s.hist[s.hist.length - 1];
-      if (old.eased && !sick) s.state = 'resume';
+      if (old.eased) s.state = 'resume';
       if (c !== null) {
         var did = w[T.k], p = W[W.length - 2], before = p ? p[T.k] : null; s.c = c; s.did = did; s.was = old.to;
         var better = before !== null && before !== undefined && (G.down ? did < before * 0.97 : k === 'longer' ? did > before + 0.05 : did > before * 1.03);
@@ -277,7 +287,8 @@
           else if (s.why && old.state !== 'spared') s.state = 'spared';
           else if ((was >= 0.95 || was === undefined && old.state === 'up') && c >= 0.5) s.state = 'slip';
           else if (i > 0) { s.to = G.ladder[i - 1]; s.state = 'easier'; s.hist = []; } else s.state = 'floor';
-        } else if (c >= 0.95) {
+        } else if (c >= FULL && w.h !== null && w.h !== undefined && w.h < 6 && G.body) { s.state = 'settle'; s.why = 'sleep'; s.run = 0; }
+        else if (c >= FULL) {
           var fast = c >= 1.1 && FAST[k] && old.state !== 'fast', nx = grown(k, old.to, r, who, G.inc(old.to) * (fast ? 1.75 : 1));
           if (old.to === top(k, who)) { s.state = 'top'; }
           else if (G.body && s.run >= 3) { s.state = 'settle'; s.run = 0; }
@@ -286,7 +297,7 @@
         } else if (c >= 0.85) {
           s.run = 0; s.state = 'close';
           // Three close weeks in a row are a steady level: the goal goes up by the smallest amount to keep it moving.
-          var steady = n >= 2 && s.hist.every(function (x) { return x >= 0.85 && x < 0.95; });
+          var steady = n >= 2 && s.hist.every(function (x) { return x >= 0.85 && x < FULL; });
           if (steady || better && was >= 0.85) { nx = grown(k, old.to, r, who, steady && !better ? G.q : Math.max(G.q, G.inc(old.to) / 2)); if (nx !== old.to) { s.to = nx; s.state = 'nudge'; } if (steady) s.hist = []; }
         } else {
           s.run = 0; s.why = reason(k, w, r);
@@ -300,11 +311,24 @@
         }
       }
     }
-    if (s.c !== null) s.low = s.c < 0.5 && s.state === 'floor' ? s.low + 1 : 0;
+    // What was chosen on Sunday. Same holds last week's goal either way; a bit more adds one step to a goal that stayed
+    // put, or makes a growing one grow as fast as it safely can. Short sleep and hard minutes never get more.
+    if (old && pick === 'same' && !old.eased && s.to !== old.to) { s.to = old.to; s.state = 'same'; }
+    if (old && pick === 'more' && !G.ladder && AREA[k] !== 'sleep' && !(w.h !== null && w.h !== undefined && w.h < 6) && s.to !== top(k, who)) {
+      var more = grown(k, old.to, r, who, G.inc(old.to) * (/^(up|fast|nudge)$/.test(s.state) ? 1.75 : 1)); if (more > s.to) { s.to = more; s.state = 'more'; }
+    }
+    if (s.c !== null) s.low = s.c < 0.5 && s.state === 'floor' ? s.low + (s.why ? 0 : 1) : 0;
     s.goal = s.to; s.eased = !!((back || light) && s.area !== 'sleep');
-    s.ask = !s.eased ? s.to : k === 'steps' ? Math.round(s.to * 0.7 / 500) * 500 : Math.max(5, Math.round(s.to * 0.6 / 5) * 5);
+    // Days ill or away this week, and the ones already planned, leave room for only part of it.
+    var f = s.eased ? light || back.f : 1, part = G.body ? LL.share(P.free) : 1; if (k === 'steps') f = s.eased && !light && !back.sick && back.off < 4 ? 1 : Math.max(f, 0.7);
+    f = Math.min(f, part); s.share = f;
+    s.ask = fitted(s, f);
     if (s.eased) s.state = light ? 'light' : 'return';
+    // Hard minutes wait out the first week back.
+    if (G.ladder && s.eased && back && back.i === 0) { s.paused = true; s.why = 'back'; }
   }
+  var LESS = 0.8;
+  var FULL = 0.93; // a few minutes short, often only because the days were planned in fives, is not a shortfall
   var FAST = { easy: 1, strength: 1, steps: 1 };
   /* Where a step should be in some weeks if most of them go well: the month's goal, from the same rules as the week's, so
      the two can never disagree. Three weeks in four grow, which is what settling and a normal slip leave. */

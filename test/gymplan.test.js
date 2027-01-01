@@ -11,7 +11,7 @@ t('Monday, Wednesday and Friday lift, Tuesday and Thursday are easy', () => asse
 t('the two sessions take turns, and a missed day skips neither', () => {
   const log = []; assert.strictEqual(G.which(log), 'A');
   log.push({ day: D, exercise: 'Shoulder press' }, { day: D, exercise: 'Leg press' }); assert.strictEqual(G.which(log), 'B');
-  assert.deepStrictEqual(G.week(D, log, add(D, 4), d => d === D ? { str: 30 } : {}).map(x => x.s || '-'), ['A', '-', '-', '-', 'B']);
+  assert.deepStrictEqual(G.week(D, log, add(D, 4), d => d === D ? { str: 30 } : {}).map(x => x.s || '-'), ['A', '-', '-', '-', 'B', '-', 'A']);
   assert.deepStrictEqual(G.week(D, log, add(D, 1), d => d === D ? { str: 30 } : {}).map(x => x.s || '-'), ['A', '-', 'B', '-', 'A']);
   log.push({ day: add(D, 2), exercise: 'seated row' }); assert.strictEqual(G.which(log), 'A');
   log.push({ day: add(D, 4), exercise: 'Seated row', del: true }); assert.strictEqual(G.which(log), 'A');

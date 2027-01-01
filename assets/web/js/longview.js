@@ -47,15 +47,15 @@
   }
   function hardSay(m) { var r = LD.rounds(m); return r[1] + ' rounds of ' + r[2] + ' minutes'; }
   function ask(s, m) {
-    if (s.paused) return 'Resting until you feel well';
-    var ss = LD.sessions(s.k, s.ask), n = ss[0], len = ss[1];
+    if (s.paused) return s.why === 'back' ? 'Waits out your first week back' : 'Resting until you feel well';
+    var ss = s.len ? [s.n, s.len] : LD.sessions(s.k, s.ask), n = ss[0], len = ss[1];
     return s.k === 'regular' ? 'In bed within ' + Math.round(s.ask) + ' minutes of ' + clock(m.bed) : s.k === 'longer' ? hm(s.ask) + ' asleep, in bed by ' + clock(m.bed) :
-      s.k === 'strength' && s.way === 'work' ? Math.round(s.ask) + ' minutes of digging, hauling or carrying' : s.k === 'easy' ? Math.round(s.ask) + ' minutes, ' + n + ' walks or rides of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len : s.k === 'strength' ? n + ' sessions of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len + ' minutes' + (s.way === 'home' ? ' at home' : '') :
+      s.k === 'strength' && s.way === 'work' ? Math.round(s.ask) + ' minutes of digging, hauling or carrying' : s.k === 'easy' ? Math.round(s.ask) + ' minutes, ' + (n === 1 ? 'one walk or ride of ' : n + ' walks or rides of ') + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len : s.k === 'strength' ? (n === 1 ? 'One session of ' : n + ' sessions of ') + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len + ' minutes' + (s.way === 'home' ? ' at home' : '') :
       s.k === 'hard' ? (n === 1 ? 'Once' : n === 2 ? 'Twice' : n + ' times') + ': ' + hardSay(s.ask) : num(s.ask) + ' steps a day';
   }
   function sizeName(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) + ' a night' : k === 'steps' ? num(v) + ' a day' : Math.round(v) + ' minutes a week'; }
   // Why this week's size is what it is, in one plain line, from what last week really was.
-  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short' };
+  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short', busy: 'The week got busy', ill: 'You were unwell for part of it' };
   function did(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) : k === 'steps' ? num(v) + ' steps a day' : Math.round(v) + ' minutes'; }
   function goal(k, v) { return k === 'regular' || k === 'longer' ? did(k, v) : k === 'steps' ? num(v) : String(Math.round(v)); }
   function size(s) {
@@ -65,7 +65,7 @@
       slip: was + 'One short week after good ones changes nothing.', spared: was + (REASON[s.why] || 'There was a reason') + ', so the goal stays and nothing is lost.', easier: was + 'It moves closer to what fits your weeks, and grows again from there.',
       floor: was + 'It is already small, so it stays. Any part of it helps.',
       top: was + 'This is the top. More would not add points.', hold: 'Same as last week. Nothing was counted against you.', resume: 'Back to the full size after an easier week.',
-      return: 'Last week was a break, so it restarts smaller. The full size comes back next week if you feel well.', light: 'You chose a lighter week. The full size comes back on Monday.',
+      return: 'You had a break, so it starts smaller and steps back up. Nothing you missed is added.', light: 'You chose a lighter week. The full size comes back after it.', same: 'You chose the same size again.', more: 'You chose a bit more, so it grows by a safe step.',
       works: 'Your push-ups are going up with what you already do, so it asks for no more.', turn: 'The number had not moved in 8 weeks, so this is a different way, not more minutes.', flat: 'The number has not moved in 8 weeks, so it asks for no more. Try another way.' }[s.state] || '';
   }
   // How far along this week is, 0 to 1, and in words.
@@ -84,12 +84,12 @@
   function dayLine(m) {
     var d = m.day; if (!d) return '';
     if (d.kind === 'rest') return d.why === 'ill' ? '<b>Rest today.</b> Training waits until you feel well.' : '<b>Rest day.</b> Nothing is asked of you today.';
-    if (d.kind === 'free') return d.why === 'pace' ? '<b>Today can be free.</b> You are on pace, with ' + d.togo + (d.togo === 1 ? ' session' : ' sessions') + ' left this week.' : d.why === 'hard' ? '<b>Easy day.</b> Yesterday was hard, so the next hard session waits.' : '<b>Easy day.</b> Hard minutes wait until your legs feel better.';
+    if (d.kind === 'free') return d.why === 'pace' ? '<b>Today can be free.</b> You are on pace, with ' + d.togo + (d.togo === 1 ? ' session' : ' sessions') + ' left this week.' : d.why === 'moved' ? '<b>Free today.</b> Nothing counts as missed.' : d.why === 'five' ? '<b>Free today.</b> You have trained five days this week, and the other two are yours.' : d.why === 'gym' ? '<b>Free today.</b> Your gym plan has nothing for today.' : d.why === 'usual' ? '<b>Today can be free.</b> It’s not one of your usual days, and the week still fits.' : d.why === 'hard' ? '<b>Easy day.</b> Yesterday was hard, so the next hard session waits.' : '<b>Easy day.</b> Hard minutes wait until your legs feel better.';
     if (d.kind === 'steps') return '<b>Today: ' + num(d.steps) + ' steps.</b> ' + (d.steps > d.ask ? 'A little more than usual, so the week still averages ' + num(d.ask) + '.' : d.steps < d.ask ? 'A little less than usual. You are ahead this week.' : '');
     if (d.kind === 'done') return d.wanted === 'push' ? '<b>Done for today.</b> Your legs need the rest more than extra work.' : '<b>Done for today.</b>';
     var name = d.k === 'hard' ? hardSay(steps(m, 'hard').ask) : session(d.k, d.min);
     if (d.kind === 'push') return '<b>Push day: ' + (d.second && m.trained ? 'one more, ' : '') + name + '.</b> ' + (d.extra ? 'That is ' + d.extra + ' more than usual. ' : d.add ? 'Add ' + d.add.min + ' easy minutes after. ' : '') + (m.push || '');
-    if (d.kind === 'small') return '<b>Today: ' + name + '.</b> ' + (d.why === 'mvd' ? 'A small day still counts.' : (d.wanted ? 'You picked Push, but your body says otherwise. ' : '') + esc(d.why));
+    if (d.kind === 'small') return '<b>Today: ' + name + '.</b> ' + (d.why === 'mvd' ? 'A small day still counts.' : /^(away|busy|back|lost|usual)$/.test(d.why) ? esc(d.say) : (d.wanted ? 'You picked Push, but your body says otherwise. ' : '') + esc(d.why));
     return '<b>Today: ' + name + '.</b>' + (d.reach ? ' This week can still come to about ' + d.reach + ' of ' + Math.round(d.ask) + '. Every part of it counts.' : d.spread ? ' A little longer than usual, to make up for a missed day.' : '') + (d.wanted ? ' ' + (d.why === 'week' ? 'Three Push days is plenty for one week.' : 'This week is already full, so today stays its usual size.') : m.legs && d.k === 'strength' ? ' Your legs are sore, so keep it to the upper body.' : '');
   }
   function steps(m, k) { return m.plan.steps.filter(function (s) { return s.k === k; })[0] || { ask: 32 }; }
@@ -116,12 +116,12 @@
     return '<p>Follow the plan and expect <strong>' + (a === b ? 'about ' + a : a + ' to ' + b) + '</strong> by ' + when(by, y ? { day: undefined, year: 'numeric' } : { day: undefined }) + '. ' + (Math.abs(d - m.score) < 3 ? 'Change nothing and it stays near ' + d : 'Keep on as you are and it ' + (d > m.score ? 'rises' : 'drops') + ' to about ' + d) + '.</p>';
   }
   function mood(m) {
-    var o = m.plan.mode, t = o === 'return' ? '<b>Welcome back.</b> Last week does not count against you. Training restarts at about 60%, and sleep stays as it was.' : o === 'rest' ? '<b>Training is paused</b> while you are unwell or hurt. Nothing counts as missed.' : o === 'light' ? '<b>A lighter week.</b> Training is at about 60%. It does not count as missed.' : '';
+    var o = m.plan.mode, t = o === 'return' ? '<b>Welcome back.</b> The time off does not count against you. ' + (m.plan.back && m.plan.back.n > 1 ? 'Week ' + (m.plan.back.i + 1) + ' of ' + m.plan.back.n + ' back: training' : 'Training') + ' is at about ' + Math.round((m.plan.back ? m.plan.back.f : 0.6) * 100) + '%, and sleep stays as it was.' : o === 'rest' ? '<b>Training is paused</b> while you are unwell or hurt. Nothing counts as missed.' : o === 'light' ? '<b>A lighter week.</b> Training is at about 60%. It does not count as missed.' : '';
     if (!t && m.dip && !m.light) return '<div class="lr-soft"><b>Your body looks tired.</b> HRV fell and resting pulse rose last week. A lighter week may fit better, and it still counts.<button class="linkbtn" data-act="mroadlight" data-id="on">Make this week lighter</button></div>';
     return t ? '<div class="lr-soft">' + t + '</div>' : '';
   }
   // What a week did to a step, for the look-back: how close it came, then what the next plan does about it.
-  var NEXT = { up: 'grows a little', fast: 'grows more than usual', nudge: 'grows by a small step', close: 'stays the same', met: 'stays the same', settle: 'stays put for a week', slip: 'stays the same', spared: 'stays the same', easier: 'moves closer to what fits', floor: 'stays the same', top: 'is at the top', hold: 'stays the same', 'return': 'restarts smaller', light: 'is lighter for a week', works: 'stays the same', turn: 'changes to another way', flat: 'stays the same' };
+  var NEXT = { up: 'grows a little', fast: 'grows more than usual', nudge: 'grows by a small step', close: 'stays the same', met: 'stays the same', settle: 'stays put for a week', slip: 'stays the same', spared: 'stays the same', easier: 'moves closer to what fits', floor: 'stays the same', top: 'is at the top', hold: 'stays the same', 'return': 'restarts smaller', light: 'is lighter for a week', same: 'stays the same, as you chose', more: 'grows a bit more, as you chose', works: 'stays the same', turn: 'changes to another way', flat: 'stays the same' };
   function look(m) {
     var L = m.look; if (!L) return '';
     var got = function (g) { return L.steps.filter(function (s) { return s.got === g; }).length; }, all = got('all'), near = got('close'), n = L.steps.length, off = L.sick || L.away, nw = L.added.map(function (k) { return lc(NAMES[k]); });
@@ -228,7 +228,7 @@
 
   /* ---------- a step's own page ---------- */
   function strip(s, m) {
-    var f = LD.FIELD[s.k], left = f ? Math.ceil(Math.max(0, s.ask - m.done[f]) / LD.sessions(s.k, s.ask)[1] - 0.2) : 0, len = f ? LD.sessions(s.k, s.ask)[1] : 0;
+    var f = LD.FIELD[s.k], len = f ? s.len || LD.sessions(s.k, s.ask)[1] : 0, left = f ? Math.ceil(Math.max(0, s.ask - m.done[f]) / len - 0.2) : 0;
     var open = m.week.filter(function (d) { return !d.past && !(f && d[f] >= 5); }), pick = {};
     if (f && !s.paused && left > 0 && open.length) { left = Math.min(left, open.length); for (var i = 0; i < left; i++) pick[open[Math.min(open.length - 1, Math.floor((i + (left < open.length ? 0.5 : 0)) * open.length / left))].d] = 1; }
     return '<div class="lr-days">' + m.week.map(function (d) {
