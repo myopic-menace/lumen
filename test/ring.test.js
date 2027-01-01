@@ -233,6 +233,11 @@ var o2 = night12(L12.concat(ox12(function (s) { return s < 5400 ? 96 : 92; }, 54
 eq('oxygen: a lower stretch after a gap is no dip', 0, o2.bdi);
 var o3 = night12(L12.concat(ox12(function (s) { return s % 40 === 0 ? 85 : 96; })));
 eq('oxygen: single odd seconds are no dips', 0, o3.bdi);
+// an unsteady reading swings both ways; only what falls more often than it rises is breathing
+var SC12 = require('../assets/web/js/score.js');
+eq('oxygen: swings both ways are noise, not dips', [0, 2], (function (o) { return [o.bdi, o.bdiHow]; })(night12(L12.concat(ox12(function (s) { return 92 + (s % 1200 >= 500 && s % 1200 < 520 ? 4 : s % 1200 >= 1000 && s % 1200 < 1020 ? -4 : 0); })))));
+near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(function (s) { return s % 60 < 25 ? 88 : 96; }))).bdi, 2);
+eq('oxygen: nights from the older count stand beside no newer one', [null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
 var R3 = []; for (var r3 = 0; r3 < 900; r3++) R3.push('E 8b ' + (S + 6000 + r3 * 10) + ' ' + hx([0, 0x52, 0, 9]));
 eq('oxygen: from the light ratio is marked an estimate', true, night12(L12.concat(R3)).spo2Est);
 
@@ -307,6 +312,15 @@ eq('nothing newer yet: not called cut short', undefined, night15(5, function () 
 eq('a whole night, then the charger', undefined, night15(8, function () { return 60; }, [beat15(12)]).nightCut);
 function nap15(min) { var a = S15 + 17 * 36000, l = [beat15(12), beat15(20)]; for (var t = a + 3000; t <= a + min * 600; t += 3000) l.push('E 5d ' + t + ' ' + hx([60, 40])); var d = night15(8, function () { return 60; }, l); return d.ringNaps.length; }
 eq('a rest of 15 minutes is no nap, 25 is', [0, 1], [nap15(15), nap15(25)]);
+// 40 minutes the ring took for sleep, with beats all day: a nap only when the heart is slower than it is awake and still
+function sofa15(bpm, hours) {
+  var l = [], a = S15 + 17 * 36000, v = function (b) { var i = Math.round(60000 / b); return hx([i >> 3, i & 7 | 8, i >> 3, i & 7 | 8, i >> 3, i & 7 | 8, i >> 3, i & 7 | 8]); };
+  for (var t = S15 + 9 * 36000; t < S15 + (9 + hours) * 36000; t += 300) l.push('E 80 ' + t + ' ' + v(t > a && t <= a + 24000 ? bpm : 80));
+  for (var m = S15 + 9 * 36000; m < S15 + (9 + hours) * 36000; m += 3000) l.push('E 50 ' + m + ' ' + hx([0, 11, 11, 11, 11, 11]));
+  for (var h = a + 3000; h <= a + 24000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40]));
+  return night15(8, function () { return 60; }, l).ringNaps.length;
+}
+eq('a sofa spell with the heart as fast as awake is no nap; a slower one is; too little of the day to tell stays', [0, 0, 1, 1], [sofa15(80, 12), sofa15(92, 12), sofa15(68, 12), sofa15(80, 0)]);
 var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end: '2026-12-11T14:12', min: 12, src: 'ring' }, { start: '2026-12-11T17:00', end: '2026-12-11T17:40', min: 40, src: 'export' }], napMin: 52 } };
 R.merge(m15, { '2026-12-11': flat15 }); eq('read again, a rest once taken for a nap is gone', 40, m15['2026-12-11'].napMin);
 eq('ring log: each night three ways', true, /2026-12-11 {2}21:00 to 06:00 {2}60 \(108\) \/ – \/ –/.test(R.summary(['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000', 'E 76 ' + (S15 + 9 * 36000) + ' ' + le32(S15) + le32(S15 + 9 * 36000)].concat(Array.from({ length: 108 }, function (_, i) { return 'E 5d ' + (S15 + (i + 1) * 3000) + ' ' + hx([60, 40]); })).join('\n'), 48)));
