@@ -35,7 +35,7 @@
       if (!L.length) return null;
       var s = sum(L); s.meal = k; s.notes = mealNotes(s); return s;
     }).filter(Boolean);
-    var all = sum(foods), ft = t && t.fiber > 0 ? t.fiber : 30, pt = t && t.protein > 0 ? t.protein : null;
+    var all = sum(foods), ft = t && t.fiber > 0 ? t.fiber : 28, pt = t && t.protein > 0 ? t.protein : null;
     var fiber = { g: all.fiber, known: all.fiberN, target: ft, final: !!done || !!late };
     if (all.fiber !== null) {
       fiber.pct = Math.round(100 * all.fiber / ft);
