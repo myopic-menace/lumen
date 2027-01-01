@@ -41,4 +41,6 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **The readings themselves.** Settings, Ring, More options, Ring readings saves two weeks of what the ring sent as one zip (`events.txt` and the raw archive, `RingLink.readings`). It holds no key and leaves the phone only by that tap. A night that reads wrong can be worked out again from it.
 
-**Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights and naps only.
+**Breathing at night, 30 days.** `SC.breathing`: the middle night's dips an hour over 30 nights from one source, 10 nights at least. Few is under 5, some under 15, many from there. Never a diagnosis.
+
+**Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights and naps only. What it replaces is kept in `S.ringOld` (`keepOld`), and Settings > Ring > More options > Corrected nights swaps the two (`swapOld`).

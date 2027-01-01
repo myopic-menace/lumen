@@ -554,7 +554,23 @@
      beside newer ones. Another app's number counts as it is. */
   function dips(r) { return r.bdi === undefined || r.bdi === null || r.bdiSource === 'ring' && r.bdiHow !== 2 ? null : r.bdi; }
 
-  var api = { dips: dips, EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
+  /* Breathing at night over the 30 nights up to `end`: the middle night's oxygen dips, so one rough night doesn't name
+     the month, and a word for it from the bands sleep clinics use (5 and 15 an hour). Nights from one source only,
+     the newest one's. Needs 10. { n, mid, word } or null without any. */
+  var BREATH_N = 10;
+  function breathing(days, end) {
+    var v = [], src;
+    for (var i = 0; i < 30; i++) {
+      var r = days[addDays(end, -i)], x = r ? dips(r) : null; if (x === null) continue;
+      if (src === undefined) src = r.bdiSource;
+      if (r.bdiSource === src) v.push(x);
+    }
+    if (!v.length) return null;
+    var m = Math.round(median(v) * 10) / 10;
+    return { n: v.length, mid: m, word: v.length < BREATH_N ? null : m < 5 ? 'Few' : m < 15 ? 'Some' : 'Many' };
+  }
+
+  var api = { breathing: breathing, BREATH_N: BREATH_N, dips: dips, EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);
