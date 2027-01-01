@@ -205,6 +205,8 @@
     sleepRuns(ev, PART).forEach(function (r) { if (!clash(r)) part(r, true); });
     var best = {};
     joinParts(parts).forEach(function (n) {
+      wakeEnd(ev, n, toUnix);
+      if (ringOff(ev, n)) n.cut = true;
       var day = localDay(n.e), b = best[day];
       if (!b || (b.est && !n.est) || (!b.est === !n.est && b.end - b.start < n.end - n.start)) best[day] = n;
     });
@@ -238,6 +240,49 @@
       out.push(n);
     }
     return out;
+  }
+  // The ring's 5-minute heart readings between two moments, in order: [ring time, bpm].
+  function heartBlocks(ev, from, to) {
+    var out = [];
+    ev.forEach(function (e) {
+      if (e.tag !== 0x5d) return;
+      for (var i = 0; i < e.hr.length; i++) { var t = e.ts - (e.hr.length - 1 - i) * 3000; if (t > from && t <= to && e.hr[i] >= 25 && e.hr[i] <= 150) out.push([t, e.hr[i]]); }
+    });
+    return out.sort(function (a, b) { return a[0] - b[0]; });
+  }
+  /* 0.147.1: a morning lying awake that the ring took for sleep. When the night's last half hour or more runs 12 beats or
+     more over the middle of the night without coming back down, he was up by then: the night ends before it. Only after
+     5 AM and 4 hours in, so a fever at 3 AM stays part of the night, and never on a night with the ring's own stages. */
+  function wakeEnd(ev, n, toUnix) {
+    var b = heartBlocks(ev, n.start, n.end), k = b.length;
+    if (k < 24 || ev.some(function (e) { return e.phases && e.ts >= n.start && e.ts <= n.end + 6 * 36000; })) return;
+    var base = median(b.map(function (x) { return x[1]; }));
+    while (k >= 3 && median([b[k - 1][1], b[k - 2][1], b[k - 3][1]]) >= base + 9) k--;
+    while (k < b.length && b[k][1] < base + 9) k++;
+    while (k > 1 && k < b.length && b[k - 1][1] >= base + 9) k--;
+    var tail = b.slice(k).map(function (x) { return x[1]; });
+    if (tail.length < 6 || k < 1 || median(tail) < base + 12) return;
+    var end = b[k - 1][0], e = toUnix(end), up = toUnix(b[k][0] - 3000);
+    if (e === null || up === null || PL.hour(up) < 5 || PL.hour(up) >= 21 || end - n.start < 4 * 36000) return;
+    n.end = end; n.e = e;
+    if (!n.parts) return;
+    n.parts = n.parts.filter(function (p) { return p.start < end; }).map(function (p) { return p.end <= end ? p : Object.assign({}, p, { end: end, e: e }); });
+    if (n.parts.length < 2) delete n.parts;
+  }
+  /* 0.147.1: the ring came off or ran flat in the night. Nothing that takes a finger to measure (heart, warm skin, oxygen)
+     for 2 hours from within 45 minutes of the last sleep, before 6 AM and with under 6 hours so far: how long the night
+     really was is not known, and it is not scored as a short one. Only once later readings are in: until then the rest
+     of the night may just not be read yet. */
+  function ringOff(ev, n) {
+    var h = PL.hour(n.e), last = n.end, next = null;
+    if (n.end - n.start >= 6 * 36000 || h >= 6 && h < 21) return false;
+    for (var i = 0; i < ev.length && next === null; i++) {
+      var e = ev[i]; if (e.ts <= n.end) continue;
+      if (!(e.hr > 0 || e.hr && e.hr.some && e.hr.some(function (v) { return v > 0; }) || e.ibi && e.ibi.some(function (v) { return v > 0; }) || e.spo2 || e.temps && e.temps[0] >= 30)) continue;
+      if (e.ts - last >= 2 * 36000) next = e.ts; else last = e.ts;
+      if (last - n.end > 27000) return false;
+    }
+    return next !== null;
   }
   /* The moments the ring itself marked as asleep, in ring time (deciseconds): the end of each 5-minute heart block
      (0x5d) with a reading in it, each sleep-period sample (0x6a) and each sleep temperature (0x75). The ring writes
@@ -311,6 +356,8 @@
       } else { r.total = Math.round(n.parts ? n.parts.reduce(function (s, p) { return s + p.e - p.s; }, 0) : r.timeInBed); r.sleepEstimated = true; }
     }
 
+    // Less than the night: known to be at least this long, so it is an estimate and has no score.
+    if (n.cut) { r.nightCut = true; r.sleepEstimated = true; }
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
     if (!r.wakes.length) delete r.wakes;
 
@@ -502,8 +549,10 @@
 
   /* ---------- naps ----------
      Sleep outside the main night: a bedtime period the ring reports during the day, or else a daytime run of its
-     5-minute HRV blocks (it writes those only while it sees sleep), 10 minutes to 4 hours long, starting between
+     5-minute HRV blocks (it writes those only while it sees sleep), 20 minutes (10 up to 0.147.0) to 4 hours long, starting between
      9 AM and 9 PM and not inside the night. { day: [{ start, end, min }] } in local wall time. */
+  // The ring also writes sleep readings while someone sits still with a book, so a shorter one says too little.
+  var NAP = 1200;
   function naps(ev, toUnix, ns, firstUnix) {
     var cand = [], out = {};
     ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end, sent: true }); });
@@ -520,7 +569,7 @@
       if (s === null || e === null || s < firstUnix) return;
       if (c.sent && !marks.some(function (t) { return t > c.start && t <= c.end; })) return;
       var len = e - s;
-      if (len < 600 || len > 4 * 3600) return;
+      if (len < NAP || len > 4 * 3600) return;
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
       var h = PL.hour(s);
       if (h < 9 || h >= 21) return;
@@ -584,6 +633,29 @@
     if (!any) out.push('  none');
     var runs = sleepRuns(P.events);
     out.push('Overnight runs found from heart and sleep readings: ' + (runs.length ? runs.map(function (r) { var a = toUnix(r.start), b = toUnix(r.end); return (a === null ? '?' : localIso(a).slice(0, 16)) + ' to ' + (b === null ? '?' : localIso(b).slice(11, 16)); }).join('; ') : 'none'));
+    // 0.147.1: every night still on the phone, so one that reads oddly can be told from the ones around it. The same night's
+    // heart rate three ways: the 5-minute blocks Lumen uses, the sleep samples and the single beats.
+    var ns = nights(P.events, toUnix), days = Object.keys(ns).sort();
+    if (days.length) out.push('Nights, heart rate by blocks / samples / beats (readings):');
+    days.forEach(function (d) {
+      var n = ns[d], b = heartBlocks(P.events, n.start, n.end).map(function (x) { return x[1]; }), six = [], ibi = [];
+      P.events.forEach(function (e) {
+        if (e.ts <= n.start || e.ts > n.end) return;
+        if (e.tag === 0x6a && e.hr >= 25 && e.hr <= 150) six.push(e.hr);
+        if (e.ibi) e.ibi.forEach(function (v) { if (v > 0) ibi.push(v); });
+      });
+      var say = function (v, c) { return v === null ? '–' : Math.round(v) + ' (' + c + ')'; };
+      out.push('  ' + d + '  ' + localIso(n.s).slice(11, 16) + ' to ' + localIso(n.e).slice(11, 16) + (n.est ? ', no window' : '') + (n.cut ? ', ring off after' : '') + (n.parts ? ', ' + n.parts.length + ' parts' : '') +
+        '  ' + say(mean(b), b.length) + ' / ' + say(mean(six), six.length) + ' / ' + say(ibi.length ? 60000 / median(ibi) : null, ibi.length));
+    });
+    // Breathing comes only from the sleep samples. How many came, and why any were not readable.
+    var raw = { n: 0, short: 0, moving: 0, state: 0, breath: 0 };
+    String(text || '').split('\n').forEach(function (l) {
+      var f = l.trim().split(' '); if (f[0] !== 'E' || parseInt(f[1], 16) !== 0x6a) return;
+      var b = bytes(f[3] || ''); raw.n++;
+      if (b.length < 10) raw.short++; else if (b[6] >= 120) raw.moving++; else if (b[7] > 2) raw.state++; else if (b[4] / 8 < 4 || b[4] / 8 > 40) raw.breath++;
+    });
+    out.push('Sleep samples in the file: ' + raw.n + (raw.n ? ' (too short ' + raw.short + ', moving ' + raw.moving + ', other state ' + raw.state + ', no breathing ' + raw.breath + ')' : ''));
     return out.join('\n');
   }
 
@@ -604,6 +676,8 @@
     });
     var nap = naps(P.events, toUnix, ns, first), part = first ? localDay(first) : null;
     delete nap[part];
+    // A day read again without a nap has none: a rest once taken for one comes back out.
+    Object.keys(res).forEach(function (d) { if (d !== part && !nap[d]) nap[d] = []; });
     Object.keys(nap).forEach(function (d) { (res[d] = res[d] || {}).ringNaps = nap[d]; });
     // Daytime heart rate in 5-minute bins and workouts from movement (daytime.js). The day the kept readings start
     // in is partial, so it is left as it was saved.
@@ -632,7 +706,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -682,7 +756,7 @@
         NIGHT_KEYS.forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) delete rec.spo2Est;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
@@ -702,11 +776,11 @@
     return n;
   }
 
-  // Before `day`, keep the night of each built day and drop what belongs to the daytime.
+  // Before `day`, keep the night and naps of each built day and drop what belongs to the daytime.
   function nightsOnly(days, day) {
     Object.keys(days).forEach(function (d) {
       if (d >= day) return;
-      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves', 'ringNaps'].forEach(function (k) { delete days[d][k]; });
+      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves'].forEach(function (k) { delete days[d][k]; });
       if (!Object.keys(days[d]).length) delete days[d];
     });
     return days;

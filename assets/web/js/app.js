@@ -1091,7 +1091,7 @@
   // Naps on a day, added to the night: ' + 25m nap'. Naps count toward total sleep and sleep debt, not the sleep score.
   /* How long the night was, said the way it was measured: stages from the ring or an app, an estimate from the ring's
      heart readings and movement when no stages came (0.65), or only the time in bed. */
-  function nightText(r) { var est = r.sleepFrom === 'heart' || r.sleepFrom === 'motion'; return r.stagesMissing && !est ? SC.hm(r.timeInBed) + ' in bed' : (r.sleepEstimated || est ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
+  function nightText(r) { var est = r.sleepFrom === 'heart' || r.sleepFrom === 'motion'; return r.stagesMissing && !est ? SC.hm(r.timeInBed) + ' in bed' : (r.nightCut ? 'At least ' : r.sleepEstimated || est ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
   function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
   // One night is useful immediately. Save the expensive matching for an explicit tap.
   function nightContext(d,r) {
@@ -1248,7 +1248,7 @@
       if (curve) h += hrCurve(r, curve);
     }
     if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
-    if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
+    if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.nightCut ? 'The ring stopped reading at ' + esc(QZ.clock12(BD.clockMin(r.bedEnd))) + ', so you may have slept longer.' : r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
     if (k === 'spo2') {
       if (r.spo2Est) h += '<p class="small" style="margin:10px 0 0">An estimate from the ring\'s light readings. It can be a few points off, so watch the trend, not one night.</p>';
       var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
@@ -1969,7 +1969,7 @@
   /* ---------- the Longevity roadmap (Everett's pick, Dec 22 2026: One Step, two at once). The rules live in longplan.js,
      longday.js, longlabs.js and longfeed.js, the pages in longview.js; docs/LONGEVITY-ROADMAP.md explains them. This part
      feeds them the person's own readings, keeps S.longPlan and answers taps. ---------- */
-  var RK = window.LumenRisks, LP = window.LumenPlan, LD = window.LumenLongDay, BW = window.LumenLongLabs, LF = window.LumenLongFeed, FT = window.LumenFitness, LV = window.LumenLongView, WN = window.LumenWhyNow;
+  var RK = window.LumenRisks, LP = window.LumenPlan, LD = window.LumenLongDay, BW = window.LumenLongLabs, LF = window.LumenLongFeed, FT = window.LumenFitness, PK = window.LumenLongPick, LV = window.LumenLongView, WN = window.LumenWhyNow;
   var roadC = {}, roadFolds = {}, fitForm = null;
   // The timed mile (viewMile): the action that opens it, or nothing where there is no GPS or a doctor has to clear them first.
   function walkTest() { return hasNative() && !S.sample && roadSafe() !== false ? 'bmile' : ''; }
@@ -1977,7 +1977,7 @@
   function roadSlots() { var n = +(S.longPlan || {}).slots; return n >= 1 && n <= 3 ? n : 2; }
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
   function roadSafe() { var A = (S.longPlan || {}).ask || {}; return A.heart === 'y' || A.signs === 'y' ? false : A.heart === 'n' && A.signs === 'n' ? true : null; }
-  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
+  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
   function legsSore(d) { var c = S.sample ? null : LS.checkin(S, d), at = c && c.soreAt; return Array.isArray(at) ? at.filter(function (x) { return x === 'legs' || x === 'back'; }) : []; }
   function roadDays() {
     return { days: S.days, train: trainOf, rest: function (d) { return !!S.restDays?.[d]; }, ill: bodyOff, away: function (d) { return LS.awayOn(S, d); },
@@ -2002,6 +2002,45 @@
       S.longPlan = Object.assign({}, S.longPlan, R.save); save();
     }
     return cache[k] = R;
+  }
+  /* ---------- what goes on top of the roadmap (longpick.js front; Everett's picks, Jan 1 2027): a body sliding for months,
+     one short check, something past sleep and exercise, or the week's first step. ---------- */
+  // Average heart rate asleep for each of the last 26 weeks, with the ring or app it came from. A week of two sources says nothing.
+  function roadSlide() {
+    if (S.sample) return null; var k = 'slide:' + today(); if (k in cache) return cache[k];
+    var W = []; for (var i = 26; i > 0; i--) {
+      var end = SC.addDays(today(), -7 * (i - 1)), v = [], src = {}, ill = 0, away = 0;
+      for (var j = 0; j < 7; j++) { var d = SC.addDays(end, -j), y = S.days[d], h = y && SC.signal(y, 'hrAvg'); if (h) { v.push(h); src[SC.family(SC.source(y, 'hrAvg'))] = 1; } if (bodyOff(d)) ill++; if (LS.awayOn(S, d)) away++; }
+      var fam = Object.keys(src); W.push({ bpm: v.length >= 3 && fam.length === 1 ? v.reduce(function (t, x) { return t + x; }, 0) / v.length : null, src: fam[0] || '', sick: ill >= 3, away: away >= 4 });
+    }
+    return cache[k] = PK.slide(W);
+  }
+  function roadFront() {
+    if (S.sample) return null; var k = 'front:' + today(); if (k in cache) return cache[k];
+    var R = road(), t = today(), ago = function (d) { return d ? Math.max(0, Math.round((Date.parse(t) - Date.parse(d)) / 864e5)) : null; }, wk = function (n) { return n === null ? null : Math.floor(n / 7); };
+    var P = WA.pressure(LS.ofType(S, 'metric').filter(function (e) { return e.day <= t; }), SC.addDays(t, -29)), old = WA.pressure(LS.ofType(S, 'metric').filter(function (e) { return e.day <= t; }), SC.addDays(t, -365)).days, bp = P.days.length ? P.days[P.days.length - 1] : old[old.length - 1] || null, high = P.s >= 130 || P.d >= 80;
+    var v = vo2For(t), vd = v && v.measured ? v.day : null, pu = pushFor(t), wa = LS.ofType(S, 'measure').filter(function (e) { return e.site === 'waist' && e.cm > 0 && e.day <= t; }).pop(), slide = roadSlide(), off = unwell(t) || bodyNow().k === 'care', tall = bodySize(t).cm;
+    var drinks = LS.ofType(S, 'alcohol').filter(function (e) { return e.day > SC.addDays(t, -28) && e.day <= t && e.drinks > 0; }).reduce(function (n, e) { return n + +e.drinks; }, 0) / 4;
+    var days = [vd, pu && pu.day, wa && wa.day, P.days.length >= 3 ? bp : null].filter(Boolean).map(ago);
+    var o = PK.front({ today: t, slide: slide, steps: off ? [] : R.plan.steps.filter(function (s) { return !s.paused; }), off: (S.longPlan || {}).off, lastCheck: days.length ? Math.min.apply(null, days) : null,
+      checks: PK.checks({ age: +S.hrAge || 0, sex: S.sex, size: R.P.who.noSize, vo2wk: wk(ago(vd)), pushwk: wk(ago(pu && pu.day)), bp: { days: P.days.length, wk: wk(ago(bp)), high: P.days.length > 0 && high }, waistwk: tall ? wk(ago(wa && wa.day)) : 0, smoke: smokes(t), slide: !!slide, safe: roadSafe(), off: off }),
+      extras: off ? [] : PK.extras({ sex: S.sex, smoke: smokes(t), bp: P.s && P.d ? { s: P.s, d: P.d, days: P.days.length } : null, drinks: drinks, waist: wa && tall ? wa.cm / tall : null, okHard: roadSafe() }) });
+    if (!o || o.kind === 'step') return cache[k] = o;
+    var key = o.kind === 'check' ? 'check:' + o.k : o.k, go = o.note ? ['mroadnote', key] : o.kind === 'extra' ? ['mroadtake', key] : { size: R.P.who.noSize === 'weight' ? ['mwhgo', 'kg'] : ['mwhopen', 'weight'], smoke: ['bsmoke', 'n'], bp: ['mwhgo', 'bp'], push: ['mroadfit', ''], test: walkTest() ? [walkTest(), ''] : ['mroadfit', ''], waist: ['mwhopen', 'weight'] }[o.k];
+    if (o.k === 'size' && o.kind === 'check') { o.step = 'Add your ' + R.P.who.noSize; if (!/and/.test(R.P.who.noSize)) o.btn = 'Add it'; }
+    o.act = go[0]; o.id = go[1]; o.alts = (o.k === 'smoke' && o.kind === 'check' ? [{ act: 'bsmoke', id: 'y', btn: 'Yes' }] : []).concat({ act: 'mroadoff', id: key, btn: 'Not now' });
+    return cache[k] = o;
+  }
+  // Put off, taken on, or handed to the doctor: each gives the top back to the day's step for a while.
+  function roadOff(id, n, taken) {
+    var was = S.longPlan, L = Object.assign({}, was), o = {}; Object.keys(L.off || {}).forEach(function (k) { if (L.off[k] > today()) o[k] = L.off[k]; });
+    o[id] = SC.addDays(today(), n); L.off = o; if (taken) L.taken = Object.assign({}, L.taken, { [id]: today() }); S.longPlan = L; cache = {}; save(); haptic(); render(); return was;
+  }
+  function roadTopAct(a, id) {
+    var was, note = (S.visit || {}).note, f;
+    if (a === 'mroadnote') { f = roadFront(); if (!f || !f.note || f.k !== id) { render(); return true; } if (String(note || '').indexOf(f.note) < 0) S.visit = Object.assign({}, S.visit, { note: (note ? String(note).trim() + '\n' : '') + f.note }); was = roadOff(id, id === 'slide' ? 60 : 30, true); }
+    else was = a === 'mroadtake' ? roadOff(id, 28, true) : roadOff(id, /^check:/.test(id) ? 14 : 30);
+    toastUndo(a === 'mroadnote' ? 'Added to your appointment notes' : a === 'mroadtake' ? 'Good. Lumen asks again in 4 weeks' : 'Put off for now', function () { S.longPlan = was; if (a === 'mroadnote') S.visit = Object.assign({}, S.visit, { note: note || '' }); cache = {}; save(); render(); }); return true;
   }
   function roadStep(k) { return road().plan.steps.filter(function (s) { return s.k === k && !s.paused; })[0] || null; }
   // A day logged as unwell, or one whose night showed the signs.
@@ -2165,7 +2204,7 @@
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort();
     return { score: L.score, range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
       nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
-      age: +S.hrAge || (S.sample ? 40 : 0), today: today(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
+      age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
     return '<div class="trend-head"><button class="iconbtn" data-act="mback" aria-label="Back">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + (set ? '<button class="iconbtn gear" data-act="mroadset" aria-label="Roadmap settings">' + ICON.gear + '</button>' : '') + '</div>';
@@ -2312,6 +2351,7 @@
     if (a === 'mroadfold') { roadFolds[id] = !roadFolds[id]; haptic(); render(); return true; }
     if (a === 'mroadabout') { roadFolds.parts = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
     if (a === 'mroadstep') { roadGo('roadstep', { step: id }); return true; }
+    if (/^mroad(note|take|off)$/.test(a)) return roadTopAct(a, id);
     if (a === 'mroadset') { roadGo('roadset'); return true; }
     if (a === 'mroadfit' && tab === 'trends') { fitForm = null; go('today', null, { page: 'roadfit', back: 'trends' }); return true; }
     if (a === 'mroadfit') { fitForm = null; roadGo('roadfit', met && met.page === 'gym' ? { from: 'gym', gym: true } : {}); return true; }
@@ -2660,7 +2700,7 @@
       sub = known ? (g.mode === 'rest' ? 'Rest day · ' : '') + num(cal) + (goal ? ' / ' + num(g.cal) : '') + ' kcal' : g.mode === 'rest' ? 'Rest day' : isToday ? 'No active kcal yet' : 'Awaiting data';
     } else {
       var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
-      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
+      sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.nightCut ? ' · ring stopped' : r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
     }
     const W = weekOn(k, d, s);
     return '<button class="glass card sk-tile" data-ring="' + k + '" aria-label="' + esc(name + ' ' + (s === null ? 'not available' : s) + ', ' + sub + '. ' + weekSaid(W) + '. Open the detail') + '"><span class="kicker">' + name + '</span>' +
@@ -11084,7 +11124,7 @@
     });
     return rows.length ? '<div class="kicker" style="margin-top:12px">How far to trust them</div>' + rows.join('') : '';
   }
-  var RING_READ = 133; // the version that last changed how ring readings are worked out
+  var RING_READ = 1471; // the version that last changed how ring readings are worked out
   function applyTransfer(o, rinfo, transfer) {
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
@@ -11092,7 +11132,7 @@
       }).then(function (t) {
         // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
-        // Once, after the 0.126 corrections and again after 0.133 (broken nights), all of it is read, so the nights still on the phone are corrected too. Only
+        // Once, after the 0.126 corrections and again after 0.133 (broken nights) and 0.147.1 (awake mornings, nights cut short, short rests), all of it is read, so the nights and naps still on the phone are corrected too. Only
         // the nights: the calories, movement and daytime heart rate of days already saved stay as they are.
         var since = 0, b = +S.ringBuiltTo || 0;
         zoneTick(rinfo);

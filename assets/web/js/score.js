@@ -227,6 +227,7 @@
   }
   function clock12(h) { var m = Math.round(h * 60) % 1440, H = Math.floor(m / 60); return (H % 12 || 12) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60) + (H < 12 ? ' AM' : ' PM'); }
 
+  var CUT = 'The ring stopped reading in the night, so you may have slept longer. No sleep score for this one.';
   function sleepScore(days, day, goals) {
     var r = days[day]; if (!r || !r.total) return null;
     var old = isBefore(goals), h = r.total / 3600, parts = [], notes = [], target = (goals && goals.sleep) || 8;
@@ -254,7 +255,7 @@
     if (r.sleepFrom === 'heart') notes.push('Estimated from the ring\'s heart readings and movement: the ring sends no sleep stages to Lumen.');
     if (r.sleepFrom === 'motion') notes.push('Estimated from how still you were: the ring sent no sleep stages and too few heart readings, so lying awake but still counts as asleep.');
     var score = null;
-    if (r.sleepEstimated || (eff === null && lat === null && usual === null) || (r.unclassified && lat === null && usual === null)) notes.push('Sleep quality needs more than a time window or duration.');
+    if (r.sleepEstimated || (eff === null && lat === null && usual === null) || (r.unclassified && lat === null && usual === null)) notes.push(r.nightCut ? CUT : 'Sleep quality needs more than a time window or duration.');
     else score = whole100(Math.min(combine(parts), Math.round(dur + 25)), parts, ['Usual time', 'Efficiency'].concat(old ? ['Fell asleep'] : []));
     return { score: score, parts: parts, notes: notes };
   }
