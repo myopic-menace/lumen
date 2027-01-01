@@ -108,6 +108,9 @@ node test/longplan.test.js | tail -1
 node test/longday.test.js | tail -1
 TZ=America/Denver node test/longroad.smoke.js | tail -1
 TZ=America/Denver node test/healthscore.smoke.js | tail -1
+TZ=America/Denver node test/activity.test.js | tail -1
+TZ=America/Denver node test/activity.smoke.js | tail -1
+TZ=America/Denver node test/everyday.smoke.js | tail -1
 TZ=America/Denver node test/helps.smoke.js | tail -1
 TZ=America/Denver node test/gadgetbridge.test.js | tail -1
 node test/adddays.test.js | tail -1
