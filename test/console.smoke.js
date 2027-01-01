@@ -595,7 +595,7 @@ check('the freshness line opens the ring page, and back returns to Today', /Ring
 A = app(usual(), { native: true, clock: { now: NOON } });
 ['today', 'log', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
 A.click('mopen', 'roadmap');
-check('and the Roadmap', /This week’s step/.test(A.text()) && clean(A), A);
+check('and the Roadmap', /This week: /.test(A.text()) && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
 /* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM) ---------- */
@@ -687,7 +687,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
   check('and lands on Today with the restored numbers', /class=\"sk-tiles\"/.test(C.html()) && /\d+ \/ [\d,]+ kcal/.test(C.text()) && clean(C), C);
   C.click('mopen', 'roadmap');
-  check('the Roadmap opens on the restored readings', /This week’s step/.test(C.text()) && clean(C), C);
+  check('the Roadmap opens on the restored readings', /This week: /.test(C.text()) && clean(C), C);
   C.tab('trends');
   C.click('vopen', 'sleep:total'); C.range(30);
   check('Trends reads the restored nights', /26 of 30 nights/.test(C.text()), C);
