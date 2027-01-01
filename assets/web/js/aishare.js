@@ -60,7 +60,7 @@
       ['hrv_night_ms', function (o) { return SC.signal(o, 'hrv'); }], ['heart_rate_asleep_avg_bpm', function (o) { return SC.signal(o, 'hrAvg'); }], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
       ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', function (o) { return SC.dips(o); }, 1],
       ['skin_temp_c', r('tempC'), 2], ['skin_temp_change_c', r('tempDev'), 2],
-      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', function (o, m, d) { return DT && S.days[d] === o ? DT.enough(o) ? DT.stressed(S.days, d) : undefined : o.stressMin; }], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
+      ['steps', r('steps')], ['steps_by_ring_estimate', r('stepsRing')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', function (o, m, d) { return DT && S.days[d] === o ? DT.enough(o) ? DT.stressed(S.days, d) : undefined : o.stressMin; }], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
       ['workout_min', s('workoutMin')], ['kcal_eaten', s('kcal')], ['protein_g', s('protein')], ['carbs_g', s('carbs')], ['fat_g', s('fat')], ['fiber_g', s('fiber')],
       ['food_log_complete', function (o, m, d) { return S.foodComplete && S.foodComplete[d] ? 'yes' : ''; }, 0, 'text'],
       ['water_' + (us ? 'floz' : 'ml'), function (o, m) { return num(m.waterMl) ? shownIn(m.waterMl, 'ml', us) : undefined; }], ['caffeine_mg', s('caffeineMg')],
@@ -75,7 +75,7 @@
   /* Any other number a day holds gets a column under its own name, so a reading added to Lumen later is never silently
      missing here. Bookkeeping (counts, sources, when it arrived) is not a reading. */
   var KNOWN = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'efficiency', 'latency', 'wakes', 'napMin', 'hrv', 'hrAvg', 'hrLow', 'hrRest', 'hrDayAvg', 'hrvDay', 'resp', 'spo2', 'bdi', 'tempC', 'tempDev',
-    'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
+    'steps', 'stepsRing', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
   function extras(S) {
     var seen = {};
     Object.keys(S.days || {}).forEach(function (d) { var o = S.days[d]; Object.keys(o || {}).forEach(function (k) { if (num(o[k]) && KNOWN.indexOf(k) < 0 && !/(Count|Source|Src|How|At|Hours)$/.test(k)) seen[k] = 1; }); });

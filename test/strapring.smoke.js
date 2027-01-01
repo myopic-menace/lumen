@@ -20,6 +20,8 @@ const tick = A => { A.ticks.slice().forEach(f => f()); A.flush(); };
   A = open(s => { const k = Object.keys(s.days).sort().slice(-12), d = {}; k.forEach(x => { d[x] = s.days[x]; }); s.days = d; }); A.tab('trends'); A.click('mopen', 'strain'); check('twelve nights in: still learning, and how many more', /Learning/.test(A.text()) && /Needs \d+ more nights/.test(A.text()), A.text());
   A.click('mback'); A.click('mopen', 'clock'); check('the body clock too', /Learning/.test(A.text()) && /of 30 nights so far/.test(A.text()), A.text());
 
+  A = open(s => { const r = s.days['2026-12-20']; r.steps = 5; r.stepsRing = 2410; r.moves = [{ start: '2026-12-20T10:00', end: '2026-12-20T10:30', min: 30, kind: 'walk', met: 4 }]; }); A.tab('trends'); A.click('vtopic', 'move'); check('steps by the ring are a reading of their own', /Steps by the ring/.test(A.text()), A.text());
+
   // The strap, with no ring paired.
   A = open(); A.click('settings'); A.click('xset', 'strap'); check('no search before it is asked for', !last('nearStart') && /Find my strap/.test(A.text()), A.text());
   A.click('nearfind'); check('it looks for straps only', last('nearStart').ring === false && /Looking/.test(A.text()), A.text());

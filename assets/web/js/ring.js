@@ -64,7 +64,11 @@
     0x50: function (b) {                                                                         // activity: state + MET bins
       if (b.length < 2) return null;
       return { met: b.slice(1).map(function (x) { return x < 0x80 ? x * 0.1 : 12.8 + (x - 128) * 0.2; }) };
-    }
+    },
+    /* Walking rhythm, every 30 seconds of movement: three stretches of 10 seconds, 8 bytes each, running on from 0x7e into
+       0x7f. Of each: how much the hand moved, its main rhythm a minute, and how clear that rhythm is. */
+    0x7e: function (b) { return b.length === 14 ? { walk: [[b[0], b[1], b[2]], [b[8], b[9], b[10]]] } : null; },
+    0x7f: function (b) { return b.length === 14 ? { walk: [[b[2], b[3], b[4]]] } : null; }
   };
   function temps(b) {
     if (!b.length || b.length % 2) return null;
@@ -699,10 +703,26 @@
     return out;
   }
 
+  /* Steps from the ring, an estimate: 10 seconds with a clear walking rhythm (70 to 135 a minute) count as that rhythm for
+     10 seconds. Found from the readings themselves, since nobody has published what these bytes mean. The one number that
+     was fitted is how clear the rhythm must be; against days with the phone carried it comes within about a tenth, a
+     fifth at worst. A hand on a pram, a rail or in a pocket has no rhythm, so those steps are missed. */
+  var WALK = { move: 150, lo: 70, hi: 135, clear: 105 };
+  function paces(ev, toUnix, first) {
+    var out = {};
+    ev.forEach(function (e) {
+      if (!e.walk) return;
+      var u = toUnix(e.ts); if (u === null || u < first) return;
+      var d = localDay(u); out[d] = out[d] || 0;
+      e.walk.forEach(function (w) { if (w[0] >= WALK.move && w[1] >= WALK.lo && w[1] <= WALK.hi && w[2] >= WALK.clear) out[d] += w[1] / 6; });
+    });
+    return out;
+  }
+
   /* 0.68: what the ring sent, for the ring log Everett can share: per local hour over the last two days, how many
      readings of each kind, plus every sleep window and each night's heart block count with its median heart rate and
      HRV. Counts and windows only, no beat-by-beat contents. */
-  var NAMES = { 0x5d: 'heart', 0x76: 'window', 0x6a: 'sleep', 0x75: 'sleepTemp', 0x46: 'temp', 0x50: 'activity', 0x60: 'beats', 0x80: 'beats5', 0x6f: 'spo2', 0x8b: 'spo2r', 0x4b: 'stages', 0x4e: 'stages', 0x5a: 'stages', 0x42: 'clock', 0x85: 'clock' };
+  var NAMES = { 0x5d: 'heart', 0x76: 'window', 0x6a: 'sleep', 0x75: 'sleepTemp', 0x46: 'temp', 0x50: 'activity', 0x7e: 'walking', 0x60: 'beats', 0x80: 'beats5', 0x6f: 'spo2', 0x8b: 'spo2r', 0x4b: 'stages', 0x4e: 'stages', 0x5a: 'stages', 0x42: 'clock', 0x85: 'clock' };
   function summary(text, hours) {
     var P = parse(text), toUnix = clock(P.anchors, P.boots), out = [];
     out.push('Ring readings summary · ' + P.events.length + ' readings · ' + P.anchors.length + ' clock anchors');
@@ -796,6 +816,8 @@
       a.activeCalSource='ring';
       a.activityWeightKg = weightKg || 75;
     });
+    var pace = paces(P.events, toUnix, first);
+    Object.keys(pace).forEach(function (d) { if (d !== part && act[d] && act[d].secs >= 4 * 3600) res[d].stepsRing = Math.round(pace[d] / 10) * 10; });
     // The newest night and the newest moment of sleep, for openNight.
     var marks = sleepPoints(P.events), slept = marks.length ? toUnix(marks[marks.length - 1]) : null, late = Object.keys(ns).sort().pop(), moved = 0;
     if (late) P.events.forEach(function (e) { if (e.met) e.met.forEach(function (m, k) { if (m >= 1.5 && e.ts - (e.met.length - k) * 600 > marks[marks.length - 1]) moved++; }); });
@@ -903,7 +925,7 @@
   function nightsOnly(days, day) {
     Object.keys(days).forEach(function (d) {
       if (d >= day) return;
-      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves'].forEach(function (k) { delete days[d][k]; });
+      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves', 'stepsRing'].forEach(function (k) { delete days[d][k]; });
       if (!Object.keys(days[d]).length) delete days[d];
     });
     return days;
