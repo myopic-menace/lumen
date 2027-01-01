@@ -17,7 +17,7 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 
-/* The one text file behind Share with AI. It sits in Lumen's private cache and is reachable only through this provider,
+/* The one text file behind Share with AI and Share the ring log. It sits in Lumen's private cache and is reachable only through this provider,
    which is not exported: an app can read it only after the owner picks that app in the share sheet, and only that file.
    Each share replaces the last one, and a copy older than a day is deleted when Lumen opens. */
 public final class ShareFile extends ContentProvider {
