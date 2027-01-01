@@ -9,6 +9,7 @@
      on: hour asleep (24.5 is 12:30 AM); bpm: average heart rate asleep; mod, vig, str: minutes in the week;
      steps: a day, or null when nothing counts them; sick, away: the week does not count for or against;
      min: days picked as a minimum viable day; sore: days with real soreness. Night fields are null in a week with too few nights.
+   P.free: days of this week not ill, away or planned away. free, quiet and home are explained in longfeed.js.
    who: { age, sex, vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), guess (Lumen's
    estimate at sea level when there is no test; without either, fitness is left out), timed (the estimate comes from a timed mile), risk (the factor from risks.js), noSize: 'height', 'weight' or both when the estimate only
    waits for those, okHard: true | false | null, labFx (longlabs.js) }.
@@ -16,7 +17,7 @@
 (function (root) {
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
-  var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity;
+  var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity, LL = node ? require('./longlife.js') : root.LumenLongLife;
   var C = SC.CURVES, cv = SC.curve, FIT = [[5, 0], [25, 20], [50, 45], [75, 70], [90, 90], [95, 100]], SPAN = 13;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function avg(a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; }
@@ -137,7 +138,7 @@
     if (!r) return { mode: 'wait', score: sc, once: once, steps: [], keep: [], later: [], stage: { i: 0, checks: [] } };
     var g = hardGate(P), st = stage(P);
     if (g.ask) once.push({ k: 'safe' });
-    var sick = !!P.sickNow, back = !sick && !!last && !!(last.sick || last.away);
+    var sick = !!P.sickNow, way = LL.back(P.weeks) || (!!last && !!(last.sick || last.away) && !LL.minutes(last) ? { i: 0, n: 1, f: 0.6, off: 1, sick: !!last.sick } : null), back = sick ? null : way;
     var gn = gains(P, SPAN) , cands = [];
     Object.keys(TRACKS).forEach(function (k) {
       var T = TRACKS[k]; var under = !!(prev && prev.steps && prev.steps.some(function (s) { return s.k === k; }));
@@ -165,7 +166,7 @@
     var keep = Object.keys(TRACKS).filter(function (k) { return on.indexOf(k) < 0 && (TRACKS[k].done(r, who) || TRACKS[k].now(r) > 0) && TRACKS[k].now(r) != null && !(k === 'hard' && r.vig < 4); }).map(function (k) { return { k: k, now: TRACKS[k].now(r), full: TRACKS[k].done(r, who) }; });
     var later = cands.filter(function (c) { return on.indexOf(c.k) < 0; }).map(function (c) { return { k: c.k, to: c.to, gain: c.gain }; });
     if (!g.ok && !TRACKS.hard.done(r, who) && !g.no) later.push({ k: 'hard', locked: true, gate: g, gain: gn.hard });
-    return { mode: sick ? 'rest' : back ? 'return' : opt.light && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later };
+    return { back: back, mode: sick ? 'rest' : back ? 'return' : opt.light && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later };
   }
   /* ---------- how big a step is this week ----------
      Never met or missed: each week earns a credit, how much of its goal really happened, and the next goal follows the
@@ -188,11 +189,13 @@
   };
   // How much of a goal happened: 1 is all of it. Sleep loses a tenth for each 6 minutes short; bedtime by how much wider it was.
   function credit(k, w, to) {
-    var v = w[TRACKS[k].k]; if (v === null || v === undefined || !(to > 0)) return null;
+    // Nights away say nothing about the bedtime at home, and days ill or away make a training week smaller.
+    var v = AREA[k] !== 'sleep' ? w[TRACKS[k].k] : w.home === undefined ? w[TRACKS[k].k] : w.home ? w.home[TRACKS[k].k] : null; if (GROW[k].body) to *= LL.share(w.free);
+    if (v === null || v === undefined || !(to > 0)) return null;
     return clamp(k === 'regular' ? 1 - (v - to) / to : k === 'longer' ? 1 - (to - v) : v / to, 0, 1.5);
   }
   // Why a training week fell short, when the week itself says so.
-  function reason(k, w, r) { return w.min >= 2 ? 'small' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
+  function reason(k, w, r) { return GROW[k].body && w.ill >= 2 ? 'ill' : w.min >= 2 ? 'small' : GROW[k].body && w.quiet >= 4 && w.free >= 5 ? 'busy' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
   function top(k, who) { var o = who.age >= 60; return { easy: 300, strength: 90, steps: o ? 8000 : 10000, regular: 20, longer: 7.5, hard: 75 }[k]; }
   function snap(k, v, who) {
     var G = GROW[k], t = top(k, who); v = Math.round(v / G.q) * G.q;
@@ -209,9 +212,11 @@
     s.state = 'new'; s.run = 0; s.hist = []; s.c = null; s.why = '';
     if (old) {
       s.to = old.to; s.hist = (old.hist || []).slice(-3); s.run = old.run || 0; s.state = 'hold';
-      var c = sick || !good(w) || old.eased ? null : credit(k, w, old.to); if (prev.part && c < 0.95) c = null;
+      var c = !good(w) || old.eased ? null : credit(k, w, old.to);
+      // A break of a week or two says nothing about the right size: the goal waits, and LL.back steps the way back to it.
+      if (c !== null && c < 0.5 && GROW[k].body && back && back.i === 0 && back.off <= 2) { c = null; s.state = 'hold'; } if (prev.part && c < 0.95) c = null;
       var was = s.hist[s.hist.length - 1];
-      if (old.eased && !sick) s.state = 'resume';
+      if (old.eased) s.state = 'resume';
       if (c !== null) {
         var did = w[T.k], p = W[W.length - 2], before = p ? p[T.k] : null; s.c = c; s.did = did; s.was = old.to;
         var better = before !== null && before !== undefined && (G.down ? did < before * 0.97 : k === 'longer' ? did > before + 0.05 : did > before * 1.03);
@@ -226,7 +231,8 @@
           else if (s.why && old.state !== 'spared') s.state = 'spared';
           else if ((was >= 0.95 || was === undefined && old.state === 'up') && c >= 0.5) s.state = 'slip';
           else if (i > 0) { s.to = G.ladder[i - 1]; s.state = 'easier'; s.hist = []; } else s.state = 'floor';
-        } else if (c >= 0.95) {
+        } else if (c >= FULL && w.h !== null && w.h !== undefined && w.h < 6 && G.body) { s.state = 'settle'; s.why = 'sleep'; s.run = 0; }
+        else if (c >= FULL) {
           var fast = c >= 1.1 && FAST[k] && old.state !== 'fast', nx = grown(k, old.to, r, who, G.inc(old.to) * (fast ? 1.75 : 1));
           if (old.to === top(k, who)) { s.state = 'top'; }
           else if (G.body && s.run >= 3) { s.state = 'settle'; s.run = 0; }
@@ -235,7 +241,7 @@
         } else if (c >= 0.85) {
           s.run = 0; s.state = 'close';
           // Three close weeks in a row are a steady level: the goal goes up by the smallest amount to keep it moving.
-          var steady = n >= 2 && s.hist.every(function (x) { return x >= 0.85 && x < 0.95; });
+          var steady = n >= 2 && s.hist.every(function (x) { return x >= 0.85 && x < FULL; });
           if (steady || better && was >= 0.85) { nx = grown(k, old.to, r, who, steady && !better ? G.q : Math.max(G.q, G.inc(old.to) / 2)); if (nx !== old.to) { s.to = nx; s.state = 'nudge'; } if (steady) s.hist = []; }
         } else {
           s.run = 0; s.why = reason(k, w, r);
@@ -250,9 +256,15 @@
       }
     }
     s.goal = s.to; s.eased = !!((back || light) && s.area !== 'sleep');
-    s.ask = !s.eased ? s.to : k === 'steps' ? Math.round(s.to * 0.7 / 500) * 500 : Math.max(5, Math.round(s.to * 0.6 / 5) * 5);
+    // Days ill or away this week, and the ones already planned, leave room for only part of it.
+    var f = s.eased ? light ? 0.6 : back.f : 1, part = G.body ? LL.share(P.free) : 1; if (k === 'steps') f = s.eased && !light && !back.sick && back.off < 4 ? 1 : Math.max(f, 0.7);
+    f = Math.min(f, part); s.share = f;
+    s.ask = f === 1 ? s.to : k === 'steps' ? Math.round(s.to * f / 500) * 500 : G.ladder ? G.ladder.filter(function (v, j) { return !j || v <= s.to * f; }).pop() : Math.max(Math.min(s.to, 10), Math.round(s.to * f / 5) * 5);
     if (s.eased) s.state = light ? 'light' : 'return';
+    // Hard minutes wait out the first week back.
+    if (G.ladder && s.eased && back && back.i === 0) { s.paused = true; s.why = 'back'; }
   }
+  var FULL = 0.93; // a few minutes short, often only because the days were planned in fives, is not a shortfall
   var FAST = { easy: 1, strength: 1, steps: 1 };
   /* Where a step should be in some weeks if most of them go well: the month's goal, from the same rules as the week's, so
      the two can never disagree. Three weeks in four grow, which is what settling and a normal slip leave. */

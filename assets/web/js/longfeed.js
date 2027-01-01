@@ -11,24 +11,31 @@
   function sd(a) { var m = mean(a); return a.length < 2 ? 0 : Math.sqrt(a.reduce(function (t, v) { return t + (v - m) * (v - m); }, 0) / (a.length - 1)); }
   function r2(v) { return v === null ? null : Math.round(v * 100) / 100; }
   /* One week, the 7 days from `start`. x: { days, train(day), rest(day), ill(day), away(day), minimum(day), sore(day) }.
+     free: days neither ill nor away, quiet: the longest run of days with hardly any training, home: the nights slept at home
+     when some were not, which is what the sleep goals are held against.
      Fewer than 3 nights say nothing about a week's sleep, so its night fields are null. */
   function week(x, start, len) {
-    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false;
+    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false, lost = 0, run = 0, hh = [], hm = [], out = 0, m;
+    o.quiet = 0;
     for (var i = 0; i < (len || 7); i++) {
       var d = add(start, i), r = x.days[d], t = x.train ? x.train(d) : null;
+      m = null;
       if (r && r.total > 0 && !r.sleepEstimated) {
-        h.push(r.total / 3600); var m = SC.midpoint(r); if (m !== null) { mid.push(m); half.push(r.total / 7200); }
+        h.push(r.total / 3600); m = SC.midpoint(r); if (m !== null) { mid.push(m); half.push(r.total / 7200); }
         if (r.efficiency > 0 && r.efficiency <= 100) eff.push(r.efficiency);
       }
       var b = r && SC.signal(r, 'hrAvg'); if (b) bpm.push(b);
       if (r && typeof r.steps === 'number' && r.steps >= 0 && !(x.rest && x.rest(d))) steps.push(r.steps);
       if (t) { o.mod += t.mod || 0; o.vig += t.vig || 0; o.str += t.str || 0; if (t.mod || t.vig || t.str) any = true; }
-      if (x.ill && x.ill(d)) ill++; if (x.away && x.away(d)) away++; if (x.minimum && x.minimum(d)) o.min++; if (x.sore && x.sore(d)) o.sore++;
+      var isIll = !!(x.ill && x.ill(d)), isAway = !!(x.away && x.away(d)); if (isIll) ill++; if (isAway) away++; if (isIll || isAway) lost++;
+      if (!isIll && !isAway && (t ? (t.mod || 0) + (t.vig || 0) + (t.str || 0) : 0) < 10) { run++; o.quiet = Math.max(o.quiet, run); } else run = 0;
+      // The night before a day away was at home; the one that ends on it, or on the day home, was not.
+      if (isAway && x.away(add(d, -1))) out++; else if (r && r.total > 0 && !r.sleepEstimated) { hh.push(r.total / 3600); if (m !== null) hm.push(m); } if (x.minimum && x.minimum(d)) o.min++; if (x.sore && x.sore(d)) o.sore++;
     }
     var ok = h.length >= 3 && mid.length >= 3, on = SC.unwrap(mid).map(function (m, k) { return (m + 1080) / 60 - half[k]; });
     o.nights = h.length; o.h = ok ? r2(mean(h)) : null; o.sd = ok ? r2(SC.spread(mid)) : null; o.dsd = ok ? r2(sd(h) * 60) : null; o.on = ok ? r2(mean(on)) : null;
     o.eff = ok && eff.length ? r2(mean(eff)) : null; o.bpm = bpm.length >= 3 ? r2(mean(bpm)) : null; o.steps = steps.length ? Math.round(mean(steps)) : null;
-    o.sick = ill >= 3; o.away = away >= 4; o.any = any || !!h.length || !!steps.length;
+    o.sick = ill >= 3; o.away = away >= 4; o.any = any || !!h.length || !!steps.length; o.free = (len || 7) - lost; o.ill = ill; if (out) o.home = hh.length >= 3 && hm.length >= 3 ? { h: r2(mean(hh)), sd: r2(SC.spread(hm)) } : null;
     return o;
   }
   // The full weeks before `mon`, oldest first, from the first one with anything in it. At most 13 (90 days and a day).

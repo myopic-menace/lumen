@@ -31,24 +31,32 @@
      lifting while something else fits, and first when its days would otherwise run out and the week still fits everything. picked.why: space (lifting goes
      first to keep that room), apart (lifting waits a day), tight (two lifting days in a row, there is no other way). */
   var picked = null;
+  /* Sessions spread over the days there are: the step that is furthest behind its own share of the week goes next. Before
+     0.148 the first step always went first, so the second one was left for the weekend, where one missed day took all of it. */
+  function due(o, left) { return (8 - left) / 7 - o.sofar / o.ask; }
   function order(open, x, left) {
     var s = open.filter(function (o) { return o.k === 'strength'; })[0], other = open.filter(function (o) { return o.k !== 'strength' && o.k !== 'hard'; })[0]; picked = null;
     if (!s) return open;
     if (x.liftedYesterday) { if (!other) { if (open.length === 1) picked = { k: 'strength', why: 'tight' }; return open; } picked = { k: other.k, why: 'apart' }; return [other].concat(open.filter(function (o) { return o !== other; })); }
     if (open[0] !== s && 2 * s.togo - 1 >= left && open.reduce(function (t, o) { return t + o.togo; }, 0) <= left && open[0].k !== 'hard') { picked = { k: 'strength', why: 'space' }; return [s].concat(open.filter(function (o) { return o !== s; })); }
+    if (open[0] !== s && open[0].k !== 'hard' && s.togo > 0 && due(s, left) > due(open[0], left) + 1e-9) return [s].concat(open.filter(function (o) { return o !== s; }));
     return open;
   }
   function share(x) {
     var T = x.today || {}, D = x.done || {}, mode = x.mode || 'focus';
     if (x.ill || mode === 'rest') return { kind: 'rest', why: x.ill ? 'ill' : 'rest' };
-    var left = 7 - x.dow, held = x.care || x.low || '';
+    // open: days left this week that are not away, today included. life: what kind of week it is (longlife.js).
+    var left = Math.max(1, x.open === undefined ? 7 - x.dow : x.open), held = x.care || x.low || '', life = x.life || '';
     var L = (x.steps || []).filter(function (s) { return FIELD[s.k] && !s.paused; }).map(function (s) {
-      var f = FIELD[s.k], ss = sessions(s.k, s.ask), sofar = (D[f] || 0) + (T[f] || 0), rest = Math.max(0, s.ask - sofar), did = (T[f] || 0) >= Math.min(10, ss[1] * 0.5);
-      return { k: s.k, ask: s.ask, len: ss[1], rest: rest, togo: Math.ceil(rest / ss[1] - 0.2), did: did, met: rest <= s.ask * 0.05, sofar: sofar };
+      var f = FIELD[s.k], ss = s.each || sessions(s.k, s.ask), sofar = (D[f] || 0) + (T[f] || 0), rest = Math.max(0, s.ask - sofar), did = (T[f] || 0) >= Math.min(10, ss[1] * 0.5);
+      return { k: s.k, full: s.full ? sessions(s.k, s.full)[1] : undefined, ask: s.ask, len: ss[1], base: ss[1], rest: rest, togo: Math.ceil(rest / ss[1] - 0.2), did: did, met: rest <= Math.max(s.ask * 0.05, Math.min(7, s.ask * 0.1)), sofar: sofar };
     });
     // A missed day is spread over the days that are left, never more than a quarter on top of a usual session. What still
     // does not fit is let go: reach says what the week can come to.
-    L.forEach(function (s) { var most = s.len * 1.25; if (s.k !== 'hard' && s.togo > left) { s.len = Math.max(5, s.len, Math.floor(Math.min(most, s.rest / left) / 5) * 5); s.more = true; } s.reach = Math.min(s.ask, s.sofar + left * (s.k === 'hard' ? s.len : most)); });
+    var fit = x.usual && x.usual.today ? Math.max(1, x.usual.left) : left;
+    L.forEach(function (s) { var most = s.len * 1.25; if (s.k !== 'hard' && s.togo > fit) { s.len = Math.max(5, s.len, Math.floor(Math.min(most, s.rest / fit) / 5) * 5); s.more = true; } s.reach = Math.min(s.ask, s.sofar + left * (s.k === 'hard' ? s.len : most)); });
+    // Short and easy for a few days after an illness.
+    if (x.soft) L.forEach(function (s) { s.len = Math.min(s.len, Math.max(10, round5(s.len * 0.65))); });
     var trained = L.some(function (s) { return s.did; }) || (T.mod || 0) + (T.vig || 0) + (T.str || 0) >= 20;
     // What the week may still hold: a fifth past the plan (or past an average recent week, when that is more).
     var ask = function (k, b) { var s = (x.steps || []).filter(function (y) { return y.k === k && !y.paused; })[0]; return Math.max(s ? s.ask : 0, (x.base || {})[b] || 0); };
@@ -56,13 +64,18 @@
     var due = L.reduce(function (t, s) { return t + (s.k === 'hard' ? 2 : 1) * s.rest; }, 0), cap = planned + Math.max(20, Math.min(75, planned * 0.2)), room = Math.max(0, cap - sofar(D) - sofar(T) - due);
     var open = L.filter(function (s) { return !s.met && !s.did; });
     // Hard work waits out a hard day before it, low readings, sore legs and a minimum day. An easy session stands in.
-    var hard = open.filter(function (s) { return s.k === 'hard'; })[0], noHard = x.hardYesterday || held || x.legs || mode === 'mvd';
+    var hard = open.filter(function (s) { return s.k === 'hard'; })[0], noHard = x.hardYesterday || x.soft || held || x.legs || mode === 'mvd' || life === 'away' || life === 'busy';
     if (noHard) open = open.filter(function (s) { return s !== hard; });
     // A sore back leaves lifting for another day.
     if (x.back) open = open.filter(function (s) { return s.k !== 'strength'; });
     // Coming back from an injury or illness: easy movement only, whatever the plan holds.
     if (x.care) open = open.filter(function (s) { return s.k === 'easy'; });
     open = order(open, x, left);
+    // Away, the plan is a short session that needs no machines, and only if it suits the day.
+    if (life === 'away') {
+      if (trained) return { kind: 'done', life: life }; var a = mode !== 'push' && x.liftedLately ? 'easy' : 'strength'; if (x.back && a === 'strength' || held && x.care) a = 'easy';
+      return { k: a, min: 10, kind: 'small', why: held || 'away', life: life, optional: true };
+    }
     if (mode === 'mvd' || held) {
       if (trained) return { kind: 'done', why: held };
       var s0 = open[0] || (hard || x.care && L.some(function (s) { return !s.met; }) ? { k: 'easy', len: 20 } : null); if (!s0) return L.length && L.every(function (s) { return s.met; }) ? { kind: 'done' } : null;
@@ -87,11 +100,15 @@
     function normal() {
       if (L.length && L.every(function (s) { return s.met; })) return { kind: 'done' };
       if (trained) return { kind: 'done' };
+      // Someone who trains on certain days is left alone on the others, as long as the week still fits. When it doesn't, a short one is offered.
+      if (x.usual && !x.usual.today && open.length) { var n = open.reduce(function (t, s) { return t + s.togo; }, 0); if (n <= x.usual.left) return { kind: 'free', why: 'usual', togo: n }; if (x.usual.few) return { k: open[0].k, min: Math.min(10, open[0].len), kind: 'small', why: 'usual', full: open[0].len }; }
       if (!open.length) return hard ? { kind: 'free', why: x.hardYesterday ? 'hard' : 'sore' } : null;
       var sum = open.reduce(function (t, s) { return t + s.togo; }, 0);
       // Fewer sessions than days left, and a session yesterday: today can be free.
       if (x.trainedYesterday && sum < left) return { kind: 'free', why: 'pace', togo: sum };
-      var s = open[0]; return { k: s.k, min: Math.max(5, Math.min(s.len, round5(s.rest) || 5)), kind: 'normal', spread: !!s.more, reach: s.reach < s.ask * 0.95 ? Math.floor(s.reach / 5) * 5 : null, ask: s.ask };
+      var s = open[0]; // A last few minutes belong to this session, not to one of their own.
+      var len = s.rest - s.len > 0 && s.rest - s.len < 10 && s.rest <= s.base * 1.25 ? round5(s.rest) : s.len;
+      return { k: s.k, min: Math.max(Math.min(10, s.ask), Math.min(len, round5(s.rest) || 5)), kind: life === 'busy' ? 'small' : 'normal', why: life === 'busy' ? 'busy' : undefined, full: life === 'busy' ? s.full : undefined, spread: !!s.more, reach: s.reach < s.ask * 0.95 ? Math.floor(s.reach / 5) * 5 : null, ask: s.ask };
     }
   }
   /* Today's steps, so the week still averages its goal: a little more after short days, a little less after long ones, and
