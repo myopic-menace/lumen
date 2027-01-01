@@ -34,7 +34,9 @@
       var end = toUnix(e.ts); if (end === null) return;
       var t = end, list = [];
       for (var i = e.ibi.length - 1; i >= 0; i--) { var v = e.ibi[i]; list.push({ t: t, ibi: v, run: e.ts }); t -= (v || 800) / 1000; }
-      for (var j = list.length - 1; j >= 0; j--) out.push(list[j]);
+      // The step from the beat before, taken inside the event: some hours hold two kinds of beats side by side, and once
+      // they are in time order the beat before is often the other kind's.
+      for (var j = list.length - 1; j >= 0; j--) { var p = list[j + 1], b = list[j]; if (p && p.ibi && b.ibi && Math.abs(b.ibi - p.ibi) < 0.2 * p.ibi) b.step = b.ibi - p.ibi; if (e.raw) b.raw = true; out.push(b); }
     });
     out.sort(function (a, b) { return a.t - b.t; });
     return out;
@@ -55,19 +57,20 @@
   /* 5-minute bins while awake, by local day. asleep: [[startUnix, endUnix]] (nights and naps) to leave out. */
   function bins(ev, toUnix, asleep, firstUnix) {
     var bt = beats(ev, toUnix), met = metMap(ev, toUnix), by = {};
-    bt.forEach(function (b, i) {
+    bt.forEach(function (b) {
       if (b.t < firstUnix || !b.ibi) return;
       if (asleep.some(function (w) { return b.t >= w[0] && b.t <= w[1]; })) return;
-      var k = Math.floor(b.t / BIN), o = by[k] = by[k] || { ibi: [], diffs: [] };
+      var k = Math.floor(b.t / BIN), o = by[k] = by[k] || { ibi: [], diffs: [], raw: [] };
       o.ibi.push(b.ibi);
-      var p = bt[i - 1];
-      if (p && p.ibi && p.run === b.run && Math.abs(b.ibi - p.ibi) < 0.2 * p.ibi) o.diffs.push(b.ibi - p.ibi);
+      if (b.step !== undefined) (b.raw ? o.raw : o.diffs).push(b.step);
     });
     var out = {};
     Object.keys(by).forEach(function (k) {
       var o = by[k]; if (o.ibi.length < 8) return;
       var t = +k * BIN, hr = Math.round(60000 / median(o.ibi));
       if (hr < 30 || hr > 220) return;
+      // HRV from the beats the ring itself vouched for, when there are enough: the unchecked kind reads it a fifth higher.
+      if (o.diffs.length < 10) o.diffs = o.raw;
       var rm = o.diffs.length >= 10 ? Math.round(Math.sqrt(mean(o.diffs.map(function (d) { return d * d; })))) : 0;
       var ms = []; for (var m = Math.floor(t / 60); m < Math.floor(t / 60) + 5; m++) if (met[m] !== undefined) ms.push(met[m]);
       // Movement in the 15 minutes before counts too: heart rate stays up for a while after the stairs.
@@ -107,15 +110,24 @@
   /* Your daytime baseline from the bins of the 14 days before `day` (and the day itself while history is short):
      heart rate and RMSSD while still (under 1.5 MET now and in the 15 minutes before). Needs 40 still bins. */
   function baseline(days, day) {
-    var hr = [], rm = [];
+    var hr = [], rm = [], at = [];
     for (var i = 1; i <= 15; i++) {
       if (i === 15 && hr.length >= 40) break; // the day itself comes last, and only while the days before are too few
       var r = days[i === 15 ? day : addDays(day, -i)]; if (!r || !Array.isArray(r.hrDay)) continue;
-      r.hrDay.forEach(function (b) { if (still(b)) { hr.push(b[1]); if (b[2] > 0) rm.push(b[2]); } });
+      r.hrDay.forEach(function (b) { if (still(b)) { hr.push(b[1]); at.push(b[0] / 60); if (b[2] > 0) rm.push(b[2]); } });
     }
     if (hr.length < 40) return null;
+    /* How far the still heart rate of an hour usually sits from the day's. It runs higher after noon and lower in the
+       evening, by 5 to 10 beats, so against one number an ordinary afternoon looked tense. From the hour and its two
+       neighbours; with few readings it stays close to 0. */
+    function hourly(h) {
+      var v = hr.filter(function (x, j) { var gap = Math.abs(at[j] - h - 0.5); return Math.min(gap, 24 - gap) <= 1.5; });
+      return v.length ? (median(v) - mh) * v.length / (v.length + 15) : 0;
+    }
     var mh = median(hr), mr = rm.length >= 20 ? median(rm) : null;
-    return { hr: mh, hrMad: Math.max(2, mad(hr, mh)), rm: mr, rmMad: mr === null ? null : Math.max(3, mad(rm, mr)), n: hr.length };
+    var hours = [], off = []; for (var h = 0; h < 24; h++) hours.push(hourly(h));
+    hr.forEach(function (v, j) { off.push(Math.abs(v - mh - hours[Math.floor(at[j])])); });
+    return { hours: hours, hourMad: Math.max(2, median(off)), hr: mh, hrMad: Math.max(2, mad(hr, mh)), rm: mr, rmMad: mr === null ? null : Math.max(3, mad(rm, mr)), n: hr.length };
   }
   function still(b) { return b[3] >= 0 && b[3] < 15 && (b[4] < 0 || b[4] < 25); }
 
@@ -136,7 +148,22 @@
     return seen === undefined || seen >= ENOUGH;
   }
 
-  /* Classify one day's bins against the baseline. Minutes are bins x 5, so read them as "about". Needs 6 hours of
+  /* A day's stressed minutes, counted the way today's are. Days saved before the hour of the day was looked at read high
+     after noon, so beside new days they made stress seem to fall. While such a day still has its readings (three weeks)
+     it is counted again here. What is saved stays as it is. */
+  var HOW = 2, again = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function stressed(days, day) {
+    var r = days[day]; if (!r || r.stressMin === undefined || r.stressMin === null) return null;
+    if (r.stressSource !== 'ring' || r.stressHow === HOW || !Array.isArray(r.hrDay)) return r.stressMin;
+    if (again && again.has(r.hrDay)) return again.get(r.hrDay);
+    var c = classify(days, day), v = c ? c.stressMin : r.stressMin;
+    if (again) again.set(r.hrDay, v);
+    return v;
+  }
+
+  /* Stress is a heart rate above the usual for that hour. Recovery is a low heart rate in itself, whatever the hour: a quiet
+     evening is rest even when every evening is quiet.
+     Classify one day's bins against the baseline. Minutes are bins x 5, so read them as "about". Needs 6 hours of
      bins for the day's word. { stressMin, restoreMin, stressDay, covered } or null. */
   function classify(days, day) {
     var r = days[day], B = baseline(days, day);
@@ -145,7 +172,7 @@
     r.hrDay.forEach(function (b) {
       if (!still(b)) return;
       var hrZ = (b[1] - B.hr) / B.hrMad, rmZ = b[2] > 0 && B.rm !== null ? (b[2] - B.rm) / B.rmMad : null;
-      if (b[1] >= B.hr + Math.max(6, 1.5 * B.hrMad) && (rmZ === null || rmZ <= -0.5)) st++;
+      if (b[1] >= B.hr + B.hours[Math.floor(b[0] / 60) % 24] + Math.max(6, 1.5 * B.hourMad) && (rmZ === null || rmZ <= -0.5)) st++;
       else if (b[1] <= B.hr - 0.5 * B.hrMad && (rmZ === null ? hrZ <= -1 : rmZ >= 0.5)) rs++;
     });
     var covered = r.hrDay.length * 5, res = { stressMin: st * 5, restoreMin: rs * 5, covered: covered };
@@ -160,6 +187,7 @@
     if (c && r) {
       ['stressMin', 'restoreMin', 'stressDay'].forEach(function (k) { if (c[k] !== undefined && r[k] !== c[k]) { r[k] = c[k]; changed = true; } });
       if (r.stressSource !== 'ring') { r.stressSource = 'ring'; changed = true; }
+      if (r.stressHow !== HOW) { r.stressHow = HOW; changed = true; }
     }
     if (r && Array.isArray(r.hrDay)) {
       // How much of the day was seen, and the heart rate at rest: both outlive the bins.
@@ -186,7 +214,7 @@
     return Math.round(Math.min(130, Math.max(75, v)));
   }
 
-  var api = { beats: beats, bins: bins, moves: moves, baseline: baseline, classify: classify, apply: apply, alertBpm: alertBpm, still: still, quiet: quiet, enough: enough };
+  var api = { beats: beats, bins: bins, moves: moves, baseline: baseline, classify: classify, stressed: stressed, apply: apply, alertBpm: alertBpm, still: still, quiet: quiet, enough: enough };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenDaytime = api;
 })(this);

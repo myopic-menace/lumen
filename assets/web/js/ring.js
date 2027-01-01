@@ -44,7 +44,8 @@
       var v = [
         (b[6] & 1) | (b[0] << 3) | ((b[12] >> 5) & 6), (b[7] & 1) | (b[1] << 3) | ((b[12] >> 3) & 6), (b[8] & 1) | (b[2] << 3) | ((b[12] >> 1) & 6),
         (b[9] & 1) | (b[3] << 3) | ((b[12] & 3) << 1), (b[10] & 1) | (b[4] << 3) | ((b[13] >> 5) & 6), (b[11] & 1) | (b[5] << 3) | ((b[13] >> 3) & 6)];
-      return { ibi: v.map(function (x) { return x >= 300 && x <= 2000 ? x : 0; }), raw: true };
+      var up = b[13] & 15; // how far the pulse sizes were scaled down to fit
+      return { ibi: v.map(function (x) { return x >= 300 && x <= 2000 ? x : 0; }), amp: [6, 7, 8, 9, 10, 11].map(function (i) { return (b[i] >> 1) << up; }), raw: true };
     },
     0x6f: function (b) {                                                                         // SpO2 % per second
       if (b.length < 2) return null;
@@ -54,12 +55,22 @@
     },
     0x8b: function (b) {                                                                         // SpO2 R-ratio + perfusion (Ring 5)
       if (b.length < 4 || (b.length - 1) % 3) return null;
-      var v = [];
+      var v = [], q = [];
       for (var o = 1; o + 3 <= b.length; o += 3) {
         var r = ((b[o] << 8) | b[o + 1]) / 16384, pct = -13.4 * r * r - 5.1 * r + 105.2;  // the "SpO2 simple" curve, gen4 constants
-        if (r > 0.2 && r < 2) v.push(Math.max(85, Math.min(100, pct)));
+        if (r > 0.2 && r < 2) { v.push(Math.max(85, Math.min(100, pct))); q.push(b[o + 2]); }
       }
-      return v.length ? { spo2: v, est: true } : null;
+      return v.length ? { spo2: v, sig: q, est: true } : null;
+    },
+    0x6b: function (b) {                                                                         // motion period: 2 bits per 30 seconds, 0 still to 3
+      if (b.length < 2) return null;
+      var v = []; for (var i = 1; i < b.length; i++) for (var s = 6; s >= 0; s -= 2) v.push((b[i] >> s) & 3);
+      return { level: v };
+    },
+    0x72: function (b) {                                                                         // movement while quiet, strengths per 30 seconds
+      if (b.length !== 12) return null;
+      var v = []; for (var i = 0; i < 12; i += 2) v.push(b[i] | (b[i + 1] << 8));
+      return { acm: v };
     },
     0x50: function (b) {                                                                         // activity: state + MET bins
       if (b.length < 2) return null;
@@ -394,11 +405,14 @@
     if (r.total) r.sleepSource = 'ring';
     // An estimated window with no heart readings inside it is not a night.
     if (n.est && !rm.length && !hr.length) return null;
+    // Nor is one with the hand moving half of the time: that was an evening in a chair.
+    if (n.est && restless(ev, n.start, n.end) > 0.45) return null;
     if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm) * 10) / 10; } // tenths: at 14 ms a whole one is 7%, half an ordinary night's wobble
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
-    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; } }
+    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; r.bdiHow = 2; } }
+    if (!br.length) { var be = breaths(nightBeats(ev, n)); if (be.rate !== null) { br.push(be.rate); r.respHow = 'beats'; } }
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(median(br) * 10) / 10;  // the middle one: tossing and turning throws single samples off
     var tn = nightTemp(tc);
@@ -407,6 +421,88 @@
     return r;
   }
 
+  /* Breathing rate from the heartbeats (0.159). The ring sends Lumen no sleep samples (0x6a); only its maker's app gets a
+     breathing rate. But each breath leaves two marks on the beats, and the ring sends every beat of the night: the heart
+     speeds up breathing in and slows breathing out, and the pulse in the finger swells and shrinks. For each 2 minutes the
+     strongest rhythm from 8.4 to 30 a minute is found in both on their own. Where the two agree, that is taken as the
+     breathing, and the night's rate is the middle of the stretches around the commonest one.
+     Either mark alone is not enough: slow swings of the heart look like slow breathing, and on real nights the timing of
+     the beats alone read about 1 a minute too low. Chance is checked too: the same two marks, paired with each other from
+     different times of the night, have to agree clearly less often, unless they agree most of the night: breathing as steady as
+     a clock agrees at any time. beats: [[seconds, ms between beats, pulse size]]. */
+  var BR = { LO: 0.14, HI: 0.5, STEP: 0.0125, WIN: 120, HZ: 2, SAME: 1.2, NEAR: 2, LEAST: 50, PART: 0.15, CHANCE: 1.25, PLAIN: 0.6, HALVES: 1.5, SLOW: 11.5 };
+  function breaths(beats) {
+    var out = { rate: null, n: 0, tried: 0, chance: null, halves: null }, N = BR.WIN * BR.HZ, lo = 0, i, k, rows = [];
+    if (beats.length < 1000) return out;
+    var F = []; for (k = 0.1; k < BR.HI + 2.5 * BR.STEP; k += BR.STEP) F.push(k);
+    var hann = []; for (i = 0; i < N; i++) hann.push(0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    var wave = F.map(function (f) { return [Math.cos, Math.sin].map(function (fn) { return hann.map(function (h, q) { return h * fn(2 * Math.PI * f * q / BR.HZ); }); }); });
+    // A beat's value on an even grid, less the middle of the 8 seconds around it, then the strongest rhythm in it.
+    function rhythm(w, v, t0) {
+      var x = [], j = 0, q, g, sum = [0];
+      for (q = 0; q < N; q++) {
+        var t = t0 + q / BR.HZ;
+        while (j < w.length - 2 && w[j + 1][0] < t) j++;
+        var a = w[j], b = w[j + 1]; if (b[0] - a[0] > 5) return null;
+        x.push(a[v] + (b[v] - a[v]) * Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))));
+      }
+      x.forEach(function (y) { sum.push(sum[sum.length - 1] + y); });
+      x = x.map(function (y, c) { var p = Math.max(0, c - 8), z = Math.min(N, c + 9); return y - (sum[z] - sum[p]) / (z - p); });
+      // times f: the slow swings are always the biggest
+      var pw = F.map(function (f, c) { var re = 0, im = 0, C = wave[c][0], S = wave[c][1]; for (g = 0; g < N; g++) { re += x[g] * C[g]; im += x[g] * S[g]; } return (re * re + im * im) * f; }), best = -1;
+      for (q = 1; q < F.length - 1; q++) if (F[q] >= BR.LO && F[q] <= BR.HI && (best < 0 || pw[q] > pw[best])) best = q;
+      // A peak at the edge of the range is the tail of something slower, not breathing.
+      if (pw[best] < pw[best - 1] || pw[best] < pw[best + 1]) return null;
+      var d = pw[best - 1] - 2 * pw[best] + pw[best + 1];
+      return 60 * (F[best] + (d ? 0.5 * (pw[best - 1] - pw[best + 1]) / d : 0) * BR.STEP);
+    }
+    function calm(w, v, far) { return w.filter(function (b, j) { var m = median(w.slice(Math.max(0, j - 4), j + 5).map(function (x) { return x[v]; })); return far(b[v], m); }); }
+    for (var t0 = beats[0][0]; t0 + BR.WIN <= beats[beats.length - 1][0]; t0 += BR.WIN / 2) {
+      while (lo < beats.length && beats[lo][0] < t0 - 5) lo++;
+      var w = []; for (i = lo; i < beats.length && beats[i][0] < t0 + BR.WIN + 5; i++) w.push(beats[i]);
+      if (w.length < 60) continue;
+      // A beat far off its neighbours is a missed or doubled one, and a pulse far off them is a moving finger.
+      var beat = calm(w.filter(function (b) { return b[1] > 0; }), 1, function (x, m) { return Math.abs(x - m) <= 0.15 * m; });
+      var size = calm(w.filter(function (b) { return b[2] > 0; }).map(function (b) { return [b[0], 0, Math.log(b[2])]; }), 2, function (x, m) { return Math.abs(x - m) < 1; });
+      if (beat.length < 0.85 * w.length || size.length < 0.7 * w.length) continue;
+      out.tried++; rows.push([rhythm(beat, 1, t0), rhythm(size, 2, t0)]);
+    }
+    function most(v) { // the commonest rate, counting neighbours
+      var top = -1, at = null;
+      for (var r = 8; r <= 31; r += 0.1) { var c = 0; v.forEach(function (x) { var z = (r - x) / 0.7; c += Math.exp(-0.5 * z * z); }); if (c > top) { top = c; at = r; } }
+      return at;
+    }
+    function agree(shift) {
+      var v = []; rows.forEach(function (r, q) { var a = r[0], b = rows[(q + shift) % rows.length][1]; if (a && b && Math.abs(a - b) < BR.SAME) v.push((a + b) / 2); });
+      if (v.length < 20) return { v: v, near: [] };
+      var m = most(v); return { v: v, near: v.filter(function (x) { return Math.abs(x - m) < BR.NEAR; }) };
+    }
+    if (rows.length < BR.LEAST) return out;
+    var got = agree(0), luck = mean([0.2, 0.35, 0.5, 0.65, 0.8].map(function (s) { return agree(Math.round(s * rows.length)).near.length; }));
+    out.n = got.near.length; out.chance = luck ? Math.round(100 * out.n / luck) / 100 : null;
+    if (out.n < BR.LEAST || out.n < BR.PART * rows.length || luck && out.n < BR.CHANCE * luck && out.n < BR.PLAIN * rows.length) return out;
+    var h = got.v.length >> 1; out.halves = Math.abs(most(got.v.slice(0, h)) - most(got.v.slice(h)));
+    if (out.halves > BR.HALVES) return out;
+    var rate = median(got.near);
+    // Slow swings of the heart can show in both marks at once. A rate that low counts only when it is plain most of the night.
+    if (rate >= BR.SLOW || out.n >= 0.5 * rows.length) out.rate = rate;
+    return out;
+  }
+  /* The night's beats on one line, [seconds, ms, pulse size]. The ring's own times jump by up to 2 seconds from one event to
+     the next, so the beats follow each other and only drift to its clock, unless they part by 4 seconds: then some are missing. */
+  function nightBeats(ev, n) {
+    var out = [], last = null;
+    ev.forEach(function (e) {
+      if (e.tag !== 0x60 || !e.ibi || !e.amp || e.ts <= n.start || e.ts > n.end) return;
+      var len = 0; e.ibi.forEach(function (v) { len += (v || 800) / 1000; });
+      var end = e.ts / 10, off = last === null ? 9 : end - last - len, t = end - len;
+      if (off <= -4) return; // the same beats again
+      if (off < 4) t = last + off * 0.05;
+      e.ibi.forEach(function (v, i) { t += (v || 800) / 1000; if (!out.length || t > out[out.length - 1][0]) out.push([t, v, e.amp[i]]); });
+      last = t;
+    });
+    return out;
+  }
   /* Skin temperature for the night, the way the ring's maker does it: smooth over 7 samples, take the warmest point of
      each steady stretch of 30 (about 15 minutes), then the second warmest of those. A hand out of the covers or a ring
      still warming up then doesn't pull the night down. null with under 4 steady stretches. */
@@ -483,35 +579,49 @@
 
   /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
      dips of 3 points or more below the 2 minutes before, lasting 10 seconds, an hour asleep (an oxygen desaturation
-     index). Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+     index). Breathing makes oxygen fall, never jump above its level, while an unsteady reading goes both ways. So rises
+     of the same size, in stretches with no dip within 2 minutes, show how many of the dips are only noise, and that many
+     come off. Breathing that stops every minute leaves no such stretch, and nothing comes off. Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+  var SIG = 130;
   function oxygen(ev, n) {
     var pct = [], est = [];
     ev.forEach(function (e) {
       if (!e.spo2 || e.ts < n.start || e.ts > n.end) return;
       var arr = e.est ? est : pct;
-      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i]]);
+      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i], e.sig ? e.sig[i] : 255]);
     });
     var s = pct.length >= 600 ? pct : est;
     if (s.length < 600) return null;  // under 10 minutes of readings
     s.sort(function (a, b) { return a[0] - b[0]; });
-    var avg = Math.round(mean(s.map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, run = [];
+    /* A weak light signal reads several points higher than a strong one in the same night. So the night's level comes from the strong readings, when there are 20 minutes of them. */
+    var strong = s.filter(function (x) { return x[2] >= SIG; });
+    var avg = Math.round(mean((strong.length >= 1200 ? strong : s).map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
     // A dip is only looked for inside unbroken readings: across a gap, two far-apart moments are not a fall.
     function scan() {
       var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
       looked += Math.max(0, v.length - 120);
-      for (var i = 120; i < v.length; i++) {
-        var base = mean(v.slice(i - 120, i - 10));
-        if (v[i] > base - 3) continue;
-        var k = i; while (k < v.length && v[k] <= base - 2) k++;
-        if (k - i >= 10) { dips++; i = k; }
+      function found(sign) {
+        var out = [];
+        for (var i = 120; i < v.length; i++) {
+          var base = mean(v.slice(i - 120, i - 10));
+          if ((base - v[i]) * sign < 3) continue;
+          var k = i; while (k < v.length && (base - v[k]) * sign >= 2) k++;
+          if (k - i >= 10) { out.push([i, k]); i = k; }
+        }
+        return out;
       }
+      var down = found(1), near = [];
+      dips += down.length;
+      down.forEach(function (d) { for (var i = Math.max(120, d[0] - 120); i < Math.min(v.length, d[1] + 120); i++) near[i] = true; });
+      for (var j = 120; j < v.length; j++) if (!near[j]) calm++;
+      rises += found(-1).filter(function (d) { return !near[d[0]]; }).length;
     }
     var at = null;
     s.forEach(function (x) { if (at !== null && x[0] - at > 50) { scan(); run = []; } run.push(x[1]); at = x[0]; });
     scan();
     // Per hour of readings a dip could be seen in, not per hour in bed.
-    var hours = looked / 3600;
-    return { spo2: avg, est: s === est, bdi: hours >= 2 ? Math.round(dips / hours * 10) / 10 : null };
+    var hours = looked / 3600, noise = calm >= 1800 ? rises / (calm / 3600) : 0;
+    return { spo2: avg, est: s === est, bdi: hours >= 2 ? Math.round(Math.max(0, dips / hours - noise) * 10) / 10 : null };
   }
 
   /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
@@ -547,6 +657,14 @@
     });
   }
 
+  /* The share of 30-second pieces in which the hand moved, or null with under 10 minutes of them. Asleep it is a
+     small part; sitting quietly in a chair it is a good deal more. */
+  function restless(ev, a, b) {
+    var n = 0, m = 0;
+    ev.forEach(function (e) { if (e.level) for (var i = 0; i < e.level.length; i++) { var t = e.ts - (e.level.length - 1 - i) * 300; if (t > a && t <= b) { n++; if (e.level[i]) m++; } } });
+    return n >= 20 ? m / n : null;
+  }
+
   /* ---------- naps ----------
      Sleep outside the main night: a bedtime period the ring reports during the day, or else a daytime run of its
      5-minute HRV blocks (it writes those only while it sees sleep), 20 minutes (10 up to 0.147.0) to 4 hours long, starting between
@@ -554,7 +672,7 @@
   // The ring also writes sleep readings while someone sits still with a book, so a shorter one says too little.
   var NAP = 1200;
   function naps(ev, toUnix, ns, firstUnix) {
-    var cand = [], out = {};
+    var cand = [], out = {}, moved = ev.filter(function (e) { return e.level; });
     ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end, sent: true }); });
     // The ring also reports quiet spells on the sofa: a daytime window counts only with a sleep reading inside it.
     var marks = sleepPoints(ev), pts = [];
@@ -570,6 +688,7 @@
       if (c.sent && !marks.some(function (t) { return t > c.start && t <= c.end; })) return;
       var len = e - s;
       if (len < NAP || len > 4 * 3600) return;
+      if (restless(moved, c.start, c.end) > 0.3) return;
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
       var h = PL.hour(s);
       if (h < 9 || h >= 21) return;
@@ -579,6 +698,22 @@
       (out[day] = out[day] || []).push({ start: localIso(s).slice(0, 16), end: localIso(e).slice(0, 16), min: Math.round(len / 60) });
     });
     return out;
+  }
+
+  /* A quiet spell the ring took for a nap while the heart ran as fast as it does awake and still that day: falling asleep
+     slows it, so that was the sofa. Needs 3 readings in the spell and enough of the day around it, else it stays. */
+  function awakeNaps(nap, bins, DT) {
+    function at(x) { return +x.slice(11, 13) * 60 + +x.slice(14, 16); }
+    Object.keys(nap).forEach(function (d) {
+      var day = bins[d] || [], inside = function (x) { return function (b) { return b[0] >= at(x.start) && b[0] + 5 <= at(x.end); }; };
+      var up = DT.quiet(day.filter(function (b) { return !nap[d].some(function (x) { return inside(x)(b); }); }));
+      if (up === null) return;
+      nap[d] = nap[d].filter(function (x) {
+        if (x.start.slice(0, 10) !== x.end.slice(0, 10)) return true;
+        var hr = day.filter(inside(x)).map(function (b) { return b[1]; });
+        return hr.length < 3 || median(hr) < up;
+      });
+    });
   }
 
   /* ---------- activity ---------- */
@@ -648,7 +783,10 @@
       out.push('  ' + d + '  ' + localIso(n.s).slice(11, 16) + ' to ' + localIso(n.e).slice(11, 16) + (n.est ? ', no window' : '') + (n.cut ? ', ring off after' : '') + (n.parts ? ', ' + n.parts.length + ' parts' : '') +
         '  ' + say(mean(b), b.length) + ' / ' + say(mean(six), six.length) + ' / ' + say(ibi.length ? 60000 / median(ibi) : null, ibi.length));
     });
-    // Breathing comes only from the sleep samples. How many came, and why any were not readable.
+    // Breathing comes from the beats (breaths), unless the ring sent sleep samples.
+    out.push('Breathing from the beats (stretches where timing and pulse size agree, how much more often than by chance):');
+    days.forEach(function (d) { var x = breaths(nightBeats(P.events, ns[d])); out.push('  ' + d + '  ' + (x.rate === null ? 'not clear enough' : x.rate.toFixed(1) + ' a minute') + ' (' + x.n + ' of ' + x.tried + ', ' + (x.chance === null ? '–' : x.chance + ' times') + ')'); });
+    // How many sleep samples came, and why any were not readable.
     var raw = { n: 0, short: 0, moving: 0, state: 0, breath: 0 };
     String(text || '').split('\n').forEach(function (l) {
       var f = l.trim().split(' '); if (f[0] !== 'E' || parseInt(f[1], 16) !== 0x6a) return;
@@ -684,6 +822,8 @@
     var DT = root.LumenDaytime || (typeof require === 'function' ? require('./daytime.js') : null);
     if (DT) {
       var asleep = Object.keys(ns).map(function (d) { return [ns[d].s, ns[d].e]; });
+      if (Object.keys(nap).some(function (d) { return nap[d].length; })) awakeNaps(nap, DT.bins(P.events, toUnix, asleep, first), DT);
+      Object.keys(nap).forEach(function (d) { res[d].ringNaps = nap[d]; });
       Object.keys(nap).forEach(function (d) { nap[d].forEach(function (x) { asleep.push([Date.parse(x.start) / 1000, Date.parse(x.end) / 1000]); }); });
       var bins = DT.bins(P.events, toUnix, asleep, first), mv = DT.moves(P.events, toUnix, first, weightKg || 75);
       Object.keys(bins).forEach(function (d) { if (d !== part) (res[d] = res[d] || {}).hrDay = bins[d]; });
@@ -706,7 +846,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -768,7 +908,8 @@
       if (r.total !== undefined) {
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
-      if (r.spo2 !== undefined) delete rec.spo2Est;
+      if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
+      if (r.resp !== undefined) delete rec.respHow;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
       Object.keys(r).forEach(function (k) { if (k !== 'ringNaps') rec[k] = r[k]; });
@@ -787,6 +928,20 @@
     return n;
   }
 
+  /* A re-read of nights already saved keeps what it replaces. keepOld: a copy of each day's night and naps. swapOld puts
+     those back and returns what was there, so it can be swapped again. Nothing of the daytime is in it. */
+  var OLD_KEYS = NIGHT_KEYS.concat(['tempDev', 'tempDevSource', 'naps', 'napMin']);
+  function keepOld(days, list) {
+    var out = {};
+    list.forEach(function (d) { var r = days[d], o = {}; if (!r) return; OLD_KEYS.forEach(function (k) { if (r[k] !== undefined) o[k] = JSON.parse(JSON.stringify(r[k])); }); out[d] = o; });
+    return out;
+  }
+  function swapOld(days, old) {
+    var list = Object.keys(old).filter(function (d) { return days[d]; }), now = keepOld(days, list);
+    list.forEach(function (d) { OLD_KEYS.forEach(function (k) { delete days[d][k]; if (old[d][k] !== undefined) days[d][k] = JSON.parse(JSON.stringify(old[d][k])); }); });
+    return now;
+  }
+
   // Before `day`, keep the night and naps of each built day and drop what belongs to the daytime.
   function nightsOnly(days, day) {
     Object.keys(days).forEach(function (d) {
@@ -797,7 +952,7 @@
     return days;
   }
 
-  var api = { openNight: openNight, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

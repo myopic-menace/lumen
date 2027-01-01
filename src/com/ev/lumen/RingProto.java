@@ -70,6 +70,19 @@ public final class RingProto {
             case 0x8b: // SpO2 R-ratio and perfusion (Ring 5)
                 return true;
             default:
+                return added(tag);
+        }
+    }
+    /* Kinds kept since 0.159. The last two weeks of them come from the raw archive once (RingLink.fill). */
+    public static boolean added(int tag) {
+        switch (tag) {
+            case 0x6b: // motion period: how much the hand moved, 0 to 3, every 30 seconds, day and night
+            case 0x72: // sleep movement: six strengths every 30 seconds while the hand is quiet
+            case 0x47: // motion event: which way the hand lay and the seconds it moved, every 30 seconds with movement
+            case 0x7e: case 0x7f: // step features, every 30 seconds with movement
+            case 0x53: // wear and charger
+                return true;
+            default:
                 return false;
         }
     }

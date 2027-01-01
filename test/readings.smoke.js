@@ -51,9 +51,14 @@ for (var m = 600; m <= 22 * 60; m += 10) { var b = [1]; for (k = 0; k < 10; k++)
   check('a night from before is corrected', Math.min.apply(null, p.hrNight.map(function (x) { return x[1]; })) === 47, B);
   check('its calories and steps stay as saved', p.activeCal === 123 && p.steps === 4000 && p.activeCalRing === undefined, B);
   check('a short rest taken for a nap comes out, a nap from elsewhere stays', p.napMin === 30 && p.naps.length === 1, B);
+  var fixed = JSON.stringify(p);
+  B.click('ringold'); p = B.st().days['2026-12-08'];
+  check('the old numbers can be put back', p.hrAvg === 57 && p.hrNight[0][1] === 55 && p.naps.length === 2 && p.activeCal === 123 && p.steps === 4000, B);
+  B.click('ringold');
+  check('and the corrected ones again', JSON.stringify(Object.entries(B.st().days['2026-12-08']).sort()) === JSON.stringify(Object.entries(JSON.parse(fixed)).sort()), B);
   var RG = B.ctx.LumenRing || B.ctx.window.LumenRing, build = RG.build, from = [];
   RG.build = function (t, kg, since) { from.push(since); return build(t, kg, since); };
   await sync();
-  check('and only once: the next sync reads just the newest days', from.length === 1 && from[0] > 0 && B.st().ringRead === 1471, B);
+  check('and only once: the next sync reads just the newest days', from.length === 1 && from[0] > 0 && B.st().ringRead === 1590, B);
   console.log('readings: ' + n + ' checks');
 })();

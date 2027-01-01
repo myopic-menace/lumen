@@ -138,6 +138,7 @@ t('0.83: a night a few minutes under the plan is not called short; a real shortf
   assert.deepStrictEqual(short(14), []);
   assert.deepStrictEqual(short(15), ['15 min short of your 8h 00m sleep goal.']);
   assert.deepStrictEqual(short(40), ['40 min short of your 8h 00m sleep goal.']);
+  const nap = SC.sleepScore({ [day(0)]: night('ring', { total: 7 * 3600, napMin: 70 }) }, day(0), { sleep: 8 }); assert.ok(!nap.notes.some(x => /short of your/.test(x)), 'a nap made up the rest');
   assert.deepStrictEqual(short(95), ['1h 35m short of your 8h 00m sleep goal.']);
   assert.deepStrictEqual(short(-20), [], 'a longer night says nothing');
 });

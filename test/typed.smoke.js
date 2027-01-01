@@ -13,7 +13,7 @@ check('Today is called Today', />Today<\/h1>/.test(A.html()));
 check('coffee finds caffeine', /data-act="llkind" data-id="drink"/.test(search('coffee')) && /data-act="xhear" data-id="coffee"/.test(search('coffee')));
 [['beer', 'drink'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'num'], ['waist', 'size'], ['gratitude', 'note'], ['headache', 'symptom']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="llkind" data-id="' + x[1] + '"')));
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));
-check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /No matching events/.test(search('xyzzy')));
+check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /How big was it/.test(search('xyzzy')) && /data-act="llastag" data-id="xyzzy"/.test(search('xyzzy')));
 let was = log().length;
 check('typed words show the entry and its time', /2 cans · about 310 kcal · 2 drinks · yesterday, about 8:00 PM/.test(search('2 beers last night')));
 A.click('xhear', '2 beers last night and 2 zinc mix at 7am and didn’t have coffee');

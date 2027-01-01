@@ -30,6 +30,13 @@ A = open(person({ drinks: 3.5 })); check('drinking gets a number for the week', 
 A = open(person({ climb: 0.9, size: false })); check('a heart rate asleep climbing for two months comes before everything', /First Ask a doctor about your heart rate/.test(A.text()) && /in 2 months/.test(A.text()) && ok(A), A);
 A.click('mroadmore'); A.click('mroadfold', 'later'); check('and hard minutes wait meanwhile', /Waits while your heart rate asleep is up/.test(A.text()), A);
 A.back(); A.click('mroadnote', 'slide'); check('the note says what changed, and the top moves on', /My average heart rate asleep rose from about/.test(A.st().visit.note) && !/Ask a doctor about your heart/.test(A.text()) && ok(A), A);
-var s = person({ smoke: 'y', size: false }); LS.add(s, 'mood', { mood: 3, issue: 'illness' }, { at: DAY + 'T08:00' }); A = open(s); check('unwell: no check and nothing new', !/One short check|Pick a day/.test(A.text()) && ok(A), A);
+var i, s = person({ smoke: 'y', size: false }); LS.add(s, 'mood', { mood: 3, issue: 'illness' }, { at: DAY + 'T08:00' }); A = open(s); check('unwell: no check and nothing new', !/One short check|Pick a day/.test(A.text()) && ok(A), A);
 A = open(person({})); check('someone with nothing to check or change just gets the week’s step', !/One short check|First /.test(A.text().replace(/First try|first/g, '')) && /class="kicker">Today</.test(A.html()) && ok(A), A);
+// Left unanswered on three days, a question steps back by itself for two weeks, and nothing else jumps in the same week. One put off does not bring the next at once either.
+s = person({ size: false, smoke: '' }); var seen = [], top = function () { return /One short check (.*?) (Your|One|The)/.exec(A.text()); };
+for (i = 0; i < 32; i++) { if (i) { s.days[add(DAY, i)] = JSON.parse(JSON.stringify(s.days[add(DAY, i - 7)]).split(add(DAY, i - 7)).join(add(DAY, i)).split(add(DAY, i - 8)).join(add(DAY, i - 1))); if ([1, 3, 5].includes(new Date(add(DAY, i) + 'T12:00:00Z').getUTCDay())) LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: add(DAY, i) + 'T07:00' }); }
+  A = open(s, add(DAY, i)); A.click('mback'); A.click('mopen', 'roadmap'); seen.push(top() ? top()[1].slice(0, 15) : '-'); s = A.st(); check('reads clean on day ' + i, ok(A), A); }
+check('asked three days, then quiet for a week', seen.slice(0, 3).every(function (x) { return /^Add your/.test(x); }) && seen.slice(3, 9).every(function (x) { return x === '-'; }), { text: function () { return seen.join(' | '); } });
+check('then the next question, and the first one again after two weeks', /^Do you smoke/.test(seen[9]) && seen.slice(16).some(function (x) { return /^Add your/.test(x); }), { text: function () { return seen.join(' | '); } });
+A = open(person({ size: false, smoke: '' })); A.click('mroadoff', 'check:size'); check('putting one off does not bring the next one the same day', !/One short check/.test(A.text()) && ok(A), A);
 console.log('longfront.smoke.js: ' + n + ' checks passed');

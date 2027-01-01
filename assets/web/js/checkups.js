@@ -14,7 +14,8 @@
    questions(x) -> the keys still to ask about; 'colon:test' asks which kind the last one was, 'smoke' whether they smoked.
    question(key) -> { title, say, opts: [[choice, label]] }   answer(key, choice, today, was) -> what to keep.
    news(x, n) -> the days within n days from now on which something newly comes due.
-   lastSay(item) -> when it was last done, as well as Lumen knows. range(choice, today) -> the days a rough answer spans. */
+   lastSay(item) -> when it was last done, as well as Lumen knows. range(choice, today) -> the days a rough answer spans.
+   by: true on an item means due by `next` at the latest, because the answer was rough. */
 (function (root) {
   'use strict';
   var SOON = 60;
@@ -47,7 +48,9 @@
     var y = +d.slice(0, 4), m = +d.slice(5, 7) - 1 + n, last; y += Math.floor(m / 12); m = (m % 12 + 12) % 12;
     last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return y + '-' + pad(m + 1) + '-' + pad(Math.min(+d.slice(8), last));
   }
+  // "6-12" is 6 to 12 months ago, "24-" longer ago than that. The named ones are answers of older versions.
   function range(c, today) {
+    var m = /^(\d+)-(\d*)$/.exec(c); if (m) return { from: m[2] ? days(months(today, -m[2]), 1) : '1900-01-01', to: months(today, -m[1]) };
     var y = +today.slice(0, 4);
     return { year: { from: y + '-01-01', to: today }, last: { from: y - 1 + '-01-01', to: y - 1 + '-12-31' }, mid: { from: months(today, -72), to: y - 2 + '-12-31' }, long: { from: '1900-01-01', to: months(today, -60) }, never: { none: true } }[c] || null;
   }
@@ -75,7 +78,7 @@
     if (a && a.no) return null;
     // The newest thing known wins: a dated record over an older rough answer.
     if (e && !(a && a.from && a.from > e.day)) span = { from: e.day, to: e.day }; else if (a && a.from) { span = { from: a.from, to: a.to }; e = null; } else if (a && a.none) none = true;
-    var out = function (s, next) { return { state: s, next: next || null, last: span, none: none, doses: I.doses ? Math.max(R.length, a && a.doses || 0) : null, test: a && a.test || '' }; };
+    var out = function (s, next, by) { return { state: s, next: next || null, by: !!by, last: span, none: none, doses: I.doses ? Math.max(R.length, a && a.doses || 0) : null, test: a && a.test || '' }; };
     if (e && /^\d{4}-\d\d-\d\d$/.test(e.next || '')) return out(e.next <= T ? 'due' : e.next <= days(T, SOON) ? 'soon' : 'ok', e.next);
     if (I.season) {
       // A season runs from September. From April there is nothing to do until the next one.
@@ -90,6 +93,8 @@
     if (!span) return none ? out('due') : out('unsure');
     var L = lasts(I, x, e || a && a.test && { title: a.test }), first = months(span.from, L[0]), latest = months(span.to, L[1]);
     if (latest <= T) return out('due', latest);
+    // A rough answer that leaves the day open: it is due by the last day that fits, not on the first.
+    if (first > T && first <= days(T, SOON) && latest > days(T, SOON) && span.from !== span.to) return L[0] !== L[1] ? out('unsure', first) : out(latest <= days(T, 370) ? 'soon' : 'ok', latest, true);
     if (first > T) return out(first <= days(T, SOON) ? 'soon' : 'ok', first);
     return out('unsure', first);
   }
@@ -105,14 +110,19 @@
     breast: 'When was your last mammogram?', cervix: 'When was your last cervical screening?', bone: 'Have you had a bone density scan?', lung: 'When was your last lung cancer scan?', aorta: 'Have you had an ultrasound of your belly artery?',
     hepc: 'Have you had a hepatitis C test?', hiv: 'Have you had an HIV test?' };
   var TESTS = { colon: [['Colonoscopy', 'Colonoscopy'], ['Cologuard', 'Stool DNA test, such as Cologuard'], ['FIT', 'Yearly stool test, or FIT']], cervix: [['Pap', 'Pap only'], ['HPV', 'HPV, or both together']] };
-  var WHEN = [['year', 'This year'], ['last', 'Last year'], ['mid', '2 to 5 years ago'], ['long', 'Longer ago'], ['never', 'Never']];
+  // Asked in time gone by, never "this year", which in January says nothing. The steps fit how long the item lasts.
+  var Y1 = ['0-12', 'In the last year'], Y2 = ['12-24', '1 to 2 years ago'], NEVER = ['never', 'Never'];
+  function when(I) {
+    return I.by ? [Y1, ['12-36', '1 to 3 years ago'], ['36-60', '3 to 5 years ago'], ['60-120', '5 to 10 years ago'], ['120-', 'Longer ago'], NEVER] : I.every >= 120 ? [['0-60', 'In the last 5 years'], ['60-120', '5 to 10 years ago'], ['120-', 'Longer ago'], NEVER] :
+      I.k === 'bp' ? [Y1, Y2, ['24-60', '2 to 5 years ago'], ['60-', 'Longer ago']] : I.every > 12 ? [Y1, Y2, ['24-', 'Longer ago'], NEVER] : [['0-6', 'In the last 6 months'], ['6-12', '6 to 12 months ago'], ['12-24', '1 to 2 years ago'], ['24-', 'Longer ago'], NEVER];
+  }
   function item(k) { return ITEMS.filter(function (I) { return I.k === k; })[0] || null; }
   function question(key) {
     if (key === 'smoke') return { title: 'Have you ever smoked?', say: 'Two of the scans are only for people who did.', opts: [['never', 'No, or hardly ever'], ['some', 'Yes, lightly or long ago'], ['heavy', 'Yes, about a pack a day for 20 years, and in the last 15 years']] };
     var k = key.split(':')[0], I = item(k); if (!I) return null;
     if (/:test$/.test(key)) return TESTS[k] ? { title: 'Which test was it?', say: 'It decides when the next one is due.', opts: TESTS[k] } : null;
     return { title: ASK[k], say: I.say + '. ' + (I.series || I.once || I.doses ? 'If you don’t know, that’s fine.' : 'A rough guess is fine.'),
-      opts: I.season ? [['season', 'Since September'], ['before', 'Before that'], ['never', 'Never']] : I.doses ? [['two', 'Both doses'], ['one', 'One dose'], ['never', 'None yet']] : I.series || I.once ? [['yes', 'Yes'], ['never', 'No']] : k === 'bp' ? WHEN.slice(0, 4) : WHEN };
+      opts: I.season ? [['season', 'Since September'], ['before', 'Before that'], ['never', 'Never']] : I.doses ? [['two', 'Both doses'], ['one', 'One dose'], ['never', 'None yet']] : I.series || I.once ? [['yes', 'Yes'], ['never', 'No']] : when(I) };
   }
   function answer(key, c, today, was) {
     var k = key.split(':')[0], I = item(k); if (!I) return null;

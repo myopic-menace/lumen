@@ -137,6 +137,14 @@ public final class RingLinkSim {
             eq("one search", 1, Sim.scans);
             ok("timing line in the ring log", logged("timing: find "));
             ok("pairing skipped the day's measurement setup in its sync", !logged("measurements set to automatic"));
+            // A phone from before some kinds were kept: they come from the archive once, in front, and only from the time the file covers.
+            String had = RingLink.read(ctx, "events.txt"); long t0 = 0; for (String l : had.split("\n")) if (l.startsWith("E ")) { t0 = Long.parseLong(l.split(" ")[2]); break; }
+            RingLink.rawAppend(ctx, "E 72 " + (t0 + 5) + " 0f002a0004001a001d000100\nE 61 " + (t0 + 6) + " 2801\nE 6b " + (t0 - 5) + " 3500\nE 6b " + (t0 + 7) + " 3501\n");
+            RingLink.write(ctx, "filled", ""); RingLink.fill(ctx);
+            String full = RingLink.read(ctx, "events.txt");
+            eq("new kinds come from the archive, the rest stays as it was", "E 72 " + (t0 + 5) + " 0f002a0004001a001d000100\nE 6b " + (t0 + 7) + " 3501\n" + had, full);
+            RingLink.fill(ctx); eq("only once", full.length(), RingLink.read(ctx, "events.txt").length());
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(RingLink.eventsFile(ctx))) { o.write((had + "\n").getBytes("UTF-8")); }
             r.fill(40, 20000);
             long later = sync();
             report.add("a later sync, ring at its saved address: " + s(later));

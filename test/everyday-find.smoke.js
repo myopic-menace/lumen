@@ -73,3 +73,10 @@ for (const [k, say, sheet] of [['weight', 'Log weight', /Weight.*lb|kg/i], ['wat
 a.click('mopen', 'restoreMin'); assert.match(a.text(), /\d min (So far|\w)/); const side = a.html().match(/<svg class="tchart[\s\S]*?<\/svg>/)[0].match(/text-anchor="end">[^<]*/g).map(x => x.slice(18));
 assert.equal(new Set(side).size, side.length, side.join()); assert.deepEqual(a.errors, []);
 console.log('everyday-find: number pages ok');
+
+// 10. A workout under way is one tap back from Today, and one with no sets has nothing to save.
+const lift = LS.migrate({ days: days('heart') }); lift.gymPlan = { on: true }; lift.profile = { setupAt: '2026-01-01T08:00' };
+lift.workout = { kind: 'strength', t0: at('12:00').clock.now - 6e5, i: 0, ex: [{ ex: 'Leg press', exercise: 'Leg press', name: 'Leg press', mode: 'total', target: [10, 10], done: [], cur: { reps: 10, kg: 50 } }] };
+a = app(lift, at('12:00')); a.tab('today'); assert.match(a.text(), /Back to your workout/); a.click('mgymgo'); assert.match(a.text(), /Leg press/); a.click('fwend');
+assert.match(a.text(), /No sets done.*Keep going.*Discard/); assert.doesNotMatch(a.text(), /Save workout/); a.tab('today'); assert.match(a.text(), /Save your workout/); assert.deepEqual(a.errors, []);
+console.log('everyday-find: workout under way ok');

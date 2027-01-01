@@ -181,7 +181,8 @@
     }
     if (typeof r.hrRest === 'number') one('r', 'hrRestSource', Math.round(r.hrRest));
     else one('r', 'hrSource', Array.isArray(r.hrNight) && r.hrNight.length >= 6 ? Math.min.apply(null, r.hrNight.map(function (x) { return x[1]; })) : typeof r.hrLow === 'number' ? Math.round(r.hrLow) : undefined);
-    one('v', 'hrvSource', r.hrv); one('b', 'respSource', r.resp); one('o', 'spo2Source', r.spo2);
+    one('v', 'hrvSource', r.hrv); one('b', 'respSource', r.respHow === 'beats' ? undefined : r.resp); // not an estimate
+    one('o', 'spo2Source', r.spo2);
     one('t', 'tempDevSource', r.tempDev, typeof r.tempC === 'number' && typeof r.tempDev === 'number' ? { base: Math.round((r.tempC - r.tempDev) * 100) / 100 } : null);
     // Running totals: one record over the whole day so far. Its end moves with the clock, so only the value and "still today" are hashed.
     function total(l, from, v) {
