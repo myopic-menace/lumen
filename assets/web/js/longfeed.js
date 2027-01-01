@@ -38,7 +38,7 @@
     return W;
   }
   function slim(p) {
-    return { steps: p.steps.map(function (s) { return { k: s.k, to: s.to, ask: s.ask, goal: s.goal, hist: s.hist || [], state: s.state, eased: !!s.eased, run: s.run || 0, from: r2(s.from), gain: s.gain === null ? null : r2(s.gain) }; }), score: p.score.score };
+    return { steps: p.steps.map(function (s) { return { k: s.k, to: s.to, ask: s.ask, goal: s.goal, hist: s.hist || [], state: s.state, eased: !!s.eased, run: s.run || 0, area: s.area, way: s.way || '', wk: s.wk || 1, sw: s.sw || '', since: s.since || '', from: r2(s.from), gain: s.gain === null ? null : r2(s.gain) }; }), score: p.score.score };
   }
   /* The plan for the week of `day`. saved: { week, prev, now, past } or null; make(monday) gives the plan input for a week,
      { who, weeks, sickNow }. Weeks when Lumen was not opened are worked through in order, so sizes move as they would have.
@@ -56,8 +56,8 @@
       }
     }
     if (!at) at = mon;
-    while (at < mon) { var g = LP.plan(make(at), Object.assign({}, opt, { light: false }), prev); prev = Object.assign(slim(g), { week: at }); at = add(at, 7); }
-    var P = make(mon), plan = LP.plan(P, opt, prev), now = Object.assign(slim(plan), { week: mon });
+    while (at < mon) { var g = LP.plan(make(at), Object.assign({}, opt, { light: false, res: {}, mon: at }), prev); prev = Object.assign(slim(g), { week: at }); at = add(at, 7); }
+    var P = make(mon), plan = LP.plan(P, Object.assign({}, opt, { mon: mon }), prev), now = Object.assign(slim(plan), { week: mon });
     // A first plan made after Tuesday has only part of a week to be followed in, so that week can raise it but not lower it.
     if (saved && saved.week === mon && saved.now ? saved.now.part : !prev && day > add(mon, 1)) now.part = true;
     return { plan: plan, P: P, prev: prev, save: { week: mon, prev: prev, now: now } };

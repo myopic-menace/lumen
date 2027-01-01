@@ -42,7 +42,7 @@ check('those people were given different steps', Object.keys(seen).length >= 5);
 
 /* ---------- a week, and the kind of day ---------- */
 A = open(person());
-check('one step leads, with this week’s progress and what it is worth', count(A, /class="glass card lr-big"/g) === 1 && /This week’s step Easy cardio 120 minutes, 4 walks or rides of 30/.test(A.text()) && /60 of 120 minutes/.test(A.text()) && /points in 3 months/.test(A.text()), A);
+check('one step leads, with this week’s progress and what it is worth', count(A, /class="glass card lr-big"/g) === 1 && /Goal for February \d+ Heart rate asleep from 59 to 57 This week: 120 minutes, 4 walks or rides of 30/.test(A.text()) && /60 of 120 minutes/.test(A.text()) && /points in 3 months/.test(A.text()), A);
 check('the outlook is a range beside doing nothing, and never years', /expect \d+ to \d+ by June 2027/.test(A.text()) && /Change nothing/.test(A.text()), A);
 S = person(); S.gear = { day: DAY, mode: 'push' }; A = open(S);
 check('a Push day makes today bigger and says what it can add', /Push day: 45 easy minutes\. That is 15 more than usual\./.test(A.text()), A);
@@ -88,7 +88,19 @@ check('gym marks are kept, first try beside the newest', /Push-ups in one set Fi
 A = open(person()); A.click('mroadfit'); A.els.view.handlers.change({ target: { id: 'rf-test', value: 'run15', closest: function () { return null; }, getAttribute: function () { return null; } } }); A.flush();
 check('a timed run asks for its time', /Your time, minutes and seconds/.test(A.text()) && clean(A), A);
 A.field('rf-test', 'run15'); A.field('rf-time', '11:30'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();
-check('a timed run counts as a measured test at once', !/Add a fitness test/.test(A.text()) && LS.ofType(A.st(), 'metric').some(function (e) { return /^VO/.test(e.name) && +e.value === 45.5; }) && clean(A), A);
+check('a timed run counts as a measured test at once', !/Fitness test Not yet/.test(A.text()) && LS.ofType(A.st(), 'metric').some(function (e) { return /^VO/.test(e.name) && +e.value === 45.5; }) && clean(A), A);
+
+/* ---------- goals, ways and the one check (Everett's picks, Jan 1 2027) ---------- */
+A = open(person()); A.click('mroadway', 'cardio:steps'); check('a tap changes the way to the same result', /Heart rate asleep from 59 to 57/.test(A.text()) && /This week: [\d,]+ steps a day/.test(A.text()) && A.st().longPlan.ways.cardio.k === 'steps' && clean(A), A);
+A = open(A.st()); check('and it stays that way', /This week: [\d,]+ steps a day/.test(A.text()), A); A.click('mroadstep', 'steps'); A.click('mroadway', 'cardio:easy'); check('its own page changes with it', /120 minutes, 4 walks/.test(A.text()) && /When it changes/.test(A.text()) && clean(A), A);
+S = person({ push: 12, easy: 90 }); A = open(S); check('strength is a number to reach', /Push-ups from 12 to 14/.test(A.text()) && clean(A), A); A.click('mroadway', 'strength:work'); check('heavy work is one of its ways', /digging, hauling or carrying/.test(A.text()) && clean(A), A);
+A.click('mroadgo', 'strength'); check('and starting it runs a timer under a name that counts', A.st().workout && A.st().workout.activity === 'Heavy work' && clean(A), A);
+S = person({ push: 0 }); S.heightCm = 178; LS.add(S, 'weight', { kg: 80 }, { at: DAY + 'T07:00' }); A = open(S);
+check('one short check at a time', count(A, /class="lr-row" data-act="mroadfit" data-id="push"/g) === 1 && /One short check Push-ups in one set/.test(A.text()) && !/Measure your waist|Walk a timed mile/.test(A.text()), A);
+A.click('mroadfit', 'push'); check('it opens with only that on the page', /<h1>Push-ups in one set/.test(A.html()) && !/rf-plank/.test(A.html()) && /Lower until your elbows/.test(A.text()), A);
+A.field('rf-push', '18'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back(); check('once done, no second check the same day', !/One short check/.test(A.text()) && clean(A), A);
+S.restDays = {}; S.restDays[DAY] = 1; A = open(S); check('nothing that takes effort on a rest day', !/Push-ups in one set<\/b>/.test(A.html().split('lr-folds')[0]) && /blood pressure/i.test(A.text()), A);
+A = open(person()); var step = /<b>Today: ([^.]+)\./.exec(A.html()), sat = open(person({ end: '2026-12-15' }), '2026-12-15'); var word = (/<b>Today: ([^.]+)\.</.exec(sat.html()) || [])[1]; sat.back(); check('Today says the same next step as the roadmap', !word || new RegExp(word).test(sat.text()), sat);
 
 /* ---------- starting ---------- */
 A = open(person()); A.click('mroadstep', 'easy'); check('a step no longer offers a habit', !/habit/i.test(A.text()), A);
