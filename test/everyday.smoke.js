@@ -59,4 +59,9 @@ check('at 1:30 AM the bedtime dose is first', A.html().indexOf('supp:bedtime') >
 check('no errors at night', !A.errors.length, A);
 // The same push-ups count whether they were sets or minutes.
 ['Push-ups', 'pull ups', 'Sit-ups', 'Squats', 'Lunges', 'Plank', 'Burpees'].forEach(w => check(w + ' as minutes work the muscles', MU.level({ type: 'workout', name: w, min: 10 }) === 2, A)); ['Squash', 'Walk'].forEach(w => check(w + ' does not', MU.level({ type: 'cardio', activity: w, min: 30 }) === 0, A));
+// 0.151.2: what the ring notices by itself is never due on Log, and its Walking is the Walk already offered.
+const W = base(); for (let i = 1; i < 15; i++) LS.add(W, 'cardio', { activity: 'Walking', min: 12, source: 'device' }, { at: ago(i) + 'T11:20' }); LS.add(W, 'cardio', { activity: 'Walk', min: 30 }, { at: ago(2) + 'T18:00' });
+A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html().split('ll-list')[1] || '').split('ll-plus')[0]), A); A.click('llkind', 'move'); check('walking is offered once', (A.html().match(/data-act="llact" data-id="Walk/g) || []).length === 1, A);
+// A journal entry is called that once saved, not by its whole text.
+A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field('ll-text', 'Quiet day.'); A.click('llnote'); check('the journal says it is logged', /Journal logged/.test(A.els.toast.innerHTML) && live(A, 'note').length === 1, A);
 console.log(n + ' everyday logging checks passed');

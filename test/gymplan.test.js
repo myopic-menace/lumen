@@ -13,6 +13,8 @@ t('the two sessions take turns, and a missed day skips neither', () => {
   log.push({ day: D, exercise: 'Shoulder press' }, { day: D, exercise: 'Leg press' }); assert.strictEqual(G.which(log), 'B');
   assert.deepStrictEqual(G.week(D, log, add(D, 4), d => d === D ? { str: 30 } : {}).map(x => x.s || '-'), ['A', '-', '-', '-', 'B', '-', 'A']);
   assert.deepStrictEqual(G.week(D, log, add(D, 1), d => d === D ? { str: 30 } : {}).map(x => x.s || '-'), ['A', '-', 'B', '-', 'A']);
+  assert.deepStrictEqual(G.week(D, log, D, d => d === D ? { mod: 20 } : {}).slice(0, 5).map(x => x.kind + (x.done ? '!' : '')), ['lift', 'easy', 'lift', 'free', 'lift'], 'a walk in the morning counts as easy and leaves the lifting');
+  assert.strictEqual(G.week(D, log, add(D, 1), d => d === D ? { mod: 20 } : {})[1].kind, 'lift', 'and a lifting day that went by with only a walk moves to the next day');
   log.push({ day: add(D, 2), exercise: 'seated row' }); assert.strictEqual(G.which(log), 'A');
   log.push({ day: add(D, 4), exercise: 'Seated row', del: true }); assert.strictEqual(G.which(log), 'A');
 });

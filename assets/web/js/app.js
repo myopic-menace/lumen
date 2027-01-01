@@ -943,10 +943,11 @@
   // What is open in the sheet over Today: 'score' (the dial in ringSel; 'move' opens Movement's), 'body', 'floor', 'train' or 'mode'.
   var sheet = null, sheetIn = false;
   // The notes under a readiness score: its own, then the night's, because readiness is built on that night. Movement's
-  // notes stay on the Movement sheet (0.78: its note on the days it counts was showing under Readiness).
+  // notes stay on the Movement sheet (0.78: its note on the days it counts was showing under Readiness), and the limit on
+  // an estimated night is about the Sleep score alone.
   function dayNotes(sc) {
     var notes = [];
-    ['readiness', 'sleep'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); });
+    ['readiness', 'sleep'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0 && !/^An estimated night stops at/.test(n)) notes.push(n); }); });
     return notes;
   }
   // What sleep debt is measured against on a day, in hours: the person's own usual sleep (SC.sleepNeed), not the
@@ -3235,7 +3236,7 @@
     var h = skyBox + dayHead(days, isToday) + (isToday ? supportCard() + ringNote() : '');
     // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads with its note beside the number; Sleep and Movement sit
     // under it as two tiles. The scores are the actual ones, missing and rest states included.
-    var notes = sc.readiness.notes.concat(sc.sleep.notes).filter(function (n, j, a) { return a.indexOf(n) === j; });
+    var notes = dayNotes(sc);
     // Readiness reads the heart alone (Everett's scoring), so a short night has to be said beside a good number.
     h += skHero(cur, r, sc, isToday, skNews(notes, sc.readiness.score)) + (isToday && nightCard() || staleNote(cur, r, isToday)) + (isToday ? safetyCard() + (cycleOn() ? cycleTodayCard() : '') : '') +
       '<div class="sk-tiles">' + skTile('sleep', cur, r, sc, isToday) + skTile('activity', cur, r, sc, isToday) + '</div>';
@@ -5870,7 +5871,7 @@
   }
   // " logged at 1:05 PM", or on an earlier day " logged for Tue, Dec 8, 1:05 PM".
   function loggedWhen(e) { return ' logged ' + (e.day === today() ? 'at ' : 'for ' + nice(e.day, true) + ', ') + clock(e.at.slice(11)); }
-  function loggedText(e) { return fmtEntry(e).name + loggedWhen(e); }
+  function loggedText(e) { return (e.type === 'note' ? 'Journal' : fmtEntry(e).name) + loggedWhen(e); }
   function fmtEntry(e) {
     if (CR.isCare(e)) return { name: CR.title(e), detail: CR.detail(e) };
     var T = LS.TYPES[e.type], bits = [];
@@ -7914,7 +7915,7 @@
     let none = '<p class="muted">No matching events</p>';
     if (term.length >= 4) {
       const r = hear(term);
-      none = r.left.length && !r.unknown.length ? '<p class="muted">' + (r.other ? 'That isn’t food. Supplements, medicines and exercise have their own pages in Log.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(q) ? none + guessRow(query) : none;
+      none = r.left.length && !r.unknown.length ? '<p class="muted">' + (r.other ? 'Lumen can’t log that from words. Clear the box to pick it from the list.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(q) ? none + guessRow(query) : none;
     }
     return none;
   }
@@ -8016,7 +8017,7 @@
     due('size', ms, { icon: 'tape', name: 'Body size', sub: lm ? cap(lm.site) + ' ' + toShow({ unit: 'cm' }, lm.cm) + ' ' + LS.shownUnit('cm', S.units) + ' · ' + llAgo(lm.day) : '', sheet: 'size' }, 3);
     due('checkin', LS.ofType(S, 'mood').filter(function (e) { return !e.src || e.src === 'lumen'; }), { icon: 'face', name: 'Check-in', sub: '', sheet: 'checkin' });
     if (!(isT && (S.restDays || {})[d]) && !unwell(d)) {
-      var acts = {}; llEx().forEach(function (e) { var k = llExName(e); (acts[k] = acts[k] || []).push(e); });
+      var acts = {}; llEx().forEach(function (e) { if (e.source === 'device' || /^(ring|hc)$/.test(e.src || '')) return; var k = llExName(e); (acts[k] = acts[k] || []).push(e); });
       Object.keys(acts).forEach(function (n) { due('move:' + n, acts[n], { icon: cardioIcon(n)[0], name: n, sub: LR.mid(acts[n].slice(-14).map(function (e) { return e.min; })) + ' min', sheet: 'move', arg: n }, 8); });
       var lifts = [7, 14, 21, 28].filter(function (n) { return LS.forDay(S, SC.addDays(d, -n)).some(function (e) { return e.type === 'strength'; }); }).length;
       if (lifts >= 2) put({ key: 'lift', icon: 'lift', name: 'Lifting', sub: '', min: 1020, done: !!S.workout || es.some(function (e) { return e.type === 'strength'; }), go: ['flift'] });
@@ -8123,7 +8124,9 @@
   /* ----- small parts ----- */
   // Every exercise with minutes, oldest first. Typed ones ("yard work 1 hour") are saved as workouts, the rest as cardio.
   function llEx() { return LS.ofType(S, 'cardio').concat(LS.ofType(S, 'workout')).filter(function (e) { return e.min > 0 && llExName(e); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
-  function llExName(e) { return String(e.activity || e.name || ''); }
+  // Health Connect says Walking where Lumen says Walk: one exercise, offered once.
+  var LLSAME = { Walking: 'Walk', Running: 'Run', Biking: 'Cycle', Hiking: 'Hike', Rowing: 'Row' };
+  function llExName(e) { var n = String(e.activity || e.name || ''); return LLSAME.hasOwnProperty(n) ? LLSAME[n] : n; }
   function llActs(all) {
     var n = {}, l; llEx().slice(-60).forEach(function (e) { var k = llExName(e); n[k] = (n[k] || 0) + 1; });
     l = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 4);

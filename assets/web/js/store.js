@@ -294,6 +294,8 @@
       if (r && r.src === 'ring' && r.sleepSource === 'ring' && r.stagesMissing && r.timeInBed > 0 && r.timeInBed < 3 * 3600)
         ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
     });
+    // 0.151.1: a saved food without a unit could be logged, and saved again, with the word "undefined" as its unit.
+    S.log.concat(S.items.food).forEach(function (e) { if (e && e.unit === 'undefined') { if (e.type === 'food') e.unit = 'serving'; else delete e.unit; } });
     S.v = SCHEMA;
     return S;
   }
