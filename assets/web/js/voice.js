@@ -286,8 +286,8 @@
   function many(u) { return /^(oz|g|kg|lb|ml|tbsp|tsp|fl oz|l)$/.test(u) || /[^s]s$/.test(u) ? u : /(ch|sh|x|ss)$/.test(u) ? u + 'es' : /[^aeiou]y$/.test(u) ? u.slice(0, -1) + 'ies' : /^(small|medium|large|regular|grande|tall|venti)$/.test(u) ? u : u === 'loaf' ? 'loaves' : u + 's'; }
   // "2 slices · about 620 kcal"
   function foodLine(f, about) {
-    var u = String(f.unit || 'serving').replace(/ \(.*\)$/, '');
-    return f.qty + ' ' + (f.qty > 1 ? many(u) : u) + (f.kcal !== undefined ? ' · ' + (about ? 'about ' : '') + String(f.kcal).replace(/\B(?=(\d{3})+$)/g, ',') + ' kcal' : '');
+    var a = (root.LumenFoodName || require('./foodname.js')).amount(f.qty, f.unit || 'serving'), u = a[1].replace(/ \(.*\)$/, '');
+    return a[0] + ' ' + (a[0] > 1 ? many(u) : u) + (f.kcal !== undefined ? ' · ' + (about ? 'about ' : '') + String(f.kcal).replace(/\B(?=(\d{3})+$)/g, ',') + ' kcal' : '');
   }
 
   /* Returns { items: [{ type, fields, label, detail, itemId?, guess?, est?, like? }], unknown: [phrase], meal }.

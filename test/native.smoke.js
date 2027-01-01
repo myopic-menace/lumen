@@ -70,7 +70,7 @@ function toast() { return els.toast.textContent; }
 
 ctx.__lumenBoot('T');
 click({ 'data-tab': 'data' }, els.tabs);
-check('the Settings list says internet is on only for food search', /· internet on only for food search ·/.test(html()));
+check('the Settings list says internet is on only for food search', /Internet is on only for food search/.test(html()));
 // 0.82: with a phone, the ring card on top is the one door to the ring page; the Data list no longer repeats it.
 check('the ring has one door in Settings: the card on top, not also a row under Data', /class="glass card rtop"[\s\S]*Ring<\/b><i>Five short steps, about five minutes/.test(html()) && !/Ring<\/b><i>Not set up yet/.test(html()) && (html().match(/data-act="xset" data-id="ring"/g) || []).length === 2);
 click({ 'data-act': 'xset', 'data-id': 'export' });
@@ -151,7 +151,7 @@ flush(function () {
                 click({ 'data-tab': 'data' }, els.tabs);
                 var setList = html();
                 click({ 'data-act': 'xset', 'data-id': 'food' });
-                check('food search starts on and says so', /Search food databases online/.test(html()) && /internet on only for .*food search/.test(setList) && /Food<\/b><i>Online search on/.test(setList));
+                check('food search starts on and says so', /Search food databases online/.test(html()) && /Internet is on only for .*food search/.test(setList));
                 // 0.55: your own free FatSecret and USDA keys
                 check('Food search offers your own free keys, FatSecret first', /Your own free keys/.test(html()) && /id="fs-key"/.test(html()) && /id="fs-sec"/.test(html()) && /id="fdc-key"/.test(html()) && /Searching USDA, Open Food Facts\./.test(html()));
                 els['fs-key'] = { value: 'abc123' }; els['fs-sec'] = { value: '' }; els['fdc-key'] = { value: '' };

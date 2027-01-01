@@ -22,7 +22,7 @@ check('after days away the page names the week it shows', /Time asleep · Dec 15
 
 // Score sheets.
 A = open(); A.ring('sleep'); t = A.text(); let h = A.html();
-check('where the night came from is folded', /<summary>Where this comes from<\/summary>/.test(h) && t.indexOf('Measured by') > t.indexOf('Where this comes from'), t);
+check('where the night came from is folded', /data-fold="[^"]*"><summary><b>What made it[\s\S]*Where this comes from/.test(h) && t.indexOf('Measured by') > t.indexOf('Where this comes from'), t);
 check('the change in scoring is said until it is opened', /Scoring has changed/.test(t), t);
 A.click('xscorecmp'); A.click('go', 'today'); A.back && A.back();
 const seen = JSON.parse(A.state); A = app(Object.assign(seen), { clock: { now: at(21, 18) } }); A.ring('sleep');

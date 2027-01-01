@@ -42,6 +42,7 @@ A = typed('plank 1:30'); check('1:30 is a length here', live(A)[0].sets[0].secs 
 [['ibuprofen 400', 400, 'mg'], ['2 advil', 2, 'tablet'], ['took 2 tylenol at 3pm', 2, 'tablet']].forEach(x => { const A = typed(x[0]), e = live(A)[0]; check(x[0], e.type === 'supplement' && e.dose === x[1] && e.unit === x[2] && !(A.st().items.supplement || []).length, A); });
 
 // A line on Log that can wait.
+const BP = require('../assets/web/js/bp.js');
 const S = base(); for (let i = 1; i < 15; i++) LS.add(S, 'weight', { kg: 80 }, { at: ago(i) + 'T07:10' });
 A = open(S); const due = A => A.html().includes('data-act="lldo" data-id="weight"'); check('weight is due', due(A), A); A.click('llmore', 'weight'); check('its time opens the choices', /Not today/.test(A.text()), A);
 A.click('llnot', 'weight'); check('Not today takes it off', !due(A) && !/ll-sheet/.test(A.html()), A); A.undo(); check('and Undo puts it back', due(A), A); A.click('llmore', 'weight'); A.click('llnot', 'weight'); A.tab('today'); check('Today leaves it alone too', !/data-id="weight"/.test(A.html()), A);
@@ -55,6 +56,25 @@ A = open(F); const rows = A => (A.html().split('class="glass ll-list"')[1] || ''
 A.click('lldo', 'missed:r1'); check('it opens the times', /7:00 AM/.test(A.text()) && /Had all 4/.test(A.text()), A); A.click('llslotat', 'r1@09:00'); A.flush(); check('a tap logs one at its time and the sheet stays', live(A).length === 1 && live(A)[0].at === DAY + 'T09:00' && /Had all 3/.test(A.text()), A);
 check('the time is said once', /Huel logged at 9:00 AM/.test(A.els.toast.innerHTML.replace(/<[^>]+>/g, '')) && !/9:00 Huel/.test(A.els.toast.innerHTML), A);
 A.click('llslotall', 'skip'); check('the rest can be let go together', rows(A) === 1 && !/ll-sheet/.test(A.html()), A); A.undo(); check('and brought back', /Huel ×3/.test(A.text()), A); A.click('llmore', 'missed:r1'); A.click('llslotall', 'had'); A.flush(); check('or logged together, each at its time', live(A).length === 4 && live(A).some(e => e.at === DAY + 'T13:00') && rows(A) === 1, A); A.undo(); check('with one Undo', live(A).length === 1, A);
+
+// Typed in the plus, a saved food or a dose is one tap, and each Huel logs itself.
+const two = base(), huels = ['Huel Cookies & Cream Drink - Black Edition', 'Huel Black Edition Ready-to-drink Strawberry Banana'].map((name, i) => LS.saveItem(two, 'food', { name, qty: 1, unit: 'bottle', kcal: 400 + i }));
+LS.saveItem(two, 'supplement', { name: 'Example complex with one thing and another', dose: 2, unit: 'capsule', tod: 'morning', daily: true });
+A = open(two); h = search(A, 'huel'); check('both are there by short name and kind', /<b>Huel<\/b><i>Cookies &amp; Cream/.test(h) && /<b>Huel<\/b><i>Strawberry Banana/.test(h) && !/Black Edition/.test(h), A);
+A.click('llfood', huels[1].id); A.flush(); check('a tap logs the one tapped, whole name kept', live(A).length === 1 && live(A)[0].name === huels[1].name && live(A)[0].kcal === 401 && !/ll-sheet/.test(A.html()), A);
+A.undo(); check('with Undo', !live(A).length, A);
+h = search(A, 'example com'); check('a dose too', /data-act="llsuppgo"/.test(h) && /<b>Example complex<\/b>/.test(h), A); A.click('llsuppgo', (h.match(/data-act="llsuppgo" data-id="([^"]+)"/) || [])[1]); A.flush();
+check('it is taken, whole name kept', live(A).length === 1 && live(A)[0].name === 'Example complex with one thing and another', A); check('and not offered twice', !/llsuppgo/.test(search(A, 'example com')), A);
+huels.forEach((f, i) => LS.logSaved(two, 'food', f.id, { at: DAY + 'T0' + (6 + i) + ':00' })); A = open(two); A.click('lldone'); A.click('llmany', (A.html().match(/data-act="llmany" data-id="([^"]+)"/) || [])[1]);
+check('two kinds in one line leave Log again to each of them', /ll-sheet/.test(A.html()) && /Strawberry Banana/.test(A.html()) && !/data-act="llagain"/.test(A.html()), A);
+check('no meal names', !/breakfast|lunch|dinner/i.test(A.text()), A);
+
+// The symbols at the bottom: what is used most, in one order.
+const dock = A => A.html().split('class="ll-foot"')[1].match(/data-act="llkind" data-id="\w+"/g).map(x => x.match(/id="(\w+)/)[1]).join(), D1 = base();
+for (let i = 1; i < 20; i++) LS.add(D1, 'water', { ml: 500 }, { at: ago(i) + 'T09:00' }); LS.add(D1, 'weight', { kg: 80 }, { at: ago(3) + 'T08:00' }); BP.add(D1, { sys: 120, dia: 80 }, { at: ago(4) + 'T08:00' }); BP.add(D1, { sys: 120, dia: 80 }, { at: ago(6) + 'T08:00' });
+check('drinks most days, one weight', dock(open(D1)) === 'food,drink,bp,weight', dock(open(D1)));
+LS.saveItem(D1, 'food', { name: 'Oats', qty: 1, unit: 'bowl', kcal: 300 }); for (let i = 1; i < 20; i++) ['food', 'supplement'].forEach(t => LS.add(D1, t, { name: 'Oats' }, { at: ago(i) + 'T08:00' }));
+check('the one measured least gives way', dock(open(D1)) === 'food,drink,supp,bp', dock(open(D1)));
 
 // After midnight the evening comes before the morning.
 const M = base(); [['Alpha', 'morning'], ['Gamma', 'bedtime']].forEach(x => LS.saveItem(M, 'supplement', { name: x[0], dose: 1, unit: 'capsule', tod: x[1], daily: true })); A = app(JSON.parse(JSON.stringify(M)), { clock: { now: new Date(2026, 2, 19, 1, 30).getTime() } }); A.tab('log');

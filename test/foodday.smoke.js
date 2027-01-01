@@ -55,28 +55,28 @@ run(evState, function (A) {
   A.click('lzskip', 'r1@11:00');
   check('0.98: Skip on the Today card puts it away, and the unlogged 9:00 or 7:00 does not come back', !/data-act="lzhad"/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
-  check('0.98: the Food page shows it as skipped, and it still counts as not eaten', /class="fd-row skipped"/.test(A.html()) && /2 of 5 today/.test(A.html()));
+  check('0.98: the Food page shows it as skipped, and it still counts as not eaten', /class="fd-row skipped"/.test(A.html()) && count(/class="fd-ck on"/g, A.html()) === 2);
 });
 
 run(evState, function (A) {
 check('Today has one card, with the meal that is due as one tap', (A.html().match(/day-line/g) || []).length === 1 && /data-act="daydo" data-id="food:/.test(A.html()) && !/usuals|fd-next/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
-  check('the Food page shows calories only up top', /<div class="logstats n1"[^>]*><div><b>805<\/b><span>kcal<\/span>/.test(h));
+  check('the Food page says the day\'s calories once', /Today<\/span><span class="small">805 kcal<\/span>/.test(h) && count(/805/g, h.split('data-fold="food:nutri"')[0]) === 1);
   check('no breakfast, lunch or dinner headings on Ev\'s phone', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h));
-  check('the Huel Shake checklist: 2 of 5 today, five rows, 11:00 due with Had It', /<h2[^>]*>Huel Shake<\/h2><small class="muted">2 of 5 today/.test(h) && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lzhad" data-id="r1@11:00"/.test(h));
-  check('done rows say when, later rows say their time', /<b>7:00 Shake<\/b><small>Had it 7:04 AM/.test(h) && /<b>1:50 Shake<\/b><small>1:50 PM/.test(h));
-  check('Search and Scan lead the page, then favorites (not the shake itself), then the checklist', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('data-act="lzscan"') && h.indexOf('data-act="lzscan"') < h.indexOf('class="glass card fd-rt"') && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h) && h.indexOf('data-act="lzfind"') < h.indexOf('class="logstats'));
-  check('Today so far is in time order', /Today so far/.test(h) && h.indexOf('7:04 AM') < h.indexOf('9:10 AM') && h.indexOf('9:10 AM') < h.indexOf('9:40 AM'));
-  check('Arrange your day shows Set Times chosen', /Arrange your day/.test(h) && /data-act="lzmode" data-id="times" class="on"/.test(h));
+  check('the Huel Shake checklist: two ticks, five rows, 11:00 due', /<span class="kicker">Huel<\/span>/.test(h) && count(/class="fd-ck on"/g, h) === 2 && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lztick" data-id="r1@11:00"/.test(h));
+  check('each row is its time', /<b>7:00 AM<\/b><\/button>/.test(h) && /<b>1:50 PM<\/b><\/button>/.test(h));
+  check('Search and Scan lead the page, then favorites (not the shake itself), then the checklist', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('data-act="lzscan"') && h.indexOf('data-act="lzscan"') < h.indexOf('class="glass card ql fd-rt"') && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h));
+  check('a shake with a tick is not listed a second time', /data-act="ledit" data-id="a3"/.test(h) && !/data-act="ledit" data-id="a1"/.test(h));
+  check('Arrange your day shows Set Times chosen', /<b>Meal times<\/b><i>Set times/.test(h) && /data-act="lzmode" data-id="times" class="on"/.test(h));
   A.click('lzhad', 'r1@11:00');
   var s = A.saved(), e = s.log.filter(function (x) { return x.slot === 'r1@11:00' && !x.del; })[0];
   check('Had It logs the shake now, from the saved food, tied to its slot', e && e.at === TODAY + 'T11:24' && e.kcal === 400 && e.name === 'Huel Shake');
-  check('now it says 3 of 5 and the Today card has nothing due', /3 of 5 today/.test(A.html()));
+  check('now three are ticked', count(/class="fd-ck on"/g, A.html()) === 3);
   A.click('lzopen', 'r1@13:00');
   check('tapping a row opens its chips in place', /class="chips fd-chips fd-in"/.test(A.html()) && /data-act="lznow" data-id="r1@13:00">Now/.test(A.html()) && /data-act="lzat" data-id="r1@13:00">At 1:00/.test(A.html()) && /data-act="lzhalf"/.test(A.html()) && /data-act="lzskip"/.test(A.html()) && /data-act="lzother"/.test(A.html()));
   A.click('lzskip', 'r1@13:00');
-  check('Skip marks it skipped, saved, never missed', /<b>1:00 Shake<\/b><small>Skipped/.test(A.html()) && (A.saved().foodSkip[TODAY] || []).indexOf('r1@13:00') >= 0);
+  check('Skip marks it skipped, saved, never missed', /<b>1:00 PM<\/b><i>Skipped/.test(A.html()) && (A.saved().foodSkip[TODAY] || []).indexOf('r1@13:00') >= 0);
   A.click('lztick', 'r1@13:00');
   check('ticking a skipped one undoes the skip', !A.saved().foodSkip || !(A.saved().foodSkip[TODAY] || []).length);
   A.click('lzhalf', 'r1@13:50');
@@ -85,7 +85,7 @@ check('Today has one card, with the meal that is due as one tap', (A.html().matc
   A.click('lztick', 'r1@13:50');
   check('ticking a done one takes it back', !A.saved().log.some(function (x) { return x.slot === 'r1@13:50' && !x.del; }));
   A.click('lzother', 'r1@13:00');
-  check('Other Food opens the food search for that slot', /Add lunch/.test(A.html()));
+  check('Other Food opens the food search for that slot', /Add food/.test(A.html()));
   A.click('lfood', 'fcof');
   var oth = A.saved().log.filter(function (x) { return x.name === 'Black Coffee' && x.slot === 'r1@13:00' && !x.del; })[0];
   check('what you add there counts for that slot', !!oth);
@@ -111,7 +111,7 @@ run(evState, function (A) {
   A.tab('today');
   check('0.113.1: Today no longer asks for the 11:00 shake, nor for the 1:00 one ahead of time', !/fd-next/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
-  check('0.113.1: the checklist ticks it', /3 of 5 today/.test(A.html()) && /<b>11:00 Shake<\/b><small>Had it 11:24 AM/.test(A.html()));
+  check('0.113.1: the checklist ticks it', count(/class="fd-ck on"/g, A.html()) === 3);
   A.click('lzhad', 'r1@11:00');
   check('0.113.1: and it can not be logged twice from there', A.saved().log.filter(function (x) { return x.name === 'Huel Shake' && !x.del; }).length === 3);
 });
@@ -122,7 +122,7 @@ bowl.log.push({ id: 'a4', type: 'food', name: 'Rice Bowl', kcal: 330, meal: 'lun
 run(bowl, function (A) {
   check('0.115.1: Today does not ask for the 11:00 shake after a meal', !/fd-next/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
-  check('0.115.1: the checklist closes it, not missed, and counts 2 of 4', /2 of 4 today/.test(A.html()) && /<b>11:00 Shake<\/b><small>Covered by other food/.test(A.html()) && !/Not logged/.test(A.html()));
+  check('0.115.1: the checklist closes it, not missed, and says so', count(/class="fd-ck on"/g, A.html()) === 2 && /<b>11:00 AM<\/b><i>Other food/.test(A.html()) && !/Not logged/.test(A.html()));
   A.click('lzopen', 'r1@11:00');
   check('0.115.1: it can still be logged, with nothing to skip', /data-act="lznow" data-id="r1@11:00"/.test(A.html()) && !/data-act="lzskip"/.test(A.html()));
 });
@@ -150,8 +150,8 @@ run(newState, function (A) {
   check('a phone that never chose has no meal card on Today', !/class="glass card fd-next"/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food');
   var h = A.html();
-  check('no Breakfast, Lunch, Dinner or Snack sections until you opt in', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h) && /class="diary-meal glass fd-list"/.test(h) && /Greek Yogurt/.test(h));
-  check('Search and Scan are at the very top', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('Today so far') && /data-act="lzscan"/.test(h));
+  check('no Breakfast, Lunch, Dinner or Snack sections until you opt in', !/<h2>Breakfast<\/h2>/.test(h) && !/<h2>Lunch<\/h2>/.test(h) && /class="glass card ql fd-list"/.test(h) && /Greek Yogurt/.test(h));
+  check('Search and Scan are at the very top', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('data-fold="food:nutri"') && /data-act="lzscan"/.test(h));
   check('Arrange your day has List chosen', /data-act="lzmode" data-id="timeline" class="on"/.test(h));
   A.click('lzmode', 'meals');
   check('choosing Meals brings the sections back, saved for this phone', A.saved().foodDay.mode === 'meals' && /<h2>Breakfast<\/h2>/.test(A.html()));

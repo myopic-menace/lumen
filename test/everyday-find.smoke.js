@@ -24,17 +24,17 @@ assert.match(find('hrv'), /<b>HRV<\/b>/); assert.deepEqual(a.errors, []);
 // 3. The evening review: set meal times that went by are one tap, and no food is said once.
 const meal = () => { const S = LS.migrate({ days: days('heart') }), f = LS.saveItem(S, 'food', { name: 'Oat shake', qty: 1, unit: 'bottle', kcal: 400 }); S.foodDay = { mode: 'times', routines: [{ id: 'r1', food: f.id, name: f.name, times: ['09:00', '12:00', '15:00'] }] }; return S; };
 a = app(meal(), at('21:00')); a.tab('today'); a.click('qstart', 'evening');
-assert.doesNotMatch(a.text(), /Food entries/); assert.match(a.text(), /No food logged today/); assert.match(a.text(), /Had Shake ×3/);
+assert.match(a.text(), /Still missing Food None logged/); assert.match(a.text(), /Had Shake ×3/);
 a.click('qslots', 'had');
 const ate = a.st().log.filter(e => e.type === 'food' && !e.del); assert.deepEqual(ate.map(e => e.at.slice(11, 16)).sort(), ['09:00', '12:00', '15:00']);
-assert.match(a.text(), /3 Food entries/); assert.match(a.text(), /Is all your food logged\?/); assert.doesNotMatch(a.text(), /No food logged today/); assert.deepEqual(a.errors, []);
+assert.match(a.text(), /All your food logged\? 3 entries/); assert.doesNotMatch(a.text(), /None logged/); assert.deepEqual(a.errors, []);
 // Before the first meal time, and for someone with no set times, the plain choices stay.
 a = app(LS.migrate({ days: days('heart') }), at('21:00')); a.tab('today'); a.click('qstart', 'evening'); assert.match(a.text(), /Add it/); assert.doesNotMatch(a.text(), /Had .*×/);
 console.log('everyday-find: ok');
 
 // 4. A morning without a night says why on the sheets, with the sync one tap away. 5. A weight typed for calories is not asked for again.
 const none = days('heart'); delete none[T];
-a = app(LS.migrate({ days: none }), at('08:00')); a.tab('today'); assert.match(a.text(), /The newest night is yesterday’s/);
+a = app(LS.migrate({ days: none }), at('08:00')); a.tab('today'); assert.match(a.text(), /No night yet today Yesterday/);
 for (const k of ['readiness', 'sleep']) { a.ring(k); assert.match(a.text(), /No data.*The score (comes|needs)/); a.back(); }
 assert.deepEqual(a.errors, []);
 const kg = LS.migrate({ days: days('heart') }); kg.hrAge = 40; kg.sex = 'm';

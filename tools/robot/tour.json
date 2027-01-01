@@ -10,7 +10,7 @@
     { "name": "Trends", "steps": ["Trends"], "see": "Open your roadmap|Heart and recovery" },
     { "name": "Settings", "steps": ["Settings"], "see": "Goals and units", "explore": 30 },
     { "name": "Search", "steps": ["Search Lumen", "type:sleep"] },
-    { "name": "Readiness", "steps": ["~^Readiness"], "see": "HRV" },
+    { "name": "Readiness", "steps": ["~^Readiness"], "see": "HRV|What made it" },
     { "name": "Sleep", "steps": ["~^Sleep \\d"], "see": "Deep|REM" },
     { "name": "Movement", "steps": ["~^Movement \\d"] },
     { "name": "Daily timeline", "steps": ["Search Lumen", "type:daily timeline", "~^Daily timeline Your"], "see": "Previous day" },
