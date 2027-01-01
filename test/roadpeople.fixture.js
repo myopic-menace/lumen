@@ -15,6 +15,7 @@ function person(R, needed) {
   var who = { age: Math.round(U(20, 82)), sex: pick(['m', 'f']), okHard: pick([true, true, null, false]) }, noSteps = R() < 0.1;
   var w = weeks({ sd: q(105, 12), h: q(5, 8), dsd: q(95, 18), eff: q(76, 94), on: U(21.5, 25.5), bpm: q(74, 46), mod: Math.max(0, q(-60, 330)), vig: Math.max(0, q(-60, 85)), str: Math.max(0, q(-30, 110)), steps: q(1800, 12500) }, Math.floor(U(1, 14)));
   if (R() < 0.45) { who.vo2 = needed(50, who.age, who.sex) * q(0.7, 1.45); who.vo2wk = Math.floor(U(0, 70)); }
+  if (R() < 0.5) who.push = Math.round(Math.max(0, q(-5, 45)));
   if (noSteps) w.forEach(function (x) { x.steps = null; });
   if (R() < 0.08) w[w.length - 1].sick = true; if (R() < 0.05) w[w.length - 1].away = true;
   return { who: who, weeks: w, sickNow: R() < 0.04 };
