@@ -5,6 +5,7 @@
 
    Read besides that model, each only when it is there:
      m.now   { k, step, why, act, id, btn, alts: [{ k, name }], mode } what leads today, already decided and worded
+     m.front { kind, k, step, why, act, id, btn, alts: [{ act, id, btn }] } a slide, a check or something past exercise (longpick.js)
      m.goals [{ words, from, to, now, unit, by, state, step: { k } }] results to reach, the biggest first
      m.dots  seven of 'done' | 'plan' | 'spare' | '', Monday first    m.spare { left, of }
      m.sizeOn, m.size  ask for next week's size; 'less' | 'same' | 'more' once chosen   m.check { title, time, act, id }
@@ -51,9 +52,17 @@
   /* ---------- the one thing ---------- */
   function lead(m) { return m.plan.steps.filter(function (s) { return !s.paused; })[0]; }
   function next(m) { var D = dots(m), i = D.indexOf('plan', today(m) + 1); return i < 0 ? '' : ' Next: ' + DAY[i] + '.'; }
-  function now(m) {
+  // A body sliding for months, one short check or something past exercise goes first, and the day's own step waits in a
+  // row below. Never while unwell, nor in a tired or lighter week, on a trip or easing back, when only a slide is worth the ask.
+  function ahead(m) {
+    var f = m.front, o = day(m); if (!f || f.kind === 'step' || !m.r || m.sample || o.mode === 'sick') return null;
+    return f.kind !== 'slide' && (o.tired || m.light || o.mode === 'trip' || o.mode === 'back' || m.plan.mode === 'return') ? null : f;
+  }
+  function now(m) { var f = ahead(m); return f ? Object.assign({}, f, { mode: f.kind, kick: f.kind === 'check' ? 'One short check' : 'First' }) : day(m); }
+  // What the day itself asks.
+  function day(m) {
     if (m.now) return m.now;
-    var o = worked(m); if (m.light && o.mode !== 'sick' && !/lighter/.test(o.why)) o.why = (o.why + ' A lighter week, and it counts.').trim(); return o;
+    var o = worked(m), f = m.front; if (f && f.kind === 'step' && f.k === o.k && f.why && o.why === WHY[o.k]) o.why = f.why; if (m.light && o.mode !== 'sick' && !/lighter/.test(o.why)) o.why = (o.why + ' A lighter week, and it counts.').trim(); return o;
   }
   function worked(m) {
     var d = m.day, s = lead(m), P = m.plan, D, n, o = { k: '', step: '', why: '', act: '', id: '', btn: '', alts: [] };
@@ -76,10 +85,10 @@
     return Object.assign(o, { mode: 'hold', step: 'Keep your week as it is', why: 'Everything that still earns points is in place.' });
   }
   function alts(m, o) {
-    var L = (o.alts || []).map(function (a) { return ['mroadalt', a.k, a.name]; });
+    var L = (o.alts || []).map(function (a) { return a.act ? [a.act, a.id, a.btn, a.act === 'bsmoke'] : ['mroadalt', a.k, a.name]; });
     if (o.tired) L.push(['mroadlight', 'on', 'Make this week lighter']);
     if (!L.length && o.k && LV.NAMES[o.k]) L.push(['mroadstep', o.k, 'How']);
-    return !L.length ? '' : '<div class="ro-alts">' + L.map(function (a) { return '<button class="linkbtn" data-act="' + a[0] + '" data-id="' + esc(a[1]) + '">' + esc(a[2]) + '</button>'; }).join('') + '</div>';
+    return !L.length ? '' : '<div class="ro-alts">' + L.map(function (a) { return '<button class="' + (a[3] ? 'btn ghost' : 'linkbtn') + '" data-act="' + a[0] + '" data-id="' + esc(a[1]) + '">' + esc(a[2]) + '</button>'; }).join('') + '</div>';
   }
   function thing(m) {
     var o = now(m), pick = o.act && !m.sample, off = o.mode === 'free' || o.mode === 'done' || o.mode === 'hold' || o.mode === 'sick';
@@ -112,20 +121,21 @@
   function piece(k, a, b, f) { var t = k && LV.NAMES[k] ? 'button' : 'div'; return '<' + t + ' class="ro-aim"' + (t === 'button' ? ' data-act="mroadstep" data-id="' + esc(k) + '"' : '') + '><span><b>' + a + '</b><em>' + b + '</em></span>' + (f === null ? '' : '<i class="lr-bar"><u style="width:' + (f * 100).toFixed(1) + '%"></u></i>') + '</' + t + '>'; }
   function line(act, id, a, b) { return '<button class="ro-row" data-act="' + act + '" data-id="' + esc(id || '') + '"><b>' + esc(a) + '</b><span>' + esc(b || '') + '</span>' + ic('chev') + '</button>'; }
   function rest(m) {
-    var o = now(m), L = [], off = o.mode === 'sick', first = lead(m);
+    var o = now(m), d = day(m), L = [], off = d.mode === 'sick', first = lead(m), ask = m.front && m.front.kind !== 'step';
+    if (o.step !== d.step && d.btn) L.push(line(d.act, d.id, m.day && m.day.kind === 'push' ? 'Push day' : 'Today', d.step.charAt(0).toLowerCase() + d.step.slice(1)));
     m.plan.steps.forEach(function (s) {
-      if (s.paused || s === first && !(m.goals || []).length || s.area === 'sleep' && (o.k === s.k || m.sample)) return;
+      if (s.paused || s === first && !(m.goals || []).length || s.area === 'sleep' && (d.k === s.k || m.sample)) return;
       if (s.area === 'sleep') L.push(line('mopen', 'tonight', 'Tonight', 'in bed by ' + clock(m.bed)));
       else if (!(m.goals || []).length && !off) L.push(line('mroadstep', s.k, LV.NAMES[s.k], LV.progress(s, m)));
     });
     (m.goals || []).slice(1, 2).forEach(function (g) { var k = g.step && g.step.k || g.step; if (!off && g.area !== 'sleep' && LV.NAMES[k]) L.push(line('mroadstep', k, g.words, '')); });
     // One short thing that would sharpen the plan, never while unwell.
-    var c = m.check !== undefined ? m.check : LV.quick(m); if (c && !off && !m.sample && c.act !== o.act) L.push(line(c.act, c.id, c.title, c.time));
+    var c = m.check !== undefined ? m.check : LV.quick(m); if (c && !off && !ask && !m.sample && c.act !== d.act) L.push(line(c.act, c.id, c.title, c.time));
     L.push(line('mroadmore', '', 'More', m.score === null ? '' : 'Score ' + m.score));
     return '<div class="ro-rows">' + L.join('') + '</div>';
   }
   function page(m) { return '<div class="ro-page">' + (sundayNow(m) ? sunday(m) : thing(m)) + goal(m) + rest(m) + '</div>'; }
 
-  var api = { use: use, page: page, now: now, dots: dots, strip: strip, sundayNow: sundayNow };
+  var api = { use: use, page: page, now: now, day: day, dots: dots, strip: strip, sundayNow: sundayNow };
   if (node) module.exports = api; else root.LumenRoadOne = api;
 })(this);

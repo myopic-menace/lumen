@@ -22,7 +22,7 @@
   function list(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 
   var NAMES = { regular: 'A steadier bedtime', longer: 'A little more sleep', easy: 'Easy cardio', hard: 'Hard minutes', strength: 'Strength', steps: 'More steps' };
-  var WHY = {
+  var WHY = { // the longer reasons, for each step's own page
     regular: 'Regular nights go with a longer life even more clearly than long ones, and timing is a third of your sleep points.',
     longer: 'You average under 7 hours 15 minutes. The step is about 15 minutes at a time, so it holds.',
     easy: 'Cardio fitness is the biggest part of your score, and easy minutes are what build it.',
@@ -133,7 +133,7 @@
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function once(m) {
-    var L = m.plan.once.filter(function (o) { return o.k !== 'about' || !m.sample; }); if (!L.length) return '';
+    var L = m.plan.once.filter(function (o) { return (o.k !== 'about' || !m.sample) && !(m.front && m.front.kind === 'check' && m.front.k === o.k); }); if (!L.length) return '';
     return '<h2 class="lr-sec">Do once</h2>' + card(L.map(function (o) {
       var x = { about: ['mroadabout', 'Add your age and sex', 'Cardio fitness is judged against people like you.', '1 minute'], nights: ['', 'Wear the ring at night', m.haveNights + ' of 28 nights so far. Your score starts then.', 'By itself'], weeks: ['', 'Keep logging workouts', o.have + ' of 6 weeks of movement so far.', 'By itself'],
         test: ['mroadfit', o.redo ? 'Take a new fitness test' : 'Add a fitness test', (o.redo ? 'Your last one is over a year old. ' : 'Your cardio fitness is an estimate, and the score stops at 90 with one. ') + (o.how === 'run' ? 'A timed 1.5 mile run gives a real number, which could be lower or higher.' : m.walkTest ? 'A timed walk gives a better number, which could be lower or higher.' : 'If you had one in the last year, type it in.'), o.how === 'run' ? '20 minutes' : ''],
@@ -162,7 +162,7 @@
   }
   function later(m) {
     var P = m.plan, L = P.later.map(function (s) {
-      var sub = s.locked ? (s.gate.lab ? (s.gate.why === 'symptoms' ? 'Waits until a doctor has checked the symptom you logged' : s.gate.why === 'pressure' ? 'Waits until your blood pressure is lower' : 'Waits until your doctor has seen your hemoglobin') : s.gate.weeks >= 4 ? 'Opens after two safety questions' : 'Opens after 4 weeks of 120 easy minutes. ' + s.gate.weeks + ' so far') : 'Next size: ' + sizeName(s.k, s.to), w = worth(s);
+      var sub = s.locked ? (s.gate.lab ? (s.gate.why === 'symptoms' ? 'Waits until a doctor has checked the symptom you logged' : s.gate.why === 'slide' ? 'Waits while your heart rate asleep is up' : s.gate.why === 'pressure' ? 'Waits until your blood pressure is lower' : 'Waits until your doctor has seen your hemoglobin') : s.gate.weeks >= 4 ? 'Opens after two safety questions' : 'Opens after 4 weeks of 120 easy minutes. ' + s.gate.weeks + ' so far') : 'Next size: ' + sizeName(s.k, s.to), w = worth(s);
       return row('', '', NAMES[s.k], sub, w ? em(w.replace(' point', '<br>point')) : '');
     });
     P.keep.filter(function (k) { return k.full; }).forEach(function (k) { L.push(row('', '', NAMES[k.k], 'Already where it should be. Just keep it', ic('check'))); });
@@ -172,15 +172,18 @@
 
   // The one short job with a button that would sharpen the plan, for a line on the first page.
   function quick(m) {
-    var o = m.plan.once.filter(function (x) { return x.k !== 'nights' && x.k !== 'weeks'; })[0]; if (!o) return null;
+    var o = m.plan.once.filter(function (x) { return x.k !== 'nights' && x.k !== 'weeks' && (!m.front || x.k !== 'size' && x.k !== 'test'); })[0]; if (!o) return null;
     return o.k === 'about' ? { title: 'Add your age and sex', time: '1 minute', act: 'mroadabout', id: '' } : o.k === 'size' ? { title: 'Add your ' + o.what, time: '1 minute', act: o.what === 'weight' ? 'mwhgo' : 'mwhopen', id: o.what === 'weight' ? 'kg' : 'weight' } :
       o.k === 'safe' ? { title: 'Two safety questions', time: '1 minute', act: 'mroadset', id: '' } : { title: o.redo ? 'Take a new fitness test' : 'Add a fitness test', time: '', act: 'mroadfit', id: '' };
   }
+  // What was taken on past sleep and exercise, for the four weeks until it is asked about again.
+  var TOOK = { press: ['Wall sits', '3 days a week, 4 rounds of up to 2 minutes'], waist: ['Vegetables on half your dinner plate', '4 nights a week'], drink: ['Fewer drinks', 'Lumen looks again after 4 weeks'], smoke: ['Stopping smoking', 'It is in your appointment notes'], slide: ['Ask about your heart rate asleep', 'It is in your appointment notes'] };
+  function took(m) { return Object.keys(m.taken || {}).filter(function (k) { return TOOK[k] && Date.parse(m.today) - Date.parse(m.taken[k]) < 28 * 864e5; }).map(function (k) { return row('', '', TOOK[k][0], TOOK[k][1], ''); }); }
   // Everything behind More on the roadmap (the first page is roadone.js): where it goes, the week, other steps, the rest.
   function more(m) {
-    var s = m.plan.steps;
+    var s = m.plan.steps, t = took(m);
     return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + look(m) +
-      (s.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var w = worth(x); return row('mroadstep', x.k, NAMES[x.k], ask(x, m) + (w && !x.paused ? '. ' + w + ' in 3 months' : ''), ic('chev'), x.paused ? undefined : part(x, m)); }).join('')) : '') +
+      (s.length || t.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var w = worth(x); return row('mroadstep', x.k, NAMES[x.k], ask(x, m) + (w && !x.paused ? '. ' + w + ' in 3 months' : ''), ic('chev'), x.paused ? undefined : part(x, m)); }).concat(t).join('')) : '') +
       once(m) + (m.tryout ? tryCard(m.tryout) : '') + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
       fold(m, 'fit', 'Monthly fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : 'Show', function () { return check(m); }) +
       fold(m, 'later', 'What comes next', 'Show', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', 'Show', function () { return '<div class="glass card">' + m.parts + '</div>'; }) + fold(m, 'beyond', 'Not in the score', 'Show', beyond) + '</div>';

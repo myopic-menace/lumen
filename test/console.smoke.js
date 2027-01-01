@@ -390,7 +390,7 @@ check('Health is one list of subjects, and the ways to look across them', /<h1>H
 [['heart', 71], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
 A.click('bsheet', 'more'); check('What would help is under More', /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
-check('0.97: with too few days either way a suggestion says so and shows no bars', /HRV[^.]*\. Studied, not sure yet for you\. \+13 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Add about 60 minutes of cardio this week 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /HRV[^.]*\. Studied, not sure yet for you\. \+13 Readiness/.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Today: \d+ easy minutes 0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\. \+8 Movement/.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');

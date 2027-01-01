@@ -22,10 +22,12 @@ function person(o) {
   }
   return s;
 }
-function open(s, day, h) { var A = app(s, { clock: at(day || DAY, h) }); A.click('mopen', 'roadmap'); return A; }
+function open(s, day, h) { var A = app(s, { clock: at(day || DAY, h) }); A.click('mopen', 'roadmap'); for (var i = 0; quiet && i < 5; i++) { var b = /data-act="mroadoff" data-id="([^"]+)"/.exec(A.html()); if (!b) break; A.click('mroadoff', b[1]); } return A; }
 function more(A) { A.click('mroadmore'); return A; }
 var count = function (A, re) { return (A.html().match(re) || []).length; }, A, S, before;
 
+// Checks and steps past exercise take the top until put off (longfront.smoke.js); from here on these tests look at the day's step.
+var quiet = false;
 /* ---------- anyone's starting point ---------- */
 var FOLDS = ['blood', 'fit', 'later', 'parts', 'beyond'], seen = {};
 [0, 2, 9, 25, 40, 100].forEach(function (nights) { [0, 15, 45, 90].forEach(function (easy, j) { [false, true].forEach(function (odd) {
@@ -42,6 +44,7 @@ var FOLDS = ['blood', 'fit', 'later', 'parts', 'beyond'], seen = {};
 [{ short: 150, easy: 100, str: 45, steps: 11000 }, { easy: 100, str: 45, steps: 4000 }].forEach(function (o, i) { var B = open(person(o)), k = ['longer', 'steps'][i]; more(B); check('a person short on ' + k + ' gets that step', new RegExp('data-act="mroadstep" data-id="' + k + '"').test(B.html()) && clean(B), B); B.click('mroadstep', k); check('with its page', clean(B) && /When it changes/.test(B.text()), B); seen[k] = 1; });
 check('those people were given different steps', Object.keys(seen).length >= 5);
 
+quiet = true;
 /* ---------- a week, and the kind of day ---------- */
 A = open(person());
 check('one thing leads, with the week and its goal', count(A, /class="ro-now"/g) === 1 && /of \d+ minutes/.test(A.text()) && count(A, /class="ro-dots"/g) === 1, A);
@@ -101,10 +104,10 @@ A.click('mroadgo', 'easy'); check('a session starts from the step', clean(A) && 
 S = LS.migrate({ days: {}, imports: [], sample: true }); P.ingestFile(S.days, 's.json', JSON.stringify(SM.make(DAY, 60))); A = app(S, { clock: at(DAY) }); before = JSON.stringify(A.st() && A.st().longPlan); A.click('mopen', 'roadmap');
 check('sample data shows a plan, says it is a sample and saves nothing', clean(A) && /sample/i.test(A.text()) && JSON.stringify(A.st().longPlan) === before, A);
 /* ---------- 0.133: an estimate needs a height and a weight ---------- */
-A = open(person()); check('with no height or weight it asks, once, for both', count(A, /Add your height and weight/g) === 1 && clean(A), A);
+quiet = false; A = open(person()); check('with no height or weight it asks, once, for both', count(A, /Add your height and weight/g) === 1 && clean(A), A);
 A.click('mwhopen', 'weight'); check('the ask opens the height field', /Height, feet/.test(A.text()) && clean(A), A); A.back(); check('and Back returns to the roadmap', /<h1>Roadmap/.test(A.html()), A);
 S = person(); S.heightCm = 178; A = open(S); check('then only for the weight', /Add your weight/.test(A.text()) && !/Add your height/.test(A.text()), A); A.click('mwhgo', 'kg'); check('which opens the weight form', /Weight/.test(A.text()) && clean(A), A);
-LS.add(S, 'weight', { kg: 79 }, { at: DAY + 'T07:00' }); A = open(S); check('and then for neither', !/Add your (height|weight)/.test(A.text()) && clean(A), A);
+LS.add(S, 'weight', { kg: 79 }, { at: DAY + 'T07:00' }); A = open(S); check('and then for neither', !/Add your (height|weight)/.test(A.text()) && clean(A), A); quiet = true;
 
 A = app(person(), { clock: at(DAY) }); A.tab('trends'); A.click('vtab', 'metrics'); A.click('vall'); A.click('vgrp', 'activity'); A.click('vopen', 'activity:vo2est');
 check('the empty chart says what the estimate needs', /once it knows your height and weight\./.test(A.text()) && /data-act="mwhopen" data-id="weight"/.test(A.html()) && clean(A), A);

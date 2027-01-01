@@ -16,7 +16,7 @@
 (function (root) {
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
-  var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity;
+  var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity, PK = node ? require('./longpick.js') : root.LumenLongPick;
   var C = SC.CURVES, cv = SC.curve, FIT = LG.FIT, LW = LG.W, SPAN = 13;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function avg(a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; }
@@ -64,7 +64,8 @@
   function muscle(w) { return 10 * (1 - Math.exp(-w.str / 50)); }
 
   /* ---------- the ladders ---------- */
-  var HARD_GATE = 120, GATE_WEEKS = 4;
+  // A step at its smallest size, still under half done this many weeks in a row, does not fit this life now: another way gets its place for REST weeks.
+  var HARD_GATE = 120, GATE_WEEKS = 4, MISFIT = 4, REST = 8;
   function next(list, v) { for (var i = 0; i < list.length; i++) if (list[i] > v * 1.05 + 1) return list[i]; return null; }
   var AREA = { regular: 'sleep', longer: 'sleep', easy: 'cardio', hard: 'cardio', strength: 'strength', steps: 'cardio' };
   var TRACKS = {
@@ -157,23 +158,30 @@
       var to = T.to(r, who), mins = k === 'easy' ? to - r.mod : k === 'hard' ? (to - r.vig) * 2 : k === 'strength' ? to - r.str : k === 'steps' ? (to - r.steps) / 110 * 7 * 0.35 : 0;
       cands.push({ k: k, area: AREA[k], to: to, from: T.now(r), value: gn[k], gain: k === 'strength' && typeof who.push !== 'number' ? null : gn[k], cost: T.cost + mins / 30, rank: (gn[k] === null ? 1 : gn[k]) / Math.sqrt(1 + T.cost + mins / 30) });
     });
-    // Short sleep first: under 6 hours, more training waits behind it.
-    cands.forEach(function (c) { if (r.h !== null && r.h < 6) { if (c.k === 'longer') c.rank *= 1.6; if (c.k === 'hard') c.rank = 0; } if (c.k === 'easy' && r.mod + 2 * r.vig < 60) c.rank *= 1.4; });
-    // Blood work leans the order a little; it never adds points (see labplan.js).
-    var lean = (who.labFx && who.labFx.lean) || {}; cands.forEach(function (c) { if (lean[c.k]) { c.rank *= lean[c.k]; c.lab = true; } });
-    // Steps already under way keep their place unless something else is worth twice as much.
-    var was = prev && prev.steps ? prev.steps.map(function (s) { return s.k; }) : [];
-    cands.forEach(function (c) { if (was.indexOf(c.k) >= 0) { c.rank *= 2; c.kept = true; } });
+    // Which comes first: longpick.js weighs what each one is worth for health; the score only settles near ties. Steps
+    // already under way keep their place unless something else is worth twice as much.
+    var was = prev && prev.steps ? prev.steps : [], rest = {}, cap = capacity(r), str = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
+    Object.keys(prev && prev.rest || {}).forEach(function (k) { if (prev.rest[k] > 1) rest[k] = prev.rest[k] - 1; });
+    was.forEach(function (s) { if (s.low >= MISFIT) rest[s.k] = REST; });
+    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && (sick || back),
+      was: was.map(function (s) { return s.k; }).filter(function (k) { return rest[k] !== REST; }),
+      tracks: cands.map(function (c) { var to = Object.assign({}, r, REACH[c.k](r, who)); return { k: c.k, area: c.area, cost: c.cost, to: to, met: Math.max(0, capacity(to) - cap), gain: c.value }; })
+    }).forEach(function (o) { var c = cands.filter(function (y) { return y.k === o.k; })[0]; ['rank', 'worth', 'tiny', 'kept', 'wait', 'rest', 'lab', 'say'].forEach(function (f) { c[f] = o[f]; }); });
     cands.sort(function (a, b) { return b.rank - a.rank; });
     var steps = [], areas = {};
-    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && c.rank > 0 && (c.value === null || c.value >= (c.kept ? 0.15 : 0.5))) { areas[c.area] = 1; steps.push(c); } });
+    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(c); } });
+    // A way set aside comes back early only when there is nothing else to do.
+    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(c); });
+    // Steps and easy cardio are mostly the same walking: both at once only when cardio is a habit already and nothing else is worth the place.
+    cands.forEach(function (c) { if (steps.length && steps.length < slots && c.k === 'steps' && steps.every(function (s) { return s.k !== 'steps'; }) && r.mod + 2 * r.vig >= 90 && !c.tiny && !c.wait) steps.push(c); });
     steps.forEach(function (s) { size(P, s, prev, sick, back, opt.light && !sick && !back); });
     var on = steps.map(function (s) { return s.k; });
     // Good already: hold them, with the least that keeps them. Nothing here is new work.
     var keep = Object.keys(TRACKS).filter(function (k) { return on.indexOf(k) < 0 && (TRACKS[k].done(r, who) || TRACKS[k].now(r) > 0) && TRACKS[k].now(r) != null && !(k === 'hard' && r.vig < 4); }).map(function (k) { return { k: k, now: TRACKS[k].now(r), full: TRACKS[k].done(r, who) }; });
-    var later = cands.filter(function (c) { return on.indexOf(c.k) < 0; }).map(function (c) { return { k: c.k, to: c.to, gain: c.gain }; });
+    // What comes after, in the order it would come. What barely matters is left out.
+    var later = cands.filter(function (c) { return on.indexOf(c.k) < 0 && !c.tiny && c.rank > 0; }).map(function (c) { return { k: c.k, to: c.to, gain: c.gain, say: c.say }; });
     if (!g.ok && !TRACKS.hard.done(r, who) && !g.no) later.push({ k: 'hard', locked: true, gate: g, gain: gn.hard });
-    return { mode: sick ? 'rest' : back ? 'return' : opt.light && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later };
+    return { mode: sick ? 'rest' : back ? 'return' : opt.light && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later, rest: rest };
   }
   /* ---------- how big a step is this week ----------
      Never met or missed: each week earns a credit, how much of its goal really happened, and the next goal follows the
@@ -214,7 +222,7 @@
   }
   function size(P, s, prev, sick, back, light) {
     var k = s.k, T = TRACKS[k], G = GROW[k], old = prev && prev.steps && prev.steps.filter(function (x) { return x.k === k; })[0], W = P.weeks.filter(good), w = P.weeks[P.weeks.length - 1], who = P.who, r = recent(P);
-    s.state = 'new'; s.run = 0; s.hist = []; s.c = null; s.why = '';
+    s.state = 'new'; s.run = 0; s.hist = []; s.c = null; s.why = ''; s.low = old ? old.low || 0 : 0;
     if (old) {
       s.to = old.to; s.hist = (old.hist || []).slice(-3); s.run = old.run || 0; s.state = 'hold';
       var c = sick || !good(w) || old.eased ? null : credit(k, w, old.to); if (prev.part && c < 0.95) c = null;
@@ -257,6 +265,7 @@
         }
       }
     }
+    if (s.c !== null) s.low = s.c < 0.5 && s.state === 'floor' ? s.low + 1 : 0;
     s.goal = s.to; s.eased = !!((back || light) && s.area !== 'sleep');
     s.ask = !s.eased ? s.to : k === 'steps' ? Math.round(s.to * 0.7 / 500) * 500 : Math.max(5, Math.round(s.to * 0.6 / 5) * 5);
     if (s.eased) s.state = light ? 'light' : 'return';

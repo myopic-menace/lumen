@@ -36,7 +36,7 @@ const te = /data-act="vhelptry" data-id="(\w+)"/.exec(A.html()); check('an idea 
   const A = open(S), t = sheet(A); check('a medicine that can raise it is named, and left to the doctor', /Sudafed, Your GLP-1 medicine can raise it\. Ask your doctor, and don’t change it on your own\./.test(t) && !/Secretname/.test(t), t); }
 { const S = person(i => i < 7 ? 66 : 63), A = open(S); A.tab('today'); A.ring('readiness'); check('the score sheet on Today says it too', helps(A).length >= 1 && /Last meal/.test(A.text()), A.text());
   const C = open(person(() => 47)), t = sheet(C, 'sleep'); check('a part that lost almost nothing has no line', helps(C).length <= 1, t);
-  const M = sheet(open(person(() => 47)), 'activity'); check('movement parts say the next realistic step', /Aerobic minutes[^]*?cardio /.test(M) && /Build easy minutes first/.test(M), M); }
+  const M = sheet(open(person(() => 47)), 'activity'); check('movement parts say the next realistic step', /Aerobic minutes[^]*?Today: \d+ easy minutes/.test(M) && /Build easy minutes first/.test(M), M); }
 { const S = person(i => i < 7 ? 66 : 63, 40, { profile: {} }); Object.values(S.days).forEach(r => { delete r.bedStart; delete r.bedEnd; }); const A = open(S), t = sheet(A); check('no bedtime known: no clock time and no reminder is made up', !/by \d+:\d\d/.test(t) && !/Tonight|Tomorrow/.test(t), t); }
 { const A = app(null, { clock: { now: new Date(T + 'T18:00:00').getTime() } }); A.flush(); A.click('sample'); A.tab('trends'); A.click('vpts', 'readiness'); check('sample data sets nothing', S0(A) && !/data-act="vhelp/.test(A.html()) && !A.errors.length); }
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);
