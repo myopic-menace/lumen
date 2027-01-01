@@ -87,6 +87,15 @@ A.click('vtopic', 'bp'); check('both numbers of a blood pressure are read togeth
   check(name + ' score is one number on its page', !!one && !!two && one[1] === two[1], [one, two, t]);
 });
 // A blood pressure under an older name adds no chart of its own.
+// Nothing logged: the page offers the first entry, and no line opens on a list of what is missing.
+{ const A = open(blank()); A.click('vtopic', 'body'); check('no weight yet: Log weight is the first line', /^.*?Log weight.*Measure your waist/.test(A.text()) && !/No readings yet/.test(A.text()), A.text()); }
+// A tile with a "!" says why on its page, without opening a fold.
+{ const S = full(); for (let i = 0; i < 7; i++) { const r = S.days[ago(i)]; r.steps = 900; r.activeCal = 120; } S.log = S.log.filter(e => e.type !== 'strength' && e.type !== 'cardio'); const A = open(S);
+  const bad = [...A.html().matchAll(/data-act="vtopic" data-id="(\w+)" aria-label="[^"]*, needs work"/g)].map(m => m[1]); check('a low week marks a tile', bad.includes('move'), bad);
+  bad.filter(k => k !== 'bp').forEach(k => { A.tab('trends'); A.click('vtopic', k); const open1 = A.html().replace(/<details class="qf"[\s\S]*?<\/summary>[\s\S]*?<\/details>/g, ''); check(k + ' needs work: its page says why in sight', /Why it needs work|needs work|is climbing/i.test(open1), A.text()); }); }
+// A heart rate that has climbed for months: the roadmap asks for a doctor, so the heart is never marked good beside it.
+{ const S = full(); for (let i = 0; i < 180; i++) { const d = ago(i), r = S.days[d] = S.days[d] || {}; r.hrAvg = i < 40 ? 78 : 62; r.hrSource = 'ring'; r.rhr = r.hrLow = r.hrAvg - 6; r.hrv = 40; } const A = open(S);
+  check('a climbing heart rate marks the heart', /aria-label="Heart and recovery, needs work"/.test(A.html()), A.text()); A.click('vtopic', 'heart'); check('and its page says so first', /Your heart rate is climbing/.test(A.text()), A.text()); }
 const old = full(); LS.add(old, 'metric', { name: 'Systolic', value: 124, unit: 'mmHg' }, { at: ago(60) + 'T08:00' }); LS.add(old, 'metric', { name: 'Diastolic', value: 79, unit: 'mmHg' }, { at: ago(60) + 'T08:00' });
 const O = open(old); O.click('vtopic', 'bp'); check('two charts for blood pressure, the names used last', links(O).filter(l => l[0] === 'vopen').length === 2 && links(O).filter(l => l[0] === 'vopen').every(l => / bp/i.test(l[1])), links(O).filter(l => l[0] === 'vopen'));
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);

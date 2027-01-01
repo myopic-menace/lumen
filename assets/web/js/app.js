@@ -847,6 +847,10 @@
       return [k + '|' + seen[k], d];
     });
   }
+  /* 0.151.2: the readings and ways on of a Health page stay open once opened. Going into a number and back shut them, so
+     looking at three readings meant opening the list three times. Kept until Lumen closes, and never saved. */
+  var foldKept = {};
+  if ($view.addEventListener) $view.addEventListener('toggle', function (e) { var id = e.target && e.target.dataset && e.target.dataset.fold; if (/^(reads|ways|lifts)(:|$)/.test(id || '')) foldKept[id] = e.target.open; }, true);
   function pageName(root) { var t = root.querySelector('h1, h2'); return t ? t.textContent : ''; }
   function keepFolds(fresh, keep) {
     var was = {};
@@ -4360,7 +4364,7 @@
   function pointHelp(part, open) {
     var d = helpDoctor(part); if (d) return { title: d.say, text: /today/.test(d.say) ? d.why : d.why.split('. ')[0] + '.', bars: '', btns: '' };
     var t = open && HE.tips(part, Object.assign({}, helpFacts(), { own: helpOwn(part) }))[0]; if (!t) return null;
-    return { title: t.say, text: part + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'Best guess.' }[t.tag] || ''), btns: helpBtns(t) };
+    return { title: t.say, text: 'Most points lost: ' + (/^HRV/.test(part) ? part : lcFirst(part)) + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'Best guess.' }[t.tag] || ''), btns: helpBtns(t) };
   }
   function helpBtns(t) {
     var h = '', id = Object.keys(HELP_TRY).filter(function (q) { return HELP_TRY[q] === t.id; })[0], now = (S.tryout || {}).now;
@@ -4447,10 +4451,12 @@
      offers no shorter one. The range chosen for everything else stays as it was. */
   function inLeast(k, end, f) {
     var fits = function (r) { return inRange(r, function () { return mstat(k, end).a.n > 1; }); };
-    if (!k || !TM[k] || typeof range !== 'number' || NIGHTK.concat(DAYK, DAYLOG).indexOf(k) >= 0 || fits(range)) return f();
+    if (!k || !TM[k] || typeof range !== 'number' || NIGHTK.concat(DAYK).indexOf(k) >= 0 || fits(range)) return f();
     var l = RANGES.map(function (r) { return r[0]; }).filter(function (r) { return r > range && fits(r); })[0]; if (!l) return f();
     leastR = l; try { return inRange(l, f); } finally { leastR = 0; }
   }
+  // No length of time has a chart of it yet: one reading, or readings too few to average.
+  function noChart(k, end) { return RANGES.every(function (r) { return inRange(r[0], function () { return mstat(k, end).a.n < 2; }); }); }
   function inRange(n, f) { var was = range; range = n; try { return f(); } finally { range = was; } }
   /* A change as an arrow and an amount, "↓ 35 min", with the whole sentence for a screen reader. A clock time keeps its
      word ("30 min later"), because an arrow does not say which way is later. */
@@ -4476,13 +4482,20 @@
      Longevity as the open number, then nine tiles that are all built the same way: a symbol in a ring, and a name. The ring
      is the state, in the words of Whole health: a full one is good, two thirds is getting there, one third needs work and has
      a mark of its own, and an empty one has nothing to say. More holds the other tiles and every other way to look. */
+  // The score behind a subject's state when it is the score that needs work, not its rating.
+  function scoreState(k) {
+    var L = liveScores(today())[k === 'heart' ? 'readiness' : 'activity'], b = SC.band(L.score, k === 'heart' ? 'readiness' : 'activity');
+    return { High: 2, Good: 2, Fair: 1, 'Pay attention': 0 }[b] ?? null;
+  }
   function hlTiles() {
-    var P = wholeNow(), L = liveScores(today()), band = SC.band(L.readiness.score, 'readiness'), st = function (b) { return { High: 2, Good: 2, Fair: 1, 'Pay attention': 0 }[b] ?? null; }, mv = st(SC.band(L.activity.score, 'activity'));
+    var P = wholeNow(), mv = scoreState('move');
+    // A heart rate that has climbed for months is the roadmap's first step, so the heart never reads as good beside it.
+    var heart = roadSlide() ? 0 : scoreState('heart');
     var out = ['sleep', 'heart', 'bp', 'move', 'fit', 'body', 'food', 'labs', 'mind'].map(function (k) {
       var s = subjOf(k), w = s.wh.map(function (a) { return P[a].state; }).filter(function (x) { return x !== null; });
       // Movement is this week's score and the last four weeks: a good month doesn't hide a low week, or the other way round.
       if (k === 'move' && mv !== null) w.push(mv);
-      return { act: 'vtopic', id: k, ic: s.ic, name: s.s || (k === 'labs' ? 'Labs' : s.n), say: s.n, st: k === 'heart' ? st(band) : w.length ? Math.min.apply(null, w) : null };
+      return { act: 'vtopic', id: k, ic: s.ic, name: s.s || (k === 'labs' ? 'Labs' : s.n), say: s.n, st: k === 'heart' ? heart : w.length ? Math.min.apply(null, w) : null };
     });
     // Private: Bathroom and care shows its name and nothing more.
     out.push({ act: 'mopen', id: 'checks', ic: 'clip', name: 'Checkups', st: visitRows() || checkList().some(function (i) { return i.state === 'due'; }) ? 1 : null, word: 'something is due' }, { act: 'vtopic', id: 'priv', ic: 'care', name: 'Care', say: 'Bathroom and care', st: null });
@@ -4564,9 +4577,14 @@
     if (big) h += subjHero(big, end);
     if (s.k === 'bp') h += bpCard();
     var T = targetRows().rows.filter(function (r) { return s.t.indexOf(r.name) >= 0; });
+    // A tile with a "!" says why on its page, in the first line under the chart. Blood pressure has it in its card.
+    var bad = s.k === 'bp' || s.quiet ? [] : s.wh.filter(function (k) { return P[k].state === 0; }), low = (s.k === 'move' || s.k === 'heart' && !roadSlide()) && !bad.length && scoreState(s.k) === 0;
     /* Under the chart, one short list (Everett's pick, Jan 2027): the week against its targets, what would help, then two
        folds that hold every reading and every way on. Without a chart the readings are the page, so they stand open. */
     var rows = T.map(targetLine);
+    if (s.k === 'heart' && roadSlide()) rows.unshift(quietRow('mopen', 'roadmap', 'Your heart rate is climbing', '<em class="dn">Needs work</em>'));
+    else if (low) rows.unshift(quietRow('vpts', s.score, 'Why it needs work', ''));
+    rows = bad.map(function (k) { return quietRow('mwhopen', k, bad.length > 1 || s.wh.length > 1 ? whArea(k)[1] + ' needs work' : 'Why it needs work', ''); }).concat(rows);
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
     var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]);
     if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
@@ -4577,17 +4595,20 @@
     if (s.k === 'fit') rows.push(liftList());
     var hero = big || s.k === 'bp' && bpPairs().length, rd = s.k === 'bp' ? bpReads() : subjReads(s, end, !big, big && m);
     if (!hero) h += rd.n ? '<h2 class="pt-h">' + (s.k === 'labs' ? 'Results' : 'Readings') + '</h2>' + rd.html : '';
-    if (hero || !rd.n && rd.html) rows.push(quietFold('reads:' + s.k, rd.n ? 'Readings' : 'No readings yet', rd.n || '', rd.html));
+    if (hero && rd.n) rows.push(quietFold('reads:' + s.k, 'Readings', rd.n, rd.html));
+    // Nothing yet: the way to add the first one, unless the line above already is that.
+    else if (!hero && !rd.n && s.log && !(D && D.btn)) rows.push(quietRow('mwhgo', s.log[0], s.log[1], ''));
+    else if (!hero && !rd.n && s.k === 'body') rows.unshift(quietRow('mwhgo', s.log[0], s.log[1], ''));
     // The ways on.
     var L = [];
-    if (s.score) { var pw = pointsWeek(s.score); L.push(quietRow('vpts', s.score, PNAME[s.score] + ' score', pw.n >= MIN_T ? Math.round(pw.score) : '', { icon: 'bars' })); }
+    if (s.score && !low) { var pw = pointsWeek(s.score); L.push(quietRow('vpts', s.score, PNAME[s.score] + ' score', pw.n >= MIN_T ? Math.round(pw.score) : '', { icon: 'bars' })); }
     // One chart for each of the two numbers, the name used last. A reading under an older name is in Every number.
     if (s.k === 'bp') [/systolic/i, /diastolic/i].map(function (re) { return subjKeys(s).filter(function (k) { return re.test(TM[k].name); }).sort(function (a, b) { var x = latestOf(a, today()), y = latestOf(b, today()); return (x ? x.d : '') < (y ? y.d : '') ? 1 : -1; })[0]; }).filter(Boolean).forEach(function (k) { L.push(quietRow('vopen', openId(k), TM[k].name.replace(/ ?BP$/, ''), '', { icon: 'chart' })); });
-    s.wh.forEach(function (k) { L.push(quietRow('mwhopen', k, s.wh.length > 1 ? whArea(k)[1] : 'Rating', P[k].state === null ? '' : '<em class="' + ['dn', 'flat', 'up'][P[k].state] + '">' + esc(whWord(P[k].state, k)) + '</em>', { icon: 'wheel' })); });
+    s.wh.filter(function (k) { return bad.indexOf(k) < 0; }).forEach(function (k) { L.push(quietRow('mwhopen', k, s.wh.length > 1 ? whArea(k)[1] : 'Rating', P[k].state === null ? '' : '<em class="' + ['dn', 'flat', 'up'][P[k].state] + '">' + esc(whWord(P[k].state, k)) + '</em>', { icon: 'wheel' })); });
     if (big) L.push(quietRow('vaffects', m, 'What affects it', '', { icon: 'spark' }));
     s.more.forEach(function (l) { if (!(S.sample && /gym|balance/.test(l[1]))) L.push(quietRow(l[0], l[1], l[2], '', { icon: l[3] })); });
     // A single way on needs no fold around it.
-    rows.push(L.length > 1 ? quietFold('ways:' + s.k, s.score ? (s.wh.length ? 'Score, rating and more' : 'Score and more') : 'Rating and more', '', L.join('')) : L[0]);
+    rows.push(L.length > 1 ? quietFold('ways:' + s.k, (function () { var a = s.score && !low, b = s.wh.length > bad.length; return a && b ? 'Score, rating and more' : a ? 'Score and more' : b ? 'Rating and more' : 'More'; })(), '', L.join('')) : L[0]);
     return h + quietCard(rows);
   }
   // One target on one line: "Cardio this week  32 of 110 min". Met has a check; behind says so in words.
@@ -4609,7 +4630,7 @@
     return '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + esc(m.name + (has && away ? ' · ' + dspan(SC.addDays(end, 1 - range), end) : has && leastR ? ' · ' + (range === 365 ? 'year' : range + ' days') : '')) + '</span><b class="sk-num">' + esc(m.fmt(has ? X.a.avg : X.lt.v)) + unitTag(unitOf(k), m.fmt(has ? X.a.avg : X.lt.v)) + '</b><p>' +
       (!has ? esc(nice(X.lt.d, true)) : !X.c ? 'Still learning your usual' : X.c.steady ? 'About the same' : moveTag(k, X.a.avg, X.b.avg, X.c.tone) + ' vs ' + esc(beforeWords())) + '</p></div>' +
       '<div class="hl-side"><button class="iconbtn" data-act="vopen" data-id="' + openId(k) + '" aria-label="Chart of ' + esc(m.say) + '">' + ic('chart') + '</button>' +
-      (daily && same ? '' : daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k), m.fmt(last))) + '</b></p>' : lt ? '<p><span>' + esc(nice(lt.d, true)) + '</span><b>' + esc(m.fmt(lt.v)) + unitTag(unitOf(k), m.fmt(lt.v)) + '</b></p>' : '') + '</div></div>' + rangeSelect() +
+      (daily && same ? '' : daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k), m.fmt(last))) + '</b></p>' : lt ? '<p><span>' + esc(nice(lt.d, true)) + '</span><b>' + esc(m.fmt(lt.v)) + unitTag(unitOf(k), m.fmt(lt.v)) + '</b></p>' : '') + '</div></div>' + (noChart(k, end) ? '' : rangeSelect()) +
       (has && range === 7 && daily ? dayBars(k, end) : has > 1 ? '<button class="hl-chart" data-act="vopen" data-id="' + openId(k) + '" aria-label="Open the chart of ' + esc(m.say) + '">' + tchart(k, X.a, metricPeriod(k, end).list, areaFor(k)[3], { line: true, left: true, area: true, goal: goalOf(k) }) + '</button>' : '') +
       (has ? why('The big number is the average of ' + (away ? 'the ' + range + ' days up to your newest reading' : range === 365 ? 'the last year' : 'the last ' + range + ' days') + '.' + (range === 7 ? ' Your usual is the average of the 4 weeks before.' : '') + (runs(k) ? ' Today is left out until the day is over.' : '')) : '') + '</div>';
   }
@@ -5400,7 +5421,7 @@
     }
     if (a === 'vlastweek') { cur = today(); haptic(); go('today', null, { page: 'lastweek', back: 'trends' }); return true; }
     if (a === 'vtab') { tTab = trendPart(id); tv = tvPick = tPts = null; tQ = ''; haptic(); render(true); return true; }
-    if (a === 'vtopic') { tTab = 'points'; tPts = null; tv = { topic: id }; tvPick = null; haptic(); render(true); return true; }
+    if (a === 'vtopic') { tTab = 'points'; tPts = null; tv = { topic: id }; tvPick = null; var at = placeKey(); if (at !== placeNow) places = places.filter(function (p) { return p.k !== at; }); haptic(); render(true); return true; }
     if (a === 'vgrp') { id = (subjOf(id) || { k: id }).k; tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
     if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Star removed' : 'Starred'); return true; }
     if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
@@ -11987,7 +12008,7 @@
     return act ? '<button class="qr" data-act="' + act + '" data-id="' + esc(id) + '">' + h + CHEV + '</button>' : '<div class="qr">' + h + '</div>';
   }
   function quietFold(id, name, val, body, open) {
-    return !body ? '' : '<details class="qf" data-fold="' + esc(id) + '"' + (open ? ' open' : '') + '><summary><b>' + esc(name) + '</b>' + (val || val === 0 ? '<i>' + val + '</i>' : '') + ic('down') + '</summary><div class="qb">' + body + '</div></details>';
+    return !body ? '' : '<details class="qf" data-fold="' + esc(id) + '"' + (open || foldKept[id] ? ' open' : '') + '><summary><b>' + esc(name) + '</b>' + (val || val === 0 ? '<i>' + val + '</i>' : '') + ic('down') + '</summary><div class="qb">' + body + '</div></details>';
   }
   function sayFold(name, val, body) { return !body ? '<div class="tq"><b>' + esc(name) + '</b>' + (val ? '<i>' + val + '</i>' : '') + '</div>' : '<details class="tq"><summary><b>' + esc(name) + '</b>' + (val ? '<i>' + val + '</i>' : '') + '</summary>' + body + '</details>'; }
   // Three dots at the top of a page: what is there when you look for it. rows: [act, id, name].

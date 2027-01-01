@@ -96,8 +96,14 @@ bars, then one card: this week's targets for it, what would help, every reading,
 it. A page without a main number has its readings open. The two subjects beside it are at the bottom, or a sideways swipe away. Every number belongs to one subject
 (`subjOf`), so nothing is listed twice.
 
+A tile with a "!" has its reason as the first line on its page ("Why it needs work"), never inside a fold. The Heart tile needs
+work whenever the roadmap asks for a doctor about a heart rate that has climbed for months (`roadSlide`), however good the morning.
+With nothing logged, the page offers the first entry instead of a list of what is missing. Readings, lifts and the last fold stay
+open once opened, until Lumen closes (`foldKept`). The tiles are three across at every phone width.
+
 **Seven days** is the first range, compared with "your usual", the four weeks before. Longer ranges compare with the same
-stretch before. The range goes back to seven days when the tab is tapped.
+stretch before. The range goes back to seven days when the tab is tapped. A number with
+too few readings in seven days (food included) opens on the shortest range with a chart, and one with no chart at all has no ranges.
 
 **An explanation** sits behind a small i (`why`), never on the page itself. Symbols follow [SYMBOLS.md](SYMBOLS.md).
 
