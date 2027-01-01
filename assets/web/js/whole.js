@@ -49,6 +49,10 @@
   function num(v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ','); }
   function hm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
   function pc(v) { return Math.round(v * 100) + '%'; }
+  // The same with a decimal beside the line at 50%, so 49.6% never reads as the 50% it is under.
+  function pcw(v) { return Math.abs(v - .5) < .01 && Math.abs(v - .5) >= .0005 ? (Math.round(v * 1000) / 10).toFixed(1) + '%' : pc(v); }
+  // Weeks of the last four there has been anything to count: two weeks of records aren't divided by four.
+  function weeksOf(first, end) { return Math.max(2, Math.min(SPAN, gap(first, end) + 1) / 7); }
   function count(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   var RATE = {
@@ -72,7 +76,7 @@
       // Today is still going, so its steps are left out.
       var N = span(add(end, -1), SPAN).filter(function (d) { return x.days[d] && is(x.days[d].steps); }), n = N.length;
       if (n < 14) return { so: n + ' of 14 days', rows: [['Days so far', n + ' of 14']] };
-      var s = mean(N.map(function (d) { return x.days[d].steps; })), a = 0; span(add(end, -1), SPAN).forEach(function (d) { var t = x.train(d); if (t) a += (t.mod || 0) + 2 * (t.vig || 0); }); a /= 4;
+      var s = mean(N.map(function (d) { return x.days[d].steps; })), a = 0; span(add(end, -1), SPAN).forEach(function (d) { var t = x.train(d); if (t) a += (t.mod || 0) + 2 * (t.vig || 0); }); a /= weeksOf(N[0], add(end, -1));
       return { day: N[n - 1], say: num(Math.round(s / 100) * 100) + ' steps a day', rows: [['Steps', num(Math.round(s / 100) * 100) + ' a day'], ['Active minutes', Math.round(a) + ' a week'], ['Days counted', String(n)]],
         // Past 60, studies stop finding more benefit at fewer steps.
         pts: worst([pt(s * (x.age >= 60 ? 1.25 : 1), [[0, 0], [4000, LOW], [8000, GOOD], [10000, 100]]), pt(a, [[0, 0], [60, LOW], [150, GOOD], [300, 100]])]) };
@@ -82,7 +86,7 @@
       // No strength logged at all could mean it is simply not written down, so that is unknown, not zero.
       if (!S.length) return { so: 'no strength logged', rows: [['Strength workouts', 'None logged']] };
       if (gap(all[0].d, end) < 13 || wk < 2 && gap(S[S.length - 1].d, end) >= SPAN) return { so: 'not enough weeks yet', rows: [['Last strength workout', x.nice(S[S.length - 1].d)]] };
-      var m = M.reduce(function (t, o) { return t + o.s; }, 0) / 4, n = M.filter(function (o) { return o.s > 0; }).length / 4;
+      var ws = weeksOf(all[0].d, end), m = M.reduce(function (t, o) { return t + o.s; }, 0) / ws, n = M.filter(function (o) { return o.s > 0; }).length / ws;
       return { day: S[S.length - 1].d, say: Math.round(m) + ' minutes over ' + (Math.round(n * 10) / 10) + (Math.round(n * 10) === 10 ? ' day a week' : ' days a week'), rows: [['Strength', Math.round(m) + ' minutes a week'], ['Strength days', (Math.round(n * 10) / 10) + ' a week']],
         pts: worst([pt(m, [[0, 0], [15, LOW], [40, GOOD], [60, 100]]), pt(n, [[0, 0], [0.7, LOW], [1.75, GOOD], [2, 100]])]) };
     },
@@ -95,7 +99,7 @@
     },
     blood: function (x, end) {
       var R = x.labs(end).filter(function (r) { return !/ BP$/.test(r.name) && r.state !== 'old'; }), has = function (re) { return R.some(function (r) { return re.test(r.name); }); }, fat = has(/^(LDL-C|ApoB)$/), sugar = has(/^(HbA1c|Fasting glucose)$/);
-      var W = { fine: 'Fine', watch: 'Could be better', doctor: 'Show your doctor', repeat: 'Test it again' }, rows = R.map(function (r) { return [r.name, r.value + (r.unit === '%' ? '%' : ' ' + r.unit) + ' · ' + W[r.state]]; }), day = R.map(function (r) { return add(end, -7 * r.age); }).sort().pop();
+      var W = { fine: 'Fine', watch: 'Could be better', doctor: 'Show your doctor', repeat: 'Test it again' }, rows = R.map(function (r) { return [r.name, r.value + (r.unit === '%' ? '%' : ' ' + r.unit) + ' · ' + W[r.state]]; }), day = R.map(function (r) { return r.day || add(end, -7 * r.age); }).sort().pop();
       if (!fat || !sugar) return { so: !R.length ? 'no results from the last year' : 'no ' + (!fat && !sugar ? 'cholesterol or blood sugar' : fat ? 'blood sugar' : 'cholesterol') + ' result', rows: rows.length ? rows : [['Results', 'None from the last year']] };
       var off = R.filter(function (r) { return r.state !== 'fine'; }), doc = R.filter(function (r) { return r.state === 'doctor'; }), big = R.filter(function (r) { return r.age <= 4 && /^(better|worse)$/.test(r.moved || ''); }).map(function (r) { return r.moved; });
       return { day: day, say: !off.length ? 'All ' + R.length + ' results look fine' : off.length + ' of ' + R.length + ' could be better', rows: rows, pts: doc.length ? 15 : off.length ? 50 : 100,
@@ -116,7 +120,7 @@
       var miss = [W.length < 2 ? count(2 - W.length, 'more weigh-in') : '', h > 0 ? '' : 'your height', w ? '' : 'your waist'].filter(Boolean), rows = [['Weigh-ins this month', String(W.length)], ['Height', h > 0 ? x.len(h) : 'Not added'], ['Waist', w ? x.len(w.cm) : 'Not measured']];
       if (miss.length) return { so: 'missing ' + miss.join(' and ').replace(/ and (?=.* and )/, ', '), rows: rows, miss: miss };
       var r = w.cm / h, bmi = mean(W.map(function (e) { return e.kg; })) / (h * h / 1e4);
-      return { day: [w.day, W[W.length - 1].day].sort()[0], say: 'Waist is ' + pc(r) + ' of your height', rows: [['Waist against height', pc(r) + ', aim under 50%']].concat(rows), pts: worst([pt(r, [[0.44, 100], [0.4999, GOOD], [0.5, 66], [0.5999, LOW], [0.6, 33], [0.7, 0]]), bmi < 18.5 ? 30 : null]), thin: bmi < 18.5 };
+      return { day: [w.day, W[W.length - 1].day].sort()[0], say: 'Waist is ' + pcw(r) + ' of your height', rows: [['Waist against height', pcw(r) + ', aim under 50%']].concat(rows), pts: worst([pt(r, [[0.44, 100], [0.4999, GOOD], [0.5, 66], [0.5999, LOW], [0.6, 33], [0.7, 0]]), bmi < 18.5 ? 30 : null]), thin: bmi < 18.5 };
     },
     mood: function (x, end) {
       var C = span(end, SPAN).map(function (d) { var c = x.checkin(d); return c && c.score >= 1 ? { d: d, m: +c.score, s: c.stress >= 1 ? +c.stress : null } : null; }).filter(Boolean), n = C.length;

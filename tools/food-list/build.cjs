@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), dir = process.argv[2], clean = s => s.replace(/^~|~$/g, '');
 const read = f => fs.readFileSync(path.join(dir, f), 'latin1').split(/\r?\n/).filter(Boolean).map(l => l.split('^').map(clean));
 const names = Object.fromEntries(read('FOOD_DES.txt').map(c => [c[0], c[2]]));
-const usda = Object.fromEntries(read('ABBREV.txt').map(c => [c[0], [3, 4, 7, 5, 8, 9, 15].map(i => +c[i] || 0)])); // kcal protein carbs fat fiber sugar sodium
+const usda = Object.fromEntries(read('ABBREV.txt').map(c => [c[0], [3, 4, 7, 5, 8, 9, 15].map(i => c[i] === '' || c[i] === undefined ? null : +c[i])])); // kcal protein carbs fat fiber sugar sodium
 const out = [], bad = [], used = {};
 fs.readFileSync(path.join(__dirname, 'foods.txt'), 'utf8').split('\n').forEach((line, i) => {
   if (!line.trim() || line.startsWith('#')) return;
@@ -14,7 +14,8 @@ fs.readFileSync(path.join(__dirname, 'foods.txt'), 'utf8').split('\n').forEach((
   else src.split('+').forEach(p => {
     const [id, w] = p.split('*'); if (!+w) return;
     if (!usda[id]) { bad.push('line ' + (i + 1) + ': no USDA food ' + id); return; }
-    usda[id].forEach((v, j) => { n[j] += v * w / 100; }); g += +w; (used[id] = used[id] || []).push(name);
+    // USDA leaves out what it never measured: unknown, not zero
+    usda[id].forEach((v, j) => { n[j] = v === null || n[j] === null ? null : n[j] + v * w / 100; }); g += +w; (used[id] = used[id] || []).push(name);
   });
   const r = n.map((v, j) => v === null ? null : j === 0 || j === 6 ? Math.round(v) : Math.round(v * 10) / 10);
   if (est && r[0] >= 50) r[0] = Math.round(r[0] / 10) * 10; // no false precision

@@ -220,6 +220,16 @@
   var SAME = { count: 'piece', ct: 'piece', pc: 'piece', pcs: 'piece', plateful: 'plate', spoon: 'spoonful', spoons: 'spoonful', tablespoon: 'tbsp', teaspoon: 'tsp', ounce: 'oz', 'fl oz': 'floz', 'fl. oz': 'floz', floz: 'floz', lb: 'lb', pound: 'lb', gram: 'g', milliliter: 'ml',
     patties: 'patty', loaves: 'loaf', portion: 'serving', helping: 'serving', packet: 'pack', package: 'pack', boxe: 'box', bunche: 'bunch', inche: 'inch', glasse: 'glass', ball: 'scoop', dollop: 'tbsp', pat: 'tbsp', platefuls: 'plate' };
   var G = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 }, ML = { ml: 1, liter: 1000, cup: 240, tbsp: 15, tsp: 5, floz: 29.57, pint: 473, glass: 300, mug: 300, bowl: 360, can: 355, bottle: 480, scoop: 120, handful: 60, spoonful: 20 };
+  // Units that are an exact measure; a bowl, a handful or a glass is a helping.
+  var MEASURE = { ml: 1, liter: 1, cup: 1, tbsp: 1, tsp: 1, floz: 1, pint: 1 };
+  var WET = /\b(?:milk|juice|coffee|tea|soda|cola|water|smoothie|shake|latte|mocha|cocoa|beer|wine|lemonade|broth|soup|kombucha|kefir|drink|creamer|cream|oil|sauce|syrup|dressing)\b/i;
+  // What a cup of it weighs in grams (USDA SR28 household weights), so "200 g rice" and "a cup of chicken" can be worked out.
+  var CUPG = { 'Egg whites': 243, 'Greek yogurt, plain nonfat': 245, 'Greek yogurt, plain whole milk': 245, 'Yogurt, vanilla low fat': 245, 'Cottage cheese, 2%': 226, 'Cheddar cheese': 113, 'Mozzarella, part skim': 112,
+    'Butter': 227, 'Cream cheese': 232, 'Ice cream, vanilla': 132, 'Rice, white, cooked': 158, 'Rice, brown, cooked': 202, 'Pasta, cooked': 140, 'Oatmeal, cooked with water': 234, 'Oats, rolled, dry': 80, 'Quinoa, cooked': 185,
+    'Cereal, corn flakes': 28, 'Popcorn, air-popped': 8, 'Chicken breast, cooked': 140, 'Chicken thigh, cooked': 140, 'Turkey, roasted': 140, 'Tofu, firm': 252, 'Black beans, cooked': 172, 'Chickpeas, cooked': 164, 'Lentils, cooked': 198,
+    'Peanut butter': 258, 'Almonds': 143, 'Walnuts': 117, 'Cashews': 137, 'Peanuts': 146, 'Hummus': 246, 'Strawberries': 152, 'Blueberries': 148, 'Raspberries': 123, 'Grapes': 151, 'Pineapple': 165, 'Watermelon': 152, 'Mango': 165,
+    'Broccoli, cooked': 156, 'Spinach, raw': 30, 'Romaine lettuce': 47, 'Green beans, cooked': 125, 'Cucumber': 104, 'Chicken noodle soup': 248, 'Honey': 339, 'Olive oil': 216, 'Mayonnaise': 220, 'Milk, 2%': 244, 'Milk, whole': 244, 'Milk, skim': 245, 'Orange juice': 248, 'Apple juice': 248, 'Tuna salad': 205 };
+  function fluid(unit) { return +(/([\d.]+) fl oz/.exec(unit) || [])[1] || 0; }
   var PARTS = /^(?:scoop|slice|piece|spoonful|strip|wedge|square|serving|cracker|chip|stick|link|patty)$/;
   // The amount a saved food had before it followed what you log (store.js keeps it in portions as ^amount).
   function setQty(x) { var p = String(x.portions || ''), m = /,\^([\d.]+)/.exec(p); return m && parseFloat(p) === +x.qty ? +m[1] : +x.qty || 1; }
@@ -352,8 +362,18 @@
       var one = by(u), n = q === null ? 1 : q;
       if (u === 'inch' && one === null) { f = /6-inch/.test(x.unit) ? n / 6 : 1; }
       else if (G[u]) {
-        if (u === 'oz' && (one || ML[bu] && !G[bu])) f = one ? n * one : n * 29.57 / ML[bu] / bq;
-        else if (/oz\)$/.test(x.unit) && !G[bu]) f = n / (parseFloat((/([\d.]+) (?:fl )?oz\)$/.exec(x.unit) || [])[1]) || 1) / bq;
+        var cup = CUPG.hasOwnProperty(x.name) ? CUPG[x.name] : 0;
+        // A helping that says its own size goes by that: "glass (5 fl oz)", "bar (1.5 oz)".
+        var fl = +(/([\d.]+) fl oz/.exec(x.unit) || [])[1] || 0, solid = fl ? 0 : +(/([\d.]+) oz\)$/.exec(x.unit) || [])[1] || 0;
+        if (u === 'oz' && one) f = n * one;
+        else if (fl && !G[bu]) f = n * (u === 'oz' ? 1 : G[u] / 29.57) / fl / bq;
+        else if (solid && !G[bu]) f = n * G[u] / 28.35 / solid / bq;
+        else if (cup && ML[bu] && (u !== 'oz' || !WET.test(x.name))) f = n * G[u] / (cup * ML[bu] / 240) / bq;
+        else if (u === 'oz' && ML[bu] && !G[bu] && !(t && t.grams)) {
+          // Ounces of a drink are fluid; ounces of anything else are a weight, and a cup of it without one says nothing.
+          if (!/^(?:glass|mug|can|bottle)$/.test(bu) && !WET.test(x.name)) return null;
+          f = n * 29.57 / ML[bu] / bq;
+        }
         else if (G[bu]) f = n * G[u] / G[bu] / bq;
         else if (t && t.grams) f = n * G[u] / t.grams * scale;
         else return null;
@@ -361,8 +381,11 @@
       }
       else if (u === bu) f = n / bq;
       else if (one !== null) { f = n * one; own = true; }
+      else if (MEASURE[u] && fluid(x.unit)) { f = n * ML[u] / 29.57 / fluid(x.unit) / bq; own = true; }
       else if (ML[u] && ML[bu]) { f = n * ML[u] / ML[bu] / bq; own = true; }
       else if (ML[u] && /fl oz/.test(x.unit)) { f = n * ML[u] / 29.57 / (+(/([\d.]+) fl oz/.exec(x.unit) || [])[1] || 12); own = true; }
+      else if (MEASURE[u] && G[bu] && CUPG.hasOwnProperty(x.name)) { f = n * ML[u] / 240 * CUPG[x.name] / G[bu] / bq; own = true; }
+      else if (MEASURE[u]) return null; // a cup of something kept by weight or by the piece: not known, and never one whole helping
       else { f = n * (u === 'handful' && bu === 'oz' ? 1 : PART[u] || 1); own = true; }
       if (own) { unit = u === 'floz' ? 'fl oz' : u; }
       return end(own ? round(n) : null);
