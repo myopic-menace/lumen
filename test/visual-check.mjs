@@ -110,13 +110,15 @@ try {
     await act('bsheet','move'); await capture('today-movement');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await tab('trends'); await page.locator('.hl-long').click(); await capture('roadmap');
-    assert.equal(await page.locator('.lr-big:not(.try):not(.eve)').count(),1,'one step leads');
-    for (const k of ['blood','fit','later','parts','beyond']) await act('mroadfold',k);
+    assert.equal(await page.locator('.ro-now').count(),1,'one thing leads');
+    assert.ok(await page.evaluate(()=>document.querySelector('.ro-page').getBoundingClientRect().bottom<=innerHeight+2||innerHeight<800||parseFloat(getComputedStyle(document.documentElement).fontSize)>17),'the roadmap fits one screen');
+    await act('mroadmore');
+    for (const k of ['try','fit','blood','later','parts']) await act('mroadfold',k);
     await capture('roadmap-open');
     await act('mroadstep'); await capture('roadmap-step');
     assert.equal(await page.locator('.lr-days span').count(),7);
-    await act('mback'); await act('mroadset'); await capture('roadmap-settings');
-    await act('mback'); await act('mroadfit'); await capture('fitness-check');
+    await act('mback'); await act('mback'); await act('mroadset'); await capture('roadmap-settings');
+    await act('mback'); await act('mroadmore'); await act('mroadfold','fit'); await act('mroadfit'); await capture('fitness-check'); await act('mback');
     await act('mback'); await act('mback'); await act('settings'); await capture('settings');
     // The More row fits inside its own card.
     assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);

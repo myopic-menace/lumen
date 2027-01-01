@@ -981,9 +981,9 @@
   }
   // The roadmap's own next step, in the same words on every screen. Undefined while there is no roadmap to ask.
   function roadMove() {
-    if (S.sample || !S.longPlan?.now) return undefined; var o = roadToday(), st = o && roadStep(o.k), R = road(), g; LV.use({ esc: esc, ic: ic });
-    if (!o || !o.min || !LD.FIELD[o.k]) return null; g = R.aims && st && R.aims[st.area];
-    return { name: o.k === 'hard' && st ? LV.hardSay(st.ask) : LV.session(o.k, o.min), word: 'From your roadmap', plan: g && g.from !== null ? LO.say(g) : LV.NAMES[o.k], road: true };
+    if (S.sample || !S.longPlan?.now) return undefined; var d = roadDay(), st = roadStep(d.k), R = road(), g;
+    if (!d.btn || !LD.FIELD[d.k]) return null; g = R.aims && st && R.aims[st.area];
+    return { name: d.step, word: 'From your roadmap', plan: g && g.from !== null ? LO.say(g) : LV.NAMES[d.k], road: true };
   }
   function trainingNext() {
     if (S.restDays?.[today()] || bodyNow().k) return null;
@@ -1858,6 +1858,7 @@
     return rd >= SC.READY.high ? 'Readiness ' + rd + ': a good day to push if you feel like it.' : rd < SC.READY.fair ? 'Readiness ' + rd + ': a minimum viable day or rest may fit better today.' : 'Readiness ' + rd + ': a normal day fits.';
   }
   function metBack() {
+    if (met?.page === 'roadmap' && met.more) { met = { page: 'roadmap', back: met.back }; render(true); return; } // More goes back to the roadmap's first page
     if (bal && met?.page === 'balance') { balStop(); render(true); return; }
     if (met?.q) { met.q = null; render(true); return; } // a question opened from the checkups list
     if (met?.back === 'care') { met = null; openLogDay(today()); wHide = false; flowAct('fopen', 'care'); render(true); return; }
@@ -1868,7 +1869,7 @@
         tTab = H.tTab; places = H.places; placeNow = ''; go(mb, H.tv, null, true); return;
       }
       go(mb, null, null, true); return; }
-    met = met?.from ? { page: met.from, back: met.home } : null;
+    met = met?.from ? { page: met.from, back: met.home, more: met.more } : null;
     tvPick = null; render(true);
   }
   function metAct(a, id) {
@@ -1890,7 +1891,7 @@
       if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
       if (met && met.page === 'coach' && id === 'cbti') from = 'coach';
       if (met && met.page === 'why') { met = { page: id, back: met }; haptic(); render(true); return true; }
-      met = /^(all|tonight|supps|roadmap|gym|why|trials|coach|cbti|lastweek)$/.test(id) ? { page: id, from: from, home: home } : TM[id] ? { k: id, range: met && met.range || 30, from: from, home: home } : null;
+      met = /^(all|tonight|supps|roadmap|gym|why|trials|coach|cbti|lastweek)$/.test(id) ? { page: id, from: from, home: home, more: from === 'roadmap' && met.more } : TM[id] ? { k: id, range: met && met.range || 30, from: from, home: home, more: from === 'roadmap' && met.more } : null;
       tvPick = null; sheet = null; haptic(); render(true); return true;
     }
     if (a === 'mback') { haptic(); metBack(); return true; }
@@ -2007,7 +2008,7 @@
      longday.js, longlabs.js and longfeed.js, the pages in longview.js; docs/LONGEVITY-ROADMAP.md explains them. This part
      feeds them the person's own readings, keeps S.longPlan and answers taps. ---------- */
   var RK = window.LumenRisks, LP = window.LumenPlan, LD = window.LumenLongDay, BW = window.LumenLongLabs, LF = window.LumenLongFeed, LO = window.LumenLongGoal, FT = window.LumenFitness, PK = window.LumenLongPick, LL = window.LumenLongLife, LV = window.LumenLongView, WN = window.LumenWhyNow;
-  var roadC = {}, roadFolds = {}, fitForm = null;
+  var RO = window.LumenRoadOne, roadC = {}, roadFolds = {}, fitForm = null;
   // The timed mile (viewMile): the action that opens it, or nothing where there is no GPS or a doctor has to clear them first.
   function walkTest() { return hasNative() && !S.sample && roadSafe() !== false ? 'bmile' : ''; }
   function roadSaved() { return S.sample ? null : S.longPlan || null; }
@@ -2333,19 +2334,32 @@
     else if (R.prev && R.prev.week === SC.addDays(R.mon, -7)) look = LF.look(R.prev, R.P.weeks[R.P.weeks.length - 1], P);
     var D = P.now ? roadDots(R, o) : null, nm = SC.addDays(R.mon, 7), pick = (S.longPlan || {}).size;
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort();
+    var G = !S.sample && gymToday(), gs = G && !G.done && o && o.min && o.k === (G.kind === 'lift' ? 'strength' : 'easy') ? gymSay() : null;
     return { now: D && roadNow(o, D), dots: D && D.dots, spare: D && { left: D.left, of: LL.SPARE }, size: pick && pick.week === nm ? pick.v : '', sizeOn: !S.sample && sun && P.mode !== 'rest' && P.steps.some(function (s) { return LD.FIELD[s.k] || s.k === 'steps'; }), life: R.life.k,
-      score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
+      gym: gs ? { name: gs[0], sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
       nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
-      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
+      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), taken: (S.longPlan || {}).taken, folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
     return '<div class="trend-head"><button class="iconbtn" data-act="mback" aria-label="Back">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + (set ? '<button class="iconbtn gear" data-act="mroadset" aria-label="Roadmap settings">' + ICON.gear + '</button>' : '') + '</div>';
   }
   function viewRoadmap() {
-    LV.use({ esc: esc, ic: ic }); var m = roadModel(), more = '';
+    LV.use({ esc: esc, ic: ic }); RO.use({ esc: esc, ic: ic }); var m = roadModel(), more = '';
+    if (!met || !met.more) return roadHead('Roadmap', !S.sample) + samplePill() + RO.page(m);
     if (!S.sample && (S.weekFocus?.trial || S.trials?.length)) more = '<div class="glass sk-list">' + weekLink('mopen', 'trials', 'Your experiments') + '</div>';
-    return roadHead('Roadmap', !S.sample) + samplePill() + LV.page(m) + more;
+    return roadHead('More') + samplePill() + LV.more(m) + more;
   }
+  // The one thing the roadmap asks for now, so every screen that names a next step names this one.
+  function roadLead() { LV.use({ esc: esc, ic: ic }); return cache.roadnow || (cache.roadnow = RO.now(roadModel())); }
+  // The same, as a title where a page explains what would raise the movement score. Empty while there is no plan.
+  // What the day itself asks, whatever goes first on the roadmap.
+  function roadDay() { LV.use({ esc: esc, ic: ic }); return cache.roadday || (cache.roadday = RO.day(roadModel())); }
+  function roadTitle(area) {
+    if (S.sample || !S.longPlan?.now) return ''; var o = roadDay();
+    return o.mode === 'sick' ? o.step : o.btn && (area === 'strength' ? o.k === 'strength' : o.k === 'easy' || o.k === 'hard') ? 'Today: ' + lcFirst(o.step) : '';
+  }
+  // The week as seven dots, under Today's one step (Everett's pick, Jan 1 2027).
+  function roadStrip() { if (S.sample || !S.longPlan?.now) return ''; LV.use({ esc: esc, ic: ic }); RO.use({ esc: esc, ic: ic }); return cache.roaddots || (cache.roaddots = RO.strip(roadModel())); }
   /* Experiments (tryout.js) live in one card on the roadmap. S.tryout = { i, now: { id, start, a, bed, did }, past }. */
   var TR = window.LumenTryout;
   function tryNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
@@ -2446,7 +2460,7 @@
   }
   function viewTrials() { var R = roadmap(); return roadHead('Your experiments') + (S.weekFocus?.trial ? '<div class="glass card">' + didRow(S.weekFocus.trial) + '</div>' : '') + (R ? trialReview(R) : ''); }
   function roadHome() { return { page: 'roadmap', back: met && (met.home || (met.page === 'roadmap' ? met.back : null)) || undefined }; }
-  function roadGo(page, extra) { met = Object.assign({ page: page, from: 'roadmap', home: met && (met.page === 'roadmap' ? met.back : met.home) }, extra); sheet = null; haptic(); render(true); }
+  function roadGo(page, extra) { met = Object.assign({ page: page, from: 'roadmap', home: met && (met.page === 'roadmap' ? met.back : met.home), more: met && met.more }, extra); sheet = null; haptic(); render(true); }
   function fitSave() {
     var v = function (id) { var x = document.getElementById(id); return x ? String(x.value || '').trim() : ''; }, day = v('rf-day') || today(), test = v('rf-test'), out = [], bad = '';
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > today()) { toast('Pick a day up to today'); return; }
@@ -2469,7 +2483,7 @@
     });
     if (bad) { toast(bad); return; } if (!out.length) { toast('Nothing filled in yet'); return; }
     var at = day === today() ? nowAt(day) : day + 'T12:00', es = out.map(function (o) { return LS.add(S, 'metric', o, { at: at }); });
-    fitForm = null; cache = {}; save(); roadFolds.fit = true; if (met && (met.gym || met.back === 'trends')) metBack(); else met = roadHome(); render(true);
+    fitForm = null; cache = {}; save(); roadFolds = { fit: true }; if (met && (met.gym || met.back === 'trends')) metBack(); else met = Object.assign(roadHome(), { more: met && met.more }); render(true);
     toastUndo(es.length + (es.length === 1 ? ' result saved' : ' results saved'), function () { es.forEach(function (e) { LS.remove(S, e.id); }); cache = {}; save(); render(); });
   }
   function roadStart(k, min) {
@@ -2483,9 +2497,11 @@
   }
   function roadAct(a, id) {
     var keep = function (o) { S.longPlan = Object.assign({}, S.longPlan, o); cache = {}; save(); haptic(); render(); return true; };
-    if (a === 'mroadfold') { roadFolds[id] = !roadFolds[id]; haptic(); render(); return true; }
-    if (a === 'mroadabout') { roadFolds.parts = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
-    if (a === 'mroadstep') { roadGo('roadstep', { step: id }); return true; }
+    if (a === 'mroadfold') { var was = roadFolds[id]; roadFolds = {}; if (!was) roadFolds[id] = true; haptic(); render(); return true; } // one open at a time
+    if (a === 'mroadmore') { roadFolds = {}; if (id) roadFolds[id] = true; met = { page: 'roadmap', back: met && met.back, more: true }; haptic(); render(true); return true; }
+    if (a === 'mroadabout') { roadFolds = { parts: true }; if (met && met.page === 'roadmap') met.more = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
+    if (a === 'mroadstep') { roadFolds = {}; roadGo('roadstep', { step: id }); return true; }
+    if (a === 'mroadresult') { roadFolds = { 'try': true }; met = { page: 'roadmap', more: true }; haptic(); render(true); return true; }
     // Another way to the same result, from now on. The plan is worked out again at once.
     if (a === 'mroadway') {
       var wy = String(id || '').split(':'), ws = Object.assign({}, S.longPlan?.ways), had = S.longPlan; if (!LO.WAYS[wy[1]]) return true;
@@ -2698,14 +2714,14 @@
     // 0.85.1: this is the week's cardio and workout minutes, not the day's active calories on the Movement tile, so it says
     // cardio. When the calories are on track it says so too, because the two can disagree (Ev, Dec 20: tile 405 / 400 kcal,
     // "Movement is behind this week: 16 of 250 min").
-    if (!S.sample && S.longPlan?.now) { var mv = roadMove(), s0 = road().plan.steps.filter(function (s) { return !s.paused; })[0]; if (mv) return { text: mv.name + '.', sub: mv.word + ' · ' + mv.plan }; if (!s0) return null; LV.use({ esc: esc, ic: ic }); return { text: LV.NAMES[s0.k] + '.', sub: LV.ask(s0, { bed: bedNow().target }) }; }
+    if (!S.sample && S.longPlan?.now) { var rn = roadLead(); return { text: rn.step + (/[.?]$/.test(rn.step) ? '' : '.'), sub: rn.why }; }
     var wb = weekBudget(), E = energyNow(d).E;
     if (wb.status === 'behind' && g.mode !== 'rest' && !roadFree()) return { text: 'Cardio is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: (E.known && E.met ? 'Today\'s active calories are on track. This counts cardio and workout minutes' + (hardMin(weekDays()) ? ', hard ones twice' : '') + '. ' : '') + budgetText(wb) };
     if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes of brisk walking covers the ' + n(E.left) + ' active kcal left.', why: noticeWhy('active') }
       : { text: 'Fit in a 20-minute walk.', sub: 'It takes about ' + n(E.left * 20 / E.walk) + ' off the ' + n(E.left) + ' active kcal left today.', why: noticeWhy('active') };
     var st = !S.sample && road().plan.steps[0]; if (!st || st.paused) return null;
     LV.use({ esc: esc, ic: ic });
-    return { text: LV.NAMES[st.k] + '.', sub: LV.ask(st, { bed: bedNow().target }) };
+    var rn = roadLead(); return { text: rn.step + '.', sub: rn.why };
   }
   function rmAct(a, id) {
     if (a.startsWith('mroad')) return roadAct(a, id);
@@ -2967,16 +2983,16 @@
   function lineAlso() {
     if (S.sample) return null;
     if (isSunday() && S.wholeSeen !== today() && hasWeek()) return { icon: 'wheel', name: 'Your week', act: 'mopen', id: 'whole' };
-    if (S.tryout?.now && tryNow().kind === 'end') return { icon: 'spark', name: 'Your experiment has a result', act: 'mopen', id: 'roadmap' };
+    if (S.tryout?.now && tryNow().kind === 'end') return { icon: 'spark', name: 'Your experiment has a result', act: 'mroadresult', id: '' };
     var V = WA.due(S.log, today(), CR.title)[0]; if (V) return { icon: 'clip', name: V.name, act: 'sf-exams', time: V.late ? 'Overdue' : nice(V.day, true) };
     return backupDue() ? { icon: 'folder', name: 'Back up Lumen', act: 'backup' } : null;
   }
   function lineLater() { var o = S.sample ? null : llPlan(today()).filter(function (x) { return x.later; })[0]; return o ? { icon: o.icon, name: o.name, n: o.n, act: 'tolog', time: clock(LR.hm(o.min)) } : null; }
   function dayLine() {
     var step = todayAction(), eve = eveStep();
-    if (eve && S.quizDone?.evening === HB.today(S)) return '<div class="glass card day-line">' + step + lineRow(eve) + '</div>';
+    if (eve && S.quizDone?.evening === HB.today(S)) return '<div class="glass card day-line">' + step + lineRow(eve) + roadStrip() + '</div>';
     if (eve && !/^qstart:/.test(nextShown?.key || '') && (!step || /^<details class="dl-step" data-soft/.test(step) || eve.now && nextShown)) step = lineRow(eve);
-    var due = lineDue() || lineAlso() || (step ? null : lineLater()), h = (due ? lineRow(due) : '') + step;
+    var due = lineDue() || lineAlso() || (step ? null : lineLater()), h = (due ? lineRow(due) : '') + step + roadStrip();
     return h ? '<div class="glass card day-line">' + h + '</div>' : '';
   }
   // A tap on the due row: a dose or a meal is logged on the spot, anything with a number or a page opens on Log.
@@ -4232,11 +4248,11 @@
     if (k === 'Heart rate asleep') return with_(atNormal ? 'Bring your heart rate asleep below your normal' : 'Help your heart rate settle at night', S.sample ? null : held('hrv') || factorFor('Overnight heart rate', true), null);
     if (k === 'Aerobic minutes') {
       var eq = wk.mod + 2 * wk.vig, more = Math.min(60, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
-      return with_('Add about ' + more + ' minutes of cardio this week', { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, { todo: 'Easy cardio', at: 1020 });
+      return with_(roadTitle() || 'Add about ' + more + ' minutes of cardio this week', { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, { todo: 'Easy cardio', at: 1020 });
     }
     if (k === 'Strength') {
       var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5); step('strength', wk.str, lift);
-      return with_('Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, { todo: 'Strength session', at: 1020 });
+      return with_(roadTitle('strength') || 'Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, { todo: 'Strength session', at: 1020 });
     }
     if (k === 'Hard minutes') {
       step('hard', wk.vig, Math.min(15, 75 - wk.vig));
@@ -4489,8 +4505,8 @@
   function hlStart() { return !hlEmpty() ? '' : '<div class="glass card hl-start"><b>Wear your ring tonight</b><p>Your first numbers show here in the morning.</p><button class="btn" data-act="mwhgo" data-id="bp">Log blood pressure now</button></div>'; }
   // The slow number and this week's one step toward it.
   function hlLong() {
-    var L = longOf(today()), st = road().plan.steps.filter(function (x) { return !x.paused; })[0], say = L.score === null ? longWait(L) : st ? cap(LV.ask(st, { bed: bedNow().target })) : longLast(today());
-    return '<button class="hl-long" data-act="mopen" data-id="roadmap" aria-label="' + esc('Longevity ' + (L.score === null ? 'not available yet' : L.score) + '. ' + (L.score !== null && st ? 'This week: ' : '') + say + '. Open your roadmap') + '">' + (L.score === null ? '<b class="sk-num">–</b>' : skNumber(L.score)) + '<span><span class="kicker">Longevity</span><small>' + (L.score !== null && st ? ic('flag') : '') + esc(say) + '</small></span></button>';
+    var L = longOf(today()), st = road().plan.steps.filter(function (x) { return !x.paused; })[0], say = L.score === null ? longWait(L) : st ? roadLead().step : longLast(today());
+    return '<button class="hl-long" data-act="mopen" data-id="roadmap" aria-label="' + esc('Longevity ' + (L.score === null ? 'not available yet' : L.score) + '. ' + (L.score !== null && st ? 'Today: ' : '') + say + '. Open your roadmap') + '">' + (L.score === null ? '<b class="sk-num">–</b>' : skNumber(L.score)) + '<span><span class="kicker">Longevity</span><small>' + (L.score !== null && st ? ic('flag') : '') + esc(say) + '</small></span></button>';
   }
   /* What would help: for each score, the part that costs the most, biggest gain first, then a pattern that is working.
      Returns { all: [{ k: score, title, gain, html }], good: html, none: html }. */
@@ -13315,7 +13331,7 @@
     if (n.why === 'late') { var q = WA.due(S.log, today(), CR.title).filter(function (v) { return v.late; })[0]; return Object.assign({ k: k, title: 'Book your ' + lcFirst(q.name), text: 'It was due ' + nice(q.day, true) + '.' }, go('check', 'Open checkups')); }
     if (n.why === 'rest') return { k: '', title: 'Rest today', text: bodyNow().why };
     if (n.why === 'keep') return { k: '', title: 'Keep going', text: 'Nothing needs work right now. Keep your week as it is.' };
-    if (n.why === 'road') return { k: k, title: LV.NAMES[st.k], text: LV.ask(st, { bed: bedNow().target }) + '. It is this week’s step on your roadmap.', act: 'mopen', id: 'roadmap', btn: 'See the roadmap' };
+    if (n.why === 'road') { var rn = roadLead(); return { k: k, title: rn.step, text: rn.why, act: 'mopen', id: 'roadmap', btn: 'See the roadmap' }; }
     var w = whDo(k, a); return { k: k, title: w.title, text: w.text, act: w.act, id: w.id, btn: w.btn };
   }
   // What to do about one area: how to get its first rating, or what would raise it.

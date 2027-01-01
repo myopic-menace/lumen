@@ -233,7 +233,7 @@ A.click('lsave');
 apo = of(A, 'metric').filter(function (e) { return e.name === 'ApoB'; });
 check('correcting it replaces the written value too', apo[1].value === 84 && apo[1].entered === undefined && /ApoB 84 mg\/dL/.test(A.text()), A);
 A.click('fback'); A.click('fback');
-A.tab('today'); A.click('mopen', 'roadmap'); A.click('mroadfold', 'blood');
+A.tab('today'); A.click('mopen', 'roadmap'); A.click('mroadmore'); A.click('mroadfold', 'blood');
 check('the roadmap reads ApoB against the range typed with it', /ApoB [^·]{0,160}84 mg\/dL/.test(A.text()), A);
 check('and compares the mmol/L result with nothing: it says so and keeps the older mg/dL one', /LDL-C .*118 mg\/dL/.test(A.text()) && /Not compared: LDL-C 2\.9 mmol\/L \(Dec 8\)/.test(A.text()), A);
 

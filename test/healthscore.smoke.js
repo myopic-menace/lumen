@@ -11,8 +11,8 @@ function person() {
   for (var i = 0; i < 100; i++) { var d = SC.addDays(DAY, -i); if (s.days[d]) s.days[d].steps = 6500; if (i % 2) LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: d + 'T17:00' }); }
   return s;
 }
-function parts(s) { var A = app(s, { clock: { now: NOW } }); A.click('mopen', 'roadmap'); A.click('mroadfold', 'parts'); return A; }
-var top = function (A) { return +/Roadmap (\d+)/.exec(A.text())[1]; }, chart = function (A) { return /from (\d+) to (\d+)/.exec(A.html()).slice(1).map(Number); };
+function parts(s) { var A = app(s, { clock: { now: NOW } }); A.click('mopen', 'roadmap'); A.click('mroadmore'); A.click('mroadfold', 'parts'); return A; }
+var top = function (A) { return +/More (\d+)/.exec(A.text())[1]; }, chart = function (A) { return /from (\d+) to (\d+)/.exec(A.html()).slice(1).map(Number); };
 var A = parts(person()), was = top(A);
 check('without a check, strength waits and says what to do', /Strength –/.test(A.text().replace(/\s+/g, ' ')) && /15% of the score\. Count your push-ups in one set\. 100 takes \d+ push-ups/.test(A.text()) && clean(A), A);
 check('movement is a tenth of it', /10% of the score\. About 10 points at most/.test(A.text()), A);

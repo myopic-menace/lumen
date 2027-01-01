@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.150.0** · [A roadmap that fits your life](releases/notes-0.150.0.md)
+**0.150.0** · [A roadmap you can follow](releases/notes-0.150.0.md)
 
 **0.149.0** · [Food, blood pressure and nights measured right](releases/notes-0.149.0.md)
 

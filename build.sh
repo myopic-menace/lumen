@@ -112,6 +112,7 @@ node test/longgoal.test.js | tail -1
 node test/longturn.test.js | tail -1
 node test/longpick.test.js | tail -1
 node test/longfront.smoke.js | tail -1
+node test/roadone.test.js | tail -1
 node test/longday.test.js | tail -1
 TZ=America/Denver node test/longroad.smoke.js | tail -1
 TZ=America/Denver node test/healthscore.smoke.js | tail -1

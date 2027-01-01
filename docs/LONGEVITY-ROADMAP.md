@@ -14,11 +14,25 @@ It replaces the four-phase plan and the weekly focus. It never changes the score
 | `js/longday.js` | Today's share, for a Push, Normal, minimum viable or rest day |
 | `js/longlabs.js` | Blood work: what a result leans the plan toward, what goes to a doctor, whether a change is real |
 | `js/fitness.js` | VO2 max from a timed run or a shuttle test, and the strength marks |
-| `js/longview.js` | The pages, as HTML from plain data |
+| `js/roadone.js` | The roadmap's first page and the dots on Today, as HTML from plain data |
+| `js/longview.js` | More, a step's page, settings and the fitness check, the same way |
 | `js/app.js` | Feeds them the person's own readings (`road`, `roadToday`, `roadModel`), keeps `S.longPlan`, answers `mroad*` taps |
 
 `S.longPlan = { week, prev, now, slots, light, ask: { heart, signs }, seen }`. `now` is this week's plan, `prev` last week's.
-Tests: `longpick.test.js`, `longfront.smoke.js`, `longplan.test.js` (thousands of made-up people), `longday.test.js`, `longroad.smoke.js` (every page and tap).
+Tests: `longpick.test.js`, `longfront.smoke.js`, `longplan.test.js` (thousands of made-up people), `longday.test.js`, `longroad.smoke.js` (every page and tap), `roadone.test.js` (the first page in every kind of week).
+
+## The pages (Everett's picks, Jan 1 2027: "One thing", and calm)
+
+- **First page** (`roadone.js`): one thing in large type with why in a line and one button, the goal it serves, the week as dots, and
+  a short list: today's step when something else leads, tonight's bedtime, More. One screen, 90 words at most (tested).
+- **What leads**: rest, when unwell. Then `front()` (a slide, a check, something past exercise), with today's step in a row below; in a
+  tired, busy or lighter week, on a trip or easing back only a slide goes ahead. Then today's step from `roadNow()`.
+- **Dots**: filled is done, outlined is planned, a dash is a spare day, faint is a day that passed. They are spoken as a sentence.
+- **Sunday**: once today's step is done or it is evening, the look-back takes the top and asks for next week's size.
+- **More** (`longview.js more()`): the score and where it goes, this week's steps, then one line per subject. One opens at a time. A step's
+  page works the same way. Nothing that was on the old page was dropped.
+- Today, Health, Whole health and the Movement sheet read the same step (`roadDay()`, `roadLead()`).
+- New things go under More, not on the first page.
 
 ## Choosing steps (longpick.js)
 

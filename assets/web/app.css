@@ -2946,3 +2946,35 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .dl-step > summary { list-style: none; cursor: pointer; } .dl-step > summary::-webkit-details-marker { display: none; } .dl-step > summary::after { content: none !important; } .dl-step .chev { transition: transform .15s ease; } .dl-step[open] .chev { transform: rotate(90deg); }
 .dl-more { padding: 0 0 14px 48px; } .dl-more > i { display: block; font: 400 15px/1.4 var(--sk-body); color: var(--sk-muted-frost); } .dl-more .kicker { display: block; margin: 0 0 6px; } .dl-more .linkbtn { min-height: 44px; }
 .sheet .st-top { margin: 0 0 14px; border-bottom: 1px solid var(--sk-line); } .sheet .st-top .line:first-child { border-top: 0; }
+
+/* ---------- the roadmap, one thing at a time (roadone.js; Everett's pick, Jan 1 2027) ---------- */
+.ro-page { display: flex; flex-direction: column; min-height: calc(100dvh - var(--st, 0px) - var(--sb) - 232px); }
+.ro-now { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 28px 2px 30px; }
+.ro-now h2 { margin: 10px 0 0; font: 300 clamp(34px, 10.4vw, 44px)/1.1 var(--sk-display) !important; letter-spacing: -.01em !important; text-transform: none !important; color: var(--sk-text) !important; text-wrap: balance; overflow-wrap: anywhere; }
+.ro-now p { margin: 12px 0 0; font: 400 17px/1.4 var(--sk-body); color: var(--sk-soft); }
+.ro-now .btn { width: 100%; margin: 22px 0 0; }
+.ro-alts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; width: 100%; margin-top: 8px; }
+.ro-alts .linkbtn { min-height: 48px; }
+.ro-now p.ro-ask { margin-top: 20px; color: var(--sk-text); }
+.ro-size { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 12px; }
+.ro-size .chip { min-height: 48px; padding: 0 6px; justify-content: center; font-size: 15px; }
+.ro-aim { display: block; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.ro-aim > span { display: flex; align-items: center; gap: 2px 10px; } .ro-aim b { flex: 1; } .ro-aim .ic { width: 18px; height: 18px; flex: none; color: var(--sk-soft); }
+.ro-aim b { font: 500 16px/1.3 var(--sk-body); color: var(--sk-text); } .ro-aim em { font: 400 15px/1.3 var(--sk-body); font-style: normal; color: var(--sk-muted-frost); }
+.ro-aim .lr-bar { margin-top: 10px; } .ro-wk { margin-top: 16px; }
+.ro-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+.ro-dots > span { display: grid; justify-items: center; gap: 6px; font: 400 13px/1 var(--sk-body); color: var(--sk-muted-frost); }
+.ro-dots i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); }
+.ro-dots .done i { background: var(--sk-a1); box-shadow: none; } .ro-dots .plan i { box-shadow: inset 0 0 0 2px var(--sk-a2); }
+.ro-dots .spare i { width: 14px; height: 4px; margin: 5px 0; border-radius: 4px; background: var(--sk-a3); box-shadow: none; }
+.ro-dots .t { color: #fff; font-weight: 500; } .ro-dots .t i { outline: 2px solid #fff; outline-offset: 2px; }
+.ro-rows { margin-top: 8px; }
+.ro-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 2px; border: 0; background: none; color: inherit; text-align: left; font: 400 15px/1.3 var(--sk-body); }
+.ro-row + .ro-row { border-top: 1px solid var(--sk-line); } .ro-row b { flex: 1; min-width: 0; font-weight: 400; font-size: 16px; color: var(--sk-text); }
+.ro-row span { flex: none; max-width: 55%; text-align: right; color: var(--sk-muted-frost); } .ro-row .ic { flex: none; width: 18px; height: 18px; color: var(--sk-muted-frost); }
+.ro-line { display: block; width: 100%; min-height: 56px; padding: 10px 0 12px; border: 0; background: none; color: inherit; }
+/* One section open at a time, each a quiet line with an arrow that turns (roadmap, More and a step's page). */
+.lr-folds .lr-fold + .lr-fold, .lr-folds .card + .lr-fold { border-top: 1px solid var(--sk-line); } .lr-fold span { margin-left: auto; } .lr-fold .ic { width: 18px; height: 18px; flex: none; color: var(--sk-soft); transition: transform .2s; } .lr-fold[aria-expanded="true"] .ic { transform: rotate(90deg); }
+.lr-how { margin: 0 0 18px; font: 400 16px/1.45 var(--sk-body); color: var(--sk-soft); } .lr-note a { color: var(--sk-a1); }
+.lr-gym { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .lr-fold .ic { transition: none; } }

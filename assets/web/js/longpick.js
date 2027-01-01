@@ -149,7 +149,7 @@
      x: { slide, checks, extras, steps: plan.steps, today, off: { k: day it may come back }, lastCheck: days since any check, or null; typing in a size or answering a question never waits for it }
      -> { kind, k, step, why, note, btn, item } or null. For 'step', the day's size is someone else's to say. */
   var ASK = {
-    size: ['Add your height and weight', 'Your fitness number needs both. One minute.', 'Add them'], smoke: ['Tell Lumen if you smoke', 'One tap, and it can change this plan.', 'Answer'],
+    size: ['Add your height and weight', 'Your fitness number needs both. One minute.', 'Add them'], smoke: ['Do you smoke?', 'One tap, and it can change this plan.', 'No'],
     bp: ['Check your blood pressure on 3 days', 'It has no symptoms, and it could change this plan.', 'Add a reading'], push: ['Count your push-ups in one set', 'It shows if your strength needs work. Two minutes.', 'Add the number'],
     test: ['Time one brisk mile', 'It gives your fitness a real number.', 'Start'], waist: ['Measure your waist', 'It says more than weight does. Two minutes.', 'Add it'] };
   function front(x) {

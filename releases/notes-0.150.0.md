@@ -1,6 +1,12 @@
 # Lumen 0.150.0
 
-**A smarter roadmap**
+**A roadmap you can follow**
+
+- It shows one thing at a time: what to do today, why, and one button. Everything else waits behind More.
+- Your week is seven dots, on Today and on the roadmap, and every screen names the same next step.
+- On Sunday it looks back at the week and asks how big the next one should be.
+
+**Smarter rules**
 
 - It starts with what should help your long-term health most, and says why in one line from your own numbers. That can be more than sleep and exercise.
 - Goals are results, like push-ups from 20 to 23, with two or three ways to get there that change with one tap.
@@ -12,5 +18,4 @@
 
 **Simpler**
 
-- Today, Movement and the roadmap show the same next step.
 - The Longevity page shows names, numbers and bars. The explanations wait under How it is scored.
