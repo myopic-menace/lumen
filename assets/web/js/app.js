@@ -1146,7 +1146,7 @@
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
   var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', vo2walk: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', bdi: 'an hour', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min' };
   var MSHEET = { bp: 'bp', kg: 'weight', mood: 'checkin', gut: 'bath', drink: 'drink', symptom: 'symptom' };
   // A number with nothing in it yet offers the sheet that logs it.
   var MLOG = { weight: ['kg', 'Log weight'], fatPct: ['kg', 'Log weight'], kcal: ['food', 'Log food'], protein: ['food', 'Log food'], energy: ['mood', 'Check in'], stress: ['mood', 'Check in'],
@@ -1282,6 +1282,11 @@
     var night = NIGHTK.indexOf(k) >= 0 || ['spo2', 'bdi'].indexOf(k) >= 0, lt = !night && m.get(d) == null ? latestOf(k, today()) : null;
     if (lt) d = lt.d; // a weight from three days ago is that day's, not last night's
     var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
+    var bn = k === 'bdi' ? SC.breathing(S.days, d) : null;
+    if (bn) h += '<div class="glass card mhero"><span class="kicker">Last 30 nights</span><div class="mbig"><b>' + (bn.word || bn.n + ' of ' + SC.BREATH_N) + '</b><small>' + (bn.word ? 'disturbances' : 'nights so far') + '</small></div>' +
+      (bn.word ? '<p class="msay">About ' + bn.mid.toFixed(1) + ' an hour on a typical night</p>' : '') +
+      (bn.word && bn.word !== 'Few' ? '<p class="small" style="margin:10px 0 0">A ring is only a rough guide. If this stays, or you snore, gasp or feel sleepy by day, ask a doctor about a sleep test.</p>' : '') +
+      why('Few is under 5 an hour, some is 5 to 15, many is 15 or more. Counted from ' + bn.n + ' night' + (bn.n === 1 ? '' : 's') + '. High altitude can raise it. This can\'t find or rule out sleep apnea.') + '</div>';
     h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
       '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + '</div>' +
       (c ? '<p class="msay">' + esc(usualSay(k, c)) + '</p>' : '') + why((u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + (/^[+−-]/.test(mval(k, u.lo) + mval(k, u.hi)) || /^[+−-]/.test(mval(k, u.hi)) ? ' to ' : '–') + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || ''));
@@ -3712,7 +3717,7 @@
   TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined && (!DT || DT.enough(r)) ? DT ? DT.stressed(S.days, d) : r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined && (!DT || DT.enough(r)) ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.hrStill = { name: 'Heart rate at rest, awake', say: 'heart rate at rest, awake', unit: 'bpm', tu: 'bpm', get: ringV('hrStill'), fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 2, band: true };
-  TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
+  TM.bdi = { name: 'Breathing at night', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   // One point per walk or run that counted, each the estimate as it stood that day.
   TM.vo2walk = { name: 'Cardio fitness from walks', say: 'cardio fitness from walks', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: function (d) { var f = fitOf(d); return f && f.day === d ? f.v : null; }, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
@@ -11652,6 +11657,7 @@
       h += '<div class="glass card fold1"><details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
         '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. The ring sends no step count: steps come from your phone, through Health Connect.</p>' +
         '<button class="btn ghost" data-act="ringlog">Share the ring log</button><button class="btn ghost" data-act="ringlogsave">Save the ring log</button>' + detail('Ring readings', '<p class="hint first">Everything the ring sent in the last two weeks, as one file. It holds your heart rate, temperature and movement, so share it only with someone you trust to look into a night Lumen read wrong.</p><button class="btn ghost" data-act="ringreadings">Save the ring readings</button>') +
+        (S.ringOld ? detail('Corrected nights', '<p class="hint first">On ' + nice(S.ringOld.at, true) + ' Lumen read your last two weeks of nights and naps again with better rules. ' + (S.ringOld.back ? 'You are seeing the numbers from before that.' : 'The numbers from before are kept.') + '</p><button class="btn ghost" data-act="ringold">' + (S.ringOld.back ? 'Use the corrected numbers' : 'Put the old numbers back') + '</button>') : '') +
         '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here. The reset is proven on Ring 4, not yet on Ring 5: if the maker\'s app still can\'t find a Ring 5 afterwards, contact Oura support.</p>' +
         '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
         '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></div></details></div>';
@@ -11874,6 +11880,7 @@
           var held = RG.openNight(out, { wake: usual, shift: DS.shiftOn(S, today()), bg: bgOnly, done: S.nightUp, have: out.lastNight && (S.days[out.lastNight.day] || {}).total > 0 });
           stillAsleep = RG.asleepNow(out);
           if (held) S.nightOpen = held; else delete S.nightOpen;
+          if (redo) S.ringOld = { at: today(), days: RG.keepOld(S.days, Object.keys(out.days)) };
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
           // 0.51: daytime stress and restorative time against your own still daytime normal (daytime.js).
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
@@ -14381,6 +14388,7 @@
     });
     else if (/^near/.test(a)) nearAct(a, b.getAttribute('data-id'));
     else if (a === 'ringsync' || a === 'ringbton' || a === 'ringallow') ringFix(a);
+    else if (a === 'ringold') { if (S.ringOld) { S.ringOld = { at: S.ringOld.at, back: !S.ringOld.back, days: RG.swapOld(S.days, S.ringOld.days) }; cache = {}; save(); render(); toast(S.ringOld.back ? 'Old numbers are back' : 'Corrected numbers are back'); } }
     else if (a === 'ringreadings') callAsync('ringReadingsSave', {}).then(function (o) { if (o && o.ok) toast('Ring readings saved'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save'); });
     else if (a === 'ringlog' || a === 'ringlogsave') {
       // 0.68: the log goes out with a summary of what the ring sent over the last two days (counts and sleep windows).
