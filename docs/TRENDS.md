@@ -32,6 +32,18 @@ The card has at most two rows:
 Calories, then one line for each thing still due. Later today and what is logged are folded (`ll.later`, `ll.done`), and
 adding something is the row of symbols at the bottom.
 
+Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
+
+- The plus starts with the eight kinds logged most (`llFront`); Everything else holds the rest. Private kinds are only there.
+- The time is one quiet button, "Now" (`llWhen`). Its choices open on a tap and close once one is picked.
+- A few chips, then More. In Exercise, More is its own sheet (`acts`), with yard work, climbing and a box for anything else.
+- Exercise keeps muscles, distance, effort, fitness results and favorites behind Details. The muscle choice is saved only
+  when it is tapped; otherwise `muscle.js` goes by the name.
+- Journal is one box. What is written stays until it is saved (`noteDraft`). Details opens the whole form with it.
+- Other, beside a drink, is any amount with plus and minus (`amt`). Cocktail and spirits are there too.
+- Food stays open for the next one (`s.got`); Undo takes the last one back and the count follows.
+- After a one-tap log on Log, Change sits beside Undo and opens the entry.
+
 ## Health
 
 The tab is called Health; the code still says `trends`. Its first page (`viewHealth`) has as few words as it can have:

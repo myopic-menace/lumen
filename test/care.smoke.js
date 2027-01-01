@@ -97,7 +97,7 @@ var A = app(nights(fresh(), DAY, 30), { native: true, clock: { now: NOON } });
 check('Today has nothing about care', !/Oral care|Vision care|Skincare|Care history/.test(A.text()) && clean(A), A);
 A.tab('log');
 A.click('fopen','events');
-check('Care is one kind behind the plus', (A.html().match(/data-act="llkind" data-id="care"/g) || []).length === 1, A);
+A.click('llkinds'); check('Care is one kind behind the plus', (A.html().match(/data-act="llkind" data-id="care"/g) || []).length === 1, A);
 A.click('fopen', 'care');
 check('Care lists the four logs and the two kinds of record', ['Oral care', 'Vision care', 'Skincare', 'Symptom', 'Labs and measurements', 'Care history'].every(function (w) { return A.text().indexOf(w) >= 0; }) && clean(A), A);
 check('an empty day is called unknown, and nothing claims it did not happen', /A day with no entry is unknown/.test(A.text()) && !CLAIMS.test(A.text()), A);

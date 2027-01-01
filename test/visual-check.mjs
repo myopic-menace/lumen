@@ -272,8 +272,8 @@ try {
     await page.getByRole('button',{name:'Add Overnight oats',exact:true}).click();
     await act('ffundo');
     await act('fback'); await act('lpane','all');
-    const addEvent = () => act('fopen','events'), kind = async k => { await addEvent(); await page.locator('.ll-tile[data-id="'+k+'"]').click(); };
-    await addEvent(); await capture('add-event');
+    const addEvent = () => act('fopen','events'), kind = async k => { await addEvent(); await act('llkinds'); await page.locator('.ll-tile[data-id="'+k+'"]').click(); };
+    await addEvent(); await capture('add-event'); assert.equal(await page.locator('.ll-tile').count(),8); await act('llkinds');
     assert.deepEqual(await page.locator('.ll-tile').allTextContents(),
       ['Food','Drinks','Supplements','Exercise','Lifting','Blood pressure','Weight','Body number','Body size','Symptom','Check in','Tag','Bathroom','Journal','Care','Breathe','Sexual health']);
     // Each sheet over the page, at this width. The boxes of a sheet stay above its Save.
@@ -324,7 +324,7 @@ try {
     await act('ltagexception','Earplugs');
     await act('ltagexception','Earplugs');
     await act('ltagback');
-    await kind('lift'); await capture('lifting'); await act('fback'); await kind('move'); await act('llpage','fopen|move'); await capture('movement');
+    await kind('lift'); await capture('lifting'); await act('fback'); await kind('move'); await act('lldet'); await act('llpage','fopen|move'); await capture('movement');
     await act('fmedit'); await capture('movement-edit'); await act('fmedit');
     await act('fmpast'); await capture('movement-past'); await act('fmnow');
     // Care, through Add event and Other, with real taps and typing at phone size.
