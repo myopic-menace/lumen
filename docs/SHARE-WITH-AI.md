@@ -21,6 +21,9 @@ rows down to 7 and 30, and the first that fits is used. Older days become weekly
 labs, measurements, doses, symptoms, workouts and notes are still listed one by one; older routine entries are counted by
 month. If even the smallest level is too long, the oldest records are left out and the file says how many.
 
+Habits and to-dos from before 0.146 are left out, and the file says so. A supplement says since when it was logged, and that
+a day without an entry is not a missed dose. Things assumed every night and nights away take one line each.
+
 A new kind of log entry (`LS.TYPES`) and a new number on a day show up without any change here.
 
 ## What never goes in

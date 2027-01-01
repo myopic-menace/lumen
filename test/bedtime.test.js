@@ -1,6 +1,7 @@
 // Lumen ideal bedtime, supplement timing and day-mode targets (Node). Run: TZ=America/Denver node test/bedtime.test.js
 'use strict';
 const assert = require('assert');
+const QZ = require('../assets/web/js/quiz.js');
 const BD = require('../assets/web/js/bedtime.js');
 const LS = require('../assets/web/js/store.js');
 const OP = require('../assets/web/js/optimize.js');
@@ -35,6 +36,23 @@ t('a window more than an hour from the usual bedtime is never picked', () => {
   for (let i = 0; i < 30; i++) { const d = addDays('2026-12-13', -i), early = i < 4; days[d] = { bedStart: addDays(d, -1) + (early ? 'T20:00:00' : 'T23:00:00'), total: 7 * 3600 }; s[d] = early ? 99 : 80; }
   const b = BD.ideal(days, '2026-12-13', d => s[d], wind);
   assert.ok(b.target >= 22 * 60, 'stays near 11 PM, not 8 PM');
+});
+t('a bedtime that leaves too little for the sleep goal never wins, however well it scored', () => {
+  const days = {}, s = {};
+  for (let i = 0; i < 40; i++) { const d = addDays('2026-12-13', -i), late = i % 2; days[d] = { bedStart: addDays(d, -1) + (late ? 'T22:40:00' : 'T21:40:00'), total: 7.5 * 3600 }; s[d] = late ? 88 : 80; }
+  const W = { bed: 1330, wake: 420, early: 400, need: 7.75 * 3600, goal: 7.75 * 3600, eff: 0.9, target: 1330, fromRing: true }, b = BD.ideal(days, '2026-12-13', d => s[d], W);
+  assert.equal(b.from, 'nights'); assert.equal(b.start, 21 * 60 + 30, 'the earlier half hour'); assert.equal(b.short.t, 22 * 60 + 30, 'and the late one is kept for the why');
+  assert.equal(BD.ideal(days, '2026-12-13', d => s[d], { ...W, goal: 0, need: 7 * 3600, early: 420 }).start, 22 * 60 + 30, 'without a goal it only has to be enough sleep');
+  // Nothing he does now is early enough: aim for the goal, but never more than an hour earlier.
+  const far = BD.ideal(days, '2026-12-13', d => s[d], { ...W, early: 330 });
+  assert.equal(far.from, 'need'); assert.ok(far.short); assert.ok(far.target >= far.usual - 60 && far.target < far.usual);
+});
+t('the nudge counts back from the goal the rest of the app shows, and from the earlier of two wake times', () => {
+  const S = { days: {}, log: [], goals: { sleep: 7.75 } };
+  for (let i = 0; i < 28; i++) { const d = addDays('2026-12-13', -i), w = new Date(d + 'T12:00:00Z').getUTCDay(), off = w === 0 || w === 6; S.days[d] = { bedStart: addDays(d, -1) + 'T22:00:00', bedEnd: d + (off ? 'T08:30:00' : 'T06:30:00'), total: 8.5 * 3600, efficiency: 90 }; }
+  const w = QZ.windDown(S, '2026-12-11', true); // Friday: tomorrow is a day off
+  assert.equal(w.need, 7.75 * 3600); assert.equal(w.goal, 7.75 * 3600); assert.equal(w.wake, 510); assert.equal(w.early, 390);
+  S.roadmap = { on: true, start: '2026-12-07', daily: { sleep: 8 } }; assert.equal(QZ.windDown(S, '2026-12-11', true).goal, 8 * 3600, 'this week\'s step on the roadmap comes first');
 });
 t('supplement suggestions by name, medications untouched', () => {
   assert.equal(BD.suggest({ name: 'Magnesium glycinate' }).tod, 'bedtime');
