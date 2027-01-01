@@ -143,7 +143,7 @@ function usual() {
   const s = usual();
   s.weekFocus = { week: ago(6), k: 'steps' };
   const a = app(s, { clock: { now: NOON } });
-  check('on a Sunday with nothing due one row opens the week', /class="dl-row" data-act="mopen" data-id="whole"/.test(a.html()) && !/data-id="roadmap"/.test(a.html()),a);
+  check('on a Sunday with nothing due one row opens the week', /class="dl-row" data-act="mopen" data-id="whole"/.test(a.html()) && (a.html().match(/data-id="roadmap"/g) || []).length === 1,a);
   const mon = app(usual(), { clock: { now: NOON + 864e5 } });
   mon.tab('trends'); check('and Longevity on Health opens the roadmap in one tap', /class="hl-long" data-act="mopen" data-id="roadmap"/.test(mon.html()),mon);
   check('no shortcut row is rendered', !/class="quick"/.test(a.html()), a);
@@ -307,7 +307,7 @@ check('synced this morning with a low battery', /Ring synced at 10:31 AM · ring
 var trialStart = { id: 'tr1', k: 'sleep', text: 'Use the same wind-down reminder each night', evidence: '', start: DAY, base: { from: ago(7), to: ago(1) }, review: HB.addDays(DAY, 7) };
 S = usual(); S.weekFocus = { week: ago(6), k: 'sleep', trial: JSON.parse(JSON.stringify(trialStart)) };
 A = app(S, { clock: { now: NOON } });
-A.click('mopen', 'roadmap');
+A.click('mopen', 'roadmap'); A.click('mroadmore');
 check('the roadmap links to an experiment only when there is one', /data-act="mopen" data-id="trials"/.test(A.html()), A);
 var originalTrial = A.st().weekFocus.trial;
 A.click('mopen','trials');
@@ -351,24 +351,24 @@ check('in the first week the review says a full week is needed, and gives no adv
   for (var j = 1; j <= 20; j++) S3.weekFocus.trial.did[HB.addDays(later, -j)] = j % 5 ? 1 : 0;
   S3.weekFocus.week = '2026-12-28';
   var B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
+  B.click('mopen', 'roadmap'); B.click('mroadmore'); B.click('mopen', 'trials');
   check('after full weeks: the week before it began against the last 7 days, which never overlap', /the week before you started → 8h \d\dm in the last 7 days/.test(B.text()) && /Before: Dec 6–Dec 12 · now: Dec 27–Jan 2/.test(B.text()) && /The two weeks never overlap/.test(B.text()), B);
   check('a steady gain on the matching weekdays is called clear, with its size and a caution', /Clearly better than the week before you started, by about 7\d min on matching weekdays\. Other things changed too/.test(B.text()), B);
   check('adherence is counted from answers only', /You did it on 17 of 21 days you answered \(6 of 7 in the last 7 days\)/.test(B.text()), B);
   // The same weeks with no change in sleep, done almost every day: a plateau, and one adjustment.
   for (var k2 = 1; k2 <= 28; k2++) { var r4 = S3.days[HB.addDays(later, -k2)]; if (r4) r4.total = 7 * 3600 + (k2 % 3) * 300; }
   B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
+  B.click('mopen', 'roadmap'); B.click('mroadmore'); B.click('mopen', 'trials');
   check('kept up and steady for weeks is named a plateau, with one adjustment', /inside your normal day-to-day spread/.test(B.text()) && /held steady for 3 weeks: a plateau for this change\. One adjustment: Adjust/.test(B.text()) && count(B, /One adjustment/g) === 1, B);
   // Mostly not done: the numbers are not blamed on the idea.
   Object.keys(S3.weekFocus.trial.did).forEach(function (d, i) { S3.weekFocus.trial.did[d] = i % 4 ? 0 : 1; });
   B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
+  B.click('mopen', 'roadmap'); B.click('mroadmore'); B.click('mopen', 'trials');
   check('mostly not done: says so instead of judging the idea', /so the numbers can't say much about it yet\. One adjustment: make it smaller/.test(B.text()), B);
   // Nights missing: thin data, not a failed week.
   for (var k3 = 1; k3 <= 5; k3++) delete S3.days[HB.addDays(later, -k3)];
   B = app(S3, { clock: { now: noon3 } });
-  B.click('mopen', 'roadmap'); B.click('mopen', 'trials');
+  B.click('mopen', 'roadmap'); B.click('mroadmore'); B.click('mopen', 'trials');
   check('missing nights are left out and called thin data', /Only 1 of 7 weekdays has a reading both before and now\. That is too little to compare, not a failed week\./.test(B.text()) && /1 matching weekday out of 7, 6 left out for a missing reading/.test(B.text()), B);
   // 38.4 A paused experiment stays paused across weeks until it is resumed by hand.
   B.click('mtrial', 'Pause');
@@ -380,7 +380,8 @@ check('in the first week the review says a full week is needed, and gives no adv
 S = nights(fresh(), DAY, 9);
 A = app(S, { clock: { now: NOON } });
 A.click('mopen', 'roadmap');
-check('nine nights: the roadmap opens, gives no score and invents none', /<h1>Roadmap<\/h1>/.test(A.html()) && /Your score is still filling in/.test(A.text()) && /9 of 28 nights/.test(A.text()) && !A.st().roadmap && clean(A), A);
+check('nine nights: the roadmap opens', /<h1>Roadmap<\/h1>/.test(A.html()) && clean(A), A); A.click('mroadmore');
+check('gives no score and invents none', /Your score is still filling in/.test(A.text()) && /9 of 28 nights/.test(A.text()) && !A.st().roadmap && clean(A), A);
 
 /* ---------- Trends: one change and its chart ---------- */
 A = app(usual(), { clock: { now: NOON } });
@@ -595,7 +596,7 @@ check('the freshness line opens the ring page, and back returns to Today', /Ring
 A = app(usual(), { native: true, clock: { now: NOON } });
 ['today', 'log', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
 A.click('mopen', 'roadmap');
-check('and the Roadmap', /This week’s step/.test(A.text()) && clean(A), A);
+check('and the Roadmap', /<h2>/.test(A.html()) && /Strength|cardio|Tonight/i.test(A.text()) && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
 /* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM) ---------- */
@@ -633,7 +634,7 @@ var before = old027();
 A = app(JSON.parse(JSON.stringify(before)), { native: true, clock: { now: NOON } });
 check('a 0.27 state opens on the new Today', /class=\"sk-tiles\"/.test(A.html()) && /\d+ \/ [\d,]+ kcal/.test(A.text()) && clean(A), A);
 check('with no saved calorie time, nothing claims when calories were updated', !/calories updated at/.test(A.text()), A);
-A.click('mopen', 'roadmap'); A.click('mroadfold', 'blood');
+A.click('mopen', 'roadmap'); A.click('mroadmore'); A.click('mroadfold', 'blood');
 check('its roadmap start is kept', A.st().roadmap.start === before.roadmap.start, A);
 check('and its lab result is on the new one with its value and unit', /ApoB .*82 mg\/dL/.test(A.text()), A);
 A.tab('trends'); A.tab('log'); A.tab('today');
@@ -687,7 +688,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('with the roadmap, the week\'s focus and the step time', got.roadmap.start === src.roadmap.start && JSON.stringify(got.roadmap.base) === JSON.stringify(src.roadmap.base) && got.weekFocus.k === 'steps' && got.stepsAt === src.stepsAt, C);
   check('and lands on Today with the restored numbers', /class=\"sk-tiles\"/.test(C.html()) && /\d+ \/ [\d,]+ kcal/.test(C.text()) && clean(C), C);
   C.click('mopen', 'roadmap');
-  check('the Roadmap opens on the restored readings', /This week’s step/.test(C.text()) && clean(C), C);
+  check('the Roadmap opens on the restored readings', /class="ro-now"/.test(C.html()) && /More/.test(C.text()) && clean(C), C);
   C.tab('trends');
   C.click('vopen', 'sleep:total'); C.range(30);
   check('Trends reads the restored nights', /26 of 30 nights/.test(C.text()), C);
@@ -982,11 +983,11 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   }
   var MONDAY = NOON + 864e5, tired = function (x) { var W = app(x, { clock: { now: MONDAY } }); W.click('mopen', 'roadmap'); return W; };
   var W1 = tired(weekOf(-2, 1));
-  check('0.80: a week 2 ms and 1 bpm off the last one, inside the nightly swings, is no reason to go lighter', !/Your body looks tired/.test(W1.text()) && clean(W1), W1);
+  check('0.80: a week 2 ms and 1 bpm off the last one, inside the nightly swings, is no reason to go lighter', !/HRV fell/.test(W1.text()) && clean(W1), W1);
   var W2 = tired(weekOf(-9, 5));
   check('0.80: a real dip is named, and a lighter week is offered', /HRV fell and resting pulse rose last week\./.test(W2.text()) && /data-act="mroadlight" data-id="on"/.test(W2.html()), W2);
   W2.click('mroadlight', 'on');
-  check('taking it shrinks the training and says so', /A lighter week\./.test(W2.text()) && !/Your body looks tired/.test(W2.text()) && W2.st().longPlan.light === HB.addDays(DAY, 1), W2);
+  check('taking it shrinks the training and says so', /A lighter week/.test(W2.text()) && !/HRV fell/.test(W2.text()) && W2.st().longPlan.light === HB.addDays(DAY, 1), W2);
   var W3 = tired(weekOf(-9, 1));
   check('0.80: HRV alone is not a reason to go lighter', !/HRV fell and resting pulse rose/.test(W3.text()), W3);
 
@@ -1173,17 +1174,17 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   var L1 = app(lived(120), { clock: { now: NOON } }); L1.tab('today');
   check('Today has no Longevity card', !/lg-card/.test(L1.html()), L1);
   L1.tab('trends');
-  check('Health opens with Longevity above its subjects', /class="hl-long"[\s\S]*hl-grid/.test(L1.html()) && /aria-label="Longevity \d+\. This week: [^"]+"/.test(L1.html()) && clean(L1), L1);
-  L1.click('mopen', 'roadmap'); L1.click('mroadfold', 'parts');
+  check('Health opens with Longevity above its subjects', /class="hl-long"[\s\S]*hl-grid/.test(L1.html()) && /aria-label="Longevity \d+\. Today: [^"]+"/.test(L1.html()) && clean(L1), L1);
+  L1.click('mopen', 'roadmap'); L1.click('mroadmore'); L1.click('mroadfold', 'parts');
   check('its detail lists the five parts and asks for age and sex', count(L1, /class="pt-part"/g) === 5 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
   L1.click('bsex', 'f'); fieldOf(L1, 'lg-age', '7'); L1.click('bage');
   check('an age that cannot be right is not saved', !L1.st().hrAge && L1.st().sex === 'f', L1);
   fieldOf(L1, 'lg-age', '40'); L1.click('bage');
   check('with both, cardio fitness is compared with people of that age', L1.st().hrAge === 40 && !/Your age and sex/.test(L1.text()) && /% of people your age/.test(L1.text()) && /Cardio fitness is an estimate here, so the score stops at 90/.test(L1.text()), L1);
-  check('Back returns to Health', L1.back() && /hl-long/.test(L1.html()), L1);
+  check('Back returns to the roadmap, then to Health', L1.back() && /<h1>Roadmap/.test(L1.html()) && L1.back() && /hl-long/.test(L1.html()), L1);
   var L2 = app(lived(12), { clock: { now: NOON } }); L2.tab('trends');
   check('too few days: a dash and how far along it is', /<b class="sk-num">–<\/b><span>/.test(L2.html()) && /has \d+ of \d+ (weeks|nights)/.test(L2.text()), L2);
-  L2.click('mopen', 'roadmap'); L2.click('mroadfold', 'parts');
+  L2.click('mopen', 'roadmap'); L2.click('mroadmore'); L2.click('mroadfold', 'parts');
   check('and the detail says what each part waits for', /This score needs a longer look\. Sleep has \d+ of 28 nights\./.test(L2.text()) && clean(L2), L2);
 
   console.log(n + ' clear console checks run');

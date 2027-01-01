@@ -132,13 +132,6 @@
     }).join('') + '</ul>' + (nw.length ? '<p>' + (m.sunday ? 'New from tomorrow: ' : 'New this week: ') + list(nw) + '.</p>' : '') + '</div>';
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  function big(m) {
-    var s = m.plan.steps[0];
-    if (!s) return !m.r ? '' : '<div class="glass card lr-big"><span class="kicker">Hold</span><h2>Nothing new this week</h2><p>Everything that still earns points is in place. Keep your week as it is. Lumen speaks up if something slips.</p>' + (m.day && m.day.kind === 'push' ? '<p class="lr-day">' + dayLine(m) + '</p>' : '') + '</div>';
-    var w = worth(s), d = dayLine(m);
-    return '<div class="glass card lr-big"><span class="kicker">This week’s step</span><h2>' + NAMES[s.k] + '</h2><p class="lr-ask">' + ask(s, m) + '</p>' + (s.paused ? '' : '<i class="lr-bar"><u style="width:' + (part(s, m) * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>' + progress(s, m) + '</span><span>' + (w ? w + ' in 3 months' : '') + '</span></div>') +
-      (d ? '<p class="lr-day">' + d + '</p>' : '') + '<p>' + WHY[s.k] + '</p><button class="btn ghost" data-act="mroadstep" data-id="' + s.k + '">See how</button></div>';
-  }
   function once(m) {
     var L = m.plan.once.filter(function (o) { return o.k !== 'about' || !m.sample; }); if (!L.length) return '';
     return '<h2 class="lr-sec">Do once</h2>' + card(L.map(function (o) {
@@ -177,11 +170,18 @@
   }
   function beyond() { return card(note('Some things that matter for a long life are not in this score. Blood pressure and cholesterol have some of the strongest evidence of all. Lumen uses them to steer the plan, and leaves targets and medicines to your doctor.')); }
 
-  function page(m) {
-    var o = m.plan.steps.slice(1);
-    return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + (m.sunday ? look(m) : '') + big(m) +
-      (o.length ? '<h2 class="lr-sec">Also this week</h2>' + card(o.map(function (s) { return row('mroadstep', s.k, NAMES[s.k], ask(s, m), ic('chev'), s.paused ? undefined : part(s, m)); }).join('')) : '') +
-      (m.sunday ? '' : look(m)) + once(m) + (m.tryout ? tryCard(m.tryout) : '') + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
+  // The one short job with a button that would sharpen the plan, for a line on the first page.
+  function quick(m) {
+    var o = m.plan.once.filter(function (x) { return x.k !== 'nights' && x.k !== 'weeks'; })[0]; if (!o) return null;
+    return o.k === 'about' ? { title: 'Add your age and sex', time: '1 minute', act: 'mroadabout', id: '' } : o.k === 'size' ? { title: 'Add your ' + o.what, time: '1 minute', act: o.what === 'weight' ? 'mwhgo' : 'mwhopen', id: o.what === 'weight' ? 'kg' : 'weight' } :
+      o.k === 'safe' ? { title: 'Two safety questions', time: '1 minute', act: 'mroadset', id: '' } : { title: o.redo ? 'Take a new fitness test' : 'Add a fitness test', time: '', act: 'mroadfit', id: '' };
+  }
+  // Everything behind More on the roadmap (the first page is roadone.js): where it goes, the week, other steps, the rest.
+  function more(m) {
+    var s = m.plan.steps;
+    return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + look(m) +
+      (s.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var w = worth(x); return row('mroadstep', x.k, NAMES[x.k], ask(x, m) + (w && !x.paused ? '. ' + w + ' in 3 months' : ''), ic('chev'), x.paused ? undefined : part(x, m)); }).join('')) : '') +
+      once(m) + (m.tryout ? tryCard(m.tryout) : '') + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
       fold(m, 'fit', 'Monthly fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : 'Show', function () { return check(m); }) +
       fold(m, 'later', 'What comes next', 'Show', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', 'Show', function () { return '<div class="glass card">' + m.parts + '</div>'; }) + fold(m, 'beyond', 'Not in the score', 'Show', beyond) + '</div>';
   }
@@ -264,6 +264,6 @@
       [['leg', 'Leg press'], ['chest', 'Chest press'], ['lat', 'Lat pulldown'], ['row', 'Seated row']].map(function (x) { return '<div class="rf-lift">' + h.fld(x[1] + ', ' + (kg ? 'kg' : 'lb'), h.inp('rf-' + x[0], '', ' type="number" step="any" inputmode="decimal"')) + h.fld('Reps', h.inp('rf-' + x[0] + '-r', '', ' type="number" inputmode="numeric" placeholder="8"')) + '</div>'; }).join('') + '</div>' +
       '<p class="lr-p">For the machines, enter your best set with good form, up to 20 reps. Lat pulldown or seated row, either one is enough. Stop if anything hurts.</p><button class="btn" data-act="mroadfitsave">Save results</button></div>';
   }
-  var api = { use: use, page: page, look: look, yesNo: yesNo, stepPage: stepPage, setPage: setPage, fitPage: fitPage, NAMES: NAMES, SMALL: SMALL, FOOD: FOOD, ask: ask, worth: worth, dayLine: dayLine, session: session, hardSay: hardSay, sizeName: sizeName };
+  var api = { use: use, more: more, quick: quick, part: part, progress: progress, look: look, yesNo: yesNo, stepPage: stepPage, setPage: setPage, fitPage: fitPage, NAMES: NAMES, SMALL: SMALL, FOOD: FOOD, ask: ask, worth: worth, dayLine: dayLine, session: session, hardSay: hardSay, sizeName: sizeName };
   if (node) module.exports = api; else root.LumenLongView = api;
 })(this);
