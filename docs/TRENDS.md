@@ -107,6 +107,10 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
   one. The saved name stays whole and is on the page of the entry. Two supplements that would read the same stay whole.
 - Breakfast, lunch and dinner are only there when the Food page is set to Meals (`byMeal`). Otherwise food goes by its time.
 - Typed in the plus, a saved food or a dose not taken yet is one tap on today, with Undo. An earlier day asks the time first.
+- Food on an earlier day offers the usual times of day (`llusual`); the clock beside them opens day and time.
+- Words Lumen does not know can be a tag in one tap (`llastag`). Only words that could be food are asked how big it was (`NO_FOOD`).
+- "Skipped magnesium" marks the dose as skipped. A lift with no sets ("bench") offers the last ones again.
+- "Water" with no amount is the amount logged most. A bare number within 5% of the last weight is a weight.
 - The symbols at the bottom are the kinds used most, always in the same order (`llFast`). Blood pressure and weight keep theirs,
   unless something used far more often would be left out.
 - Recurring tags (`rtags`, `rtag`, `rtadd`) open from the three dots on Log, the Tag sheet and by typing "recurring". One line

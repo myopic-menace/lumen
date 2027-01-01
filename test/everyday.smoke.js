@@ -69,6 +69,22 @@ huels.forEach((f, i) => LS.logSaved(two, 'food', f.id, { at: DAY + 'T0' + (6 + i
 check('two kinds in one line leave Log again to each of them', /ll-sheet/.test(A.html()) && /Strawberry Banana/.test(A.html()) && !/data-act="llagain"/.test(A.html()), A);
 check('no meal names', !/breakfast|lunch|dinner/i.test(A.text()), A);
 
+// Ways of saying things that were read wrong.
+{ const V = require('../assets/web/js/voice.js'), P = base(); huels.forEach((f, i) => LS.saveItem(P, 'food', { name: f.name, qty: 1, unit: 'bottle', kcal: 400 + i })); LS.add(P, 'weight', { kg: 80 }, { at: ago(2) + 'T08:00' });
+  const now = DAY + 'T17:20', read = q => V.parse(q, P, { now, day: DAY, hour: 17, water: 500 }), names = q => read(q).items.map(x => x.fields.name || x.fields.exercise || x.label).join('+'), B = huels[1].name;
+  P.units = 'us'; const same = (q, got, want) => check(q, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
+  check('huel and a banana are two things', /^Huel .*\+Banana$/.test(names('huel and a banana')), names('huel and a banana')); check('a banana is a banana', names('banana') === 'Banana', names('banana'));
+  ['huel strawberry', 'strawberry banana huel'].forEach(q => same(q, names(q), B)); ['huel chocolate', 'huel drink'].forEach(q => check(q + ' is a Huel of his', /^Huel .*Edition|^Huel .*Banana$/.test(names(q)) && !read(q).items[0].fields.drinks, names(q)));
+  same('times without a pause', read('coffee at 8 huel at 9').items.map(x => x.at), [DAY + 'T08:00', DAY + 'T09:00']); same('three times', read('huel at 7 9 and 11').items.map(x => x.at.slice(11)), ['07:00', '09:00', '11:00']);
+  same('the hour said wins over the meal', read('huel at 9 for breakfast').items.map(x => x.at.slice(11)), ['09:00']); same('and over the part of the day', read('walked at 7 this morning 20 min').items.map(x => [x.at.slice(11), x.fields.min]), [['07:00', 20]]);
+  same('water is the usual glass', ['water', '2 waters', '8 oz water'].map(q => read(q).items[0].fields.ml), [500, 1000, 237]); same('a bare number near the last weight', read('176.4').items.map(x => x.type), ['weight']); same('and not any number', read('95').items.length, 0);
+  same('30s are thirties', read('curls 30s 3x10').items[0].fields.sets.length, 3); same('a flight is travel', names('flew to denver'), 'Travel'); }
+A = open(two); h = search(A, 'hot tub'); check('words Lumen doesn’t know can be a tag, and are no meal', /data-act="llastag"/.test(h) && !/xguess"/.test(h), A); A.click('llastag', 'hot tub'); A.flush(); check('one tap tags it', live(A).some(e => e.type === 'dailyTag' && /hot tub/i.test(e.name) && e.status === 'yes'), A); A.undo(); check('Undo takes it off', !live(A).some(e => e.type === 'dailyTag' && e.status === 'yes'), A);
+h = search(A, 'skipped example complex'); check('a dose can be skipped in words', /data-act="llsuppskip"/.test(h), A); A.click('llsuppskip', h.match(/data-act="llsuppskip" data-id="([^"]+)"/)[1]); A.flush(); check('and is', live(A).some(e => e.type === 'supplement' && e.skipped), A);
+{ const P = base(); LS.add(P, 'strength', { exercise: 'Push-up', sets: [{ reps: 20 }, { reps: 20 }], mode: 'bodyweight' }, { at: ago(2) + 'T08:00' }); A = open(P); h = search(A, 'pushups'); check('a lift alone offers last time', /data-act="llagain"/.test(h) && /as last time/.test(h), A); A.click('llagain', h.match(/data-act="llagain" data-id="([^"]+)"/)[1]); A.flush(); check('and logs it', live(A).filter(e => e.day === DAY && e.sets.length === 2).length === 1, A); }
+A = open(two); A.click('llstepday', '-1'); A.click('llkind', 'food'); check('an earlier day offers the usual times', (A.html().match(/data-act="llusual"/g) || []).length >= 4 && !/id="ll-at"/.test(A.html()), A); A.click('llusual', '12:30'); A.click('llfood', huels[0].id); A.flush(); check('and logs at the one picked', A.st().log.some(e => !e.del && e.day === ago(1) && e.at.slice(11) === '12:30'), A);
+A.click('llusual', 'own'); check('the clock asks for any other', /id="ll-at"/.test(A.html()), A);
+
 // The symbols at the bottom: what is used most, in one order.
 const dock = A => A.html().split('class="ll-foot"')[1].match(/data-act="llkind" data-id="\w+"/g).map(x => x.match(/id="(\w+)/)[1]).join(), D1 = base();
 for (let i = 1; i < 20; i++) LS.add(D1, 'water', { ml: 500 }, { at: ago(i) + 'T09:00' }); LS.add(D1, 'weight', { kg: 80 }, { at: ago(3) + 'T08:00' }); BP.add(D1, { sys: 120, dia: 80 }, { at: ago(4) + 'T08:00' }); BP.add(D1, { sys: 120, dia: 80 }, { at: ago(6) + 'T08:00' });

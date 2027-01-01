@@ -24,7 +24,7 @@
   ].map(function (r) { return { re: new RegExp('^(?:my )?(?:' + r[0] + ')' + IS + N + ' ?(%|°? ?[fc]|degrees(?: [fc])?|bpm|mg\\/?dl|mmol(?:\\/l)?|percent|kgs?|lbs?|(?:\\/|out of) ?10)?( fasting)?(?:' + AFTER + ')?$'), name: r[1], unit: r[2], lo: r[3], hi: r[4], alt: r[5] }; });
   var TIMED = [[/\bsauna\b/, 'Sauna'], [/\b(?:cold plunge|ice bath|cold shower)\b/, 'Cold exposure'], [/\bmorning (?:daylight|sun(?:light)?)\b/, 'Morning daylight']];
   var SITES = { waist: 'waist', hip: 'hips', hips: 'hips', chest: 'chest', neck: 'neck', arm: 'upper arm', arms: 'upper arm', bicep: 'upper arm', biceps: 'upper arm', 'upper arm': 'upper arm', thigh: 'thigh', thighs: 'thigh', calf: 'calf', calves: 'calf' };
-  var SYMPTOMS = [['headaches?|head ?(?:hurts|ache|is pounding)', 'Headache'], ['nose ?bleed|bloody nose', 'Nosebleed'], ['(?:heart )?palpitations|(?:racing heart|heart (?:is )?racing)', 'Palpitations'], ['migraines?', 'Migraine'], ['sore throat|throat hurts', 'Sore throat'], ['congest(?:ion|ed)|stuffy(?: nose)?|runny nose', 'Congestion'], ['cough(?:ing)?', 'Cough'],
+  var SYMPTOMS = [['headaches?|head ?(?:hurts|ache|is pounding)', 'Headache'], ['nose ?bleed|bloody nose', 'Nosebleed'], ['(?:heart )?palpitations|(?:racing heart|heart (?:is )?racing)', 'Palpitations'], ['(?:my )?jaw (?:hurts|aches?|is (?:tight|sore)|tight(?:ness)?|pain)|tight jaw|clenched jaw|tmj', 'Jaw tightness'], ['migraines?', 'Migraine'], ['sore throat|throat hurts', 'Sore throat'], ['congest(?:ion|ed)|stuffy(?: nose)?|runny nose', 'Congestion'], ['cough(?:ing)?', 'Cough'],
     ['nausea|nauseous|nauseated|queasy', 'Nausea'], ['heartburn|acid reflux', 'Heartburn'], ['dizz(?:y|iness)|light ?headed(?:ness)?', 'Dizziness'], ['fatigued?', 'Fatigue'],
     ['joint pain', 'Joint pain'], ['skin irritation', 'Skin irritation'], ['rash', 'Rash'], ['(?:stomach|tummy|belly) ?(?:ache|pain|hurts)|upset stomach', 'Stomach ache'], ['back ?(?:ache|pain|hurts)', 'Back pain'],
     ['neck (?:pain|hurts)', 'Neck pain'], ['knee (?:pain|hurts)', 'Knee pain'], ['(?:tooth ?ache|tooth hurts)', 'Toothache'], ['cramps', 'Cramps'], ['bloat(?:ed|ing)', 'Bloating'], ['diarrhea', 'Diarrhea'], ['constipat(?:ed|ion)', 'Constipation'],
@@ -87,7 +87,7 @@
     return null;
   }
   function strength(p, S, us) {
-    var t = p.replace(/^(?:i )?(?:did|do|done|had) /, '').replace(/\b(\d+) sets? (?:of|x) (\d+)(?: reps?)?\b/, '$1x$2').replace(/\b(\d+) ?[x×*] ?(\d+)(?: reps?)?\b/, '$1x$2'), sets = /\b(\d{1,3}(?:\.\d+)?)x(\d{1,3})\b/.exec(t), n = 1, reps = null, load = null, unit = '';
+    var t = p.replace(/^(?:i )?(?:did|do|done|had) /, '').replace(/\b(\d{1,3})s\b/, '$1').replace(/\b(\d+) sets? (?:of|x) (\d+)(?: reps?)?\b/, '$1x$2').replace(/\b(\d+) ?[x×*] ?(\d+)(?: reps?)?\b/, '$1x$2'), sets = /\b(\d{1,3}(?:\.\d+)?)x(\d{1,3})\b/.exec(t), n = 1, reps = null, load = null, unit = '';
     var row = /\bsetsof([\d_]+)/.exec(t); if (row) { t = t.replace(row[0], ' '); row = row[1].split('_').map(Number); reps = row[0]; n = row.length; }
     if (sets) { n = +sets[1]; reps = +sets[2]; t = t.replace(sets[0], ' '); if (n > 20) { load = n; n = 1; } } // "135x8" is a load and its reps
     else if (!row) { var fr = /\b(?:for|x) ?(\d{1,3})(?: reps?)?\b|\b(\d{1,3}) reps?\b/.exec(t); if (fr) { reps = +(fr[1] || fr[2]); t = t.replace(fr[0], ' '); } }
@@ -129,6 +129,14 @@
     var m, x; p = String(p || '').toLowerCase().replace(/^(?:and |so |also |just |i |ive |im |log |logged |add |my |we )+/, '').replace(/ (?:today|tonight|this morning|just now|now)$/, '').replace(/\s+/g, ' ').trim();
     if (!p) return null;
     if ((x = number(p, S))) return x;
+    // "180.4" alone is a weight when it is near the last one.
+    if (/^\d{2,3}(?:\.\d)?$/.test(p)) {
+      var lw = (S && S.log || []).filter(function (e) { return e.type === 'weight' && !e.del && e.kg > 0; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0], k1 = us ? +p / 2.20462 : +p;
+      if (lw && Math.abs(k1 - lw.kg) <= lw.kg * .05) return [{ type: 'weight', fields: { kg: Math.round(k1 * 1000) / 1000 }, label: 'Weight', detail: p + (us ? ' lb' : ' kg') }];
+    }
+    if (/^(?:flew|flying|trip|road ?trip)(?: (?:to|home|back|from)(?: .+)?)?$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Travel', status: 'yes' }, label: 'Travel', detail: 'tag' }];
+    if (/^(?:(?:ate|had) )?(?:a )?late (?:dinner|supper|meal)$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Ate late', status: 'yes' }, label: 'Ate late', detail: 'tag' }];
+    if (/^(?:(?:got|some|in|the|was|sat) )*(?:sun(?:light|shine)?|outside|outdoors|time outside)\b/.test(p) && mins(p) >= 1 && mins(p) <= 900 && !p.replace(/\d+(?:\.\d+)?|\b(?:got|some|in|the|was|sat|sun(?:light|shine)?|outside|outdoors|time|for|half|an?|minutes?|mins?|hours?|hrs?)\b|-/g, '').trim()) return [{ type: 'dailyTag', fields: { name: 'Time outside', status: 'yes', timed: true, min: mins(p) }, label: 'Time outside', detail: mins(p) + ' min' }];
     if ((m = /^(\d{2,3}(?:\.\d+)?) ?(?:degrees? ?)?([fc])?(?: fever| temp(?:erature)?)$/.exec(p)) || (m = /^(\d{2,3}(?:\.\d+)?) degrees?(?: ([fc]))?$/.exec(p))) return number('temp ' + m[1], S);
     if ((m = /^(?:left |right |both )?([a-z]+(?: arm)?)(?: size| measurement| circumference)?(?: (?:is|was|at|of))?:? (\d{1,3}(?:\.\d+)?) ?(in|inch|inches|cm|centimeters?|")?$/.exec(p)) && SITES[m[1]]) {
       var cm = /^c/.test(m[3] || '') || !m[3] && !us ? +m[2] : +m[2] * 2.54; if (cm < 10 || cm > 250) return [];
@@ -175,7 +183,7 @@
     if (/^(?:traveled|travelled|traveling|travelling)$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Travel', status: 'yes' }, label: 'Travel', detail: 'tag' }];
     if (/^sore ribs?$/.test(p)) return [{ type: 'symptom', fields: { name: 'Sore ribs', area: 'general' }, label: 'Sore ribs', detail: 'symptom' }]; // never a plate of ribs
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
-    if (/^(?:(?:used |put on |applied )?(?:my )?(?:moisturi[sz]er?|moisturi[sz]ed|lotion|sunscreen|skin ?care(?: routine)?)|vap(?:e|ed|ing)|fast(?:ed|ing)(?: .*)?|(?:movie|game|date|poker|trivia|girls|guys) night(?: (?:with|at) .+)?|(?:army |my )?(?:pt|fitness) test|acft|hrv .*|(?:in bed|asleep|went to bed|woke up|up|lights out|phone (?:off|away|down))(?: (?:at|by) .*)?|(?:took |had )?(?:a )?(?:(?:hot|cold|quick|long) )?(?:shower|bath)(?:ed)?|foam ?roll(?:ed|ing|er)?(?: .*)?|(?:did |my )*red ?light(?: therapy)?(?: .*)?|(?:read|reading)(?: (?:a |my )?book)?|(?:late|early) (?:dinner|lunch|breakfast)(?: at .*)?|(?:great|good|bad|hard|easy|tough) workout|took the stairs|(?:delete|undo|remove|cancel|erase|change|edit) .+|(?:did |done )?\d+ sets? of [a-z -]+(?: (?:at |load)\d+)?)$/.test(p)) return [];
+    if (/^(?:(?:used |put on |applied )?(?:my )?(?:moisturi[sz]er?|moisturi[sz]ed|lotion|sunscreen|skin ?care(?: routine)?)|vap(?:e|ed|ing)|fast(?:ed|ing)(?: .*)?|(?:movie|game|date|poker|trivia|girls|guys) night(?: (?:with|at) .+)?|(?:army |my )?(?:pt|fitness) test|acft|hrv .*|(?:in bed|asleep|went to bed|woke up|up|lights out|phone (?:off|away|down))(?: (?:at|by) .*)?|(?:took |had )?(?:a )?(?:(?:hot|quick|long) )?(?:shower|bath)(?:ed)?|foam ?roll(?:ed|ing|er)?(?: .*)?|(?:did |my )*red ?light(?: therapy)?(?: .*)?|(?:read|reading)(?: (?:a |my )?book)?|(?:late|early) (?:dinner|lunch|breakfast)(?: at .*)?|(?:great|good|bad|hard|easy|tough) workout|took the stairs|(?:delete|undo|remove|cancel|erase|change|edit) .+|(?:did |done )?\d+ sets? of [a-z -]+(?: (?:at |load)\d+)?)$/.test(p)) return [];
     if (/^(?:height \d|(?:(?:started|start|got|getting|having|on|ended|finished) )?(?:my |the |a )?period(?: (?:started|ended|came|today|is .*))?$|meditat(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
@@ -269,6 +277,7 @@
   }
   // "took all my meds", "took my morning supplements": which list, and which time of day. null for anything else.
   function doses(p) {
+    if (/^(?:(?:i |ive )?(?:just )?(?:took|take|taken) )?(?:(?:all|everything)(?: of them)?|all (?:of )?(?:my |the )?(?:meds?|pills|supplements|vitamins|supps))$/.test(String(p || '').trim()) && !/^(?:all|everything)$/.test(String(p).trim())) return { slot: '', kind: /meds?$/.test(p) ? 'med' : /supp|vit/.test(p) ? 'supp' : 'all' };
     var m = /^(?:i |ive )?(?:just )?(?:took|take|taken|had) (?:all )?(?:of )?(?:my |the )?(morning|midday|noon|afternoon|evening|night|nighttime|bedtime)? ?(meds?|medications?|medicines?|pills|supplements?|vitamins|supps)(?: and (?:my )?(meds?|medications?|medicines?|supplements?|vitamins|supps))?(?: (?:this |for the )?(morning|afternoon|evening|tonight))?$/.exec(String(p || '').trim()); if (!m) return null;
     var med = function (w) { return /^med/.test(w); };
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
@@ -279,12 +288,15 @@
   function tag(p, tags) {
     var t = String(p || '').toLowerCase().trim(), find = function (n) { n = DID.hasOwnProperty(n) ? DID[n] : n; return (tags || []).filter(function (x) { return x.toLowerCase() === n; })[0]; }, lead = /^(?:i |ive |just )*(?:(?:did|had|took|used|wore|some|an?|my|the) )*/, min = mins(t);
     var name = find(t) || find(t.replace(lead, ''));
+    var lone = !name && /^(.*(?:\bnap(?:ped)?|\bmeditat\w+|\bstretch\w*|\bmassage)) (\d{1,3})$/.exec(t); if (lone && +lone[2] >= 5) { t = lone[1] + ' ' + lone[2] + ' min'; min = +lone[2]; } // "nap 20"
     if (!name && min >= 1 && min <= 1440) { t = t.replace(/\b(?:for |about |around )*(?:\d+(?:\.\d+)?|half an?|an?) ?-?(?:hours?|hrs?|minutes?|mins?)\b(?: of\b)?/g, ' ').replace(/\s+/g, ' ').trim(); name = find(t) || find(t.replace(lead, '')); } else min = 0;
     if (!name) return null;
     return [{ type: 'dailyTag', fields: min ? { name: name, status: 'yes', timed: true, min: min } : { name: name, status: 'yes' }, label: name, detail: min ? min + ' min' : 'tag' }];
   }
 
-  var api = { tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
+  function lift(q) { q = String(q || '').toLowerCase().trim(); var l = LIFTS.filter(function (x) { return x.re.test(q); })[0]; return l ? l.name : ''; }
+
+  var api = { lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);
