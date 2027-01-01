@@ -1813,7 +1813,7 @@
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, rest = g.mode === 'rest', tn = gymOn() || rest ? null : trainingNext();
     var h = '<div class="kicker">Today</div>' + (rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : mvBar('Active calories', calNow(r, d), g.cal, 'kcal') + (noSteps() ? '' : mvBar('Steps', r.steps, g.steps, '')));
     var row = gymOn() ? gymLine() : tn ? moreLine('bsheet', 'train', 'lift', 'violet', (g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name, tn.word + ' · ' + tn.plan) : gymLine();
-    return h + (row ? '<div class="lines mvlines">' + row + '</div>' : '') + '<div class="kicker mv7">Last 7 days</div>' + why('A rest day costs nothing: the score counts the whole week.');
+    return h + (row ? '<div class="lines mvlines">' + row + '</div>' : '') + '<div class="kicker mv7">Last 7 days</div>' + why('A rest day costs nothing: the score counts the whole week. Active calories earn no points of their own.');
   }
   function moveMore() {
     var d = today(), g = OP.plan(S, d), bar = mvBar, str = g.strength || 2, lifts = strongDays(weekDays()), hard = hardMin(weekDays()), list = sessions(d), h = '';
@@ -4483,11 +4483,11 @@
     function dayG(d) { return OP.plan(S, d); }
     function add(name, now, goal, o) {
       var st = CL.standing(now, goal, o);
-      rows.push({ name: name, st: st, val: o.val, of: o.of, note: o.note || '', word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
+      rows.push({ name: name, st: st, val: o.val, of: o.of, note: o.note || '', gap: o.gap, word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
     }
     // Sleep: the average of the nights recorded this week.
     var nights = tstat('total', wk);
-    add('Sleep', nights.avg, g.sleep, { kind: 'avg', val: nights.n ? hrs(nights.avg) + ' a night' : '–', of: hrs(g.sleep), note: nights.n + ' of ' + wk.length + (wk.length === 1 ? ' night' : ' nights'), open: 'sleep:total' });
+    add('Sleep', nights.avg, g.sleep, { kind: 'avg', val: nights.n ? hrs(nights.avg) + ' a night' : '–', of: hrs(g.sleep), note: nights.n + ' of ' + wk.length + (wk.length === 1 ? ' night' : ' nights'), gap: nights.n < wk.length, open: 'sleep:total' });
     // Active calories and steps: the week's total against the sum of each day's own target. Rest days ask for nothing.
     [['activeCal', 'cal', 'Active calories', 'kcal'], ['steps', 'steps', 'Steps', '']].forEach(function (x) {
       var done = 0, n = 0, goal = 0, pace = 0;
@@ -4516,7 +4516,7 @@
   // One target: its name, where the week is, and how it stands. A check is on target; behind and the rest are words.
   function targetRow(r, note) {
     const cls = {met:'ok',behind:'lo',none:'no',pace:'mid'}[r.st.state], say = r.st.state === 'met' ? '<em class="tgp ok" role="img" aria-label="On target">'+ic('check')+'</em>' : '<em class="tgp '+cls+'">'+esc(r.word)+'</em>';
-    const body = '<span class="tgh"><b>'+esc(r.name)+'</b>'+say+'</span><span class="tgv"><span><b>'+esc(r.val)+'</b> of '+esc(r.of)+'</span>'+(note && r.note && (r.st.state === 'behind' || /complete day/.test(r.note)) ? '<i>'+esc(r.note)+'</i>' : '')+'</span>';
+    const body = '<span class="tgh"><b>'+esc(r.name)+'</b>'+say+'</span><span class="tgv"><span><b>'+esc(r.val)+'</b> of '+esc(r.of)+'</span>'+(note && r.note && (r.st.state === 'behind' || r.gap || /complete day/.test(r.note)) ? '<i>'+esc(r.note)+'</i>' : '')+'</span>';
     return r.open ? '<button class="tgrow" data-act="vopen" data-id="'+r.open+'">'+body+'</button>' : '<div class="tgrow">'+body+'</div>';
   }
   function viewTargets() {
