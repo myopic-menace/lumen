@@ -6,6 +6,10 @@
      Connect. When one of those arrives after the automatic one, the automatic one steps aside.
    - A walk still going at one sync is longer at the next, so its minutes follow the ring until the person edits them.
    - A deleted walk stays deleted.
+   - A stretch that outgrew walking by the next sync (a walk that became a run) gives its entry back and is offered as a
+     workout instead.
+   - A workout whose start and end are known (Lumen's timer, Health Connect) takes only its own minutes: what is left of
+     the stretch is still a walk when it lasts 15 minutes or more.
    Plain JS, no DOM. */
 (function (root) {
   'use strict';
@@ -25,9 +29,23 @@
   function lifted(log, at) {
     return log.reduce(function (n, x) { return n + (!x.del && x.type === 'strength' && x.at === at ? (x.sets || []).length || 1 : 0); }, 0) * 3 * 60000;
   }
+  var REST = 15 * 60000; // what has to be left of a stretch beside a workout with a known start and end
+  /* Whether the entry says when it started and ended: [from, to], or null. timed: the minutes from the start to the end of
+     Lumen's own timer, pauses included. A typed time can be the start or the end. */
+  function exact(e) {
+    var t = ms(e.at); if (e.del || e.type !== 'cardio' && e.type !== 'workout' || !(e.min > 0) || !(t >= 0)) return null;
+    return e.src === 'hc' ? [t, t + e.min * 60000] : e.timed > 0 ? [t, t + Math.max(e.timed, e.min) * 60000] : null;
+  }
+  function shared(a, b, c, d) { return Math.max(0, Math.min(b, d) - Math.max(a, c)); }
+  // The part of a stretch that no workout with a known start and end accounts for, in milliseconds.
+  function spare(m, log) {
+    var s = ms(m.start), end = ms(m.end), at = s, left = 0;
+    log.map(exact).filter(function (x) { return x && x[0] < end && x[1] > s; }).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) { left += Math.max(0, x[0] - at); at = Math.max(at, x[1]); });
+    return left + Math.max(0, end - at);
+  }
   // Whether this log entry already accounts for the movement m.
   function covers(e, m, log) {
-    if (e.id === idOf(m)) return true; // logged, moved to another time or deleted: once is enough
+    if (e.id === idOf(m)) return !e.redo; // logged, moved to another time or deleted: once is enough
     var t = ms(e.at), s = ms(m.start), end = ms(m.end);
     if (!(t >= 0)) return false;
     var ring = String(e.id).indexOf('ring-mv-') === 0;
@@ -40,6 +58,7 @@
     // Two ring stretches are measured by the same clock, so only a real overlap is the same walk. Around a flight
     // west the clock on the wall comes by twice, so there the real moments are compared (u, daytime.js).
     if (ring) return m.u > 0 && e.u > 0 ? e.u < m.u + (end - s) / 1000 && e.u + len / 1000 > m.u : t < end && t + len > s;
+    var x = exact(e); if (x) return shared(x[0], x[1], s, end) > 0 && end - s - shared(x[0], x[1], s, end) < REST;
     len = Math.max(EDGE, len);
     return t - len <= end + EDGE && t + len >= s - EDGE;
   }
@@ -67,19 +86,25 @@
     for (var i = BACK; i >= 0; i--) {
       var d = addDays(today, -i), r = S.days[d];
       if (d < S.walkFrom || !r || !Array.isArray(r.moves)) continue;
+      r.moves.forEach(function (m) {
+        if (isWalk(m)) return;
+        var was = S.log.filter(function (e) { return e.id === idOf(m) && !e.del && untouched(e); })[0];
+        if (was) { LS.remove(S, was.id); was.redo = 1; }
+      });
       r.moves.filter(isWalk).forEach(function (m) {
+        var free = Math.round(spare(m, S.log) / 60000), part = free < Math.round((ms(m.end) - ms(m.start)) / 60000), min = part ? Math.min(m.min, free) : m.min;
         var hits = S.log.filter(function (e) { return covers(e, m, S.log); });
         var mine = hits.filter(function (e) { return !e.del && untouched(e); })[0];
         var other = hits.some(function (e) { return e !== mine && !e.del && !auto(e) && e.type !== 'strength'; });
         if (mine) {
-          if (other) LS.remove(S, mine.id);
-          else if (m.min > mine.min) LS.update(S, mine.id, { min: m.min }).auto = m.min;
+          if (other || part && free * 60000 < REST) LS.remove(S, mine.id);
+          else if (min > mine.min || part && min < mine.min) LS.update(S, mine.id, { min: min }).auto = min;
           return;
         }
-        if (hits.length || (S.moveSeen || {})[idOf(m)]) return;
+        if (hits.length || part && free * 60000 < REST || (S.moveSeen || {})[idOf(m)]) return;
         if (live && ms(LS.localStamp(new Date(S.workout.t0))) < ms(m.end)) return; // its own entry is on the way
-        var e = LS.add(S, 'cardio', { activity: 'Walk', min: m.min, source: 'device', note: NOTE }, { at: m.start, id: idOf(m), src: 'ring' });
-        e.auto = m.min;
+        var e = LS.add(S, 'cardio', { activity: 'Walk', min: min, source: 'device', note: NOTE }, { at: m.start, id: idOf(m), src: 'ring' });
+        e.auto = min;
         if (m.u > 0) e.u = m.u;
         added.push(e);
       });
@@ -87,6 +112,34 @@
     return added;
   }
 
-  var api = { run: run, brisk: brisk, isWalk: isWalk, covers: covers, idOf: idOf, NOTE: NOTE, RUN: RUN };
+  /* A workout typed or timed here after another app's copy of it came in: the copy steps aside, as an automatic walk does,
+     so its minutes never count twice. Only entries of the last two weeks. Returns how many went. */
+  function settle(S, LS, today) {
+    var from = addDays(today, -BACK), n = 0, L = (S.log || []).filter(function (e) { return e && !e.del && e.day >= from && (e.type === 'cardio' || e.type === 'workout') && e.min > 0; });
+    var own = L.filter(function (e) { return e.src !== 'hc' && !auto(e); }); if (!own.length) return 0;
+    L.forEach(function (h) { if (h.src === 'hc' && own.some(function (e) { return sameAs(e, h.at, h.min); })) { LS.remove(S, h.id); n++; } });
+    return n;
+  }
+  /* Whether a workout in the log is the session that ran from `at` for `min` minutes: they share half of it.
+     A typed time can also be the end, and then two thirds of it have to agree. */
+  function sameAs(e, at, min) {
+    var t = ms(e.at), s = ms(at), len = (e.min > 0 ? e.min : 30) * 60000, own = min * 60000, x = exact(e), over;
+    if (!(t >= 0) || !(s >= 0)) return false;
+    over = x ? shared(x[0], x[1], s, s + own) : shared(t, t + len, s, s + own);
+    if (over >= own / 2) return true;
+    return !x && shared(t - len, t, s, s + own) >= own * 2 / 3;
+  }
+
+  /* Steps come from the phone, which counts nothing on a walk it was not taken on. walked: the minutes the ring or the log
+     says were spent on foot. A walk takes about 100 steps a minute; under half of that over all of them, and the day's
+     count is missing some. Then it is a count of part of the day, never the day's steps. */
+  function stepsShort(S, day) {
+    var r = (S.days || {})[day]; if (!r || !(r.steps >= 0)) return false;
+    var ring = (Array.isArray(r.moves) ? r.moves : []).filter(isWalk).reduce(function (n, m) { return n + m.min; }, 0), log = 0;
+    (S.log || []).forEach(function (e) { if (!e.del && e.day === day && e.type === 'cardio' && e.min > 0 && FOOT.test(e.activity || '')) log += +e.min; });
+    return Math.max(ring, log) >= 10 && r.steps < 50 * Math.max(ring, log);
+  }
+
+  var api = { run: run, settle: settle, sameAs: sameAs, stepsShort: stepsShort, brisk: brisk, isWalk: isWalk, covers: covers, idOf: idOf, NOTE: NOTE, RUN: RUN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenWalks = api;
 })(this);

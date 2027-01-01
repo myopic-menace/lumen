@@ -27,13 +27,13 @@
     longer: 'You average under 7 hours 15 minutes. The step is about 15 minutes at a time, so it holds.',
     easy: 'Cardio fitness is the biggest part of your score, and easy minutes are what build it.',
     hard: 'Your easy base is ready. Hard minutes raise fitness faster than easy ones, and each counts twice.',
-    strength: 'It is a quarter of your Movement points, and most of its benefit comes from the first hour a week.',
-    steps: 'Steps add up on days without a workout. An easy walk you log counts for this and for cardio.' };
+    strength: 'Strength is its own part of your score, by push-ups. Most of the benefit comes from the first hour a week.',
+    steps: 'Walking builds fitness too, a little at a time. An easy walk you log counts for this and for cardio.' };
   var SMALL = { regular: 'Lights down at the usual time, even if sleep comes later.', longer: 'Five minutes earlier than last night.', easy: '10 minutes at any pace.', hard: 'Swap it for an easy session. Lumen does this by itself after a poor night.', strength: 'One set of push-ups and one of squats.', steps: 'One 10-minute walk.' };
   var HOW = {
     regular: 'Counted from your ring. A late night now and then is fine: it looks at the whole week.', longer: 'Counted from your ring. It moves your bedtime, never your wake time.',
     easy: 'You can talk in full sentences. Brisk walking, cycling and rowing all count, straight from your workouts.', hard: 'You can say only a few words. Easy pace between rounds, never two hard days in a row.',
-    strength: 'Push, pull and legs. Lumen’s own workouts fit these lengths.', steps: 'Counted from your phone or ring.' };
+    strength: 'Push, pull and legs. Weights, push-ups at home and heavy work like shoveling or hauling all count. Lighter work counts half.', steps: 'Counted from your phone or ring.' };
   var SRC = { regular: ['Windred, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10782501'], longer: ['Windred, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10782501'], easy: ['Lee, 2022', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9378548'], hard: ['Milanović, 2015', 'https://link.springer.com/10.1007/s40279-015-0365-0'], strength: ['Momma, 2022', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9209691'], steps: ['Paluch, 2022', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9289978'] };
   var FROM = { regular: 90, longer: 5.5, easy: 0, hard: 0, strength: 0, steps: 2000 };
   var FOOD = { fiber: ['Beans, oats or barley most days', 'About 5 more grams of soluble fiber a day. In trials that lowered LDL by about 6.', 'For your LDL'], walk: ['A 10-minute walk after dinner', 'Log it and it counts toward your easy minutes too.', 'For your blood sugar'] };
@@ -164,8 +164,8 @@
   function markSay(x, v) { return x.unit === 'sec' ? (v >= 60 ? Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + Math.round(v % 60) : Math.round(v) + ' s') : num(v) + (x.unit === 'lb' ? ' lb' : ''); }
   function check(m) {
     return card('<div class="lr-mark"><b>Fitness test</b><span>' + (m.tested ? when(m.tested.day, { month: 'short' }) : '') + '</span><b>' + (m.tested ? m.tested.v.toFixed(1) : 'Not yet') + '</b></div>' + m.marks.map(function (x) {
-      return '<div class="lr-mark"><b>' + x.name + '</b><span>' + (!x.last ? '' : x.n > 1 ? 'First ' + markSay(x, x.first.v) : 'First try') + '</span><b>' + (x.last ? markSay(x, x.last.v) : 'Not yet') + '</b></div>';
-    }).join('') + '<div class="lr-act"><button class="btn ghost" data-act="mroadfit">Add results</button></div>' + note('Only the fitness test changes your score. The rest is for you, against your own first try.' + (m.nextCheck ? ' Next check ' + when(m.nextCheck) + '.' : '')));
+      return '<div class="lr-mark"><b>' + x.name + '</b><span>' + (!x.last ? '' : x.last.from ? 'From ' + esc(x.last.from) : x.n > 1 ? 'First ' + markSay(x, x.first.v) : 'First try') + '</span><b>' + (x.last ? (x.last.from ? 'about ' : '') + markSay(x, x.last.v) : 'Not yet') + '</b></div>';
+    }).join('') + '<div class="lr-act"><button class="btn ghost" data-act="mroadfit">Add results</button></div>' + note('The fitness test and push-ups count in your score. The rest is for you, against your own first try.' + (m.nextCheck ? ' Next check ' + when(m.nextCheck) + '.' : '')));
   }
   function later(m) {
     var P = m.plan, L = P.later.map(function (s) {

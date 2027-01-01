@@ -1175,7 +1175,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   L1.tab('trends');
   check('Health opens with Longevity above its subjects', /class="hl-long"[\s\S]*hl-grid/.test(L1.html()) && /aria-label="Longevity \d+\. This week: [^"]+"/.test(L1.html()) && clean(L1), L1);
   L1.click('mopen', 'roadmap'); L1.click('mroadfold', 'parts');
-  check('its detail lists the four parts and asks for age and sex', count(L1, /class="pt-part"/g) === 4 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
+  check('its detail lists the five parts and asks for age and sex', count(L1, /class="pt-part"/g) === 5 && /Your age and sex/.test(L1.text()) && /stops at 90 without a cardio fitness reading/.test(L1.text()) && /not a prediction/.test(L1.text()) && clean(L1), L1);
   L1.click('bsex', 'f'); fieldOf(L1, 'lg-age', '7'); L1.click('bage');
   check('an age that cannot be right is not saved', !L1.st().hrAge && L1.st().sex === 'f', L1);
   fieldOf(L1, 'lg-age', '40'); L1.click('bage');

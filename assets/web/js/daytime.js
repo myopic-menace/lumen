@@ -93,7 +93,7 @@
     var out = {};
     runs.forEach(function (r) {
       var len = r.last - r.first + 1;
-      if (len < 10 || len > 300) return;
+      if (len < 10 || len > 600) return; // ten hours: a long hike, and past it the sensor is more likely stuck
       var s = r.first * 60, e = (r.last + 1) * 60, avg = mean(r.ms), all = [];
       // Calories come from every minute of it, the easy ones in between too: the brisk minutes alone read too high.
       for (var m = r.first; m <= r.last; m++) if (met[m] !== undefined) all.push(met[m]);

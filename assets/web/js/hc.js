@@ -6,6 +6,7 @@
 (function (root) {
   'use strict';
 
+  var WK = root.LumenWalks || (typeof require === 'function' ? require('./autowalk.js') : null);
   // The ring maker's own app as Health Connect names it, spelled in parts to keep the name out of the source.
   var RING_APP = ['com', 'o' + 'uraring', 'o' + 'ura'].join('.');
   var NAMES = { 'com.google.android.apps.fitness': 'Fit', 'com.google.android.apps.healthdata': 'Health Connect',
@@ -34,12 +35,14 @@
   // fullest total wins there.
   function pick(byApp, total) {
     if (!byApp) return null;
-    if (byApp[RING_APP]) return { app: RING_APP, v: byApp[RING_APP] };
-    var best = null;
+    var best = null, ring = byApp[RING_APP];
+    if (ring && total !== 'steps') return { app: RING_APP, v: ring };
     Object.keys(byApp).forEach(function (k) {
       var v = byApp[k], n = Array.isArray(v) ? v[total ? 0 : 1] : v;
       if (!best || n > best.n) best = { app: k, v: v, n: n };
     });
+    // The ring maker's app last synced at noon holds half a day's steps: then the app that saw the rest is right.
+    if (ring && best && sum({ v: ring }) >= 0.6 * best.n) return { app: RING_APP, v: ring };
     return best && { app: best.app, v: best.v };
   }
   function avg(p) { return p && p.v[1] ? p.v[0] / p.v[1] : null; }
@@ -156,7 +159,7 @@
     each('spo2N', function (d, p) { rec(d).spo2Source = p.app; rec(d).spo2 = r1(avg(p)); });
     each('spo2', function (d, p) { var r = rec(d); r.spo2Day = r1(avg(p)); });
     each('temp', function (d, p) { rec(d).tempDevSource = p.app; rec(d).tempDev = Math.round(avg(p) * 100) / 100; });
-    each('steps', function (d, p) { rec(d).stepsSource = p.app; rec(d).steps = Math.round(sum(p)); }, true);
+    each('steps', function (d, p) { rec(d).stepsSource = p.app; rec(d).steps = Math.round(sum(p)); }, 'steps');
     each('activeCal', function (d, p) { rec(d).activeCalSource = p.app; rec(d).activeCal = Math.round(sum(p)); }, true);
     each('totalCal', function (d, p) { rec(d).totalCalSource = p.app; rec(d).totalCal = Math.round(sum(p)); }, true);
     // Heart rate through the whole day: only the average, for days with no night value.
@@ -300,9 +303,13 @@
   function auto(raw, S) {
     var out = { entries: [], steps: {} }, log = (S && S.log) || [], days = (S && S.days) || {}, ids = {};
     log.forEach(function (e) { ids[e.id] = 1; });
-    (raw.ex || []).forEach(function (x) {
+    // The same workout from two apps is one workout: the ring maker's copy, else the one with heart rate, else the longer.
+    var rank = function (x) { return (x.o === RING_APP ? 1e7 : 0) + (x.hrz ? 1e6 : 0) + (+x.min || 0); };
+    var taken = log.filter(function (e) { return e.src === 'hc' && (e.type === 'cardio' || e.type === 'workout'); }).map(function (e) { var m = /^hc-(.*)-(\d+)$/.exec(e.id); return { app: m ? m[1] : '', t: minsOf(e.at), min: e.min || 0, del: !!e.del }; });
+    var twice = function (app, t, min) { return taken.some(function (x) { return x.app !== app && x.t !== null && (x.del ? Math.abs(x.t - t) <= 10 : Math.min(x.t + x.min, t + min) - Math.max(x.t, t) >= Math.min(x.min, min) / 2); }); };
+    (raw.ex || []).slice().sort(function (a, b) { return rank(b) - rank(a); }).forEach(function (x) {
       if (!(x.min > 0) || x.min > 1440 || x.type === 17 || !Number.isFinite(x.s) || x.o === OWN) return; // Lumen's own entries, written there, never come back in
-      var id = 'hc-' + String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60) + '-' + x.s;
+      var from = String(x.o || 'app').replace(/[^\w.]/g, '').slice(0, 60), id = 'hc-' + from + '-' + x.s;
       if (ids[id]) return;
       var at = stampOf(x.s, x.off || 0), t = minsOf(at), min = Math.round(x.min);
       // A session you logged yourself that overlaps this one in time (across midnight too) is the same session.
@@ -311,9 +318,10 @@
         if (e.del || e.src === 'hc' || (e.type !== 'cardio' && e.type !== 'workout')) return false;
         var et = minsOf(e.at); if (et === null) return false;
         var em = e.min > 0 ? e.min : 30;
-        return et < t + min - 5 && t < et + em - 5;
-      });
-      if (near) return;
+        return et < t + min - 5 && t < et + em - 5 || WK.sameAs(e, at, min);
+      }) || log.some(function (e) { return e.del && /^ring-mv-/.test(e.id) && Math.abs(minsOf(e.at) - t) <= 10; }); // a noticed walk that was deleted stays deleted
+      if (near || twice(from, t, min)) return;
+      taken.push({ app: from, t: t, min: min });
       var name = x.title || exName(x.type), app = appName(x.o);
       var e = CARDIO[x.type]
         ? { id: id, type: 'cardio', at: at, fields: { activity: name, min: min, source: 'device', note: 'From ' + app } }
