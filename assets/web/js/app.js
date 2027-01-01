@@ -4362,7 +4362,16 @@
       h += '<p class="pt-ev">' + ic('clock') + '<span>Measured all night, not before bed.' + (X.settle === 'late' ? ' Yours is slowest late, so evenings may matter most.' : '') + '</span></p>';
       var R = helpRaises(); if (R.length) h += '<p class="pt-ev">' + ic('pill') + '<span>' + esc(R.slice(0, 3).join(', ')) + ' can raise it. Ask your doctor, and don’t change it on your own.</span></p>';
     }
-    h += also(L.slice(1, 3));
+    // The other ideas under it: not one that leads a later part of this page, and none a second time.
+    var more = L.slice(1);
+    if (used) {
+      (used.parts = used.parts || {})[part] = 1;
+      var lead = { sleep: ['Total sleep', 'Usual time', 'Efficiency'], readiness: ['Heart rate asleep', 'HRV last night', 'HRV over 7 days', 'Body temperature', 'Breathing rate'] }[k] || [];
+      lead = lead.filter(function (q) { return !used.parts[q] && !(used.hrv && /^HRV/.test(q)); }).map(function (q) { var f = HE.tips(q, Object.assign({}, X, { own: helpOwn(q) })).filter(function (o) { return !used[o.id]; })[0]; return f && f.id; });
+      more = more.filter(function (o) { return lead.indexOf(o.id) < 0; });
+    }
+    more = more.slice(0, 2); if (used) more.forEach(function (o) { used[o.id] = 1; });
+    h += also(more);
     if (!S.sample) h += helpBtns(t);
     return wrap('', t.ic, t.tag, t.say, h);
   }
@@ -4526,7 +4535,7 @@
     return '<button class="hl-long" data-act="mopen" data-id="roadmap" aria-label="' + esc('Longevity ' + (L.score === null ? 'not available yet' : L.score) + '. ' + (L.score !== null && st ? 'Today: ' : '') + say + '. Open your roadmap') + '">' + (L.score === null ? '<b class="sk-num">–</b>' : skNumber(L.score)) + '<span><span class="kicker">Longevity</span><small>' + (L.score !== null && st ? ic('flag') : '') + esc(say) + '</small></span></button>';
   }
   /* What would help: for each score, the part that costs the most, biggest gain first, then a pattern that is working.
-     Returns { all: [{ k: score, title, gain, html }], good: html, none: html }. */
+     Returns { all: [{ k: score, title, gain, body }], shown: html, good: html, none: html }. */
   function pointCards() {
     if (cache.pointCards) return cache.pointCards;
     var W = {}, picks = [], used = [], B = S.sample ? {} : bedNow();
@@ -4541,7 +4550,7 @@
     picks.sort(function (a, b) { return b.gain - a.gain; });
     var all = picks.map(function (x) {
       var pl = x.pl, gain = Math.round(x.gain); if (pl.k) used.push(pl.k);
-      return { k: x.s, title: pl.title, gain: gain, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), html: '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(pl.title) + '</b></span><button class="pt-gain" data-act="vpts" data-id="' + x.s + '" aria-label="Up to ' + gain + ' more points in ' + PNAME[x.s] + '. See its points"><b>+' + gain + '</b>' + PNAME[x.s] + '</button></div>' + pl.bars + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns) + (pl.text ? why(esc(pl.text)) : '') + '</div>' };
+      return { k: x.s, title: pl.title, gain: gain, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), bars: pl.bars, btns: pl.btns === undefined ? pointRemind(pl.rem) : pl.btns, text: pl.text };
     });
     var most = Math.max(W.readiness.n, W.sleep.n, W.activity.n);
     var none = '<div class="glass card pt-card"><p class="pt-none">' + (most >= PO.MIN_DAYS ? 'Nothing is costing you much this week.' : 'This fills in after ' + PO.MIN_DAYS + ' days with a score. You have ' + most + ' in the last 7.') + '</p></div>';
@@ -4553,11 +4562,20 @@
       g = '<div class="glass card pt-card"><div class="pt-top"><span><b>' + (good.factor === 'steady' ? 'Steady bedtimes' : 'Active days') + ', then ' + (good.outcome === 'sleep' ? 'longer nights' : 'higher HRV') + '</b><i>' +
         esc(pp ? pp.k + ' earned ' + Math.round(pp.got) + ' of ' + share + ' points.' : NT.describe(good).text) + '</i></span></div>' + (used.indexOf(good.k) < 0 ? heldBars(good) : '') + '</div>';
     }
-    return cache.pointCards = { all: all, good: g, none: none };
+    return cache.pointCards = { all: all, shown: pointShown(all), good: g, none: none };
+  }
+  // One card for each thing to do. When it helps two scores, the one card says both.
+  function pointShown(all) {
+    var by = {}, L = []; all.forEach(function (x) { var k = x.title.toLowerCase(); if (!by[k]) L.push(by[k] = []); by[k].push(x); });
+    return L.map(function (g) {
+      var x = g[0], uniq = function (f) { return g.map(function (y) { return y[f]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); };
+      return '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(x.title) + '</b></span>' + g.map(function (y) { return '<button class="pt-gain" data-act="vpts" data-id="' + y.k + '" aria-label="Up to ' + y.gain + ' more points in ' + PNAME[y.k] + '. See its points"><b>+' + y.gain + '</b>' + PNAME[y.k] + '</button>'; }).join('') + '</div>' +
+        uniq('bars').join('') + x.btns + (uniq('text').length ? why(esc(uniq('text').join(' '))) : '') + '</div>';
+    }).join('');
   }
   function viewHelp() {
     var C = pointCards();
-    return (C.all.map(function (x) { return x.html; }).join('') || C.none) + (C.good ? '<h2 class="pt-h">Working for you</h2>' + C.good : '') +
+    return (C.shown || C.none) + (C.good ? '<h2 class="pt-h">Working for you</h2>' + C.good : '') +
       why('Points are the most you could gain on a typical day. Patterns are hints, not proof.');
   }
   function viewBack() {
@@ -9075,9 +9093,10 @@
         var sub = [ds, x.ings && x.ings.length ? x.ings.length + (x.ings.length === 1 ? ' ingredient' : ' ingredients') : '', n > 1 ? (suppEdit ? n + ' doses a day' : 'dose ' + (suppSlots(x).indexOf(r.sl) + 1) + ' of ' + n) : '', x.med ? 'medication' : '', k ? k.left + ' on hand' : '', x.remind ? 'reminder on' : ''].filter(Boolean).join(' · ');
         var key = x.id + '|' + r.sl, skipped = e && e.skipped;
         if (suppEdit) { h += quietRow('fpedit', x.id, x.name, esc(sub)); return; }
+        var more = !e && ds && sub.indexOf(ds) === 0 ? sub.slice(ds.length + 3) : sub; // the dose stands on the line until it is taken
         h += '<div class="sqr"><button class="sqt" role="checkbox" aria-checked="' + (e && !skipped ? 'true' : 'false') + '" aria-label="' + esc((e ? 'Take back ' : 'Take ') + x.name) + '" data-act="fsupp" data-id="' + esc(key) + '"><span class="tick sq' + (e ? skipped ? ' skip' : ' done' : '') + '">' + (e ? skipped ? '–' : ic('check') : '') + '</span></button>' +
           sayFold(x.name, e ? skipped ? 'Skipped' : '<span class="ok">' + esc(clock(e.at.slice(11))) + '</span>' : esc(ds),
-            (sub && (sub !== ds || e) ? '<p>' + esc(sub) + '</p>' : '') + '<div class="chips">' + (e ? '' : '<button class="chip" data-act="fsuppskip" data-id="' + esc(key) + '" aria-label="Skip ' + esc(x.name) + ' this time">Skip</button>') + '<button class="chip" data-act="fpedit" data-id="' + esc(x.id) + '" aria-label="Change ' + esc(x.name) + '">Change</button></div>') + '</div>';
+            (more ? '<p>' + esc(more) + '</p>' : '') + '<div class="chips">' + (e ? '' : '<button class="chip" data-act="fsuppskip" data-id="' + esc(key) + '" aria-label="Skip ' + esc(x.name) + ' this time">Skip</button>') + '<button class="chip" data-act="fpedit" data-id="' + esc(x.id) + '" aria-label="Change ' + esc(x.name) + '">Change</button></div>') + '</div>';
       });
       h += '</div>';
     });
