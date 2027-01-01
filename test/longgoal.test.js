@@ -21,7 +21,7 @@ t('goals for anyone: a number to reach, never past what helps, in words without 
   const R = random(11); let seen = {};
   for (let i = 0; i < 2000; i++) {
     const p = person(R, LG.needed), q = L.plan(p, { slots: 3, mon: MON }); if (!q.now) continue;
-    const x = { who: p.who, r: q.now, mon: MON }, A = O.aims({}, q.steps, x, MON), g = O.goals(q.steps, A, x); assert.equal(g.length, q.steps.length);
+    const x = { who: p.who, r: q.now, mon: MON }, A = O.aims({}, q.steps, x, MON), g = O.goals(q.steps, A, x); assert.equal(g.length, q.steps.filter(s => !s.extra).length);
     g.forEach(y => {
       seen[y.m] = 1; assert.ok(!/null|undefined|NaN/.test(y.words), y.words); assert.ok(y.ways.filter(w => w.on).length === 1 && y.ways.length <= 3, JSON.stringify(y)); assert.ok(y.ways.every(w => w.name));
       if (y.from === null) return assert.equal(y.state, 'unknown'); assert.ok(y.less ? y.to <= y.from : y.to >= y.from, y.words);
@@ -65,11 +65,5 @@ t('the person picks the way, and an illness in between never counts toward the e
   const locked = plan({ okHard: null }, weeks(B, 13), { way: { cardio: { k: 'hard', on: MON } } }); assert.notEqual(locked.steps.find(y => y.area === 'cardio').k, 'hard', 'the safety gate stays');
   const again = play({ push: 12 }, B, { strength: 'held' }, 12, i => i >= 9 ? { way: { strength: { k: 'gym', on: add(MON, 65) } } } : {}); assert.equal(again[8].find(y => y.k === 'strength').way, 'home'); assert.equal(again[10].find(y => y.k === 'strength').way, 'gym', 'a pick after the switch wins');
   const p = plan({ push: 12 }, weeks(B, 13)), prev = F.slim(p), W = weeks(B, 13); W[12].sick = true; assert.equal(plan({ push: 12 }, W, {}, prev).steps.find(y => y.k === 'strength').wk, 1);
-});
-t('one short check at a time, the one that says most first', () => {
-  const x = { today: MON, size: 'height and weight', canMile: true, bp: 1, needBp: true, needWaist: true }, k = o => { const c = O.check({ ...x, ...o }); return c && c.k; }, D = n => add(MON, -n);
-  assert.equal(k(), 'size'); assert.equal(k({ size: '' }), 'mile'); assert.equal(k({ size: '', mile: D(3) }), 'push'); assert.equal(k({ size: '', mile: D(3), push: D(2) }), 'bp'); assert.match(O.check({ ...x, size: '', mile: D(3), push: D(2) }).title, /two more days/);
-  const all = { size: '', needBp: false, needWaist: false, mile: D(30), push: D(10) }; assert.equal(k({ ...all, needWaist: true }), 'waist'); assert.equal(k(all), null); assert.equal(k({ ...all, push: D(28) }), 'push'); assert.equal(k({ ...all, mile: D(91), push: D(40) }), 'mile');
-  assert.equal(k({ size: '', done: MON }), null, 'never two in a day'); assert.equal(k({ size: '', off: true }), 'bp', 'nothing hard while sick or hurt'); assert.equal(k({ size: '', canMile: false }), 'push'); assert.equal(k({ about: true }), 'about');
 });
 console.log('longgoal.test.js: ' + n + ' checks passed');

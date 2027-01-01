@@ -1,8 +1,7 @@
 /* Lumen Longevity roadmap, goals as results (docs/LONGEVITY-ROADMAP.md; Everett's picks, Jan 1 2027). The step says what to
    do this week; the goal above it says what it is for, as a number the body shows: push-ups in one set, heart rate
    asleep, cardio fitness, hours asleep. A goal has two or three ways to get there, and the person picks the way.
-   This file works out the goals, whether a result has moved, and the one short check worth doing next. Nothing here
-   changes a score or reads the log. Plain JS, no DOM. */
+   This file works out the goals and whether a result has moved. Nothing here changes a score or reads the log. Plain JS, no DOM. */
 (function (root) {
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
@@ -58,6 +57,7 @@
      a new week starts, or the number it is about changes. last says how the one before it ended. */
   function aims(was, areas, x, mon) {
     var o = {}; areas.forEach(function (s) {
+      if (s.extra) return;
       var y = { who: x.who, r: x.r, step: s }, c = current(s.area, y), a = (was || {})[s.area], known = c.v !== null && c.v !== undefined;
       if (a && a.m === c.m && (a.from !== null || !known) && (a.start >= mon || mon < a.by && !reached(a, c.v))) { o[s.area] = a; return; }
       var n = aim(c, mon, y); if (a && a.m === c.m && a.from !== null && known) n.last = reached(a, c.v) ? 'won' : Math.abs(a.to - a.from) > 0 && (c.v - a.from) / (a.to - a.from) < 0.25 ? 'flat' : 'part';
@@ -71,38 +71,17 @@
     if (a.from === a.to) return a.m === 'push' ? 'Keep ' + f + ' push-ups' : a.m === 'bpm' ? 'Keep your heart rate asleep at ' + f : a.m === 'h' ? 'Keep sleeping ' + f : a.m === 'sd' ? 'Keep bedtime within ' + f + ' minutes' : 'Keep your fitness at ' + f;
     return a.m === 'push' ? 'Push-ups from ' + f + ' to ' + t : a.m === 'bpm' ? 'Heart rate asleep from ' + f + ' to ' + t : a.m === 'vo2' ? 'Cardio fitness from ' + f + ' to ' + t : a.m === 'h' ? 'Sleep from ' + f + ' to ' + t : 'Bedtime within ' + t + ' minutes, from ' + f;
   }
-  var WAYS = { gym: 'Weights', home: 'Push-ups and squats at home', work: 'Heavy work: digging, hauling, carrying', easy: 'Easy cardio', hard: 'Hard minutes', steps: 'More steps', longer: 'A little more sleep', regular: 'A steadier bedtime' };
+  var WAYS = { gym: 'Weights', home: 'At home: push-ups, squats, rows', work: 'Heavy work: digging, hauling, carrying', easy: 'Easy cardio', hard: 'Hard minutes', steps: 'More steps', longer: 'A little more sleep', regular: 'A steadier bedtime' };
   /* What the page shows, in the plan's order. aims: from aims(); x as above. One line of note at most. */
   function goals(steps, A, x) {
-    return steps.filter(function (s) { return A[s.area]; }).map(function (s) {
+    return steps.filter(function (s) { return A[s.area] && !s.extra; }).map(function (s) {
       var a = A[s.area], c = current(s.area, { who: x.who, r: x.r, step: s }), ok = c.m === a.m && c.v !== null && c.v !== undefined, v = !ok ? null : a.m === 'h' ? Math.round(c.v * 12) / 12 : a.m === 'vo2' ? r1(c.v) : Math.round(c.v), won = ok && a.from !== a.to && reached(a, c.v), way = s.way || s.k;
       return { area: s.area, name: NAME[a.m], words: say(a), m: a.m, from: a.from, to: a.to, now: v, unit: UNIT[a.m], less: !!LESS[a.m], by: a.by, state: a.from === null ? 'unknown' : won ? 'reached' : a.last === 'flat' ? 'flat' : a.start === x.mon ? 'new' : 'going',
         note: won ? 'Reached. The next one comes on Monday.' : a.last === 'won' ? 'You reached the last one.' : s.sw ? 'The number had not moved in 8 weeks, so this is a different way.' : '',
-        way: way, ways: (s.ways || [way]).map(function (k) { return { k: k, name: WAYS[k], on: k === way }; }), step: s.k };
+        way: way, ways: (s.ways || [way]).filter(function (k) { return k === way || !steps.some(function (o) { return o.k === k; }); }).map(function (k) { return { k: k, name: WAYS[k], on: k === way }; }), step: s.k };
     });
   }
 
-  /* ---------- one short check at a time ----------
-     x: { today, size: what the size still misses, about: age or sex missing, mile: the last timed mile or fitness test day,
-          canMile, push: last day, bp: days with a reading in the last 30, needBp, needWaist, safe: the two questions are due,
-          done: the last day any of these was done, off: sick, hurt or a rest day }
-     Missing numbers come first, the one that says most first, then the ones due again: push-ups after 4 weeks, the mile after
-     13. Never two in a day, and nothing that takes effort while sick, hurt or resting. Returns { k, title, say, time, act, id }. */
-  var MILE = 91, PUSH = 28;
-  function check(x) {
-    var old = function (d, n) { return d && gap(d, x.today) >= n; }, L = [], mile = { k: 'mile', title: 'Walk a timed mile', time: '20 minutes', act: 'bmile', id: '', hard: 1 }, push = { k: 'push', title: 'Push-ups in one set', time: '2 minutes', act: 'mroadfit', id: 'push', hard: 1 };
-    if (x.about) L.push({ k: 'about', title: 'Add your age and sex', say: 'Fitness and strength are judged against people like you.', time: '1 minute', act: 'mroadabout', id: '' });
-    else if (x.size) L.push({ k: 'size', title: 'Add your ' + x.size, say: 'Lumen needs it to estimate your cardio fitness.', time: '1 minute', act: x.size === 'weight' ? 'mwhgo' : 'mwhopen', id: x.size === 'weight' ? 'kg' : 'weight' });
-    if (x.safe) L.push({ k: 'safe', title: 'Two questions before hard training', say: 'About your heart and any symptoms. Yes to either means a doctor first.', time: '1 minute', act: 'mroadset', id: '' });
-    if (!x.mile && x.canMile) L.push(Object.assign({ say: 'It replaces a guess at your cardio fitness, the biggest part of your score.' }, mile));
-    if (!x.push) L.push(Object.assign({ say: 'Your strength counts once it has a number.' }, push));
-    if (x.needBp) L.push({ k: 'bp', title: x.bp ? 'Blood pressure on ' + (x.bp >= 2 ? 'one more day' : 'two more days') : 'Measure your blood pressure', say: x.bp ? 'It counts after 3 days of readings.' : 'It counts after 3 days of readings. A pharmacy cuff works too.', time: '5 minutes', act: 'mwhgo', id: 'bp' });
-    if (x.needWaist) L.push({ k: 'waist', title: 'Measure your waist', say: 'Halfway between your lowest rib and the top of your hip.', time: '1 minute', act: 'mwhopen', id: 'weight' });
-    if (old(x.mile, MILE) && x.canMile) L.push(Object.assign({ say: 'Your last one is 3 months old. See what changed.' }, mile));
-    if (old(x.push, PUSH)) L.push(Object.assign({ say: 'A month has passed. See what changed.' }, push));
-    var c = L.filter(function (c) { return !(c.hard && x.off) && !(x.done === x.today && !/^(about|size|safe)$/.test(c.k)); })[0]; if (!c) return null;
-    c = Object.assign({}, c); delete c.hard; return c;
-  }
-  var api = { moved: moved, pulse: pulse, current: current, aims: aims, goals: goals, say: say, check: check, WAYS: WAYS, NAME: NAME };
+  var api = { moved: moved, pulse: pulse, current: current, aims: aims, goals: goals, say: say, WAYS: WAYS, NAME: NAME };
   if (node) module.exports = api; else root.LumenLongGoal = api;
 })(this);

@@ -38,7 +38,7 @@
     return W;
   }
   function slim(p) {
-    return { steps: p.steps.map(function (s) { return { k: s.k, to: s.to, ask: s.ask, goal: s.goal, hist: s.hist || [], state: s.state, eased: !!s.eased, run: s.run || 0, area: s.area, way: s.way || '', wk: s.wk || 1, sw: s.sw || '', since: s.since || '', from: r2(s.from), gain: s.gain === null ? null : r2(s.gain) }; }), score: p.score.score };
+    return { steps: p.steps.map(function (s) { return { k: s.k, to: s.to, ask: s.ask, goal: s.goal, hist: s.hist || [], state: s.state, eased: !!s.eased, run: s.run || 0, from: r2(s.from), gain: s.gain === null ? null : r2(s.gain), low: s.low || 0, area: s.area, way: s.way || '', wk: s.wk || 1, sw: s.sw || '', since: s.since || '' }; }), score: p.score.score, rest: p.rest || {} };
   }
   /* The plan for the week of `day`. saved: { week, prev, now, past } or null; make(monday) gives the plan input for a week,
      { who, weeks, sickNow }. Weeks when Lumen was not opened are worked through in order, so sizes move as they would have.
