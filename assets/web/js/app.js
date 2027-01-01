@@ -3102,7 +3102,7 @@
       if (from) h += '<details class="more"><summary>Where this comes from</summary>' + from + '</details>';
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
       if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'moon', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
-      if (s !== null && scoredNew()) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring has changed', 'See your last two weeks, before and now') + '</div>';
+      if (s !== null && scoredNew(ringSel === 'activity')) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring has changed', 'See your last two weeks, before and now') + '</div>';
       trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', noSteps() ? 'activeCal' : 'steps', 'Movement trends'];
     } else if (sheet === 'body') {
       head = badge('pulse', 'teal') + '<span class="k"><b>Body signals</b><i>' + (isToday ? 'Last night' : 'That night') + ', against your last two weeks</i></span>';
