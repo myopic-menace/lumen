@@ -119,6 +119,23 @@
   }
   function still(b) { return b[3] >= 0 && b[3] < 15 && (b[4] < 0 || b[4] < 25); }
 
+  /* Heart rate at rest while awake: the middle of the day's still readings, one number per hour first, so an evening
+     on the sofa with many readings doesn't stand for the day. Needs an hour of them, over 5 different hours. */
+  function quiet(bins) {
+    var by = {}, n = 0;
+    bins.forEach(function (b) { if (still(b)) { var h = Math.floor(b[0] / 60); (by[h] = by[h] || []).push(b[1]); n++; } });
+    var hours = Object.keys(by).map(function (h) { return median(by[h]); });
+    return n >= 12 && hours.length >= 5 ? Math.round(median(hours)) : null;
+  }
+  /* Whether a day's stressed and restorative minutes can stand beside another day's. They are counted from readings, so a
+     day with two hours of them has few of either. Another app's minutes, and days saved before this was kept, count. */
+  var ENOUGH = 180;
+  function enough(r) {
+    if (!r || r.stressSource !== 'ring') return true;
+    var seen = Array.isArray(r.hrDay) ? r.hrDay.length * 5 : r.stressSeen;
+    return seen === undefined || seen >= ENOUGH;
+  }
+
   /* Classify one day's bins against the baseline. Minutes are bins x 5, so read them as "about". Needs 6 hours of
      bins for the day's word. { stressMin, restoreMin, stressDay, covered } or null. */
   function classify(days, day) {
@@ -144,6 +161,13 @@
       ['stressMin', 'restoreMin', 'stressDay'].forEach(function (k) { if (c[k] !== undefined && r[k] !== c[k]) { r[k] = c[k]; changed = true; } });
       if (r.stressSource !== 'ring') { r.stressSource = 'ring'; changed = true; }
     }
+    if (r && Array.isArray(r.hrDay)) {
+      // How much of the day was seen, and the heart rate at rest: both outlive the bins.
+      var seen = r.hrDay.length * 5, q = quiet(r.hrDay);
+      if (r.stressSource === 'ring' && r.stressSeen !== seen) { r.stressSeen = seen; changed = true; }
+      if (q !== null && r.hrStill !== q) { r.hrStill = q; changed = true; }
+      else if (q === null && r.hrStill !== undefined) { delete r.hrStill; changed = true; }
+    }
     var cut = addDays(day, -KEEP_DAYS);
     Object.keys(days).forEach(function (k) {
       var x = days[k]; if (!x || x.hrDay === undefined) return;
@@ -162,7 +186,7 @@
     return Math.round(Math.min(130, Math.max(75, v)));
   }
 
-  var api = { beats: beats, bins: bins, moves: moves, baseline: baseline, classify: classify, apply: apply, alertBpm: alertBpm, still: still };
+  var api = { beats: beats, bins: bins, moves: moves, baseline: baseline, classify: classify, apply: apply, alertBpm: alertBpm, still: still, quiet: quiet, enough: enough };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenDaytime = api;
 })(this);
