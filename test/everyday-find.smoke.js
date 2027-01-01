@@ -58,4 +58,8 @@ const ill = LS.migrate({ days: days('heart') }); LS.add(ill, 'symptom', { name: 
 a = app(ill, at('12:00')); a.tab('today'); assert.match(a.text(), /Movement \d+ Rest today/); assert.deepEqual(a.errors, []);
 // Resting is never sold with points on Health either, and brings no reminder to move.
 a.tab('trends'); a.click('vtopic', 'move'); assert.match(a.text(), /Rest today/); assert.doesNotMatch(a.text(), /Rest today (Up to )?\+\d/); assert.deepEqual(a.errors, []);
+// Nor is anyone called behind on a sick day or a trip: what is left is said instead. On a usual day it still is.
+const aims = f => { const s = LS.migrate({ days: days('heart') }); s.profile = { setupAt: '2026-01-01T08:00' }; f(s); const b = app(s, at('20:00')); b.tab('trends'); b.click('vtopic', 'fit'); assert.deepEqual(b.errors, []); return b.text(); };
+const aim = aims(() => {}), sickAim = aims(s => LS.add(s, 'symptom', { name: 'Sick', severity: 2 }, { at: T + 'T07:30' })), tripAim = aims(s => { s.away = { from: T, to: '', tags: ['Away'], mute: [] }; });
+assert.match(aim, /Strength days 0 of \d Behind/); for (const x of [sickAim, tripAim]) { assert.match(x, /Strength days 0 of \d/); assert.doesNotMatch(x, /Behind/); }
 console.log('everyday-find: rough night and unwell ok');
