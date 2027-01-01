@@ -11246,7 +11246,7 @@
       '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>';
   }
   function hrLine(w) {
-    var x = hrSummary(w); if (!x) return liveWanted(w) && w.kind === 'cardio' && w.t0 && wElapsed(w, Date.now()) >= 60000 ? '<p class="small muted" style="text-align:center">No heart rate came for this workout</p>' : '';
+    var x = hrSummary(w); if (!x) return liveWanted(w) && w.kind === 'cardio' && w.t0 && wElapsed(w, Date.now()) >= 60000 ? '<p class="small muted" style="text-align:center">No heart rate came from the ' + liveFrom(w) + ' for this workout</p>' : '';
     var max = ZN.maxHr(S), z = max ? ZN.split(hrBands(w), max) : null, zt = '';
     if (z) { var best = 1; for (var i = 2; i <= 5; i++) if (z[i] > z[best]) best = i; zt = ' · mostly zone ' + best; }
     return '<p class="small muted" style="text-align:center">Heart rate ' + x.avg + ' average, ' + x.max + ' max' + zt + '</p>';
