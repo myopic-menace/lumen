@@ -592,6 +592,22 @@
     return out;
   }
 
+  /* A quiet spell the ring took for a nap while the heart ran as fast as it does awake and still that day: falling asleep
+     slows it, so that was the sofa. Needs 3 readings in the spell and enough of the day around it, else it stays. */
+  function awakeNaps(nap, bins, DT) {
+    function at(x) { return +x.slice(11, 13) * 60 + +x.slice(14, 16); }
+    Object.keys(nap).forEach(function (d) {
+      var day = bins[d] || [], inside = function (x) { return function (b) { return b[0] >= at(x.start) && b[0] + 5 <= at(x.end); }; };
+      var up = DT.quiet(day.filter(function (b) { return !nap[d].some(function (x) { return inside(x)(b); }); }));
+      if (up === null) return;
+      nap[d] = nap[d].filter(function (x) {
+        if (x.start.slice(0, 10) !== x.end.slice(0, 10)) return true;
+        var hr = day.filter(inside(x)).map(function (b) { return b[1]; });
+        return hr.length < 3 || median(hr) < up;
+      });
+    });
+  }
+
   /* ---------- activity ---------- */
   // Active calories from MET levels: (MET - 1) x weight x hours, counting only time above 1.5 MET.
   function activity(ev, toUnix, kg, firstUnix) {
@@ -695,6 +711,8 @@
     var DT = root.LumenDaytime || (typeof require === 'function' ? require('./daytime.js') : null);
     if (DT) {
       var asleep = Object.keys(ns).map(function (d) { return [ns[d].s, ns[d].e]; });
+      if (Object.keys(nap).some(function (d) { return nap[d].length; })) awakeNaps(nap, DT.bins(P.events, toUnix, asleep, first), DT);
+      Object.keys(nap).forEach(function (d) { res[d].ringNaps = nap[d]; });
       Object.keys(nap).forEach(function (d) { nap[d].forEach(function (x) { asleep.push([Date.parse(x.start) / 1000, Date.parse(x.end) / 1000]); }); });
       var bins = DT.bins(P.events, toUnix, asleep, first), mv = DT.moves(P.events, toUnix, first, weightKg || 75);
       Object.keys(bins).forEach(function (d) { if (d !== part) (res[d] = res[d] || {}).hrDay = bins[d]; });
