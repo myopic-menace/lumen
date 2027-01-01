@@ -979,8 +979,15 @@
       s.why = [gymWhy(n)]; return s;
     });
   }
+  // The roadmap's own next step, in the same words on every screen. Undefined while there is no roadmap to ask.
+  function roadMove() {
+    if (S.sample || !S.longPlan?.now) return undefined; var o = roadToday(), st = o && roadStep(o.k), R = road(), g; LV.use({ esc: esc, ic: ic });
+    if (!o || !o.min || !LD.FIELD[o.k]) return null; g = R.aims && st && R.aims[st.area];
+    return { name: o.k === 'hard' && st ? LV.hardSay(st.ask) : LV.session(o.k, o.min), word: 'From your roadmap', plan: g && g.from !== null ? LO.say(g) : LV.NAMES[o.k], road: true };
+  }
   function trainingNext() {
     if (S.restDays?.[today()] || bodyNow().k) return null;
+    var rm = roadMove(); if (rm !== undefined) return rm;
     var list = trainingList();
     if (!list.length) return null;
     // A workout that spares what is sore comes first; the usual one eases back when there is no other.
@@ -1834,7 +1841,7 @@
     h += '<div class="mvlines">';
     if (sc !== null) h += '<button class="line" data-ring="activity">' + badge('walk', 'violet', true) + '<span class="k"><b>Movement score ' + sc + '</b><i>What went into it</i></span>' + CHEV + '</button>';
     if (gymOn()) h += gymLine();
-    else if (tn && !rest) h += '<button class="line" data-act="bsheet" data-id="train">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
+    else if (tn && !rest) h += '<button class="line" data-act="' + (tn.road ? 'mopen' : 'bsheet') + '" data-id="' + (tn.road ? 'roadmap' : 'train') + '">' + badge('lift', 'violet', true) + '<span class="k"><b>' + esc((g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name) + '</b><i>' + esc(tn.word + ' · ' + tn.plan) + '</i></span>' + CHEV + '</button>';
     return h + moreLine('au-week', '', 'bars', 'peri', 'Workout recap', 'The last 8 weeks') + moreLine('bsheet', 'mode', MODES[g.mode][2], 'teal', 'Day mode: ' + MODES[g.mode][0], 'Change how hard today is') + '</div>';
   }
   // Day modes. 'focus' is the normal day (its stored name from before).
@@ -1999,7 +2006,7 @@
   /* ---------- the Longevity roadmap (Everett's pick, Dec 22 2026: One Step, two at once). The rules live in longplan.js,
      longday.js, longlabs.js and longfeed.js, the pages in longview.js; docs/LONGEVITY-ROADMAP.md explains them. This part
      feeds them the person's own readings, keeps S.longPlan and answers taps. ---------- */
-  var RK = window.LumenRisks, LP = window.LumenPlan, LD = window.LumenLongDay, BW = window.LumenLongLabs, LF = window.LumenLongFeed, FT = window.LumenFitness, LV = window.LumenLongView, WN = window.LumenWhyNow;
+  var RK = window.LumenRisks, LP = window.LumenPlan, LD = window.LumenLongDay, BW = window.LumenLongLabs, LF = window.LumenLongFeed, LO = window.LumenLongGoal, FT = window.LumenFitness, PK = window.LumenLongPick, LV = window.LumenLongView, WN = window.LumenWhyNow;
   var roadC = {}, roadFolds = {}, fitForm = null;
   // The timed mile (viewMile): the action that opens it, or nothing where there is no GPS or a doctor has to clear them first.
   function walkTest() { return hasNative() && !S.sample && roadSafe() !== false ? 'bmile' : ''; }
@@ -2007,7 +2014,7 @@
   function roadSlots() { var n = +(S.longPlan || {}).slots; return n >= 1 && n <= 3 ? n : 2; }
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
   function roadSafe() { var A = (S.longPlan || {}).ask || {}; return A.heart === 'y' || A.signs === 'y' ? false : A.heart === 'n' && A.signs === 'n' ? true : null; }
-  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
+  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
   function legsSore(d) { var c = S.sample ? null : LS.checkin(S, d), at = c && c.soreAt; return Array.isArray(at) ? at.filter(function (x) { return x === 'legs' || x === 'back'; }) : []; }
   function roadDays() {
     return { days: S.days, train: trainOf, rest: function (d) { return !!S.restDays?.[d]; }, ill: bodyOff, away: function (d) { return LS.awayOn(S, d); },
@@ -2023,15 +2030,64 @@
   }
   // Nights spent awake need a different fix than more time in bed: three of the last seven check-ins that say so hold it back.
   function sleepless() { return !S.sample && spanDays(today(), 7).filter(function (d) { var n = LS.checkin(S, d)?.night; return n && n !== 'neither'; }).length >= 3; }
-  function roadOpt(mon) { return { slots: roadSlots(), light: (S.longPlan || {}).light === mon, noSleep: !!cbOn(), noMoreBed: sleepless() }; }
+  // How the results have moved, and whether they lift already: the plan asks for more only where that could help.
+  function roadPush() { return cache.pushes || (pushFor(today()), cache.pushes || []); }
+  function roadRes(P) {
+    if (S.sample) return {};
+    return LO.moved({ weeks: P.weeks, push: roadPush(), day: today(), vo2: LS.ofType(S, 'metric').filter(function (e) { return e.name === VO2[0] && e.unit === 'mL/kg/min' && +e.value > 0; }).map(function (e) { return { v: +e.value, day: e.day }; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; }) });
+  }
+  function lifts() { return S.sample || gymOn() || LS.ofType(S, 'strength').some(function (e) { return e.day >= SC.addDays(today(), -42) && (e.sets || []).some(function (s) { return s.kg > 0; }); }); }
+  function roadOpt(mon) { return { slots: roadSlots(), way: (S.longPlan || {}).ways || {}, gym: lifts(), light: (S.longPlan || {}).light === mon, noSleep: !!cbOn(), noMoreBed: sleepless() }; }
   function road() {
     var k = 'road:' + today(); if (cache[k]) return cache[k];
-    var labs = roadLabs(), mon = LF.monday(today()), R = LF.step(roadSaved(), today(), function (w) { return roadFor(w, labs); }, roadOpt(mon));
-    R.labs = labs; R.mon = mon;
-    if (!S.sample && R.plan.now && JSON.stringify([R.save.week, R.save.prev, R.save.now]) !== JSON.stringify([S.longPlan?.week, S.longPlan?.prev, S.longPlan?.now])) {
-      S.longPlan = Object.assign({}, S.longPlan, R.save); save();
+    var labs = roadLabs(), mon = LF.monday(today()), made = {}, make = function (w) { return made[w] || (made[w] = roadFor(w, labs)); }, R = LF.step(roadSaved(), today(), make, Object.assign(roadOpt(mon), { res: roadRes(make(mon)) }));
+    R.labs = labs; R.mon = mon; R.res = roadRes(R.P);
+    // The goal each step is for (longgoal.js). It holds still until its day comes or a new week finds it reached.
+    R.gx = { who: R.P.who, r: R.plan.now, mon: mon }; R.aims = R.plan.now ? LO.aims((roadSaved() || {}).aims, R.plan.steps, R.gx, mon) : {};
+    if (!S.sample && R.plan.now && JSON.stringify([R.save.week, R.save.prev, R.save.now, R.aims]) !== JSON.stringify([S.longPlan?.week, S.longPlan?.prev, S.longPlan?.now, S.longPlan?.aims])) {
+      S.longPlan = Object.assign({}, S.longPlan, R.save, { aims: R.aims }); save();
     }
     return cache[k] = R;
+  }
+  /* ---------- what goes on top of the roadmap (longpick.js front; Everett's picks, Jan 1 2027): a body sliding for months,
+     one short check, something past sleep and exercise, or the week's first step. ---------- */
+  // Average heart rate asleep for each of the last 26 weeks, with the ring or app it came from. A week of two sources says nothing.
+  function roadSlide() {
+    if (S.sample) return null; var k = 'slide:' + today(); if (k in cache) return cache[k];
+    var W = []; for (var i = 26; i > 0; i--) {
+      var end = SC.addDays(today(), -7 * (i - 1)), v = [], src = {}, ill = 0, away = 0;
+      for (var j = 0; j < 7; j++) { var d = SC.addDays(end, -j), y = S.days[d], h = y && SC.signal(y, 'hrAvg'); if (h) { v.push(h); src[SC.family(SC.source(y, 'hrAvg'))] = 1; } if (bodyOff(d)) ill++; if (LS.awayOn(S, d)) away++; }
+      var fam = Object.keys(src); W.push({ bpm: v.length >= 3 && fam.length === 1 ? v.reduce(function (t, x) { return t + x; }, 0) / v.length : null, src: fam[0] || '', sick: ill >= 3, away: away >= 4 });
+    }
+    return cache[k] = PK.slide(W);
+  }
+  function roadFront() {
+    if (S.sample) return null; var k = 'front:' + today(); if (k in cache) return cache[k];
+    var R = road(), t = today(), ago = function (d) { return d ? Math.max(0, Math.round((Date.parse(t) - Date.parse(d)) / 864e5)) : null; }, wk = function (n) { return n === null ? null : Math.floor(n / 7); };
+    var P = WA.pressure(LS.ofType(S, 'metric').filter(function (e) { return e.day <= t; }), SC.addDays(t, -29)), old = WA.pressure(LS.ofType(S, 'metric').filter(function (e) { return e.day <= t; }), SC.addDays(t, -365)).days, bp = P.days.length ? P.days[P.days.length - 1] : old[old.length - 1] || null, high = P.s >= 130 || P.d >= 80;
+    var v = vo2For(t), vd = v && v.measured ? v.day : null, pu = pushFor(t), wa = LS.ofType(S, 'measure').filter(function (e) { return e.site === 'waist' && e.cm > 0 && e.day <= t; }).pop(), slide = roadSlide(), off = unwell(t) || bodyNow().k === 'care', tall = bodySize(t).cm;
+    var drinks = LS.ofType(S, 'alcohol').filter(function (e) { return e.day > SC.addDays(t, -28) && e.day <= t && e.drinks > 0; }).reduce(function (n, e) { return n + +e.drinks; }, 0) / 4;
+    var days = [vd, pu && pu.day, wa && wa.day, P.days.length >= 3 ? bp : null].filter(Boolean).map(ago);
+    var o = PK.front({ today: t, slide: slide, steps: off ? [] : R.plan.steps.filter(function (s) { return !s.paused; }), off: (S.longPlan || {}).off, lastCheck: days.length ? Math.min.apply(null, days) : null,
+      checks: PK.checks({ age: +S.hrAge || 0, sex: S.sex, size: R.P.who.noSize, vo2wk: wk(ago(vd)), pushwk: wk(ago(pu && pu.day)), bp: { days: P.days.length, wk: wk(ago(bp)), high: P.days.length > 0 && high }, waistwk: tall ? wk(ago(wa && wa.day)) : 0, smoke: smokes(t), slide: !!slide, safe: roadSafe(), off: off }),
+      extras: off ? [] : PK.extras({ sex: S.sex, smoke: smokes(t), bp: P.s && P.d ? { s: P.s, d: P.d, days: P.days.length } : null, drinks: drinks, waist: wa && tall ? wa.cm / tall : null, okHard: roadSafe() }) });
+    if (!o || o.kind === 'step') return cache[k] = o;
+    var key = o.kind === 'check' ? 'check:' + o.k : o.k, go = o.note ? ['mroadnote', key] : o.kind === 'extra' ? ['mroadtake', key] : { size: R.P.who.noSize === 'weight' ? ['mwhgo', 'kg'] : ['mwhopen', 'weight'], smoke: ['bsmoke', 'n'], bp: ['mwhgo', 'bp'], push: ['mroadfit', 'push'], test: walkTest() ? [walkTest(), ''] : ['mroadfit', ''], waist: ['mwhopen', 'weight'] }[o.k];
+    if (o.k === 'size' && o.kind === 'check') { o.step = 'Add your ' + R.P.who.noSize; if (!/and/.test(R.P.who.noSize)) o.btn = 'Add it'; }
+    if (o.k === 'smoke' && o.kind === 'check') { o.step = 'Do you smoke?'; o.btn = 'No'; }
+      o.act = go[0]; o.id = go[1]; o.alts = (o.k === 'smoke' && o.kind === 'check' ? [{ act: 'bsmoke', id: 'y', btn: 'Yes' }] : []).concat({ act: 'mroadoff', id: key, btn: 'Not now' });
+    return cache[k] = o;
+  }
+  // Put off, taken on, or handed to the doctor: each gives the top back to the day's step for a while.
+  function roadOff(id, n, taken) {
+    var was = S.longPlan, L = Object.assign({}, was), o = {}; Object.keys(L.off || {}).forEach(function (k) { if (L.off[k] > today()) o[k] = L.off[k]; });
+    o[id] = SC.addDays(today(), n); L.off = o; if (taken) L.taken = Object.assign({}, L.taken, { [id]: today() }); S.longPlan = L; cache = {}; save(); haptic(); render(); return was;
+  }
+  function roadTopAct(a, id) {
+    var was, note = (S.visit || {}).note, f;
+    if (a === 'mroadnote') { f = roadFront(); if (!f || !f.note || f.k !== id) { render(); return true; } if (String(note || '').indexOf(f.note) < 0) S.visit = Object.assign({}, S.visit, { note: (note ? String(note).trim() + '\n' : '') + f.note }); was = roadOff(id, id === 'slide' ? 60 : 30, true); }
+    else was = a === 'mroadtake' ? roadOff(id, 28, true) : roadOff(id, /^check:/.test(id) ? 14 : 30);
+    toastUndo(a === 'mroadnote' ? 'Added to your appointment notes' : a === 'mroadtake' ? 'Good. Lumen asks again in 4 weeks' : 'Put off for now', function () { S.longPlan = was; if (a === 'mroadnote') S.visit = Object.assign({}, S.visit, { note: note || '' }); cache = {}; save(); render(); }); return true;
   }
   function roadStep(k) { return road().plan.steps.filter(function (s) { return s.k === k && !s.paused; })[0] || null; }
   // A day logged as unwell, or one whose night showed the signs.
@@ -2072,8 +2128,15 @@
     return LS.ofType(S, 'metric').some(function (e) { return e.name === GP.MACHINES.row.mark; }) && !has('lat');
   }
   // Today's part: { kind: lift | easy, done, s, list, min, small }. Null on a weekend, or with the plan off.
+  /* Push-ups that are good for the age, or hold or grow, and enough muscle work this week already, wherever it was done:
+     the lifting day is a free choice then, and nothing on Today asks for it. */
+  function gymSpare() {
+    if (S.sample || !S.longPlan?.now || !road().plan.now) return false; var R = road(), K = R.plan.keep.filter(function (k) { return k.k === 'strength' && k.enough; })[0], st = roadStep('strength');
+    return !!(K || st && st.state === 'works') && roadWeek(R).done.str >= (st ? st.ask : 40);
+  }
   function gymToday() {
     var o = gymOn() && gymWeek().filter(function (x) { return x.today; })[0]; if (!o) return null;
+    if (o.kind === 'lift' && !o.done && gymSpare()) o = Object.assign({}, o, { spare: true });
     var small = QZ.gear(S, today()) === 'mvd' || !!dayCtx().low;
     // Easing back from an injury or illness: ten easy minutes in place of the lifting, whatever day it is.
     if (bodyNow().k === 'care' && !o.done) return Object.assign({}, o, { kind: 'easy', small: true, care: bodyNow().why, min: 10 });
@@ -2088,7 +2151,7 @@
   function gymDay(o) {
     if (!gymOn() || o && o.kind === 'rest') return o;
     var G = gymToday(); if (!G) return o && o.k === 'strength' ? null : o;
-    if (G.done) return o && o.k === 'steps' ? o : { kind: 'done' }; if (G.kind === 'easy' && o && o.k === 'hard') return o;
+    if (G.done || G.spare) return o && o.k === 'steps' ? o : { kind: 'done' }; if (G.kind === 'easy' && o && o.k === 'hard') return o;
     return { k: G.kind === 'lift' ? 'strength' : 'easy', min: G.min, kind: G.small ? 'small' : 'normal', why: G.care || (G.small ? dayCtx().low || 'mvd' : undefined) };
   }
   function gymName(k) { return k === 'lift' ? 'Full body' : 'Easy treadmill'; }
@@ -2117,7 +2180,7 @@
   function gymSay() {
     var G = gymToday(), n = SC.addDays(LF.monday(today()), 7); if (!gymOn()) return ['Weekday gym plan', 'Lumen picks the workout and the weights'];
     if (!G) return ['Gym', 'Next: Monday, ' + lcFirst(gymName(GP.kind(n)))];
-    return [G.done ? gymDid(G.kind) : gymName(G.kind), G.done ? 'Done today' : gymRest() ? 'Resting today' : (G.kind === 'lift' ? G.list.length + ' exercises · about ' + G.min + ' minutes' : G.min + ' minutes') + (G.small ? ' · the small version today' : '')];
+    return [G.done ? gymDid(G.kind) : gymName(G.kind), G.done ? 'Done today' : G.spare ? 'Your choice today' : gymRest() ? 'Resting today' : (G.kind === 'lift' ? G.list.length + ' exercises · about ' + G.min + ' minutes' : G.min + ' minutes') + (G.small ? ' · the small version today' : '')];
   }
   function gymLine() { if (S.sample || S.gymPlan && !S.gymPlan.on) return ''; var t = gymSay(); return moreLine('mopen', 'gym', 'lift', 'violet', t[0], t[1]); }
   function viewGym() {
@@ -2132,7 +2195,7 @@
     else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? 'Last night’s readings look like the start of an illness. ' : '') + 'The plan waits for you. Nothing is lost.</p>';
     else {
       var hd = G.kind === 'easy' && roadToday(), hard = hd && hd.k === 'hard', st = hard && roadStep('hard'); LV.use({ esc: esc, ic: ic });
-      h += '<h2>' + (hard ? 'Hard minutes' : gymName(G.kind)) + '</h2><p class="gym-when">' + (hard && st ? esc(LV.hardSay(st.ask)) : G.kind === 'lift' ? 'About ' + G.min + ' minutes' : G.min + ' minutes, at a pace you can talk at') + '</p>' + (G.care ? '<p>' + esc(G.care) + '</p>' : '');
+      h += '<h2>' + (hard ? 'Hard minutes' : gymName(G.kind)) + '</h2><p class="gym-when">' + (hard && st ? esc(LV.hardSay(st.ask)) : G.kind === 'lift' ? 'About ' + G.min + ' minutes' : G.min + ' minutes, at a pace you can talk at') + '</p>' + (G.care ? '<p>' + esc(G.care) + '</p>' : '') + (G.spare ? '<p>Your strength holds and this week has enough muscle work. Lift only if you want to.</p>' : '');
       if (G.kind === 'lift') h += '<div class="gym-ex">' + G.plans.map(function (x) { var s = x.target[0]; return '<div><b>' + esc(exName(x)) + '</b><span>' + x.target.length + ' × ' + s.reps + (s.kg === undefined ? '' : ' at ' + toShow({ unit: 'kg' }, s.kg) + ' ' + esc(LS.shownUnit('kg', S.units))) + '</span></div>'; }).join('') + '</div>';
       h += '<button class="btn" data-act="mgymgo">' + (S.workout ? 'Continue' : 'Start') + '</button>';
     }
@@ -2193,9 +2256,9 @@
     var look = null; if (sun) { var nx = LF.step(Object.assign({}, R.save), SC.addDays(today(), 1), function (w) { return roadFor(w, R.labs); }, roadOpt(SC.addDays(R.mon, 7))); look = LF.look(R.save.now, nx.P.weeks[nx.P.weeks.length - 1], nx.plan); }
     else if (R.prev && R.prev.week === SC.addDays(R.mon, -7)) look = LF.look(R.prev, R.P.weeks[R.P.weeks.length - 1], P);
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort();
-    return { score: L.score, range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
+    return { score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
       nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
-      age: +S.hrAge || (S.sample ? 40 : 0), today: today(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
+      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
     return '<div class="trend-head"><button class="iconbtn" data-act="mback" aria-label="Back">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + (set ? '<button class="iconbtn gear" data-act="mroadset" aria-label="Roadmap settings">' + ICON.gear + '</button>' : '') + '</div>';
@@ -2301,7 +2364,7 @@
   function viewRoadSet() { LV.use({ esc: esc, ic: ic }); return roadHead('Roadmap settings') + LV.setPage(roadModel()); }
   function viewRoadFit() {
     LV.use({ esc: esc, ic: ic }); fitForm = fitForm || { day: today(), test: '' };
-    return roadHead('Fitness check') + LV.fitPage(roadModel(), fitForm, { fld: fld, inp: inp, sel: sel });
+    return roadHead(fitForm.only === 'push' ? 'Push-ups in one set' : 'Fitness check') + LV.fitPage(roadModel(), fitForm, { fld: fld, inp: inp, sel: sel });
   }
   function viewTrials() { var R = roadmap(); return roadHead('Your experiments') + (S.weekFocus?.trial ? '<div class="glass card">' + didRow(S.weekFocus.trial) + '</div>' : '') + (R ? trialReview(R) : ''); }
   function roadHome() { return { page: 'roadmap', back: met && (met.home || (met.page === 'roadmap' ? met.back : null)) || undefined }; }
@@ -2336,6 +2399,8 @@
     var G = k !== 'hard' && k !== 'steps' && gymToday(); if (G && !G.done && G.kind === (k === 'strength' ? 'lift' : 'easy')) return gymStart();
     openLogDay(today());
     if (k === 'steps') { startCardio('Walk', min || 10); render(true); return true; }
+    // Strength the way they picked it: at home or as heavy work it runs on a timer, named so it counts.
+    var sw = k === 'strength' && roadStep('strength'); if (sw && (sw.way === 'home' || sw.way === 'work')) { startCardio(sw.way === 'home' ? 'Bodyweight strength' : 'Heavy work', min || LD.sessions('strength', sw.ask)[1]); render(true); return true; }
     flowAct('fopen', 'move'); return k === 'strength' ? flowAct('fstr') : true;
   }
   function roadAct(a, id) {
@@ -2343,9 +2408,16 @@
     if (a === 'mroadfold') { roadFolds[id] = !roadFolds[id]; haptic(); render(); return true; }
     if (a === 'mroadabout') { roadFolds.parts = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
     if (a === 'mroadstep') { roadGo('roadstep', { step: id }); return true; }
+    // Another way to the same result, from now on. The plan is worked out again at once.
+    if (a === 'mroadway') {
+      var wy = String(id || '').split(':'), ws = Object.assign({}, S.longPlan?.ways), had = S.longPlan; if (!LO.WAYS[wy[1]]) return true;
+      ws[wy[0]] = { k: wy[1], on: today() }; if (met && met.page === 'roadstep' && wy[0] !== 'strength') met = Object.assign({}, met, { step: wy[1] });
+      keep({ ways: ws }); toastUndo(LO.WAYS[wy[1]].split(':')[0] + ' it is', function () { S.longPlan = had; if (met && met.page === 'roadstep') met = roadHome(); cache = {}; save(); render(); }); return true;
+    }
+    if (/^mroad(note|take|off)$/.test(a)) return roadTopAct(a, id);
     if (a === 'mroadset') { roadGo('roadset'); return true; }
-    if (a === 'mroadfit' && tab === 'trends') { fitForm = null; go('today', null, { page: 'roadfit', back: 'trends' }); return true; }
-    if (a === 'mroadfit') { fitForm = null; roadGo('roadfit', met && met.page === 'gym' ? { from: 'gym', gym: true } : {}); return true; }
+    if (a === 'mroadfit' && tab === 'trends') { fitForm = id === 'push' ? { day: today(), test: '', only: 'push' } : null; go('today', null, { page: 'roadfit', back: 'trends' }); return true; }
+    if (a === 'mroadfit') { fitForm = id === 'push' ? { day: today(), test: '', only: 'push' } : null; roadGo('roadfit', met && met.page === 'gym' ? { from: 'gym', gym: true } : {}); return true; }
     if (a === 'mroadfitsave') { fitSave(); return true; }
     if (a === 'mroadslots') return keep({ slots: Math.max(1, Math.min(3, +id || 2)) });
     if (a === 'mroadlight') return keep({ light: id === 'on' ? LF.monday(today()) : null });
@@ -2357,7 +2429,7 @@
   /* Its step on Today: one line for the one next step, only at an hour it fits. Null when today has nothing left to ask. */
   function roadNext(min, night) {
     if (S.sample || S.workout) return null;
-    var G = gymToday(); if (G && !G.done && !gymRest() && RM.fitsNow(G.kind === 'lift' ? 'strength' : 'cardio', min, night)) { var t = gymSay(); return { text: t[0], sub: t[1], act: 'mopen', id: 'gym', btn: 'Open', why: true, cue: whyCue(G.kind === 'lift' ? 'strength' : 'cardio', min, night) }; }
+    var G = gymToday(); if (G && !G.done && !G.spare && !gymRest() && RM.fitsNow(G.kind === 'lift' ? 'strength' : 'cardio', min, night)) { var t = gymSay(); return { text: t[0], sub: t[1], act: 'mopen', id: 'gym', btn: 'Open', why: true, cue: whyCue(G.kind === 'lift' ? 'strength' : 'cardio', min, night) }; }
     if (!S.longPlan?.now) return null;
     var R = road(), o = roadToday(), st = roadStep('steps'), k; LV.use({ esc: esc, ic: ic });
     if (o && o.min && LP.TRACKS[o.k] && !G) {
@@ -2541,6 +2613,7 @@
     // 0.85.1: this is the week's cardio and workout minutes, not the day's active calories on the Movement tile, so it says
     // cardio. When the calories are on track it says so too, because the two can disagree (Ev, Dec 20: tile 405 / 400 kcal,
     // "Movement is behind this week: 16 of 250 min").
+    if (!S.sample && S.longPlan?.now) { var mv = roadMove(), s0 = road().plan.steps.filter(function (s) { return !s.paused; })[0]; if (mv) return { text: mv.name + '.', sub: mv.word + ' · ' + mv.plan }; if (!s0) return null; LV.use({ esc: esc, ic: ic }); return { text: LV.NAMES[s0.k] + '.', sub: LV.ask(s0, { bed: bedNow().target }) }; }
     var wb = weekBudget(), E = energyNow(d).E;
     if (wb.status === 'behind' && g.mode !== 'rest' && !roadFree()) return { text: 'Cardio is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: (E.known && E.met ? 'Today\'s active calories are on track. This counts cardio and workout minutes' + (hardMin(weekDays()) ? ', hard ones twice' : '') + '. ' : '') + budgetText(wb) };
     if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes of brisk walking covers the ' + n(E.left) + ' active kcal left.', why: noticeWhy('active') }

@@ -1,6 +1,6 @@
 # The Longevity roadmap (0.105)
 
-One or two things to work on this week, picked for what would raise the Longevity score most from where someone is now.
+One or two things to work on this week, picked for what would help a long, healthy life most from where someone is now.
 It replaces the four-phase plan and the weekly focus. It never changes the score: `js/longevity.js` owns the formula.
 
 ## Files
@@ -8,7 +8,9 @@ It replaces the four-phase plan and the weekly focus. It never changes the score
 | File | What it does |
 |---|---|
 | `js/longplan.js` | The rules: a weekly copy of the score, which steps, how big, what comes later, the range for half a year |
+| `js/longpick.js` | Which step comes first and why, the one short check, a body sliding, and steps past exercise |
 | `js/longfeed.js` | Turns nights, steps and training into Monday to Sunday weeks, and moves the saved plan on a week at a time |
+| `js/longgoal.js` | Goals as results, and whether a result has moved |
 | `js/longday.js` | Today's share, for a Push, Normal, minimum viable or rest day |
 | `js/longlabs.js` | Blood work: what a result leans the plan toward, what goes to a doctor, whether a change is real |
 | `js/fitness.js` | VO2 max from a timed run or a shuttle test, and the strength marks |
@@ -16,13 +18,47 @@ It replaces the four-phase plan and the weekly focus. It never changes the score
 | `js/app.js` | Feeds them the person's own readings (`road`, `roadToday`, `roadModel`), keeps `S.longPlan`, answers `mroad*` taps |
 
 `S.longPlan = { week, prev, now, slots, light, ask: { heart, signs }, seen }`. `now` is this week's plan, `prev` last week's.
-Tests: `longplan.test.js` (thousands of made-up people), `longday.test.js`, `longroad.smoke.js` (every page and tap).
+Tests: `longpick.test.js`, `longfront.smoke.js`, `longplan.test.js` (thousands of made-up people), `longday.test.js`, `longroad.smoke.js` (every page and tap).
 
-## Choosing steps
+## Choosing steps (longpick.js)
 
-Six steps: a steadier bedtime, more sleep, easy cardio, hard minutes, strength, daily steps. Each is ranked by the points
-it should add in 13 weeks over the effort it takes, with at most one an area. A step under way keeps its place unless
-another is worth twice as much. One, two (the default) or three run at once.
+Six steps: a steadier bedtime, more sleep, easy cardio, hard minutes, strength, daily steps. The order asks what each one is
+worth for a long, healthy life from where this person is now, over the effort it takes. The score only settles near ties,
+because points and health are not the same: with minutes at 10% of the score, ranking by points gave someone who
+walks 4,000 steps a day strength and a bedtime, and no walking.
+
+- **Worth** is the drop in the (log) risk of dying between an average week now and that week 12 weeks on, read from published
+  curves: cardio minutes (Arem 2015), steps (Paluch 2022, Ding 2025), strength (Momma 2022), night-to-night spread (Windred
+  2024), short sleep (Yin 2017), fitness (Lang 2024). Each is discounted for how much is likely cause; those discounts are
+  judgment, and the tests shake them to see that the pick holds. It is never shown as a number.
+- Cardio and steps are mostly the same walking, so the smaller one counts a third. They run together only when cardio is a habit
+  (90 minutes) and nothing else is worth the place.
+- Under 6 hours asleep, sleep counts double and hard minutes wait. Hard minutes count half before any strength work.
+- A good push-up check means strength is there already, however it was built.
+- What barely matters (under 1.2%) is no step at all, and is left out of what comes next.
+- A step under way keeps its place unless another is worth twice as much. During illness or a comeback nothing new comes in.
+- A step at its smallest size and still under half done 4 weeks running doesn't fit this life now: another way gets its place for 8
+  weeks (`plan.rest`, `low` in the saved step).
+- `say` is the reason in one line, with the person's own number.
+
+## What goes on top (front(), Everett's picks, Jan 1 2027)
+
+`roadFront()` in `app.js` gives one thing: `{ kind, k, step, why, act, id, btn, alts }`. The first three hold the top only until they
+are done or put off (`S.longPlan.off`, `.taken`), so the day's step is never hidden for long.
+
+1. **slide**: average heart rate asleep up 5 or more in two months, or 7 in four, inside one ring or app. It offers a line for the
+   appointment notes, and hard minutes wait. Judgment, guided by Nauman 2011.
+2. **check**: one missing number, ordered by how often it turns something up, what that is worth and how long it takes. At most one a
+   week, and a blood pressure begun is finished. None while unwell. A timed mile waits for blood pressure when the heart has sped up.
+3. **extra**: past sleep and exercise. Stopping smoking (Cho 2024), wall sits for blood pressure of 130 over 80 up to 160 over 100
+   (Edwards 2023), fewer drinks (Zhao 2023; over 35 a week it is a question for the doctor, since stopping fast can be unsafe), and
+   vegetables for a waist of 55% of height or more (Jayedi 2020). No medicine or supplement is ever named.
+4. **step**: the week's first step.
+
+On made-up people followed for a year, this order came out ahead of ranking by points at 13, 26, 39 and 52 weeks. That uses the same
+curves it picks by, so it shows the rules do what they mean to, not that they are right.
+
+### Limits on the steps
 
 - Hard minutes open after 4 weeks of 120 easy minutes and two safety questions. A yes to either means a doctor first.
 - Tops, past which more adds no points: 300 easy minutes, 75 hard, 90 strength, 10,000 steps (8,000 from age 60), 7.5 hours.
@@ -47,6 +83,21 @@ part week but not lowered.
 
 Inside the week, a missed day is spread over the days left, at most a quarter on top of a usual session. What still does not
 fit is let go, and the page says what the week can come to.
+
+## Goals are results (Everett, Jan 1 2027)
+
+`longgoal.js` puts a number the body shows above each step: push-ups in one set, heart rate asleep (fitness once that is near
+its best), hours asleep, or how steady bedtime is. A goal holds still until its day comes or a new week finds it reached
+(`S.longPlan.aims`). `goals()` gives the page plain data: words, from, to, now, by, state, ways.
+
+- **Ways:** strength at the gym, at home or as heavy work; fitness by easy cardio, hard minutes (still behind their gate) or steps.
+  One tap changes it (`mroadway`, `S.longPlan.ways`), and nothing about the goal changes with it.
+- **Results decide how much it asks** (`moved()`, `way()` and `settle()` in `longplan.js`). Strength that is good for the age, or holds
+  above average, asks for nothing more than what keeps it. Push-ups that grow keep the minutes where they are. A result that has not moved in 8
+  weeks of the same way gets another way, not more minutes. Strength under average stays a step however many minutes are in.
+  Weeks of illness or travel, and the week after, never count toward the 8.
+- With the gym plan on, a lifting day is a free choice once strength holds and the week has enough muscle work (`gymSpare`).
+- Today, the Movement sheet and the roadmap name the same next step (`roadMove`).
 
 ## The kind of day
 

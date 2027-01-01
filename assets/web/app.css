@@ -2626,6 +2626,7 @@ html.ck-pm #bg::after { background: linear-gradient(rgba(4, 9, 26, .5), rgba(8, 
 /* A step's name is read, not a label, so it stays as written (like h2.df-name) and leads its card. */
 .view .lr-big h2 { margin: 10px 0 6px; font: 300 27px/1.15 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--sk-text) !important; text-wrap: balance; }
 .lr-big p { margin: 0; font: 400 15.5px/1.4 var(--sk-body); color: var(--sk-soft); } .lr-big p.lr-ask { font-size: 17px; color: #fff; }
+.lr-ways { margin: 8px 0 12px; }
 .lr-big .lr-bar { margin: 18px 0 8px; } .lr-big .lr-pr + p { margin-top: 16px; } .lr-big p + p { margin-top: 12px; } .lr-big .btn { margin-top: 18px; } .lr-big .btn + .btn { margin-top: 10px; }
 .lr-big p.lr-day { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); box-shadow: var(--sk-line-in); } .lr-day b, .lr-hint b { font-weight: 500; color: #fff; }
 .lr-pr { display: flex; justify-content: space-between; gap: 12px; font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-muted-frost); } .lr-pr span + span { text-align: right; }
