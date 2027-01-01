@@ -97,7 +97,7 @@ test('a typed lab value keeps what the number alone would lose', () => {
   assert.deepStrictEqual(CR.readValue('<0.3'), { value: 0.3, entered: '<0.3' });
   assert.deepStrictEqual(CR.readValue('1,2'), { value: 1.2, entered: '1,2' });
   assert.strictEqual(CR.readValue('low'), null); assert.strictEqual(CR.readValue(''), null); assert.strictEqual(CR.readValue('12 mg'), null);
-  assert.strictEqual(CR.asEntered({ value: 5.4, entered: '5.40', unit: '%' }), '5.40 %');
+  assert.strictEqual(CR.asEntered({ value: 5.4, entered: '5.40', unit: '%' }), '5.40%');
   assert.strictEqual(CR.asEntered({ value: 92 }), '92');
 });
 

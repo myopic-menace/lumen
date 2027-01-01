@@ -72,6 +72,20 @@
     return { parts: parts, stale: stale };
   }
 
+  /* Which Health subject a logged number belongs to, by its name: 'bp', 'fit', 'food', 'mind', 'body', 'heart', or 'labs' for
+     everything a lab would report and any name nobody here knows. */
+  function measureOf(name) {
+    var n = String(name || '').toLowerCase();
+    if (/systolic|diastolic|blood pressure/.test(n)) return 'bp';
+    if (/vo₂|vo2|heart rate recovery|exercise heart rate|grip strength|plank|push-?ups?|pull-?ups?|sit-?ups?|squat|deadlift|leg press|chest press|bench press|pulldown|row ·|seated row|one.leg stand|balance|mile|shuttle|walk test|\breps?\b|\b[1-9]rm\b/.test(n)) return 'fit';
+    if (/drinks?\b|servings?\b|^caffeine|^coffee|^water$/.test(n)) return 'food';
+    if (/^mood|^focus|mental fatigue|reaction time|day demand|screen time|time outdoors|daylight|^stress$|^energy$/.test(n)) return 'mind';
+    if (/pulse at rest|^blood oxygen|body temperature|peak flow|^sauna|cold exposure/.test(n)) return 'heart';
+    if (/^pain$|waist|hips|body fat|muscle mass|lean mass|^bmi$/.test(n)) return 'body';
+    return 'labs';
+  }
+  function labLike(name) { return measureOf(name) === 'labs'; }
+
   /* ---------- Trends ---------- */
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
   function stat(pts, useMedian) {
@@ -104,6 +118,6 @@
     return out;
   }
 
-  var api = { movement: movement, energy: energy, walkMin: walkMin, standing: standing, syncLine: syncLine, compare: compare, stat: stat, segments: segments, dayOf: dayOf, known: known };
+  var api = { movement: movement, energy: energy, walkMin: walkMin, standing: standing, syncLine: syncLine, compare: compare, stat: stat, segments: segments, measureOf: measureOf, labLike: labLike, dayOf: dayOf, known: known };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenClear = api;
 })(this);

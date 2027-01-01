@@ -233,7 +233,7 @@
     parts.push({ k: 'Total sleep', w: old ? 45 : 50, score: dur, v: hm(r.total) });
     // A night within a quarter of an hour of the plan is on the plan: a ring cannot tell 8h 11m from 8h 24m, and
     // nobody needs to hear about 13 minutes.
-    if (target * 3600 - r.total >= 900) notes.push(span(target * 3600 - r.total) + ' short of your ' + hm(target * 3600) + ' sleep plan.');
+    if (target * 3600 - r.total >= 900) notes.push(span(target * 3600 - r.total) + ' short of your ' + hm(target * 3600) + ' sleep goal.');
     var mid = midpoint(r), mids = history(days, day, 'mid', 14), usual = null, uv = '–';
     if (mid !== null && mids.length >= 5) {
       var diff = Math.abs(clockGap(mid, median(unwrap(mids))));

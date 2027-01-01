@@ -1,13 +1,14 @@
 /* Lumen ideal bedtime and supplement timing.
    ideal(): a bedtime window from the person's own nights. Nights are grouped by when they went to bed (half-hour
    groups); the group with the best average sleep score wins, as long as it has enough nights and sits within an
-   hour of the usual bedtime. With too few nights it falls back to the wind-down target (sleep need and wake time).
+   hour of the usual bedtime and leaves time for the sleep goal: a good score never argues for a short night. With too few nights it falls back to the wind-down target (sleep need and wake time).
    suggest(): a common time of day for a supplement by its name. Medications are never touched.
    plan(): tonight's evening, in order: last caffeine, last big meal, bedtime doses, wind-down, lights out.
    Plain JS, no DOM: the app passes in the score reader and the wind-down result. Times are minutes from midnight,
    and a bedtime after midnight is counted past 1440 so it sorts as late, not early. */
 (function (root) {
   'use strict';
+  var SLACK = 15, ENOUGH = 7.25 * 3600; // minutes a bedtime may fall short of the goal; without a goal, this much sleep will do
   var BUCKET = 30, MIN_NIGHTS = 10, MIN_IN = 3, LOOK = 60;
 
   function clockMin(iso) {
@@ -33,10 +34,16 @@
       var L = groups[g], hv = L.map(function (n) { return n.hrv; }).filter(function (v) { return v !== null; });
       return { t: g, n: L.length, score: Math.round(mean(L.map(function (n) { return n.score; }))), hrv: hv.length ? Math.round(mean(hv)) : null };
     });
-    var fit = buckets.filter(function (b) { return b.n >= MIN_IN && Math.abs(b.t + BUCKET / 2 - usual) <= 60; });
-    var out = { nights: nights.length, usual: usual, buckets: buckets, wake: wind ? wind.wake : 420, need: wind ? wind.need : 8 * 3600, eff: wind ? wind.eff : 0.9 };
-    if (nights.length >= MIN_NIGHTS && fit.length >= 2) {
-      var best = fit.slice().sort(function (a, b) { return b.score - a.score || Math.abs(a.t - usual) - Math.abs(b.t - usual); })[0];
+    var near = buckets.filter(function (b) { return b.n >= MIN_IN && Math.abs(b.t + BUCKET / 2 - usual) <= 60; });
+    var wake = wind ? (wind.early || wind.wake) : 420, enough = wind ? (wind.goal || Math.min(wind.need, ENOUGH)) : 0;
+    var asleepFrom = function (t) { return (wake + 1440 - t) * 60 * wind.eff; };
+    var fit = wind ? near.filter(function (b) { return asleepFrom(b.t + BUCKET / 2) >= enough - SLACK * 60; }) : near;
+    var top = function (l) { return l.slice().sort(function (a, b) { return b.score - a.score || Math.abs(a.t - usual) - Math.abs(b.t - usual); })[0]; };
+    var out = { goal: wind && wind.goal || 0, nights: nights.length, usual: usual, buckets: buckets, wake: wind ? wind.wake : 420, need: wind ? wind.need : 8 * 3600, eff: wind ? wind.eff : 0.9 };
+    if (nights.length >= MIN_NIGHTS && near.length >= 2 && fit.length) {
+      var best = top(fit), first = top(near);
+      // A later bedtime scored better but is too short for the goal: kept for the page to say why it lost.
+      if (first !== best && first.score > best.score) out.short = first;
       out.from = 'nights'; out.best = best;
       out.start = best.t; out.end = best.t + BUCKET; out.target = best.t + BUCKET / 2;
       // Nights well after the window, for the "why": how much lower they scored.
@@ -49,6 +56,8 @@
     } else {
       out.from = wind && wind.fromRing ? 'need' : 'setup';
       out.target = wind ? wind.target : 1350;
+      // Enough nights, but every usual bedtime is too short: aim for the goal, at most an hour earlier than now.
+      if (wind && nights.length >= MIN_NIGHTS && near.length >= 2) { out.target = Math.max(usual - 60, Math.min(usual, wake + 1440 - Math.round(enough / wind.eff / 60))); out.short = top(near); }
       out.start = out.target - 15; out.end = out.target + 15;
     }
     out.asleep = Math.round(((out.wake + 1440) - out.target) * 60 * out.eff);
