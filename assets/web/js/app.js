@@ -3289,16 +3289,16 @@
       if (ringSel === 'activity' && !isToday) { var kc = calNow(r, cur); if (Number.isFinite(kc)) h += line('Active calories', num(kc) + ' kcal · shown without points'); }
       // What full marks takes in each part, the part holding the score back the most first.
       if (s !== null) {
-        var full = SC.to100(sel.parts, Object.assign({ us: S.units === 'us' }, OP.plan(S, cur))), held = full[0];
-        h += '<details class="more to100"><summary>What 100 takes</summary><p class="small muted">' + (s === 100 ? 'Every part was at its best.' : held && held.lost >= .5 ? 'Holding this score back most: ' + esc(lcFirst(held.k).replace(/^hRV/, 'HRV')) + '.' : 'Every part is close to its best.') + ' A score is 100 only when every part below is met.</p>' +
-          full.map(function (x) { return '<div class="row"><span class="k entry"><b>' + esc(x.k) + '</b><i>' + esc(x.need) + '</i></span><span class="v">' + (x.met ? 'Met' : '−' + Math.max(1, Math.round(x.lost))) + '</span></div>' + (lostBy[x.k] > 1 && !shown[x.k] ? helpHtml(ringSel, x.k, null, used) : ''); }).join('') + '</details>';
+        var full = SC.to100(sel.parts, Object.assign({ us: S.units === 'us' }, OP.plan(S, cur))), held = full[0], est = ringSel === 'sleep' && SC.sleepHow(r) === 'estimate';
+        h += '<details class="more to100"><summary>What 100 takes</summary><p class="small muted">' + (s === 100 ? 'Every part was at its best.' : sel.held ? 'This night was estimated, so it stops at ' + SC.EST_MAX + '.' : held && held.lost >= .5 ? 'Holding this score back most: ' + esc(lcFirst(held.k).replace(/^hRV/, 'HRV')) + '.' : 'Every part is close to its best.') + ' A score is 100 only when every part below is met.</p>' +
+          full.map(function (x) { return '<div class="row"><span class="k entry"><b>' + esc(x.k) + '</b><i>' + esc(x.need) + '</i></span><span class="v">' + (x.met ? 'Met' : '−' + Math.max(1, Math.round(x.lost))) + '</span></div>' + (lostBy[x.k] > 1 && !shown[x.k] ? helpHtml(ringSel, x.k, null, used) : ''); }).join('') + (est ? '<div class="row"><span class="k entry"><b>Sleep stages</b><i>Sent by the ring. Without them a night stops at ' + SC.EST_MAX + '</i></span><span class="v">None</span></div>' : '') + '</details>';
       }
       if (blank.length) from += '<p class="small muted">No reading for ' + esc(blank.join(', ')) + '.</p>';
       if (ringSel === 'activity' && isToday) h += moveMore();
       if (from) h += '<details class="more"><summary>Where this comes from</summary>' + from + '</details>';
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
       if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'moon', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
-      if (s !== null && scoredNew(ringSel === 'activity')) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring has changed', 'See your last two weeks, before and now') + '</div>';
+      if (s !== null && scoredNew(ringSel)) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring has changed', 'See your last two weeks, before and now') + '</div>';
       trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', 'actScore', 'Movement trends'];
     } else if (sheet === 'body') {
       head = badge('pulse', 'teal') + '<span class="k"><b>Body signals</b><i>' + (isToday ? 'Last night' : 'That night') + ', against your last two weeks</i></span>';
@@ -4386,17 +4386,19 @@
       // Rounded so the list still adds up: the parts to 100, and what they earned to the score (plus any ceiling).
       var share = PO.whole(P.map(function (p) { return p.share; })), got = PO.whole(P.map(function (p) { return p.got; })), took = PO.whole(offs.map(function (p) { return p.miss; })), score = Math.round(W.score) + took.reduce(function (t, v) { return t + v; }, 0), sum = got.reduce(function (t, v) { return t + v; }, 0);
       var rows = P.map(function (p, i) { return { p: p, share: share[i], got: Math.min(got[i], share[i]), miss: p.miss }; }).sort(function (a, b) { return b.miss - a.miss; });
-      var top = rows[0], capped = W.cap >= .5;
+      var top = rows[0], capped = W.cap >= .5, est = W.est || 0, short = W.cap - est; // est: points the limit on estimated nights took
       // Each day's score is itself rounded, so the parts can come out a point off the average: the part missing the most takes it.
       if (!capped) top.got = Math.max(0, Math.min(top.share, top.got + score - rows.reduce(function (t, r) { return t + r.got; }, 0)));
-      body += '<p class="pt-lead">' + (W.cap > top.miss ? (k === 'readiness' ? 'Short nights or signs of illness' : 'Short nights') + ' cost you the most.' : top.miss >= PO.MIN_POINTS ? esc(top.p.k) + ' cost you the most.' : 'Almost full marks.') + ' Average of ' + W.n + ' scored ' + (W.n === 1 ? per.slice(0, -1) : per) + '.</p>';
+      body += '<p class="pt-lead">' + (Math.max(short, est) > top.miss ? (est > short ? 'Nights Lumen had to estimate' : k === 'readiness' ? 'Short nights or signs of illness' : 'Short nights') + ' cost you the most.' : top.miss >= PO.MIN_POINTS ? esc(top.p.k) + ' cost you the most.' : 'Almost full marks.') + ' Average of ' + W.n + ' scored ' + (W.n === 1 ? per.slice(0, -1) : per) + '.</p>';
       var used = {};
       body += rows.map(function (r) {
         var help = r.miss >= PO.MIN_POINTS || r === top && r.miss >= 1 || helpDoctor(r.p.k) ? helpHtml(k, r.p.k, r.p, used) : '';
         return '<div class="pt-part"><span>' + esc(r.p.k) + '</span><em><b>' + r.got + '</b> of ' + r.share + '</em><i><u style="width:' + (r.p.share ? Math.max(0, Math.min(100, r.p.got / r.p.share * 100)) : 0).toFixed(1) + '%"></u></i><small>' +
           esc('Latest: ' + r.p.last + (r.p.n < W.n ? ' · read on ' + r.p.n + ' of ' + W.n + ' ' + per : '') + (r.p.k === 'Heart rate asleep' ? ', all night' : '')) + '</small>' + help + '</div>'; }).join('');
       body += offs.map(function (p, i) { return took[i] ? '<div class="pt-part cap"><span>' + esc(p.k) + '</span><em><b>−' + took[i] + '</b></em><small>Latest: ' + esc(p.last) + '</small>' + (helpDoctor(p.k) ? helpHtml(k, p.k, p, used) : '') + '</div>' : ''; }).join('');
-      if (capped) body += '<div class="pt-part cap"><span>' + (k === 'readiness' ? 'Limits' : 'Short nights') + '</span><em><b>−' + Math.max(1, sum - score) + '</b></em><small>' + (k === 'readiness' ? 'Under 6h 30m of sleep, or signs of illness, limit the score.' : 'A night can score at most 25 points above what its length earned.') + '</small></div>';
+      var lost = Math.max(1, sum - score), estPts = capped && est ? short < .5 ? lost : Math.min(lost, Math.max(1, Math.round(est))) : 0;
+      if (estPts) body += '<div class="pt-part cap"><span>Estimated nights</span><em><b>−' + estPts + '</b></em><small>A night the ring sent without sleep stages stops at ' + SC.EST_MAX + '.</small></div>';
+      if (capped && lost > estPts) body += '<div class="pt-part cap"><span>' + (k === 'readiness' ? 'Limits' : 'Short nights') + '</span><em><b>−' + (lost - estPts) + '</b></em><small>' + (k === 'readiness' ? 'Under 6h 30m of sleep, or signs of illness, limit the score.' : 'A night can score at most 25 points above what its length earned.') + '</small></div>';
       if (idle.length) body += '<p class="small muted">No reading this week: ' + esc(idle.map(function (p) { return lcFirst(p.k).replace(/^hRV/, 'HRV'); }).join(', ')) + '. The other parts share its points.</p>';
     }
     if (k === 'activity') body += why('Today is left out until the day is over.');
@@ -4921,7 +4923,7 @@
     }
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
     if (k === 'vo2est' || k === 'vo2walk') h += (k === 'vo2est' ? vo2NeedCard() : '') + fitCard();
-    if (k === 'readiness' || k === 'actScore') h += scoredNote(k === 'actScore');
+    if (k === 'readiness' || k === 'actScore' || k === 'sleep') h += scoredNote(k);
     h += '<div class="hl-tiles">' + hlTile('vaffects', k, 'spark', 'What affects it') + hlTile('vcmp', '', 'chart', tv.cmp && TM[tv.cmp] ? 'With ' + TM[tv.cmp].name : 'Compare') + '</div>';
     h += '<details class="trend-links readings"' + (tvPick ? ' open' : '') + '><summary>Highs, lows and each ' + (m.x ? 'reading' : unitWord(k, 1)) + ic('down') + '</summary>';
     // Worth a look: the ends of the range. Each line picks its day on the chart.
@@ -5447,17 +5449,18 @@
     return a && a.score !== null && b.score !== null ? [a.score, b.score] : null;
   }
   // The day the rules last changed, and a line under every chart of a score for three months after it.
-  var SCORED = '2026-12-27', SCORED_LONG = '2026-12-31';
+  var SCORED = '2026-12-27', SCORED_LONG = '2026-12-31', SCORED_SLEEP = '2026-12-31';
+  function scoredDay(k) { return k === true || k === 'activity' || k === 'actScore' ? SCORED_LONG : k === 'sleep' ? SCORED_SLEEP : SCORED; }
   // Said until it has been opened once after the change; after that it waits in Settings, About.
-  function scoredNew(long) { var at = long ? SCORED_LONG : SCORED; return !(S.scoredSeen >= at) && today() < SC.addDays(at, 90); }
-  function scoredNote(long) { return scoredNew(long) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(long ? SCORED_LONG : SCORED, true) + ', past days too</button>' : ''; }
+  function scoredNew(k) { var at = scoredDay(k); return !(S.scoredSeen >= at) && today() < SC.addDays(at, 90); }
+  function scoredNote(k) { return scoredNew(k) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(scoredDay(k), true) + ', past days too</button>' : ''; }
   function pairAvg(list) { var n = list.length; return n ? list[0].map(function (_, i) { return Math.round(list.reduce(function (t, v) { return t + v[i]; }, 0) / n); }) : null; }
   function scoreCompare() {
     var rows = spanDays(today(), 14).reverse().map(function (d) { return { d: d, v: CMP.map(function (c) { return scorePair(d, c[0]); }) }; }).filter(function (x) { return x.v.some(Boolean); });
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
-    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness and Sleep changed on ' + nice(SCORED, true) + ', Movement and Longevity on ' + nice(SCORED_LONG, true) + '. Past days use the new rules too.</p>' +
-      detail('What changed', '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym. Each workout counts once.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p><p class="small muted">Your readings are the same.</p>') + '</div>';
+    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness changed on ' + nice(SCORED, true) + ', Movement and Longevity on ' + nice(SCORED_LONG, true) + ', Sleep last on ' + nice(SCORED_SLEEP, true) + '. Past days use the new rules too.</p>' +
+      detail('What changed', '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one. A night Lumen has to estimate stops at ' + SC.EST_MAX + '.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym. Each workout counts once.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p><p class="small muted">Your readings are the same.</p>') + '</div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +
@@ -13170,7 +13173,7 @@
     try {
       // Straight to the max heart rate fields, with their fold open.
       if (a === 'xsethr') { openSet('you'); goalMore = true; render(); setTimeout(function () { var el = document.getElementById('hr-max'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 60); return true; }
-      if (a === 'xscorecmp') { haptic(); if (!S.sample) { S.scoredSeen = SCORED_LONG > SCORED ? SCORED_LONG : SCORED; save(); } toSettings('scorecmp'); return true; }
+      if (a === 'xscorecmp') { haptic(); if (!S.sample) { S.scoredSeen = [SCORED, SCORED_LONG, SCORED_SLEEP].sort().pop(); save(); } toSettings('scorecmp'); return true; }
       if (a === 'xset') { var sm = document.getElementById('setmore'); if (sm && tab === 'data' && !setSub) setMore = !!sm.open; openSet(id); return true; }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
       if (/^xv/.test(a) && vaultAct(a)) return true;

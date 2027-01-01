@@ -131,7 +131,9 @@ every subject, every link on it and the way back.
 `js/score.js` turns readings into the three daily scores; `js/longevity.js` adds up a day's training and works out the
 long-term Longevity score. `goals.rules === 'before'` is the scoring up to 0.143 (0.144 and 0.145 came out the same day, so one mark covers both), kept only for Settings, How scores work, Scores before and
 now. For Longevity `rules: 'before'` is the scoring of 0.144 to 0.147, with movement at 25 and no strength; it has its own date (`SCORED_LONG`). No score is ever saved, so a change of rules rescales every past day the same way and
-the readings stay as they were. The charts say when the scoring last changed (`SCORED`, `scoredNote`, shown for 90 days).
+the readings stay as they were. The charts say when the scoring last changed (`SCORED`, `SCORED_LONG`, `SCORED_SLEEP`, `scoredNote`, shown for 90 days).
+
+A night Lumen had to estimate (`sleepHow` says 'estimate') stops at 90 (`EST_MAX`), because lying awake but still can read as sleep. Everett chose this on Jan 1 2027. The score carries `held`, what it would have been, and points.js counts the difference as `est`, never as a short night.
 
 Every curve (`CURVES`) is flat past the point where large studies stop finding more benefit, so 100 never rewards
 overdoing it. The directions come from the studies named in `METHODS`; the exact points and weights are Lumen's own

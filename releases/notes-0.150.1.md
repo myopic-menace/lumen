@@ -1,4 +1,4 @@
-# Lumen 0.150.0
+# Lumen 0.150.1
 
 **A roadmap you can follow**
 
@@ -15,6 +15,12 @@
 - Every week keeps two spare days. A missed gym day moves to the next day, and the gym waits while you're away.
 - One short check at a time, such as blood pressure, comes first when it could change the plan. Not now puts it off.
 - If your heart rate asleep climbs for months, that comes first, with a line for your doctor notes.
+
+**Sleep score**
+
+- When your ring sends a night without sleep stages, Lumen estimates it, and its Sleep score now stops at 90. Lower scores stay the same.
+- The Sleep page says when a night was held at 90, and the week's points show it apart from short nights.
+- Past nights follow the same rule.
 
 **Calmer screens**
 
