@@ -63,3 +63,13 @@ const aims = f => { const s = LS.migrate({ days: days('heart') }); s.profile = {
 const aim = aims(() => {}), sickAim = aims(s => LS.add(s, 'symptom', { name: 'Sick', severity: 2 }, { at: T + 'T07:30' })), tripAim = aims(s => { s.away = { from: T, to: '', tags: ['Away'], mute: [] }; });
 assert.match(aim, /Strength days 0 of \d Behind/); for (const x of [sickAim, tripAim]) { assert.match(x, /Strength days 0 of \d/); assert.doesNotMatch(x, /Behind/); }
 console.log('everyday-find: rough night and unwell ok');
+
+// 9. An empty number offers the sheet that logs it, the short one the plus opens. Minutes say so, and a chart never names one step twice.
+const nums = days('heart'); Object.keys(nums).sort().forEach((d, i) => { nums[d].restoreMin = i % 2; });
+a = app(LS.migrate({ days: nums }), at('12:00')); a.tab('today');
+for (const [k, say, sheet] of [['weight', 'Log weight', /Weight.*lb|kg/i], ['water', 'Log a drink', /Drinks.*Water/i], ['stool', 'Log a visit', /Bathroom/i], ['energy', 'Check in', /Energy.*Stress/i]]) {
+  a.click('mopen', k); assert.ok(a.text().includes(say), k); a.click('mwhgo', { weight: 'kg', water: 'drink', stool: 'gut', energy: 'mood' }[k]); assert.match(a.text(), sheet); a.tab('today');
+}
+a.click('mopen', 'restoreMin'); assert.match(a.text(), /\d min (So far|\w)/); const side = a.html().match(/<svg class="tchart[\s\S]*?<\/svg>/)[0].match(/text-anchor="end">[^<]*/g).map(x => x.slice(18));
+assert.equal(new Set(side).size, side.length, side.join()); assert.deepEqual(a.errors, []);
+console.log('everyday-find: number pages ok');
