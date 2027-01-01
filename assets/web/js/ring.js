@@ -467,7 +467,16 @@
       var d = pw[best - 1] - 2 * pw[best] + pw[best + 1];
       return 60 * (F[best] + (d ? 0.5 * (pw[best - 1] - pw[best + 1]) / d : 0) * BR.STEP);
     }
-    function calm(w, v, far) { return w.filter(function (b, j) { var m = median(w.slice(Math.max(0, j - 4), j + 5).map(function (x) { return x[v]; })); return far(b[v], m); }); }
+    // Each value against the middle of the nine around it, sorted in place: this runs for every beat of the night.
+    function calm(w, v, far) {
+      var near = [], keep = [];
+      for (var c = 0; c < w.length; c++) {
+        var m = 0;
+        for (var g = Math.max(0, c - 4), z = Math.min(w.length, c + 5); g < z; g++) { var x = w[g][v], p = m++; while (p > 0 && near[p - 1] > x) { near[p] = near[p - 1]; p--; } near[p] = x; }
+        if (far(w[c][v], near[m >> 1])) keep.push(w[c]);
+      }
+      return keep;
+    }
     for (var t0 = beats[0][0]; t0 + BR.WIN <= beats[beats.length - 1][0]; t0 += BR.WIN / 2) {
       while (lo < beats.length && beats[lo][0] < t0 - 5) lo++;
       var w = []; for (i = lo; i < beats.length && beats[i][0] < t0 + BR.WIN + 5; i++) w.push(beats[i]);
