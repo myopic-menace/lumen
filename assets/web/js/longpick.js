@@ -155,9 +155,10 @@
   function front(x) {
     var open = function (k) { return !(x.off && x.off[k] > x.today); }, s = x.slide, c, e, st = (x.steps || [])[0];
     if (s && open('slide')) return { kind: 'slide', k: 'slide', step: 'Ask a doctor about your heart rate', why: 'Asleep, it went from ' + Math.round(s.from) + ' to ' + Math.round(s.to) + ' in ' + s.months + ' months.', note: 'My average heart rate asleep rose from about ' + Math.round(s.from) + ' to ' + Math.round(s.to) + ' over about ' + s.months + ' months. Could something be causing it?', btn: 'Add to doctor notes', item: s };
-    c = (x.checks || []).filter(function (o) { return open('check:' + o.k) && (o.more || o.k === 'size' || o.k === 'smoke' || x.lastCheck == null || x.lastCheck >= 7); })[0];
+    c = (x.checks || []).filter(function (o) { return open('check:' + o.k) && (o.more || !x.rested && ( o.k === 'size' || o.k === 'smoke' || x.lastCheck == null || x.lastCheck >= 7)); })[0];
     if (c) return { kind: 'check', k: c.k, step: c.more ? 'Check your blood pressure again' : ASK[c.k][0], why: c.more ? c.more + (c.more > 1 ? ' days' : ' day') + ' done. Three give a fair average.' : c.again ? 'It has been a while. See what changed.' : ASK[c.k][1], btn: ASK[c.k][2], item: c };
-    e = (x.extras || []).filter(function (o) { return open(o.k); })[0];
+    // rested: one of these was put off, or left unanswered, in the last week. The next one waits, so putting one off gives the top back to the day.
+    e = x.rested ? null : (x.extras || []).filter(function (o) { return open(o.k); })[0];
     // It takes the top only until it is answered, so half of the step's worth is enough.
     if (e && !(st && st.rank > 2 * e.rank)) return { kind: 'extra', k: e.k, step: e.step, why: e.why, note: e.note || '', btn: e.note ? 'Add to doctor notes' : 'I’ll try it', item: e };
     return st ? { kind: 'step', k: st.k, step: '', why: st.say || '', btn: '', item: st } : null;

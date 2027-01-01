@@ -483,7 +483,7 @@ try {
     await page.reload({waitUntil:'networkidle'});
     await page.evaluate(() => Lumen.runAction('checkups')); await capture('checkups-smoke');
     await act('mckans','smoke|heavy'); await capture('checkups-question');
-    await act('mckans','dental|long'); await act('mckans','eye|year'); await act('mckans','flu|before'); await act('mckans','td|mid'); await capture('checkups-mid');
+    await act('mckans','dental|24-'); await act('mckans','eye|0-12'); await act('mckans','flu|before'); await act('mckans','td|0-60'); await capture('checkups-mid');
     await act('mcklist'); await capture('checkups-list');
     await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('checkups-list-end');
     await act('mckopen','dental'); await capture('checkups-had-it');

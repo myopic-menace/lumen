@@ -201,6 +201,50 @@ final class RingLink {
         }
         return l.size();
     }
+    /* A kind Lumen starts to keep is already in the archive. Once, its readings from the last two weeks go in front of
+       events.txt, whole days at a time (ring.js puts events in order and drops doubles; the end of the file, which the
+       next sync joins on to, stays as it is). Any failure leaves events.txt as it was. */
+    static final String FILLED = "1";
+    static void fill(Context c) {
+        if (FILLED.equals(read(c, "filled"))) return;
+        File ev = eventsFile(c), tmp = new File(ev.getPath() + ".fill");
+        try {
+            if (ev.length() > 0) {
+                if (ev.getUsableSpace() < RAW_MIN_FREE) return;
+                long w = 0;
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(ev), StandardCharsets.UTF_8))) {
+                    for (String l; (l = r.readLine()) != null && w == 0; ) {
+                        String[] p = l.split(" ");
+                        try { if (p[0].equals("W") && p.length > 1) w = Long.parseLong(p[1]); else if (p[0].equals("E") && p.length > 2) w = Long.parseLong(p[2]); } catch (NumberFormatException ignored) { }
+                    }
+                }
+                String from = rawName(System.currentTimeMillis() - 16 * 86400000L);
+                File[] raw = rawDir(c).listFiles();
+                if (raw != null) java.util.Arrays.sort(raw);
+                int n = 0;
+                try (FileOutputStream o = new FileOutputStream(tmp)) {
+                    java.io.BufferedOutputStream b = new java.io.BufferedOutputStream(o, 65536);
+                    if (raw != null) for (File f : raw) {
+                        if (!f.getName().matches("raw-\\d{8}\\.gz") || f.getName().compareTo(from) < 0) continue;
+                        // A day cut off while it was written is used up to where it breaks.
+                        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(f)), StandardCharsets.UTF_8))) {
+                            for (String l; (l = r.readLine()) != null; ) {
+                                String[] p = l.split(" ");
+                                if (p.length != 4 || !p[0].equals("E")) continue;
+                                try { if (!RingProto.added(Integer.parseInt(p[1], 16)) || Long.parseLong(p[2]) < w) continue; } catch (NumberFormatException e) { continue; }
+                                b.write((l + "\n").getBytes(StandardCharsets.UTF_8)); n++;
+                            }
+                        } catch (java.io.EOFException | java.util.zip.ZipException e) { App.logError(c, "ring fill " + f.getName() + ": " + e.getMessage()); }
+                    }
+                    try (java.io.FileInputStream in = new java.io.FileInputStream(ev)) { byte[] x = new byte[65536]; for (int k; (k = in.read(x)) > 0; ) b.write(x, 0, k); }
+                    b.flush(); o.getFD().sync();
+                }
+                if (!tmp.renameTo(ev)) throw new java.io.IOException("Could not save ring data");
+                trace(c, "  " + n + " older readings of new kinds added from the archive");
+            }
+            write(c, "filled", FILLED);
+        } catch (Exception e) { tmp.delete(); App.logError(c, "ring fill: " + e.getMessage()); }
+    }
     static void rawPrune(Context c) {
         try {
             String oldest = rawName(System.currentTimeMillis() - RAW_KEEP_DAYS * 86400000L);
@@ -868,6 +912,7 @@ final class RingLink {
             boolean flush = true, complete = false, past = false;
             tails = 0;
             rawPrune(ctx);
+            fill(ctx);
             try {
                 for (int i = 0; i < 5000; i++) {
                     show(0);

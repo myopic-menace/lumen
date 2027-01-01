@@ -36,7 +36,7 @@
       for (var i = e.ibi.length - 1; i >= 0; i--) { var v = e.ibi[i]; list.push({ t: t, ibi: v, run: e.ts }); t -= (v || 800) / 1000; }
       // The step from the beat before, taken inside the event: some hours hold two kinds of beats side by side, and once
       // they are in time order the beat before is often the other kind's.
-      for (var j = list.length - 1; j >= 0; j--) { var p = list[j + 1], b = list[j]; if (p && p.ibi && b.ibi && Math.abs(b.ibi - p.ibi) < 0.2 * p.ibi) b.step = b.ibi - p.ibi; out.push(b); }
+      for (var j = list.length - 1; j >= 0; j--) { var p = list[j + 1], b = list[j]; if (p && p.ibi && b.ibi && Math.abs(b.ibi - p.ibi) < 0.2 * p.ibi) b.step = b.ibi - p.ibi; if (e.raw) b.raw = true; out.push(b); }
     });
     out.sort(function (a, b) { return a.t - b.t; });
     return out;
@@ -60,15 +60,17 @@
     bt.forEach(function (b) {
       if (b.t < firstUnix || !b.ibi) return;
       if (asleep.some(function (w) { return b.t >= w[0] && b.t <= w[1]; })) return;
-      var k = Math.floor(b.t / BIN), o = by[k] = by[k] || { ibi: [], diffs: [] };
+      var k = Math.floor(b.t / BIN), o = by[k] = by[k] || { ibi: [], diffs: [], raw: [] };
       o.ibi.push(b.ibi);
-      if (b.step !== undefined) o.diffs.push(b.step);
+      if (b.step !== undefined) (b.raw ? o.raw : o.diffs).push(b.step);
     });
     var out = {};
     Object.keys(by).forEach(function (k) {
       var o = by[k]; if (o.ibi.length < 8) return;
       var t = +k * BIN, hr = Math.round(60000 / median(o.ibi));
       if (hr < 30 || hr > 220) return;
+      // HRV from the beats the ring itself vouched for, when there are enough: the unchecked kind reads it a fifth higher.
+      if (o.diffs.length < 10) o.diffs = o.raw;
       var rm = o.diffs.length >= 10 ? Math.round(Math.sqrt(mean(o.diffs.map(function (d) { return d * d; })))) : 0;
       var ms = []; for (var m = Math.floor(t / 60); m < Math.floor(t / 60) + 5; m++) if (met[m] !== undefined) ms.push(met[m]);
       // Movement in the 15 minutes before counts too: heart rate stays up for a while after the stairs.

@@ -44,7 +44,8 @@
       var v = [
         (b[6] & 1) | (b[0] << 3) | ((b[12] >> 5) & 6), (b[7] & 1) | (b[1] << 3) | ((b[12] >> 3) & 6), (b[8] & 1) | (b[2] << 3) | ((b[12] >> 1) & 6),
         (b[9] & 1) | (b[3] << 3) | ((b[12] & 3) << 1), (b[10] & 1) | (b[4] << 3) | ((b[13] >> 5) & 6), (b[11] & 1) | (b[5] << 3) | ((b[13] >> 3) & 6)];
-      return { ibi: v.map(function (x) { return x >= 300 && x <= 2000 ? x : 0; }), raw: true };
+      var up = b[13] & 15; // how far the pulse sizes were scaled down to fit
+      return { ibi: v.map(function (x) { return x >= 300 && x <= 2000 ? x : 0; }), amp: [6, 7, 8, 9, 10, 11].map(function (i) { return (b[i] >> 1) << up; }), raw: true };
     },
     0x6f: function (b) {                                                                         // SpO2 % per second
       if (b.length < 2) return null;
@@ -54,12 +55,22 @@
     },
     0x8b: function (b) {                                                                         // SpO2 R-ratio + perfusion (Ring 5)
       if (b.length < 4 || (b.length - 1) % 3) return null;
-      var v = [];
+      var v = [], q = [];
       for (var o = 1; o + 3 <= b.length; o += 3) {
         var r = ((b[o] << 8) | b[o + 1]) / 16384, pct = -13.4 * r * r - 5.1 * r + 105.2;  // the "SpO2 simple" curve, gen4 constants
-        if (r > 0.2 && r < 2) v.push(Math.max(85, Math.min(100, pct)));
+        if (r > 0.2 && r < 2) { v.push(Math.max(85, Math.min(100, pct))); q.push(b[o + 2]); }
       }
-      return v.length ? { spo2: v, est: true } : null;
+      return v.length ? { spo2: v, sig: q, est: true } : null;
+    },
+    0x6b: function (b) {                                                                         // motion period: 2 bits per 30 seconds, 0 still to 3
+      if (b.length < 2) return null;
+      var v = []; for (var i = 1; i < b.length; i++) for (var s = 6; s >= 0; s -= 2) v.push((b[i] >> s) & 3);
+      return { level: v };
+    },
+    0x72: function (b) {                                                                         // movement while quiet, strengths per 30 seconds
+      if (b.length !== 12) return null;
+      var v = []; for (var i = 0; i < 12; i += 2) v.push(b[i] | (b[i + 1] << 8));
+      return { acm: v };
     },
     0x50: function (b) {                                                                         // activity: state + MET bins
       if (b.length < 2) return null;
@@ -398,6 +409,8 @@
     if (r.total) r.sleepSource = 'ring';
     // An estimated window with no heart readings inside it is not a night.
     if (n.est && !rm.length && !hr.length) return null;
+    // Nor is one with the hand moving half of the time: that was an evening in a chair.
+    if (n.est && restless(ev, n.start, n.end) > 0.45) return null;
     if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm) * 10) / 10; } // tenths: at 14 ms a whole one is 7%, half an ordinary night's wobble
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
@@ -412,67 +425,85 @@
     return r;
   }
 
-  /* Breathing rate from the heartbeats (0.159). The ring sends Lumen no sleep samples (0x6a), only its maker's app gets a
-     breathing rate. But the heart speeds up with each breath in and slows with each breath out, and the ring sends every
-     beat of the night, so the breaths can be counted there: the way the maker says its own app does it. For each 2 minutes
-     the clearest rhythm between 9 and 30 a minute is looked for, and one that doesn't stand out is not used. The night's
-     rate is the middle one. Too few clear stretches, rates all over the place, or two halves of the night that don't agree
-     give no number at all. beats: [[seconds, ms between beats]] in order, 0 where the ring missed one. */
-  var BR = { LO: 0.15, HI: 0.5, STEP: 0.0125, WIN: 120, HZ: 2, CLEAR: 0.3, LEAST: 40 };
+  /* Breathing rate from the heartbeats (0.159). The ring sends Lumen no sleep samples (0x6a); only its maker's app gets a
+     breathing rate. But each breath leaves two marks on the beats, and the ring sends every beat of the night: the heart
+     speeds up breathing in and slows breathing out, and the pulse in the finger swells and shrinks. For each 2 minutes the
+     strongest rhythm from 8.4 to 30 a minute is found in both on their own. Where the two agree, that is taken as the
+     breathing, and the night's rate is the middle of the stretches around the commonest one.
+     Either mark alone is not enough: slow swings of the heart look like slow breathing, and on real nights the timing of
+     the beats alone read about 1 a minute too low. Chance is checked too: the same two marks, paired with each other from
+     different times of the night, have to agree clearly less often, unless they agree most of the night: breathing as steady as
+     a clock agrees at any time. beats: [[seconds, ms between beats, pulse size]]. */
+  var BR = { LO: 0.14, HI: 0.5, STEP: 0.0125, WIN: 120, HZ: 2, SAME: 1.2, NEAR: 2, LEAST: 50, PART: 0.15, CHANCE: 1.25, PLAIN: 0.6, HALVES: 1.5, SLOW: 11.5 };
   function breaths(beats) {
-    var got = [], tried = 0, N = BR.WIN * BR.HZ, lo = 0, k, i;
-    if (beats.length < 1000) return { n: 0, tried: 0, rate: null, spread: null };
-    var F = []; for (k = BR.LO - 2 * BR.STEP; k <= BR.HI + 2 * BR.STEP + 1e-9; k += BR.STEP) F.push(k);
+    var out = { rate: null, n: 0, tried: 0, chance: null, halves: null }, N = BR.WIN * BR.HZ, lo = 0, i, k, rows = [];
+    if (beats.length < 1000) return out;
+    var F = []; for (k = 0.1; k < BR.HI + 2.5 * BR.STEP; k += BR.STEP) F.push(k);
     var hann = []; for (i = 0; i < N; i++) hann.push(0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
-    var cos = F.map(function (f) { return hann.map(function (h, j) { return h * Math.cos(2 * Math.PI * f * j / BR.HZ); }); });
-    var sin = F.map(function (f) { return hann.map(function (h, j) { return h * Math.sin(2 * Math.PI * f * j / BR.HZ); }); });
-    for (var t0 = beats[0][0]; t0 + BR.WIN <= beats[beats.length - 1][0]; t0 += BR.WIN / 2) {
-      while (lo < beats.length && beats[lo][0] < t0) lo++;
-      var w = []; for (i = lo; i < beats.length && beats[i][0] < t0 + BR.WIN; i++) if (beats[i][1]) w.push(beats[i]);
-      if (w.length < 60) continue;
-      tried++;
-      // A beat far off its neighbours is a missed or doubled one, not breathing.
-      var ok = w.filter(function (b, j) { var m = median(w.slice(Math.max(0, j - 3), j + 4).map(function (x) { return x[1]; })); return Math.abs(b[1] - m) <= 0.15 * m; });
-      if (ok.length < 0.85 * w.length || ok[0][0] > t0 + 4 || ok[ok.length - 1][0] < t0 + BR.WIN - 4) continue;
-      var x = [], j = 0, hole = false;
-      for (i = 0; i < N; i++) {
-        var t = t0 + i / BR.HZ;
-        while (j < ok.length - 2 && ok[j + 1][0] < t) j++;
-        var a = ok[j], b = ok[j + 1]; if (b[0] - a[0] > 5) { hole = true; break; }
-        x.push(a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))));
+    var wave = F.map(function (f) { return [Math.cos, Math.sin].map(function (fn) { return hann.map(function (h, q) { return h * fn(2 * Math.PI * f * q / BR.HZ); }); }); });
+    // A beat's value on an even grid, less the middle of the 8 seconds around it, then the strongest rhythm in it.
+    function rhythm(w, v, t0) {
+      var x = [], j = 0, q, g, sum = [0];
+      for (q = 0; q < N; q++) {
+        var t = t0 + q / BR.HZ;
+        while (j < w.length - 2 && w[j + 1][0] < t) j++;
+        var a = w[j], b = w[j + 1]; if (b[0] - a[0] > 5) return null;
+        x.push(a[v] + (b[v] - a[v]) * Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))));
       }
-      if (hole) continue;
-      // Slow drifts go: each point less the middle of the 8 seconds around it.
-      var sum = [0]; x.forEach(function (v) { sum.push(sum[sum.length - 1] + v); });
-      x = x.map(function (v, q) { var p = Math.max(0, q - 8), z = Math.min(N, q + 9); return v - (sum[z] - sum[p]) / (z - p); });
-      var pw = F.map(function (f, q) { var c = 0, s = 0, C = cos[q], D = sin[q]; for (var g = 0; g < N; g++) { c += x[g] * C[g]; s += x[g] * D[g]; } return (c * c + s * s) * f; });  // times f: slow swings are always the biggest
-      var all = 0, best = -1; for (i = 2; i < F.length - 2; i++) { all += pw[i]; if (best < 0 || pw[i] > pw[best]) best = i; }
+      x.forEach(function (y) { sum.push(sum[sum.length - 1] + y); });
+      x = x.map(function (y, c) { var p = Math.max(0, c - 8), z = Math.min(N, c + 9); return y - (sum[z] - sum[p]) / (z - p); });
+      // times f: the slow swings are always the biggest
+      var pw = F.map(function (f, c) { var re = 0, im = 0, C = wave[c][0], S = wave[c][1]; for (g = 0; g < N; g++) { re += x[g] * C[g]; im += x[g] * S[g]; } return (re * re + im * im) * f; }), best = -1;
+      for (q = 1; q < F.length - 1; q++) if (F[q] >= BR.LO && F[q] <= BR.HI && (best < 0 || pw[q] > pw[best])) best = q;
       // A peak at the edge of the range is the tail of something slower, not breathing.
-      if (!(all > 0) || pw[best] < pw[best - 1] || pw[best] < pw[best + 1]) continue;
-      var part = (pw[best - 1] + pw[best] + pw[best + 1]) / all; if (part < BR.CLEAR) continue;
-      var d = pw[best - 1] - 2 * pw[best] + pw[best + 1], off = d ? 0.5 * (pw[best - 1] - pw[best + 1]) / d : 0;
-      got.push([t0, 60 * (F[best] + off * BR.STEP), part]);
+      if (pw[best] < pw[best - 1] || pw[best] < pw[best + 1]) return null;
+      var d = pw[best - 1] - 2 * pw[best] + pw[best + 1];
+      return 60 * (F[best] + (d ? 0.5 * (pw[best - 1] - pw[best + 1]) / d : 0) * BR.STEP);
     }
-    var q = function (l, p) { var s = l.slice().sort(function (a, b) { return a - b; }); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
-    var v = got.map(function (g) { return g[1]; }), h = v.length >> 1, out = { n: v.length, tried: tried, rate: null, spread: v.length ? q(v, 0.75) - q(v, 0.25) : null };
-    out.mid = v.length ? median(v) : null;
-    out.part = v.length ? median(got.map(function (g) { return g[2]; })) : null;
-    if (v.length >= BR.LEAST && v.length >= 0.4 * tried && out.spread <= 3 && Math.abs(median(v.slice(0, h)) - median(v.slice(h))) <= 1.5) out.rate = median(v);
-    // Slower swings of the heart that have nothing to do with breathing look like 9 to 12 a minute. A rate that low
-    // counts only when it is plain nearly all night.
-    if (out.rate !== null && out.rate < 12.5 && (v.length < 0.75 * tried || out.part < 0.55)) out.rate = null;
+    function calm(w, v, far) { return w.filter(function (b, j) { var m = median(w.slice(Math.max(0, j - 4), j + 5).map(function (x) { return x[v]; })); return far(b[v], m); }); }
+    for (var t0 = beats[0][0]; t0 + BR.WIN <= beats[beats.length - 1][0]; t0 += BR.WIN / 2) {
+      while (lo < beats.length && beats[lo][0] < t0 - 5) lo++;
+      var w = []; for (i = lo; i < beats.length && beats[i][0] < t0 + BR.WIN + 5; i++) w.push(beats[i]);
+      if (w.length < 60) continue;
+      // A beat far off its neighbours is a missed or doubled one, and a pulse far off them is a moving finger.
+      var beat = calm(w.filter(function (b) { return b[1] > 0; }), 1, function (x, m) { return Math.abs(x - m) <= 0.15 * m; });
+      var size = calm(w.filter(function (b) { return b[2] > 0; }).map(function (b) { return [b[0], 0, Math.log(b[2])]; }), 2, function (x, m) { return Math.abs(x - m) < 1; });
+      if (beat.length < 0.85 * w.length || size.length < 0.7 * w.length) continue;
+      out.tried++; rows.push([rhythm(beat, 1, t0), rhythm(size, 2, t0)]);
+    }
+    function most(v) { // the commonest rate, counting neighbours
+      var top = -1, at = null;
+      for (var r = 8; r <= 31; r += 0.1) { var c = 0; v.forEach(function (x) { var z = (r - x) / 0.7; c += Math.exp(-0.5 * z * z); }); if (c > top) { top = c; at = r; } }
+      return at;
+    }
+    function agree(shift) {
+      var v = []; rows.forEach(function (r, q) { var a = r[0], b = rows[(q + shift) % rows.length][1]; if (a && b && Math.abs(a - b) < BR.SAME) v.push((a + b) / 2); });
+      if (v.length < 20) return { v: v, near: [] };
+      var m = most(v); return { v: v, near: v.filter(function (x) { return Math.abs(x - m) < BR.NEAR; }) };
+    }
+    if (rows.length < BR.LEAST) return out;
+    var got = agree(0), luck = mean([0.2, 0.35, 0.5, 0.65, 0.8].map(function (s) { return agree(Math.round(s * rows.length)).near.length; }));
+    out.n = got.near.length; out.chance = luck ? Math.round(100 * out.n / luck) / 100 : null;
+    if (out.n < BR.LEAST || out.n < BR.PART * rows.length || luck && out.n < BR.CHANCE * luck && out.n < BR.PLAIN * rows.length) return out;
+    var h = got.v.length >> 1; out.halves = Math.abs(most(got.v.slice(0, h)) - most(got.v.slice(h)));
+    if (out.halves > BR.HALVES) return out;
+    var rate = median(got.near);
+    // Slow swings of the heart can show in both marks at once. A rate that low counts only when it is plain most of the night.
+    if (rate >= BR.SLOW || out.n >= 0.5 * rows.length) out.rate = rate;
     return out;
   }
-  // The night's beats on one line: an event's last beat is at its own time and the ones before are counted back.
+  /* The night's beats on one line, [seconds, ms, pulse size]. The ring's own times jump by up to 2 seconds from one event to
+     the next, so the beats follow each other and only drift to its clock, unless they part by 4 seconds: then some are missing. */
   function nightBeats(ev, n) {
-    // Asleep they come from the infrared light (0x60). Near waking the green ones (0x80) can run beside them, so one kind only.
-    var out = [], all = ev.filter(function (e) { return e.ibi && e.ts > n.start && e.ts <= n.end; }), red = all.filter(function (e) { return e.tag === 0x60; });
-    (red.length * 2 >= all.length ? red : all.filter(function (e) { return e.tag !== 0x60; })).forEach(function (e) {
-      var t = e.ts / 10, l = []; for (var i = e.ibi.length - 1; i >= 0; i--) { l.push([t, e.ibi[i]]); t -= (e.ibi[i] || 800) / 1000; }
-      // Times are to a tenth of a second, so neighbours can overlap a little: then they follow on.
-      l.reverse(); var last = out.length ? out[out.length - 1][0] : -1e9, late = last + (l[0][1] || 800) / 1000 - l[0][0];
-      if (late > 0 && late < 1.5 || late < 0 && late > -0.4) l.forEach(function (b) { b[0] += late; });
-      l.forEach(function (b) { if (b[0] > last) { out.push(b); last = b[0]; } });
+    var out = [], last = null;
+    ev.forEach(function (e) {
+      if (e.tag !== 0x60 || !e.ibi || !e.amp || e.ts <= n.start || e.ts > n.end) return;
+      var len = 0; e.ibi.forEach(function (v) { len += (v || 800) / 1000; });
+      var end = e.ts / 10, off = last === null ? 9 : end - last - len, t = end - len;
+      if (off <= -4) return; // the same beats again
+      if (off < 4) t = last + off * 0.05;
+      e.ibi.forEach(function (v, i) { t += (v || 800) / 1000; if (!out.length || t > out[out.length - 1][0]) out.push([t, v, e.amp[i]]); });
+      last = t;
     });
     return out;
   }
@@ -555,17 +586,20 @@
      index). Breathing makes oxygen fall, never jump above its level, while an unsteady reading goes both ways. So rises
      of the same size, in stretches with no dip within 2 minutes, show how many of the dips are only noise, and that many
      come off. Breathing that stops every minute leaves no such stretch, and nothing comes off. Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+  var SIG = 130;
   function oxygen(ev, n) {
     var pct = [], est = [];
     ev.forEach(function (e) {
       if (!e.spo2 || e.ts < n.start || e.ts > n.end) return;
       var arr = e.est ? est : pct;
-      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i]]);
+      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i], e.sig ? e.sig[i] : 255]);
     });
     var s = pct.length >= 600 ? pct : est;
     if (s.length < 600) return null;  // under 10 minutes of readings
     s.sort(function (a, b) { return a[0] - b[0]; });
-    var avg = Math.round(mean(s.map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
+    /* A weak light signal reads several points higher than a strong one in the same night. So the night's level comes from the strong readings, when there are 20 minutes of them. */
+    var strong = s.filter(function (x) { return x[2] >= SIG; });
+    var avg = Math.round(mean((strong.length >= 1200 ? strong : s).map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
     // A dip is only looked for inside unbroken readings: across a gap, two far-apart moments are not a fall.
     function scan() {
       var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
@@ -627,6 +661,14 @@
     });
   }
 
+  /* The share of 30-second pieces in which the hand moved, or null with under 10 minutes of them. Asleep it is a
+     small part; sitting quietly in a chair it is a good deal more. */
+  function restless(ev, a, b) {
+    var n = 0, m = 0;
+    ev.forEach(function (e) { if (e.level) for (var i = 0; i < e.level.length; i++) { var t = e.ts - (e.level.length - 1 - i) * 300; if (t > a && t <= b) { n++; if (e.level[i]) m++; } } });
+    return n >= 20 ? m / n : null;
+  }
+
   /* ---------- naps ----------
      Sleep outside the main night: a bedtime period the ring reports during the day, or else a daytime run of its
      5-minute HRV blocks (it writes those only while it sees sleep), 20 minutes (10 up to 0.147.0) to 4 hours long, starting between
@@ -634,7 +676,7 @@
   // The ring also writes sleep readings while someone sits still with a book, so a shorter one says too little.
   var NAP = 1200;
   function naps(ev, toUnix, ns, firstUnix) {
-    var cand = [], out = {};
+    var cand = [], out = {}, moved = ev.filter(function (e) { return e.level; });
     ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end, sent: true }); });
     // The ring also reports quiet spells on the sofa: a daytime window counts only with a sleep reading inside it.
     var marks = sleepPoints(ev), pts = [];
@@ -650,6 +692,7 @@
       if (c.sent && !marks.some(function (t) { return t > c.start && t <= c.end; })) return;
       var len = e - s;
       if (len < NAP || len > 4 * 3600) return;
+      if (restless(moved, c.start, c.end) > 0.3) return;
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
       var h = PL.hour(s);
       if (h < 9 || h >= 21) return;
@@ -762,9 +805,9 @@
       out.push('  ' + d + '  ' + localIso(n.s).slice(11, 16) + ' to ' + localIso(n.e).slice(11, 16) + (n.est ? ', no window' : '') + (n.cut ? ', ring off after' : '') + (n.parts ? ', ' + n.parts.length + ' parts' : '') +
         '  ' + say(mean(b), b.length) + ' / ' + say(mean(six), six.length) + ' / ' + say(ibi.length ? 60000 / median(ibi) : null, ibi.length));
     });
-    // Breathing comes from the beats (breaths), unless the ring sent sleep samples: how many 2-minute stretches were clear.
-    out.push('Breathing from the beats (clear stretches of all, middle half spread, clearness):');
-    days.slice(-7).forEach(function (d) { var x = breaths(nightBeats(P.events, ns[d])); out.push('  ' + d + '  ' + (x.rate === null ? 'not clear enough' : x.rate.toFixed(1) + ' a minute') + ' (' + x.n + ' of ' + x.tried + (x.n ? ', ' + x.spread.toFixed(1) + ', ' + x.part.toFixed(2) + ', middle ' + x.mid.toFixed(1) : '') + ')'); });
+    // Breathing comes from the beats (breaths), unless the ring sent sleep samples.
+    out.push('Breathing from the beats (stretches where timing and pulse size agree, how much more often than by chance):');
+    days.forEach(function (d) { var x = breaths(nightBeats(P.events, ns[d])); out.push('  ' + d + '  ' + (x.rate === null ? 'not clear enough' : x.rate.toFixed(1) + ' a minute') + ' (' + x.n + ' of ' + x.tried + ', ' + (x.chance === null ? '–' : x.chance + ' times') + ')'); });
     // How many sleep samples came, and why any were not readable.
     var raw = { n: 0, short: 0, moving: 0, state: 0, breath: 0 };
     String(text || '').split('\n').forEach(function (l) {
