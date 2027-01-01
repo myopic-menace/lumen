@@ -168,13 +168,15 @@
     if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7])(?: (?:poop|stool|bowel movement|bm))?|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
     if ((m = /^(?:(?:did|some) )?(?:(box|slow|4[- ]7[- ]8|sigh) (?:breathing|breaths?|breathwork)|(4[- ]7[- ]8))\b/.exec(p)) && mins(p) >= 0.1 && mins(p) <= 120) return [{ type: 'breath', fields: { pattern: (m[1] || m[2]).replace(/ /g, '-'), min: mins(p) }, label: 'Breathing', detail: (m[1] || m[2]).replace(/ /g, '-') + ', ' + mins(p) + ' min' }];
+    // "Good mood" is "feeling good". A feeling in one word is read in voice.js.
+    if ((m = /^(?:(?:very|so|really|pretty|super) )*(great|good|ok|okay|bad|awful|terrible) mood$/.exec(p))) { var mv = { great: 5, good: 4, ok: 3, okay: 3, bad: 2, awful: 1, terrible: 1 }[m[1]]; return [{ type: 'mood', fields: { score: mv }, label: 'Check-in', detail: 'mood ' + mv + ' of 5' }]; }
     // How the night was, in the check-in's own five words.
     if ((x = NIGHT.filter(function (r) { return r.re.test(p); })[0])) return [{ type: 'mood', fields: { sleepFeel: x.v }, label: 'Check-in', detail: 'sleep: ' + x.word }];
     if (/^(?:traveled|travelled|traveling|travelling)$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Travel', status: 'yes' }, label: 'Travel', detail: 'tag' }];
     if (/^sore ribs?$/.test(p)) return [{ type: 'symptom', fields: { name: 'Sore ribs', area: 'general' }, label: 'Sore ribs', detail: 'symptom' }]; // never a plate of ribs
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
     if (/^(?:(?:used |put on |applied )?(?:my )?(?:moisturi[sz]er?|moisturi[sz]ed|lotion|sunscreen|skin ?care(?: routine)?)|vap(?:e|ed|ing)|fast(?:ed|ing)(?: .*)?|(?:movie|game|date|poker|trivia|girls|guys) night(?: (?:with|at) .+)?|(?:army |my )?(?:pt|fitness) test|acft|hrv .*|(?:in bed|asleep|went to bed|woke up|up|lights out|phone (?:off|away|down))(?: (?:at|by) .*)?|(?:took |had )?(?:a )?(?:(?:hot|cold|quick|long) )?(?:shower|bath)(?:ed)?|foam ?roll(?:ed|ing|er)?(?: .*)?|(?:did |my )*red ?light(?: therapy)?(?: .*)?|(?:read|reading)(?: (?:a |my )?book)?|(?:late|early) (?:dinner|lunch|breakfast)(?: at .*)?|(?:great|good|bad|hard|easy|tough) workout|took the stairs|(?:did |done )?\d+ sets? of [a-z -]+(?: (?:at |load)\d+)?)$/.test(p)) return [];
-    if (/^(?:height \d|period (?:started|ended|came)|meditat(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
+    if (/^(?:height \d|(?:(?:started|start|got|getting|having|on|ended|finished) )?(?:my |the |a )?period(?: (?:started|ended|came|today|is .*))?$|meditat(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
     if (x) return min >= 1 && min <= 600 ? [{ type: 'metric', fields: { name: x[1], value: min, unit: 'min' }, label: x[1], detail: min + ' min' }] : [{ type: 'metric', fields: { name: x[1], unit: 'min' }, label: x[1], detail: 'how long?', needs: 'value', ask: 'Add the minutes' }];
@@ -272,7 +274,17 @@
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
   }
 
-  var api = { held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
+  /* One of the tags, with its minutes when they were said: "nap 30 min", "meditated 10 minutes". tags is every name there is. */
+  var DID = { napped: 'nap', naps: 'nap', meditated: 'meditation', meditating: 'meditation', meditate: 'meditation', stretched: 'stretching', stretch: 'stretching' };
+  function tag(p, tags) {
+    var t = String(p || '').toLowerCase().trim(), find = function (n) { n = DID.hasOwnProperty(n) ? DID[n] : n; return (tags || []).filter(function (x) { return x.toLowerCase() === n; })[0]; }, lead = /^(?:i |ive |just )*(?:(?:did|had|took|used|wore|some|an?|my|the) )*/, min = mins(t);
+    var name = find(t) || find(t.replace(lead, ''));
+    if (!name && min >= 1 && min <= 1440) { t = t.replace(/\b(?:for |about |around )*(?:\d+(?:\.\d+)?|half an?|an?) ?-?(?:hours?|hrs?|minutes?|mins?)\b(?: of\b)?/g, ' ').replace(/\s+/g, ' ').trim(); name = find(t) || find(t.replace(lead, '')); } else min = 0;
+    if (!name) return null;
+    return [{ type: 'dailyTag', fields: min ? { name: name, status: 'yes', timed: true, min: min } : { name: name, status: 'yes' }, label: name, detail: min ? min + ' min' : 'tag' }];
+  }
+
+  var api = { tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);

@@ -19,6 +19,9 @@ answer always wins, and one tap on Skip in the tag screen answers no for that ni
 `occasional` (assumed no) and `out` = `away` or `off`, so comparisons, the evening review and the tag screen agree.
 `LS.tagRules(S, day, true)` returns the preference as it was set, for the screen that edits it.
 
+Setting one up: Log, three dots, Recurring tags, Add a tag. Each change starts today (`rtSet`), leaves earlier nights as
+they were, and has Undo. Skip tonight writes "no" for that one night.
+
 ## Nights away (`S.nightsAway`)
 
 `[{ from, to }]`, the first and last **night** slept away. A night belongs to the day it starts on.
