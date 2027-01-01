@@ -5516,7 +5516,7 @@
     return a && a.score !== null && b.score !== null ? [a.score, b.score] : null;
   }
   // The day the rules last changed, and a line under every chart of a score for three months after it.
-  var SCORED = '2026-12-27', SCORED_LONG = '2026-12-31', SCORED_SLEEP = '2026-12-31';
+  var SCORED = '2027-01-01', SCORED_LONG = '2026-12-31', SCORED_SLEEP = '2026-12-31';
   function scoredDay(k) { return k === true || k === 'activity' || k === 'actScore' ? SCORED_LONG : k === 'sleep' ? SCORED_SLEEP : SCORED; }
   // Said until it has been opened once after the change; after that it waits in Settings, About.
   function scoredNew(k) { var at = scoredDay(k); return !(S.scoredSeen >= at) && today() < SC.addDays(at, 90); }
@@ -5527,7 +5527,7 @@
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
     var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness changed on ' + nice(SCORED, true) + ', Movement and Longevity on ' + nice(SCORED_LONG, true) + ', Sleep last on ' + nice(SCORED_SLEEP, true) + '. Past days use the new rules too.</p>' +
-      detail('What changed', '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one. A night Lumen has to estimate stops at ' + SC.EST_MAX + '.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym. Each workout counts once.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p><p class="small muted">Your readings are the same.</p>') + '</div>';
+      detail('What changed', '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. A spell of illness that is over stays out of that normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one. A night Lumen has to estimate stops at ' + SC.EST_MAX + '.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym. Each workout counts once.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p><p class="small muted">Your readings are the same.</p>') + '</div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +
