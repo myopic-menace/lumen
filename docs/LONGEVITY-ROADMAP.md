@@ -10,6 +10,7 @@ It replaces the four-phase plan and the weekly focus. It never changes the score
 | `js/longplan.js` | The rules: a weekly copy of the score, which steps, how big, what comes later, the range for half a year |
 | `js/longpick.js` | Which step comes first and why, the one short check, a body sliding, and steps past exercise |
 | `js/longfeed.js` | Turns nights, steps and training into Monday to Sunday weeks, and moves the saved plan on a week at a time |
+| `js/longgoal.js` | Goals as results, and whether a result has moved |
 | `js/longday.js` | Today's share, for a Push, Normal, minimum viable or rest day |
 | `js/longlabs.js` | Blood work: what a result leans the plan toward, what goes to a doctor, whether a change is real |
 | `js/fitness.js` | VO2 max from a timed run or a shuttle test, and the strength marks |
@@ -106,6 +107,21 @@ part week but not lowered.
 
 Inside the week, a missed day is spread over the days left, at most a quarter on top of a usual session. What still does not
 fit is let go, and the page says what the week can come to.
+
+## Goals are results (Everett, Jan 1 2027)
+
+`longgoal.js` puts a number the body shows above each step: push-ups in one set, heart rate asleep (fitness once that is near
+its best), hours asleep, or how steady bedtime is. A goal holds still until its day comes or a new week finds it reached
+(`S.longPlan.aims`). `goals()` gives the page plain data: words, from, to, now, by, state, ways.
+
+- **Ways:** strength at the gym, at home or as heavy work; fitness by easy cardio, hard minutes (still behind their gate) or steps.
+  One tap changes it (`mroadway`, `S.longPlan.ways`), and nothing about the goal changes with it.
+- **Results decide how much it asks** (`moved()`, `way()` and `settle()` in `longplan.js`). Strength that is good for the age, or holds
+  above average, asks for nothing more than what keeps it. Push-ups that grow keep the minutes where they are. A result that has not moved in 8
+  weeks of the same way gets another way, not more minutes. Strength under average stays a step however many minutes are in.
+  Weeks of illness or travel, and the week after, never count toward the 8.
+- With the gym plan on, a lifting day is a free choice once strength holds and the week has enough muscle work (`gymSpare`).
+- Today, the Movement sheet and the roadmap name the same next step (`roadMove`).
 
 ## The kind of day
 

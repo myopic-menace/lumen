@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const LS = require('../assets/web/js/store.js'), SC = require('../assets/web/js/score.js'), P = require('../assets/web/js/parse.js'), SM = require('../assets/web/js/sample.js');
 const JS = path.join(__dirname, '..', 'assets', 'web', 'js'), add = SC.addDays, dow = d => (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7;
 // The roadmap's own functions are private to app.js: the copy run here hands them out. Nothing else in it changes.
-const MARK = '  function roadSaved() {', HOOK = '  window.__road = { S: function () { return S; }, clear: function () { cache = {}; roadC = {}; }, road: road, today: roadToday, act: roadAct, gym: gymToday, next: roadNext, model: roadModel, week: gymWeek, train: trainOf };\n';
+const MARK = '  function roadSaved() {', HOOK = '  window.__road = { S: function () { return S; }, clear: function () { cache = {}; roadC = {}; }, road: road, today: roadToday, act: roadAct, html: viewRoadmap, gym: gymToday, next: roadNext, model: roadModel, week: gymWeek, train: trainOf };\n';
 const real = fs.readFileSync;
 fs.readFileSync = function (f) { const t = real.apply(fs, arguments); return /[\\/]js[\\/]app\.js$/.test(String(f)) && typeof t === 'string' ? t.replace(MARK, HOOK + MARK) : t; };
 const app = require('./page.fixture.js');
@@ -40,7 +40,7 @@ function live(o) {
     if (!x.closed) {
       const G = R.road(), t = R.today(), g = o.gym ? R.gym() : null; r.mode = G.plan.mode; r.steps = G.plan.steps.map(q => ({ k: q.k, ask: q.ask, goal: q.goal, state: q.state, paused: !!q.paused }));
       r.t = t && { k: t.k, min: t.min, kind: t.kind, why: t.why, reach: t.reach, life: t.life }; r.g = g && { kind: g.kind, done: g.done, small: g.small, min: g.min }; r.life = G.life && G.life.k; r.say = G.life && G.life.say;
-      const M = R.model(); r.now = M.now; r.dots = M.dots; r.spare = M.spare; r.size = M.size; r.sizeOn = M.sizeOn;
+      const M = R.model(); r.now = M.now; r.page = R.html ? String(R.html()).replace(/<[^>]*>/g, ' ') : ''; r.dots = M.dots; r.spare = M.spare; r.size = M.size; r.sizeOn = M.sizeOn;
       const nx = (() => { clock.now = at(d, 1020); R.clear(); const v = R.next(1020, { wind: 1290, bed: 1335 }); clock.now = at(d, 480); R.clear(); return v; })(); r.next = nx && nx.text + ' | ' + nx.sub;
     }
     const k = r.t && r.t.k, min = r.t && r.t.min || 0, did = typeof x.does === 'number' ? x.does : 0, e = x.extra || {};

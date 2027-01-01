@@ -17,10 +17,10 @@ function person(o) {
 }
 function open(s, day) { var d = (day || DAY).split('-'), A = app(s, { clock: { now: new Date(+d[0], +d[1] - 1, +d[2], 10, 30).getTime() } }); A.click('mopen', 'roadmap'); return A; }
 var A = open(person({ size: false })); check('a missing height and weight comes first', /One short check Add your height and weight/.test(A.text()) && ok(A), A);
-A.click('mroadoff', 'check:size'); check('Not now gives the top back', !/One short check/.test(A.text()) && /This week’s step/.test(A.text()) && ok(A), A);
+A.click('mroadoff', 'check:size'); check('Not now gives the top back', !/One short check/.test(A.text()) && /This week: /.test(A.text()) && ok(A), A);
 check('and it stays away for two weeks', A.st().longPlan.off['check:size'] === add(DAY, 14), A);
-A = open(person({ smoke: '' })); check('smoking is one question with two answers', /Tell Lumen if you smoke/.test(A.text()) && /data-act="bsmoke" data-id="y"/.test(A.html()), A);
-A.click('bsmoke', 'n'); check('No settles it', !/if you smoke/.test(A.text()) && ok(A), A);
+A = open(person({ smoke: '' })); check('smoking is one question with two answers', /Do you smoke/.test(A.text()) && /data-act="bsmoke" data-id="y"/.test(A.html()), A);
+A.click('bsmoke', 'n'); check('No settles it', !/Do you smoke/.test(A.text()) && ok(A), A);
 A = open(person({ bp: [112, 72, 1] })); check('a blood pressure begun is finished, even in the week of another check', /Check your blood pressure again/.test(A.text()) && /1 day done/.test(A.text()), A);
 A = open(person({ bp: [136, 86, 4] })); check('a high average brings wall sits', /Wall sits on 3 days/.test(A.text()) && /136 over 86/.test(A.text()) && ok(A), A);
 A.click('mroadtake', 'press'); check('taken on, the day’s step is back', !/Wall sits/.test(A.text()) && A.st().longPlan.taken.press === DAY && ok(A), A);
@@ -31,5 +31,5 @@ A = open(person({ climb: 0.9, size: false })); check('a heart rate asleep climbi
 A.click('mroadfold', 'later'); check('and hard minutes wait meanwhile', /Waits while your heart rate asleep is up/.test(A.text()), A);
 A.click('mroadnote', 'slide'); check('the note says what changed, and the top moves on', /My average heart rate asleep rose from about/.test(A.st().visit.note) && !/Ask a doctor about your heart/.test(A.text()) && ok(A), A);
 var s = person({ smoke: 'y', size: false }); LS.add(s, 'mood', { mood: 3, issue: 'illness' }, { at: DAY + 'T08:00' }); A = open(s); check('unwell: no check and nothing new', !/One short check|Pick a day/.test(A.text()) && ok(A), A);
-A = open(person({})); check('someone with nothing to check or change just gets the week’s step', !/One short check|First /.test(A.text().replace(/First try|first/g, '')) && /This week’s step/.test(A.text()) && ok(A), A);
+A = open(person({})); check('someone with nothing to check or change just gets the week’s step', !/One short check|First /.test(A.text().replace(/First try|first/g, '')) && /This week: /.test(A.text()) && ok(A), A);
 console.log('longfront.smoke.js: ' + n + ' checks passed');

@@ -36,5 +36,6 @@ for (const v of ['less', 'same', 'more']) {
   check('next week, ' + v + ': chosen on Sunday, there on Monday', !R[12].sizeOn && R[13].sizeOn && R[13].size === v && (v === 'less' ? ask(R[14], 'easy') < w : v === 'same' ? ask(R[14], 'easy') === w : goal(R[14], 'easy') > w), show(R.slice(7)));
 }
 check('no day asks for more than 75 minutes, a trip or a rest day never asks for more than 15, and nothing fails', EVERY.every(Q => !Q.A.errors.length && Q.every(r => !r.now || !(r.now.min > 75) && !(r.now.mode === 'trip' && r.now.min > 15) && !(r.now.mode === 'sick' && r.now.min))));
+check('the roadmap page itself reads clean on every kind of day', EVERY.every(Q => Q.every(r => !r.page || !/undefined|NaN|null|\[object/.test(r.page))), EVERY.map(Q => (Q.find(r => r.page && /undefined|NaN|null/.test(r.page)) || {}).page).filter(Boolean)[0]);
 check('every day it is open has one step, one short reason and seven marks', EVERY.every(Q => Q.every(r => r.x.closed || !r.now || r.now.step && r.now.why && r.now.why.length <= 75 && r.dots.length === 7 && !/undefined|NaN|null/.test(JSON.stringify(r.now)))), EVERY.map(Q => Q.filter(r => r.now && (r.now.why || '').length > 75).map(r => r.now.why)[0]).filter(Boolean)[0]);
 console.log(n - bad + ' of ' + n + ' passed'); if (bad) process.exit(1);

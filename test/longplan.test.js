@@ -40,7 +40,7 @@ t('3,000 starting points: the right number of steps, one an area, never past wha
       if (s.k === 'easy') assert.ok(s.to - s.from <= 32, say);
       if (s.k === 'longer') assert.ok(s.ask <= 7.5 + 1e-9 && s.ask - s.from <= 0.42, say);
       if (s.k === 'regular') assert.ok(s.ask < s.from, say);
-      assert.ok(s.worth >= 0.012, 'barely matters: ' + say); assert.ok(s.say && s.say.split(' ').length <= 14, s.say);
+      assert.ok(s.worth >= 0.012 || s.k === 'strength' && LG.strength(p.who.push, p.who.age, p.who.sex) < 58, 'barely matters: ' + say); assert.ok(s.say && s.say.split(' ').length <= 14, s.say);
     });
     if (q.mode === 'rest') assert.ok(q.steps.every(s => s.area === 'sleep' || s.paused), say);
     if (q.score.score !== null && q.score.score < 80 && q.mode === 'hold' && p.who.okHard === true && !(q.score.parts.move.s >= 85 && q.score.parts.sleep.s >= 85)) assert.ok(q.steps.length || q.once.length, 'nothing to do at ' + q.score.score);
