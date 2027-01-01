@@ -104,7 +104,7 @@
   function note(t) { return '<p class="lr-note">' + t + '</p>'; }
   function fold(m, k, title, say, body) {
     var on = !!m.folds[k];
-    return '<button class="lr-fold" data-act="mroadfold" data-id="' + k + '" aria-expanded="' + on + '">' + title + '<span>' + (on ? 'Hide' : esc(say)) + '</span></button>' + (on ? body() : '');
+    return '<button class="lr-fold" data-act="mroadfold" data-id="' + k + '" aria-expanded="' + on + '">' + title + '<span>' + (on || !say ? '' : esc(say)) + '</span>' + ic('chev') + '</button>' + (on ? body() : '');
   }
 
   function course(m) {
@@ -127,7 +127,7 @@
     var got = function (g) { return L.steps.filter(function (s) { return s.got === g; }).length; }, all = got('all'), near = got('close'), n = L.steps.length, off = L.sick || L.away, nw = L.added.map(function (k) { return lc(NAMES[k]); });
     var sum = L.steps.reduce(function (t, s) { return t + (s.c || 0); }, 0);
     var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : L.part ? 'A first part week, so nothing counts as missed.' : sum >= 0.7 * n ? 'Most of the way there, and it all counts.' : 'A hard week to fit things in. The plan moves with you.';
-    return '<div class="glass card lr-look"><span class="kicker">' + (m.sunday ? 'Sunday look-back' : 'Last week') + '</span><p>' + head + (L.change ? ' Your score went ' + (L.change > 0 ? 'up ' : 'down ') + Math.abs(L.change) + '.' : '') + '</p><ul>' + L.steps.map(function (s) {
+    return '<div class="glass card lr-look"><p>' + head + (L.change ? ' Your score went ' + (L.change > 0 ? 'up ' : 'down ') + Math.abs(L.change) + '.' : '') + '</p><ul>' + L.steps.map(function (s) {
       var c = s.c === null ? 0 : Math.max(0, Math.min(1, s.c)), nx = s.next ? NEXT[s.next.state] : 'makes room for something else';
       return '<li><b>' + NAMES[s.k] + '</b><span>' + (s.did === null || s.did === undefined ? 'No readings' : cap(did(s.k, s.did)) + (s.k === 'regular' ? ', goal ' + Math.round(s.ask) : ' of ' + goal(s.k, s.ask))) + '</span><i class="lr-bar"><u style="width:' + (c * 100).toFixed(1) + '%"></u></i><small>' + (nx ? (m.sunday ? 'From tomorrow it ' : 'This week it ') + nx + (s.next && REASON[s.next.why] ? ', because ' + lc(REASON[s.next.why]).replace('it was a week of small days', 'you had several small days') : '') + '.' : '') + '</small></li>';
     }).join('') + '</ul>' + (nw.length ? '<p>' + (m.sunday ? 'New from tomorrow: ' : 'New this week: ') + list(nw) + '.</p>' : '') + '</div>';
@@ -159,9 +159,9 @@
   }
   function markSay(x, v) { return x.unit === 'sec' ? (v >= 60 ? Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + Math.round(v % 60) : Math.round(v) + ' s') : num(v) + (x.unit === 'lb' ? ' lb' : ''); }
   function check(m) {
-    return card('<div class="lr-mark"><b>Fitness test</b><span>' + (m.tested ? when(m.tested.day, { month: 'short' }) : '') + '</span><b>' + (m.tested ? m.tested.v.toFixed(1) : 'Not yet') + '</b></div>' + m.marks.map(function (x) {
+    return card('<div class="lr-mark"><b>Fitness test</b><span>' + (m.tested ? when(m.tested.day, { month: 'short' }) : '') + '</span><b>' + (m.tested ? m.tested.v.toFixed(1) : 'Not yet') + '</b></div>' + m.marks.filter(function (x) { return x.last; }).map(function (x) {
       return '<div class="lr-mark"><b>' + x.name + '</b><span>' + (!x.last ? '' : x.n > 1 ? 'First ' + markSay(x, x.first.v) : 'First try') + '</span><b>' + (x.last ? markSay(x, x.last.v) : 'Not yet') + '</b></div>';
-    }).join('') + '<div class="lr-act"><button class="btn ghost" data-act="mroadfit">Add results</button></div>' + note('The fitness test and push-ups count in your score. The rest is for you, against your own first try.' + (m.nextCheck ? ' Next check ' + when(m.nextCheck) + '.' : '')));
+    }).join('') + '<div class="lr-act"><button class="btn ghost" data-act="mroadfit">Add results</button></div>' + note('The fitness test and push-ups count in your score.'));
   }
   function later(m) {
     var P = m.plan, L = P.later.map(function (s) {
@@ -184,11 +184,12 @@
   // Everything behind More on the roadmap (the first page is roadone.js): where it goes, the week, other steps, the rest.
   function more(m) {
     var s = m.plan.steps, t = took(m);
-    return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + look(m) +
-      (s.length || t.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var w = worth(x), g = goalOf(m, x); return row('mroadstep', x.k, g ? esc(g.words) : NAMES[x.k], (g ? NAMES[x.k] + ', ' + lc(ask(x, m)) : ask(x, m)) + (w && !x.paused ? '. ' + w + ' in 3 months' : ''), ic('chev'), x.paused ? undefined : part(x, m)); }).concat(t).join('')) : '') +
-      once(m) + (m.tryout ? tryCard(m.tryout) : '') + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
-      fold(m, 'fit', 'Monthly fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : 'Show', function () { return check(m); }) +
-      fold(m, 'later', 'What comes next', 'Show', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', 'Show', function () { return '<div class="glass card">' + m.parts + '</div>'; }) + fold(m, 'beyond', 'Not in the score', 'Show', beyond) + '</div>';
+    return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) +
+      (s.length || t.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var g = goalOf(m, x); return row('mroadstep', x.k, g ? esc(g.words) : NAMES[x.k], (g ? NAMES[x.k] + ', ' + lc(progress(x, m)) : progress(x, m)), ic('chev'), x.paused ? undefined : part(x, m)); }).concat(t).join('')) : '') +
+      once(m) + '<div class="lr-folds">' + (m.look ? fold(m, 'look', m.sunday ? 'Sunday look-back' : 'Last week', '', function () { return look(m); }) : '') +
+      (m.tryout ? fold(m, 'try', 'Experiment', { offer: 'An idea to try', back: 'A result', wait: 'Finding out', run: 'Day ' + (m.tryout.r || {}).day, end: 'A result' }[m.tryout.kind] || 'A result', function () { return tryCard(m.tryout); }) : '') +
+      fold(m, 'fit', 'Fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : '', function () { return check(m); }) + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
+      fold(m, 'later', 'What comes next', '', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', '', function () { return '<div class="glass card">' + m.parts + '</div>' + beyond(); }) + '</div>';
   }
 
   /* ---------- experiments: one card on the roadmap itself, one idea at a time (Everett's pick) ---------- */
@@ -231,7 +232,7 @@
       var v = f ? (d[f] >= 1 ? Math.round(d[f]) + '<small>min</small>' : pick[d.d] ? (d.today && m.day && m.day.k === s.k && m.day.min || len) + '<small>min</small>' : '') : s.k === 'steps' ? (d.steps ? (d.steps >= 1000 ? Math.round(d.steps / 100) / 10 + 'k' : d.steps) : '') : d.night && d.night[s.k] !== undefined ? d.night[s.k] ? ic('check') : '·' : '';
       var ok = f ? d[f] >= 1 : s.k === 'steps' ? d.steps >= s.ask * 0.97 : d.night && d.night[s.k];
       return '<span class="' + (ok ? 'f' : pick[d.d] ? 'p' : '') + (d.today ? ' t' : '') + '">' + 'SMTWTFS'.charAt(new Date(d.d + 'T12:00:00Z').getUTCDay()) + '<i>' + v + '</i></span>';
-    }).join('') + '</div>' + (f ? '<p class="lr-hint">Filled days are done. The outlined ones are only a suggestion: any days work.</p>' : s.area === 'sleep' ? '<p class="lr-hint">Each night counts on the day you wake up.</p>' : '');
+    }).join('') + '</div>' + (f ? '<p class="lr-hint">Any days work.</p>' : s.area === 'sleep' ? '<p class="lr-hint">Each night counts on the day you wake up.</p>' : '');
   }
   function stepPage(k, m) {
     var s = m.plan.steps.filter(function (x) { return x.k === k; })[0]; if (!s) return null;
@@ -240,9 +241,11 @@
     return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + (goalOf(m, s) ? '<p class="lr-ask">' + esc(goalOf(m, s).words) + '</p>' + ways(goalOf(m, s)) : '') + strip(s, m) + (sleep && m.eve && !s.paused ? '<p class="lr-day">Tonight: phone away by <b>' + clock(m.eve.away) + '</b>, lights out at <b>' + clock(m.eve.bed) + '</b>.</p>' : '') +
       (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : '') +
       (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div>' +
-      '<div class="glass card"><span class="kicker">Where this goes</span><i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') + '</div>' +
-      '<div class="glass card lr-dl">' + [['Why this one', WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '')], ['How', HOW[k]], ['On a rough day', SMALL[k] + ' It still counts.']].concat(LD.FIELD[k] ? [['On a Push day', k === 'hard' ? 'Pick Push in the morning check-in and this is the day for the hard session, at the size you have earned.' : 'Pick Push in the morning check-in and that day’s session grows by up to half. A week that reaches the next size moves you up early.']] : []).concat([['When it changes', 'Every week, by how close you came. Steady weeks grow it a little, close weeks hold or nudge it, and weeks far off move it nearer to what you really do. Short sleep, soreness and small days are weighed first. Illness and travel never count as missed.']])
-        .map(function (d) { return '<div><b>' + d[0] + '</b><span>' + d[1] + '</span></div>'; }).join('') + '<div><b>Where it comes from</b><span><a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a></span></div></div>';
+      '<p class="lr-how">' + HOW[k] + '</p><div class="lr-folds">' +
+      fold(m, 'why', 'Why this one', '', function () { return card(note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')); }) +
+      fold(m, 'goes', 'Where this goes', '', function () { return '<div class="glass card"><i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') + '</div>'; }) +
+      fold(m, 'rough', LD.FIELD[k] ? 'Rough days and Push days' : 'On a rough day', '', function () { return card(note(SMALL[k] + ' It still counts.') + (!LD.FIELD[k] ? '' : note(k === 'hard' ? 'On a Push day, do the hard session at the size you have earned.' : 'On a Push day, the session grows by up to half.'))); }) +
+      fold(m, 'when', 'When it changes', '', function () { return card(note('Every week, by how close you came. Steady weeks grow it a little, and weeks far off move it nearer to what you really do. Illness and travel never count as missed.')); }) + '</div>';
   }
 
   /* ---------- steps at once, a lighter week and the safety questions ---------- */
@@ -268,8 +271,8 @@
       (f.test === 'run15' || f.test === 'run2' || f.test === 'shuttle' ? '<p class="lr-p">Use the raw result, before any altitude correction. Lumen allows for your altitude itself.</p>' : '') +
       (m.walkTest ? '<button class="btn ghost" data-act="' + esc(m.walkTest) + '">Do the walk test instead</button>' : '') + (no ? '<p class="lr-p">Running tests wait until a doctor has cleared you.</p>' : '') + '</div>' +
       '<div class="glass card"><div class="lr-form">' + h.fld('Push-ups in a row', h.inp('rf-push', '', ' type="number" inputmode="numeric"')) + h.fld('Plank, minutes and seconds', h.inp('rf-plank', '', ' placeholder="1:15" inputmode="text"')) +
-      [['leg', 'Leg press'], ['chest', 'Chest press'], ['lat', 'Lat pulldown'], ['row', 'Seated row']].map(function (x) { return '<div class="rf-lift">' + h.fld(x[1] + ', ' + (kg ? 'kg' : 'lb'), h.inp('rf-' + x[0], '', ' type="number" step="any" inputmode="decimal"')) + h.fld('Reps', h.inp('rf-' + x[0] + '-r', '', ' type="number" inputmode="numeric" placeholder="8"')) + '</div>'; }).join('') + '</div>' +
-      '<p class="lr-p">For the machines, enter your best set with good form, up to 20 reps. Lat pulldown or seated row, either one is enough. Stop if anything hurts.</p><button class="btn" data-act="mroadfitsave">Save results</button></div>';
+      '</div><details class="lr-gym"><summary>Gym machines' + ic('chev') + '</summary><div class="lr-form">' + [['leg', 'Leg press'], ['chest', 'Chest press'], ['lat', 'Lat pulldown'], ['row', 'Seated row']].map(function (x) { return '<div class="rf-lift">' + h.fld(x[1] + ', ' + (kg ? 'kg' : 'lb'), h.inp('rf-' + x[0], '', ' type="number" step="any" inputmode="decimal"')) + h.fld('Reps', h.inp('rf-' + x[0] + '-r', '', ' type="number" inputmode="numeric" placeholder="8"')) + '</div>'; }).join('') + '</div>' +
+      '<p class="lr-p">Your best set with good form, up to 20 reps. Lat pulldown or seated row, either one is enough.</p></details><p class="lr-p">Stop if anything hurts.</p><button class="btn" data-act="mroadfitsave">Save results</button></div>';
   }
   var api = { use: use, more: more, quick: quick, part: part, progress: progress, look: look, yesNo: yesNo, stepPage: stepPage, setPage: setPage, fitPage: fitPage, NAMES: NAMES, SMALL: SMALL, FOOD: FOOD, ask: ask, worth: worth, dayLine: dayLine, session: session, hardSay: hardSay, sizeName: sizeName };
   if (node) module.exports = api; else root.LumenLongView = api;

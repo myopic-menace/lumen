@@ -105,7 +105,7 @@
     var line = g && !off && g.from !== null && g.now !== null && (g.less ? g.now < g.from : g.now > g.from) ? g.name + ' went from ' + unit(g, g.from) + ' to ' + unit(g, g.now) + '.' : off || !met ? LESS : met === n ? (n === 1 ? 'Your goal was met, or close to it.' : 'Every goal was met, or close to it.') : met + ' of ' + n + ' goals were met, or close to it.';
     if (!off && L.change > 0) line += ' Your score went up ' + L.change + '.';
     var size = m.sizeOn ? '<p class="ro-ask">How should next week be?</p><div class="ro-size" role="group" aria-label="Size of next week">' + [['less', 'Easier'], ['same', 'Same'], ['more', 'A bit more']].map(function (x) { return '<button class="chip' + (m.size === x[0] ? ' on' : '') + '" data-act="mroadsize" data-id="' + x[0] + '" aria-pressed="' + (m.size === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '';
-    return '<div class="ro-now"><span class="kicker">Sunday look-back</span><h2>' + head + '</h2><p>' + esc(line) + '</p>' + size + '<div class="ro-alts"><button class="linkbtn" data-act="mroadmore">See the whole week</button></div></div>';
+    return '<div class="ro-now"><span class="kicker">Sunday look-back</span><h2>' + head + '</h2><p>' + esc(line) + '</p>' + size + '<div class="ro-alts"><button class="linkbtn" data-act="mroadmore" data-id="look">See the whole week</button></div></div>';
   }
 
   /* ---------- what it is for ---------- */
@@ -129,7 +129,6 @@
       if (s.area === 'sleep') L.push(line('mopen', 'tonight', 'Tonight', 'in bed by ' + clock(m.bed)));
       else if (!(m.goals || []).length && !off) L.push(line('mroadstep', s.k, LV.NAMES[s.k], LV.progress(s, m)));
     });
-    (m.goals || []).slice(1, 2).forEach(function (g) { var k = g.step; if (!off && g.area !== 'sleep' && LV.NAMES[k]) L.push(line('mroadstep', k, g.words, '')); });
     // One short thing that would sharpen the plan, never while unwell.
     var c = LV.quick(m); if (c && !off && !ask && !m.sample && c.act !== d.act) L.push(line(c.act, c.id, c.title, c.time));
     L.push(line('mroadmore', '', 'More', m.score === null ? '' : 'Score ' + m.score));

@@ -2374,7 +2374,7 @@
     });
     if (bad) { toast(bad); return; } if (!out.length) { toast('Nothing filled in yet'); return; }
     var at = day === today() ? nowAt(day) : day + 'T12:00', es = out.map(function (o) { return LS.add(S, 'metric', o, { at: at }); });
-    fitForm = null; cache = {}; save(); roadFolds.fit = true; if (met && (met.gym || met.back === 'trends')) metBack(); else met = Object.assign(roadHome(), { more: met && met.more }); render(true);
+    fitForm = null; cache = {}; save(); roadFolds = { fit: true }; if (met && (met.gym || met.back === 'trends')) metBack(); else met = Object.assign(roadHome(), { more: met && met.more }); render(true);
     toastUndo(es.length + (es.length === 1 ? ' result saved' : ' results saved'), function () { es.forEach(function (e) { LS.remove(S, e.id); }); cache = {}; save(); render(); });
   }
   function roadStart(k, min) {
@@ -2388,11 +2388,11 @@
   }
   function roadAct(a, id) {
     var keep = function (o) { S.longPlan = Object.assign({}, S.longPlan, o); cache = {}; save(); haptic(); render(); return true; };
-    if (a === 'mroadfold') { roadFolds[id] = !roadFolds[id]; haptic(); render(); return true; }
-    if (a === 'mroadmore') { met = { page: 'roadmap', back: met && met.back, more: true }; haptic(); render(true); return true; }
-    if (a === 'mroadabout') { roadFolds.parts = true; if (met && met.page === 'roadmap') met.more = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
-    if (a === 'mroadstep') { roadGo('roadstep', { step: id }); return true; }
-    if (a === 'mroadresult') { met = { page: 'roadmap', more: true }; haptic(); render(true); return true; }
+    if (a === 'mroadfold') { var was = roadFolds[id]; roadFolds = {}; if (!was) roadFolds[id] = true; haptic(); render(); return true; } // one open at a time
+    if (a === 'mroadmore') { roadFolds = {}; if (id) roadFolds[id] = true; met = { page: 'roadmap', back: met && met.back, more: true }; haptic(); render(true); return true; }
+    if (a === 'mroadabout') { roadFolds = { parts: true }; if (met && met.page === 'roadmap') met.more = true; haptic(); render(); setTimeout(function () { var e = document.querySelector && document.querySelector('.lg-set'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 60); return true; }
+    if (a === 'mroadstep') { roadFolds = {}; roadGo('roadstep', { step: id }); return true; }
+    if (a === 'mroadresult') { roadFolds = { 'try': true }; met = { page: 'roadmap', more: true }; haptic(); render(true); return true; }
     // Another way to the same result, from now on. The plan is worked out again at once.
     if (a === 'mroadway') {
       var wy = String(id || '').split(':'), ws = Object.assign({}, S.longPlan?.ways), had = S.longPlan; if (!LO.WAYS[wy[1]]) return true;

@@ -117,8 +117,8 @@ try {
     await capture('roadmap-open');
     await act('mroadstep'); await capture('roadmap-step');
     assert.equal(await page.locator('.lr-days span').count(),7);
-    await act('mback'); await act('mroadset'); await capture('roadmap-settings');
-    await act('mback'); await act('mroadfit'); await capture('fitness-check'); await act('mback');
+    await act('mback'); await act('mback'); await act('mroadset'); await capture('roadmap-settings');
+    await act('mback'); await act('mroadmore'); await act('mroadfit'); await capture('fitness-check'); await act('mback');
     await act('mback'); await act('mback'); await act('settings'); await capture('settings');
     // The More row fits inside its own card.
     assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);
