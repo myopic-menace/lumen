@@ -4,7 +4,7 @@ Strength: a workout started in Lumen comes with its sets, reps and weights alrea
 0.113). The person can change any number, and what they really did is what the next session is worked out from. Nothing
 is stored beside the log, so editing or deleting an entry corrects the plan too.
 
-Cardio: the **Next session** card (Movement sheet) proposes repeat, progress, ease back or hold (`js/progress.js`), for
+Cardio: the **Next session** card (the Movement score's sheet) proposes repeat, progress, ease back or hold (`js/progress.js`), for
 anything logged in the last six weeks. It shows strength too, with the same numbers a workout would start with.
 
 ## Strength: the rules, in the order they are checked

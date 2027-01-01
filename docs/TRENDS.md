@@ -20,12 +20,26 @@ The card has at most two rows:
 | --- | --- |
 | Tonight, sleep debt | The Sleep score's sheet |
 | Stress | The Readiness score's sheet |
-| Gym plan, the walk to the calorie target | The Movement score's sheet |
+| Gym plan | The Movement score's sheet |
+| The walk to the calorie target, this week's cardio and strength, workout recap, day mode | The Movement score's sheet, under This week and more |
 | Your usual foods, a workout Lumen noticed, the experiment's question | Log |
 | Daily timeline | The three dots on Log |
 | Longevity roadmap | The big number on Health |
 | Pinned numbers | Pinned in Every number (`S.trendPins`) |
 | When night colors start | Settings, Wind-down |
+
+Movement is one sheet (`moveNow` above the score's parts, `moveMore` folded under them). `bsheet:move` opens the same one.
+
+## Calm by default
+
+Since Jan 2027, on every screen outside Log and the roadmap:
+
+- An explanation waits behind a small "i" (`why`) or a fold (`detail`). What stays is a name, a number and what to tap.
+- A number is said once. A subject's list leaves out the number its page opens with.
+- A list shows four rows (`SHOW_N`), then one line with how many more (`moreFold`).
+- "Usual" and "about the same" are said by leaving the change out.
+- A score's sheet shows one thing to try, for the part that costs the most. The others are under What 100 takes.
+- Folding never removes anything: `test/calm.smoke.js` checks that each thing is still there.
 
 ## Log
 

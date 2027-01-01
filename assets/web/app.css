@@ -2945,3 +2945,12 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .dl-step > summary { list-style: none; cursor: pointer; } .dl-step > summary::-webkit-details-marker { display: none; } .dl-step > summary::after { content: none !important; } .dl-step .chev { transition: transform .15s ease; } .dl-step[open] .chev { transform: rotate(90deg); }
 .dl-more { padding: 0 0 14px 48px; } .dl-more > i { display: block; font: 400 15px/1.4 var(--sk-body); color: var(--sk-muted-frost); } .dl-more .kicker { display: block; margin: 0 0 6px; } .dl-more .linkbtn { min-height: 44px; }
 .sheet .st-top { margin: 0 0 14px; border-bottom: 1px solid var(--sk-line); } .sheet .st-top .line:first-child { border-top: 0; }
+
+/* Calmer screens (Jan 2027): one Movement page, folded explanations. */
+.sheet .kicker.mv7 { margin: 20px 0 2px; } .sheet .kicker:first-child { margin-top: 4px; } .sheet .mvlines { margin-top: 12px; }
+.view .hl-none > .sk-list { margin: 0 0 8px; }
+.wh-step { margin: 14px 0 12px; padding-top: 14px; border-top: 1px solid var(--sk-line); } .wh-step b { display: block; margin-top: 4px; font: 500 18px/1.3 var(--sk-body); }
+.methods .method { border-top: 0; padding: 0 0 12px; }
+/* The small "i" shares a line with what it explains. */
+.view .pt-rem + .hl-i, .view .pt-bars + .hl-i, .view .linkbtn + .hl-i { margin-top: -44px; } .view .pt-rem:has(+ .hl-i) { max-width: calc(100% - 52px); }
+.view .mh-i .hl-i { margin-top: -58px; margin-bottom: 14px; } .view .wh-step .hl-i { margin-top: -34px; } .view .wh-step b { padding-right: 44px; } .view .kicker.mv7 + .hl-i { margin-top: -28px; }

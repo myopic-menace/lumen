@@ -177,8 +177,8 @@ function usual() {
   const a = app(s, { clock: { now: NOON } });
   check('only the morning action leads', /class="dl-row" data-act="qstart" data-id="morning"/.test(a.html()) &&
     !/class="quick"|class="nstep"/.test(a.html()), a);
-  check('the tile says active calories against the goal, the Movement detail shows them without points, and steps stay in the Movement sheet', /260 \/ 400 kcal/.test(a.text()) &&
-    !/width:65%/.test(a.html()) && (a.ring('activity'), /Active calories<\/b><i>260 kcal · shown without points/.test(a.html())) && (a.click('bclose'), true) && !/5,420 steps/.test(a.text()) && (a.click('bsheet', 'move'), /5,420 of/.test(a.text())) && (a.click('bclose'), true), a);
+  check('the tile says active calories against the goal, and the Movement page has both for today', /260 \/ 400 kcal/.test(a.text()) &&
+    !/width:65%/.test(a.html()) && (a.ring('activity'), /Active calories<\/b><i>260 of 400 kcal/.test(a.html())) && (a.click('bclose'), true) && !/5,420 steps/.test(a.text()) && (a.click('bsheet', 'move'), /5,420 of/.test(a.text())) && (a.click('bclose'), true), a);
   check('there is no Day details fold and one card holds what is left to do',count(a, /data-fold="day"/g) === 0 && !/Day details/.test(a.text()) && count(a, /day-line/g) === 1,a);
   a.click('qstart', 'morning'); a.click('feelsleep', '3'); a.click('qquick');
   check('saving brings back the next step and Today offers no second check-in row', /One next step/.test(a.html()) &&

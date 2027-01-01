@@ -56,6 +56,7 @@ node test/logfold.smoke.js | tail -1
 node test/summary.smoke.js | tail -1
 node test/resume.smoke.js | tail -1
 TZ=America/Denver node test/sweep.smoke.js | tail -1
+TZ=America/Denver node test/calm.smoke.js | tail -1
 TZ=America/Denver node test/quiz.test.js | tail -1
 TZ=America/Denver node test/hc.test.js | tail -1
 node test/zones.test.js | tail -1
