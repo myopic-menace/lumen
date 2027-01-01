@@ -147,9 +147,9 @@ function fresh() { return LS.migrate({ days: {}, imports: [], sample: false, goa
   t.tab('log'); t.click('lmealadd','lunch'); t.click('ffedit'); t.click('ffstar',food.id); t.flush();
   check('editing a favorite never logs lunch',t.st().items.food[0].fav && !t.st().log.length,t);
   t.click('ffedit'); t.click('fback'); t.click('fopen','supp');
-  check('unlogged doses are pending',/0 of 2 taken/.test(t.text()),t);
+  check('unlogged doses are pending',(t.html().match(/role="checkbox" aria-checked="false"/g)||[]).length===2 && /Take both/.test(t.text()),t);
   t.click('fsuppskip',morning.id+'|morning'); t.click('fsuppall','morning'); t.flush();
-  check('group completion leaves skipped doses alone',/1 of 2 taken/.test(t.text()) && t.st().log.filter(e=>!e.del && e.skipped).length===1,t);
+  check('group completion leaves skipped doses alone',(t.html().match(/role="checkbox" aria-checked="true"/g)||[]).length===1 && /Recorded/.test(t.text()) && t.st().log.filter(e=>!e.del && e.skipped).length===1,t);
   const h=fresh();
   for (let i=0;i<14;i++) if (i!==2) h.days[ago(i)]={total:(i<7?8:7)*3600,sleepSource:'ring'};
   const u=app(h); u.tab('trends'); u.click('vweek','total');

@@ -39,10 +39,29 @@ Since Jan 2027, on every screen outside Log and the roadmap:
 
 - An explanation waits behind a small "i" (`why`) or a fold (`detail`). What stays is a name, a number and what to tap.
 - A number is said once. A subject's list leaves out the number its page opens with.
-- A list shows four rows (`SHOW_N`), then one line with how many more (`moreFold`).
+- A screen is a few cards of one-line rows (`quietCard`): `quietRow` goes somewhere, `quietFold` opens in place. Name on the
+  left, a short value on the right, and long names wrap instead of being cut off.
+- A switch (`toggle`) is its name and the switch. Pressing the name shows what it does. Where the explanation has to be read
+  first, use `toggleSaid` (the sleep coach's safety questions).
+- What is rarely needed on a page waits under three dots in its header (`dotMenu`).
+- Nothing that warns is folded: a missing permission, a ring that isn't paired, words that send someone to a doctor.
 - "Usual" and "about the same" are said by leaving the change out.
 - A score's sheet shows one thing to try, for the part that costs the most. The others are under What 100 takes.
 - Folding never removes anything: `test/calm.smoke.js` checks that each thing is still there.
+
+The nine screens Everett picked on Jan 1 2027, and where things went:
+
+| Screen | In sight | One press away |
+|---|---|---|
+| A subject's page | chart, this week's targets, what would help | its bars and reminder, readings, lifts, score, rating, what affects it |
+| Tonight | bedtime, the plan | the why behind "i"; Reminders; More: reasons, sleep coach, caffeine, alcohol, phone settings |
+| Supplements | a box and a name each, Take all | name: details, Skip, Change; "Now": another time; dots: add, manage, one-off dose |
+| Foods | name, calories, plus; yesterday's meal as the first line | name: another amount |
+| Lifting (`liftNow`) | today's gym plan workout, or the built-in one that is next, with one Start | gym plan, routines, repeat, built-in, pick exercises |
+| A workout | the exercise you are on, and what is next | the whole list; dots: add, skip, per hand or total, log something else |
+| Labs | latest value of each test, by date | history, reference, notes, edit; key markers; other numbers |
+| Every number | pinned numbers, then subjects, a line each | each subject's numbers |
+| Settings pages | switches and targets | what each one does, hours, optional targets |
 
 ## Log
 
@@ -73,8 +92,8 @@ The tab is called Health; the code still says `trends`. Its first page (`viewHea
   Every number. Bathroom and care never shows a state.
 
 **A subject's page** (`viewSubject`) has the same order every time: the main number against the usual with seven days as
-bars, this week's targets for it, what would help, every reading, then squares for its score, its rating and what affects
-it. The two subjects beside it are at the bottom, or a sideways swipe away. Every number belongs to one subject
+bars, then one card: this week's targets for it, what would help, every reading, then its score, its rating and what affects
+it. A page without a main number has its readings open. The two subjects beside it are at the bottom, or a sideways swipe away. Every number belongs to one subject
 (`subjOf`), so nothing is listed twice.
 
 **Seven days** is the first range, compared with "your usual", the four weeks before. Longer ranges compare with the same

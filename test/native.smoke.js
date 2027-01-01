@@ -110,7 +110,7 @@ flush(function () {
         check('forget returns to the unpaired card and keeps days', /Pair your ring with Lumen/.test(html()) && JSON.parse(nat.state).days['2026-12-11']);
         // Log a weight: the folder gets only the files that changed, without a folder picker.
         click({ 'data-act': 'xset', 'data-id': 'export' });
-        check('folder card offers to keep the folder up to date', /Keep the folder up to date/.test(html()) && /class="tgl on" data-act="exauto"/.test(html()));
+        check('folder card offers to keep the folder up to date', /Keep the folder up to date/.test(html()) && /class="tgl on"[^>]* data-act="exauto"/.test(html()));
         nat.exportCalls = [];
         click({ 'data-tab': 'log' }, els.tabs);
         click({ 'data-act': 'fopen', 'data-id': 'events' });
@@ -215,12 +215,12 @@ flush(function () {
                   check('food search turns off', nat.foodNet === false && !/food search/.test(html().split('internet')[1] || ''));
                   // 0.9: workouts and steps log themselves from Health Connect
                   click({ 'data-act': 'xset', 'data-id': 'hc' });
-                  check('Settings has the automatic Health Connect switch, on', /data-act="xhcauto"/.test(html()) && /class="tgl on" data-act="xhcauto"/.test(html()));
+                  check('Settings has the automatic Health Connect switch, on', /data-act="xhcauto"/.test(html()) && /class="tgl on"[^>]* data-act="xhcauto"/.test(html()));
                   var WS = Date.UTC(2026, 11, 12, 15, 0);
                   HCRAW.ex = [{ d: '2026-12-12', s: WS, off: -25200, min: 32, type: 33, o: RINGAPP }, { d: '2026-12-12', s: WS + 3 * 3600e3, off: -25200, min: 45, type: 45, o: RINGAPP }];
                   HCRAW.steps['2026-12-12'] = { [RINGAPP]: [4321, 10] };
                   click({ 'data-act': 'xhcauto' });
-                  check('turning it off says so', JSON.parse(nat.state).hcAuto === false && /class="tgl" data-act="xhcauto"/.test(html()));
+                  check('turning it off says so', JSON.parse(nat.state).hcAuto === false && /class="tgl"[^>]* data-act="xhcauto"/.test(html()));
                   click({ 'data-act': 'xhcauto' });
                   flush(function () {
                   var s5 = JSON.parse(nat.state), hl = s5.log.filter(function (e) { return e.src === 'hc'; });

@@ -81,7 +81,7 @@ function supps() { return st().items.supplement.filter(function (x) { return !x.
   check('a medication taken earlier is listed and logged at the time given', m && m.med === true && m.tod === 'evening' && logs().length === 1 && logs()[0].at.slice(11) === '00:00' && logs()[0].name === 'Sertraline');
   check('back on the list, grouped by time of day', /Morning/.test(html()) && /Evening/.test(html()) && /50 mg · medication/.test(html()));
   click('fpat', d + 'T08:00');
-  check('picking a quick time says so', /taken at 8:00/.test(html().replace(/<[^>]+>/g, '')));
+  check('picking a quick time says so', /Supplements8:00 AM/.test(html().replace(/<[^>]+>/g, '')));
   click('fsupp', supps().filter(function (x) { return x.name === 'Creatine'; })[0].id);
   var c = logs().filter(function (e) { return e.name === 'Creatine'; })[0];
   check('a tap marks it taken at the picked time', c && c.at === d + 'T08:00' && c.dose === 5 && c.unit === 'g');

@@ -372,12 +372,12 @@ try {
     for (const k of ['sleep','heart','bp','move','fit','food','body','labs','mind','priv']) {
       if (k === 'mind' || k === 'priv') await act('bsheet','more');
       await act('vtopic',k); await capture('health-'+k);
-      assert.ok(await page.evaluate(() => [...document.querySelectorAll('#view .card, #view .hl-read, #view .hl-days button, #view .hl-tiles button, #view .hl-next button')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'nothing spills on the '+k+' page at '+width);
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('#view .card, #view .hl-read, #view .hl-days button, #view .hl-tiles button, #view .qr, #view .qf > summary, #view .hl-next button')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'nothing spills on the '+k+' page at '+width);
       await act('vback');
     }
     await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-help');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.matches('.hl-i') && e.scrollWidth <= e.clientWidth+11 /* its tap area reaches into the padding */ || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
-    await tab('trends'); await act('vtopic','sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
+    await tab('trends'); await act('vtopic','sleep'); await fold('ways:sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.pt-part')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'the points of a score are listed at '+width);
     await page.locator('#view .shead [data-act="vpts"]').click();
     await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('vusual'); await capture('trends-usual');
@@ -406,18 +406,18 @@ try {
     await tab('trends'); await act('bsheet','more'); await act('vbrowse'); await page.locator('#tq').click();
     assert.ok(await page.locator('#tq').evaluate(el => document.activeElement === el));
     await page.locator('#tq').fill('heart'); await capture('trends-search');
-    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'tq' && document.querySelectorAll('#tlist .trow').length >= 2 && !document.querySelector('#tlist .ptile')), 'search keeps the cursor and narrows the list at '+width);
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'tq' && document.querySelectorAll('#tlist .trow').length >= 2 && !document.querySelector('#tlist .pn')), 'search keeps the cursor and narrows the list at '+width);
     await act('vopen','recovery:rhr');
     assert.equal(await page.locator('.ex-name h2').textContent(), 'Resting heart rate', 'a found metric becomes the chart at '+width);
     await tab('trends'); await act('bsheet','more'); await act('vbrowse'); await act('vgrp','move'); await capture('trends-browse');
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .ptile, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.trow, .pn, .mgh')].every(e => e.scrollWidth <= e.clientWidth+1)), 'no metric row spills sideways at '+width);
     await act('vopen','activity:steps'); await capture('trends-movement');
     const picked = () => page.locator('.ex-range [aria-pressed="true"]').getAttribute('data-range');
     await page.locator('[data-range="30"]').click();
     await act('vback'); await act('vopen','recovery:hrv');
     assert.equal(await picked(), '30', 'the range stays when the metric changes');
     await act('vback');
-    await page.locator('.ptile[data-id="recovery:hrv"]').click(); await capture('trends-area');
+    await page.locator('.pn[data-id="recovery:hrv"]').click(); await capture('trends-area');
     assert.ok(await chartFits(), 'a chart opened from the list fits on screen at '+width);
     assert.match(await page.locator('.ex-card .hl-i').textContent(), /Heart rate variability/, 'the chart says what its number is at '+width);
     // Seven weekday columns inside their card, wide enough to read.
@@ -481,7 +481,7 @@ try {
     await act('mckopen','dental'); await capture('checkups-had-it');
     await act('mback'); await act('mback');
     await capture('today-after-gym');
-    await tab('trends'); await act('vtopic','fit'); await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
+    await tab('trends'); await act('vtopic','fit'); await fold('ways:fit'); await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
     await act('mbalsore','legs'); await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('balance-end');
     const whole = () => page.evaluate(() => { const b = document.querySelector('.bal-run .btn').getBoundingClientRect(), l = [...document.querySelectorAll('.bal-run button')].pop().getBoundingClientRect(); return b.height >= 44 && l.bottom <= innerHeight && getComputedStyle(document.getElementById('tabs')).display === 'none'; });
     await act('mbalgo'); await capture('balance-move'); assert.ok(await whole(),'a move fits the screen at '+width);
