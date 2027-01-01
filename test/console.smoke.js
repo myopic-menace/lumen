@@ -268,7 +268,7 @@ var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, step
 A = app(S, { clock: { now: NOON } });
 // 0.58: Movement is not a dash here: yesterday's steps and calories carry into today's rolling 24 hours.
 check('no night yet today: Sleep is a dash and Readiness has no number, each with the reason', count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
-check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is Yesterday: readiness \d+, sleep score \d+\./.test(A.text()), A);
+check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is yesterday’s: readiness \d+, sleep score \d+\./.test(A.text()), A);
 check('steps that are there still count, in the Movement sheet', (A.click('bsheet', 'move'), /500 of/.test(A.text())) && (A.click('bclose'), true), A);
 S = nights(fresh(), DAY, 40); delete S.days[DAY].steps; delete S.days[DAY].activeCal;
 A = app(S, { clock: { now: NOON } });
@@ -387,10 +387,10 @@ check('gives no score and invents none', /Your score is still filling in/.test(A
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && (A.click('bsheet', 'more'), ['mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"'))) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
-[['heart', 71], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
+[['heart', 69], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
 A.click('bsheet', 'more'); check('What would help is under More', /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
-check('0.97: with too few days either way a suggestion says so and shows no bars', /\+13 Readiness [^]*?HRV[^.]*\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Today: \d+ easy minutes \+8 Movement [^]*?0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\./.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /\+1[45] Readiness [^]*?HRV[^.]*\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Today: \d+ easy minutes \+8 Movement [^]*?0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\./.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -611,7 +611,7 @@ clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Monday, Dec 14/.test(A.text()), A);
 // 0.58: readiness and sleep wait for the night; Movement carries most of yesterday into the new day's rolling 24 hours.
-check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && /The newest night is Yesterday/.test(A.text()), A);
+check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && /The newest night is yesterday’s/.test(A.text()), A);
 check('and no steps yet, not yesterday\'s 9,100', !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && (A.ring('activity'), /9,100 steps/.test(A.text())) && (A.click('bclose'), true), A);

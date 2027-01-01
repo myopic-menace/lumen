@@ -96,8 +96,14 @@ bars, then one card: this week's targets for it, what would help, every reading,
 it. A page without a main number has its readings open. The two subjects beside it are at the bottom, or a sideways swipe away. Every number belongs to one subject
 (`subjOf`), so nothing is listed twice.
 
+A tile with a "!" has its reason as the first line on its page ("Why it needs work"), never inside a fold. The Heart tile needs
+work whenever the roadmap asks for a doctor about a heart rate that has climbed for months (`roadSlide`), however good the morning.
+With nothing logged, the page offers the first entry instead of a list of what is missing. Readings, lifts and the last fold stay
+open once opened, until Lumen closes (`foldKept`). The tiles are three across at every phone width.
+
 **Seven days** is the first range, compared with "your usual", the four weeks before. Longer ranges compare with the same
-stretch before. The range goes back to seven days when the tab is tapped.
+stretch before. The range goes back to seven days when the tab is tapped. A number with
+too few readings in seven days (food included) opens on the shortest range with a chart, and one with no chart at all has no ranges.
 
 **An explanation** sits behind a small i (`why`), never on the page itself. Symbols follow [SYMBOLS.md](SYMBOLS.md).
 
@@ -166,7 +172,7 @@ source and whether it held up.
 - **Readiness:** heart rate asleep 46, HRV last night 27, HRV over 7 days 27. Temperature and breathing only take
   points off, up to 12.5 each (`off`), and 100 needs both. Each is judged against the person's
   own normal, which earns 78, so 100 is a great day for that person. How low the heart rate runs counts in Longevity only. Normal is
-  the 60 nights before the last 7 (`normal`), or, with cycle tracking on, the same half of earlier cycles (`sameHalf`).
+  the 60 nights before the last 7 (`normal`), less a spell of far-off nights that is over (`ordinary`: an illness two weeks ago made a strained night read 62, now 46, and 37 to 39 with no illness), or, with cycle tracking on, the same half of earlier cycles (`sameHalf`).
   Only warmth costs temperature points. Two illness signs stop it at 40, early estimates too, and one of them has to be temperature or
   breathing. Drinks the evening before are mentioned and change nothing. A fast heart with a low HRV far off normal, or for two nights, only says to take it easy (`illness().easy`).
   A short night limits it (`C.short`, naps counted): 3 h stops it at 30, 4 h at 45, 5 h at 55, 6 h at 85, no limit from

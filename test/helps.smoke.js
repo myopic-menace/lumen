@@ -25,7 +25,7 @@ const te = /data-act="vhelptry" data-id="(\w+)"/.exec(A.html()); check('an idea 
   if (te) { A.click('vhelptry', te[1]); check('which starts that very experiment, and Undo ends it', A.st().tryout.now.id === 'breathe' && /Testing this now/.test(A.text()) && (A.undo(), !A.st().tryout.now), JSON.stringify(A.st().tryout)); }
   A.back(); check('back closes the sheet', !/class="sheetwrap/.test(A.html()));
   A.click('vtab', 'help');
-  check('the card under What would help gives the same thing to try, not “no clear pattern”', /Last meal by 7:30 PM [^]*?Heart rate asleep\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()), A.text());
+  check('the card under What would help gives the same thing to try, not “no clear pattern”', /Last meal by 7:30 PM [^]*?Most points lost: heart rate asleep\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()), A.text());
 }
 { const S = person(i => i < 7 ? 66 : 63); for (let i = 1; i < 15; i++) LS.add(S, 'food', { name: 'Supper', meal: 'dinner', qty: 1, unit: 'plate', kcal: 600 }, { at: add(T, -i) + 'T17:00' }); for (let i = 0; i < 7; i++) Object.assign(S.days[add(T, -i)], { total: 19800, hrv: 30, bedStart: add(T, -i - 1) + 'T' + (i % 2 ? '21:10' : '23:59') + ':00-07:00' });
   const A = open(S); A.tab('trends'); A.click('vtab', 'help'); const titles = (A.html().match(/class="pt-top"><span><b>([^<]+)/g) || []).map(x => x.split('<b>')[1]);
