@@ -3148,6 +3148,11 @@
     if (!S.sample) add('Go to','Checkups','Visits, screenings and vaccines due','clip','peri','checkups vaccines shots flu tetanus dentist dental eye exam screening mammogram colon due preventive',()=>metAct('mopen','checks'));
     if (!S.sample) add('Go to','Balance and mobility','Five moves after the gym, and the one-leg stand','walk','violet','balance mobility stretch stretching flexibility one leg stand test hip ankle',()=>metAct('mopen','balance'));
     if (!S.sample) add('Go to','Longevity roadmap','Your steps this week, blood work and fitness check','flag','aqua','this week roadmap focus plan goal longevity look-back fitness check',()=>{ go('today'); metAct('mopen','roadmap'); });
+    // Each Health page by its own name. Bathroom and care stays out: private things are not put forward here.
+    if (!S.sample) { const say={sleep:'nights bedtime nap',heart:'recovery hrv pulse resting heart rate readiness illness temperature oxygen stress',bp:'bp systolic diastolic hypertension pressure',move:'steps cardio activity calories',fit:'vo2 strength push-ups grip lifting fitness test',food:'nutrition diet protein calories',body:'waist body fat bmi',labs:'labs blood test cholesterol ldl hdl triglycerides a1c glucose vitamin d',mind:'energy stress feelings'};
+      SUBJ.filter(x=>!x.quiet).forEach(x=>add('Go to',x.n,'Health page',x.ic,x.c,say[x.k]+' health',trend('vtopic',x.k)));
+      add('Go to','Saved foods and recipes','Everything you saved to log again','food','teal','foods recipe recipes meals favorites',()=>{ go('log'); LLA.llpage('fopen|food'); });
+      add('Go to','Appointment summary','To show a doctor','clip','aqua','doctor visit clinic appointment medicines medications list',()=>{ go('log'); LLA.llpage('fopen|care'); careAct('fkgo','visit'); }); }
     add('Go to','What would help','What costs your scores the most','bars','teal','points score sleep readiness movement improve costing tips',trend('vtab','help'));
     add('Go to','This week against your usual','Sleep, recovery and movement','cal','teal','overview trend week',trend('vusual',''));
     add('Go to','Targets','Where this week stands','target','teal','goals',trend('vtab','targets'));
@@ -3160,14 +3165,21 @@
     Object.keys(SETPAGES).forEach(k=>add('Settings',SETPAGES[k],'Settings','grid','peri','setting settings '+(SET_SYN[k]||''),()=>toSettings(k)));
     return P;
   }
+  // True for words that only reached a food by resembling one: "recipe" is not fried chicken.
+  function soundsLike(q) {
+    let i; try { i=hear(q).items; } catch (e) { return false; }
+    return i.length===1 && i[0].type==='food' && !/\d/.test(q) && (!!i[0].like || !q.split(/\s+/).some(w=>w.length>2 && i[0].label.toLowerCase().includes(w.replace(/s$/,''))));
+  }
   function jumpList() {
     const q=jumpQ.trim().toLowerCase(); jumpHits=[];
     if (!q) return '<p class="hint jump-hint">Find something to log, any screen or reading, or a setting. Try sleep, coffee or ring.</p>';
     let log=S.sample ? '' : eventOptions(today(),q);
-    if (/No matching events/.test(log)) log='';
+    const words=q.split(/\s+/), rank=p=>{ const t=p.t.toLowerCase(), k=(p.keys+' '+p.sub).toLowerCase(); return t===q || p.sub==='Health page' && k.split(' ').includes(q) ? -1 : t.startsWith(q) ? 0 : t.includes(q) ? 1 : k.includes(q) ? 2 : words.every(w=>w.length>2 && (t+' '+k).includes(w)) ? 3 : 9; };
+    const once={}, hits=jumpPlaces().map(p=>({p,r:rank(p)})).filter(x=>x.r<9).sort((a,b)=>a.r-b.r).map(x=>x.p).filter(p=>{ const k=p.t+'|'+p.sub; return !once[k] && (once[k]=1); });
+    // A question, or the name of a page, is not a food that sounds like it.
+    if (log && (hits.length || /^(?:why|how|what|when|where|who|is|can|does)\b/.test(q)) && soundsLike(q)) log=eventOptions(today(),q,true);
+    if (/No matching events|ll-cant/.test(log)) log='';
     if (log) log='<div class="kicker">Log</div>'+log;
-    const rank=p=>{ const t=p.t.toLowerCase(); return t.startsWith(q) ? 0 : t.includes(q) ? 1 : (p.keys+' '+p.sub).toLowerCase().includes(q) ? 2 : 9; };
-    const hits=jumpPlaces().map(p=>({p,r:rank(p)})).filter(x=>x.r<9).sort((a,b)=>a.r-b.r).map(x=>x.p);
     const row=p=>{ jumpHits.push(p); return '<button class="simple-row" data-act="au-go" data-id="'+(jumpHits.length-1)+'">'+badge(p.icon,p.tone,true)+
       '<span><b>'+esc(p.t)+'</b><small>'+esc(p.sub)+'</small></span>'+CHEV+'</button>'; };
     const group=(g,n)=>{ const L=hits.filter(p=>p.g===g).slice(0,n); return L.length ? '<div class="kicker">'+g+'</div>'+L.map(row).join('') : ''; };
@@ -6275,9 +6287,9 @@
   }
   /* 37.4 The Log search box also finds Settings pages and Trends metrics, by name or a few plain synonyms.
      Private areas (bathroom, sexual health) are never offered here. */
-  var SET_SYN = { you: 'goals units metric imperial lb kg profile', wind: 'night mode colors dark bedtime wind down sleep nudge reminder',
+  var SET_SYN = { you: 'goals units metric imperial lb kg profile sleep weight calories', wind: 'night mode colors dark bedtime wind down sleep nudge reminder',
     away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', hc: 'health connect sync steps import', food: 'food lookup barcode online',
-    export: 'export backup restore github folder csv', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
+    export: 'export backup restore import delete privacy data github folder csv', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
     words = words.filter(function (w) { return w.length > 2; });
     if (!words.length) return [];
@@ -7895,7 +7907,7 @@
 
   /* The plus sheet, and the search from every tab. Nothing typed: one-tap amounts and every kind as a tile. Typed: what the
      words say, then kinds, numbers, sizes, symptoms, your supplements, foods and tags that match. Nothing here is logged unseen. */
-  function eventOptions(d, query) {
+  function eventOptions(d, query, plain) { // plain: only what has that name, nothing guessed from the words
     const term = query.trim(), q = term.toLowerCase();
     if (!term) return llTaps() + '<div class="ll-tiles">' + llFront().map(k => '<button class="ll-tile" data-act="llkind" data-id="' + k[0] + '">' + ic(k[1]) + '<span>' + esc(k[2]) + '</span></button>').join('') + '</div>' + (ll.kinds ? '' : '<div class="ll-links"><button class="linkbtn" data-act="llkinds">Everything else</button></div>');
     let rows = llKinds().filter(k => llHit(q, k[2]) || llHit(q, k[3])).slice(0, 5).map(k => llLi('llkind', k[0], k[2], '', 'chev', '<em class="ll-ki">' + ic(k[1]) + '</em>')).join('');
@@ -7910,12 +7922,12 @@
       rows += LS.items(S, 'food').filter(match).slice(0, 5).map(f => llLi('lpickfood', f.id, f.name, foodPortion(f))).join('');
       rows += LS.allTags(S).filter(match).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
-    const said = term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
+    const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
-    if (term.length >= 4) {
+    if (term.length >= 4 && !plain) {
       const r = hear(term);
-      none = r.left.length && !r.unknown.length ? '<p class="muted">' + (r.other ? 'Lumen can’t log that from words. Clear the box to pick it from the list.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(q) ? none + guessRow(query) : none;
+      none = r.left.length && !r.unknown.length ? '<p class="muted ll-cant">' + (r.other ? 'Lumen can’t log that from words. Clear the box to pick it from the list.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(q) ? none + guessRow(query) : none;
     }
     return none;
   }
