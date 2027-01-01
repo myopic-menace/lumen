@@ -165,7 +165,9 @@
     var was = prev && prev.steps ? prev.steps : [], rest = {}, cap = capacity(r), str = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
     Object.keys(prev && prev.rest || {}).forEach(function (k) { if (prev.rest[k] > 1) rest[k] = prev.rest[k] - 1; });
     was.forEach(function (s) { if (s.low >= MISFIT) rest[s.k] = REST; });
-    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && (sick || back || !!last && last.quiet >= 4 && last.free >= 5),
+    // No week for anything new: ill, just back, or after a busy one.
+    var full = sick || !!back || !!last && last.quiet >= 4 && last.free >= 5;
+    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && full,
       was: was.map(function (s) { return s.k; }).filter(function (k) { return rest[k] !== REST; }),
       tracks: cands.map(function (c) { var to = Object.assign({}, r, REACH[c.k](r, who)); return { k: c.k, area: c.area, cost: c.cost, to: to, met: Math.max(0, capacity(to) - cap), gain: c.value }; })
     }).forEach(function (o) { var c = cands.filter(function (y) { return y.k === o.k; })[0]; ['rank', 'worth', 'tiny', 'kept', 'wait', 'rest', 'lab', 'say'].forEach(function (f) { c[f] = o[f]; }); });
@@ -177,9 +179,9 @@
     // a level above average, or grows with no training logged, asks for nothing more than what already keeps it.
     var sp = typeof who.push === 'number' ? LG.strength(who.push, who.age, who.sex) : null;
     if (sp !== null && res.strength !== 'down' && (sp >= 80 || sp >= 58 && res.strength || res.strength === 'up' && r.str < 10)) enough.strength = true;
-    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, sick || back)); } });
+    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && !enough[c.area] && c.rank > 0 && !c.tiny && !c.wait) { areas[c.area] = 1; steps.push(way(c, cands, prev, opt, res, full)); } });
     // A way set aside comes back early only when there is nothing else to do.
-    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, sick || back)); });
+    if (!steps.length && !(sick || back)) cands.forEach(function (c) { if (!steps.length && c.rest && !c.tiny && c.rank > 0) steps.push(way(c, cands, prev, opt, res, full)); });
     // Steps and easy cardio are mostly the same walking: both at once only when cardio is a habit already and nothing else is worth the place.
     cands.forEach(function (c) { if (steps.length && steps.length < slots && c.k === 'steps' && !(opt.way || {}).cardio && steps.every(function (s) { return s.k !== 'steps'; }) && r.mod + 2 * r.vig >= 90 && !c.tiny && !c.wait) { c.extra = areas.cardio; steps.push(c); } });
     steps.forEach(function (s) { size(P, s, prev, sick, back, sick || back ? 0 : opt.light ? 0.6 : opt.size === 'less' ? LESS : 0, sick || back ? '' : opt.size); settle(s, r, res, prev); if (!s.paused && s.share < 1 && s.ask === s.to) s.ask = fitted(s, s.share); });
@@ -194,7 +196,7 @@
   function prevStep(prev, k) { return prev && prev.steps && prev.steps.filter(function (x) { return x.k === k; })[0] || null; }
   /* ---------- which way to the same result ----------
      An area's best step is its usual way. The person can pick another (opt.way), and a result that has not moved after 8 weeks
-     of the same way gets a different one instead of more minutes, but never in a week of illness or the one after (hold), and never one set aside. sw: the Monday Lumen switched it; a pick made since then wins. */
+     of the same way gets a different one instead of more minutes, but never in a week of illness, the one after, or after a busy one (hold), and never one set aside. sw: the Monday Lumen switched it; a pick made since then wins. */
   var STUCK = 8, LIFT = ['gym', 'home', 'work'];
   function way(best, cands, prev, opt, res, hold) {
     var area = best.area, old = prev && prev.steps && prev.steps.filter(function (x) { return (x.area || AREA[x.k]) === area; })[0] || null, pick = (opt.way || {})[area] || null, flat = res[area] === 'held' || res[area] === 'down';
@@ -211,7 +213,7 @@
   }
   // After its size is worked out: weeks that count are counted, and results can hold it where it is.
   function settle(s, r, res, prev) {
-    if (!s.off && !/^(rest|return|light|resume)$/.test(s.state)) s.wk++;
+    if (!s.off && !/^(rest|return|light|resume)$/.test(s.state) && !(s.c !== null && s.c < 0.5)) s.wk++; // a way hardly done says nothing about whether it works
     if (s.paused || s.eased) return;
     var old = prevStep(prev, s.k), more = old && s.to > old.to;
     if (s.k === 'strength' && res.strength === 'up' && r.str >= 10) { var t = Math.max(15, Math.round(r.str / 5) * 5); if (t < s.to) { s.goal = s.ask = s.to = t; s.state = 'works'; } }
