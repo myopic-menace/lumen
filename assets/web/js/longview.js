@@ -48,14 +48,14 @@
   function hardSay(m) { var r = LD.rounds(m); return r[1] + ' rounds of ' + r[2] + ' minutes'; }
   function ask(s, m) {
     if (s.paused) return s.why === 'back' ? 'Waits out your first week back' : 'Resting until you feel well';
-    var ss = LD.sessions(s.k, s.ask), n = ss[0], len = ss[1];
+    var ss = s.len ? [s.n, s.len] : LD.sessions(s.k, s.ask), n = ss[0], len = ss[1];
     return s.k === 'regular' ? 'In bed within ' + Math.round(s.ask) + ' minutes of ' + clock(m.bed) : s.k === 'longer' ? hm(s.ask) + ' asleep, in bed by ' + clock(m.bed) :
-      s.k === 'easy' ? Math.round(s.ask) + ' minutes, ' + n + ' walks or rides of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len : s.k === 'strength' ? n + ' sessions of ' + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len + ' minutes' :
+      s.k === 'easy' ? Math.round(s.ask) + ' minutes, ' + (n === 1 ? 'one walk or ride of ' : n + ' walks or rides of ') + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len : s.k === 'strength' ? (n === 1 ? 'One session of ' : n + ' sessions of ') + (Math.abs(n * len - s.ask) > 1 ? 'about ' : '') + len + ' minutes' :
       s.k === 'hard' ? (n === 1 ? 'Once' : n === 2 ? 'Twice' : n + ' times') + ': ' + hardSay(s.ask) : num(s.ask) + ' steps a day';
   }
   function sizeName(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) + ' a night' : k === 'steps' ? num(v) + ' a day' : Math.round(v) + ' minutes a week'; }
   // Why this week's size is what it is, in one plain line, from what last week really was.
-  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short' };
+  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short', busy: 'The week got busy', ill: 'You were unwell for part of it' };
   function did(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) : k === 'steps' ? num(v) + ' steps a day' : Math.round(v) + ' minutes'; }
   function goal(k, v) { return k === 'regular' || k === 'longer' ? did(k, v) : k === 'steps' ? num(v) : String(Math.round(v)); }
   function size(s) {
@@ -65,7 +65,7 @@
       slip: was + 'One short week after good ones changes nothing.', spared: was + (REASON[s.why] || 'There was a reason') + ', so the goal stays and nothing is lost.', easier: was + 'It moves closer to what fits your weeks, and grows again from there.',
       floor: was + 'It is already small, so it stays. Any part of it helps.',
       top: was + 'This is the top. More would not add points.', hold: 'Same as last week. Nothing was counted against you.', resume: 'Back to the full size after an easier week.',
-      return: 'You had a break, so it starts smaller and steps back up. Nothing you missed is added.', light: 'You chose a lighter week. The full size comes back on Monday.' }[s.state] || '';
+      return: 'You had a break, so it starts smaller and steps back up. Nothing you missed is added.', light: 'You chose a lighter week. The full size comes back after it.', same: 'You chose the same size again.', more: 'You chose a bit more, so it grows by a safe step.' }[s.state] || '';
   }
   // How far along this week is, 0 to 1, and in words.
   function part(s, m) {
@@ -120,7 +120,7 @@
     return t ? '<div class="lr-soft">' + t + '</div>' : '';
   }
   // What a week did to a step, for the look-back: how close it came, then what the next plan does about it.
-  var NEXT = { up: 'grows a little', fast: 'grows more than usual', nudge: 'grows by a small step', close: 'stays the same', met: 'stays the same', settle: 'stays put for a week', slip: 'stays the same', spared: 'stays the same', easier: 'moves closer to what fits', floor: 'stays the same', top: 'is at the top', hold: 'stays the same', 'return': 'restarts smaller', light: 'is lighter for a week' };
+  var NEXT = { up: 'grows a little', fast: 'grows more than usual', nudge: 'grows by a small step', close: 'stays the same', met: 'stays the same', settle: 'stays put for a week', slip: 'stays the same', spared: 'stays the same', easier: 'moves closer to what fits', floor: 'stays the same', top: 'is at the top', hold: 'stays the same', 'return': 'restarts smaller', light: 'is lighter for a week', same: 'stays the same, as you chose', more: 'grows a bit more, as you chose' };
   function look(m) {
     var L = m.look; if (!L) return '';
     var got = function (g) { return L.steps.filter(function (s) { return s.got === g; }).length; }, all = got('all'), near = got('close'), n = L.steps.length, off = L.sick || L.away, nw = L.added.map(function (k) { return lc(NAMES[k]); });
@@ -224,7 +224,7 @@
 
   /* ---------- a step's own page ---------- */
   function strip(s, m) {
-    var f = LD.FIELD[s.k], left = f ? Math.ceil(Math.max(0, s.ask - m.done[f]) / LD.sessions(s.k, s.ask)[1] - 0.2) : 0, len = f ? LD.sessions(s.k, s.ask)[1] : 0;
+    var f = LD.FIELD[s.k], len = f ? s.len || LD.sessions(s.k, s.ask)[1] : 0, left = f ? Math.ceil(Math.max(0, s.ask - m.done[f]) / len - 0.2) : 0;
     var open = m.week.filter(function (d) { return !d.past && !(f && d[f] >= 5); }), pick = {};
     if (f && !s.paused && left > 0 && open.length) { left = Math.min(left, open.length); for (var i = 0; i < left; i++) pick[open[Math.min(open.length - 1, Math.floor((i + (left < open.length ? 0.5 : 0)) * open.length / left))].d] = 1; }
     return '<div class="lr-days">' + m.week.map(function (d) {

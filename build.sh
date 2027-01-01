@@ -105,6 +105,8 @@ TZ=America/Denver node test/notice.smoke.js | tail -1
 node test/helps.test.js | tail -1
 node test/longevity.test.js | tail -1
 node test/longplan.test.js | tail -1
+node test/longlife.test.js | tail -1
+TZ=America/Denver node test/longlife.smoke.js | tail -1
 node test/longpick.test.js | tail -1
 node test/longfront.smoke.js | tail -1
 node test/longday.test.js | tail -1

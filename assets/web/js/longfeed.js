@@ -27,7 +27,7 @@
       var b = r && SC.signal(r, 'hrAvg'); if (b) bpm.push(b);
       if (r && typeof r.steps === 'number' && r.steps >= 0 && !(x.rest && x.rest(d))) steps.push(r.steps);
       if (t) { o.mod += t.mod || 0; o.vig += t.vig || 0; o.str += t.str || 0; if (t.mod || t.vig || t.str) any = true; }
-      var isIll = !!(x.ill && x.ill(d)), isAway = !!(x.away && x.away(d)); if (isIll) ill++; if (isAway) away++; if (isIll || isAway) lost++;
+      var isIll = !!(x.ill && x.ill(d)), isAway = !!(x.away && x.away(d)); if (isIll) ill++; if (isAway) away++; if (isIll || isAway || x.signs && x.signs(d)) lost++;
       if (!isIll && !isAway && (t ? (t.mod || 0) + (t.vig || 0) + (t.str || 0) : 0) < 10) { run++; o.quiet = Math.max(o.quiet, run); } else run = 0;
       // The night before a day away was at home; the one that ends on it, or on the day home, was not.
       if (isAway && x.away(add(d, -1))) out++; else if (r && r.total > 0 && !r.sleepEstimated) { hh.push(r.total / 3600); if (m !== null) hm.push(m); } if (x.minimum && x.minimum(d)) o.min++; if (x.sore && x.sore(d)) o.sore++;

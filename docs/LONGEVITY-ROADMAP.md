@@ -61,7 +61,31 @@ curves it picks by, so it shows the rules do what they mean to, not that they ar
 
 - Hard minutes open after 4 weeks of 120 easy minutes and two safety questions. A yes to either means a doctor first.
 - Tops, past which more adds no points: 300 easy minutes, 75 hard, 90 strength, 10,000 steps (8,000 from age 60), 7.5 hours.
-- Illness pauses training and the next week restarts at about 60%. Travel does not count as missed.
+- Illness pauses training, and a break is followed by smaller weeks that step back up (see When life gets in the way). Travel does not count as missed.
+
+## When life gets in the way
+`longlife.js` works out what kind of day it is from the log, the nights and the dates away, so nobody has to say so. The
+first that fits wins: ill, away, busy, coming back, lost days. What was missed is never added to what comes next.
+
+- **Two spare days a week** (Everett's pick, Jan 1 2027). `longday.split()` joins sessions so a week has five at most. Today is
+  free when yesterday was not and both spare days are still there; the last one is kept for whatever comes up.
+- **Lost days.** A day ill or away (planned ones too) makes the week smaller: one costs nothing, then a sixth each.
+- **Ill.** Rest. After two days or more, short and easy for as many days as it lasted, a week at most.
+- **Coming back** (`back()`, shares of the goal): one idle week 80%; one ill week 60, 80; two or three weeks off 50, 70; four or
+  more 50, 70, 80, 90. A week back that goes as well as before skips a step. The goal itself is kept after one or two weeks.
+  Hard minutes wait out the first week. The steps follow the 50/30/20/10 rule written for athletes (CSCCa and NSCA, 2019), and
+  a goal can be kept because endurance holds for weeks on little (Spiering et al., 2021). The exact shares are a judgment.
+- **Busy** (his pick). Two planned days gone by undone make the rest of the week short: two times 15 easy minutes and two times 10 of
+  strength. "Back to full size" undoes it for the week. A quiet run longer than usual carries over until the first session.
+- **Away** (his pick). A 15 minute walk, or 10 minutes in the room, always a bonus. A night in a time zone two hours or more from
+  home counts as away by itself.
+- **Set days.** Three weeks of training on the same two or three days, such as weekends, and the week is built from those.
+- **Next week's size** (his pick), chosen on Sunday: easier is 80% for a week, same holds the goal, a bit more adds one safe
+  step. Illness, a break and a week under 6 hours of sleep still win.
+- **Not today** moves the day's session to the next free day, or lets it go. **Shorter** makes it ten minutes.
+- `S.longPlan` keeps the taps: `full`, `size` ({ week, v }), and for one day `skip`, `short`, `room`. `roadModel()` hands the page `now`,
+  `dots`, `spare`, `size`, `sizeOn` and `life`.
+- `test/longlife.smoke.js` plays weeks of each kind through the real app.
 
 ## Goals that follow what really happened
 
