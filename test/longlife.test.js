@@ -40,7 +40,7 @@ t('a week played day by day: one missed day is covered, two leave most of it, an
 });
 t('the marks for the week agree with what each day will be asked', () => {
   assert.deepEqual(L.dots({ done: [], lost: [], dow: 0, need: 4, today: 'plan' }), ['plan', 'spare', 'plan', 'plan', 'plan', 'plan', 'spare']);
-  assert.deepEqual(L.dots({ done: [true, false], lost: [0, 0, 0, 0, true, true, 0], dow: 2, need: 1, today: 'done' }), ['done', '', 'done', 'spare', '', '', 'plan']);
+  assert.deepEqual(L.dots({ done: [true, false], lost: [0, 0, 0, 0, true, true, 0], dow: 2, need: 1, today: 'done' }), ['done', '', 'done', 'plan', '', '', 'spare']);
 });
 t('someone with set days is asked on those days only', () => {
   const we = []; for (let i = 0; i < 28; i++) { const dow = ((6 - i) % 7 + 7) % 7; we.push({ dow, min: dow >= 5 ? 40 : 0 }); }

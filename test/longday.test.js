@@ -72,9 +72,9 @@ t('a result never moves the score; it reorders, or holds hard minutes back', () 
   for (let i = 0; i < 1000; i++) {
     const who = { age: 20 + Math.floor(R() * 50), sex: R() < 0.5 ? 'm' : 'f', okHard: true, vo2: R() < 0.5 ? 25 + R() * 25 : undefined, vo2wk: 3 }, W = weeks({ sd: 20 + R() * 70, h: 5.6 + R() * 2, mod: Math.floor(R() * 300), vig: Math.floor(R() * 60), str: Math.floor(R() * 90), steps: 3000 + Math.floor(R() * 8000), bpm: 48 + R() * 25 }, 13);
     const x = lab([['LDL-C', 60 + R() * 140, 1], ['HbA1c', 4.8 + R() * 1.8, 1], ['Triglycerides', 50 + R() * 200, 1], ['Systolic BP', 100 + R() * 50, 1], ['Hemoglobin', 10 + R() * 7, 1, 12, 17]].filter(() => R() < 0.7)), a = LP.plan({ who, weeks: W }), b = LP.plan({ who: Object.assign({ labFx: x.fx }, who), weeks: W });
-    assert.equal(a.score.raw, b.score.raw); if (x.fx.noHard) assert.ok(!b.steps.some(s => s.k === 'hard')); else lost = Math.max(lost, a.steps.reduce((q, s) => q + s.gain, 0) - b.steps.reduce((q, s) => q + s.gain, 0));
+    assert.equal(a.score.raw, b.score.raw); if (x.fx.noHard) assert.ok(!b.steps.some(s => s.k === 'hard')); else lost = Math.max(lost, a.steps.reduce((q, s) => q + s.worth, 0) - b.steps.reduce((q, s) => q + s.worth, 0));
   }
-  assert.ok(lost < 6, 'leaning gave up ' + lost);
+  assert.ok(lost < 0.08, 'leaning gave up ' + lost);
 });
 t('new results are compared with the last ones, past normal wobble', () => {
   const r = lab([['LDL-C', 128, 14], ['HbA1c', 5.6, 14], ['LDL-C', 99, 1], ['HbA1c', 5.5, 1]]).rows; assert.equal(r.find(x => x.name === 'LDL-C').moved, 'better'); assert.equal(r.find(x => x.name === 'HbA1c').moved, 'same');

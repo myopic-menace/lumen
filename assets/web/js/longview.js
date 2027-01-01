@@ -22,7 +22,7 @@
   function list(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 
   var NAMES = { regular: 'A steadier bedtime', longer: 'A little more sleep', easy: 'Easy cardio', hard: 'Hard minutes', strength: 'Strength', steps: 'More steps' };
-  var WHY = {
+  var WHY = { // the longer reasons, for each step's own page
     regular: 'Regular nights go with a longer life even more clearly than long ones, and timing is a third of your sleep points.',
     longer: 'You average under 7 hours 15 minutes. The step is about 15 minutes at a time, so it holds.',
     easy: 'Cardio fitness is the biggest part of your score, and easy minutes are what build it.',
@@ -137,10 +137,15 @@
     if (!s) return !m.r ? '' : '<div class="glass card lr-big"><span class="kicker">Hold</span><h2>Nothing new this week</h2><p>Everything that still earns points is in place. Keep your week as it is. Lumen speaks up if something slips.</p>' + (m.day && m.day.kind === 'push' ? '<p class="lr-day">' + dayLine(m) + '</p>' : '') + '</div>';
     var w = worth(s), d = dayLine(m);
     return '<div class="glass card lr-big"><span class="kicker">This week’s step</span><h2>' + NAMES[s.k] + '</h2><p class="lr-ask">' + ask(s, m) + '</p>' + (s.paused ? '' : '<i class="lr-bar"><u style="width:' + (part(s, m) * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>' + progress(s, m) + '</span><span>' + (w ? w + ' in 3 months' : '') + '</span></div>') +
-      (d ? '<p class="lr-day">' + d + '</p>' : '') + '<p>' + WHY[s.k] + '</p><button class="btn ghost" data-act="mroadstep" data-id="' + s.k + '">See how</button></div>';
+      (d ? '<p class="lr-day">' + d + '</p>' : '') + '<p>' + esc(s.say || WHY[s.k]) + '</p><button class="btn ghost" data-act="mroadstep" data-id="' + s.k + '">See how</button></div>';
+  }
+  // What comes before the week's step: a slide, one short check, or something past sleep and exercise (longpick.js front).
+  function top(m) {
+    var f = m.front; if (!f || f.kind === 'step') return '';
+    return '<div class="glass card lr-big"><span class="kicker">' + (f.kind === 'check' ? 'One short check' : 'First') + '</span><h2>' + esc(f.step) + '</h2><p>' + esc(f.why) + '</p><button class="btn" data-act="' + f.act + '" data-id="' + esc(f.id) + '">' + esc(f.btn) + '</button>' + f.alts.map(function (a) { return '<button class="btn ghost" data-act="' + a.act + '" data-id="' + esc(a.id) + '">' + esc(a.btn) + '</button>'; }).join('') + '</div>';
   }
   function once(m) {
-    var L = m.plan.once.filter(function (o) { return o.k !== 'about' || !m.sample; }); if (!L.length) return '';
+    var L = m.plan.once.filter(function (o) { return (o.k !== 'about' || !m.sample) && (!m.front || o.k !== 'size' && o.k !== 'test'); }); if (!L.length) return '';
     return '<h2 class="lr-sec">Do once</h2>' + card(L.map(function (o) {
       var x = { about: ['mroadabout', 'Add your age and sex', 'Cardio fitness is judged against people like you.', '1 minute'], nights: ['', 'Wear the ring at night', m.haveNights + ' of 28 nights so far. Your score starts then.', 'By itself'], weeks: ['', 'Keep logging workouts', o.have + ' of 6 weeks of movement so far.', 'By itself'],
         test: ['mroadfit', o.redo ? 'Take a new fitness test' : 'Add a fitness test', (o.redo ? 'Your last one is over a year old. ' : 'Your cardio fitness is an estimate, and the score stops at 90 with one. ') + (o.how === 'run' ? 'A timed 1.5 mile run gives a real number, which could be lower or higher.' : m.walkTest ? 'A timed walk gives a better number, which could be lower or higher.' : 'If you had one in the last year, type it in.'), o.how === 'run' ? '20 minutes' : ''],
@@ -169,7 +174,7 @@
   }
   function later(m) {
     var P = m.plan, L = P.later.map(function (s) {
-      var sub = s.locked ? (s.gate.lab ? (s.gate.why === 'symptoms' ? 'Waits until a doctor has checked the symptom you logged' : s.gate.why === 'pressure' ? 'Waits until your blood pressure is lower' : 'Waits until your doctor has seen your hemoglobin') : s.gate.weeks >= 4 ? 'Opens after two safety questions' : 'Opens after 4 weeks of 120 easy minutes. ' + s.gate.weeks + ' so far') : 'Next size: ' + sizeName(s.k, s.to), w = worth(s);
+      var sub = s.locked ? (s.gate.lab ? (s.gate.why === 'symptoms' ? 'Waits until a doctor has checked the symptom you logged' : s.gate.why === 'slide' ? 'Waits while your heart rate asleep is up' : s.gate.why === 'pressure' ? 'Waits until your blood pressure is lower' : 'Waits until your doctor has seen your hemoglobin') : s.gate.weeks >= 4 ? 'Opens after two safety questions' : 'Opens after 4 weeks of 120 easy minutes. ' + s.gate.weeks + ' so far') : 'Next size: ' + sizeName(s.k, s.to), w = worth(s);
       return row('', '', NAMES[s.k], sub, w ? em(w.replace(' point', '<br>point')) : '');
     });
     P.keep.filter(function (k) { return k.full; }).forEach(function (k) { L.push(row('', '', NAMES[k.k], 'Already where it should be. Just keep it', ic('check'))); });
@@ -179,7 +184,7 @@
 
   function page(m) {
     var o = m.plan.steps.slice(1);
-    return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + (m.sunday ? look(m) : '') + big(m) +
+    return '<div class="lr-top"><b class="sk-num">' + (m.score === null ? '–' : m.score) + '</b>' + course(m) + '</div>' + mood(m) + (m.sunday ? look(m) : '') + top(m) + big(m) +
       (o.length ? '<h2 class="lr-sec">Also this week</h2>' + card(o.map(function (s) { return row('mroadstep', s.k, NAMES[s.k], ask(s, m), ic('chev'), s.paused ? undefined : part(s, m)); }).join('')) : '') +
       (m.sunday ? '' : look(m)) + once(m) + (m.tryout ? tryCard(m.tryout) : '') + '<div class="lr-folds">' + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
       fold(m, 'fit', 'Monthly fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : 'Show', function () { return check(m); }) +

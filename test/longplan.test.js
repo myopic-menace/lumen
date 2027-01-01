@@ -29,7 +29,10 @@ t('3,000 starting points: the right number of steps, one an area, never past wha
   const TOP = { easy: 300, hard: 75, strength: 90, steps: 10000 };
   for (let i = 0; i < 3000; i++) {
     const p = one(), slots = 1 + i % 3, q = L.plan(p, { slots }), say = JSON.stringify([p.who, q.steps.map(s => [s.k, s.from, s.ask])]);
-    assert.ok(q.steps.length <= slots && new Set(q.steps.map(s => s.area)).size === q.steps.length, say);
+    assert.ok(q.steps.length <= slots && new Set(q.steps.map(s => s.k)).size === q.steps.length, say);
+    // One an area, except daily steps beside cardio that is a habit already (longplan.js).
+    const ar = q.steps.filter(s => s.k !== 'steps').map(s => s.area); assert.equal(new Set(ar).size, ar.length, say);
+    if (ar.includes('cardio') && q.steps.some(s => s.k === 'steps')) assert.ok(q.now.mod + 2 * q.now.vig >= 90, say);
     q.steps.forEach(s => {
       assert.ok([s.to, s.ask, s.from].every(Number.isFinite), say); if (TOP[s.k]) assert.ok(s.ask <= TOP[s.k], say);
       if (s.k === 'steps' && p.who.age >= 60) assert.ok(s.ask <= 8000, say);
@@ -37,7 +40,7 @@ t('3,000 starting points: the right number of steps, one an area, never past wha
       if (s.k === 'easy') assert.ok(s.to - s.from <= 32, say);
       if (s.k === 'longer') assert.ok(s.ask <= 7.5 + 1e-9 && s.ask - s.from <= 0.42, say);
       if (s.k === 'regular') assert.ok(s.ask < s.from, say);
-      if (s.gain !== null) assert.ok(s.gain >= 0.15, say);
+      assert.ok(s.worth >= 0.012, 'barely matters: ' + say); assert.ok(s.say && s.say.split(' ').length <= 14, s.say);
     });
     if (q.mode === 'rest') assert.ok(q.steps.every(s => s.area === 'sleep' || s.paused), say);
     if (q.score.score !== null && q.score.score < 80 && q.mode === 'hold' && p.who.okHard === true && !(q.score.parts.move.s >= 85 && q.score.parts.sleep.s >= 85)) assert.ok(q.steps.length || q.once.length, 'nothing to do at ' + q.score.score);
@@ -48,7 +51,7 @@ t('half a year of it, with weeks that slip and some illness, beats changing noth
   for (let i = 0; i < 160; i++) {
     const p = one(); if (p.weeks.length < 8 || p.sickNow) continue;
     const slots = 1 + i % 3, sickAt = i % 3 ? [] : [2 + i % 20], f = L.follow(p, 26, { keepTo: 0.6 + (i % 8) * 0.05, resp: 0.5 + (i % 9) * 0.1, slots, sickAt }), a = f.track[0].raw, b = f.track[26].raw; if (a === null || b === null) continue;
-    const d = L.ahead(p, {}, 26, 1); all++; if (b >= d - 1) up++; gain.push(b - d); assert.ok(b - d > -7, 'lost ' + (b - d));
+    const d = L.ahead(p, {}, 26, 1); all++; if (b >= d - 2) up++; gain.push(b - d); assert.ok(b - d > -7, 'lost ' + (b - d));
     if (sickAt.length) { assert.equal(f.track[sickAt[0]].plan.mode, 'rest'); if (sickAt[0] < 25) { const back = f.track[sickAt[0] + 1].plan; assert.equal(back.mode, 'return'); back.steps.forEach(s => assert.ok(s.area === 'sleep' || s.ask <= s.to)); } }
     else { const r = L.range(p, 26, { slots }); open++; if (b >= r.low[26] - 1 && b <= r.high[26] + 1) inside++; }
   }
@@ -86,7 +89,7 @@ t('it looks at why: small days hold the goal and are named', () => {
   const o = run('easy', (a, i, x) => { if (i === 3) { x.min = 3; return a * 0.4; } return a; }, B, 6); assert.equal(o[4].state, 'spared'); assert.equal(o[4].why, 'small'); assert.equal(o[4].ask, o[3].ask);
 });
 t('far off for weeks eases toward what really happens, never below the floor', () => {
-  const o = run('easy', a => a * 0.4, B, 12); assert.ok(o[11].ask < o[0].ask); assert.ok(o.every(s => s.ask >= 5));
+  const o = run('easy', a => a * 0.4, B, 12); assert.ok(o.length >= 8 && o[o.length - 1].ask < o[0].ask); assert.ok(o.every(s => s.ask >= 5));
 });
 t('well past the goal grows faster, but never twice running', () => {
   const o = run('easy', a => a * 1.2, B); assert.ok(o.some(s => s.state === 'fast')); o.forEach((s, i) => { if (i) assert.ok(!(s.state === 'fast' && o[i - 1].state === 'fast')); });

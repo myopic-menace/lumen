@@ -42,7 +42,7 @@ check('those people were given different steps', Object.keys(seen).length >= 5);
 
 /* ---------- a week, and the kind of day ---------- */
 A = open(person());
-check('one step leads, with this week’s progress and what it is worth', count(A, /class="glass card lr-big"/g) === 1 && /This week’s step Easy cardio 120 minutes, 4 walks or rides of 30/.test(A.text()) && /60 of 120 minutes/.test(A.text()) && /points in 3 months/.test(A.text()), A);
+check('one step leads, with this week’s progress and what it is worth', count(A, /class="glass card lr-big"/g) === 2 && /One short check Add your height and weight/.test(A.text()) && /This week’s step Easy cardio 120 minutes, 4 walks or rides of 30/.test(A.text()) && /60 of 120 minutes/.test(A.text()) && /points in 3 months/.test(A.text()), A);
 check('the outlook is a range beside doing nothing, and never years', /expect \d+ to \d+ by June 2027/.test(A.text()) && /Change nothing/.test(A.text()), A);
 S = person(); S.gear = { day: DAY, mode: 'push' }; A = open(S);
 check('a Push day makes today bigger and says what it can add', /Push day: 45 easy minutes\. That is 15 more than usual\./.test(A.text()), A);

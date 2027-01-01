@@ -113,5 +113,12 @@ check('the newest day is always there in full', new RegExp('### ' + day + ' Wed\
   var Z = native({ state: Object.assign(JSON.parse(JSON.stringify(S2)), { aiShare: true, sample: true }) }); Z.tab('data'); Z.click('xset', 'aishare');
   check('sample data is never shared', !/data-act="aishare"/.test(Z.html()));
   check('no errors on the page', !X.errors.length && !Y.errors.length);
-  console.log(n + ' Share with AI checks' + (process.exitCode ? ' (failures above)' : ' pass'));
+  /* ---------- 0.147.1: wake-ups are a count, and the two heart rates asleep are told apart ---------- */
+var W = fresh(3); W.days[day].wakes = [{ at: day + 'T03:10', min: 4, moved: true }, { at: day + 'T05:00', min: 3, moved: true }]; W.days[SC.addDays(day, -1)].nightCut = true;
+var wt = AI.build(ctx(W)).text, rows = wt.split('\n'), head = rows.filter(function (l) { return /^date,weekday/.test(l); })[0].split(','), own = rows.filter(function (l) { return l.indexOf(day + ',') === 0 && l.split(',').length === head.length; })[0];
+check('wake-ups are a number', own && own.split(',')[head.indexOf('wakeups')] === '2' && !/\[object/.test(wt), own);
+check('a night the ring stopped in says so', /ring stopped in the night/.test(wt) === true, wt);
+check('average and lowest asleep are told apart', /Compare each only with itself/.test(wt));
+
+console.log(n + ' Share with AI checks' + (process.exitCode ? ' (failures above)' : ' pass'));
 })();
