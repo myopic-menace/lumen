@@ -3930,21 +3930,35 @@
   function riskLog() { return cache.risklog || (cache.risklog = (S.log || []).filter(function (e) { return e && !e.del && (e.type === 'metric' || e.type === 'measure' && e.site === 'waist'); })); }
   function riskOf(d) { var k = 'risk:' + d; if (S.sample) return null; return cache[k] || (cache[k] = RK.look({ log: riskLog(), day: d, heightCm: +S.heightCm || 0, smoke: smokes(d) })); }
   function smokeChips() { var v = smokes(today()); return '<div class="chips">' + [['n', 'No'], ['y', 'Yes']].map(function (x) { return '<button class="chip' + (v === x[0] ? ' on' : '') + '" data-act="bsmoke" data-id="' + x[0] + '" aria-pressed="' + (v === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
-  // What pulls the score down, then what is still missing for a 100. Nothing off is one line.
+  // What pulls the score down, one row each.
   function riskHtml(L) {
     var R = L.risk; if (!R) return '';
-    var off = R.rows.filter(function (r) { return r.f !== null && r.f < 1; }), some = R.rows.length > R.missing.length, h = '';
-    var full = { bp: 'Under 120 over 80 takes nothing off', smoke: 'The biggest one to change', fat: 'LDL up to 100 or ApoB up to 80 takes nothing off', sugar: 'A1c up to 5.6% or fasting up to 99 takes nothing off', waist: 'Up to half your height takes nothing off' };
+    var off = R.rows.filter(function (r) { return r.f !== null && r.f < 1; }), h = '';
     off.forEach(function (r) {
       var c = L.score === null ? 0 : Math.round(L.score / r.f - L.score);
-      h += '<div class="pt-part cap"><span>' + esc(r.name) + '</span><em>' + esc(r.v) + (c ? ' · <b>−' + c + '</b>' : '') + '</em><small>' + full[r.k] + '.</small></div>';
+      h += '<div class="pt-part cap"><span>' + esc(r.name) + '</span><em>' + esc(r.v) + (c ? ' · <b>−' + c + '</b>' : '') + '</em></div>';
     });
-    if (!off.length && some) h += '<p class="small muted">Nothing pulls it down: ' + esc(listAnd(R.rows.filter(function (r) { return r.f !== null; }).map(function (r) { return lcFirst(r.name); }))) + '.</p>';
-    if (R.missing.length) h += '<p class="small muted">Missing for a 100: ' + esc(listAnd(R.missing.map(function (k) { return k === 'waist' && !(+S.heightCm > 0) ? 'waist and height' : lcFirst(RK.NAMES[k]); }))) + '.</p>';
-    if (R.missing.indexOf('smoke') >= 0) h += '<div class="lg-set"><p><b>Do you smoke?</b></p>' + smokeChips() + '</div>';
-    var go = R.missing.filter(function (k) { return k !== 'smoke'; })[0];
-    if (go) h += '<button class="btn ghost" style="margin:4px 0 16px" data-act="mwhopen" data-id="' + { bp: 'bp', fat: 'blood', sugar: 'blood', waist: 'weight' }[go] + '">' + { bp: 'Add blood pressure', fat: 'Add blood work', sugar: 'Add blood work', waist: 'Add your waist' }[go] + '</button>';
     return h;
+  }
+  // The same in words, for the fold under the parts.
+  function riskSay(L) {
+    var R = L.risk; if (!R) return '';
+    var full = { bp: 'Under 120 over 80 takes nothing off', smoke: 'The biggest one to change', fat: 'LDL up to 100 or ApoB up to 80 takes nothing off', sugar: 'A1c up to 5.6% or fasting up to 99 takes nothing off', waist: 'Up to half your height takes nothing off' };
+    var off = R.rows.filter(function (r) { return r.f !== null && r.f < 1; }), known = R.rows.filter(function (r) { return r.f !== null; }), p = function (t) { return '<p class="small muted">' + t + '.</p>'; };
+    return off.map(function (r) { return p('<b>' + esc(r.name) + '</b>: ' + full[r.k]); }).join('') +
+      (!off.length && known.length ? p('Nothing pulls it down: ' + esc(listAnd(known.map(function (r) { return lcFirst(r.name); })))) : '') +
+      (R.missing.length ? p('Missing for a 100: ' + esc(listAnd(R.missing.map(function (k) { return k === 'waist' && !(+S.heightCm > 0) ? 'waist and height' : lcFirst(RK.NAMES[k]); })))) : '');
+  }
+  /* What the score could still use, the most useful first. The page shows the first one; the rest wait in the fold. */
+  function longAsks(L, d) {
+    var A = [], miss = L.risk ? L.risk.missing : [], btn = function (act, id, t) { return '<button class="btn ghost" style="margin:4px 0 16px" data-act="' + act + '" data-id="' + id + '">' + t + '</button>'; };
+    if (!S.sample && !(S.hrAge && S.sex)) A.push(ageSexAsk());
+    else if (!vo2For(d) && vo2Needs()) A.push(vo2NeedBtn());
+    if (!S.sample && S.hrAge && S.sex && !pushFor(d)) A.push(btn('mroadfit', 'push', 'Count your push-ups'));
+    if (miss.indexOf('smoke') >= 0) A.push('<div class="lg-set"><p><b>Do you smoke?</b></p>' + smokeChips() + '</div>');
+    var go = miss.filter(function (k) { return k !== 'smoke'; })[0];
+    if (go) A.push(btn('mwhopen', { bp: 'bp', fat: 'blood', sugar: 'blood', waist: 'weight' }[go], { bp: 'Add blood pressure', fat: 'Add blood work', sugar: 'Add blood work', waist: 'Add your waist' }[go]));
+    return A;
   }
   function listAnd(a) { return a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   // How it moved over the last four weeks, in words.
@@ -3976,17 +3990,20 @@
     var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return longLoss(b) - longLoss(a); })[0], fit = L.parts[0], vo = vo2For(d), drop = vo && vo.sea ? AL.vo2Drop(vo.measured ? S.altFt : homeFt()) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
     var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' + (drop ? ' at your altitude' : '') : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
       Strength: pushSay(d), Movement: 'About 10 points at most. What it does for your body counts in the other parts', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
-    var h = longChart(d, 92); if (h) h += scoredNote(true);
+    var h = longChart(d, 92), asks = longAsks(L, d);
     if (L.score === null) h += '<p class="pt-lead">This score needs a longer look. ' + L.wait.map(function (w) { return esc(w.k) + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit + '.'; }).join(' ') + '</p>';
     else h += '<p class="pt-lead">' + (low.score >= 99.5 ? 'Every part is close to its best.' : esc(low.k) + ' has the most room to grow.') + '</p>';
-    h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i><small>' + p.w + '% of the score. ' + esc(say[p.k]) + '.</small></div>'; }).join('');
+    h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i></div>'; }).join('');
     h += riskHtml(L);
-    if (!S.sample && !(S.hrAge && S.sex)) h += ageSexAsk();
-    else if (!vo && vo2Needs()) h += vo2NeedBtn();
     if (L.cap === 'weak') h += '<p class="small muted">It stops at 80 while ' + lcFirst(L.weak) + ' is under 50.</p>';
-    if (L.score !== null && !fit.measured) h += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
-    else if (L.cap === 'strength') h += '<p class="small muted">It stops at 95 without a strength check.</p>';
-    return h + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>';
+    // The roadmap shows one short check at a time: while it has one on top, the others wait in the fold.
+    var front = roadFront(), first = !(S.hrAge && S.sex) && !S.sample || !(front && front.kind === 'check') ? 1 : 0;
+    h += asks.slice(0, first).join('');
+    // Everything that explains, in one fold.
+    var fold = L.parts.map(function (p) { return '<p class="small muted"><b>' + esc(p.k) + '</b>: ' + p.w + '% of the score. ' + esc(say[p.k]) + '.</p>'; }).join('') + riskSay(L);
+    if (L.score !== null && !fit.measured) fold += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
+    else if (L.cap === 'strength') fold += '<p class="small muted">It stops at 95 without a strength check.</p>';
+    return h + detail('How it is scored', fold + asks.slice(first).join('') + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>' + scoredNote(true));
   }
   // The score at the end of each of the last 13 weeks, oldest first, for its line.
   function longLine(d) { var out = []; for (var i = 12; i >= 0; i--) { var v = longOf(SC.addDays(d, -7 * i)).score; if (v !== null) out.push({ i: 12 - i, v: v }); } return out; }
@@ -5279,19 +5296,20 @@
     var rows = spanDays(today(), 14).reverse().map(function (d) { return { d: d, v: CMP.map(function (c) { return scorePair(d, c[0]); }) }; }).filter(function (x) { return x.v.some(Boolean); });
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
-    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness, Sleep and Movement changed on ' + nice(SCORED, true) + ', Longevity on ' + nice(SCORED_LONG, true) + '. Every past day uses the new rules too, so a chart never jumps because of them. Your readings are the same.</p>' +
-      '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p></div>';
+    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness, Sleep and Movement changed on ' + nice(SCORED, true) + ', Longevity on ' + nice(SCORED_LONG, true) + '. Past days use the new rules too.</p>' +
+      detail('What changed', '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p><p class="small muted">Your readings are the same.</p>') + '</div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +
-      line('Average', CMP.map(function (c, i) { return pairAvg(rows.map(function (x) { return x.v[i]; }).filter(Boolean)); }), ' sc-a') + rows.map(function (x) { return line(nice(x.d, true), x.v); }).join('') + '<p class="small muted sc-key">Before, then now in bold.</p></div>';
+      line('Average', CMP.map(function (c, i) { return pairAvg(rows.map(function (x) { return x.v[i]; }).filter(Boolean)); }), ' sc-a') + '<p class="small muted sc-key">Before, then now in bold.</p>' + detail('Each day', rows.map(function (x) { return line(nice(x.d, true), x.v); }).join('')) + '</div>';
     var made = CMP.map(function (c) {
       var l = !c[2] ? [] : Object.keys(S.days).filter(function (d) { return typeof S.days[d][c[2]] === 'number'; }).sort().slice(-90).map(function (d) { var p = scorePair(d, c[0]); return p && [S.days[d][c[2]], p[0], p[1]]; }).filter(Boolean);
       return l.length >= 5 ? { name: c[1], n: l.length, a: pairAvg(l) } : null;
     }).filter(Boolean);
-    h += kick('Against the ring maker\'s scores') + '<div class="glass card' + (made.length ? ' lines' : '') + '">' + (made.length ? made.map(function (m) {
+    if (made.length) h += kick('Against the ring maker\'s scores') + '<div class="glass card lines">' + made.map(function (m) {
       return '<div class="row"><span class="k entry"><b>' + m.name + ' · ring maker ' + m.a[0] + '</b><i>Lumen ' + (m.a[1] === m.a[2] ? m.a[2] : 'before ' + m.a[1] + ', now ' + m.a[2]) + ' · average of the same ' + m.n + ' days</i></span></div>';
-    }).join('') : '<p class="small muted">An export from the ring maker\'s app holds its own scores. Import one with 5 or more days and the averages show here side by side.</p>') + '</div>';
+    }).join('') + '</div>';
+    else h += '<div class="glass card fold1">' + detail('The ring maker\'s scores', '<p class="small muted">An export from the ring maker\'s app holds its own scores. Import one with 5 or more days and the averages show here side by side.</p>') + '</div>';
     return h;
   }
   // The ring's state at the top of Settings: paired or not, battery, last sync, and the one thing worth doing next.
