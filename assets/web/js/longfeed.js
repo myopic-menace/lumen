@@ -63,7 +63,7 @@
       }
     }
     if (!at) at = mon;
-    while (at < mon) { var g = LP.plan(make(at), Object.assign({}, opt, { light: false }), prev); prev = Object.assign(slim(g), { week: at }); at = add(at, 7); }
+    while (at < mon) { var g = LP.plan(make(at), Object.assign({}, opt, { light: false, size: '', full: false }), prev); prev = Object.assign(slim(g), { week: at }); at = add(at, 7); }
     var P = make(mon), plan = LP.plan(P, opt, prev), now = Object.assign(slim(plan), { week: mon });
     // A first plan made after Tuesday has only part of a week to be followed in, so that week can raise it but not lower it.
     if (saved && saved.week === mon && saved.now ? saved.now.part : !prev && day > add(mon, 1)) now.part = true;

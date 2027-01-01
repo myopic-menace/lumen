@@ -103,6 +103,11 @@ TZ=America/Denver node test/nightwake.test.js | tail -1
 TZ=America/Denver node test/tag-timing.test.js | tail -1
 TZ=America/Denver node test/notice.smoke.js | tail -1
 node test/helps.test.js | tail -1
+node test/longevity.test.js | tail -1
+node test/longplan.test.js | tail -1
+node test/longday.test.js | tail -1
+TZ=America/Denver node test/longroad.smoke.js | tail -1
+TZ=America/Denver node test/healthscore.smoke.js | tail -1
 TZ=America/Denver node test/helps.smoke.js | tail -1
 TZ=America/Denver node test/gadgetbridge.test.js | tail -1
 node test/adddays.test.js | tail -1

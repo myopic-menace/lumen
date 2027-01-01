@@ -15,15 +15,20 @@
      brisk(entry): the minutes shown to be at a brisk pace, by the ring or by distance (autowalk.js). They count as
      moderate even when heart rate stays low, which it does in a fit person: the studies counted walking that way.
      Lifting counts as strength only. A lifting session and its logged sets are the same work, so the longer one counts.
+     muscle(entry): 0, 1 or 2 (muscle.js), how much anything else worked the muscles: digging, hauling, climbing, push-ups
+     at home. Hard work counts in full as strength minutes and lighter work half, on top of what its heart rate earned:
+     one hour of shoveling is both. An entry the person marked themselves (e.muscle) goes by that, lifting too.
      { mod, vig, str } in minutes, or null when the day has no training. */
-  function train(list, zones, brisk) {
-    var o = { mod: 0, vig: 0, str: 0 }, sets = 0, lift = 0, n = 0;
+  function train(list, zones, brisk, muscle) {
+    var o = { mod: 0, vig: 0, str: 0 }, sets = 0, lift = 0, other = 0, n = 0;
+    var part = function (v) { return v >= 2 ? 1 : v === 1 ? 0.5 : 0; };
     (list || []).forEach(function (e) {
       if (!e || e.del) return;
       if (e.type === 'strength') { n++; sets += (e.sets || []).length || 1; return; }
       if ((e.type !== 'cardio' && e.type !== 'workout') || !(e.min > 0)) return;
       var name = String(e.activity || e.name || ''); n++;
-      if (LIFT.test(name)) { lift += e.min; return; }
+      if (LIFT.test(name)) { lift += e.min * (muscle && typeof e.muscle === 'number' ? part(e.muscle) : 1); return; }
+      if (muscle) other += e.min * part(muscle(e));
       if (LIGHT.test(name)) return;
       var z = zones ? zones(e) : null, all = z ? z.reduce(function (a, v) { return a + v; }, 0) : 0;
       /* Without heart rate: what the rating or the name says. */
@@ -39,7 +44,7 @@
       }
       o.mod += m; o.vig += v;
     });
-    o.str = Math.max(lift, sets * SET_MIN);
+    o.str = Math.max(lift, sets * SET_MIN) + other;
     return n ? o : null;
   }
 
@@ -60,44 +65,72 @@
   function needed(p, age, sex) { return FRIEND[sex] && age >= 18 ? row(age, sex)[PCT.indexOf(p)] : null; }
   var FIT = [[5, 0], [25, 20], [50, 45], [75, 70], [90, 90], [95, 100]];
 
+  /* ---------- strength for an age ---------- */
+  /* Push-ups in one set, by age and sex: where below average, average, above average, good and excellent begin
+     (the American College of Sports Medicine's groups, as Topend Sports prints them). Women's tests are usually done from
+     the knees, so Lumen takes either. Muscle strength goes with a longer life whatever the cardio fitness (Ruiz et al., 2008; grip and
+     leg strength in 2 million adults, Garcia-Hermoso et al., 2018). Push-ups stand in for it because anyone can count
+     them at home; the points for each group are Lumen's own judgment. */
+  var PUSH_AGES = [18, 25, 35, 45, 55, 65], PUSH_PTS = [25, 40, 58, 80, 100], PUSH = {
+    m: [[25, 31, 35, 47, 56], [20, 24, 30, 39, 47], [15, 20, 25, 34, 41], [12, 16, 21, 28, 34], [9, 13, 18, 25, 31], [6, 11, 17, 24, 30]],
+    f: [[12, 18, 21, 27, 35], [12, 17, 23, 30, 36], [10, 14, 22, 30, 37], [8, 11, 17, 24, 31], [7, 10, 14, 21, 25], [3, 5, 12, 19, 23]]
+  };
+  function pushRow(age, sex) { var T = PUSH[sex]; return !T || !(age >= 17 && age <= 100) ? null : PUSH_PTS.map(function (_, i) { return SC.curve(age, PUSH_AGES.map(function (a, j) { return [a, T[j][i]]; })); }); }
+  // Points for push-ups in one set, 0 to 100. Null without a count, an age or a sex.
+  function strength(reps, age, sex) {
+    var R = pushRow(age, sex); if (!R || typeof reps !== 'number' || !(reps >= 0)) return null;
+    return SC.curve(reps, [[0, 0]].concat(R.map(function (x, i) { return [x, PUSH_PTS[i]]; })));
+  }
+  // How many it takes for a number of points, rounded up. Null without an age or a sex.
+  function pushFor(pts, age, sex) { var R = pushRow(age, sex); return !R ? null : Math.ceil(SC.curve(pts, [[0, 0]].concat(R.map(function (x, i) { return [PUSH_PTS[i], x]; }))) - 1e-6); }
+
   /* ---------- the Longevity score ---------- */
-  var SPAN = 90, NIGHTS = 28, WEEKS = 6;
-  /* x: { days, day, movement(day) -> that day's movement score or null, vo2: { v, measured, sea }, age, sex }.
-     x.risk: risks.js look(), the readings that can only pull the score down. x.rules 'before': the scoring up to 0.143.
+  var SPAN = 90, NIGHTS = 28, WEEKS = 6, HR147 = [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 10], [80, 0]];
+  // What each part weighs, the least Movement can count as, and the parts that hold the score at 80 while under 50.
+  var W = { fit: 35, guess: 20, sleep: 25, strength: 15, hr: 15, move: 10 }, MOVE_MIN = 30;
+  // The parts multiplied together. L: [{ w, score }], scores that are null left out.
+  function blend(L) { var t = 0, l = 0; L.forEach(function (p) { if (p.score !== null) { t += p.w; l += p.w * Math.log(Math.max(5, p.score)); } }); return Math.exp(l / t); }
+  /* x: { days, day, movement(day) -> that day's movement score or null, vo2: { v, measured, sea }, push: { v }, age, sex }.
+     x.risk: risks.js look(), the readings that can only pull the score down. x.rules 'before': the scoring of 0.144 to
+     0.147, where movement weighed 25 and strength was not a part.
+     What the body can do and what it measures carry the score: minutes alone are only 10 of it, and never count as under
+     30, because people who move little but are fit live about as long as fit people who move (Davidson et al., 2018).
      An estimated fitness weighs 20 instead of 35 until a test or a timed mile (vo2.src 'mile'): it is worked out partly
      from training minutes, which already count under Movement.
      vo2.sea is what a test done at altitude would read at sea level, where the comparison table was measured.
      The parts are multiplied together rather than averaged, so a weak one pulls the total down. Fitness, sleep or
-     movement under 50 keeps it at 80 or less, and without a measured VO2 max it stops at 90. With one of the risk
-     readings missing it stops at 99. Rounded down.
-     { score, parts, risk, cap: '' | 'weak' | 'fitness' | 'risk', weak, wait: [what it still needs] } */
+     strength under 50 keeps it at 80 or less, and without a measured VO2 max it stops at 90. Without a strength check it
+     stops at 95. With one of the risk readings missing it stops at 99. Rounded down.
+     { score, parts, risk, cap: '' | 'weak' | 'fitness' | 'strength' | 'risk', weak, wait: [what it still needs] } */
   function score(x) {
-    var old = x.rules === 'before', risk = !old && x.risk || null, wait = [], SL = SC.sleepSpan(x.days, x.day, SPAN, NIGHTS, old), hr = [], mv = [], i;
+    var old = x.rules === 'before', risk = x.risk || null, wait = [], SL = SC.sleepSpan(x.days, x.day, SPAN, NIGHTS), hr = [], mv = [], i;
     for (i = 0; i < SPAN; i++) { var r = x.days[SC.addDays(x.day, -i)], h = r && SC.signal(r, 'hrAvg'); if (h) hr.push(h); }
     // One reading a week: each covers its own 7 days, so none is counted twice.
     for (i = 0; i < 13; i++) { var m = x.movement(SC.addDays(x.day, -7 * i)); if (m !== null && m !== undefined) mv.push(m); }
     var avg = function (a) { return a.reduce(function (t, v) { return t + v; }, 0) / a.length; };
     var bpm = hr.length >= NIGHTS ? hr.sort(function (a, b) { return a - b; })[hr.length >> 1] : null, move = mv.length >= WEEKS ? avg(mv) : null;
-    var vo2 = x.vo2 && x.vo2.v > 0 ? x.vo2 : null, pct = vo2 ? percentile(vo2.sea || vo2.v, x.age, x.sex) : null;
+    var vo2 = x.vo2 && x.vo2.v > 0 ? x.vo2 : null, pct = vo2 ? percentile(vo2.sea || vo2.v, x.age, x.sex) : null, push = x.push && x.push.v >= 0 ? x.push.v : null;
     var parts = [
-      { k: 'Cardio fitness', w: old || !vo2 || vo2.measured || vo2.src === 'mile' ? 35 : 20, score: pct === null ? null : SC.curve(pct, FIT), v: vo2 ? vo2.v.toFixed(1) + ' mL/kg/min' : '–', pct: pct, measured: !!(vo2 && vo2.measured) },
-      { k: 'Sleep', w: 25, score: SL.score, v: SL.score === null ? '–' : String(SL.score) },
-      { k: 'Movement', w: 25, score: move, v: move === null ? '–' : String(Math.round(move)) },
-      { k: 'Resting heart rate', w: 15, score: bpm === null ? null : SC.curve(bpm, SC.CURVES.hr), v: bpm === null ? '–' : Math.round(bpm) + ' bpm asleep' }
+      { id: 'fit', k: 'Cardio fitness', w: !vo2 || vo2.measured || vo2.src === 'mile' ? W.fit : W.guess, score: pct === null ? null : SC.curve(pct, FIT), v: vo2 ? vo2.v.toFixed(1) + ' mL/kg/min' : '–', pct: pct, measured: !!(vo2 && vo2.measured) },
+      { id: 'sleep', k: 'Sleep', w: W.sleep, score: SL.score, v: SL.score === null ? '–' : String(SL.score) },
+      { id: 'strength', k: 'Strength', w: W.strength, score: push === null ? null : strength(push, x.age, x.sex), v: push === null ? '–' : push + ' push-ups' },
+      { id: 'hr', k: 'Resting heart rate', w: W.hr, score: bpm === null ? null : SC.curve(bpm, old ? HR147 : SC.CURVES.hr), v: bpm === null ? '–' : Math.round(bpm) + ' bpm asleep' },
+      { id: 'move', k: 'Movement', w: old ? 25 : W.move, score: move, v: move === null ? '–' : String(Math.round(move)) }
     ];
+    if (old) parts.splice(2, 1);
     if (SL.score === null) wait.push({ k: 'Sleep', have: SL.nights, need: NIGHTS, unit: 'nights' });
     if (bpm === null) wait.push({ k: 'Resting heart rate', have: hr.length, need: NIGHTS, unit: 'nights' });
     if (move === null) wait.push({ k: 'Movement', have: mv.length, need: WEEKS, unit: 'weeks' });
     if (wait.length) return { score: null, parts: parts, risk: risk, cap: '', weak: null, wait: wait };
-    var W = 0, L = 0, on = parts.filter(function (p) { return p.score !== null; });
-    on.forEach(function (p) { W += p.w; L += p.w * Math.log(Math.max(5, p.score)); });
-    var s = Math.exp(L / W) * (risk ? risk.f : 1), cap = '', weak = on.slice(0, 3).filter(function (p) { return p.k !== 'Resting heart rate' && p.score < 50; }).sort(function (a, b) { return a.score - b.score; })[0] || null;
+    var s = blend(parts.map(function (p) { return { w: p.w, score: p.id === 'move' && !old ? Math.max(MOVE_MIN, p.score) : p.score }; })) * (risk ? risk.f : 1), cap = '', on = parts.filter(function (p) { return p.score !== null; });
+    var weak = on.filter(function (p) { return p.id !== 'hr' && (old || p.id !== 'move') && p.score < 50; }).sort(function (a, b) { return a.score - b.score; })[0] || null;
     if (weak && s > 80) { s = 80; cap = 'weak'; }
     if (!(parts[0].score !== null && parts[0].measured) && s > 90) { s = 90; cap = 'fitness'; }
+    if (!old && !on.some(function (p) { return p.id === 'strength'; }) && s > 95) { s = 95; cap = 'strength'; }
     if (risk && risk.missing.length && s > 99) { s = 99; cap = 'risk'; }
     return { score: Math.floor(s + 1e-6), parts: parts, risk: risk, cap: cap, weak: weak ? weak.k : null, wait: wait };
   }
 
-  var api = { train: train, percentile: percentile, needed: needed, score: score, SPAN: SPAN };
+  var api = { train: train, percentile: percentile, needed: needed, strength: strength, pushFor: pushFor, blend: blend, W: W, MOVE_MIN: MOVE_MIN, FIT: FIT, score: score, SPAN: SPAN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenLongevity = api;
 })(this);

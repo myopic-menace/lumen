@@ -10,7 +10,7 @@
      steps: a day, or null when nothing counts them; sick, away: the week does not count for or against;
      min: days picked as a minimum viable day; sore: days with real soreness. Night fields are null in a week with too few nights.
    P.free: days of this week not ill, away or planned away. free, quiet and home are explained in longfeed.js.
-   who: { age, sex, vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), guess (Lumen's
+   who: { age, sex, push (the newest push-ups in one set, null when never counted), vo2 (measured, mL/kg/min) , vo2wk (weeks since that test), guess (Lumen's
    estimate at sea level when there is no test; without either, fitness is left out), timed (the estimate comes from a timed mile), risk (the factor from risks.js), noSize: 'height', 'weight' or both when the estimate only
    waits for those, okHard: true | false | null, labFx (longlabs.js) }.
    Plain JS, no DOM. */
@@ -18,7 +18,7 @@
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
   var SC = node ? require('./score.js') : root.LumenScore, LG = node ? require('./longevity.js') : root.LumenLongevity, LL = node ? require('./longlife.js') : root.LumenLongLife;
-  var C = SC.CURVES, cv = SC.curve, FIT = [[5, 0], [25, 20], [50, 45], [75, 70], [90, 90], [95, 100]], SPAN = 13;
+  var C = SC.CURVES, cv = SC.curve, FIT = LG.FIT, LW = LG.W, SPAN = 13;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function avg(a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; }
   function known(a) { return a.filter(function (v) { return v !== null && v !== undefined; }); }
@@ -44,25 +44,30 @@
     var bpm = bs.length >= 4 ? (bs[(bs.length - 1) >> 1] + bs[bs.length >> 1]) / 2 : null;
     var tested = who.vo2 > 0 && (who.vo2wk || 0) <= 52, v = tested ? who.vo2 : who.guess || null, pct = v ? LG.percentile(v, who.age, who.sex) : null;
     var mp = known(W.map(function (w) { return movePts(w, who.age); })), mv = mp.length >= 6 ? avg(mp) : null, sl = sleepPts(W);
-    var parts = { fit: { w: !v || tested || who.timed ? 35 : 20, s: pct === null ? null : cv(pct, FIT), v: v, pct: pct, tested: tested }, sleep: { w: 25, s: sl }, move: { w: 25, s: mv }, bpm: { w: 15, s: bpm === null ? null : cv(bpm, C.hr), v: bpm } };
+    var push = typeof who.push === 'number' ? who.push : null;
+    var parts = { fit: { w: !v || tested || who.timed ? LW.fit : LW.guess, s: pct === null ? null : cv(pct, FIT), v: v, pct: pct, tested: tested }, sleep: { w: LW.sleep, s: sl }, strength: { w: LW.strength, s: push === null ? null : LG.strength(push, who.age, who.sex), v: push }, move: { w: LW.move, s: mv }, bpm: { w: LW.hr, s: bpm === null ? null : cv(bpm, C.hr), v: bpm } };
     if (sl === null || mv === null || bpm === null) return { score: null, raw: null, parts: parts };
-    var A = 0, L = 0; Object.keys(parts).forEach(function (k) { var p = parts[k]; if (p.s !== null) { A += p.w; L += p.w * Math.log(Math.max(5, p.s)); } });
-    var s = Math.exp(L / A) * (who.risk || 1), cap = '';
-    if (['fit', 'sleep', 'move'].some(function (k) { return parts[k].s !== null && parts[k].s < 50; }) && s > 80) { s = 80; cap = 'weak'; }
+    var s = LG.blend(Object.keys(parts).map(function (k) { var p = parts[k]; return { w: p.w, score: k === 'move' ? Math.max(LG.MOVE_MIN, p.s) : p.s }; })) * (who.risk || 1), cap = '';
+    if (['fit', 'sleep', 'strength'].some(function (k) { return parts[k].s !== null && parts[k].s < 50; }) && s > 80) { s = 80; cap = 'weak'; }
     if (!(tested && parts.fit.s !== null) && s > 90) { s = 90; cap = 'test'; }
+    if (parts.strength.s === null && s > 95) { s = 95; cap = 'strength'; }
     return { score: Math.floor(s + 1e-6), raw: s, cap: cap, parts: parts };
   }
 
   /* ---------- how a body tends to answer training (for projections only, never for scoring) ----------
      A year of 450 minutes with hard work adds about 8 mL/kg/min to someone starting from nothing, most of it in the
      first months; trials average about 5 in 3 months (Milanovic et al., 2015). Each mL/kg/min goes with about 0.65
-     beats less at rest (trials average 3.3 beats, Reimers et al., 2018). resp: 0.5 slow, 1 average, 1.3 quick. */
-  function capacity(w) { return 5.5 * (1 - Math.exp(-(w.mod + 2 * w.vig) / 180)) + 4 * (1 - Math.exp(-w.vig / 40)); }
+     beats less at rest (trials average 3.3 beats, Reimers et al., 2018). resp: 0.5 slow, 1 average, 1.3 quick.
+     Daily steps build fitness too, more slowly: a quarter of their walking time counts like easy minutes (a judgment).
+     Muscle work adds push-ups: up to about 10 in one set from nothing, most of it from the first hour a week, which is
+     the low end of what beginners gain in 8 to 12 weeks (a judgment, kept low on purpose). */
+  function capacity(w) { var walk = w.steps > 0 ? w.steps * 7 / 110 * 0.25 : 0; return 5.5 * (1 - Math.exp(-(w.mod + 2 * w.vig + walk) / 180)) + 4 * (1 - Math.exp(-w.vig / 40)); }
+  function muscle(w) { return 10 * (1 - Math.exp(-w.str / 50)); }
 
   /* ---------- the ladders ---------- */
   var HARD_GATE = 120, GATE_WEEKS = 4;
   function next(list, v) { for (var i = 0; i < list.length; i++) if (list[i] > v * 1.05 + 1) return list[i]; return null; }
-  var AREA = { regular: 'sleep', longer: 'sleep', easy: 'cardio', hard: 'cardio', strength: 'strength', steps: 'steps' };
+  var AREA = { regular: 'sleep', longer: 'sleep', easy: 'cardio', hard: 'cardio', strength: 'strength', steps: 'cardio' };
   var TRACKS = {
     regular: { cost: 2, k: 'sd', now: function (r) { return r.sd; }, done: function (r) { return r.sd <= 20; }, to: function (r) { var L = [60, 45, 30, 20]; for (var i = 0; i < 4; i++) if (r.sd > L[i] * 1.12) return L[i]; return 20; }, hit: function (w, t) { return w.sd <= t * 1.12; } },
     longer: { cost: 3, k: 'h', now: function (r) { return r.h; }, done: function (r) { return r.h >= 7.2; }, to: function (r) { return Math.min(7.5, Math.round((r.h + 0.25) * 4) / 4); }, hit: function (w, t) { return w.h >= t - 0.09; } },
@@ -85,9 +90,10 @@
   }
   // The score in `wks` weeks if every week from here looked like r changed by ch, with the body answering at `resp`.
   function ahead(P, ch, wks, resp) {
-    var r = recent(P), t = Object.assign({}, r, ch), gain = capacity(t) - capacity(r), W = P.weeks.slice(), who = Object.assign({}, P.who);
+    var r = recent(P), t = Object.assign({}, r, ch), gain = capacity(t) - capacity(r), lift = muscle(t) - muscle(r), W = P.weeks.slice(), who = Object.assign({}, P.who);
     for (var i = 1; i <= wks; i++) {
       var g = gain * resp * (1 - Math.exp(-i / 8)); W.push(Object.assign({}, t, { bpm: r.bpm === null ? null : Math.max(40, r.bpm - 0.65 * g) }));
+      if (typeof who.push === 'number' && (i === wks || i % 4 === 0)) who.push = Math.max(0, P.who.push + lift * resp * (1 - Math.exp(-i / 8)));
       // Between tests the test result stands; the projection counts a retest at the end.
       if (P.who.vo2 && i === wks) { who.vo2 = P.who.vo2 + g; who.vo2wk = 0; }
       else if (P.who.guess) who.guess = P.who.guess + g;
@@ -96,7 +102,9 @@
   }
   // A step under way has to be clearly done, not just touching the line, before it makes room for another.
   function soft(r, k) { var o = Object.assign({}, r), key = TRACKS[k].k; o[key] *= key === 'sd' ? 1.1 : 0.97; return o; }
+  // Without a strength check the strength step is weighed as if they were average for their age; plan() shows no points for it.
   function gains(P, wks) {
+    if (typeof P.who.push !== 'number' && LG.pushFor(40, P.who.age, P.who.sex) !== null) P = Object.assign({}, P, { who: Object.assign({}, P.who, { push: LG.pushFor(40, P.who.age, P.who.sex) }) });
     var r = recent(P), base = ahead(P, {}, wks, 1), out = {};
     Object.keys(TRACKS).forEach(function (k) { if (TRACKS[k].now(r) == null || TRACKS[k].done(soft(r, k), P.who)) return; var v = ahead(P, REACH[k](r, P.who), wks, 1); out[k] = v === null ? null : Math.max(0, v - base); });
     return out;
@@ -123,7 +131,7 @@
 
   /* ---------- the plan for this week ----------
      opt.slots: steps at once (1 to 3). noMoreBed: falling or staying asleep is the trouble, so more time in bed is held
-     back. light: the person asked for a lighter week, sized like the first one after an illness. noSleep: the sleep program is running and sets the nights itself. prev: last week's plan, so steps stay put until they are done.
+     back. light: the person asked for a lighter week, sized like the first one after an illness. size: less, same or more, chosen on Sunday. noSleep: the sleep program is running and sets the nights itself. prev: last week's plan, so steps stay put until they are done.
      Returns { mode, stage, steps, keep, once, later, ... }. */
   function plan(P, opt, prev) {
     opt = opt || {}; var slots = clamp(opt.slots || 2, 1, 3), who = P.who, n = P.weeks.length, last = P.weeks[n - 1], sc = score(P), r = recent(P), once = [];
@@ -148,7 +156,7 @@
       if (k === 'longer' && (r.eff !== null && r.eff < 80 || opt.noMoreBed)) return;
       if (opt.noSleep && AREA[k] === 'sleep') return;
       var to = T.to(r, who), mins = k === 'easy' ? to - r.mod : k === 'hard' ? (to - r.vig) * 2 : k === 'strength' ? to - r.str : k === 'steps' ? (to - r.steps) / 110 * 7 * 0.35 : 0;
-      cands.push({ k: k, area: AREA[k], to: to, from: T.now(r), gain: gn[k], cost: T.cost + mins / 30, rank: (gn[k] === null ? 1 : gn[k]) / Math.sqrt(1 + T.cost + mins / 30) });
+      cands.push({ k: k, area: AREA[k], to: to, from: T.now(r), value: gn[k], gain: k === 'strength' && typeof who.push !== 'number' ? null : gn[k], cost: T.cost + mins / 30, rank: (gn[k] === null ? 1 : gn[k]) / Math.sqrt(1 + T.cost + mins / 30) });
     });
     // Short sleep first: under 6 hours, more training waits behind it.
     cands.forEach(function (c) { if (r.h !== null && r.h < 6) { if (c.k === 'longer') c.rank *= 1.6; if (c.k === 'hard') c.rank = 0; } if (c.k === 'easy' && r.mod + 2 * r.vig < 60) c.rank *= 1.4; });
@@ -159,14 +167,14 @@
     cands.forEach(function (c) { if (was.indexOf(c.k) >= 0) { c.rank *= 2; c.kept = true; } });
     cands.sort(function (a, b) { return b.rank - a.rank; });
     var steps = [], areas = {};
-    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && c.rank > 0 && (c.gain === null || c.gain >= (c.kept ? 0.15 : 0.5))) { areas[c.area] = 1; steps.push(c); } });
-    steps.forEach(function (s) { size(P, s, prev, sick, back, opt.light && !sick && !back); });
+    cands.forEach(function (c) { if (steps.length < slots && !areas[c.area] && c.rank > 0 && (c.value === null || c.value >= (c.kept ? 0.15 : 0.5))) { areas[c.area] = 1; steps.push(c); } });
+    steps.forEach(function (s) { size(P, s, prev, sick, back, sick || back ? 0 : opt.light ? 0.6 : opt.size === 'less' ? LESS : 0, sick || back ? '' : opt.size); });
     var on = steps.map(function (s) { return s.k; });
     // Good already: hold them, with the least that keeps them. Nothing here is new work.
     var keep = Object.keys(TRACKS).filter(function (k) { return on.indexOf(k) < 0 && (TRACKS[k].done(r, who) || TRACKS[k].now(r) > 0) && TRACKS[k].now(r) != null && !(k === 'hard' && r.vig < 4); }).map(function (k) { return { k: k, now: TRACKS[k].now(r), full: TRACKS[k].done(r, who) }; });
     var later = cands.filter(function (c) { return on.indexOf(c.k) < 0; }).map(function (c) { return { k: c.k, to: c.to, gain: c.gain }; });
     if (!g.ok && !TRACKS.hard.done(r, who) && !g.no) later.push({ k: 'hard', locked: true, gate: g, gain: gn.hard });
-    return { back: back, mode: sick ? 'rest' : back ? 'return' : opt.light && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later };
+    return { back: back, mode: sick ? 'rest' : back ? 'return' : (opt.light || opt.size === 'less') && steps.length ? 'light' : steps.length ? 'go' : 'hold', score: sc, now: r, stage: st, gate: g, steps: sick ? steps.map(function (s) { return Object.assign(s, s.area === 'sleep' ? {} : { paused: true }); }) : steps, keep: keep, once: once, later: later };
   }
   /* ---------- how big a step is this week ----------
      Never met or missed: each week earns a credit, how much of its goal really happened, and the next goal follows the
@@ -207,7 +215,7 @@
     if (!G.down && now !== null) v = Math.max(from, Math.min(v, now + G.jump));
     return snap(k, v, who);
   }
-  function size(P, s, prev, sick, back, light) {
+  function size(P, s, prev, sick, back, light, pick) {
     var k = s.k, T = TRACKS[k], G = GROW[k], old = prev && prev.steps && prev.steps.filter(function (x) { return x.k === k; })[0], W = P.weeks.filter(good), w = P.weeks[P.weeks.length - 1], who = P.who, r = recent(P);
     s.state = 'new'; s.run = 0; s.hist = []; s.c = null; s.why = '';
     if (old) {
@@ -255,15 +263,22 @@
         }
       }
     }
+    // What was chosen on Sunday. Same holds last week's goal either way; a bit more adds one step to a goal that stayed
+    // put, or makes a growing one grow as fast as it safely can. Short sleep and hard minutes never get more.
+    if (old && pick === 'same' && !old.eased && s.to !== old.to) { s.to = old.to; s.state = 'same'; }
+    if (old && pick === 'more' && !G.ladder && AREA[k] !== 'sleep' && !(w.h !== null && w.h !== undefined && w.h < 6) && s.to !== top(k, who)) {
+      var more = grown(k, old.to, r, who, G.inc(old.to) * (/^(up|fast|nudge)$/.test(s.state) ? 1.75 : 1)); if (more > s.to) { s.to = more; s.state = 'more'; }
+    }
     s.goal = s.to; s.eased = !!((back || light) && s.area !== 'sleep');
     // Days ill or away this week, and the ones already planned, leave room for only part of it.
-    var f = s.eased ? light ? 0.6 : back.f : 1, part = G.body ? LL.share(P.free) : 1; if (k === 'steps') f = s.eased && !light && !back.sick && back.off < 4 ? 1 : Math.max(f, 0.7);
+    var f = s.eased ? light || back.f : 1, part = G.body ? LL.share(P.free) : 1; if (k === 'steps') f = s.eased && !light && !back.sick && back.off < 4 ? 1 : Math.max(f, 0.7);
     f = Math.min(f, part); s.share = f;
     s.ask = f === 1 ? s.to : k === 'steps' ? Math.round(s.to * f / 500) * 500 : G.ladder ? G.ladder.filter(function (v, j) { return !j || v <= s.to * f; }).pop() : Math.max(Math.min(s.to, 10), Math.round(s.to * f / 5) * 5);
     if (s.eased) s.state = light ? 'light' : 'return';
     // Hard minutes wait out the first week back.
     if (G.ladder && s.eased && back && back.i === 0) { s.paused = true; s.why = 'back'; }
   }
+  var LESS = 0.8;
   var FULL = 0.93; // a few minutes short, often only because the days were planned in fives, is not a shortfall
   var FAST = { easy: 1, strength: 1, steps: 1 };
   /* Where a step should be in some weeks if most of them go well: the month's goal, from the same rules as the week's, so
@@ -279,7 +294,7 @@
      Everything not being worked on stays as it is. Returns { P, track: [{ week, score, plan }] }. */
   function follow(P, weeks, o) {
     o = Object.assign({ keepTo: 0.8, resp: 1, slots: 2, retest: 13 }, o); P = { who: Object.assign({}, P.who), weeks: P.weeks.slice() };
-    var r0 = recent(P), cap0 = capacity(r0), g = 0, body = r0.bpm, prev = o.prev || null, out = [], owe = 0, W = Object.assign({}, r0), trueV = P.who.vo2 || null, guess0 = P.who.guess || 0;
+    var r0 = recent(P), cap0 = capacity(r0), g = 0, body = r0.bpm, prev = o.prev || null, out = [], owe = 0, W = Object.assign({}, r0), trueV = P.who.vo2 || null, guess0 = P.who.guess || 0, push0 = P.who.push, lift0 = muscle(r0), lift = 0;
     for (var i = 0; i < weeks; i++) {
       var sick = (o.sickAt || []).indexOf(i) >= 0; P.sickNow = sick;
       var p = plan(P, o, prev); out.push({ week: i, score: p.score.score, raw: p.score.raw, plan: p }); prev = p;
@@ -297,6 +312,7 @@
       if (sick) { w.mod = w.vig = w.str = 0; w.steps = w.steps == null ? null : 2500; w.sick = true; }
       else W = full;
       g += ((capacity(w) - cap0) * o.resp - g) * (1 - Math.exp(-1 / 8)); w.bpm = body === null ? null : Math.max(40, body - 0.65 * g + (sick ? 5 : 0)); W.bpm = w.bpm;
+      lift += ((muscle(w) - lift0) * o.resp - lift) * (1 - Math.exp(-1 / 8)); if (typeof push0 === 'number' && i % 4 === 3) P.who.push = Math.max(0, push0 + lift);
       if (P.who.vo2wk !== undefined) P.who.vo2wk++;
       if (guess0) P.who.guess = guess0 + g;
       if (P.who.vo2 && P.who.vo2wk >= o.retest) { P.who.vo2 = trueV + g; P.who.vo2wk = 0; }
