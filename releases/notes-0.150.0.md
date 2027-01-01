@@ -16,8 +16,11 @@
 - One short check at a time, such as blood pressure, comes first when it could change the plan. Not now puts it off.
 - If your heart rate asleep climbs for months, that comes first, with a line for your doctor notes.
 
-**Simpler**
+**Calmer screens**
 
+- Movement is one number now: your score, with one word. Calories and steps wait under This week and more, and the second Movement page is gone.
+- Explanations wait behind a small "i" or a Show, no number is said twice, and long lists show four rows. Nothing was removed.
+- Tonight's plan is one line for each step, and the Gym page shows your week once.
 - The Longevity page shows names, numbers and bars. The explanations wait under How it is scored.
 
 **Calmer logging**

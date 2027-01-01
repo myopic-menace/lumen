@@ -106,7 +106,7 @@ try {
     await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.sk-tiles [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').textContent(), /Movement/, 'Movement score opens directly');
-    // 0.151: one Movement page. Calories, steps and the week open in place.
+    // 0.150: one Movement page. Calories, steps and the week open in place.
     await page.locator('#view summary',{hasText:'This week and more'}).click(); await capture('today-movement');
     assert.match(await page.locator('#view').innerText(), /Cardio this week/i, 'the week opens in place');
     await page.locator('#view .shead [data-act="bclose"]').click();
@@ -252,7 +252,7 @@ try {
     await tab('today'); await capture('today-done');
     assert.match(await page.locator('.dl-done').textContent(), /Done for today/);
     assert.equal(await page.locator('.dl-step, .dl-row.ring').count(),0);
-    // 0.151: the tile says one word, and the calories wait inside.
+    // 0.150: the tile says one word, and the calories wait inside.
     assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /^(On track|Nearly there|Room to add)$/);
     await tab('log');
     if (await page.locator('#view [data-act="llstepday"][data-id="1"]').isEnabled()) await act('llstepday','1');
