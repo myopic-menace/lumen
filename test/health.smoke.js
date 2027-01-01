@@ -66,7 +66,7 @@ const title = A => (/<h1[^>]*>(.*?)<\/h1>/.exec(A.html()) || [])[1];
     A.back(); check(who + ': Back from ' + name + ' is the list', title(A) === 'Health', A.text());
   });
   // Links written before the subjects still open the right one.
-  [['recovery', 'Heart and recovery'], ['stress', 'Heart and recovery'], ['activity', 'Movement'], ['habits', 'Mood'], ['gut', 'Bathroom and care'], ['care', 'Bathroom and care']].forEach(([k, name]) => { A.tab('trends'); A.click('vtopic', k); check(who + ': the old topic ' + k + ' opens ' + name, title(A) === name, title(A)); });
+  [['recovery', 'Heart'], ['stress', 'Heart'], ['activity', 'Movement'], ['habits', 'Mood'], ['gut', 'Care'], ['care', 'Care']].forEach(([k, name]) => { A.tab('trends'); A.click('vtopic', k); check(who + ': the old topic ' + k + ' opens ' + name, title(A) === name, title(A)); });
 });
 // Every number has one home, and its chart opens from the full list and comes back to it.
 const A = open(full()); A.click('vbrowse'); SUBJ.forEach(k => { if (links(A).some(l => l[0] === 'vgrp' && l[1] === k)) A.click('vgrp', k); });
@@ -83,8 +83,8 @@ A.click('vtopic', 'labs'); check('and blood work holds the results', /LDL-C/.tes
 A.click('vtopic', 'bp'); check('both numbers of a blood pressure are read together', /12\d\/78/.test(A.text()), A.text());
 // The same score reads the same in the list and on its own square, with today's unfinished day in neither.
 [['sleep', 'Sleep'], ['heart', 'Readiness'], ['move', 'Movement']].forEach(([k, name]) => {
-  A.tab('trends'); A.click('vtopic', k); const t = A.text(), one = new RegExp((name === 'Readiness' ? 'Readiness' : name + ' score') + '(?: \\d+)?(?: [↑↓] \\d+ points?)? (\\d+)').exec(t.slice(t.indexOf('Readings'))), two = new RegExp(name + ' score (\\d+)(?!.*' + name + ' score \\d)').exec(t);
-  check(name + ' score is one number on its page', !!one && !!two && one[1] === two[1], [one, two, t]);
+  A.tab('trends'); A.click('vtopic', k); const t = A.text(), one = new RegExp((name === 'Readiness' ? 'Readiness' : name + ' score') + '(?: [↑↓] \\d+ points?)? (\\d+)').exec(t.slice(name === 'Movement' ? 0 : t.indexOf('Readings'))), two = new RegExp(name + ' score (\\d+)(?!.*' + name + ' score \\d)').exec(t);
+  check(name + ' score is one number on its page', !!one && (name === 'Readiness' || !!two && one[1] === two[1]), [one, two, t]);
 });
 // A blood pressure under an older name adds no chart of its own.
 // Nothing logged: the page offers the first entry, and no line opens on a list of what is missing.

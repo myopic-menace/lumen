@@ -29,7 +29,7 @@
     steady: { ic: 'moon', say: function (x) { return x.loose ? 'Keep a steady bedtime' : 'Lights out by ' + clock(x.bed); }, at: function (x) { return x.bed - 30; }, on: function (x) { return !x.program; },
       why: 'Going to bed 30 minutes late raised heart rate asleep a little.', src: BED },
     early: { ic: 'moon', say: function (x) { return x.loose ? 'Keep a steady bedtime' : 'Lights out by ' + clock(x.bed); }, at: function (x) { return x.bed - 30; }, on: function (x) { return !x.program; }, why: 'Leaves room for the sleep you need.' },
-    breathe: { ic: 'wind', say: function () { return 'Slow breathing before bed'; }, at: function (x) { return x.bed - 30; }, todo: function () { return 'Slow breathing before bed'; }, on: function (x) { return !x.breathes; },
+    breathe: { ic: 'wind', say: function () { return 'Slow breathing before bed'; }, at: function (x) { return x.breathe || x.bed - 30; }, todo: function () { return 'Slow breathing before bed'; }, on: function (x) { return !x.breathes; },
       why: '15 minutes a night raised a signal close to HRV. Less time is a guess.', src: SLOW },
     cool: { ic: 'temp', say: function (x) { return 'Bedroom under ' + (x.us ? '75 °F' : '24 °C'); }, at: function (x) { return x.bed - 60; }, todo: function () { return 'Cool the bedroom'; },
       why: 'Cooler rooms went with calmer hearts in people over 65.', src: COOL, guess: true },

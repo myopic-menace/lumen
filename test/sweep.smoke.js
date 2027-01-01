@@ -169,7 +169,7 @@ S = { days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } };
 P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make(ago(10), 40)));
 A = app(S);
 var want = now.toLocaleDateString(undefined, { month: 'short' }) + ' ' + now.getDate();
-check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /The newest night is/.test(A.text()), A);
+check('Today shows today even when the newest ring day is older', A.text().indexOf(want) >= 0 && /data-act="vday"[^>]*aria-label="The newest night/.test(A.html()), A);
 check('and its scores are dashes, not an older night\'s numbers or zeros', (A.html().match(/<b class="sk-num none">–<\/b>/g) || []).length === 2 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /No night yet today/.test(A.text()) && /Newest night on this phone/.test(A.text()), A);
 check('and Breathe is no longer on Today', !/data-act="bquick" data-id="breathe"/.test(A.html()) && !/Day details/.test(A.text()), A);
 A.click('prev'); A.flush();
@@ -261,11 +261,11 @@ check('loading sample data keeps supplements and settings', A.st().items.supplem
   t.tab('log'); t.click('ltag'); t.click('ltagpick','Earplugs'); t.flush();
   check('a shortcut does not set recurrence', /data-id="unspecified" aria-pressed="true"/.test(t.html()),t);
   t.click('ltagrule','recurring'); t.flush();
-  check('a recurring preference creates no log entry', /Assumed yes/.test(t.text()) && !t.st().log.length,t);
+  check('a recurring preference creates no log entry', /Repeats Every day/.test(t.text()) && !t.st().log.length,t);
   t.click('ltagexception','Earplugs'); t.flush();
   check('one skip overrides the preference', t.st().log.some(e=>e.status==='no' && !e.del),t);
   t.click('ltagexception','Earplugs'); t.flush();
-  check('undo restores the assumption without an entry', !t.st().log.some(e=>!e.del) && /Assumed yes/.test(t.text()),t);
+  check('undo restores the assumption without an entry', !t.st().log.some(e=>!e.del) && /Repeats Every day/.test(t.text()),t);
   const s=t.st(), store=t.ctx.LumenStore, op=t.ctx.LumenOptimize;
   store.setTagRule(s,'Hot bath','occasional',day);
   const row=d=>op.collect(s,d,()=>({}));
@@ -277,7 +277,7 @@ check('loading sample data keeps supplements and settings', A.st().items.supplem
   check('explicit yes overrides occasional',row(day).factors['Tag · hot bath']===1 && row(day).assumedTags.length===1,t);
   store.setTagRule(s,'EARPLUGS','unspecified',day);
   check('unspecified removes inference',row(day).factors['Tag · earplugs']===undefined,t);
-  const m=app(fresh()); m.tab('log'); m.click('fopen','move'); m.click('fmminutes','15'); m.flush();
+  const m=app(fresh()); m.tab('log'); m.click('fopen','move'); m.click('fmminutes','0|15'); m.flush();
   check('changing a duration never starts the timer',m.st().movementFavorites[0].min===15 && !m.st().workout,m);
   m.click('fmedit'); m.click('fmfirst',1); m.click('fmedit'); m.click('fmfavorite',0); m.flush();
   check('favorite starts the chosen timed activity',m.st().workout?.activity==='StairMaster' && m.st().workout.goalMin===15,m);
@@ -285,7 +285,7 @@ check('loading sample data keeps supplements and settings', A.st().items.supplem
 
 // 10. Daily tags from Log: saved for the day the Log shows, listed readably, editable, and compared on Trends.
 A = app(fresh()); A.tab('log'); A.flush(); A.click('ltag'); A.flush();
-check('Add tag opens from Log', /Add tag/.test(A.text()) && /tag-name/.test(A.html()), A);
+check('Add tag opens from Log', /Tags Done|All tags/.test(A.text()) && /tag-name/.test(A.html()), A);
 A.field('tag-name', '  Evening   walk '); A.click('ltagset', 'yes'); A.flush(); A.click('ltagback'); A.flush();
 var tg = A.st().log.filter(function (e) { return e.type === 'dailyTag' && !e.del; });
 check('a tag is saved once, tidied, on the calendar day', tg.length === 1 && tg[0].name === 'Evening walk' && tg[0].status === 'yes' && tg[0].day === day, A);
@@ -309,7 +309,7 @@ check('plan saved with date',A.st().plans[day].sleep===8.5,A);
 A.tab('log'); A.click('food-complete'); A.flush();
 check('food confirmation persists',A.st().foodComplete[day],A);
 A.click('llopen','tools'); A.click('llpage','night-tag');
-check('last night uses previous date',A.text().includes('night ending Today'),A);
+check('last night uses previous date',A.text().includes('night ending today'),A);
 A.tab('log'); A.click('measure-open');
 check('health presets render',A.text().includes('ApoB'),A);
 A.field('lf-name',''); A.field('lf-unit',''); A.click('measure-pick',8);
@@ -390,7 +390,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   LS.add(away,'supplement',{name:'Magnesium',slot:'morning',skipped:true},{at:d+'T09:00'});
   LS.saveItem(away,'supplement',{name:'Paused item',paused:true});
   const C=app(away); C.click('qstart','evening');
-  check('away uses the right routine and excludes skipped and paused slots',/Away tonight/.test(C.text()) && /Magnesium · Bedtime/.test(C.text()) && !/Paused item|Magnesium · Morning|Weighted blanket/.test(C.text()),C);
+  check('away uses the right routine and excludes skipped and paused slots',/Magnesium · Bedtime/.test(C.text()) && !/Paused item|Magnesium · Morning|Weighted blanket/.test(C.text()),C);
   C.click('qusual'); C.click('qnext'); C.flush();
   check('confirm away never copies home tags',C.st().log.some(e=>e.type==='dailyTag' && e.name==='Away') && !C.st().log.some(e=>e.name==='Weighted blanket'),C);
 }
@@ -467,11 +467,11 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   const store=new Map(), storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   const B=app(s,false,[],storage,null,{Date:Night}), live=()=>B.st().log.filter(e=>!e.del);
   B.click('qstart','evening');
-  check('what is logged is not asked about',/2 left to check/.test(B.text()) && /No food logged after 12:20/.test(B.text()) && /Fish oil/.test(B.text()) && !/Zinc/.test(B.text()),B);
+  check('what is logged is not asked about',/Still missing/.test(B.text()) && /Food after 12:20 PM\? None logged/.test(B.text()) && /Fish oil/.test(B.text()) && !/Zinc/.test(B.text()),B);
   B.click('qsupp','take:'+pill.id+'|morning'); B.flush();
   check('a dose answered at night is logged at its usual time',live().some(e=>e.name==='Fish oil' && !e.skipped && e.at===d+'T08:00') && /Taken · 8:00/.test(B.text()),B);
   B.click('qregap','s:'+pill.id+'|morning'); B.flush();
-  check('Change takes the dose back',!live().some(e=>e.name==='Fish oil') && /2 left to check/.test(B.text()),B);
+  check('Change takes the dose back',!live().some(e=>e.name==='Fish oil') && /class="rck off" data-act="qsupp"/.test(B.html()),B);
   B.click('qsupp','skip:'+pill.id+'|morning'); B.click('qcomplete'); B.flush();
   check('every kind of gap can be closed',/Nothing left to check/.test(B.text()) && live().some(e=>e.name==='Fish oil' && e.skipped),B);
   B.reject=raw=>JSON.parse(raw).quizDone?.evening===d; B.click('qnext'); B.reject=null; B.flush();
@@ -485,11 +485,11 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   class Evening extends Date { static now() { return new Date(d+'T21:00').getTime(); } constructor(...a) { super(...(a.length ? a : [Evening.now()])); } }
   const B=app(s,false,[],null,null,{Date:Evening}), of=k=>LS.forDay(B.st(),d).filter(e=>e.type===k);
   B.click('qstart','evening');
-  check('the evening asks about teeth and skincare',/Brushed your teeth\?/.test(B.text()) && /Did your skincare\?/.test(B.text()) && !of('oral').length,B);
+  check('the evening asks about teeth and skincare',/Brushed your teeth/.test(B.text()) && /Skincare/.test(B.text()) && !of('oral').length,B);
   B.click('qcare','both:oral'); B.flush();
   check('one tap logs both times, each at its own hour',of('oral').map(e=>e.at.slice(11)).join()==='08:00,21:00' && of('oral').every(e=>e.steps.join()==='brush'),B);
   B.click('qregap','c:oral'); B.flush();
-  check('Change takes both back',!of('oral').length && /Brushed your teeth\?/.test(B.text()),B);
+  check('Change takes both back',!of('oral').length && /data-act="qcare" data-id="both:oral"/.test(B.html()),B);
   B.click('qcare','evening:oral'); B.click('qcare','no:skin'); B.flush();
   check('a no is kept apart from the log',of('oral').length===1 && !of('skin').length && B.st().careNo[d].skin.join()==='evening',B);
   B.click('qnext'); B.flush(); B.click('qstart','evening');
@@ -578,14 +578,14 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('lltag','Neuropod'); a.flush(); check('a second tap takes it back',!LS.tagMinutes(a.st(),day,'Neuropod'),a);
   a.els.toast.onclick({target:btn({'data-undo':1})}); a.flush(); check('and Undo restores it',LS.tagMinutes(a.st(),day,'Neuropod')===20,a);
   a.click('llshut'); a.click('lpane','food');
-  const dt = a.text().slice(a.text().indexOf('Today so far'));
+  const dt = a.text().slice(a.text().indexOf('Today 1,020'));
   check('diary totals include only food, in time order', /1,020 kcal/.test(dt) && /72 g/.test(dt) && dt.indexOf('Huel')<dt.indexOf('Lunch bowl') && !/Neuropod/.test(a.text()),a);
   a.click('ledit',lunch.id);
   check('the diary opens the existing entry',/Edit food/i.test(a.text()) && /Lunch bowl/.test(a.html()),a);
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
   check('manual entry asks for no meal', !/lf-meal/.test(a.html()) && /id="lf-name"/.test(a.html()),a);
   a.click('lcancel'); a.click('fback');
-  check('food back path reaches the diary, then All', /Today so far/.test(a.text()) && a.ctx.Lumen.back() && /class="ll-foot"/.test(a.html()),a);
+  check('food back path reaches the diary, then All', /Nutrition/.test(a.text()) && a.ctx.Lumen.back() && /class="ll-foot"/.test(a.html()),a);
 }
 async function backupAndSync() {
   {
@@ -827,7 +827,7 @@ async function backupAndSync() {
   const W=app(D,false,[],null,null,{Date:Sunday}); W.tab('trends'); W.click('vlastweek'); W.flush();
   check('Last week opens from Health',/Last week/i.test(W.text()) && /Dec 7|Dec 13|Dec 14|Dec 20/.test(W.text()),W);
   W.tab('today'); W.click('mopen','all'); W.flush();
-  check('today\'s running total is not called short of the usual',/Steps[^]*?So far/.test(W.text()),W);
+  check('today\'s running total is not called short of the usual',/Steps 900/.test(W.text()),W);
 }
 {
   const B=app(fresh()), u=B.ctx.Lumen._unitFor;
@@ -853,7 +853,7 @@ async function backupAndSync() {
   check('Pair your ring opens ring setup',/<h1[^>]*>Ring</.test(A.html()) && /data-act="rs[a-z]+"/.test(A.html()),A);
   // Settings: a short list first, everything else in one fold, every page still there once.
   A.tab('data');
-  const at=A.html().indexOf('id="setmore"'), ids=[...A.html().matchAll(/class="srow" data-act="xset" data-id="(\w+)"/g)].map(m=>[m[1],m.index>at]);
+  const at=A.html().indexOf('id="setmore"'), ids=[...A.html().matchAll(/class="qr" data-act="xset" data-id="(\w+)"/g)].map(m=>[m[1],m.index>at]);
   check('Settings: a short list, the rest under More',at>0 && ids.filter(x=>!x[1]).map(x=>x[0]).join()==='you,alerts,food,hc,export' && ids.filter(x=>x[1]).map(x=>x[0]).join()==='mode,floor,away,wind,aishare,hidden,about',A);
   const S=fresh(); S.away={from:day,to:'',tags:['Away'],mute:[]};
   const B=app(S); B.tab('data');

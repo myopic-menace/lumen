@@ -146,7 +146,7 @@ function syncs() { return nat.calls.filter(function (c) { return c === 'ringSync
   // 7. Settings shows the same sync on its ring card.
   click({ 'data-act': 'settings' });
   pull(140);
-  check('pulling on Settings syncs and the ring card says Syncing', syncs() === before + 1 && /Syncing…/.test(els.view.innerHTML));
+  check('pulling on Settings syncs and the ring line shows it', syncs() === before + 1 && /aria-label="Sync now" disabled/.test(els.view.innerHTML));
   await answer(); run(1000); await settle(); run(5000);
   check('and goes back to Sync now when it is done', /Sync now/.test(els.view.innerHTML));
   tab('today');

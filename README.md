@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.157.0** · [Twenty quieter screens](releases/notes-0.157.0.md)
+
 **0.156.0** · [Short names, and food without set meals](releases/notes-0.156.0.md)
 
 **0.154.0** · [Recurring tags, and more that Log understands](releases/notes-0.154.0.md)

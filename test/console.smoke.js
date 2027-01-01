@@ -111,7 +111,7 @@ function nights(S, end, len) { P.ingestFile(S.days, 'sample.json', JSON.stringif
   check('Discoveries distinguishes defaults and explicit logs',/Happened · 7 nights/.test(a.text()) && /16 from tag defaults/.test(a.text()) && clean(a),a);
   a.click('au-metric','hrv'); a.click('au-period',30);
   check('tag comparisons never change log entries',a.st().log.length===s.log.length && clean(a),a);
-  a.click('au-tags'); check('manage tags opens tag editor',/Add tags.*Occasional/.test(a.text()),a);
+  a.click('au-tags'); check('manage tags opens tag editor',/Tags.*Now and then/.test(a.text()),a);
 }
 // The usual fixture: 70 nights up to today, a few of them missing, steps so far today, and a roadmap in week 3.
 function usual() {
@@ -134,7 +134,7 @@ function usual() {
   store.ofType = function (state, type) { live = state; return read(state, type); };
   a.tab('trends'); a.click('vtab', 'targets');
   store.ofType = read;
-  check('Push affects only Monday', /70 kcal of 2,900/.test(a.text()) && /100 of 58,000/.test(a.text()), a);
+  check('Push affects only Monday', /70 of 2,900/.test(a.text()) && /100 of 58,000/.test(a.text()), a);
   store.update(live, entry.id, { value: 66 });
   a.click('vopen', 'labs:x_example|mg');
   check('Trends reads an edited metric with the same ID and count', /66 mg average/.test(a.text()), a);
@@ -167,7 +167,7 @@ function usual() {
   LS.add(s,'food',{name:'Partial',fiber:0},{at:ago(1)+'T11:00'});
   s.foodComplete={[ago(1)]:true,[ago(2)]:true};
   const a=app(s,{clock:{now:NOON}}); a.tab('trends'); a.click('vtab','targets');
-  check('targets exclude partial days and missing nutrient fields independently', /80 g a day of 80 g 1 complete day/.test(a.text()) && /20 g a day of 20 g 2 complete days/.test(a.text()),a);
+  check('targets exclude partial days and missing nutrient fields independently', /80 of 80 g a day/.test(a.text()) && /Protein: 1 complete day/.test(a.text()) && /20 of 20 g a day/.test(a.text()) && /Fiber: 2 complete days/.test(a.text()),a);
 }
 // Morning and evening take precedence over the next step. Opening details must still allow edits.
 {
@@ -267,8 +267,8 @@ A.click('bclose');
 var S = nights(fresh(), ago(1), 40); S.days[DAY] = { src: 'hc', steps: 500, stepsSrc: 'hc' };
 A = app(S, { clock: { now: NOON } });
 // 0.58: Movement is not a dash here: yesterday's steps and calories carry into today's rolling 24 hours.
-check('no night yet today: Sleep is a dash and Readiness has no number, each with the reason', count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 2 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
-check('and the newest night is offered by name instead of shown as today\'s', /class="cnote stale" data-act="vday" data-id="2026-12-12"/.test(A.html()) && /Last night is not on this phone yet\. The newest night is yesterday’s: readiness \d+, sleep score \d+\./.test(A.text()), A);
+check('no night yet today: Sleep is a dash and Readiness has no number, each with the reason', count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && (A.text().match(/No night yet today/g) || []).length === 1 && !/class="sk-num">0<|>0<\/text>/.test(A.html()) && clean(A), A);
+check('and the newest night is offered by name instead of shown as today\'s', /data-act="vday" data-id="2026-12-12" aria-label="The newest night, Yesterday"/.test(A.html()), A);
 check('steps that are there still count, in the Movement sheet', (A.click('bsheet', 'move'), /500 of/.test(A.text())) && (A.click('bclose'), true), A);
 S = nights(fresh(), DAY, 40); delete S.days[DAY].steps; delete S.days[DAY].activeCal;
 A = app(S, { clock: { now: NOON } });
@@ -291,10 +291,10 @@ check('sample data is labelled as sample on every number', /Sample data/.test(A.
 S = nights(fresh(), ago(3), 40);
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
 check('a ring last synced three days ago: Today says when, and marks it', /class="syncline stale" data-act="ringcard">Ring last synced Dec 10 · battery 64% · no active calories yet today</.test(A.html()), A);
-check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="sk-num none">–<\/b>/g) === 2 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Sync to bring in last night/.test(A.text()) && /The newest night is Thursday, Dec 10/.test(A.text()), A);
+check('today\'s scores are dashes, not the numbers from three days ago', count(A, /<b class="sk-num none">–<\/b>/g) === 2 && /class="sk-hero sk-on-art none"/.test(A.html()) && !/sk-gnum/.test(A.html()) && /Sync to bring in last night/.test(A.text()) && /aria-label="The newest night, Thursday, Dec 10"/.test(A.html()), A);
 // 0.65: synced after waking and still no night: say the ring sent none, not "after the next sync".
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: NOON - 3600e3, battery: 64 } });
-check('synced since waking with no night: the tiles say the ring sent none', (A.text().match(/Ring sent no night yet/g) || []).length === 2, A);
+check('synced since waking with no night: the tiles say the ring sent none', (A.text().match(/Ring sent no night yet/g) || []).length === 1, A);
 A = app(S, { native: true, clock: { now: NOON }, ring: { paired: true, keySaved: true, lastSync: new Date(2026, 11, 10, 7, 15).getTime(), battery: 64 } });
 A.click('vday', ago(3));
 check('the older night opens as its own day, with a way back to today', /Thursday/.test(A.text()) && /<b class="sk-num">\d+<\/b>/.test(A.html()) && /data-act="totoday"/.test(A.html()) && !/class="syncline/.test(A.html()), A);
@@ -387,7 +387,7 @@ check('gives no score and invents none', /Your score is still filling in/.test(A
 A = app(usual(), { clock: { now: NOON } });
 A.tab('trends');
 check('Health is one list of subjects, and the ways to look across them', /<h1>Health<\/h1>/.test(A.html()) && /data-act="settings"/.test(A.html()) && ['sleep','heart','bp','move','fit','food','body','labs'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"')) && (A.click('bsheet', 'more'), ['mind','priv'].every(k=>A.html().includes('data-act="vtopic" data-id="'+k+'"'))) && ['targets','back'].every(k=>A.html().includes('data-act="vtab" data-id="'+k+'"')) && /data-act="vmoves"/.test(A.html()) && /data-act="vbrowse"/.test(A.html()) && clean(A), A);
-[['heart', 69], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp(' score ' + x[1] + ' ').test(A.text()), A); A.click('vback'); });
+[['heart', 69], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp((x[0] === 'heart' ? ' Readiness ' : ' score ') + x[1] + ' ').test(A.text()), A); A.click('vback'); });
 A.click('bsheet', 'more'); check('What would help is under More', /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
 check('0.97: with too few days either way a suggestion says so and shows no bars', /\+1[45] Readiness [^]*?HRV[^.]*\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Today: \d+ easy minutes \+8 Movement [^]*?0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\./.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
@@ -467,7 +467,7 @@ A.click('vcmp'); A.click('vcmpset', 'hrv');
 check('a second metric lays over the chart, dashed, and says it uses its own scale', count(A, /<path class="over"/g) >= 1 && /HRV · \d+ average, on its own scale/.test(A.text()) && /With HRV/.test(A.text()), A);
 check('back leaves the chart and its second metric for the list it came from, then the first page', A.back() === true && !/class="over"/.test(A.html()) && /id="tlist"/.test(A.html()) && A.back() === true && /data-act="vtopic"/.test(A.html()), A);
 A.click('vtab', 'targets');
-check('Targets: this week against each target, in plain words', /Since Monday/i.test(A.text()) && /Sleep (Close|Behind)? ?\d+h \d+m a night of \d+h( \d+m)?( \d of \d nights?)?/.test(A.text()) && /Active calories ([\d,]+ to go |Behind )?[\d,]+ kcal of [\d,]+/.test(A.text()) && !/Optimization/.test(A.text()) && clean(A), A);
+check('Targets: this week against each target, in plain words', /Since Monday/i.test(A.text()) && /Sleep \d+h( \d+m)? of \d+h( \d+m)?/.test(A.text()) && /Active calories [\d,]+ of [\d,]+/.test(A.text()) && !/Optimization/.test(A.text()) && clean(A), A);
 check('and the last four weeks against the four before', /4 weeks vs the 4 before/.test(A.text()) && /data-act="vopen" data-id="recovery:hrv"/.test(A.html()), A);
 A.click('vmoves');
 check('Patterns is what moves your numbers', /What holds up for you|Everything Lumen compared/i.test(A.text()) && clean(A), A);
@@ -537,7 +537,7 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
   check('0.97: steps cost points, with the walk days against the others as bars', /Walk about [\d,]+ more steps a day \+\d+ Movement Walk logged 7,\d+ No walk 4,\d+ \d+ and \d+ days [^]*?Days with a logged walk go further\./.test(a.text()) && clean(a), a);
   check('0.97: at most one card for each score, the biggest gain first', (() => { const g = [...a.html().matchAll(/class="pt-gain"[^>]*data-id="(\w+)"[^>]*><b>\+(\d+)<\/b>/g)].map(m => [m[1], +m[2]]); return g.length > 0 && g.length <= 3 && new Set(g.map(x => x[0])).size === g.length && g.every((x, i) => !i || g[i - 1][1] >= x[1]) && g.every(x => x[1] >= 3); })(), a);
   // Today's Movement is not over: changing it changes nothing here.
-  const tile = B => { B.click('vtopic', 'move'); return /<button class="qr" data-act="vpts" data-id="activity">[\s\S]*?<\/button>/.exec(B.html())[0]; };
+  const tile = B => { B.click('vtopic', 'move'); return /Movement score \d+/.exec(B.text())[0]; };
   const later = JSON.parse(JSON.stringify(ws)); later.days[DAY].steps = 22000; later.days[DAY].activeCal = 1500;
   const b = app(later, { clock: { now: NOON } }); b.tab('trends');
   check('0.97: today\'s unfinished movement is left out of the Movement score', tile(a) === tile(b), b);
@@ -611,7 +611,7 @@ clock.now = new Date(2026, 11, 14, 3, 2).getTime();
 A.click('bsheet', 'mode'); A.click('bclose');
 check('two minutes past 3 AM: Today is Dec 14', /Monday, Dec 14/.test(A.text()), A);
 // 0.58: readiness and sleep wait for the night; Movement carries most of yesterday into the new day's rolling 24 hours.
-check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && /The newest night is yesterday’s/.test(A.text()), A);
+check('the new day has no readiness or sleep score yet, and Movement starts from yesterday', /class="sk-hero sk-on-art none"/.test(A.html()) && count(A, /<b class="sk-num none">–<\/b>/g) === 1 && /Movement<\/span><span class="sk-tv"><b class="sk-num">\d+</.test(A.html()) && /aria-label="The newest night, Yesterday"/.test(A.html()), A);
 check('and no steps yet, not yesterday\'s 9,100', !/9,100/.test(A.text()) && !/calories updated at/.test(A.text()), A);
 A.click('prev');
 check('yesterday is one step back, whole', /Yesterday/.test(A.text()) && (A.ring('activity'), /9,100 steps/.test(A.text())) && (A.click('bclose'), true), A);
@@ -855,7 +855,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // The score sheets: Readiness keeps Movement's note out and both say where readings came from in words.
   var H1 = app(nights(fresh(), DAY, 40), { clock: { now: NOON } }); H1.tab('today');
   H1.ring('activity');
-  check('0.78: the Movement sheet says which days it counts', /Last 7 days/.test(H1.text()), H1);
+  check('0.78: the Movement sheet says which days it counts', /last 7 days/i.test(H1.text()), H1);
   H1.ring('readiness');
   check('0.78: the Readiness sheet does not', !/Counts the last 7 days/.test(H1.text()) && /Heart readings HRV from the ring export\. Heart rate from the ring export\./.test(H1.text()) && !/unknown samples|source unknown/.test(H1.text()), H1);
   H1.ring('sleep');

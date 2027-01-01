@@ -35,7 +35,7 @@ A.click('mopen', 'whole') ; h = A.html(); check('Whole health has one card when 
 const has = (x, list) => list.filter(k => !new RegExp('data-act="' + k.split(':')[0] + '"' + (k.includes(':') ? ' data-id="' + k.split(':')[1] + '"' : '')).test(x));
 A = open(); all.push(A); A.tab('trends');
 for (const k of ['sleep', 'heart', 'move', 'fit', 'food', 'body']) { A.click('vtopic', k); h = A.html(); const s = seen(h);
-  check(k + ': readings, rating and the rest are on folded lines', !/class="hl-read"/.test(s) && (/Why it needs work|needs work/.test(s) || !/data-act="mwhopen"|data-act="vaffects"/.test(s)) && /data-act="vaffects"/.test(h) && (k === 'heart' || /data-act="mwhopen"/.test(h)) && /class="glass card ql"/.test(h), s.slice(-900)); }
+  check(k + ': readings, rating and the rest are on folded lines', !/class="hl-read"/.test(s) && (k === 'heart' || /class="hl-ways/.test(s)) && /data-act="vaffects"/.test(h) && (k === 'heart' || /data-act="mwhopen"/.test(h)) && /class="glass card ql/.test(h), s.slice(-900)); }
 
 A = open(s => { s.items = s.items || {}; s.items.supplement = [{ id: 'sa', name: 'Creatine', dose: 5, unit: 'g', tod: 'morning' }, { id: 'sb', name: 'Metformin', dose: 500, unit: 'mg', tod: 'morning', med: true }]; }); all.push(A);
 A.tab('log'); A.click('fopen', 'supp'); h = A.html();
