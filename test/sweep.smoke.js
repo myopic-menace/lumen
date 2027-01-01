@@ -570,7 +570,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('fopen','events');
   a.field('event-options','');
   a.els.view.handlers.input({target:{id:'event-search',value:'huel'}});
-  check('search finds a saved food and filters the categories', /lpickfood/.test(a.els['event-options'].innerHTML) && !/Bathroom/.test(a.els['event-options'].innerHTML),a);
+  check('search finds a saved food and filters the categories', /data-act="llfood"/.test(a.els['event-options'].innerHTML) && !/Bathroom/.test(a.els['event-options'].innerHTML),a);
   a.click('llkind','tag'); check('recent timed tags can be repeated',/Neuropod · 20 min/.test(a.text()),a);
   a.click('lltag','Neuropod'); a.flush();
   check('repeat creates one timed session',LS.tagMinutes(a.st(),day,'Neuropod')===20,a);
@@ -583,7 +583,7 @@ check('undo last removes the whole meal',LS.forDay(M.st(),day).filter(e=>e.type=
   a.click('ledit',lunch.id);
   check('the diary opens the existing entry',/Edit food/i.test(a.text()) && /Lunch bowl/.test(a.html()),a);
   a.click('lcancel'); a.click('lmealadd','dinner'); a.click('xfmanual');
-  check('manual entry keeps the selected meal', /<option value="dinner" selected>/.test(a.html()),a);
+  check('manual entry asks for no meal', !/lf-meal/.test(a.html()) && /id="lf-name"/.test(a.html()),a);
   a.click('lcancel'); a.click('fback');
   check('food back path reaches the diary, then All', /Today so far/.test(a.text()) && a.ctx.Lumen.back() && /class="ll-foot"/.test(a.html()),a);
 }
@@ -708,7 +708,7 @@ async function backupAndSync() {
     check('first barcode scan honors persisted online lookup preference',a.lookup?.code===code,a);
     a.ctx.__lumenCb(a.lookup.id,{ok:true,found:true,name:'Scanned food',qty:1,unit:'serving',kcal:300});
     await new Promise(resolve=>setImmediate(resolve)); a.flush();
-    check('scan preserves the selected meal and waits for confirmation', /class="chip on" data-act="lmeal" data-id="dinner"/.test(a.html()) && !a.st().log.length,a);
+    check('scan asks for no meal and waits for confirmation', !/data-act="lmeal"/.test(a.html()) && /Scanned food/.test(a.html()) && !a.st().log.length,a);
   }
   {
     // 34.6: saving an edit in US units without touching a number keeps the stored metric value.

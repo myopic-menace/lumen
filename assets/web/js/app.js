@@ -6,7 +6,7 @@
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
   // Thousands separators as toLocaleString('en-US') writes them, without building a formatter on every call (score.js).
-  var fmtNum = SC.fmtNum;
+  var fmtNum = SC.fmtNum, FN = window.LumenFoodName;
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 7, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringCk = {}, ringBusy = false, ringEnd = null, gh = null;
@@ -1637,7 +1637,7 @@
     if (Q.fiber.text && (Q.fiber.low || T.fiber === null)) h += '<p class="small' + (Q.fiber.low ? '' : ' muted') + '">' + esc(Q.fiber.text) + '.' + (Q.fiber.low ? ' ' + esc(MQ.FIBER_IDEAS) : '') + '</p>';
     h += '<div class="lines">' + Q.meals.map(function (m) {
       var bits = [n(m.kcal, 'kcal'), 'protein ' + n(m.protein, 'g'), 'fiber ' + n(m.fiber, 'g')].join(' · ');
-      return '<div class="line mqmeal"><span class="k"><b>' + esc(cap(m.meal)) + '</b><i>' + esc(bits) + '</i>' + (m.notes.length ? '<span class="mqp">' + m.notes.map(function (x) { return '<span class="pill ' + x.tone + '">' + esc(x.text) + '</span>'; }).join('') + '</span>' : '') + '</span></div>';
+      return '<div class="line mqmeal"><span class="k"><b>' + esc(byMeal() ? cap(m.meal) : clock(foods.filter(function (e) { return (e.meal || 'snack') === m.meal; })[0].at.slice(11))) + '</b><i>' + esc(bits) + '</i>' + (m.notes.length ? '<span class="mqp">' + m.notes.map(function (x) { return '<span class="pill ' + x.tone + '">' + esc(x.text) + '</span>'; }).join('') + '</span>' : '') + '</span></div>';
     }).join('') + '</div>';
     h += '<details class="more"><summary>Carbs, fat, sugar and sodium</summary>' + Q.macros.map(function (m) {
       return '<div class="row monrow"><span class="k">' + esc(m.label) + (m.v === null && m.known ? '<i class="mch">' + m.known + ' of ' + m.of + ' foods have a value</i>' : '') + '</span><span class="v"><b>' + (m.v === null ? '–' : esc(n(m.v, m.unit))) + '</b></span></div>';
@@ -5985,13 +5985,13 @@
   }
   // " logged at 1:05 PM", or on an earlier day " logged for Tue, Dec 8, 1:05 PM".
   function loggedWhen(e) { return ' logged ' + (e.day === today() ? 'at ' : 'for ' + nice(e.day, true) + ', ') + clock(e.at.slice(11)); }
-  function loggedText(e) { return (e.type === 'note' ? 'Journal' : fmtEntry(e).name) + loggedWhen(e); }
+  function loggedText(e) { return (e.type === 'note' ? 'Journal' : e.type === 'food' && e.name ? foodWhole(e) : fmtEntry(e).name) + loggedWhen(e); }
   function fmtEntry(e) {
     if (CR.isCare(e)) return { name: CR.title(e), detail: CR.detail(e) };
     var T = LS.TYPES[e.type], bits = [];
     T.fields.forEach(function (f) {
       var v = e[f.k];
-      if (v === undefined || f.k === T.title || f.hide || f.k === 'item' || f.kind === 'j' || f.k === 'variant' || f.k === 'mode') return;
+      if (v === undefined || f.k === T.title || f.hide || e.type === 'food' && f.k === 'meal' && !byMeal() || f.k === 'item' || f.kind === 'j' || f.k === 'variant' || f.k === 'mode') return;
       if (f.kind === 'n') bits.push(f.unit === 'g' || f.unit === 'mg' && e.type === 'food' ? f.label.toLowerCase() + ' ' + v + ' ' + f.unit
         : e.type === 'mood' && (f.k === 'energy' || f.k === 'stress') && CHECKIN[f.k].steps[v - 1] ? CHECKIN[f.k].steps[v - 1]
         : e.type==='mood' && CHECKIN[f.k]?.steps?.[v-1] ? CHECKIN[f.k].label+': '+CHECKIN[f.k].steps[v-1].toLowerCase()
@@ -6005,14 +6005,15 @@
     });
     if (e.type === 'strength') bits.unshift(setsText(e));
     var name = T.title ? e[T.title] + (e.variant ? ' (' + e.variant + ')' : '') : e.type === 'note' ? cut(e.text, 80) : T.label;
+    if (e.type === 'food' && e.name) name = foodShort(e);
     return { name: name || T.label, detail: bits.join(' · ') };
   }
   /* An entry's name and one line about it, as the Log and the Daily timeline show it: a food by its meal and calories
      (full: with protein), a dose in words, a rating as "4 of 5". fmtEntry alone lists every field one by one, which
      read "170 · g" on the timeline. */
   function entryShown(e, full) {
-    var f = fmtEntry(e);
-    if (e.type === 'food') f.detail = [e.meal && cap(e.meal), full ? foodSub(e) :
+    var f = fmtEntry(e); if (e.type === 'supplement') f.name = suppShort(e.name);
+    if (e.type === 'food') f.detail = [byMeal() && e.meal && cap(e.meal), full ? foodSub(e) :
       Number.isFinite(e.kcal) ? kcalWords(e) : foodAmount(e)].filter(Boolean).join(' · ');
     if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
     if (isBath(e)) f.detail = bathDetail(e);
@@ -6348,7 +6349,7 @@
     if (type === 'food' && !e) h += foodSearchBox(pre);
     var more = '';
     T.fields.forEach(function (f) {
-      if (f.hide) return;
+      if (f.hide || type === 'food' && f.k === 'meal' && !byMeal()) return;
       var keep = h; if (f.more) h = '';
       var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? (flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours())) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
@@ -6415,7 +6416,7 @@
     if (long && f.live) return h + '<div class="chips"><button class="chip" data-act="xfsearch">' + ic('search') + 'Search food databases</button><button class="chip" data-act="xfmanual">Type it in myself</button></div></div>';
     if (f.jump && f.jump.length) h += '<div class="kicker">Go to</div><div class="chips" style="margin-bottom:6px">' + f.jump.map(function (j) { return '<button class="chip" data-act="' + j.act + '" data-id="' + esc(j.id) + '">' + esc(j.label) + '</button>'; }).join('') + '</div>';
     if (f.types && f.types.length) h += '<div class="chips" style="margin-bottom:6px">' + f.types.map(function (t) { return '<button class="chip" data-act="ladd" data-id="' + t + '">Log ' + esc(LS.TYPES[t].label.toLowerCase()) + '</button>'; }).join('') + '</div>';
-    if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, x.name, x.unit ? (x.qty || 1) + ' ' + unitFor(x.qty || 1, x.unit) : '', x.kcal, '', x.db === EST); }).join('');
+    if (f.mine && f.mine.length) h += '<div class="kicker">Your foods</div>' + f.mine.map(function (x) { return fsRow('m' + x.id, foodShort(x), [foodKind(x), FN.one(x.qty, x.unit) ? '' : foodAmount(x)].filter(Boolean).join(' · '), x.kcal, '', x.db === EST); }).join('');
     if (f.basics && f.basics.length) h += '<div class="kicker">Common foods</div>' + f.basics.map(function (x) { return fsRow(x.id, x.name, x.qty + ' ' + unitFor(x.qty, x.unit), x.kcal, x.caffeine ? x.caffeine + ' mg caffeine' : '', x.est); }).join('');
     var none = !said && !(f.mine || []).length && !(f.basics || []).length && !(f.types || []).length && !(f.jump || []).length && !(f.results || []).length && !f.plan;
     if (none && !f.busy) h += guessRow(f.q);
@@ -6540,9 +6541,9 @@
   function typedRow(q, saved) { // saved: one of your own foods is worth a row too, because no list shows it
     var r; try { r = hear(q); } catch (e) { return ''; }
     var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && LS.items(S, 'food').some(function (f) { return f.id === x.itemId && (f.qty || 1) === x.fields.qty; })) return '';
-    var say = function (i) { return i.label + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
-    return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? x.label : r.items.length + ' entries') + '</b><i>' +
-      esc(r.items.length === 1 ? say(x).slice(x.label.length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
+    var nm = function (i) { return i.type === 'food' && i.itemId ? foodWhole(i.fields) : i.label; }, say = function (i) { return nm(i) + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
+    return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? nm(x) : r.items.length + ' entries') + '</b><i>' +
+      esc(r.items.length === 1 ? say(x).slice(nm(x).length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
   }
   // "Steak 1200" can be calories or noon: the other way it could be meant is one tap away.
   function eitherRow(r) {
@@ -6593,7 +6594,7 @@
   function justRow() {
     var es = fdJust && Date.now() - fdJust.t < 3 * 60000 ? fdJust.ids.map(function (id) { return LS.find(S, id); }).filter(function (e) { return e && !e.del; }) : [];
     if (!es.length) return '';
-    return '<div class="fd-just"><p class="small muted">' + esc((es.length === 1 ? es[0].name : es.length + ' foods') + ' at ' + clock(es[0].at.slice(11))) + '. Had it earlier?</p><div class="chips">' +
+    return '<div class="fd-just"><p class="small muted">' + esc((es.length === 1 ? foodWhole(es[0]) : es.length + ' foods') + ' at ' + clock(es[0].at.slice(11))) + '. Had it earlier?</p><div class="chips">' +
       [[30, '30 min ago'], [60, '1 h ago'], [120, '2 h ago']].map(function (o) { return '<button class="chip' + (fdJust.min === o[0] ? ' on' : '') + '" data-act="lzearly" data-id="' + o[0] + '">' + o[1] + '</button>'; }).join('') +
       (es.length === 1 && !fdJust.half ? '<button class="chip" data-act="lzjhalf">Only half</button>' : '') +
       (es.length === 1 && es[0].db === EST && es[0].kcal > 0 ? [['small', 'Smaller'], ['large', 'Larger']].map(function (o) { return '<button class="chip' + (fdJust.size === o[0] ? ' on' : '') + '" data-act="lzjsize" data-id="' + o[0] + '" aria-pressed="' + (fdJust.size === o[0]) + '">' + o[1] + '</button>'; }).join('') : '') + '</div></div>';
@@ -6625,7 +6626,7 @@
     var v = voiceRes, n = v.items.filter(function (x) { return x.on; }).length;
     var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>';
     v.items.forEach(function (x, i) {
-      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + whenSaid(x) : '')) + '</i></span></button>';
+      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.type === 'food' ? foodWhole({ name: x.label }) : x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + whenSaid(x) : '')) + '</i></span></button>';
       if (x.est && x.on) h += '<p class="small muted vlike">' + esc(x.like ? 'An estimate, from ' + x.like : 'An estimate') + '</p><div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip' + ((x.size || 'usual') === z[0] ? ' on' : '') + '" data-act="lvsize" data-id="' + i + ':' + z[0] + '" aria-pressed="' + ((x.size || 'usual') === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
       if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">' + (x.ask ? esc(x.ask) : 'Add the minutes for ' + esc(x.fields.activity.toLowerCase())) + '</button>';
     });
@@ -6638,7 +6639,7 @@
       });
     }
     var af = v.items.filter(function (x) { return x.on && x.type === 'food' && x.about; });
-    if (af.length) h += '<div class="chips mealpick" role="group" aria-label="Which meal">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (af[0].fields.meal === m ? ' on' : '') + '" data-act="lvmeal" data-id="' + m + '">' + cap(m) + '</button>'; }).join('') + '</div>';
+    if (af.length) h += '<div class="chips mealpick" role="group" aria-label="' + (byMeal() ? 'Which meal' : 'About when') + '">' + mealOrder().map(function (m) { return '<button class="chip' + (af[0].fields.meal === m ? ' on' : '') + '" data-act="lvmeal" data-id="' + m + '">' + mealWord(m) + '</button>'; }).join('') + '</div>';
     if (v.left.length) h += '<p class="small muted">Not logged: ' + v.left.map(function (t) { return '“' + esc(t) + '”'; }).join(', ') + '</p>';
     if (v.items.some(function (x) { return x.guess; })) h += '<p class="small muted">Caffeine is a typical amount for that drink. Tap the entry after logging to change it.</p>';
     h += n ? '<button class="btn" data-act="lvsave">Log ' + (n === 1 ? 'it' : 'all ' + n) + '</button>' : '';
@@ -6780,7 +6781,7 @@
     if (o.caffeine > 0) h += '<p class="small cafline">' + ic('bolt') + 'Caffeine ' + esc(Math.round(o.caffeine)) + ' mg' + (b.cafGuess ? ', typical for this drink. Use Edit numbers if the label says otherwise.' : '.') + ' It counts as caffeine too.</p>';
     var more = LS.TYPES.food.fields.filter(function (f) { return f.unit && ['kcal', 'protein', 'carbs', 'fat', 'caffeine'].indexOf(f.k) < 0 && o[f.k] !== undefined; });
     if (more.length) h += '<details class="more"><summary>More nutrients</summary><p class="small">' + more.map(function (f) { return esc(f.label) + ' ' + esc(o[f.k]) + ' ' + esc(f.unit); }).join(' · ') + '</p></details>';
-    h += '<div class="chips mealpick">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (logForm.meal === m ? ' on' : '') + '" data-act="lmeal" data-id="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>'; }).join('') + '</div>';
+    if (byMeal()) h += '<div class="chips mealpick">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (logForm.meal === m ? ' on' : '') + '" data-act="lmeal" data-id="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>'; }).join('') + '</div>';
     h += whenField(flow === 'food' ? flowStamp() : nowAt(logDay));
     h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', '');
     h += '<button class="btn" data-act="lsave">Log ' + esc(+q.toFixed(2)) + ' ' + esc(unit.replace(/ \(.*\)$/, '')) + '</button><div class="row2"><button class="btn ghost" data-act="lnums">Edit numbers</button><button class="btn ghost" data-act="lcancel">Cancel</button></div></div>';
@@ -6809,7 +6810,7 @@
   function readForm() {
     var e = logEdit ? LS.find(S, logEdit) : null, T = LS.TYPES[e ? e.type : logType], o = {};
     T.fields.forEach(function (f) {
-      if (f.hide) return;
+      if (f.hide || f.k === 'meal' && !byMeal()) return;
       var v = val('lf-' + f.k);
       if (f.kind === 'n' && v !== '' && f.unit && S.units === 'us') {
         var n = parseFloat(P.commas(v));
@@ -6828,7 +6829,10 @@
     }
     // A logged food whose amount is changed: its numbers follow, except the ones typed over. So does its alcohol.
     if (e && e.type === 'food') { if (e.drinks > 0) o.drinks = e.drinks; scaleFood(o, e); }
-    return { fields: o, at: readWhen(e) };
+    var at = readWhen(e);
+    // Nobody is asked which meal it was: the time says it, for the parts of Lumen that go by it. An edit keeps its own (store.js).
+    if (!e && logType === 'food' && !byMeal()) o.meal = LS.mealFor(+String(at || nowAt(logDay || today())).slice(11, 13));
+    return { fields: o, at: at };
   }
   // Pins are explicit presets. Food references stay linked to the user's saved
   // food, while amounts are stored separately in canonical units.
@@ -7388,8 +7392,8 @@
       return '<button class="chip' + (b.mode === m[0] ? ' on' : '') + '" aria-pressed="' + (b.mode === m[0]) + '" data-act="lbunmode" data-id="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
     else h += '<p class="small muted" style="margin-top:10px">Each copy keeps the clock time it had on ' + esc(nice(b.from, true)) + '.</p>';
     h += '</div>';
-    [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack'], ['food', 'Food'], ['water', 'Water'], ['supplement', 'Supplements and meds']].forEach(function (g) {
-      var list = rows.filter(function (e) { return (e.type === 'food' ? (['breakfast', 'lunch', 'dinner', 'snack'].indexOf(e.meal) >= 0 ? e.meal : 'food') : e.type) === g[0]; });
+    (byMeal() ? [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']] : []).concat([['food', 'Food'], ['water', 'Water'], ['supplement', 'Supplements and meds']]).forEach(function (g) {
+      var list = rows.filter(function (e) { return (e.type === 'food' ? (byMeal() && ['breakfast', 'lunch', 'dinner', 'snack'].indexOf(e.meal) >= 0 ? e.meal : 'food') : e.type) === g[0]; });
       if (!list.length) return;
       h += '<div class="glass card bunlist"><div class="kicker">' + g[1] + '</div>' + (g[0] === 'supplement' ? '<p class="small muted">Not ticked for you. Tick a dose only if you took it.</p>' : '');
       list.forEach(function (e) {
@@ -7457,8 +7461,8 @@
   function saveMealCombo(meal) {
     var es = LS.forDay(S, logDay).filter(function (e) { return e.type === 'food' && e.meal === meal; }), ids = [], names = [], por = [];
     es.forEach(function (e) { var it = savedFood(e.name); if (it && ids.indexOf(it.id) < 0) { ids.push(it.id); names.push(e.name); por.push(e); } });
-    var name = 'My usual ' + meal + ': ' + names.join(' + ');
-    LS.saveCombo(S, name.length > 80 ? name.slice(0, 77) + '…' : name, ids, { portions: por }); save(); render(); toast('Saved. One tap logs the whole ' + meal + ' next time.');
+    var name = (byMeal() ? 'My usual ' + meal + ': ' : 'Together: ') + names.join(' + ');
+    LS.saveCombo(S, name.length > 80 ? name.slice(0, 77) + '…' : name, ids, { portions: por }); save(); render(); toast(byMeal() ? 'Saved. One tap logs the whole ' + meal + ' next time.' : 'Saved. One tap logs them together next time.');
   }
   function comboChips() {
     var cut = SC.addDays(today(), -(S.quickDays || 30));
@@ -7484,7 +7488,7 @@
     justLogged([e]);
     if (flow === 'food' && tab === 'log') { rememberFood([e]); haptic(); render(); return; }
     render();
-    toastUndo(e.name + loggedWhen(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); }, '', e.id);
+    toastUndo(foodWhole(e) + loggedWhen(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); }, '', e.id);
   }
 
   // One clear next action for Today: something late, then a fast log, then a check-in.
@@ -7703,12 +7707,15 @@
       (end ? '<span class="fend">' : '') + (whenText ? '<button class="chip whenchip' + (flowAt ? ' on' : '') + '" data-act="fwhen">' + ic('clock') + esc(whenText) + ic('down') + '</button>' : '') + (end ? end + '</span>' : '') + '</div>';
     if (flowWhen && flow !== 'supp') {
       h += '<div class="glass card">' + whenField(flowStamp());
-      if (flow === 'food') h += mealChips();
+      if (flow === 'food' && byMeal()) h += mealChips();
       h += '<div class="row2"><button class="btn" data-act="fwhenok">Use this time</button><button class="btn ghost" data-act="fwhennow">Back to now</button></div></div>';
     } else if (flow === 'food' && logDay && logDay < today() && !rcp) h += mealChips();
     return h;
   }
-  function mealChips() { return '<div class="chips mealpick" role="group" aria-label="Which meal">' + ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) { return '<button class="chip' + (mealNow() === m ? ' on' : '') + '" data-act="ffmeal" data-id="' + m + '" aria-pressed="' + (mealNow() === m) + '">' + cap(m) + '</button>'; }).join('') + '</div>'; }
+  // On an earlier day these are about when it was: the name of a meal, or its usual time.
+  function mealWord(m) { return byMeal() ? cap(m) : clock(mealTimes()[m]); }
+  function mealOrder() { var t = mealTimes(); return byMeal() ? MEALS : MEALS.slice().sort(function (a, b) { return t[a] < t[b] ? -1 : 1; }); }
+  function mealChips() { return '<div class="chips mealpick" role="group" aria-label="' + (byMeal() ? 'Which meal' : 'About when') + '">' + mealOrder().map(function (m) { return '<button class="chip' + (mealNow() === m ? ' on' : '') + '" data-act="ffmeal" data-id="' + m + '" aria-pressed="' + (mealNow() === m) + '">' + mealWord(m) + '</button>'; }).join('') + '</div>'; }
   function whenText() { return flowAt ? whenLabel(flowAt) : (logDay || today()) === today() ? 'Now' : nice(logDay, true); }
 
   /* ----- log home ----- */
@@ -7721,8 +7728,20 @@
   }
   L._unitFor = unitFor;
   function foodAmount(e) {
-    return [e.qty != null ? num1(e.qty) : '', unitFor(e.qty, e.unit)].filter(Boolean).join(' ');
+    const a = FN.amount(e.qty, e.unit);
+    return [a[0] != null ? num1(a[0]) : '', unitFor(a[0], a[1])].filter(Boolean).join(' ');
   }
+  /* A food's name as it is drawn (foodname.js). The saved name stays whole, and opening the food shows it.
+     foodKind: what tells it from another food of yours with the same short name. foodWhole: both, for one line. */
+  function foodNamed(x) { return x && x.qty === undefined && x.food ? { id: x.food, name: x.name } : x && savedFood(x.name) || x; }
+  function foodShort(x) { return FN.short(foodNamed(x)); }
+  function foodKind(x) { return FN.kind(foodNamed(x), LS.items(S, 'food')); }
+  function suppShort(n) { return FN.pill(n, LS.items(S, 'supplement')); }
+  function foodWhole(x) { return FN.whole(foodNamed(x), LS.items(S, 'food')); }
+  // The line under a name: what kind, how much when it isn't just one, and the calories.
+  function foodLineOf(x) { return [foodKind(x), FN.one(x.qty, x.unit) ? '' : foodAmount(x), Number.isFinite(x.kcal) ? kcalWords(x) : ''].filter(Boolean).join(' · ') || foodAmount(x) || foodSub(x); }
+  // Breakfast, lunch and dinner are only for a phone whose Food page is set to Meals (Everett, Jan 1 2027).
+  function byMeal() { return FY.settings(S).mode === 'meals'; }
   function foodPortion(x) {
     return [foodAmount(x),Number.isFinite(x.kcal) ? kcalWords(x) : ''].filter(Boolean).join(' · ') || foodSub(x);
   }
@@ -7761,7 +7780,7 @@
     return '<div class="fd-quick"><div class="logfind"><button class="lf-open" data-act="lzfind" aria-label="Search foods">'+ic('search')+'<span>Search foods</span></button>'+
       (d===today() ? '<button class="iconbtn" data-act="lzvoice" aria-label="Say what you had">'+ICON.mic+'</button>' : '')+'</div>'+
       '<button class="fd-scan" data-act="lzscan" aria-label="Scan a barcode">'+ICON.scan+'<span>Scan</span></button></div>'+
-      (picks.length ? '<div class="chips fd-favs" role="group" aria-label="Log again">'+picks.map(x => '<button class="chip" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Log '+esc(x.name)+'">'+ic('plus')+esc(x.name)+'</button>').join('')+'</div>' : '');
+      (picks.length ? '<div class="chips fd-favs" role="group" aria-label="Log again">'+picks.map(x => '<button class="chip" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Log '+esc(foodWhole(x))+'">'+ic('plus')+esc(foodWhole(x))+'</button>').join('')+'</div>' : '');
   }
   // Arrange your day: how this phone's Food page groups what you eat, right where you see it. Each phone keeps its own.
   function fdArrange(fd) {
@@ -7775,8 +7794,8 @@
   var fdOpen = null, foodSlot = null;
   function fdNow() { return LS.localStamp(new Date()); }
   function fdEntryRow(e) {
-    const sub = [e.backfilled ? 'Review' : clock(e.at.slice(11)),foodAmount(e)].filter(Boolean).join(' · ');
-    return '<button class="simple-row" data-act="ledit" data-id="'+esc(e.id)+'"><span><b>'+esc(e.name)+'</b><small>'+
+    const sub = [e.backfilled ? 'Review' : clock(e.at.slice(11)),foodKind(e),FN.one(e.qty,e.unit) ? '' : foodAmount(e)].filter(Boolean).join(' · ');
+    return '<button class="simple-row" data-act="ledit" data-id="'+esc(e.id)+'"><span><b>'+esc(foodShort(e))+'</b><small>'+
       esc(sub)+'</small></span><span>'+(Number.isFinite(e.kcal) ? kcalWords(e) : '–')+'</span></button>';
   }
   function fdMeal(d, m, foods) {
@@ -7804,8 +7823,8 @@
     if (!fd.routines.length) return '<div class="glass card"><h2>Your Own Times</h2><p class="muted small">Add a food you have at set times, such as a shake at 7, 9 and 11. Each time becomes one tap.</p><button class="btn" data-act="xset" data-id="food">Set Up Your Times</button></div>';
     return fd.routines.map(r => {
       const list = all.filter(x => x.routine.id === r.id), c = FY.count(list);
-      if (!list.length) return '<div class="glass card"><h2 class="df-name">'+esc(r.name)+'</h2><p class="muted small">No times yet.</p><button class="btn ghost" data-act="xset" data-id="food">Add Times</button></div>';
-      return '<section class="glass card fd-rt"><div class="between"><h2 class="df-name">'+esc(r.name)+'</h2><small class="muted">'+c.done+' of '+c.all+(d === today() ? ' today' : '')+'</small></div>'+list.map(fdSlotRow).join('')+(d === today() && list.filter(x => x.state === 'open' || x.state === 'due').length > 1 ? '<button class="linkbtn" data-act="lzhadall">Had all of the earlier ones</button>' : '')+'</section>';
+      if (!list.length) return '<div class="glass card"><h2 class="df-name">'+esc(r.label || foodShort(r))+'</h2><p class="muted small">No times yet.</p><button class="btn ghost" data-act="xset" data-id="food">Add Times</button></div>';
+      return '<section class="glass card fd-rt"><div class="between"><h2 class="df-name">'+esc(r.label || foodShort(r))+'</h2><small class="muted">'+c.done+' of '+c.all+(d === today() ? ' today' : '')+'</small></div>'+list.map(fdSlotRow).join('')+(d === today() && list.filter(x => x.state === 'open' || x.state === 'due').length > 1 ? '<button class="linkbtn" data-act="lzhadall">Had all of the earlier ones</button>' : '')+'</section>';
     }).join('') + (d === today() ? '<button class="btn ghost fd-leave" data-act="lzleave">Stop using set times</button>' : '');
   }
   // 0.117: a late start moves the day's times (dayshift.js). One line says so, with the way back.
@@ -8021,9 +8040,11 @@
       rows += OP.measures.filter(m => m[2] === 'Fitness' && llHit(q, m[0])).slice(0, 3).map(m => llLi('llnum', m[0] + '|' + measureUnit(m), m[0], 'Fitness result')).join('');
       rows += LS.TYPES.measure.fields[0].opts.filter(o => o !== 'other' && llHit(q, o)).map(o => llLi('llopen', 'size|' + o, cap(o), 'Body size')).join('');
       rows += CR.SYMPTOMS.filter(n => llHit(q, n)).map(n => llLi('llopen', 'symptom|' + n, n, 'Symptom')).join('');
-      rows += suppActive().filter(match).slice(0, 3).map(x => llLi('llkind', 'supp', x.name, x.med ? 'On your list of meds' : 'On your list of supplements')).join('');
-      // A saved food opens with its amount, a tag opens picked. Neither writes a record.
-      rows += LS.items(S, 'food').filter(match).slice(0, 5).map(f => llLi('lpickfood', f.id, f.name, foodPortion(f))).join('');
+      // Today a dose not taken yet and a saved food are one tap, as on their own sheets, with Undo. On an earlier day the time is asked first.
+      const live = (d || today()) === today(), doses = live ? suppState(today()) : {};
+      rows += suppActive().filter(match).slice(0, 3).map(x => { const sl = live && suppSlots(x).filter(k => !doses[x.id + '|' + k])[0]; return sl ? llLi('llsuppgo', x.id + '|' + sl, suppShort(x.name), LS.doseWords(x.dose, x.unit) || todOf(sl)[1], 'plus') : llLi('llkind', 'supp', suppShort(x.name), live ? 'Taken today' : x.med ? 'On your list of meds' : 'On your list of supplements'); }).join('');
+      rows += LS.items(S, 'food').filter(match).slice(0, 5).map(f => live ? llLi('llfood', f.id, foodShort(f), foodLineOf(f), 'plus') : llLi('lpickfood', f.id, foodShort(f), foodLineOf(f))).join('');
+      // A tag opens picked and writes nothing yet.
       rows += LS.allTags(S).filter(match).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
@@ -8107,8 +8128,8 @@
 
   // A long package name is one word on a line ("Huel"). Two kinds of one brand keep their full names.
   function llShort(r, all) {
-    var short = FY.labelOf(r), twin = all.some(function (o) { return o.routine.id !== r.id && FY.labelOf(o.routine) === short; });
-    return twin || String(r.name || '').length < 25 ? r.name : short;
+    var short = r.label || foodShort(r), twin = all.some(function (o) { return o.routine.id !== r.id && (o.routine.label || foodShort(o.routine)) === short; });
+    return twin ? r.name : short;
   }
   /* What this day usually holds, worked out from what was logged before (LR.rhythm). done: already logged. one: a tap logs it.
      Otherwise it opens a sheet or a page. Nothing is guessed for a day that isn't today beyond what a past day can hold. */
@@ -8131,7 +8152,7 @@
     suppActive().forEach(function (x) { suppSlots(x).forEach(function (sl) { if (todOf(sl)[2]) (by[sl] = by[sl] || []).push({ x: x, sl: sl, e: st[x.id + '|' + sl] }); }); });
     Object.keys(by).forEach(function (sl) {
       var left = by[sl].filter(function (o) { return !o.e; }), one = left.length === 1 ? left[0].x : null, w = todOf(sl);
-      put({ key: 'supp:' + sl, icon: 'pill', name: one ? one.name : w[1], n: one ? 0 : left.length, sub: one ? w[1] + ' · ' + LS.doseWords(one.dose, one.unit) : left.map(function (o) { return o.x.name; }).join(', '), say: one ? '' : w[1] + ' supplements, ' + left.length, min: llMin(w[2]), done: !left.length, one: 'supp', left: left });
+      put({ key: 'supp:' + sl, icon: 'pill', name: one ? suppShort(one.name) : w[1], n: one ? 0 : left.length, sub: one ? w[1] + ' · ' + LS.doseWords(one.dose, one.unit) : left.map(function (o) { return suppShort(o.x.name); }).join(', '), say: one ? '' : w[1] + ' supplements, ' + left.length, min: llMin(w[2]), done: !left.length, one: 'supp', left: left });
     });
     if (isT && !S.sample) {
       if (LR.rhythm(LS.ofType(S, 'mood').filter(function (e) { return e.src === 'morning'; }), d).n >= 5) put({ key: 'morning', icon: 'face', name: 'Morning check-in', sub: '', min: 420, done: S.quizDone?.morning === d || es.some(function (e) { return e.type === 'mood' && e.src === 'morning'; }), go: ['qstart', 'morning'] });
@@ -8197,12 +8218,14 @@
     var days = {}, from = SC.addDays(today(), -30), long = SC.addDays(today(), -120), body = { bp: 0, weight: 0 }, of = { food: 'food', water: 'drink', caffeine: 'drink', alcohol: 'drink', supplement: 'supp', cardio: 'move', symptom: 'symptom', dailyTag: 'tag', stool: 'bath', measure: 'size', metric: 'num' };
     S.log.forEach(function (e) {
       if (e.del || e.day < long) return;
-      if (e.type === 'weight') body.weight = 1; if (e.type === 'metric' && BP.side(e)) { body.bp = 1; return; }
+      var v = e.type === 'weight' ? 'weight' : e.type === 'metric' && BP.side(e) ? 'bp' : ''; if (v) { body[v] = 1; if (e.day >= from) (days[v] = days[v] || {})[e.day] = 1; return; }
       var k = of[e.type]; if (!k || e.day < from || e.src === 'review' || e.food || k === 'num' && fitNamed(e.name)) return; (days[k] = days[k] || {})[e.day] = 1;
     });
-    var use = Object.keys(days).sort(function (a, b) { return Object.keys(days[b]).length - Object.keys(days[a]).length; }), last = ['bp', 'weight'].filter(function (k) { return body[k]; });
+    var count = function (k) { return Object.keys(days[k] || {}).length; }, use = Object.keys(days).filter(function (k) { return k !== 'bp' && k !== 'weight'; }).sort(function (a, b) { return count(b) - count(a); });
+    // Blood pressure and weight keep their places, unless something used far more often would be left out: a drink most days beats a reading twice a month.
+    var last = ['bp', 'weight'].filter(function (k) { return body[k]; }), next = use[4 - last.length]; if (next && last.length) { var low = last.slice().sort(function (a, b) { return count(a) - count(b); })[0]; if (count(next) >= 10 && count(next) >= 4 * count(low)) last.splice(last.indexOf(low), 1); }
     ['food', 'drink', 'move', 'supp'].forEach(function (k) { if (use.indexOf(k) < 0) use.push(k); });
-    var K = llKinds(); return use.slice(0, 4 - last.length).concat(last).map(function (k) { return K.filter(function (x) { return x[0] === k; })[0]; });
+    var on = use.slice(0, 4 - last.length).concat(last); return llKinds().filter(function (x) { return on.indexOf(x[0]) >= 0; }); // always in one order, so a symbol stays where it was
   }
 
   /* ----- opening, closing and the time an entry gets ----- */
@@ -8218,6 +8241,8 @@
     var first = document.getElementById({ bp: 'll-sys', number: 'll-val', weight: 'll-kg', note: 'll-text' }[k]); if (first && first.focus) { first.focus(); if (first.select) first.select(); }
   }
   // Closed for good: the plus sheet under it goes too.
+  // Logged from the search on Today: it closes, and the entry belongs to today whatever day Log was on.
+  function llFromSearch() { if (!panel) return; panel = ''; jumpQ = ''; logDay = today(); }
   function llShut() { ll.kinds = false; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
   function llBack() { llLeave(); if (ll.sheet.k === 'checkin') ci = null; ll.sheet = ll.sheet.prev; render(); }
   function llGo(g) {
@@ -8332,7 +8357,7 @@
         var l = suppActive().filter(function (x) { return suppSlots(x).indexOf(t[0]) >= 0; }), left = l.filter(function (x) { return !st[x.id + '|' + t[0]]; }).length; if (!l.length) return;
         h += '<div class="ll-sub"><span class="kicker">' + t[1] + '</span>' + (left > 1 ? '<button class="linkbtn" data-act="llsuppall" data-id="' + t[0] + '">All ' + left + '</button>' : '') + '</div>' + l.map(function (x) {
           var e = st[x.id + '|' + t[0]];
-          return '<button class="ll-li" data-act="llsupp" data-id="' + esc(x.id + '|' + t[0]) + '" aria-pressed="' + !!e + '"><em class="ll-ck' + (e ? ' on' : '') + '">' + (e ? ic(e.skipped ? 'minus' : 'check') : '') + '</em><span><b>' + esc(x.name) + '</b></span><i>' + esc(e ? e.skipped ? 'Skipped' : clock(e.at.slice(11)) : LS.doseWords(x.dose, x.unit)) + '</i></button>'; }).join('');
+          return '<button class="ll-li" data-act="llsupp" data-id="' + esc(x.id + '|' + t[0]) + '" aria-pressed="' + !!e + '"><em class="ll-ck' + (e ? ' on' : '') + '">' + (e ? ic(e.skipped ? 'minus' : 'check') : '') + '</em><span><b>' + esc(suppShort(x.name)) + '</b></span><i>' + esc(e ? e.skipped ? 'Skipped' : clock(e.at.slice(11)) : LS.doseWords(x.dose, x.unit)) + '</i></button>'; }).join('');
       });
       return ['Supplements', (h && s.day === today() ? llWhen() : '') + (h || '<p class="muted">Nothing on your list yet.</p>') + llLinks([[h ? 'Edit list or skip a dose' : 'Set up your list', 'fopen|supp']])];
     },
@@ -8464,15 +8489,16 @@
     },
     many: function (s) { // one line that stands for several, opened
       var x = llFold(llRows(s.day)).filter(function (r) { return r.key === s.arg; })[0]; if (!x) return null;
-      return [x.name, x.all.slice().reverse().map(function (y) { return '<div class="ll-pair">' + '<button class="ll-li" data-act="llfix" data-id="' + esc(y.id) + '"><span><b>' + esc(clock(y.e.at.slice(11))) + '</b></span><i>' + esc(y.e.type === 'strength' ? y.name : llSum([y])) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(y.id) + '" aria-label="Delete ' + esc(y.name + ', ' + clock(y.e.at.slice(11))) + '">' + ic('trash') + '</button></div>'; }).join('') +
-        (canRepeat(x.e) ? '<div class="ll-links"><button class="linkbtn" data-act="llagain" data-id="' + esc(x.e.id) + '">' + ic('repeat') + 'Log again</button></div>' : '')];
+      return [x.name, x.all.slice().reverse().map(function (y) { return '<div class="ll-pair">' + '<button class="ll-li" data-act="llfix" data-id="' + esc(y.id) + '"><span><b>' + esc(clock(y.e.at.slice(11))) + '</b></span><i>' + esc(y.e.type === 'strength' ? y.name : [y.e.type === 'food' ? foodKind(y.e) : '', llSum([y])].filter(Boolean).join(' · ')) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(y.id) + '" aria-label="Delete ' + esc(y.name + ', ' + clock(y.e.at.slice(11))) + '">' + ic('trash') + '</button></div>'; }).join('') +
+        (canRepeat(x.e) && !(x.e.type === 'food' && x.all.some(function (y) { return foodKind(y.e) !== foodKind(x.e); })) ? '<div class="ll-links"><button class="linkbtn" data-act="llagain" data-id="' + esc(x.e.id) + '">' + ic('repeat') + 'Log again</button></div>' : '')];
     },
     fix: function (s) {
       var es = llFixed(s), e = es[0], h = ''; if (!e) return null;
       var p = llPair(e), f = entryShown(e, true), q = LLQ[e.type];
+      if (e.type === 'food' && es.length === 1 && e.name !== f.name) h = '<p class="small muted ll-full">' + esc(e.name) + '</p>';
       if (es.length > 1) h = es.map(function (x) { return '<div class="ll-pair"><button class="ll-li" data-act="llfix" data-id="' + esc(x.id) + '"><span><b>' + esc(x.name) + '</b></span><i>' + esc(x.skipped ? 'Skipped' : LS.doseWords(x.dose, x.unit)) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">' + ic('trash') + '</button></div>'; }).join('');
       else if (p) h = llBpBoxes(p.s.value, p.d.value);
-      else if (e.type === 'food') h = '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
+      else if (e.type === 'food') h += '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
       else if (q) h = llBig('ll-q', q[1] ? toShow({ unit: q[1] }, e[q[0]]) : e[q[0]], q[2] || (S.units === 'us' ? q[4] : q[3]), q[1] ? LS.shownUnit(q[1], S.units) : e.type === 'metric' ? e.unit || '' : q[5], f.name);
       else if (f.detail) h = '<p class="muted">' + esc(f.detail) + '</p>';
       // back: counts the Undos, so the boxes are drawn again and lose what was typed.
@@ -8484,7 +8510,7 @@
   function llCombos(d) {
     var es = llEntries(d); return ['breakfast', 'lunch', 'dinner', 'snack'].map(function (m) {
       var names = []; es.forEach(function (e) { if (e.type === 'food' && e.meal === m && !e.combo && savedFood(e.name) && names.indexOf(e.name) < 0) names.push(e.name); });
-      return names.length >= 2 && !LS.combos(S).some(function (c) { return c.name.indexOf(': ' + names.join(' + ')) > 0; }) ? llLi('llpage', 'lsavecombo|' + m, 'Save this ' + m + ' as a usual meal', '', 'star') : ''; }).join('');
+      return names.length >= 2 && !LS.combos(S).some(function (c) { return c.name.indexOf(': ' + names.join(' + ')) > 0; }) ? llLi('llpage', 'lsavecombo|' + m, byMeal() ? 'Save this ' + m + ' as a usual meal' : 'Save ' + names.map(function (n) { return foodShort({ name: n }); }).join(' + ') + ' as one', '', 'star') : ''; }).join('');
   }
   // The one number a quick fix changes: field, stored unit, step (metric, US) and the word beside it.
   var LLQ = { cardio: ['min', '', 5, 0, 0, 'min'], workout: ['min', '', 5, 0, 0, 'min'], weight: ['kg', 'kg', 0, .1, .2], measure: ['cm', 'cm', 0, .5, .25], water: ['ml', 'ml', 0, 50, 1], caffeine: ['mg', '', 5, 0, 0, 'mg'], alcohol: ['drinks', '', .5, 0, 0, 'drinks'], metric: ['value', '', 1] };
@@ -8531,7 +8557,7 @@
   function llGot(s) { var o = {}; (s && s.got || []).forEach(function (g) { var e = LS.find(S, g[1]); if (e && !e.del) (o[g[0]] = o[g[0]] || []).push(e); }); return o; }
   function llFoodRow(f) {
     var n = (llGot(ll.sheet && ll.sheet.k === 'food' ? ll.sheet : null)[f.id] || []).length;
-    return n ? '<button class="ll-li" data-act="llfood" data-id="' + esc(f.id) + '" aria-label="' + esc(f.name + ', ' + n + ' added. Add another') + '"><span><b>' + esc(f.name) + '</b><i>' + esc(foodPortion(f)) + '</i></span><u class="ll-got">' + (n > 1 ? '×' + n : ic('check')) + '</u></button>' : llLi('llfood', f.id, f.name, foodPortion(f), 'plus');
+    return n ? '<button class="ll-li" data-act="llfood" data-id="' + esc(f.id) + '" aria-label="' + esc(foodWhole(f) + ', ' + n + ' added. Add another') + '"><span><b>' + esc(foodShort(f)) + '</b><i>' + esc(foodLineOf(f)) + '</i></span><u class="ll-got">' + (n > 1 ? '×' + n : ic('check')) + '</u></button>' : llLi('llfood', f.id, foodShort(f), foodLineOf(f), 'plus');
   }
   // The sheet on show, over the page. One whose entry has gone closes by itself.
   function llSheet() {
@@ -8549,7 +8575,7 @@
   function llNeed(ok, words) { if (!ok) throw new Error(words); }
   function llTake(left, at, stay) {
     var es = left.map(function (o) { return LS.add(S, 'supplement', suppEntry(o.x, o.sl), { at: at }); }); if (!es.length) return; if (!stay) llShut();
-    llSaved(es, (es.length > 1 ? LR.title(S, es) : es[0].name) + llFor(es[0]));
+    llSaved(es, (es.length > 1 ? LR.title(S, es) : suppShort(es[0].name)) + llFor(es[0]));
   }
   // A second tap on something logged takes it off again. Undo puts it back with the time it had.
   function llOff(es, name) {
@@ -8599,11 +8625,12 @@
     lldrink: function (id) { var p = id.split('|'), at = ll.sheet ? llAt() : nowAt(llDay()), f = p[0] === 'water' ? { ml: +p[1] } : p[0] === 'caffeine' ? { name: p[1], mg: +p[2] } : { name: p[1], drinks: +p[2] }; llShut(); logMany([[p[0], f]], at); },
     // The sheet stays for the next food. A second tap adds another.
     llfood: function (id) {
-      var s = ll.sheet; if (!s || s.k !== 'food') { llShut(); return quickFood(id); }
+      var s = ll.sheet; if (!s || s.k !== 'food') { llFromSearch(); llShut(); return quickFood(id); }
       var e = LS.logSaved(S, 'food', id, { at: llAt() }); RT.saw(S, e, !!(s.pick || s.ago)); (s.got = s.got || []).push([id, e.id]); save(); justLogged([e]); haptic(); llDraw();
-      toastUndo(e.name + loggedWhen(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
+      toastUndo(foodWhole(e) + loggedWhen(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
     },
     llsupp: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0], e = suppState(ll.sheet.day)[id]; if (e) return llOff([e], e.name); LS.add(S, 'supplement', suppEntry(x, p[1]), { at: llDoseAt(p[1]) }); save(); haptic(); llDraw(); },
+    llsuppgo: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0]; if (x) { llFromSearch(); llTake([{ x: x, sl: p[1] }], nowAt(today())); } },
     llsuppall: function (id) { var st = suppState(ll.sheet.day); llTake(suppActive().filter(function (x) { return suppSlots(x).indexOf(id) >= 0 && !st[x.id + '|' + id]; }).map(function (x) { return { x: x, sl: id }; }), llDoseAt(id), true); },
     llsym: function (id) { ll.sheet.name = id; llDraw(); }, llsev: function (id) { ll.sheet.sev = ll.sheet.sev === +id ? 0 : +id; llDraw(); },
     llsymgo: function () { var s = ll.sheet, f = { name: s.name }, at = llAt(); if (s.sev) f.severity = s.sev; llShut(); logMany([['symptom', f]], at); },
@@ -8841,7 +8868,7 @@
     if (foodSlot) foodAdded.forEach(function (id) { var e = LS.find(S, id); if (e && !e.slot) { e.slot = foodSlot; FY.setSkip(S, e.day, foodSlot, false); save(); } });
     var added = foodAdded.map(function (id) { return LS.find(S, id); }), n = Object.create(null);
     added.forEach(function (e) { var k = String(e.name).toLowerCase(); n[k] = (n[k] || 0) + 1; });
-    var h = fdPlanning ? flowHead('Plan a later meal', '') : flowHead('Add '+meal, whenText());
+    var h = fdPlanning ? flowHead('Plan a later meal', '') : flowHead(byMeal() ? 'Add '+meal : 'Add food', whenText());
     h += '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="' + (fdPlanning ? 'Dinner out at 6' : 'Search, or say what you had') + '" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xvoice" aria-label="Say it">' + ICON.mic + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>';
     if (voiceRes) h += voiceCard();
@@ -8854,17 +8881,17 @@
         foodList === 'recipes' ? recipes() : LS.items(S,'food').filter(x => x.lastUsed)
           .sort((a,b)=>String(b.lastUsed).localeCompare(String(a.lastUsed))).slice(0,12);
       // Yesterday's meal again is the first line; its name says what it was.
-      const again = !yest.length || foodList === 'recipes' || foodEdit ? '' : '<div class="lines food-picks"><div class="line again">'+sayFold('Same '+meal+' as yesterday', yest.some(e=>Number.isFinite(e.kcal))?foodNumbers(yest,'kcal')+' kcal':'', '<p>'+esc(yest.map(e=>e.name+(foodAmount(e)?' ('+foodAmount(e)+')':'')).join(' + '))+'</p>')+
-        '<button class="addb" data-act="ffyest" aria-label="Repeat '+meal+'">'+ic('plus')+'</button></div></div>';
+      const again = !yest.length || foodList === 'recipes' || foodEdit ? '' : '<div class="lines food-picks"><div class="line again">'+sayFold(byMeal() ? 'Same '+meal+' as yesterday' : 'Same as yesterday', yest.some(e=>Number.isFinite(e.kcal))?foodNumbers(yest,'kcal')+' kcal':'', '<p>'+esc(yest.map(e=>foodWhole(e)+(foodAmount(e)?' ('+foodAmount(e)+')':'')).join(' + '))+'</p>')+
+        '<button class="addb" data-act="ffyest" aria-label="'+(byMeal() ? 'Repeat '+meal : 'Same as yesterday')+'">'+ic('plus')+'</button></div></div>';
       h += again;
       if (saved) h+='<div class="pin-head"><span class="kicker">My usuals</span><button class="linkbtn" data-act="ffedit">'+(foodEdit?'Done':'Edit')+'</button></div>';
       const row = x => {
         if (saved && foodEdit) return foodNaming === x.id ? nameRow(x) : '<div class="line"><button class="k" data-act="ffname" data-id="'+esc(x.id)+'" aria-label="Rename '+esc(x.name)+'"><b>'+esc(x.name)+'</b><i>'+esc(foodPortion(x))+'</i></button>'+
           '<button class="chip" data-act="ffstar" data-id="'+esc(x.id)+'" aria-pressed="'+!!x.fav+'" aria-label="'+(x.fav?'Take '+esc(x.name)+' off your favorites':'Make '+esc(x.name)+' a favorite')+'">'+(x.fav?'★ Remove':'☆ Add')+'</button></div>';
         const c = n[String(x.name).toLowerCase()];
-        return '<div class="line"><button class="k" data-act="ffopen" data-id="'+esc(x.id)+'"><b>'+(x.fav && !saved?'★ ':'')+esc(x.name)+(c>1?' <em>×'+c+'</em>':'')+
-          '</b>'+(Number.isFinite(x.kcal)?'<i>'+kcalWords(x)+'</i>':'')+'</button>'+
-          '<button class="addb'+(c?' done':'')+'" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Add '+esc(x.name)+'">'+ic(c?'check':'plus')+'</button></div>';
+        return '<div class="line"><button class="k" data-act="ffopen" data-id="'+esc(x.id)+'"><b>'+(x.fav && !saved?'★ ':'')+esc(foodShort(x))+(c>1?' <em>×'+c+'</em>':'')+
+          '</b><i>'+esc([foodKind(x),Number.isFinite(x.kcal)?kcalWords(x):''].filter(Boolean).join(' · '))+'</i></button>'+
+          '<button class="addb'+(c?' done':'')+'" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Add '+esc(foodWhole(x))+'">'+ic(c?'check':'plus')+'</button></div>';
       };
       if (saved && foodEdit) return h+'<p>Tap a name to change it. The star keeps a food first.</p><div class="lines">'+foods.map(row).join('')+'</div>'+
         (cmb.length?'<div class="kicker">Saved meals</div><div class="lines">'+cmb.map(c=>foodNaming===c.id?nameRow(c):'<div class="line"><button class="k" data-act="ffname" data-id="'+esc(c.id)+'" aria-label="Rename '+esc(c.name)+'"><b>'+esc(c.name)+'</b><i>'+c.foods.length+' foods</i></button></div>').join('')+'</div>':'')+'</div>';
@@ -13147,15 +13174,15 @@
     if (fd.mode !== 'times') return h;
     fd.routines.forEach(function (r) {
       var it = foods.filter(function (x) { return x.id === r.food; })[0];
-      h += '<div class="glass card fd-set"><div class="between"><h2 class="df-name">' + esc(r.name) + '</h2><button class="chip" data-act="xfdchg" data-id="' + esc(r.id) + '">Change Food</button></div>' +
+      h += '<div class="glass card fd-set"><div class="between"><h2 class="df-name">' + esc(r.label || foodShort(r)) + '</h2><button class="chip" data-act="xfdchg" data-id="' + esc(r.id) + '">Change Food</button></div>' +
         (it ? '<p class="small muted">' + esc(foodPortion(it)) + ' each time</p>' : '<p class="small muted">Not a saved food, so it logs by name only. Change Food to pick one with its calories.</p>');
-      if (fdPick === r.id) h += foods.length ? '<div class="chips fd-chips">' + foods.slice(0, 30).map(function (x) { return '<button class="chip' + (x.id === r.food ? ' on' : '') + '" data-act="xfdpick" data-id="' + esc(r.id + '|' + x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '<p class="small muted">No saved foods yet. Log the food once from the Food page, then pick it here.</p>';
+      if (fdPick === r.id) h += foods.length ? '<div class="chips fd-chips">' + foods.slice(0, 30).map(function (x) { return '<button class="chip' + (x.id === r.food ? ' on' : '') + '" data-act="xfdpick" data-id="' + esc(r.id + '|' + x.id) + '">' + esc(foodWhole(x)) + '</button>'; }).join('') + '</div>' : '<p class="small muted">No saved foods yet. Log the food once from the Food page, then pick it here.</p>';
       h += '<div class="fd-times">' + (r.times || []).map(function (t) {
         return '<div class="row"><span class="k entry"><b>' + FY.clock(t) + '</b><i>' + esc(FY.slotName(r, t)) + '</i></span><button class="x" data-act="xfdtdel" data-id="' + esc(r.id + '|' + t) + '" aria-label="Remove ' + FY.clock(t) + '">×</button></div>';
       }).join('') + '</div>' +
         '<div class="fd-add"><input id="fdt-' + esc(r.id) + '" type="time" aria-label="New time"><button class="btn ghost" data-act="xfdtadd" data-id="' + esc(r.id) + '">Add a Time</button></div>' +
         toggle('xfdrem', r.remind, 'Remind me', 'A notification at each time, with a Had It button.').replace('data-act="xfdrem"', 'data-act="xfdrem" data-id="' + esc(r.id) + '"') +
-        '<button class="linkbtn" data-act="xfdrdel" data-id="' + esc(r.id) + '">Remove ' + esc(r.name) + '</button></div>';
+        '<button class="linkbtn" data-act="xfdrdel" data-id="' + esc(r.id) + '">Remove ' + esc(r.label || foodShort(r)) + '</button></div>';
     });
     return h + '<button class="btn ghost" data-act="xfdradd">' + (fd.routines.length ? 'Add Another Routine' : 'Add a Routine') + '</button>';
   }
