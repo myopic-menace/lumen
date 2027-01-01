@@ -15,3 +15,9 @@
 **Workouts**
 
 - Use a chest strap for heart rate. Choose it in Settings, Ring. The ring takes over when the strap can't be found.
+
+**Health**
+
+- The appointment summary starts its numbers with your average home blood pressure and lists the whole lab report. A dose you didn't log is no longer written as not taken.
+- Cardio advice asks for what your week's target still needs, so the two numbers agree.
+- Last week is shorter, and Care's button now says "Log a bathroom visit".
