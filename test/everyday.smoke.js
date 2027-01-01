@@ -64,4 +64,10 @@ const W = base(); for (let i = 1; i < 15; i++) LS.add(W, 'cardio', { activity: '
 A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html().split('ll-list')[1] || '').split('ll-plus')[0]), A); A.click('llkind', 'move'); check('walking is offered once', (A.html().match(/data-act="llact" data-id="Walk/g) || []).length === 1, A);
 // A journal entry is called that once saved, not by its whole text.
 A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field('ll-text', 'Quiet day.'); A.click('llnote'); check('the journal says it is logged', /Journal logged/.test(A.els.toast.innerHTML) && live(A, 'note').length === 1, A);
+// 0.151.3: the one search knows the Health pages, and never answers a page's name with a food that sounds like it.
+{ const F = base(), J = (S, q) => { const A = open(S); A.click('au-jump'); A.els.jlist = { innerHTML: '' }; A.els.view.handlers.input({ target: { id: 'jq', value: q } }); A.flush(); return A.els.jlist.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
+  ['Systolic BP', 'Diastolic BP'].forEach(name => LS.add(F, 'metric', { name, value: 80, unit: 'mmHg' }, { at: ago(1) + 'T08:00' }));
+  [['bp', 'Blood pressure Health page'], ['cholesterol', 'Blood work Health page'], ['recipe', 'Saved foods and recipes'], ['doctor', 'Appointment summary'], ['sleep goal', 'Goals and units'], ['privacy', 'Export and backup']].forEach(x => { const t = J(F, x[0]); check('searching "' + x[0] + '" finds ' + x[1] + ' :: ' + t, t.includes(x[1])); });
+  ['recipe', 'health connect', 'dark mode', 'why is my readiness low'].forEach(q => check('"' + q + '" is no food', !/kcal/.test(J(F, q)))); ['steps', 'calories'].forEach(q => check('"' + q + '" has no message in the way', !/can’t log/.test(J(F, q))));
+  check('a food is still found', /Banana.*kcal/.test(J(F, 'banana')) && /kcal/.test(J(F, 'chicken soup'))); }
 console.log(n + ' everyday logging checks passed');
