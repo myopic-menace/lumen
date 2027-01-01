@@ -107,6 +107,8 @@
     [/\b(swim|swam|swimming)\b/, 'Swim'], [/\b(hike|hiked|hiking)\b/, 'Hike'], [/\b(row|rowed|rowing)\b/, 'Row'], [/\belliptical\b/, 'Elliptical'], [/\bruck(?:ed|ing)?\b/, 'Rucking'],
     [/\btreadmill\b/, 'Treadmill'], [/\b(stairs|stair ?master|stair climber)\b/, 'Stairs']];
   var FEEL = { awful: 1, terrible: 1, rough: 2, bad: 2, low: 2, meh: 3, okay: 3, ok: 3, fine: 3, alright: 3, good: 4, great: 5, amazing: 5, fantastic: 5, excellent: 5 };
+  // A feeling in one word, and where it goes on the check-in.
+  var STATE = { stressed: ['stress', 4], overwhelmed: ['stress', 5], tired: ['energy', 2], exhausted: ['energy', 1], drained: ['energy', 1], energized: ['energy', 4], energetic: ['energy', 4], sleepy: ['energy', 2], sluggish: ['energy', 2], wired: ['stress', 4], anxious: ['stress', 4], nervous: ['stress', 4], tense: ['stress', 4], calm: ['stress', 1], relaxed: ['stress', 1], peaceful: ['stress', 1], happy: ['score', 4], cheerful: ['score', 4], content: ['score', 4], sad: ['score', 2], down: ['score', 2], depressed: ['score', 1], miserable: ['score', 1] };
   var MEALS = { breakfast: 'breakfast', brunch: 'breakfast', lunch: 'lunch', dinner: 'dinner', supper: 'dinner', snack: 'snack' };
 
   function num(w) {
@@ -294,7 +296,12 @@
      then carries at, and about when the time is a guess. left: words said not to have happened, or that it can't log. */
   // The same thing said another way, put in words the rest of the reading knows.
   function plainer(s) {
-    return s.replace(/\b(?:mountain dew |mtn dew |mt dew )?baja blast\b/g, 'mountain dew').replace(/\bsour cream\b/g, function (m, i) { return /\b(?:no|without|hold the|or|minus) $/.test(s.slice(0, i)) ? 'sourcream' : m; })
+    return s.replace(/\bnothing but (?=water|coffee|tea|a )/g, '')
+      // "A huel at 7 and another at 9", "a beer and then another one".
+      .replace(/(^ ?|[,;.] ?| and )((?:(?!(?:another|and)\b)[a-z0-9.-]+ ){1,6}?)((?:at|around) \d{1,2}(?::\d\d)?(?: ?[ap]m)?)((?:,? and(?: then)? | then |, )another(?: one)? (?:at|around) \d{1,2}(?::\d\d)?(?: ?[ap]m)?)/g, function (m, a, food, at, more) { var f = food.replace(/^ ?(?:i )?(?:just )?(?:had|have|ate|drank|took|got) /, ''); return a + food + at + more.replace(/another(?: one)?/, /\b(?:min|mins|minutes?|hours?)\b/.test(f) ? 'another' : f.trim()); })
+      // "We got Chipotle, I had a chicken burrito": the place, then what it was.
+      .replace(new RegExp('\\b(?:(?:i|we) )?(?:just )?(?:went to|stopped at|ate at|ordered from|ordered|got|did) (' + SHOPS.map(function (x) { return x[1]; }).join('|') + '|chipotle|panda express|subway|chick-? ?fil-? ?a|taco bell|kfc|popeyes|five guys|in-? ?n-? ?out|raising canes|canes|wingstop|costco|firehouse(?: subs)?|jersey mikes),? (?:and )?(?:i |we )?(?:had|got|ate|ordered) (?:a |an |the )?(?=[a-z])', 'g'), '$1 ')
+      .replace(/\b(?:mountain dew |mtn dew |mt dew )?baja blast\b/g, 'mountain dew').replace(/\bsour cream\b/g, function (m, i) { return /\b(?:no|without|hold the|or|minus) $/.test(s.slice(0, i)) ? 'sourcream' : m; })
       .replace(new RegExp('\\bwith no (?=' + OFFS + '\\b)', 'g'), 'no ').replace(/,? protein style\b/g, ' no bun')
       .replace(/ (no (?:idea|clue)|not sure|dont know|who knows)\b/g, ', $1')
       .replace(/\b(sprite|fanta|7 ?up|root beer|ginger ale|orange soda|lemonade) zero(?: sugar)?\b|\b(?:diet|zero sugar|sugar ?free) (sprite|fanta|7 ?up|root beer|ginger ale|orange soda)\b/g, 'caffeinefree diet soda')
@@ -368,7 +375,7 @@
     if (fm && /\b(not|n'?t|n’t|never|hardly|dont|didnt|isnt)\s+(?:\w+\s+)?$/.test(raw.slice(0, fm.index)) || fm && /^not?$/.test(fm[2] || '')) { left.push(fm[2] === 'not' || fm[2] === 'no' ? raw.slice(fm.index).split(/[,.;]| and /)[0].trim() : ('not ' + fm[0])); fm = null; }
     if (fm) {
       var sc = fm[1] ? +fm[1] : FEEL[fm[2]];
-      var STATE = { stressed: ['stress', 4], overwhelmed: ['stress', 5], tired: ['energy', 2], exhausted: ['energy', 1], drained: ['energy', 1], energized: ['energy', 4], energetic: ['energy', 4], sleepy: ['energy', 2], sluggish: ['energy', 2], wired: ['stress', 4], anxious: ['stress', 4], nervous: ['stress', 4], tense: ['stress', 4], calm: ['stress', 1], relaxed: ['stress', 1], peaceful: ['stress', 1], happy: ['score', 4], cheerful: ['score', 4], content: ['score', 4], sad: ['score', 2], down: ['score', 2], depressed: ['score', 1], miserable: ['score', 1] }, fb = !fm[1] && STATE.hasOwnProperty(fm[2]) ? STATE[fm[2]] : null;
+      var fb = !fm[1] && STATE.hasOwnProperty(fm[2]) ? STATE[fm[2]] : null;
       if (fb) { var sf = {}; sf[fb[0]] = fb[1]; out.push({ type: 'mood', fields: sf, label: 'Check-in', detail: (fb[0] === 'score' ? 'mood' : fb[0]) + ' ' + fb[1] + ' of 5' }); }
       else if (sc >= 1 && sc <= 5) out.push({ type: 'mood', fields: { score: sc }, label: 'Check-in', detail: 'feel ' + sc + '/5' });
       else if (!(SD.read(fm[0], S, units === 'us') || []).length) { left.push(fm[0]); other = true; }
@@ -478,6 +485,9 @@
         // One of your tags, unless the words already say something fuller: "sauna" is the tag, "sauna 20 min" the minutes.
         var tag = (!got || !got.length || got[0].needs) && SD.tag(wh.rest, opts.tags);
         if (tag) got = tag;
+        // "Super tired today", "stressed": a feeling without "feeling".
+        var fe = (!got || !got.length) && /^(?:(?:i |im |i am |ive |been |was |so |super |really |very |pretty |kind of |a bit |extra )*)([a-z]+)(?: (?:today|all day|tonight|this morning))?$/.exec(wh.rest.trim());
+        if (fe && STATE.hasOwnProperty(fe[1]) && !/^(?:down|content|calm|wired|tense)$/.test(fe[1])) { var fs1 = {}; fs1[STATE[fe[1]][0]] = STATE[fe[1]][1]; got = [{ type: 'mood', fields: fs1, label: 'Check-in', detail: (STATE[fe[1]][0] === 'score' ? 'mood' : STATE[fe[1]][0]) + ' ' + STATE[fe[1]][1] + ' of 5' }]; }
       }
       if (!got) return false;
       if (wh.at) seenAt[pi] = { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open };
@@ -583,7 +593,7 @@
         return;
       }
       // Cardio
-      for (var j = 0; j < CARDIO.length; j++) if (CARDIO[j][0].test(p) && /\b(\d|minute|min|hour|hr|mile|km|kilomet)/.test(p) || CARDIO[j][0].test(p) && /^(went |a )?(for )?(a )?(run|walk|jog|bike ride|swim|hike)\b/.test(p0.replace(/^(i |i've |i )?(went|did|had)\s+/, ''))) {
+      for (var j = 0; j < CARDIO.length; j++) if (CARDIO[j][0].test(p) && /\b(\d|minute|min|hour|hr|mile|km|kilomet)/.test(p) || CARDIO[j][0].test(p) && /^(?:i )?(?:walked|jogged|biked|hiked|swam|rowed|rucked)\b/.test(p0.trim()) || CARDIO[j][0].test(p) && /^(went |a )?(for )?(a )?(run|walk|jog|bike ride|swim|hike)\b/.test(p0.replace(/^(i |i've |i )?(went|did|had)\s+/, ''))) {
         var min = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:-\s*)?(?:minutes?|mins?)\b/), hrs = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+|half an?)\s*(?:hours?|hrs?)\b/);
         if (/half an hour/.test(p)) hrs = 0.5;
         var mi = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:miles?|mi)\b/), km = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:km|kilomet(?:er|re)s?|k)\b(?! steps)/);
@@ -596,7 +606,8 @@
         return;
       }
       // Supplements you saved
-      var sp = matchItem(sups, rest.replace(/\b(pills?|capsules?|tablets?|gummies|gummy|softgels?)\b/g, ''));
+      // "Magnesium 400mg", "vitamin d 5000": the amount is no part of the name, unless the name has it.
+      var spn = rest.replace(/\b(pills?|capsules?|tablets?|gummies|gummy|softgels?)\b/g, ''), spb = spn.replace(/\b\d[\d.]*\s*(?:mg|mcg|g|iu|ml)\b|\s\d{2,5}$/g, ' ').trim(), sp = matchItem(sups, spn) || spb && spb !== spn.trim() && !matchItem(foods, rest) && matchItem(sups, spb) || null;
       if (sp && (/\b(took|take|taken)\b/.test(p0) || toks(sp.name).join(' ') === toks(rest).join(' ') || matchItem(foods, rest) === null)) {
         var sfld = { name: sp.name }; if (sp.dose !== undefined) sfld.dose = sp.dose; if (sp.unit) sfld.unit = sp.unit;
         // An amount said out loud is the amount taken: "2 magnesium" is two of them, "magnesium 400 mg" is 400 mg.
