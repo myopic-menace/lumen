@@ -4580,7 +4580,7 @@
   function hlMore(rest) {
     var T = targetRows().rows.filter(function (r) { return r.st.state !== 'none'; }), behind = T.filter(function (r) { return r.st.state === 'behind'; }).length, W = WH.tally(wholeNow());
     return sheetBox({ act: 'bclose', enter: sheetIn, label: 'More', head: '<span class="k"><b>More</b></span>', body: '<div class="hl-grid">' + rest.map(hlRing).join('') + '</div><div class="hl-tiles">' +
-      hlTile('vtab', 'targets', 'target', 'Targets', behind ? '<em class="dx dn">' + behind + ' behind</em>' : T.length ? '<em class="dx up" role="img" aria-label="All on pace">' + ic('check') + '</em>' : '') +
+      hlTile('vtab', 'targets', 'target', 'Targets', behind ? '<em class="dx dn">' + behind + ' behind</em>' : T.length && !T.some(function (r) { return r.soft; }) ? '<em class="dx up" role="img" aria-label="All on pace">' + ic('check') + '</em>' : '') +
       hlTile('vtab', 'help', 'bars', 'What would help') + hlTile('vmoves', '', 'spark', 'What affects you') +
       hlTile('mopen', 'whole', 'wheel', 'Whole health', W.work ? '<em class="dx dn">' + W.work + (W.work === 1 ? ' needs' : ' need') + ' work</em>' : '') +
       hlTile('vtab', 'back', 'cal', 'Look back') + hlTile('vbrowse', '', 'grid', 'Every number') + '</div>' });
@@ -4816,11 +4816,13 @@
     return cache.firstDay = l[0] || today();
   }
   function targetRows() {
-    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length;
+    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length, calm = !S.sample && !!(restWord(t) || roadAway(t));
     function dayG(d) { return OP.plan(S, d); }
     function add(name, now, goal, o) {
-      var st = CL.standing(now, goal, o);
-      rows.push({ name: name, st: st, val: o.val, of: o.of, note: o.note || '', gap: o.gap, word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
+      var st = CL.standing(now, goal, o), soft = st.state === 'behind' && o.kind !== 'avg' && calm;
+      // A rest day, a day unwell and a trip ask for nothing, so what is left is said without "Behind".
+      if (soft) st = Object.assign({}, st, { state: 'pace' });
+      rows.push({ soft: soft, name: name, st: st, val: o.val, of: o.of, note: o.note || '', gap: o.gap, word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
     }
     // Sleep: the average of the nights recorded this week.
     var nights = CL.stat(tpoints('total', wk).filter(function (p) { return p.src !== 'window'; }));
