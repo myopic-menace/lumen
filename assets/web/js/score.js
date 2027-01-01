@@ -56,6 +56,7 @@
     spread: [[15, 100], [30, 85], [45, 65], [60, 45], [90, 15], [120, 0]],
     steady: [[20, 100], [30, 92], [45, 75], [60, 50], [90, 20], [120, 0]],
     hr: [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 22], [85, 8], [95, 0]],
+    hr147: [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 10], [80, 0]], // up to 0.147, for the before and now page
     z: [[-3, 0], [-2, 25], [-1, 55], [0, 78], [1, 100]],
     temp: [[0.3, 100], [0.5, 75], [1, 20], [1.5, 0]],
     resp: [[0.5, 100], [1, 70], [2, 20], [3, 0]],
@@ -309,7 +310,7 @@
        not more recovered this morning. How low it runs is in Longevity. The floor is the wobble of an ordinary night. */
     function hrPart(min, floor) {
       if (hBase.length < min) return null;
-      return old ? clamp(curve(hr, C.hr) - 9 * Math.max(0, hr - mean(hBase)), 0, 100) : curve((mean(hBase) - hr) / Math.max(sd(hBase) || 0, floor), C.z);
+      return old ? clamp(curve(hr, C.hr147) - 9 * Math.max(0, hr - mean(hBase)), 0, 100) : curve((mean(hBase) - hr) / Math.max(sd(hBase) || 0, floor), C.z);
     }
     function zOf(v, floor) { return (v - mean(vBase)) / Math.max(sd(vBase) || 0, floor); }
     var hrS = hr ? hrPart(7, 1.5) : null, nightS = null, weekS = null, weekV = '–';

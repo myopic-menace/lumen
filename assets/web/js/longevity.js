@@ -8,7 +8,8 @@
 
   /* ---------- a day's training ---------- */
   var LIFT = /strength|weight|lifting|resistance|crossfit|calisthenic|kettlebell|powerlift/i,
-    LIGHT = /yoga|stretch|mobility|breath|meditat|sauna|massage|pilates|tai chi/i, HARD = /interval|hiit|sprint|4 ?x ?4/i, SET_MIN = 3;
+    LIGHT = /yoga|stretch|mobility|breath|meditat|sauna|massage|pilates|tai chi/i, HARD = /interval|hiit|sprint|4 ?x ?4/i, SET_MIN = 3,
+    BODY = /\b(?:push|pull|chin|sit)[- ]?ups?\b|\bsquats?\b|\blunges?\b|\bplanks?\b|\bcore\b|\babs?\b|\bcircuits?\b|\bbands?\b/i;
   /* list: the day's log entries. zones(entry): minutes in each heart rate zone (0 below zone 1), or null.
      Zones 2 and 3 are moderate, 4 and 5 hard, and zone 1 is too light to count. Without heart rate the whole session is
      moderate, unless it was rated 8 or more out of 10 (hard) or named as intervals (half and half).
@@ -28,7 +29,8 @@
       if ((e.type !== 'cardio' && e.type !== 'workout') || !(e.min > 0)) return;
       var name = String(e.activity || e.name || ''); n++;
       if (LIFT.test(name)) { lift += e.min * (muscle && typeof e.muscle === 'number' ? part(e.muscle) : 1); return; }
-      if (muscle) other += e.min * part(muscle(e));
+      // Push-ups logged with minutes and again as sets are the same work too.
+      if (muscle) { if (BODY.test(name)) lift += e.min * part(typeof e.muscle === 'number' ? e.muscle : 2); else other += e.min * part(muscle(e)); }
       if (LIGHT.test(name)) return;
       var z = zones ? zones(e) : null, all = z ? z.reduce(function (a, v) { return a + v; }, 0) : 0;
       /* Without heart rate: what the rating or the name says. */
@@ -67,13 +69,13 @@
 
   /* ---------- strength for an age ---------- */
   /* Push-ups in one set, by age and sex: where below average, average, above average, good and excellent begin
-     (the American College of Sports Medicine's groups, as Topend Sports prints them). Women's tests are usually done from
-     the knees, so Lumen takes either. Muscle strength goes with a longer life whatever the cardio fitness (Ruiz et al., 2008; grip and
+     (Golding et al., 1986, as Brian Mackenzie and Topend Sports print it). The women's numbers are for push-ups from the
+     knees. Muscle strength goes with a longer life whatever the cardio fitness (Ruiz et al., 2008; grip and
      leg strength in 2 million adults, Garcia-Hermoso et al., 2018). Push-ups stand in for it because anyone can count
      them at home; the points for each group are Lumen's own judgment. */
   var PUSH_AGES = [18, 25, 35, 45, 55, 65], PUSH_PTS = [25, 40, 58, 80, 100], PUSH = {
-    m: [[25, 31, 35, 47, 56], [20, 24, 30, 39, 47], [15, 20, 25, 34, 41], [12, 16, 21, 28, 34], [9, 13, 18, 25, 31], [6, 11, 17, 24, 30]],
-    f: [[12, 18, 21, 27, 35], [12, 17, 23, 30, 36], [10, 14, 22, 30, 37], [8, 11, 17, 24, 31], [7, 10, 14, 21, 25], [3, 5, 12, 19, 23]]
+    m: [[11, 19, 35, 47, 57], [10, 17, 30, 39, 48], [8, 13, 25, 34, 42], [6, 11, 21, 28, 35], [5, 9, 18, 25, 32], [3, 6, 17, 24, 31]],
+    f: [[6, 11, 21, 27, 36], [7, 12, 23, 30, 37], [5, 10, 22, 30, 38], [4, 8, 18, 25, 32], [3, 7, 15, 21, 26], [2, 5, 13, 19, 24]]
   };
   function pushRow(age, sex) { var T = PUSH[sex]; return !T || !(age >= 17 && age <= 100) ? null : PUSH_PTS.map(function (_, i) { return SC.curve(age, PUSH_AGES.map(function (a, j) { return [a, T[j][i]]; })); }); }
   // Points for push-ups in one set, 0 to 100. Null without a count, an age or a sex.
@@ -85,7 +87,7 @@
   function pushFor(pts, age, sex) { var R = pushRow(age, sex); return !R ? null : Math.ceil(SC.curve(pts, [[0, 0]].concat(R.map(function (x, i) { return [PUSH_PTS[i], x]; }))) - 1e-6); }
 
   /* ---------- the Longevity score ---------- */
-  var SPAN = 90, NIGHTS = 28, WEEKS = 6, HR147 = [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 10], [80, 0]];
+  var SPAN = 90, NIGHTS = 28, WEEKS = 6;
   // What each part weighs, the least Movement can count as, and the parts that hold the score at 80 while under 50.
   var W = { fit: 35, guess: 20, sleep: 25, strength: 15, hr: 15, move: 10 }, MOVE_MIN = 30;
   // The parts multiplied together. L: [{ w, score }], scores that are null left out.
@@ -114,7 +116,7 @@
       { id: 'fit', k: 'Cardio fitness', w: !vo2 || vo2.measured || vo2.src === 'mile' ? W.fit : W.guess, score: pct === null ? null : SC.curve(pct, FIT), v: vo2 ? vo2.v.toFixed(1) + ' mL/kg/min' : '–', pct: pct, measured: !!(vo2 && vo2.measured) },
       { id: 'sleep', k: 'Sleep', w: W.sleep, score: SL.score, v: SL.score === null ? '–' : String(SL.score) },
       { id: 'strength', k: 'Strength', w: W.strength, score: push === null ? null : strength(push, x.age, x.sex), v: push === null ? '–' : push + ' push-ups' },
-      { id: 'hr', k: 'Resting heart rate', w: W.hr, score: bpm === null ? null : SC.curve(bpm, old ? HR147 : SC.CURVES.hr), v: bpm === null ? '–' : Math.round(bpm) + ' bpm asleep' },
+      { id: 'hr', k: 'Resting heart rate', w: W.hr, score: bpm === null ? null : SC.curve(bpm, old ? SC.CURVES.hr147 : SC.CURVES.hr), v: bpm === null ? '–' : Math.round(bpm) + ' bpm asleep' },
       { id: 'move', k: 'Movement', w: old ? 25 : W.move, score: move, v: move === null ? '–' : String(Math.round(move)) }
     ];
     if (old) parts.splice(2, 1);
