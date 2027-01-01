@@ -22,6 +22,12 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Broken nights.** Parts of sleep with a spell awake between them are one night: up to 3 hours awake, or 5 when sleep came back before 6 AM. Time asleep is the parts added up, and the spell awake is listed. An extra part counts only when it starts between 9 PM and 9 AM, lasts half an hour (an hour before the main part) and the ring's own sleep readings fill at least half of it. Under 3 hours in all is not a night.
 
+**Awake mornings (0.147.1).** When the last half hour or more of the ring's heart blocks runs 12 beats over the middle of the night and doesn't come back down, the night ends before it (`wakeEnd`). Only after 5 AM and 4 hours in, never with stages.
+
+**A ring that stopped (0.147.1).** No reading from a finger (heart, warm skin, oxygen) for 2 hours from within 45 minutes of the last sleep, before 6 AM and under 6 hours in, with later readings there: `nightCut`. The night is at least that long, has no Sleep score, and doesn't limit Readiness. Its heart readings count.
+
+**Naps (0.147.1).** 20 minutes at least. The ring writes sleep readings in shorter quiet spells too.
+
 **A night still going.** Lumen opened at 3 AM, or the morning read while someone sleeps in, finds half a night. It is kept in `S.nightOpen` and not in the day, so it has no scores, until the night is over (`openNight` in `ring.js`). With Lumen closed, that is while the newest reading is itself sleep, until 11:40. Opened by hand, it is when the readings end over an hour before the usual wake-up, with under 7 hours asleep, sleep in the last 3 hours and under 10 minutes of moving about since. Sleep that began between 6 AM and 6 PM, or on shifts, waits while it is under 4 hours and went on into the last half hour. The next sync replaces it with the whole night; from 11:40 AM (4 hours later for sleep by day), or when someone says they are up, it counts as it is.
 
 **Sleep from Health Connect.** One app's sessions follow the same rules for parts of a night (`joinSleep` in `hc.js`). A session under 3 hours that starts between 9 AM and 9 PM is a nap. One under an hour with no other sleep near it is a nap too. An early bedtime joins from 7 PM, when it lasted an hour and a half and the spell awake was 45 minutes at most; the ring follows that rule too. Halves with and without stages make one night, as an estimate. The ring maker's app comes first unless it saw under 60% of the longest night, else the app with the longest one.
