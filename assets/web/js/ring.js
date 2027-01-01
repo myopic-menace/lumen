@@ -394,7 +394,7 @@
     if (r.total) r.sleepSource = 'ring';
     // An estimated window with no heart readings inside it is not a night.
     if (n.est && !rm.length && !hr.length) return null;
-    if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm)); }
+    if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm) * 10) / 10; } // tenths: at 14 ms a whole one is 7%, half an ordinary night's wobble
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
@@ -742,6 +742,16 @@
     return out.asleepTo > 0 && out.newest - out.asleepTo <= 900 && PL.minute(out.newest) < 700;
   }
 
+  /* The skin temperature nights are compared with: the average of those within half a degree of their middle. A few
+     nights of fever in the plain average made the next ones read a third of a degree too cool, so an illness seemed to
+     fade while it went on, and a second one could hide. Nights over 45 days old are another season. */
+  var TEMP_BACK = 45;
+  function usualTemp(t) {
+    var s = t.slice().sort(function (a, b) { return a - b; }), h = s.length >> 1, m = s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+    var near = t.filter(function (x) { return Math.abs(x - m) <= 0.5; });
+    return near.length ? mean(near) : m;
+  }
+
   /* Put ring days into the saved days. Ring values replace the same fields; temperature
      deviation is worked out against the last 14 nights the ring measured. */
   function merge(days, ringDays) {
@@ -765,11 +775,12 @@
       if (r.ringNaps) { var PZ = root.LumenParse || (typeof require === 'function' ? require('./parse.js') : null); if (PZ) PZ.mergeNaps(rec, r.ringNaps, 'ring'); }
       if (Object.keys(r).some(function (k) { return ['ringNaps', 'hrDay', 'moves'].indexOf(k) < 0; })) rec.src = 'ring';
       if (r.tempC !== undefined) {
-        var hist = Object.keys(days).filter(function (k) { return k < d && days[k].tempC !== undefined && days[k].tempHow === r.tempHow; }).sort().slice(-14)
+        var old = PL.day(Date.parse(d + 'T12:00:00Z') / 1000 - TEMP_BACK * 86400);
+        var hist = Object.keys(days).filter(function (k) { return k < d && k >= old && days[k].tempC !== undefined && days[k].tempHow === r.tempHow; }).sort().slice(-14)
           .map(function (k) { return days[k].tempC; });
         // Only against nights read the same way, so a change of method never looks like a fever.
         if (hist.length >= 3) rec.tempDevSource='ring';
-        if (hist.length >= 3) rec.tempDev = Math.round((r.tempC - mean(hist)) * 100) / 100;
+        if (hist.length >= 3) rec.tempDev = Math.round((r.tempC - usualTemp(hist)) * 100) / 100;
       }
       n++;
     });
@@ -786,7 +797,7 @@
     return days;
   }
 
-  var api = { openNight: openNight, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { openNight: openNight, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

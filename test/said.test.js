@@ -38,4 +38,29 @@ r = say('4-7-8 for 3 minutes').items[0]; assert.deepStrictEqual([r.type, r.field
 // A saved food without a unit is a serving, never the word "undefined", and days that saved the word are put right.
 const dp = fresh(); LS.saveItem(dp, 'food', { name: 'Dr. Pepper' }); r = say('dr pepper', dp).items[0]; assert.ok(r.fields.unit !== 'undefined' && !/undefined/.test(r.detail), r.detail);
 const old = fresh(); old.items.food.push({ id: 'f1', name: 'Chips', unit: 'undefined' }); LS.add(old, 'food', { name: 'Chips', meal: 'snack', qty: 1, unit: 'undefined' }, { at: '2026-03-17T12:00' }); LS.migrate(old); assert.ok(old.log[0].unit === 'serving' && !('unit' in old.items.food[0])); n += 2;
+// 0.151.4 on: the weight before a list of reps, sore muscles, how a day feels, and words that are no food.
+[['bench press 135 for 10, 10, 8', 'strength Bench press 10@135 10@135 8@135'], ['bench press 135 for 10', 'strength Bench press 10@135']].forEach(x => { assert.deepStrictEqual(sets(x[0]), [x[1]], x[0]); n++; });
+[['sore legs', 'symptom Sore legs'], ['my quads are sore', 'symptom Sore quads'], ['type 4', 'stool'], ['moisturizer', []], ['vape', []], ['fasted', []], ['movie night with megan', []]].forEach(x => { is(x[0], x[1]); assert.ok(!say(x[0]).unknown.length, x[0]); });
+[['feeling anxious', { stress: 4 }], ['feeling calm', { stress: 1 }], ['feeling happy', { score: 4 }], ['bad day', { score: 2 }], ['great day', { score: 5 }]].forEach(x => { assert.deepStrictEqual(say(x[0]).items.map(i => i.fields), [x[1]], x[0]); n++; });
+r = say('yoga at 9 for an hour').items[0]; assert.deepStrictEqual([r.at, r.fields.min], ['2026-03-18T09:00', 60]); n++;
+assert.ok(say('coffee and i had toast').items.length === 2 && say('crab legs').items[0].type === 'food'); n++;
+// "Except" leaves the named one out of the list. It never logs the named one alone.
+const med = fresh(), names = ['Melatonin', 'Iron', 'Zinc']; names.forEach(x => LS.saveItem(med, 'supplement', { name: x, dose: 1, unit: 'capsule' }));
+const exc = q => V.parse(q, med, Object.assign({}, N, { doses: () => names.map(x => ({ type: 'supplement', fields: { name: x }, label: x, detail: '' })) }));
+[['took my meds except melatonin', 'Iron Zinc'], ['took all my supplements but not iron and zinc', 'Melatonin'], ['took my morning pills without iron', 'Melatonin Zinc'], ['took my meds except something else', ''], ['took my meds', 'Melatonin Iron Zinc']].forEach(x => { assert.strictEqual(exc(x[0]).items.map(i => i.fields.name).join(' '), x[1], x[0]); n++; });
+// A second length is the same exercise again, and a length is never food.
+const ex2 = q => say(q).items.map(x => x.type + ' ' + (x.fields.activity || x.fields.name) + ' ' + x.fields.min + (x.at ? ' ' + x.at.slice(11) : ''));
+[['walked 20 min this morning and 15 min after lunch', ['cardio Walk 20 08:00', 'cardio Walk 15 13:15']], ['yoga 30 min and then another 10 min', ['workout Yoga 30', 'workout Yoga 10']], ['two 10 minute walks', ['cardio Walk 20']], ['5k run 28:30', ['cardio Run 29']], ['15 min after lunch', []]].forEach(x => { assert.deepStrictEqual(ex2(x[0]), x[1], x[0]); n++; });
+r = say('weight this morning 182.4').items[0]; assert.ok(r.type === 'weight' && r.at === '2026-03-18T08:00'); n++;
+[['feeling sick', 'symptom Feeling sick'], ['cant sleep', 'symptom Trouble sleeping'], ['eye twitch', 'symptom Eye twitch'], ['hungover', 'symptom Hangover'], ['pt test', []]].forEach(x => is(x[0], x[1]));
+assert.ok(/Egg McMuffin/.test(say('egg mcmuffin').items[0].label) && say('baja blast').items[0].fields.kcal < 200); n++;
+// Another one, the place before the food, and how someone feels without "feeling".
+const foodOf = q => say(q).items.map(x => x.label + (x.at ? ' ' + x.at.slice(11) : ''));
+[['a beer at 5 and another at 7', ['Beer 17:00', 'Beer 19:00']], ['we got chipotle, i had a chicken burrito', ['Chipotle chicken burrito']], ['had nothing but water', ['Water']]].forEach(x => { assert.deepStrictEqual(foodOf(x[0]), x[1], x[0]); n++; });
+[['super tired today', { energy: 2 }], ['low energy', { energy: 2 }], ['stress is high', { stress: 4 }]].forEach(x => { assert.deepStrictEqual(say(x[0]).items.map(i => i.fields), [x[1]], x[0]); n++; });
+['lights out at 10:30', 'foam rolled', 'i took a shower', 'did 3 sets of lat pulldowns at 120', 'went to bed at 11', 'great workout'].forEach(q => { const z = say(q); assert.ok(!z.items.length && !z.unknown.length && z.other, q); n++; });
+is('pulse 58 bp 118/76', ['metric Pulse at rest (manual) 58 bpm', 'bp']); is('down to 180.5', 'weight'); is('loose stool', 'stool'); is('my head hurts', 'symptom Headache'); is('walked to work', 'cardio');
+// The amount said with a supplement is not part of its name.
+const mg = fresh(); LS.saveItem(mg, 'supplement', { name: 'Magnesium Glycinate', dose: 1, unit: 'capsule' }); LS.saveItem(mg, 'supplement', { name: 'Vitamin D-5,000', dose: 1, unit: 'capsule' });
+r = say('magnesium 400mg', mg).items[0].fields; assert.deepStrictEqual([r.name, r.dose, r.unit], ['Magnesium Glycinate', 400, 'mg']); r = say('vitamin d 5000', mg).items[0].fields; assert.deepStrictEqual([r.name, r.dose, r.unit], ['Vitamin D-5,000', 1, 'capsule']); n += 2;
 console.log(n + ' said checks passed');
