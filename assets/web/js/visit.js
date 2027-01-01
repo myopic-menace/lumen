@@ -2,6 +2,7 @@
    build(): a plain-text summary to bring to a doctor's visit, in sections the app fills in: medications and
    supplements (dose, times, what is in them, how often taken), questions and notes, symptoms, a few numbers against
    the month before, recent labs and recent care. Text only: the person shares or copies it, nothing is sent.
+   A day without an entry is a day nothing was logged, never a missed dose.
    caffeineLeft(): how much of the day's caffeine is still active at a time, from a 5-hour half-life (people vary
    from about 3 to 7 hours). nightsAfter(): the person's own nights after a drink (or late caffeine) against their
    other nights, only once there are a few of each. Plain JS, no DOM. */
@@ -39,7 +40,7 @@
     var S = [];
     if (x.items && x.items.length) S.push({ t: 'Medications and supplements', lines: x.items.map(function (i) {
       return i.name + (i.med ? ' (medication)' : '') + (i.dose ? ', ' + i.dose : '') + (i.times ? ', ' + i.times : '') +
-        (i.of ? (i.taken ? '. Taken ' + i.taken + ' of the last ' + i.of + ' days' : '. Not logged as taken in the last ' + i.of + ' days') : '') + '.' + (i.ings ? ' Contains: ' + i.ings + '.' : '') + (i.doc ? ' Ask: ' + i.doc : '');
+        (i.of ? (i.taken ? '. ' + (i.since ? 'Logged on ' + i.taken + (i.taken === 1 ? ' day' : ' days') + ' since ' + i.since : 'Logged on ' + i.taken + ' of the last ' + i.of + ' days') : '. Not logged in the last ' + i.of + ' days') : '') + '.' + (i.ings ? ' Contains: ' + i.ings + '.' : '') + (i.doc ? ' Ask: ' + i.doc : '');
     }) });
     var q = String(x.note || '').trim();
     if (q) S.push({ t: 'Questions and notes', lines: q.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean) });
