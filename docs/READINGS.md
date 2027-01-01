@@ -9,11 +9,11 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Skin temperature | Sleep series (0x75): 7-sample median, warmest point of each steady 15 minutes, second warmest of those | Measured |
 | Temperature change | Against up to 14 earlier nights of the last 45 days read the same way (`tempHow`), 3 at least. Nights over half a degree from their middle are left out, so a fever doesn't become the normal (`usualTemp`) | Measured |
 | Heart rate at rest, awake | `hrStill`: the middle of each hour's still readings, then of the hours. 12 readings over 5 hours at least | Measured |
-| Stressed, restorative time | Still 5-minute readings against the 14 days before. A day with under 3 hours of readings (`stressSeen`) is left out of averages and charts (`enough`) | Rough |
+| Stressed, restorative time | Still 5-minute readings against the 14 days before. Stress is a heart rate above the usual for that hour, because it runs higher after noon on any day; rest is a low heart rate at any hour. Days from before this rule are counted again for display while their readings are kept (`stressed`). A day with under 3 hours of readings (`stressSeen`) is left out of averages and charts (`enough`) | Rough |
 | Recovery index | Middle of the lowest 45 minutes of heart rate | Good for trends |
-| Breathing | Middle of the ring's sleep samples (0x6a) | Good for trends |
+| Breathing | The rhythm the breath gives the heartbeat (0x60), middle of the night's clear 2-minute stretches (`breaths`). The ring's own sleep samples (0x6a) first, where there are any | Good for trends |
 | Blood oxygen | Ring's own percent (0x6f), else its light ratio (0x8b, `spo2Est`) | Estimate with the ratio |
-| Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings | Rough |
+| Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings. Rises of the same size away from any dip show how unsteady the readings were, and that many come off. Ring nights from before that (`bdiHow`) are left out of averages and charts | Rough |
 | Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
 | Sleep stages | The ring sends none to Lumen; its maker works them out in its own app | Left blank |
 | Active calories | Ring MET a minute, (MET - 1) x weight, from 1.5 MET; plus logged workouts it missed | Estimate |
@@ -25,11 +25,13 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Broken nights.** Parts of sleep with a spell awake between them are one night: up to 3 hours awake, or 5 when sleep came back before 6 AM. Time asleep is the parts added up, and the spell awake is listed. An extra part counts only when it starts between 9 PM and 9 AM, lasts half an hour (an hour before the main part) and the ring's own sleep readings fill at least half of it. Under 3 hours in all is not a night.
 
+**Breathing rate (0.159).** The ring sends Lumen no sleep samples, so the rate comes from the beats: the heart speeds up breathing in and slows breathing out. Each 2 minutes gives a rate only when one rhythm between 9 and 30 a minute holds 30% of the signal. The night has a rate when at least 40 stretches and 40% of them are clear, half of them lie within 3 a minute, and both halves of the night agree within 1.5. Under 12.5 a minute it must be plain nearly all night, because slow swings of the heart look like slow breathing. Otherwise it is left blank. On 400 made-up nights with known rates, every rate given was within 1 a minute, and 100 nights with no breathing in the signal gave none. Not yet compared with a real night of known breathing. The re-read in 0.159 fills in the last two weeks. Until it has been compared it is marked `respHow: 'beats'`, shown as an estimate, and kept out of Readiness, signs of illness, doctor notes and Health Connect (`respRate` in `score.js`).
+
 **Awake mornings (0.147.1).** When the last half hour or more of the ring's heart blocks runs 12 beats over the middle of the night and doesn't come back down, the night ends before it (`wakeEnd`). Only after 5 AM and 4 hours in, never with stages.
 
 **A ring that stopped (0.147.1).** No reading from a finger (heart, warm skin, oxygen) for 2 hours from within 45 minutes of the last sleep, before 6 AM and under 6 hours in, with later readings there: `nightCut`. The night is at least that long, has no Sleep score, and doesn't limit Readiness. Its heart readings count.
 
-**Naps (0.147.1).** 20 minutes at least. The ring writes sleep readings in shorter quiet spells too.
+**Naps (0.147.1).** 20 minutes at least. The ring writes sleep readings in shorter quiet spells too. A spell whose heart rate is no lower than that day's awake-and-still heart rate is no nap either (`awakeNaps`), because falling asleep slows the heart.
 
 **A night still going.** Lumen opened at 3 AM, or the morning read while someone sleeps in, finds half a night. It is kept in `S.nightOpen` and not in the day, so it has no scores, until the night is over (`openNight` in `ring.js`). With Lumen closed, that is while the newest reading is itself sleep, until 11:40. Opened by hand, it is when the readings end over an hour before the usual wake-up, with under 7 hours asleep, sleep in the last 3 hours and under 10 minutes of moving about since. Sleep that began between 6 AM and 6 PM, or on shifts, waits while it is under 4 hours and went on into the last half hour. The next sync replaces it with the whole night; from 11:40 AM (4 hours later for sleep by day), or when someone says they are up, it counts as it is.
 
@@ -41,4 +43,6 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **The readings themselves.** Settings, Ring, More options, Ring readings saves two weeks of what the ring sent as one zip (`events.txt` and the raw archive, `RingLink.readings`). It holds no key and leaves the phone only by that tap. A night that reads wrong can be worked out again from it.
 
-**Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights and naps only.
+**Breathing at night, 30 days.** `SC.breathing`: the middle night's dips an hour over 30 nights from one source, 10 nights at least. Few is under 5, some under 15, many from there. Never a diagnosis.
+
+**Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights and naps only. What it replaces is kept in `S.ringOld` (`keepOld`), and Settings > Ring > More options > Corrected nights swaps the two (`swapOld`).

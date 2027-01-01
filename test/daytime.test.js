@@ -72,4 +72,35 @@ t('alert bpm: well above your still normal, 30 over resting, 75 to 130', () => {
   assert.strictEqual(DT.alertBpm({}, '2026-12-10', 50), null);
 });
 
+// A day whose still heart rate is 8 beats higher from noon to 6 PM, every day.
+function shaped(add, from, to) {
+  const b = [];
+  for (let m = 420; m < 1320; m += 10) { const pm = m >= 720 && m < 1080, hit = add && m >= from && m < to; b.push([m, 66 + (pm ? 8 : 0) + (m / 10 % 5) - 2 + (hit ? add : 0), 40 - (pm ? 6 : 0) + (m / 10 % 7) - 3 - (hit ? 12 : 0), 12, 12]); }
+  return b;
+}
+function shapedDays(today) { const D = {}; for (let i = 1; i <= 14; i++) D[addDays('2026-12-10', -i)] = { hrDay: shaped() }; D['2026-12-10'] = { hrDay: today }; return D; }
+
+t('stress: an afternoon that always runs higher is not stress, a tense hour is, at any time of day', () => {
+  assert.strictEqual(DT.classify(shapedDays(shaped()), '2026-12-10').stressMin, 0);
+  for (const from of [480, 840]) { const c = DT.classify(shapedDays(shaped(14, from, from + 120)), '2026-12-10'); assert.ok(c.stressMin >= 50, from + ': ' + c.stressMin); }
+});
+
+t('stress: a day saved by the older rule is counted again beside new ones, and stays as saved', () => {
+  const D = shapedDays(shaped()), old = D['2026-12-10']; Object.assign(old, { stressMin: 90, stressSource: 'ring' });
+  assert.strictEqual(DT.stressed(D, '2026-12-10'), 0);
+  assert.strictEqual(old.stressMin, 90);
+  assert.strictEqual(DT.stressed({ a: { stressMin: 90, stressSource: 'export' } }, 'a'), 90);
+  assert.strictEqual(DT.stressed({ a: { stressMin: 90, stressSource: 'ring' } }, 'a'), 90); // its readings are gone
+  assert.strictEqual(DT.stressed({ a: {} }, 'a'), null);
+  DT.apply(D, '2026-12-10');
+  assert.deepStrictEqual([old.stressMin, old.stressHow], [0, 2]);
+});
+
+t('bins: HRV is the same when a second kind of beats lies over the first', () => {
+  const ev = (tag, off) => { const l = []; for (let i = 0; i < 40; i++) l.push({ tag, ts: 6000 + i * 70 + off, ibi: [800, 830, 800, 830, 800, 830] }); return l; }, toUnix = ts => Date.UTC(2026, 11, 10, 17) / 1000 + ts / 10;
+  const one = DT.bins(ev(0x80, 0), toUnix, [], 0)['2026-12-10'], two = DT.bins(ev(0x80, 0).concat(ev(0x60, 4)), toUnix, [], 0)['2026-12-10'];
+  const at = l => l.find(b => b[0] === 610)[2];
+  assert.strictEqual(at(one), 30); assert.strictEqual(at(two), 30);
+});
+
 console.log('daytime: ' + n + ' tests passed');
