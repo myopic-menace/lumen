@@ -27,6 +27,10 @@ const te = /data-act="vhelptry" data-id="(\w+)"/.exec(A.html()); check('an idea 
   A.click('vtab', 'help');
   check('the card under What would help gives the same thing to try, not “no clear pattern”', /Last meal by 7:30 PM [^]*?Heart rate asleep\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()), A.text());
 }
+{ const S = person(i => i < 7 ? 66 : 63); for (let i = 1; i < 15; i++) LS.add(S, 'food', { name: 'Supper', meal: 'dinner', qty: 1, unit: 'plate', kcal: 600 }, { at: add(T, -i) + 'T17:00' }); for (let i = 0; i < 7; i++) Object.assign(S.days[add(T, -i)], { total: 19800, hrv: 30, bedStart: add(T, -i - 1) + 'T' + (i % 2 ? '21:10' : '23:59') + ':00-07:00' });
+  const A = open(S); A.tab('trends'); A.click('vtab', 'help'); const titles = (A.html().match(/class="pt-top"><span><b>([^<]+)/g) || []).map(x => x.split('<b>')[1]);
+  check('under What would help one thing to do is one card, with every score it helps', titles.some(x => /Lights out/.test(x)) && new Set(titles).size === titles.length && (A.html().match(/class="pt-gain"/g) || []).length > titles.length, titles.join(' | ') + A.text());
+  ['readiness', 'sleep'].forEach(k => { sheet(A, k); const ideas = helps(A).join('').match(/<summary>.*?<b>.*?<\/b>|<li>.*?<\/li>/g).map(x => x.replace(/<[^>]+>/g, '').trim()); check('and no idea is given twice on the ' + k + ' sheet', ideas.length > 1 && new Set(ideas).size === ideas.length, ideas.join(' | ')); A.back(); }); }
 { const A = open(person(i => i < 7 ? 66 : 63), T + 'T21:30:00'); sheet(A); check('past the time, it is for tomorrow', /Tomorrow, 7:00 PM/.test(A.text()), A.text()); }
 { const S = person(i => i < 7 ? 66 : 63); S.tryout = { past: [{ id: 'breathe', start: '2026-10-01', end: '2026-10-25', verdict: 'helps', diff: 5 }, { id: 'meal', start: '2026-11-01', end: '2026-11-25', verdict: 'no', diff: 0.1 }] };
   const A = open(S), t = sheet(A); check('a test that found nothing takes the idea off that part', !/Last meal[^.]*Studied/.test(t.split('HRV')[0]), t);

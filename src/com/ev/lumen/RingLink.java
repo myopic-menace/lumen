@@ -160,9 +160,9 @@ final class RingLink {
 
     /* ---------- raw archive ----------
        Every event the ring sends, including the ones keep() drops from events.txt, in the same line format,
-       gzipped, one file per phone day of the sync (ring/raw/raw-YYYYMMDD.gz). Nothing reads it yet: it is kept so
+       gzipped, one file per phone day of the sync (ring/raw/raw-YYYYMMDD.gz). Lumen itself doesn't read it: it is kept so
        nights can be worked out again later from the full readings (sleep stages on rings that leave staging to
-       the phone). It never leaves the phone, and a failure to write it never fails a sync. */
+       the phone). It leaves the phone only when its owner saves it (readings()), and a failure to write it never fails a sync. */
     static final long RAW_KEEP_DAYS = 400, RAW_MIN_FREE = 200L * 1024 * 1024;
     static File rawDir(Context c) { File d = new File(dir(c), "raw"); d.mkdirs(); return d; }
     static String rawName(long now) {
@@ -182,6 +182,24 @@ final class RingLink {
                 z.close();
             }
         } catch (Exception e) { App.logError(c, "ring raw archive: " + e.getMessage()); }
+    }
+    /* The last `days` days of the archive and the readings Lumen works from, as one zip. Returns how many files went in.
+       The ring's key and address are in neither. */
+    static int readings(Context c, java.io.OutputStream out, int days) throws Exception {
+        String from = rawName(System.currentTimeMillis() - days * 86400000L);
+        java.util.List<File> l = new java.util.ArrayList<>();
+        File ev = eventsFile(c); if (ev.length() > 0) l.add(ev);
+        File[] raw = rawDir(c).listFiles();
+        if (raw != null) { java.util.Arrays.sort(raw); for (File f : raw) if (f.getName().matches("raw-\\d{8}\\.gz") && f.getName().compareTo(from) >= 0) l.add(f); }
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(out)) {
+            byte[] b = new byte[65536];
+            for (File f : l) {
+                z.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { for (int n; (n = in.read(b)) > 0; ) z.write(b, 0, n); }
+                z.closeEntry();
+            }
+        }
+        return l.size();
     }
     static void rawPrune(Context c) {
         try {

@@ -61,7 +61,7 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   check('stress says nothing just after waking', !Object.keys(seen).some(k => /wake$/.test(k) && /min stressed/.test(seen[k])));
   check('signs of illness are one readable list', /illness: temperature [^,.]+(\.\d)? °F, [^.]*(\.\d)?[^.]* and HRV well below normal\./.test(seen['15wake']), seen['15wake']);
   check('and the gym rests with the roadmap', /Resting today/.test(seen['15wake']) && /start of an illness/.test(seen['15wakegym']) && !/One next step Easy treadmill|One next step Full body/.test(seen['15wake']), seen['15wakegym']);
-  check('a walk on an easy day is not called a treadmill session', /Easy cardio Done today/.test(seen['1noon']) && !/Easy treadmill/.test(seen['1noon']), seen['1noon']);
+  check('a daily walk does not put off the lifting day', /Full body 5 exercises/.test(seen['1noon']) && !/Easy (?:cardio|treadmill)/.test(seen['1noon']), seen['1noon']);
   check('and nobody is warm from the gym after it', !Object.keys(seen).some(k => /warm from the gym/.test(seen[k])));
   check('hours later nobody is warm at all', !Object.keys(seen).some(k => /night$/.test(k) && /You’re warm/.test(seen[k])));
   // Nights saved before 0.133.1 kept only the longest part. One sync corrects them, and nothing else of a saved day.

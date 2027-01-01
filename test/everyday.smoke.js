@@ -26,7 +26,10 @@ A = open(base()); search(A, 'mowed the lawn at 2pm'); A.click('xhear', 'mowed th
 
 // Something that took a while is never offered as a meal.
 A = open(base()); let h = search(A, 'built a fence 2 hours'); check('no meal sizes', !/xguess"/.test(h) && /xguessmove/.test(h) && /Built a fence/.test(h), A); A.click('xguessmove', 'built a fence 2 hours'); A.flush(); check('it goes in as exercise', live(A)[0].name === 'Built a fence' && live(A)[0].min === 120 && live(A)[0].type === 'workout' && live(A)[0].at === DAY + 'T18:00', A);
-['watched tv 2 hours', 'nap 20 min', 'reading 30 min'].forEach(q => { const A = open(base()), h = search(A, q); check(q + ' offers neither', !/xguess/.test(h) && /No matching/.test(h), A); });
+['watched tv 2 hours', 'drove 2 hours', 'reading 30 min'].forEach(q => { const A = open(base()), h = search(A, q); check(q + ' offers neither', !/xguess/.test(h) && /No matching/.test(h), A); });
+// A nap said with its length is the Nap tag at that length, started that long ago or at the time said.
+A = open(base()); search(A, 'nap 20 min'); A.click('xhearlog', 'nap 20 min'); A.flush(); check('a nap keeps its minutes', live(A).length === 1 && live(A)[0].type === 'dailyTag' && live(A)[0].name === 'Nap' && live(A)[0].timed && live(A)[0].min === 20 && live(A)[0].at < DAY + 'T20:00', A);
+A = open(base()); search(A, 'took a nap at 2 for 45 minutes'); A.click('xhearlog', 'took a nap at 2 for 45 minutes'); A.flush(); check('and the time said', live(A)[0].min === 45 && live(A)[0].at === DAY + 'T14:00', A);
 check('a food it doesn’t know still asks how big', /xguess"/.test(search(open(base()), 'zorbleflarg casserole')) || /xhear/.test(search(open(base()), 'zorbleflarg casserole')));
 
 // Sets without a bar.
@@ -59,4 +62,15 @@ check('at 1:30 AM the bedtime dose is first', A.html().indexOf('supp:bedtime') >
 check('no errors at night', !A.errors.length, A);
 // The same push-ups count whether they were sets or minutes.
 ['Push-ups', 'pull ups', 'Sit-ups', 'Squats', 'Lunges', 'Plank', 'Burpees'].forEach(w => check(w + ' as minutes work the muscles', MU.level({ type: 'workout', name: w, min: 10 }) === 2, A)); ['Squash', 'Walk'].forEach(w => check(w + ' does not', MU.level({ type: 'cardio', activity: w, min: 30 }) === 0, A));
+// 0.151.2: what the ring notices by itself is never due on Log, and its Walking is the Walk already offered.
+const W = base(); for (let i = 1; i < 15; i++) LS.add(W, 'cardio', { activity: 'Walking', min: 12, source: 'device' }, { at: ago(i) + 'T11:20' }); LS.add(W, 'cardio', { activity: 'Walk', min: 30 }, { at: ago(2) + 'T18:00' });
+A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html().split('ll-list')[1] || '').split('ll-plus')[0]), A); A.click('llkind', 'move'); check('walking is offered once', (A.html().match(/data-act="llact" data-id="Walk/g) || []).length === 1, A);
+// A journal entry is called that once saved, not by its whole text.
+A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field('ll-text', 'Quiet day.'); A.click('llnote'); check('the journal says it is logged', /Journal logged/.test(A.els.toast.innerHTML) && live(A, 'note').length === 1, A);
+// 0.151.3: the one search knows the Health pages, and never answers a page's name with a food that sounds like it.
+{ const F = base(), J = (S, q) => { const A = open(S); A.click('au-jump'); A.els.jlist = { innerHTML: '' }; A.els.view.handlers.input({ target: { id: 'jq', value: q } }); A.flush(); return A.els.jlist.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
+  ['Systolic BP', 'Diastolic BP'].forEach(name => LS.add(F, 'metric', { name, value: 80, unit: 'mmHg' }, { at: ago(1) + 'T08:00' }));
+  [['bp', 'Blood pressure Health page'], ['cholesterol', 'Blood work Health page'], ['recipe', 'Saved foods and recipes'], ['doctor', 'Appointment summary'], ['sleep goal', 'Goals and units'], ['privacy', 'Export and backup']].forEach(x => { const t = J(F, x[0]); check('searching "' + x[0] + '" finds ' + x[1] + ' :: ' + t, t.includes(x[1])); });
+  ['recipe', 'health connect', 'dark mode', 'why is my readiness low'].forEach(q => check('"' + q + '" is no food', !/kcal/.test(J(F, q)))); ['steps', 'calories'].forEach(q => check('"' + q + '" has no message in the way', !/can’t log/.test(J(F, q))));
+  check('a food is still found', /Banana.*kcal/.test(J(F, 'banana')) && /kcal/.test(J(F, 'chicken soup'))); }
 console.log(n + ' everyday logging checks passed');

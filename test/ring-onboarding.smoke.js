@@ -33,6 +33,7 @@ var bridge = {
       case 'ringHandBack': if (nat.handFail) { pending.push([a.cb, { ok: false, error: 'Could not connect to the ring.' }]); return '{"pending":true}'; } nat.handback = Date.now(); pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringLogShare': nat.logShared = (nat.logShared || 0) + 1; return '{"ok":true}';
       case 'ringLogSave': nat.logSaved = (nat.logSaved || 0) + 1; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
+      case 'ringReadingsSave': nat.readings = (nat.readings || 0) + 1; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringForget': nat.lastSync = nat.savedSync = undefined; nat.paired = false; nat.pendingPair = false; nat.keySaved = false; return '{"ok":true}';
       case 'ringKeySave': nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
       case 'ringKeyRestore': if (nat.badKeyFile) { pending.push([a.cb, { ok: false, error: 'That file is not a Lumen ring key.' }]); return '{"pending":true}'; } nat.pendingPair = true; nat.keySaved = true; pending.push([a.cb, { ok: true }]); return '{"pending":true}';
@@ -174,6 +175,8 @@ function toast() { return els.toast.textContent; }
   check('the ring log goes to the share sheet', nat.logShared === 1 && !nat.logSaved);
   click({ 'data-act': 'ringlogsave' }); await replies(); await replies();
   check('or is saved as a file', nat.logSaved === 1 && nat.logShared === 1 && /Ring log saved/.test(els.toast.textContent + els.toast.innerHTML), els.toast.textContent);
+  click({ 'data-act': 'ringreadings' }); await replies();
+  check('the ring readings are saved only when asked for', nat.readings === 1 && /Ring readings saved/.test(els.toast.textContent + els.toast.innerHTML), els.toast.textContent);
   click({ 'data-act': 'ringhandback' }); await replies();
   check('a failed hand-back says the ring was not reset', /The ring was not reset/.test(html()) && !/Reset sent to the ring/.test(html()));
   nat.handFail = false;

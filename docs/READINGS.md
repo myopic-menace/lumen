@@ -5,9 +5,12 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Reading | Worked out from | Certainty |
 | --- | --- | --- |
 | Heart rate asleep, resting | Ring's 5-minute heart blocks (0x5d). Resting is the lowest one | Measured |
-| HRV | Average of the same blocks' RMSSD | Measured |
+| HRV | Average of the same blocks' RMSSD, kept to a tenth (whole numbers up to 0.151) | Measured |
 | Skin temperature | Sleep series (0x75): 7-sample median, warmest point of each steady 15 minutes, second warmest of those | Measured |
-| Temperature change | Against up to 14 earlier nights read the same way (`tempHow`), 3 at least | Measured |
+| Temperature change | Against up to 14 earlier nights of the last 45 days read the same way (`tempHow`), 3 at least. Nights over half a degree from their middle are left out, so a fever doesn't become the normal (`usualTemp`) | Measured |
+| Heart rate at rest, awake | `hrStill`: the middle of each hour's still readings, then of the hours. 12 readings over 5 hours at least | Measured |
+| Stressed, restorative time | Still 5-minute readings against the 14 days before. A day with under 3 hours of readings (`stressSeen`) is left out of averages and charts (`enough`) | Rough |
+| Recovery index | Middle of the lowest 45 minutes of heart rate | Good for trends |
 | Breathing | Middle of the ring's sleep samples (0x6a) | Good for trends |
 | Blood oxygen | Ring's own percent (0x6f), else its light ratio (0x8b, `spo2Est`) | Estimate with the ratio |
 | Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings | Rough |
@@ -35,5 +38,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 **Time zones.** A reading keeps the clock of the zone it was taken in (`place.js`). The phone notes when its zone changes and `S.zones` keeps those moments, so a sync after a flight builds the days before it the same as before. Around a flight, two ring walks are compared by their real moments, not the clock on the wall. Days saved before 0.137 are left as they are.
 
 **Workouts nobody ended.** Over 3 hours (10 for a hike), or an hour past its goal, Lumen asks when it ended before it can be saved. Heart rate, distance and pauses after that time are left out.
+
+**The readings themselves.** Settings, Ring, More options, Ring readings saves two weeks of what the ring sent as one zip (`events.txt` and the raw archive, `RingLink.readings`). It holds no key and leaves the phone only by that tap. A night that reads wrong can be worked out again from it.
 
 **Past nights.** `S.ringRead` holds the version whose rules last read the whole file. When `RING_READ` in `app.js` is newer, one sync reads everything still on the phone (two weeks) and corrects the nights and naps only.
