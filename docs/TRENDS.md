@@ -63,6 +63,31 @@ The nine screens Everett picked on Jan 1 2027, and where things went:
 | Every number | pinned numbers, then subjects, a line each | each subject's numbers |
 | Settings pages | switches and targets | what each one does, hours, optional targets |
 
+Twenty more, picked the same day. A line with a round button at its end is `ckRow`: an empty ring to tick, a tick to take
+back, a plus or a play (`ckBtn`).
+
+| Screen | In sight | One press away |
+|---|---|---|
+| Tags (`viewTag`) | tags that repeat, with a tick; the ones now and then, with a plus | All tags: recent, sorting, the whole list; Edit: the recurring tags sheet |
+| One tag | Yes and No | Time; Repeats; More: timer, clear, pin, pick more with it, remove an estimate |
+| Bathroom | a plus for each, last night's wakes, read a photo | name: type or shade, details |
+| Movement | favorites with a play button | name: minutes; gym plan, lifting, all cardio, log a past workout |
+| Food | set times with a tick, the day's calories once, other food | a time: what it was, half, skip, other food; Nutrition; Meal times: list, meals or set times, reminders, plan a meal, stop |
+| Evening review | what is missing, a line each; all supplements on one ring | name: each dose, sub-questions; If you like: feeling, what helped, people, note, details |
+| A subject's page | the ways on are symbols (`hl-ways`), colored by rating | score, rating, what affects it, its own pages |
+| An empty subject | one line, one button | More: what would help and the ways on |
+| Health's More | one list | |
+| A number (`viewMetric`) | the number and its chart | stages, last 7 nights, score, what affects it, the night's other numbers |
+| All numbers | name and number, an arrow when away from usual | usual and chart |
+| Targets | done of goal, and Behind | why and notes behind "i"; Longer trends |
+| What affects you | the bedtime chart, what holds up | checked with nothing to report, discoveries, more patterns, how it works |
+| Today without a night | said once beside Readiness, Sync now and the newest night | |
+| A score's sheet on Today | the headline, then lines | what made it, last night's numbers, trends |
+| Gym | today and one Start | exercises, the week, balance, benchmarks; dots: turn it off |
+| Balance | one Start and the safety line | the moves, sore places, the one-leg test |
+| Fitness check | a line for each test | its boxes; Save shows once one is filled in |
+| Settings | names, and a value only when it needs acting on | each page; recurring tags |
+
 ## Log
 
 Calories, then one line for each thing still due. Later today and what is logged are folded (`ll.later`, `ll.done`), and

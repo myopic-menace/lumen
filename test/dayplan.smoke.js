@@ -14,11 +14,11 @@ late.days[H.TODAY].bedStart = H.YDAY + 'T22:30'; late.days[H.TODAY].bedEnd = H.T
 H.run(late, function (A) {
   check('Today offers no meal by its time', !/11:00 Shake/.test(A.html()));
   A.tab('log'); A.click('lpane', 'food'); var h = A.html();
-  check('the Food page says why, and shows the moved times', /You woke at 8:40 AM, so today moved 2 h later/.test(h) && /<b>9:00 Shake/.test(h) && /<b>1:00 Shake/.test(h) && /<b>1:50 Shake/.test(h) && !/<b>7:00 Shake/.test(h) && /0 of 4 today/.test(h));
+  check('the Food page says why, and shows the moved times', /You woke at 8:40 AM, so today moved 2 h later/.test(h) && /<b>9:00 AM/.test(h) && /<b>1:00 PM/.test(h) && /<b>1:50 PM/.test(h) && !/<b>7:00 AM/.test(h) && !/class="fd-ck on"/.test(h));
   A.click('lztick', 'r1@07:00');
   check('ticking a moved one that went by logs it at the moved time', A.saved().log.some(function (e) { return e.slot === 'r1@07:00' && e.at === H.TODAY + 'T09:00'; }));
   A.click('lzlate', 'off');
-  check('usual times come back in one tap', /Usual times today/.test(A.html()) && /<b>7:00 Shake/.test(A.html()) && /of 5 today/.test(A.html()));
+  check('usual times come back in one tap', /Usual times today/.test(A.html()) && /<b>7:00 AM/.test(A.html()) && (A.html().match(/class="fd-row /g) || []).length === 5);
   A.click('lzlate', 'on'); check('and can move again', /so today moved/.test(A.html()));
 });
 
@@ -29,8 +29,8 @@ H.run(clone(H.state), function (A) {
   A.els['lf-q'] = { id: 'lf-q', value: 'dinner out at 6' }; A.click('xfsearch');
   check('typing the meal and time offers the plan', /Dinner out<\/b><i>6:00 PM · saves 700 kcal/.test(A.html()));
   A.click('lzplan'); var h = A.html(), p = A.saved().mealPlan[H.TODAY];
-  check('one tap saves it and goes back to the Food page', p.length === 1 && p[0].at === '18:00' && p[0].kcal === 700 && /Dinner out<\/b><small>6:00 PM · 700 kcal saved/.test(h));
-  check('the set times before it make the room', (h.match(/Saved for dinner out/g) || []).length === 2 && /2 of 3 today/.test(h));
+  check('one tap saves it and goes back to the Food page', p.length === 1 && p[0].at === '18:00' && p[0].kcal === 700 && /Dinner out<\/b><i>6:00 PM, 700 kcal/.test(h));
+  check('the set times before it make the room', (h.match(/<i>Saved for dinner out/g) || []).length === 2 && (h.match(/class="fd-ck on"/g) || []).length === 2);
   A.click('lzpmore', p[0].id); check('the calories can be changed', A.saved().mealPlan[H.TODAY][0].kcal === 800);
   A.click('lzphad', p[0].id); check('it cannot be logged hours early', !A.saved().log.some(function (e) { return e.plan; }));
   A.click('lzpdrop', p[0].id); check('removing it brings the times back', !(A.saved().mealPlan || {})[H.TODAY] && !/Saved for dinner/.test(A.html()));

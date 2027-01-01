@@ -137,7 +137,7 @@ check('next to it: what was measured, what is estimated, and what the plan asks 
 var F1 = NT.forecast(S1.days, DAY);
 check('the forecast on screen is the checked one, and it did beat the plain average', F1.status === 'ok' && F1.mae < 0.95 * F1.baseMae && A.text().indexOf('About ' + NT.hm(F1.value) + ' asleep tonight') >= 0, A);
 check('the measured value on screen is last night\'s own', A.html().indexOf('<b>' + NT.hm(S1.days[DAY].total / 3600) + '</b><i>last night, measured') >= 0, A);
-check('the things that did not hold are listed as nothing to report', /Checked, nothing to report · 3/.test(A.text()) && /No clear pattern\./.test(A.text()), A);
+check('the things that did not hold are listed as nothing to report', /Checked, nothing to report 3/.test(A.text()) && /No clear pattern\./.test(A.text()), A);
 check('the older comparisons are still there, under their own heading', /Everything Lumen compared/.test(A.text()) && /How comparisons work/.test(A.text()), A);
 
 /* ---------- "Not now" ---------- */
@@ -190,7 +190,7 @@ Z.tab('trends'); Z.click('vtab', 'help');
 check('What would help claims nothing is working', !/Working for you/.test(Z.text()) && clean(Z), Z);
 Z.click('vmoves');
 check('the page says none has held up, and that there is nothing to do', /What holds up for you Nothing yet/.test(Z.text()) && /It keeps checking as nights arrive\./.test(Z.text()) && !/class="glass card nttip"/.test(Z.html()), Z);
-check('0.97: a forecast that has not earned its place is one line under what was checked, with both misses', /Checked, nothing to report · 5/.test(Z.text()) && /Tonight’s forecast No forecast Checked on \d+ nights it had not seen, Lumen’s estimate missed by \d+ min on average and your plain four-week average by \d+ min\. That is not better, so Lumen shows no forecast\./.test(Z.text()), Z);
+check('0.97: a forecast that has not earned its place is one line under what was checked, with both misses', /Checked, nothing to report 5/.test(Z.text()) && /Tonight’s forecast No forecast Checked on \d+ nights it had not seen, Lumen’s estimate missed by \d+ min on average and your plain four-week average by \d+ min\. That is not better, so Lumen shows no forecast\./.test(Z.text()), Z);
 check('with no forecast there is no forecast number', !/tonight, an estimate/.test(Z.html()) && !/Forecast tonight/.test(Z.text()), Z);
 
 /* ---------- missing and stale data ---------- */

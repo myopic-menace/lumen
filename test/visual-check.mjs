@@ -190,14 +190,14 @@ try {
         scroll.scrollWidth<=scroll.clientWidth+2;
     }), 'review fields must not overlap the footer or the navigation');
     const open = name => page.locator('[data-review="'+name+'"] > summary').click();
-    await act('qdayword','Steady'); await act('qhelped','Walk');
+    await open('dayword'); await act('qdayword','Steady'); await open('helped'); await act('qhelped','Walk');
     assert.equal(await page.locator('[data-act="qhelped"].on').count(),1);
     await open('more'); await capture('review-more');
     assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('fade')).display),'none');
     await open('feeling');
     await page.locator('#ci-energy').fill('4'); await page.locator('#ci-stress').fill('4'); await capture('evening-feelings');
     await open('demand'); await act('qdemand','4');
-    await page.locator('#q-people').fill('Sam, Jo, sam');
+    await open('who'); await page.locator('#q-people').fill('Sam, Jo, sam');
     await act('qaddperson');
     await page.locator('[data-review="pins"] summary').click();
     await act('qpinperson','Jo');
@@ -205,7 +205,7 @@ try {
     await act('qsocial','60');
     await capture('evening-people');
     assert.equal(await page.locator('[data-act="qperson"]').count(),2);
-    await page.locator('#q-line').fill('A busy day');
+    await open('line'); await page.locator('#q-line').fill('A busy day');
     // The food gap adds food; the entries under More details open the day's log.
     await open('meals'); await page.locator('[data-review="meals"] [data-act="qcorrect"]').click();
     assert.equal(await page.locator('[data-act="qreview"]').count(),1);
@@ -257,12 +257,12 @@ try {
     await tab('log');
     if (await page.locator('#view [data-act="llstepday"][data-id="1"]').isEnabled()) await act('llstepday','1');
     await act('lpane','food'); await capture('food-diary');
-    assert.match(await page.locator('#view .logstats').first().textContent(), /400\s*kcal/);
+    assert.match(await page.locator('#view .qgrp .small').first().textContent(), /400\s*kcal/);
     // 0.92: Search and Scan lead the Food page; a phone that never chose gets the plain list, with Meals one tap away.
     assert.equal(await page.locator('.fd-quick [data-act="lzfind"]').count(),1);
     assert.equal(await page.locator('.fd-quick [data-act="lzscan"]').count(),1);
     assert.equal(await page.locator('.diary-meal .addb[data-act="lmealadd"]').count(),0);
-    await act('lzmode','meals'); await capture('food-diary-meals');
+    await fold('food:times'); await act('lzmode','meals'); await capture('food-diary-meals');
     // One + per meal; since 0.89 the empty meal of this hour also offers Search among its one-tap chips.
     assert.equal(await page.locator('.diary-meal .addb[data-act="lmealadd"]').count(),4);
     assert.equal(await page.locator('.diary-meal.fd-now .fd-chips [data-act="lmealadd"][data-id="breakfast"]').count(),1);
@@ -323,15 +323,15 @@ try {
     await act('llback'); await capture('recurring-tags'); await act('llopen','rtag|Mouth tape'); await act('llrtstop'); await act('llshut');
     await kind('tag'); await act('llpage','ltag');
     await page.locator('#tag-name').fill('Earplugs');
-    await act('ltagrule','recurring');
-    await act('ltagunpick','Earplugs');
+    await act('ltagset','yes'); await act('ltagfocus','Earplugs'); await capture('tag-one'); await fold('tag:rule'); await act('ltagrule','recurring');
+    await act('ltagunpick','*');
     await capture('tag-rules');
     await act('ltagexception','Earplugs');
     await act('ltagexception','Earplugs');
     await act('ltagback');
     await kind('lift'); await capture('lifting'); await act('fback'); await kind('move'); await act('lldet'); await act('llpage','fopen|move'); await capture('movement');
     await act('fmedit'); await capture('movement-edit'); await act('fmedit');
-    await act('fmpast'); await capture('movement-past'); await act('fmnow');
+    await fold('mv:past'); await capture('movement-past');
     // Care, through Add event and Other, with real taps and typing at phone size.
     await act('fback'); await kind('care'); await capture('care');
     await act('fkgo','oral'); await act('fkostep','floss'); await page.locator('#ck-note').fill('Synthetic note'); await capture('care-oral');
@@ -374,18 +374,18 @@ try {
     // A wide phone (Pixel 9 is 412) keeps three across too: a fourth left More alone in a row of its own.
     for (const w of [412,430]) { await page.setViewportSize({width:w,height:844}); assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.hl-grid > button')].map(e => Math.round(e.getBoundingClientRect().left))).size), 3, 'the tiles are three across at '+w); }
     await page.setViewportSize(phone);
-    await act('bsheet','more'); assert.ok(await allFit('.sheet .hl-grid > button') && await allFit('.hl-tiles > button'), 'More fits at '+width); await page.locator('#view .shead [data-act="bclose"]').click();
+    await act('bsheet','more'); assert.ok(await allFit('.sheet .ql .qr'), 'More fits at '+width); await page.locator('#view .shead [data-act="bclose"]').click();
     for (const k of ['sleep','heart','bp','move','fit','food','body','labs','mind','priv']) {
       if (k === 'mind' || k === 'priv') await act('bsheet','more');
       await act('vtopic',k); await capture('health-'+k);
-      assert.ok(await page.evaluate(() => [...document.querySelectorAll('#view .card, #view .hl-read, #view .hl-days button, #view .hl-tiles button, #view .qr, #view .qf > summary, #view .hl-next button')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'nothing spills on the '+k+' page at '+width);
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('#view .card, #view .hl-read, #view .hl-days button, #view .hl-ways button, #view .qr, #view .qf > summary, #view .hl-next button')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'nothing spills on the '+k+' page at '+width);
       await act('vback');
     }
     await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-help');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.matches('.hl-i') && e.scrollWidth <= e.clientWidth+11 /* its tap area reaches into the padding */ || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
     await tab('trends'); await act('vtopic','heart'); await fold('reads:heart'); await page.locator('.hl-read').first().click(); await act('vback');
     assert.ok(await page.evaluate(() => document.querySelector('[data-fold="reads:heart"]').open), 'the readings are still open after going into one and back at '+width); await fold('reads:heart');
-    await tab('trends'); await act('vtopic','sleep'); await fold('ways:sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
+    await tab('trends'); await act('vtopic','sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.pt-part')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'the points of a score are listed at '+width);
     await page.locator('#view .shead [data-act="vpts"]').click();
     await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('vusual'); await capture('trends-usual');
@@ -440,7 +440,7 @@ try {
     await act('vcmpset','total'); await capture('trends-compare');
     assert.equal(await page.locator('.tchart path.over').count() >= 1, true, 'the second metric is drawn at '+width);
     await tab('trends'); await act('bsheet','more'); await act('vtab','targets'); await capture('trends-targets');
-    assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.tgrow')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1 && e.querySelector('.tgp').getBoundingClientRect().right <= e.getBoundingClientRect().right+1); }), 'each target is one row with its standing at '+width);
+    assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.tgt .qr')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'each target is one row with its standing at '+width);
     await tab('trends'); await act('settings'); await act('setback');
     assert.ok(await page.locator('.hl-long').count() === 1,'Settings opened from Trends goes back to it');
     // Patterns, the one suggestion and the forecast, on 120 made-up nights with a steady-bedtime effect and a weekend effect planted.
@@ -463,7 +463,7 @@ try {
     assert.ok(await page.evaluate(() => { const b = [...document.querySelectorAll('.pt-card .pt-bar')].map(e => [e, e.closest('.pt-card').getBoundingClientRect()]); return b.length >= 2 && b.every(([e, c]) => e.getBoundingClientRect().right <= c.right && e.scrollWidth <= e.clientWidth+1); }), 'the pattern that held up is on Points, its two bars inside their card at '+width);
     await tab('trends'); await act('bsheet','more'); await act('vmoves'); await capture('patterns');
     assert.equal(await page.locator('.ntp .pt-bar').count(),2,'both kinds of night are shown');
-    await page.locator('#more-patterns > summary').click();
+    await fold('more-patterns');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ntrows .tagk')].map(e => e.textContent)), ['Observed','Forecast','Planned'], 'measured, estimated and planned are labelled apart at '+width);
     assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll('.ntrows > div')].map(e => e.getBoundingClientRect()), box = document.querySelector('.ntf').getBoundingClientRect(); return c.length === 3 && c.every(r => r.right <= box.right && r.width >= 80); }), 'the three values fit their card at '+width);
     assert.equal(await page.locator('.nttip').count(),1,'one suggestion');
@@ -489,12 +489,12 @@ try {
     await act('mckopen','dental'); await capture('checkups-had-it');
     await act('mback'); await act('mback');
     await capture('today-after-gym');
-    await tab('trends'); await act('vtopic','fit'); await fold('ways:fit'); await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
-    await act('mbalsore','legs'); await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('balance-end');
+    await tab('trends'); await act('vtopic','fit'); await act('mopen','gym'); await capture('gym-balance'); await act('mopen','balance'); await capture('balance');
+    await fold('balmoves'); await fold('balsore'); await act('mbalsore','legs'); await page.evaluate(() => document.querySelector('#view').scrollTo(0,1e6)); await capture('balance-end');
     const whole = () => page.evaluate(() => { const b = document.querySelector('.bal-run .btn').getBoundingClientRect(), l = [...document.querySelectorAll('.bal-run button')].pop().getBoundingClientRect(); return b.height >= 44 && l.bottom <= innerHeight && getComputedStyle(document.getElementById('tabs')).display === 'none'; });
     await act('mbalgo'); await capture('balance-move'); assert.ok(await whole(),'a move fits the screen at '+width);
     await act('mbalrun'); await capture('balance-timer'); await act('mbalnext'); await act('mbalnext'); await capture('balance-swap'); assert.ok(await whole(),'a counted move fits the screen at '+width);
-    await act('mbalend'); await act('mbaltest'); await capture('stand-start'); assert.ok(await whole(),'the one-leg stand fits the screen at '+width);
+    await act('mbalend'); await fold('balstand'); await act('mbaltest'); await capture('stand-start'); assert.ok(await whole(),'the one-leg stand fits the screen at '+width);
     await act('mbaltry'); await capture('stand-ready'); assert.ok(await whole(),'the stop button fits at '+width);
     await act('mbaldown');
     assert.deepEqual(errors,[], 'Uncaught WebView-compatible browser errors at '+width);

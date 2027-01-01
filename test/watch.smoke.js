@@ -40,7 +40,7 @@ A.tab('log'); A.click('fopen', 'care'); A.click('fkgo', 'visit'); check('the app
 
 /* ---- checkups ---- */
 A = page(function (s) { LS.add(s, 'exam', { kind: 'dental', next: ago(-9) }, { at: ago(170) + 'T09:00' }); metric(s, 'HbA1c', 5.2, '%', 420); });
-A.tab('trends'); A.click('bsheet', 'more'); check('a visit coming up lights Checkups', /aria-label="Checkups, something is due"/.test(A.html()), A);
+A.tab('trends'); A.click('bsheet', 'more'); check('a visit coming up lights Checkups', /Checkups Something is due/.test(A.text()), A);
 A.click('mopen', 'checks'); check('and its page names the visit and the old result', /Dental visit due Dec 26/.test(A.text()) && /Time to check HbA1c again/.test(A.text()), A);
 A.click('sf-exams'); check('it opens the care history', /Care history/.test(A.text()) && clean(A), A);
 

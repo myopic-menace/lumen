@@ -56,7 +56,7 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   check('the broken night lists the spell awake', D[day(8)].wakes.some(w => w.min > 80 && w.min < 110), JSON.stringify(D[day(8)].wakes));
   check('the headline is the day’s news, not how a night was measured', !Object.keys(seen).some(k => /Readiness Estimated from/.test(seen[k])));
   check('in the morning a missing night may still come', /Ring sent no night yet/.test(seen['10wake']), seen['10wake']);
-  check('by night it is a night that was not recorded', /No sleep was recorded last night/.test(seen['10night']) && !/no night yet|not on this phone yet/.test(seen['10night']), seen['10night']);
+  check('by night it is a night that was not recorded', /No sleep recorded/.test(seen['10night']) && !/no night yet|not on this phone yet/.test(seen['10night']), seen['10night']);
   check('food at set times is not offered a second time', !Object.keys(seen).some(k => /Log Shake/.test(seen[k])));
   check('stress says nothing just after waking', !Object.keys(seen).some(k => /wake$/.test(k) && /min stressed/.test(seen[k])));
   check('signs of illness are one readable list', /illness: temperature [^,.]+(\.\d)? °F, [^.]*(\.\d)?[^.]* and HRV well below normal\./.test(seen['15wake']), seen['15wake']);
