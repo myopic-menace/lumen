@@ -109,7 +109,7 @@
     if (r.napMin>0) put('Naps',r.napMin,'min',r.naps&&r.naps[0]&&r.naps[0].src||sleepSource);
     // A day the ring hardly saw has few stressed minutes for that reason alone.
     const seen=!DT || DT.enough(r);
-    if (r.stressMin!=null && seen) put('Stressed time',r.stressMin,'min',r.stressSource||'ring');
+    if (r.stressMin!=null && seen) put('Stressed time',DT?DT.stressed(S.days,d):r.stressMin,'min',r.stressSource||'ring');
     if (r.restoreMin!=null && seen) put('Restorative time',r.restoreMin,'min',r.stressSource||'ring');
     put('Heart rate at rest, awake',r.hrStill,'bpm','ring');
     const hr=SC.signal(r,'hrAvg'), hrv=SC.signal(r,'hrv');

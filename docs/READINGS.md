@@ -9,11 +9,11 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Skin temperature | Sleep series (0x75): 7-sample median, warmest point of each steady 15 minutes, second warmest of those | Measured |
 | Temperature change | Against up to 14 earlier nights of the last 45 days read the same way (`tempHow`), 3 at least. Nights over half a degree from their middle are left out, so a fever doesn't become the normal (`usualTemp`) | Measured |
 | Heart rate at rest, awake | `hrStill`: the middle of each hour's still readings, then of the hours. 12 readings over 5 hours at least | Measured |
-| Stressed, restorative time | Still 5-minute readings against the 14 days before. A day with under 3 hours of readings (`stressSeen`) is left out of averages and charts (`enough`) | Rough |
+| Stressed, restorative time | Still 5-minute readings against the 14 days before. Stress is a heart rate above the usual for that hour, because it runs higher after noon on any day; rest is a low heart rate at any hour. Days from before this rule are counted again for display while their readings are kept (`stressed`). A day with under 3 hours of readings (`stressSeen`) is left out of averages and charts (`enough`) | Rough |
 | Recovery index | Middle of the lowest 45 minutes of heart rate | Good for trends |
 | Breathing | Middle of the ring's sleep samples (0x6a) | Good for trends |
 | Blood oxygen | Ring's own percent (0x6f), else its light ratio (0x8b, `spo2Est`) | Estimate with the ratio |
-| Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings | Rough |
+| Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings. Rises of the same size away from any dip show how unsteady the readings were, and that many come off. Ring nights from before that (`bdiHow`) are left out of averages and charts | Rough |
 | Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
 | Sleep stages | The ring sends none to Lumen; its maker works them out in its own app | Left blank |
 | Active calories | Ring MET a minute, (MET - 1) x weight, from 1.5 MET; plus logged workouts it missed | Estimate |
