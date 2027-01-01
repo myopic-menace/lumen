@@ -37,6 +37,12 @@ t('compares the month so far with the month before', () => {
   assert.deepStrictEqual(R.best, { d: '2026-12-10', v: 92 });
 });
 
+t('the change that stands out most is named before a small one', () => {
+  const S = data(), D = Object.keys(S.days).sort(); D.forEach(d => { S.days[d].steps = d < '2026-12-07' ? 9000 : 5000; S.days[d].hrvAvg = S.days[d].hrv = 50; S.days[d].total = d < '2026-12-07' ? 27000 : 28500; });
+  const W = LB.week(S, '2026-12-13', { sleep: () => 80, readiness: () => 75 });
+  assert.ok(W.lines.length && /^Steps a day down 4\d%$/.test(W.lines[0]), JSON.stringify(W.lines));
+});
+
 t('a month with no data before shows a dash, and the first week opens last month', () => {
   const R = LB.month(data(), '2026-11', '2026-12-15', read);
   assert.ok(R.rows.length && R.rows.every(r => r.before === null && r.change === null));

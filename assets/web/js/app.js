@@ -1090,6 +1090,9 @@
     if (!r || !(r.total > 0)) return { title: 'Last night is not in yet', text: 'The ring read worked, but no night was found. Open Lumen to sync again.' };
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
+    // A body that is asking for rest is the first thing to know in the morning, so it goes first.
+    var ill = (sc.readiness.notes || []).map(function (n) { return typeof n === 'string' ? n : n && (n.text || n.t) || ''; }).filter(function (n) { return /^(Take it easy today|Possible early signs of illness): /.test(n); })[0];
+    if (ill) bits.push(ill.split('. ')[0].replace(/\.$/, ''));
     bits.push(nightText(r) + napTxt(r));
     var db = SC.debt(S.days, d, sleepNeedH(d));
     if (db && db.min >= DEBT_SAY) bits.push(SC.hm(db.min * 60) + ' sleep debt');
@@ -4425,7 +4428,7 @@
   function helpTag(t) { return t ? '<em class="pt-tag' + (t === 'Best guess' ? ' g' : '') + '" role="img" aria-label="' + esc(t) + '">' + ic(HELP_TAG[t]) + '</em>' : ''; }
   // A Points card that has no pattern of the person's own to show gives the first thing to try instead of "no clear pattern".
   function pointHelp(part, open) {
-    var d = helpDoctor(part); if (d) return { title: d.say, text: /today/.test(d.say) ? d.why : d.why.split('. ')[0] + '.', bars: '', btns: '' };
+    var d = helpDoctor(part); if (d) return { rest: true, title: d.say, text: /today/.test(d.say) ? d.why : d.why.split('. ')[0] + '.', bars: '', btns: '' };
     var t = open && HE.tips(part, Object.assign({}, helpFacts(), { own: helpOwn(part) }))[0]; if (!t) return null;
     return { title: t.say, text: 'Most points lost: ' + (/^HRV/.test(part) ? part : lcFirst(part)) + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'Best guess.' }[t.tag] || ''), btns: helpBtns(t) };
   }
@@ -4605,7 +4608,9 @@
     picks.sort(function (a, b) { return b.gain - a.gain; });
     var all = picks.map(function (x) {
       var pl = x.pl, gain = Math.round(x.gain); if (pl.k) used.push(pl.k);
-      return { k: x.s, title: pl.title, gain: gain, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), bars: pl.bars, btns: pl.btns === undefined ? pointRemind(pl.rem) : pl.btns, text: pl.text };
+      // Resting, or seeing a doctor, is never sold with points, and a rest day gets no reminder to move.
+      var rest = !!pl.rest || /^(Rest|Take it easy)\b/.test(pl.title); if (rest) pl.rem = null;
+      return { k: x.s, title: pl.title, gain: gain, rest: rest, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), bars: pl.bars, btns: pl.btns === undefined ? pointRemind(pl.rem) : pl.btns, text: pl.text };
     });
     var most = Math.max(W.readiness.n, W.sleep.n, W.activity.n);
     var none = '<div class="glass card pt-card"><p class="pt-none">' + (most >= PO.MIN_DAYS ? 'Nothing is costing you much this week.' : 'This fills in after ' + PO.MIN_DAYS + ' days with a score. You have ' + most + ' in the last 7.') + '</p></div>';
@@ -4624,7 +4629,7 @@
     var by = {}, L = []; all.forEach(function (x) { var k = x.title.toLowerCase(); if (!by[k]) L.push(by[k] = []); by[k].push(x); });
     return L.map(function (g) {
       var x = g[0], uniq = function (f) { return g.map(function (y) { return y[f]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); };
-      return '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(x.title) + '</b></span>' + g.map(function (y) { return '<button class="pt-gain" data-act="vpts" data-id="' + y.k + '" aria-label="Up to ' + y.gain + ' more points in ' + PNAME[y.k] + '. See its points"><b>+' + y.gain + '</b>' + PNAME[y.k] + '</button>'; }).join('') + '</div>' +
+      return '<div class="glass card pt-card"><div class="pt-top"><span><b>' + esc(x.title) + '</b></span>' + g.map(function (y) { return '<button class="pt-gain" data-act="vpts" data-id="' + y.k + '" aria-label="' + (y.rest ? '' : 'Up to ' + y.gain + ' more points in ') + PNAME[y.k] + '. See its points">' + (y.rest ? '' : '<b>+' + y.gain + '</b>') + PNAME[y.k] + '</button>'; }).join('') + '</div>' +
         uniq('bars').join('') + x.btns + (uniq('text').length ? why(esc(uniq('text').join(' '))) : '') + '</div>';
     }).join('');
   }
@@ -4659,7 +4664,7 @@
     rows = bad.map(function (k) { return quietRow('mwhopen', k, bad.length > 1 || s.wh.length > 1 ? whArea(k)[1] + ' needs work' : 'Why it needs work', ''); }).concat(rows);
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
     var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]);
-    if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
+    if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), card.rest ? '' : '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
     else if (D) {
       // Words that send someone to a doctor are never folded away.
       rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), /doctor|therapist/i.test(D.text)));

@@ -125,7 +125,7 @@
     // A short top line: the two clearest gains and the clearest slip.
     var up = rows.filter(function (r) { return r.tone === 'better'; }).sort(function (a, b) { return b.size - a.size; }).slice(0, 2);
     var down = rows.filter(function (r) { return r.tone === 'worse'; }).sort(function (a, b) { return b.size - a.size; }).slice(0, 1);
-    var lines = up.concat(down, rows.filter(r => r.tone === 'neutral')).slice(0,3).map(function (r) { return r.label + ' ' + r.change; });
+    var lines = up.concat(down, rows.filter(r => r.tone === 'neutral').sort((a, b) => b.size - a.size)).slice(0,3).map(function (r) { return r.label + ' ' + r.change; });
     // Best night by sleep score, if there is one.
     var best = null;
     days.forEach(function (d) { var s = S.days && S.days[d] ? read.sleep(d) : null; if (s !== null && s !== undefined && (!best || s > best.v)) best = { d: d, v: s }; });
