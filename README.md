@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.151.0** · [Calmer logging](releases/notes-0.151.0.md)
+**0.151.0** · [Calmer logging, one file](releases/notes-0.151.0.md)
 
 **0.150.0** · [A roadmap you can follow](releases/notes-0.150.0.md)
 
