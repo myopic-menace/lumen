@@ -4501,8 +4501,8 @@
   function bpCard() {
     var all = bpPairs(), n = Math.max(range, 30), from = SC.addDays(today(), 1 - n), Q = all.filter(function (p) { return p.s.day >= from; }), a = wholeNow().bp;
     if (!all.length) return '';
-    var last = all[all.length - 1], h = '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + (Q.length ? n + '-day average' : 'Last reading') + '</span><b class="sk-num">' + (Q.length ? bpAvg(Q) : last.s.value + '/' + last.d.value) + '</b><p>' +
-      (a.state === null ? esc(a.so) : '<em class="dx ' + ['dn', 'flat', 'up'][a.state] + '">' + esc(whWord(a.state)) + '</em>') + '</p></div><div class="hl-side"><p><span>' + esc(nice(last.s.day, true)) + '</span><b>' + esc(last.s.value + '/' + last.d.value) + '</b></p></div></div>' + rangeSelect(30);
+    var last = all[all.length - 1], h = '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + (Q.length ? n + '-day average' : 'Last reading') + '</span><b class="sk-num">' + (Q.length ? (function (P) { return P.s + '/' + P.d; })(WA.pressure(Q.reduce(function (t, p) { return t.concat(p.s, p.d); }, []), from, 1e4)) : last.s.value + '/' + last.d.value) + '</b><p>' +
+      (a.state === null ? esc(a.so) : '<em class="dx ' + ['dn', 'flat', 'up'][a.state] + '">' + esc(whWord(a.state)) + '</em>' + (n > 30 ? ' <small>last 30 days</small>' : '')) + '</p></div><div class="hl-side"><p><span>' + esc(nice(last.s.day, true)) + '</span><b>' + esc(last.s.value + '/' + last.d.value) + '</b></p></div></div>' + rangeSelect(30);
     if (Q.length > 1) {
       var W = 328, H = 150, v = [], k0 = Date.parse(Q[0].s.day), k1 = Math.max(k0 + 864e5, Date.parse(Q[Q.length - 1].s.day)); Q.forEach(function (p) { v.push(+p.s.value, +p.d.value); });
       var lo = Math.min.apply(null, v.concat(78)) - 4, hi = Math.max.apply(null, v.concat(122)) + 4, x = function (p) { return (34 + (W - 44) * (Date.parse(p.s.day) - k0) / (k1 - k0)).toFixed(1); }, y = function (z) { return (8 + (H - 16) * (1 - (z - lo) / (hi - lo))).toFixed(1); };
@@ -6502,7 +6502,7 @@
   function pickedMode() { return logType === 'food' && !logEdit && logForm.base && !logForm.editNums; }
   function scaledFood(b, q) {
     var o = { name: b.name, qty: q, unit: b.unit }, f = q / (+b.qty || 1);
-    NUTR.forEach(function (k) { if (b[k] !== undefined) { var v = b[k] * f; o[k] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(k) >= 0 ? Math.round(v) : Math.round(v * 10) / 10; } });
+    NUTR.forEach(function (k) { if (b[k] !== undefined) { var v = b[k] * f; o[k] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(k) >= 0 ? Math.round(v) : k === 'drinks' ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; } });
     if (b.barcode) o.barcode = b.barcode; if (b.db) o.db = b.db;
     return o;
   }
@@ -6541,7 +6541,7 @@
     NUTR.forEach(function (k) {
       if (b[k] === undefined || o[k] === '' || parseFloat(o[k]) !== +b[k]) return;
       var v = b[k] * q / bq;
-      o[k] = String(['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(k) >= 0 ? Math.round(v) : Math.round(v * 10) / 10);
+      o[k] = String(['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(k) >= 0 ? Math.round(v) : k === 'drinks' ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10);
     });
   }
   L._scaleFood = scaleFood;
@@ -7660,7 +7660,7 @@
       if (a === 'lzjhalf') { fdJust.half = true; fdJust.base = null; fdJust.size = ''; es.forEach(e => { const p = { qty: Number.isFinite(+e.qty) && +e.qty > 0 ? +e.qty / 2 : 0.5 }; NUTR.forEach(n => { if (Number.isFinite(e[n])) p[n] = Math.round(e[n] / 2 * 10) / 10; }); LS.update(S, e.id, p); }); }
       else if (a === 'lzjsize') { // tapped again, it goes back to the usual size
         const e = es[0], size = fdJust.size === id ? 'usual' : id, f = FSIZE.find(z => z[0] === size)[2], b = fdJust.base = fdJust.base || Object.assign({}, e), p = { qty: Math.round((+b.qty || 1) * f * 100) / 100 };
-        NUTR.forEach(n => { if (Number.isFinite(b[n])) p[n] = n === 'kcal' ? Math.round(b[n] * f / 10) * 10 : Math.round(b[n] * f * 10) / 10; });
+        NUTR.forEach(n => { if (Number.isFinite(b[n])) p[n] = n === 'kcal' ? Math.round(b[n] * f / 10) * 10 : n === 'drinks' ? Math.round(b[n] * f * 100) / 100 : Math.round(b[n] * f * 10) / 10; });
         LS.update(S, e.id, p); fdJust.size = size;
       }
       else {
@@ -8499,10 +8499,14 @@
     var tot = {}, unknown = {}, y = +f.yield > 0 ? +f.yield : 0;
     f.ings.forEach(function (g) {
       var it = LS.items(S, 'food').filter(function (x) { return x.id === g.id; })[0] || g.snap || {}, base = +it.qty > 0 ? +it.qty : 1, blank = String(g.qty === undefined || g.qty === null ? '' : g.qty).trim() === '', k = (+g.qty >= 0 ? +g.qty : base) / base;
-      NUTR.forEach(function (n) { if (blank || it[n] === undefined) unknown[n] = 1; else tot[n] = (tot[n] || 0) + it[n] * k; });
+      NUTR.forEach(function (n) { if (n === 'caffeine' || n === 'drinks') return; if (blank || it[n] === undefined || it[n] === null) unknown[n] = 1; else tot[n] = (tot[n] || 0) + it[n] * k; });
+      // Foods name their caffeine and drinks only when they have some, so a missing one is none.
+      ['caffeine', 'drinks'].forEach(function (n) { if (blank && it[n] > 0) unknown[n] = 1; else if (it[n] > 0) tot[n] = (tot[n] || 0) + it[n] * k; });
     });
     var per = {};
-    NUTR.forEach(function (n) { if (!unknown[n] && tot[n] !== undefined && y) per[n] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(n) >= 0 ? Math.round(tot[n] / y) : Math.round(tot[n] / y * 10) / 10; });
+    NUTR.forEach(function (n) { if (n !== 'caffeine' && n !== 'drinks' && !unknown[n] && tot[n] !== undefined && y) per[n] = ['kcal', 'sodium', 'chol', 'potassium', 'calcium'].indexOf(n) >= 0 ? Math.round(tot[n] / y) : Math.round(tot[n] / y * 10) / 10; });
+    if (y && !unknown.caffeine && tot.caffeine > 0) per.caffeine = Math.round(tot.caffeine / y);
+    if (y && !unknown.drinks && tot.drinks > 0) per.drinks = Math.round(tot.drinks / y * 100) / 100;
     return per;
   }
   function viewRecipe() {

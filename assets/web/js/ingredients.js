@@ -25,10 +25,10 @@
   var NUTR = [
     [/^(vitamin c|vit\.? c|ascorbic acid|ascorbate|sodium ascorbate|calcium ascorbate)\b/, 'vitC', 'mg'],
     [/^(vitamin d3?|vit\.? d3?|cholecalciferol|ergocalciferol|vitamin d2)\b/, 'vitD', 'mcg'],
-    [/^(calcium)\b(?! ascorbate)/, 'calcium', 'mg'],
+    [/^(calcium)\b(?! (?:ascorbate|pantothenate|d-pantothenate|beta|hmb|fructoborate))/, 'calcium', 'mg'],
     [/^(iron|ferrous)\b/, 'iron', 'mg'],
     [/^(potassium)\b/, 'potassium', 'mg'],
-    [/^(sodium)\b(?! ascorbate)/, 'sodium', 'mg']
+    [/^(sodium)\b(?! (?:ascorbate|hyaluronate|selen|molybdate|copper|fluoride|butyrate|r-))/, 'sodium', 'mg']
   ];
   var MASS = { g: 1000, mg: 1, mcg: 0.001, 'µg': 0.001, ug: 0.001 };
   var UNITS = ['mg', 'mcg', 'g', 'IU', '%', 'ml', 'mcg DFE', 'mg NE', 'mcg RAE', 'mg DFE', 'CFU'];
@@ -78,7 +78,8 @@
     var by = {}, order = [], nutr = {};
     (entries || []).forEach(function (e) {
       if (!e || e.del || e.type !== 'supplement' || e.skipped || !Array.isArray(e.ings) || !e.ings.length) return;
-      var times = +e.dose > 0 ? +e.dose : 1;
+      // A dose counted in capsules or scoops multiplies the label; one written as an amount ("500 mg") is one serving of it.
+      var times = +e.dose > 0 && !/^(?:k?g|mg|mcg|µg|ug|iu|%)\b/i.test(String(e.unit || '').trim()) ? +e.dose : 1;
       e.ings.forEach(function (g) {
         var a = +g.a * times;
         if (!(a > 0)) return;

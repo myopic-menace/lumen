@@ -2,6 +2,9 @@
 
 **Fixed**
 
+- Grams, ounces and cups of food are worked out by real weights. Five ounces of wine counted half its calories, and 44 g of chocolate counted as thousands.
+- When fiber or sugar was never measured for a food, Lumen says it isn't known instead of 0. Recipes keep their caffeine and alcohol.
+- Blood pressure uses one 30-day window everywhere and is judged only from three days of readings. Lab ranges with several bands are read correctly.
 - Your usual, sleep debt, weekly and monthly look-backs, and experiments compare only nights measured the same way. When they can't be compared, Lumen says so.
 - Time in bed no longer counts as time asleep. Today's unfinished steps, calories and stress time stay out of averages.
 - A best bedtime, and what helps you, are named only when they clearly stand out from chance.

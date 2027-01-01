@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.149.0** · [Fair comparisons, shorter pages](releases/notes-0.149.0.md)
+**0.149.0** · [Food, blood pressure and nights measured right](releases/notes-0.149.0.md)
 
 **0.148.0** · [Longevity by real health](releases/notes-0.148.0.md)
 
