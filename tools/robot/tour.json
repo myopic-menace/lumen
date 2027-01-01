@@ -14,7 +14,7 @@
     { "name": "Sleep", "steps": ["~^Sleep \\d"], "see": "Deep|REM" },
     { "name": "Movement", "steps": ["~^Movement \\d"] },
     { "name": "Daily timeline", "steps": ["Search Lumen", "type:daily timeline", "~^Daily timeline Your"], "see": "Previous day" },
-    { "name": "Tonight", "steps": ["Trends", "~^Sleep", "~^Tonight"], "see": "bedtime" },
+    { "name": "Tonight", "steps": ["Search Lumen", "type:tonight", "~^Tonight Your"], "see": "bedtime" },
     { "name": "Weekday gym plan", "steps": ["Search Lumen", "type:gym plan", "~^Gym Your"], "see": "treadmill|workout" },
     { "name": "Longevity roadmap", "steps": ["Search Lumen", "type:roadmap", "~^Longevity roadmap Your"], "see": "More" },
     { "name": "Food page", "steps": ["Log", "Log food", "~^Overnight oats", "~^Done", "~^Food page"], "see": "Search|Scan" },
