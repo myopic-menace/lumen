@@ -596,7 +596,7 @@ check('the freshness line opens the ring page, and back returns to Today', /Ring
 A = app(usual(), { native: true, clock: { now: NOON } });
 ['today', 'log', 'trends', 'today'].forEach(function (t) { A.tab(t); check('with no network and no Health Connect, the ' + t + ' tab opens', A.html().length > 200 && clean(A), A); });
 A.click('mopen', 'roadmap');
-check('and the Roadmap', /<h2>/.test(A.html()) && /Strength|cardio|Tonight/i.test(A.text()) && clean(A), A);
+check('and the Roadmap', /class="ro-now"/.test(A.html()) && / More /.test(A.text() + ' ') && clean(A), A);
 check('no script reaches for the network in these views', !/fetch\(|XMLHttpRequest|https?:\/\//.test(fs.readFileSync(path.join(web, 'js', 'clear.js'), 'utf8') + fs.readFileSync(path.join(web, 'js', 'roadmap.js'), 'utf8')));
 
 /* ---------- 3 AM: a new day starts unknown (0.37: the day turns at 3 AM) ---------- */

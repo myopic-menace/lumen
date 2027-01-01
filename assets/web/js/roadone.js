@@ -6,9 +6,9 @@
    Read besides that model, each only when it is there:
      m.now   { k, step, why, act, id, btn, alts: [{ k, name }], mode } what leads today, already decided and worded
      m.front { kind, k, step, why, act, id, btn, alts: [{ act, id, btn }] } a slide, a check or something past exercise (longpick.js)
-     m.goals [{ words, from, to, now, unit, by, state, step: { k } }] results to reach, the biggest first
+     m.goals [{ area, words, name, m, from, to, now, less, state, ways, step: k }] results to reach, the biggest first (longgoal.js)
      m.dots  seven of 'done' | 'plan' | 'spare' | '', Monday first    m.spare { left, of }
-     m.sizeOn, m.size  ask for next week's size; 'less' | 'same' | 'more' once chosen   m.check { title, time, act, id }
+     m.sizeOn, m.size  ask for next week's size; 'less' | 'same' | 'more' once chosen
      m.gym   { name, sub, act, lift } today's gym session, when the gym plan is on    m.late: it is evening
      m.unwell why today is for resting, in the words Today uses */
 (function (root) {
@@ -87,7 +87,7 @@
   function alts(m, o) {
     var L = (o.alts || []).map(function (a) { return a.act ? [a.act, a.id, a.btn, a.act === 'bsmoke'] : ['mroadalt', a.k, a.name]; });
     if (o.tired) L.push(['mroadlight', 'on', 'Make this week lighter']);
-    if (!L.length && o.k && LV.NAMES[o.k]) L.push(['mroadstep', o.k, 'How']);
+    if (!L.length && o.k && LV.NAMES[o.k]) L.push(['mroadstep', o.k, (m.goals || []).some(function (g) { return g.step === o.k && g.ways && g.ways.length > 1; }) ? 'How, or another way' : 'How']);
     return !L.length ? '' : '<div class="ro-alts">' + L.map(function (a) { return '<button class="' + (a[3] ? 'btn ghost' : 'linkbtn') + '" data-act="' + a[0] + '" data-id="' + esc(a[1]) + '">' + esc(a[2]) + '</button>'; }).join('') + '</div>';
   }
   function thing(m) {
@@ -102,7 +102,7 @@
   function sunday(m) {
     var L = m.look, n = L.steps.length, met = L.steps.filter(function (s) { return s.got === 'all' || s.got === 'close'; }).length, off = L.sick || L.away, g = (m.goals || [])[0];
     var d = count(dots(m), 'done'), head = off ? (L.sick ? 'A week to recover' : 'A week away') : d ? d + (d === 1 ? ' day done' : ' days done') : 'A quiet week';
-    var line = g && !off && typeof g.was === 'number' && g.now > g.was ? g.name + ' went from ' + g.was + ' to ' + g.now + '.' : off || !met ? LESS : met === n ? (n === 1 ? 'Your goal was met, or close to it.' : 'Every goal was met, or close to it.') : met + ' of ' + n + ' goals were met, or close to it.';
+    var line = g && !off && g.from !== null && g.now !== null && (g.less ? g.now < g.from : g.now > g.from) ? g.name + ' went from ' + unit(g, g.from) + ' to ' + unit(g, g.now) + '.' : off || !met ? LESS : met === n ? (n === 1 ? 'Your goal was met, or close to it.' : 'Every goal was met, or close to it.') : met + ' of ' + n + ' goals were met, or close to it.';
     if (!off && L.change > 0) line += ' Your score went up ' + L.change + '.';
     var size = m.sizeOn ? '<p class="ro-ask">How should next week be?</p><div class="ro-size" role="group" aria-label="Size of next week">' + [['less', 'Easier'], ['same', 'Same'], ['more', 'A bit more']].map(function (x) { return '<button class="chip' + (m.size === x[0] ? ' on' : '') + '" data-act="mroadsize" data-id="' + x[0] + '" aria-pressed="' + (m.size === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '';
     return '<div class="ro-now"><span class="kicker">Sunday look-back</span><h2>' + head + '</h2><p>' + esc(line) + '</p>' + size + '<div class="ro-alts"><button class="linkbtn" data-act="mroadmore">See the whole week</button></div></div>';
@@ -112,12 +112,13 @@
   function goal(m) {
     var g = (m.goals || [])[0], s = lead(m), r = '';
     if (g) {
-      var has = typeof g.now === 'number' && typeof g.from === 'number' && g.to !== g.from, f = has ? Math.max(0.03, Math.min(1, (g.now - g.from) / (g.to - g.from))) : null, k = g.step && g.step.k || g.step;
-      r = piece(k, esc(g.words), has && g.state !== 'unknown' ? 'now ' + esc(g.say || g.now) : '', f);
+      var has = typeof g.now === 'number' && typeof g.from === 'number' && g.to !== g.from, f = has ? Math.max(0.03, Math.min(1, (g.now - g.from) / (g.to - g.from))) : null, k = g.step;
+      r = piece(k, esc(g.words), g.state === 'reached' ? 'Reached' : has ? 'now ' + esc(unit(g, g.now)) : '', f);
     } else if (s) r = piece(s.k, LV.NAMES[s.k], LV.progress(s, m), LV.part(s, m));
     if (!m.r) return r;
     return '<div class="glass card ro-goal">' + r + '<div class="ro-wk" role="img" aria-label="' + esc(say(dots(m), m)) + '">' + row(m) + '</div></div>';
   }
+  function unit(g, v) { var t = Math.round(v * 12) * 5; return g.m === 'h' ? Math.floor(t / 60) + 'h' + (t % 60 ? ' ' + t % 60 + 'm' : '') : g.m === 'sd' ? v + ' minutes' : String(v); }
   function piece(k, a, b, f) { var t = k && LV.NAMES[k] ? 'button' : 'div'; return '<' + t + ' class="ro-aim"' + (t === 'button' ? ' data-act="mroadstep" data-id="' + esc(k) + '"' : '') + '><span><b>' + a + '</b><em>' + b + '</em></span>' + (f === null ? '' : '<i class="lr-bar"><u style="width:' + (f * 100).toFixed(1) + '%"></u></i>') + '</' + t + '>'; }
   function line(act, id, a, b) { return '<button class="ro-row" data-act="' + act + '" data-id="' + esc(id || '') + '"><b>' + esc(a) + '</b><span>' + esc(b || '') + '</span>' + ic('chev') + '</button>'; }
   function rest(m) {
@@ -128,9 +129,9 @@
       if (s.area === 'sleep') L.push(line('mopen', 'tonight', 'Tonight', 'in bed by ' + clock(m.bed)));
       else if (!(m.goals || []).length && !off) L.push(line('mroadstep', s.k, LV.NAMES[s.k], LV.progress(s, m)));
     });
-    (m.goals || []).slice(1, 2).forEach(function (g) { var k = g.step && g.step.k || g.step; if (!off && g.area !== 'sleep' && LV.NAMES[k]) L.push(line('mroadstep', k, g.words, '')); });
+    (m.goals || []).slice(1, 2).forEach(function (g) { var k = g.step; if (!off && g.area !== 'sleep' && LV.NAMES[k]) L.push(line('mroadstep', k, g.words, '')); });
     // One short thing that would sharpen the plan, never while unwell.
-    var c = m.check !== undefined ? m.check : LV.quick(m); if (c && !off && !ask && !m.sample && c.act !== d.act) L.push(line(c.act, c.id, c.title, c.time));
+    var c = LV.quick(m); if (c && !off && !ask && !m.sample && c.act !== d.act) L.push(line(c.act, c.id, c.title, c.time));
     L.push(line('mroadmore', '', 'More', m.score === null ? '' : 'Score ' + m.score));
     return '<div class="ro-rows">' + L.join('') + '</div>';
   }

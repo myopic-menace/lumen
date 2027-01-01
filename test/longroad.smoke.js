@@ -47,8 +47,8 @@ check('those people were given different steps', Object.keys(seen).length >= 5);
 quiet = true;
 /* ---------- a week, and the kind of day ---------- */
 A = open(person());
-check('one thing leads, with the week and its goal', count(A, /class="ro-now"/g) === 1 && /of \d+ minutes/.test(A.text()) && count(A, /class="ro-dots"/g) === 1, A);
-more(A); check('behind More: this week’s steps and what they are worth', /Easy cardio 120 minutes, 4 walks or rides of 30/.test(A.text()) && /points in 3 months/.test(A.text()), A);
+check('one thing leads, with the week and its goal', count(A, /class="ro-now"/g) === 1 && /Heart rate asleep from 59 to 57/.test(A.text()) && count(A, /class="ro-dots"/g) === 1, A);
+more(A); check('behind More: this week’s steps and what they are worth', /Heart rate asleep from 59 to 57 Easy cardio, 120 minutes, 4 walks or rides of 30/.test(A.text()) && /points in 3 months/.test(A.text()), A);
 check('the outlook is a range beside doing nothing, and never years', /expect \d+ to \d+ by June 2027/.test(A.text()) && /Change nothing/.test(A.text()), A);
 S = person(); S.gear = { day: DAY, mode: 'push' }; A = open(S);
 check('a Push day makes today bigger and says what it can add', /45 easy minutes Push day, 15 minutes more than usual\./.test(A.text()), A);
@@ -94,7 +94,20 @@ check('gym marks are kept, first try beside the newest', /Push-ups in one set Fi
 A = open(person()); A.click('mroadfit'); A.els.view.handlers.change({ target: { id: 'rf-test', value: 'run15', closest: function () { return null; }, getAttribute: function () { return null; } } }); A.flush();
 check('a timed run asks for its time', /Your time, minutes and seconds/.test(A.text()) && clean(A), A);
 A.field('rf-test', 'run15'); A.field('rf-time', '11:30'); A.click('mroadfitsave'); if (!/<h1>More</.test(A.html())) { if (!/<h1>Roadmap</.test(A.html())) A.back(); more(A); } A.html().indexOf('lr-mark') < 0 && A.click('mroadfold', 'fit');
-check('a timed run counts as a measured test at once', !/Add a fitness test/.test(A.text()) && LS.ofType(A.st(), 'metric').some(function (e) { return /^VO/.test(e.name) && +e.value === 45.5; }) && clean(A), A);
+check('a timed run counts as a measured test at once', !/Fitness test Not yet/.test(A.text()) && LS.ofType(A.st(), 'metric').some(function (e) { return /^VO/.test(e.name) && +e.value === 45.5; }) && clean(A), A);
+
+/* ---------- goals, ways and the one check (Everett's picks, Jan 1 2027) ---------- */
+A = open(person({ easy: 15 })); check('the goal is a result, one tap from another way', /Heart rate asleep from 59 to 57/.test(A.text()) && /How, or another way/.test(A.text()), A);
+A = open(person()); A.click('mroadstep', 'easy'); A.click('mroadway', 'cardio:steps'); check('a tap changes the way to the same result', /Heart rate asleep from 59 to 57/.test(A.text()) && /[\d,]+ steps a day/.test(A.text()) && A.st().longPlan.ways.cardio.k === 'steps' && clean(A), A);
+A = open(A.st()); more(A); check('and it stays that way', /More steps, [\d,]+ steps a day/.test(A.text()), A); A.click('mroadstep', 'steps'); A.click('mroadway', 'cardio:easy'); check('its own page changes with it', /120 minutes, 4 walks/.test(A.text()) && /When it changes/.test(A.text()) && clean(A), A);
+S = person({ push: 12, easy: 90 }); A = open(S); check('strength is a number to reach', /Push-ups from 12 to 14/.test(A.text()) && clean(A), A); A.click('mroadstep', 'strength'); A.click('mroadway', 'strength:work'); check('heavy work is one of its ways', /digging, hauling or carrying/.test(A.text()) && clean(A), A);
+A.click('mroadgo', 'strength'); check('and starting it runs a timer under a name that counts', A.st().workout && A.st().workout.activity === 'Heavy work' && clean(A), A);
+quiet = false; S = person({ push: 0 }); S.heightCm = 178; S.smoking = [{ day: DAY, v: 'n' }]; LS.add(S, 'weight', { kg: 80 }, { at: DAY + 'T07:00' }); ['Systolic BP', 'Diastolic BP'].forEach(function (k, j) { [9, 10, 11].forEach(function (b) { LS.add(S, 'metric', { name: k, value: j ? 72 : 112, unit: 'mmHg' }, { at: add(DAY, -b) + 'T08:00' }); }); }); A = open(S);
+check('one short check at a time', count(A, /One short check/g) === 1 && /One short check Count your push-ups in one set/.test(A.text()) && !/Measure your waist/.test(A.text()), A);
+A.click('mroadfit', 'push'); check('it opens with only that on the page', /<h1>Push-ups in one set/.test(A.html()) && !/rf-plank/.test(A.html()) && /Lower until your elbows/.test(A.text()), A);
+A.field('rf-push', '18'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back(); check('once done, no second check the same day, and strength is a goal', !/One short check/.test(A.text()) && /Push-ups from 18 to 20/.test(A.text()) && clean(A), A);
+S = person(); S.heightCm = 178; LS.add(S, 'weight', { kg: 80 }, { at: DAY + 'T07:00' }); A = open(S); check('a question has its two answers', /Do you smoke\?/.test(A.text()) && /data-act="bsmoke" data-id="n">No</.test(A.html()) && /data-act="bsmoke" data-id="y">Yes</.test(A.html()), A);
+quiet = true;
 
 /* ---------- starting ---------- */
 A = open(person()); A.click('mroadstep', 'easy'); check('a step no longer offers a habit', !/habit/i.test(A.text()), A);
