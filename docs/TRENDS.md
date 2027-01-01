@@ -38,7 +38,7 @@ The tab is called Health; the code still says `trends`. Its first page (`viewHea
 
 - Longevity as one big number with this week's one step (`hlLong`).
 - Eight subjects and More, always in the same order and all built the same way (`hlRing`). The ring gives the state from the
-  Whole health page; Heart uses the day's Readiness. A state is never color alone: needs work has a "!" and the
+  Whole health page; Heart uses the day's Readiness, and Movement the lower of its rating and this week's Movement score. A state is never color alone: needs work has a "!" and the
   spoken name says it.
 - More (`hlMore`) has Mood, Checkups, Bathroom and care, Targets, What would help, What affects you, Whole health, Look back and
   Every number. Bathroom and care never shows a state.
