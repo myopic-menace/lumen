@@ -367,6 +367,17 @@ public class MainActivity extends Activity {
         return n == null ? "file" : n;
     }
 
+    /* One text file, offered through the share sheet. */
+    private void sendFile(Uri file, String subject, final String title) {
+        final Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, file)
+            .putExtra(Intent.EXTRA_SUBJECT, subject).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(subject, file)); // carries the read permission through the chooser
+        ui.post(new Runnable() { @Override public void run() {
+            try { startActivity(Intent.createChooser(send, title)); }
+            catch (Exception e) { App.logError(MainActivity.this, title + ": " + e); }
+        } });
+    }
+
     /* ---------------- Activity results ---------------- */
     @Override
     protected void onActivityResult(int req, int code, final Intent data) {
@@ -899,33 +910,28 @@ public class MainActivity extends Activity {
             }
             case "shareFile": {
                 // Share with AI: one text file, offered to whichever app the owner picks. That app gets to read this file only.
-                final Uri file = ShareFile.write(this, a.getString("name"), a.getString("text"));
-                final Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, file)
-                    .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject", "Lumen")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                send.setClipData(ClipData.newRawUri(a.optString("subject", "Lumen"), file)); // carries the read permission through the chooser
-                ui.post(new Runnable() { @Override public void run() {
-                    try { startActivity(Intent.createChooser(send, "Share with AI")); }
-                    catch (Exception e) { App.logError(MainActivity.this, "share file: " + e); }
-                } });
+                sendFile(ShareFile.write(this, a.getString("name"), a.getString("text")), a.optString("subject", "Lumen"), "Share with AI");
                 return "{\"ok\":true}";
             }
             case "shareFileClear": ShareFile.clear(this, 0); return "{\"ok\":true}";
-            case "ringLogShare": {
-                // The ring log (steps, status codes, message kinds; no key, no readings) goes to whichever app the owner picks.
+            case "ringLogShare":
+            case "ringLogSave": {
+                // The ring log (steps, status codes, message kinds; no key, no readings) as one text file: to whichever
+                // app the owner picks, or saved where they choose. The trace keeps itself under about 200 KB.
                 String log = RingLink.read(this, "trace.txt");
                 // 0.68: the page adds a summary of what the ring sent hour by hour (counts and sleep windows only).
                 String extra = a.optString("extra", "");
                 if ((log == null || log.isEmpty()) && extra.isEmpty()) throw new IllegalStateException("The ring log is empty so far.");
                 if (log == null) log = "";
-                if (log.length() > 60000) log = log.substring(log.length() - 60000);
-                if (extra.length() > 40000) extra = extra.substring(0, 40000);
                 if (!extra.isEmpty()) log = extra + "\n\n" + log;
-                final Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, "Lumen ring log").putExtra(Intent.EXTRA_TEXT, "Lumen " + BuildConfig.VERSION + " ring log\n" + log);
-                ui.post(new Runnable() { @Override public void run() {
-                    try { startActivity(Intent.createChooser(send, "Share the ring log")); }
-                    catch (Exception e) { App.logError(MainActivity.this, "ring log: " + e); }
-                } });
+                log = "Lumen " + BuildConfig.VERSION + " ring log\n" + log;
+                String name = "lumen-ring-log-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".txt";
+                if (method.equals("ringLogSave")) {
+                    pendingBackup = log; pendingZip = null;
+                    return launch(a.getInt("cb"), REQ_SAVE, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("text/plain").putExtra(Intent.EXTRA_TITLE, name));
+                }
+                sendFile(ShareFile.write(this, name, log), "Lumen ring log", "Share the ring log");
                 return "{\"ok\":true}";
             }
             case "ringForget": {
