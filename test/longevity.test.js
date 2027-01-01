@@ -104,9 +104,9 @@ ok('longevity: weak parts pull it down, and limits hold', () => {
   assert.equal(go(best, 100, 60, true).score, 100);
   const est = go(best, 100, 60, false); assert.equal(est.score, 90); assert.equal(est.cap, 'fitness');
   assert.equal(go(best, 100, null).score, 90);
-  const weak = go(best, 100, 60, true, 12); assert.equal(weak.score, 80); assert.equal(weak.weak, 'Strength');
+  const weak = go(best, 100, 60, true, 11); assert.equal(weak.score, 80); assert.equal(weak.weak, 'Strength');
   const none95 = go(best, 100, 60, true, null); assert.deepEqual([none95.score, none95.cap], [95, 'strength']);
-  near(go({ h: 6.7, eff: 86, hr: 63, hrv: 40, on: 23.75 }, 17, 36.3, true, 16).score, 46, 3, 'typical adult');
+  near(go({ h: 6.7, eff: 86, hr: 63, hrv: 40, on: 23.75 }, 17, 36.3, true, 11).score, 46, 3, 'typical adult');
   // Minutes alone never decide it: none at all costs about 10 points, and is not a reason to hold it at 80.
   const idle = go(best, 0, 60, true); near(idle.score, 89, 1); assert.equal(idle.weak, null);
   const none = LG.score({ days: person(best, 10), day: END, movement: () => null, vo2: null }); assert.equal(none.score, null); assert.equal(none.wait.length, 3);
@@ -174,7 +174,7 @@ ok('the scoring of 0.144 to 0.147 stays as it was, for the before and now page',
   assert.ok(LG.score({ ...x, movement: () => 30, rules: 'before' }).cap !== 'strength');
 });
 ok('strength: push-ups for an age and sex, smooth, and the way back', () => {
-  assert.deepEqual([12, 16, 21, 28, 34, 60].map(v => LG.strength(v, 45, 'm')), [25, 40, 58, 80, 100, 100]); assert.equal(LG.strength(0, 45, 'f'), 0);
+  assert.deepEqual([6, 11, 21, 28, 35, 60].map(v => LG.strength(v, 45, 'm')), [25, 40, 58, 80, 100, 100]); assert.equal(LG.strength(0, 45, 'f'), 0);
   [[20, null, 'm'], [20, 45, ''], [null, 45, 'm'], [undefined, 45, 'm']].forEach(a => assert.equal(LG.strength(...a), null));
   for (const sex of ['m', 'f']) for (let age = 18; age <= 90; age++) { let was = -1; for (let v = 0; v <= 60; v++) { const s = LG.strength(v, age, sex); assert.ok(s >= was); was = s; } [25, 50, 80, 100].forEach(p => { const k = LG.pushFor(p, age, sex); assert.ok(LG.strength(k, age, sex) >= p - 1e-6 && LG.strength(k - 1, age, sex) < p); }); }
 });
@@ -186,6 +186,6 @@ ok('work that builds muscle counts as strength wherever it happens', () => {
   const lv = e => e.muscle !== undefined ? e.muscle : /shovel/i.test(e.activity) ? 2 : /yoga/i.test(e.activity) ? 1 : 0, go = (...L) => LG.train(L, null, null, lv), c = (activity, min, f) => ({ type: 'cardio', activity, min, ...f });
   assert.deepEqual(go(c('Shoveling snow', 30)), { mod: 30, vig: 0, str: 30 }); assert.deepEqual(go(c('Yoga', 40)), { mod: 0, vig: 0, str: 20 }); assert.deepEqual(go(c('Walk', 40)), { mod: 40, vig: 0, str: 0 });
   assert.equal(go(c('Strength', 45), c('Shoveling snow', 20)).str, 65, 'on top of the gym'); assert.equal(go(c('Strength', 40, { muscle: 1 })).str, 20, 'marked lighter'); assert.equal(go(c('Strength', 40)).str, 40);
-  assert.equal(go(c('Walk', 30, { muscle: 2 })).str, 30, 'the person said so'); assert.equal(LG.train([c('Shoveling snow', 30)]).str, 0, 'nothing without muscle.js');
+  assert.equal(go(c('Push-ups', 10), { type: 'strength', sets: [{}, {}, {}] }).str, 10, 'the same push-ups twice'); assert.equal(go(c('Walk', 30, { muscle: 2 })).str, 30, 'the person said so'); assert.equal(LG.train([c('Shoveling snow', 30)]).str, 0, 'nothing without muscle.js');
 });
 console.log(n + ' longevity tests passed');
