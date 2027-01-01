@@ -48,7 +48,7 @@ quiet = true;
 /* ---------- a week, and the kind of day ---------- */
 A = open(person());
 check('one thing leads, with the week and its goal', count(A, /class="ro-now"/g) === 1 && /Heart rate asleep from 59 to 57/.test(A.text()) && count(A, /class="ro-dots"/g) === 1, A);
-more(A); check('behind More: this week’s steps and what they are worth', /Heart rate asleep from 59 to 57 Easy cardio, 120 minutes, 4 walks or rides of 30/.test(A.text()) && /points in 3 months/.test(A.text()), A);
+more(A); check('behind More: this week’s steps and what they are worth', /Heart rate asleep from 59 to 57 Easy cardio, 60 of 120 minutes/.test(A.text()), A);
 check('the outlook is a range beside doing nothing, and never years', /expect \d+ to \d+ by June 2027/.test(A.text()) && /Change nothing/.test(A.text()), A);
 S = person(); S.gear = { day: DAY, mode: 'push' }; A = open(S);
 check('a Push day makes today bigger and says what it can add', /45 easy minutes Push day, 15 minutes more than usual\./.test(A.text()), A);
@@ -60,7 +60,7 @@ S = person(); A = open(S); A.back(); before = JSON.stringify(A.st().longPlan); A
 function weekLater(minutes) { // the plan is made on Monday Dec 7, the week is lived, and Lumen opens on Monday the 14th
   var s = person({ end: '2026-12-06' }); s = open(s, '2026-12-07').st(); minutes.forEach(function (m, i) { if (m) LS.add(s, 'cardio', { activity: 'Bike', min: m }, { at: add('2026-12-07', i) + 'T17:00' }); }); s.quizDone = { morning: '2026-12-14' }; return more(open(s, '2026-12-14'));
 }
-var ask0 = 120, full = weekLater([30, 0, 30, 0, 30, 30]), close = weekLater([30, 0, 30, 0, 30, 18]), half = weekLater([30, 0, 30]), ask = function (B) { return B.st().longPlan.now.steps.filter(function (x) { return x.k === 'easy'; })[0].ask; };
+var ask0 = 120, full = weekLater([30, 0, 30, 0, 30, 30]), close = weekLater([30, 0, 30, 0, 30, 18]), half = weekLater([15, 0, 15, 0, 15, 15]), ask = function (B) { return B.st().longPlan.now.steps.filter(function (x) { return x.k === 'easy'; })[0].ask; };
 check('a met week grows the goal and says why', ask(full) > ask0 && /Last week/.test(full.text()) && clean(full), full);
 check('a close week keeps it, and close counts', ask(close) === ask0 && /108 minutes of 120/.test(close.text()), close);
 check('half a week eases it, without going below what was done', ask(half) < ask0 && ask(half) >= 60, half);

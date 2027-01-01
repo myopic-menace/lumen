@@ -53,16 +53,22 @@
   function lead(m) { return m.plan.steps.filter(function (s) { return !s.paused; })[0]; }
   function next(m) { var D = dots(m), i = D.indexOf('plan', today(m) + 1); return i < 0 ? '' : ' Next: ' + DAY[i] + '.'; }
   // A body sliding for months, one short check or something past exercise goes first, and the day's own step waits in a
-  // row below. Never while unwell, nor in a tired or lighter week, on a trip or easing back, when only a slide is worth the ask.
+  // row below. Never while unwell, nor in a tired, busy or lighter week, on a trip or easing back, when only a slide is worth the ask.
   function ahead(m) {
     var f = m.front, o = day(m); if (!f || f.kind === 'step' || !m.r || m.sample || o.mode === 'sick') return null;
-    return f.kind !== 'slide' && (o.tired || m.light || o.mode === 'trip' || o.mode === 'back' || m.plan.mode === 'return') ? null : f;
+    return f.kind !== 'slide' && (o.tired || m.light || o.mode === 'busy' || o.mode === 'trip' || o.mode === 'back' || m.plan.mode === 'return') ? null : f;
   }
   function now(m) { var f = ahead(m); return f ? Object.assign({}, f, { mode: f.kind, kick: f.kind === 'check' ? 'One short check' : 'First' }) : day(m); }
   // What the day itself asks.
   function day(m) {
-    if (m.now) return m.now;
-    var o = worked(m), f = m.front; if (f && f.kind === 'step' && f.k === o.k && f.why && o.why === WHY[o.k]) o.why = f.why; if (m.light && o.mode !== 'sick' && !/lighter/.test(o.why)) o.why = (o.why + ' A lighter week, and it counts.').trim(); return o;
+    var o = m.now ? told(m) : worked(m), f = m.front; if (f && f.kind === 'step' && f.k === o.k && f.why && o.why === WHY[o.k]) o.why = f.why; if (m.light && o.mode !== 'sick' && !/lighter/.test(o.why)) o.why = (o.why + ' A lighter week, and it counts.').trim(); return o;
+  }
+  // app.js has already decided and worded it (roadNow): the gym session's own name, why to rest and a tired week are added here.
+  function told(m) {
+    var o = Object.assign({}, m.now), w = o.mode === 'sick' && worked(m); if (w) return w.mode === 'sick' ? w : o;
+    if (m.gym && o.act === m.gym.act) o.step = m.gym.name;
+    if (m.dip && o.btn && !m.light && !o.mode && !(m.day && m.day.kind === 'small')) { o.tired = true; o.why = 'HRV fell and resting pulse rose last week.'; }
+    return o;
   }
   function worked(m) {
     var d = m.day, s = lead(m), P = m.plan, D, n, o = { k: '', step: '', why: '', act: '', id: '', btn: '', alts: [] };
@@ -119,7 +125,7 @@
     return '<div class="glass card ro-goal">' + r + '<div class="ro-wk" role="img" aria-label="' + esc(say(dots(m), m)) + '">' + row(m) + '</div></div>';
   }
   function unit(g, v) { var t = Math.round(v * 12) * 5; return g.m === 'h' ? Math.floor(t / 60) + 'h' + (t % 60 ? ' ' + t % 60 + 'm' : '') : g.m === 'sd' ? v + ' minutes' : String(v); }
-  function piece(k, a, b, f) { var t = k && LV.NAMES[k] ? 'button' : 'div'; return '<' + t + ' class="ro-aim"' + (t === 'button' ? ' data-act="mroadstep" data-id="' + esc(k) + '"' : '') + '><span><b>' + a + '</b><em>' + b + '</em></span>' + (f === null ? '' : '<i class="lr-bar"><u style="width:' + (f * 100).toFixed(1) + '%"></u></i>') + '</' + t + '>'; }
+  function piece(k, a, b, f) { var t = k && LV.NAMES[k] ? 'button' : 'div'; return '<' + t + ' class="ro-aim"' + (t === 'button' ? ' data-act="mroadstep" data-id="' + esc(k) + '"' : '') + '><span><b>' + a + '</b><em>' + b + '</em>' + (t === 'button' ? ic('chev') : '') + '</span>' + (f === null ? '' : '<i class="lr-bar"><u style="width:' + (f * 100).toFixed(1) + '%"></u></i>') + '</' + t + '>'; }
   function line(act, id, a, b) { return '<button class="ro-row" data-act="' + act + '" data-id="' + esc(id || '') + '"><b>' + esc(a) + '</b><span>' + esc(b || '') + '</span>' + ic('chev') + '</button>'; }
   function rest(m) {
     var o = now(m), d = day(m), L = [], off = d.mode === 'sick', first = lead(m), ask = m.front && m.front.kind !== 'step';
