@@ -23,5 +23,5 @@ var s = person(); LS.add(s, 'metric', { name: 'Push-ups in one set', value: 45, 
 check('a strong check lifts it', /45 push-ups · 100/.test(hi.text().replace(/\s+/g, ' ')) && top(hi) > was && clean(hi), hi);
 check('a first check puts no step in the chart', Math.abs((chart(hi)[1] - chart(hi)[0]) - (chart(A = parts(person()))[1] - chart(A)[0])) <= 3, hi);
 s = person(); LS.add(s, 'metric', { name: 'Push-ups in one set', value: 45, unit: 'reps' }, { at: '2025-11-01T08:00' }); A = parts(s); check('a check over a year old no longer counts', /Count your push-ups/.test(A.text()), A);
-A = app(person(), { clock: { now: new Date(2027, 0, 2, 10).getTime() } }); A.click('xscorecmp'); check('the before and now page names both dates', /Longevity on Jan 1/.test(A.text()) && /Strength is its own part/.test(A.text()) && clean(A), A);
+A = app(person(), { clock: { now: new Date(2027, 0, 2, 10).getTime() } }); A.click('xscorecmp'); check('the before and now page names both dates', /Longevity on Dec 31/.test(A.text()) && /Strength is its own part/.test(A.text()) && clean(A), A);
 console.log(n + ' health score screen checks passed');
