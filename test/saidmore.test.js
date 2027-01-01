@@ -11,4 +11,9 @@ assert.strictEqual(say('walk 20 minutes and a coffee').items.length, 2); assert.
 // On Log: one tap, and a supplement typed once never joins the daily list.
 const a = app(fresh(), { clock: { now: new Date('2026-03-18T20:00:00').getTime() } }); a.tab('log'); a.click('fopen', 'events'); a.click('xhearlog', 'took vitamin d'); a.flush();
 assert.ok(a.st().log.some(e => e.type === 'supplement' && e.name === 'Vitamin D')); assert.ok(!LS.items(a.st(), 'supplement').length); assert.deepStrictEqual(a.errors, []);
+// "Sore legs" in Log lightens the leg lifts of the day, as the check-in's answer does. A sore neck does not.
+const gym = f => { const S = fresh(); S.gymPlan = { on: true, start: '2026-01-05' }; S.profile = { setupAt: '2026-01-01T08:00' }; for (const d of ['2026-03-09', '2026-03-11', '2026-03-13']) ['Leg press', 'Chest press', 'Lat pulldown'].forEach(x => LS.add(S, 'strength', { exercise: x, mode: 'total', sets: [10, 10, 10].map(r => ({ reps: r, kg: 50 })) }, { at: d + 'T12:00' })); f(S);
+  const g = app(S, { clock: { now: new Date('2026-03-16T10:00:00').getTime() } }); g.tab('today'); g.click('mopen', 'gym'); assert.deepStrictEqual(g.errors, []); return g.text(); };
+const at = { at: '2026-03-16T08:00' }, plain = gym(() => {}), sore = gym(S => LS.add(S, 'symptom', { name: 'Sore legs', area: 'general' }, at));
+assert.ok(/Leg press/.test(plain), plain.slice(0, 300)); assert.notStrictEqual(sore, plain); assert.strictEqual(sore, gym(S => LS.add(S, 'mood', { soreAt: ['legs'] }, at))); assert.strictEqual(gym(S => LS.add(S, 'symptom', { name: 'Sore neck', area: 'general' }, at)), plain);
 console.log('saidmore: ok');
