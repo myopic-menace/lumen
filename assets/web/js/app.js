@@ -7942,12 +7942,12 @@
       rows += LS.allTags(S).filter(match).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
-    const rule = repeatRow(q); if (rule) return rule + rows;
+    const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
-    if (cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
-    if (/^(?:i[’']?m |i am |we[’']?re )?(?:travel+ing|travel+ed|on a trip|going away|going on a trip)\b/.test(q)) return llLi('ltag', 'Travel', 'Travel', 'Tag');
-    if (/\b(slept|sleep|nap|naps)\b/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
+    if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
+    if (!plain && /^(?:i[’']?m |i am |we[’']?re )?(?:travel+ing|travel+ed|on a trip|going away|going on a trip)\b/.test(q)) return llLi('ltag', 'Travel', 'Travel', 'Tag');
+    if (!plain && /\bslept\b/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     if (term.length >= 4 && !plain) {
       const r = hear(term);
       none = r.left.length && !r.unknown.length ? '<p class="muted ll-cant">' + (r.other ? 'Lumen can’t log that from words. Clear the box to pick it from the list.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(q) ? none + guessRow(query) : none;

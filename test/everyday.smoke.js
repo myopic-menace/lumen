@@ -26,7 +26,7 @@ A = open(base()); search(A, 'mowed the lawn at 2pm'); A.click('xhear', 'mowed th
 
 // Something that took a while is never offered as a meal.
 A = open(base()); let h = search(A, 'built a fence 2 hours'); check('no meal sizes', !/xguess"/.test(h) && /xguessmove/.test(h) && /Built a fence/.test(h), A); A.click('xguessmove', 'built a fence 2 hours'); A.flush(); check('it goes in as exercise', live(A)[0].name === 'Built a fence' && live(A)[0].min === 120 && live(A)[0].type === 'workout' && live(A)[0].at === DAY + 'T18:00', A);
-['watched tv 2 hours', 'nap 20 min', 'reading 30 min'].forEach(q => { const A = open(base()), h = search(A, q); check(q + ' offers neither', !/xguess/.test(h) && /No matching/.test(h), A); });
+['watched tv 2 hours', 'nap 20 min', 'reading 30 min'].forEach(q => { const A = open(base()), h = search(A, q); check(q + ' offers neither', !/xguess/.test(h) && (q.startsWith('nap') ? /Nap/.test(h) : /No matching/.test(h)), A); });
 check('a food it doesn’t know still asks how big', /xguess"/.test(search(open(base()), 'zorbleflarg casserole')) || /xhear/.test(search(open(base()), 'zorbleflarg casserole')));
 
 // Sets without a bar.
