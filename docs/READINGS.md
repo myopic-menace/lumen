@@ -16,6 +16,9 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings. Rises of the same size away from any dip show how unsteady the readings were, and that many come off. Ring nights from before that (`bdiHow`) are left out of averages and charts | Rough |
 | Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
 | Sleep stages | The ring sends none to Lumen; its maker works them out in its own app | Left blank |
+| Long-term stress | `longstress.js`, once a week: the middle of the last 31 days against the person's own 180 days before, for resting heart rate, HRV, heart rate at rest awake, stressed time, time awake at night and temperature. Ill days and another device's nights are left out. High needs two signals that agree. Feeds no score | Estimate |
+| Body clock | `bodyclock.js`: mid-sleep on weekend nights of the last 90 days, less the sleep caught up then (MSFsc). Trips and ill nights are left out. Feeds no score | Estimate |
+| Heart rate in a workout | A chest strap when one is chosen (`Strap.java`, standard 0x180D), else the ring. The ring takes over while the strap can't be found. While lifting only the strap is used, and its heart rate adds no zone minutes | Measured |
 | Active calories | Ring MET a minute, (MET - 1) x weight, from 1.5 MET; plus logged workouts it missed | Estimate |
 | Steps, distance walked in a day | Phone or another app; the ring sends no step count | From that app. A day whose count is under 50 for each minute walked (ring or log, 10 minutes or more) is part of a day: shown as "at least", and left out of the score, the step goal and the week (`autowalk.js` `stepsShort`) |
 

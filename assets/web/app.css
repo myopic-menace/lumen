@@ -3075,3 +3075,12 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .view .ql > .linkbtn { display: block; width: 100%; min-height: 52px; margin: 0; text-align: left; }
 .rule-options > b:first-child { margin-top: 0; } .qb .rule-options { padding-top: 0; margin-top: 0; }
 .ql > .fd-was, .ql > .fd-in { border-top: 0; } .fd-was { padding-top: 4px; }
+/* 0.159: long-term stress, body clock, chest strap, find my ring. */
+.view .hl-hero b.lt-word { display: block; margin: 6px 0 4px; font-size: 32px; line-height: 1.15; overflow-wrap: anywhere; }
+.lt-weeks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; align-items: end; height: 72px; margin-top: 16px; }
+.lt-weeks i { display: block; border-radius: 5px; background: var(--sk-a2); opacity: .5; } .lt-weeks .l0 { height: 30%; } .lt-weeks .l1 { height: 62%; } .lt-weeks .l2 { height: 100%; } .lt-weeks .ln { height: 3px; opacity: .25; } .lt-weeks .now { opacity: 1; }
+.lt-ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: var(--sk-muted-frost); }
+.bc { display: grid; gap: 14px; margin-top: 18px; } .bc span { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; } .bc span b { font-weight: 500; } .bc span em { font-style: normal; color: var(--sk-muted-frost); }
+.bc i { position: relative; display: block; height: 10px; margin-top: 6px; border-radius: 5px; background: var(--line); } .bc u { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--sk-a2); opacity: .55; } .bc .own u { opacity: 1; background: var(--sk-a1); }
+.nb { display: inline-flex; align-items: flex-end; gap: 4px; height: 20px; } .nb i { display: block; width: 5px; border-radius: 2px; background: var(--sk-muted-frost); opacity: .35; } .nb i:nth-child(1) { height: 35%; } .nb i:nth-child(2) { height: 55%; } .nb i:nth-child(3) { height: 78%; } .nb i:nth-child(4) { height: 100%; } .nb i.on { background: var(--sk-a1); opacity: 1; }
+.nfind .nb { height: 56px; gap: 10px; margin: 14px 0; } .nfind .nb i { width: 14px; border-radius: 4px; } .nlist .qr + .qr { border-top: 1px solid var(--line); } #near .btn { margin-top: 14px; }

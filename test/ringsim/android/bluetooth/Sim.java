@@ -78,6 +78,15 @@ public final class Sim {
         public volatile int bpm = 0, mode3 = 1, tick = 0;
         /* The kind of workout it was told, and the only kind it gives a number for (0: any). */
         public volatile int kind = -1, only = 0;
+        /* A chest strap instead of a ring: its heart rate (0: off the skin), sent four times a second once asked for. */
+        public volatile boolean strap = false;
+        void stream(final BluetoothGatt g, final BluetoothGattCharacteristic c) {
+            after(250, new Runnable() { public void run() {
+                if (g.closed || link != g) return;
+                g.cb.onCharacteristicChanged(g, c, new byte[]{ (byte) (bpm > 0 ? 6 : 4), (byte) bpm });
+                stream(g, c);
+            } });
+        }
         public void loseLink() { BluetoothGatt g = link; if (g != null) { unlink(g); g.cb.onConnectionStateChange(g, 8, BluetoothProfile.STATE_DISCONNECTED); } }
         /* large: knows the large history batch. eat: the notification (counted over the ring's life) that is lost on the way.
            dropAt: the one at which the link goes. bent: its large batches hold something else than its normal ones. */
