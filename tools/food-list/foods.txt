@@ -51,7 +51,7 @@ Edamame, in the pod | 1 | cup | 11212*78 | bowl=1.5 | soybeans
 Peanut butter and jelly sandwich | 1 | sandwich | 18069*56+16098*32+19297*20 | | pbj pb&j pb and j pb j
 Peanut butter sandwich | 1 | sandwich | 18069*56+16098*32 | | pb
 ~Breakfast sandwich, egg and cheese | 1 | sandwich | 18069*56+01128*55+01009*21 | | egg sandwich
-~Breakfast sandwich, sausage egg and cheese | 1 | sandwich | 21022*165 | | mcmuffin sausage egg muffin breakfast
+~Breakfast sandwich, sausage egg and cheese | 1 | sandwich | 21022*165 | | sausage egg muffin breakfast
 ~Breakfast sandwich, bacon egg and cheese | 1 | sandwich | 18069*56+01128*55+01009*21+10862*16 | | bacon egg cheese bec
 ~Wrap, chicken | 1 | wrap | 18364*70+05064*100+11251*30+01009*21+04639*20 | half=.5 | chicken caesar wrap
 ~Wrap, turkey | 1 | wrap | 18364*70+07943*85+11251*30+01009*21+04025*14 | half=.5 | turkey wrap

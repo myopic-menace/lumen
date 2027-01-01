@@ -50,7 +50,7 @@
   ["Peanut butter and jelly sandwich",1,"sandwich",396,12.1,48.6,18.3,3.3,16.2,417,0,108,"","pbj pb&j pb and j pb j"],
   ["Peanut butter sandwich",1,"sandwich",340,12.1,34.8,18.3,3.1,6.5,411,0,88,"","pb"],
   ["Breakfast sandwich, egg and cheese",1,"sandwich",340,17.2,28.8,17,1.5,3.5,525,1,132,"","egg sandwich"],
-  ["Breakfast sandwich, sausage egg and cheese",1,"sandwich",470,22.1,28.8,29.9,0.3,2.5,904,1,165,"","mcmuffin sausage egg muffin breakfast"],
+  ["Breakfast sandwich, sausage egg and cheese",1,"sandwich",470,22.1,28.8,29.9,0.3,2.5,904,1,165,"","sausage egg muffin breakfast"],
   ["Breakfast sandwich, bacon egg and cheese",1,"sandwich",420,22.7,29.1,22.6,1.5,3.5,795,1,148,"","bacon egg cheese bec"],
   ["Wrap, chicken",1,"wrap",560,42.2,37.4,25.2,3.1,4,909,1,241,"half=.5","chicken caesar wrap"],
   ["Wrap, turkey",1,"wrap",480,28.8,37.4,23.7,3.1,3.1,1730,1,220,"half=.5","turkey wrap"],

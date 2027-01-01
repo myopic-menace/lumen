@@ -28,7 +28,8 @@
     ['nausea|nauseous|nauseated|queasy', 'Nausea'], ['heartburn|acid reflux', 'Heartburn'], ['dizz(?:y|iness)|light ?headed(?:ness)?', 'Dizziness'], ['fatigued?', 'Fatigue'],
     ['joint pain', 'Joint pain'], ['skin irritation', 'Skin irritation'], ['rash', 'Rash'], ['(?:stomach|tummy|belly) ?(?:ache|pain|hurts)|upset stomach', 'Stomach ache'], ['back ?(?:ache|pain|hurts)', 'Back pain'],
     ['neck (?:pain|hurts)', 'Neck pain'], ['knee (?:pain|hurts)', 'Knee pain'], ['(?:tooth ?ache|tooth hurts)', 'Toothache'], ['cramps', 'Cramps'], ['bloat(?:ed|ing)', 'Bloating'], ['diarrhea', 'Diarrhea'], ['constipat(?:ed|ion)', 'Constipation'],
-    ['fever', 'Fever'], ['chills', 'Chills'], ['chest (?:pain|pressure|tightness)', 'Chest pain'], ['short(?:ness)? of breath', 'Shortness of breath'], ['faint(?:ed|ing)|passed out', 'Fainted'], ['vomit(?:ed|ing)|threw up|throwing up', 'Vomiting']
+    ['sneez(?:e|es|ed|ing)', 'Sneezing'], ['hung ?over|hangover', 'Hangover'], ['sun ?burn(?:ed|t)?', 'Sunburn'], ['eye(?:lid)? twitch(?:ing|es)?|twitchy eye', 'Eye twitch'], ['cold symptoms|head cold|the flu|flu(?: symptoms)?', 'Cold or flu'], ['sick|ill|unwell|under the weather', 'Feeling sick'],
+    ['(?:cant|couldnt|could not|cannot|trouble|hard to) (?:fall |falling |stay |staying )?(?:a)?sleep(?:ing)?|insomnia', 'Trouble sleeping'], ['fever', 'Fever'], ['chills', 'Chills'], ['chest (?:pain|pressure|tightness)', 'Chest pain'], ['short(?:ness)? of breath', 'Shortness of breath'], ['faint(?:ed|ing)|passed out', 'Fainted'], ['vomit(?:ed|ing)|threw up|throwing up', 'Vomiting']
   ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1] }; });
   var EYES = [[/^(?:(?:my )?(?:eyes are )?dry eyes?|(?:my )?eyes are dry)$/, 'Dryness'], [/^eye ?strain$/, 'Eye strain'], [/^blurry vision$/, 'Blurry vision']];
   var STRONG = { mild: 1, slight: 1, light: 1, little: 1, moderate: 2, bad: 3, strong: 3, severe: 3, terrible: 3, awful: 3, horrible: 3, intense: 3 };
@@ -161,7 +162,7 @@
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
     if ((m = /^(?:(?:did|some) )?(?:(box|slow|4[- ]7[- ]8|sigh) (?:breathing|breaths?|breathwork)|(4[- ]7[- ]8))\b/.exec(p)) && mins(p) >= 0.1 && mins(p) <= 120) return [{ type: 'breath', fields: { pattern: (m[1] || m[2]).replace(/ /g, '-'), min: mins(p) }, label: 'Breathing', detail: (m[1] || m[2]).replace(/ /g, '-') + ', ' + mins(p) + ' min' }];
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
-    if (/^(?:(?:used |put on |applied )?(?:my )?(?:moisturi[sz]er?|moisturi[sz]ed|lotion|sunscreen|skin ?care(?: routine)?)|vap(?:e|ed|ing)|fast(?:ed|ing)(?: .*)?|(?:movie|game|date|poker|trivia|girls|guys) night(?: (?:with|at) .+)?)$/.test(p)) return [];
+    if (/^(?:(?:used |put on |applied )?(?:my )?(?:moisturi[sz]er?|moisturi[sz]ed|lotion|sunscreen|skin ?care(?: routine)?)|vap(?:e|ed|ing)|fast(?:ed|ing)(?: .*)?|(?:movie|game|date|poker|trivia|girls|guys) night(?: (?:with|at) .+)?|(?:army |my )?(?:pt|fitness) test|acft|hrv .*|(?:in bed|asleep|went to bed|woke up|up) at .*)$/.test(p)) return [];
     if (/^(?:height \d|period (?:started|ended|came)|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
@@ -200,6 +201,11 @@
       var s0 = +a % 12 * 60 + (+am || 0), e0 = +b % 12 * 60 + (+bm || 0), x = ap || bp && (e0 > s0 ? bp : bp === 'pm' ? 'am' : 'pm') || '', len = (e0 - s0 + 720) % 720;
       return a < 1 || a > 12 || b < 1 || b > 12 || !len ? m : 'for ' + len + ' minutes at ' + a + ':' + (am || '00') + (x ? ' ' + x : '');
     });
+    // "Weight this morning 182.4" is "weight 182.4 this morning"; "two 10 minute walks" are 20 minutes of it.
+    raw = raw.replace(/\b(weigh(?:t|ed)?)(?: in)? (this morning|today|tonight|yesterday(?: morning)?|last night)(?: was| is| at|:)? (\d{2,3}(?:\.\d+)?)( ?(?:lbs?|pounds?|kgs?|kilos?))?\b(?! ?(?:\/|over|[ap]m))/g, '$1 $3$4 $2')
+      .replace(/\b(two|three|four|[2-4]) (\d{1,3})[ -]?(?:minutes?|mins?) (walk|run|jog|hike|swim|ride|bike ride)s\b/g, function (m, a, b, w) { return ({ two: 2, three: 3, four: 4 }[a] || +a) * b + ' minute ' + w; })
+      // "5k run 28:30", "ran 3 miles in 27:15": how long it took, not a time of day.
+      .replace(/\b((?:ran |walked |jogged )?(?:a )?(\d+(?:\.\d+)?) ?(k|km|kilometers?|mi|miles?)(?: (?:run|walk|jog|race))?)( in| time)?:? (\d{1,3}):([0-5]\d)\b(?! ?[ap]m)/g, function (m, a, n, u, w, x, y) { var t = +x + y / 60, per = t / (/^k/.test(u) ? n / 1.609 : n); return (w || +x > 12) && per >= 4 && per <= 40 ? a + ' ' + Math.round(t) + ' minutes' : m; });
     // "A nap at 2 for 45 minutes": how long first, so the hour is read as the time of day.
     raw = raw.replace(/ (at (?:1[0-2]|0?[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) for ((?:about |around )?(?:half an hour|an hour|\d+(?:\.\d+)? ?(?:hours?|hrs?|minutes?|mins?)))(?= *(?:$|[,;.]|and |with ))/g, ' for $2 $1');
     // Who was there is not something to log.
