@@ -14,7 +14,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
 | Sleep stages | The ring sends none to Lumen; its maker works them out in its own app | Left blank |
 | Active calories | Ring MET a minute, (MET - 1) x weight, from 1.5 MET; plus logged workouts it missed | Estimate |
-| Steps, distance walked in a day | Phone or another app; the ring sends no step count | From that app |
+| Steps, distance walked in a day | Phone or another app; the ring sends no step count | From that app. A day whose count is under 50 for each minute walked (ring or log, 10 minutes or more) is part of a day: shown as "at least", and left out of the score, the step goal and the week (`autowalk.js` `stepsShort`) |
 
 **Time.** An event with several readings carries the time of its last one; the rest are counted back (5 minutes for heart, 30 seconds for temperature, 1 second for oxygen). The ring's own clock events date everything. The phone's anchor is used only where the ring's differ from it by over an hour or are missing. After a flat battery, readings follow the anchor on their side of the restart; between several restarts they are left out.
 

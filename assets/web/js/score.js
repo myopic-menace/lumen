@@ -390,16 +390,17 @@
   function movement(days, day, goals, frac) {
     goals = goals || {};
     var live = frac !== null, num = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; };
-    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, any = false, on7 = { eq: 0, vig: 0, str: 0 };
+    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, any = false, short = 0, on7 = { eq: 0, vig: 0, str: 0 };
     for (var i = 0; i < (live ? 8 : 7); i++) {
       var d = addDays(day, -i), w = i === 7 ? 1 - frac : 1; if (!(w > 0)) continue;
-      var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), rest = !!(goals.restOn && goals.restOn(d)), rd = s !== null || num(r.activeCal) !== null;
+      var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), part = s !== null && !!(goals.stepsShort && goals.stepsShort(d)), rest = !!(goals.restOn && goals.restOn(d)), rd = s !== null || num(r.activeCal) !== null;
       if (t) {
         mod += w * (t.mod || 0); vig += w * (t.vig || 0); str += w * (t.str || 0); if (t.mod || t.vig || t.str) any = true;
         if (rd || i === 0 && live) { on7.eq += w * ((t.mod || 0) + 2 * (t.vig || 0)); on7.vig += w * (t.vig || 0); on7.str += w * (t.str || 0); }
       }
       // Today's steps count for the part of the day that has passed, so an early hour never reads as a quiet day.
-      if (s !== null && !rest) { steps += w * s; stepW += i === 0 && live ? frac : w; }
+      if (part && !rest) short++;
+      else if (s !== null && !rest) { steps += w * s; stepW += i === 0 && live ? frac : w; }
       if (i === 0 && live) had += frac;
       else if (rd) had += w;
       if (i < 7 && (rd || t)) seen++;
@@ -423,7 +424,8 @@
     if (avg === null && !any) { notes.push('No steps and no workouts came in for these 7 days, so there is nothing to score.'); return x; }
     if (up > 1 && read < 7) notes.push('Only ' + read + ' of these 7 days have readings, so they stand in for the whole week. This is an early estimate.');
     if (!any) notes.push('No workout is recorded in these 7 days. If you did one, log it and its points come in.');
-    if (avg === null) notes.push('No step count came in, so the other parts share its points.');
+    if (short) notes.push((short === 1 ? 'One day\'s' : short + ' days\'') + ' steps are left out: your phone missed most of a walk, so the count is not the whole day.');
+    if (avg === null && !short) notes.push('No step count came in, so the other parts share its points.');
     x.score = whole100(combine(parts), parts, ['Steps']);
     return x;
   }
