@@ -38,7 +38,7 @@
   function marks(entries) {
     return MARKS.map(function (m) {
       var L = entries.filter(function (e) { return !e.del && e.name === m[1] && markOf(e, m[2]) > 0; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
-      return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: markOf(L[0], m[2]), day: L[0].day } : null, last: L.length ? { v: markOf(L[L.length - 1], m[2]), day: L[L.length - 1].day } : null };
+      return { k: m[0], name: m[3], unit: m[2], n: L.length, first: L.length ? { v: markOf(L[0], m[2]), day: L[0].day } : null, last: L.length ? { v: markOf(L[L.length - 1], m[2]), day: L[L.length - 1].day, from: L[L.length - 1].method || '' } : null };
     });
   }
   var api = { run15: run15, run2: run2, shuttle: shuttle, level: level, minutes: minutes, hold: hold, TESTS: TESTS, MARKS: MARKS, marks: marks, markOf: markOf, eight: eight };
