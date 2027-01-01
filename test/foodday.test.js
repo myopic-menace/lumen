@@ -137,7 +137,7 @@ t('a saved food renamed since still matches, and two routines never share an ent
 });
 t('"Huel Black Edition" is called Huel, not Edition', () => {
   assert.strictEqual(FD.slotName(BE().foodDay.routines[0], '11:00'), '11:00 Huel');
-  assert.strictEqual(FD.labelOf({ name: 'Huel Black Edition Chocolate' }), 'Huel'); assert.strictEqual(FD.labelOf({ name: 'Black Edition', label: '' }), 'Edition');
+  assert.strictEqual(FD.labelOf({ name: 'Huel Black Edition Chocolate' }), 'Huel'); assert.strictEqual(FD.labelOf({ name: 'Black Edition', label: '' }), 'Black');
 });
 // 0.115.1: other food stands in for slots of a day planned around a routine. Made-up numbers: five of 300.
 const P = kcal => Object.assign(S0(), { items: { food: [{ id: 'f1', name: 'Huel Shake', kcal: kcal === undefined ? 300 : kcal }] } });

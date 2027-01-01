@@ -106,7 +106,7 @@
   var HIDE = ['barcode', 'db', 'food', 'item', 'habit', 'via', 'ings'];
   function sets(e, us) {
     return (e.sets || []).map(function (s) {
-      return s.reps + (num(s.kg) ? ' x ' + rnd(shownIn(s.kg, 'kg', us), 1) + ' ' + (us ? 'lb' : 'kg') : '') + (s.side ? ' ' + s.side : '') + (s.feel ? ' (' + s.feel + ')' : '');
+      return (s.secs ? s.secs + ' sec' : s.reps) + (num(s.kg) ? ' x ' + rnd(shownIn(s.kg, 'kg', us), 1) + ' ' + (us ? 'lb' : 'kg') : '') + (s.side ? ' ' + s.side : '') + (s.feel ? ' (' + s.feel + ')' : '');
     }).join('; ');
   }
   function entry(x, e, clip) {

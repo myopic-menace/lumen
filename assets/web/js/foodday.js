@@ -27,7 +27,7 @@
   }
   function words(name) { return String(name || '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean); }
   // Any Huel you drink is the same bottle, whatever flavor or edition was picked; Huel's bars, pots and greens are not.
-  function huelDrink(w) { return w.indexOf('huel') >= 0 && !/\b(bars?|hot|savou?ry|pasta|noodles?|mac|granola|cookies?|snacks?|greens|gummies|vitamins?)\b/.test(w.join(' ')); }
+  function huelDrink(w) { return w.indexOf('huel') >= 0 && (/\b(?:drink|shake|bottled?|rtd|powder|edition)\b/.test(w.join(' ')) && !/\bbars?\b/.test(w.join(' ')) || !/\b(bars?|hot|savou?ry|pasta|noodles?|mac|granola|cookies?|snacks?|greens|gummies|vitamins?)\b/.test(w.join(' '))); }
   // Words that change the flavor or the package, not the food.
   var LOOSE = /^(chocolate|vanilla|strawberry|banana|berry|coffee|caramel|salted|mocha|flavou?r|flavou?red|bottle|bottled|shake|drink|ready|to|powder|edition)$/;
   function sameFood(a, b) {
@@ -42,6 +42,8 @@
     var n = words(r.name);
     if (huelDrink(n) && n[n.length - 1] !== 'shake') return 'Huel';
     var w = String(r.name || 'Food').trim().split(/\s+/);
+    // "Oat Drink - Black Edition" ends in the package, not the food, and so does "Soylent 2.0": the first word says more.
+    if (w.length > 1 && (/^(?:edition|powder|drink|bottle|pack|flavou?r(?:ed)?|ready-to-drink|rtd|mix|blend|original|\W.*|.*\d.*)$/i.test(w[w.length - 1]))) w = w.slice(0, 1);
     return w[w.length - 1].charAt(0).toUpperCase() + w[w.length - 1].slice(1);
   }
   // 13:50 -> "1:50", the way the times are said aloud.
