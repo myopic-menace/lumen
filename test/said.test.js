@@ -58,7 +58,7 @@ assert.ok(/Egg McMuffin/.test(say('egg mcmuffin').items[0].label) && say('baja b
 const foodOf = q => say(q).items.map(x => x.label + (x.at ? ' ' + x.at.slice(11) : ''));
 [['a beer at 5 and another at 7', ['Beer 17:00', 'Beer 19:00']], ['we got chipotle, i had a chicken burrito', ['Chipotle chicken burrito']], ['had nothing but water', ['Water']]].forEach(x => { assert.deepStrictEqual(foodOf(x[0]), x[1], x[0]); n++; });
 [['super tired today', { energy: 2 }], ['low energy', { energy: 2 }], ['stress is high', { stress: 4 }]].forEach(x => { assert.deepStrictEqual(say(x[0]).items.map(i => i.fields), [x[1]], x[0]); n++; });
-['lights out at 10:30', 'foam rolled', 'i took a shower', 'did 3 sets of lat pulldowns at 120', 'went to bed at 11', 'great workout'].forEach(q => { const z = say(q); assert.ok(!z.items.length && !z.unknown.length && z.other, q); n++; });
+['lights out at 10:30', 'foam rolled', 'i took a shower', 'did 3 sets of lat pulldowns at 120', 'went to bed at 11', 'great workout', 'delete my last beer', 'change my weight to 181'].forEach(q => { const z = say(q); assert.ok(!z.items.length && !z.unknown.length && z.other, q); n++; });
 is('pulse 58 bp 118/76', ['metric Pulse at rest (manual) 58 bpm', 'bp']); is('down to 180.5', 'weight'); is('loose stool', 'stool'); is('my head hurts', 'symptom Headache'); is('walked to work', 'cardio');
 // The amount said with a supplement is not part of its name.
 const mg = fresh(); LS.saveItem(mg, 'supplement', { name: 'Magnesium Glycinate', dose: 1, unit: 'capsule' }); LS.saveItem(mg, 'supplement', { name: 'Vitamin D-5,000', dose: 1, unit: 'capsule' });
