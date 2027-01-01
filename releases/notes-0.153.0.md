@@ -11,6 +11,15 @@
 - A morning without a night says why, with Sync now right there.
 - Movement says "Rest today" when you logged being unwell, and a skipped morning check-in isn't asked again that day.
 
+**Health**
+
+- Tiles are three across on wide phones too, as you picked.
+- A tile with a "!" says why in the first line on its page.
+- Heart no longer shows as good while the roadmap says to ask a doctor about a climbing heart rate.
+- Readings stay open when you look at one and go back.
+- Food opens on a range that has a chart, and range buttons that did nothing are gone.
+- With no weight logged, the page starts with Log weight.
+
 **Search and typing**
 
 - Search understands everyday words, like "how did I sleep", "last workout", "bed time" or "notifications".
