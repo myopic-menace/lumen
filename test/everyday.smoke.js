@@ -57,4 +57,6 @@ A.click('llslotall', 'skip'); check('the rest can be let go together', rows(A) =
 const M = base(); [['Alpha', 'morning'], ['Gamma', 'bedtime']].forEach(x => LS.saveItem(M, 'supplement', { name: x[0], dose: 1, unit: 'capsule', tod: x[1], daily: true })); A = app(JSON.parse(JSON.stringify(M)), { clock: { now: new Date(2026, 2, 19, 1, 30).getTime() } }); A.tab('log');
 check('at 1:30 AM the bedtime dose is first', A.html().indexOf('supp:bedtime') > 0 && A.html().indexOf('supp:bedtime') < A.html().indexOf('supp:morning'), A);
 check('no errors at night', !A.errors.length, A);
+// The same push-ups count whether they were sets or minutes.
+['Push-ups', 'pull ups', 'Sit-ups', 'Squats', 'Lunges', 'Plank', 'Burpees'].forEach(w => check(w + ' as minutes work the muscles', MU.level({ type: 'workout', name: w, min: 10 }) === 2, A)); ['Squash', 'Walk'].forEach(w => check(w + ' does not', MU.level({ type: 'cardio', activity: w, min: 30 }) === 0, A));
 console.log(n + ' everyday logging checks passed');

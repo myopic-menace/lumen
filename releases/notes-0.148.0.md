@@ -15,5 +15,6 @@
 
 **Easier logging**
 
-- Type yard work, moving boxes, planks and other holds, or "yoga 30", and Lumen knows what you mean.
-- A medicine taken once, such as ibuprofen for a headache, can be typed without joining your daily list.
+- Type or say yard work, climbing, moving boxes or a plank, and Lumen logs it as exercise. It also takes a medicine you take once, such as "2 tylenol", without adding it to your daily list.
+- Tap the time on anything due to choose Not today. Shakes you missed are one line.
+- After midnight, last night's things come first.

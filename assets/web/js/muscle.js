@@ -9,7 +9,7 @@
   'use strict';
   var WORDS = ['No', 'Some', 'Hard'];
   var NONE = /\bstretch|\bmobility\b|\bbreath|\bmeditat|\bsauna\b|\bmassage\b|\bfoam roll/i,
-    HARD = /\bstrength\b|\bweights?\b|\b(?:weight ?|power ?)?lift(?:ed|ing)\b|\bresistance\b|\bbands?\b|\bcrossfit\b|\bcalisthenic|\bbody ?weight\b|\bkettlebells?\b|\bcircuits?\b|\bcore\b|\babs?\b|\bclimb|\bboulder|\bruck|\bshovel|\bdigging\b|\b(?:chopp?|split)(?:ing|ped)? (?:fire)?wood\b|\bmoving (?:furniture|boxes|house)\b|\bheavy\b|\bhaul|\bcarry|\bconstruction\b|\bmanual (?:work|labor)\b|\bwrestl|\bjudo\b|\bjiu[ -]?jitsu\b|\bbjj\b|\bgymnastics\b/i,
+    HARD = /\bstrength\b|\bweights?\b|\b(?:weight ?|power ?)?lift(?:ed|ing)\b|\bresistance\b|\bbands?\b|\bcrossfit\b|\bcalisthenic|\bbody ?weight\b|\bkettlebells?\b|\bcircuits?\b|\bcore\b|\babs?\b|\bclimb|\bboulder|\bruck|\bshovel|\bdigging\b|\b(?:chopp?|split)(?:ing|ped)? (?:fire)?wood\b|\bmoving (?:furniture|boxes|house)\b|\bheavy\b|\bhaul|\bcarry|\bconstruction\b|\bmanual (?:work|labor)\b|\bwrestl|\bjudo\b|\bjiu[ -]?jitsu\b|\bbjj\b|\bgymnastics\b|\bpush[ -]?ups?\b|\bpull[ -]?ups?\b|\bchin[ -]?ups?\b|\bsit[ -]?ups?\b|\bsquats?\b|\blunges?\b|\bplanks?\b|\bdips\b|\bburpees?\b|\bwall sits?\b|\bdead ?hangs?\b/i,
     SOME = /\byoga\b|\bpilates\b|\bbarre\b|\byard ?work\b|\bgarden|\brak(?:e|ing)\b|\bmow|\brow(?:ing|er)?\b|\bswim|\bhik|\bstair|\bhiit\b|\bbox(?:ing)?\b|\bmartial arts\b|\bski(?:ing)?\b|\bsnowboard|\bworkout\b|\bphysical therapy\b|\bhouse ?work\b|\btai chi\b/i;
   function level(e) {
     if (!e) return 0;
