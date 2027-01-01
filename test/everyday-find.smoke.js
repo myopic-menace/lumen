@@ -1,0 +1,59 @@
+// Jan 2027: the search reads everyday words, Today's line is about readiness, and the evening review logs the usual in one tap.
+process.env.TZ = process.env.TZ || 'America/Denver';
+const assert = require('assert'), P = require('./page.fixture.js'), LS = require('../assets/web/js/store.js'), app = P.app || P;
+const SC = require('../assets/web/js/score.js'), T = '2026-12-31';
+function days(from) { const o = {}; for (let i = 0; i < 20; i++) { const d = SC.addDays(T, -i); o[d] = { src: 'ring', sleepSource: 'ring', total: 7.9 * 3600, timeInBed: 8.1 * 3600, efficiency: 97, latency: 600, sleepFrom: from, hrAvg: 54, hrv: 50, rhr: 50, tempDev: 0, resp: 14, steps: 7000, activeCal: 350, bedStart: SC.addDays(d, -1) + 'T22:30:00-07:00', bedEnd: d + 'T06:35:00-07:00' }; } return o; }
+const at = t => ({ clock: { now: new Date(T + 'T' + t + ':00').getTime() } });
+
+// 1. The cap on an estimated night is the Sleep sheet's own news.
+let a = app(LS.migrate({ days: days('heart') }), at('12:00')); a.tab('today');
+assert.doesNotMatch(a.text(), /stops at 90/, 'not beside Readiness on Today');
+a.ring('readiness'); assert.doesNotMatch(a.text(), /An estimated night stops/, 'nor on its sheet'); a.back();
+a.ring('sleep'); assert.match(a.text(), /stops at 90/, 'the Sleep sheet still says it'); assert.deepEqual(a.errors, []);
+
+// 2. Search.
+function find(q) { a.els.jlist = { innerHTML: '' }; a.els.view.handlers.input({ target: { id: 'jq', value: q } }); a.flush(); return a.els.jlist.innerHTML; }
+a = app(LS.migrate({ days: days('heart') }), at('12:00')); a.tab('today'); a.click('au-jump');
+const first = q => (/<b>(.*?)<\/b>/.exec(find(q)) || [])[1];
+assert.equal(first('how did I sleep'), 'Sleep score'); assert.equal(first('last workout'), 'Workout recap');
+for (const [q, want] of [['bed time', 'Tonight'], ['notifications', 'Reminders and nudges'], ['calories burned', 'Active calories'], ['export data', 'Export and backup'], ['appointment', 'Checkups'], ['what\'s my hrv', 'HRV'], ['spo2', 'Blood oxygen'], ['how many steps', 'Steps']])
+  assert.ok(find(q).includes('<b>' + want + '</b>'), q + ' finds ' + want);
+assert.doesNotMatch(find('what did I eat'), /Log what you typed/); assert.match(find('xyzzy'), /Nothing called/); assert.match(find('the'), /<b>/);
+assert.match(find('hrv'), /<b>HRV<\/b>/); assert.deepEqual(a.errors, []);
+
+// 3. The evening review: set meal times that went by are one tap, and no food is said once.
+const meal = () => { const S = LS.migrate({ days: days('heart') }), f = LS.saveItem(S, 'food', { name: 'Oat shake', qty: 1, unit: 'bottle', kcal: 400 }); S.foodDay = { mode: 'times', routines: [{ id: 'r1', food: f.id, name: f.name, times: ['09:00', '12:00', '15:00'] }] }; return S; };
+a = app(meal(), at('21:00')); a.tab('today'); a.click('qstart', 'evening');
+assert.doesNotMatch(a.text(), /Food entries/); assert.match(a.text(), /No food logged today/); assert.match(a.text(), /Had Shake ×3/);
+a.click('qslots', 'had');
+const ate = a.st().log.filter(e => e.type === 'food' && !e.del); assert.deepEqual(ate.map(e => e.at.slice(11, 16)).sort(), ['09:00', '12:00', '15:00']);
+assert.match(a.text(), /3 Food entries/); assert.match(a.text(), /Is all your food logged\?/); assert.doesNotMatch(a.text(), /No food logged today/); assert.deepEqual(a.errors, []);
+// Before the first meal time, and for someone with no set times, the plain choices stay.
+a = app(LS.migrate({ days: days('heart') }), at('21:00')); a.tab('today'); a.click('qstart', 'evening'); assert.match(a.text(), /Add it/); assert.doesNotMatch(a.text(), /Had .*×/);
+console.log('everyday-find: ok');
+
+// 4. A morning without a night says why on the sheets, with the sync one tap away. 5. A weight typed for calories is not asked for again.
+const none = days('heart'); delete none[T];
+a = app(LS.migrate({ days: none }), at('08:00')); a.tab('today'); assert.match(a.text(), /The newest night is yesterday’s/);
+for (const k of ['readiness', 'sleep']) { a.ring(k); assert.match(a.text(), /No data.*The score (comes|needs)/); a.back(); }
+assert.deepEqual(a.errors, []);
+const kg = LS.migrate({ days: days('heart') }); kg.hrAge = 40; kg.sex = 'm';
+const need = s => { const b = app(s, at('12:00')); b.tab('trends'); b.click('vtopic', 'fit'); b.click('vopen', 'heart:vo2est'); return b.text(); };
+assert.match(need(JSON.parse(JSON.stringify(kg))), /height and weight/);
+kg.goals = { weightLb: 180 }; const t2 = need(kg); assert.match(t2, /Add your height/); assert.doesNotMatch(t2, /height and weight/);
+console.log('everyday-find: no night and weight ok');
+
+// 6. A morning check-in gone through with every question skipped is not asked about again the same day.
+a = app(LS.migrate({ days: days('heart') }), at('08:00')); a.tab('today'); a.click('qstart', 'morning');
+for (let i = 0; i < 7; i++) a.click('qnext');
+assert.doesNotMatch(a.text(), /How do you feel\?|Morning check-in/); assert.deepEqual(a.errors, []);
+console.log('everyday-find: morning ok');
+
+// 7. A rough night: the line that sums up the signs is not followed by the same signs again. 8. Logged unwell, Movement asks for nothing.
+const rough = days('heart'); for (const d in rough) Object.assign(rough[d], { hrvSource: 'ring', hrSource: 'ring', hrv: 50 + (+d.slice(8) % 3), hrAvg: 54 + (+d.slice(8) % 2) });
+Object.assign(rough[T], { hrAvg: 63, hrv: 36 });
+a = app(LS.migrate({ days: rough }), at('08:00')); a.tab('today'); a.ring('readiness');
+assert.match(a.text(), /(Take it easy today|Possible early signs of illness): .*heart rate/); assert.doesNotMatch(a.text(), /Your heart rate asleep is|HRV is \d+% below/);
+const ill = LS.migrate({ days: days('heart') }); LS.add(ill, 'symptom', { name: 'Sick', severity: 2 }, { at: T + 'T07:30' });
+a = app(ill, at('12:00')); a.tab('today'); assert.match(a.text(), /Movement \d+ Rest today/); assert.deepEqual(a.errors, []);
+console.log('everyday-find: rough night and unwell ok');
