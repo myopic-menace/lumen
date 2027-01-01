@@ -9,7 +9,9 @@
 **Stress, naps and oxygen**
 
 - Stressed time compares you with your usual for that hour, so an ordinary afternoon isn't called stress.
-- Quiet time on the sofa no longer counts as a nap when your heart was going as fast as when you're awake.
+- Quiet time in a chair or on the sofa no longer counts as a nap: it takes a still hand and a slower heart.
+- Blood oxygen is steadier from night to night, because weak light readings no longer count.
+- Daytime HRV uses the beats the ring marks as good.
 - Breathing disturbances no longer count dips that are only an unsteady reading.
 
 **Breathing at night**
@@ -18,7 +20,7 @@
 
 **Your last two weeks, corrected once**
 
-- Naps, oxygen dips and breathing from the last two weeks are worked out again with the new rules. Some past Readiness scores can change.
+- Naps, blood oxygen, oxygen dips and breathing from the last two weeks are worked out again with the new rules. Some past Readiness scores can change.
 - The old numbers are kept: Settings, Ring, More options, Corrected nights puts them back.
 
 **Fixed**
@@ -32,3 +34,10 @@
 - Log reads about 40 more phrases correctly. "Huel and a banana" is one Huel and a banana, "coffee at 8 huel at 9" is two entries, and "water" is your usual amount.
 - Anything Lumen doesn't know can be added as a tag in one tap. "Skipped magnesium" marks the dose skipped, and "bench" offers your last sets again.
 - Food on an earlier day offers your usual meal times, so there is no date to fill in.
+- Blood work: type or say the whole report at once, such as "blood work Dec 3: LDL 104, HDL 52, A1c 5.3".
+
+**Health and the roadmap**
+
+- Checkups asks how long ago, such as "6 to 12 months ago", and tells you when each one is due. Share with AI now includes them.
+- A roadmap question you leave unanswered for three days steps aside for two weeks.
+- Today has a way back to a workout in progress.

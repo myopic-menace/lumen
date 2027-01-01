@@ -73,6 +73,14 @@ t('flu answers follow the season, not the calendar year', () => {
 t('"last year" and "2 to 5 years ago" leave no gap between them, whatever the month', () => {
   for (const d of ['2026-01-02', '2026-06-15', T]) { const a = CK.range('last', d), b = CK.range('mid', d), g = (Date.parse(a.from) - Date.parse(b.to)) / 864e5; assert.equal(g, 1, d); }
 });
+t('the steps leave no gap, and every rough answer about a yearly visit says when, in January too', () => {
+  for (const d of ['2027-01-01', T, '2026-08-31']) for (const I of CK.ITEMS) { const R = CK.question(I.k).opts.map(o => /^\d+-/.test(o[0]) && CK.range(o[0], d)).filter(Boolean); R.slice(1).forEach((b, i) => assert.equal((Date.parse(R[i].from) - Date.parse(b.to)) / 864e5, 1, I.k + d)); }
+  const g = (k, c, d = '2027-01-01') => { const i = get(k, { today: d, answers: { [k]: CK.answer(k, c, d) } }); return [i.state, i.next, i.by]; };
+  assert.deepEqual(g('dental', '0-6'), ['ok', '2027-07-02', false]); assert.deepEqual(g('dental', '6-12'), ['soon', '2027-07-01', true]); assert.equal(g('dental', '12-24')[0], 'due');
+  assert.deepEqual(g('eye', '12-24'), ['soon', '2028-01-01', true]); assert.deepEqual(g('td', '60-120'), ['ok', '2032-01-01', true]); assert.equal(g('td', '120-')[0], 'due');
+  assert.equal(g("dental", "never")[0], "due"); assert.equal(CK.list(X({ age: 60, smoked: false, today: "2027-01-01", answers: { colon: CK.answer("colon", "0-12", "2027-01-01") } })).find(i => i.k === "colon").state, "unsure", "which test decides");
+  const old = { answers: { dental: { from: '2026-01-01', to: '2026-12-31' } } }; assert.equal(get('dental', { today: '2026-12-31', ...old }).by, true, 'an older "this year" is no longer due the next day');
+});
 t('news gives each day something newly comes due, once', () => {
   const log = [exam('dental', '', '2026-01-10'), exam('vaccination', 'Td', '2017-01-10'), exam('eye exam', '', '2024-06-01')];
   assert.deepEqual(CK.news(X({ log }), 28), ['2027-01-10']); assert.deepEqual(CK.news(X({ log, today: '2027-01-10' }), 28), [], 'already due is not news');

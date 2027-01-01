@@ -251,6 +251,50 @@
     m = /^(?:gratitude\s*[:,-]?\s*|(?:i['’]?m |i am |im )?(?:feeling )?(?:so )?(?:grateful|thankful) (?:for |that )?)(.{2,})$/is.exec(t);
     return m ? { type: 'note', fields: { kind: 'gratitude', text: cap(m[1]) }, label: 'Gratitude', detail: m[1].slice(0, 80) } : null;
   }
+  /* A lab report in one go: "blood work Dec 3: LDL 104, HDL 52, A1c 5.3". Two results or more, or one with a date or
+     after the words "blood work". Every word has to be understood, a name, a number, a unit or the date, or the line is read the usual way.
+     The names and units are the ones the Labs page knows; a number that can't be that test is left alone too. */
+  var LAB = [
+    ['(?:serum |random )?(?:blood )?(?:glucose|sugar)', 'Glucose', 'mg/dL', 30, 600, ['mmol/L', 1.7, 29]], ['fasting (?:blood )?(?:glucose|sugar)|fbg', 'Fasting glucose', 'mg/dL', 30, 600, ['mmol/L', 1.7, 29]], ['(?:fasting )?insulin', 'Fasting insulin', 'µIU/mL', 0.2, 300],
+    ['(?:hemoglobin |hb ?|hgb ?)?a1c', 'HbA1c', '%', 3, 20], ['non[- ]?hdl(?:[- ]c)?(?: cholesterol)?', 'Non-HDL cholesterol', 'mg/dL', 20, 500, ['mmol/L', 0.5, 13]], ['ldl(?:[- ]c)?(?: cholesterol| chol)?', 'LDL-C', 'mg/dL', 10, 500, ['mmol/L', 0.3, 9.9]], ['hdl(?:[- ]c)?(?: cholesterol| chol)?', 'HDL-C', 'mg/dL', 5, 200, ['mmol/L', 0.2, 4.9]],
+    ['triglycerides?|trigs?|tg', 'Triglycerides', 'mg/dL', 20, 2000, ['mmol/L', 0.2, 19]], ['(?:total )?(?:cholesterol|chol)', 'Total cholesterol', 'mg/dL', 50, 600, ['mmol/L', 1, 15]], ['apo ?-?b', 'ApoB', 'mg/dL', 10, 300], ['lp ?\\(?a\\)?|lipoprotein ?\\(?a\\)?', 'Lp(a)', 'nmol/L', 1, 600],
+    ['(?:hs-?|hs )?crp', 'hs-CRP', 'mg/L', 0.1, 300], ['e?gfr', 'eGFR', 'mL/min/1.73m²', 5, 150], ['creatinine', 'Creatinine', 'mg/dL', 0.2, 15], ['alt', 'ALT', 'U/L', 3, 2000], ['ast', 'AST', 'U/L', 3, 2000], ['tsh', 'TSH', 'mIU/L', 0.01, 150],
+    ['(?:vitamin |vit )d(?: ?3)?(?: 25[- ]?oh)?', 'Vitamin D (25-OH)', 'ng/mL', 4, 200], ['(?:vitamin |vit )?b ?-?12', 'Vitamin B12', 'pg/mL', 80, 3000], ['ferritin', 'Ferritin', 'ng/mL', 2, 3000], ['ha?emoglobin|hgb|hb', 'Hemoglobin', 'g/dL', 4, 25], ['(?:total )?testosterone', 'Testosterone, total', 'ng/dL', 5, 2000]
+  ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')(?= |:|=|$)'), name: r[1], unit: r[2], lo: r[3], hi: r[4], alt: r[5] }; });
+  var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], MNAME = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
+  // The day printed on the report, never one still to come: without a year, the latest one that has been.
+  function labDay(s, today) {
+    var m, mo, d, y; if (!today) return null;
+    if ((m = new RegExp('^' + MNAME + ' (\\d{1,2})(?:st|nd|rd|th)?(?:,? (20\\d\\d))?(?=$|[ ,:;])').exec(s))) { mo = MON.indexOf(m[1]) + 1; d = +m[2]; y = m[3]; }
+    else if ((m = new RegExp('^(\\d{1,2})(?:st|nd|rd|th)? (?:of )?' + MNAME + '(?: (20\\d\\d))?(?=$|[ ,:;])').exec(s))) { mo = MON.indexOf(m[2]) + 1; d = +m[1]; y = m[3]; }
+    else if ((m = /^(\d{1,2})\/(\d{1,2})(?:\/(20)?(\d\d))?(?=$|[ ,:;])/.exec(s))) { mo = +m[1]; d = +m[2]; y = m[4] && '20' + m[4]; }
+    else if ((m = /^(yesterday|today)(?=$|[ ,:;])/.exec(s))) return { n: m[0].length, day: m[1] === 'today' ? today : new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10) };
+    else return null;
+    var of = function (yy) { var t = yy + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2), x = new Date(t + 'T00:00:00Z'); return isFinite(x) && x.toISOString().slice(0, 10) === t ? t : ''; };
+    var day = of(y || today.slice(0, 4)); if (!y && (!day || day > today)) day = of(today.slice(0, 4) - 1);
+    return day && day <= today ? { n: m[0].length, day: day } : null;
+  }
+  function panel(text, S, now) {
+    var s = String(text || '').toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim().replace(/[.!]$/, ''), today = now ? String(now).slice(0, 10) : '', m, out = [], day = '', fasting = false, said = false, i, r, x, hit, v, unit, su, raw;
+    if (!/\d/.test(s)) return null;
+    while (s) {
+      if ((m = /^(?:[,;:.&+-]|and(?= )|my(?= )|(?:from|on|for|the|results?|were|was|got|back|i|a|showed?|says?)(?=[ :,]))+ */.exec(s)) && m[0]) { s = s.slice(m[0].length); continue; }
+      if ((m = /^(?:blood ?(?:work|test|panel|tests)|labs?(?: results?| work)?|lipid panel|lipids|cholesterol (?:panel|test))(?=$|[ :,])/.exec(s))) { said = true; s = s.slice(m[0].length).trim(); continue; }
+      if ((m = /^fasting(?= (?:blood ?work|labs?|blood test|results?|lipid))|^\(?fast(?:ing|ed)\)?(?=$|,)/.exec(s))) { fasting = true; s = s.slice(m[0].length).trim(); continue; }
+      if ((x = labDay(s, today))) { if (day && day !== x.day) return null; day = x.day; s = s.slice(x.n).trim(); continue; }
+      hit = null; for (i = 0; i < LAB.length && !hit; i++) if ((m = LAB[i].re.exec(s)) && (!hit || m[0].length > hit[1].length)) hit = [LAB[i], m[0]];
+      if (!hit) return null;
+      r = hit[0]; raw = s.slice(hit[1].length); m = /^ ?[:=]? ?(?:(?:is|was|of|at|level|came back(?: at)?) ?)*(\d+(?:\.\d+)?)(?: ?(%|percent|mg\/?dl|mmol(?:\/l)?|nmol(?:\/l)?|ng\/?(?:ml|dl)|pg\/?ml|mg\/?l|g\/?dl|[mµu]?i?u\/?m?l))?(?=$|[ ,;:.)])/.exec(raw); if (!m) return null;
+      v = +m[1]; unit = r.unit; su = m[2] || '';
+      if (/^mmol/.test(su) || !(v >= r.lo && v <= r.hi)) { if (r.alt && v >= r.alt[1] && v <= r.alt[2] && (!su || /^mmol/.test(su))) unit = r.alt[0]; else return null; }
+      else if (su && su !== 'percent' && su.replace(/\W/g, '') !== unit.toLowerCase().replace(/\W/g, '') && !/^[mµu]?i?u/.test(su)) return null;
+      if (out.some(function (o) { return o.fields.name === r.name; })) return null;
+      out.push({ type: 'metric', fields: { name: r.name, value: v, unit: unit }, label: r.name, detail: v + (unit === '%' ? '' : ' ') + unit }); s = raw.slice(m[0].length).trim();
+    }
+    if (!out.length || out.length < 2 && !said && (!day || /\b(?:yesterday|today)\b/.test(text.toLowerCase()))) return null;
+    out.forEach(function (o) { if (fasting && o.fields.name === 'Glucose') o.fields.name = o.label = 'Fasting glucose'; if (day && day !== today) { o.at = day + 'T12:00'; o.about = true; } });
+    return out;
+  }
   /* A medicine that isn't on the list, for a headache or a cold: its name as said, and the amount. A small number is how many,
      a larger one the milligrams. Nothing here is advice, and nothing is added to the list. */
   var PILLS = /^(?:ibuprofen|advil|motrin|tylenol|acetaminophen|aspirin|aleve|naproxen|excedrin|benadryl|zyrtec|claritin|allegra|pepto|tums|sudafed|mucinex|dayquil|nyquil|melatonin|pepcid|imodium|dramamine)$/;
@@ -296,7 +340,7 @@
 
   function lift(q) { q = String(q || '').toLowerCase().trim(); var l = LIFTS.filter(function (x) { return x.re.test(q); })[0]; return l ? l.name : ''; }
 
-  var api = { lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
+  var api = { lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, panel: panel, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);
