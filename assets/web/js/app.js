@@ -2044,7 +2044,16 @@
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
   function roadSafe() { var A = (S.longPlan || {}).ask || {}; return A.heart === 'y' || A.signs === 'y' ? false : A.heart === 'n' && A.signs === 'n' ? true : null; }
   function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
-  function legsSore(d) { var c = S.sample ? null : LS.checkin(S, d), at = c && c.soreAt; return Array.isArray(at) ? at.filter(function (x) { return x === 'legs' || x === 'back'; }) : []; }
+  /* The sore places of a day: the check-in's answer, and "sore legs" said or typed in Log, which counts as much. null when
+     neither says anything. */
+  var SORE_AT = [[/^sore (?:lower |upper |whole )?(?:legs?|quads?|hamstrings?|cal(?:f|ves)|thighs?|glutes?)$/i, 'legs'], [/^sore (?:lower |upper |whole )?back$/i, 'back'], [/^sore (?:upper )?(?:arms?|biceps?|triceps?|shoulders?)$/i, 'arms']];
+  function soreSpots(d) {
+    if (S.sample) return null;
+    var c = LS.checkin(S, d), had = c && Array.isArray(c.soreAt), at = had ? c.soreAt.slice() : [];
+    LS.forDay(S, d).forEach(function (e) { if (e.type === 'symptom') SORE_AT.forEach(function (r) { if (r[0].test(e.name || '') && at.indexOf(r[1]) < 0) at = at.filter(function (x) { return x !== 'none'; }).concat(r[1]); }); });
+    return had || at.length ? at : null;
+  }
+  function legsSore(d) { return (soreSpots(d) || []).filter(function (x) { return x === 'legs' || x === 'back'; }); }
   // Ill by what was logged or by the signs of the night. Away by the dates set, or by a night in a far time zone.
   function roadIll(d) { var k = 'roadill:' + d; return k in cache ? cache[k] : (cache[k] = d <= today() && unwell(d)); }
   function roadAway(d) {
@@ -10516,7 +10525,7 @@
   // "back is", "legs are", "back and legs are", for a sentence about what is sore.
   function soreWords(at) { at = (at || []).map(function (x) { return x.toLowerCase(); }); return at.join(' and ') + (at.length === 1 && at[0] === 'back' ? ' is' : ' are'); }
   function builtIn() {
-    var eq = wEquip(), str = LS.ofType(S, 'strength'), at = (LS.checkin(S, today()) || {}).soreAt, nx = MV.nextSplit(str, at), usual = MV.nextSplit(str);
+    var eq = wEquip(), str = LS.ofType(S, 'strength'), at = soreSpots(today()), nx = MV.nextSplit(str, at), usual = MV.nextSplit(str);
     return { k: nx, name: MV.NAMES[nx], what: MV.WHAT[nx], n: MV.PROGRAMS[eq][nx].length, sore: nx !== usual ? '<p class="small">' + MV.NAMES[usual] + ' can wait: you said your ' + esc(soreWords(at)) + ' sore.</p>' : '',
       html: '<div class="seg">' + [['weights', 'Weights'], ['bodyweight', 'Bodyweight']].map(function (o) {
         return '<button data-act="fsequip" data-id="' + o[0] + '"' + (eq === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div><div class="lines" style="margin-top:8px">' +
@@ -10584,7 +10593,7 @@
     var d = today(), key = PR.keyOf({ type: 'strength', exercise: x.exercise, variant: x.variant, mode: x.mode || 'total' }), past = LS.ofType(S, 'strength').filter(function (e) { return PR.keyOf(e) === key && e.day <= d; }), last = past[past.length - 1];
     if (last && last.sets.some(function (s) { return s.side; })) return null;
     var c = LS.checkin(S, d) || {}, m = !x.variant && (x.mode || 'total') === 'total' && GP.machine(x.exercise), best = m && m.mark && LS.ofType(S, 'metric').filter(function (e) { return e.name === m.mark && FT.markOf(e, 'lb') > 0 && e.day <= d && e.day >= SC.addDays(d, -84); }).pop();
-    var calm = c.issue ? 'ill' : MV.soreHits(x, c.soreAt).length ? 'sore' : c.energy <= 2 || c.sore >= 4 ? 'tired' : S.longPlan && S.longPlan.light === LF.monday(d) ? 'light' : '';
+    var calm = c.issue ? 'ill' : MV.soreHits(x, soreSpots(d)).length ? 'sore' : c.energy <= 2 || c.sore >= 4 ? 'tired' : S.longPlan && S.longPlan.light === LF.monday(d) ? 'light' : '';
     var n = GP.next(past, { day: d, step: kgStep(x), body: x.mode === 'bodyweight', best: best ? LS.fromUS(FT.markOf(best, 'lb'), 'kg') : 0, calm: calm, grow: gymOn(), sets: x.sets, reps: x.reps });
     n.last = last ? last.sets : null; return n;
   }
@@ -13848,7 +13857,7 @@
     var w = LS.forDay(S, today()).filter(function (e) { return e.type === 'cardio'; }).map(function (e) { return e.at; }).sort();
     return w.length ? { at: new Date(w[w.length - 1]).getTime(), other: true } : {};
   }
-  function balSpots() { var a = (LS.checkin(S, today()) || {}).soreAt; return Array.isArray(a) ? a : balSore && balSore.day === today() ? balSore.at : []; }
+  function balSpots() { var a = soreSpots(today()); return Array.isArray(a) ? a : balSore && balSore.day === today() ? balSore.at : []; }
   function balTests() { return BL.tests(LS.ofType(S, 'metric')); }
   // While they are still warm, up to three times a week. Not on a rest, sick or small day.
   function balNext() {
@@ -13862,7 +13871,7 @@
     var h = roadHead('Balance'); if (S.sample) return h + samplePill();
     if (bal) return bal.test ? viewBalStand() : viewBalMove();
     var done = balDone(today()), warm = gymAfter(), at = balSpots(), M = BL.moves(at), sw = M.filter(function (m) { return m.was; }), T = balTests(), t = T[T.length - 1], due = BL.due(T, today()), rest = gymRest();
-    var asked = Array.isArray((LS.checkin(S, today()) || {}).soreAt);
+    var asked = Array.isArray(soreSpots(today()));
     h += '<div class="glass card lr-big gym"><span class="kicker">' + (done ? 'Today' : warm ? 'After today’s workout' : 'After the gym') + '</span><h2>5 minutes of balance and mobility</h2><p class="gym-when">' + (done ? 'Done for today' : rest ? 'Resting today' : warm && warm.at && Date.now() - warm.at <= 90 * 6e4 ? 'You’re warm, so it’s the best time' : 'Best when you’re warm. Any time works') + '</p>' +
       (rest && !done ? '' : '<button class="btn' + (done ? ' ghost' : '') + '" data-act="mbalgo">' + (done ? 'Do it again' : 'Start') + '</button>') + '</div>';
     h += '<div class="glass card lr-big gym"><span class="kicker">Five moves</span><div class="gym-ex bal">' + M.map(balRow).join('') + '</div>' +
