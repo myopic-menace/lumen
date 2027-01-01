@@ -53,5 +53,10 @@ check('reminders: switches first, every explanation and time behind a press', co
 A.click('xalmove'); check('a switch still switches, and its hours come with it', /class="tgl on"[^>]*data-act="xalmove"/.test(A.html()) && !has(A.html(), ['xalafter', 'xalhours']).length, A.html());
 A.click('setback'); A.click('xset', 'you'); h = A.html(); check('goals: the targets in sight, the rest folded', /id="goal-sleep"/.test(seen(h)) && !/id="goal-protein"/.test(seen(h)) && /id="goal-protein"/.test(h) && !has(h, ['plan-save', 'units', 'xcycle', 'xglp', 'qstart:setup', 'xalt', 'xhrmax']).length, seen(h));
 
+// A subject with nothing in it yet: one line and one button, said once; Sleep and Heart say what they wait for.
+A = app({ days: {}, imports: [], log: [], goals: { steps: 8000, cal: 400 } }, { native: true, clock: { now: at(21, 18) } }); all.push(A); A.tab('trends'); A.click('vtopic', 'labs'); h = A.html();
+check('Labs with no results: one Add results in all, and nothing stands as a warning', count(h, />Add results</g) === 1 && count(h, /No results yet/g) === 1, A.text());
+for (const k of ['sleep', 'heart']) { A.tab('today'); A.tab('trends'); A.click('vtopic', k); h = A.html(); check(k + ' before the first night says so, with the way to set up the ring', count(h, /No nights yet/g) === 1 && !has(h, ['xset:ring']).length, A.text()); }
+
 check('no stray words anywhere', all.every(x => !x.errors.length && !/undefined|NaN|\[object/.test(x.text())), all.map(x => x.errors.join()).join());
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);

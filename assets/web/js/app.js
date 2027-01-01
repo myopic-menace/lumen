@@ -4688,11 +4688,11 @@
     else if (low) rows.unshift(quietRow('vpts', s.score, 'Why it needs work', ''));
     rows = bad.map(function (k) { return quietRow('mwhopen', k, bad.length > 1 || s.wh.length > 1 ? whArea(k)[1] + ' needs work' : 'Why it needs work', ''); }).concat(rows);
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
-    var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]);
+    var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]), warn = D && /doctor|therapist/i.test(D.text) && !(P[s.wh[0]].state === null && !P[s.wh[0]].cap); // "ask for a first blood test" is no warning
     if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), card.rest ? '' : '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
     else if (D) {
       // Words that send someone to a doctor are never folded away.
-      rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), /doctor|therapist/i.test(D.text)));
+      rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), warn));
     }
     if (s.k === 'fit') rows.push(liftList());
     var hero = big || s.k === 'bp' && bpPairs().length, rd = s.k === 'bp' ? bpReads() : subjReads(s, end, !big, big && m);
@@ -4708,10 +4708,14 @@
     s.more.forEach(function (l) { if (!(S.sample && /gym|balance/.test(l[1]))) way(l[0], l[1], l[3], l[2].replace('Workout recap', 'Recap'), l[2]); });
     // Nothing yet: one line and one button. What would help and the ways on wait under More.
     if (!hero && !rd.n && s.log && !(s.k === 'fit' && rows.some(function (r) { return /data-fold="lifts"/.test(r); }))) {
-      var said = D && /doctor|therapist/i.test(D.text), help = rows.filter(function (r) { return !said && /data-fold="help:/.test(r); });
+      var help = rows.filter(function (r) { return !warn && /data-fold="help:/.test(r); }), rest = rows.filter(function (r) { return help.indexOf(r) < 0; });
+      // The button above already does it.
+      if (D && D.act === 'mwhgo' && !warn) help = help.map(function (r) { return r.replace(/<button class="btn ghost pt-rem" data-act="mwhgo"[^>]*>[^<]*<\/button>/, ''); });
       return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
-        quietCard(rows.filter(function (r) { return help.indexOf(r) < 0; })) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
+        quietCard(rest) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
     }
+    // Sleep and Heart fill from the ring: before the first night, one line says what they wait for.
+    if (!hero && !rd.n && !s.log && /^(?:sleep|heart)$/.test(s.k) && !Object.keys(S.days || {}).some(function (d) { return S.days[d].total > 0 || S.days[d].hrv > 0; })) h += '<div class="glass card hl-none">' + ic(s.ic) + '<p>No nights yet</p>' + ((ringInfo || {}).paired ? '' : '<button class="btn" data-act="xset" data-id="ring">Set up the ring</button>') + '</div>';
     if (L.length === 1) rows.push(quietRow(L[0].act, L[0].id, L[0].say.split(',')[0], L[0].tone ? '<em class="' + L[0].tone + '">' + esc(cap(L[0].say.split(', ')[1])) + '</em>' : ''));
     else if (L.length) rows.push('<div class="hl-ways' + (L.length > 4 ? ' three' : '') + '">' + L.map(function (x) { return '<button data-act="' + x.act + '" data-id="' + esc(x.id) + '"' + (x.say === x.name ? '' : ' aria-label="' + esc(x.say) + '"') + (x.tone ? ' class="' + x.tone + '"' : '') + '>' + ic(x.icon) + '<b>' + esc(x.name) + '</b></button>'; }).join('') + '</div>');
     return h + quietCard(rows);
