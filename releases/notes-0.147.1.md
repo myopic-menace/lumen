@@ -11,4 +11,4 @@
 
 - The ring log lists every night still on your phone with its heart rate read three ways, so an odd night can be checked.
 
-Nights already saved stay as they are, apart from the newest day or two, which every sync reads again.
+The first sync after this update reads the last two weeks of nights and naps again with these rules, so some scores for those days can change. Steps, calories and everything you logged stay as they are.
