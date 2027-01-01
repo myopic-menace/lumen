@@ -50,7 +50,8 @@ from the old Habits app are `metric` entries too and are left out.
   the prescription as written.
 - `lumen-labs.csv`: one row a result, with the stored number, the value as entered, the unit as entered, the
   reference interval and the source.
-- `lumen-log.csv` and `lumen-data.json` hold everything as before.
+- `lumen-log.csv` and the full file, `lumen-data.json`, hold everything. Since 0.151 the spreadsheets are made only when
+  asked for (docs/BACKEND.md).
 
 ## Trends and reminders (0.34.2)
 

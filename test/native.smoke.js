@@ -35,6 +35,7 @@ var bridge = {
       case 'githubSet': if ('net' in a) nat.net = a.net; if (a.owner !== undefined) nat.settings.owner = a.owner; if (a.repo !== undefined) nat.settings.repo = a.repo; if (a.token) nat.token = true; return '{"ok":true}';
       case 'githubPush': if (!nat.net) return JSON.stringify({ ok: false, error: 'Turn on internet for GitHub export first.' }); nat.pushed = a.files; pending.push([a.cb, { ok: true, files: a.files.length, repo: 'owner/health' }]); return '{"pending":true}';
       case 'exportFolder': nat.exportCalls = (nat.exportCalls || []).concat([{ auto: !!a.auto, names: a.files.map(function (f) { return f.name; }) }]); nat.exported = a.files; nat.folder = 'Documents/Lumen'; pending.push([a.cb, { ok: true, files: a.files.length, folder: 'Documents/Lumen' }]); return '{"pending":true}';
+      case 'saveZip': nat.zip = a; return '{"pending":true}';
       case 'hcStatus': return JSON.stringify(nat.hc);
       case 'hcAsk': nat.hc.granted = ['READ_SLEEP', 'READ_HEART_RATE', 'READ_STEPS']; nat.hc.missing = ['READ_SKIN_TEMPERATURE']; pending.push([a.cb, nat.hc]); return '{"pending":true}';
       case 'hcRead': pending.push([a.cb, HCRAW]); return '{"pending":true}';
@@ -89,7 +90,7 @@ flush(function () {
     // export to a folder
     click({ 'data-act': 'exfolder' });
     flush(function () {
-      check('folder export sends CSV and JSON', nat.exported && nat.exported.length === 14 && /2026-12-11/.test(nat.exported[0].text) && nat.exported.some(function (f) { return f.name === 'lumen-data.json'; }));
+      check('folder export sends one file with everything', nat.exported && nat.exported.length === 1 && nat.exported[0].name === 'lumen-data.json' && /2026-12-11/.test(nat.exported[0].text) && /Saved to Documents\/Lumen$/.test(toast()));
       click({ 'data-act': 'xset', 'data-id': 'export' });
       check('folder name shown afterwards', /Saves to Documents\/Lumen/.test(html()));
       // GitHub: push refused while internet is off
@@ -101,7 +102,7 @@ flush(function () {
       check('push button appears when on', /Push to GitHub now/.test(html()) && /GitHub <span class="pill ok">On/.test(html()));
       click({ 'data-act': 'ghpush' });
       flush(function () {
-        check('push sends both files', nat.pushed && nat.pushed.length === 14 && /Pushed 14 files to owner\/health/.test(toast()));
+        check('push sends the one file', nat.pushed && nat.pushed.length === 1 && /Pushed to owner\/health/.test(toast()));
         click({ 'data-act': 'ghnet' });
         check('internet can be turned off again', nat.net === false);
         click({ 'data-act': 'ringforget' });
@@ -123,7 +124,9 @@ flush(function () {
           check('weight saved in kg', w && Math.abs(w.kg - 81.647) < 0.01 && /T07:15$/.test(w.at));
           click({ 'data-act': 'lldone' }); check('log shows the weight in pounds', /180 lb/.test(html()));
           var c = nat.exportCalls[nat.exportCalls.length - 1];
-          check('automatic folder write sends only changed files', c && c.auto && c.names.indexOf('lumen-body.csv') >= 0 && c.names.indexOf('lumen-food.csv') < 0);
+          check('the automatic folder write sends the one file, with the new entry', c && c.auto && c.names.join() === 'lumen-data.json' && /"kg":81\.64/.test(nat.exported[0].text));
+          click({ 'data-act': 'xset', 'data-id': 'export' }); click({ 'data-act': 'exsheets' });
+          check('spreadsheets go out as one ZIP, only when asked', nat.zip && nat.zip.files.length === 12 && /^lumen-spreadsheets-[\d-]+\.zip$/.test(nat.zip.name));
           // Habits and to-dos an older Lumen kept stay in the saved file, out of the way.
           var S0 = JSON.parse(nat.state);
           S0.items.habit = [{ id: 'hb-h1', name: 'Stretch', mod: 1 }]; S0.items.todo = [{ id: 'hb-t1', name: 'Call the bank', repeat: 'none', mod: 1 }];

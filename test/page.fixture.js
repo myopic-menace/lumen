@@ -44,6 +44,7 @@ function app(state, o) {
       case 'takeActions': return JSON.stringify({ items: [] });
       case 'saveBackup': A.backup = a.text; A.backupCb = a.cb; return '{"pending":true}';
       case 'openBackup': A.openCb = a.cb; return '{"pending":true}';
+      case 'pickImport': A.importCb = a.cb; return '{"pending":true}';
       default: return null;
     }
   }, saveState: function (tok, s) { A.state = s; return '{"ok":true}'; } };

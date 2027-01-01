@@ -220,8 +220,8 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   reminders; nutrient gaps from fully logged days against your targets or the FDA Daily Value; strength routines
   and a rest countdown that buzzes; recipes logged by the serving; a read-only health widget and a water button
   on the habits widget. See releases/notes-0.20.0.md.
-- **Export out:** CSV, JSON and a Markdown journal to a folder you pick (kept up to date after each
-  change), or pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
+- **Export out:** one file with everything, `lumen-data.json`, in a folder you pick (kept up to date after each
+  change; Restore reads it), spreadsheets and a journal in one ZIP when you ask, or the one file pushed as one commit to a private GitHub repository with a fine-grained token (Contents:
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
   Data model and export layout: `docs/BACKEND.md`.
 - **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a

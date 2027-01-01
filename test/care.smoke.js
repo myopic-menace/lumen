@@ -303,7 +303,7 @@ var careRows = F['lumen-care.csv'].trim().split('\n');
 check('lumen-care.csv has one row an entry and none for empty days', careRows[0] === CR.EXPORT_HEAD.join(',') && careRows.length - 1 === A.st().log.filter(function (e) { return CR.isCare(e) && !e.del; }).length, A);
 check('it carries the session steps, what was left out and the prescription as written', /oral,,tongue/.test(F['lumen-care.csv']) && /skin,morning,"Cleanser; Sunscreen; Vitamin C; Moisturizer"/.test(F['lumen-care.csv']) && /"Right: sphere -1\.25, cylinder -0\.50, axis 090 \| Left: sphere -1\.00 \| PD 63"/.test(F['lumen-care.csv']), A);
 check('lumen-labs.csv keeps the value as written, the unit, the range and the source', new RegExp(ago(10) + ',08:00,hs-CRP,0\\.3,<0\\.3,mg/L,,Lab A').test(F['lumen-labs.csv']) && /LDL-C,2\.9,2\.9,mmol\/L,<3\.0,Lab B/.test(F['lumen-labs.csv']) && /LDL-C,118,118,mg\/dL,<100,Lab A/.test(F['lumen-labs.csv']), A);
-check('the long log and the JSON hold them too', /,oral,/.test(F['lumen-log.csv']) && /,exam,/.test(F['lumen-log.csv']) && JSON.parse(F['lumen-data.json']).state.care.skin.morning.length === 4, A);
+check('the long log and the full file hold them too', /,oral,/.test(F['lumen-log.csv']) && /,exam,/.test(F['lumen-log.csv']) && JSON.parse(LS.fullFile(A.st())).state.care.skin.morning.length === 4, A);
 
 (async function () {
   /* ---------- upgrade: a state saved by 0.28 ---------- */
