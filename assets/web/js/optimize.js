@@ -224,6 +224,12 @@
      null read alike, as they did in JSON, and a text never reads like anything that is not one. */
   const SEP='\u0001';
   function part(x) { return x==null ? '\u0000' : typeof x==='string' ? '\u0002'+x : JSON.stringify(x); }
+  /* How many standard errors a difference must clear to be called repeated, from n pairs. A dozen things are looked at, so
+     the 95% bar is shared over twelve (2.87), and Student's t raises it for few pairs: 4.5 at seven, 3.3 at twenty. */
+  function bar(n) {
+    const z=2.87, v=n-1;
+    return z+(z**3+z)/(4*v)+(5*z**5+16*z**3+3*z)/(96*v*v)+(3*z**7+19*z**5+17*z**3-15*z)/(384*v**3);
+  }
   function patterns(rows) {
     const cases=rows.slice(0,-1).map((row,i)=>({...row,next:rows[i+1],i}));
     // Once a day, not once a factor: whether it is a weekend, and what the day after measured.
@@ -287,7 +293,7 @@
         const repeated=halves.every(h=>h.length>=3 && mean(h)*diff>0);
         item.results.push({metric,unit,n:pairs.length,a:round(mean(pairs.map(p=>p.a))),b:round(mean(pairs.map(p=>p.b))),
           linked:repeated?overlaps(name,pairs):[],
-          diff:round(diff),spread:round(spread), repeated:repeated && Math.abs(diff)>2*spread/Math.sqrt(pairs.length)});
+          diff:round(diff),spread:round(spread), repeated:repeated && Math.abs(diff)>bar(pairs.length)*spread/Math.sqrt(pairs.length)});
       }
       if (!item.results.length) item.reason='Too few comparable pairs after matching travel, weekends, period and data source.';
     }
@@ -376,6 +382,6 @@
     }
     return null;
   }
-  const api={timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,refsFor,DV,LIMIT};
+  const api={bar,timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,refsFor,DV,LIMIT};
   if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
 })(this);

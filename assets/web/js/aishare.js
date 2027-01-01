@@ -53,13 +53,13 @@
     function sc(k) { return function (o, m, d) { return S.days[d] ? (x.scores(d)[k] || {}).score : undefined; }; }
     return [
       ['readiness_score', sc('readiness')], ['sleep_score', sc('sleep')], ['movement_score', sc('activity')],
-      ['asleep_min', min('total')], ['in_bed_min', min('timeInBed')], ['deep_min', min('deep')], ['rem_min', min('rem')], ['light_min', min('light')], ['awake_min', min('awake')],
+      ['asleep_min', function (o) { return num(o.total) && !(o.stagesMissing && o.sleepEstimated && !o.nightCut) ? o.total / 60 : undefined; }], ['in_bed_min', min('timeInBed')], ['deep_min', min('deep')], ['rem_min', min('rem')], ['light_min', min('light')], ['awake_min', min('awake')],
       ['efficiency_pct', r('efficiency')], ['fell_asleep_after_min', min('latency')], ['wakeups', function (o) { return Array.isArray(o.wakes) ? o.wakes.length : o.wakes; }],
       ['bed_time', function (o) { return clockOf(o.bedStart); }, 0, 'clock'], ['up_time', function (o) { return clockOf(o.bedEnd); }, 0, 'clock'], ['nap_min', r('napMin')],
-      ['hrv_night_ms', r('hrv')], ['heart_rate_asleep_avg_bpm', r('hrAvg')], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
+      ['hrv_night_ms', function (o) { return SC.signal(o, 'hrv'); }], ['heart_rate_asleep_avg_bpm', function (o) { return SC.signal(o, 'hrAvg'); }], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
       ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', r('bdi'), 1],
       ['skin_temp_c', r('tempC'), 2], ['skin_temp_change_c', r('tempDev'), 2],
-      ['steps', r('steps')], ['active_kcal', r('activeCal')], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', r('stressMin')], ['daytime_recovery_min', r('restoreMin')],
+      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', r('stressMin')], ['daytime_recovery_min', r('restoreMin')],
       ['workout_min', s('workoutMin')], ['kcal_eaten', s('kcal')], ['protein_g', s('protein')], ['carbs_g', s('carbs')], ['fat_g', s('fat')], ['fiber_g', s('fiber')],
       ['food_log_complete', function (o, m, d) { return S.foodComplete && S.foodComplete[d] ? 'yes' : ''; }, 0, 'text'],
       ['water_' + (us ? 'floz' : 'ml'), function (o, m) { return num(m.waterMl) ? shownIn(m.waterMl, 'ml', us) : undefined; }], ['caffeine_mg', s('caffeineMg')],

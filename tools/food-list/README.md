@@ -13,3 +13,5 @@ Where the numbers come from:
 - **Dishes with no single recipe** (a plate of nachos, sushi, pad thai) are ordinary helpings built from USDA foods or typical restaurant portions, and always estimates.
 
 `test/foodphrases.test.js` checks about 350 ordinary phrases against this list.
+
+A number USDA never measured for one of a dish's foods is left empty for the whole dish, and the app says it isn't known. It is never written as 0. Grams, ounces and cups are worked out from the size a helping names, then its weight in the list, then the cup weights in `foods.js` (`CUPG`). `test/math-food.test.js` checks them against USDA by hand.

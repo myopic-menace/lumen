@@ -68,7 +68,8 @@
     var t = at(unix);
     if (!zoneAt(unix)) return new Date(t.y, t.m - 1, t.d - 1).getTime() / 1000;
     var noon = unix - t.h * 3600 - t.mi * 60 - t.s - 43200, n = at(noon); // around noon the day before, whatever the clocks did
-    return Math.floor(noon) - n.h * 3600 - n.mi * 60 - n.s;
+    var r = Math.floor(noon) - n.h * 3600 - n.mi * 60 - n.s, b = at(r), off = (b.h > 12 ? b.h - 24 : b.h) * 3600 + b.mi * 60, c = at(r - off);
+    return off && c.h === 0 && c.mi === 0 ? r - off : r; // the clocks changed that morning: midnight itself, not an hour beside it
   }
 
   var api = { note: note, use: use, moved: moved, day: day, hour: hour, minute: minute, wall: wall, iso: iso, dayBefore: dayBefore, here: here };

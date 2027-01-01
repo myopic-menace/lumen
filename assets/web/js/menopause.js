@@ -38,7 +38,7 @@
     var last = periods[periods.length - 1], since = dnum(today) - dnum(last.end), text = [];
     if (recent.length >= 3) {
       var lo = Math.min.apply(null, recent), hi = Math.max.apply(null, recent);
-      text.push('Your last ' + (recent.length + 1) + ' cycles ran ' + (lo === hi ? lo : lo + ' to ' + hi) + ' days.' + (swings >= 2 ? ' Lengths changed by a week or more ' + swings + ' times, which is common early in the menopause transition.' : ''));
+      text.push('Your last ' + recent.length + ' cycles ran ' + (lo === hi ? lo : lo + ' to ' + hi) + ' days.' + (swings >= 2 ? ' Lengths changed by a week or more ' + swings + ' times, which is common early in the menopause transition.' : ''));
     }
     if (longGaps) text.push(longGaps === 1 ? 'One gap of 60 days or more between periods in the last year.' : longGaps + ' gaps of 60 days or more between periods in the last year.');
     if (since >= 365) text.push('No period logged for ' + Math.floor(since / 30.4) + ' months. Twelve months without one is how menopause is defined; a clinician can confirm it.');
@@ -68,17 +68,21 @@
     var t = dnum(today), flagged = {};
     cycleEntries(log, dstr(t - 91), today).forEach(function (e) {
       if (!(e.symptoms || []).some(function (s) { return VASO[s]; })) return;
-      flagged[e.day] = 1; flagged[dstr(dnum(e.day) + 1)] = 1; // the evening before counts for the next wake day
+      // Logged by day, it was the night just over; from 6 in the evening on, the night that is starting.
+      var at = String(e.at || e.day + 'T12:00'), on = at.slice(0, 10), h = +at.slice(11, 13);
+      flagged[h >= 18 ? dstr(dnum(on) + 1) : on] = 1;
     });
     var a = { sleep: [[], []], tempDev: [[], []], hrv: [[], []], wake: [[], []] }, n = [0, 0];
-    for (var i = 0; i < 90; i++) {
-      var d = dstr(t - i), r = days && days[d]; if (!r || !(r.total > 0) || r.sleepEstimated) continue;
+    var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null), list = [];
+    for (var i = 89; i >= 0; i--) list.push(dstr(t - i));
+    SC.alike(days, list).forEach(function (d) { // nights read the same way only
+      var r = days[d];
       var k = flagged[d] ? 0 : 1; n[k]++;
       a.sleep[k].push(r.total / 60);
       if (typeof r.tempDev === 'number') a.tempDev[k].push(r.tempDev);
-      if (typeof r.hrv === 'number') a.hrv[k].push(r.hrv);
+      if (SC.signal(r, 'hrv') !== null) a.hrv[k].push(r.hrv);
       if (typeof r.awake === 'number') a.wake[k].push(r.awake / 60);
-    }
+    });
     if (n[0] < 4 || n[1] < 4) return null;
     var out = { n: n[0], others: n[1] };
     Object.keys(a).forEach(function (m) {

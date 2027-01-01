@@ -16,6 +16,11 @@
     return { mg: Math.round(left), of: Math.round(total) };
   }
   function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  // How far apart two averages land by chance: three standard errors, since three things are looked at from few nights.
+  function chance(a, b) {
+    function v(l) { var m = mean(l); return l.length > 1 ? l.reduce(function (t, x) { return t + (x - m) * (x - m); }, 0) / (l.length - 1) / l.length : null; }
+    var p = v(a), q = v(b); return p === null || q === null || !(p + q > 0) ? null : 3 * Math.sqrt(p + q);
+  }
   /* nights: [{ yes: bool, hrv, rhr, sleep }] (null for not measured). need: nights needed on the yes side. */
   function nightsAfter(nights, need) {
     var Y = nights.filter(function (n) { return n.yes; }), N = nights.filter(function (n) { return !n.yes; }), out = { yes: Y.length, no: N.length, rows: [] };
@@ -24,8 +29,8 @@
       var a = Y.map(function (n) { return n[k[0]]; }).filter(function (v) { return v !== null && v !== undefined && isFinite(v); });
       var b = N.map(function (n) { return n[k[0]]; }).filter(function (v) { return v !== null && v !== undefined && isFinite(v); });
       if (a.length < (need || 2) || b.length < 5) return;
-      var x = mean(a) - mean(b);
-      out.rows.push({ k: k[0], label: k[1], diff: Math.round(x), unit: k[2], worse: Math.round(x) !== 0 && (x > 0) !== (k[3] > 0), n: a.length });
+      var x = mean(a) - mean(b), gap = chance(a, b);
+      out.rows.push({ k: k[0], label: k[1], diff: Math.round(x), unit: k[2], worse: Math.round(x) !== 0 && (x > 0) !== (k[3] > 0), n: a.length, clear: gap !== null && Math.abs(x) > gap });
     });
     return out;
   }

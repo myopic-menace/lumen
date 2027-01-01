@@ -35,6 +35,6 @@ check('Movement names the gym plan\'s session', /Full body/.test(t) && !/Next se
 // Tonight never picks a bedtime too late for the goal.
 const late = s => { s.goals = Object.assign({}, s.goals, { sleep: 8 }); delete s.roadmap; s.plans = {}; for (let i = 0; i < 40; i++) { const d = new Date(Date.parse(DAY + 'T12:00:00Z') - i * 864e5).toISOString().slice(0, 10), p = new Date(Date.parse(d + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10), b = i % 2; s.days[d] = { src: 'ring', bedStart: p + (b ? 'T22:40:00' : 'T21:40:00'), bedEnd: d + 'T06:40:00', total: b ? 7.7 * 3600 : 7.9 * 3600, timeInBed: (b ? 8 : 9) * 3600, efficiency: 96 }; } };
 A = open(late); A.click('mopen', 'tonight'); t = A.text();
-check('Tonight\'s bedtime leaves time for the goal', /Ideal bedtime 9:30–10:00 PM/.test(t), t);
+check('Tonight\'s bedtime leaves time for the goal', /Ideal bedtime 9:25–9:55 PM/.test(t), t);
 check('no stray words anywhere', !A.errors.length && !/undefined|NaN|\[object/.test(t), t);
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);
