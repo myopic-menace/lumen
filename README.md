@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.153.0** · [A truer Readiness, and search that understands you](releases/notes-0.153.0.md)
+
 **0.152.0** · [Steadier readings, and everything said once](releases/notes-0.152.0.md)
 
 **0.151.1** · [The ring log as a file](releases/notes-0.151.1.md)
