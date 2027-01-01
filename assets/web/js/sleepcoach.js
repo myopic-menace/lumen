@@ -149,7 +149,7 @@
     { t: 'Wind-down and the room', p: [
       'Give yourself 30 to 60 minutes between the day and bed: dim lights, screens down, something calm.',
       'A cool, dark, quiet room helps. Caffeine can still be working 8 hours later, and alcohol makes the second half of the night lighter and more broken.'],
-      todo: ['A wind-down every night', 'Caffeine cut-off 8 hours before the window', 'Room cool and dark'] },
+      todo: ['A wind-down every night', 'Caffeine cut-off 9 hours before the window', 'Room cool and dark'] },
     { t: 'Keeping it', p: [
       'Notice what made the biggest difference for you. That is your plan if a rough patch comes back.',
       'If poor sleep returns for more than a few nights: keep the anchor, don\'t go to bed early or sleep in, and run a sleep window again for a week or two.',

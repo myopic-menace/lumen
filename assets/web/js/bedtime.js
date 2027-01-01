@@ -71,6 +71,7 @@
       out.target = wind ? wind.target : 1350;
       // Enough nights, but every usual bedtime is too short: aim for the goal, at most an hour earlier than now.
       if (wind && some) { out.from = 'need'; out.target = Math.max(usual - 60, Math.min(usual, wake + 1440 - Math.round(enough / wind.eff / 60))); if (!out.even) out.short = first; }
+      out.target = Math.round(out.target / 5) * 5; // the plan, the nudge and the page then name the same minute
       out.start = out.target - 15; out.end = out.target + 15;
     }
     out.asleep = Math.round(((out.wake + 1440) - out.target) * 60 * out.eff);
@@ -108,7 +109,7 @@
   // in minutes while there is no evening plan.
   function plan(b, items, steps) {
     var t = b.target, rows = [
-      { at: t - 480, kind: 'caffeine', text: 'Last caffeine', sub: '8 h before bed' },
+      { at: Math.floor((t - 530) / 5) * 5, kind: 'caffeine', text: 'Last caffeine', sub: '9 h before bed' } /* 8.8 hours: the same study and time as helps.js */,
       { at: t - 180, kind: 'meal', text: 'Last big meal', sub: '3 h before bed' }
     ];
     (items || []).forEach(function (x) { var lead = x.lead > 0 ? x.lead : 30; rows.push({ at: t - lead, kind: 'supp', id: x.id, text: x.name, sub: (lead >= 60 && lead % 60 === 0 ? lead / 60 + ' h' : lead + ' min') + ' before bed' }); });

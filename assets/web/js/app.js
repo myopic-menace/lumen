@@ -3563,11 +3563,11 @@
   // The daily goal behind a measure, drawn as a dotted line across its chart; null for a measure without one.
   function goalOf(k) { var key = { total: 'sleep', steps: 'steps', activeCal: 'cal', protein: 'protein', fiber: 'fiber' }[k], g = key ? OP.plan(S, today(), true)[key] : null; return g > 0 ? g : null; }
   function trendEnd(days) {
-    // The range ends today, the same days "This week" counts, unless nothing at all came in for over a week: then it ends
-    // on the newest day with anything in it, a ring day or a logged one.
+    // The range ends today, the same days "This week" counts, until two days pass with nothing at all: then it ends
+    // on the newest day with anything in it, a ring day or a logged one, and the page says which days those are.
     var end = days[days.length - 1] || '', t0 = today(), logged = S.sample ? [] : LS.days(S);
     for (var li = logged.length - 1; li >= 0; li--) if (logged[li] <= t0) { if (logged[li] > end) end = logged[li]; break; }
-    return !end || (!S.sample && end > SC.addDays(t0, -8)) ? t0 : end;
+    return !end || (!S.sample && end > SC.addDays(t0, -2)) ? t0 : end;
   }
   var RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']];
   // least: the shortest range a page can use, for a number that is taken now and then.

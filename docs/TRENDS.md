@@ -80,6 +80,14 @@ comparisons.
 **What affects you** (`movesBody`) has the best bedtime, only when the scores differ by 3 points or more, the one optional
 suggestion, the forecast when it has beaten the plain average, what holds up, and the other comparisons in a fold.
 
+## Like with like
+
+- Nights the ring sends without stages are estimated by Lumen, and lying awake reads as asleep more often there than in the maker's own nights. `SC.sleepHow(r)` says how a night was read and `SC.alike(days, list)` keeps the days read like the newest one. Every usual, need, debt, month, experiment and best bedtime goes through one of those or `srcOf` in app.js.
+- A night that is only a time in bed (`sleepEstimated`) is shown, drawn fainter and never averaged in as time asleep.
+- Unfinished totals (steps, calories, stress time) leave today out. Per-week counts are divided by finished days.
+- When the time before was measured another way, a look-back says "measured differently" and names no change.
+- A tip from a person's own nights has to clear a bar that grows with how many things were compared and how few nights there are (`bar` in optimize.js, `tbar` in personal.js, `chance` in visit.js, `stands` in bedtime.js). With nothing going on, each is wrong a few times in a hundred. test/math-alike.test.js checks that.
+
 ## Code
 
 `js/clear.js` holds the parts that can be tested without a screen: `energy`, `walkMin` and `standing`. The views are in

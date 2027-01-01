@@ -64,3 +64,10 @@ function days(n) { const D = {}; for (let i = 74; i >= 0; i--) D[at(i)] = i < n 
   const N = []; for (let i = 0; i < 40; i++) N.push({ yes: i % 5 === 0, hrv: (i % 5 ? 40 : 25) + 3 * g(), rhr: 55, sleep: 75 }); assert.ok(VS.nightsAfter(N, 5).rows[0].clear, 'a real difference is still said');
 }
 console.log('math-alike: ok');
+{ // a best bedtime: almost never from chance, still found when it is real, and the goal decides otherwise
+  const BD = require(J + 'bedtime.js'); let s = 11; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(6.283185 * rnd());
+  const run = gain => { let n = 0; for (let k = 0; k < 200; k++) { const D = {}, P = {}; for (let i = 0; i < 45; i++) { const d = at(i), m = Math.round(1365 + 30 * g()), t = m % 1440; D[d] = { src: 'ring', total: 27000, bedStart: (m >= 1440 ? d : SC.addDays(d, -1)) + 'T' + String(t / 60 | 0).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') }; P[d] = 78 + 8 * g() + (m < 1350 ? gain : 0); }
+    const b = BD.ideal(D, T, d => P[d] === undefined ? null : P[d], { bed: 1365, wake: 420, need: 25200, eff: 0.9, target: 1365, fromRing: true }); if (b.from === 'nights') n++; else assert.ok(b.even && !b.short && b.target % 5 === 0); } return n / 200; };
+  const none = run(0), real = run(14); assert.ok(none < 0.05, 'chance names a bedtime ' + none); assert.ok(real > 0.8, 'a real one is found ' + real);
+  console.log('math-alike: bedtime ok');
+}
