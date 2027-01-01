@@ -14,6 +14,13 @@
 - What would help shows each thing to do once. When it helps two scores, one card says both.
 - Score pages no longer give the same idea twice, and supplements say each dose once.
 
+**Typing and speaking**
+
+- "Took my meds except melatonin" logs the others. It used to log only the melatonin.
+- "Walked 20 min and 15 min after lunch" is two walks, not a food.
+- Naps, sore muscles, feelings like anxious or calm, and "bench 135 for 10, 10, 8" are understood.
+- The wind-down page gives the real reason for an earlier bedtime.
+
 **Search**
 
 - It finds the Health pages, your saved foods and the appointment summary.
