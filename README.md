@@ -4,8 +4,6 @@
 
 **0.156.0** · [Short names, and food without set meals](releases/notes-0.156.0.md)
 
-**0.155.0** · [Rest means rest](releases/notes-0.155.0.md)
-
 **0.154.0** · [Recurring tags, and more that Log understands](releases/notes-0.154.0.md)
 
 **0.153.0** · [A truer Readiness, and search that understands you](releases/notes-0.153.0.md)
