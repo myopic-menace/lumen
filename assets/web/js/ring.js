@@ -165,8 +165,10 @@
     use.sort(function (a, b) { return a.ds - b.ds; });
     return function (ds) {
       if (!use.length) return null;
-      var best = nearest(use, ds), prev = null, next = null;
-      for (var i = 0; i < use.length; i++) { if (use[i].ds <= ds) prev = use[i]; else { next = use[i]; break; } }
+      // A look-up by halves: every beat of two weeks asks for its time here, and there are hundreds of anchors.
+      var lo = 0, hi = use.length; while (lo < hi) { var mid = (lo + hi) >> 1; if (use[mid].ds <= ds) lo = mid + 1; else hi = mid; }
+      var prev = lo ? use[lo - 1] : null, next = lo < use.length ? use[lo] : null, best = next;
+      if (prev && (!next || ds - prev.ds <= next.ds - ds)) { best = prev; for (var i = lo - 2; i >= 0 && use[i].ds === prev.ds; i--) best = use[i]; }
       if (prev && next && boots && boots.length) {
         var ran = (next.ds - prev.ds) / 10, wall = next.unix - prev.unix;
         if (wall - ran > Math.max(1800, ran * 0.02)) {
@@ -620,10 +622,11 @@
     function scan() {
       var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
       looked += Math.max(0, v.length - 120);
+      var sum = [0]; for (var c = 0; c < v.length; c++) sum.push(sum[c] + v[c]);  // running sums, so the 2 minutes before cost one subtraction
       function found(sign) {
         var out = [];
         for (var i = 120; i < v.length; i++) {
-          var base = mean(v.slice(i - 120, i - 10));
+          var base = (sum[i - 10] - sum[i - 120]) / 110;
           if ((base - v[i]) * sign < 3) continue;
           var k = i; while (k < v.length && (base - v[k]) * sign >= 2) k++;
           if (k - i >= 10) { out.push([i, k]); i = k; }
