@@ -764,6 +764,15 @@
     return out;
   }
 
+  // Steps by the ring for every whole day in the file, and nothing else: to fill in days saved before Lumen kept them.
+  function pastPaces(text) {
+    var P = parse(String(text || '').split('\n').filter(function (l) { return /^(A|W|E (7e|7f|50|41|42|85)) /i.test(l); }).join('\n')), out = {};
+    if (!P.anchors.length) return out;
+    var toUnix = clock(P.anchors, P.boots), first = P.windowDs ? toUnix(P.windowDs) : 0, part = first ? localDay(first) : null, pace = paces(P.events, toUnix, first), act = activity(P.events, toUnix, 75, first);
+    Object.keys(pace).forEach(function (d) { if (d !== part && act[d] && act[d].secs >= 4 * 3600) out[d] = Math.round(pace[d] / 10) * 10; });
+    return out;
+  }
+
   /* 0.68: what the ring sent, for the ring log Everett can share: per local hour over the last two days, how many
      readings of each kind, plus every sleep window and each night's heart block count with its median heart rate and
      HRV. Counts and windows only, no beat-by-beat contents. */
@@ -976,7 +985,7 @@
     return days;
   }
 
-  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

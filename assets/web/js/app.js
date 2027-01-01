@@ -11933,6 +11933,8 @@
           if (held) S.nightOpen = held; else delete S.nightOpen;
           if (redo) S.ringOld = { at: today(), days: RG.keepOld(S.days, Object.keys(out.days)) };
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
+          // Once: steps by the ring for the saved days still in the file. Only an empty place is filled.
+          if (!S.paceRead && /^E 7e /m.test(t)) { var paced = RG.pastPaces(t); Object.keys(paced).forEach(function (d) { var x = S.days[d]; if (x && x.stepsRing === undefined) x.stepsRing = paced[d]; }); S.paceRead = 1; }
           // 0.51: daytime stress and restorative time against your own still daytime normal (daytime.js).
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
           stepsSeen(stepsWas);
