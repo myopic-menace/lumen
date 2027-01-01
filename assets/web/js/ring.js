@@ -55,12 +55,22 @@
     },
     0x8b: function (b) {                                                                         // SpO2 R-ratio + perfusion (Ring 5)
       if (b.length < 4 || (b.length - 1) % 3) return null;
-      var v = [];
+      var v = [], q = [];
       for (var o = 1; o + 3 <= b.length; o += 3) {
         var r = ((b[o] << 8) | b[o + 1]) / 16384, pct = -13.4 * r * r - 5.1 * r + 105.2;  // the "SpO2 simple" curve, gen4 constants
-        if (r > 0.2 && r < 2) v.push(Math.max(85, Math.min(100, pct)));
+        if (r > 0.2 && r < 2) { v.push(Math.max(85, Math.min(100, pct))); q.push(b[o + 2]); }
       }
-      return v.length ? { spo2: v, est: true } : null;
+      return v.length ? { spo2: v, sig: q, est: true } : null;
+    },
+    0x6b: function (b) {                                                                         // motion period: 2 bits per 30 seconds, 0 still to 3
+      if (b.length < 2) return null;
+      var v = []; for (var i = 1; i < b.length; i++) for (var s = 6; s >= 0; s -= 2) v.push((b[i] >> s) & 3);
+      return { level: v };
+    },
+    0x72: function (b) {                                                                         // movement while quiet, strengths per 30 seconds
+      if (b.length !== 12) return null;
+      var v = []; for (var i = 0; i < 12; i += 2) v.push(b[i] | (b[i + 1] << 8));
+      return { acm: v };
     },
     0x50: function (b) {                                                                         // activity: state + MET bins
       if (b.length < 2) return null;
@@ -395,6 +405,8 @@
     if (r.total) r.sleepSource = 'ring';
     // An estimated window with no heart readings inside it is not a night.
     if (n.est && !rm.length && !hr.length) return null;
+    // Nor is one with the hand moving half of the time: that was an evening in a chair.
+    if (n.est && restless(ev, n.start, n.end) > 0.45) return null;
     if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm) * 10) / 10; } // tenths: at 14 ms a whole one is 7%, half an ordinary night's wobble
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
@@ -570,17 +582,20 @@
      index). Breathing makes oxygen fall, never jump above its level, while an unsteady reading goes both ways. So rises
      of the same size, in stretches with no dip within 2 minutes, show how many of the dips are only noise, and that many
      come off. Breathing that stops every minute leaves no such stretch, and nothing comes off. Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+  var SIG = 130;
   function oxygen(ev, n) {
     var pct = [], est = [];
     ev.forEach(function (e) {
       if (!e.spo2 || e.ts < n.start || e.ts > n.end) return;
       var arr = e.est ? est : pct;
-      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i]]);
+      for (var i = 0; i < e.spo2.length; i++) arr.push([e.ts - (e.spo2.length - 1 - i) * 10, e.spo2[i], e.sig ? e.sig[i] : 255]);
     });
     var s = pct.length >= 600 ? pct : est;
     if (s.length < 600) return null;  // under 10 minutes of readings
     s.sort(function (a, b) { return a[0] - b[0]; });
-    var avg = Math.round(mean(s.map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
+    /* A weak light signal reads several points higher than a strong one in the same night. So the night's level comes from the strong readings, when there are 20 minutes of them. */
+    var strong = s.filter(function (x) { return x[2] >= SIG; });
+    var avg = Math.round(mean((strong.length >= 1200 ? strong : s).map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
     // A dip is only looked for inside unbroken readings: across a gap, two far-apart moments are not a fall.
     function scan() {
       var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
@@ -642,6 +657,14 @@
     });
   }
 
+  /* The share of 30-second pieces in which the hand moved, or null with under 10 minutes of them. Asleep it is a
+     small part; sitting quietly in a chair it is a good deal more. */
+  function restless(ev, a, b) {
+    var n = 0, m = 0;
+    ev.forEach(function (e) { if (e.level) for (var i = 0; i < e.level.length; i++) { var t = e.ts - (e.level.length - 1 - i) * 300; if (t > a && t <= b) { n++; if (e.level[i]) m++; } } });
+    return n >= 20 ? m / n : null;
+  }
+
   /* ---------- naps ----------
      Sleep outside the main night: a bedtime period the ring reports during the day, or else a daytime run of its
      5-minute HRV blocks (it writes those only while it sees sleep), 20 minutes (10 up to 0.147.0) to 4 hours long, starting between
@@ -649,7 +672,7 @@
   // The ring also writes sleep readings while someone sits still with a book, so a shorter one says too little.
   var NAP = 1200;
   function naps(ev, toUnix, ns, firstUnix) {
-    var cand = [], out = {};
+    var cand = [], out = {}, moved = ev.filter(function (e) { return e.level; });
     ev.forEach(function (e) { if (e.tag === 0x76 && e.end > e.start) cand.push({ start: e.start, end: e.end, sent: true }); });
     // The ring also reports quiet spells on the sofa: a daytime window counts only with a sleep reading inside it.
     var marks = sleepPoints(ev), pts = [];
@@ -665,6 +688,7 @@
       if (c.sent && !marks.some(function (t) { return t > c.start && t <= c.end; })) return;
       var len = e - s;
       if (len < NAP || len > 4 * 3600) return;
+      if (restless(moved, c.start, c.end) > 0.3) return;
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
       var h = PL.hour(s);
       if (h < 9 || h >= 21) return;
