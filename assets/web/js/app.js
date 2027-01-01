@@ -10712,7 +10712,7 @@
       var w = S.workout, now = Date.now(), nt = document.getElementById('ci-note'), wn = document.getElementById('wf-note');
       if (nt && ci) ci.note = nt.value;
       if (wn && w) w.note = wn.value;
-      if (a === 'fopen' && (id === 'events' || id === 'other')) { flowReset(); logType = logEdit = fsearch = voiceRes = null; ll.sheet = null; flow = 'events'; sheetIn = true; haptic(); render(); return true; }
+      if (a === 'fopen' && (id === 'events' || id === 'other')) { flowReset(); logType = logEdit = fsearch = voiceRes = null; ll.sheet = null; ll.kinds = false; flow = 'events'; sheetIn = true; haptic(); render(); return true; }
       if (a === 'fopen') { ll.sheet = null; flowReset(); logType = logEdit = null; fsearch = null; voiceRes = null; flow = id; if (id === 'food') foodStart(); if (id === 'move' && w) wHide = false; }
       else if (a === 'fback' && igPending) igClose(igPending.plan);
       else if (a === 'fback') { fsearch = voiceRes = null; if (rcp) { rcpRead(); if (rcp.form) rcp.form = null; else rcp = null; } else if (sPick && !sPick.log) sPick = null; else if (sForm) sForm = null; else if (flow === 'cycle' && cy && cy.back && cy.back.length) cyBack(); else if (flow === 'glp' && gp && gp.page && GL.settings(S).dose) { gp = {}; flowAt = null; } else if (flow === 'glp' && glpFrom === 'cycle' && cycleOn()) { flowReset(); flow = 'cycle'; cy = { page: 'home', back: [] }; } else if (flow === 'care' && care && care.rot) care.rot = null; else if (flow === 'care' && care) { careRead(); careClose(); } else flowReset(); }
