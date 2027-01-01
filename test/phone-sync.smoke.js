@@ -100,6 +100,16 @@ p.nat.actions = [{ type: 'water', ml: 250, day: day, actionId: 'a1', ts: Date.no
 p.ctx.Lumen.resume(); p.run();
 check('a widget tap is applied, saved and the lists go over again', JSON.parse(p.nat.state).log.some(function (e) { return e.type === 'water' && e.ml === 250; }) && count(p.nat, 'setWidget') > +back.split(',')[2]);
 
+// A rest day or a day unwell: move nudges wait for the next midnight, and a usual day is left alone
+function quiet(change) { var s = JSON.parse(saved); s.bg = { move: { on: true, after: 60, from: '09:00', to: '20:00', steps: 50 } }; change(s);
+  var q = page({ state: JSON.stringify(s) }); q.ctx.__lumenBoot('T'); q.run(); var w = JSON.parse(q.nat.sent.setWidget).data; return Object.assign({ tile: w.scores.cells[2].w, rows: w.activity.rows.length }, JSON.parse(q.nat.sent.bgSet).cfg.move); }
+var mid = new Date(day + 'T00:00'); mid.setDate(mid.getDate() + 1);
+check('a usual day keeps its move nudges', quiet(function () {}).quietUntil === 0);
+check('a rest day sends none until midnight', quiet(function (s) { (s.restDays = s.restDays || {})[day] = true; }).quietUntil === mid.getTime());
+check('nor does a day logged as sick', quiet(function (s) { LS.add(s, 'symptom', { name: 'Sick', severity: 2 }, { at: day + 'T07:30' }); }).quietUntil === mid.getTime());
+var sick = quiet(function (s) { LS.add(s, 'symptom', { name: 'Sick', severity: 2 }, { at: day + 'T07:30' }); });
+check('and the widgets say rest, without goals to reach', sick.tile === 'Rest today' && sick.rows === 1 && quiet(function () {}).rows > 1);
+
 // Reading the saved file
 var d1 = page({ state: saved, direct: function () { return saved; } });
 d1.ctx.__lumenBoot('T'); d1.run();

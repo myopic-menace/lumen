@@ -39,7 +39,7 @@ import java.util.Calendar;
    Daytime ring reads (0.51): every 30 minutes in the chosen hours; after reads that miss the ring, every hour, then
    every two hours, until one works (DayHr.waitMinutes).
 
-   Settings come from the app in bg.json: { move: { on, after, from, to, steps }, morning: { on, at }, busyUntil }. */
+   Settings come from the app in bg.json: { move: { on, after, from, to, steps, quietUntil }, morning: { on, at }, busyUntil }. */
 public final class Background extends BroadcastReceiver {
     static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK";
     static final String CHANNEL_MOVE = "move";
@@ -121,7 +121,7 @@ public final class Background extends BroadcastReceiver {
         return out;
     }
     static boolean shouldNudge(JSONObject mv, JSONObject state, long now, long busyUntil) throws Exception {
-        if (!mv.optBoolean("on") || !inHours(mv, now) || now < busyUntil) return false;
+        if (!mv.optBoolean("on") || !inHours(mv, now) || now < busyUntil || now < mv.optLong("quietUntil", 0)) return false; // quietUntil: a rest day or a day unwell
         long after = Math.max(30, mv.optInt("after", 60)) * 60000L;
         if (now - state.optLong("lastNudge", 0) < after) return false;
         JSONArray l = state.optJSONArray("samples");

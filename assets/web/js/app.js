@@ -351,8 +351,10 @@
   }
   /* 0.51 widgets. "Today's scores": readiness, sleep and movement with a word each. "Activity": the movement score
      and today's steps, active calories and cardio this week, each against its target. Read-only, like Health. */
+  // Today asks for rest: a rest day he picked, or a day unwell. '' on any other day.
+  function restWord(d) { return OP.plan(S, d).mode === 'rest' ? 'Rest day' : unwell(d) ? 'Rest today' : ''; }
   function scoreCells() {
-    var d = today(), r = S.days[d] || {}, sc = liveScores(d), word = function (s, k) { return s === null ? '' : k === 'activity' ? moveWord(s) : SC.band(s, k); }; // the words Today uses
+    var d = today(), r = S.days[d] || {}, sc = liveScores(d), word = function (s, k) { return s === null ? '' : k === 'activity' ? restWord(d) || moveWord(s) : SC.band(s, k); }; // the words Today uses
     if (S.sample) return { cells: [], asof: 'No ring data yet' };
     return { cells: ['readiness', 'sleep', 'activity'].map(function (k) {
       var s = sc[k].score;
@@ -362,14 +364,14 @@
   function activityCells() {
     var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, sc = liveScores(d).activity.score, cal = calNow(r, d), wb = weekBudget();
     var n = function (v) { return fmtNum(Math.round(v)); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
-    var rest = g.mode === 'rest', rows = [];
+    var rest = restWord(d), rows = [];
     if (!rest) {
       if (r.steps != null || !noSteps()) rows.push({ l: 'Steps', v: r.steps != null ? n(r.steps) + ' of ' + n(g.steps) : '– of ' + n(g.steps), p: pct(r.steps, g.steps) });
       rows.push({ l: 'Active', v: cal != null ? n(cal) + ' of ' + n(g.cal) + ' kcal' : '– of ' + n(g.cal) + ' kcal', p: pct(cal, g.cal) });
     }
     rows.push({ l: 'Cardio', v: n(wb.done || 0) + ' of ' + n(wb.goal) + ' min/wk', p: pct(wb.done || 0, wb.goal) });
     var mv = (r.moves || []).length;
-    return { day: d, score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + moveWord(sc), rows: rows,
+    return { day: d, score: sc === null ? '–' : String(sc), word: rest ? rest : sc === null ? 'Movement' : 'Movement · ' + moveWord(sc), rows: rows,
       asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? syncedAt() : 'Today' };
   }
   // When the ring was last read: the time today, the day once it isn't.
@@ -2903,7 +2905,7 @@
   function skTile(k, d, r, sc, isToday) {
     var s = sc[k].score, name = k === 'sleep' ? 'Sleep' : 'Movement', sub;
     if (k === 'activity') {
-      sub = (OP.plan(S, d).mode === 'rest' ? 'Rest day' : isToday && unwell(d) ? 'Rest today' : '') || (s === null ? 'Not enough days yet' : moveWord(s));
+      sub = (isToday ? restWord(d) : OP.plan(S, d).mode === 'rest' ? 'Rest day' : '') || (s === null ? 'Not enough days yet' : moveWord(s));
     } else {
       var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
       sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.nightCut ? ' · ring stopped' : r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
@@ -5741,7 +5743,9 @@
     // Away with reminders muted keeps move nudges quiet too.
     var away = LS.awayOn(S, today()) && !!S.away && (S.away.mute || []).length > 0;
     var bpm = null; try { bpm = hrAlertBpm(); } catch (e) { bpm = null; }
-    return { move: { on: !!B.move.on && !away, after: B.move.after, from: B.move.from, to: B.move.to, steps: B.move.steps }, morning: { on: !!B.morning.on, at: B.morning.at, summary: !!B.morning.on && !!B.morning.summary }, busyUntil: busy,
+    // A rest day, or a day unwell, asks for no walks: move nudges wait until tomorrow, on their own, even if Lumen isn't opened.
+    var d = today(), calm = false; try { calm = !!restWord(d); } catch (e) { calm = false; }
+    return { move: { on: !!B.move.on && !away, after: B.move.after, from: B.move.from, to: B.move.to, steps: B.move.steps, quietUntil: calm ? new Date(SC.addDays(d, 1) + 'T00:00').getTime() : 0 }, morning: { on: !!B.morning.on, at: B.morning.at, summary: !!B.morning.on && !!B.morning.summary }, busyUntil: busy,
       hr: { on: !!B.hr.on && !!(ringInfo && ringInfo.paired), from: B.hr.from, to: B.hr.to, bpm: bpm || 0, alert: !!B.hr.on && !!bpm && !away } };
   }
   // The heart rate at which sitting still for 15 minutes or more earns a nudge, from your own still daytime heart rate
