@@ -1,0 +1,21 @@
+# Lumen 0.151.3
+
+**Readings**
+
+- HRV is kept to a tenth, so Readiness no longer jumps because of rounding.
+- A few nights of fever no longer become your normal temperature.
+- The recovery index finds the real low point of your heart rate at night.
+- Days the ring hardly saw no longer count as calm ones in stressed and restorative time.
+- New under Heart: your heart rate at rest while awake.
+- Settings, Ring, More options, Ring readings saves the last two weeks of the ring's full readings as one file.
+
+**Said once**
+
+- What would help shows each thing to do once. When it helps two scores, one card says both.
+- Score pages no longer give the same idea twice, and supplements say each dose once.
+
+**Search**
+
+- It finds the Health pages, your saved foods and the appointment summary.
+- It no longer answers "recipe" or "dark mode" with a food.
+- Widgets say "Room to add" and "Resting HR", as Today does.
