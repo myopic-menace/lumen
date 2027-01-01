@@ -59,6 +59,14 @@
   }
   function outcomeOf(k) { for (var i = 0; i < OUTCOMES.length; i++) if (OUTCOMES[i].k === k) return OUTCOMES[i]; return OUTCOMES[0]; }
 
+  // The source most of a list has, the later one in a tie.
+  function mostly(list) {
+    var n = {}, best; list.forEach(function (s) { n[s] = (n[s] || 0) + 1; }); list.forEach(function (s) { if (best === undefined || n[s] >= n[best]) best = s; }); return best;
+  }
+  /* How many standard errors a difference has to clear, by how many days it rests on: the 95% bar shared over five
+     comparisons, from Student's t, because three best days say far less than thirty. */
+  var TB = [0, 63.7, 9.92, 5.84, 4.6, 4.03, 3.71, 3.5, 3.36, 3.25, 3.17, 3.11, 3.05, 3.01, 2.98, 2.95, 2.92, 2.9, 2.88, 2.86, 2.85];
+  function tbar(n) { return n - 1 < TB.length ? TB[Math.max(1, n - 1)] : 2.8; }
   // Pairs of (exposure, outcome) by morning, keeping only the outcome's most common source.
   function pairs(rows, O, E) {
     var by = {}, out = [], counts = {};
@@ -68,10 +76,11 @@
       var src = rows[i - E.lag], x = E.lag ? (src && addOk(src.d, r.d) ? src.data[E.key] : null) : r.data[E.key];
       if (!x) return;
       counts[y.source] = (counts[y.source] || 0) + 1;
-      out.push({ d: r.d, x: x.v, y: y.v, src: y.source });
+      out.push({ d: r.d, x: x.v, y: y.v, src: y.source, xs: x.source });
     });
     var main = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
-    var kept = out.filter(function (p) { return p.src === main; });
+    var kept = out.filter(function (p) { return p.src === main; }), from = mostly(kept.map(function (p) { return p.xs; }));
+    kept = kept.filter(function (p) { return p.xs === from; });
     return { list: kept, excluded: out.length - kept.length, source: main };
   }
   function addOk(prev, d) { var t = new Date(prev + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10) === d; }
@@ -198,7 +207,8 @@
   /* 35.2 Best days: the top tenth of mornings by a self-rating, against typical days of the same kind. */
   function bestDays(rows, outcomeK) {
     var O = outcomeOf(outcomeK || 'energy'), list = [], idx = {};
-    rows.forEach(function (r, i) { idx[r.d] = i; var y = r.data[O.key]; if (y && !r.issue) list.push({ d: r.d, y: y.v, i: i }); });
+    rows.forEach(function (r, i) { idx[r.d] = i; var y = r.data[O.key]; if (y && !r.issue) list.push({ d: r.d, y: y.v, i: i, src: y.source }); });
+    var main = mostly(list.map(function (p) { return p.src; })); list = list.filter(function (p) { return p.src === main; });
     var res = { outcome: O, n: list.length, status: 'few' };
     if (list.length < 20) { res.reason = 'Needs 20 mornings with ' + O.name.toLowerCase() + '; has ' + list.length + '.'; return res; }
     var ys = list.map(function (p) { return p.y; }).sort(function (a, b) { return b - a; }), k = Math.max(MIN_BEST, Math.ceil(list.length / 10));
@@ -209,7 +219,8 @@
     var wb = best.filter(function (p) { return weekend(p.d); }).length, wt = typical.filter(function (p) { return weekend(p.d); }).length;
     res.weekendBest = wb; res.weekendTypical = wt;
     res.inputs = INPUTS.map(function (I) {
-      function get(p) { var r = rows[p.i - I.lag]; if (I.lag && (!r || !addOk(r.d, p.d))) return null; var v = r && r.data[I.key]; return v ? v.v : null; }
+      var from = mostly(rows.map(function (r) { return r.data[I.key]; }).filter(Boolean).map(function (v) { return v.source; }));
+      function get(p) { var r = rows[p.i - I.lag]; if (I.lag && (!r || !addOk(r.d, p.d))) return null; var v = r && r.data[I.key]; return v && v.source === from ? v.v : null; }
       var diffs = [], bv = [], tv = [];
       best.forEach(function (p) {
         var x = get(p); if (x === null) return;
@@ -219,7 +230,7 @@
       });
       if (diffs.length < MIN_BEST) return { name: I.name, fmt: I.fmt, n: diffs.length, status: 'few' };
       var m = mean(diffs), se = sd(diffs) / Math.sqrt(diffs.length);
-      return { name: I.name, fmt: I.fmt, n: diffs.length, diff: m, se: se, best: mean(bv), status: Math.abs(m) > 2 * se && se >= 0 ? 'clear' : 'unclear' };
+      return { name: I.name, fmt: I.fmt, n: diffs.length, diff: m, se: se, best: mean(bv), status: Math.abs(m) > tbar(diffs.length) * se ? 'clear' : 'unclear' };
     });
     res.status = 'ok';
     return res;
