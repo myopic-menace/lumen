@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, SAID = window.LumenSaid, MU = window.LumenMuscle, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, SG = window.LumenStages, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, SAID = window.LumenSaid, MU = window.LumenMuscle, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -1116,6 +1116,19 @@
   /* How long the night was, said the way it was measured: stages from the ring or an app, an estimate from the ring's
      heart readings and movement when no stages came (0.65), or only the time in bed. */
   function nightText(r) { var est = r.sleepFrom === 'heart' || r.sleepFrom === 'motion'; return r.stagesMissing && !est ? SC.hm(r.timeInBed) + ' in bed' : (r.nightCut ? 'At least ' : r.sleepEstimated || est ? 'About ' : '') + SC.hm(r.total) + ' asleep'; }
+  // Lumen's own estimate of the stages (stages.js), only for a ring night that came without any.
+  function stageEst(r) { return r && r.stagesMissing && r.sleepSource === 'ring' && r.stageEst && r.stageEst.hyp ? r.stageEst : null; }
+  /* Deep, REM, light and awake as one bar with its minutes. An estimate says so, and says when it finds more lying awake
+     than the time asleep allows for, because the two then don't add up and the score goes by the second. */
+  function stageBar(r) {
+    var e = r.deep === undefined && r.rem === undefined ? stageEst(r) : null, x = e || r;
+    if (!e && r.deep === undefined && r.rem === undefined) return '';
+    var awake = e ? e.awake : r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = x.light !== undefined ? x.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
+    var st = [['Deep', x.deep || 0, 'var(--s-deep)'], ['REM', x.rem || 0, 'var(--s-rem)'], ['Light', light, 'var(--s-light)'], ['Awake', awake, 'var(--s-awake)']];
+    var more = e ? r.total - (e.deep + e.rem + e.light) : 0, say = e ? 'Estimated from your heartbeats and movement' + (Math.abs(more) >= 900 ? '. It counts ' + SC.hm(Math.abs(more)) + (more > 0 ? ' less' : ' more') + ' sleep than your score does.' : '.') : '';
+    return '<div class="stages" role="img" aria-label="Sleep stages' + (e ? ', estimated' : '') + '">' + st.map(function (x) { return x[1] > 0 ? '<i style="flex:' + Math.round(x[1] / 60) + ';background:' + x[2] + '"></i>' : ''; }).join('') + '</div>' +
+      '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>' + (say ? '<p class="small muted stagesay">' + say + '</p>' : '');
+  }
   function napTxt(r) { return r && r.napMin > 0 ? ' + ' + (r.napMin >= 60 ? SC.hm(r.napMin * 60) : r.napMin + 'm') + ' nap' + (r.naps && r.naps.length > 1 ? 's' : '') : ''; }
   // One night is useful immediately. Save the expensive matching for an explicit tap.
   function nightContext(d,r) {
@@ -1316,12 +1329,8 @@
         (drop ? ' At ' + fmtNum(Math.round(S.altFt)) + ' ft, a treadmill test reads about ' + Math.round(drop * 100) + '% lower than it would at sea level, so compare with tests taken at the same altitude.' : '') + '</p>';
       h += vo2NeedBtn();
     }
-    if (k === 'total' && r.total && (r.deep !== undefined || r.rem !== undefined)) {
-      var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0, light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
-      var st = [['Deep', r.deep || 0, 'var(--s-deep)'], ['REM', r.rem || 0, 'var(--s-rem)'], ['Light', light, 'var(--s-light)'], ['Awake', awake, 'var(--s-awake)']];
-      ways.push(quietFold('mstages', 'Deep, REM and light', '', '<div class="stages" role="img" aria-label="Sleep stages">' + st.map(function (x) { return x[1] > 0 ? '<i style="flex:' + Math.round(x[1] / 60) + ';background:' + x[2] + '"></i>' : ''; }).join('') + '</div>' +
-        '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>'));
-    }
+    var stg = k === 'total' && r.total ? stageBar(r) : '';
+    if (stg) ways.push(quietFold('mstages', 'Deep, REM and light', stageEst(r) ? 'Estimate' : '', stg));
     if (a.n >= 2) {
       tvPick = met.pick || null;
       h += '<div class="mchart"><div class="between mseg"><div class="seg">' + [7, 30, 90].map(function (x) { return '<button data-act="mrange" data-id="' + x + '"' + (x === n ? ' class="on"' : '') + '>' + x + ' days</button>'; }).join('') + '</div></div>' +
@@ -3494,13 +3503,7 @@
       if (ringSel==='sleep' && r.total) more+=line('Sleep goal',SC.hm(OP.plan(S,cur).sleep*3600)+(S.roadmap && S.roadmap.on && S.roadmap.daily && S.roadmap.daily.sleep && S.roadmap.start<=cur ? ' · from your roadmap' : '')) + (isToday && dayDelta('total',cur) ? line('Time asleep',dayDelta('total',cur)) : '');
       if (ringSel==='sleep' && r.total) from+=line('Measured by',cap(srcName(r.sleepSource||r.src||'legacy')));
       if (ringSel==='readiness' && (r.hrv>0 || r.hrAvg>0 || r.hrLow>0)) from+=line('Heart readings',[r.hrv>0 ? 'HRV from '+readFrom(r.hrvSource||r.src,r.hrvCount) : 'No HRV for this night',r.hrAvg>0 || r.hrLow>0 ? 'Heart rate from '+readFrom(r.hrSource||r.src,r.hrCount) : 'No heart rate for this night'].join('. ')+'.');
-      if (ringSel === 'sleep' && r.total !== undefined && (r.deep !== undefined || r.rem !== undefined)) {
-        var awake = r.timeInBed !== undefined ? Math.max(0, r.timeInBed - r.total) : 0;
-        var light = r.light !== undefined ? r.light : Math.max(0, r.total - (r.deep || 0) - (r.rem || 0));
-        var st = [['Deep', r.deep || 0, 'var(--s-deep)'], ['REM', r.rem || 0, 'var(--s-rem)'], ['Light', light, 'var(--s-light)'], ['Awake', awake, 'var(--s-awake)']];
-        h += '<div class="stages" role="img" aria-label="Sleep stages">' + st.map(function (x) { return x[1] > 0 ? '<i style="flex:' + Math.round(x[1] / 60) + ';background:' + x[2] + '"></i>' : ''; }).join('') + '</div>' +
-          '<div class="stagekey">' + st.map(function (x) { return '<div><b style="color:' + x[2] + '">' + SC.hm(x[1]) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>';
-      }
+      if (ringSel === 'sleep' && r.total !== undefined) h += stageBar(r);
       made += '<div class="parts">';
       // Help is about tonight, so an earlier day's page doesn't give any.
       var lostBy = {}, used = {}, blank = []; if (isToday && s !== null) SC.to100(sel.parts).forEach(function (x, i) { if (x.lost >= PO.MIN_POINTS || !i && x.lost >= 1) lostBy[x.k] = i + 1; });
@@ -11941,6 +11944,8 @@
           walks = WK.run(S, LS, today());
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           S.ringRead = RING_READ;
+          // Once: stage estimates for the nights still on the phone that were saved without one. Nothing else of them changes.
+          if (SG && S.stagesRead !== SG.HOW) { try { RG.addStages(S.days, redo || !since ? out.days : RG.build(t, calWeight().kg, 0).days); S.stagesRead = SG.HOW; } catch (e) { } }
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;

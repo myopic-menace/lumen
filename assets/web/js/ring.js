@@ -371,6 +371,13 @@
       } else { r.total = Math.round(n.parts ? n.parts.reduce(function (s, p) { return s + p.e - p.s; }, 0) : r.timeInBed); r.sleepEstimated = true; }
     }
 
+    /* Lumen's own estimate of the stages and of lying awake (stages.js). It is kept apart from the measured fields, so time
+       asleep, the scores, patterns and Health Connect don't read it. */
+    if (r.stagesMissing && !n.cut) {
+      var ST = root.LumenStages || (typeof require === 'function' ? require('./stages.js') : null), se = ST && ST.read(ev, n);
+      if (se) r.stageEst = se;
+    }
+
     // Less than the night: known to be at least this long, so it is an estimate and has no score.
     if (n.cut) { r.nightCut = true; r.sleepEstimated = true; }
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
@@ -879,7 +886,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -939,7 +946,7 @@
         NIGHT_KEYS.forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
       if (r.resp !== undefined) delete rec.respHow;
@@ -975,6 +982,17 @@
     return now;
   }
 
+  /* Stage estimates for nights saved before Lumen could make them. Only the estimate is added, to the same night (both ends
+     within half an hour), and nothing else of the day changes. */
+  function addStages(days, built) {
+    var n = 0, near = function (a, b) { return Math.abs(Date.parse(a) - Date.parse(b)) <= 18e5; };
+    Object.keys(built).forEach(function (d) {
+      var b = built[d], r = days[d];
+      if (r && b.stageEst && r.stagesMissing && r.sleepSource === 'ring' && near(r.bedStart, b.bedStart) && near(r.bedEnd, b.bedEnd)) { r.stageEst = b.stageEst; n++; }
+    });
+    return n;
+  }
+
   // Before `day`, keep the night and naps of each built day and drop what belongs to the daytime.
   function nightsOnly(days, day) {
     Object.keys(days).forEach(function (d) {
@@ -985,7 +1003,7 @@
     return days;
   }
 
-  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, addStages: addStages, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);
