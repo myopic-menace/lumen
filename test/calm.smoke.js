@@ -13,7 +13,7 @@ const all = [];
 
 let A = open(); all.push(A); A.tab('today'); A.ring('activity'); let h = A.html(), B = open(); all.push(B); B.tab('today'); B.click('bsheet', 'move');
 check('Movement is one page, whichever way it is opened', /What 100 takes/.test(h) && B.text() === A.text() && !/data-act="bsheet" data-id="move"/.test(h), B.text());
-check('today and the last seven days are on it', /<div class="kicker">Today<\/div>/.test(h) && /Last 7 days/.test(h) && count(seen(h), /<b>Active calories<\/b>/g) === 1 && count(seen(h), /<b>Steps<\/b><i>/g) === 1, A.text());
+check('the score is the one number, with the day\'s calories and steps folded', !/kcal/.test(seen(h).split('class="parts"')[1]) && /Last 7 days/.test(h) && count(h, /<b>Active calories today<\/b>/g) === 1 && count(h, /<b>Steps today<\/b><i>/g) === 1, A.text());
 check('the week, the recap and the day mode wait in one fold', !/Cardio this week|Workout recap|Day mode/.test(seen(h)) && /Cardio this week/.test(h) && /data-act="au-week"/.test(h) && /data-act="bsheet" data-id="mode"/.test(h), seen(h).slice(-900));
 for (const k of ['readiness', 'sleep', 'activity']) { A.ring(k); check(k + ': one thing to try shows at most, the rest under What 100 takes', count(seen(A.html()), /<details class="pt-help"/g) <= 1, A.text()); }
 
@@ -28,7 +28,7 @@ const on = +/Remind me · (\d)/.exec(h)[1]; A.click('xwind'); check('and the cou
 A = open(); all.push(A); A.tab('trends');
 for (const k of ['sleep', 'heart', 'move']) { A.click('vtopic', k); h = A.html();
   const top = /class="hl-big"><span class="kicker">([^<·]+)/.exec(h)[1].trim(), rows = seen(h).split('class="hl-read"').slice(1);
-  check(k + ': the number on top is not listed again, and five readings show at most', rows.length <= 5 && !rows.some(r => r.includes('<b>' + top + '</b>')), top + ' ' + rows.length);
+  check(k + ': the number on top is not listed again, and five readings show at most', rows.length <= 5 && !rows.some(r => r.split('</button>')[0].includes('<b>' + top + '</b>')), top + ' ' + rows.length);
 }
 A.click('mopen', 'whole') ; h = A.html(); check('Whole health has one card when its next step is about the area shown', !/wh-one/.test(h) || !/class="glass card lr-big wh-next"/.test(h), A.text());
 check('no stray words anywhere', all.every(x => !x.errors.length && !/undefined|NaN|\[object/.test(x.text())), all.map(x => x.errors.join()).join());

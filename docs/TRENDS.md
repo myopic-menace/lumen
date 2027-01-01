@@ -28,6 +28,9 @@ The card has at most two rows:
 | Pinned numbers | Pinned in Every number (`S.trendPins`) |
 | When night colors start | Settings, Wind-down |
 
+The Movement score is the one number for movement (Everett's pick, Jan 2027): Today's tile and the Movement page say it with one word
+(`moveWord`), and the Health page opens with it. The day's active calories and steps are under This week and more; their goals are in Targets.
+
 Movement is one sheet (`moveNow` above the score's parts, `moveMore` folded under them). `bsheet:move` opens the same one.
 
 ## Calm by default

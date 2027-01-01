@@ -1818,22 +1818,23 @@
     var r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
     return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag : false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
   }
-  /* Movement is one page (Everett's pick, Jan 2027): moveNow() is today and the next session, over the score's own parts;
-     moveMore() is this week, fitness and the ways on, folded under them. */
+  /* Movement is one page (Everett's pick, Jan 2027): moveNow() is the next session, over the score's own parts;
+     moveMore() is today's calories and steps, this week, fitness and the ways on, folded under them. */
   function mvBar(label, now, goal, unit) {
     var n = function (v) { return fmtNum(Math.round(v)); }, has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
     return '<div class="mvrow"><span class="k"><b>' + esc(label) + '</b><i>' + esc((has ? n(now) + ' of ' : 'No reading yet · target ') + n(goal) + (unit ? ' ' + unit : '')) + '</i></span><span class="bar' + (f >= 1 ? ' done' : '') + (has ? '' : ' off') + '"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>';
   }
   function moveNow() {
-    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, rest = g.mode === 'rest', tn = gymOn() || rest ? null : trainingNext();
-    var h = '<div class="kicker">Today</div>' + (rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : mvBar('Active calories', calNow(r, d), g.cal, 'kcal') + (noSteps() ? '' : mvBar('Steps', r.steps, g.steps, '')));
+    var d = today(), g = OP.plan(S, d), rest = g.mode === 'rest', tn = gymOn() || rest ? null : trainingNext();
+    var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : '';
     var row = gymOn() ? gymLine() : tn ? moreLine('bsheet', 'train', 'lift', 'violet', (g.mode === 'push' ? 'Push session: ' : g.mode === 'mvd' ? 'Next session, optional: ' : 'Next session: ') + tn.name, tn.word + ' · ' + tn.plan) : gymLine();
     return h + (row ? '<div class="lines mvlines">' + row + '</div>' : '') + '<div class="kicker mv7">Last 7 days</div>' + why('A rest day costs nothing: the score counts the whole week. Active calories earn no points of their own.');
   }
   function moveMore() {
-    var d = today(), g = OP.plan(S, d), bar = mvBar, str = g.strength || 2, lifts = strongDays(weekDays()), hard = hardMin(weekDays()), list = sessions(d), h = '';
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, bar = mvBar, str = g.strength || 2, lifts = strongDays(weekDays()), hard = hardMin(weekDays()), list = sessions(d), h = '';
     var energy = energyNow(d).E, rest = g.mode === 'rest';
     h += list.map(function (e) { return line(e.activity || e.exercise || e.name, e.min ? e.min + ' min today' : 'Logged today'); }).join('');
+    if (!rest) h += mvBar('Active calories today', calNow(r, d), g.cal, 'kcal') + (noSteps() ? '' : mvBar('Steps today', r.steps, g.steps, ''));
     if (!rest && energy.known && energy.target !== null && !energy.met) h += '<p class="small muted mvnote">About a ' + energy.walk + ' min walk to the calorie target.</p>';
     if (!rest && !noSteps()) h += '<p class="small muted mvnote">Step goal: ' + esc(lcFirst(stepAutoText())) + '.</p>';
     var wb = weekBudget();
@@ -2550,8 +2551,8 @@
     // "Movement is behind this week: 16 of 250 min").
     var wb = weekBudget(), E = energyNow(d).E;
     if (wb.status === 'behind' && g.mode !== 'rest' && !roadFree()) return { text: 'Cardio is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: (E.known && E.met ? 'Today\'s active calories are on track. This counts cardio and workout minutes' + (hardMin(weekDays()) ? ', hard ones twice' : '') + '. ' : '') + budgetText(wb) };
-    if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes of brisk walking covers the ' + n(E.left) + ' active kcal left.', why: noticeWhy('active') }
-      : { text: 'Fit in a 20-minute walk.', sub: 'It takes about ' + n(E.left * 20 / E.walk) + ' off the ' + n(E.left) + ' active kcal left today.', why: noticeWhy('active') };
+    if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes, brisk enough to raise your Movement score.', why: noticeWhy('active') }
+      : { text: 'Fit in a 20-minute walk.', sub: 'A brisk one raises your Movement score.', why: noticeWhy('active') };
     var st = !S.sample && road().plan.steps[0]; if (!st || st.paused) return null;
     LV.use({ esc: esc, ic: ic });
     return { text: LV.NAMES[st.k] + '.', sub: LV.ask(st, { bed: bedNow().target }) };
@@ -2689,14 +2690,14 @@
   function weekSaid(W) {
     return 'Last 7 days: ' + W.map(x => WD[new Date(x.d + 'T12:00:00Z').getUTCDay()] + ' ' + (x.s === null ? 'no score' : x.s)).join(', ');
   }
-  /* A Sleep or Movement tile: the score with one short line, and the week under them. Movement's line is the day's active
-     calories against its goal, "212 / 400 kcal" (Ev, Dec 19: one line, as little text as it takes); its calorie bar is
-     in the Movement detail. Without a goal or a reading the line says so. */
+  /* A Sleep or Movement tile: the score with one short line, and the week under them. Movement's score is its one number
+     (Everett's pick, Jan 2027): however the day's movement came, it says whether it is enough. Active calories and steps
+     wait under This week and more on the Movement page. */
+  function moveWord(s) { return s >= 85 ? 'On track' : s >= 70 ? 'Nearly there' : 'Room to add'; }
   function skTile(k, d, r, sc, isToday) {
     var s = sc[k].score, name = k === 'sleep' ? 'Sleep' : 'Movement', sub;
     if (k === 'activity') {
-      var g = OP.plan(S, d), cal = calNow(r, d), known = Number.isFinite(cal) && cal >= 0, goal = g.mode !== 'rest' && g.cal > 0;
-      sub = known ? (g.mode === 'rest' ? 'Rest day · ' : '') + num(cal) + (goal ? ' / ' + num(g.cal) : '') + ' kcal' : g.mode === 'rest' ? 'Rest day' : isToday ? 'No active kcal yet' : 'Awaiting data';
+      sub = (OP.plan(S, d).mode === 'rest' ? 'Rest day' : '') || (s === null ? 'Not enough days yet' : moveWord(s));
     } else {
       var night = r.total > 0, asleep = night ? nightText(r) + napTxt(r) : '';
       sub = s !== null ? asleep || SC.band(s) : night ? asleep + (r.nightCut ? ' · ring stopped' : r.stagesMissing && r.sleepEstimated ? ' · too little heart data to score' : (r.sleepEstimated ? ', estimated' : '') + ' · no score') : waitText(isToday);
@@ -3074,7 +3075,7 @@
       if (isToday) h += sheetTop(ringSel);
       var sel = sc[ringSel], s = sel.score, maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
       var extra = ringSel === 'sleep' && r.total !== undefined ? nightText(r) : ringSel === 'activity' && !isToday && r.steps !== undefined ? fmtNum(Math.round(r.steps)) + ' steps' : '';
-      head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([SC.band(s, ringSel) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
+      head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([ringSel === 'activity' && s !== null ? moveWord(s) : SC.band(s, ringSel) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
       var from7 = '';
       // A night without stages is explained in full under "Where this comes from", so the score's short form of it is not said too.
       (ringSel === 'readiness' ? dayNotes(sc) : sel.notes).filter(function (n) { return !(r.stagesMissing && ringSel !== 'activity' && /^Estimated from the ring's heart readings/.test(n)); }).slice(0, 4).forEach(function (n) { if (/^Counts the last 7 days/.test(n)) from7 = n; else h += '<div class="note">' + esc(n) + '</div>'; });
@@ -3124,7 +3125,7 @@
       if (maker !== undefined && maker !== null) h += '<div class="makerscore">The ring maker\'s own score for this day: ' + esc(Math.round(maker)) + '</div>';
       if (ringSel === 'sleep' && r.total > 0) h += '<div class="lines sheet-more">' + moreLine('mopen', 'all', 'moon', 'teal', isToday ? 'Last night\'s numbers' : 'That night\'s numbers', lastNightLine(cur) || 'Every number from the night, and what came before bed') + '</div>';
       if (s !== null && scoredNew(ringSel === 'activity')) h += '<div class="lines sheet-more">' + moreLine('xscorecmp', '', 'info', 'aqua', 'Scoring has changed', 'See your last two weeks, before and now') + '</div>';
-      trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', noSteps() ? 'activeCal' : 'steps', 'Movement trends'];
+      trend = ringSel === 'readiness' ? ['recovery', 'readiness', 'Readiness trends'] : ringSel === 'sleep' ? ['sleep', 'sleep', 'Sleep trends'] : ['activity', 'actScore', 'Movement trends'];
     } else if (sheet === 'body') {
       head = badge('pulse', 'teal') + '<span class="k"><b>Body signals</b><i>' + (isToday ? 'Last night' : 'That night') + ', against your last two weeks</i></span>';
       h += '<div class="stats">' + vitals(r, cur).map(function (v) { return '<div class="stat well"><div class="l">' + esc(v[0]) + '</div><div class="n">' + esc(v[1]) + (v[2] ? ' <small>' + esc(v[2]) + '</small>' : '') + '</div><div class="d ' + v[3][1] + '">' + esc(v[3][0]) + '</div></div>'; }).join('') + '</div>';
@@ -3339,7 +3340,7 @@
   TM.vo2walk = { name: 'Cardio fitness from walks', say: 'cardio fitness from walks', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: function (d) { var f = fitOf(d); return f && f.day === d ? f.v : null; }, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   TM.cvAge = { name: 'Cardiovascular age (imported)', say: 'imported cardiovascular age', unit: 'years', tu: 'years', get: ringV('cvAge'), fmt: rnd, better: -1, pts: true, small: 1 };
   // 0.31: the rest of what a day holds, so every number has a place in Trends.
-  TM.actScore = { name: 'Movement score', say: 'movement score', unit: 'score', get: function (d) { return S.days[d] ? scores(d).activity.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
+  TM.actScore = { name: 'Movement score', say: 'movement score', unit: 'score', get: function (d) { return S.days[d] ? (d === today() ? liveScores(d) : scores(d)).activity.score : null; }, fmt: rnd, better: 1, pts: true, ptsUnit: ' points', small: 1.5 };
   TM.fatPct = { name: 'Body fat', say: 'body fat', unit: '%', tu: '%', get: function (d) { return sumOf(d).fatPct; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, ptsUnit: ' points', small: 0.3 };
   ['carbs', 'fat', 'fiber'].forEach(function (k) {
     TM[k] = { name: cap(k), say: k, unit: 'g recorded · partial logs included', tu: 'g', get: function (d) { var x = sumOf(d); return x.foods && x[k] !== null && x[k] !== undefined ? x[k] : null; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Least' };
@@ -4222,7 +4223,7 @@
     { k: 'sleep', n: 'Sleep', ic: 'moon', c: 'peri', m: 'total', keys: ['total', 'sleep', 'bed', 'eff', 'debt', 'sleep24', 'napMin', 'deep', 'rem'], score: 'sleep', wh: ['sleep'], t: ['Sleep'], more: [['mopen', 'tonight', 'Tonight', 'moon']] },
     { k: 'heart', n: 'Heart and recovery', s: 'Heart', ic: 'heart', c: 'rose', m: 'hrv', tag: 'HRV', keys: ['hrv', 'rhr', 'readiness', 'hrAvg', 'hrLow', 'recIdx', 'resp', 'tempDev', 'spo2', 'bdi', 'cvAge', 'stressMin', 'restoreMin'], score: 'readiness', wh: [], t: [], more: [] },
     { k: 'bp', n: 'Blood pressure', s: 'Pressure', ic: 'gauge', c: 'rose', wh: ['bp'], t: [], more: [], log: ['bp', 'Log blood pressure'] },
-    { k: 'move', n: 'Movement', ic: 'walk', c: 'violet', m: 'steps', tag: 'Steps', keys: ['steps', 'activeCal', 'exMin', 'z2Min', 'z45Min', 'actScore'], score: 'activity', wh: ['move'], t: ['Steps', 'Active calories', 'Cardio'], more: [['au-week', '', 'Workout recap', 'lift']], log: ['str', 'Log a workout'] },
+    { k: 'move', n: 'Movement', ic: 'walk', c: 'violet', m: 'actScore', tag: 'Steps', keys: ['actScore', 'steps', 'activeCal', 'exMin', 'z2Min', 'z45Min'], score: 'activity', wh: ['move'], t: ['Cardio'], more: [['au-week', '', 'Workout recap', 'lift']], log: ['str', 'Log a workout'] },
     { k: 'fit', n: 'Fitness and strength', s: 'Fitness', ic: 'lift', c: 'teal', m: 'vo2est', tag: 'Cardio fitness', keys: ['vo2est', 'vo2walk', 'vo2maker', 'liftSets', 'liftVol'], wh: ['fit', 'str'], t: ['Strength days'], more: [['mopen', 'gym', 'Gym plan', 'lift'], ['mopen', 'balance', 'Balance', 'walk'], ['au-week', '', 'Workout recap', 'lift']], log: ['str', 'Log a workout'] },
     { k: 'food', n: 'Food', ic: 'food', c: 'teal', m: 'protein', tag: 'Protein', keys: ['protein', 'kcal', 'fiber', 'carbs', 'fat', 'water', 'caffeine', 'alcohol'], wh: ['food'], t: ['Protein', 'Fiber'], more: [], log: ['food', 'Log food'] },
     { k: 'body', n: 'Weight and body', s: 'Weight', ic: 'scale', c: 'aqua', m: 'weight', keys: ['weight', 'fatPct'], wh: ['weight'], t: [], more: [], log: ['kg', 'Log weight'] },
@@ -7207,7 +7208,7 @@
     var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
-    if (mode !== 'mvd' && !late && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: fmtNum(Math.round(pg.cal - kc)) + ' active kcal to today\'s target', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    if (mode !== 'mvd' && !late && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: 'A brisk one raises your Movement score', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
