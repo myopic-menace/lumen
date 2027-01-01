@@ -344,7 +344,7 @@
       { v: sc.readiness.score === null ? '–' : String(sc.readiness.score), l: 'Readiness' },
       { v: r.total ? SC.hm(r.total) : '–', l: 'Sleep' },
       { v: hrv != null ? Math.round(hrv) + ' ms' : '–', l: 'HRV' },
-      { v: rest != null ? Math.round(rest) + ' bpm' : '–', l: r.hrRest !== undefined ? 'Resting HR' : 'Lowest HR' }],
+      { v: rest != null ? Math.round(rest) + ' bpm' : '–', l: 'Resting HR' }],
       asof: d === today() ? 'Last night' + (ringInfo && ringInfo.lastSync ? ' · synced ' + clock(LS.localStamp(new Date(ringInfo.lastSync)).slice(11)) : '') : 'Newest day: ' + nice(d, true),
       // The widget is drawn again while Lumen is closed: once the day has moved on, "Last night" would be wrong.
       day: today(), later: 'From ' + nice(d, true) + ' · open Lumen for newer' };
@@ -352,7 +352,7 @@
   /* 0.51 widgets. "Today's scores": readiness, sleep and movement with a word each. "Activity": the movement score
      and today's steps, active calories and cardio this week, each against its target. Read-only, like Health. */
   function scoreCells() {
-    var d = today(), r = S.days[d] || {}, sc = liveScores(d), word = function (s, k) { return s === null ? '' : SC.band(s, k); };
+    var d = today(), r = S.days[d] || {}, sc = liveScores(d), word = function (s, k) { return s === null ? '' : k === 'activity' ? moveWord(s) : SC.band(s, k); }; // the words Today uses
     if (S.sample) return { cells: [], asof: 'No ring data yet' };
     return { cells: ['readiness', 'sleep', 'activity'].map(function (k) {
       var s = sc[k].score;
@@ -364,12 +364,12 @@
     var n = function (v) { return fmtNum(Math.round(v)); }, pct = function (v, goal) { return v != null && goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0; };
     var rest = g.mode === 'rest', rows = [];
     if (!rest) {
-      if (r.steps != null || !noSteps()) rows.push({ l: 'Steps', v: r.steps != null ? n(r.steps) + ' of ' + n(g.steps) : 'of ' + n(g.steps), p: pct(r.steps, g.steps) });
-      rows.push({ l: 'Active', v: cal != null ? n(cal) + ' of ' + n(g.cal) + ' kcal' : 'of ' + n(g.cal) + ' kcal', p: pct(cal, g.cal) });
+      if (r.steps != null || !noSteps()) rows.push({ l: 'Steps', v: r.steps != null ? n(r.steps) + ' of ' + n(g.steps) : '– of ' + n(g.steps), p: pct(r.steps, g.steps) });
+      rows.push({ l: 'Active', v: cal != null ? n(cal) + ' of ' + n(g.cal) + ' kcal' : '– of ' + n(g.cal) + ' kcal', p: pct(cal, g.cal) });
     }
     rows.push({ l: 'Cardio', v: n(wb.done || 0) + ' of ' + n(wb.goal) + ' min/wk', p: pct(wb.done || 0, wb.goal) });
     var mv = (r.moves || []).length;
-    return { day: d, score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + SC.band(sc), rows: rows,
+    return { day: d, score: sc === null ? '–' : String(sc), word: rest ? 'Rest day' : sc === null ? 'Movement' : 'Movement · ' + moveWord(sc), rows: rows,
       asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? syncedAt() : 'Today' };
   }
   // When the ring was last read: the time today, the day once it isn't.
