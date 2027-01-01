@@ -1146,7 +1146,12 @@
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
   var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', vo2walk: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min' };
+  var MSHEET = { bp: 'bp', kg: 'weight', mood: 'checkin', gut: 'bath', drink: 'drink', symptom: 'symptom' };
+  // A number with nothing in it yet offers the sheet that logs it.
+  var MLOG = { weight: ['kg', 'Log weight'], fatPct: ['kg', 'Log weight'], kcal: ['food', 'Log food'], protein: ['food', 'Log food'], energy: ['mood', 'Check in'], stress: ['mood', 'Check in'],
+    water: ['drink', 'Log a drink'], caffeine: ['drink', 'Log a drink'], alcohol: ['drink', 'Log a drink'], stool: ['gut', 'Log a visit'], bm: ['gut', 'Log a visit'], urine: ['gut', 'Log a visit'], pee: ['gut', 'Log a visit'],
+    careSym: ['symptom', 'Log a symptom'], careSev: ['symptom', 'Log a symptom'] };
   /* 0.83: skin temperature in the unit the person reads. The ring and every import keep it in °C; with US units it is
      shown in °F, like weight in pounds and water in fluid ounces. It is a difference from the person's own usual, so
      it scales by 1.8 and never adds 32. tempText: "+0.4", "−0.2", "0.0". */
@@ -1331,6 +1336,7 @@
     }
     if (k === 'total' && r.total) ways.push('<button class="qr" data-ring="sleep"><b>Sleep score</b><i>' + (scores(d).sleep.score ?? '–') + '</i>' + CHEV + '</button>');
     have = have.filter(function (x) { return x !== k; });
+    if (v == null && MLOG[k]) ways.unshift(quietRow('mwhgo', MLOG[k][0], MLOG[k][1]));
     h += quietCard(ways.concat(quietRow('vmoves', '', 'What affects it'), quietFold('mother', 'Other numbers', have.length, have.map(function (x) { return quietRow('mopen', x, TM[x].name); }).join(''))));
     if (sheet) h += sheetHtml(S.days[d] || {}, d === today() ? liveScores(d) : scores(d), d === today());
     return h;
@@ -2334,7 +2340,7 @@
       var es = o.done ? LS.forDay(S, o.d) : [], lifts = es.filter(function (e) { return e.type === 'strength'; }).length, tr = o.done && trainOf(o.d) || {};
       var sub = o.done ? 'Done · ' + (o.kind === 'lift' && lifts ? lifts + (lifts === 1 ? ' exercise' : ' exercises') : Math.round(o.kind === 'lift' ? tr.str : tr.mod + tr.vig) + ' minutes') : o.moved ? 'Nothing to catch up on' : o.past && o.kind !== 'free' ? 'Not done' : '';
       return '<div' + (o.d === nd ? ' class="t"' : '') + '><i>' + WD[(GP.dow(o.d) + 1) % 7].slice(0, 3) + '</i><span><b>' + (o.done ? gymDid(o.kind, o.d) : o.kind === 'free' ? 'Free' : gymName(o.today && G ? G.kind : o.kind)) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (o.done ? ic('check') : '') + '</div>';
-    }).join('') + '</div>'), quietRow('mopen', 'balance', 'Balance and mobility', balDone(nd) ? 'Done today' : warm && warm.at && Date.now() - warm.at <= 90 * 6e4 && !gymRest() ? 'You’re warm, 5 min' : '5 min'), bench]);
+    }).join('') + '</div>'), quietRow('mopen', 'balance', 'Balance and mobility', balDone(nd) ? 'Done today' : warm && warm.at && Date.now() - warm.at <= 90 * 6e4 && !gymRest() ? 'Warm now, 5 min' : '5 min'), bench]);
   }
   // What a Push day's extra is worth if one day a week goes that way, in the score's own terms.
   function pushWorth(R, o) {
@@ -3321,7 +3327,7 @@
     if (k === 'sleep') {
       if (QZ.setupDone(S) || bedNow().from !== 'setup') { var bn = bedNow(), w = cbWindow(); h.push(quietRow('mopen', 'tonight', 'Tonight', w ? 'Sleep window ' + shortClock(w.start) + '–' + clockMin(w.end) : 'Bed ' + clockMin(bn.start).replace(/ [AP]M$/, '') + '–' + clockMin(bn.end))); }
       var d = SC.debt(S.days, cur, sleepNeedH(cur)); if (d && d.min >= DEBT_SAY) h.push(quietRow('mopen', 'debt', 'Sleep debt', SC.hm(d.min * 60) + ' over two weeks' + (SC.slept(S.days[cur]) === null ? ', last night not counted' : '')));
-    } else if (k === 'readiness') { var t = stressLine(cur); if (t) h.push(quietRow('mopen', 'stressMin', 'Stress and recovery', esc(t))); }
+    } else if (k === 'readiness') { var t = stressLine(cur); if (t) h.push(quietRow('mopen', 'stressMin', 'Stress', esc(t))); }
     return h;
   }
   function sheetHtml(r, sc, isToday) {
@@ -4942,6 +4948,13 @@
   // o.still: nothing to touch. o.rest: readings from another source than the average uses (CL.compare): drawn
   // fainter and never joined to the main line, so a change of device shows as what it is and hides no night.
   // 0.88 Moonglass: lines and bars draw in the palette (#skChart in index.html), whatever the metric; `color` is kept for callers.
+  // The three numbers beside a chart. A narrow range would round to the same one twice, so then only whole steps, or each label once.
+  function sideTicks(lo, hi, ax) {
+    var g = [0.1, 0.5, 0.9].map(function (f) { return lo + (hi - lo) * f; }), once = function (l) { return l.filter(function (v, i) { return l.findIndex(function (u) { return ax(u) === ax(v); }) === i; }); };
+    if (once(g).length === g.length) return g;
+    var whole = []; for (var i = Math.ceil(lo); i <= hi && whole.length < 4; i++) whole.push(i);
+    return whole.length > 1 && once(whole).length === whole.length ? whole : once(g);
+  }
   function tchart(k, a, list, color, o) {
     o = o || {};
     var m = TM[k], rest = o.rest || [], vals = a.pts.map(function (p) { return p.v; }), seen = vals.concat(rest.map(function (p) { return p.v; }), o.goal ? [o.goal] : []), lo = Math.min.apply(null, seen), hi = Math.max.apply(null, seen), ax = m.ax || m.fmt, bars = m.bar && !o.line;
@@ -4956,7 +4969,7 @@
     var svg = '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.name) + ' over ' + list.length + ' days, ' + (a.n + rest.length) + ' recorded">' + DEFS;
     if (o.area) svg += '<defs><linearGradient id="trend-fill" x2="0" y2="1"><stop stop-color="var(--sk-a2)" stop-opacity=".25"/><stop offset="1" stop-color="var(--sk-a2)" stop-opacity="0"/></linearGradient></defs>';
     if (o.left) { var ticks = axisTicks(k, lo, hi), tl = axisLabels(k, ticks); ticks.forEach(function (g, gi) { svg += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(255,255,255,.09)"/><text class="ax" x="0" y="' + (y(g) + 3.5).toFixed(1) + '">' + esc(tl[gi]) + '</text>'; }); }
-    else [0.1, 0.5, 0.9].forEach(function (f) { var g = lo + (hi - lo) * f; svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(255,255,255,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
+    else sideTicks(lo, hi, ax).forEach(function (g) { svg += '<line x1="0" x2="' + PW + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="rgba(255,255,255,.09)"/><text class="ax" x="' + W + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end">' + esc(ax(g)) + '</text>'; });
     if (m.band && a.n >= 7) {
       var sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - a.avg) * (v - a.avg); }, 0) / (a.n - 1));
       svg += '<rect x="' + X0 + '" y="' + y(a.avg + sd).toFixed(1) + '" width="' + PW + '" height="' + Math.max(1, y(a.avg - sd) - y(a.avg + sd)).toFixed(1) + '" fill="color-mix(in srgb, var(--sk-a1) 12%, transparent)" rx="5"/>';
@@ -5248,7 +5261,7 @@
   }
   function forecastCard(F) {
     var last = S.days[today()], t = NT.forecastText(F), g = OP.plan(S, today());
-    var h = '<div class="glass card ntf"><span class="kicker"><em class="tagk fc">Forecast</em> tonight</span><h2>' + esc(t.head) + '</h2>' + (t.range ? '<p class="ntsize">' + esc(t.range) + '</p>' : '') + '<p class="small muted">' + esc(t.text) + '</p>';
+    var h = '<div class="glass card ntf"><span class="kicker"><em class="tagk fc">Forecast</em> tonight</span><h2>' + esc(t.head) + '</h2>' + (t.range ? '<p class="ntsize">' + esc(t.range) + '</p>' : '') + why(esc(t.text));
     h += '<div class="ntrows">' +
       '<div><em class="tagk obs">Observed</em><b>' + (last && last.total > 0 ? esc(NT.hm(last.total / 3600)) : '—') + '</b><i>' + (last && last.total > 0 ? 'last night, ' + (last.sleepFrom || last.sleepEstimated ? 'estimated' : 'measured') : 'last night is not in yet') + '</i></div>' +
       '<div><em class="tagk fc">Forecast</em><b>' + esc(NT.hm(F.value)) + '</b><i>tonight, an estimate</i></div>' +
@@ -13799,11 +13812,11 @@
     if (a === 'mwhgo') {
       if (id === 'check') { metAct('mopen', 'checks'); return true; }
       if (id === 'blood') safetyAct('labs');
-      else if (id === 'bp') { openLogDay(today()); bpOpen(); }
-      else if (id === 'kg') { openLogDay(today()); logAct('ladd', 'weight'); }
+      // The same short sheets the plus on Log opens.
+      else if (MSHEET[id]) { openLogDay(today()); llOpen(MSHEET[id]); render(); }
       else if (id === 'teeth') L.runAction('careoral');
       else if (id === 'sleep') metAct('mopen', 'tonight');
-      else { openLogDay(today()); wHide = false; flowAct('fopen', { str: 'move', food: 'food', mood: 'checkin', gut: 'bath' }[id] || 'checkin'); render(); }
+      else { openLogDay(today()); wHide = false; flowAct('fopen', { str: 'move', food: 'food' }[id] || 'checkin'); render(); }
       return true;
     }
     return false;
