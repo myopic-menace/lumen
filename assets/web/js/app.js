@@ -5199,7 +5199,7 @@
     return a && a.score !== null && b.score !== null ? [a.score, b.score] : null;
   }
   // The day the rules last changed, and a line under every chart of a score for three months after it.
-  var SCORED = '2026-12-27', SCORED_LONG = '2027-01-01';
+  var SCORED = '2026-12-27', SCORED_LONG = '2026-12-31';
   function scoredNote(long) { var at = long ? SCORED_LONG : SCORED; return today() < SC.addDays(at, 90) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(at, true) + ', past days too</button>' : ''; }
   function pairAvg(list) { var n = list.length; return n ? list[0].map(function (_, i) { return Math.round(list.reduce(function (t, v) { return t + v[i]; }, 0) / n); }) : null; }
   function scoreCompare() {
