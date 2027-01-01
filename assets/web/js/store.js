@@ -78,7 +78,8 @@
       { k: 'name', label: 'What', kind: 't', req: true },
       { k: 'min', label: 'Minutes', kind: 'n', min: 1, max: 1440, unit: 'min' },
       { k: 'kcal', label: 'Calories', kind: 'n', min: 0, max: 10000, unit: 'kcal' },
-      { k: 'effort', label: 'Effort (1 to 10)', kind: 'n', min: 1, max: 10 }] },
+      { k: 'effort', label: 'Effort (1 to 10)', kind: 'n', min: 1, max: 10 },
+      { k: 'muscle', label: 'Muscles (0 no, 1 some, 2 hard)', kind: 'n', min: 0, max: 2, hide: true }] }, // only when the person set it: muscle.js
     cardio: { label: 'Cardio', title: 'activity', fields: [
       { k: 'activity', label: 'What', kind: 't', req: true, pick: 'cardio' },
       { k: 'min', label: 'Minutes', kind: 'n', req: true, min: 1, max: 1440, unit: 'min' },
@@ -86,6 +87,7 @@
       { k: 'effort', label: 'Effort (1 easy to 10 all out)', kind: 'n', min: 1, max: 10 },
       { k: 'source', label: 'Source', kind: 'o', opts: ['manual', 'device'], hide: true },
       { k: 'out', label: 'Outside', kind: 'b', hide: true },
+      { k: 'muscle', label: 'Muscles (0 no, 1 some, 2 hard)', kind: 'n', min: 0, max: 2, hide: true },
       { k: 'note', label: 'Note', kind: 't' }] },
     // Sets: [{ reps, kg, side }]. mode: total (the whole external load), perHand (each dumbbell or
     // hand), bodyweight (no external load: reps and variant only, no volume).
@@ -375,6 +377,7 @@
   }
 
   /* ---------- log entries ---------- */
+  // opts.once: a supplement or medicine taken this time only. It does not join the list, which would ask for it every day.
   function add(S, type, fields, opts) {
     opts = opts || {};
     var T = TYPES[type];
@@ -390,7 +393,7 @@
     if (type === 'food' && e.name) { var known = foodCalled(S, e.name); if (known && String(known.name).toLowerCase() !== e.name.toLowerCase()) e.name = known.name; } // renamed since
     if (type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     S.log.push(e); touch();
-    if (type === 'food' || type === 'supplement' && !e.skipped) remember(S, type, e, now);
+    if (type === 'food' || type === 'supplement' && !e.skipped && !opts.once) remember(S, type, e, now);
     if (type === 'food') cafSync(S, e, now);
     return e;
   }
@@ -417,6 +420,7 @@
       if (!(reps >= 0 && reps <= 1000)) throw new Error('Check the reps');
       if (mode !== 'bodyweight' && x.kg !== undefined && x.kg !== '' && x.kg !== null) { var kg = +x.kg; if (!(kg >= 0 && kg <= 1000)) throw new Error('Check the load'); o.kg = Math.round(kg * 1000) / 1000; }
       if (x.side === 'L' || x.side === 'R') o.side = x.side;
+      if (x.secs > 0 && x.secs <= 7200) o.secs = Math.round(x.secs); // a hold, such as a plank
       // What the set was meant to be, and how it felt: the gym plan sizes the next session from both (gymplan.js).
       if (x.goal > 0 && x.goal <= 1000) o.goal = Math.round(x.goal);
       if (x.feel === 'easy' || x.feel === 'ok' || x.feel === 'hard') o.feel = x.feel;
@@ -1152,7 +1156,7 @@
     var tr = [];
     of('cardio').forEach(function (e) { tr.push([e.day, time(e), 'cardio', e.activity, '', '', '', '', '', '', '', e.min, e.km, e.km === undefined ? '' : r1(e.km, US.km[1]), e.effort, e.source || 'manual', e.note]); });
     of('strength').forEach(function (e) { (e.sets || []).forEach(function (x, i) {
-      tr.push([e.day, time(e), 'strength', e.exercise, e.variant, e.mode || 'total', i + 1, x.side, x.reps, x.kg, x.kg === undefined ? '' : r1(x.kg, US.kg[1]), '', '', '', e.effort, 'manual', i ? '' : e.note]);
+      tr.push([e.day, time(e), 'strength', e.exercise, e.variant, e.mode || 'total', i + 1, x.side, x.reps, x.kg, x.kg === undefined ? '' : r1(x.kg, US.kg[1]), x.secs ? Math.round(x.secs / 0.6) / 100 : '', '', '', e.effort, 'manual', i ? '' : e.note]);
     }); });
     of('workout').forEach(function (e) { tr.push([e.day, time(e), 'workout', e.name, '', '', '', '', '', '', '', e.min, '', '', e.effort, 'manual', '']); });
     put('lumen-training.csv', 'text/csv', csv(['date', 'time', 'type', 'exercise', 'variant', 'load_counted', 'set', 'side', 'reps', 'load_kg', 'load_lb', 'minutes', 'distance_km', 'distance_mi', 'effort', 'source', 'note'],
