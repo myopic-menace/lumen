@@ -49,4 +49,9 @@ A = open(F); A.click('llkind', 'food'); check('no Done before anything', !/Done/
 check('the sheet stays and counts', sheet(A) && live(A, 'food').length === 3 && /×2/.test(A.text()) && /Done · 400 kcal/.test(A.text()), A); A.undo(); check('Undo takes the last one off the count', live(A, 'food').length === 2 && /Done · 300 kcal/.test(A.text()), A);
 A.click('llshut'); check('Done closes it', !sheet(A) && live(A, 'food').length === 2, A); A.click('llkind', 'food'); check('the next time starts at none', !/Done/.test(A.text()), A);
 check('no errors', !A.errors.length, A);
+
+// Labs: a gym best isn't a blood test.
+const L = base(); [['LDL cholesterol', 96, 'mg/dL'], ['Grip strength', 44, 'kg'], ['Caffeinated drinks', 2, 'drinks']].forEach(x => LS.add(L, 'metric', { name: x[0], value: x[1], unit: x[2] }, { at: '2026-03-10T09:00' }));
+A = open(L); A.click('fopen', 'care'); A.click('fkgo', 'labs'); { const t = A.html().split('Other numbers · 2'); check('other numbers wait in a fold under the lab results', t.length === 2 && /LDL/.test(t[0]) && !/Grip|Caffeinated/.test(t[0]) && /Grip/.test(t[1]) && /Caffeinated/.test(t[1]), A); }
+A.click('fklabadd'); check('and aren’t offered as results', !/quickpick[\s\S]*(?:Grip|Caffeinated)[\s\S]*lf-preset/.test(A.html().split('<select')[0] + 'lf-preset') && /LDL cholesterol<\/button>/.test(A.html()), A);
 console.log(n + ' calmer Log checks passed');
