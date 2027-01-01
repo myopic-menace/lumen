@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.151.2** · [Fixes from a full day of use](releases/notes-0.151.2.md)
+
 **0.151.1** · [The ring log as a file](releases/notes-0.151.1.md)
 
 **0.151.0** · [Nine quieter screens](releases/notes-0.151.0.md)
