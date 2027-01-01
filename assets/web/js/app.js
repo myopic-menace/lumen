@@ -3046,14 +3046,15 @@
     const rows=IN.compare(S,{sleep:d=>S.days[d]?.total>0&&srcOf('total',d)===ss?S.days[d].total/60:null,hrv:d=>TM.hrv.get(d)!=null&&srcOf('hrv',d)===hs?TM.hrv.get(d):null},end,discoveryDays)
       .filter(q=>q.id.startsWith(sleep?'tagSleep:':'tagHrv:')).sort((a,b)=>Number(!!a.suppressed)-Number(!!b.suppressed)||b.used-a.used);
     const fmt=v=>sleep?SC.hm(v*60):Math.round(v)+' ms', gapOf=q=>Math.round(q.groups[0].mean)-Math.round(q.groups[1].mean); // between the two numbers shown
+    const even=q=>Math.abs(q.diff)<=OP.bar(q.df+1)*q.se; // the same bar as everything else that is looked for
     return panelHead('Discoveries')+'<div class="seg">'+['sleep','hrv'].map(k=>'<button class="'+(discoveryMetric===k?'on':'')+'" data-act="au-metric" data-id="'+k+'">'+(k==='sleep'?'Time asleep':'Overnight HRV')+'</button>').join('')+'</div>'+
       '<div class="chips">'+[30,60,90].map(n=>'<button class="chip '+(discoveryDays===n?'on':'')+'" data-act="au-period" data-id="'+n+'">'+n+' days</button>').join('')+'</div>'+
-      '<p class="small muted">Each tag is compared with the night that followed. A difference is a hint, not proof of cause.</p>'+
+      '<p class="small muted">Each tag is compared with the night that followed. Small differences can be chance. A clear one is still a hint, not proof.</p>'+
       (rows.length?rows.map(q=>{
         const title=q.question.slice(0,q.question.lastIndexOf(':'));
         const high=Math.max(1,...q.groups.map(g=>g.mean));
         return '<section class="glass card au-result"><h2>'+esc(title)+'</h2>'+
-          (q.suppressed?'<p>Need '+IN.MIN_N+' measured nights on each side.</p>':'<strong>'+(gapOf(q)>0?'+':gapOf(q)<0?'−':'')+fmt(Math.abs(gapOf(q)))+(sleep?' sleep':' HRV')+'</strong>')+
+          (q.suppressed?'<p>Need '+IN.MIN_N+' measured nights on each side.</p>':even(q)?'<strong>No clear difference</strong>':'<strong>'+(gapOf(q)>0?'+':gapOf(q)<0?'−':'')+fmt(Math.abs(gapOf(q)))+(sleep?' sleep':' HRV')+'</strong>')+
           q.groups.map(g=>'<div class="between">'+g.label+' · '+g.n+(g.n===1?' night':' nights')+'<b>'+(q.suppressed?Math.max(0,IN.MIN_N-g.n)+' needed':fmt(g.mean))+'</b></div>'+
             '<div class="bar wide"><i style="width:'+100*Math.min(1,q.suppressed?g.n/IN.MIN_N:g.mean/high)+'%"></i></div>').join('')+
           '<details class="more"><summary>How this was counted</summary>'+nice(q.period.from,true)+' – '+nice(end,true)+' · '+q.used+(q.used===1?' night':' nights')+', including '+q.assumed+' from tag defaults. Days with no answer and no default are left out.</details></section>';

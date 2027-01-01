@@ -43,6 +43,7 @@ node test/logic.test.js
 node test/css.test.js
 TZ=America/Denver node test/optimization.test.js
 node test/patterns.test.js
+for t in alike food health discover; do TZ=America/Denver node test/math-$t.test.js | tail -1; done
 node test/store.test.js | tail -1
 node test/past.test.js | tail -1
 node test/calm.test.js | tail -1
@@ -118,9 +119,6 @@ TZ=America/Denver node test/activity.test.js | tail -1
 TZ=America/Denver node test/activity.smoke.js | tail -1
 TZ=America/Denver node test/everyday.smoke.js | tail -1
 TZ=America/Denver node test/polish.smoke.js | tail -1
-TZ=America/Denver node test/math-alike.test.js | tail -1
-TZ=America/Denver node test/math-food.test.js | tail -1
-TZ=America/Denver node test/math-health.test.js | tail -1
 TZ=America/Denver node test/helps.smoke.js | tail -1
 TZ=America/Denver node test/gadgetbridge.test.js | tail -1
 node test/adddays.test.js | tail -1

@@ -79,6 +79,7 @@
   }
 
   /* read: { sleep(day) -> score or null, hrv(day) -> ms or null }. period: days back from `end`. */
+  function spare(list) { var m = mean(list); return list.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (list.length - 1); } // sample variance
   function compare(S, read, end, period) {
     period = period || 90;
     var start = addDays(end, -(period - 1)), out = [];
@@ -100,6 +101,10 @@
       if (A.length < MIN_N || B.length < MIN_N) r.suppressed = 'Not enough yet: each side needs ' + MIN_N + ' days with both things logged (now ' + A.length + ' and ' + B.length + ').';
       else {
         r.diff = r.groups[0].mean - r.groups[1].mean;
+        // The difference's standard error and how many free values it rests on (Welch), for telling it from chance.
+        var va = spare(A) / A.length, vb = spare(B) / B.length;
+        r.se = Math.sqrt(va + vb);
+        r.df = va + vb > 0 ? (va + vb) * (va + vb) / (va * va / (A.length - 1) + vb * vb / (B.length - 1)) : A.length + B.length - 2;
         r.note = 'A pattern to test, not a cause. Other things can differ on these days.';
       }
       out.push(r);

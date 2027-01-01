@@ -7,7 +7,7 @@
 - Blood pressure uses one 30-day window everywhere and is judged only from three days of readings. Lab ranges with several bands are read correctly.
 - Your usual, sleep debt, weekly and monthly look-backs, and experiments compare only nights measured the same way. When they can't be compared, Lumen says so.
 - Time in bed no longer counts as time asleep. Today's unfinished steps, calories and stress time stay out of averages.
-- A best bedtime, and what helps you, are named only when they clearly stand out from chance.
+- A best bedtime, what helps you, and Discoveries are named only when they clearly stand out from chance.
 - Your ideal bedtime leaves enough time for your sleep goal.
 - Share with AI leaves out old to-dos, says since when a supplement was logged, and lists nights away and nightly habits once.
 

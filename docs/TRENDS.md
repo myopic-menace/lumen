@@ -86,7 +86,7 @@ suggestion, the forecast when it has beaten the plain average, what holds up, an
 - A night that is only a time in bed (`sleepEstimated`) is shown, drawn fainter and never averaged in as time asleep.
 - Unfinished totals (steps, calories, stress time) leave today out. Per-week counts are divided by finished days.
 - When the time before was measured another way, a look-back says "measured differently" and names no change.
-- A tip from a person's own nights has to clear a bar that grows with how many things were compared and how few nights there are (`bar` in optimize.js, `tbar` in personal.js, `chance` in visit.js, `stands` in bedtime.js). With nothing going on, each is wrong a few times in a hundred. test/math-alike.test.js checks that.
+- A tip from a person's own nights has to clear a bar that grows with how many things were compared and how few nights there are (`bar` in optimize.js, `tbar` in personal.js, `chance` in visit.js, `stands` in bedtime.js, `even` in Discoveries). With nothing going on, each is wrong a few times in a hundred. test/math-alike.test.js checks that.
 - Blood pressure is judged everywhere by the newest 7 days with readings in the last 30, from 3 days on (`pressure` in watch.js). A change compares two averages that share no day.
 - A lab's printed bands are read by name: the one called normal is the range (`bounds` in longlabs.js).
 
