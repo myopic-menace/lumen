@@ -4,7 +4,7 @@
    level(entry): 0 no, 1 some, 2 hard (the big muscles against a real load). The entry's own `muscle` when the person
    set it, otherwise what its name usually means. The guess is never saved, so it can get better later without
    looking like something the person chose.
-   Strength in Longevity reads it. Plain JS, no DOM. */
+   Longevity and Movement read it (longevity.js train). Plain JS, no DOM. */
 (function (root) {
   'use strict';
   var WORDS = ['No', 'Some', 'Hard'];

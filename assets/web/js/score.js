@@ -18,7 +18,7 @@
     { k: 'Short sleep', w: 'Readiness limit', t: 'Under 6 h 30 min of sleep, naps included, readiness stops at a limit: 85 after 6 h, 55 after 5 h and 45 after 4 h. HRV barely notices a short night, but attention and reaction time do.', src: 'Van Dongen et al., 2003 (short sleep and attention). The limits are Lumen\'s own' },
     { k: 'Two warning signs', w: 'Readiness limit', t: 'When two of temperature, breathing, heart rate and HRV point to illness on the same night, and one of them is temperature or breathing, readiness stops at 40. Heart rate and HRV alone move together on many healthy nights, so they never do that. Drinks the evening before are mentioned, but do not lift the limit.', src: 'Mason et al., 2022 (temperature and breathing lead). The limit is Lumen\'s own' },
     { k: 'Aerobic minutes', w: 'Movement 40%', t: 'The last 7 days. 450 moderate minutes is full marks, with each hard minute counting as two. 150 earns 50 and 300 earns 85. Zone 2 and zone 3 count as moderate, zones 4 and 5 as hard. A brisk walk counts as moderate even with a low heart rate, once the ring or its pace (3 mph or 4.8 km/h) shows it was brisk. More than 450 adds nothing.', src: 'Lee et al., 2022 (116,221 adults over 30 years)' },
-    { k: 'Strength', w: 'Movement 25%', t: '90 minutes over 7 days is full marks, 60 earns 85 and 40 earns 65. Sets logged without a time count as 3 minutes each.', src: 'Momma et al., 2022; three US cohorts in BJSM, 2026' },
+    { k: 'Strength', w: 'Movement 25%', t: '90 minutes over 7 days is full marks, 60 earns 85 and 40 earns 65. Sets logged without a time count as 3 minutes each. Other work that builds muscle counts too: hard work like shoveling in full, lighter work half.', src: 'Momma et al., 2022; three US cohorts in BJSM, 2026' },
     { k: 'Steps', w: 'Movement 20%', t: 'An average of 10,000 a day is full marks, 8,000 earns 85. From age 60, 8,000 is full marks. Rest days are left out of the average.', src: 'Paluch et al., Lancet Public Health 2022' },
     { k: 'Hard minutes', w: 'Movement 15%', t: '75 minutes over 7 days is full marks, 30 earns 60.', src: 'Lumen, from Lee et al., 2022' },
     { k: 'Active calories', w: 'No points', t: 'Shown against your goal, but they earn nothing: rings estimate them poorly and no study here ties them to a longer life.', src: 'Kristiansson et al., 2023 (ring accuracy)' }
@@ -55,7 +55,8 @@
     onset: [[21, 85], [21.85, 100], [23.65, 100], [24, 88], [25, 60], [26, 35], [28, 0]],
     spread: [[15, 100], [30, 85], [45, 65], [60, 45], [90, 15], [120, 0]],
     steady: [[20, 100], [30, 92], [45, 75], [60, 50], [90, 20], [120, 0]],
-    hr: [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 10], [80, 0]],
+    hr: [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 22], [85, 8], [95, 0]],
+    hr147: [[47, 100], [51, 90], [56, 75], [61, 58], [66, 40], [75, 10], [80, 0]], // up to 0.147, for the before and now page
     z: [[-3, 0], [-2, 25], [-1, 55], [0, 78], [1, 100]],
     temp: [[0.3, 100], [0.5, 75], [1, 20], [1.5, 0]],
     resp: [[0.5, 100], [1, 70], [2, 20], [3, 0]],
@@ -309,7 +310,7 @@
        not more recovered this morning. How low it runs is in Longevity. The floor is the wobble of an ordinary night. */
     function hrPart(min, floor) {
       if (hBase.length < min) return null;
-      return old ? clamp(curve(hr, C.hr) - 9 * Math.max(0, hr - mean(hBase)), 0, 100) : curve((mean(hBase) - hr) / Math.max(sd(hBase) || 0, floor), C.z);
+      return old ? clamp(curve(hr, C.hr147) - 9 * Math.max(0, hr - mean(hBase)), 0, 100) : curve((mean(hBase) - hr) / Math.max(sd(hBase) || 0, floor), C.z);
     }
     function zOf(v, floor) { return (v - mean(vBase)) / Math.max(sd(vBase) || 0, floor); }
     var hrS = hr ? hrPart(7, 1.5) : null, nightS = null, weekS = null, weekV = '–';
@@ -390,16 +391,17 @@
   function movement(days, day, goals, frac) {
     goals = goals || {};
     var live = frac !== null, num = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; };
-    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, any = false, on7 = { eq: 0, vig: 0, str: 0 };
+    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, any = false, short = 0, on7 = { eq: 0, vig: 0, str: 0 };
     for (var i = 0; i < (live ? 8 : 7); i++) {
       var d = addDays(day, -i), w = i === 7 ? 1 - frac : 1; if (!(w > 0)) continue;
-      var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), rest = !!(goals.restOn && goals.restOn(d)), rd = s !== null || num(r.activeCal) !== null;
+      var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), part = s !== null && !!(goals.stepsShort && goals.stepsShort(d)), rest = !!(goals.restOn && goals.restOn(d)), rd = s !== null || num(r.activeCal) !== null;
       if (t) {
         mod += w * (t.mod || 0); vig += w * (t.vig || 0); str += w * (t.str || 0); if (t.mod || t.vig || t.str) any = true;
         if (rd || i === 0 && live) { on7.eq += w * ((t.mod || 0) + 2 * (t.vig || 0)); on7.vig += w * (t.vig || 0); on7.str += w * (t.str || 0); }
       }
       // Today's steps count for the part of the day that has passed, so an early hour never reads as a quiet day.
-      if (s !== null && !rest) { steps += w * s; stepW += i === 0 && live ? frac : w; }
+      if (part && !rest) short++;
+      else if (s !== null && !rest) { steps += w * s; stepW += i === 0 && live ? frac : w; }
       if (i === 0 && live) had += frac;
       else if (rd) had += w;
       if (i < 7 && (rd || t)) seen++;
@@ -423,7 +425,8 @@
     if (avg === null && !any) { notes.push('No steps and no workouts came in for these 7 days, so there is nothing to score.'); return x; }
     if (up > 1 && read < 7) notes.push('Only ' + read + ' of these 7 days have readings, so they stand in for the whole week. This is an early estimate.');
     if (!any) notes.push('No workout is recorded in these 7 days. If you did one, log it and its points come in.');
-    if (avg === null) notes.push('No step count came in, so the other parts share its points.');
+    if (short) notes.push((short === 1 ? 'One day\'s' : short + ' days\'') + ' steps are left out: your phone missed most of a walk, so the count is not the whole day.');
+    if (avg === null && !short) notes.push('No step count came in, so the other parts share its points.');
     x.score = whole100(combine(parts), parts, ['Steps']);
     return x;
   }

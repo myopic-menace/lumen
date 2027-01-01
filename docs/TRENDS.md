@@ -32,6 +32,18 @@ The card has at most two rows:
 Calories, then one line for each thing still due. Later today and what is logged are folded (`ll.later`, `ll.done`), and
 adding something is the row of symbols at the bottom.
 
+Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
+
+- The plus starts with the eight kinds logged most (`llFront`); Everything else holds the rest. Private kinds are only there.
+- The time is one quiet button, "Now" (`llWhen`). Its choices open on a tap and close once one is picked.
+- A few chips, then More. In Exercise, More is its own sheet (`acts`), with yard work, climbing and a box for anything else.
+- Exercise keeps muscles, distance, effort, fitness results and favorites behind Details. The muscle choice is saved only
+  when it is tapped; otherwise `muscle.js` goes by the name.
+- Journal is one box. What is written stays until it is saved (`noteDraft`). Details opens the whole form with it.
+- Other, beside a drink, is any amount with plus and minus (`amt`). Cocktail and spirits are there too.
+- Food stays open for the next one (`s.got`); Undo takes the last one back and the count follows.
+- After a one-tap log on Log, Change sits beside Undo and opens the entry.
+
 ## Health
 
 The tab is called Health; the code still says `trends`. Its first page (`viewHealth`) has as few words as it can have:
@@ -91,7 +103,7 @@ every subject, every link on it and the way back.
 
 `js/score.js` turns readings into the three daily scores; `js/longevity.js` adds up a day's training and works out the
 long-term Longevity score. `goals.rules === 'before'` is the scoring up to 0.143 (0.144 and 0.145 came out the same day, so one mark covers both), kept only for Settings, How scores work, Scores before and
-now. No score is ever saved, so a change of rules rescales every past day the same way and
+now. For Longevity `rules: 'before'` is the scoring of 0.144 to 0.147, with movement at 25 and no strength; it has its own date (`SCORED_LONG`). No score is ever saved, so a change of rules rescales every past day the same way and
 the readings stay as they were. The charts say when the scoring last changed (`SCORED`, `scoredNote`, shown for 90 days).
 
 Every curve (`CURVES`) is flat past the point where large studies stop finding more benefit, so 100 never rewards
@@ -111,12 +123,16 @@ source and whether it held up.
   breathing. Drinks the evening before are mentioned and change nothing. A fast heart with a low HRV far off normal, or for two nights, only says to take it easy (`illness().easy`).
   A short night limits it (`C.short`, naps counted): 3 h stops it at 30, 4 h at 45, 5 h at 55, 6 h at 85, no limit from
   6.5 h. Before there is a normal, sleep is part of the early estimate. The words start at 80, 60, 47 and 40 (`READY`).
-- **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Active calories earn nothing. A walk at
+- **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Anything that works the muscles counts as strength
+  (`muscle.js`): hard work in full, lighter work half, on top of its aerobic minutes. Active calories earn nothing. A walk at
   1.34 m/s or more, by distance or the ring's motion, counts as moderate whatever the heart rate (`autowalk.js` `brisk`). Minutes with heart rate count as measured; the rest of the
   session is estimated from them and from its name or rating, the measured part counting fully from half the session. Rest
   days are left out of the step average. Today's score fades out the day about to leave the window (`activityLive`).
-- **Longevity (90 days):** cardio fitness 35 (20 when it is an estimate), sleep 25, movement 25, resting heart rate 15, multiplied together so a weak
-  part pulls it down. It stops at 80 with a part under 50, and at 90 without a measured VO2 max. A test at altitude is compared
+- **Longevity (90 days):** cardio fitness 35 (20 when it is an estimate), sleep 25, strength 15, resting heart rate 15, movement 10,
+  multiplied together so a weak part pulls it down. What the body can do and its readings carry it, not minutes: movement counts as at
+  least 30, so it costs about 10 points at most. Strength is push-ups in one set for the age and sex (`strength`, a year old at most; the
+  first one also speaks for the days before it). It stops at 80 with fitness, sleep or strength under 50, at 90 without a measured VO2 max
+  and at 95 without a strength check. A test at altitude is compared
   as it would read at sea level (`vo2Drop`). Without a test, `altitude.js` estimates it from age, sex, height, weight,
   resting heart rate and training, and gives nothing when one is missing. `risks.js` then multiplies the score for blood
   pressure, smoking, cholesterol, blood sugar and waist, never under half. A missing one costs nothing but stops it at 99.

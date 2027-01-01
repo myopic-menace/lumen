@@ -2,6 +2,8 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
+**0.148.0** · [Longevity by real health](releases/notes-0.148.0.md)
+
 **0.147.1** · [Nights read right](releases/notes-0.147.1.md)
 
 **0.147.0** · [Calmer Today, Log and Health](releases/notes-0.147.0.md)

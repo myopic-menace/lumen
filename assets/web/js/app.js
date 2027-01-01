@@ -271,7 +271,7 @@
     // Widget taps made since Lumen last looked go in first, so the rows written for the widget below keep them.
     if (!restoring) pullActions();
     if (!restoring && !S.sample) try { RT.note(S, today()); } catch (e) { }
-    if (!restoring && !S.sample) try { burnNow(); } catch (e) { }
+    if (!restoring && !S.sample) try { WK.settle(S, LS, today()); burnNow(); } catch (e) { }
     try {
       persistState(S);
     } catch (e) {
@@ -500,12 +500,15 @@
   var SAMPLE_WEEK = [null, { mod: 45, vig: 0, str: 0 }, { mod: 0, vig: 0, str: 40 }, { mod: 50, vig: 0, str: 0 }, null, { mod: 15, vig: 25, str: 0 }, { mod: 60, vig: 0, str: 35 }];
   function trainOf(d) {
     var k = 'train:' + d;
-    if (!(k in cache)) cache[k] = S.sample ? SAMPLE_WEEK[new Date(d + 'T12:00:00Z').getUTCDay()] : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); });
+    if (!(k in cache)) cache[k] = S.sample ? SAMPLE_WEEK[new Date(d + 'T12:00:00Z').getUTCDay()] : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); }, MU && MU.level);
     return cache[k];
   }
-  // The same day's training as it counted up to 0.143, for the before and now page.
+  // The phone missed a walk that day, so its step count is not the day's (autowalk.js).
+  function stepsShort(d) { var k = 'short:' + d; if (!(k in cache)) cache[k] = !S.sample && WK.stepsShort(S, d); return cache[k]; }
+  // The same day's training as it counted up to 0.143, and up to 0.147 (muscle work outside the gym left out), for the before and now page.
+  function train147(d) { var k = 'train147:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); }); return cache[k]; }
   function trainBefore(d) { var k = 'train0:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }); return cache[k]; }
-  function scorePlan(d) { return Object.assign(OP.plan(S, d), { train: trainOf, restOn: function (x) { return !!(S.restDays && S.restDays[x]); }, age: +S.hrAge || null, side: cycleSide() }); }
+  function scorePlan(d) { return Object.assign(OP.plan(S, d), { train: trainOf, stepsShort: stepsShort, restOn: function (x) { return !!(S.restDays && S.restDays[x]); }, age: +S.hrAge || null, side: cycleSide() }); }
   // Which half of the menstrual cycle a day falls in, for a fair comparison (score.js). Null when cycle tracking is off.
   function cycleSide() { if (S.sample || !cycleOn()) return null; return cache.side || (cache.side = CY.sides(S.log, today())); }
   function scores(d) {
@@ -518,7 +521,7 @@
   // The same day under the scoring used up to 0.143, only for the before and now page. Never saved, never used elsewhere.
   function scoresBefore(d) {
     var k = 'before:' + d;
-    if (!cache[k]) cache[k] = SC.day(S.days, d, Object.assign(scorePlan(d), { rules: 'before', train: trainBefore, drank: drankBefore(d), us: S.units === 'us' }));
+    if (!cache[k]) cache[k] = SC.day(S.days, d, Object.assign(scorePlan(d), { rules: 'before', train: trainBefore, stepsShort: null, drank: drankBefore(d), us: S.units === 'us' }));
     return cache[k];
   }
   /* Today's scores while today is still going: movement covers the last 7 days, and the day about to leave them fades
@@ -1246,6 +1249,7 @@
         .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + Math.round(x[1]) + ' <small>bpm</small></div></div>'; }).join('') + '</div>';
       if (curve) h += hrCurve(r, curve);
     }
+    if (k === 'steps' && stepsShort(d)) h += '<p class="small" style="margin:10px 0 0">At least. Your phone missed most of a walk, so this day is left out of your score and step goal.</p>';
     if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
     if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.nightCut ? 'The ring stopped reading at ' + esc(QZ.clock12(BD.clockMin(r.bedEnd))) + ', so you may have slept longer.' : r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
     if (k === 'spo2') {
@@ -1741,7 +1745,7 @@
   // Once a render: move the adaptive step goal along when a week has passed. Never in the sample.
   function stepAutoSync() {
     if (S.sample || !stepAutoOn()) return;
-    var A = S.stepAuto || {}, p = MV.stepGoal(function (d) { var r = S.days[d]; return r && r.steps != null && isFinite(r.steps) ? r.steps : null; }, today(), A.goal ? A : null, +S.hrAge || null);
+    var A = S.stepAuto || {}, p = MV.stepGoal(function (d) { var r = S.days[d]; return r && r.steps != null && isFinite(r.steps) && !stepsShort(d) ? r.steps : null; }, today(), A.goal ? A : null, +S.hrAge || null);
     if (p.goal && (p.goal !== A.goal || p.at !== A.at)) { S.stepAuto = { on: true, goal: p.goal, at: p.at, why: p.why, was: A.goal || null, hits: p.hits, of: p.of }; cache = {}; save(); }
   }
   function stepAutoText() {
@@ -1753,9 +1757,16 @@
     return A.why === 'up' ? 'Up from ' + fmtNum(A.was || 0) + ': met on ' + A.hits + ' of ' + A.of + ' days' : A.why === 'ease' ? 'Eased back to something reachable, then it climbs again'
       : A.why === 'cap' ? 'At ' + cap + ', where the benefit levels off' : 'Adapts weekly, up to ' + cap;
   }
+  /* A day's aerobic minutes the way the guideline and the Movement score count them: everything logged as cardio or as a
+     workout, stretching left out, a hard minute as two. And whether the day had strength work, sets or a strength workout
+     from another app. Every week number reads these two, so no page disagrees with the score. */
+  function aeroMin(d) { var t = trainOf(d); return t ? Math.round((t.mod || 0) + 2 * (t.vig || 0)) : 0; }
+  function hardMin(ds) { return Math.round(ds.reduce(function (n, d) { return n + ((trainOf(d) || {}).vig || 0); }, 0)); }
+  // Any lifting makes a strength day; muscle work outside the gym needs 15 strength minutes, so a short swim isn't one.
+  function strongDays(ds) { return ds.filter(function (d) { return ((train147(d) || {}).str || 0) > 0 || ((trainOf(d) || {}).str || 0) >= 15; }).length; }
   function weekBudget() {
     var d = today(), idx = (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7, mins = [];
-    for (var i = idx; i >= 0; i--) mins.push(OP.collect(S, SC.addDays(d, -i), scores).cardio.reduce(function (a, c) { return a + c.min; }, 0));
+    for (var i = idx; i >= 0; i--) mins.push(aeroMin(SC.addDays(d, -i)));
     return MV.budget(mins, OP.plan(S, d).aerobic || 150);
   }
   function budgetText(b) {
@@ -1785,8 +1796,8 @@
     return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag : false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
   }
   function moveDetail() {
-    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, wk = historyRows(7), n = function (v) { return fmtNum(Math.round(v)); };
-    var lifts = wk.filter(function (x) { return x.lifts.length; }).length;
+    var d = today(), g = OP.plan(S, d), r = S.days[d] || {}, n = function (v) { return fmtNum(Math.round(v)); };
+    var lifts = strongDays(weekDays()), hard = hardMin(weekDays());
     var str = g.strength || 2, tn = trainingNext(), rest = g.mode === 'rest', cal = calNow(r, d), sc = liveScores(d).activity.score;
     function bar(label, now, goal, unit) {
       var has = now !== null && now !== undefined && isFinite(now), f = has && goal > 0 ? Math.min(1, now / goal) : 0;
@@ -1796,7 +1807,7 @@
     var energy = energyNow(d).E, walk = !rest && energy.known && energy.target !== null && !energy.met ? '<p class="small muted mvnote">About a ' + energy.walk + ' min walk to the calorie target.</p>' : '';
     var h = rest ? '<p class="small muted">Rest day: step and calorie targets are paused. A walk and a stretch still count.</p>' : bar('Active calories', cal, g.cal, 'kcal') + walk + (noSteps() ? '' : bar('Steps', r.steps, g.steps, '') + '<p class="small muted mvnote">Step goal: ' + esc(lcFirst(stepAutoText())) + '.</p>');
     var wb = weekBudget();
-    h += bar('Cardio this week', wb.done, wb.goal, 'min') + '<p class="small muted mvnote">' + esc((wb.status === 'behind' ? 'A little behind for ' + WD[new Date(d + 'T12:00:00Z').getUTCDay()] + '. ' : '') + budgetText(wb)) + ' Counted Monday to Sunday.</p>' +
+    h += bar('Cardio this week', wb.done, wb.goal, 'min') + '<p class="small muted mvnote">' + esc((wb.status === 'behind' ? 'A little behind for ' + WD[new Date(d + 'T12:00:00Z').getUTCDay()] + '. ' : '') + budgetText(wb)) + ' Counted Monday to Sunday' + (hard ? ', hard minutes twice' : '') + '.</p>' +
       bar('Strength days this week', lifts, str, '');
     var ft = fitTrend();
     if (ft.length) h += '<div class="kicker">Fitness trend</div>' + ft.map(function (x) { return '<button class="line" data-act="mopen" data-id="' + x.k + '">' + badge(/^vo2/.test(x.k) ? 'lift' : 'heart', x.t.dir === 'worse' ? 'rose' : 'teal', true) + '<span class="k"><b>' + esc(x.name) + '</b><i>' + esc(x.text) + '</i></span>' + CHEV + '</button>'; }).join('');
@@ -1876,11 +1887,8 @@
     var beds = list.map(bedMins).filter(function (x) { return x !== null; }).slice(-14); var sp = RM.spread(beds); if (sp !== null) v.reg = sp;
     a = tstat('rhr', list); if (a.n >= 5) v.rhr = Math.round(a.avg);
     a = tstat('hrv', list); if (a.n >= 5) v.hrv = Math.round(a.avg);
-    a = tstat('steps', list.filter(function (d) { return d < today(); })); if (a.n >= 5) v.steps = Math.round(a.avg / 100) * 100;
-    // 0.90: only each day's cardio and lifting entries are needed here. OP.collect gave them along with everything else it
-    // works out for a day (both scores, food, timing), fourteen times over, on opening and again after every change.
-    var rows = OP.days(end, n).map(function (d) { var es = LS.forDay(S, d); return { cardio: es.filter(function (e) { return e.type === 'cardio'; }), lifts: es.filter(function (e) { return e.type === 'strength'; }) }; }), wk = rows.length / 7;
-    var cmin = rows.reduce(function (s, r) { return s + r.cardio.reduce(function (t, c) { return t + c.min; }, 0); }, 0), lifts = rows.filter(function (r) { return r.lifts.length; }).length;
+    a = tstat('steps', list.filter(function (d) { return d < today() && !stepsShort(d); })); if (a.n >= 5) v.steps = Math.round(a.avg / 100) * 100;
+    var ds = OP.days(end, n), wk = ds.length / 7, cmin = ds.reduce(function (t, d) { return t + aeroMin(d); }, 0), lifts = strongDays(ds);
     if (LS.ofType(S, 'cardio').length || LS.ofType(S, 'strength').length || cmin || lifts) { v.cardio = Math.round(cmin / wk); v.strength = Math.round(lifts / wk * 10) / 10; }
     ['protein','fiber'].forEach(function (k) {
       var values = list.map(d => confirmedNutrient(d, k)).filter(Number.isFinite);
@@ -1985,7 +1993,7 @@
   // What the plan for the week starting `mon` is worked out from. A test counts the moment it is typed in; Lumen's own
   // estimate is held for the week, so a new night never reshuffles the steps midweek.
   function roadFor(mon, labs) {
-    var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx, risk: S.sample ? 1 : riskOf(today()).f, noSize: t || !/^(height|weight|height and weight)$/.test(vo2Needs()) ? '' : vo2Needs() };
+    var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx, risk: S.sample ? 1 : riskOf(today()).f, push: (pushFor(today()) || {}).v ?? null, noSize: t || !/^(height|weight|height and weight)$/.test(vo2Needs()) ? '' : vo2Needs() };
     if (t && t.measured) { who.vo2 = t.sea || t.v; who.vo2wk = Math.max(0, Math.round((Date.parse(today()) - Date.parse(t.day)) / 6048e5)); }
     else { var g = vo2For(SC.addDays(mon, -1)); if (g && !g.measured) { who.guess = g.sea || g.v; who.timed = g.src === 'mile'; } }
     return { who: who, weeks: LF.weeks(roadDays(), mon), sickNow: mon === LF.monday(today()) && unwell(today()) };
@@ -2010,7 +2018,7 @@
     var W = [], done = { mod: 0, vig: 0, str: 0 }, sum = 0, n = 0, wellSum = 0, well = 0, i, now = today();
     for (i = 0; i < 7; i++) {
       var d = SC.addDays(R.mon, i), t = d <= now ? trainOf(d) : null, r = S.days[d] || {}, o = { d: d, mod: t ? t.mod || 0 : 0, vig: t ? t.vig || 0 : 0, str: t ? t.str || 0 : 0, steps: d <= now && r.steps > 0 ? Math.round(r.steps) : 0, past: d < now, today: d === now };
-      if (d < now) { done.mod += o.mod; done.vig += o.vig; done.str += o.str; if (typeof r.steps === 'number') { sum += r.steps; n++; if (!unwell(d)) { wellSum += r.steps; well++; } } }
+      if (d < now) { done.mod += o.mod; done.vig += o.vig; done.str += o.str; if (typeof r.steps === 'number' && !stepsShort(d)) { sum += r.steps; n++; if (!unwell(d)) { wellSum += r.steps; well++; } } }
       W.push(o);
     }
     return { week: W, done: done, sum: sum, n: n, wellSum: wellSum, well: well, ill: unwell(now), dow: (new Date(now + 'T12:00:00Z').getUTCDay() + 6) % 7 };
@@ -2509,7 +2517,7 @@
     // cardio. When the calories are on track it says so too, because the two can disagree (Ev, Dec 20: tile 405 / 400 kcal,
     // "Movement is behind this week: 16 of 250 min").
     var wb = weekBudget(), E = energyNow(d).E;
-    if (wb.status === 'behind' && g.mode !== 'rest' && !roadFree()) return { text: 'Cardio is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: (E.known && E.met ? 'Today\'s active calories are on track. This counts cardio and workout minutes. ' : '') + budgetText(wb) };
+    if (wb.status === 'behind' && g.mode !== 'rest' && !roadFree()) return { text: 'Cardio is behind this week: ' + wb.done + ' of ' + wb.goal + ' min.', sub: (E.known && E.met ? 'Today\'s active calories are on track. This counts cardio and workout minutes' + (hardMin(weekDays()) ? ', hard ones twice' : '') + '. ' : '') + budgetText(wb) };
     if (E.left > 0) return E.walk <= 25 ? { text: 'Take a short walk on your next break.', sub: 'About ' + E.walk + ' minutes of brisk walking covers the ' + n(E.left) + ' active kcal left.', why: noticeWhy('active') }
       : { text: 'Fit in a 20-minute walk.', sub: 'It takes about ' + n(E.left * 20 / E.walk) + ' off the ' + n(E.left) + ' active kcal left today.', why: noticeWhy('active') };
     var st = !S.sample && road().plan.steps[0]; if (!st || st.paused) return null;
@@ -3172,8 +3180,8 @@
   // Aerobic minutes a week over the last 8 weeks, or since the first day there is anything, two weeks at least.
   function weekMinutes(d) {
     var first = cache.firstDay || (cache.firstDay = Object.keys(S.days).concat(S.log.length ? S.log.map(function (e) { return e.day; }) : []).filter(Boolean).sort()[0] || d), n = 0, m = 0;
-    for (var i = 0; i < 56; i++) { var x = SC.addDays(d, -i); if (i >= 14 && x < first) break; n++; var t = trainOf(x); if (t) m += (t.mod || 0) + (t.vig || 0); }
-    return m / n * 7;
+    for (var i = 0; i < 56; i++) { var x = SC.addDays(d, -i); if (i >= 14 && x < first) break; var t = trainOf(x), r = S.days[x]; if (t) m += (t.mod || 0) + (t.vig || 0); if (S.sample || t || r && (r.steps != null || r.activeCal != null)) n++; }
+    return n >= 7 ? m / n * 7 : NaN; // a day with no reading and no workout is unknown, not idle; under a week of known days says nothing
   }
   // What the estimate still needs, as a few plain words, or ''.
   function vo2Needs() {
@@ -3188,7 +3196,14 @@
   function fitActivity(a) { return /^(walk|walking|run|running|jog|jogging)$/i.test(String(a || '').trim()); }
   // The altitude readings are shown at: home, or where the newest walk was until that is set.
   function homeFt() { if (S.altFt) return S.altFt; var W = S.fitWalks || {}, k = Object.keys(W).sort(function (a, b) { return W[a].d < W[b].d ? -1 : 1; }).pop(); return k ? W[k].altFt || 0 : 0; }
-  function fitOf(d) { return S.sample ? null : FW.best(S, d, homeFt()); }
+  function fitOf(d) { return S.sample ? null : FW.best(fitKept(), d, homeFt()); }
+  // The walks and runs still in the log: one that was deleted there says nothing about fitness anymore.
+  function fitKept() {
+    if (cache.fitKept) return cache.fitKept;
+    var gone = {}, W = {}; (S.log || []).forEach(function (e) { if (e.del && e.type === 'cardio') gone[String(e.at).slice(0, 16)] = 1; });
+    Object.keys(S.fitWalks || {}).forEach(function (k) { var t = +k.slice(1); if (!(t > 1e12 && gone[stampOf(t)])) W[k] = S.fitWalks[k]; });
+    return cache.fitKept = { fitWalks: W };
+  }
   function restMedian(d) { var rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); } rs.sort(function (a, b) { return a - b; }); return rs.length >= 5 ? rs[rs.length >> 1] : null; }
   function fitInput(w) {
     var end = w.endAt || Date.now(), upTo = function (x) { return x[0] >= w.t0 && x[0] <= end; };
@@ -3204,12 +3219,12 @@
   // On the finished workout: how far, and whether it counts toward cardio fitness.
   function fitLine(w) {
     if (!w.gps) return '';
-    var o = FW.quiet(fitInput(w)), m = wDist(w), n = Math.min(FW.NEED, FW.have(S, today()) + 1);
+    var o = FW.quiet(fitInput(w)), m = wDist(w), n = Math.min(FW.NEED, FW.have(fitKept(), today()) + 1);
     return '<p class="small muted" style="text-align:center">' + (m > 0 ? kmText(m) + ' · ' : '') + (o.sea ? (fitOf(today()) ? 'counts toward cardio fitness' : n + ' of ' + FW.NEED + ' for cardio fitness') : 'not used for cardio fitness<br>' + esc(FW.WHY[o.why]) + '.') + '</p>';
   }
   function fitCard() {
     if (S.sample) return '';
-    var f = fitOf(today()), n = FW.have(S, today()), ft = homeFt(), h = '<div class="glass card"><h2>From your walks and runs</h2>';
+    var f = fitOf(today()), n = FW.have(fitKept(), today()), ft = homeFt(), h = '<div class="glass card"><h2>From your walks and runs</h2>';
     if (f) {
       h += '<div class="stats">' + [['At ' + (ft ? fmtNum(Math.round(ft)) + ' ft' : 'sea level'), f.v]].concat(ft && f.sea !== f.v ? [['At sea level', f.sea]] : [])
         .map(function (x) { return '<div class="stat well"><div class="l">' + x[0] + '</div><div class="n">' + x[1].toFixed(1) + ' <small>mL/kg/min</small></div></div>'; }).join('') + '</div>' +
@@ -3833,12 +3848,19 @@
     for (var i = 0; i < 90; i++) { var r = S.days[SC.addDays(d, -i)]; if (r && r.vo2maker > 0) return { v: +r.vo2maker, measured: false }; }
     var est = vo2Sea(d); return est ? { v: vo2On(d), measured: false, sea: est, src: 'body' } : null;
   }
+  /* Push-ups in one set (longevity.js strength): the newest from the last year. The first one ever also speaks for the days
+     before it, so a first check never puts a step in the chart. */
+  function pushFor(d) {
+    var L = cache.pushes || (cache.pushes = FT.marks(LS.ofType(S, 'metric')).filter(function (m) { return m.k === 'push'; })[0].all), from = SC.addDays(d, -365);
+    var t = L.filter(function (e) { return e.day <= d; }).pop() || L[0];
+    return t && t.day >= from ? { v: t.v, day: t.day } : null;
+  }
   function longOf(d, before) {
     var k = (before ? 'long0:' : 'long:') + d;
-    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: before ? moveBefore : moveScoreOf, vo2: vo2For(d), risk: riskOf(d), rules: before ? 'before' : '', age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null) });
+    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: before ? move147 : moveScoreOf, vo2: vo2For(d), push: pushFor(d), risk: riskOf(d), rules: before ? 'before' : '', age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null) });
     return cache[k];
   }
-  function moveBefore(d) { var k = 'move0:' + d; if (!(k in cache)) { var a = SC.activity(S.days, d, Object.assign(scorePlan(d), { train: trainBefore })); cache[k] = a ? a.score : null; } return cache[k]; }
+  function move147(d) { var k = 'move147:' + d; if (!(k in cache)) { var a = SC.activity(S.days, d, Object.assign(scorePlan(d), { train: train147, stepsShort: null })); cache[k] = a ? a.score : null; } return cache[k]; }
   /* Blood pressure, smoking, blood work and waist for Longevity (risks.js). Sample data has none of them.
      S.smoking: [{ day, v: 'y' | 'n' }], oldest first. The first answer also speaks for the days before it, so answering
      never puts a step in the chart. "Never smoked" on the checkups page answers it too. */
@@ -3872,6 +3894,7 @@
     if (!now || now.i !== 12 || !was) return 'Your last 90 days';
     var c = now.v - was.v; return c ? (c > 0 ? 'Up ' : 'Down ') + Math.abs(c) + ' in a month' : 'Steady for a month';
   }
+  function pushSay(d) { var top = LG.pushFor(100, +S.hrAge || 0, S.sex); return (pushFor(d) ? '' : 'Count your push-ups in one set. ') + (top ? '100 takes ' + top + ' push-ups in one set' + (S.sex === 'f' ? ', from the knees,' : '') + ' at your age' : 'It is judged for your age and sex'); }
   function longLast(d) { var m = longMove(d); return m === 'Your last 90 days' ? m : 'Last 90 days · ' + lcFirst(m); }
   // What it still waits for, in one line: the part furthest from ready.
   function longWait(L) { var w = L.wait.slice().sort(function (a, b) { return a.have / a.need - b.have / b.need; })[0]; return w ? w.k + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit : ''; }
@@ -3888,11 +3911,13 @@
     return '<div class="lg-set"><p><b>Your age and sex</b><br>Cardio fitness is compared with people like you.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       (S.hrAge ? '' : '<div class="inrow">' + fld('Age', inp('lg-age', '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="bage">Save</button></div>') + '</div>';
   }
+  // How much a part costs, the way the parts are multiplied.
+  function longLoss(p) { return p.w * Math.log(100 / Math.max(p.id === 'move' ? LG.MOVE_MIN : 5, p.score)); }
   function longDetail(d) {
-    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], fit = L.parts[0], vo = vo2For(d), drop = vo && vo.sea ? AL.vo2Drop(vo.measured ? S.altFt : homeFt()) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
+    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return longLoss(b) - longLoss(a); })[0], fit = L.parts[0], vo = vo2For(d), drop = vo && vo.sea ? AL.vo2Drop(vo.measured ? S.altFt : homeFt()) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
     var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' + (drop ? ' at your altitude' : '') : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
-      Movement: '100 takes 13 weeks of full Movement scores', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
-    var h = longChart(d, 92); if (h) h += scoredNote();
+      Strength: pushSay(d), Movement: 'About 10 points at most. What it does for your body counts in the other parts', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
+    var h = longChart(d, 92); if (h) h += scoredNote(true);
     if (L.score === null) h += '<p class="pt-lead">This score needs a longer look. ' + L.wait.map(function (w) { return esc(w.k) + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit + '.'; }).join(' ') + '</p>';
     else h += '<p class="pt-lead">' + (low.score >= 99.5 ? 'Every part is close to its best.' : esc(low.k) + ' has the most room to grow.') + '</p>';
     h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i><small>' + p.w + '% of the score. ' + esc(say[p.k]) + '.</small></div>'; }).join('');
@@ -3901,6 +3926,7 @@
     else if (!vo && vo2Needs()) h += vo2NeedBtn();
     if (L.cap === 'weak') h += '<p class="small muted">It stops at 80 while ' + lcFirst(L.weak) + ' is under 50.</p>';
     if (L.score !== null && !fit.measured) h += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
+    else if (L.cap === 'strength') h += '<p class="small muted">It stops at 95 without a strength check.</p>';
     return h + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>';
   }
   // The score at the end of each of the last 13 weeks, oldest first, for its line.
@@ -4009,7 +4035,7 @@
       return with_('Make one session this week harder', { text: num(wk.vig) + ' hard minutes in the last 7 full days. Full points at 75. Four rounds of 4 hard minutes add 16.' }, null);
     }
     if (k === 'Steps') {
-      var avg = tstat('steps', spanDays(SC.addDays(today(), -1), 7)), top = S.hrAge >= 60 ? 8000 : 10000, n = avg.n ? Math.max(100, Math.min(1500, Math.ceil((top - avg.avg) / 100) * 100)) : 1000, w = S.sample ? null : dayGroups('steps', walkedOn);
+      var avg = tstat('steps', spanDays(SC.addDays(today(), -1), 7).filter(function (d) { return !stepsShort(d); })), top = S.hrAge >= 60 ? 8000 : 10000, n = avg.n ? Math.max(100, Math.min(1500, Math.ceil((top - avg.avg) / 100) * 100)) : 1000, w = S.sample ? null : dayGroups('steps', walkedOn);
       if (avg.n) step('steps', avg.avg * 10000 / top, n * 10000 / top);
       return with_('Walk about ' + num(n) + ' more steps a day', w && { text: 'Days with a logged walk go further.', bars: pointBars([['Walk logged', num(w.on), w.on], ['No walk', num(w.off), w.off]], w.nOn + ' and ' + w.nOff + ' days') }, { todo: 'Go for a walk', at: 1020 });
     }
@@ -4457,9 +4483,9 @@
       add(x[2], n ? done : null, goal, { pace: pace, val: n ? num(done) + (x[3] ? ' ' + x[3] : '') : '–', of: num(goal), note: n ? num(done / n) + ' a day since Monday' : '', left: function (l) { return num(l) + ' to go'; }, open: 'activity:' + x[0] });
     });
     if (!S.sample) {
-      var rs = wk.map(function (d) { return OP.collect(S, d, scores); }), cardio = rs.reduce(function (a, r) { return a + r.cardio.reduce(function (b, c) { return b + c.min; }, 0); }, 0), lifts = rs.filter(function (r) { return r.lifts.length; }).length;
+      var cardio = wk.reduce(function (a, d) { return a + aeroMin(d); }, 0), hard = hardMin(wk), lifts = strongDays(wk);
       var aer = g.aerobic || 150, str = g.strength || 2, began = firstDay(), frac = Math.max(0, wk.filter(function (d) { return d >= began; }).length - 1) / 7;
-      add('Cardio', cardio, aer, { pace: aer * frac, val: cardio + ' min', of: aer + ' min', note: g.aerobic ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
+      add('Cardio', cardio, aer, { pace: aer * frac, val: cardio + ' min', of: aer + ' min', note: [hard ? 'hard minutes count twice' : '', g.aerobic ? '' : 'general adult guide'].filter(Boolean).join(', '), left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
       add('Strength days', lifts, str, { pace: str * frac, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
       [['protein', 'Protein'], ['fiber', 'Fiber']].forEach(function (x) {
         if (!g[x[0]]) return;
@@ -4661,7 +4687,7 @@
     }
     if (k === 'z2Min' || k === 'z45Min') h += zonesCard(end);
     if (k === 'vo2est' || k === 'vo2walk') h += (k === 'vo2est' ? vo2NeedCard() : '') + fitCard();
-    if (k === 'readiness' || k === 'actScore') h += scoredNote();
+    if (k === 'readiness' || k === 'actScore') h += scoredNote(k === 'actScore');
     h += '<div class="hl-tiles">' + hlTile('vaffects', k, 'spark', 'What affects it') + hlTile('vcmp', '', 'chart', tv.cmp && TM[tv.cmp] ? 'With ' + TM[tv.cmp].name : 'Compare') + '</div>';
     h += '<details class="trend-links readings"' + (tvPick ? ' open' : '') + '><summary>Highs, lows and each ' + (m.x ? 'reading' : unitWord(k, 1)) + ic('down') + '</summary>';
     // Worth a look: the ends of the range. Each line picks its day on the chart.
@@ -5187,15 +5213,15 @@
     return a && a.score !== null && b.score !== null ? [a.score, b.score] : null;
   }
   // The day the rules last changed, and a line under every chart of a score for three months after it.
-  var SCORED = '2026-12-27';
-  function scoredNote() { return today() < SC.addDays(SCORED, 90) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(SCORED, true) + ', past days too</button>' : ''; }
+  var SCORED = '2026-12-27', SCORED_LONG = '2026-12-31';
+  function scoredNote(long) { var at = long ? SCORED_LONG : SCORED; return today() < SC.addDays(at, 90) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(at, true) + ', past days too</button>' : ''; }
   function pairAvg(list) { var n = list.length; return n ? list[0].map(function (_, i) { return Math.round(list.reduce(function (t, v) { return t + v[i]; }, 0) / n); }) : null; }
   function scoreCompare() {
     var rows = spanDays(today(), 14).reverse().map(function (d) { return { d: d, v: CMP.map(function (c) { return scorePair(d, c[0]); }) }; }).filter(function (x) { return x.v.some(Boolean); });
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
-    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Scoring changed on ' + nice(SCORED, true) + '. Every past day uses the new rules too, so a chart never jumps because of them. Your readings are the same.</p>' +
-      '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count.<br><b>Longevity</b>: blood pressure, smoking, cholesterol, blood sugar and waist count. A fitness estimate and a few odd nights count less.</p></div>';
+    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness and Sleep changed on ' + nice(SCORED, true) + ', Movement and Longevity on ' + nice(SCORED_LONG, true) + '. Every past day uses the new rules too, so a chart never jumps because of them. Your readings are the same.</p>' +
+      '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym. Each workout counts once.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p></div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +
@@ -5849,7 +5875,7 @@
       }).join('') + '</optgroup>';
     }).join('');
     var recent = [], seen = {};
-    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !bpNamed(k) && !fitNamed(k) && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
+    LS.ofType(S, 'metric').reverse().forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !bpNamed(k) && !fitNamed(k) && (flow !== 'care' || !CL.labLike || CL.labLike(k)) && !seen[k] && recent.length < 6) { seen[k] = 1; recent.push(x); } });
     // The ones taken at home are a tap away, with your own recent ones first.
     var usual = [['Glucose', 'mg/dL'], ['Body temperature', '°F'], ['Blood oxygen', '%'], ['Pulse at rest (manual)', 'bpm']].filter(function (m) { return !seen[m[0].toLowerCase()]; });
     return '<div class="chips quickpick"><button class="chip" data-act="ladd" data-id="bp">Blood pressure</button>' + recent.map(function (x) { return '<button class="chip" data-act="measure-recent" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') +
@@ -9741,16 +9767,20 @@
     var G = CR.labs(S.log.filter(function (e) { return e.day <= today(); }));
     var h = flowHead('Labs and measurements', null) + '<button class="btn caretop" data-act="fklabadd">Add a result</button>' + markerCard();
     if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Add one with its value, unit, date and the reference range printed on the report.</p></div>';
-    G.forEach(function (g, gi) {
-      var e = g.latest, p = g.prev;
-      h += '<div class="glass card lab"><div class="kicker" style="margin:0 0 4px">' + esc(g.name) + '</div><div class="labv">' + esc(e.entered || String(e.value)) + (e.unit ? ' <small>' + esc(e.unit) + '</small>' : '') + '</div>' +
+    // Gym bests, drinks and ratings aren't lab results: they wait in one fold under them.
+    var lab = function (g) { return !CL.labLike || CL.labLike(g.name); }, rest = G.filter(function (g) { return !lab(g); });
+    var card = function (g, gi) {
+      var e = g.latest, p = g.prev, h = '<div class="glass card lab"><div class="kicker" style="margin:0 0 4px">' + esc(g.name) + '</div><div class="labv">' + esc(e.entered || String(e.value)) + (e.unit ? ' <small>' + esc(e.unit) + '</small>' : '') + '</div>' +
         '<p class="small muted" style="margin:2px 0 0">' + esc(labLine(e)) + '</p>';
       if (p) h += '<p class="small" style="margin:8px 0 0">Before that: ' + esc(CR.asEntered(p)) + ' on ' + esc(nice(p.day, true)) + (g.change !== null ? ' (' + esc(signed(g.change)) + (e.unit ? ' ' + esc(e.unit) : '') + ')' : '') + '.' +
         (g.otherSource ? ' The two list different sources or conditions, so read the change with care.' : '') + '</p>';
       if (g.mixed) h += '<p class="small muted" style="margin:6px 0 0">Recorded in ' + esc(g.units.map(function (u) { return u || 'no unit'; }).join(' and ')) + '. Results in different units are shown as written and not compared.</p>';
       h += '<details class="more"' + (care.open === gi ? ' open' : '') + '><summary>' + g.list.length + (g.list.length === 1 ? ' result' : ' results') + '</summary>' + g.list.map(function (r) {
         return '<button class="erow" data-act="ledit" data-id="' + esc(r.id) + '"><span class="k"><b>' + esc(CR.asEntered(r)) + '</b><i>' + esc(labLine(r)) + '</i></span>' + CHEV + '</button>'; }).join('') + '</details></div>';
-    });
+      return h;
+    };
+    G.forEach(function (g, i) { if (lab(g)) h += card(g, i); });
+    if (rest.length) h += '<details class="more"' + (rest.some(function (g) { return G.indexOf(g) === care.open; }) ? ' open' : '') + '><summary>Other numbers · ' + rest.length + '</summary>' + rest.map(function (g) { return card(g, G.indexOf(g)); }).join('') + '</details>';
     return h + '<p class="small muted carefoot">Shown as entered: Lumen does not convert units, and it only compares a result with an earlier one of the same test in the same unit. A reference range is the lab’s own. Your clinician reads results; Lumen keeps them.</p>';
   }
 
@@ -10667,6 +10697,7 @@
     if (w.kind === 'cardio') {
       var at = document.getElementById('lf-at') ? readWhen({ at: start }) : start, mins = parseFloat(val('wf-min'));
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual', out: w.gps && wDist(w) >= 300 || undefined, mps: w.gps && wDist(w) >= 300 ? Math.round(wDist(w) / wElapsed(w, Date.now()) * 1e5) / 100 : undefined }, { at: at }));
+      done[0].timed = Math.max(1, Math.round(((w.endAt || Date.now()) - w.t0) / 60000)); // its start and end are known (autowalk.js)
     } else {
       var rows = w.ex.filter(function (x) { return x.done.length; });
       rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff || GP.effort(x.done), note: w.note }, { at: start })); });
