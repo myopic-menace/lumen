@@ -26,3 +26,9 @@
 - Labs with no results offers "Add results" once, not three times.
 - Sleep and Heart are no longer blank on a new phone: they say no nights yet, with a way to set up the ring.
 - A night that a nap brought up to your sleep goal no longer says it fell short.
+
+**Logging**
+
+- Log reads about 40 more phrases correctly. "Huel and a banana" is one Huel and a banana, "coffee at 8 huel at 9" is two entries, and "water" is your usual amount.
+- Anything Lumen doesn't know can be added as a tag in one tap. "Skipped magnesium" marks the dose skipped, and "bench" offers your last sets again.
+- Food on an earlier day offers your usual meal times, so there is no date to fill in.
