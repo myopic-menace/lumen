@@ -483,18 +483,11 @@
         if (matchItem(foods, wh.rest) && toks(matchItem(foods, wh.rest).name).join(' ') === toks(wh.rest).join(' ')) return false; // a food you saved by that name
         got = SD.read(wh.rest, S, units === 'us');
         // One of your tags, unless the words already say something fuller: "sauna" is the tag, "sauna 20 min" the minutes.
-        var tag = (!got || !got.length || got[0].needs) && (opts.tags || []).filter(function (t) { return t.toLowerCase() === wh.rest.trim(); })[0];
-        if (tag) got = [{ type: 'dailyTag', fields: { name: tag, status: 'yes' }, label: tag, detail: 'tag' }];
+        var tag = (!got || !got.length || got[0].needs) && SD.tag(wh.rest, opts.tags);
+        if (tag) got = tag;
         // "Super tired today", "stressed": a feeling without "feeling".
         var fe = (!got || !got.length) && /^(?:(?:i |im |i am |ive |been |was |so |super |really |very |pretty |kind of |a bit |extra )*)([a-z]+)(?: (?:today|all day|tonight|this morning))?$/.exec(wh.rest.trim());
         if (fe && STATE.hasOwnProperty(fe[1]) && !/^(?:down|content|calm|wired|tense)$/.test(fe[1])) { var fs1 = {}; fs1[STATE[fe[1]][0]] = STATE[fe[1]][1]; got = [{ type: 'mood', fields: fs1, label: 'Check-in', detail: (STATE[fe[1]][0] === 'score' ? 'mood' : STATE[fe[1]][0]) + ' ' + STATE[fe[1]][1] + ' of 5' }]; }
-        // "Nap 30 min", "took a nap at 2 for 45 minutes": one of your tags, and how long it lasted.
-        if (!got || !got.length) {
-          var tw = wh.rest.trim().replace(/^(?:i |just )*(?:took|had|did) (?:an? )?/, '').replace(/^napped\b/, 'nap'), tm = /^(.+?)(?: for| of|,)? (?:about |around )?(half an hour|an hour|\d+(?:\.\d+)? ?(?:hours?|hrs?|minutes?|mins?))$/.exec(tw) || (tm = /^(half an hour|an hour|\d+(?:\.\d+)?[ -]?(?:hours?|hrs?|minutes?|mins?)) (.+)$/.exec(tw)) && [0, tm[2], tm[1]];
-          var tt = (opts.tags || []).filter(function (t) { return t.toLowerCase() === (tm ? tm[1] : tw); })[0], tl = tm ? /^half/.test(tm[2]) ? 30 : /^an /.test(tm[2]) ? 60 : Math.round(parseFloat(tm[2]) * (/h/.test(tm[2]) ? 60 : 1)) : 0;
-          if (tt && tm && tl >= 1 && tl <= 1440) got = [{ type: 'dailyTag', fields: { name: tt, status: 'yes', timed: true, min: tl }, label: tt, detail: tl + ' min' }];
-          else if (tt && !tm) got = [{ type: 'dailyTag', fields: { name: tt, status: 'yes' }, label: tt, detail: 'tag' }];
-        }
       }
       if (!got) return false;
       if (wh.at) seenAt[pi] = { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open };

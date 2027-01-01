@@ -7996,6 +7996,7 @@
     let rows = llKinds().filter(k => llHit(q, k[2]) || llHit(q, k[3])).slice(0, 5).map(k => llLi('llkind', k[0], k[2], '', 'chev', '<em class="ll-ki">' + ic(k[1]) + '</em>')).join('');
     if (term.length >= 2) {
       const match = x => x.name.toLowerCase().includes(q);
+      if (llHit(q, 'recurring tags repeating tags nightly tags') || llHit(q, 'every night repeat tags')) rows += llLi('llopen', 'rtags', 'Recurring tags', 'What you do every night', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
       rows += llNums().filter(x => llHit(q, x.name)).slice(0, 3).map(x => llLi('llnum', x.name + '|' + x.unit, llPlain(x.name), x.e ? llShown(x.e) : x.unit)).join('');
       rows += OP.measures.filter(m => m[2] === 'Fitness' && llHit(q, m[0])).slice(0, 3).map(m => llLi('llnum', m[0] + '|' + measureUnit(m), m[0], 'Fitness result')).join('');
       rows += LS.TYPES.measure.fields[0].opts.filter(o => o !== 'other' && llHit(q, o)).map(o => llLi('llopen', 'size|' + o, cap(o), 'Body size')).join('');
@@ -8006,13 +8007,25 @@
       rows += LS.allTags(S).filter(match).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
+    const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
+    if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
+    if (!plain && /^(?:i[’']?m |i am |we[’']?re )?(?:travel+ing|travel+ed|on a trip|going away|going on a trip)\b/.test(q)) return llLi('ltag', 'Travel', 'Travel', 'Tag');
+    if (!plain && /\bslept\b/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     if (term.length >= 4 && !plain) {
       const r = hear(term);
       none = r.left.length && !r.unknown.length ? '<p class="muted ll-cant">' + (r.other ? 'Lumen can’t log that from words. Clear the box to pick it from the list.' : 'Nothing to log: that reads as something you didn’t have.') + '</p>' : /[a-z]{3}/.test(q) ? none + guessRow(query) : none;
     }
     return none;
+  }
+  // "Earplugs every night" sets it to repeat. "No earplugs tonight" skips a tag that does.
+  function repeatRow(q) {
+    const row = (act, n, sub, say) => '<div class="kicker">Recurring tag</div><div class="line typedrow"><span class="k"><b>' + esc(n) + '</b><i>' + sub + '</i></span><button class="btn sm" data-act="' + act + '" data-id="' + esc(n) + '">' + say + '</button></div>';
+    let m = /^(?:i )?(?:use |wear |do |take |have )?(.{2,40}?) (?:every (?:single )?night|each night|nightly|every day|daily)$/.exec(q), t;
+    if (m) { const n = LS.allTags(S).map(x => x.name).find(x => x.toLowerCase() === m[1].trim()); return n ? rtOf(n) ? llLi('llopen', 'rtag|' + n, n, 'Already repeats') : row('llrtadd', n, 'Counts as yes every night', 'Repeat') : ''; }
+    m = /^(?:skip(?:ping|ped)?|no|without|didn[’']?t (?:use|wear|do)) (?:the |my )?(.{2,40}?)(?: tonight| today)?$/.exec(q); t = m && rtOf(m[1]);
+    return t && LS.dayTag(S, llDay(), t.name.toLowerCase())?.status !== 'no' ? row('llrtnot', t.name, llDay() === today() ? 'Not tonight' : 'Not that night', 'Skip') : '';
   }
   function hearTyped(q) {
     if (panel) { panel = ''; jumpQ = ''; logDay = today(); }
@@ -8358,7 +8371,23 @@
     },
     tag: function (s) {
       var l = LS.tagNames(S).slice(0, s.all ? 10 : 7), all = LS.allTags(S).map(function (t) { return t.name; }); all.forEach(function (n) { if (l.length < (s.all ? 14 : 7) && l.indexOf(n) < 0) l.push(n); });
-      return ['Tag', '<div class="chips">' + l.map(function (n) { var g = LS.dayTag(S, s.day, n.toLowerCase()), on = !!g && g.status === 'yes'; return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="lltag" data-id="' + esc(n) + '">' + (on ? ic('check') : '') + esc(n + (s.day === today() && !on && llTimed(n) ? ' · ' + llTimed(n) + ' min' : '')) + '</button>'; }).join('') + (s.all ? '' : llMore()) + '</div>' + llLinks([['All tags and timers', 'ltag']])];
+      return ['Tag', '<div class="chips">' + l.map(function (n) { var g = LS.dayTag(S, s.day, n.toLowerCase()), on = !!g && g.status === 'yes'; return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="lltag" data-id="' + esc(n) + '">' + (on ? ic('check') : '') + esc(n + (s.day === today() && !on && llTimed(n) ? ' · ' + llTimed(n) + ' min' : '')) + '</button>'; }).join('') + (s.all ? '' : llMore()) + '</div>' + '<div class="ll-links"><button class="linkbtn" data-act="llopen" data-id="rtags">Recurring tags</button><button class="linkbtn" data-act="llpage" data-id="ltag">All tags and timers</button></div>'];
+    },
+    // Tags that count as yes every night without being logged. One line each; a tap opens the one tag.
+    rtags: function (s) {
+      var l = rtList();
+      return ['Recurring tags', (l.length ? l.map(function (r) { return llLi('llopen', 'rtag|' + r.name, r.name, rtSub(r, s.day)); }).join('') : '<p class="small muted">For what you do every night. Lumen counts it without you logging it.</p>') +
+        '<button class="btn' + (l.length ? ' ghost' : '') + '" data-act="llopen" data-id="rtadd">Add a tag</button>'];
+    },
+    rtadd: function (s) { return ['Add a recurring tag', llFind('ll-rq', 'Find or type a tag', s.q) + '<div class="chips" id="ll-rfound">' + rtFound(s.q) + '</div>']; },
+    rtag: function (s) {
+      var r = rtOf(s.arg); if (!r) return null;
+      var e = LS.dayTag(S, s.day, r.name.toLowerCase()), now = LS.tagRules(S, s.day).get(LS.tagName(r.name).toLowerCase()), m = r.min || 0, lens = [0, 15, 30, 45, 60]; if (lens.indexOf(m) < 0) lens.push(m);
+      // Nothing to skip on a night that is already logged or off.
+      var skip = e ? e.status === 'no' : now && !now.out;
+      return [r.name, (skip ? toggle('llrtskip', !!e, s.day === today() ? 'Skip tonight' : 'Skip that night') : '') + toggle('llrthome', !!r.home, 'Not on nights away') +
+        '<div class="ll-rlen"><b>Usual length</b><div class="chips">' + lens.map(function (x) { return '<button class="chip' + (x === m ? ' on' : '') + '" data-act="llrtmin" data-id="' + x + '" aria-pressed="' + (x === m) + '">' + (x ? minText(x) : 'None') + '</button>'; }).join('') + (s.own ? '' : '<button class="chip ll-more" data-act="llrtown">Other</button>') + '</div>' +
+        (s.own ? llBig('ll-rmin', m || 20, 5, 'min', 'Usual length in minutes') + '<button class="btn" data-act="llrtmin" data-id="own">Save</button>' : '') + '</div><div class="ll-links"><button class="linkbtn" data-act="llrtstop">Stop repeating</button></div>'];
     },
     bath: function () {
       return ['Bathroom', llWhen() + BR.BRISTOL.map(function (x) { return '<button class="ll-li ll-slim" data-act="llstool" data-id="' + x.n + '"><em class="ll-n">' + x.n + '</em><span><b>' + esc(x.word) + '</b></span></button>'; }).join('') + llLinks([['Urine, photos, details', 'fopen|bath']])];
@@ -8411,7 +8440,7 @@
     },
     tools: function (s) {
       var n = llEntries(s.day).length;
-      return ['More', llLi('lltime', s.day, 'Daily timeline', '', 'clock') + (!S.sample && reviewDays().includes(s.day) ? llLi('llpage', 'qreview|' + s.day, reviewDone(s.day) ? 'Edit evening review' : 'Evening review', '', 'moon') : '') + llLi('llpage', 'night-tag', 'Tag last night', '', 'moon') + (bundleDays(s.day).length ? llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat') : '') + (n ? llLi('llpage', 'lbulk', 'Move entries to another day', '', 'cal') + llLi('llpage', 'lbulk|unit', 'Fix a wrong unit', '', 'pen') : '') + llCombos(s.day)];
+      return ['More', llLi('lltime', s.day, 'Daily timeline', '', 'clock') + (!S.sample && reviewDays().includes(s.day) ? llLi('llpage', 'qreview|' + s.day, reviewDone(s.day) ? 'Edit evening review' : 'Evening review', '', 'moon') : '') + llLi('llpage', 'night-tag', 'Tag last night', '', 'moon') + llLi('llopen', 'rtags', 'Recurring tags', '', 'tag') + (bundleDays(s.day).length ? llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat') : '') + (n ? llLi('llpage', 'lbulk', 'Move entries to another day', '', 'cal') + llLi('llpage', 'lbulk|unit', 'Fix a wrong unit', '', 'pen') : '') + llCombos(s.day)];
     },
     many: function (s) { // one line that stands for several, opened
       var x = llFold(llRows(s.day)).filter(function (r) { return r.key === s.arg; })[0]; if (!x) return null;
@@ -8452,6 +8481,26 @@
     return out;
   }
   // A timed tag (sauna, a session) goes in at the length it had last time, within the last month.
+  /* Recurring tags. The choices start today: earlier nights keep what they had. */
+  function rtList() { return Array.from(LS.tagRules(S, today(), true).values()).filter(function (r) { return r.mode === 'recurring'; }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); }); }
+  function rtOf(n) { var k = LS.tagName(n).toLowerCase(); return rtList().filter(function (r) { return LS.tagName(r.name).toLowerCase() === k; })[0]; }
+  function rtSub(r, d) {
+    var e = LS.dayTag(S, d, LS.tagName(r.name).toLowerCase()), now = LS.tagRules(S, d).get(LS.tagName(r.name).toLowerCase()), on = d === today() ? 'tonight' : 'that night';
+    return cap([e && e.status === 'no' ? 'skipped ' + on : !e && now && now.out ? 'off ' + on : '', r.min ? minText(r.min) + (r.note ? ' ' + r.note : '') : '', r.home ? 'not on nights away' : ''].filter(Boolean).join(', ')) || 'Every night';
+  }
+  // Nothing typed: the tags logged lately, the usual ones and the sleep aids. Typed: every tag that matches, or a new one.
+  function rtFound(q) {
+    var t = LS.tagName(q), k = t.toLowerCase(), l = [], put = function (n) { if (l.length < (k ? 10 : 8) && !rtOf(n) && !l.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) l.push(n); };
+    if (!k) { LS.tagNames(S).slice(0, 5).concat(LS.usualTags(S, today()), LS.TAG_LIB.Interventions['Sleep aids']).forEach(put); }
+    else { var all = LS.allTags(S).map(function (x) { return x.name; }).filter(function (n) { return n.toLowerCase().indexOf(k) >= 0; }); all.filter(function (n) { return n.toLowerCase().indexOf(k) === 0; }).concat(all).forEach(put); }
+    var chip = function (n, w) { return '<button class="chip" data-act="llrtadd" data-id="' + esc(n) + '">' + esc(w || n) + '</button>'; };
+    return (k && rtOf(t) ? '<p class="small muted">' + esc(rtOf(t).name) + ' already repeats.</p>' : '') + l.map(function (n) { return chip(n); }).join('') + (k && !rtOf(t) && !l.some(function (n) { return n.toLowerCase() === k; }) ? chip(t, 'Add “' + t + '”') : '');
+  }
+  // One change to how a tag repeats, with Undo.
+  function rtSet(n, mode, more, words) {
+    var was = Array.isArray(S.tagRules) ? S.tagRules.slice() : []; LS.setTagRule(S, n, mode, today(), more); save(); haptic(); llDraw();
+    toastUndo(words, function () { S.tagRules = was; save(); render(); toast('Put back'); });
+  }
   function llTimed(n) { var from = SC.addDays(today(), -30), l = LS.ofType(S, 'dailyTag').filter(function (e) { return e.name.toLowerCase() === n.toLowerCase() && e.status === 'yes' && e.day >= from; }), e = llNewest(l); return e && e.timed && e.min || 0; }
   function llFoodFound(q) {
     q = String(q || '').trim(); if (q.length < 2) return '';
@@ -8539,6 +8588,20 @@
     llsym: function (id) { ll.sheet.name = id; llDraw(); }, llsev: function (id) { ll.sheet.sev = ll.sheet.sev === +id ? 0 : +id; llDraw(); },
     llsymgo: function () { var s = ll.sheet, f = { name: s.name }, at = llAt(); if (s.sev) f.severity = s.sev; llShut(); logMany([['symptom', f]], at); },
     lltag: function (id) { var d = ll.sheet.day, g = LS.dayTag(S, d, id.toLowerCase()); if (g && g.status === 'yes') return llOff(LS.forDay(S, d).filter(function (e) { return e.type === 'dailyTag' && e.status === 'yes' && e.name.toLowerCase() === id.toLowerCase(); }), id); var m = d === today() ? llTimed(id) : 0; LS.setDayTag(S, id, 'yes', d, nowAt(d), m ? { timed: true, min: m } : undefined); save(); haptic(); llDraw(); },
+    llrtadd: function (id) { var s = ll.sheet; rtSet(id, 'recurring', undefined, LS.tagName(id) + ' repeats every night'); ll.sheet = s.prev; llOpen('rtag', id); },
+    llrthome: function () { var r = rtOf(ll.sheet.arg); rtSet(r.name, 'recurring', { home: !r.home }, r.home ? 'On nights away too' : 'Not on nights away'); },
+    llrtown: function () { ll.sheet.own = true; llDraw(); },
+    llrtmin: function (id) { var s = ll.sheet, r = rtOf(s.arg), m = id === 'own' ? Math.round(llNum('ll-rmin')) : +id; llNeed(m >= (id === 'own' ? 1 : 0) && m <= 1440, 'How many minutes?'); s.own = false; if (m === (r.min || 0)) return llDraw(); rtSet(r.name, 'recurring', { min: m, note: undefined }, m ? 'Usually ' + minText(m) : 'No usual length'); },
+    llrtstop: function () { var r = rtOf(ll.sheet.arg); rtSet(r.name, 'unspecified', undefined, r.name + ' no longer repeats'); },
+    llrtnot: function (id) {
+      var d = llDay(), k = LS.tagName(id).toLowerCase(), was = JSON.parse(JSON.stringify(LS.forDay(S, d).filter(function (e) { return e.type === 'dailyTag' && e.name.toLowerCase() === k; })));
+      LS.setDayTag(S, id, 'no', d, nowAt(d)); panel = ''; jumpQ = ''; llShut(); save(); haptic(); render();
+      toastUndo(id + ' skipped', function () { LS.setDayTag(S, id, 'clear', d, nowAt(d)); was.forEach(function (e) { LS.undelete(S, e); }); save(); render(); toast('Put back'); });
+    },
+    llrtskip: function () {
+      var s = ll.sheet, r = rtOf(s.arg), d = s.day, had = LS.dayTag(S, d, r.name.toLowerCase()), flip = function (off) { LS.setDayTag(S, r.name, off ? 'no' : 'clear', d, nowAt(d)); save(); };
+      flip(!had); haptic(); llDraw(); toastUndo(r.name + (had ? ' is back on' : ' skipped'), function () { flip(!!had); render(); toast('Put back'); });
+    },
     llstool: function (id) { var at = llAt(); llShut(); logMany([['stool', { bristol: +id }]], at); },
     llnum: function (id) { llOpen('number', id); }, llgroup: function (id) { ll.sheet.g = ll.sheet.g === id ? null : id; llDraw(); },
     llmile: function () { var m = llVal('ll-mm'), c = llVal('ll-ss') || '0'; llNeed(/^\d+$/.test(m) && +m > 2 && /^\d+$/.test(c) && +c < 60, 'Type the minutes and seconds'); llAddNumber(Math.round((+m + +c / 60) * 100) / 100, false, m + ':' + ('0' + c).slice(-2)); },
@@ -8638,6 +8701,7 @@
     if (i === 'll-min' && s) s.min = llNum('ll-min') || s.min;
     if (i === 'll-text') noteDraft(e.target.value);
     if (i === 'll-nq' && s) { s.q = e.target.value; document.getElementById('ll-nfound').innerHTML = llNumFound(s.q); document.getElementById('ll-nmain').hidden = !!s.q.trim(); }
+    if (i === 'll-rq' && s) { s.q = e.target.value; document.getElementById('ll-rfound').innerHTML = rtFound(s.q); }
   }
   function llChange(e) {
     var i = e.target.id, s = ll.sheet;
