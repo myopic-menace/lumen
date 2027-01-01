@@ -233,6 +233,11 @@ var o2 = night12(L12.concat(ox12(function (s) { return s < 5400 ? 96 : 92; }, 54
 eq('oxygen: a lower stretch after a gap is no dip', 0, o2.bdi);
 var o3 = night12(L12.concat(ox12(function (s) { return s % 40 === 0 ? 85 : 96; })));
 eq('oxygen: single odd seconds are no dips', 0, o3.bdi);
+// an unsteady reading swings both ways; only what falls more often than it rises is breathing
+var SC12 = require('../assets/web/js/score.js');
+eq('oxygen: swings both ways are noise, not dips', [0, 2], (function (o) { return [o.bdi, o.bdiHow]; })(night12(L12.concat(ox12(function (s) { return 92 + (s % 1200 >= 500 && s % 1200 < 520 ? 4 : s % 1200 >= 1000 && s % 1200 < 1020 ? -4 : 0); })))));
+near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(function (s) { return s % 60 < 25 ? 88 : 96; }))).bdi, 2);
+eq('oxygen: nights from the older count stand beside no newer one', [null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
 var R3 = []; for (var r3 = 0; r3 < 900; r3++) R3.push('E 8b ' + (S + 6000 + r3 * 10) + ' ' + hx([0, 0x52, 0, 9]));
 eq('oxygen: from the light ratio is marked an estimate', true, night12(L12.concat(R3)).spo2Est);
 

@@ -1108,7 +1108,7 @@
     var r = S.days[d] || {}, bits = [];
     // Just after waking there is almost nothing to go on, and "0 min" would read as a result.
     var thin = d === today() && r.stressSource === 'ring' && (r.hrDay || []).length * 5 < 120;
-    if (!thin && r.stressMin !== undefined) bits.push(r.stressMin + ' min stressed');
+    if (!thin && r.stressMin !== undefined) bits.push((DT ? DT.stressed(S.days, d) : r.stressMin) + ' min stressed');
     if (!thin && r.restoreMin !== undefined) bits.push((r.restoreMin >= 60 ? SC.hm(r.restoreMin * 60) : r.restoreMin + ' min') + ' restorative');
     return cap(bits.join(' · '));
   }
@@ -1165,7 +1165,7 @@
     napMin: 'Sleep found outside your main night, from the ring or the maker\'s export.',
     debt: 'How far short of your sleep need the last 14 nights were, naps included, with recent nights counting most. Your need is your average night over the 8 weeks before, kept between 7 and 8 hours. A long night pays back at most 2 hours.',
     recIdx: 'How far into the night your heart rate reached its lowest. In the first half usually means your body settled early; late in the night often follows a late meal, alcohol or a hard evening workout.',
-    stressMin: 'Daytime minutes when your heart rate was high and HRV low while you were sitting still. Movement is left out.',
+    stressMin: 'Daytime minutes when your heart rate was high for that hour of the day and HRV low while you were sitting still.',
     restoreMin: 'Daytime minutes when your heart rate was low and HRV high while you were still: rest, a calm walk, breathing.',
     bdi: 'How many times an hour your blood oxygen dipped while you slept. It is read against your own usual, never a sea-level norm. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
@@ -3601,10 +3601,10 @@
   TM.napMin = { name: 'Naps', say: 'naps', pl: true, unit: 'min on days with a nap', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.napMin > 0 ? r.napMin : null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest', small: 3 };
   TM.debt = { name: 'Sleep debt', say: 'sleep debt', unit: 'over 14 nights', tu: 'h', get: function (d) { if (!S.days[d]) return null; var x = SC.debt(S.days, d, sleepNeedH(d)); return x ? x.min / 60 : null; }, fmt: hrsShort, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: -1, diff: minDiff, small: 0.15 };
   TM.recIdx = { name: 'Recovery index', say: 'recovery index', unit: '% of the night before heart rate bottomed out', tu: '%', get: function (d) { var x = SC.recoveryIndex(S.days[d]); return x ? Math.round(x.at * 100) : null; }, fmt: rnd, better: -1, pts: true, ptsUnit: ' points', small: 3 };
-  TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined && (!DT || DT.enough(r)) ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined && (!DT || DT.enough(r)) ? DT ? DT.stressed(S.days, d) : r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined && (!DT || DT.enough(r)) ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.hrStill = { name: 'Heart rate at rest, awake', say: 'heart rate at rest, awake', unit: 'bpm', tu: 'bpm', get: ringV('hrStill'), fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 2, band: true };
-  TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: ringV('bdi'), fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
+  TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   // One point per walk or run that counted, each the estimate as it stood that day.
   TM.vo2walk = { name: 'Cardio fitness from walks', say: 'cardio fitness from walks', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: function (d) { var f = fitOf(d); return f && f.day === d ? f.v : null; }, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };

@@ -58,9 +58,9 @@
       ['efficiency_pct', r('efficiency')], ['fell_asleep_after_min', min('latency')], ['wakeups', function (o) { return Array.isArray(o.wakes) ? o.wakes.length : o.wakes; }],
       ['bed_time', function (o) { return clockOf(o.bedStart); }, 0, 'clock'], ['up_time', function (o) { return clockOf(o.bedEnd); }, 0, 'clock'], ['nap_min', r('napMin')],
       ['hrv_night_ms', function (o) { return SC.signal(o, 'hrv'); }], ['heart_rate_asleep_avg_bpm', function (o) { return SC.signal(o, 'hrAvg'); }], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
-      ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', r('bdi'), 1],
+      ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', function (o) { return SC.dips(o); }, 1],
       ['skin_temp_c', r('tempC'), 2], ['skin_temp_change_c', r('tempDev'), 2],
-      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', seen('stressMin')], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
+      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', function (o, m, d) { return DT && S.days[d] === o ? DT.enough(o) ? DT.stressed(S.days, d) : undefined : o.stressMin; }], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
       ['workout_min', s('workoutMin')], ['kcal_eaten', s('kcal')], ['protein_g', s('protein')], ['carbs_g', s('carbs')], ['fat_g', s('fat')], ['fiber_g', s('fiber')],
       ['food_log_complete', function (o, m, d) { return S.foodComplete && S.foodComplete[d] ? 'yes' : ''; }, 0, 'text'],
       ['water_' + (us ? 'floz' : 'ml'), function (o, m) { return num(m.waterMl) ? shownIn(m.waterMl, 'ml', us) : undefined; }], ['caffeine_mg', s('caffeineMg')],
@@ -78,7 +78,7 @@
     'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
   function extras(S) {
     var seen = {};
-    Object.keys(S.days || {}).forEach(function (d) { var o = S.days[d]; Object.keys(o || {}).forEach(function (k) { if (num(o[k]) && KNOWN.indexOf(k) < 0 && !/(Count|Source|Src|At|Hours)$/.test(k)) seen[k] = 1; }); });
+    Object.keys(S.days || {}).forEach(function (d) { var o = S.days[d]; Object.keys(o || {}).forEach(function (k) { if (num(o[k]) && KNOWN.indexOf(k) < 0 && !/(Count|Source|Src|How|At|Hours)$/.test(k)) seen[k] = 1; }); });
     return Object.keys(seen).sort().map(function (k) { return ['other_' + k.replace(/([A-Z])/g, '_$1').toLowerCase(), function (o) { return o[k]; }, 2]; });
   }
   function shown(c, v) { return v === null || v === undefined ? '' : num(v) ? String(rnd(v, c[2])) : v; }
@@ -208,7 +208,7 @@
       'HRV is RMSSD in milliseconds during sleep. Compare it with this person\'s own usual, not with other people.',
       'heart_rate_asleep_avg_bpm is the average of the whole night. resting_heart_rate_bpm is its lowest 5 minutes, usually 5 to 10 lower. heart_rate_asleep_lowest_bpm is the lowest single reading, or the lowest 5 minutes on nights from another app. Compare each only with itself.',
       'skin_temp_change_c: skin temperature at night against this person\'s own normal.',
-      'daytime_stress_min and daytime_recovery_min: minutes sitting still that looked like stress (heart rate up, HRV down) or recovery. The body\'s signs, not a feeling. Blank when the ring read under 3 hours of the day.',
+      'daytime_stress_min and daytime_recovery_min: minutes sitting still that looked like stress (heart rate up for that hour of the day, HRV down) or recovery. The body\'s signs, not a feeling. Blank when the ring read under 3 hours of the day.',
       'heart_rate_still_awake_bpm: the usual heart rate that day while awake and still, 15 minutes or more after moving.',
       'mood, energy and slept: 1 is worst, 5 is best. stress and soreness: 1 is none, 5 is a lot.',
       'Most reliable: heart rate and HRV asleep. Good as trends: sleep length and timing, temperature, steps. Rough: deep, REM and light sleep, blood oxygen, breathing rate, calories.',

@@ -398,7 +398,7 @@
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
-    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; } }
+    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; r.bdiHow = 2; } }
     if (!br.length) { var be = breaths(nightBeats(ev, n)); if (be.rate !== null) br.push(be.rate); }
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(median(br) * 10) / 10;  // the middle one: tossing and turning throws single samples off
@@ -548,7 +548,9 @@
 
   /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
      dips of 3 points or more below the 2 minutes before, lasting 10 seconds, an hour asleep (an oxygen desaturation
-     index). Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+     index). Breathing makes oxygen fall, never jump above its level, while an unsteady reading goes both ways. So rises
+     of the same size, in stretches with no dip within 2 minutes, show how many of the dips are only noise, and that many
+     come off. Breathing that stops every minute leaves no such stretch, and nothing comes off. Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
   function oxygen(ev, n) {
     var pct = [], est = [];
     ev.forEach(function (e) {
@@ -559,24 +561,33 @@
     var s = pct.length >= 600 ? pct : est;
     if (s.length < 600) return null;  // under 10 minutes of readings
     s.sort(function (a, b) { return a[0] - b[0]; });
-    var avg = Math.round(mean(s.map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, run = [];
+    var avg = Math.round(mean(s.map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
     // A dip is only looked for inside unbroken readings: across a gap, two far-apart moments are not a fall.
     function scan() {
       var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
       looked += Math.max(0, v.length - 120);
-      for (var i = 120; i < v.length; i++) {
-        var base = mean(v.slice(i - 120, i - 10));
-        if (v[i] > base - 3) continue;
-        var k = i; while (k < v.length && v[k] <= base - 2) k++;
-        if (k - i >= 10) { dips++; i = k; }
+      function found(sign) {
+        var out = [];
+        for (var i = 120; i < v.length; i++) {
+          var base = mean(v.slice(i - 120, i - 10));
+          if ((base - v[i]) * sign < 3) continue;
+          var k = i; while (k < v.length && (base - v[k]) * sign >= 2) k++;
+          if (k - i >= 10) { out.push([i, k]); i = k; }
+        }
+        return out;
       }
+      var down = found(1), near = [];
+      dips += down.length;
+      down.forEach(function (d) { for (var i = Math.max(120, d[0] - 120); i < Math.min(v.length, d[1] + 120); i++) near[i] = true; });
+      for (var j = 120; j < v.length; j++) if (!near[j]) calm++;
+      rises += found(-1).filter(function (d) { return !near[d[0]]; }).length;
     }
     var at = null;
     s.forEach(function (x) { if (at !== null && x[0] - at > 50) { scan(); run = []; } run.push(x[1]); at = x[0]; });
     scan();
     // Per hour of readings a dip could be seen in, not per hour in bed.
-    var hours = looked / 3600;
-    return { spo2: avg, est: s === est, bdi: hours >= 2 ? Math.round(dips / hours * 10) / 10 : null };
+    var hours = looked / 3600, noise = calm >= 1800 ? rises / (calm / 3600) : 0;
+    return { spo2: avg, est: s === est, bdi: hours >= 2 ? Math.round(Math.max(0, dips / hours - noise) * 10) / 10 : null };
   }
 
   /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
@@ -774,7 +785,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','resp','respSource','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
