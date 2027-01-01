@@ -455,8 +455,8 @@
         if (matchItem(foods, wh.rest) && toks(matchItem(foods, wh.rest).name).join(' ') === toks(wh.rest).join(' ')) return false; // a food you saved by that name
         got = SD.read(wh.rest, S, units === 'us');
         // One of your tags, unless the words already say something fuller: "sauna" is the tag, "sauna 20 min" the minutes.
-        var tag = (!got || !got.length || got[0].needs) && (opts.tags || []).filter(function (t) { return t.toLowerCase() === wh.rest.trim(); })[0];
-        if (tag) got = [{ type: 'dailyTag', fields: { name: tag, status: 'yes' }, label: tag, detail: 'tag' }];
+        var tag = (!got || !got.length || got[0].needs) && SD.tag(wh.rest, opts.tags);
+        if (tag) got = tag;
       }
       if (!got) return false;
       if (wh.at) seenAt[pi] = { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open };

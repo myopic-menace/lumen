@@ -153,8 +153,13 @@
     if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7]) (?:poop|stool|bowel movement|bm)|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
     if ((m = /^(?:(?:did|some) )?(?:(box|slow|4[- ]7[- ]8|sigh) (?:breathing|breaths?|breathwork)|(4[- ]7[- ]8))\b/.exec(p)) && mins(p) >= 0.1 && mins(p) <= 120) return [{ type: 'breath', fields: { pattern: (m[1] || m[2]).replace(/ /g, '-'), min: mins(p) }, label: 'Breathing', detail: (m[1] || m[2]).replace(/ /g, '-') + ', ' + mins(p) + ' min' }];
+    // "Tired" on its own is "feeling tired", and "good mood" is "feeling good".
+    if ((m = /^(?:(?:very|so|really|pretty|a bit|super|kind of) )*(?:(stressed|overwhelmed|tired|exhausted|drained|energized)(?: out)?|(great|good|ok|okay|bad|awful|terrible) mood)$/.exec(p))) {
+      var st = m[1] ? { stressed: ['stress', 4], overwhelmed: ['stress', 5], tired: ['energy', 2], exhausted: ['energy', 1], drained: ['energy', 1], energized: ['energy', 4] }[m[1]] : ['score', { great: 5, good: 4, ok: 3, okay: 3, bad: 2, awful: 1, terrible: 1 }[m[2]]];
+      x = { type: 'mood', fields: {}, label: 'Check-in', detail: (m[1] ? st[0] : 'mood') + ' ' + st[1] + ' of 5' }; x.fields[st[0]] = st[1]; return [x];
+    }
     // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
-    if (/^(?:height \d|period (?:started|ended|came)|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
+    if (/^(?:height \d|(?:(?:started|start|got|getting|having|on|ended|finished) )?(?:my |the |a )?period(?: (?:started|ended|came|today|is .*))?$|(?:meditat|stretch)(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?anxious$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
     if (x) return min >= 1 && min <= 600 ? [{ type: 'metric', fields: { name: x[1], value: min, unit: 'min' }, label: x[1], detail: min + ' min' }] : [{ type: 'metric', fields: { name: x[1], unit: 'min' }, label: x[1], detail: 'how long?', needs: 'value', ask: 'Add the minutes' }];
@@ -220,7 +225,17 @@
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
   }
 
-  var api = { held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
+  /* One of the tags, with its minutes when they were said: "nap 30 min", "meditated 10 minutes". tags is every name there is. */
+  var DID = { napped: 'nap', naps: 'nap', meditated: 'meditation', meditating: 'meditation', meditate: 'meditation', stretched: 'stretching', stretch: 'stretching' };
+  function tag(p, tags) {
+    var t = String(p || '').toLowerCase().trim(), find = function (n) { n = DID.hasOwnProperty(n) ? DID[n] : n; return (tags || []).filter(function (x) { return x.toLowerCase() === n; })[0]; }, lead = /^(?:i |ive |just )*(?:(?:did|had|took|used|wore|some|an?|my|the) )*/, min = mins(t);
+    var name = find(t) || find(t.replace(lead, ''));
+    if (!name && min >= 1 && min <= 1440) { t = t.replace(/\b(?:for |about |around )*(?:\d+(?:\.\d+)?|half an?|an?) ?-?(?:hours?|hrs?|minutes?|mins?)\b(?: of\b)?/g, ' ').replace(/\s+/g, ' ').trim(); name = find(t) || find(t.replace(lead, '')); } else min = 0;
+    if (!name) return null;
+    return [{ type: 'dailyTag', fields: min ? { name: name, status: 'yes', min: min } : { name: name, status: 'yes' }, label: name, detail: 'tag' + (min ? ', ' + min + ' min' : '') }];
+  }
+
+  var api = { tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);
