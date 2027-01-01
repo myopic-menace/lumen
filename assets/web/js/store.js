@@ -482,11 +482,13 @@
     var e = find(S, id);
     if (!e || e.del) throw new Error('That entry is gone');
     if (fields && fields.at !== undefined && !stampOk(fields.at)) throw new Error('Check the time');
-    var c = clean(TYPES[e.type].fields, fields || {}, true);
+    var was = e.meal, c = clean(TYPES[e.type].fields, fields || {}, true);
     if (c.errors.length) throw new Error(complaint(TYPES[e.type].fields, fields, c.errors, S.units));
     if (e.type === 'strength' && c.value.sets) c.value.sets = cleanSets(c.value.sets, 'mode' in c.value ? c.value.mode : e.mode);
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
+    // A food moved to another time of day goes with it, unless another meal was chosen for it.
+    if (e.type === 'food' && fields && fields.at && (c.value.meal === undefined || c.value.meal === was) && was === mealFor(+String(e.at).slice(11, 13))) e.meal = mealFor(+fields.at.slice(11, 13));
     if (fields && fields.at) { e.at = fields.at; e.day = dayOf(S, fields.at); }
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     e.mod = opts.now || Date.now(); touch();

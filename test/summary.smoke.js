@@ -45,6 +45,8 @@ function withNight(ctx) {
   check('it hands back readiness and sleep from last night', a.summary && /^Readiness \d+ · Sleep \d+$/.test(a.summary.title));
   check('with time asleep and the next step', a.summary && /\dh \d\dm asleep/.test(a.summary.text) && /Next: /.test(a.summary.text));
   check('nothing is saved when no transfer waits, and the phone is not asked for anything else', a.saved === 0 && a.calls.every(function (m) { return ['getState', 'ringStatus', 'summaryDone'].indexOf(m) >= 0; }));
+  var ill = await run(function (ctx) { var S = withNight(ctx), r = S.days[Object.keys(S.days).sort().pop()]; r.tempDev = 1.3; r.resp = 21; r.hrLow = (r.hrLow || 55) + 14; if (r.hrAvg) r.hrAvg += 14; return S; });
+  check('a body asking for rest comes first', ill.summary && /^(Take it easy today|Possible early signs of illness): [^.]*(\d\.\d[^.]*)* · /.test(ill.summary.text) && !/Take it easy|signs of illness/.test(a.summary.text));
   var b = await run(function (ctx) { var S = withNight(ctx); S.sample = true; return S; });
   check('sample data never makes a notification', b.summary && b.summary.skip === true);
   var c = await run(function (ctx) { return ctx.LumenStore.migrate({ days: {}, imports: [], sample: false }); });

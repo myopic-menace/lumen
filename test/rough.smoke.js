@@ -32,7 +32,7 @@ const seed = (now, times) => {
 }
 { // the next morning
   const A = seed(new Date(2026, 11, 9, 7, 10)); A.ctx.Lumen._openLogDay('2026-12-08'); A.click('fopen', 'food');
-  check('a past day opens on the meal it is missing', /Add dinner/i.test(A.text()) && /Yesterday, 6:30 PM/.test(A.text()), A.text());
+  check('a past day opens at the time it is missing', /Add food/i.test(A.text()) && /Yesterday, 6:30 PM/.test(A.text()), A.text());
   A.click('ffmeal', 'lunch'); check('another meal moves the time', /Yesterday, 12:30 PM/.test(A.text()), A.text());
   A.click('xhearlog', 'turkey sandwich'); check('and that is where it is saved', A.last().at === '2026-12-08T12:30' && A.last().meal === 'lunch', JSON.stringify(A.last()));
 }

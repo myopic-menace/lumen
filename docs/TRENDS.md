@@ -78,6 +78,12 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - Journal is one box. What is written stays until it is saved (`noteDraft`). Details opens the whole form with it.
 - Other, beside a drink, is any amount with plus and minus (`amt`). Cocktail and spirits are there too.
 - Food stays open for the next one (`s.got`); Undo takes the last one back and the count follows.
+- A food or a supplement shows its short name (`foodname.js`): "Huel", with its kind on the line below when there is more than
+  one. The saved name stays whole and is on the page of the entry. Two supplements that would read the same stay whole.
+- Breakfast, lunch and dinner are only there when the Food page is set to Meals (`byMeal`). Otherwise food goes by its time.
+- Typed in the plus, a saved food or a dose not taken yet is one tap on today, with Undo. An earlier day asks the time first.
+- The symbols at the bottom are the kinds used most, always in the same order (`llFast`). Blood pressure and weight keep theirs,
+  unless something used far more often would be left out.
 - Recurring tags (`rtags`, `rtag`, `rtadd`) open from the three dots on Log, the Tag sheet and by typing "recurring". One line
   each; a tap opens skip tonight, nights away, usual length and stop. "Mouth tape every night" and "no earplugs tonight" work
   when typed. See [NIGHTLY-TAGS.md](NIGHTLY-TAGS.md).

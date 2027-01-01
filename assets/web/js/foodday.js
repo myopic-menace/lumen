@@ -256,7 +256,7 @@
     var seen = {};
     return (list || []).filter(function (t) { if (!okTime(t) || seen[t]) return false; seen[t] = 1; return true; }).sort();
   }
-  var api = { MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, planned: planned, find: find, labelOf: labelOf, sameFood: sameFood,
+  var api = { huelDrink: huelDrink, words: words, MODES: MODES, settings: settings, slots: slots, next: next, count: count, reminders: reminders, planned: planned, find: find, labelOf: labelOf, sameFood: sameFood,
     short: short, clock: clock, slotName: slotName, key: key, skips: skips, setSkip: setSkip, okTime: okTime, cleanTimes: cleanTimes, mins: mins, dayMinute: dayMinute };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoodDay = api;
