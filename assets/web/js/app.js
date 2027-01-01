@@ -4733,7 +4733,8 @@
     if (!hero && !rd.n && s.log && !(s.k === 'fit' && rows.some(function (r) { return /data-fold="lifts"/.test(r); }))) {
       var said = D && /doctor|therapist/i.test(D.text), help = rows.filter(function (r) { return !said && /data-fold="help:/.test(r); });
       return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
-        quietCard(rows.filter(function (r) { return help.indexOf(r) < 0; })) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
+        // The button above already adds the first one, so the words under it don't offer it again.
+        quietCard(rows.filter(function (r) { return help.indexOf(r) < 0; }).map(function (r) { return /data-fold="help:/.test(r) ? r.replace(/<button class="btn ghost pt-rem"[\s\S]*?<\/button>/, '') : r; })) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
     }
     if (L.length === 1) rows.push(quietRow(L[0].act, L[0].id, L[0].say.split(',')[0], L[0].tone ? '<em class="' + L[0].tone + '">' + esc(cap(L[0].say.split(', ')[1])) + '</em>' : ''));
     else if (L.length) rows.push('<div class="hl-ways' + (L.length > 4 ? ' three' : '') + '">' + L.map(function (x) { return '<button data-act="' + x.act + '" data-id="' + esc(x.id) + '"' + (x.say === x.name ? '' : ' aria-label="' + esc(x.say) + '"') + (x.tone ? ' class="' + x.tone + '"' : '') + '>' + ic(x.icon) + '<b>' + esc(x.name) + '</b></button>'; }).join('') + '</div>');
@@ -10280,7 +10281,7 @@
     /* One list by date, a line per test. Its history, range and notes open under it (Everett's pick, Jan 2027). */
     var h = flowHead('Labs', null, '<button class="iconbtn" data-act="fklabadd" aria-label="Add a result">' + ic('plus') + '</button>');
     var foot = 'Shown as entered: Lumen does not convert units, and it only compares a result with an earlier one of the same test in the same unit. A reference range is the lab’s own. Your clinician reads results; Lumen keeps them.';
-    if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Add one with its value, unit, date and the reference range printed on the report.</p><button class="btn" data-act="fklabadd">Add a result</button></div>';
+    if (!G.length) h += '<div class="glass card"><p class="muted" style="margin:0">No results yet. Type or say the whole report at once, such as “blood work Dec 3: LDL 104, HDL 52, A1c 5.3”.</p><button class="btn" data-act="fopen" data-id="events">Type the report</button><button class="btn ghost" data-act="fklabadd">Add one result</button></div>';
     // Gym bests, drinks and ratings aren't lab results: they wait in one fold under them.
     var lab = function (g) { return !CL.labLike || CL.labLike(g.name); }, rest = G.filter(function (g) { return !lab(g); });
     var row = function (g) {

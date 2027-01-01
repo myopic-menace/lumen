@@ -319,6 +319,7 @@
   function parse(text, S, opts) {
     opts = opts || {};
     var jr = SD.journal(text); if (jr) return { items: [jr], unknown: [], left: [], other: false, either: null, meal: '', named: '' };
+    var lab = SD.panel(text, S, opts.now || opts.day); if (lab) return { items: lab, unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
     text = String(text || '').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
     var raw = SD.rows(BP.mark(text.toLowerCase().replace(/[’']/g, ''))), units = S && S.units === 'us' ? 'us' : 'metric';
