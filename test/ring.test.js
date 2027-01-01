@@ -311,4 +311,24 @@ var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end
 R.merge(m15, { '2026-12-11': flat15 }); eq('read again, a rest once taken for a nap is gone', 40, m15['2026-12-11'].napMin);
 eq('ring log: each night three ways', true, /2026-12-11 {2}21:00 to 06:00 {2}60 \(108\) \/ – \/ –/.test(R.summary(['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000', 'E 76 ' + (S15 + 9 * 36000) + ' ' + le32(S15) + le32(S15 + 9 * 36000)].concat(Array.from({ length: 108 }, function (_, i) { return 'E 5d ' + (S15 + (i + 1) * 3000) + ' ' + hx([60, 40]); })).join('\n'), 48)));
 
+// 0.159: the breathing rate from the beats, when the ring sent no sleep samples
+function beats16(rate, rsa, slow) {
+  var seed = 5, t = S15 / 10 + 60, end = S15 / 10 + 8 * 3600, ph = 0, lf = 0, l = [], six = [];
+  var rnd = function () { seed = (seed + 0x6D2B79F5) | 0; var x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+  while (t < end) {
+    var v = Math.round(760 + rsa * Math.sin(ph) + slow * Math.sin(lf) + 8 * (rnd() + rnd() + rnd() - 1.5)); t += v / 1000;
+    ph += 2 * Math.PI * rate / 60 * v / 1000; lf += 2 * Math.PI * 0.09 * (0.7 + 0.6 * rnd()) * v / 1000; six.push(v);
+    if (six.length < 6) continue;
+    var lo = six.map(function (x) { return (x >> 1) & 3; });
+    l.push('E 60 ' + Math.round(t * 10) + ' ' + hx(six.map(function (x) { return x >> 3; }).concat(six.map(function (x) { return x & 1; }), [lo[0] << 6 | lo[1] << 4 | lo[2] << 2 | lo[3], lo[4] << 6 | lo[5] << 4])));
+    six = [];
+  }
+  return l;
+}
+var still16 = function () { return 60; };
+[13, 15, 18, 22].forEach(function (r) { near('breathing from the beats, ' + r + ' a minute', r, night15(8, still16, beats16(r, 9, 10)).resp, 0.5); });
+eq('beats with no breathing in them: no number', undefined, night15(8, still16, beats16(15, 0, 20)).resp);
+eq('breathing too faint: no number', undefined, night15(8, still16, beats16(15, 1, 20)).resp);
+eq("the ring's own sleep samples come first", 14, night15(8, still16, beats16(18, 9, 10).concat(['E 6a ' + (S15 + 36000) + ' ' + hx([104, 0, 16, 8, 112, 100, 3, 1, 0, 128])])).resp);
+
 console.log(n + ' ring tests passed');

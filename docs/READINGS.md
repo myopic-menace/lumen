@@ -11,7 +11,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Heart rate at rest, awake | `hrStill`: the middle of each hour's still readings, then of the hours. 12 readings over 5 hours at least | Measured |
 | Stressed, restorative time | Still 5-minute readings against the 14 days before. A day with under 3 hours of readings (`stressSeen`) is left out of averages and charts (`enough`) | Rough |
 | Recovery index | Middle of the lowest 45 minutes of heart rate | Good for trends |
-| Breathing | Middle of the ring's sleep samples (0x6a) | Good for trends |
+| Breathing | The rhythm the breath gives the heartbeat (0x60), middle of the night's clear 2-minute stretches (`breaths`). The ring's own sleep samples (0x6a) first, where there are any | Good for trends |
 | Blood oxygen | Ring's own percent (0x6f), else its light ratio (0x8b, `spo2Est`) | Estimate with the ratio |
 | Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings | Rough |
 | Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
@@ -24,6 +24,8 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 **Workout calories.** Typed calories first, then trusted heart rate (share of heart rate reserve times VO2 max), then the 2024 Compendium of Physical Activities by kind and effort. The ring's own calories for those minutes are taken off. The ring's figure stays in `activeCalRing`, the added part in `activeCalLogged`.
 
 **Broken nights.** Parts of sleep with a spell awake between them are one night: up to 3 hours awake, or 5 when sleep came back before 6 AM. Time asleep is the parts added up, and the spell awake is listed. An extra part counts only when it starts between 9 PM and 9 AM, lasts half an hour (an hour before the main part) and the ring's own sleep readings fill at least half of it. Under 3 hours in all is not a night.
+
+**Breathing rate (0.159).** The ring sends Lumen no sleep samples, so the rate comes from the beats: the heart speeds up breathing in and slows breathing out. Each 2 minutes gives a rate only when one rhythm between 9 and 30 a minute holds 30% of the signal. The night has a rate when at least 40 stretches and 40% of them are clear, half of them lie within 3 a minute, and both halves of the night agree within 1.5. Under 12.5 a minute it must be plain nearly all night, because slow swings of the heart look like slow breathing. Otherwise it is left blank. On 400 made-up nights with known rates, every rate given was within 1 a minute, and 100 nights with no breathing in the signal gave none. Not yet compared with a real night of known breathing. Nights saved before 0.159 keep no rate.
 
 **Awake mornings (0.147.1).** When the last half hour or more of the ring's heart blocks runs 12 beats over the middle of the night and doesn't come back down, the night ends before it (`wakeEnd`). Only after 5 AM and 4 hours in, never with stages.
 
