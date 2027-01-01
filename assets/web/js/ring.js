@@ -703,18 +703,20 @@
     return out;
   }
 
-  /* Steps from the ring, an estimate: 10 seconds with a clear walking rhythm (70 to 135 a minute) count as that rhythm for
-     10 seconds. Found from the readings themselves, since nobody has published what these bytes mean. The one number that
+  /* Steps from the ring, an estimate: 10 seconds with a clear walking rhythm (70 to 135 a minute, to 200 when it is very
+     clear: a run) count as that rhythm for 10 seconds. Found from the readings themselves, since nobody has published what these bytes mean. The one number that
      was fitted is how clear the rhythm must be; against days with the phone carried it comes within about a tenth, a
-     fifth at worst. A hand on a pram, a rail or in a pocket has no rhythm, so those steps are missed. */
-  var WALK = { move: 150, lo: 70, hi: 135, clear: 105 };
+     fifth at worst. A hand on a pram, a rail or in a pocket has no rhythm, so those steps are missed.
+     The activity event (0x50) carries an older count in its first byte. It adds up to about 40% more than the phone even on
+     days the phone was carried, because it also counts a busy hand, and it stops at 255 in two minutes. It is not used. */
+  var WALK = { move: 150, lo: 70, hi: 135, clear: 105, run: 200, sure: 150 };
   function paces(ev, toUnix, first) {
     var out = {};
     ev.forEach(function (e) {
       if (!e.walk) return;
       var u = toUnix(e.ts); if (u === null || u < first) return;
       var d = localDay(u); out[d] = out[d] || 0;
-      e.walk.forEach(function (w) { if (w[0] >= WALK.move && w[1] >= WALK.lo && w[1] <= WALK.hi && w[2] >= WALK.clear) out[d] += w[1] / 6; });
+      e.walk.forEach(function (w) { if (w[0] >= WALK.move && w[1] >= WALK.lo && (w[1] <= WALK.hi && w[2] >= WALK.clear || w[1] <= WALK.run && w[2] >= WALK.sure)) out[d] += w[1] / 6; });
     });
     return out;
   }

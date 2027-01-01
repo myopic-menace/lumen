@@ -357,9 +357,10 @@ eq("the ring's own sleep samples come first", 14, night15(8, still16, beats16(18
   var S9 = 9000000, A9 = ['A ' + S9 + ' ' + Date.UTC(2026, 11, 11, 15) / 1000], win = function (w) { return w.concat([0, 50, 20, 40, 60]); };
   for (var m = S9 + 3000; m <= S9 + 6 * 36000; m += 3000) A9.push('E 50 ' + m + ' ' + hx([0, 11, 11, 11, 11, 11]));
   var put = function (from, w) { for (var i = 0; i < 20; i++) { var x = win(w).concat(win(w), win(w), [200, 90, 90, 0]), t = from + i * 300; A9.push('E 7e ' + t + ' ' + hx(x.slice(0, 14)), 'E 7f ' + (t + 1) + ' ' + hx(x.slice(14))); } };
-  put(S9 + 36000, [190, 110, 200]); put(S9 + 72000, [190, 110, 60]); put(S9 + 108000, [190, 20, 200]); put(S9 + 144000, [80, 110, 200]);
+  put(S9 + 36000, [190, 110, 200]); put(S9 + 72000, [190, 110, 60]); put(S9 + 108000, [190, 20, 200]); put(S9 + 144000, [80, 110, 200]); put(S9 + 180000, [190, 160, 120]);
   var txt = A9.join('\n') + '\n', d = R.build(txt, 80).days['2026-12-11'];
   eq('steps by the ring: only a clear walking rhythm counts', 1100, d.stepsRing); eq('and they are never the day\'s steps', undefined, d.steps);
+  put(S9 + 200000, [200, 160, 210]); eq('a run counts when its rhythm is very clear', 2700, R.build(A9.join('\n') + '\n', 80).days['2026-12-11'].stepsRing);
   eq('a file without them says nothing', undefined, R.build(txt.replace(/E 7[ef].*\n/g, ''), 80).days['2026-12-11'].stepsRing);
 })();
 console.log(n + ' ring tests passed');
