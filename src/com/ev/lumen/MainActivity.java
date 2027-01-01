@@ -934,6 +934,16 @@ public class MainActivity extends Activity {
                 sendFile(ShareFile.write(this, name, log), "Lumen ring log", "Share the ring log");
                 return "{\"ok\":true}";
             }
+            case "ringReadingsSave": {
+                // What the ring sent over the last two weeks, in full, as one zip saved where the owner chooses. Only ever by
+                // that tap: it is how a night Lumen reads wrong can be worked out again. No key goes in.
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                int n = RingLink.readings(this, bo, 14);
+                if (n == 0) throw new IllegalStateException("No ring readings on this phone yet.");
+                pendingZip = bo.toByteArray(); pendingBackup = null;
+                return launch(a.getInt("cb"), REQ_SAVE, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/zip").putExtra(Intent.EXTRA_TITLE, "lumen-ring-readings-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".zip"));
+            }
             case "ringForget": {
                 synchronized (this) {
                     if (ringBusy) throw new IllegalStateException("The ring is busy. Try again in a moment.");

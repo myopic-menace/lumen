@@ -10,7 +10,7 @@
     { k: 'Bedtime on the clock', w: 'No points', t: 'No set bedtime earns points. The evidence for one best clock time is weak, so what counts is how close you keep to your own usual time.', src: 'Windred et al., 2024 (regular timing)' },
     { k: 'The whole night', w: 'Sleep limit', t: 'A night scores at most 25 points above what its length earned. Stages, wake-ups and the time to fall asleep are shown without points, because rings read them poorly.', src: 'Lumen' },
     { k: 'Estimated nights', w: 'Sleep limit', t: 'When the ring sends no sleep stages, Lumen works out the night from heart readings and movement, and it stops at 90. Lying awake but still can count as sleep there, so a perfect score would claim more than the ring showed.', src: 'Lumen' },
-    { k: 'Heart rate asleep', w: 'Readiness 46%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation below it is full marks. How low it is in itself counts in Longevity, not here.', src: 'Buchheit, 2014; Quer et al., 2020 (people differ widely, and one person little)' },
+    { k: 'Heart rate asleep', w: 'Readiness 46%', t: 'Against your own normal, the 60 nights before the last 7. Once a spell of very different nights is over, such as an illness, it is left out. Your normal earns 78, and one standard deviation below it is full marks. How low it is in itself counts in Longevity, not here.', src: 'Buchheit, 2014; Quer et al., 2020 (people differ widely, and one person little)' },
     { k: 'HRV last night', w: 'Readiness 27%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation above it is full marks. There is no fixed target, because healthy people differ too much.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
     { k: 'HRV over 7 days', w: 'Readiness 27%', t: 'The same normal, with the average of your last 7 nights. An average moves less than one night, so half a standard deviation above is full marks.', src: 'Plews et al., 2012-2013' },
     { k: 'Body temperature', w: 'Readiness, takes off up to 12.5', t: 'Only takes points off. Night skin temperature up to 0.3 °C (0.5 °F) above your normal takes off nothing; 0.5 °C (0.9 °F) above takes off 3 and is flagged, and 1 °C (1.8 °F) takes off 10. A cooler night costs nothing: a cool room does that, and only warmth goes with illness.', src: 'Mason et al., 2022; Phipps et al., 2024 (wearable temperature and illness)' },
@@ -310,6 +310,16 @@
     return { score: score, parts: parts, nights: hours.length, need: need };
   }
 
+  /* The ordinary nights among these (newest first). A week of illness in the normal widens it and moves it, and for two
+     months after, a strained night read as a fair one: 62 where it would have been 39 (made-up people, docs/TRENDS.md).
+     So nights over 2.5 robust standard deviations from the middle are left out, but only once it is over: five of the
+     seven newest are ordinary again. When the newest nights are the far ones, this may be a new normal, and all count. */
+  function ordinary(q, floor) { // floor: the wobble of an ordinary night, for someone whose nights are nearly all alike
+    if (q.length < 14) return q;
+    var m = median(q), s = Math.max(floor, 1.4826 * median(q.map(function (v) { return Math.abs(v - m); })));
+    var ok = function (v) { return Math.abs(v - m) <= 2.5 * s; };
+    return q.slice(0, 7).filter(ok).length >= 5 ? q.filter(ok) : q;
+  }
   /* Your normal for one signal: the 60 nights before the last 7, so a week that drifts is measured against what came
      before it. Until those hold 7 nights, every earlier night in the 67 counts. With cycle tracking on, the same half of
      earlier cycles comes first. */
@@ -318,7 +328,8 @@
     var all = history(days, day, f, 67, info), i = {}, wk = history(days, day, f, 7, i);
     // history lists the newest first, one source at a time, so the week's own nights lead the list.
     var older = !i.bridged && !(info && info.bridged) ? all.slice(wk.length) : all;
-    return older.length >= 7 ? older : all;
+    var q = older.length >= 7 ? older : all;
+    return isBefore(x) ? q : ordinary(q, f === 'lnHrv' ? 0.05 : f === 'hrAvg' ? 1.5 : 0.3);
   }
   function readiness(days, day, goals) {
     var r = days[day]; if (!r) return null;
@@ -496,13 +507,22 @@
   }
   /* Recovery index: when heart rate reached its lowest, as a share of the night (from the ring's 5-minute heart rate).
      Lowest in the first half means the body settled early; a low point near morning often follows a late meal,
-     alcohol or a hard evening workout. { at (0-1), afterMin, score, text } or null. */
+     alcohol or a hard evening workout. The low is the lowest 45 minutes: one 5-minute reading wobbles by 2 beats, and
+     going by the first one near the lowest missed the real low by over an hour and mostly called it early.
+     { at (0-1), afterMin, score, text } or null. */
   function recoveryIndex(r) {
     var c = r && r.hrNight;
     if (!Array.isArray(c) || c.length < 12 || !(r.timeInBed > 3 * 3600)) return null;
-    var lo = Infinity; c.forEach(function (p) { if (p[1] < lo) lo = p[1]; });
-    var first = null; c.forEach(function (p) { if (first === null && p[1] <= lo + 1) first = p[0]; });
-    var at = first / 1000, after = Math.round(at * r.timeInBed / 60);
+    var half = 22.5 * 60 / r.timeInBed * 1000, best = null;
+    c.forEach(function (p) {
+      var near = c.filter(function (q) { return Math.abs(q[0] - p[0]) <= half; });
+      // A part of the night with gaps says less: at least half of the nine readings.
+      if (near.length < 5 && c.length >= 36) return;
+      var v = mean(near.map(function (q) { return q[1]; }));
+      if (!best || v < best.v - 1e-9 || v < best.v + 1e-9 && p[1] < best.own) best = { v: v, at: p[0], own: p[1] };
+    });
+    if (!best) return null;
+    var at = best.at / 1000, after = Math.round(at * r.timeInBed / 60);
     var score = Math.round(at <= 0.5 ? 100 : lerp(at, 0.5, 100, 0.85, 35));
     return { at: at, afterMin: after, score: score, text: 'lowest ' + span(after * 60) + ' in' };
   }

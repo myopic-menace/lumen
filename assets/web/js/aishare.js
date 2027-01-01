@@ -14,7 +14,7 @@
   'use strict';
   var node = typeof module !== 'undefined' && module.exports;
   function need(name, file) { return node ? require(file) : root[name]; }
-  var LS = need('LumenStore', './store.js'), SC = need('LumenScore', './score.js'), CR = need('LumenCare', './care.js'),
+  var LS = need('LumenStore', './store.js'), SC = need('LumenScore', './score.js'), DT = need('LumenDaytime', './daytime.js'), CR = need('LumenCare', './care.js'),
     GL = need('LumenGLP', './glp.js'), ZN = need('LumenZones', './zones.js'), CY = need('LumenCycle', './cycle.js');
 
   var BUDGET = 240000;
@@ -50,6 +50,7 @@
     function r(k) { return function (o) { return o[k]; }; }
     function min(k) { return function (o) { return num(o[k]) ? o[k] / 60 : undefined; }; }
     function s(k) { return function (o, m) { return m[k]; }; }
+    function seen(k) { return function (o) { return DT && !DT.enough(o) ? undefined : o[k]; }; } // a day the ring hardly saw
     function sc(k) { return function (o, m, d) { return S.days[d] ? (x.scores(d)[k] || {}).score : undefined; }; }
     return [
       ['readiness_score', sc('readiness')], ['sleep_score', sc('sleep')], ['movement_score', sc('activity')],
@@ -59,7 +60,7 @@
       ['hrv_night_ms', function (o) { return SC.signal(o, 'hrv'); }], ['heart_rate_asleep_avg_bpm', function (o) { return SC.signal(o, 'hrAvg'); }], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
       ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', r('bdi'), 1],
       ['skin_temp_c', r('tempC'), 2], ['skin_temp_change_c', r('tempDev'), 2],
-      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', r('stressMin')], ['daytime_recovery_min', r('restoreMin')],
+      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', seen('stressMin')], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
       ['workout_min', s('workoutMin')], ['kcal_eaten', s('kcal')], ['protein_g', s('protein')], ['carbs_g', s('carbs')], ['fat_g', s('fat')], ['fiber_g', s('fiber')],
       ['food_log_complete', function (o, m, d) { return S.foodComplete && S.foodComplete[d] ? 'yes' : ''; }, 0, 'text'],
       ['water_' + (us ? 'floz' : 'ml'), function (o, m) { return num(m.waterMl) ? shownIn(m.waterMl, 'ml', us) : undefined; }], ['caffeine_mg', s('caffeineMg')],
@@ -74,7 +75,7 @@
   /* Any other number a day holds gets a column under its own name, so a reading added to Lumen later is never silently
      missing here. Bookkeeping (counts, sources, when it arrived) is not a reading. */
   var KNOWN = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'efficiency', 'latency', 'wakes', 'napMin', 'hrv', 'hrAvg', 'hrLow', 'hrRest', 'hrDayAvg', 'hrvDay', 'resp', 'spo2', 'bdi', 'tempC', 'tempDev',
-    'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
+    'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
   function extras(S) {
     var seen = {};
     Object.keys(S.days || {}).forEach(function (d) { var o = S.days[d]; Object.keys(o || {}).forEach(function (k) { if (num(o[k]) && KNOWN.indexOf(k) < 0 && !/(Count|Source|Src|At|Hours)$/.test(k)) seen[k] = 1; }); });
@@ -200,14 +201,15 @@
   }
   function meaning(maker) {
     return 'Every score is 0 to 100, higher is better, and is Lumen\'s own formula. 100 takes truly excellent readings. For sleep, movement and longevity 70 and up is good, for readiness 60 and up is. Scores are worked out again from the readings, so past days all use today\'s formula.\n' + lines([
-      'readiness_score: how recovered the body looked that morning. Heart rate asleep 46%, HRV last night 27%, HRV over 7 days 27%, each against this person\'s own normal, where a normal night earns 78 of 100. So 100 means a great day for this person, not ideal health. Warmer skin and faster breathing only take points off, up to 12.5 each. Under 6.5 h of sleep it stops at a limit, and at 40 when two signs point to illness and one of them is temperature or breathing. With too few nights for a normal, last night\'s sleep stands in and it is an early estimate.',
+      'readiness_score: how recovered the body looked that morning. Heart rate asleep 46%, HRV last night 27%, HRV over 7 days 27%, each against this person\'s own normal, where a normal night earns 78 of 100 and a past illness is left out of the normal. So 100 means a great day for this person, not ideal health. Warmer skin and faster breathing only take points off, up to 12.5 each. Under 6.5 h of sleep it stops at a limit, and at 40 when two signs point to illness and one of them is temperature or breathing. With too few nights for a normal, last night\'s sleep stands in and it is an early estimate.',
       'sleep_score: the night. Length 50%, closeness to the usual time 30%, efficiency 20%, and at most 25 points above what its length earned. A night the ring sent without sleep stages is estimated by Lumen and stops at 90. No clock time earns points.',
       'movement_score: the last 7 days, not one day. Aerobic minutes 40% (hard minutes count twice), strength 25% (lifting, and anything else that works the muscles: hard work in full, lighter work half), steps 20%, hard minutes 15%. Minutes come from heart rate where there is any, and brisk walks always count.',
       'Longevity: about the last 90 days, how closely they match what large studies link to a long life. Cardio fitness 35 (20 when it is only an estimate), sleep 25, strength 15 (push-ups in one set, for the age and sex), resting heart rate 15, where 47 bpm asleep or lower is best for everyone, movement 10. The parts are multiplied, so a weak one pulls it down, and blood pressure, smoking, cholesterol, blood sugar and waist can each take more off. Without a measured VO2 max it stops at 90, without a strength check at 95. Not a prediction.',
       'HRV is RMSSD in milliseconds during sleep. Compare it with this person\'s own usual, not with other people.',
-      'heart_rate_asleep_avg_bpm is the average of the whole night. resting_heart_rate_bpm and heart_rate_asleep_lowest_bpm are its lowest 5 minutes, usually 5 to 10 lower. Compare each only with itself.',
+      'heart_rate_asleep_avg_bpm is the average of the whole night. resting_heart_rate_bpm is its lowest 5 minutes, usually 5 to 10 lower. heart_rate_asleep_lowest_bpm is the lowest single reading, or the lowest 5 minutes on nights from another app. Compare each only with itself.',
       'skin_temp_change_c: skin temperature at night against this person\'s own normal.',
-      'daytime_stress_min and daytime_recovery_min: minutes sitting still that looked like stress (heart rate up, HRV down) or recovery. The body\'s signs, not a feeling.',
+      'daytime_stress_min and daytime_recovery_min: minutes sitting still that looked like stress (heart rate up, HRV down) or recovery. The body\'s signs, not a feeling. Blank when the ring read under 3 hours of the day.',
+      'heart_rate_still_awake_bpm: the usual heart rate that day while awake and still, 15 minutes or more after moving.',
       'mood, energy and slept: 1 is worst, 5 is best. stress and soreness: 1 is none, 5 is a lot.',
       'Most reliable: heart rate and HRV asleep. Good as trends: sleep length and timing, temperature, steps. Rough: deep, REM and light sleep, blood oxygen, breathing rate, calories.',
       maker && 'columns starting with other_maker: scores the ring maker\'s own app gave, kept from an import. They are not Lumen\'s scores.'

@@ -60,7 +60,10 @@
       var d = add(i), got = d <= today ? did(d) : '', k = got, held = left.length > 0, early = since && d < since;
       // More left than days: an easy day is let go before a lifting one.
       while (d >= today && left.length > 7 - i && left.indexOf('easy') >= 0) left.splice(left.indexOf('easy'), 1);
-      if (!got && d >= today && (!open || open(d))) k = left[0] === 'lift' && was ? left.indexOf('easy') > 0 ? 'easy' : '' : left[0] || '';
+      var due = d >= today && (!open || open(d)) ? left[0] === 'lift' && was ? left.indexOf('easy') > 0 ? 'easy' : '' : left[0] || '' : '';
+      // A walk on a lifting day is this week's easy one. Today's lifting still stands until the day is over.
+      if (got === 'easy' && due === 'lift') { got = ''; if (left.indexOf('easy') >= 0) left.splice(left.indexOf('easy'), 1); }
+      if (!got && d >= today) k = due;
       if (early && !got) { left.shift(); if (i < 5) out.push({ d: d, kind: 'free', done: false, today: false, past: true }); was = false; continue; }
       if (left.indexOf(k) >= 0) left.splice(left.indexOf(k), 1); was = k === 'lift';
       if (i > 4 && (!k || !held)) continue;

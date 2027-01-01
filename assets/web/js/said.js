@@ -24,11 +24,12 @@
   ].map(function (r) { return { re: new RegExp('^(?:my )?(?:' + r[0] + ')' + IS + N + ' ?(%|°? ?[fc]|degrees(?: [fc])?|bpm|mg\\/?dl|mmol(?:\\/l)?|percent|kgs?|lbs?|(?:\\/|out of) ?10)?( fasting)?(?:' + AFTER + ')?$'), name: r[1], unit: r[2], lo: r[3], hi: r[4], alt: r[5] }; });
   var TIMED = [[/\bsauna\b/, 'Sauna'], [/\b(?:cold plunge|ice bath|cold shower)\b/, 'Cold exposure'], [/\bmorning (?:daylight|sun(?:light)?)\b/, 'Morning daylight']];
   var SITES = { waist: 'waist', hip: 'hips', hips: 'hips', chest: 'chest', neck: 'neck', arm: 'upper arm', arms: 'upper arm', bicep: 'upper arm', biceps: 'upper arm', 'upper arm': 'upper arm', thigh: 'thigh', thighs: 'thigh', calf: 'calf', calves: 'calf' };
-  var SYMPTOMS = [['headaches?', 'Headache'], ['migraines?', 'Migraine'], ['sore throat|throat hurts', 'Sore throat'], ['congest(?:ion|ed)|stuffy(?: nose)?|runny nose', 'Congestion'], ['cough(?:ing)?', 'Cough'],
+  var SYMPTOMS = [['headaches?|head ?(?:hurts|ache|is pounding)', 'Headache'], ['nose ?bleed|bloody nose', 'Nosebleed'], ['(?:heart )?palpitations|(?:racing heart|heart (?:is )?racing)', 'Palpitations'], ['migraines?', 'Migraine'], ['sore throat|throat hurts', 'Sore throat'], ['congest(?:ion|ed)|stuffy(?: nose)?|runny nose', 'Congestion'], ['cough(?:ing)?', 'Cough'],
     ['nausea|nauseous|nauseated|queasy', 'Nausea'], ['heartburn|acid reflux', 'Heartburn'], ['dizz(?:y|iness)|light ?headed(?:ness)?', 'Dizziness'], ['fatigued?', 'Fatigue'],
     ['joint pain', 'Joint pain'], ['skin irritation', 'Skin irritation'], ['rash', 'Rash'], ['(?:stomach|tummy|belly) ?(?:ache|pain|hurts)|upset stomach', 'Stomach ache'], ['back ?(?:ache|pain|hurts)', 'Back pain'],
     ['neck (?:pain|hurts)', 'Neck pain'], ['knee (?:pain|hurts)', 'Knee pain'], ['(?:tooth ?ache|tooth hurts)', 'Toothache'], ['cramps', 'Cramps'], ['bloat(?:ed|ing)', 'Bloating'], ['diarrhea', 'Diarrhea'], ['constipat(?:ed|ion)', 'Constipation'],
-    ['fever', 'Fever'], ['chills', 'Chills'], ['chest (?:pain|pressure|tightness)', 'Chest pain'], ['short(?:ness)? of breath', 'Shortness of breath'], ['faint(?:ed|ing)|passed out', 'Fainted'], ['vomit(?:ed|ing)|threw up|throwing up', 'Vomiting']
+    ['sneez(?:e|es|ed|ing)', 'Sneezing'], ['hung ?over|hangover', 'Hangover'], ['sun ?burn(?:ed|t)?', 'Sunburn'], ['eye(?:lid)? twitch(?:ing|es)?|twitchy eye', 'Eye twitch'], ['cold symptoms|head cold|the flu|flu(?: symptoms)?', 'Cold or flu'], ['sick|ill|unwell|under the weather', 'Feeling sick'],
+    ['(?:cant|couldnt|could not|cannot|trouble|hard to) (?:fall |falling |stay |staying )?(?:a)?sleep(?:ing)?|insomnia', 'Trouble sleeping'], ['fever', 'Fever'], ['chills', 'Chills'], ['chest (?:pain|pressure|tightness)', 'Chest pain'], ['short(?:ness)? of breath', 'Shortness of breath'], ['faint(?:ed|ing)|passed out', 'Fainted'], ['vomit(?:ed|ing)|threw up|throwing up', 'Vomiting']
   ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1] }; });
   var EYES = [[/^(?:(?:my )?(?:eyes are )?dry eyes?|(?:my )?eyes are dry)$/, 'Dryness'], [/^eye ?strain$/, 'Eye strain'], [/^blurry vision$/, 'Blurry vision']];
   var STRONG = { mild: 1, slight: 1, light: 1, little: 1, moderate: 2, bad: 3, strong: 3, severe: 3, terrible: 3, awful: 3, horrible: 3, intense: 3 };
@@ -57,6 +58,8 @@
     ['tricep(?:s)? (?:extensions?|push ?downs?)', 'Triceps extension'], ['hip thrusts?', 'Hip thrust'], ['calf raises?', 'Calf raise'], ['lateral raises?', 'Lateral raise'], ['lunges?', 'Lunge', 1], ['push ?-?ups?', 'Push-up', 1], ['pull ?-?ups?', 'Pull-up', 1], ['chin ?-?ups?', 'Chin-up', 1], ['sit ?-?ups?', 'Sit-up', 1], ['crunches', 'Crunch', 1], ['dips?', 'Dip', 1], ['burpees?', 'Burpee', 1]
   ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1], body: !!r[2] }; });
 
+  var NIGHT = [['(?:barely|hardly) slept|slept (?:terribl[ey]|awful(?:ly)?|horribl[ey])', 1, 'barely slept'], ['slept (?:badly|bad|poorly|rough)|(?:bad|poor|rough|restless) (?:night(?:s)? )?sleep|(?:bad|rough|restless) night', 2, 'restless'], ['slept (?:ok|okay|alright|fine)', 3, 'partly rested'],
+    ['slept (?:(?:really|pretty|very) )?(?:well|good)|good (?:night(?:s)? )?sleep', 4, 'rested'], ['slept (?:great|amazing(?:ly)?|like a (?:baby|rock|log))|great (?:night(?:s)? )?sleep', 5, 'refreshed']].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), v: r[1], word: r[2] }; });
   function mins(p) {
     var h = /(\d+(?:\.\d+)?|half an?|an?) ?-?(?:hours?|hrs?)\b/.exec(p), m = /(\d+(?:\.\d+)?) ?-?(?:minutes?|mins?)\b/.exec(p);
     return Math.round((h ? (/^half/.test(h[1]) ? .5 : /^an?$/.test(h[1]) ? 1 : +h[1]) * 60 : 0) + (m ? +m[1] : 0));
@@ -78,16 +81,16 @@
       if (su && su !== unit) return [];
       if (r.name === 'Pain' && unit === '/10' && /^mg|bpm/.test(said)) return [];
       name = known(S, r.re, name, unit);
-      return [{ type: 'metric', fields: { name: name, value: v, unit: unit }, label: name, detail: v + (/^[/%]/.test(unit) ? '' : ' ') + unit }];
+      var f = { name: name, value: v, unit: unit }, clockd = r.name === 'Mile time' && Math.floor(v) + ':' + ('0' + Math.round(v % 1 * 60)).slice(-2); if (clockd) f.entered = clockd; // a mile reads 12:30, as its own sheet saves it
+      return [{ type: 'metric', fields: f, label: name, detail: (/lb/.test(said) && r.name === 'Grip strength' ? m[1] + ' lb, ' : '') + (clockd || v) + (/^[/%]/.test(unit) ? '' : ' ') + unit }];
     }
     return null;
   }
   function strength(p, S, us) {
     var t = p.replace(/^(?:i )?(?:did|do|done|had) /, '').replace(/\b(\d+) sets? (?:of|x) (\d+)(?: reps?)?\b/, '$1x$2').replace(/\b(\d+) ?[x×*] ?(\d+)(?: reps?)?\b/, '$1x$2'), sets = /\b(\d{1,3}(?:\.\d+)?)x(\d{1,3})\b/.exec(t), n = 1, reps = null, load = null, unit = '';
-    var each = /\bfor (\d{1,3}(?:\+\d{1,3})+)\b/.exec(t); if (each) { t = t.replace(each[0], ' '); each = each[1].split('+').map(Number); sets = null; n = each.length; reps = each[0]; }
-    if (each) { /* "for 8, 8 and 6": one set each */ }
-    else if (sets) { n = +sets[1]; reps = +sets[2]; t = t.replace(sets[0], ' '); if (n > 20) { load = n; n = 1; } } // "135x8" is a load and its reps
-    else { var fr = /\b(?:for|x) ?(\d{1,3})(?: reps?)?\b|\b(\d{1,3}) reps?\b/.exec(t); if (fr) { reps = +(fr[1] || fr[2]); t = t.replace(fr[0], ' '); } }
+    var row = /\bsetsof([\d_]+)/.exec(t); if (row) { t = t.replace(row[0], ' '); row = row[1].split('_').map(Number); reps = row[0]; n = row.length; }
+    if (sets) { n = +sets[1]; reps = +sets[2]; t = t.replace(sets[0], ' '); if (n > 20) { load = n; n = 1; } } // "135x8" is a load and its reps
+    else if (!row) { var fr = /\b(?:for|x) ?(\d{1,3})(?: reps?)?\b|\b(\d{1,3}) reps?\b/.exec(t); if (fr) { reps = +(fr[1] || fr[2]); t = t.replace(fr[0], ' '); } }
     var w = /(?:\b(?:at|with|x)|@)? ?(?:\b|\bload)(\d{1,3}(?:\.\d+)?) ?(lbs?|pounds?|kgs?|kilos?)?\b/.exec(t);
     if (w && load === null) { load = +w[1]; unit = w[2] || ''; t = t.replace(w[0], ' '); }
     t = t.replace(/\b(?:at|with|of)\b|@/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return null;
@@ -101,10 +104,10 @@
     // "20 push-ups": the lone number is the reps.
     if (reps === null && body && load) { reps = load; load = null; }
     if (!(reps > 0 && reps <= 500) || !(n >= 1 && n <= 20)) return [];
-    var kg = load === null ? undefined : /^k/.test(unit) || !unit && !us ? load : load / 2.20462, one = function () { var o = { reps: reps }; if (kg !== undefined) o.kg = Math.round(kg * 1000) / 1000; return o; }, list = [];
-    for (var i = 0; i < n; i++) { if (each) reps = each[i]; if (!(reps > 0 && reps <= 500)) return []; list.push(one()); }
+    var kg = load === null ? undefined : /^k/.test(unit) || !unit && !us ? load : load / 2.20462, one = function (i) { var o = { reps: row ? row[i] : reps }; if (kg !== undefined) o.kg = Math.round(kg * 1000) / 1000; return o; }, list = [];
+    for (var i = 0; i < n; i++) list.push(one(i));
     var f = { exercise: name, sets: list, mode: load === null && L && L.body ? 'bodyweight' : past && past.mode && past.mode !== 'bodyweight' ? past.mode : 'total' }; if (past && past.variant) f.variant = past.variant;
-    return [{ type: 'strength', fields: f, label: name + (f.variant ? ' (' + f.variant + ')' : ''), detail: (each ? each.join(', ') : n + ' × ' + reps) + (load === null ? '' : ' at ' + load + ' ' + (/^k/.test(unit) || !unit && !us ? 'kg' : 'lb') + (f.mode === 'perHand' ? ' each hand' : '')) }];
+    return [{ type: 'strength', fields: f, label: name + (f.variant ? ' (' + f.variant + ')' : ''), detail: (row ? row.join(', ') + ' reps' : n + ' × ' + reps) + (load === null ? '' : ' at ' + load + ' ' + (/^k/.test(unit) || !unit && !us ? 'kg' : 'lb') + (f.mode === 'perHand' ? ' each hand' : '')) }];
   }
   // "Plank 1 minute", "3x45 second planks": sets held for a time, each a set of one.
   var HOLDS = [['side planks?', 'Side plank'], ['planks?|planked', 'Plank'], ['wall ?-?sits?', 'Wall sit'], ['dead ?-?hangs?|hang(?:ing|s)?', 'Dead hang'], ['hollow holds?', 'Hollow hold'], ['l-?sits?', 'L-sit']];
@@ -117,23 +120,6 @@
     return [{ type: 'strength', fields: { exercise: h[1], sets: list, mode: 'bodyweight' }, label: h[1], detail: (n > 1 ? n + ' × ' : '') + held(Math.round(secs)) }];
   }
   function held(s) { return s < 60 ? s + ' sec' : Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
-  /* How it feels, in the check-in's own words: "tired" is Energy, Low. "Sore back" is a sore place, which training then eases
-     off. Only the whole phrase counts, so "tired of pizza" is left alone. */
-  var FELT = [['drained|exhausted|wiped(?: out)?|worn out|no energy|dead tired', 'energy', 1, 'drained'], ['tired|sleepy|sluggish|low energy', 'energy', 2, 'low'], ['energi[sz]ed|energetic|full of energy|lots of energy|high energy', 'energy', 4, 'energized'], ['wired', 'energy', 5, 'wired'],
-    ['calm|relaxed|no stress', 'stress', 1, 'calm'], ['stressed(?: out)?', 'stress', 4, 'stressed'], ['overwhelmed', 'stress', 5, 'overwhelmed'],
-    ['(?:barely|hardly) slept|slept (?:terribl[ey]|awful|horribl[ey])', 'sleepFeel', 1, 'barely slept'], ['slept (?:badly|bad|poorly|rough)|(?:bad|poor|rough|restless) (?:night(?:s)? ?(?:sleep)?|sleep)|restless', 'sleepFeel', 2, 'restless'], ['slept (?:ok|okay|alright|fine)', 'sleepFeel', 3, 'partly rested'],
-    ['slept (?:well|good)|good (?:night(?:s)? )?sleep|rested|well rested', 'sleepFeel', 4, 'rested'], ['slept (?:great|amazing(?:ly)?|like a (?:baby|rock|log))|great (?:night(?:s)? )?sleep|refreshed', 'sleepFeel', 5, 'refreshed']
-  ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), k: r[1], v: r[2], word: r[3] }; });
-  var KNAME = { energy: 'energy', stress: 'stress', sleepFeel: 'sleep' }, SPOT = { back: 'back', leg: 'legs', thigh: 'legs', quad: 'legs', hamstring: 'legs', calf: 'legs', calve: 'legs', glute: 'legs', arm: 'arms', bicep: 'arms', tricep: 'arms', forearm: 'arms', shoulder: 'arms' };
-  function felt(p) {
-    var t = p.replace(/^(?:am |was |feel |feeling |felt )+/, '').replace(/^(?:(?:really|very|so|pretty|super|kind of|a bit|a little|extremely) )+/, ''), f = {}, m, x = FELT.filter(function (r) { return r.re.test(t); })[0];
-    if (x) { f[x.k] = x.v; return { type: 'mood', fields: f, label: 'Check-in', detail: KNAME[x.k] + ': ' + x.word }; }
-    if (/^(?:sore|sore all over|all sore|achy)$/.test(t)) return { type: 'mood', fields: { sore: 4 }, label: 'Check-in', detail: 'sore' };
-    m = /^(?:sore|aching|achy) (?:(?:left|right|lower|upper|both) )?([a-z]+?)s?$/.exec(t) || /^(?:(?:left|right|lower|upper|both) )?([a-z]+?)s? (?:is|are|feels?) (?:(?:really|very|so|pretty|a little|a bit) )?(?:sore|achy)$/.exec(t);
-    if (!m) return null;
-    if (/^(?:neck|knee)$/.test(m[1])) return { type: 'symptom', fields: { name: cap(m[1]) + ' pain', area: 'general' }, label: cap(m[1]) + ' pain', detail: 'symptom' };
-    return SPOT[m[1]] ? { type: 'mood', fields: { soreAt: [SPOT[m[1]]] }, label: 'Check-in', detail: 'sore ' + SPOT[m[1]] } : null;
-  }
   /* One phrase, times already taken out. An array of entries; [] when it is one of these things but the numbers can't be
      right (so it is still never food); null when it is something else. */
   var BODY = 'knee|back|neck|joint|chest|shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|ear|eye|tooth|muscle|jaw|side|heel|toe|finger',
@@ -157,6 +143,18 @@
       var k = { energy: 'energy', stress: 'stress', mood: 'score' }[m[1]] || 'sore', v = +m[2]; if (m[3] === '10' || v > 5) return [];
       x = { type: 'mood', fields: {}, label: 'Check-in', detail: m[1] + ' ' + v + ' of 5' }; x.fields[k] = v; return [x];
     }
+    // "Good day", "rough day so far": how the day is going.
+    if ((m = /^(?:(?:having|had|its|it was|today (?:is|was)) )?(?:been )?(?:a |an )?(?:(?:really|very|pretty|so) )?(awful|terrible|horrible|rough|bad|hard|okay|ok|decent|good|great|amazing|fantastic) day(?: so far)?$/.exec(p))) {
+      var g = { awful: 1, terrible: 1, horrible: 1, rough: 2, bad: 2, hard: 2, okay: 3, ok: 3, decent: 3, good: 4, great: 5, amazing: 5, fantastic: 5 }[m[1]];
+      return [{ type: 'mood', fields: { score: g }, label: 'Check-in', detail: 'mood ' + g + ' of 5' }];
+    }
+    if ((m = /^(?:(?:very|really|super|pretty) )?(low|high|no|lots of|great|good|bad) (energy|stress|mood)(?: (?:day|today))?$/.exec(p) || (m = /^(energy|stress|mood)(?: (?:is|was))? (?:(?:very|really|super|pretty) )?(low|high|great|good|bad)(?: today)?$/.exec(p)) && [0, m[2], m[1]])) {
+      var lv = { low: 2, no: 1, high: 4, 'lots of': 5, great: 5, good: 4, bad: 2 }[m[1]], hi = {}; if (m[2] === 'stress') lv = { low: 2, no: 1, high: 4, 'lots of': 5 }[m[1]]; if (!lv) return [];
+      hi[m[2] === 'mood' ? 'score' : m[2]] = lv; return [{ type: 'mood', fields: hi, label: 'Check-in', detail: m[2] + ' ' + lv + ' of 5' }];
+    }
+    if ((m = /^(loose|watery|runny|hard) (?:stools?|poop|bm)$/.exec(p))) { var bt = { loose: 6, watery: 7, runny: 7, hard: 1 }[m[1]]; return [{ type: 'stool', fields: { bristol: bt }, label: 'Bowel movement', detail: 'type ' + bt }]; }
+    // "Sore legs", "quads are sore": a symptom by that name.
+    if ((m = /^(?:(?:have|got|had|my|feel|feeling|really|very|pretty|super|still|a bit|a little) )*(?:sore|achy|aching) ((?:lower |upper |whole )?(?:legs?|quads?|hamstrings?|calves|calf|thighs?|glutes?|butt|arms?|biceps?|triceps?|shoulders?|chest|back|abs|core|neck|knees?|feet|foot|ankles?|hips?|wrists?|elbows?|hands?|muscles|body))(?: (?:after|from|since) .+)?$/.exec(p) || /^(?:my )?((?:lower |upper |whole )?(?:legs?|quads?|hamstrings?|calves|calf|thighs?|glutes?|butt|arms?|biceps?|triceps?|shoulders?|chest|back|abs|core|neck|knees?|feet|foot|ankles?|hips?|wrists?|elbows?|hands?|muscles|body)) (?:(?:is|are|feel|feels|still|really|very|pretty|super|so|a bit|a little) )*(?:sore|achy|aching)(?: (?:after|from|since) .+)?$/.exec(p))) return [{ type: 'symptom', fields: { name: 'Sore ' + m[1], area: 'general' }, label: 'Sore ' + m[1], detail: 'symptom' }];
     var sev = null, s = p.replace(/^(?:have|got|had|having|feel|feeling|felt)(?: (?:a|an|some))? /, '').replace(/^(?:a |an |some )/, '').replace(/^(?:(?:really|very|pretty|kind of|a) )*(mild|slight|light|little|moderate|bad|strong|severe|terrible|awful|horrible|intense) /, function (a, w) { sev = STRONG[w]; return ''; }).replace(/^(?:really|very|kind of) /, '');
     // "Stomach ache 3/10" is how strong it is; "headache after coffee" is the headache, with the rest left off.
     s = s.replace(/ (10|[1-9])(?: ?(?:\/|out of) ?10)?$/, function (a, v) { sev = +v <= 3 ? 1 : +v <= 6 ? 2 : 3; return ''; }).replace(/ (?:(?:after|since|before|from|during|while)(?: .+)?|all (?:day|night|morning|afternoon|evening)|for (?:\d+|an?|a few|a couple(?: of)?|half an) (?:minutes?|mins?|hours?|hrs?|days?))$/, '');
@@ -167,16 +165,16 @@
     var t = p, steps = [], names = []; ORAL.forEach(function (o) { var u = t.replace(o[0], ' '); if (u !== t) { steps.push(o[1]); names.push(o[2]); t = u; } });
     if (steps.length && !t.replace(/\b(?:and|used|my|teeth|did)\b/g, '').trim()) return [{ type: 'oral', fields: { steps: steps }, label: 'Oral care', detail: names.join(', ') }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:poop(?:ed)?|bowel movement|bm|number (?:two|2))$/.test(p)) return [{ type: 'stool', fields: { via: 'tap' }, label: 'Bowel movement', detail: 'no type' }];
-    if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7]) (?:poop|stool|bowel movement|bm)|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
+    if ((m = /^(?:(?:went|had|took) )?(?:a )?(?:type ([1-7])(?: (?:poop|stool|bowel movement|bm))?|(?:poop|stool|bowel movement|bm) type ([1-7]))$/.exec(p))) return [{ type: 'stool', fields: { bristol: +(m[1] || m[2]) }, label: 'Bowel movement', detail: 'type ' + (m[1] || m[2]) }];
     if (/^(?:(?:went|had|took) )?(?:a )?(?:pee(?:d)?|urinat(?:ed|ion)|number (?:one|1))$/.test(p)) return [{ type: 'urine', fields: { via: 'tap' }, label: 'Urination', detail: 'no shade' }];
-    // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
-    if ((x = felt(p))) return [x];
-    if (/^(?:(?:took|had) )?(?:a |an |my )?(?:(?:quick|short|long|little|afternoon|power|cat) )*(?:nap|napped|napping)(?:[ -](?:for |of )?(?:about |around )?(?:\d+(?:\.\d+)?|an?|half an?)[ -]?(?:hours?|hrs?|minutes?|mins?))?$/.test(p) || /^(?:took |had )?(?:a |an )?\d+[ -]?(?:hours?|hrs?|minutes?|mins?) nap$/.test(p)) {
-      var nm = mins(p); return [{ type: 'dailyTag', fields: { name: 'Nap', status: 'yes' }, label: 'Nap', detail: nm ? 'tag, without the ' + nm + ' min' : 'tag' }];
-    }
-    if (/^sore (?!throat)/.test(p)) return []; // a sore place with no name here is still never ribs
+    if ((m = /^(?:(?:did|some) )?(?:(box|slow|4[- ]7[- ]8|sigh) (?:breathing|breaths?|breathwork)|(4[- ]7[- ]8))\b/.exec(p)) && mins(p) >= 0.1 && mins(p) <= 120) return [{ type: 'breath', fields: { pattern: (m[1] || m[2]).replace(/ /g, '-'), min: mins(p) }, label: 'Breathing', detail: (m[1] || m[2]).replace(/ /g, '-') + ', ' + mins(p) + ' min' }];
+    // How the night was, in the check-in's own five words.
+    if ((x = NIGHT.filter(function (r) { return r.re.test(p); })[0])) return [{ type: 'mood', fields: { sleepFeel: x.v }, label: 'Check-in', detail: 'sleep: ' + x.word }];
     if (/^(?:traveled|travelled|traveling|travelling)$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Travel', status: 'yes' }, label: 'Travel', detail: 'tag' }];
-    if (/^(?:height \d|period (?:started|ended|came)|meditat(?:ed|ing)|breathing|breathwork|slept|napped|(?:very |so |really )?anxious$)/.test(p)) return [];
+    if (/^sore ribs?$/.test(p)) return [{ type: 'symptom', fields: { name: 'Sore ribs', area: 'general' }, label: 'Sore ribs', detail: 'symptom' }]; // never a plate of ribs
+    // Said often, and kept somewhere else in Lumen: never a food, and nothing to guess the size of.
+    if (/^(?:(?:used |put on |applied )?(?:my )?(?:moisturi[sz]er?|moisturi[sz]ed|lotion|sunscreen|skin ?care(?: routine)?)|vap(?:e|ed|ing)|fast(?:ed|ing)(?: .*)?|(?:movie|game|date|poker|trivia|girls|guys) night(?: (?:with|at) .+)?|(?:army |my )?(?:pt|fitness) test|acft|hrv .*|(?:in bed|asleep|went to bed|woke up|up|lights out|phone (?:off|away|down))(?: (?:at|by) .*)?|(?:took |had )?(?:a )?(?:(?:hot|cold|quick|long) )?(?:shower|bath)(?:ed)?|foam ?roll(?:ed|ing|er)?(?: .*)?|(?:did |my )*red ?light(?: therapy)?(?: .*)?|(?:read|reading)(?: (?:a |my )?book)?|(?:late|early) (?:dinner|lunch|breakfast)(?: at .*)?|(?:great|good|bad|hard|easy|tough) workout|took the stairs|(?:did |done )?\d+ sets? of [a-z -]+(?: (?:at |load)\d+)?)$/.test(p)) return [];
+    if (/^(?:height \d|period (?:started|ended|came)|meditat(?:ed|ing)|breathing|breathwork|slept|napped|4[- ]7[- ]8|(?:very |so |really )?(?:tired|exhausted|stressed|anxious)$)/.test(p)) return [];
     var min = mins(p);
     x = TIMED.filter(function (r) { return r[0].test(p) && !p.replace(r[0], ' ').replace(/\d+(?:\.\d+)?|\b(?:half|an?|for|in|the|of|did|had|took|minutes?|mins?|hours?|hrs?)\b|-/g, ' ').trim(); })[0];
     if (x) return min >= 1 && min <= 600 ? [{ type: 'metric', fields: { name: x[1], value: min, unit: 'min' }, label: x[1], detail: min + ' min' }] : [{ type: 'metric', fields: { name: x[1], unit: 'min' }, label: x[1], detail: 'how long?', needs: 'value', ask: 'Add the minutes' }];
@@ -193,16 +191,41 @@
      stress 2" are two things. */
   var LIFT = '(?:bench(?:ed)?|press|squats?|squatted|dead ?lifts?|rows?|curls?|pull ?downs?|lunges?|thrusts?|raises?|\\d{1,2} ?(?:x|×|sets? (?:of|x)) ?\\d{1,3}(?: reps?)?|for \\d{1,3}(?: reps?)?|\\d+ reps)',
     PARTS = '(?:mood|energy|stress|soreness|waist|hips?|chest|neck|thighs?|cal(?:f|ves)|biceps?|upper arms?|body ?fat|bp|pulse|temp(?:erature)?|oxygen|spo2|ldl|hdl|triglycerides|a1c|glucose|weight)';
+  // "Push-ups 20, 10, 8", "leg press 180 lb 10 10 8": the sets one after another, kept together as one word.
+  var NAMES = LIFTS.map(function (l) { return l.re.source.slice(4, -2); }).join('|'),
+    ROW = new RegExp('\\b(' + NAMES + ')(?: of|:)?((?: (?:at )?\\d{1,3}(?:\\.\\d+)? ?(?:lbs?|pounds?|kgs?|kilos?),?)?) (\\d{1,3}(?:(?: ?, ?and | and | ?[,/] ?| )\\d{1,3})+)(?: reps?)?(?: (?:at|@|with) ?(\\d{2,3}(?:\\.\\d+)?)(?: ?(lbs?|pounds?|kgs?|kilos?))?)?(?= *(?:$|[.;]|, ?[a-z]|and [a-z]|at \\d|yesterday|this |last ))', 'g');
+  function rowOf(m, name, load, list, at, unit) {
+    var r = list.match(/\d+/g).map(Number), l = load.replace(/at |,/g, '').trim(), body = LIFTS.some(function (x) { return x.body && x.re.test(name); });
+    if (at && !(+at > 12 && (unit || !body))) return m;
+    if (at) l = at + ' ' + (unit || ''); else if (!l && !body && r[0] >= 45 && r.length > 2) l = String(r.shift());
+    if (!l && !body && r.some(function (n) { return n > 50; }) || r.length < 2 || r.length > 20 || r.some(function (n) { return !n; })) return m;
+    return name + ' setsof' + r.join('_') + (l ? ' load' + l.trim() : '');
+  }
+  // "Bench press 135 for 10, 10, 8": the weight first, then the sets one after another.
+  var ROW2 = new RegExp('\\b(' + NAMES + ')(?: (?:at|@|with))? (\\d{2,3}(?:\\.\\d+)?) ?(lbs?|pounds?|kgs?|kilos?)?,? (?:for|x|×) ?(\\d{1,3}(?:(?: ?, ?and | and | ?[,/] ?| )\\d{1,3})+)(?: reps?)?(?= *(?:$|[.;]|, ?[a-z]|and [a-z]|at \\d|yesterday|this |last ))', 'g');
+  function rows(raw) {
+    return raw.replace(ROW2, function (m, name, at, unit, list) { var r = list.match(/\d+/g).map(Number); return +at > 12 && r.length <= 20 && r.every(function (n) { return n > 0 && n <= 50; }) ? name + ' setsof' + r.join('_') + ' load' + at + (unit ? ' ' + unit : '') : m; }).replace(ROW, rowOf);
+  }
   function mark(raw) {
     // "Yard work from 2 to 3:30" is when it started and how long it took.
     raw = raw.replace(/\b(?:from )(\d{1,2})(?::([0-5]\d))? ?([ap]m)? ?(?:to|until|till|-) ?(\d{1,2})(?::([0-5]\d))? ?([ap]m)?(?= *(?:$|[,;.]|today|yesterday|this |and ))/g, function (m, a, am, ap, b, bm, bp) {
       var s0 = +a % 12 * 60 + (+am || 0), e0 = +b % 12 * 60 + (+bm || 0), x = ap || bp && (e0 > s0 ? bp : bp === 'pm' ? 'am' : 'pm') || '', len = (e0 - s0 + 720) % 720;
       return a < 1 || a > 12 || b < 1 || b > 12 || !len ? m : 'for ' + len + ' minutes at ' + a + ':' + (am || '00') + (x ? ' ' + x : '');
     });
-    // "Went for a run, 3 miles in 28 minutes" is one run, and "bench 135 for 8, 8, 6" one lift.
+    // "Went for a run, 3 miles in 28 minutes" is one run.
     raw = raw.replace(/\b(run|ran|jog(?:ged)?|walk(?:ed)?|hiked?|bike ride|biked|rode|swam|swim|treadmill|elliptical|row(?:ed)?|ruck(?:ed)?)\b((?: [a-z]+){0,3}),? *[,:-]? (?=(?:about |for )?\d+(?:\.\d+)? ?(?:miles?|mi|km|k|minutes?|mins?)\b)/g, '$1$2 ')
       .replace(/(\d ?(?:miles?|mi|km|k)),? (?:in|,)? ?(?=\d+(?:\.\d+)? ?(?:minutes?|mins?|hours?|hrs?)\b)/g, '$1 ').replace(/(\d ?(?:minutes?|mins?)), (?=\d+(?:\.\d+)? ?(?:miles?|mi|km)\b)/g, '$1 ');
-    if (new RegExp('\\b' + LIFT.split('|\\d{1,2}')[0] + ')\\b').test(raw)) raw = raw.replace(/\bfor ((?:\d{1,3}(?:,? and |, ?|\/|-| ))+\d{1,3})(?= *(?:reps?)?(?: at | @|$|[.;]))(?: *reps?)?/g, function (m, a) { return 'for ' + a.split(/\D+/).join('+'); });
+    // "Weight this morning 182.4" is "weight 182.4 this morning"; "two 10 minute walks" are 20 minutes of it.
+    raw = raw.replace(/\b(weigh(?:t|ed)?)(?: in)? (this morning|today|tonight|yesterday(?: morning)?|last night)(?: was| is| at|:)? (\d{2,3}(?:\.\d+)?)( ?(?:lbs?|pounds?|kgs?|kilos?))?\b(?! ?(?:\/|over|[ap]m))/g, '$1 $3$4 $2')
+      .replace(/\b(two|three|four|[2-4]) (\d{1,3})[ -]?(?:minutes?|mins?) (walk|run|jog|hike|swim|ride|bike ride)s\b/g, function (m, a, b, w) { return ({ two: 2, three: 3, four: 4 }[a] || +a) * b + ' minute ' + w; })
+      // "5k run 28:30", "ran 3 miles in 27:15": how long it took, not a time of day.
+      .replace(/\b((?:ran |walked |jogged )?(?:a )?(\d+(?:\.\d+)?) ?(k|km|kilometers?|mi|miles?)(?: (?:run|walk|jog|race))?)( in| time)?:? (\d{1,3}):([0-5]\d)\b(?! ?[ap]m)/g, function (m, a, n, u, w, x, y) { var t = +x + y / 60, per = t / (/^k/.test(u) ? n / 1.609 : n); return (w || +x > 12) && per >= 4 && per <= 40 ? a + ' ' + Math.round(t) + ' minutes' : m; });
+    // "Pulse 58 bp 118/76" is two readings. "Down to 180.5" is a weight.
+    raw = raw.replace(/\b(pulse|heart rate|oxygen|spo2|temp) (\d{2,3}(?:\.\d)?) (?=bpread)/g, '$1 $2, ').replace(/^ ?(?:im |i am )?(?:back )?(?:down|up) to (\d{3}(?:\.\d+)?)(?: ?(lbs?|pounds?|kgs?|kilos?))?(?= *$| (?:today|this morning))/, function (m, a, u) { return 'weight ' + a + (u ? ' ' + u : ''); });
+    // "A nap at 2 for 45 minutes": how long first, so the hour is read as the time of day.
+    raw = raw.replace(/ (at (?:1[0-2]|0?[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) for ((?:about |around )?(?:half an hour|an hour|\d+(?:\.\d+)? ?(?:hours?|hrs?|minutes?|mins?)))(?= *(?:$|[,;.]|and |with ))/g, ' for $2 $1');
+    // Who was there is not something to log.
+    raw = raw.replace(/\b((?:movie|game|date|poker|trivia) night) with (?:my )?[a-z]+(?: and [a-z]+)?(?= *(?:$|[,;.]))/g, '$1').replace(/^(?:me and [a-z]+|[a-z]+ and (?:i|me)) (?=(?:went|ran|swam|walked|hiked|biked|jogged|played|lifted)\b)/, 'i ');
     // "Plank 1:30" too.
     raw = raw.replace(/\b(planks?|planked|wall ?-?sits?|dead ?-?hangs?|hollow holds?|l-?sits?)( for| held| hold| at)? (\d{1,2}):([0-5]\d)\b(?! ?[ap]m)/g, function (m, a, x, b, c) { return a + ' ' + (+b * 60 + +c) + ' seconds'; });
     // A mile time is a length, not a time of day; "34 1/2" is one number.
@@ -249,7 +272,7 @@
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
   }
 
-  var api = { held: held, read: read, felt: felt, mark: mark, journal: journal, pill: pill, doses: doses };
+  var api = { held: held, read: read, rows: rows, mark: mark, journal: journal, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);

@@ -4,6 +4,7 @@
   const LS = root.LumenStore || require('./store.js');
   const SC = root.LumenScore || require('./score.js');
   const BR = root.LumenBathroom || require('./bathroom.js');
+  const DT = root.LumenDaytime || (typeof require === 'function' ? require('./daytime.js') : null);
   const SX = root.LumenSexual || require('./sexual.js');
   const days = (end,n) => Array.from({length:n},(_,i)=>SC.addDays(end,i+1-n));
   const mean = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : null;
@@ -106,8 +107,11 @@
         put(k==='rem'?'REM':k,r[k]/60,'min',sleepSource);
     }
     if (r.napMin>0) put('Naps',r.napMin,'min',r.naps&&r.naps[0]&&r.naps[0].src||sleepSource);
-    if (r.stressMin!=null) put('Stressed time',r.stressMin,'min',r.stressSource||'ring');
-    if (r.restoreMin!=null) put('Restorative time',r.restoreMin,'min',r.stressSource||'ring');
+    // A day the ring hardly saw has few stressed minutes for that reason alone.
+    const seen=!DT || DT.enough(r);
+    if (r.stressMin!=null && seen) put('Stressed time',r.stressMin,'min',r.stressSource||'ring');
+    if (r.restoreMin!=null && seen) put('Restorative time',r.restoreMin,'min',r.stressSource||'ring');
+    put('Heart rate at rest, awake',r.hrStill,'bpm','ring');
     const hr=SC.signal(r,'hrAvg'), hrv=SC.signal(r,'hrv');
     put('HRV',hrv,'ms',SC.source(r,'hrv'));
     const mid=SC.midpoint(r);
