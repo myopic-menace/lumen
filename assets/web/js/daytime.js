@@ -34,7 +34,9 @@
       var end = toUnix(e.ts); if (end === null) return;
       var t = end, list = [];
       for (var i = e.ibi.length - 1; i >= 0; i--) { var v = e.ibi[i]; list.push({ t: t, ibi: v, run: e.ts }); t -= (v || 800) / 1000; }
-      for (var j = list.length - 1; j >= 0; j--) out.push(list[j]);
+      // The step from the beat before, taken inside the event: some hours hold two kinds of beats side by side, and once
+      // they are in time order the beat before is often the other kind's.
+      for (var j = list.length - 1; j >= 0; j--) { var p = list[j + 1], b = list[j]; if (p && p.ibi && b.ibi && Math.abs(b.ibi - p.ibi) < 0.2 * p.ibi) b.step = b.ibi - p.ibi; out.push(b); }
     });
     out.sort(function (a, b) { return a.t - b.t; });
     return out;
@@ -55,13 +57,12 @@
   /* 5-minute bins while awake, by local day. asleep: [[startUnix, endUnix]] (nights and naps) to leave out. */
   function bins(ev, toUnix, asleep, firstUnix) {
     var bt = beats(ev, toUnix), met = metMap(ev, toUnix), by = {};
-    bt.forEach(function (b, i) {
+    bt.forEach(function (b) {
       if (b.t < firstUnix || !b.ibi) return;
       if (asleep.some(function (w) { return b.t >= w[0] && b.t <= w[1]; })) return;
       var k = Math.floor(b.t / BIN), o = by[k] = by[k] || { ibi: [], diffs: [] };
       o.ibi.push(b.ibi);
-      var p = bt[i - 1];
-      if (p && p.ibi && p.run === b.run && Math.abs(b.ibi - p.ibi) < 0.2 * p.ibi) o.diffs.push(b.ibi - p.ibi);
+      if (b.step !== undefined) o.diffs.push(b.step);
     });
     var out = {};
     Object.keys(by).forEach(function (k) {

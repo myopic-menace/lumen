@@ -461,9 +461,9 @@
   }
   // The night's beats on one line: an event's last beat is at its own time and the ones before are counted back.
   function nightBeats(ev, n) {
-    var out = [];
-    ev.forEach(function (e) {
-      if (!e.ibi || e.ts <= n.start || e.ts > n.end) return;
+    // Asleep they come from the infrared light (0x60). Near waking the green ones (0x80) can run beside them, so one kind only.
+    var out = [], all = ev.filter(function (e) { return e.ibi && e.ts > n.start && e.ts <= n.end; }), red = all.filter(function (e) { return e.tag === 0x60; });
+    (red.length * 2 >= all.length ? red : all.filter(function (e) { return e.tag !== 0x60; })).forEach(function (e) {
       var t = e.ts / 10, l = []; for (var i = e.ibi.length - 1; i >= 0; i--) { l.push([t, e.ibi[i]]); t -= (e.ibi[i] || 800) / 1000; }
       // Times are to a tenth of a second, so neighbours can overlap a little: then they follow on.
       l.reverse(); var last = out.length ? out[out.length - 1][0] : -1e9, late = last + (l[0][1] || 800) / 1000 - l[0][0];
@@ -865,7 +865,7 @@
       if (r.total !== undefined) {
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
       }
-      if (r.spo2 !== undefined) delete rec.spo2Est;
+      if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
       if (r.resp !== undefined) delete rec.respHow;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
@@ -885,6 +885,20 @@
     return n;
   }
 
+  /* A re-read of nights already saved keeps what it replaces. keepOld: a copy of each day's night and naps. swapOld puts
+     those back and returns what was there, so it can be swapped again. Nothing of the daytime is in it. */
+  var OLD_KEYS = NIGHT_KEYS.concat(['tempDev', 'tempDevSource', 'naps', 'napMin']);
+  function keepOld(days, list) {
+    var out = {};
+    list.forEach(function (d) { var r = days[d], o = {}; if (!r) return; OLD_KEYS.forEach(function (k) { if (r[k] !== undefined) o[k] = JSON.parse(JSON.stringify(r[k])); }); out[d] = o; });
+    return out;
+  }
+  function swapOld(days, old) {
+    var list = Object.keys(old).filter(function (d) { return days[d]; }), now = keepOld(days, list);
+    list.forEach(function (d) { OLD_KEYS.forEach(function (k) { delete days[d][k]; if (old[d][k] !== undefined) days[d][k] = JSON.parse(JSON.stringify(old[d][k])); }); });
+    return now;
+  }
+
   // Before `day`, keep the night and naps of each built day and drop what belongs to the daytime.
   function nightsOnly(days, day) {
     Object.keys(days).forEach(function (d) {
@@ -895,7 +909,7 @@
     return days;
   }
 
-  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

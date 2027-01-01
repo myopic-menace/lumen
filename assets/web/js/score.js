@@ -226,7 +226,7 @@
     var t = warmth(days, day, x);
     if (t !== null && t >= 0.5) body = !!signs.push('temperature ' + tempDiff(t, x && x.us));
     var rb = sameHalf(days, day, 'resp', x) || history(days, day, 'resp', 30);
-    if (breathing(r) !== null && rb.length >= 7 && r.resp - mean(rb) >= 1) body = !!signs.push('breathing ' + (Math.round((r.resp - mean(rb)) * 10) / 10) + ' breaths/min faster');
+    if (respRate(r) !== null && rb.length >= 7 && r.resp - mean(rb) >= 1) body = !!signs.push('breathing ' + (Math.round((r.resp - mean(rb)) * 10) / 10) + ' breaths/min faster');
     var hb = sameHalf(days, day, 'hrAvg', x) || history(days, day, 'hrAvg', 30), h = signal(r, 'hrAvg');
     if (h && hb.length >= 7 && h - mean(hb) >= 3) { signs.push('heart rate ' + Math.round(h - mean(hb)) + ' bpm higher'); if (h - mean(hb) >= 2 * Math.max(sd(hb) || 0, 1.5)) far++; }
     var vb = sameHalf(days, day, 'lnHrv', x) || history(days, day, 'lnHrv', 30);
@@ -367,7 +367,7 @@
     // These two sit at their best on nearly every night, so they earn nothing and only take points off.
     parts.push({ k: 'Body temperature', w: 12.5, off: !old, score: warm === null ? null : curve(Math.max(0, warm), C.temp), v: tv });
     if (warm !== null && warm >= 0.5) notes.push('Body temperature is ' + tempDiff(warm, goals && goals.us) + ' from normal. Watch for signs of getting sick.');
-    var rb = breathing(r) > 0 ? normal(days, day, 'resp', null, goals) : [], up = rb.length >= 7 ? r.resp - mean(rb) : null;
+    var rb = respRate(r) > 0 ? normal(days, day, 'resp', null, goals) : [], up = rb.length >= 7 ? r.resp - mean(rb) : null;
     parts.push({ k: 'Breathing rate', w: 12.5, off: !old, score: up === null ? null : curve(Math.max(0, up), C.resp), v: typeof r.resp === 'number' && r.resp > 0 ? (breathEst(r) ? 'About ' : '') + Math.round(r.resp * 10) / 10 + ' a minute' : '–' });
     // Context without points: sleep has its own score, and yesterday's effort shows up in the heart readings.
     var y = days[addDays(day, -1)], lb = y && val(y, 'activeCal') != null ? history(days, addDays(day, -1), 'activeCal', 14) : [], med = median(lb);
@@ -554,12 +554,28 @@
   /* Oxygen dips an hour. Nights the ring read before unsteady readings were taken off read too high, so they never stand
      beside newer ones. Another app's number counts as it is. */
   /* 0.159: a breathing rate Lumen worked out from the heartbeats (ring.js, breaths). It is shown as an estimate, and no score,
-     sign of illness or doctor note uses it until it has been checked against real nights. breathing: the rate those may use. */
+     sign of illness or doctor note uses it until it has been checked against real nights. respRate: the rate those may use. */
   function breathEst(r) { return !!r && r.respSource === 'ring' && r.respHow === 'beats'; }
-  function breathing(r) { return r && typeof r.resp === 'number' && !breathEst(r) ? r.resp : null; }
+  function respRate(r) { return r && typeof r.resp === 'number' && !breathEst(r) ? r.resp : null; }
   function dips(r) { return r.bdi === undefined || r.bdi === null || r.bdiSource === 'ring' && r.bdiHow !== 2 ? null : r.bdi; }
 
-  var api = { breathEst: breathEst, breathing: breathing, dips: dips, EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
+  /* Breathing at night over the 30 nights up to `end`: the middle night's oxygen dips, so one rough night doesn't name
+     the month, and a word for it from the bands sleep clinics use (5 and 15 an hour). Nights from one source only,
+     the newest one's. Needs 10. { n, mid, word } or null without any. */
+  var BREATH_N = 10;
+  function breathing(days, end) {
+    var v = [], src;
+    for (var i = 0; i < 30; i++) {
+      var r = days[addDays(end, -i)], x = r ? dips(r) : null; if (x === null) continue;
+      if (src === undefined) src = r.bdiSource;
+      if (r.bdiSource === src) v.push(x);
+    }
+    if (!v.length) return null;
+    var m = Math.round(median(v) * 10) / 10;
+    return { n: v.length, mid: m, word: v.length < BREATH_N ? null : m < 5 ? 'Few' : m < 15 ? 'Some' : 'Many' };
+  }
+
+  var api = { breathEst: breathEst, respRate: respRate, breathing: breathing, BREATH_N: BREATH_N, dips: dips, EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

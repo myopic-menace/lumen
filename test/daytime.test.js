@@ -96,4 +96,11 @@ t('stress: a day saved by the older rule is counted again beside new ones, and s
   assert.deepStrictEqual([old.stressMin, old.stressHow], [0, 2]);
 });
 
+t('bins: HRV is the same when a second kind of beats lies over the first', () => {
+  const ev = (tag, off) => { const l = []; for (let i = 0; i < 40; i++) l.push({ tag, ts: 6000 + i * 70 + off, ibi: [800, 830, 800, 830, 800, 830] }); return l; }, toUnix = ts => Date.UTC(2026, 11, 10, 17) / 1000 + ts / 10;
+  const one = DT.bins(ev(0x80, 0), toUnix, [], 0)['2026-12-10'], two = DT.bins(ev(0x80, 0).concat(ev(0x60, 4)), toUnix, [], 0)['2026-12-10'];
+  const at = l => l.find(b => b[0] === 610)[2];
+  assert.strictEqual(at(one), 30); assert.strictEqual(at(two), 30);
+});
+
 console.log('daytime: ' + n + ' tests passed');
