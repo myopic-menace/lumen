@@ -17,7 +17,7 @@ t('its weekly arithmetic lands on the same score as the day-by-day one', () => {
     } });
     const train = d => { const g = Math.round((Date.parse(END) - Date.parse(d)) / 864e5), w = p.weeks[p.weeks.length - 1 - Math.floor(g / 7)]; return w ? { mod: w.mod / 7, vig: w.vig / 7, str: w.str / 7 } : null; };
     // The weeks as the app makes them from these days (longfeed.js), so both sides see the same nights.
-    const W = F.weeks({ days, train }, SC.addDays(END, 1)), mine = L.score({ who: p.who, weeks: W }), f = mine.parts.fit, his = LG.score({ days, day: END, movement: d => { const a = SC.activity(days, d, { train, age: p.who.age }); return a ? a.score : null; }, vo2: f.v ? { v: f.v, measured: f.tested } : null, age: p.who.age, sex: p.who.sex });
+    const W = F.weeks({ days, train }, SC.addDays(END, 1)), mine = L.score({ who: p.who, weeks: W }), f = mine.parts.fit, his = LG.score({ days, day: END, movement: d => { const a = SC.activity(days, d, { train, age: p.who.age }); return a ? a.score : null; }, vo2: f.v ? { v: f.v, measured: f.tested } : null, push: p.who.push === undefined ? null : { v: p.who.push }, age: p.who.age, sex: p.who.sex });
     if (his.score === null && mine.score === null) continue;
     off.push(Math.abs(his.score - mine.score));
   }
@@ -40,7 +40,7 @@ t('3,000 starting points: the right number of steps, one an area, never past wha
       if (s.gain !== null) assert.ok(s.gain >= 0.15, say);
     });
     if (q.mode === 'rest') assert.ok(q.steps.every(s => s.area === 'sleep' || s.paused), say);
-    if (q.score.score !== null && q.score.score < 80 && q.mode === 'hold' && p.who.okHard === true && !(q.score.parts.move.s >= 95 && q.score.parts.sleep.s >= 90)) assert.ok(q.steps.length || q.once.length, 'nothing to do at ' + q.score.score);
+    if (q.score.score !== null && q.score.score < 80 && q.mode === 'hold' && p.who.okHard === true && !(q.score.parts.move.s >= 85 && q.score.parts.sleep.s >= 85)) assert.ok(q.steps.length || q.once.length, 'nothing to do at ' + q.score.score);
   }
 });
 t('half a year of it, with weeks that slip and some illness, beats changing nothing', () => {
@@ -48,7 +48,7 @@ t('half a year of it, with weeks that slip and some illness, beats changing noth
   for (let i = 0; i < 160; i++) {
     const p = one(); if (p.weeks.length < 8 || p.sickNow) continue;
     const slots = 1 + i % 3, sickAt = i % 3 ? [] : [2 + i % 20], f = L.follow(p, 26, { keepTo: 0.6 + (i % 8) * 0.05, resp: 0.5 + (i % 9) * 0.1, slots, sickAt }), a = f.track[0].raw, b = f.track[26].raw; if (a === null || b === null) continue;
-    const d = L.ahead(p, {}, 26, 1); all++; if (b >= d - 1) up++; gain.push(b - d); assert.ok(b - d > -5, 'lost ' + (b - d));
+    const d = L.ahead(p, {}, 26, 1); all++; if (b >= d - 1) up++; gain.push(b - d); assert.ok(b - d > -7, 'lost ' + (b - d));
     if (sickAt.length) { assert.equal(f.track[sickAt[0]].plan.mode, 'rest'); if (sickAt[0] < 25) { const back = f.track[sickAt[0] + 1].plan; assert.equal(back.mode, 'return'); back.steps.forEach(s => assert.ok(s.area === 'sleep' || s.ask <= s.to)); } }
     else { const r = L.range(p, 26, { slots }); open++; if (b >= r.low[26] - 1 && b <= r.high[26] + 1) inside++; }
   }

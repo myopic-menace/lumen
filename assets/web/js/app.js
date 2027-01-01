@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, MU = window.LumenMuscle, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -500,10 +500,11 @@
   var SAMPLE_WEEK = [null, { mod: 45, vig: 0, str: 0 }, { mod: 0, vig: 0, str: 40 }, { mod: 50, vig: 0, str: 0 }, null, { mod: 15, vig: 25, str: 0 }, { mod: 60, vig: 0, str: 35 }];
   function trainOf(d) {
     var k = 'train:' + d;
-    if (!(k in cache)) cache[k] = S.sample ? SAMPLE_WEEK[new Date(d + 'T12:00:00Z').getUTCDay()] : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); });
+    if (!(k in cache)) cache[k] = S.sample ? SAMPLE_WEEK[new Date(d + 'T12:00:00Z').getUTCDay()] : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); }, MU && MU.level);
     return cache[k];
   }
-  // The same day's training as it counted up to 0.143, for the before and now page.
+  // The same day's training as it counted up to 0.143, and up to 0.147 (muscle work outside the gym left out), for the before and now page.
+  function train147(d) { var k = 'train147:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); }); return cache[k]; }
   function trainBefore(d) { var k = 'train0:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }); return cache[k]; }
   function scorePlan(d) { return Object.assign(OP.plan(S, d), { train: trainOf, restOn: function (x) { return !!(S.restDays && S.restDays[x]); }, age: +S.hrAge || null, side: cycleSide() }); }
   // Which half of the menstrual cycle a day falls in, for a fair comparison (score.js). Null when cycle tracking is off.
@@ -1985,7 +1986,7 @@
   // What the plan for the week starting `mon` is worked out from. A test counts the moment it is typed in; Lumen's own
   // estimate is held for the week, so a new night never reshuffles the steps midweek.
   function roadFor(mon, labs) {
-    var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx, risk: S.sample ? 1 : riskOf(today()).f, noSize: t || !/^(height|weight|height and weight)$/.test(vo2Needs()) ? '' : vo2Needs() };
+    var t = vo2For(today()), who = { age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null), okHard: roadSafe(), labFx: labs.fx, risk: S.sample ? 1 : riskOf(today()).f, push: (pushFor(today()) || {}).v ?? null, noSize: t || !/^(height|weight|height and weight)$/.test(vo2Needs()) ? '' : vo2Needs() };
     if (t && t.measured) { who.vo2 = t.sea || t.v; who.vo2wk = Math.max(0, Math.round((Date.parse(today()) - Date.parse(t.day)) / 6048e5)); }
     else { var g = vo2For(SC.addDays(mon, -1)); if (g && !g.measured) { who.guess = g.sea || g.v; who.timed = g.src === 'mile'; } }
     return { who: who, weeks: LF.weeks(roadDays(), mon), sickNow: mon === LF.monday(today()) && unwell(today()) };
@@ -3833,12 +3834,19 @@
     for (var i = 0; i < 90; i++) { var r = S.days[SC.addDays(d, -i)]; if (r && r.vo2maker > 0) return { v: +r.vo2maker, measured: false }; }
     var est = vo2Sea(d); return est ? { v: vo2On(d), measured: false, sea: est, src: 'body' } : null;
   }
+  /* Push-ups in one set (longevity.js strength): the newest from the last year. The first one ever also speaks for the days
+     before it, so a first check never puts a step in the chart. */
+  function pushFor(d) {
+    var L = cache.pushes || (cache.pushes = FT.marks(LS.ofType(S, 'metric')).filter(function (m) { return m.k === 'push'; })[0].all), from = SC.addDays(d, -365);
+    var t = L.filter(function (e) { return e.day <= d; }).pop() || L[0];
+    return t && t.day >= from ? { v: t.v, day: t.day } : null;
+  }
   function longOf(d, before) {
     var k = (before ? 'long0:' : 'long:') + d;
-    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: before ? moveBefore : moveScoreOf, vo2: vo2For(d), risk: riskOf(d), rules: before ? 'before' : '', age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null) });
+    if (!cache[k]) cache[k] = LG.score({ days: S.days, day: d, movement: before ? move147 : moveScoreOf, vo2: vo2For(d), push: pushFor(d), risk: riskOf(d), rules: before ? 'before' : '', age: +S.hrAge || (S.sample ? 40 : null), sex: S.sex || (S.sample ? 'm' : null) });
     return cache[k];
   }
-  function moveBefore(d) { var k = 'move0:' + d; if (!(k in cache)) { var a = SC.activity(S.days, d, Object.assign(scorePlan(d), { train: trainBefore })); cache[k] = a ? a.score : null; } return cache[k]; }
+  function move147(d) { var k = 'move147:' + d; if (!(k in cache)) { var a = SC.activity(S.days, d, Object.assign(scorePlan(d), { train: train147 })); cache[k] = a ? a.score : null; } return cache[k]; }
   /* Blood pressure, smoking, blood work and waist for Longevity (risks.js). Sample data has none of them.
      S.smoking: [{ day, v: 'y' | 'n' }], oldest first. The first answer also speaks for the days before it, so answering
      never puts a step in the chart. "Never smoked" on the checkups page answers it too. */
@@ -3872,6 +3880,7 @@
     if (!now || now.i !== 12 || !was) return 'Your last 90 days';
     var c = now.v - was.v; return c ? (c > 0 ? 'Up ' : 'Down ') + Math.abs(c) + ' in a month' : 'Steady for a month';
   }
+  function pushSay(d) { var top = LG.pushFor(100, +S.hrAge || 0, S.sex); return (pushFor(d) ? '' : 'Count your push-ups in one set. ') + (top ? '100 takes ' + top + ' push-ups in one set at your age' : 'It is judged for your age and sex'); }
   function longLast(d) { var m = longMove(d); return m === 'Your last 90 days' ? m : 'Last 90 days · ' + lcFirst(m); }
   // What it still waits for, in one line: the part furthest from ready.
   function longWait(L) { var w = L.wait.slice().sort(function (a, b) { return a.have / a.need - b.have / b.need; })[0]; return w ? w.k + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit : ''; }
@@ -3888,11 +3897,13 @@
     return '<div class="lg-set"><p><b>Your age and sex</b><br>Cardio fitness is compared with people like you.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       (S.hrAge ? '' : '<div class="inrow">' + fld('Age', inp('lg-age', '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="bage">Save</button></div>') + '</div>';
   }
+  // How much a part costs, the way the parts are multiplied.
+  function longLoss(p) { return p.w * Math.log(100 / Math.max(p.id === 'move' ? LG.MOVE_MIN : 5, p.score)); }
   function longDetail(d) {
-    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return b.w * (100 - b.score) - a.w * (100 - a.score); })[0], fit = L.parts[0], vo = vo2For(d), drop = vo && vo.sea ? AL.vo2Drop(vo.measured ? S.altFt : homeFt()) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
+    var L = longOf(d), on = L.parts.filter(function (p) { return p.score !== null; }), low = on.slice().sort(function (a, b) { return longLoss(b) - longLoss(a); })[0], fit = L.parts[0], vo = vo2For(d), drop = vo && vo.sea ? AL.vo2Drop(vo.measured ? S.altFt : homeFt()) : 0, need = LG.needed(95, +S.hrAge || 0, S.sex) * (1 - drop);
     var say = { 'Cardio fitness': (fit.pct !== null ? 'Better than about ' + (fit.pct >= 95 ? '95' : Math.floor(fit.pct)) + '% of people your age. ' : '') + '100 takes ' + (need ? need.toFixed(1) + ' mL/kg/min' + (drop ? ' at your altitude' : '') : 'the top 5% for your age'), Sleep: '100 takes 7h 15m to 9h at steady times, over 90 nights',
-      Movement: '100 takes 13 weeks of full Movement scores', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
-    var h = longChart(d, 92); if (h) h += scoredNote();
+      Strength: pushSay(d), Movement: 'About 10 points at most. What it does for your body counts in the other parts', 'Resting heart rate': '100 takes 47 bpm or lower asleep' };
+    var h = longChart(d, 92); if (h) h += scoredNote(true);
     if (L.score === null) h += '<p class="pt-lead">This score needs a longer look. ' + L.wait.map(function (w) { return esc(w.k) + ' has ' + w.have + ' of ' + w.need + ' ' + w.unit + '.'; }).join(' ') + '</p>';
     else h += '<p class="pt-lead">' + (low.score >= 99.5 ? 'Every part is close to its best.' : esc(low.k) + ' has the most room to grow.') + '</p>';
     h += L.parts.map(function (p) { return '<div class="pt-part"><span>' + esc(p.k) + '</span><em>' + (/^\d+$/.test(p.v) || p.v === '–' ? '' : esc(p.v) + ' · ') + '<b>' + (p.score === null ? '–' : Math.floor(p.score + 1e-6)) + '</b></em><i' + (p.score === null ? ' class="off"' : '') + '><u style="width:' + (p.score || 0).toFixed(1) + '%"></u></i><small>' + p.w + '% of the score. ' + esc(say[p.k]) + '.</small></div>'; }).join('');
@@ -3901,6 +3912,7 @@
     else if (!vo && vo2Needs()) h += vo2NeedBtn();
     if (L.cap === 'weak') h += '<p class="small muted">It stops at 80 while ' + lcFirst(L.weak) + ' is under 50.</p>';
     if (L.score !== null && !fit.measured) h += '<p class="small muted">' + (fit.score === null ? 'It stops at 90 without a cardio fitness reading.' : 'Cardio fitness is an estimate here, so the score stops at 90. A measured VO2 max from a fitness test lifts that.') + '</p>';
+    else if (L.cap === 'strength') h += '<p class="small muted">It stops at 95 without a strength check.</p>';
     return h + '<p class="small muted">This is how closely your last 90 days match what large studies link to a long life. It is a guide, not a prediction, and not medical advice.</p>';
   }
   // The score at the end of each of the last 13 weeks, oldest first, for its line.
@@ -5187,15 +5199,15 @@
     return a && a.score !== null && b.score !== null ? [a.score, b.score] : null;
   }
   // The day the rules last changed, and a line under every chart of a score for three months after it.
-  var SCORED = '2026-12-27';
-  function scoredNote() { return today() < SC.addDays(SCORED, 90) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(SCORED, true) + ', past days too</button>' : ''; }
+  var SCORED = '2026-12-27', SCORED_LONG = '2027-01-01';
+  function scoredNote(long) { var at = long ? SCORED_LONG : SCORED; return today() < SC.addDays(at, 90) ? '<button class="linkbtn why" data-act="xscorecmp">Scoring changed ' + nice(at, true) + ', past days too</button>' : ''; }
   function pairAvg(list) { var n = list.length; return n ? list[0].map(function (_, i) { return Math.round(list.reduce(function (t, v) { return t + v[i]; }, 0) / n); }) : null; }
   function scoreCompare() {
     var rows = spanDays(today(), 14).reverse().map(function (d) { return { d: d, v: CMP.map(function (c) { return scorePair(d, c[0]); }) }; }).filter(function (x) { return x.v.some(Boolean); });
     var cell = function (v, name) { return '<span class="sc-v">' + (v ? '<span class="vh">' + name + ' was </span><i>' + v[0] + '</i><span class="vh">, now </span><b>' + v[1] + '</b>' : '<i>–</i>') + '</span>'; };
     var line = function (label, v, cls) { return '<div class="sc-row' + (cls || '') + '"><span class="sc-d">' + esc(label) + '</span>' + v.map(function (x, i) { return cell(x, CMP[i][1]); }).join('') + '</div>'; };
-    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Scoring changed on ' + nice(SCORED, true) + '. Every past day uses the new rules too, so a chart never jumps because of them. Your readings are the same.</p>' +
-      '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count.<br><b>Longevity</b>: blood pressure, smoking, cholesterol, blood sugar and waist count. A fitness estimate and a few odd nights count less.</p></div>';
+    var h = '<div class="glass card"><p class="small muted">' + (S.sample ? 'This is sample data. ' : '') + 'Readiness, Sleep and Movement changed on ' + nice(SCORED, true) + ', Longevity on ' + nice(SCORED_LONG, true) + '. Every past day uses the new rules too, so a chart never jumps because of them. Your readings are the same.</p>' +
+      '<p class="small muted"><b>Readiness</b>: your heart rate asleep is judged against your own normal. Short nights limit it. Temperature and breathing only take points off, and illness needs one of them, also after drinks.<br><b>Sleep</b>: no set bedtime, only a regular one.<br><b>Movement</b>: brisk walks always count, and so does muscle work outside the gym.<br><b>Longevity</b>: what your body can do and its readings carry the score. Strength is its own part, by push-ups. Minutes are down from 25% to 10%.</p></div>';
     h += kick('Last two weeks');
     if (!rows.length) h += '<div class="glass card"><p class="muted">No scored days in the last two weeks yet.</p></div>';
     else h += '<div class="glass card sc-t"><div class="sc-row sc-h" aria-hidden="true"><span class="sc-d"></span>' + CMP.map(function (c) { return '<span class="sc-v">' + c[1] + '</span>'; }).join('') + '</div>' +

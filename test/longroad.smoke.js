@@ -11,9 +11,10 @@ function at(day, h) { var d = day.split('-'); return { now: new Date(+d[0], +d[1
 function later(t, min) { var m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d)(.*)$/.exec(t); return new Date(Date.parse(m[1] + ':00Z') + min * 6e4).toISOString().slice(0, 16) + m[2]; }
 /* o: { nights, easy: minutes of each Monday, Wednesday and Friday ride, str: minutes on Tuesdays, steps, end, short: minutes less sleep, uneven: every other night 2.5 hours later } */
 function person(o) {
-  o = Object.assign({ nights: 100, easy: 30, str: 25, steps: 6500, end: DAY }, o); var s = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } });
+  o = Object.assign({ nights: 100, easy: 30, str: 25, steps: 6500, end: DAY, push: 45 }, o); var s = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } });
   if (o.nights) P.ingestFile(s.days, 's.json', JSON.stringify(SM.make(o.end, o.nights)));
   s.profile = { setupAt: '2026-09-01T08:00', wake: '07:00', bed: '22:30' }; s.quizDone = { morning: o.end }; s.hrAge = 40; s.sex = 'm'; s.units = 'us';
+  if (o.push) LS.add(s, 'metric', { name: 'Push-ups in one set', value: o.push, unit: 'reps' }, { at: add(o.end, -5) + 'T17:00' });
   for (var i = 0; i < o.nights; i++) {
     var d = add(o.end, -i), w = new Date(d + 'T12:00:00Z').getUTCDay(); if (s.days[d]) { if (o.steps) s.days[d].steps = o.steps + (i * 37 % 9) * 100; else delete s.days[d].steps; }
     if (o.short && s.days[d] && s.days[d].total) s.days[d].total -= o.short * 60; if (o.uneven && i % 2 && s.days[d] && s.days[d].bedStart) ['bedStart', 'bedEnd'].forEach(function (k) { s.days[d][k] = later(s.days[d][k], 150); });
@@ -81,7 +82,7 @@ check('new results are compared, and one outside the lab’s range goes to a doc
 check('one good LDL and a low hemoglobin leave the score alone, and medicines are left to the doctor', score && new RegExp(" " + score[1] + " Follow the plan").test(A.text()) && /Cholesterol and blood sugar count in your score/.test(A.text()) && !/statin|supplement|dose/i.test(A.text()), A);
 
 /* ---------- fitness check ---------- */
-A = open(person()); A.click('mroadfit'); A.field('rf-push', '24'); A.field('rf-plank', '1:20'); A.field('rf-leg', '180'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();
+A = open(person({ push: 0 })); A.click('mroadfit'); A.field('rf-push', '24'); A.field('rf-plank', '1:20'); A.field('rf-leg', '180'); A.click('mroadfitsave'); if (!/<h1>Roadmap</.test(A.html())) A.back();
 check('gym marks are kept, first try beside the newest', /Push-ups in one set First try 24/.test(A.text()) && /Plank First try 1:20/.test(A.text()) && /180 lb/.test(A.text()) && clean(A), A);
 
 A = open(person()); A.click('mroadfit'); A.els.view.handlers.change({ target: { id: 'rf-test', value: 'run15', closest: function () { return null; }, getAttribute: function () { return null; } } }); A.flush();
