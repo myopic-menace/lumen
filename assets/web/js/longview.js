@@ -164,7 +164,7 @@
   function markSay(x, v) { return x.unit === 'sec' ? (v >= 60 ? Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + Math.round(v % 60) : Math.round(v) + ' s') : num(v) + (x.unit === 'lb' ? ' lb' : ''); }
   function check(m) {
     return card('<div class="lr-mark"><b>Fitness test</b><span>' + (m.tested ? when(m.tested.day, { month: 'short' }) : '') + '</span><b>' + (m.tested ? m.tested.v.toFixed(1) : 'Not yet') + '</b></div>' + m.marks.map(function (x) {
-      return '<div class="lr-mark"><b>' + x.name + '</b><span>' + (!x.last ? '' : x.n > 1 ? 'First ' + markSay(x, x.first.v) : 'First try') + '</span><b>' + (x.last ? markSay(x, x.last.v) : 'Not yet') + '</b></div>';
+      return '<div class="lr-mark"><b>' + x.name + '</b><span>' + (!x.last ? '' : x.last.from ? 'From ' + esc(x.last.from) : x.n > 1 ? 'First ' + markSay(x, x.first.v) : 'First try') + '</span><b>' + (x.last ? (x.last.from ? 'about ' : '') + markSay(x, x.last.v) : 'Not yet') + '</b></div>';
     }).join('') + '<div class="lr-act"><button class="btn ghost" data-act="mroadfit">Add results</button></div>' + note('The fitness test and push-ups count in your score. The rest is for you, against your own first try.' + (m.nextCheck ? ' Next check ' + when(m.nextCheck) + '.' : '')));
   }
   function later(m) {
