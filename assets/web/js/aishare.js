@@ -54,7 +54,7 @@
     return [
       ['readiness_score', sc('readiness')], ['sleep_score', sc('sleep')], ['movement_score', sc('activity')],
       ['asleep_min', min('total')], ['in_bed_min', min('timeInBed')], ['deep_min', min('deep')], ['rem_min', min('rem')], ['light_min', min('light')], ['awake_min', min('awake')],
-      ['efficiency_pct', r('efficiency')], ['fell_asleep_after_min', min('latency')], ['wakeups', r('wakes')],
+      ['efficiency_pct', r('efficiency')], ['fell_asleep_after_min', min('latency')], ['wakeups', function (o) { return Array.isArray(o.wakes) ? o.wakes.length : o.wakes; }],
       ['bed_time', function (o) { return clockOf(o.bedStart); }, 0, 'clock'], ['up_time', function (o) { return clockOf(o.bedEnd); }, 0, 'clock'], ['nap_min', r('napMin')],
       ['hrv_night_ms', r('hrv')], ['heart_rate_asleep_avg_bpm', r('hrAvg')], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
       ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', r('bdi'), 1],
@@ -67,7 +67,7 @@
       ['weight_' + kg, function (o, m) { return num(m.weightKg) ? shownIn(m.weightKg, 'kg', us) : undefined; }, 1], ['body_fat_pct', s('fatPct'), 1],
       ['mood_1to5', s('mood'), 1], ['energy_1to5', s('energy'), 1], ['stress_1to5', s('stress'), 1], ['soreness_1to5', s('sore'), 1], ['slept_1to5', s('sleepFeel'), 1],
       ['day_mode', function (o, m, d) { return S.restDays && S.restDays[d] ? 'rest' : ({ push: 'push', mvd: 'minimum', focus: 'normal' })[(S.gearHistory || {})[d]] || ''; }, 0, 'text'],
-      ['night_note', function (o) { return !o.total && !o.timeInBed ? '' : o.stagesMissing && !o.sleepFrom ? 'time in bed only' : o.sleepEstimated || o.sleepFrom ? 'sleep time estimated' : ''; }, 0, 'text']
+      ['night_note', function (o) { return !o.total && !o.timeInBed ? '' : o.nightCut ? 'ring stopped in the night, so the sleep may be longer' : o.stagesMissing && !o.sleepFrom ? 'time in bed only' : o.sleepEstimated || o.sleepFrom ? 'sleep time estimated' : ''; }, 0, 'text']
     ].concat(extras(S));
   }
   function shownIn(v, unit, us) { return us ? LS.toUS(v, unit) : v; }
@@ -205,6 +205,7 @@
       'movement_score: the last 7 days, not one day. Aerobic minutes 40% (hard minutes count twice), strength 25%, steps 20%, hard minutes 15%. Minutes come from heart rate where there is any, and brisk walks always count.',
       'Longevity: about the last 90 days, how closely they match what large studies link to a long life. Cardio fitness 35 (20 when it is only an estimate), sleep 25, movement 25, resting heart rate 15, where 47 bpm asleep or lower is best for everyone. The parts are multiplied, so a weak one pulls it down, and blood pressure, smoking, cholesterol, blood sugar and waist can each take more off. Without a measured VO2 max it stops at 90. Not a prediction.',
       'HRV is RMSSD in milliseconds during sleep. Compare it with this person\'s own usual, not with other people.',
+      'heart_rate_asleep_avg_bpm is the average of the whole night. resting_heart_rate_bpm and heart_rate_asleep_lowest_bpm are its lowest 5 minutes, usually 5 to 10 lower. Compare each only with itself.',
       'skin_temp_change_c: skin temperature at night against this person\'s own normal.',
       'daytime_stress_min and daytime_recovery_min: minutes sitting still that looked like stress (heart rate up, HRV down) or recovery. The body\'s signs, not a feeling.',
       'mood, energy and slept: 1 is worst, 5 is best. stress and soreness: 1 is none, 5 is a lot.',
