@@ -80,7 +80,8 @@ var st = JSON.parse(p.nat.state);
 LS.add(st, 'water', { ml: 333 });
 var p2 = page({ state: JSON.stringify(st) });
 p2.ctx.__lumenBoot('T'); p2.run(); p2.run();
-check('a changed list is what the phone holds', /333/.test(p2.nat.sent.setWidget) && !/333/.test(p.nat.sent.setWidget));
+// Whole numbers only: a time in milliseconds can hold 333 too.
+check('a changed list is what the phone holds', /\b333\b/.test(p2.nat.sent.setWidget) && !/\b333\b/.test(p.nat.sent.setWidget));
 
 // The phone declines a list while a widget tap is waiting: it must be offered again
 var p3 = page({ state: saved, hold: true });

@@ -48,13 +48,24 @@
   }
   // row: the seated row stands in for the lat pulldown, for someone who does that one instead.
   function list(s, row) { return LIFTS[s].map(function (k) { return row && k === 'lat' ? 'row' : k; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).map(function (k) { return Object.assign({ k: k, mode: 'total', variant: '' }, MACHINES[k]); }); }
-  /* The five days of the week that starts `mon`. done(day): { str, mod } minutes in the log. */
-  function week(mon, strength, today, done) {
-    var out = [], next = which(strength, today), add = function (n) { var t = new Date(mon + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-    for (var i = 0; i < 5; i++) {
-      var d = add(i), k = kind(d), got = d <= today && done(d) || {}, ok = k === 'lift' ? got.str >= 6 : (got.mod || 0) + (got.vig || 0) >= 10;
-      var o = { d: d, kind: k, done: !!ok, today: d === today, past: d < today };
-      if (k === 'lift') {
+  /* The week that starts `mon`: three times lifting and two easy days, in turn, Monday to Friday. A day that goes by moves
+     its session to the next day, the weekend included, and what no longer fits by Sunday is let go. Lifting never
+     follows lifting. Saturday and Sunday are only listed when they hold a session. done(day): { str, mod } minutes in
+     the log; open(day): false when that day can't be used (away, or put off); since: the day the plan was
+     turned on, so nothing from before it was missed. */
+  function week(mon, strength, today, done, open, since) {
+    var out = [], next = which(strength, today), left = ['lift', 'easy', 'lift', 'easy', 'lift'], add = function (n) { var t = new Date(mon + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+    var did = function (d) { var g = done(d) || {}; return g.str >= 6 ? 'lift' : (g.mod || 0) + (g.vig || 0) >= 10 ? 'easy' : ''; }, was = did(add(-1)) === 'lift';
+    for (var i = 0; i < 7; i++) {
+      var d = add(i), got = d <= today ? did(d) : '', k = got, held = left.length > 0, early = since && d < since;
+      // More left than days: an easy day is let go before a lifting one.
+      while (d >= today && left.length > 7 - i && left.indexOf('easy') >= 0) left.splice(left.indexOf('easy'), 1);
+      if (!got && d >= today && (!open || open(d))) k = left[0] === 'lift' && was ? left.indexOf('easy') > 0 ? 'easy' : '' : left[0] || '';
+      if (early && !got) { left.shift(); if (i < 5) out.push({ d: d, kind: 'free', done: false, today: false, past: true }); was = false; continue; }
+      if (left.indexOf(k) >= 0) left.splice(left.indexOf(k), 1); was = k === 'lift';
+      if (i > 4 && (!k || !held)) continue;
+      var o = { d: d, kind: k || (d < today ? kind(d) : 'free'), done: !!got, today: d === today, past: d < today }; if (d < today && !got) o.moved = true;
+      if (o.kind === 'lift') {
         o.s = told((strength || []).filter(function (e) { return e.day === d; })) || (d < today ? null : next);
         if (d >= today) next = o.s === 'A' ? 'B' : 'A';
       }

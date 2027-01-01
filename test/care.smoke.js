@@ -97,7 +97,7 @@ var A = app(nights(fresh(), DAY, 30), { native: true, clock: { now: NOON } });
 check('Today has nothing about care', !/Oral care|Vision care|Skincare|Care history/.test(A.text()) && clean(A), A);
 A.tab('log');
 A.click('fopen','events');
-check('Care is one kind behind the plus', (A.html().match(/data-act="llkind" data-id="care"/g) || []).length === 1, A);
+A.click('llkinds'); check('Care is one kind behind the plus', (A.html().match(/data-act="llkind" data-id="care"/g) || []).length === 1, A);
 A.click('fopen', 'care');
 check('Care lists the four logs and the two kinds of record', ['Oral care', 'Vision care', 'Skincare', 'Symptom', 'Labs and measurements', 'Care history'].every(function (w) { return A.text().indexOf(w) >= 0; }) && clean(A), A);
 check('an empty day is called unknown, and nothing claims it did not happen', /A day with no entry is unknown/.test(A.text()) && !CLAIMS.test(A.text()), A);
@@ -233,7 +233,7 @@ A.click('lsave');
 apo = of(A, 'metric').filter(function (e) { return e.name === 'ApoB'; });
 check('correcting it replaces the written value too', apo[1].value === 84 && apo[1].entered === undefined && /ApoB 84 mg\/dL/.test(A.text()), A);
 A.click('fback'); A.click('fback');
-A.tab('today'); A.click('mopen', 'roadmap'); A.click('mroadfold', 'blood');
+A.tab('today'); A.click('mopen', 'roadmap'); A.click('mroadmore'); A.click('mroadfold', 'blood');
 check('the roadmap reads ApoB against the range typed with it', /ApoB [^·]{0,160}84 mg\/dL/.test(A.text()), A);
 check('and compares the mmol/L result with nothing: it says so and keeps the older mg/dL one', /LDL-C .*118 mg\/dL/.test(A.text()) && /Not compared: LDL-C 2\.9 mmol\/L \(Dec 8\)/.test(A.text()), A);
 
@@ -303,7 +303,7 @@ var careRows = F['lumen-care.csv'].trim().split('\n');
 check('lumen-care.csv has one row an entry and none for empty days', careRows[0] === CR.EXPORT_HEAD.join(',') && careRows.length - 1 === A.st().log.filter(function (e) { return CR.isCare(e) && !e.del; }).length, A);
 check('it carries the session steps, what was left out and the prescription as written', /oral,,tongue/.test(F['lumen-care.csv']) && /skin,morning,"Cleanser; Sunscreen; Vitamin C; Moisturizer"/.test(F['lumen-care.csv']) && /"Right: sphere -1\.25, cylinder -0\.50, axis 090 \| Left: sphere -1\.00 \| PD 63"/.test(F['lumen-care.csv']), A);
 check('lumen-labs.csv keeps the value as written, the unit, the range and the source', new RegExp(ago(10) + ',08:00,hs-CRP,0\\.3,<0\\.3,mg/L,,Lab A').test(F['lumen-labs.csv']) && /LDL-C,2\.9,2\.9,mmol\/L,<3\.0,Lab B/.test(F['lumen-labs.csv']) && /LDL-C,118,118,mg\/dL,<100,Lab A/.test(F['lumen-labs.csv']), A);
-check('the long log and the JSON hold them too', /,oral,/.test(F['lumen-log.csv']) && /,exam,/.test(F['lumen-log.csv']) && JSON.parse(F['lumen-data.json']).state.care.skin.morning.length === 4, A);
+check('the long log and the full file hold them too', /,oral,/.test(F['lumen-log.csv']) && /,exam,/.test(F['lumen-log.csv']) && JSON.parse(LS.fullFile(A.st())).state.care.skin.morning.length === 4, A);
 
 (async function () {
   /* ---------- upgrade: a state saved by 0.28 ---------- */

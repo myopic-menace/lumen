@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.149.0}"
-CODE="${CODE:-207}"
+VERSION="${VERSION:-0.150.0}"
+CODE="${CODE:-208}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -46,6 +46,7 @@ node test/patterns.test.js
 for t in alike food health discover; do TZ=America/Denver node test/math-$t.test.js | tail -1; done
 node test/store.test.js | tail -1
 node test/past.test.js | tail -1
+TZ=America/Denver node test/onefile.smoke.js | tail -1
 node test/calm.test.js | tail -1
 TZ=America/Denver node test/morning-light.smoke.js | tail -1
 TZ=America/Denver node test/direction.test.js | tail -1
@@ -57,6 +58,7 @@ node test/logfold.smoke.js | tail -1
 node test/summary.smoke.js | tail -1
 node test/resume.smoke.js | tail -1
 TZ=America/Denver node test/sweep.smoke.js | tail -1
+TZ=America/Denver node test/calm.smoke.js | tail -1
 TZ=America/Denver node test/quiz.test.js | tail -1
 TZ=America/Denver node test/hc.test.js | tail -1
 node test/zones.test.js | tail -1
@@ -106,12 +108,20 @@ TZ=America/Denver node test/notice.smoke.js | tail -1
 node test/helps.test.js | tail -1
 node test/longevity.test.js | tail -1
 node test/longplan.test.js | tail -1
+node test/longlife.test.js | tail -1
+TZ=America/Denver node test/longlife.smoke.js | tail -1
+node test/longgoal.test.js | tail -1
+node test/longturn.test.js | tail -1
+node test/longpick.test.js | tail -1
+node test/longfront.smoke.js | tail -1
+node test/roadone.test.js | tail -1
 node test/longday.test.js | tail -1
 TZ=America/Denver node test/longroad.smoke.js | tail -1
 TZ=America/Denver node test/healthscore.smoke.js | tail -1
 TZ=America/Denver node test/activity.test.js | tail -1
 TZ=America/Denver node test/activity.smoke.js | tail -1
 TZ=America/Denver node test/everyday.smoke.js | tail -1
+TZ=America/Denver node test/calmlog.smoke.js | tail -1
 TZ=America/Denver node test/polish.smoke.js | tail -1
 TZ=America/Denver node test/helps.smoke.js | tail -1
 TZ=America/Denver node test/gadgetbridge.test.js | tail -1

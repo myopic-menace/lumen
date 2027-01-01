@@ -41,7 +41,7 @@ check("last night's other numbers are not a row on Today", !/data-act="mopen" da
 click({ 'data-ring': 'sleep' });
 check("they open from the Sleep score", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
 click({ 'data-act': 'bclose' });
-check('today leads with scores and active-calorie progress, with no Day details fold and no personal roadmap in sample mode', /sk-hero.*class="sk-tiles".*data-ring="activity"[^>]*>.*?<span class="sk-sub">[\d,]+ \/ [\d,]+ kcal</.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
+check('today leads with scores and one word for movement, with no Day details fold and no personal roadmap in sample mode', /sk-hero.*class="sk-tiles".*data-ring="activity"[^>]*>.*?<span class="sk-sub">(On track|Nearly there|Room to add)</.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
   /Sample score/.test(html()) && !/class="quick"|class="sheet"|HRV last night/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and heart rate asleep', /class="sheet"/.test(html()) && /HRV last night/.test(html()) && /Heart rate asleep/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
@@ -62,9 +62,9 @@ check('All metrics groups sleep, heart, body and activity', /All metrics/.test(h
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">[\d,]+ \/ [\d,]+ kcal<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Movement has its score and one word, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">(On track|Nearly there|Room to add)<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
-check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
+check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:actScore"/.test(html()));
 click({ 'data-act': 'bclose' });
 click({ 'data-ring': 'sleep' });
 check('sleep detail lists total sleep and timing', /Total sleep/.test(html()) && /Usual time/.test(html()) && /class="stages"/.test(html()));
@@ -124,11 +124,13 @@ check('methods list every citation', (html().match(/class="method"/g) || []).len
 click({ 'data-act': 'setback' });
 check('footer says internet is off by default', /· internet off ·/.test(html()));
 var ex = ctx.window.Lumen.exportFiles();
-check('export makes the days CSV and JSON plus the log files', ex.length === 14 && /^date,readiness,sleep_score/.test(ex[0].text) && ex[0].text.trim().split('\n').length === 91 && JSON.parse(ex[1].text).days.length === 90);
+var sheets = ctx.window.Lumen.sheetFiles();
+check('export is one file, and the spreadsheets start with the days', ex.length === 1 && JSON.parse(ex[0].text).daily.length === 90 && /^date,readiness,sleep_score/.test(sheets[0].text) && sheets[0].text.trim().split('\n').length === 91);
 click({ 'data-tab': 'log' }, els.tabs);
 check('log tab works in a browser too', /Nothing logged yet/.test(html()));
 check('log can step to the day before, and not past today', /data-act="llstepday" data-id="-1"/.test(html()) && /data-act="llstepday" data-id="1"[^>]* disabled/.test(html()) && /<h1>Log<\/h1>/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'events' });
+check('the plus starts with eight', html().split('class="ll-tile"').length === 9); click({ 'data-act': 'llkinds' });
 check('the plus holds every kind on one level', Array.from(html().matchAll(/data-act="llkind" data-id="(\w+)"><svg/g), m=>m[1]).join('|') === 'food|drink|supp|move|lift|bp|weight|num|size|symptom|checkin|tag|bath|note|care|breathe|sex');
 click({ 'data-act': 'fopen', 'data-id': 'bath' });
 check('bathroom opens on the quick photo, with both cards on one screen', /data-act="fbcam"/.test(html()) && /One photo reads both/.test(html()) && (html().match(/data-act="fbpick" data-id="stool:/g) || []).length === 7 && (html().match(/data-act="fbpick" data-id="urine:/g) || []).length === 8 && /never saved or sent/i.test(html()) && /data-act="fbsave" disabled/.test(html()));
@@ -165,7 +167,7 @@ click({ 'data-act': 'fxsave' });
 check('editing to solo drops the protection', !!sxRow && />Solo<\/i>/.test(html()) && !logOf('sexual').some(e => e.protection));
 var kindOpens = function (k) { click({ 'data-act': 'fopen', 'data-id': 'events' }); click({ 'data-act': 'llkind', 'data-id': k }); var h = html(); while (/sheetwrap|data-act="(fback|lcancel)"/.test(html()) && ctx.Lumen.back()) ; return h; };
 var drinks = kindOpens('drink');
-check('every kind opens where it is logged', ['ladd|water', 'ladd|caffeine', 'ladd|alcohol'].every(x => drinks.includes('data-id="' + x + '"')) && /id="ll-kg"/.test(kindOpens('weight')) && /data-act="llsize"/.test(kindOpens('size')) && /id="ll-nq"/.test(kindOpens('num')) && /id="ll-sys"/.test(kindOpens('bp')) && /id="lf-text"/.test(kindOpens('note')) && /data-act="fxwith"/.test(kindOpens('sex')) && /Oral care|Teeth/.test(kindOpens('care')) && /data-act="llmove"/.test(kindOpens('move')) && /data-act="fsprog"/.test(kindOpens('lift')) && !/Treadmill/.test(kindOpens('lift')) && /data-act="llstool"/.test(kindOpens('bath')) && /data-act="lltag"/.test(kindOpens('tag')) && /data-act="llsym"/.test(kindOpens('symptom')) && /What did you have|Find food/.test(kindOpens('food')) && /ci-energy/.test(kindOpens('checkin')));
+check('every kind opens where it is logged', ['water', 'caffeine', 'alcohol'].every(x => drinks.includes('data-act="llamts" data-id="' + x + '"')) && /id="ll-kg"/.test(kindOpens('weight')) && /data-act="llsize"/.test(kindOpens('size')) && /id="ll-nq"/.test(kindOpens('num')) && /id="ll-sys"/.test(kindOpens('bp')) && /id="ll-text"/.test(kindOpens('note')) && /data-act="fxwith"/.test(kindOpens('sex')) && /Oral care|Teeth/.test(kindOpens('care')) && /data-act="llmove"/.test(kindOpens('move')) && /data-act="fsprog"/.test(kindOpens('lift')) && !/Treadmill/.test(kindOpens('lift')) && /data-act="llstool"/.test(kindOpens('bath')) && /data-act="lltag"/.test(kindOpens('tag')) && /data-act="llsym"/.test(kindOpens('symptom')) && /What did you have|Find food/.test(kindOpens('food')) && /ci-energy/.test(kindOpens('checkin')));
 click({ 'data-act': 'fopen', 'data-id': 'events' }); click({ 'data-act': 'llkind', 'data-id': 'bath' });
 check('Back goes from a sheet to the plus, then to Log', ctx.Lumen.back() && /id="event-search"/.test(html()) && ctx.Lumen.back() && !/sheetwrap/.test(html()));
 click({ 'data-act': 'fopen', 'data-id': 'move' });

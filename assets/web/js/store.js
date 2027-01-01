@@ -1097,7 +1097,7 @@
     return before - S.log.length;
   }
 
-  /* ---------- files for the phone folder and GitHub ---------- */
+  /* ---------- the full file, and spreadsheets ---------- */
   function cell(v) {
     if (v === null || v === undefined) return '';
     if (Array.isArray(v)) v = v.join('; ');
@@ -1118,8 +1118,15 @@
       s.workoutMin, s.mood, s.energy, s.stress, s.supplements, s.habitsDone, s.todosDone, s.issue, s.sore, !!S.foodComplete?.[day]];
   }
 
-  function files(S, meta) {
+  /* The one file with everything. lumenBackup comes first: that is how a backup is told from other JSON. The name is the
+     one the full file always had, so a folder from before 0.150 gets its own file brought up to date, not a second one. */
+  var FULL = 'lumen-data.json';
+  function fullFile(S, meta) {
     meta = meta || {};
+    return JSON.stringify({ lumenBackup: 1, app: 'Lumen', version: meta.version || '', schema: SCHEMA, at: meta.at, state: S, daily: meta.daily });
+  }
+  // The log as spreadsheets and a journal. Nothing is only in here: all of it is worked out from the state.
+  function files(S) {
     var out = [], L = live(S.log).sort(byTime);
     function of(t) { return L.filter(function (e) { return e.type === t; }); }
     function put(name, mime, text) { out.push({ name: name, mime: mime, text: text }); }
@@ -1168,7 +1175,6 @@
       put('lumen-labs.csv', 'text/csv', csv(CR.LAB_HEAD, CR.labRows(L)));
     }
     put('lumen-journal.md', 'text/markdown', journal(S, L));
-    put('lumen-data.json', 'application/json', JSON.stringify({ lumenBackup: 1, app: 'Lumen', version: meta.version || '', schema: SCHEMA, state: meta.state || S }, null, 1));
     return out;
   }
 
@@ -1211,7 +1217,7 @@
     FOOD_NUTR: FOOD_NUTR, foodCalled: foodCalled, renameFood: renameFood, renameCombo: renameCombo, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor,
-    merge: merge, purge: purge, files: files, csv: csv
+    merge: merge, purge: purge, files: files, fullFile: fullFile, FULL: FULL, csv: csv
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenStore = api;
 })(this);

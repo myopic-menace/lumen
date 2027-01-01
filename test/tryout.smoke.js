@@ -12,8 +12,8 @@ function person(o) {
   for (var i = 1; i < o.nights; i++) { var d = add(o.end, -i), f = o.foods && o.foods(i); if (f) { LS.add(s, 'food', { name: 'Shake', kcal: 400 }, { at: d + 'T' + f }); (s.foodComplete = s.foodComplete || {})[d] = true; } if (o.each) o.each(s.days[d], i, s, d); }
   return s;
 }
-function open(s, day, h) { var A = app(JSON.parse(JSON.stringify(s)), { clock: at(day || DAY, h) }); A.click('mopen', 'roadmap'); return A; }
-var card = function (A) { var m = /<div class="glass card lr-big try">[\s\S]*?(?=<div class="lr-folds">)/.exec(A.html()); return m ? m[0].replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim() : ''; };
+function open(s, day, h) { var A = app(JSON.parse(JSON.stringify(s)), { clock: at(day || DAY, h) }); A.click('mopen', 'roadmap'); A.click('mroadmore', 'try'); return A; }
+var card = function (A) { var m = /<div class="glass card lr-big try">[\s\S]*?(?=<button class="lr-fold")/.exec(A.html()); return m ? m[0].replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim() : ''; };
 function to(A, name) { for (var i = 0; i < 8 && card(A).indexOf(name) < 0; i++) A.click('mroadtryskip'); check('found ' + name, card(A).indexOf(name) >= 0, A); return A; }
 
 A = open(person()); check('one idea on the roadmap, and what it rests on', /^Try an experiment (Studied|Reasonable guess) /.test(card(A)) && /Start this one Show another/.test(card(A)) && clean(A), A);

@@ -11,8 +11,8 @@ function person() {
   for (var i = 0; i < 100; i++) { var d = SC.addDays(DAY, -i); if (s.days[d]) s.days[d].steps = 6500; if (i % 2) LS.add(s, 'cardio', { activity: 'Bike', min: 30 }, { at: d + 'T17:00' }); }
   return s;
 }
-function parts(s) { var A = app(s, { clock: { now: NOW } }); A.click('mopen', 'roadmap'); A.click('mroadfold', 'parts'); return A; }
-var top = function (A) { return +/Roadmap (\d+)/.exec(A.text())[1]; }, chart = function (A) { return /from (\d+) to (\d+)/.exec(A.html()).slice(1).map(Number); };
+function parts(s) { var A = app(s, { clock: { now: NOW } }); A.click('mopen', 'roadmap'); A.click('mroadmore'); A.click('mroadfold', 'parts'); return A; }
+var top = function (A) { return +/More (\d+)/.exec(A.text())[1]; }, chart = function (A) { return /from (\d+) to (\d+)/.exec(A.html()).slice(1).map(Number); };
 var A = parts(person()), was = top(A);
 check('without a check, strength waits and says what to do', /Strength –/.test(A.text().replace(/\s+/g, ' ')) && /15% of the score\. Count your push-ups in one set\. 100 takes \d+ push-ups/.test(A.text()) && clean(A), A);
 check('movement is a tenth of it', /10% of the score\. About 10 points at most/.test(A.text()), A);
@@ -24,4 +24,7 @@ check('a strong check lifts it', /45 push-ups · 100/.test(hi.text().replace(/\s
 check('a first check puts no step in the chart', Math.abs((chart(hi)[1] - chart(hi)[0]) - (chart(A = parts(person()))[1] - chart(A)[0])) <= 3, hi);
 s = person(); LS.add(s, 'metric', { name: 'Push-ups in one set', value: 45, unit: 'reps' }, { at: '2025-11-01T08:00' }); A = parts(s); check('a check over a year old no longer counts', /Count your push-ups/.test(A.text()), A);
 A = app(person(), { clock: { now: new Date(2027, 0, 2, 10).getTime() } }); A.click('xscorecmp'); check('the before and now page names both dates', /Longevity on Dec 31/.test(A.text()) && /Strength is its own part/.test(A.text()) && clean(A), A);
+A = parts(person()); var fold = A.html().indexOf('How it is scored'), head = A.html().slice(A.html().indexOf('pt-part'), fold);
+check('the parts show names, numbers and bars, and the words wait in the fold', fold > 0 && !/<small>|of the score/.test(head) && /15% of the score/.test(A.html().slice(fold)), A);
+check('and nothing is asked twice while a check is on top', !/Do you smoke|Count your push-ups|Add blood/.test(head), A);
 console.log(n + ' health score screen checks passed');

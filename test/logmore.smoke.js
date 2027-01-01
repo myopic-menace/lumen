@@ -8,6 +8,8 @@ const live = (A, type) => A.st().log.filter(e => !e.del && (!type || e.type === 
 const slide = (A, k, v, on) => { const t = { id: 'ci-' + k, value: String(v), classList: { contains: () => !!on, remove: () => {} } }; const H = A.els.view.handlers; on ? H.pointerup({ target: t }) : (H.input({ target: t }), H.change({ target: t })); A.flush(); };
 const change = (A, id, v) => { A.field(id, v); A.els.view.handlers.change({ target: { id, value: v } }); A.flush(); };
 
+// A time that can't be read says so and saves nothing.
+{ const B = open(base()); B.click('llstepday', '-1'); B.click('llkind', 'checkin'); B.field('ll-day', ago(1)); B.field('ll-at', 'abc'); slide(B, 'energy', 3); check('an unreadable time says so', !live(B).length && /Check the time/.test(words(B)), B); }
 // Check-in: every answer is saved as it is given, in one entry.
 let A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'checkin');
 check('nothing is saved before an answer', /ci-energy/.test(A.html()) && !live(A).length, A);

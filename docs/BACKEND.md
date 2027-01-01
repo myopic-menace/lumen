@@ -92,24 +92,35 @@ same rules the next time it opens.
 
 ## Getting the data out
 
-The same set of files goes everywhere:
+**One file, `lumen-data.json`, holds everything** (since 0.150). The folder, GitHub and Save backup all write it, and
+Restore reads it. It is the backup format: `{ lumenBackup: 1, app, version, schema, at, state, daily }`. `state` is the
+whole saved state, so nothing can be left out of it. `daily` is the day table with Lumen's scores, for reading outside
+Lumen; Restore ignores it and works those numbers out again. Older versions restore the file too. What is not in it: the
+ring's key and the food search keys, which only the encrypted backup holds.
+
+Before 0.150 the folder also got the files below, each rewritten after every change. They are all worked out from the
+state (`test/onefile.smoke.js` restores the one file on an empty phone and compares every one of them), so they are now
+made only when asked for: Settings, Export and backup, Save spreadsheets, as one ZIP. Lumen never deletes the old ones.
+Picking such a whole folder under Import restores the full file in it. A folder just chosen that already holds a
+`lumen-data.json` gets a copy of it, `lumen-data-before-<date>.json`, before the file is replaced.
+
+In the ZIP:
+
 
 | File | What |
 |------|------|
-| `lumen-days.csv` / `.json` | One row per day: ring numbers, Lumen's scores, and the day's totals from the log (calories, macros, water, caffeine, last caffeine, alcohol, weight in kg and lb, waist, workout, mood, supplements, and old habits and to-dos done) |
+| `lumen-days.csv` | One row per day: ring numbers, Lumen's scores, and the day's totals from the log (calories, macros, water, caffeine, last caffeine, alcohol, weight in kg and lb, waist, workout, mood, supplements, and old habits and to-dos done) |
 | `lumen-log.csv` | Every log entry, long format (date, time, type, name, value, unit, details) |
 | `lumen-food.csv`, `lumen-supplements.csv`, `lumen-body.csv` | Per area, ready for a spreadsheet |
 | `lumen-habits.csv`, `lumen-todos.csv`, `lumen-mood.csv` | Mood, and the habits and to-dos from before 0.146 |
 | `lumen-care.csv`, `lumen-labs.csv` | Care entries and lab results, as entered (docs/CARE.md) |
 | `lumen-training.csv` | One row per strength set or cardio session, with the load convention (`load_counted`) so totals are never mixed |
 | `lumen-journal.md` | One section per day: food, supplements, weight, mood, notes. Reads well in Obsidian or pasted into an AI chat |
-| `lumen-data.json` | Everything, in the backup format: Restore can read it |
 
 1. **Folder on the phone (built).** Data tab, Choose a folder. With "Keep the folder up to date" on,
-   Lumen rewrites the changed files a few seconds after each change and when the app goes to the
-   background, with no picker. Files that didn't change are skipped.
+   Lumen rewrites the file a few seconds after a change and when the app goes to the background, with no picker.
 2. **GitHub (built).** A private repository only, with a fine-grained token (Contents read and write
-   on that repository). All files go in as **one commit** per push (Git data API), nothing is
+   on that repository). The file goes in as **one commit** per push (Git data API), nothing is
    committed when nothing changed, and an empty repository falls back to file-by-file. "Push once
    a day" pushes on the first open of the day while internet is on.
 3. **Cloud drives (next).** The folder picker already lists any storage app that offers folders to

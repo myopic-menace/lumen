@@ -4,7 +4,7 @@ Strength: a workout started in Lumen comes with its sets, reps and weights alrea
 0.113). The person can change any number, and what they really did is what the next session is worked out from. Nothing
 is stored beside the log, so editing or deleting an entry corrects the plan too.
 
-Cardio: the **Next session** card (Movement sheet) proposes repeat, progress, ease back or hold (`js/progress.js`), for
+Cardio: the **Next session** card (the Movement score's sheet) proposes repeat, progress, ease back or hold (`js/progress.js`), for
 anything logged in the last six weeks. It shows strength too, with the same numbers a workout would start with.
 
 ## Strength: the rules, in the order they are checked
@@ -33,7 +33,7 @@ A workout never uses the ring's scores to add weight.
 
 The Gym page opens from one line on Today, and is off until someone starts it (`S.gymPlan`). Monday, Wednesday and Friday are
 full body on machines, two sessions in turn; Tuesday and Thursday are an easy treadmill, 15 to 45 minutes at a pace you can
-talk at. The weekend is free. With the plan on, the roadmap asks for the same session that day, so there are never two. A
+talk at. The weekend is free, unless it holds a day that moved: a missed day goes to the next one, and what no longer fits by Sunday is let go, an easy day before a lifting one. Away, the gym waits. In a busy week ten minutes anywhere are enough. With the plan on, the roadmap asks for the same session that day, so there are never two. A
 rest day, illness or a low reading comes first, and a small day is the first three exercises or 10 minutes. After four
 sessions an exercise gets a third set.
 

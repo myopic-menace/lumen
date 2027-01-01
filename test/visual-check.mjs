@@ -106,17 +106,20 @@ try {
     await tab('trends'); await act('bsheet','more'); await act('vtab','back'); await act('au-week'); await capture('weekly-recap'); await tab('today');
     await page.locator('.sk-tiles [data-ring="activity"]').click();
     assert.match(await page.locator('#view .shead').textContent(), /Movement/, 'Movement score opens directly');
-    // 0.85: the calorie bar lives in the Movement tile, so the movement and workouts page opens from the Movement sheet.
-    await act('bsheet','move'); await capture('today-movement');
+    // 0.150: one Movement page. Calories, steps and the week open in place.
+    await page.locator('#view summary',{hasText:'This week and more'}).click(); await capture('today-movement');
+    assert.match(await page.locator('#view').innerText(), /Cardio this week/i, 'the week opens in place');
     await page.locator('#view .shead [data-act="bclose"]').click();
     await tab('trends'); await page.locator('.hl-long').click(); await capture('roadmap');
-    assert.equal(await page.locator('.lr-big:not(.try):not(.eve)').count(),1,'one step leads');
-    for (const k of ['blood','fit','later','parts','beyond']) await act('mroadfold',k);
+    assert.equal(await page.locator('.ro-now').count(),1,'one thing leads');
+    assert.ok(await page.evaluate(()=>document.querySelector('.ro-page').getBoundingClientRect().bottom<=innerHeight+2||innerHeight<800||parseFloat(getComputedStyle(document.documentElement).fontSize)>17),'the roadmap fits one screen');
+    await act('mroadmore');
+    for (const k of ['try','fit','blood','later','parts']) await act('mroadfold',k);
     await capture('roadmap-open');
     await act('mroadstep'); await capture('roadmap-step');
     assert.equal(await page.locator('.lr-days span').count(),7);
-    await act('mback'); await act('mroadset'); await capture('roadmap-settings');
-    await act('mback'); await act('mroadfit'); await capture('fitness-check');
+    await act('mback'); await act('mback'); await act('mroadset'); await capture('roadmap-settings');
+    await act('mback'); await act('mroadmore'); await act('mroadfold','fit'); await act('mroadfit'); await capture('fitness-check'); await act('mback');
     await act('mback'); await act('mback'); await act('settings'); await capture('settings');
     // The More row fits inside its own card.
     assert.ok(await page.evaluate(() => { const r = document.querySelector('#setmore > summary').getBoundingClientRect(), c = document.querySelector('.setmore').getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }), 'More in Settings is not cut off at '+width);
@@ -221,7 +224,7 @@ try {
     assert.equal(review.socialMin,60);
     assert.deepEqual(state.profile.pinnedPeople,['Jo']);
     // 0.37: Day mode lives in the Movement sheet (and Settings), no longer as a tile on Today.
-    const moveSheet = async () => { await page.locator('.sk-tiles [data-ring="activity"]').click(); await act('bsheet','move'); };
+    const moveSheet = async () => { await page.locator('.sk-tiles [data-ring="activity"]').click(); const week = page.locator('#view summary',{hasText:'This week and more'}); if (!await week.evaluate(e => e.parentElement.open)) await week.click(); };
     await moveSheet(); await act('bsheet','mode'); await act('mmode','rest'); await capture('rest-day');
     await moveSheet(); await act('bsheet','mode'); await act('mmode','focus');
     await tab('log'); await capture('log');
@@ -249,7 +252,8 @@ try {
     await tab('today'); await capture('today-done');
     assert.match(await page.locator('.dl-done').textContent(), /Done for today/);
     assert.equal(await page.locator('.dl-step, .dl-row.ring').count(),0);
-    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /kcal/);
+    // 0.150: the tile says one word, and the calories wait inside.
+    assert.match(await page.locator('.sk-tiles [data-ring="activity"] .sk-sub').textContent(), /^(On track|Nearly there|Room to add)$/);
     await tab('log');
     if (await page.locator('#view [data-act="llstepday"][data-id="1"]').isEnabled()) await act('llstepday','1');
     await act('lpane','food'); await capture('food-diary');
@@ -270,8 +274,8 @@ try {
     await page.getByRole('button',{name:'Add Overnight oats',exact:true}).click();
     await act('ffundo');
     await act('fback'); await act('lpane','all');
-    const addEvent = () => act('fopen','events'), kind = async k => { await addEvent(); await page.locator('.ll-tile[data-id="'+k+'"]').click(); };
-    await addEvent(); await capture('add-event');
+    const addEvent = () => act('fopen','events'), kind = async k => { await addEvent(); await act('llkinds'); await page.locator('.ll-tile[data-id="'+k+'"]').click(); };
+    await addEvent(); await capture('add-event'); assert.equal(await page.locator('.ll-tile').count(),8); await act('llkinds');
     assert.deepEqual(await page.locator('.ll-tile').allTextContents(),
       ['Food','Drinks','Supplements','Exercise','Lifting','Blood pressure','Weight','Body number','Body size','Symptom','Check in','Tag','Bathroom','Journal','Care','Breathe','Sexual health']);
     // Each sheet over the page, at this width. The boxes of a sheet stay above its Save.
@@ -322,7 +326,7 @@ try {
     await act('ltagexception','Earplugs');
     await act('ltagexception','Earplugs');
     await act('ltagback');
-    await kind('lift'); await capture('lifting'); await act('fback'); await kind('move'); await act('llpage','fopen|move'); await capture('movement');
+    await kind('lift'); await capture('lifting'); await act('fback'); await kind('move'); await act('lldet'); await act('llpage','fopen|move'); await capture('movement');
     await act('fmedit'); await capture('movement-edit'); await act('fmedit');
     await act('fmpast'); await capture('movement-past'); await act('fmnow');
     // Care, through Add event and Other, with real taps and typing at phone size.
@@ -372,7 +376,7 @@ try {
       await act('vback');
     }
     await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-help');
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.pt-card, .pt-card *')].every(e => getComputedStyle(e).display === 'inline' || e.matches('.hl-i') && e.scrollWidth <= e.clientWidth+11 /* its tap area reaches into the padding */ || e.scrollWidth <= e.clientWidth+1)), 'no card under What would help spills at '+width);
     await tab('trends'); await act('vtopic','sleep'); await act('vpts','sleep'); await capture('trends-points-sheet');
     assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.pt-part')]; return r.length >= 3 && r.every(e => e.scrollWidth <= e.clientWidth+1); }), 'the points of a score are listed at '+width);
     await page.locator('#view .shead [data-act="vpts"]').click();

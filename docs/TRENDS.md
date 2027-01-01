@@ -20,17 +20,46 @@ The card has at most two rows:
 | --- | --- |
 | Tonight, sleep debt | The Sleep score's sheet |
 | Stress | The Readiness score's sheet |
-| Gym plan, the walk to the calorie target | The Movement score's sheet |
+| Gym plan | The Movement score's sheet |
+| The walk to the calorie target, this week's cardio and strength, workout recap, day mode | The Movement score's sheet, under This week and more |
 | Your usual foods, a workout Lumen noticed, the experiment's question | Log |
 | Daily timeline | The three dots on Log |
 | Longevity roadmap | The big number on Health |
 | Pinned numbers | Pinned in Every number (`S.trendPins`) |
 | When night colors start | Settings, Wind-down |
 
+The Movement score is the one number for movement (Everett's pick, Jan 2027): Today's tile and the Movement page say it with one word
+(`moveWord`), and the Health page opens with it. The day's active calories and steps are under This week and more; their goals are in Targets.
+
+Movement is one sheet (`moveNow` above the score's parts, `moveMore` folded under them). `bsheet:move` opens the same one.
+
+## Calm by default
+
+Since Jan 2027, on every screen outside Log and the roadmap:
+
+- An explanation waits behind a small "i" (`why`) or a fold (`detail`). What stays is a name, a number and what to tap.
+- A number is said once. A subject's list leaves out the number its page opens with.
+- A list shows four rows (`SHOW_N`), then one line with how many more (`moreFold`).
+- "Usual" and "about the same" are said by leaving the change out.
+- A score's sheet shows one thing to try, for the part that costs the most. The others are under What 100 takes.
+- Folding never removes anything: `test/calm.smoke.js` checks that each thing is still there.
+
 ## Log
 
 Calories, then one line for each thing still due. Later today and what is logged are folded (`ll.later`, `ll.done`), and
 adding something is the row of symbols at the bottom.
+
+Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
+
+- The plus starts with the eight kinds logged most (`llFront`); Everything else holds the rest. Private kinds are only there.
+- The time is one quiet button, "Now" (`llWhen`). Its choices open on a tap and close once one is picked.
+- A few chips, then More. In Exercise, More is its own sheet (`acts`), with yard work, climbing and a box for anything else.
+- Exercise keeps muscles, distance, effort, fitness results and favorites behind Details. The muscle choice is saved only
+  when it is tapped; otherwise `muscle.js` goes by the name.
+- Journal is one box. What is written stays until it is saved (`noteDraft`). Details opens the whole form with it.
+- Other, beside a drink, is any amount with plus and minus (`amt`). Cocktail and spirits are there too.
+- Food stays open for the next one (`s.got`); Undo takes the last one back and the count follows.
+- After a one-tap log on Log, Change sits beside Undo and opens the entry.
 
 ## Health
 
