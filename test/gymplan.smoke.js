@@ -34,7 +34,7 @@ let B = page(14); all.push(B); // a Monday
 B.tab('trends'); B.click('vtopic', 'fit'); check('Fitness leads to the plan until it is answered', /data-id="gym"/.test(B.els.view.innerHTML), B);
 B.click('mopen', 'gym'); check('nothing is on before the tap', /Start the plan/.test(B.text()) && !(B.st().gymPlan || {}).on, B);
 B.click('mgymon');
-check('Monday is full body with all five days and no reasons', /Full body/.test(B.text()) && /Leg press/.test(B.text()) && (B.els.view.innerHTML.match(/class="gym-week">(.*?)<\/div>/)[1].match(/<span/g) || []).length === 5 && !/step up|Last time/.test(B.text()), B);
+check('Monday is full body with all five days and no reasons', /Full body/.test(B.text()) && /Leg press/.test(B.text()) && !/class="gym-week"/.test(B.html()) && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].every(x => B.html().split('<i>' + x + '</i>').length === 2) && !/step up|Last time/.test(B.text()), B);
 B.click('mgymgo');
 check('Start opens the machines, leg press first', B.st().workout && B.st().workout.ex.length === 5 && cur(B).exercise === 'Leg press', B);
 check('both answers are on the set screen', /Too easy/.test(B.text()) && /Kicking my butt/.test(B.text()) && /Set done/.test(B.text()), B);

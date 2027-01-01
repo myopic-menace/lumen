@@ -41,7 +41,7 @@ check("last night's other numbers are not a row on Today", !/data-act="mopen" da
 click({ 'data-ring': 'sleep' });
 check("they open from the Sleep score", /data-act="mopen" data-id="all"/.test(html()) && /Last night&#39;s numbers/.test(html()) && /HRV \d+ ms/.test(html()));
 click({ 'data-act': 'bclose' });
-check('today leads with scores and active-calorie progress, with no Day details fold and no personal roadmap in sample mode', /sk-hero.*class="sk-tiles".*data-ring="activity"[^>]*>.*?<span class="sk-sub">[\d,]+ \/ [\d,]+ kcal</.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
+check('today leads with scores and one word for movement, with no Day details fold and no personal roadmap in sample mode', /sk-hero.*class="sk-tiles".*data-ring="activity"[^>]*>.*?<span class="sk-sub">(On track|Nearly there|Room to add)</.test(html()) && !/data-fold="day"|Day details/.test(html()) && !/data-fold="roadmap"/.test(html()) &&
   /Sample score/.test(html()) && !/class="quick"|class="sheet"|HRV last night/.test(html()));
 click({ 'data-ring': 'readiness' });
 check('readiness detail lists HRV and heart rate asleep', /class="sheet"/.test(html()) && /HRV last night/.test(html()) && /Heart rate asleep/.test(html()) && /data-act="vopen" data-id="recovery:readiness"/.test(html()));
@@ -62,9 +62,9 @@ check('All metrics groups sleep, heart, body and activity', /All metrics/.test(h
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
-check('Today shows steps done against the target and what is left, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">[\d,]+ \/ [\d,]+ kcal<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
+check('Movement has its score and one word, no link-style rest toggle', !/class="glass card mvc"/.test(html()) && /data-ring="activity"[^>]*><span class="kicker">Movement<\/span><span class="sk-tv"><b class="sk-num">\d+<\/b><span class="sk-sub">(On track|Nearly there|Room to add)<\/span><\/span><span class="sk-wk" aria-hidden="true">(?:<span(?: class="on")?>(?:<i style="height:[\d.]+px"><\/i>)?<em>[SMTWF]<\/em><\/span>){7}<\/span>/.test(html()) && !/class="linkbtn" data-act="rest-toggle"/.test(html()));
 click({ 'data-act': 'bsheet', 'data-id': 'move' });
-check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:steps"/.test(html()));
+check('the movement card opens the targets, the week and the day mode', /class="sheet"/.test(html()) && /Cardio this week/.test(html()) && /data-act="bsheet" data-id="mode"/.test(html()) && /data-act="vopen" data-id="activity:actScore"/.test(html()));
 click({ 'data-act': 'bclose' });
 click({ 'data-ring': 'sleep' });
 check('sleep detail lists total sleep and timing', /Total sleep/.test(html()) && /Usual time/.test(html()) && /class="stages"/.test(html()));
