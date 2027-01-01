@@ -11775,7 +11775,7 @@
     return { head: COLS.map(function (c) { return c[0]; }).concat(LS.DAY_COLS),
       rows: Object.keys(seen).sort().map(function (d) { return COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d)); }) };
   }
-  /* The one file (0.151): everything Lumen holds, in the backup format, so Restore reads it and so does every older Lumen.
+  /* The one file (0.150): everything Lumen holds, in the backup format, so Restore reads it and so does every older Lumen.
      `daily` is the day table, for reading outside Lumen; Restore works those numbers out again and doesn't need it.
      The folder, GitHub and Save backup all write this. The text only changes when the data or the day does, so the
      automatic folder write can skip it. */

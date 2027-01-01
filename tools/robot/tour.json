@@ -16,7 +16,7 @@
     { "name": "Daily timeline", "steps": ["Search Lumen", "type:daily timeline", "~^Daily timeline Your"], "see": "Previous day" },
     { "name": "Tonight", "steps": ["Trends", "~^Sleep", "~^Tonight"], "see": "bedtime" },
     { "name": "Weekday gym plan", "steps": ["Search Lumen", "type:gym plan", "~^Gym Your"], "see": "treadmill|workout" },
-    { "name": "Longevity roadmap", "steps": ["Search Lumen", "type:roadmap", "~^Longevity roadmap Your"], "see": "More" },
+    { "name": "Longevity roadmap", "steps": ["Search Lumen", "type:roadmap", "~^Longevity roadmap Your"], "see": "More|cardio" },
     { "name": "Food page", "steps": ["Log", "Log food", "~^Overnight oats", "~^Food page"], "see": "Search|Scan" },
     { "name": "Everything to log", "steps": ["Log", "Log anything else"], "see": "Blood pressure" },
     { "name": "Log food", "steps": ["Log", "Log anything else", "Food"], "see": "Saved and recipes" },

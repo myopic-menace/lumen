@@ -92,13 +92,13 @@ same rules the next time it opens.
 
 ## Getting the data out
 
-**One file, `lumen-data.json`, holds everything** (since 0.151). The folder, GitHub and Save backup all write it, and
+**One file, `lumen-data.json`, holds everything** (since 0.150). The folder, GitHub and Save backup all write it, and
 Restore reads it. It is the backup format: `{ lumenBackup: 1, app, version, schema, at, state, daily }`. `state` is the
 whole saved state, so nothing can be left out of it. `daily` is the day table with Lumen's scores, for reading outside
 Lumen; Restore ignores it and works those numbers out again. Older versions restore the file too. What is not in it: the
 ring's key and the food search keys, which only the encrypted backup holds.
 
-Before 0.151 the folder also got the files below, each rewritten after every change. They are all worked out from the
+Before 0.150 the folder also got the files below, each rewritten after every change. They are all worked out from the
 state (`test/onefile.smoke.js` restores the one file on an empty phone and compares every one of them), so they are now
 made only when asked for: Settings, Export and backup, Save spreadsheets, as one ZIP. Lumen never deletes the old ones.
 Picking such a whole folder under Import restores the full file in it. A folder just chosen that already holds a

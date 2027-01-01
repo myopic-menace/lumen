@@ -1,4 +1,4 @@
-/* The one file (0.151), all the way round through the real app: save, restore on an empty phone, and compare every record,
+/* The one file (0.150), all the way round through the real app: save, restore on an empty phone, and compare every record,
    every spreadsheet and every score. Then a file and a folder from an older Lumen. All of it is made up. */
 'use strict';
 process.env.TZ = process.env.TZ || 'America/Denver';

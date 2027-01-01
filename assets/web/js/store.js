@@ -1119,7 +1119,7 @@
   }
 
   /* The one file with everything. lumenBackup comes first: that is how a backup is told from other JSON. The name is the
-     one the full file always had, so a folder from before 0.151 gets its own file brought up to date, not a second one. */
+     one the full file always had, so a folder from before 0.150 gets its own file brought up to date, not a second one. */
   var FULL = 'lumen-data.json';
   function fullFile(S, meta) {
     meta = meta || {};
