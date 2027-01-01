@@ -1159,6 +1159,7 @@
     rhr: 'Your lowest settled heart rate overnight. Lower than usual for you tends to go with good recovery; a jump can follow alcohol, a late meal, illness or a hard day.',
     hrAvg: 'Your average heart rate across the night.',
     hrLow: 'The single lowest heart rate reading of the night.',
+    hrStill: 'Your usual heart rate that day while awake and still, 15 minutes or more after moving. Illness, heat, caffeine and a short night raise it.',
     tempDev: 'Skin temperature against your own normal. A rise of half a degree or more can come before illness.',
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
@@ -3530,8 +3531,9 @@
   TM.napMin = { name: 'Naps', say: 'naps', pl: true, unit: 'min on days with a nap', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.napMin > 0 ? r.napMin : null; }, fmt: rnd, better: 0, bar: true, hi: 'Longest', lo: 'Shortest', small: 3 };
   TM.debt = { name: 'Sleep debt', say: 'sleep debt', unit: 'over 14 nights', tu: 'h', get: function (d) { if (!S.days[d]) return null; var x = SC.debt(S.days, d, sleepNeedH(d)); return x ? x.min / 60 : null; }, fmt: hrsShort, ax: function (v) { return Math.round(v * 10) / 10 + ' h'; }, better: -1, diff: minDiff, small: 0.15 };
   TM.recIdx = { name: 'Recovery index', say: 'recovery index', unit: '% of the night before heart rate bottomed out', tu: '%', get: function (d) { var x = SC.recoveryIndex(S.days[d]); return x ? Math.round(x.at * 100) : null; }, fmt: rnd, better: -1, pts: true, ptsUnit: ' points', small: 3 };
-  TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
-  TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  TM.stressMin = { name: 'Stressed time', say: 'stressed time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.stressMin !== undefined && (!DT || DT.enough(r)) ? r.stressMin : null; }, fmt: rnd, better: -1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined && (!DT || DT.enough(r)) ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
+  TM.hrStill = { name: 'Heart rate at rest, awake', say: 'heart rate at rest, awake', unit: 'bpm', tu: 'bpm', get: ringV('hrStill'), fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 2, band: true };
   TM.bdi = { name: 'Breathing regularity', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: ringV('bdi'), fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   // One point per walk or run that counted, each the estimate as it stood that day.
@@ -3594,7 +3596,7 @@
   var AREAS = [
     ['sleep', 'Sleep', 'moon', 'peri', ['total', 'sleep24', 'napMin', 'debt', 'sleep', 'deep', 'rem', 'bed', 'eff']],
     ['recovery', 'Recovery', 'heart', 'teal', ['hrv', 'rhr', 'readiness', 'recIdx', 'hrLow', 'hrAvg']],
-    ['stress', 'Daytime stress', 'pulse', 'violet', ['stressMin', 'restoreMin']],
+    ['stress', 'Daytime stress', 'pulse', 'violet', ['stressMin', 'restoreMin', 'hrStill']],
     ['activity', 'Movement', 'walk', 'violet', ['activeCal', 'steps', 'exMin', 'z2Min', 'z45Min', 'vo2est', 'vo2walk', 'vo2maker', 'actScore', 'liftSets', 'liftVol']],
     ['body', 'Body', 'temp', 'rose', ['tempDev', 'resp', 'spo2', 'bdi', 'cvAge', 'weight', 'fatPct']],
     ['mind', 'Mood', 'face', 'peri', ['energy', 'stress']],
@@ -4441,7 +4443,7 @@
      Whole health. t: its rows in this week's targets. log: what the plus button logs. */
   var SUBJ = [
     { k: 'sleep', n: 'Sleep', ic: 'moon', c: 'peri', m: 'total', keys: ['total', 'sleep', 'bed', 'eff', 'debt', 'sleep24', 'napMin', 'deep', 'rem'], score: 'sleep', wh: ['sleep'], t: ['Sleep'], more: [['mopen', 'tonight', 'Tonight', 'moon']] },
-    { k: 'heart', n: 'Heart and recovery', s: 'Heart', ic: 'heart', c: 'rose', m: 'hrv', tag: 'HRV', keys: ['hrv', 'rhr', 'readiness', 'hrAvg', 'hrLow', 'recIdx', 'resp', 'tempDev', 'spo2', 'bdi', 'cvAge', 'stressMin', 'restoreMin'], score: 'readiness', wh: [], t: [], more: [] },
+    { k: 'heart', n: 'Heart and recovery', s: 'Heart', ic: 'heart', c: 'rose', m: 'hrv', tag: 'HRV', keys: ['hrv', 'rhr', 'readiness', 'hrAvg', 'hrLow', 'hrStill', 'recIdx', 'resp', 'tempDev', 'spo2', 'bdi', 'cvAge', 'stressMin', 'restoreMin'], score: 'readiness', wh: [], t: [], more: [] },
     { k: 'bp', n: 'Blood pressure', s: 'Pressure', ic: 'gauge', c: 'rose', wh: ['bp'], t: [], more: [], log: ['bp', 'Log blood pressure'] },
     { k: 'move', n: 'Movement', ic: 'walk', c: 'violet', m: 'actScore', tag: 'Steps', keys: ['actScore', 'steps', 'activeCal', 'exMin', 'z2Min', 'z45Min'], score: 'activity', wh: ['move'], t: ['Cardio'], more: [['au-week', '', 'Workout recap', 'lift']], log: ['str', 'Log a workout'] },
     { k: 'fit', n: 'Fitness and strength', s: 'Fitness', ic: 'lift', c: 'teal', m: 'vo2est', tag: 'Cardio fitness', keys: ['vo2est', 'vo2walk', 'vo2maker', 'liftSets', 'liftVol'], wh: ['fit', 'str'], t: ['Strength days'], more: [['mopen', 'gym', 'Gym plan', 'lift'], ['mopen', 'balance', 'Balance', 'walk'], ['au-week', '', 'Workout recap', 'lift']], log: ['str', 'Log a workout'] },
@@ -11337,7 +11339,7 @@
       }
       h += '<div class="glass card fold1"><details class="more"><summary>More options</summary><label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
         '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. The ring sends no step count: steps come from your phone, through Health Connect.</p>' +
-        '<button class="btn ghost" data-act="ringlog">Share the ring log</button><button class="btn ghost" data-act="ringlogsave">Save the ring log</button>' +
+        '<button class="btn ghost" data-act="ringlog">Share the ring log</button><button class="btn ghost" data-act="ringlogsave">Save the ring log</button>' + detail('Ring readings', '<p class="hint first">Everything the ring sent in the last two weeks, as one file. It holds your heart rate, temperature and movement, so share it only with someone you trust to look into a night Lumen read wrong.</p><button class="btn ghost" data-act="ringreadings">Save the ring readings</button>') +
         '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here. The reset is proven on Ring 4, not yet on Ring 5: if the maker\'s app still can\'t find a Ring 5 afterwards, contact Oura support.</p>' +
         '<button class="btn ghost" data-act="ringhandback"' + (ringBusy ? ' disabled' : '') + '>Hand the ring back</button>' +
         '<button class="btn danger" data-act="ringforget"' + (ringBusy ? ' disabled' : '') + '>Forget this ring</button></div></details></div>';
@@ -14042,6 +14044,7 @@
       refreshNative(); toast('Key restored. Checking it with the ring.'); startPair();
     });
     else if (a === 'ringsync' || a === 'ringbton' || a === 'ringallow') ringFix(a);
+    else if (a === 'ringreadings') callAsync('ringReadingsSave', {}).then(function (o) { if (o && o.ok) toast('Ring readings saved'); else if (!(o && o.cancelled)) toast(o && o.error || 'Could not save'); });
     else if (a === 'ringlog' || a === 'ringlogsave') {
       // 0.68: the log goes out with a summary of what the ring sent over the last two days (counts and sleep windows).
       // It is one text file, for the share sheet or to save on the phone: pasted text this long is hard to send.

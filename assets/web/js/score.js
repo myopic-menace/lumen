@@ -496,13 +496,22 @@
   }
   /* Recovery index: when heart rate reached its lowest, as a share of the night (from the ring's 5-minute heart rate).
      Lowest in the first half means the body settled early; a low point near morning often follows a late meal,
-     alcohol or a hard evening workout. { at (0-1), afterMin, score, text } or null. */
+     alcohol or a hard evening workout. The low is the lowest 45 minutes: one 5-minute reading wobbles by 2 beats, and
+     going by the first one near the lowest missed the real low by over an hour and mostly called it early.
+     { at (0-1), afterMin, score, text } or null. */
   function recoveryIndex(r) {
     var c = r && r.hrNight;
     if (!Array.isArray(c) || c.length < 12 || !(r.timeInBed > 3 * 3600)) return null;
-    var lo = Infinity; c.forEach(function (p) { if (p[1] < lo) lo = p[1]; });
-    var first = null; c.forEach(function (p) { if (first === null && p[1] <= lo + 1) first = p[0]; });
-    var at = first / 1000, after = Math.round(at * r.timeInBed / 60);
+    var half = 22.5 * 60 / r.timeInBed * 1000, best = null;
+    c.forEach(function (p) {
+      var near = c.filter(function (q) { return Math.abs(q[0] - p[0]) <= half; });
+      // A part of the night with gaps says less: at least half of the nine readings.
+      if (near.length < 5 && c.length >= 36) return;
+      var v = mean(near.map(function (q) { return q[1]; }));
+      if (!best || v < best.v - 1e-9 || v < best.v + 1e-9 && p[1] < best.own) best = { v: v, at: p[0], own: p[1] };
+    });
+    if (!best) return null;
+    var at = best.at / 1000, after = Math.round(at * r.timeInBed / 60);
     var score = Math.round(at <= 0.5 ? 100 : lerp(at, 0.5, 100, 0.85, 35));
     return { at: at, afterMin: after, score: score, text: 'lowest ' + span(after * 60) + ' in' };
   }

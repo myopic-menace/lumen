@@ -122,6 +122,16 @@ public final class RingLinkSim {
             ok("marked paired", RingLink.paired(ctx));
             eq("saved address", A1, RingLink.read(ctx, "address"));
             eq("readings kept from the first sync", 600, lines("events.txt") - 1); // one anchor line
+            // The ring readings its owner can save: the readings, and each day's full archive as it is on disk.
+            java.io.ByteArrayOutputStream zip = new java.io.ByteArrayOutputStream(); int files = RingLink.readings(ctx, zip, 14), seen = 0, events = 0;
+            java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip.toByteArray()));
+            for (java.util.zip.ZipEntry e; (e = z.getNextEntry()) != null; seen++) {
+                java.io.InputStream in = e.getName().endsWith(".gz") ? new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(z.readAllBytes())) : z;
+                int n = 0; for (String l : new String(in.readAllBytes(), "UTF-8").split("\n")) if (l.startsWith("E ")) n++;
+                if (e.getName().equals("events.txt")) eq("readings in the saved file", 600, n); else events += n;
+            }
+            ok("the saved file has the readings and the full archive (" + seen + " files, " + events + " events)", seen == files && seen >= 2 && events >= 600);
+            ok("the ring's key is not in it", !new String(zip.toByteArray(), "ISO-8859-1").contains(Secrets.get(ctx, RingLink.KEY)));
             eq("one connection for pairing and its sync", 1, Sim.connects);
             eq("no link left open", 0, Sim.live);
             eq("one search", 1, Sim.scans);
