@@ -79,7 +79,7 @@ function supps() { return st().items.supplement.filter(function (x) { return !x.
   click('fpsave');
   var m = supps().filter(function (x) { return x.name === 'Sertraline'; })[0];
   check('a medication taken earlier is listed and logged at the time given', m && m.med === true && m.tod === 'evening' && logs().length === 1 && logs()[0].at.slice(11) === '00:00' && logs()[0].name === 'Sertraline');
-  check('back on the list, grouped by time of day', /Morning/.test(html()) && /Evening/.test(html()) && /50 mg · medication/.test(html()));
+  check('back on the list, grouped by time of day', /Morning/.test(html()) && /Evening/.test(html()) && /50 mg/.test(html()) && /<p>medication/.test(html()) && !/50 mg · medication/.test(html()));
   click('fpat', d + 'T08:00');
   check('picking a quick time says so', /Supplements8:00 AM/.test(html().replace(/<[^>]+>/g, '')));
   click('fsupp', supps().filter(function (x) { return x.name === 'Creatine'; })[0].id);

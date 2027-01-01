@@ -5465,6 +5465,16 @@
     return false;
   }
 
+  // Why the bedtime is earlier than the usual one, by what really set it.
+  function bedReason(w) {
+    var b = bedNow();
+    if (b.cbti) return ' Your sleep program sets this bedtime.';
+    if (w.target >= w.bed - 5) return '';
+    if (b.road) return ' It is earlier than usual because your roadmap asks for a little more sleep.';
+    if (b.from === 'nights') return ' It is earlier than usual because nights that started around then scored best.';
+    if (!w.short && w.early < w.wake) return ' On days you get up around ' + QZ.clock12(w.early) + ', your usual bedtime leaves too little time for that, so Lumen aims a little earlier.';
+    return ' Your usual bedtime leaves too little time for that, so Lumen aims a little earlier, an hour at most.';
+  }
   // The wind-down nudge: times from the person's own nights.
   function windCard() {
     var w = QZ.windDown(S, today()), W = QZ.profile(S).wind || {}, on = W.on !== false;
@@ -5475,8 +5485,8 @@
       h += '<div class="bigline"><b>' + esc(QZ.clock12(w.at)) + '</b><i>for bed by ' + esc(QZ.clock12(w.target)) + '</i></div>';
       h += '<div class="field"><span>How long before bed</span><div class="chips">' + [0, 30, 45, 60, 90].map(function (n) {
         return '<button class="chip' + (w.own === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + (n ? n + ' min' : 'Lumen’s estimate') + '</button>'; }).join('') + '</div></div>';
-      h += '<details class="more how"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually fall asleep around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your sleep ' + (w.goal ? 'goal' : 'need') + ' is ' + QZ.hmLen(w.need) + '. Estimated sleep in this window is '+QZ.hmLen(w.expected)+'.'
-        : 'From the times in setup, until Lumen has 5 nights of ring data.') + (w.target < w.bed - 5 ? ' Your usual bedtime leaves less than that, so Lumen aims a little earlier, an hour at most.' : '') + '</p></details>';
+      h += '<details class="more how"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually go to bed around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your sleep ' + (w.goal ? 'goal' : 'need') + ' is ' + QZ.hmLen(w.need) + '. Estimated sleep in this window is '+QZ.hmLen(w.expected)+'.'
+        : 'From the times in setup, until Lumen has 5 nights of ring data.') + bedReason(w) + '</p></details>';
     }
     return h + '</div>';
   }
@@ -6583,7 +6593,7 @@
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
           if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
-          else if (x.type === 'dailyTag') { done.push(LS.setDayTag(S, fields.name, 'yes', LS.dayOf(S, when.at), when.at, fields.min ? { timed: true, min: fields.min } : undefined)); count++; }
+          else if (x.type === 'dailyTag') { done.push(LS.setDayTag(S, fields.name, 'yes', LS.dayOf(S, when.at), when.at, { timed: fields.timed, min: fields.min })); count++; }
           else { if (x.once) when.once = true; done.push(LS.add(S,x.type,fields,when)); count++; }
         } catch (e) { bad.push(x.label); }
       });
@@ -8168,7 +8178,7 @@
   // Every exercise with minutes, oldest first. Typed ones ("yard work 1 hour") are saved as workouts, the rest as cardio.
   function llEx() { return LS.ofType(S, 'cardio').concat(LS.ofType(S, 'workout')).filter(function (e) { return e.min > 0 && llExName(e); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   // Health Connect says Walking where Lumen says Walk: one exercise, offered once.
-  var LLSAME = { Walking: 'Walk', Running: 'Run', Biking: 'Cycle', Hiking: 'Hike', Rowing: 'Row' };
+  var LLSAME = { Walking: 'Walk', Running: 'Run', Biking: 'Cycle', Bike: 'Cycle', Hiking: 'Hike', Rowing: 'Row' };
   function llExName(e) { var n = String(e.activity || e.name || ''); return LLSAME.hasOwnProperty(n) ? LLSAME[n] : n; }
   function llActs(all) {
     var n = {}, l; llEx().slice(-60).forEach(function (e) { var k = llExName(e); n[k] = (n[k] || 0) + 1; });

@@ -319,7 +319,7 @@ try {
     await page.waitForTimeout(450);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('lumen.state')).log.some(e=>e.type==='mood'&&e.sore===3)),'standalone soreness was not saved');
     // Recurring tags: set up, changed and stopped in the sheets.
-    await kind('tag'); await act('llopen','rtags'); await act('llopen','rtadd'); await capture('recurring-add'); await act('llrtadd','Mouth tape'); await act('llrtmin','30'); await act('llrthome'); await capture('recurring-tag');
+    await kind('tag'); await act('llopen','rtags'); await act('llopen','rtadd'); await capture('recurring-add'); await page.locator('#ll-rq').fill('mouth'); await act('llrtadd','Mouth tape'); await act('llrtmin','30'); await act('llrthome'); await capture('recurring-tag');
     await act('llback'); await capture('recurring-tags'); await act('llopen','rtag|Mouth tape'); await act('llrtstop'); await act('llshut');
     await kind('tag'); await act('llpage','ltag');
     await page.locator('#tag-name').fill('Earplugs');
