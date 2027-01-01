@@ -2974,7 +2974,7 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .ro-row span { flex: none; max-width: 55%; text-align: right; color: var(--sk-muted-frost); } .ro-row .ic { flex: none; width: 18px; height: 18px; color: var(--sk-muted-frost); }
 .ro-line { display: block; width: 100%; min-height: 56px; padding: 10px 0 12px; border: 0; background: none; color: inherit; }
 /* One section open at a time, each a quiet line with an arrow that turns (roadmap, More and a step's page). */
-.lr-folds .lr-fold + .lr-fold, .lr-folds .card + .lr-fold { border-top: 1px solid var(--sk-line); } .lr-fold span { margin-left: auto; } .lr-fold .ic, .lr-gym .ic { width: 18px; height: 18px; flex: none; color: var(--sk-soft); transition: transform .2s; } .lr-fold[aria-expanded="true"] .ic, .lr-gym[open] summary .ic { transform: rotate(90deg); }
+.lr-folds .lr-fold + .lr-fold, .lr-folds .card + .lr-fold { border-top: 1px solid var(--sk-line); } .lr-fold span { margin-left: auto; } .lr-fold .ic { width: 18px; height: 18px; flex: none; color: var(--sk-soft); transition: transform .2s; } .lr-fold[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .lr-how { margin: 0 0 18px; font: 400 16px/1.45 var(--sk-body); color: var(--sk-soft); } .lr-note a { color: var(--sk-a1); }
-.lr-gym summary { display: flex; justify-content: space-between; align-items: center; min-height: 50px; margin-top: 8px; font: 500 16px/1.3 var(--sk-body); color: var(--sk-text); list-style: none; cursor: pointer; } .lr-gym summary::-webkit-details-marker { display: none; }
-@media (prefers-reduced-motion: reduce) { .lr-fold .ic, .lr-gym .ic { transition: none; } }
+.lr-gym { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .lr-fold .ic { transition: none; } }

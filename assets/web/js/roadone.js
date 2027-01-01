@@ -116,7 +116,8 @@
 
   /* ---------- what it is for ---------- */
   function goal(m) {
-    var g = (m.goals || [])[0], s = lead(m), r = '';
+    // The goal today's own step serves, so the two belong together; otherwise the biggest.
+    var G = m.goals || [], o = day(m), g = G.filter(function (x) { return x.step === o.k; })[0] || G[0], s = lead(m), r = '';
     if (g) {
       var has = typeof g.now === 'number' && typeof g.from === 'number' && g.to !== g.from, f = has ? Math.max(0.03, Math.min(1, (g.now - g.from) / (g.to - g.from))) : null, k = g.step;
       r = piece(k, esc(g.words), g.state === 'reached' ? 'Reached' : has ? 'now ' + esc(unit(g, g.now)) : '', f);
