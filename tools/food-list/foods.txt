@@ -523,7 +523,7 @@ Chick-fil-A mac and cheese | 1 | medium order | =450,20,28,29 | small=.6 | chick
 ~Pizza Hut pizza | 1 | slice (14 in) | 21297*113 | pizza=8 whole=8 | pepperoni cheese pan
 ~Papa John's pizza | 1 | slice (14 in) | 21284*123 | pizza=8 whole=8 | papa johns pepperoni cheese
 ~Little Caesars pizza | 1 | slice (14 in) | 21288*105 | pizza=8 whole=8 | hot and ready pepperoni
-~Panda Express plate | 1 | plate | 36629*170+36602*250+36626*150 | bowl=.7 | orange chicken fried rice chow mein
+~Panda Express plate | 1 | plate | 36629*170+36602*250+36626*150 | bowl=.7 | fried rice chow mein
 ~In-N-Out Double-Double | 1 | burger | =610,34,41,34 | | in n out innout
 ~Five Guys cheeseburger | 1 | burger | =980,47,40,55 | little=.63 | 
 ~Costco hot dog | 1 | hot dog | =570,24,46,33 | | food court

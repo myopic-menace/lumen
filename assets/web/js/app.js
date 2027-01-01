@@ -6579,11 +6579,11 @@
         try {
           const fields = x.type === 'food' && flow === 'food' && foodMeal && !x.at && !v.named ? {...x.fields,meal:foodMeal} : x.fields;
           // A workout said without a time has just ended, so it starts its length ago.
-          const when = {at: x.at || (/^(?:cardio|workout)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) === today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
+          const when = {at: x.at || (/^(?:cardio|workout|dailyTag)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) === today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
           if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
-          else if (x.type === 'dailyTag') { done.push(LS.setDayTag(S, fields.name, 'yes', LS.dayOf(S, when.at), when.at)); count++; }
+          else if (x.type === 'dailyTag') { done.push(LS.setDayTag(S, fields.name, 'yes', LS.dayOf(S, when.at), when.at, { timed: fields.timed, min: fields.min })); count++; }
           else { if (x.once) when.once = true; done.push(LS.add(S,x.type,fields,when)); count++; }
         } catch (e) { bad.push(x.label); }
       });
@@ -8155,7 +8155,7 @@
   // Every exercise with minutes, oldest first. Typed ones ("yard work 1 hour") are saved as workouts, the rest as cardio.
   function llEx() { return LS.ofType(S, 'cardio').concat(LS.ofType(S, 'workout')).filter(function (e) { return e.min > 0 && llExName(e); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   // Health Connect says Walking where Lumen says Walk: one exercise, offered once.
-  var LLSAME = { Walking: 'Walk', Running: 'Run', Biking: 'Cycle', Hiking: 'Hike', Rowing: 'Row' };
+  var LLSAME = { Walking: 'Walk', Running: 'Run', Biking: 'Cycle', Bike: 'Cycle', Hiking: 'Hike', Rowing: 'Row' };
   function llExName(e) { var n = String(e.activity || e.name || ''); return LLSAME.hasOwnProperty(n) ? LLSAME[n] : n; }
   function llActs(all) {
     var n = {}, l; llEx().slice(-60).forEach(function (e) { var k = llExName(e); n[k] = (n[k] || 0) + 1; });

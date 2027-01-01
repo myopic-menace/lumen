@@ -38,4 +38,10 @@ r = say('4-7-8 for 3 minutes').items[0]; assert.deepStrictEqual([r.type, r.field
 // A saved food without a unit is a serving, never the word "undefined", and days that saved the word are put right.
 const dp = fresh(); LS.saveItem(dp, 'food', { name: 'Dr. Pepper' }); r = say('dr pepper', dp).items[0]; assert.ok(r.fields.unit !== 'undefined' && !/undefined/.test(r.detail), r.detail);
 const old = fresh(); old.items.food.push({ id: 'f1', name: 'Chips', unit: 'undefined' }); LS.add(old, 'food', { name: 'Chips', meal: 'snack', qty: 1, unit: 'undefined' }, { at: '2026-03-17T12:00' }); LS.migrate(old); assert.ok(old.log[0].unit === 'serving' && !('unit' in old.items.food[0])); n += 2;
+// 0.151.4: the weight before a list of reps, sore muscles, how a day feels, and words that are no food.
+[['bench press 135 for 10, 10, 8', 'strength Bench press 10@135 10@135 8@135'], ['bench press 135 for 10', 'strength Bench press 10@135']].forEach(x => { assert.deepStrictEqual(sets(x[0]), [x[1]], x[0]); n++; });
+[['sore legs', 'symptom Sore legs'], ['my quads are sore', 'symptom Sore quads'], ['type 4', 'stool'], ['moisturizer', []], ['vape', []], ['fasted', []], ['movie night with megan', []]].forEach(x => { is(x[0], x[1]); assert.ok(!say(x[0]).unknown.length, x[0]); });
+[['feeling anxious', { stress: 4 }], ['feeling calm', { stress: 1 }], ['feeling happy', { score: 4 }], ['bad day', { score: 2 }], ['great day', { score: 5 }]].forEach(x => { assert.deepStrictEqual(say(x[0]).items.map(i => i.fields), [x[1]], x[0]); n++; });
+r = say('yoga at 9 for an hour').items[0]; assert.deepStrictEqual([r.at, r.fields.min], ['2026-03-18T09:00', 60]); n++;
+assert.ok(say('coffee and i had toast').items.length === 2 && say('crab legs').items[0].type === 'food'); n++;
 console.log(n + ' said checks passed');

@@ -486,7 +486,7 @@
   ["Pizza Hut pizza",1,"slice (14 in)",330,13,35.9,14.8,2.3,2.2,764,1,113,"pizza=8 whole=8","pepperoni cheese pan"],
   ["Papa John's pizza",1,"slice (14 in)",340,14.7,36.9,14.6,1.5,6,825,1,123,"pizza=8 whole=8","papa johns pepperoni cheese"],
   ["Little Caesars pizza",1,"slice (14 in)",290,14.3,32.6,11,1.8,3.9,544,1,105,"pizza=8 whole=8","hot and ready pepperoni"],
-  ["Panda Express plate",1,"plate",1020,47,128.2,35.8,5.5,28.9,2527,1,570,"bowl=.7","orange chicken fried rice chow mein"],
+  ["Panda Express plate",1,"plate",1020,47,128.2,35.8,5.5,28.9,2527,1,570,"bowl=.7","fried rice chow mein"],
   ["In-N-Out Double-Double",1,"burger",610,34,41,34,null,null,null,1,null,"","in n out innout"],
   ["Five Guys cheeseburger",1,"burger",980,47,40,55,null,null,null,1,null,"little=.63",""],
   ["Costco hot dog",1,"hot dog",570,24,46,33,null,null,null,1,null,"","food court"],

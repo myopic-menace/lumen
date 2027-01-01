@@ -360,8 +360,8 @@
     if (fm && /\b(not|n'?t|n’t|never|hardly|dont|didnt|isnt)\s+(?:\w+\s+)?$/.test(raw.slice(0, fm.index)) || fm && /^not?$/.test(fm[2] || '')) { left.push(fm[2] === 'not' || fm[2] === 'no' ? raw.slice(fm.index).split(/[,.;]| and /)[0].trim() : ('not ' + fm[0])); fm = null; }
     if (fm) {
       var sc = fm[1] ? +fm[1] : FEEL[fm[2]];
-      var STATE = { stressed: ['stress', 4], overwhelmed: ['stress', 5], tired: ['energy', 2], exhausted: ['energy', 1], drained: ['energy', 1], energized: ['energy', 4] }, fb = !fm[1] && STATE.hasOwnProperty(fm[2]) ? STATE[fm[2]] : null;
-      if (fb) { var sf = {}; sf[fb[0]] = fb[1]; out.push({ type: 'mood', fields: sf, label: 'Check-in', detail: fb[0] + ' ' + fb[1] + ' of 5' }); }
+      var STATE = { stressed: ['stress', 4], overwhelmed: ['stress', 5], tired: ['energy', 2], exhausted: ['energy', 1], drained: ['energy', 1], energized: ['energy', 4], energetic: ['energy', 4], sleepy: ['energy', 2], sluggish: ['energy', 2], wired: ['stress', 4], anxious: ['stress', 4], nervous: ['stress', 4], tense: ['stress', 4], calm: ['stress', 1], relaxed: ['stress', 1], peaceful: ['stress', 1], happy: ['score', 4], cheerful: ['score', 4], content: ['score', 4], sad: ['score', 2], down: ['score', 2], depressed: ['score', 1], miserable: ['score', 1] }, fb = !fm[1] && STATE.hasOwnProperty(fm[2]) ? STATE[fm[2]] : null;
+      if (fb) { var sf = {}; sf[fb[0]] = fb[1]; out.push({ type: 'mood', fields: sf, label: 'Check-in', detail: (fb[0] === 'score' ? 'mood' : fb[0]) + ' ' + fb[1] + ' of 5' }); }
       else if (sc >= 1 && sc <= 5) out.push({ type: 'mood', fields: { score: sc }, label: 'Check-in', detail: 'feel ' + sc + '/5' });
       else left.push(fm[0]);
     }
@@ -457,6 +457,13 @@
         // One of your tags, unless the words already say something fuller: "sauna" is the tag, "sauna 20 min" the minutes.
         var tag = (!got || !got.length || got[0].needs) && (opts.tags || []).filter(function (t) { return t.toLowerCase() === wh.rest.trim(); })[0];
         if (tag) got = [{ type: 'dailyTag', fields: { name: tag, status: 'yes' }, label: tag, detail: 'tag' }];
+        // "Nap 30 min", "took a nap at 2 for 45 minutes": one of your tags, and how long it lasted.
+        if (!got || !got.length) {
+          var tw = wh.rest.trim().replace(/^(?:i |just )*(?:took|had|did) (?:an? )?/, '').replace(/^napped\b/, 'nap'), tm = /^(.+?)(?: for| of|,)? (?:about |around )?(half an hour|an hour|\d+(?:\.\d+)? ?(?:hours?|hrs?|minutes?|mins?))$/.exec(tw) || (tm = /^(half an hour|an hour|\d+(?:\.\d+)?[ -]?(?:hours?|hrs?|minutes?|mins?)) (.+)$/.exec(tw)) && [0, tm[2], tm[1]];
+          var tt = (opts.tags || []).filter(function (t) { return t.toLowerCase() === (tm ? tm[1] : tw); })[0], tl = tm ? /^half/.test(tm[2]) ? 30 : /^an /.test(tm[2]) ? 60 : Math.round(parseFloat(tm[2]) * (/h/.test(tm[2]) ? 60 : 1)) : 0;
+          if (tt && tm && tl >= 1 && tl <= 1440) got = [{ type: 'dailyTag', fields: { name: tt, status: 'yes', timed: true, min: tl }, label: tt, detail: tl + ' min' }];
+          else if (tt && !tm) got = [{ type: 'dailyTag', fields: { name: tt, status: 'yes' }, label: tt, detail: 'tag' }];
+        }
       }
       if (!got) return false;
       if (wh.at) seenAt[pi] = { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open };
