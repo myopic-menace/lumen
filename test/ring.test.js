@@ -240,6 +240,13 @@ near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(fun
 eq('oxygen: nights from the older count stand beside no newer one', [null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
 function month(list, src) { var D = {}; list.forEach(function (x, i) { D[SC12.addDays('2026-12-30', -i)] = { bdi: x, bdiSource: src || 'ring', bdiHow: 2 }; }); return SC12.breathing(D, '2026-12-30'); }
 eq('breathing at night: 10 nights, the middle one, a word by 5 and 15', [[9, null], [10, 'Few'], [30, 'Some'], [12, 'Many'], null], [month(Array(9).fill(3)), month([40, 2, 3, 2, 3, 2, 3, 2, 3, 2]), month(Array(40).fill(7)), month(Array(12).fill(15)), month([])].map(function (x) { return x && [x.n, x.word]; }));
+// oxygen: a weak light signal reads high, so the strong readings set the level; weak ones alone still give one
+function sig12(f) { var l = []; for (var i = 0; i < 1500; i++) { var b = [0]; for (var j = 0; j < 4; j++) { var x = f(i); b.push(x[0] >> 8, x[0] & 255, x[1]); } l.push('E 8b ' + (S + 6000 + i * 40) + ' ' + hx(b)); } return night12(L12.concat(l)).spo2; }
+var HI12 = 9000, LO12 = 13000;
+eq('oxygen: the level comes from strong readings', sig12(function () { return [LO12, 200]; }), sig12(function (i) { return i % 2 ? [LO12, 200] : [HI12, 40]; }));
+eq('oxygen: a night of weak readings still has one', true, sig12(function () { return [HI12, 40]; }) > sig12(function () { return [LO12, 200]; }));
+// motion period: the last of the 2-bit levels is at the event's time
+eq('motion levels', [0, 1, 2, 3, 3, 0, 0, 1], R.decode[0x6b]([9, 0x1b, 0xc1]).level);
 var R3 = []; for (var r3 = 0; r3 < 900; r3++) R3.push('E 8b ' + (S + 6000 + r3 * 10) + ' ' + hx([0, 0x52, 0, 9]));
 eq('oxygen: from the light ratio is marked an estimate', true, night12(L12.concat(R3)).spo2Est);
 
@@ -323,6 +330,9 @@ function sofa15(bpm, hours) {
   return night15(8, function () { return 60; }, l).ringNaps.length;
 }
 eq('a sofa spell with the heart as fast as awake is no nap; a slower one is; too little of the day to tell stays', [0, 0, 1, 1], [sofa15(80, 12), sofa15(92, 12), sofa15(68, 12), sofa15(80, 0)]);
+// 40 minutes the ring took for sleep with a slow heart: the hand tells a chair from a bed
+function hand15(b) { var l = [beat15(12), beat15(20)], a = S15 + 17 * 36000, h; for (h = a + 3000; h <= a + 24000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); for (h = a + 6000; h <= a + 24000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(8, function () { return 60; }, l).ringNaps.length; }
+eq('a nap with a still hand stays, one with a busy hand does not', [1, 1, 0], [hand15(0), hand15(0x40), hand15(0x50)]);
 var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end: '2026-12-11T14:12', min: 12, src: 'ring' }, { start: '2026-12-11T17:00', end: '2026-12-11T17:40', min: 40, src: 'export' }], napMin: 52 } };
 R.merge(m15, { '2026-12-11': flat15 }); eq('read again, a rest once taken for a nap is gone', 40, m15['2026-12-11'].napMin);
 eq('ring log: each night three ways', true, /2026-12-11 {2}21:00 to 06:00 {2}60 \(108\) \/ – \/ –/.test(R.summary(['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000', 'E 76 ' + (S15 + 9 * 36000) + ' ' + le32(S15) + le32(S15 + 9 * 36000)].concat(Array.from({ length: 108 }, function (_, i) { return 'E 5d ' + (S15 + (i + 1) * 3000) + ' ' + hx([60, 40]); })).join('\n'), 48)));
