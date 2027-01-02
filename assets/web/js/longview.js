@@ -144,7 +144,7 @@
       return row(x[0], '', x[1], x[2], em(x[3]));
     }).join(''));
   }
-  function bloodSay(m) { var l = m.labs.rows, d = l.filter(function (r) { return r.state === 'doctor'; }).length, w = l.filter(function (r) { return r.state === 'watch'; }).length; return d ? d + ' for your doctor' : w ? w + ' to work on' : l.length ? 'All where you want' : 'Add results'; }
+  function bloodSay(m) { var l = m.labs.rows.filter(function (r, i, a) { return !/^Diastolic/.test(r.name) || !a.some(function (x) { return /^Systolic/.test(x.name) && (x.state === r.state || /doctor|watch/.test(x.state)); }); }), d = l.filter(function (r) { return r.state === 'doctor'; }).length, w = l.filter(function (r) { return r.state === 'watch'; }).length; return d ? d + ' for your doctor' : w ? w + ' to work on' : l.length ? 'All where you want' : 'Add results'; }
   function labSay(r, m) {
     var mine = m.plan.steps.filter(function (s) { return r.helps.indexOf(s.k) >= 0; }).map(function (s) { return lc(NAMES[s.k]); }), w = r.was;
     var mv = { better: 'A real drop from ' + w + '. ', worse: 'A real rise from ' + w + '. ', up: 'Up from ' + w + '. ', down: 'Down from ' + w + '. ', same: r.was === r.value ? 'Same as last time. ' : 'Was ' + w + ', too close to call. ' }[r.moved] || '';
@@ -186,7 +186,7 @@
       (s.length || t.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var g = goalOf(m, x); return row('mroadstep', x.k, g ? esc(g.words) : NAMES[x.k], (g ? NAMES[x.k] + ', ' + lc(progress(x, m)) : progress(x, m)), ic('chev'), x.paused ? undefined : part(x, m)); }).concat(t).join('')) : '') +
       once(m) + '<div class="lr-folds">' + (m.look ? fold(m, 'look', m.sunday ? 'Sunday look-back' : 'Last week', '', function () { return look(m, true); }) : '') +
       (m.tryout ? fold(m, 'try', 'Experiment', { offer: 'An idea to try', back: 'A result', wait: 'Finding out', run: 'Day ' + (m.tryout.r || {}).day, end: 'A result' }[m.tryout.kind] || 'A result', function () { return tryCard(m.tryout); }) : '') +
-      fold(m, 'fit', 'Fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : '', function () { return check(m); }) + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
+      fold(m, 'fit', 'Fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : '', function () { return check(m); }) + fold(m, 'blood', m.labs.rows.length && m.labs.rows.every(function (r) { return / BP$/.test(r.name); }) ? 'Blood pressure' : 'Blood work', bloodSay(m), function () { return blood(m); }) +
       fold(m, 'later', 'What comes next', '', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', '', function () { return '<div class="glass card">' + m.parts + '</div>'; }) + '</div>';
   }
 
@@ -254,7 +254,7 @@
       (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : '') +
       (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div><div class="glass card ql">' +
       other.map(function (w) { var n = w.name.split(':')[0].replace(/^(?:More|A little more|A) /, ''); return qr('mroadway', g.area + ':' + w.k, cap(n) + ' instead'); }).join('') +
-      qf('why', 'Why this one', note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (g ? ' The goal: ' + esc(g.words) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')) +
+      qf('why', 'Why this one', note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (g ? ' The goal: ' + esc(g.words) + '.' : '') + (s.lab ? ' Your ' + (s.lab === true ? 'blood work' : s.lab) + (/ and /.test(s.lab) ? ' lean' : ' leans') + ' this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')) +
       qf('rough', 'On a rough day', note(SMALL[k] + ' It still counts.') + (!LD.FIELD[k] ? '' : note(k === 'hard' ? 'On a Push day, do the hard session at the size you have earned.' : 'On a Push day, the session grows by up to half.'))) +
       qf('more', 'More', note(HOW[k]) + note(ask(s, m) + '. ' + size(s) + (sleep ? ' Each night counts on the day you wake up.' : '')) +
         '<i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') +

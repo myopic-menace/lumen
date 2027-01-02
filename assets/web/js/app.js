@@ -522,6 +522,8 @@
   function scores(d) {
     if (!cache[d]) {
       var s = SC.day(S.days, d, Object.assign(scorePlan(d), { drank: drankBefore(d), us: S.units === 'us' })), none = function () { return { score: null, parts: [], notes: [] }; };
+      // Someone who logged being ill already knows: the night shows it goes on, and there is nothing early to watch for.
+      if (!S.sample && s.readiness && (bodyOf(d).k === 'ill' || bodyOf(SC.addDays(d, -1)).k === 'ill')) s.readiness.notes = s.readiness.notes.map(function (n) { return n.replace(/^Possible early signs of illness: /, 'Still looks like an illness: ').replace(' Take it easy, and watch for symptoms.', ' Take it easy.'); });
       cache[d] = { sleep: s.sleep || none(), readiness: s.readiness || none(), activity: s.activity || none() };
     }
     return cache[d];
@@ -961,7 +963,7 @@
     var notes = [];
     ['readiness', 'sleep'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0 && !/^An estimated night stops at |^Sleep quality needs more than/.test(n)) notes.push(n); }); });
     // A note that sums up the signs has said each of them: not again on its own line, worked out a little differently.
-    var sum = notes.filter(function (n) { return /^(Take it easy today|Possible early signs of illness): /.test(n); })[0] || '';
+    var sum = notes.filter(function (n) { return /^(Take it easy today|Possible early signs of illness|Still looks like an illness): /.test(n); })[0] || '';
     return !sum ? notes : notes.filter(function (n) { return !(/heart rate/.test(sum) && /^Your heart rate asleep is /.test(n) || /HRV/.test(sum) && /^HRV is \d+% below/.test(n) || /temperature/.test(sum) && /^Body temperature is /.test(n)); });
   }
   // What sleep debt is measured against on a day, in hours: the person's own usual sleep (SC.sleepNeed), not the
@@ -1098,7 +1100,7 @@
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
     // A body that is asking for rest is the first thing to know in the morning, so it goes first.
-    var ill = (sc.readiness.notes || []).map(function (n) { return typeof n === 'string' ? n : n && (n.text || n.t) || ''; }).filter(function (n) { return /^(Take it easy today|Possible early signs of illness): /.test(n); })[0];
+    var ill = (sc.readiness.notes || []).map(function (n) { return typeof n === 'string' ? n : n && (n.text || n.t) || ''; }).filter(function (n) { return /^(Take it easy today|Possible early signs of illness|Still looks like an illness): /.test(n); })[0];
     if (ill) bits.push(ill.split('. ')[0].replace(/\.$/, ''));
     bits.push(nightText(r) + napTxt(r));
     var db = SC.debt(S.days, d, sleepNeedH(d));
@@ -2806,7 +2808,7 @@
     var gym = n.id === 'gym', G = gym && gymToday(), o = roadToday() || {}, k = gym ? (G.kind === 'lift' ? 'strength' : o.k === 'hard' ? 'hard' : 'easy') : n.id, r = S.days[today()], st = roadStep(k), c = dayCtx(), lifted = null, i;
     for (i = 1; i <= 28 && !lifted; i++) { var d = SC.addDays(today(), -i); if (((trainOf(d) || {}).str || 0) >= 6) lifted = d; }
     var x = { k: k, gym: gym, day: gym && G.small && o.kind !== 'small' ? { kind: 'small', why: 'mvd' } : o, readiness: r ? scores(today()).readiness.score : null, early: !!r && !!scores(today()).readiness.early, slept: r && r.total > 0 && !r.sleepEstimated ? r.total / 3600 : null, low: c.low || '', care: bodyNow().k === 'care' ? bodyNow().why : '',
-      flag: whyFlag(), lifted: lifted, today: today(), sore: legsSore(today()), hardYesterday: ((trainOf(SC.addDays(today(), -1)) || {}).vig || 0) >= 8, week: whyWeek(k), usual: whyUsual(k === 'strength' ? k : 'cardio'), now: min, end: whyEnd(night), worth: st ? LV.worth(st) : '', lab: !!(st && st.lab),
+      flag: whyFlag(), lifted: lifted, today: today(), sore: legsSore(today()), hardYesterday: ((trainOf(SC.addDays(today(), -1)) || {}).vig || 0) >= 8, week: whyWeek(k), usual: whyUsual(k === 'strength' ? k : 'cardio'), now: min, end: whyEnd(night), worth: st ? LV.worth(st) : '', lab: st && st.lab || '', life: !!road().life.say,
       steps: k === 'steps' ? { have: (r || {}).steps || 0, ask: OP.plan(S, today()).steps } : null };
     var L = WN.reasons(x); if (gym) L.push(['The plan', whyPlan(G, lifted)]);
     h += '<div class="glass card lr-big"><span class="kicker">One next step</span><h2>' + esc(n.text) + '</h2><p>' + esc(n.small || n.sub) + '</p><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button></div>';
@@ -2816,16 +2818,18 @@
   }
   // The rest of the plan, and why it is not the next step right now.
   function whyWait(k, night) {
-    var y = trainOf(SC.addDays(today(), -1)) || {}, sore = legsSore(today()), out = [], have = (S.days[today()] || {}).steps;
+    var y = trainOf(SC.addDays(today(), -1)) || {}, sore = legsSore(today()), out = [], have = (S.days[today()] || {}).steps, life = road().life.say;
+    // In a smaller week nothing is counted as missing, and on a Sunday there is no other day left.
+    var wait = function (w) { var on = w && w.left > 1; return life ? on ? 'Later this week, if it fits.' : 'A new week starts tomorrow.' : cap(WN.week(w)) + (on ? '. Another day.' : '. A new week starts tomorrow.'); };
     road().plan.steps.forEach(function (s) {
       if (s.k === k) return; var w = whyWeek(s.k), v = '';
       if (s.paused) v = s.why === 'back' ? 'Waits out your first week back.' : 'Paused until you feel well.';
       else if (s.k === 'regular' || s.k === 'longer') v = 'Tonight: ' + lcFirst(LV.ask(s, { bed: bedNow().target })) + '.';
       else if (s.k === 'steps') v = (have > 0 ? fmtNum(Math.round(have)) + ' of ' + fmtNum(OP.plan(S, today()).steps) + ' so far. ' : '') + (k === 'easy' ? 'Walk for the easy minutes and both move.' : 'They add up through the day.');
       else if (w && w.done >= w.ask * 0.95) v = 'Done for this week.';
-      else if (s.k === 'strength') v = (y.str || 0) >= 10 ? 'You lifted yesterday, so it waits a day.' : sore.indexOf('back') >= 0 ? 'Waits until your back feels better.' : cap(WN.week(w)) + '. Another day.';
-      else if (s.k === 'hard') v = (y.vig || 0) >= 8 ? 'Yesterday was hard. Never two in a row.' : sore.indexOf('legs') >= 0 ? 'Waits until your legs feel better.' : cap(WN.week(w)) + '. Another day.';
-      else v = cap(WN.week(w)) + '. ' + (gymOn() ? 'Your easy days are Tuesday and Thursday.' : 'Another day.');
+      else if (s.k === 'strength') v = (y.str || 0) >= 10 ? 'You lifted yesterday, so it waits a day.' : sore.indexOf('back') >= 0 ? 'Waits until your back feels better.' : wait(w);
+      else if (s.k === 'hard') v = (y.vig || 0) >= 8 ? 'Yesterday was hard. Never two in a row.' : sore.indexOf('legs') >= 0 ? 'Waits until your legs feel better.' : wait(w);
+      else v = life || !gymOn() || !w || w.left <= 1 ? wait(w) : cap(WN.week(w)) + '. It goes between the lifting days.';
       out.push([LV.NAMES[s.k], v]);
     });
     return out;
